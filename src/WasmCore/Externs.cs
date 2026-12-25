@@ -166,7 +166,12 @@ namespace WasmCore
 
 		/// <summary>A global for modules to import.</summary>
 		/// <param name="type">i, l, f or d: 32 or 64 bits, float or double. r or e: a reference to a function or a number that C# gives out, where 0 is null.</param>
+#if WASM_FUNCTION_REFERENCES
+		// One that is not null and stays so fits where a module wants a reference that is never null.
+		public Global(Store store, char type, long value, bool mutable = false) : this(store, Letters.Of(type) | (!mutable && value != 0 && WasmCore.Type.IsReference(Letters.Of(type)) ? WasmCore.Type.NotNull : 0), mutable, value) { }
+#else
 		public Global(Store store, char type, long value, bool mutable = false) : this(store, Letters.Of(type), mutable, value) { }
+#endif
 
 #if WASM_FUNCTION_REFERENCES
 		internal override bool Fits(Item wanted) { return Mutable == wanted.Mutable && (Mutable ? Type == wanted.Type : Store.List.Fits(Type, wanted.Type)); }
@@ -191,6 +196,10 @@ namespace WasmCore
 	{
 		public override ExternKind Kind { get { return ExternKind.Tag; } }
 		internal readonly FuncType Type;
+
+		/// <summary>A tag for modules to import.</summary>
+		/// <param name="signature">What an exception of this kind has with it, such as "il:" for a number of 32 bits and one of 64.</param>
+		public Tag(Store store, string signature) : this(store, store.Intern(Letters.Parse(signature))) { }
 
 		internal Tag(Store store, FuncType type) : base(store) { Type = type; store.Take(64, "tags"); }
 

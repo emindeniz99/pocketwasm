@@ -1,7 +1,10 @@
-// Runs modules of js2: js2 call FILE.wasm NAME [NUMBERS...], js2 info FILE.wasm, or js2 compare FOLDER: what compile.mts wrote, against V8. Ends with 1 when something differs.
+// Runs what other compilers made: compilers call FILE.wasm NAME [NUMBERS...], compilers info FILE.wasm, compilers compare FOLDER: what compile.mts wrote, against V8. dart FILE.wasm: a program of dart2wasm.
+// Ends with 1 when something differs.
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using System.Text;
 using WasmCore;
 
 static class Program
@@ -40,9 +43,37 @@ static class Program
 		return differ > 0 || same == 0 ? 1 : 0;
 	}
 
+	// Dart's compiler expects a JavaScript engine: its texts are texts of the host. Here each is a string of C#, which the module refers to and which C# frees when the module forgets it.
+	// The functions of "dart2wasm" have letters for names; these are the ones that Dart 3.14.5 gives for a.dart, of the 16 those that it calls.
+	static void Dart(Module module)
+	{
+		var store = new Store();
+		string Text(Call c, int i) { var s = store.Object(c.Long(i)) as string; if (s == null) throw new WasmTrap(TrapKind.Trap, "not a text"); return s; }
+		var imports = new Imports { MissingFunctionsTrap = true };
+		string[] names = module.ImportNames;
+		// Constant texts are imports whose names are what they say.
+		for (int i = 0; i < names.Length; i += 2) if (names[i] == "") imports.Add("", names[i + 1], new Global(store, 'e', store.Reference(names[i + 1])));
+		imports.Add("WebAssembly", "JSTag", new Tag(store, "e:"));
+		imports.Add("dart2wasm", "B", null, c => { Console.WriteLine(Text(c, 0)); return 0; });
+		imports.Add("dart2wasm", "C", null, c => store.Reference(c.Double(0).ToString("R")));
+		imports.Add("dart2wasm", "H", null, c => store.Reference(Convert.ToString(c.Int(0), c.Int(1))));
+		imports.Add("dart2wasm", "I", null, c => store.Reference(Convert.ToString(c.Long(0), c.Int(1))));
+		imports.Add("dart2wasm", "K", null, c => 0);
+		imports.Add("dart2wasm", "F", null, c => store.Reference("no stack"));
+		imports.Add("wasm:js-string", "concat", null, c => store.Reference(Text(c, 0) + Text(c, 1)));
+		imports.Add("wasm:js-string", "equals", null, c => (string)store.Object(c.Long(0)) == (string)store.Object(c.Long(1)) ? 1 : 0);
+		imports.Add("wasm:js-string", "test", null, c => store.Object(c.Long(0)) is string ? 1 : 0);
+		imports.Add("wasm:js-string", "compare", null, c => Math.Sign(string.CompareOrdinal(Text(c, 0), Text(c, 1))));
+		imports.Add("wasm:js-string", "length", null, c => Text(c, 0).Length);
+		imports.Add("wasm:js-string", "charCodeAt", null, c => Text(c, 0)[c.Int(1)]);
+		new Instance(module, imports, store).Call("$invokeMain", 0);
+	}
+
 	static int Main(string[] a)
 	{
+		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 		if (a[0] == "compare") return Compare(a[1]);
+		if (a[0] == "dart") { Dart(new Module(File.ReadAllBytes(a[1]))); return 0; }
 		var module = new Module(File.ReadAllBytes(a[1]));
 		if (a[0] == "info")
 		{
@@ -53,7 +84,11 @@ static class Program
 		}
 		var w = Stopwatch.StartNew();
 		var store = new Store(new Limits { Fuel = long.MaxValue / 2 });
-		var instance = new Instance(module, new Imports { MissingFunctionsTrap = true }, store);
+		var imports = new Imports { MissingFunctionsTrap = true };
+#if WASM_WASI
+		new Wasi { Write = (stream, bytes) => Console.Write(Encoding.UTF8.GetString(bytes)) }.AddTo(imports, module);
+#endif
+		var instance = new Instance(module, imports, store);
 		Console.WriteLine("starts in " + w.Elapsed.TotalMilliseconds.ToString("F1") + " ms");
 		Function f = instance.Function(a[2]);
 		var arguments = new long[a.Length - 3];
