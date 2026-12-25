@@ -1,0 +1,64 @@
+// smith SEED COUNT [plain]: random valid modules of wasm-smith with all parts of WebAssembly that the core has, or without the optional ones. One line each: the module in base64, its imports, its exported functions.
+// Imports, with ";" between: f:PARAMS:RESULTS, g:TYPE:MUTABLE, t:TYPE:MIN:MAX, m:MIN:MAX, x:PARAMS. Exports: PARAMS:RESULTS. The letters are those of the core: i l f d v r e x.
+use base64::Engine;
+use wasmparser::*;
+
+struct Random(u64);
+impl Random { fn next(&mut self) -> u64 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; self.0.wrapping_mul(0x2545F4914F6CDD1D) >> 16 } }
+
+fn letter(t: &ValType) -> char {
+    match t { ValType::I32 => 'i', ValType::I64 => 'l', ValType::F32 => 'f', ValType::F64 => 'd', ValType::V128 => 'v', ValType::Ref(r) => if r.is_func_ref() { 'r' } else if r.is_extern_ref() { 'e' } else if *r == RefType::EXNREF || *r == RefType::EXN { 'x' } else { '?' } }
+}
+fn letters(ts: &[ValType]) -> String { ts.iter().map(letter).collect() }
+
+// None: JavaScript could not give what it imports.
+fn describe(bytes: &[u8]) -> Option<(String, String)> {
+    let (mut types, mut functions, mut imports, mut exports, mut names) = (vec![], vec![], vec![], vec![], std::collections::HashSet::new());
+    for part in Parser::new(0).parse_all(bytes) {
+        match part.unwrap() {
+            Payload::TypeSection(s) => for t in s.into_iter_err_on_gc_types() { types.push(t.unwrap()); },
+            Payload::ImportSection(s) => for i in s.into_imports() {
+                let i = i.unwrap();
+                if !names.insert((i.module.to_string(), i.name.to_string())) { return None; }
+                imports.push(match i.ty {
+                    TypeRef::Func(t) => { functions.push(t); format!("f:{}:{}", letters(types[t as usize].params()), letters(types[t as usize].results())) }
+                    TypeRef::Global(g) => format!("g:{}:{}", letter(&g.content_type), g.mutable as u8),
+                    TypeRef::Table(t) => format!("t:{}:{}:{}", letter(&ValType::Ref(t.element_type)), t.initial, t.maximum.map_or("".into(), |m| m.to_string())),
+                    TypeRef::Memory(m) => format!("m:{}:{}", m.initial, m.maximum.map_or("".into(), |m| m.to_string())),
+                    TypeRef::Tag(t) => format!("x:{}", letters(types[t.func_type_idx as usize].params())),
+                    _ => return None,
+                });
+            },
+            Payload::FunctionSection(s) => for f in s { functions.push(f.unwrap()); },
+            Payload::ExportSection(s) => for e in s { let e = e.unwrap(); if e.kind == ExternalKind::Func { let t = &types[functions[e.index as usize] as usize]; exports.push(format!("{}:{}", letters(t.params()), letters(t.results()))); } },
+            _ => {}
+        }
+    }
+    let imports = imports.join(";");
+    if imports.contains(|c| c == 'v' || c == '?') || imports.split(';').any(|i| !i.starts_with("x:") && i[1.min(i.len())..].contains('x')) { return None; }
+    Some((imports, exports.join(";")))
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    let (seed, count, plain) = (a[1].parse::<u64>().unwrap(), a[2].parse::<usize>().unwrap(), a.len() > 3);
+    let mut random = Random(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1);
+    let mut made = 0;
+    while made < count {
+        let size = 2000 + random.next() as usize % 20000;
+        let bytes: Vec<u8> = (0..size).map(|_| random.next() as u8).collect();
+        let c = wasm_smith::Config {
+            simd_enabled: !plain, exceptions_enabled: !plain, tail_call_enabled: !plain, relaxed_simd_enabled: false, threads_enabled: false, memory64_enabled: false, gc_enabled: false, custom_page_sizes_enabled: false,
+            wide_arithmetic_enabled: false, shared_everything_threads_enabled: false, compact_imports_enabled: false, extended_const_enabled: true, reference_types_enabled: true, multi_value_enabled: true, bulk_memory_enabled: true,
+            sign_extension_ops_enabled: true, saturating_float_to_int_enabled: true, canonicalize_nans: true, max_memories: 1, max_memory32_bytes: 1 << 20, memory_max_size_required: true, max_table_elements: 200, table_max_size_required: true,
+            max_imports: 8, min_funcs: 4, max_funcs: 16, max_instructions: 3000, export_everything: random.next() % 8 != 0, disallow_traps: random.next() % 2 == 0, ..Default::default()
+        };
+        let mut u = arbitrary::Unstructured::new(&bytes);
+        let Ok(mut m) = wasm_smith::Module::new(c, &mut u) else { continue };
+        if m.ensure_termination(300).is_err() { continue; }
+        let b = m.to_bytes();
+        let Some((imports, exports)) = describe(&b) else { continue };
+        println!("{}\t{}\t{}", base64::engine::general_purpose::STANDARD.encode(&b), imports, exports);
+        made += 1;
+    }
+}

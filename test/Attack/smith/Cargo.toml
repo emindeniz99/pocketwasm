@@ -1,0 +1,11 @@
+[package]
+name = "smith"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+wasm-smith = "=0.264.0"
+wasmparser = "=0.264.0"
+arbitrary = "1"
+base64 = "0.22"
