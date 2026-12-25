@@ -4,7 +4,7 @@ using System.Text;
 namespace WasmCore
 {
 	// Reads the binary format. Nothing is read beyond End, whatever a length in the file says.
-	class Reader
+	partial class Reader
 	{
 		protected byte[] b;
 		public int P, End;

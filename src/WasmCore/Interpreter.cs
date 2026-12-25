@@ -88,6 +88,16 @@ namespace WasmCore
 			return memory.Grow(pages);
 		}
 
+#if WASM_TAIL_CALLS
+		void MoveArguments(int count, int from, int to)
+		{
+			Array.Copy(Stack, from, Stack, to, count);
+#if WASM_SIMD
+			if (high != null) Array.Copy(high, from, high, to, count);
+#endif
+		}
+#endif
+
 		void Run(Function to, int at)
 		{
 			int bottom = depth, pc, fp;
@@ -103,6 +113,9 @@ namespace WasmCore
 			if (fp + f.Frame > s.Length) Fail.Limit("call stack exhausted");
 			if ((Fuel -= f.Cost) < 0) Spend(0);
 			for (int k = f.Type.Params.Length; k < f.Locals; k++) s[fp + k] = 0;
+#if WASM_SIMD
+			if (f.Wide) Array.Clear(High(), fp + f.Type.Params.Length, f.Locals - f.Type.Params.Length);
+#endif
 			m = f.Home.Main.Words;
 
 			for (; ; )
@@ -152,7 +165,7 @@ namespace WasmCore
 					case Op.ReturnCall:
 						to = Functions[i.D];
 					TailCall:
-						MoveArguments(to, fp + i.A, fp);
+						MoveArguments(to.Type.Params.Length, fp + i.A, fp);
 						at = fp;
 						if (to.Host == null) goto Enter;
 						CallHost(to, at, f.Home);
@@ -166,12 +179,9 @@ namespace WasmCore
 						{
 							ref Frame r = ref frames[depth];
 							r.Function = f.Address; r.Pc = pc; r.Fp = fp;
-							Unwind(i.Op == Op.Throw ? Thrown(i.D, fp + i.A) : Again((int)s[fp + i.A]), bottom);
+							Unwind(i.Op == Op.Throw ? Throw(i.D, fp + i.A) : Again((int)s[fp + i.A]), bottom);
 						}
 						goto Resume;
-#endif
-#if WASM_SIMD
-					case Op.CopyWide: { long[] h = High(); s[fp + i.D] = s[fp + i.A]; h[fp + i.D] = h[fp + i.A]; } break;
 #endif
 					case Op.Select: s[fp + i.D] = (int)s[fp + c[pc].A] != 0 ? s[fp + i.A] : s[fp + i.B]; pc++; break;
 					case Op.Copy: s[fp + i.D] = s[fp + i.A]; break;
@@ -334,7 +344,8 @@ namespace WasmCore
 					case Op.BrIfCompare + 9: if ((uint)s[fp + i.A] >= (uint)s[fp + i.B]) pc = i.D; break;
 					default:
 #if WASM_SIMD
-						Simd(ref i, fp, m, c[pc]);
+						if (i.Op < Op.FirstSimd) Fail.Invalid("an operation that is not known");
+						Simd(ref i, fp, m, ref c[pc]);
 						if (i.Op >= Op.TwoInstructions) pc++;
 #else
 						Fail.Invalid("an operation that is not known");

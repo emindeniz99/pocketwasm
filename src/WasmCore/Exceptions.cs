@@ -1,0 +1,189 @@
+#if WASM_EXCEPTIONS
+using System;
+
+namespace WasmCore
+{
+	// A catch clause: instructions From to To jump to Pc when they throw this kind, and its values go to the registers from At on.
+	sealed class Region
+	{
+		// The number of the tag in the store, or -1 for all.
+		public int From, To, Tag, Pc, At;
+		// Whether a reference to the exception comes after the values.
+		public bool Reference;
+	}
+
+	sealed class Thrown
+	{
+		public Tag Tag;
+		public long[] Values;
+#if WASM_SIMD
+		public long[] High;
+#endif
+		// What a reference to it is, or 0 when there is none.
+		public int Number;
+	}
+
+	partial class Compiler
+	{
+		// The clauses of all blocks that are closed, so the inner ones come first.
+		Region[] regions = new Region[4];
+		int regionCount;
+
+		// Each clause becomes a few instructions before the block, which bring the values to its label.
+		void Try()
+		{
+			int count = Y, after = P, over = cn;
+			FuncType type = Block;
+			Flush(n);
+			over = cn;
+			Emit(Op.Br, -1, 0, 0);
+			var clauses = new Region[count];
+			P = X;
+			for (int i = 0; i < count; i++)
+			{
+				int kind = Byte();
+				Tag tag = kind < 2 ? home.Tags[U()] : null;
+				Label l = labels[ln - 1 - U()];
+				clauses[i] = new Region { Tag = tag == null ? -1 : tag.Address, Reference = (kind & 1) != 0, Pc = cn, At = L + n };
+				int k = (tag == null ? 0 : tag.Type.Params.Length) + (kind & 1), was = n;
+#if WASM_SIMD
+				wide |= tag != null && tag.Type.Wide;
+#endif
+				store.Spend(k);
+				for (; k > 0; k--) Push(L + n, 0);
+				Go(l);
+				n = was;
+			}
+			P = after;
+			Patch(ref over);
+			Label block = Open(Op.TryTable, type);
+			block.Start = cn; block.Regions = clauses;
+			last = -1;
+		}
+
+		void Close(Label l)
+		{
+			foreach (Region one in l.Regions)
+			{
+				one.From = l.Start; one.To = cn;
+				if (regionCount == regions.Length) Array.Resize(ref regions, regionCount * 2);
+				regions[regionCount++] = one;
+			}
+			last = -1;
+		}
+	}
+
+	partial class Store
+	{
+		Tag[] tags = new Tag[4];
+		int tagCount;
+		// Exceptions that a module has references to. The number of a reference starts high, so that few other numbers look like one.
+		Thrown[] caught = new Thrown[64];
+		int nextCaught;
+		const int FirstReference = 0x5E000000;
+
+		internal int AddTag(Tag tag)
+		{
+			Take(64, "tags");
+			if (tagCount == tags.Length) Array.Resize(ref tags, tagCount * 2);
+			tags[tagCount] = tag;
+			return tagCount++;
+		}
+
+		// A new exception whose values stand from register at on.
+		Thrown Throw(int tag, int at)
+		{
+			var x = new Thrown { Tag = tags[tag] };
+			int k = x.Tag.Type.Params.Length;
+			x.Values = new long[k];
+			Array.Copy(Stack, at, x.Values, 0, k);
+#if WASM_SIMD
+			if (high != null) { x.High = new long[k]; Array.Copy(high, at, x.High, 0, k); }
+#endif
+			return x;
+		}
+
+		Thrown Again(int reference)
+		{
+			if (reference == -1) Fail.Trap("null exception reference");
+			return caught[reference - FirstReference];
+		}
+
+		// Looks for a clause that catches, from the frame at depth down to bottom, and makes its frame go on there.
+		void Unwind(Thrown x, int bottom)
+		{
+			for (; ; depth--)
+			{
+				ref Frame r = ref frames[depth];
+				Region[] regions = Functions[r.Function].Regions;
+				int at = r.Pc - 1;
+				Spend(regions.Length + 1);
+				foreach (Region one in regions)
+				{
+					if (at < one.From || at >= one.To || one.Tag >= 0 && one.Tag != x.Tag.Address) continue;
+					int to = r.Fp + one.At, k = one.Tag < 0 ? 0 : x.Values.Length;
+					Array.Copy(x.Values, 0, Stack, to, k);
+#if WASM_SIMD
+					if (x.High != null) Array.Copy(x.High, 0, high, to, k);
+#endif
+					r.Pc = one.Pc;
+					if (one.Reference) Stack[to + k] = Reference(x, to + k);
+					return;
+				}
+				if (depth == bottom) throw new WasmTrap(TrapKind.Exception, "uncaught exception");
+			}
+		}
+
+		// used: registers above it hold nothing that counts.
+		int Reference(Thrown x, int used)
+		{
+			if (x.Number != 0) return x.Number;
+			while (nextCaught < caught.Length && caught[nextCaught] != null) nextCaught++;
+			if (nextCaught == caught.Length)
+			{
+				Collect(x, used);
+				nextCaught = 0;
+				while (nextCaught < caught.Length && caught[nextCaught] != null) nextCaught++;
+			}
+			caught[nextCaught] = x;
+			return x.Number = FirstReference + nextCaught++;
+		}
+
+		// Forgets the exceptions that no register, global, table or other exception refers to. A number that looks like a reference keeps one too long, which does no harm.
+		void Collect(Thrown thrown, int used)
+		{
+			Thrown[] old = caught;
+			var order = new int[old.Length];
+			int found = 0;
+			caught = new Thrown[old.Length];
+			Spend(used + globalCount + old.Length);
+			Keep(old, order, ref found, Stack, used);
+			Keep(old, order, ref found, Globals, globalCount);
+			Keep(old, order, ref found, thrown.Values, thrown.Values.Length);
+			for (int i = 0; i < tableCount; i++)
+			{
+				if (tables[i].Type != Type.Exn) continue;
+				Spend(tables[i].Length);
+				foreach (int one in tables[i].Items) Keep(old, order, ref found, one);
+			}
+			for (int i = 0; i < found; i++) { long[] values = old[order[i]].Values; Keep(old, order, ref found, values, values.Length); }
+			foreach (Thrown one in old) if (one != null && one.Number >= 0 && caught[one.Number - FirstReference] == null) one.Number = 0;
+			if (found * 2 > old.Length)
+			{
+				Take(old.Length * 64L, "exceptions");
+				Array.Resize(ref caught, old.Length * 2);
+			}
+		}
+
+		void Keep(Thrown[] old, int[] order, ref int found, long[] from, int count) { for (int i = 0; i < count; i++) Keep(old, order, ref found, (int)from[i]); }
+
+		void Keep(Thrown[] old, int[] order, ref int found, int reference)
+		{
+			int i = reference - FirstReference;
+			if ((uint)i >= (uint)old.Length || old[i] == null || caught[i] != null) return;
+			caught[i] = old[i];
+			order[found++] = i;
+		}
+	}
+}
+#endif

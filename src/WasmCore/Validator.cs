@@ -4,7 +4,7 @@ using System;
 namespace WasmCore
 {
 	// Checks a module as the standard asks, with the algorithm of its appendix: a stack of types, and a stack of blocks.
-	sealed class Validator : Reader
+	sealed partial class Validator : Reader
 	{
 		struct Control
 		{

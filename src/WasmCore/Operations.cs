@@ -10,7 +10,11 @@ namespace WasmCore
 			RefNull = 0xD0, RefIsNull = 0xD1, RefFunc = 0xD2,
 			Saturate = 0x100, MemoryInit = 0x108, DataDrop = 0x109, MemoryCopy = 0x10A, MemoryFill = 0x10B, TableInit = 0x10C, ElemDrop = 0x10D, TableCopy = 0x10E, TableGrow = 0x10F, TableSize = 0x110, TableFill = 0x111,
 			// Of the register code only.
-			BrIfNot = 0x05, Copy = 0x20, CopyRange = 0x21, Const = 0x41, BrIfCompare = 0x120, FirstSimd = 0x200;
+			BrIfNot = 0x05, Copy = 0x20, CopyRange = 0x21, Const = 0x41, BrIfCompare = 0x120, FirstSimd = 0x200,
+			// With vectors: both halves of a register.
+			CopyWide = 0x300, CopyRangeWide = 0x301, SelectWide = 0x302, GlobalGetWide = 0x303, GlobalSetWide = 0x304,
+			// Added to an operation that has more numbers in the next instruction.
+			TwoInstructions = 0x400;
 
 		// For each operation from I32Eqz on, and then for the eight conversions that saturate: '0' and in its bits what it takes (1, 2), what it gives (4, 8) and whether it takes two (16).
 		// The types are in the order i32, i64, f32, f64. tools/tables.py writes the texts.

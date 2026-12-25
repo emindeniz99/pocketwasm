@@ -34,6 +34,9 @@ namespace WasmCore
 		// After the first call: the code, how many of its registers are variables, how many it needs, what a call costs.
 		internal Ins[] Code;
 		internal int Locals, Frame, Cost;
+#if WASM_SIMD
+		internal bool Wide;
+#endif
 #if WASM_EXCEPTIONS
 		internal Region[] Regions;
 #endif

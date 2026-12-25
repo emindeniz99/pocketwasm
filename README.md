@@ -33,9 +33,9 @@ WebAssembly 2.0, without its text format. The rest is in parts that you tick whe
 | Part | Define | State |
 |---|---|---|
 | Validator: refuses wrong modules before they run | on; `WASM_NO_VALIDATOR` takes it out | done |
-| 128-bit SIMD | `WASM_SIMD` | to do |
-| Exceptions | `WASM_EXCEPTIONS` | to do |
-| Tail calls | `WASM_TAIL_CALLS` | to do |
+| 128-bit SIMD, without the relaxed operations | `WASM_SIMD` | done |
+| Exceptions, as version 3.0 has them | `WASM_EXCEPTIONS` | done |
+| Tail calls | `WASM_TAIL_CALLS` | done |
 | WASI preview 1 | `WASM_WASI` | to do |
 
 It leaves out threads, 64-bit memory, several memories and garbage collection. [PLAN.md](PLAN.md) has the steps and their state.

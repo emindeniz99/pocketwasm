@@ -5,7 +5,7 @@ namespace WasmCore
 	// Makes register code of a function, at its first call. The operand stack becomes registers: operand i has register L + i, after the L parameters and variables.
 	// An operand that is only a copy of a variable, or a constant, gets no instruction until something needs it in its place.
 	// All work is in proportion to the length of the function: a hostile module must not make a call slow in a way that fuel does not see.
-	sealed class Compiler : Reader
+	sealed partial class Compiler : Reader
 	{
 		sealed class Label
 		{
@@ -52,7 +52,18 @@ namespace WasmCore
 			home = f.Home; module = home.Module; b = module.Bytes; P = f.Start; End = f.End;
 			store.Spend(End - P);
 			long all = f.Type.Params.Length;
-			for (int i = U(); i > 0; i--) { all += (uint)U(); ValueType(); if (all > 50000) break; }
+			#if WASM_SIMD
+			wide = f.Type.Wide;
+#endif
+			for (int i = U(); i > 0; i--)
+			{
+				all += (uint)U();
+				byte t = ValueType();
+#if WASM_SIMD
+				wide |= t == Type.V128;
+#endif
+				if (all > 50000) break;
+			}
 			if (all > 50000) Fail.Limit("more than 50,000 variables");
 			L = (int)all;
 			store.Spend(L);
@@ -121,14 +132,27 @@ namespace WasmCore
 					case Op.Select: case Op.SelectTyped:
 						{
 							int condition = Pop(), no = Pop(), yes = Pop();
+							#if WASM_SIMD
+							if (wide) { Give(Op.SelectWide | Op.TwoInstructions, yes, no); Emit(Op.Nop, 0, condition, 0); last = cn - 2; break; }
+#endif
 							Give(Op.Select, yes, no); Emit(Op.Nop, 0, condition, 0); last = cn - 2;
 						}
 						break;
 					case Op.LocalGet: Variable(X); break;
 					case Op.LocalSet: Set(X, false); break;
 					case Op.LocalTee: Set(X, true); break;
-					case Op.GlobalGet: Give(op, home.Globals[X].Address, 0); break;
-					case Op.GlobalSet: Emit(op, home.Globals[X].Address, Pop(), 0); break;
+					case Op.GlobalGet:
+#if WASM_SIMD
+						if (home.Globals[X].Type == Type.V128) { wide = true; Give(Op.GlobalGetWide, home.Globals[X].Address, 0); break; }
+#endif
+						Give(op, home.Globals[X].Address, 0);
+						break;
+					case Op.GlobalSet:
+#if WASM_SIMD
+						if (home.Globals[X].Type == Type.V128) { Emit(Op.GlobalSetWide, home.Globals[X].Address, Pop(), 0); break; }
+#endif
+						Emit(op, home.Globals[X].Address, Pop(), 0);
+						break;
 					case Op.TableGet: Give(op, Pop(), home.Tables[X].Address); break;
 					case Op.TableSet: { int value = Pop(); Emit(op, home.Tables[X].Address, Pop(), value); } break;
 					case Op.I32Const: case Op.I64Const: case Op.F32Const: case Op.F64Const: Fixed(W, true); break;
@@ -160,6 +184,9 @@ namespace WasmCore
 			f.Regions = new Region[regionCount];
 			Array.Copy(regions, f.Regions, regionCount);
 #endif
+			#if WASM_SIMD
+			f.Wide = wide;
+#endif
 			f.Code = made;
 		}
 
@@ -173,7 +200,14 @@ namespace WasmCore
 			steps++; last = -1;
 		}
 
-		void Copy(int to, int from) { Emit(Op.Copy, to, from, 0); }
+		void Copy(int to, int from)
+		{
+#if WASM_SIMD
+			if (wide) { Emit(Op.CopyWide, to, from, 0); return; }
+#endif
+			Emit(Op.Copy, to, from, 0);
+		}
+
 		void Fixed(int to, long value) { Emit(Op.Const, to, (int)value, (int)(value >> 32)); }
 
 		// An instruction whose result is a new operand.
@@ -317,11 +351,21 @@ namespace WasmCore
 		void Go(Label l)
 		{
 			int k = l.Takes, to = l.Kind == Op.Nop ? 0 : L + l.Height, from = L + n - k, at = 0;
-			if (k > 1) { if (from != to) { Emit(Op.CopyRange, to, from, k); steps += k >> 2; } }
+			if (k > 1) { if (from != to)
+				{
+					int op = Op.CopyRange;
+#if WASM_SIMD
+					if (wide) op = Op.CopyRangeWide;
+#endif
+					Emit(op, to, from, k); steps += k >> 2;
+				} }
 			else if (k == 1)
 			{
 				int r = v[n - 1];
 				if (r == Constant) Fixed(to, constants[n - 1]);
+				#if WASM_SIMD
+				else if (wide && l.Kind == Op.Nop) Copy(0, r);
+#endif
 				else if (l.Kind == Op.Nop) at = r;
 				else if (r != to) Copy(to, r);
 			}
@@ -370,9 +414,21 @@ namespace WasmCore
 			P = after;
 		}
 
+#if WASM_TAIL_CALLS
+		// The arguments go to the first registers of this function, which ends. Then it is a call from the same place.
+		void TailCall(int op, int target, FuncType type, int register)
+		{
+			Take(type.Params.Length);
+			Emit(op, target, L + n, register);
+		}
+#endif
+
 		// The arguments become the first registers of the function, so they stay where they are.
 		void CallTo(int op, int target, FuncType type, int register)
 		{
+#if WASM_SIMD
+			wide |= type.Wide;
+#endif
 			Take(type.Params.Length);
 			Emit(op, target, L + n, register);
 			store.Spend(type.Results.Length);
