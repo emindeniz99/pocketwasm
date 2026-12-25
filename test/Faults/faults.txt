@@ -17,8 +17,8 @@ Compiler.cs
 
 a set changes the target of an instruction that is not the last one
 Compiler.cs
-< steps++; last = -1;
-> steps++;
+< i.B = y;\n\t\t\tlast = -1;
+> i.B = y;
 
 an if keeps operands as copies of variables
 Compiler.cs
@@ -132,8 +132,8 @@ Interpreter.cs
 
 table.copy mixes up its tables
 Interpreter.cs
-< home.Tables[y].Items, target = home.Tables[op == Op.TableInit ? y : x].Items
-> home.Tables[x].Items, target = home.Tables[op == Op.TableInit ? y : x].Items
+< home.Table(y).Items, target = home.Table(op == Op.TableInit ? y : x).Items
+> home.Table(x).Items, target = home.Table(op == Op.TableInit ? y : x).Items
 
 memory.grow says the new size
 Interpreter.cs
@@ -161,9 +161,9 @@ Interpreter.cs
 > case 0xC1: case 0xC3: s[fp + i.D] = (ushort)s[fp + i.A];
 
 copysign takes the wrong sign
-Interpreter.cs
-< s[fp + i.A] & long.MaxValue | s[fp + i.B] & long.MinValue
-> s[fp + i.B] & long.MaxValue | s[fp + i.A] & long.MinValue
+Numerics.cs
+< return x & long.MaxValue | y & long.MinValue;
+> return y & long.MaxValue | x & long.MinValue;
 
 min of 0 and -0
 Numerics.cs
@@ -252,7 +252,7 @@ Exceptions.cs
 
 a clause catches another kind
 Exceptions.cs
-< || one.Tag >= 0 && one.Tag != x.Tag.Address
+< || one.Tag != null && one.Tag != x.Tag
 > || false
 
 a throw just behind a block is caught by it
@@ -314,3 +314,153 @@ the validator forgets that an if without else has to leave what it took
 Validator.cs
 < if (c.Op == Op.If && !Same(c.In, c.Out)) Mismatch();
 > 
+
+a jump does not pay its way: fuel
+Interpreter.cs
+< case Op.Br: Fuel += i.D - pc; pc = i.D; break;
+> case Op.Br: pc = i.D; break;
+
+a loop does not look at the fuel
+Interpreter.cs
+< if (Fuel < pc) Fail.Limit("out of fuel"); break;
+> break;
+
+a jump table charges the code that it leaves out
+Interpreter.cs
+< Fuel += go - pc; pc = go;
+> pc = go;
+
+fuel that a stopped call left
+Store.cs
+< if (!ended) Fuel -= Longest;
+> 
+
+C# hides that the fuel is gone
+Store.cs
+< if (Fuel < 0) Spend(0);
+> 
+
+an exception of C# becomes one of the module
+Store.cs
+< catch (Exception e) when (!inHost && !(e is WasmTrap))
+> catch (Exception e) when (!(e is WasmTrap))
+
+C# and the module call each other without end
+Store.cs
+< if (nesting > limits.Nesting)
+> if (nesting > 1000000)
+
+an instance is saved while it runs
+Store.cs
+< internal void Idle() { if (nesting > 0)
+> internal void Idle() { if (nesting > 1)
+
+a call of C# leaves the stack higher
+Store.cs
+< top = at; depth = was;
+> depth = was;
+
+a place outside of the memory in C#
+Externs.cs
+< if ((uint)at + (long)(uint)length > Words.Length * 4L) Fail.Trap
+> if (at + length > Words.Length * 4L) Fail.Trap
+
+a table that grows beyond the limit of bytes
+Externs.cs
+< if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
+> if (was + by > Math.Min(Max, int.MaxValue / 8)) return -1;
+
+a state loses the end of what is not zero
+Snapshot.cs
+< m, i * 4, others * 4);
+> m, i * 4, others * 4 - 1);
+
+a state keeps what was in the memory
+Snapshot.cs
+< Array.Clear(m, i, zeros);
+> 
+
+a state keeps functions by their number in the store
+Snapshot.cs
+< if (i >= Module.Imported[0] && i <= last) return i + 1;
+> if (i >= Module.Imported[0] && i <= last) return reference;
+
+a state brings dropped segments back
+Snapshot.cs
+< DataLengths[i] = r.Fixed(4) == 0 ? 0 : Module.Data[i].Length;
+> { r.Fixed(4); DataLengths[i] = Module.Data[i].Length; }
+
+going back takes bytes for good
+Snapshot.cs
+< Store.Take((words - Main.Words.Length) * 4L);
+> 
+
+the state of another module
+Snapshot.cs
+< || (int)r.Fixed(4) != Sum(Module.Bytes))
+> || (int)r.Fixed(4) == 7)
+
+a new instance from a state starts again
+Instance.cs
+< if (begin && module.Start >= 0)
+> if (module.Start >= 0)
+
+a program of WASI writes for nothing
+Wasi.cs
+< c.Spend(size + 16);
+> 
+
+random bytes for nothing
+Wasi.cs
+< c.Spend(c.Int(1));
+> 
+
+what a program reads is counted wrong
+Wasi.cs
+< all += got.Length;
+> all += size;
+
+the environment without its last zero
+Wasi.cs
+< GetByteCount(one) + 1;
+> GetByteCount(one);
+
+a signature with S of L and more
+Ed25519.cs
+< if (s > l) return false;
+> if (s > l) break;
+
+a key that anybody can sign for
+Ed25519.cs
+< if (Same(small[0], new long[16])) return false;
+> 
+
+a signature that does not depend on the key
+Ed25519.cs
+< sum.Add(key, 0, 32);
+> 
+
+only half of the signature counts
+Ed25519.cs
+< for (int i = 0; i < 32; i++) if (r[i] != signature[i]) return false;
+> for (int i = 0; i < 16; i++) if (r[i] != signature[i]) return false;
+
+one module for another
+Loader.cs
+< if (space < 0 || about.Substring(0, space) != name)
+> if (space < 0)
+
+an old module for a new one
+Loader.cs
+< if (int.Parse(about.Substring(space + 1)) < version)
+> if (int.Parse(about.Substring(space + 1)) < 0)
+
+bytes behind the signature
+Loader.cs
+< int length = file.Length - (3 + label.Length + 64);
+> int length = Array.LastIndexOf(file, (byte)'s') - 3;
+
+a name that leaves the folder
+Loader.cs
+< foreach (char c in name) if
+> foreach (char c in "") if

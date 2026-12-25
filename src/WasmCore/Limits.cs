@@ -11,7 +11,7 @@ namespace WasmCore
 		public int Registers = 1 << 17;
 		/// <summary>How deep functions may call each other.</summary>
 		public int Depth = 1 << 13;
-		/// <summary>How often a C# function that a module called may call into a module again. Each time takes some of the thread's own stack.</summary>
-		public int Nesting = 16;
+		/// <summary>How often a C# function that a module called may call into a module again. Each time takes 512 bytes of the thread's own stack as IL2CPP code, and what the C# function takes; the smallest thread of iOS has 512 KB. Lua needs one for each pcall inside a pcall, and allows 200 itself.</summary>
+		public int Nesting = 250;
 	}
 }

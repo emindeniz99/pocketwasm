@@ -24,6 +24,8 @@ const { privateKey: ours } = crypto.generateKeyPairSync("ed25519"), { privateKey
 const write = (name, b) => fs.writeFileSync(path.join(out, name + ".wasm"), b);
 fs.writeFileSync(path.join(out, "key.txt"), Buffer.from(publicKey(ours), "base64url").toString("base64"));
 write("good", good);
+// A function that gives nothing where its type says a number.
+write("wrong", sign(ours, "wrong", "1", Buffer.from("0061736d010000000105016000017f03020100" + "0a040102000b", "hex")));
 write("unsigned", module);
 write("other-key", sign(other, "plugin", "5", module));
 write("other-name", sign(ours, "another", "5", module));
