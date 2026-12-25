@@ -81,6 +81,9 @@ static class Program
 		}
 		foreach (string file in Directory.GetFiles(Path.Combine(package, "Samples~"), "*", SearchOption.AllDirectories)) File.Copy(file, Path.Combine("Assets", Path.GetFileName(file)), true);
 		Samples();
+#if !WASM_NO_EXCEPTIONS
+		foreach (Action test in new Action[] { Event, EventFromServer }) try { test(); } catch (Exception e) { Is(test.Method.Name, e, "no exception"); }
+#endif
 		Speed();
 		Console.WriteLine((bad == 0 ? "PASS: " : "FAIL: ") + good + " good, " + bad + " bad");
 		return bad == 0 ? 0 : 1;
@@ -341,6 +344,79 @@ static class Program
 		Scene.Clear();
 		new GameObject().AddComponent<OfferSample>(); Frames(2);
 		Is("Offer", Lines(), "A beginner: a handful of gems for 100 gold | Somebody who was away for nine days: the welcome back for 49 gold | Somebody without gold: no offer");
+	}
+
+	// ---- the sample Event, touched as a player does
+
+	static string Seen() { return string.Join(" | ", Scene.All.OfType<UnityEngine.UI.Text>().Select(t => t.text)); }
+
+	static void Touch(string label)
+	{
+		var text = Scene.All.OfType<UnityEngine.UI.Text>().Last(t => t.text == label);
+		Scene.All.OfType<UnityEngine.UI.Button>().Last(b => text.transform.IsIn(b.transform)).onClick.Invoke();
+	}
+
+	static EventSample NewEvent(int coins, string address = "")
+	{
+		Scene.Clear();
+		var e = new GameObject().AddComponent<EventSample>();
+		e.Address = address; e.Player.coins = coins;
+		return e;
+	}
+
+	static void Event()
+	{
+		string saved = Path.Combine("persistent", "event-sample.json");
+		NewEvent(1000); Frames(3);
+		Is("the offer is there", Seen().StartsWith("Ayşe, level 12, 1000 coins | Weekend chest | 50 gem, 1 skin | 0:0") && Seen().EndsWith(" | 400 coins") ? Lines() : Seen() + Lines(), "");
+		Touch("400 coins");
+		Is("it asks", Seen().EndsWith("Ayşe, buy 50 gem, 1 skin for 400 coins? | X | Buy | Later"), true);
+		Touch("Later");
+		Is("later", Seen().EndsWith("400 coins"), true);
+		Touch("400 coins"); Touch("Buy");
+		Is("bought", Seen() + Lines(), "Ayşe, level 12, 600 coins, 50 gem, 1 skin");
+		Is("and saved", File.ReadAllText(saved).Contains("\"coins\":600") && File.ReadAllText(saved).Contains("\"bought\":[\"weekend\"]"), true);
+		NewEvent(1000); Frames(3);
+		Is("who has it gets no offer", Seen() + " " + Lines(), "Ayşe, level 12, 600 coins, 50 gem, 1 skin event: this player gets no offer");
+		EventSample e = NewEvent(310); e.Forget = true; Frames(3);
+		Touch("400 coins"); Touch("Buy");
+		Is("too few coins", Seen().EndsWith("You need 90 more coins. | X | OK") + Lines(), "Trueevent: not paid: not enough coins");
+		Touch("X");
+		// Two minutes, four frames each second. The price falls after half of the time.
+		Frames(4 * 61);
+		Is("cheaper after a minute", Seen().EndsWith("300 coins"), true);
+		Scene.Clock += 45;
+		Frames(2);
+		Is("the time in the background counts", Seen().Contains(" | 0:00:1"), true);
+		Frames(4 * 16);
+		Is("the end", Seen() + Lines(), "Ayşe, level 12, 310 coins");
+		e = NewEvent(1000); e.Forget = true; e.Settings = "no JSON"; Frames(3);
+		Is("an error of the script", Lines().StartsWith("Error: event: SyntaxError"), true);
+		File.WriteAllText(saved, "{"); NewEvent(1000); Frames(3);
+		Is("a damaged file", Lines().StartsWith("Warning: The saved player cannot be read: ") && Seen().Contains("Weekend"), true);
+		File.Delete(saved);
+	}
+
+	static void EventFromServer()
+	{
+		const string url = "https://example.com/weekend.wasm";
+		UnityWebRequest.Server[url] = File.ReadAllBytes("Assets/event.wasm");
+		UnityWebRequest.Headers["Date"] = "Fri, 25 Dec 2026 20:00:00 GMT"; UnityWebRequest.Headers["Age"] = "30";
+		EventSample e = NewEvent(1000, url); e.Forget = true; Frames(3);
+		Is("from a server, with its clock", Seen().Contains("Weekend chest") + " " + new DateTime(1970, 1, 1).AddMilliseconds(e.Now).ToString("yyyy-MM-dd HH:mm") + Lines(), "True 2026-12-25 20:00");
+		e = NewEvent(1000, "https://example.com/gone.wasm"); Frames(3);
+		Is("a server without it", Lines(), "Error: The event did not load: HTTP/1.1 404 Not Found: https://example.com/gone.wasm");
+		var windows = new EventWindows(e);
+		UnityWebRequest.Server["https://example.com/chest.png"] = new byte[77];
+		windows.Show(new Offer { id = "a", title = "Chest", picture = "https://example.com/chest.png" }, 5); Frames(3);
+		Is("its picture", Scene.All.OfType<UnityEngine.UI.RawImage>().Single().texture.name, "77");
+		windows.Show(new Offer { id = "b", title = "Other", picture = "https://example.com/none.png" }, 5); Frames(3);
+		Is("no picture", Lines().StartsWith("Warning: The picture did not load") && Seen().Contains("Other") && !Seen().Contains("Chest") && !Scene.All.OfType<UnityEngine.UI.RawImage>().Any(), true);
+		var said = new List<object>();
+		windows.Ask("one", new[] { "A" }, said.Add); windows.Ask("two", new[] { "B" }, said.Add);
+		Is("one question at a time", Seen().Contains("one") && !Seen().Contains("two"), true);
+		Touch("X"); Touch("B");
+		Is("then the next", (said[0] ?? "none") + " " + said[1] + " " + Seen().Contains("two"), "none 0 False");
 	}
 
 	// What stands in the README about steps.

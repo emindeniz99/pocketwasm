@@ -1,6 +1,6 @@
 # Third-party notices
 
-The package has no code of others in its C#. The module `Samples~/Offer/Resources/offer.wasm` holds code that [JZ](https://github.com/dy/jz) 1.0.3 adds to what it compiles, under this licence:
+The package has no code of others in its C#. The modules `Samples~/Offer/Resources/offer.wasm` and `Samples~/Event/Resources/event.wasm` hold code that [JZ](https://github.com/dy/jz) 1.0.3 adds to what it compiles, under this licence:
 
 > MIT License
 > 

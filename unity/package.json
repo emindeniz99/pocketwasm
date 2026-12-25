@@ -21,6 +21,11 @@
       "displayName": "Offer",
       "description": "JavaScript that JZ compiled to WebAssembly chooses an offer of the shop. Add OfferSample to an empty object and press Play.",
       "path": "Samples~/Offer"
+    },
+    {
+      "displayName": "Event",
+      "description": "A weekend offer in TypeScript, from a server or from the project, with windows, a clock and saved data. Needs Unity UI. Add EventSample to an empty object and press Play.",
+      "path": "Samples~/Event"
     }
   ]
 }

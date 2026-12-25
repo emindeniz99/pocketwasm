@@ -8,6 +8,9 @@ using System.Reflection;
 
 namespace UnityEngine
 {
+	public struct Vector2 { public float x, y; public Vector2(float x, float y) { this.x = x; this.y = y; } }
+	public struct Color { public float r, g, b, a; public Color(float r, float g, float b, float a = 1) { this.r = r; this.g = g; this.b = b; this.a = a; } }
+
 	public struct Vector3
 	{
 		public float x, y, z;
@@ -20,13 +23,28 @@ namespace UnityEngine
 		public static void Destroy(Object o)
 		{
 			if (o is Component c) { Scene.Send(c, "OnDestroy"); Scene.All.Remove(c); }
+			if (o is GameObject g) foreach (GameObject one in Scene.Made.ToArray()) if (one.transform.IsIn(g.transform)) { Scene.Made.Remove(one); Scene.All.RemoveAll(x => x.gameObject == one); }
 		}
 	}
 
 	public class ScriptableObject : Object { public static T CreateInstance<T>() where T : ScriptableObject, new() { return new T(); } }
 	public class Component : Object { public GameObject gameObject; public Transform transform { get { return gameObject.transform; } } }
 	public class Behaviour : Component { }
-	public class Transform : Component { public Vector3 position { get; set; } }
+	public class Transform : Component
+	{
+		public Vector3 position { get; set; }
+		Transform parent;
+		public void SetParent(Transform parent, bool worldPositionStays) { this.parent = parent; }
+		internal bool IsIn(Transform t) { return this == t || parent != null && parent.IsIn(t); }
+	}
+
+	public class RectTransform : Transform { public Vector2 anchorMin { get; set; } public Vector2 anchorMax { get; set; } public Vector2 offsetMin { get; set; } public Vector2 offsetMax { get; set; } }
+	public class Texture : Object { }
+	public class Texture2D : Texture { }
+	public class Font : Object { }
+	public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter }
+	public enum RenderMode { ScreenSpaceOverlay }
+	public class Canvas : Behaviour { public RenderMode renderMode { get; set; } }
 	public class Coroutine { }
 
 	public class MonoBehaviour : Behaviour
@@ -38,14 +56,15 @@ namespace UnityEngine
 	public class GameObject : Object
 	{
 		public Transform transform { get; }
-		public GameObject(string name = "") { this.name = name; transform = new Transform { gameObject = this }; Scene.Made.Add(this); }
+		public GameObject() : this("") { }
+		public GameObject(string name, params Type[] components) { this.name = name; transform = components.Contains(typeof(RectTransform)) ? new RectTransform() : new Transform(); transform.gameObject = this; Scene.Made.Add(this); }
 		public T AddComponent<T>() where T : Component, new() { var c = new T { gameObject = this }; Scene.All.Add(c); Scene.Send(c, "Awake"); return c; }
 		public static GameObject CreatePrimitive(PrimitiveType type) { return new GameObject(type.ToString()); }
 	}
 
 	public enum PrimitiveType { Sphere, Capsule, Cylinder, Cube }
 
-	public static class Time { public static float deltaTime { get { return 0.25f; } } }
+	public static class Time { public static float deltaTime { get { return 0.25f; } } public static double realtimeSinceStartupAsDouble { get { return Scene.Clock; } } }
 	public static class Application { public static string persistentDataPath { get { return Path.GetFullPath("persistent"); } } }
 
 	public static class Debug
@@ -59,6 +78,7 @@ namespace UnityEngine
 
 	public static class Resources
 	{
+		public static T GetBuiltinResource<T>(string path) where T : Object, new() { return path == "LegacyRuntime.ttf" ? new T() : throw new ArgumentException(path); }
 		public static T Load<T>(string path) where T : Object
 		{
 			string file = Directory.GetFiles("Assets", path + ".*", SearchOption.AllDirectories).First(f => !f.EndsWith(".meta") && !f.EndsWith(".txt"));
@@ -78,6 +98,68 @@ namespace UnityEngine
 		public override string ToString() { return text; }
 	}
 
+	// Fields of classes, as Unity does it: numbers, texts, and arrays of these and of classes.
+	public static class JsonUtility
+	{
+		public static string ToJson(object o)
+		{
+			if (o is string s) return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+			if (o is Array all) return "[" + string.Join(",", all.Cast<object>().Select(ToJson)) + "]";
+			if (o.GetType().IsPrimitive) return Convert.ToString(o, System.Globalization.CultureInfo.InvariantCulture);
+			return "{" + string.Join(",", o.GetType().GetFields().Select(f => "\"" + f.Name + "\":" + ToJson(f.GetValue(o)))) + "}";
+		}
+
+		public static T FromJson<T>(string json)
+		{
+			int p = 0;
+			object r;
+			try { r = Read(json, ref p, typeof(T)); }
+			catch (Exception e) when (e is IndexOutOfRangeException || e is FormatException) { throw new ArgumentException("JSON parse error"); }
+			if (p != json.Length) throw new ArgumentException("JSON parse error");
+			return (T)r;
+		}
+
+		static void Space(string s, ref int p) { while (p < s.Length && s[p] <= ' ') p++; }
+
+		static object Read(string s, ref int p, Type type)
+		{
+			Space(s, ref p);
+			if (p >= s.Length) throw new ArgumentException("JSON parse error");
+			object r = null;
+			if (s[p] == '{' || s[p] == '[')
+			{
+				bool isObject = s[p++] == '{';
+				if (isObject && type != null) r = Activator.CreateInstance(type);
+				var items = new List<object>();
+				for (Space(s, ref p); s[p] != '}' && s[p] != ']'; Space(s, ref p))
+				{
+					if (s[p] == ',') { p++; continue; }
+					if (!isObject) { items.Add(Read(s, ref p, type?.GetElementType())); continue; }
+					string name = (string)Read(s, ref p, typeof(string));
+					Space(s, ref p); p++;
+					FieldInfo f = type?.GetField(name);
+					object value = Read(s, ref p, f?.FieldType);
+					f?.SetValue(r, value);
+				}
+				p++;
+				if (isObject || type == null) return r;
+				Array all = Array.CreateInstance(type.GetElementType(), items.Count);
+				for (int i = 0; i < items.Count; i++) all.SetValue(items[i], i);
+				return all;
+			}
+			if (s[p] == '"')
+			{
+				var text = new System.Text.StringBuilder();
+				for (p++; s[p] != '"'; p++) text.Append(s[p] == '\\' ? s[++p] : s[p]);
+				p++;
+				return text.ToString();
+			}
+			int from = p;
+			while (p < s.Length && ",]} ".IndexOf(s[p]) < 0) p++;
+			return type == null ? null : Convert.ChangeType(double.Parse(s.Substring(from, p - from), System.Globalization.CultureInfo.InvariantCulture), type);
+		}
+	}
+
 	public class GUILayoutOption { }
 	public class GUIStyle { }
 	public static class GUILayout
@@ -94,19 +176,22 @@ namespace UnityEngine
 		public static readonly List<GameObject> Made = new List<GameObject>();
 		public static readonly List<IEnumerator> Routines = new List<IEnumerator>();
 		public static Func<string, Object> Import;
+		public static double Clock = 100;
 
 		public static void Send(Component c, string message)
 		{
 			MethodInfo m = c.GetType().GetMethod(message, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-			if (m != null) ((Action)m.CreateDelegate(typeof(Action), c))();
+			if (m != null && m.Invoke(c, null) is IEnumerator routine) Routines.Add(routine);
 		}
 
 		public static void Frame()
 		{
+			Clock += Time.deltaTime;
 			foreach (Component c in All.ToArray())
 			{
 				if (!(c is MonoBehaviour b)) continue;
 				if (!b.HasStarted) { b.HasStarted = true; Send(b, "Start"); }
+				if (!All.Contains(c)) continue;
 				Send(b, "Update");
 			}
 			foreach (IEnumerator r in Routines.ToArray()) if (!r.MoveNext()) Routines.Remove(r);
@@ -120,11 +205,15 @@ namespace UnityEngine.Networking
 {
 	public class UnityWebRequestAsyncOperation { }
 	public class DownloadHandler { public byte[] data { get; internal set; } }
+	public static class UnityWebRequestTexture { public static UnityWebRequest GetTexture(string uri) { return UnityWebRequest.Get(uri); } }
+	public static class DownloadHandlerTexture { public static Texture2D GetContent(UnityWebRequest www) { return new Texture2D { name = www.downloadHandler.data.Length + "" }; } }
 
 	public class UnityWebRequest : IDisposable
 	{
 		public static readonly Dictionary<string, byte[]> Server = new Dictionary<string, byte[]>();
+		public static readonly Dictionary<string, string> Headers = new Dictionary<string, string>();
 		public static int Asked;
+		public string GetResponseHeader(string name) { return Headers.TryGetValue(name, out string value) ? value : null; }
 		public enum Result { InProgress, Success, ConnectionError, ProtocolError, DataProcessingError }
 		string url;
 		public Result result { get; private set; }
@@ -140,6 +229,28 @@ namespace UnityEngine.Networking
 		}
 		public void Dispose() { }
 	}
+}
+
+namespace UnityEngine.EventSystems
+{
+	public class EventSystem : MonoBehaviour { public static EventSystem current { get { return (EventSystem)Scene.All.Find(c => c is EventSystem); } } }
+	public class StandaloneInputModule : MonoBehaviour { }
+}
+
+namespace UnityEngine.Events
+{
+	public class UnityEvent { Action all; public void AddListener(Action call) { all += call; } public void Invoke() { all?.Invoke(); } }
+}
+
+namespace UnityEngine.UI
+{
+	public class CanvasScaler : MonoBehaviour { public enum ScaleMode { ConstantPixelSize, ScaleWithScreenSize } public ScaleMode uiScaleMode { get; set; } public Vector2 referenceResolution { get; set; } }
+	public class GraphicRaycaster : MonoBehaviour { }
+	public class Graphic : MonoBehaviour { public Color color { get; set; } public bool raycastTarget { get; set; } }
+	public class Image : Graphic { }
+	public class RawImage : Graphic { public Texture texture { get; set; } }
+	public class Text : Graphic { public string text { get; set; } public Font font { get; set; } public int fontSize { get; set; } public TextAnchor alignment { get; set; } }
+	public class Button : MonoBehaviour { public Events.UnityEvent onClick { get; } = new Events.UnityEvent(); }
 }
 
 namespace UnityEditor

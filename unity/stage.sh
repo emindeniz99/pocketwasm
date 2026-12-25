@@ -17,6 +17,9 @@ for part in $(sed -n 's/.*Symbol = "WASM_NO_\([A-Z_]*\)".*/\1/p' "$here/Editor/W
   done
 done
 { echo '#if !WASM_NO_SNAPSHOTS'; cat "$out/Runtime/Snapshot.cs"; echo '#endif'; } > "$out/part"; mv "$out/part" "$out/Runtime/Snapshot.cs"
-cp -R "$here/Samples" "$out/Samples~"; rm "$out/Samples~/build.sh" "$out/Samples~/jz.lock.json"
+cp -R "$here/Samples" "$out/Samples~"; rm "$out/Samples~/build.sh"
+# The event of the scripts' own sample, with the C# that goes with it. The names end in .txt so that no package for TypeScript takes them.
+mkdir "$out/Samples~/Event/Script"; cp "$project/tools/scripts/csharp/Script.cs" "$project/tools/scripts/csharp/JzScript.cs" "$out/Samples~/Event/Script/"
+for file in offer.ts game.d.ts; do cp "$project/samples/scripts/$file" "$out/Samples~/Event/$file.txt"; done
 python3 -I "$here/meta.py" "$out" "$name" "${2:-}"
 echo "$out: $(find "$out" -name '*.cs' | wc -l | tr -d ' ') source files"

@@ -9,6 +9,8 @@ namespace WasmCore.Editor
 			switch (symbol)
 			{
 				case "CORE": return isHigh ? 62310 : 63337;
+				case "FULL": return isHigh ? 126760 : 145339;
+				case "SMALL": return isHigh ? 62020 : 60260;
 				default: return 0;
 			}
 		}

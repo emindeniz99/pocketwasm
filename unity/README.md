@@ -9,8 +9,11 @@ It interprets, so it is for events, rules and small work in a frame, not for hea
 
 Unpack the zip into the folder `Packages` of your project, so that `Packages/com.emindeniz99.csharp-wasm-core/package.json` is there. In the repository `unity/stage.sh OUT ZIP` makes both.
 
-*Window > Package Manager > In Project > WebAssembly > Samples* has two samples: **Orbit**, a plugin in C that moves a cube, and **Offer**, JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly. Import one, add its
-component to an empty object and press Play.
+*Window > Package Manager > In Project > WebAssembly > Samples* has three samples. Import one, add its component to an empty object and press Play:
+
+- **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
+- **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
+- **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which most projects have.
 
 ## Use
 
@@ -49,6 +52,15 @@ back. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, an
 **Sign what comes from outside.** `node Tools~/sign.mjs new-key KEY.pem` makes a key and prints its public half for *Public Key*. `node Tools~/sign.mjs KEY.pem NAME VERSION in.wasm out.wasm` signs a module for a name and a version. With a public
 key the component takes only modules that this key signed, for *Signed Name* and at least *Lowest Version*, and keeps those of a server on the device: the next start does not ask the server. Raise *Lowest Version* to get a newer one. Needs
 the tick *Signed modules*; without it a public key is an error, and nothing runs.
+
+### Events for a live game
+
+The sample Event shows how a team can give players a new event without a new game. `offer.ts.txt` is the script; `game.d.ts.txt` lists the functions of the game that it may call, and `EventGame.cs` has them. `EventSample.cs` loads the
+module from the *Address*, a plain web address, or without one from the project. It keeps the time that the server says in its answer, because a player can change the clock of the device. `EventWindows.cs` makes the windows
+in code and loads pictures from their address.
+
+`tools/scripts/build.mjs` in the repository turns a script into a module and says what is wrong with it; `check.mjs` beside it plays a list of tests before players get it. The classes `Script` and `JzScript` of the sample carry texts,
+lists and objects between C# and the script. The sample trusts the device with coins and items. A real game asks its server.
 
 ### Limits
 
