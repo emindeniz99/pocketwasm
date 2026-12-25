@@ -1,0 +1,17 @@
+;; For the collector: nodes that C# and the module share.
+(module
+  (type $node (struct (field $x (mut i32)) (field $next (mut (ref null $node))) (field $c (mut externref)) (field $more (mut anyref))))
+  (type $bytes (array (mut i8)))
+  (global $list (ref $bytes) (array.new_default $bytes (i32.const 1000)))
+  (table $t 64 (ref null $node))
+  (func (export "nothing") (param externref))
+  (func (export "make") (param i32 externref anyref) (result anyref) (struct.new $node (local.get 0) (table.get $t (i32.and (local.get 0) (i32.const 63))) (local.get 1) (local.get 2)))
+  (func (export "x") (param anyref) (result i32) (struct.get $node $x (ref.cast (ref $node) (local.get 0))))
+  (func (export "c") (param anyref) (result externref) (struct.get $node $c (ref.cast (ref $node) (local.get 0))))
+  (func (export "next") (param anyref) (result anyref) (struct.get $node $next (ref.cast (ref $node) (local.get 0))))
+  (func (export "more") (param anyref) (result anyref) (struct.get $node $more (ref.cast (ref $node) (local.get 0))))
+  (func (export "link") (param anyref anyref) (struct.set $node $next (ref.cast (ref $node) (local.get 0)) (ref.cast (ref null $node) (local.get 1))))
+  (func (export "put") (param i32 anyref) (table.set $t (local.get 0) (ref.cast (ref null $node) (local.get 1))))
+  (func (export "get") (param i32) (result anyref) (table.get $t (local.get 0)))
+  (func (export "waste") (param i32) (loop $l (drop (struct.new_default $node)) (br_if $l (i32.gt_s (local.tee 0 (i32.sub (local.get 0) (i32.const 1))) (i32.const 0)))))
+  (func (export "endless") (loop $l (br $l))))

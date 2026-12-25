@@ -15,7 +15,7 @@ start spec-2.0 "$here/Spec/run.sh" 2.0; wait_for spec-2.0
 start spec-own "$here/Spec/run.sh" own; wait_for spec-own
 start use "$here/Use/run.sh"; start random "$here/Random/run.sh" 1000; start spec-3.0 "$here/Spec/run.sh" 3.0; wait_for use; wait_for random; wait_for spec-3.0
 start spec-2.0-core env TICKS="$none" "$here/Spec/run.sh" 2.0; wait_for spec-2.0-core
-attack() { "$here/Attack/build.sh" && "$here/Attack/misbehave.sh" | grep -E "WRONG|REPAIRED|tests," ; test "${PIPESTATUS[0]}" = 0; }
+attack() { "$here/Attack/build.sh" && { "$here/Attack/misbehave.sh" && "$here/Attack/objects.sh"; } | grep -E "WRONG|REPAIRED|tests," ; test "${PIPESTATUS[0]}" = 0; }
 start safety "$here/Safety/run.sh" 5000; wait_for safety
 start safety-core env TICKS="${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-core
 start attack attack; wait_for attack

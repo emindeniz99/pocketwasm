@@ -318,7 +318,7 @@ static class Program
 		Check(asked == 33 && store.Object(one.Call("other", one.Call("kept"))) == mine, "an object that is an argument while C# calls back");
 
 		// Numbers that are no references.
-		Check(End(() => one.Call("keep", 8)) == "ArgumentException" && End(() => one.Call("keep", int.MinValue | 1000 << 1)) == "ArgumentException", "a number that C# made up");
+		Check(End(() => one.Call("keep", 8)) == "Trap" && End(() => one.Call("keep", int.MinValue | 1000 << 1)) == "Trap", "a number that C# made up");
 		one.Call("keep", 5);
 		Check(one.Call("kept") == 5 && End(() => one.Call("number", 5)) == "Trap", "a small number is one, and no structure");
 		Check(store.Object(5) == null && store.Object(0) == null && store.Reference(null) == 0, "what is no object of C#");

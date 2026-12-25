@@ -54,6 +54,9 @@ namespace WasmCore
 		// So that the place in the code can be added: see Run.
 		const long MostFuel = long.MaxValue / 2;
 
+		// What C# starts gets the fuel for a call. What a module starts through C# shares its own.
+		internal void Refuel() { if (nesting == 0) Fuel = Math.Min(limits.Fuel, MostFuel); }
+
 		// False when the limit does not allow it.
 		internal bool Take(long bytes)
 		{
@@ -121,14 +124,14 @@ namespace WasmCore
 			ValType[] parameters = f.Type.Params, gives = f.Type.Results;
 			int at = top, was = depth;
 			bool host = inHost;
-			if (nesting == 0) Fuel = Math.Min(limits.Fuel, MostFuel);
+			Refuel();
 			if (nesting > limits.Nesting) Fail.Limit("C# and the module call each other too deep");
 			if (at + Math.Max(parameters.Length, gives.Length) >= Stack.Length) Fail.Limit("call stack exhausted");
 			int n = 0;
 			for (int i = 0; i < parameters.Length; i++)
 			{
-#if !WASM_NO_GC
-				if (n < arguments.Length && Type.Followed(parameters[i])) Known(arguments[n]);
+#if !WASM_NO_FUNCTION_REFERENCES
+				if (n < arguments.Length && Type.IsReference(parameters[i])) Admit(arguments[n], parameters[i]);
 #endif
 				if (n < arguments.Length) Stack[at + i] = arguments[n];
 				n++;
@@ -137,6 +140,10 @@ namespace WasmCore
 #endif
 			}
 			if (n != arguments.Length) throw new ArgumentException("the function takes " + n + " arguments and got " + arguments.Length);
+#if !WASM_NO_GC
+			// C# may have given out many references since the last call. Only now those that it passes on have a place where the collector sees them.
+			if (crowded && nesting == 0) Collect(at + n);
+#endif
 			nesting++; inHost = false;
 			bool ended = false;
 			try { if (f.Host != null) CallHost(f, at, null); else Run(f, at); ended = true; }
@@ -175,10 +182,11 @@ namespace WasmCore
 			// It may have caught that a call inside ran out of fuel. Without new fuel this call ends too.
 			if (Fuel < 0) Spend(0);
 			Fuel = Math.Min(Fuel, MostFuel);
-#if !WASM_NO_GC
-			if (f.Type.Results.Length > 0 && Type.Followed(f.Type.Results[0])) Known(r);
+			ValType[] gives = f.Type.Results;
+			if (gives.Length > 0) Stack[at] = r;
+#if !WASM_NO_FUNCTION_REFERENCES
+			for (int i = 0; i < gives.Length; i++) if (Type.IsReference(gives[i])) Admit(Stack[at + i], gives[i]);
 #endif
-			if (f.Type.Results.Length > 0) Stack[at] = r;
 		}
 
 		// What the core or .NET throws because of what a module does. The checks of arrays are the checks of the memory.

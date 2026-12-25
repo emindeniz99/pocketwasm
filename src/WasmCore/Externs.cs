@@ -170,7 +170,7 @@ namespace WasmCore
 		/// <param name="type">i, l, f or d: 32 or 64 bits, float or double. r or e: a reference to a function or a number that C# gives out, where 0 is null.</param>
 #if !WASM_NO_FUNCTION_REFERENCES
 		// One that is not null and stays so fits where a module wants a reference that is never null.
-		public Global(Store store, char type, long value, bool mutable = false) : this(store, Letters.Of(type) | (!mutable && value != 0 && WasmCore.Type.IsReference(Letters.Of(type)) ? WasmCore.Type.NotNull : 0), mutable, value) { }
+		public Global(Store store, char type, long value, bool mutable = false) : this(store, Letters.Of(type) | (!mutable && value != 0 && WasmCore.Type.IsReference(Letters.Of(type)) ? WasmCore.Type.NotNull : 0), mutable, value) { if (WasmCore.Type.IsReference(Type)) store.Admit(value, Type); }
 #else
 		public Global(Store store, char type, long value, bool mutable = false) : this(store, Letters.Of(type), mutable, value) { }
 #endif
@@ -188,7 +188,14 @@ namespace WasmCore
 		public long Value
 		{
 			get { return Bits.Clean(Store.Globals[Address], Type); }
-			set { if (!Mutable) throw new InvalidOperationException("the global cannot be changed"); Store.Globals[Address] = value; }
+			set
+			{
+				if (!Mutable) throw new InvalidOperationException("the global cannot be changed");
+#if !WASM_NO_FUNCTION_REFERENCES
+				if (WasmCore.Type.IsReference(Type)) Store.Admit(value, Type);
+#endif
+				Store.Globals[Address] = value;
+			}
 		}
 	}
 

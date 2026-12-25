@@ -135,7 +135,9 @@ namespace WasmCore
 		int Reference(ValType type, int number)
 		{
 #if !WASM_NO_FUNCTION_REFERENCES
+			ValType wanted = type;
 			type = Type.Family(type);
+			if (number == 0) Store.Admit(0, wanted);
 #endif
 #if !WASM_NO_GC
 			if (number == 0 || type != Type.Func && (number & 1) != 0) return number;
@@ -143,7 +145,11 @@ namespace WasmCore
 			if (number == 0 || type == Type.Extern) return number;
 #endif
 			if (type != Type.Func || (uint)(number - 1) >= (uint)Items[0].Length) Fail.Malformed("the state is damaged");
-			return Items[0][number - 1].Address;
+			int address = Items[0][number - 1].Address;
+#if !WASM_NO_FUNCTION_REFERENCES
+			Store.Admit(address, wanted);
+#endif
+			return address;
 		}
 
 		sealed class Writer

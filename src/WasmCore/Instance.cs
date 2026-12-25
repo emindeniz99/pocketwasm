@@ -26,6 +26,7 @@ namespace WasmCore
 			Function start = null;
 			Module = module ?? throw new ArgumentNullException(nameof(module));
 			Store = store = store ?? new Store();
+			store.Refuel();
 			try
 			{
 				Types = new FuncType[module.Types.Length];
