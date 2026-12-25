@@ -25,7 +25,18 @@ namespace WasmCore
 	{
 		public override ExternKind Kind { get { return ExternKind.Function; } }
 		internal readonly FuncType Type;
+#if WASM_COMPILED
+		internal HostFunction Host;
+		// Made C# when the game was built: its object, and the number of its type there. Host is Store.Native then.
+		internal Compiled Native;
+		internal int Shape;
+#else
 		internal readonly HostFunction Host;
+#endif
+#if WASM_PROFILE
+		// The steps that ran in it, and some for each time that it began or went on.
+		internal long Steps;
+#endif
 		// The instance whose memory it uses. Null for a function of C#.
 		internal readonly Instance Home;
 		internal readonly int TypeId;

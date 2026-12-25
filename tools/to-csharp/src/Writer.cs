@@ -39,7 +39,8 @@ sealed class Writer
 			if (scan.Refused != null) Left[i] = scan.Refused; else compiled[i] = true;
 		}
 		// Nothing makes it grow when no function does and nobody else has it.
-		bool shared = m.Imported[2] > 0 || m.Exports.Any(e => e.Kind == ExternKind.Memory), any = shared && (m.Imports.Any(i => i.Kind == ExternKind.Function) || m.Imported[1] > 0 || m.Exports.Any(e => e.Kind == ExternKind.Table));
+		// Somebody else can also be a function that C# hands over as a reference, so any call through a table counts then.
+		bool any = m.Imported[2] > 0 || m.Exports.Any(e => e.Kind == ExternKind.Memory);
 		for (int i = imported; i < functions.Length; i++) any |= (scans[i] ?? new Scan(m, i)).Grows;
 		for (bool more = any; more;)
 		{
@@ -63,6 +64,9 @@ sealed class Writer
 	}
 
 	readonly bool anyGrows;
+
+	// il2cpp makes one file of C++ of a class, and clang compiles a file with one core. So a new class begins after so many bytes of WebAssembly.
+	static readonly int Part = int.Parse(Environment.GetEnvironmentVariable("PART") ?? "50000");
 
 	/// <summary>What the first look at a function finds.</summary>
 	sealed class Scan : Reader
@@ -101,14 +105,16 @@ sealed class Writer
 	static string Sharp(char t) => t switch { 'l' => "long", 'f' => "float", 'd' => "double", _ => "int" };
 	static string Returns(FuncType f) => f.Results.Length == 0 ? "void" : Sharp(Letter(f.Results[0]));
 	static string Parameters(FuncType f) => string.Concat(f.Params.Select((t, i) => $", {Sharp(Letter(t))} a{i}"));
-	static string ToBits(char t, string x) => t switch { 'f' => $"N.I({x})", 'd' => $"N.I({x})", _ => x };
+	static string ToBits(char t, string x) => t is 'f' or 'd' ? ConstantBits(x) ?? $"N.I({x})" : x;
+	// The number of a constant N.F(number): .NET can change the bits of a NaN on the way through a float.
+	static string? ConstantBits(string x) => System.Text.RegularExpressions.Regex.Match(x, @"^N\.[FD]\((-?\d+L?|int\.MinValue|long\.MinValue)\)$") is { Success: true } found ? $"({found.Groups[1]})" : null;
 	static string FromBits(char t, string x) => t switch { 'i' => $"(int){x}", 'f' => $"N.F((int){x})", 'd' => $"N.D({x})", _ => x };
 
 	string Global(int i)
 	{
-		if (i >= m.Imported[3]) return $"s.Globals[G0 + {i}]";
+		if (i >= m.Imported[3]) return $"s.Globals[q.G0 + {i}]";
 		usedGlobals.Add(i);
-		return $"s.Globals[g{i}]";
+		return $"s.Globals[q.g{i}]";
 	}
 
 	int TypeNumber(FuncType f) { int i = types[f.Key]; return i; }
@@ -117,11 +123,14 @@ sealed class Writer
 	public string Write(string space)
 	{
 		var body = new StringBuilder();
+		var parts = new List<StringBuilder> { new() };
+		int partBytes = 0;
 		for (int i = imported; i < compiled.Length; i++)
 		{
 			if (!compiled[i]) continue;
 			var one = new Body(this, i);
-			body.Append(one.Text);
+			if (partBytes >= Part) { parts.Add(new StringBuilder()); partBytes = 0; }
+			parts[^1].Append(one.Text); partBytes += m.Bodies[(i - imported) * 2 + 1] - m.Bodies[(i - imported) * 2];
 			Written++; Bytes += m.Bodies[(i - imported) * 2 + 1] - m.Bodies[(i - imported) * 2];
 			if (outside[i]) targets.Add(typeOf[i]);
 		}
@@ -130,8 +139,8 @@ sealed class Writer
 		{
 			FuncType f = m.Types[t];
 			string give = f.Results.Length == 0 ? "" : "return ", after = f.Results.Length == 0 ? " return;" : "", arguments = string.Concat(f.Params.Select((_, i) => $", a{i}"));
-			body.Append($"\t\t{Returns(f)} d{t}(int o{Parameters(f)}, int x)\n\t\t{{\n\t\t\tswitch (x - F0)\n\t\t\t{{\n");
-			for (int i = imported; i < compiled.Length; i++) if (compiled[i] && outside[i] && typeOf[i] == t) body.Append($"\t\t\t\tcase {i}: {give}f{i}(o{arguments});{after}\n");
+			body.Append($"\t\tinternal {Returns(f)} d{t}(int o{Parameters(f)}, int x)\n\t\t{{\n\t\t\tswitch (x - F0)\n\t\t\t{{\n");
+			for (int i = imported; i < compiled.Length; i++) if (compiled[i] && outside[i] && typeOf[i] == t) body.Append($"\t\t\t\tcase {i}: {give}f{i}(this, o{arguments});{after}\n");
 			usedTypes.Add(t); outTypes.Add(t);
 			body.Append($"\t\t\t}}\n\t\t\t{give}o{t}(o{arguments}, S.Callee(x, t{t}));\n\t\t}}\n");
 		}
@@ -139,7 +148,7 @@ sealed class Writer
 		foreach (int t in outTypes)
 		{
 			FuncType f = m.Types[t];
-			body.Append($"\t\t{Returns(f)} o{t}(int o{Parameters(f)}, Function f)\n\t\t{{\n\t\t\tStore s = S;\n\t\t\t{(f.Params.Length + f.Results.Length == 0 ? "" : $"int at = s.Top; long[] r = s.Registers({Math.Max(f.Params.Length, f.Results.Length)});")}\n");
+			body.Append($"\t\tinternal {Returns(f)} o{t}(int o{Parameters(f)}, Function f)\n\t\t{{\n\t\t\tStore s = S;\n\t\t\t{(f.Params.Length + f.Results.Length == 0 ? "" : $"int at = s.Top; long[] r = s.Registers({Math.Max(f.Params.Length, f.Results.Length)});")}\n");
 			for (int i = 0; i < f.Params.Length; i++) body.Append($"\t\t\tr[at{(i == 0 ? "" : " + " + i)}] = {ToBits(Letter(f.Params[i]), "a" + i)};\n");
 			body.Append("\t\t\ts.Out(f, o, I);\n");
 			if (f.Results.Length > 0) body.Append($"\t\t\treturn {FromBits(Letter(f.Results[0]), "r[at]")};\n");
@@ -151,13 +160,15 @@ sealed class Writer
 		if (m.Types.Length > 65000) Fail.Limit("too many types");
 		int most = m.Types.Length == 0 ? 0 : m.Types.Max(t => t.Results.Length);
 
-		all.Append("// Made by tools/to-csharp. Do not change it by hand.\n#pragma warning disable\nusing System;\nnamespace ").Append(space).Append("\n{\n");
+		all.Append("// Made by tools/to-csharp. Do not change it by hand.\n#pragma warning disable\nusing System;\n");
+		for (int i = 0; i < parts.Count; i++) all.Append($"using static {space}.{name}_{i};\n");
+		all.Append("namespace ").Append(space).Append("\n{\n");
 		all.Append($"\t[Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]\n\tpublic sealed class {name} : Compiled\n\t{{\n");
 		all.Append($"\t\t/// <summary>Makes instances of the module use the functions here, if it is the file that they were made from: {m.Bytes.Length} bytes. Otherwise they are interpreted, and this returns false.</summary>\n");
 		all.Append($"\t\tpublic static bool Attach(Module module) {{ return Use(module, {m.Bytes.Length}, 0x{Compiled.Sum(m.Bytes):X}, i => new {name}(i)); }}\n\n");
-		foreach (int i in usedImports) all.Append($"\t\treadonly Function i{i};\n");
-		foreach (int i in usedTables) all.Append($"\t\treadonly Table b{i};\n");
-		foreach (int i in usedGlobals) all.Append($"\t\treadonly int g{i};\n");
+		foreach (int i in usedImports) all.Append($"\t\tinternal readonly Function i{i};\n");
+		foreach (int i in usedTables) all.Append($"\t\tinternal readonly Table b{i};\n");
+		foreach (int i in usedGlobals) all.Append($"\t\tinternal readonly int g{i};\n");
 		foreach (int i in usedTypes) all.Append($"\t\treadonly int t{i};\n");
 		all.Append($"\n\t\t{name}(Instance instance) : base(instance, \"{shapes}\", {most})\n\t\t{{\n");
 		foreach (int i in usedImports) all.Append($"\t\t\ti{i} = Import({i});\n");
@@ -171,7 +182,9 @@ sealed class Writer
 			string call = $"d{t}(o{string.Concat(f.Params.Select((p, i) => ", " + FromBits(Letter(p), $"r[at{(i == 0 ? "" : " + " + i)}]")))}, address)";
 			all.Append($"\t\t\t\tcase {t}: {(f.Results.Length == 0 ? call : "r[at] = " + ToBits(Letter(f.Results[0]), call))}; break;\n");
 		}
-		all.Append("\t\t\t}\n\t\t}\n\n").Append(body).Append("\t}\n}\n");
+		all.Append("\t\t\t}\n\t\t}\n\n").Append(body).Append("\t}\n");
+		for (int i = 0; i < parts.Count; i++) all.Append($"\n\t[Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]\n\tstatic class {name}_{i}\n\t{{\n").Append(parts[i]).Append("\t}\n");
+		all.Append("}\n");
 		return all.ToString();
 	}
 
@@ -204,14 +217,14 @@ sealed class Writer
 		// Where the fuel for the instructions of this piece is paid, and how many there are.
 		int payAt, pay;
 		bool payChecks, memory, calls, loops;
-		int total;
+		int total, owed;
 
 		public string Text { get; }
 
 		// Behind what throws, so that C++ knows that nothing follows.
 		string Leave => type.Results.Length == 0 ? "return;" : "return 0;";
 
-		// A function that calls nothing and has no loop is free up to so many instructions, and so is a piece of a function without a loop's start. Each such payment is 8 bytes of machine code.
+		// A function that calls nothing and has no loop is free up to so many instructions, and a piece without a loop's start waits for the next until it has more than so many. Each such payment is 8 bytes of machine code.
 		const int Free = 24, Small = 12;
 		// The most characters of an operand that waits.
 		const int Longest = 160;
@@ -233,12 +246,12 @@ sealed class Writer
 			// What clang takes on x64: bench/stack.py compares.
 			int frame = WasmCore.Store.Least + 12 * (locals.Count + slots.Count);
 			bool leaf = !calls && !loops && total <= Free && frame < 1024;
-			var r = new StringBuilder($"\t\t{Returns(type)} f{number}(int o{Parameters(type)})\n\t\t{{\n\t\t\tunchecked\n\t\t\t{{\n");
+			var r = new StringBuilder($"\t\tpublic static {Returns(type)} f{number}({w.name} q, int o{Parameters(type)})\n\t\t{{\n\t\t\tunchecked\n\t\t\t{{\n");
 			void Line(string x) { if (x != "") r.Append("\t\t\t\t").Append(x).Append('\n'); }
-			Line("Store s = S;");
+			Line("Store s = q.S;");
 			if (!leaf) Line($"if ((o -= {frame}) < 0) {{ s.Deep(); {Leave} }}");
 			else lines[0] = "";
-			if (memory) Line("int[] m = M.Words;"); else foreach (int i in reload) lines[i] = "";
+			if (memory) Line("int[] m = q.M.Words;"); else foreach (int i in reload) lines[i] = "";
 			foreach (var group in Enumerable.Range(type.Params.Length, locals.Count - type.Params.Length).GroupBy(i => locals[i])) Line($"{Sharp(group.Key)} {string.Join(", ", group.Select(i => $"a{i} = 0"))};");
 			foreach (var group in slots.GroupBy(x => x[0])) Line($"{Sharp("ilfd"["jkuv".IndexOf(group.Key)])} {string.Join(", ", group)};");
 			foreach (string x in lines) Line(x);
@@ -253,7 +266,10 @@ sealed class Writer
 		void Pay()
 		{
 			total += pay;
-			if (payChecks || pay > Small) lines[payAt] += payChecks ? $" if ((s.Fuel -= {pay}) < 0) {{ s.Dry(); {Leave} }}" : $" s.Fuel -= {pay};";
+			// A small piece is paid with one of the next, or with the start of the function.
+			pay += owed; owed = 0;
+			if (!payChecks && pay <= Small) { owed = pay; pay = 0; }
+			if (pay > 0) lines[payAt] += payChecks ? $" if ((s.Fuel -= {pay}) < 0) {{ s.Dry(); {Leave} }}" : $" s.Fuel -= {pay};";
 			lines[payAt] = lines[payAt].Trim();
 			pay = 0;
 		}
@@ -426,7 +442,7 @@ sealed class Writer
 					case Op.BrTable: Table(); dead = true; break;
 					case Op.Return: Emit(Go(labels[0])); dead = true; break;
 					case Op.Call: Call(X, m.Items[0][X].Function, null); break;
-					case Op.CallIndirect: w.usedTables.Add(Y); Call(-1, m.Types[X], $"s.Item(b{Y}, {Pop().Text})"); break;
+					case Op.CallIndirect: w.usedTables.Add(Y); Call(-1, m.Types[X], $"s.Item(q.b{Y}, {Pop().Text})"); break;
 					case Op.Drop: Pop(); break;
 					case Op.Select: case Op.SelectTyped: { Entry c = Pop(), no = Pop(), yes = Pop(); Push(yes.Type, $"({Condition(c)} ? {yes.Text} : {no.Text})", yes, no, c); } break;
 					case Op.LocalGet: Variable(locals[X], "a" + X); break;
@@ -439,18 +455,18 @@ sealed class Writer
 					case Op.F32Const: { float x = BitConverter.Int32BitsToSingle((int)W); Constant('f', float.IsFinite(x) && (int)W != int.MinValue ? $"({x.ToString("R", CultureInfo.InvariantCulture)}f)" : $"N.F({((int)W == int.MinValue ? "int.MinValue" : ((int)W).ToString(CultureInfo.InvariantCulture))})"); } break;
 					case Op.F64Const: { double x = BitConverter.Int64BitsToDouble(W); Constant('d', double.IsFinite(x) && W != long.MinValue ? $"({x.ToString("R", CultureInfo.InvariantCulture)}d)" : $"N.D({(W == long.MinValue ? "long.MinValue" : W.ToString(CultureInfo.InvariantCulture) + "L")})"); } break;
 					case Op.RefNull: Constant('i', "0"); break;
-					case Op.RefFunc: if (X < w.imported) { w.usedImports.Add(X); Push('i', $"i{X}.Address"); } else Push('i', $"(F0 + {X})"); break;
+					case Op.RefFunc: if (X < w.imported) { w.usedImports.Add(X); Push('i', $"q.i{X}.Address"); } else Push('i', $"(q.F0 + {X})"); break;
 					case Op.RefIsNull: { Entry e = Pop(); Test($"{e.Text} == 0", e); } break;
-					case Op.TableGet: w.usedTables.Add(X); Now('i', $"s.Get(b{X}, {Pop().Text})"); break;
-					case Op.TableSet: { w.usedTables.Add(X); Entry e = Pop(), at = Pop(); Emit($"s.Set(b{X}, {at.Text}, {e.Text});"); } break;
-					case Op.TableSize: w.usedTables.Add(X); Now('i', $"b{X}.Length"); break;
+					case Op.TableGet: w.usedTables.Add(X); Now('i', $"s.Get(q.b{X}, {Pop().Text})"); break;
+					case Op.TableSet: { w.usedTables.Add(X); Entry e = Pop(), at = Pop(); Emit($"s.Set(q.b{X}, {at.Text}, {e.Text});"); } break;
+					case Op.TableSize: w.usedTables.Add(X); Now('i', $"q.b{X}.Length"); break;
 					case Op.MemorySize: memory = true; Now('i', "m.Length >> 14"); break;
-					case Op.MemoryGrow: memory = true; Now('i', $"s.Grow(M, {Pop().Text})"); Emit("m = M.Words;"); break;
-					case Op.DataDrop: Emit($"I.DataLengths[{X}] = 0;"); break;
-					case Op.ElemDrop: Emit($"I.Elements[{X}] = Memory.None;"); break;
-					case Op.TableGrow: { Entry b = Pop(), a = Pop(); Now('i', $"s.Bulk({op}, {X}, 0, {a.Text}, {b.Text}, 0, I)"); } break;
+					case Op.MemoryGrow: memory = true; Now('i', $"s.Grow(q.M, {Pop().Text})"); Emit("m = q.M.Words;"); break;
+					case Op.DataDrop: Emit($"q.I.DataLengths[{X}] = 0;"); break;
+					case Op.ElemDrop: Emit($"q.I.Elements[{X}] = Memory.None;"); break;
+					case Op.TableGrow: { Entry b = Pop(), a = Pop(); Now('i', $"s.Bulk({op}, {X}, 0, {a.Text}, {b.Text}, 0, q.I)"); } break;
 					case Op.MemoryInit: case Op.MemoryCopy: case Op.MemoryFill: case Op.TableInit: case Op.TableCopy: case Op.TableFill:
-						{ Entry c = Pop(), b = Pop(), a = Pop(); Emit($"s.Bulk({op}, {X}, {Y}, {a.Text}, {b.Text}, {c.Text}, I);"); }
+						{ Entry c = Pop(), b = Pop(), a = Pop(); Emit($"s.Bulk({op}, {X}, {Y}, {a.Text}, {b.Text}, {c.Text}, q.I);"); }
 						break;
 					default:
 						if (op >= Op.FirstLoad && op < Op.FirstStore) Load(op);
@@ -485,14 +501,14 @@ sealed class Writer
 			calls = true; pay += 2;
 			var arguments = new Entry[f.Params.Length];
 			for (int i = arguments.Length - 1; i >= 0; i--) arguments[i] = Pop();
-			string list = "(o" + string.Concat(arguments.Select(a => ", " + a.Text)), call;
+			string list = string.Concat(arguments.Select(a => ", " + a.Text)), call;
 			int t = w.TypeNumber(f);
-			if (address != null) { w.targets.Add(t); call = $"d{t}{list}, {address})"; }
-			else if (w.compiled[function]) call = $"f{function}{list})";
-			else { w.outTypes.Add(t); w.usedImports.Add(function); call = $"o{t}{list}, i{function})"; }
+			if (address != null) { w.targets.Add(t); call = $"q.d{t}(o{list}, {address})"; }
+			else if (w.compiled[function]) call = $"f{function}(q, o{list})";
+			else { w.outTypes.Add(t); w.usedImports.Add(function); call = $"q.o{t}(o{list}, q.i{function})"; }
 			if (f.Results.Length == 0) Emit(call + ";"); else Now(Letter(f.Results[0]), call);
 			for (int i = 1; i < f.Results.Length; i++) { char c = Letter(f.Results[i]); Now(c, FromBits(c, $"s.Stack[s.Top + {i}]")); }
-			if (w.m.Items[2].Length > 0 && (function >= 0 ? w.grows[function] : w.anyGrows)) { reload.Add(lines.Count); Emit("m = M.Words;"); }
+			if (w.m.Items[2].Length > 0 && (function >= 0 ? w.grows[function] : w.anyGrows)) { reload.Add(lines.Count); Emit("m = q.M.Words;"); }
 		}
 
 
@@ -577,7 +593,7 @@ sealed class Writer
 				0xA7 => $"(int){p}", 0xAC => $"(long){p}", 0xAD => $"(long)(uint){p}",
 				0xB2 or 0xB4 => $"(float){p}", 0xB3 => $"(float)(long)(uint){p}", 0xB5 => $"Numerics.ToFloat({p})", 0xB6 => $"N.Demote({p})",
 				0xB7 or 0xB9 => $"(double){p}", 0xB8 => $"(double)(uint){p}", 0xBA => $"Numerics.ToDouble({p})", 0xBB => $"(double){p}",
-				0xBC or 0xBD => $"N.I({p})", 0xBE => $"N.F({p})", 0xBF => $"N.D({p})",
+				0xBC or 0xBD => ToBits(x.Type, p), 0xBE => $"N.F({p})", 0xBF => $"N.D({p})",
 				0xC0 => $"(int)(sbyte){p}", 0xC1 => $"(int)(short){p}", 0xC2 => $"(long)(sbyte){p}", 0xC3 => $"(long)(short){p}", 0xC4 => $"(long)(int){p}",
 				0x100 or 0x102 => $"N.IntSat({p})", 0x101 or 0x103 => $"N.IntUSat({p})", 0x104 or 0x106 => $"N.LongSat({p})", 0x105 or 0x107 => $"N.LongUSat({p})",
 				_ => throw new NotSupportedException($"operation {op:X}")

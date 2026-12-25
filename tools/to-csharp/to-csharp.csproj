@@ -7,9 +7,9 @@
     <NoWarn>$(NoWarn);CS8632;CS8669</NoWarn>
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <DefineConstants>$(DefineConstants);WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS</DefineConstants>
-    <!-- The core with core.patch, which core.sh writes. -->
-    <Core>$(MSBuildProjectDirectory)/obj/core</Core>
+    <DefineConstants>$(DefineConstants);WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_COMPILED</DefineConstants>
+    <!-- The tool reads modules with the core itself. -->
+    <Core>../../src/WasmCore</Core>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/*.cs;$(Core)/*.cs" />

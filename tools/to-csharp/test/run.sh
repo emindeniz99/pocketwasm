@@ -8,8 +8,8 @@ here="$(cd "$(dirname "$0")" && pwd)"; mine="$(dirname "$here")"; project="$(cd 
 how=$1 test=$2; shift 2
 cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; work="$(mktemp -d "$cache/to-csharp.XXXX")"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
-ticks="WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS"
-(flock 9; bash "$mine/core.sh" "$mine/obj/core"; dotnet build "$mine" -c Release -v q -nologo -clp:NoSummary > "$work/tool.txt" || { grep -m 5 error "$work/tool.txt"; exit 1; }) 9> "$cache/to-csharp.lock"
+ticks="WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_COMPILED"
+(flock 9; dotnet build "$mine" -c Release -v q -nologo -clp:NoSummary > "$work/tool.txt" || { grep -m 5 error "$work/tool.txt"; exit 1; }) 9> "$cache/to-csharp.lock"
 cp -r "$mine/bin/Release/net10.0" "$work/tool"
 
 write() { dotnet "$work/tool/to-csharp.dll" "$@"; }

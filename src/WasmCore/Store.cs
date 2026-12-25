@@ -112,6 +112,13 @@ namespace WasmCore
 			byte[] parameters = f.Type.Params, gives = f.Type.Results;
 			int at = top, was = depth;
 			bool host = inHost;
+#if WASM_COMPILED
+			int had = room;
+			if (nesting == 0) room = Room();
+#endif
+#if WASM_PROFILE
+			if (nesting == 0) counted = null;
+#endif
 			if (nesting == 0) Fuel = Math.Min(limits.Fuel, MostFuel);
 			if (nesting > limits.Nesting) Fail.Limit("C# and the module call each other too deep");
 			if (at + Math.Max(parameters.Length, gives.Length) >= Stack.Length) Fail.Limit("call stack exhausted");
@@ -134,6 +141,9 @@ namespace WasmCore
 				// Where it stopped, Fuel may have up to one function too much: see Run.
 				if (!ended) Fuel -= Longest;
 				nesting--; inHost = host; top = at; depth = was;
+#if WASM_COMPILED
+				room = had;
+#endif
 			}
 			if (results != null)
 			{
@@ -152,6 +162,9 @@ namespace WasmCore
 		// The arguments stand from at on, and the results go there.
 		void CallHost(Function f, int at, Instance caller)
 		{
+#if WASM_COMPILED
+			if (f.Native != null) { Enter(f, at); return; }
+#endif
 			int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
 			if (end >= Stack.Length) Fail.Limit("call stack exhausted");
 			top = end; inHost = true;
@@ -166,6 +179,9 @@ namespace WasmCore
 		// What the core or .NET throws because of what a module does. The checks of arrays are the checks of the memory.
 		internal static WasmTrap Converted(Exception e)
 		{
+#if WASM_COMPILED && WASM_EXCEPTIONS
+			if (e is Passing) return new WasmTrap(TrapKind.Exception, "uncaught exception");
+#endif
 			if (e is IndexOutOfRangeException) return new WasmTrap(TrapKind.Trap, "out of bounds memory access", e);
 			if (e is OutOfMemoryException) return new WasmTrap(TrapKind.Limit, "the device has no more memory", e);
 			return new WasmTrap(TrapKind.Trap, e.Message, e);

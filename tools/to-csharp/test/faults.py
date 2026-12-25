@@ -11,7 +11,7 @@ import tempfile
 
 tool = Path(__file__).resolve().parent.parent
 project = tool.parent.parent
-W, C = "src/Writer.cs", "core/Compiled.cs"
+W, C = "src/Writer.cs", "../../src/WasmCore/Compiled.cs"
 FAULTS = [
     ("a set does not save the operands that read the old value", W, "if (i != except && stack[i].Reads.Contains(variable)) Settle(i);", ";"),
     ("operands wait across the start of a block", W, "if (!stack[i].Constant || i >= stack.Count - own) Settle(i);", "if (!stack[i].Constant && stack[i].Text[0] != 'a' || i >= stack.Count - own) Settle(i);"),
@@ -34,7 +34,7 @@ FAULTS = [
     ("no look at the type in a call through a table", C, 'if (f.TypeId != type) Fail.Trap("indirect call type mismatch");', ""),
     ("the stack that is left is not brought back", C, "Stack[at + i] = Stack[end + i];\n\t\t\troom = was;", "Stack[at + i] = Stack[end + i];\n\t\t\troom = 0;"),
     ("the first free register is not brought back", C, "Run(f, at);\n\t\t\ttop = at;", "Run(f, at);\n\t\t\ttop = at + 1;"),
-    ("a change between the kinds costs no stack", C, "const int Change = 768;", "const int Change = 0;"),
+    ("a change between the kinds costs no stack", C, "const int Change = 512;", "const int Change = 0;"),
     ("an exception ends at compiled functions", "core/core.patch", '+				if (depth == bottom) throw new Passing(x);', '+				if (depth == bottom) throw new WasmTrap(TrapKind.Exception, "uncaught exception");'),
     ("fuel is not known to C# or the other kind", "core/core.patch", "+							Fuel -= pc;\n+#if WASM_EXCEPTIONS\n+							Thrown", "+							Fuel -= 0;\n+#if WASM_EXCEPTIONS\n+							Thrown"),
     ("another file is taken for the same", C, "|| Sum(module.Bytes) != sum", ""),

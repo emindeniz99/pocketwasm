@@ -107,6 +107,9 @@ namespace WasmCore
 		Enter:
 			f = to; fp = at; Fuel -= pc; pc = 0;
 			if (f.Code == null) Compile(f);
+#if WASM_PROFILE
+			Count(f, Fuel);
+#endif
 			c = f.Code;
 			if (fp + f.Frame > s.Length) Fail.Limit("call stack exhausted");
 			if ((Fuel -= f.Cost) < 0) Spend(0);
@@ -130,6 +133,9 @@ namespace WasmCore
 					case Op.BrTable: { uint k = (uint)s[fp + i.A]; int go = c[pc + (int)(k < (uint)i.B ? k : (uint)i.B)].D; Fuel += go - pc; pc = go; } break;
 					case Op.Return:
 						s[fp] = s[fp + i.A];
+#if WASM_PROFILE
+						if (depth == bottom) Count(null, Fuel - pc);
+#endif
 						if (depth == bottom) { Fuel -= pc; return; }
 						depth--;
 						goto Resume;
@@ -138,6 +144,9 @@ namespace WasmCore
 							int r = depth * 3;
 							f = Functions[frames[r]]; Fuel += frames[r + 1] - pc; pc = frames[r + 1]; fp = frames[r + 2];
 							c = f.Code; m = f.Home.Main.Words;
+#if WASM_PROFILE
+							Count(f, Fuel - pc);
+#endif
 						}
 						break;
 					case Op.CallIndirect: to = Indirect(i.D, s[fp + i.B]); goto Call;
@@ -147,7 +156,21 @@ namespace WasmCore
 						at = fp + i.A;
 						if (to.Host != null)
 						{
+#if WASM_COMPILED && WASM_EXCEPTIONS
+							Fuel -= pc;
+							Thrown thrown = CallOutside(to, at, f.Home);
+							Fuel += pc;
+							if (thrown != null)
+							{
+								int r = depth * 3;
+								frames[r] = f.Address; frames[r + 1] = pc; frames[r + 2] = fp;
+								Unwind(thrown, bottom);
+								globals = Globals;
+								goto Resume;
+							}
+#else
 							Fuel -= pc; CallHost(to, at, f.Home); Fuel += pc;
+#endif
 							// It may have called a module that made its memory grow, or made another instance.
 							globals = Globals; m = f.Home.Main.Words;
 							break;
@@ -166,7 +189,23 @@ namespace WasmCore
 						MoveArguments(to.Type.Params.Length, fp + i.A, fp);
 						at = fp;
 						if (to.Host == null) goto Enter;
+#if WASM_COMPILED && WASM_EXCEPTIONS
+						Fuel -= pc;
+						Thrown passed = CallOutside(to, at, f.Home);
+						if (passed != null)
+						{
+							if (depth == bottom) throw new Passing(passed);
+							// It goes on in the caller, from where that called.
+							globals = Globals;
+							depth--;
+							pc = frames[depth * 3 + 1];
+							Fuel += pc;
+							Unwind(passed, bottom);
+							goto Resume;
+						}
+#else
 						Fuel -= pc; CallHost(to, at, f.Home);
+#endif
 						globals = Globals;
 						if (depth == bottom) return;
 						Fuel += pc;

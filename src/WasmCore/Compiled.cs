@@ -1,3 +1,4 @@
+#if WASM_COMPILED
 using System;
 using System.Runtime.CompilerServices;
 
@@ -85,10 +86,12 @@ namespace WasmCore
 
 		// About how many bytes of the thread's stack compiled functions may still take. They hand the number on from call to call; here it stands while something else runs.
 		int room;
-		// What a change between compiled and interpreted code or C# takes: 576 bytes of clang on x64, by bench/stack.py.
-		const int Change = 768;
+		// What a change between compiled and interpreted code or C# takes: one way at most 500 bytes of clang on x64, by tools/to-csharp/bench/stack.py.
+		const int Change = 512;
+		// The interpreter under a compiled function: 130 bytes for clang, but 2,300 for .NET, and Mono in the editor is no better.
+		const int Interpreter = 2048;
 		// No function takes less, so as many calls fit as Limits.Depth says.
-		internal const int Least = 128;
+		internal const int Least = 96;
 
 		internal int Top { get { return top; } }
 
@@ -123,7 +126,7 @@ namespace WasmCore
 		internal void Out(Function f, int o, Instance home)
 		{
 			int at = top;
-			if ((room = o - Change) < 0) Deep();
+			if ((room = o - (f.Host != null ? Change : Interpreter)) < 0) Deep();
 			if (f.Host != null) CallHost(f, at, home); else Run(f, at);
 			top = at;
 		}
@@ -154,7 +157,7 @@ namespace WasmCore
 
 		internal int Get(Table table, int i) { return table.Items[Element((uint)i, table.Items)]; }
 		internal void Set(Table table, int i, int value) { table.Items[Element((uint)i, table.Items)] = value; }
-		internal int Grow(Memory memory, int pages) { return (int)Grow(memory, (uint)pages); }
+		internal int Grow(Memory memory, int pages) { return memory.Grow((uint)pages, true); }
 
 		internal int Bulk(int op, int x, int y, int p, int q, int r, Instance home)
 		{
@@ -164,33 +167,6 @@ namespace WasmCore
 			return (int)s[top];
 		}
 	}
-
-#if WASM_PROFILE
-	// Which functions are worth compiling: play the game with this, and give the list to to-csharp.
-	public sealed partial class Store
-	{
-		Function counted;
-		long before;
-
-		void Count(Function f, long left)
-		{
-			if (counted != null) counted.Steps += before - left;
-			counted = f; before = left;
-			if (f != null) f.Steps += 10;
-		}
-	}
-
-	public sealed partial class Instance
-	{
-		/// <summary>For each function that ran interpreted a line: its number in the module, and about how many steps ran in it.</summary>
-		public string Profile()
-		{
-			var r = new System.Text.StringBuilder();
-			for (int i = Module.Imported[0]; i < Items[0].Length; i++) { long n = ((Function)Items[0][i]).Steps; if (n > 0) r.Append(i).Append(' ').Append(n).Append('\n'); }
-			return r.ToString();
-		}
-	}
-#endif
 
 	// What compiled functions do at each step. il2cpp writes these in the place where they are used.
 	[Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]
@@ -291,3 +267,4 @@ namespace WasmCore
 		[MethodImpl(Inline)] public static double Abs(double x) { return D(I(x) & long.MaxValue); }
 	}
 }
+#endif
