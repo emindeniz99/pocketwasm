@@ -2,6 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Text;
+#if WASM_FUNCTION_REFERENCES
+using ValType = System.Int32;
+#else
+using ValType = System.Byte;
+#endif
 
 namespace WasmCore
 {
@@ -39,6 +44,11 @@ namespace WasmCore
 			if (P >= End) Fail.Malformed("unexpected end");
 			return b[P++];
 		}
+
+#if WASM_FUNCTION_REFERENCES
+		// The next byte, which stays, or -1.
+		public int Peek() { return P < End ? b[P] : -1; }
+#endif
 
 		// 32 bits without sign; an int above 2^31 is negative.
 		// Two files with the same number are the same, as far as mistakes go. It says nothing against somebody who wants to make another file with it: that needs a signature.
@@ -112,30 +122,34 @@ namespace WasmCore
 		}
 
 		// A type of a value, as the byte in the file. 0 is no type.
-		[MethodImpl(MethodImplOptions.NoInlining)] public byte ValueType()
+		[MethodImpl(MethodImplOptions.NoInlining)] public ValType ValueType()
 		{
 			int t = Byte();
-			if (t >= 0x7C && t <= 0x7F || t == Type.Func || t == Type.Extern) return (byte)t;
+			if (t >= 0x7C && t <= 0x7F || t == Type.Func || t == Type.Extern) return (ValType)t;
 #if WASM_SIMD
-			if (t == Type.V128) return (byte)t;
+			if (t == Type.V128) return (ValType)t;
 #endif
 #if WASM_EXCEPTIONS
-			if (t == Type.Exn) return (byte)t;
+			if (t == Type.Exn) return (ValType)t;
 #endif
+#if WASM_FUNCTION_REFERENCES
+			return Reference(t);
+#else
 			Fail.Malformed("malformed value type");
 			return 0;
+#endif
 		}
 
-		[MethodImpl(MethodImplOptions.NoInlining)] public byte ReferenceType()
+		[MethodImpl(MethodImplOptions.NoInlining)] public ValType ReferenceType()
 		{
-			byte t = ValueType();
+			ValType t = ValueType();
 			if (!Type.IsReference(t)) Fail.Malformed("malformed reference type");
 			return t;
 		}
 
-		public byte[] Types()
+		public ValType[] Types()
 		{
-			var r = new byte[Count()];
+			var r = new ValType[Count()];
 			for (int i = 0; i < r.Length; i++) r[i] = ValueType();
 			return r;
 		}
@@ -163,7 +177,7 @@ namespace WasmCore
 				case Op.BrTable: Y = Count(); X = P; for (int i = 0; i <= Y; i++) U(); break;
 				case Op.SelectTyped:
 					{
-						byte[] t = Types();
+						ValType[] t = Types();
 						if (t.Length != 1) Fail.Invalid("invalid result arity");
 						Y = t[0];
 					}
@@ -173,7 +187,16 @@ namespace WasmCore
 				case Op.F32Const: W = (int)Fixed(4); break;
 				case Op.F64Const: W = Fixed(8); break;
 				case Op.MemorySize: case Op.MemoryGrow: OnlyMemory(); break;
+#if WASM_FUNCTION_REFERENCES
+				case Op.RefNull: Y = HeapType(); break;
+				case Op.CallRef: case Op.BrOnNull: case Op.BrOnNonNull: X = U(); break;
+				case Op.RefAsNonNull: break;
+#if WASM_TAIL_CALLS
+				case Op.ReturnCallRef: X = U(); break;
+#endif
+#else
 				case Op.RefNull: Y = ReferenceType(); break;
+#endif
 #if WASM_TAIL_CALLS
 				case Op.ReturnCall: X = U(); break;
 				case Op.ReturnCallIndirect: X = U(); Y = U(); break;
@@ -193,6 +216,10 @@ namespace WasmCore
 						U();
 					}
 					break;
+#endif
+#if WASM_GC
+				case Op.RefEq: break;
+				case 0xFB: return Object();
 #endif
 				case 0xFC:
 					op = U();
@@ -236,9 +263,15 @@ namespace WasmCore
 				if (i < 0) Fail.Malformed("malformed block type");
 				if (i >= m.Types.Length) Fail.Invalid("unknown type");
 				Block = m.Types[(int)i];
+#if WASM_GC
+				if (Block.Form != Type.Func) Fail.Invalid("type mismatch: a block of no type of functions");
+#endif
 				return;
 			}
-			Block = single[t] ?? (single[t] = new FuncType(new byte[0], t == 0 ? new byte[0] : new[] { (byte)t }));
+#if WASM_FUNCTION_REFERENCES
+			if (t >= single.Length) { Block = new FuncType(new ValType[0], new[] { t }); return; }
+#endif
+			Block = single[t] ?? (single[t] = new FuncType(new ValType[0], t == 0 ? new ValType[0] : new[] { (ValType)t }));
 		}
 	}
 }

@@ -1,4 +1,9 @@
 using System;
+#if WASM_FUNCTION_REFERENCES
+using ValType = System.Int32;
+#else
+using ValType = System.Byte;
+#endif
 
 namespace WasmCore
 {
@@ -17,7 +22,7 @@ namespace WasmCore
 		const int Magic = 0x31534357;
 
 		/// <summary>Saves the state, for <see cref="Restore"/> or <see cref="Continue"/>. Not while the module runs.</summary>
-		/// <exception cref="InvalidOperationException">A table or global refers to a function of another module or of C#, or to an exception.</exception>
+		/// <exception cref="InvalidOperationException">A table or global refers to a function of another module or of C#, to an exception or, with garbage collection, to an object.</exception>
 		public byte[] Save()
 		{
 			Store.Idle();
@@ -105,9 +110,17 @@ namespace WasmCore
 		}
 
 		// A reference to a function as the number that the module has for it, plus 1.
-		int Number(byte type, int reference)
+		int Number(ValType type, int reference)
 		{
+#if WASM_FUNCTION_REFERENCES
+			type = Type.Family(type);
+#endif
+#if WASM_GC
+			// Objects are not saved. A small whole number is its own reference.
+			if (reference == 0 || type != Type.Func && (reference & 1) != 0) return reference;
+#else
 			if (reference == 0 || type == Type.Extern) return reference;
+#endif
 			if (type == Type.Func)
 			{
 				// The functions of the module itself have numbers in a row.
@@ -119,9 +132,16 @@ namespace WasmCore
 			throw new InvalidOperationException("a table or global refers to something outside of the module");
 		}
 
-		int Reference(byte type, int number)
+		int Reference(ValType type, int number)
 		{
+#if WASM_FUNCTION_REFERENCES
+			type = Type.Family(type);
+#endif
+#if WASM_GC
+			if (number == 0 || type != Type.Func && (number & 1) != 0) return number;
+#else
 			if (number == 0 || type == Type.Extern) return number;
+#endif
 			if (type != Type.Func || (uint)(number - 1) >= (uint)Items[0].Length) Fail.Malformed("the state is damaged");
 			return Items[0][number - 1].Address;
 		}

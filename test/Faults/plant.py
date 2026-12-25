@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""plant.py [random COUNT [SEED]] [-only PART]: plants faults in copies of the core and looks whether the tests notice them.
+"""plant.py [objects] [random COUNT [SEED]] [-only PART] [-name TEXT]: plants faults in copies of the core and looks whether the tests notice them.
 
+objects: with typed references to functions and garbage collection in the build, and the faults of faults-objects.txt.
+-name: only the faults of the list whose name has this text.
 Without "random": the faults of faults.txt, all of which the tests together have to notice; ends with 1 when one gets through.
 random COUNT: so many small changes at places chosen by SEED: another comparison, sign, number or a statement less. It prints those that nobody noticed: some change nothing that can be seen, the others show
 what no test covers.
@@ -23,13 +25,21 @@ cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-test
 dotnet = Path(os.path.realpath(subprocess.run(["which", "dotnet"], check=True, capture_output=True, text=True).stdout.strip())).parent
 csc = sorted(dotnet.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
 references = sorted(dotnet.glob("packs/Microsoft.NETCore.App.Ref/*/ref/net10.0"))[-1]
-TICKS = "WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER;WASM_SIGNATURES"
+OBJECTS = "objects" in sys.argv
+TICKS = "WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER;WASM_SIGNATURES" + (";WASM_RELAXED_SIMD;WASM_FUNCTION_REFERENCES;WASM_GC" if OBJECTS else "")
 CORE = {f.name: f.read_text() for f in sorted((project / "src/WasmCore").glob("*.cs"))}  # as it is now, whatever changes meanwhile
 
 
 def expectations():
     """What V8 does with the random modules, once for each version of make.js."""
     made = []
+    if OBJECTS:
+        for i, (parts, count) in enumerate([("simd exceptions", 900), ("", 700), ("simd exceptions damage", 4000)]):
+            file = cache / ("faults-objects-%d-%d-%d.txt" % (i, count, hash_of(project / "test/Random/objects.js")))
+            if not file.exists():
+                file.write_bytes(subprocess.run(["node", "--experimental-wasm-exnref", project / "test/Random/objects.js", str(78000 + i), str(count), parts], check=True, capture_output=True).stdout)
+            made.append(file)
+        return made
     for i, (parts, count) in enumerate([("simd operations", 40), ("", 1200), ("simd tail exceptions", 1200), ("simd", 1200), ("tail exceptions", 2000), ("simd tail exceptions damage", 6000)]):
         file = cache / ("faults-%d-%d-%d.txt" % (i, count, hash_of(project / "test/Random/make.js")))
         if not file.exists():
@@ -112,7 +122,7 @@ def judge(name, file, old, new, place=None):
 
 def listed():
     r = []
-    for block in (here / "faults.txt").read_text().split("\n\n"):
+    for block in (here / ("faults-objects.txt" if OBJECTS else "faults.txt")).read_text().split("\n\n"):
         lines = [x for x in block.split("\n") if x and not x.startswith("#")]
         if lines:
             assert len(lines) == 4, block
@@ -145,8 +155,9 @@ def chosen(count, only):
     return random.sample(places, min(count, len(places)))
 
 
-arguments = sys.argv[1:]
+arguments = [a for a in sys.argv[1:] if a != "objects"]
 only = arguments[arguments.index("-only") + 1] if "-only" in arguments else None
+named = arguments[arguments.index("-name") + 1] if "-name" in arguments else ""
 modules = expectations()
 made = programs()
 every = arguments[:1] != ["random"]  # to look for gaps, one kind of test that notices is enough
@@ -155,7 +166,7 @@ if arguments[:1] == ["random"]:
     random.seed(int(arguments[2]) if len(arguments) > 2 and arguments[2].isdigit() else 1)
     faults = [("%s:%d: %s -> %s in: %s" % (f, CORE[f].count("\n", 0, at) + 1, o, n, line), f, o, n, at) for f, o, n, at, line in chosen(int(arguments[1]), only)]
 else:
-    faults = [(*x, None) for x in listed() if only in (None, x[1][:-3])]
+    faults = [(*x, None) for x in listed() if only in (None, x[1][:-3]) and named in x[0]]
     assert judge("nothing", "", "", "") == set(), "the tests fail without a fault"
 with ThreadPoolExecutor(os.cpu_count()) as pool:
     results = list(pool.map(lambda x: judge(*x), faults))

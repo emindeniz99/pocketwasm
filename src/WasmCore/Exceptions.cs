@@ -76,16 +76,21 @@ namespace WasmCore
 
 	partial class Store
 	{
+#if !WASM_GC
 		// Exceptions that a module has references to. The number of a reference starts high, so that few other numbers look like one.
 		Thrown[] caught = new Thrown[64];
 		int nextCaught;
 		const int FirstReference = 0x5E000000;
+#endif
 
 		// A new exception whose values stand from register at on.
 		Thrown Throw(Tag tag, int at)
 		{
+			int k = tag.Type.Params.Length;
+#if WASM_GC
+			if (crowded) Collect(at + k);
+#endif
 			var x = new Thrown { Tag = tag };
-			int k = x.Tag.Type.Params.Length;
 			x.Values = new long[k];
 			Array.Copy(Stack, at, x.Values, 0, k);
 #if WASM_SIMD
@@ -97,7 +102,11 @@ namespace WasmCore
 		Thrown Again(int reference)
 		{
 			if (reference == 0) Fail.Trap("null exception reference");
+#if WASM_GC
+			return (Thrown)outside[(reference & int.MaxValue) >> 1];
+#else
 			return caught[reference - FirstReference];
+#endif
 		}
 
 		// Looks for a clause that catches, from the frame at depth down to bottom, and makes its frame go on there.
@@ -127,6 +136,23 @@ namespace WasmCore
 
 		static long Size(Thrown x) { return 64 + x.Values.Length * 16L; }
 
+#if WASM_GC
+		// Among the objects of C#, see Heap.cs. The number may be of one that the last collection forgot.
+		int Reference(Thrown x, int used)
+		{
+			int i = (x.Number & int.MaxValue) >> 1;
+			if (x.Number != 0 && i < outside.Length && outside[i] == x) return x.Number;
+			x.Number = Outside(x);
+			// Its own place is above used, and what it holds is kept with it there.
+			if (!Take(Size(x)))
+			{
+				Stack[used] = x.Number; Collect(used + 1);
+				// What was not counted may not stand there: a collection takes it off the count.
+				if (!Take(Size(x))) { outside[(x.Number & int.MaxValue) >> 1] = null; x.Number = 0; Fail.Limit("too much memory: exceptions"); }
+			}
+			return x.Number;
+		}
+#else
 		// used: registers above it hold nothing that counts.
 		int Reference(Thrown x, int used)
 		{
@@ -178,6 +204,7 @@ namespace WasmCore
 			caught[i] = old[i];
 			order[found++] = i;
 		}
+#endif
 	}
 }
 #endif

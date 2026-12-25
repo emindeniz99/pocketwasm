@@ -1,5 +1,10 @@
 using System;
 using System.Collections.Generic;
+#if WASM_FUNCTION_REFERENCES
+using ValType = System.Int32;
+#else
+using ValType = System.Byte;
+#endif
 
 namespace WasmCore
 {
@@ -7,7 +12,9 @@ namespace WasmCore
 	public sealed partial class Store
 	{
 		readonly Limits limits;
+#if !WASM_FUNCTION_REFERENCES
 		readonly Dictionary<string, FuncType> types = new Dictionary<string, FuncType>(NameHash.Compare);
+#endif
 		// The first one stays empty: 0 is null.
 		internal Function[] Functions = new Function[16];
 		internal long[] Globals = new long[16];
@@ -62,6 +69,7 @@ namespace WasmCore
 
 		internal void Idle() { if (nesting > 0) throw new InvalidOperationException("a module of the store is running"); }
 
+#if !WASM_FUNCTION_REFERENCES
 		internal FuncType Intern(FuncType type)
 		{
 			if (!types.TryGetValue(type.Key, out FuncType known))
@@ -71,6 +79,7 @@ namespace WasmCore
 			}
 			return known;
 		}
+#endif
 
 		internal void Add(Function f)
 		{
@@ -109,7 +118,7 @@ namespace WasmCore
 
 		internal long Call(Function f, long[] arguments, long[] results)
 		{
-			byte[] parameters = f.Type.Params, gives = f.Type.Results;
+			ValType[] parameters = f.Type.Params, gives = f.Type.Results;
 			int at = top, was = depth;
 			bool host = inHost;
 			if (nesting == 0) Fuel = Math.Min(limits.Fuel, MostFuel);
@@ -118,6 +127,9 @@ namespace WasmCore
 			int n = 0;
 			for (int i = 0; i < parameters.Length; i++)
 			{
+#if WASM_GC
+				if (n < arguments.Length && Type.Followed(parameters[i])) Known(arguments[n]);
+#endif
 				if (n < arguments.Length) Stack[at + i] = arguments[n];
 				n++;
 #if WASM_SIMD
@@ -154,12 +166,18 @@ namespace WasmCore
 		{
 			int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
 			if (end >= Stack.Length) Fail.Limit("call stack exhausted");
+#if WASM_GC
+			if (crowded) Collect(end);
+#endif
 			top = end; inHost = true;
 			long r = f.Host(new Call(this, caller, f.Type, at));
 			inHost = false;
 			// It may have caught that a call inside ran out of fuel. Without new fuel this call ends too.
 			if (Fuel < 0) Spend(0);
 			Fuel = Math.Min(Fuel, MostFuel);
+#if WASM_GC
+			if (f.Type.Results.Length > 0 && Type.Followed(f.Type.Results[0])) Known(r);
+#endif
 			if (f.Type.Results.Length > 0) Stack[at] = r;
 		}
 

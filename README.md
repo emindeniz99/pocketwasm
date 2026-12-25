@@ -57,9 +57,12 @@ WebAssembly 2.0, without its text format. The rest is in parts that you tick whe
 |---|---|---:|
 | The core | | 42.0 KB |
 | Validator: refuses wrong modules before they run | on; `WASM_NO_VALIDATOR` takes it out | 5.5 KB |
-| 128-bit SIMD, without the relaxed operations | `WASM_SIMD` | 7.8 KB |
+| 128-bit SIMD | `WASM_SIMD` | 7.8 KB |
+| The relaxed operations of SIMD; needs the line above | `WASM_RELAXED_SIMD` | |
 | Exceptions, as version 3.0 has them | `WASM_EXCEPTIONS` | 4.0 KB |
 | Tail calls | `WASM_TAIL_CALLS` | 0.8 KB |
+| Typed references to functions | `WASM_FUNCTION_REFERENCES` | |
+| Garbage collection: structures, arrays, casts. Needs the line above; [how objects live](docs/objects.md). Not yet in saved states | `WASM_GC` | |
 | WASI preview 1: arguments, clock, random, standard streams; no files, no network | `WASM_WASI` | 8.8 KB |
 | Loader: a folder of modules | `WASM_LOADER` | 3 KB |
 | Ed25519 signatures | `WASM_SIGNATURES` | 6 KB |
@@ -67,7 +70,7 @@ WebAssembly 2.0, without its text format. The rest is in parts that you tick whe
 
 Without the validator a wrong module is as harmless as with it, but it fails later or gives a wrong result. Take it out when you only run modules that you checked yourself.
 
-It leaves out threads, 64-bit memory, several memories and garbage collection. [PLAN.md](PLAN.md) has what is decided and what is open.
+It leaves out threads, 64-bit memory and several memories. [PLAN.md](PLAN.md) has what is decided and what is open.
 
 ## Work on it
 

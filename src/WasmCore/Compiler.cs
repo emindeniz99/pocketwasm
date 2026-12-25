@@ -1,5 +1,10 @@
 using System;
 using System.Runtime.CompilerServices;
+#if WASM_FUNCTION_REFERENCES
+using ValType = System.Int32;
+#else
+using ValType = System.Byte;
+#endif
 
 namespace WasmCore
 {
@@ -33,6 +38,8 @@ namespace WasmCore
 		Ins[] code = new Ins[256];
 		// How many instructions; the last one if it gives a value and nothing jumps behind it, or -1; the instructions that one round of the current loop runs at most.
 		int cn, last;
+		// The last place that a jump comes to.
+		int target;
 
 		// The operands: the register of each, or Constant. next: the operand below that is a copy of the same variable.
 		int[] v = new int[64], next = new int[64];
@@ -53,6 +60,9 @@ namespace WasmCore
 		public void Compile(Function f)
 		{
 			home = f.Home; module = home.Module; b = module.Bytes; P = f.Start; End = f.End;
+#if WASM_FUNCTION_REFERENCES
+			Known = store.List; Numbers = home.Numbers;
+#endif
 			store.Spend(End - P);
 			long all = f.Type.Params.Length;
 			#if WASM_SIMD
@@ -61,7 +71,7 @@ namespace WasmCore
 			for (int i = U(); i > 0; i--)
 			{
 				all += (uint)U();
-				byte t = ValueType();
+				ValType t = ValueType();
 #if WASM_SIMD
 				wide |= t == Type.V128;
 #endif
@@ -72,11 +82,14 @@ namespace WasmCore
 			store.Spend(L);
 			if (copies.Length < L) copies = new int[L];
 			for (int i = 0; i < L; i++) copies[i] = -1;
-			cn = n = max = clean = floor = ln = 0; last = -1;
+			cn = n = max = clean = floor = ln = 0; last = target = -1;
+#if WASM_GC
+			castPlace = -1;
+#endif
 #if WASM_EXCEPTIONS
 			regionCount = 0;
 #endif
-			Open(Op.Nop, new FuncType(new byte[0], f.Type.Results));
+			Open(Op.Nop, new FuncType(new ValType[0], f.Type.Results));
 			int dead = 0;
 			bool skip = false;
 			while (ln > 0)
@@ -130,6 +143,15 @@ namespace WasmCore
 					case Op.ThrowRef: Emit(op, 0, Pop(), 0); skip = true; break;
 					case Op.TryTable: Try(); break;
 #endif
+#if WASM_FUNCTION_REFERENCES
+					case Op.CallRef: { int r = Pop(); CallTo(op, 0, home.Types[X], r); } break;
+#if WASM_TAIL_CALLS
+					case Op.ReturnCallRef: { int r = Pop(); TailCall(op, 0, home.Types[X], r); skip = true; } break;
+#endif
+					case Op.RefAsNonNull: Emit(op, 0, Top(), 0); break;
+					case Op.BrOnNull: BranchOnNull(labels[ln - 1 - X]); break;
+					case Op.BrOnNonNull: BranchOnNonNull(labels[ln - 1 - X]); break;
+#endif
 					case Op.Drop: Want(1); Drop(); break;
 					case Op.Select: case Op.SelectTyped:
 						{
@@ -174,6 +196,11 @@ namespace WasmCore
 						else if (op >= Op.FirstStore && op <= Op.LastStore) { int value = Pop(); Emit(op, X, Pop(), value); }
 #if WASM_SIMD
 						else if (op >= Op.FirstSimd) Simd(op);
+#endif
+#if WASM_GC
+						else if (op >= Op.StructNew) Objects(op);
+						// References to the same thing are the same number.
+						else if (op == Op.RefEq) Binary(Op.I32Eq);
 #endif
 						else if (op >= Op.MemoryInit) { int k = op == Op.TableGrow ? 2 : 3; Take(k); Emit(op, X, L + n, Y); if (k == 2) Push(L + n, 0); }
 						else if ((Op.Signature(op) & 16) != 0) Binary(op);
@@ -224,7 +251,7 @@ namespace WasmCore
 		{
 			if (chain < 0) return;
 			while (chain >= 0) { int before = code[chain].D; code[chain].D = cn; chain = before; }
-			last = -1;
+			last = -1; target = cn;
 		}
 
 		[MethodImpl(MethodImplOptions.NoInlining)] void Jump(int op, int x, int y, Label l)
@@ -362,6 +389,15 @@ namespace WasmCore
 			Want(1);
 			int i = n - 1, op = last >= 0 && v[i] == L + i && code[last].D == L + i ? code[last].Op : 0;
 			jump = when ? Op.BrIf : Op.BrIfNot; jumpB = 0;
+#if WASM_GC
+			if (op == Op.RefTest)
+			{
+				jump = when ? Op.BrOnCast : Op.BrOnCastFail; jumpA = code[last].A; jumpB = code[last].B;
+				cn = last; last = -1; n = i;
+				Lower();
+				return;
+			}
+#endif
 			if (op < Op.I32Eqz || op > Op.I32GeU) { jumpA = Pop(); return; }
 			jumpA = code[last].A; jumpB = code[last].B;
 			if (op == Op.I32Eqz) jump = when ? Op.BrIfNot : Op.BrIf;
@@ -371,8 +407,8 @@ namespace WasmCore
 				// The opposite of eq ne lt_s lt_u gt_s gt_u le_s le_u ge_s ge_u.
 				if (!when) op = op < 2 ? op ^ 1 : op < 4 ? op + 6 : op < 6 ? op + 2 : op < 8 ? op - 2 : op - 6;
 				jump = Op.BrIfCompare + op;
-				// Its second operand is a constant that the instruction before put into a register for it.
-				if (jumpB >= L && last > 0 && code[last - 1].Op == Op.Const && code[last - 1].D == jumpB) { jump += Op.BrIfCompareConst - Op.BrIfCompare; jumpB = code[--last].A; }
+				// Its second operand is a constant that the instruction before put into a register for it, and no jump comes to the comparison with another one.
+				if (jumpB >= L && last > 0 && target != last && code[last - 1].Op == Op.Const && code[last - 1].D == jumpB) { jump += Op.BrIfCompareConst - Op.BrIfCompare; jumpB = code[--last].A; }
 			}
 			cn = last; last = -1; n = i;
 			Lower();
@@ -433,6 +469,10 @@ namespace WasmCore
 		{
 			if (jump == Op.BrIf) return Op.BrIfNot;
 			if (jump == Op.BrIfNot) return Op.BrIf;
+#if WASM_GC
+			if (jump == Op.BrOnCast) return Op.BrOnCastFail;
+			if (jump == Op.BrOnCastFail) return Op.BrOnCast;
+#endif
 			int first = jump < Op.BrIfCompareConst ? Op.BrIfCompare : Op.BrIfCompareConst, op = jump - first;
 			return first + (op < 2 ? op ^ 1 : op < 4 ? op + 6 : op < 6 ? op + 2 : op < 8 ? op - 2 : op - 6);
 		}
