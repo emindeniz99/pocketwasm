@@ -1,4 +1,4 @@
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 using System;
 
 namespace WasmCore
@@ -17,7 +17,7 @@ namespace WasmCore
 	{
 		public Tag Tag;
 		public long[] Values;
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 		public long[] High;
 #endif
 		// What a reference to it is, or 0 when there is none.
@@ -47,7 +47,7 @@ namespace WasmCore
 				Label l = labels[ln - 1 - U()];
 				clauses[i] = new Region { Tag = tag, Reference = (kind & 1) != 0, Pc = cn, At = L + n };
 				int k = (tag == null ? 0 : tag.Type.Params.Length) + (kind & 1), was = n;
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 				wide |= tag != null && tag.Type.Wide;
 #endif
 				store.Spend(k);
@@ -76,7 +76,7 @@ namespace WasmCore
 
 	partial class Store
 	{
-#if !WASM_GC
+#if WASM_NO_GC
 		// Exceptions that a module has references to. The number of a reference starts high, so that few other numbers look like one.
 		Thrown[] caught = new Thrown[64];
 		int nextCaught;
@@ -87,13 +87,13 @@ namespace WasmCore
 		Thrown Throw(Tag tag, int at)
 		{
 			int k = tag.Type.Params.Length;
-#if WASM_GC
+#if !WASM_NO_GC
 			if (crowded) Collect(at + k);
 #endif
 			var x = new Thrown { Tag = tag };
 			x.Values = new long[k];
 			Array.Copy(Stack, at, x.Values, 0, k);
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 			if (high != null) { x.High = new long[k]; Array.Copy(high, at, x.High, 0, k); }
 #endif
 			return x;
@@ -102,7 +102,7 @@ namespace WasmCore
 		Thrown Again(int reference)
 		{
 			if (reference == 0) Fail.Trap("null exception reference");
-#if WASM_GC
+#if !WASM_NO_GC
 			return (Thrown)outside[(reference & int.MaxValue) >> 1];
 #else
 			return caught[reference - FirstReference];
@@ -123,7 +123,7 @@ namespace WasmCore
 					if (at < one.From || at >= one.To || one.Tag != null && one.Tag != x.Tag) continue;
 					int to = frames[frame + 2] + one.At, k = one.Tag == null ? 0 : x.Values.Length;
 					Array.Copy(x.Values, 0, Stack, to, k);
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 					if (x.High != null) Array.Copy(x.High, 0, high, to, k);
 #endif
 					frames[frame + 1] = one.Pc;
@@ -136,7 +136,7 @@ namespace WasmCore
 
 		static long Size(Thrown x) { return 64 + x.Values.Length * 16L; }
 
-#if WASM_GC
+#if !WASM_NO_GC
 		// Among the objects of C#, see Heap.cs. The number may be of one that the last collection forgot.
 		int Reference(Thrown x, int used)
 		{

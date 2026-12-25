@@ -130,7 +130,7 @@ static class Program
 	// A module of objects.js. h.c collects, h.e gives a reference to C# back.
 	static Instance[] Objects(string module)
 	{
-#if WASM_GC
+#if !WASM_NO_GC
 		try
 		{
 			var store = new Store(new Limits { Registers = 1 << 18, Fuel = 1000000000 });
@@ -235,7 +235,7 @@ static class Program
 			// V8 of Node 22 allows this after a jump; the standard and wasm-tools do not.
 			if (good && e.Message == "type mismatch: the label takes no reference") return 0;
 			why = e.Message + (e.InnerException == null ? "" : " by " + e.InnerException);
-			feature = why.Contains("only ") || why == "malformed memop flags" || why == "illegal opcode" || why == "malformed value type" || why == "malformed reference type";
+			feature = why.Contains("only ") || why.Contains(" took out ") || why == "malformed memop flags" || why == "illegal opcode" || why == "malformed value type" || why == "malformed reference type";
 		}
 		catch (Exception e) { why = e.ToString(); }
 		if (feature) return 1;

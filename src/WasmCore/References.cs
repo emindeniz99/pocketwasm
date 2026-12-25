@@ -1,4 +1,4 @@
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -24,7 +24,7 @@ namespace WasmCore
 	{
 		// The type of a reference to it.
 		public int Reference { get { return Id + 1 << 9 | Form; } }
-#if !WASM_GC
+#if WASM_NO_GC
 		const int Form = Type.Func;
 #endif
 	}
@@ -44,7 +44,7 @@ namespace WasmCore
 			for (int i = start; i < end; i++)
 			{
 				FuncType t = from[i];
-#if WASM_GC
+#if !WASM_NO_GC
 				Describe(key, t, from, start, end, numbers);
 #endif
 				foreach (int p in t.Params) Describe(key, p, start, end, numbers);
@@ -61,7 +61,7 @@ namespace WasmCore
 			for (int i = start; i < end; i++)
 			{
 				var t = new FuncType(Place(from[i].Params, from, numbers), Place(from[i].Results, from, numbers)) { Id = numbers[i] };
-#if WASM_GC
+#if !WASM_NO_GC
 				t.Take(from[i], this, numbers);
 #endif
 				All[t.Id] = t;
@@ -100,7 +100,7 @@ namespace WasmCore
 			return want == Type.Any && Type.Family(t) == Type.Any || want == Type.Eq && t < Type.Eq && t >= Type.Array || t == Type.None && want < Type.Any && want >= Type.Array;
 		}
 
-#if !WASM_GC
+#if WASM_NO_GC
 		public static bool Is(FuncType t, FuncType want) { return t == want; }
 #endif
 	}
@@ -132,17 +132,19 @@ namespace WasmCore
 			if (n >= 0) return Numbers == null ? (int)n + 1 << 9 : TypeAt((int)n);
 			int t = (int)n & 0x7F;
 			bool good = n >= -64 && (t == Type.Func || t == Type.Extern || t == Type.NoFunc || t == Type.NoExtern);
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 			good |= n >= -64 && (t == Type.Exn || t == Type.NoExn);
 #endif
-#if WASM_GC
+#if !WASM_NO_GC
 			good |= n >= -64 && (t >= Type.Array && t <= Type.Any || t == Type.None);
 #endif
-			#if WASM_GC
-			if (!good) Fail.Malformed("malformed heap type");
-#else
-			if (!good) Fail.Malformed("malformed heap type: only functions and references of C# are known here");
+#if WASM_NO_EXCEPTIONS
+			if (t == 0x69 || t == 0x74) Without("WASM_NO_EXCEPTIONS");
 #endif
+#if WASM_NO_GC
+			if (!good && t >= 0x6A && t <= 0x71) Without("WASM_NO_GC");
+#endif
+			if (!good) Fail.Malformed("malformed heap type");
 			return t;
 		}
 
@@ -168,7 +170,7 @@ namespace WasmCore
 			for (int i = 0; i < groups; i++)
 			{
 				int start = n;
-#if WASM_GC
+#if !WASM_NO_GC
 				ReadGroup(r, ref all, ref n);
 #else
 				all[n++] = ReadType(r);
@@ -211,7 +213,7 @@ namespace WasmCore
 			for (int i = 0; i < own.Length && own[i] != null;)
 			{
 				int end = i + 1;
-#if WASM_GC
+#if !WASM_NO_GC
 				end = i + own[i].Group;
 #endif
 				Store.List.Add(own, i, end, places);
@@ -295,7 +297,7 @@ namespace WasmCore
 			switch (op)
 			{
 				case Op.CallRef: { FuncType f = FunctionType(X); Pop(f.Reference); Pop(f.Params); Push(f.Results); } break;
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 				case Op.ReturnCallRef:
 					{
 						FuncType f = FunctionType(X);

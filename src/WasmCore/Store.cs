@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 using ValType = System.Int32;
 #else
 using ValType = System.Byte;
@@ -12,13 +12,13 @@ namespace WasmCore
 	public sealed partial class Store
 	{
 		readonly Limits limits;
-#if !WASM_FUNCTION_REFERENCES
+#if WASM_NO_FUNCTION_REFERENCES
 		readonly Dictionary<string, FuncType> types = new Dictionary<string, FuncType>(NameHash.Compare);
 #endif
 		// The first one stays empty: 0 is null.
 		internal Function[] Functions = new Function[16];
 		internal long[] Globals = new long[16];
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 		internal long[] GlobalsHigh = new long[16];
 #endif
 		Table[] tables = new Table[4];
@@ -69,7 +69,7 @@ namespace WasmCore
 
 		internal void Idle() { if (nesting > 0) throw new InvalidOperationException("a module of the store is running"); }
 
-#if !WASM_FUNCTION_REFERENCES
+#if WASM_NO_FUNCTION_REFERENCES
 		internal FuncType Intern(FuncType type)
 		{
 			if (!types.TryGetValue(type.Key, out FuncType known))
@@ -95,7 +95,7 @@ namespace WasmCore
 			if (globalCount == Globals.Length)
 			{
 				Array.Resize(ref Globals, globalCount * 2);
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 				Array.Resize(ref GlobalsHigh, globalCount * 2);
 #endif
 			}
@@ -127,12 +127,12 @@ namespace WasmCore
 			int n = 0;
 			for (int i = 0; i < parameters.Length; i++)
 			{
-#if WASM_GC
+#if !WASM_NO_GC
 				if (n < arguments.Length && Type.Followed(parameters[i])) Known(arguments[n]);
 #endif
 				if (n < arguments.Length) Stack[at + i] = arguments[n];
 				n++;
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 				if (parameters[i] == Type.V128) { if (n < arguments.Length) High()[at + i] = arguments[n]; n++; }
 #endif
 			}
@@ -153,7 +153,7 @@ namespace WasmCore
 				for (int i = 0; i < gives.Length; i++)
 				{
 					results[n++] = Bits.Clean(Stack[at + i], gives[i]);
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 					if (gives[i] == Type.V128) results[n++] = High()[at + i];
 #endif
 				}
@@ -166,7 +166,7 @@ namespace WasmCore
 		{
 			int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
 			if (end >= Stack.Length) Fail.Limit("call stack exhausted");
-#if WASM_GC
+#if !WASM_NO_GC
 			if (crowded) Collect(end);
 #endif
 			top = end; inHost = true;
@@ -175,7 +175,7 @@ namespace WasmCore
 			// It may have caught that a call inside ran out of fuel. Without new fuel this call ends too.
 			if (Fuel < 0) Spend(0);
 			Fuel = Math.Min(Fuel, MostFuel);
-#if WASM_GC
+#if !WASM_NO_GC
 			if (f.Type.Results.Length > 0 && Type.Followed(f.Type.Results[0])) Known(r);
 #endif
 			if (f.Type.Results.Length > 0) Stack[at] = r;

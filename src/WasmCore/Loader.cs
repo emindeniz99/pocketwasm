@@ -1,4 +1,4 @@
-#if WASM_LOADER
+#if !WASM_NO_LOADER
 using System;
 using System.IO;
 

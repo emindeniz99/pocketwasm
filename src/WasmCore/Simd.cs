@@ -1,9 +1,6 @@
-#if WASM_RELAXED_SIMD && !WASM_SIMD
-#error WASM_RELAXED_SIMD needs WASM_SIMD too
-#endif
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 using System;
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 using ValType = System.Int32;
 #else
 using ValType = System.Byte;
@@ -18,7 +15,7 @@ namespace WasmCore
 	{
 		// A letter for each operation. u, b, t: one, two, three vectors. s: a vector and a count. q: a vector, gives i32. p: a number for all lanes. e, r: one lane out, in.
 		// l, w: load and store. m, n: load and store of one lane. c: a constant. h: a shuffle. -: there is none. tools/tables.py writes the text.
-#if WASM_RELAXED_SIMD
+#if !WASM_NO_RELAXED_SIMD
 		// With letters for the six relaxed operations that are like no other one. They stand where the standard has no operation.
 		const string Signatures = "lllllllllllwchbppppppeereerererererbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbubbbbtqmmmmnnnnlluuuuuqqbbuuuusssbbbbbbuubbbbubuuuuuubqqbbuuuusssbbbbbbubbbbb-bbbbbuutqqttuuuusssbtbbt--bbbbbb-bbbbuu-qq--uuuusssb--b---bbbbbbbbbbbuu-ubbbbbbbbuu-ubbbbbbbbuuuuuuuu";
 #else
@@ -72,11 +69,13 @@ namespace WasmCore
 		int Simd()
 		{
 			int op = U();
-#if WASM_RELAXED_SIMD
+#if !WASM_NO_RELAXED_SIMD
 			// The relaxed operations from 0x100 on may do different things at the edges, one of which is what an old operation does: that one stands here.
 			const string relaxed = "\x000E\x00F8\x00F9\x00FC\x00FD\x00A2\x00A5\x00A6\x00AF\x0052\x0052\x0052\x0052\x00E8\x00E9\x00F4\x00F5\x0082\x00B0\x00B2", own = "\x00A2\x00A5\x00A6\x00AF\x00B0\x00B2";
 			if (op >= 0x100 && op < 0x100 + relaxed.Length) op = relaxed[op - 0x100];
 			else if (own.IndexOf((char)op) >= 0) Fail.Malformed("illegal opcode");
+#else
+			if (op >= 0x100 && op < 0x114) Without("WASM_NO_RELAXED_SIMD");
 #endif
 			if ((uint)op > 255) Fail.Malformed("illegal opcode");
 			op += Op.FirstSimd;
@@ -295,7 +294,7 @@ namespace WasmCore
 				case 81: low = a ^ c; up = b ^ d; return;
 				case 82: { long m = Stack[fp + more.A], n = high[fp + more.A]; low = a & m | c & ~m; up = b & n | d & ~n; } return;
 				case 83: low = (a | b) != 0 ? 1 : 0; return;
-#if WASM_RELAXED_SIMD
+#if !WASM_NO_RELAXED_SIMD
 				case 162: case 165: case 166: case 175: Multiply(op, a, b, c, d, Stack[fp + more.A], high[fp + more.A], out low, out up); return;
 				case 176: case 178: Dot(op == 178, a, b, c, d, Stack[fp + more.A], high[fp + more.A], out low, out up); return;
 #endif
@@ -313,7 +312,7 @@ namespace WasmCore
 			Whole(op - 96 & 31, 8 << (op - 96 >> 5), a, b, c, d, (int)Stack[fp + i.B], out low, out up);
 		}
 
-#if WASM_RELAXED_SIMD
+#if !WASM_NO_RELAXED_SIMD
 		// Two factors, the first one with the other sign for 165 and 175, and what is added. It rounds twice, which gives the same on each device.
 		static void Multiply(int op, long a, long b, long c, long d, long e, long f, out long low, out long up)
 		{

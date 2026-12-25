@@ -29,20 +29,20 @@ namespace WasmCore
 			try
 			{
 				Types = new FuncType[module.Types.Length];
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 				Link();
 #else
 				for (int i = 0; i < Types.Length; i++) Types[i] = store.Intern(module.Types[i]);
 #endif
 				for (int kind = 0; kind < 5; kind++) Items[kind] = new Extern[module.Items[kind].Length];
 				var here = new int[5];
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 				foreach (Item one in module.Imports) { int kind = (int)one.Kind; Items[kind][here[kind]++] = (imports ?? new Imports()).Find(store, Here(one)); }
 #else
 				foreach (Item one in module.Imports) { int kind = (int)one.Kind; Items[kind][here[kind]++] = (imports ?? new Imports()).Find(store, one); }
 #endif
 				var r = new Reader(module.Bytes, 0, module.Bytes.Length);
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 				r.Known = store.List; r.Numbers = Numbers;
 #endif
 				for (int kind = 0; kind < 5; kind++)
@@ -50,7 +50,7 @@ namespace WasmCore
 				Main = Memory ?? store.NoMemory;
 				DataLengths = new int[module.Data.Length];
 				Elements = new int[module.Elements.Length][];
-#if WASM_GC
+#if !WASM_NO_GC
 				for (int i = 0; i < Elements.Length; i++) Elements[i] = new int[0];
 				store.Add(this);
 #endif
@@ -90,13 +90,13 @@ namespace WasmCore
 
 		Extern Make(Item one, ExternKind kind, int body, Reader r)
 		{
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 			one = Here(one);
 #endif
 			switch (kind)
 			{
 				case ExternKind.Function: return new Function(Store, Store.Intern(one.Function), this, null) { Start = Module.Bodies[body], End = Module.Bodies[body + 1] };
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 				case ExternKind.Table:
 					{
 						var table = new Table(Store, one.Type, 0, one.Max);
@@ -107,13 +107,13 @@ namespace WasmCore
 				case ExternKind.Table: return new Table(Store, one.Type, one.Min, one.Max);
 #endif
 				case ExternKind.Memory: return new Memory(Store, one.Min, one.Max);
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 				case ExternKind.Tag: return new Tag(Store, Store.Intern(one.Function));
 #endif
 				default:
 					{
 						var global = new Global(Store, one.Type, one.Mutable, Constant(r, one.At));
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 						Store.GlobalsHigh[global.Address] = r.High;
 #endif
 						return global;
@@ -125,7 +125,7 @@ namespace WasmCore
 		{
 			var items = new int[one.Declared ? 0 : one.Length];
 			var r = new Reader(Module.Bytes, one.Start, Module.Bytes.Length);
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 			r.Known = Store.List; r.Numbers = Numbers;
 #endif
 			for (int i = 0; i < items.Length; i++) items[i] = one.Constants ? (int)Module.Constant(r, this) : Items[0][r.U()].Address;
@@ -140,7 +140,7 @@ namespace WasmCore
 		internal long Global(int i, Reader r)
 		{
 			int at = Items[3][i].Address;
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 			r.High = Store.GlobalsHigh[at];
 #endif
 			return Store.Globals[at];

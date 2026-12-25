@@ -1,5 +1,5 @@
 using System;
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 using ValType = System.Int32;
 #else
 using ValType = System.Byte;
@@ -33,7 +33,7 @@ namespace WasmCore
 				var g = (Global)one;
 				long x = Store.Globals[g.Address];
 				w.Int(Type.IsReference(g.Type) ? Number(g.Type, (int)x) : (int)x); w.Int((int)(x >> 32));
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 				if (g.Type == Type.V128) { w.Int((int)Store.GlobalsHigh[g.Address]); w.Int((int)(Store.GlobalsHigh[g.Address] >> 32)); }
 #endif
 			}
@@ -76,7 +76,7 @@ namespace WasmCore
 					var g = (Global)one;
 					long x = r.Fixed(8);
 					Store.Globals[g.Address] = Type.IsReference(g.Type) ? Reference(g.Type, (int)x) : x;
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 					if (g.Type == Type.V128) Store.GlobalsHigh[g.Address] = r.Fixed(8);
 #endif
 				}
@@ -112,10 +112,10 @@ namespace WasmCore
 		// A reference to a function as the number that the module has for it, plus 1.
 		int Number(ValType type, int reference)
 		{
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 			type = Type.Family(type);
 #endif
-#if WASM_GC
+#if !WASM_NO_GC
 			// Objects are not saved. A small whole number is its own reference.
 			if (reference == 0 || type != Type.Func && (reference & 1) != 0) return reference;
 #else
@@ -134,10 +134,10 @@ namespace WasmCore
 
 		int Reference(ValType type, int number)
 		{
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 			type = Type.Family(type);
 #endif
-#if WASM_GC
+#if !WASM_NO_GC
 			if (number == 0 || type != Type.Func && (number & 1) != 0) return number;
 #else
 			if (number == 0 || type == Type.Extern) return number;

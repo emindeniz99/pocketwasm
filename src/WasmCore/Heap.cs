@@ -1,4 +1,4 @@
-#if WASM_GC
+#if !WASM_NO_GC
 using System;
 using System.Runtime.CompilerServices;
 
@@ -129,7 +129,7 @@ namespace WasmCore
 				long x = Stack[at + i];
 				h[place] = (int)x;
 				if (size > 2) h[place + 1] = (int)(x >> 32);
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 				if (size == 4) { x = High()[at + i]; h[place + 2] = (int)x; h[place + 3] = (int)(x >> 32); }
 #endif
 			}
@@ -186,7 +186,7 @@ namespace WasmCore
 				for (; count >= each; count -= each, from += each) h[p + 2 + (from >> 2 - log)] = word;
 			}
 			for (int i = 0; i < count; i++) SetElement(h, p, from + i, log, x);
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 			if (log == 4) for (int i = 0; i < count; i++) SetElement(h, p, (from + i) * 2 + 1, 3, High()[register]);
 #endif
 		}
@@ -245,7 +245,7 @@ namespace WasmCore
 				case Op.FieldGet + 2: s[fp + i.D] = (short)h[NotNull(s[fp + i.A]) + i.B]; break;
 				case Op.FieldGet + 3: s[fp + i.D] = (ushort)h[NotNull(s[fp + i.A]) + i.B]; break;
 				case Op.FieldSet + 1: { int p = NotNull(s[fp + i.A]) + i.D; long x = s[fp + i.B]; h[p] = (int)x; h[p + 1] = (int)(x >> 32); } break;
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 				case Op.FieldGet + 6: { int p = NotNull(s[fp + i.A]) + i.B; s[fp + i.D] = (uint)h[p] | (long)h[p + 1] << 32; High()[fp + i.D] = (uint)h[p + 2] | (long)h[p + 3] << 32; } break;
 				case Op.FieldSet + 2: { int p = NotNull(s[fp + i.A]) + i.D; long x = s[fp + i.B], y = High()[fp + i.B]; h[p] = (int)x; h[p + 1] = (int)(x >> 32); h[p + 2] = (int)y; h[p + 3] = (int)(y >> 32); } break;
 				case Op.ElementGet + 6: { int p = Array_(s[fp + i.A], s[fp + i.B], h), k = (int)s[fp + i.B] * 2; s[fp + i.D] = Element(h, p, k, 3); High()[fp + i.D] = Element(h, p, k + 1, 3); } break;
@@ -337,7 +337,7 @@ namespace WasmCore
 			int at = top;
 			if (at + k > Stack.Length) Fail.Limit("a constant needs too many registers");
 			Array.Copy(v, n, Stack, at, k);
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 			if (t.Wide) Array.Copy(high, n, High(), at, k);
 #endif
 			if (op == Op.StructNew || op == Op.StructNewDefault) return NewStructure(t, op == Op.StructNew ? at : -1, -1);
@@ -353,7 +353,7 @@ namespace WasmCore
 				int i = (r & int.MaxValue) >> 1;
 				if ((r & 1) != 0 || i >= outside.Length || spare[i] != null) return;
 				spare[i] = outside[i];
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 				if (outside[i] is Thrown) Open(r, ref n);
 #endif
 				return;
@@ -391,7 +391,7 @@ namespace WasmCore
 			while (n > 0)
 			{
 				int p = open[--n];
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 				if (p < 0)
 				{
 					long[] values = ((Thrown)outside[(p & int.MaxValue) >> 1]).Values;
@@ -407,7 +407,7 @@ namespace WasmCore
 			}
 			// Until here nothing changed, so a module that ends at a limit in the middle does no harm.
 			int[] old = starts; starts = marks; marks = old;
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 			for (int i = 0; i < outside.Length; i++) if (outside[i] is Thrown one && spare[i] == null) Take(-Size(one));
 #endif
 			object[] before = outside; outside = spare; spare = before;
@@ -445,7 +445,7 @@ namespace WasmCore
 		{
 			int r = (int)reference, i = (r & int.MaxValue) >> 1;
 			object x = r < 0 && (r & 1) == 0 && i < outside.Length ? outside[i] : null;
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 			if (x is Thrown) return null;
 #endif
 			return x;

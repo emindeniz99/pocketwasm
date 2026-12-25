@@ -7,7 +7,7 @@ set -euo pipefail
 "$bench/unity.sh"; engine="$(cd "$1" && pwd)"; folder="$(cd "$2" && pwd)"; shift 2; export OPT="${OPT:--O3}"
 [ $# -gt 0 ] || set -- "now=$project"
 for one in "$@"; do
-  dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; (project="$(cd "${one#*=}" && pwd)"; library "$dll" "WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_FUNCTION_REFERENCES;WASM_GC")
+  dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; (project="$(cd "${one#*=}" && pwd)"; library "$dll" "")
   echo '[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("app")]' > "$dll/Visible.cs"
   # shellcheck disable=SC2046 # one argument per file
   csc "$dll" -target:library "-out:$dll/JsEngine.dll" "$dll/Visible.cs" $(sources "$engine/src/JsEngine")

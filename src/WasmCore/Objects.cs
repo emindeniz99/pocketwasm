@@ -1,5 +1,5 @@
-#if WASM_GC
-#if !WASM_FUNCTION_REFERENCES
+#if !WASM_NO_GC
+#if WASM_NO_FUNCTION_REFERENCES
 #error WASM_GC needs WASM_FUNCTION_REFERENCES too
 #endif
 using System;
@@ -301,7 +301,7 @@ namespace WasmCore
 		int Sized(int first, int type, int kind)
 		{
 			int size = Type.Size(type);
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 			wide |= size == 4;
 #endif
 			return first + (size < 2 ? size * 2 + (kind >> 1) : size + 2);
@@ -313,7 +313,7 @@ namespace WasmCore
 		void Objects(int op)
 		{
 			FuncType t = op < Op.RefTest && op != Op.ArrayLen ? home.Types[X] : null;
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 			wide |= t != null && t.Wide;
 #endif
 			switch (op)

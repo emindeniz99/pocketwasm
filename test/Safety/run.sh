@@ -3,7 +3,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; count=${1:-15000}; seed=${2:-1}
 out="$(mktemp -d "$cache/safety.XXXX")"
-dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_RELAXED_SIMD;WASM_FUNCTION_REFERENCES;WASM_GC}\"" -o "$out" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
+dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-WASM_SIGNATURES}\"" -o "$out" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 code=0
 for part in callbacks edges attacks; do dotnet "$out/safety.dll" $part > "$out/$part.txt" || { code=1; grep WRONG "$out/$part.txt"; }; echo "$part: $(tail -1 "$out/$part.txt")"; done
 node --experimental-wasm-exnref "$here/../Random/make.js" $((seed * 77)) 3000 "simd tail exceptions" > "$out/modules.txt"

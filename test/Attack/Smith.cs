@@ -203,7 +203,7 @@ static class Smith
 				if (check && (module != null) != (p[1] == "1"))
 				{
 					// V8 knows proposals that the core has not, and has other limits.
-					if (module == null && (why.IndexOf("only ") >= 0 || why == "malformed memop flags" || why == "illegal opcode" || why == "malformed value type" || why == "malformed reference type" || why.StartsWith("malformed type") || why == "malformed block type" || why.StartsWith("malformed tag") || why.StartsWith("more than"))) parts++;
+					if (module == null && (why.IndexOf("only ") >= 0 || why.IndexOf(" took out ") >= 0 || why == "malformed memop flags" || why == "illegal opcode" || why == "malformed value type" || why == "malformed reference type" || why.StartsWith("malformed type") || why == "malformed block type" || why.StartsWith("malformed tag") || why.StartsWith("more than"))) parts++;
 					else bad = module == null ? "V8 takes it: " + why : "V8 refuses it";
 				}
 				else if (check && why != null && why.StartsWith("by ")) bad = why;

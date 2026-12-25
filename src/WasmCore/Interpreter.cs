@@ -24,7 +24,7 @@ namespace WasmCore
 			if ((uint)at >= (uint)items.Length) Fail.Trap("undefined element");
 			Function f = Functions[items[(int)at]];
 			if (f == null) { Fail.Trap("uninitialized element"); return null; }
-#if WASM_GC
+#if !WASM_NO_GC
 			if (f.TypeId != (target & 0xFFFFF) && !TypeList.Is(f.Type, List.All[target & 0xFFFFF])) Fail.Trap("indirect call type mismatch");
 #else
 			if (f.TypeId != (target & 0xFFFFF)) Fail.Trap("indirect call type mismatch");
@@ -90,11 +90,11 @@ namespace WasmCore
 			}
 		}
 
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 		void MoveArguments(int count, int from, int to)
 		{
 			Array.Copy(Stack, from, Stack, to, count);
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 			if (high != null) Array.Copy(high, from, high, to, count);
 #endif
 		}
@@ -115,7 +115,7 @@ namespace WasmCore
 			if (fp + f.Frame > s.Length) Fail.Limit("call stack exhausted");
 			if ((Fuel -= f.Cost) < 0) Spend(0);
 			for (int k = f.Type.Params.Length; k < f.Locals; k++) s[fp + k] = 0;
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 			if (f.Wide) Array.Clear(High(), fp + f.Type.Params.Length, f.Locals - f.Type.Params.Length);
 #endif
 			m = f.Home.Main.Words;
@@ -127,7 +127,7 @@ namespace WasmCore
 				{
 					case Op.Unreachable: Fail.Trap("unreachable"); break;
 					case Op.Nop: break;
-#if WASM_GC
+#if !WASM_NO_GC
 					case Op.BrOnCast: if (Is((int)s[fp + i.A], i.B)) { Fuel += i.D - pc; pc = i.D; } break;
 					case Op.BrOnCastFail: if (!Is((int)s[fp + i.A], i.B)) { Fuel += i.D - pc; pc = i.D; } break;
 					// The most common ones of Heap.cs.
@@ -173,14 +173,14 @@ namespace WasmCore
 							frames[r] = f.Address; frames[r + 1] = pc; frames[r + 2] = fp;
 						}
 						goto Enter;
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 					case Op.CallRef: to = Referred(s[fp + i.B]); goto Call;
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 					case Op.ReturnCallRef: to = Referred(s[fp + i.B]); goto TailCall;
 #endif
 					case Op.RefAsNonNull: if ((int)s[fp + i.A] == 0) Fail.Trap("null reference"); break;
 #endif
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 					case Op.ReturnCallIndirect: to = Indirect(i.D, s[fp + i.B]); goto TailCall;
 					case Op.ReturnCall:
 						to = Functions[i.D];
@@ -195,7 +195,7 @@ namespace WasmCore
 						depth--;
 						goto Resume;
 #endif
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 					case Op.Throw: case Op.ThrowRef:
 						{
 							int r = depth * 3;
@@ -366,10 +366,10 @@ namespace WasmCore
 					case Op.ShrUConst: s[fp + i.D] = (int)((uint)s[fp + i.A] >> i.B); break;
 					case Op.AndConst: s[fp + i.D] = (int)s[fp + i.A] & i.B; break;
 					default:
-#if WASM_GC
+#if !WASM_NO_GC
 						if (i.Op >= Op.StructNew && i.Op < Op.FirstSimd) { pc += Objects(c, pc, fp, f); break; }
 #endif
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 						if (i.Op < Op.FirstSimd) Fail.Invalid("an operation that is not known");
 						Simd(ref i, fp, m, ref c[pc]);
 						if (i.Op >= Op.TwoInstructions) pc++;

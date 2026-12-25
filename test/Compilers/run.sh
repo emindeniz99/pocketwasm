@@ -6,7 +6,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/compilers"; mkdir -p "$cache"
 JS2=0.71.0 JS2_COMMIT=d2ee0c1967c2bef5b6b8b8e36ce2c0c9ff3806f2 KOTLIN=2.5.0 DART=3.14.5
 [ $# -gt 0 ] || set -- js2 kotlin dart
-dotnet build "$here" -c Release -v q -nologo -clp:NoSummary '-p:Ticks="WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_RELAXED_SIMD;WASM_FUNCTION_REFERENCES;WASM_GC;WASM_WASI"' -o "$cache/bin" > "$cache/build.txt" || { grep -m 10 error "$cache/build.txt" | sort -u; exit 1; }
+dotnet build "$here" -c Release -v q -nologo -clp:NoSummary '-p:Ticks="WASM_SIGNATURES"' -o "$cache/bin" > "$cache/build.txt" || { grep -m 10 error "$cache/build.txt" | sort -u; exit 1; }
 core() { dotnet "$cache/bin/compilers.dll" "$@"; }
 npm() { [ -d "$cache/$1/node_modules" ] || { mkdir -p "$cache/$1"; (cd "$cache/$1" && echo '{}' > package.json && command npm install --silent --no-audit --no-fund "${@:2}"); }; }
 download() { [ -f "$2" ] || curl -sSfo "$2" "$1"; echo "$3  $2" | sha256sum -c --quiet; }

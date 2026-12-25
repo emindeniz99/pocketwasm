@@ -85,7 +85,7 @@ static class Program
 		var w = Stopwatch.StartNew();
 		var store = new Store(new Limits { Fuel = long.MaxValue / 2 });
 		var imports = new Imports { MissingFunctionsTrap = true };
-#if WASM_WASI
+#if !WASM_NO_WASI
 		new Wasi { Write = (stream, bytes) => Console.Write(Encoding.UTF8.GetString(bytes)) }.AddTo(imports, module);
 #endif
 		var instance = new Instance(module, imports, store);

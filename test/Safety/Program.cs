@@ -138,7 +138,7 @@ static class Program
 		Attack("many groups of variables", null, () => One(Join(U(1000000), Repeat(1000000, 0, I32)), Repeat(10000, 0x01)).Bytes());
 		Attack("many variables of many types, read often", null, () => One(Join(U(40000), Repeat(20000, 1, I32, 1, I64)), Repeat(Many, 0x20, U(39999), 0x1A)).Bytes());
 		Attack("a function of 5 MB", null, () => One(none, Repeat(1000000, 0x41, 1, 0x41, 2, 0x6A, 0x1A)).Bytes());
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 		byte[] everything = Join(2, 0x40, 0x1F, 0x40, 1, 2, 0); // a block, and in it a block that catches everything and leaves the outer one
 		Attack("exceptions in a loop", limit, () => One(none, 0x03, 0x40, everything, 0x08, 0, 0x0B, 0x0B, 0x0C, 0, 0x0B).Add(13, 0, 0).Bytes());
 		Attack("exceptions in a loop, kept", limit, () => One(Join(1, 1, Exn), 0x03, 0x40, 0x02, Exn, 0x1F, 0x40, 1, 3, 0, 0x08, 0, 0x0B, 0x00, 0x0B, 0x21, 0, 0x0C, 0, 0x0B).Add(13, 0, 0).Bytes());
@@ -147,7 +147,7 @@ static class Program
 		Attack("a throw through 8000 calls in a loop", limit, () => new Build().Type().Type("i").Function(0, none, 0x03, 0x40, everything, 0x41, S(8000), 0x10, 1, 0x0B, 0x0B, 0x0C, 0, 0x0B)
 			.Function(1, none, 0x20, 0, 0x45, 0x04, 0x40, 0x08, 0, 0x0B, 0x20, 0, 0x41, 1, 0x6B, 0x10, 1).Export("f", 0, 0).Add(13, 0, 0).Bytes());
 #endif
-#if WASM_GC
+#if !WASM_NO_GC
 		// Type 1 is a node: a reference to another one and a number. Type 2: an array of nodes. Type 3: an array of bytes.
 		Func<byte[], object[], byte[]> heap = (locals, code) => One(locals, code).Add(1, 0x5F, 2, 0x63, 1, 1, I32, 1).Add(1, 0x5E, 0x63, 1, 1).Add(1, 0x5E, 0x78, 1).Add(9, 1, 0, 0).Bytes();
 		byte[] node = Join(1, 1, 0x63, 1), array = Join(1, 1, 0x63, 2);
@@ -168,12 +168,12 @@ static class Program
 		Attack("types that are each a part of the one before", limit, () => { var b = One(none).Add(1, 0x50, 0, 0x5F, 0); for (int i = 1; i < 20000; i++) b.Add(1, 0x50, 1, U(i), 0x5F, 0); return b.Bytes(); });
 		Attack("many groups of types, all the same", null, () => { var b = One(none); for (int i = 0; i < Many / 16; i++) b.Add(1, 0x4E, 2, 0x5F, 1, 0x63, S(i * 2 + 2), 0, 0x5F, 1, 0x63, S(i * 2 + 1), 0); return b.Bytes(); });
 		Attack("one group of 400,000 types", null, () => { var types = new object[Many + 2]; types[0] = 0x4E; types[1] = U(Many); for (int i = 0; i < Many; i++) types[i + 2] = Join(0x5F, 1, 0x63, S((i + 7) % Many + 1), 1); return One(none).Add(1, types).Bytes(); });
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 		// Each exception holds the one before.
 		Attack("a chain of exceptions, then a collection", limit, () => new Build().Type().Type("x").Add(1, 0x5F, 0).Function(0, Join(1, 1, Exn), 0x03, 0x40, 0x02, Exn, 0x1F, 0x40, 1, 3, 0, 0x20, 0, 0x08, 0, 0x0B, 0x00, 0x0B, 0x21, 0, 0xFB, 1, 2, 0x1A, 0x0C, 0, 0x0B).Export("f", 0, 0).Add(13, 0, 1).Bytes());
 #endif
 #endif
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 		Attack("tail calls for ever", limit, () => One(none, 0x12, 0).Bytes());
 #endif
 	}
@@ -266,7 +266,7 @@ static class Program
 		t.Start(); t.Join();
 		Check(end == "Limit", "calls into each other on a small stack: " + end);
 
-#if WASM_GC
+#if !WASM_NO_GC
 		Shared();
 #endif
 
@@ -275,7 +275,7 @@ static class Program
 		Check(End(() => new Instance(new Module(new Build().Type("i", "i").Add(2, "x", "call", 0, 0).Bytes()), new Imports().Add("x", alone), store)) == "Unlinkable", "a function of another store");
 	}
 
-#if WASM_GC
+#if !WASM_NO_GC
 	// Objects that C# and a module share.
 	static void Shared()
 	{
@@ -369,7 +369,7 @@ static class Program
 		Check(grow.Call("f", 100) == -1 && store.BytesUsed - before < 500 && grow.Memory.Pages == 1, "a grow that does not fit");
 		Check(grow.Call("f", 2) == 1 && grow.Memory.Pages == 3, "one that fits");
 
-#if WASM_GC
+#if !WASM_NO_GC
 		// A list that stays takes 16 bytes for each of its nodes, a list that goes nothing.
 		Func<int, bool, byte[]> list = (nodes, keep) => One(Join(2, 1, 0x63, 1, 1, I32), 0x41, S(nodes), 0x21, 1, 0x03, 0x40, keep ? 0x20 : 0xD0, keep ? 0 : 1, 0x20, 1, 0xFB, 0, 1, 0x21, 0, 0x20, 1, 0x41, 1, 0x6B, 0x22, 1, 0x0D, 0, 0x0B).Add(1, 0x5F, 2, 0x63, 1, 1, I32, 1).Bytes();
 		Check(Start(list(50000, true), new Limits { Bytes = 1 << 20 }) == "returned", "50,000 objects in 1 MB");
@@ -406,23 +406,52 @@ static class Program
 		Check(Start(One(none, 0x0B).Bytes()) == "Malformed", "code after the end of a function");
 		Check(Start(new byte[0]) == "Malformed" && Start(new byte[] { 0, 0x61, 0x73, 0x6D }) == "Malformed", "a file that ends in its head");
 		Check(End(() => new Module(null)) == "ArgumentNullException", "no bytes");
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 		Check(Start(One(none, 0x41, 0, 0xFD, 0, 4, 0, 0x1A).Bytes()) == "Invalid", "a load of a vector without a memory");
-#if !WASM_RELAXED_SIMD
+#if WASM_NO_RELAXED_SIMD
 		Check(Start(One(none, 0x41, 0, 0xFD, U(256), 0x1A).Bytes()) == "Malformed", "a relaxed operation");
 #else
 		Check(Start(One(none, 0xFD, 12, new byte[16], 0xFD, 12, new byte[16], 0xFD, U(0x100), 0x1A).Bytes()) == "returned", "a relaxed operation");
 		Check(Start(One(none, 0xFD, 12, new byte[16], 0xFD, U(162), 0x1A).Bytes()) == "Malformed", "a number that no operation has, though the core uses it inside");
 #endif
-#else
-		Check(Start(One(none, 0x41, 0, 0xFD, 15, 0x1A).Bytes()) == "Malformed", "a vector in a build without them");
 #endif
-#if !WASM_TAIL_CALLS
-		Check(Start(One(none, 0x12, 0).Bytes()) == "Malformed", "a tail call in a build without them");
+
+		// A module that needs a part which a define took out: the error names the define. In a build that has the part it is another error or none.
+		string off = " "
+#if WASM_NO_SIMD
+			+ "WASM_NO_SIMD "
 #endif
-#if !WASM_EXCEPTIONS
-		Check(Start(One(none).Add(13, 0, 0).Bytes()) == "Malformed", "a tag in a build without exceptions");
+#if WASM_NO_RELAXED_SIMD
+			+ "WASM_NO_RELAXED_SIMD "
 #endif
+#if WASM_NO_EXCEPTIONS
+			+ "WASM_NO_EXCEPTIONS "
+#endif
+#if WASM_NO_TAIL_CALLS
+			+ "WASM_NO_TAIL_CALLS "
+#endif
+#if WASM_NO_FUNCTION_REFERENCES
+			+ "WASM_NO_FUNCTION_REFERENCES "
+#endif
+#if WASM_NO_GC
+			+ "WASM_NO_GC "
+#endif
+			;
+		foreach (var (define, bytes) in new (string, byte[])[]
+		{
+			("WASM_NO_SIMD", One(none, 0xFD, 15).Bytes()), ("WASM_NO_SIMD", One(Join(1, 1, 0x7B)).Bytes()), ("WASM_NO_RELAXED_SIMD", One(none, 0xFD, U(256)).Bytes()),
+			("WASM_NO_EXCEPTIONS", One(none).Add(13, 0, 0).Bytes()), ("WASM_NO_EXCEPTIONS", One(none, 0x1F, 0x40, 0, 0x0B).Bytes()), ("WASM_NO_EXCEPTIONS", One(none, 0x0A).Bytes()), ("WASM_NO_EXCEPTIONS", One(Join(1, 1, 0x69)).Bytes()), ("WASM_NO_EXCEPTIONS", One(none, 0xD0, 0x69).Bytes()),
+			("WASM_NO_TAIL_CALLS", One(none, 0x12, 0).Bytes()), ("WASM_NO_TAIL_CALLS", One(none, 0x13, 0, 0).Bytes()),
+			("WASM_NO_FUNCTION_REFERENCES", One(none, 0x14, 0).Bytes()), ("WASM_NO_FUNCTION_REFERENCES", One(none, 0xD4).Bytes()), ("WASM_NO_FUNCTION_REFERENCES", One(Join(1, 1, 0x63, 0x70)).Bytes()),
+			("WASM_NO_GC", new Build().Add(1, 0x5F, 0).Bytes()), ("WASM_NO_GC", new Build().Add(1, 0x5E, 0x7F, 0).Bytes()), ("WASM_NO_GC", new Build().Add(1, 0x50, 0, 0x60, 0, 0).Bytes()), ("WASM_NO_GC", One(none, 0xFB, 0, 0).Bytes()), ("WASM_NO_GC", One(none, 0xD3).Bytes()), ("WASM_NO_GC", One(Join(1, 1, 0x6E)).Bytes()), ("WASM_NO_GC", One(none, 0xD0, 0x6E).Bytes())
+		})
+		{
+			string message = "";
+			try { new Module(bytes); } catch (WasmTrap e) { message = e.Message; }
+			if (define == "WASM_NO_RELAXED_SIMD" && off.Contains(" WASM_NO_SIMD ")) continue;
+			bool out_ = off.Contains(" " + define + " ");
+			Check(out_ ? message.Contains(define + " ") : !message.Contains(define + " "), "without " + define + ": " + message);
+		}
 	}
 
 	// ---- damage
