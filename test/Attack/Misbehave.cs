@@ -65,7 +65,7 @@ static class Misbehave
 		now = c => throw new FormatException();
 		var start = new Build().Type("i", "i").Type().Add(2, "e", "h", 0, 0).Function(1, none, 0x41, 1, 0x10, 0, 0x1A).Add(8, 1).Bytes();
 		t.Same("host-throws-in-start", End(() => Make(start, imports)), "FormatException");
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 		// A trap in C# is no exception that a module could catch.
 		now = c => throw new WasmTrap(TrapKind.Trap, "mine");
 		var catches = new Build().Type("i", "i").Type().Add(2, "e", "h", 0, 0).Function(1, none, 0x02, 0x40, 0x1F, 0x40, 1, 2, 0, 0x41, 1, 0x10, 0, 0x1A, 0x0B, 0x0B).Export("f", 0, 1).Bytes();
@@ -87,7 +87,7 @@ static class Misbehave
 
 	static void Wasi_(Tests t)
 	{
-#if WASM_WASI
+#if !WASM_NO_WASI
 		string[] names = { "args_sizes_get", "args_get", "environ_sizes_get", "environ_get", "clock_res_get", "clock_time_get", "random_get", "sched_yield", "fd_write", "fd_read", "fd_close", "fd_prestat_get", "fd_prestat_dir_name", "fd_fdstat_get", "path_open", "proc_exit" };
 		Func<byte[], Limits, Instance> make = (b, limits) => { var m = new Module(b); return new Instance(m, new Wasi { Environment = new[] { "A=b" }, Read = most => new byte[Math.Min(most, 9)] }.AddTo(new Imports(), m), new Store(limits)); };
 		Func<string, bool> fine = end => end == "returned" || end == "Trap" || end == "Limit" || end == "Exit" || end == "Unlinkable";
@@ -140,7 +140,7 @@ static class Misbehave
 
 	static void Slow(Tests t)
 	{
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 		// The validator counts the steps for long lists of types, and stops after 2^28. Here are 2 * 10^9.
 		foreach (int op in new[] { 0x0F, 0x12 })
 			t.Same("work that is not counted: " + (op == 0x0F ? "return" : "return_call"), End(() => new Module(new Build().Type(U(0), Types(1000, I32)).Function(0, none, 0x00, Repeat(2000000, op == 0x0F ? Join(0x01, op) : Join(op, 0))).Bytes())), "Limit");
@@ -152,7 +152,7 @@ static class Misbehave
 			("blocks with 1000 results", () => new Build().Type().Type(nothing, thousand).Function(0, none, Repeat(250000, 0x02, 1, 0x00, 0x0B, 0x00)).Export("f", 0, 0).Bytes()),
 			("branches with 1000 values", () => new Build().Type().Type(nothing, thousand).Function(0, none, 0x02, 1, Repeat(1000, 0x41, 1), Repeat(250000, 0x41, 0, 0x0D, 0), 0x0B, Repeat(1000, 0x1A)).Export("f", 0, 0).Bytes()),
 			("calls with 1000 values", () => new Build().Type().Type(thousand, thousand).Function(0, none, Repeat(1000, 0x41, 1), Repeat(500000, 0x10, 1), Repeat(1000, 0x1A)).Function(1, none, Repeat(1, 0x00)).Export("f", 0, 0).Bytes()),
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 			("1,000,000 catches of nothing", () => One(none, 0x1F, 0x40, U(500000), Repeat(500000, 2, 0), 0x0B).Bytes()),
 #endif
 		};
@@ -230,14 +230,14 @@ static class Misbehave
 			("memory.size", Join(0x3F, 0, 0x1A)), ("memory.grow 0", Join(0x41, 0, 0x40, 0, 0x1A)), ("memory.copy 0", Join(0x41, 0, 0x41, 0, 0x41, 0, 0xFC, 10, 0, 0)), ("memory.fill 64", Join(0x41, 0, 0x41, 0, 0x41, S(64), 0xFC, 11, 0)), ("memory.fill 65536", Join(0x41, 0, 0x41, 0, 0x41, S(65536), 0xFC, 11, 0)),
 			("memory.copy 65535, odd", Join(0x41, 0, 0x41, 1, 0x41, S(65535), 0xFC, 10, 0, 0)), ("table.fill 1000", Join(0x41, 0, 0xD0, Func, 0x41, S(1000), 0xFC, 17, 0)), ("table.grow 0", Join(0xD0, Func, 0x41, 0, 0xFC, 15, 0, 0x1A)), ("table.set", Join(0x41, 0, 0xD0, Func, 0x26, 0)), ("elem.drop", Join(0xFC, 13, 0)),
 			("call", Join(0x10, 1)), ("call_indirect", Join(0x41, 1, 0x11, 0, 0)), ("call of C#", Join(0x10, 0)), ("call with 1000 arguments", Join(0x02, 0x40, 0x10, 2, 0x10, 3, 0x0B)), ("call with 1000 variables", Join(0x10, 4)), 
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 			("throw and catch", Join(0x02, 0x40, 0x1F, 0x40, 1, 2, 0, 0x08, 0, 0x0B, 0x0B)), ("throw and catch by reference", Join(0x02, Exn, 0x1F, 0x40, 1, 3, 0, 0x08, 0, 0x0B, 0x00, 0x0B, 0x1A)), ("throw 1000 values, from a call", Join(0x02, 0x40, 0x1F, 0x40, 1, 2, 0, 0x10, 2, 0x08, 1, 0x0B, 0x0B)),
 #endif
-#if WASM_WASI
+#if !WASM_NO_WASI
 			("clock_time_get", Join(0x41, 0, 0x42, 0, 0x41, 0, 0x10, 5, 0x1A)), ("random_get 60", Join(0x41, 0, 0x41, 60, 0x10, 6, 0x1A)), ("fd_write, 20 empty buffers", Join(0x41, 1, 0x41, S(4096), 0x41, 20, 0x41, S(8192), 0x10, 7, 0x1A)), ("args_get", Join(0x41, S(9000), 0x41, S(9000), 0x10, 8, 0x1A)),
 #endif
 		};
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 		for (int op = 0; op < 256; op++)
 		{
 			// A signature that fits every operation of a kind is found by trying: vectors, then with a number, then without a result.
@@ -251,7 +251,7 @@ static class Misbehave
 			const long fuel = 300000;
 			var m = new Module(Loop(code, 50));
 			var imports = new Imports().Add("e", "h", ":", c => 0);
-#if WASM_WASI
+#if !WASM_NO_WASI
 			new Wasi().AddTo(imports, m);
 #endif
 			var one = new Instance(m, imports, new Store(new Limits { Fuel = fuel, Bytes = 1 << 28 }));
@@ -276,7 +276,7 @@ static class Misbehave
 		b.Add(1, 0x60, U(0), Types(1000, I64)).Add(1, 0x60, Types(1000, I64), U(0)).Type("ii", "i").Type("ili", "i").Type("iiii", "i");
 		b.Add(2, "e", "h", 0, 0);
 		int first = 1;
-#if WASM_WASI
+#if !WASM_NO_WASI
 		// Numbers of functions: C# 0, then those of WASI, then our own. The code names our own as 1 to 4 and those of WASI as 5 to 8.
 		first = 5;
 		b.Add(2, WASI, "clock_time_get", 0, 5).Add(2, WASI, "random_get", 0, 4).Add(2, WASI, "fd_write", 0, 6).Add(2, WASI, "args_get", 0, 4);
@@ -285,14 +285,14 @@ static class Misbehave
 		for (int i = 0; i + 1 < code.Length; i++) if (code[i] == 0x10 && code[i + 1] < 9 && code[i + 1] > 0 && (i == 0 || code[i - 1] != 0xFD) && first == 5) { mapped[i + 1] = (byte)(code[i + 1] < 5 ? code[i + 1] + 4 : code[i + 1] - 4); i++; }
 		b.Function(0, none).Function(2, none, Repeat(1000, 0x42, 1)).Function(3, none).Function(0, Join(1, U(1000), I64));
 		byte[] locals = Join(5, 1, I32, 2, I64, 1, 0x7C, 1, 0x7C,
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 			2, 0x7B);
 #else
 			2, 0x7C);
 #endif
 		b.Function(1, locals, 0x44, Repeat(1, 0, 0, 0, 0, 0, 0, 0xF8, 0x3F), 0x21, 4, 0x44, Repeat(1, 1, 0, 0, 0, 0, 0, 0x08, 0), 0x21, 5, 0x42, 1, 0x21, 2, 0x42, 13, 0x21, 3, 0x03, 0x40, Repeat(often, mapped), 0x0C, 0, 0x0B);
 		b.Add(4, Func, 0, U(2000)).Add(5, 0, 1).Add(9, 1, 0, 1, U(first)).Add(9, 0, 0x41, 1, 0x0B, 1, U(first)).Export("f", 0, first + 4);
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 		b.Add(13, 0, 0).Add(13, 0, 3);
 #endif
 		return b.Bytes();
@@ -322,7 +322,7 @@ static class Misbehave
 			t.Note("  " + name + ", a file of " + b.Length / 1024 + " KB: keeps " + (kept >> 20) + " MB, counts " + (counted >> 20) + " MB, limit " + (limit >> 20) + " MB: " + end);
 			t.Check("memory: " + name, kept < limit * 2 + b.Length * 40L, "keeps " + (kept >> 20) + " MB");
 		};
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 		// Exceptions with 1000 values of 64 bits each, kept in a table.
 		holds("exceptions with 1000 values", () => new Build().Type().Type(Types(1000, I64), U(0)).Function(0, Join(1, 1, I32),
 			0x03, 0x40, 0x20, 0, 0x02, Exn, 0x1F, 0x40, 1, 3, 0, Repeat(1000, 0x42, 1), 0x08, 0, 0x0B, 0x00, 0x0B, 0x26, 0, 0x20, 0, 0x41, 1, 0x6A, 0x22, 0, 0x41, S(20000), 0x48, 0x0D, 0, 0x0B)
@@ -351,7 +351,7 @@ static class Misbehave
 			.Function(1, none, 0x20, 0, 0x20, 1, 0xAC, 0x37, 0, 0).Export("s64", 0, 6)
 			.Function(1, none, 0x20, 0, 0x20, 1, 0x36, 0, 0).Export("s32", 0, 7)
 			.Function(1, none, 0x20, 0, 0x20, 1, 0x3B, 0, 0).Export("s16", 0, 8)
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 			.Function(1, none, 0x20, 0, 0x20, 1, 0xFD, 17, 0xFD, 11, 0, 0).Export("s128", 0, 9)
 			.Function(1, none, 0x20, 0, 0x20, 1, 0xFD, 17, 0xFD, 91, 0, 0, 1).Export("lane", 0, 10)
 #endif

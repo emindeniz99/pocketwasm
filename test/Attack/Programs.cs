@@ -27,7 +27,7 @@ static class Programs
 
 	public static int Run(string[] a)
 	{
-#if WASM_WASI
+#if !WASM_NO_WASI
 		string[] lines = File.ReadAllLines(a[1]);
 		int part = a.Length > 3 ? int.Parse(a[3]) : 0, of = a.Length > 4 ? int.Parse(a[4]) : 1;
 		var endless = new HashSet<string>();
