@@ -24,6 +24,12 @@ namespace WasmCore
 		/// <summary>The memory of the caller.</summary>
 		public Memory Memory { get { return Caller.Memory; } }
 
+		/// <summary>Bytes in the memory of the caller: the arguments i and i + 1 are their place and how many they are.</summary>
+		public Span<byte> Bytes(int i) { return Memory.Slice(Int(i), Int(i + 1)); }
+
+		/// <summary>Takes fuel for work of the C# function whose size the module chose, about one for four bytes. Without it a module can make C# work for nothing.</summary>
+		public void Spend(long steps) { store.Spend(steps); }
+
 		/// <summary>Text in the memory of the caller: the arguments i and i + 1 are its place and its length.</summary>
 		public string Text(int i) { return Memory.Text(Int(i), Int(i + 1)); }
 
@@ -45,10 +51,10 @@ namespace WasmCore
 		static string Key(string module, string name) { return module.Length + ":" + module + name; }
 
 		/// <summary>Gives a function of C#.</summary>
-		/// <param name="signature">Parameters and results, such as "id:l": i, l, f and d for 32 and 64 bits, float and double; r and e for references to functions and numbers that C# gives out, where 0 is null.</param>
+		/// <param name="signature">Parameters and results, such as "id:l": i, l, f and d for 32 and 64 bits, float and double; r and e for references to functions and numbers that C# gives out, where 0 is null. Null: whatever the module says.</param>
 		public Imports Add(string module, string name, string signature, HostFunction function)
 		{
-			items[Key(module, name)] = new Host { Type = Signature.Parse(signature), Function = function ?? throw new ArgumentNullException(nameof(function)) };
+			items[Key(module, name)] = new Host { Type = signature == null ? null : Letters.Parse(signature), Function = function ?? throw new ArgumentNullException(nameof(function)) };
 			return this;
 		}
 
@@ -68,7 +74,7 @@ namespace WasmCore
 			items.TryGetValue(Key(wanted.Module, wanted.Name), out object found);
 			if (found is Host host)
 			{
-				if (wanted.Kind == ExternKind.Function && host.Type.Key == wanted.Function.Key) return new Function(store, store.Intern(host.Type), null, host.Function);
+				if (wanted.Kind == ExternKind.Function && (host.Type ?? wanted.Function).Key == wanted.Function.Key) return new Function(store, store.Intern(wanted.Function), null, host.Function);
 			}
 			else if (found is Extern item)
 			{

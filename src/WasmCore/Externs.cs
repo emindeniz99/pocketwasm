@@ -46,7 +46,7 @@ namespace WasmCore
 		internal override bool Fits(Item wanted) { return Type.Key == wanted.Function.Key; }
 
 		/// <summary>The type as <see cref="Imports.Add(string, string, string, HostFunction)"/> takes it, such as "il:d".</summary>
-		public string Signature { get { return WasmCore.Signature.Show(Type); } }
+		public string Signature { get { return Letters.Show(Type); } }
 
 		/// <summary>Calls the function.</summary>
 		/// <param name="arguments">One for each parameter. Floating point: <see cref="Bits"/>.</param>
@@ -67,7 +67,7 @@ namespace WasmCore
 
 		/// <summary>A table for modules to import.</summary>
 		/// <param name="type">r: functions. e: numbers that C# gives out, where 0 is null.</param>
-		public Table(Store store, char type, int length, int maxLength = int.MaxValue) : this(store, Signature.Of(type), length, maxLength) { }
+		public Table(Store store, char type, int length, int maxLength = int.MaxValue) : this(store, Letters.Of(type), length, maxLength) { }
 
 		internal Table(Store store, byte type, long min, long max) : base(store)
 		{
@@ -131,8 +131,15 @@ namespace WasmCore
 		/// <summary>The bytes. A call into a module can make them move, so ask again after one.</summary>
 		public Span<byte> Bytes { get { return MemoryMarshal.AsBytes(new Span<int>(Words)); } }
 
+		/// <summary>A part of the bytes. When a module names a place that does not exist, that is its fault: a <see cref="WasmTrap"/>, not an exception of .NET.</summary>
+		public Span<byte> Slice(int at, int length)
+		{
+			if ((uint)at + (long)(uint)length > Words.Length * 4L) Fail.Trap("out of bounds memory access");
+			return Bytes.Slice(at, length);
+		}
+
 		/// <summary>Text as UTF-8, from its place and length.</summary>
-		public string Text(int at, int length) { return Encoding.UTF8.GetString(Bytes.Slice(at, length)); }
+		public string Text(int at, int length) { return Encoding.UTF8.GetString(Slice(at, length)); }
 	}
 
 	/// <summary>A variable of a module that others can see.</summary>
@@ -146,12 +153,12 @@ namespace WasmCore
 
 		/// <summary>A global for modules to import.</summary>
 		/// <param name="type">i, l, f or d: 32 or 64 bits, float or double. r or e: a reference to a function or a number that C# gives out, where 0 is null.</param>
-		public Global(Store store, char type, long value, bool mutable = false) : this(store, Signature.Of(type), mutable, value) { }
+		public Global(Store store, char type, long value, bool mutable = false) : this(store, Letters.Of(type), mutable, value) { }
 
 		internal override bool Fits(Item wanted) { return Type == wanted.Type && Mutable == wanted.Mutable; }
 
 		/// <summary>The type: i, l, f, d, r or e.</summary>
-		public char TypeName { get { return Signature.Show(Type); } }
+		public char TypeName { get { return Letters.Show(Type); } }
 
 		/// <summary>The value. Floating point: <see cref="Bits"/>.</summary>
 		public long Value
@@ -186,7 +193,7 @@ namespace WasmCore
 		internal static long Clean(long x, byte type) { return type == Type.I64 || type == Type.F64 || type == Type.V128 ? x : (int)x; }
 	}
 
-	static class Signature
+	static class Letters
 	{
 		// "il:d" is a function that takes 32 and 64 bits and gives a double.
 		public static FuncType Parse(string text)
@@ -204,16 +211,16 @@ namespace WasmCore
 		}
 
 		// Letters and the types that they mean.
-		const string Letters = "ilfdvrex", Types = "\x7F\x7E\x7D\x7C\x7B\x70\x6F\x69";
+		const string Names = "ilfdvrex", Types = "\x7F\x7E\x7D\x7C\x7B\x70\x6F\x69";
 
 		public static byte Of(char c)
 		{
-			int i = Letters.IndexOf(c);
+			int i = Names.IndexOf(c);
 			if (i < 0) throw new ArgumentException("no type is called " + c);
 			return (byte)Types[i];
 		}
 
-		public static char Show(byte type) { return Letters[Types.IndexOf((char)type)]; }
+		public static char Show(byte type) { return Names[Types.IndexOf((char)type)]; }
 
 		public static string Show(FuncType type)
 		{
