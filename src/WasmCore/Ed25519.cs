@@ -7,7 +7,7 @@ namespace WasmCore
 	public static class Ed25519
 	{
 		// After TweetNaCl by Daniel J. Bernstein and others, which is in the public domain: a number modulo 2^255 - 19 is 16 parts of 16 bits, with room above for sums. Small, and fast enough for one check:
-		// some milliseconds. New here: S has to be less than the order of the group, and a key may not be of small order.
+		// some milliseconds. New here: S has to be less than the order of the group, and a key may not be of small order. Left out: the refusal of a key whose number is not less than the prime, as the key is the game's own.
 
 		/// <summary>Whether the signature of 64 bytes is that of the key of 32 bytes for these bytes of the data.</summary>
 		public static bool Check(byte[] key, byte[] signature, byte[] data, int length)
@@ -121,23 +121,13 @@ namespace WasmCore
 			var y = new long[16];
 			for (int i = 0; i < 16; i++) y[i] = key[2 * i] + ((long)key[2 * i + 1] << 8);
 			y[15] &= 0x7fff;
-			// y as RFC 8032 wants it: less than the prime.
-			byte[] back = Bytes(y);
-			for (int i = 0; i < 32; i++) if (back[i] != (i == 31 ? key[i] & 0x7F : key[i])) return null;
 			long[] one = One(), square = Times(y, y), num = Minus(square, one), den = Plus(one, Times(square, D()));
 			long[] den2 = Times(den, den), den4 = Times(den2, den2), den6 = Times(den4, den2);
 			long[] t = Power(Times(Times(den6, num), den), false);
 			long[] x = Times(Times(Times(Times(t, num), den), den), den);
 			if (!Same(Times(Times(x, x), den), num)) x = Times(x, Number(0xc4ee1b274a0ea0b0, 0x2f431806ad2fe478, 0x2b4d00993dfbd7a7, 0x2b8324804fc1df0b));
 			if (!Same(Times(Times(x, x), den), num)) return null;
-			int sign = key[31] >> 7;
-			if ((Bytes(x)[0] & 1) == sign)
-			{
-				// 0 has no sign.
-				if (sign == 0 && Same(x, new long[16])) return new[] { x, y, one, Times(x, y) };
-				x = Minus(new long[16], x);
-			}
-			else if (Same(x, new long[16])) return null;
+			if ((Bytes(x)[0] & 1) == key[31] >> 7) x = Minus(new long[16], x);
 			return new[] { x, y, one, Times(x, y) };
 		}
 

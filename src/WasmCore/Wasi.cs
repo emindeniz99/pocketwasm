@@ -75,7 +75,7 @@ namespace WasmCore
 					{
 						if ((uint)c.Int(0) > 2) return BadFile;
 						int at = c.Int(1);
-						Put(c, at, 2); Put(c, at + 8, 0x40 | 0x02); Put(c, at + 16, 0);
+						Put(c, at, 2); Put(c, at + 8, 0x42L); Put(c, at + 16, 0L);
 						return Success;
 					};
 				default: return c => NotSupported;
