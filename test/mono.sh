@@ -4,7 +4,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$(mktemp -d "$cache/mono.XXXX")"; library=/usr/lib/mono/4.5
 sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -path '*/Roslyn/bincore/csc.dll' | sort -V | tail -1)"
 program() { # FOLDER
-  local more=(); [ "$1" != Use ] || more=("$here/Safety/Build.cs")
+  local more=(); [ "$1" != Use ] || more=("$here/Safety/Build.cs" "$here/../samples/wasi/WasiPlugin.cs")
   mkdir -p "$out/$1"
   dotnet "$csc" -nologo -noconfig -nostdlib -optimize+ -langversion:9.0 -warn:0 "-define:WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER;WASM_SIGNATURES" -r:$library/mscorlib.dll -r:$library/System.dll -r:$library/System.Core.dll \
     "-out:$out/$1/app.exe" "$here"/../src/WasmCore/*.cs "$here/$1"/*.cs "${more[@]}" >&2 || return 1

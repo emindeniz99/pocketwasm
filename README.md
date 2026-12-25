@@ -48,7 +48,7 @@ Three ways to decide:
 
 For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints its public half; `node tools/sign.mjs key.pem quickjs 3 in.wasm out.wasm` signs a module for its name and version. Keep `key.pem` out of the repository.
 
-[samples/two-engines](samples/two-engines) gives one list of C# functions to two engines, [csharp-js-engine](../csharp-js-engine) and QuickJS on this core, and runs the same script on both. `test/Use` runs Lua 5.4 and a plugin in Rust.
+[samples/two-engines](samples/two-engines) gives one list of C# functions to two engines, [csharp-js-engine](../csharp-js-engine) and QuickJS on this core, and runs the same script on both. [samples/wasi](samples/wasi) runs one program with the WASI of the core and with a plugin of 1 KB in its place. `test/Use` runs Lua 5.4 and a plugin in Rust.
 
 ## What it runs, and what each part adds
 

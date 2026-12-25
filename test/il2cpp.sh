@@ -9,7 +9,7 @@ ticks="${TICKS-WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER;W
 [ $# -gt 0 ] || set -- spec random safety use
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
 program() { # NAME FOLDER: prints the folder of the program
-  { echo "-define:$ticks"; sources "$here/$2"; [ "$1" != use ] || echo "$here/Safety/Build.cs"; } > "$dll/$1.rsp"
+  { echo "-define:$ticks"; sources "$here/$2"; [ "$1" != use ] || printf "%s\n" "$here/Safety/Build.cs" "$here/../samples/wasi/WasiPlugin.cs"; } > "$dll/$1.rsp"
   il2cpp "test-$1" "$dll" "@$dll/$1.rsp" Experimental
 }
 code=0

@@ -38,7 +38,7 @@ static class Program
 	{
 		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 		folder = a[0]; rounds = a.Length > 1 ? 1000 : 20000;
-		foreach (var part in new (string, Action)[] { ("snapshots", Snapshots), ("damaged states", Damaged), ("saved starts", SavedStarts), ("plugin", Plugin), ("WASI", Program_), ("hostile WASI", Hostile), ("signatures", Signatures), ("loader", Loading), ("QuickJS", QuickJs), ("Lua", Lua) })
+		foreach (var part in new (string, Action)[] { ("snapshots", Snapshots), ("damaged states", Damaged), ("saved starts", SavedStarts), ("plugin", Plugin), ("WASI", () => Program_(false)), ("WASI as a plugin", () => Program_(true)), ("hostile WASI", () => Hostile(false)), ("hostile WASI as a plugin", () => Hostile(true)), ("signatures", Signatures), ("loader", Loading), ("QuickJS", QuickJs), ("Lua", Lua) })
 		{
 			int before = tests, bad = wrong;
 			var w = Stopwatch.StartNew();
@@ -225,7 +225,16 @@ static class Program
 
 	// ---- WASI
 
-	static void Program_()
+	// Gives a program WASI: that of the core, or the plugin of samples/wasi with the same functions of the game. All tests have to come out the same.
+	static Imports Link(Wasi wasi, Module program, bool asPlugin)
+	{
+		if (!asPlugin) return wasi.AddTo(new Imports(), program);
+		var other = new WasmCore.Samples.WasiPlugin(new Module(Bytes("wasi.wasm"))) { Arguments = wasi.Arguments, Environment = wasi.Environment, Write = wasi.Write, Read = wasi.Read };
+		if (wasi.Now != null) other.Now = wasi.Now;
+		return other.AddTo(new Imports(), program);
+	}
+
+	static void Program_(bool asPlugin)
 	{
 		var module = new Module(Bytes("hello.wasm"));
 		Func<string[], string> run = arguments =>
@@ -240,7 +249,7 @@ static class Program
 				Read = most => { var r = new byte[Math.Min(Math.Min(most, 3), input.Length - at)]; Array.Copy(input, at, r, 0, r.Length); at += r.Length; return r; }
 			};
 			int code = -1;
-			string end = End(() => code = Wasi.Run(new Instance(module, wasi.AddTo(new Imports(), module))));
+			string end = End(() => code = Wasi.Run(new Instance(module, Link(wasi, module, asPlugin))));
 			return Encoding.UTF8.GetString(outputs[1].ToArray()) + "+" + Encoding.UTF8.GetString(outputs[2].ToArray()) + "+" + code + end;
 		};
 		Same(run(new[] { "hello", "wörld" }), "hello wörld, LANG = tr\n[(\"a\", 3), (\"b\", 2), (\"c\", 1), (\"é\", 1)]\nnow 1700000000123\nfile: true\n+an error 1.414\n+7", "a program in Rust");
@@ -251,7 +260,7 @@ static class Program
 	static readonly string[] wasiCalls = { "args_sizes_get ii", "args_get ii", "environ_sizes_get ii", "environ_get ii", "clock_res_get ii", "clock_time_get ili", "random_get ii", "sched_yield ", "fd_write iiii", "fd_read iiii", "fd_close i", "fd_prestat_get ii", "fd_prestat_dir_name iii", "fd_fdstat_get ii", "path_open iiiiillii", "proc_exit i" };
 
 	// Each function of WASI with every mix of edge values: an answer or a WasmTrap, no matter where the module points, and never more than its limits.
-	static void Hostile()
+	static void Hostile(bool asPlugin)
 	{
 		var b = new Build();
 		for (int i = 0; i < wasiCalls.Length; i++) b.Type(wasiCalls[i].Split(' ')[1], i == wasiCalls.Length - 1 ? "" : "i").Add(2, "wasi_snapshot_preview1", wasiCalls[i].Split(' ')[0], 0, i);
@@ -267,7 +276,7 @@ static class Program
 		var module = new Module(b.Bytes());
 		long written = 0;
 		var wasi = new Wasi { Environment = new[] { "A=b" }, Write = (s, x) => written += x.Length, Read = most => new byte[Math.Min(most, 100)] };
-		var one = new Instance(module, wasi.AddTo(new Imports(), module), new Store(new Limits { Fuel = 1000000 }));
+		var one = new Instance(module, Link(wasi, module, asPlugin), new Store(new Limits { Fuel = 1000000 }));
 		// Lists of buffers at 1,000: 100 with the whole memory, and one that points outside.
 		Action<int, int> word = (at, x) => BitConverter.GetBytes(x).CopyTo(one.Memory.Slice(at, 4));
 		for (int i = 0; i < 100; i++) { word(1000 + i * 8, 0); word(1004 + i * 8, 65536); }
@@ -299,7 +308,8 @@ static class Program
 		Check(one.Memory.Slice(0, 65536).ToArray().AsSpan().IndexOf(new byte[12]) < 0, "random bytes are not 0");
 		Same(End(() => one.Call("random_get", 0, 65537)), "Trap", "random bytes outside");
 		var other = new Module(new Build().Type("", "i").Add(2, "wasi_snapshot_preview1", "fd_write", 0, 0).Bytes());
-		Same(End(() => new Instance(other, new Wasi().AddTo(new Imports(), other))), "Unlinkable", "a function of WASI with another type");
+		Same(End(() => new Instance(other, Link(new Wasi(), other, asPlugin))), "Unlinkable", "a function of WASI with another type");
+		if (!asPlugin) Same(new Instance(module, new Wasi().AddTo(new Imports().Add("wasi_snapshot_preview1", "sched_yield", ":i", c => 5), module)).Call("sched_yield") + "", "5", "a function of the game in the place of WASI's");
 		// The answers by the numbers of the standard: 8 no such stream, 28 a wrong argument, 58 not supported.
 		Same(one.Call("fd_write", 3, 0, 0, 0) + " " + one.Call("fd_read", 1, 0, 0, 0) + " " + one.Call("fd_fdstat_get", 3, 0) + " " + one.Call("fd_prestat_get", 3, 0) + " " + one.Call("clock_time_get", 4, 0, 0) + " " + one.Call("path_open", 0, 0, 0, 0, 0, 0, 0, 0, 0), "8 8 8 8 28 58", "answers");
 		Func<int, int> number = at => BitConverter.ToInt32(one.Memory.Slice(at, 4));
@@ -309,7 +319,7 @@ static class Program
 		Same(number(200) + " " + number(208) + " " + number(212) + " " + number(216) + " " + number(220), "2 66 0 0 0", "what is known of a stream");
 		// Read gives more than it was asked for.
 		var greedy = new Wasi { Read = most => new byte[] { 1, 2, 3, 4 } };
-		var reader = new Instance(module, greedy.AddTo(new Imports(), module));
+		var reader = new Instance(module, Link(greedy, module, asPlugin));
 		BitConverter.GetBytes(100).CopyTo(reader.Memory.Slice(0, 4)); BitConverter.GetBytes(2).CopyTo(reader.Memory.Slice(4, 4));
 		reader.Call("fd_read", 0, 0, 1, 8);
 		Same(reader.Memory.Bytes[8] + " " + reader.Memory.Bytes[101] + " " + reader.Memory.Bytes[102], "2 2 0", "too much to read");

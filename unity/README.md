@@ -9,12 +9,13 @@ It interprets, so it is for events, rules and small work in a frame, not for hea
 
 Unpack the zip into the folder `Packages` of your project, so that `Packages/com.emindeniz99.csharp-wasm-core/package.json` is there. In the repository `unity/stage.sh OUT ZIP` makes both.
 
-*Window > Package Manager > In Project > WebAssembly > Samples* has four samples. Import one, add its component to an empty object and press Play:
+*Window > Package Manager > In Project > WebAssembly > Samples* has five samples. Import one, add its component to an empty object and press Play:
 
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
 - **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which most projects have.
 - **JavaScript**: scripts as text, without a build step. QuickJS runs them and comes from an address; the started engine stays on the device.
+- **Wasi**: a program that prints, with the WASI of the core or with a plugin of 1 KB in its place. The plugin can come from a server. It saves no KB, because its C# weighs as much as the part of the core.
 
 ## Use
 

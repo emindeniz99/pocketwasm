@@ -81,6 +81,7 @@ static class Program
 		}
 		foreach (string file in Directory.GetFiles(Path.Combine(package, "Samples~"), "*", SearchOption.AllDirectories)) File.Copy(file, Path.Combine("Assets", Path.GetFileName(file)), true);
 		Samples();
+		try { WasiBothWays(); } catch (Exception e) { Is("WASI", e, "no exception"); }
 		try { JavaScript(); } catch (Exception e) { Is("JavaScript", e, "no exception"); }
 #if !WASM_NO_EXCEPTIONS
 		foreach (Action test in new Action[] { Event, EventFromServer }) try { test(); } catch (Exception e) { Is(test.Method.Name, e, "no exception"); }
@@ -401,6 +402,28 @@ static class Program
 		Scene.Clear();
 		new GameObject().AddComponent<OfferSample>(); Frames(2);
 		Is("Offer", Lines(), "A beginner: a handful of gems for 100 gold | Somebody who was away for nine days: the welcome back for 49 gold | Somebody without gold: no offer");
+	}
+
+	static void WasiBothWays()
+	{
+		Func<bool, string, string> play = (usePlugin, address) =>
+		{
+			Scene.Clear();
+			var sample = new GameObject().AddComponent<WasiSample>();
+			sample.UsePlugin = usePlugin; sample.Address = address;
+			Frames(5);
+			return Lines();
+		};
+		string line = ", in the year " + DateTime.UtcNow.Year;
+#if WASM_WASI
+		Is("WASI of the core", play(false, ""), "greeting: Hello from greeting" + line);
+#else
+		Is("WASI without the part of the core", play(false, ""), "Hello from the plugin" + line);
+#endif
+		Is("WASI of the plugin", play(true, ""), "Hello from the plugin" + line);
+		UnityWebRequest.Server["https://example.com/wasi.wasm"] = Resources.Load<WasmFile>("wasi").Bytes;
+		Is("WASI of the plugin from a server", play(true, "https://example.com/wasi.wasm"), "Hello from the plugin" + line);
+		Is("no plugin there", play(true, "https://example.com/no.wasm"), "Error: The plugin did not load: HTTP/1.1 404 Not Found: https://example.com/no.wasm");
 	}
 
 	static void JavaScript()

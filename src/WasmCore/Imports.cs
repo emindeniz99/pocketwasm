@@ -82,6 +82,8 @@ namespace WasmCore
 			return this;
 		}
 
+		internal bool Has(string module, string name) { return items.ContainsKey(Key(module, name)); }
+
 		internal Extern Find(Store store, Item wanted)
 		{
 			string name = wanted.Module + "." + wanted.Name;

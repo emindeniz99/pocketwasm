@@ -64,7 +64,7 @@ def programs():
     """The test programs, made once. Only the core beside them changes with a fault."""
     folder = Path(tempfile.mkdtemp(prefix="programs.", dir=cache))
     assert core(folder) is None
-    for name, *sources in (("random", "Random/Program.cs"), ("spec", "Spec/Program.cs"), ("safety", "Safety/Program.cs", "Safety/Build.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("attack", "Attack/Program.cs", "Attack/Misbehave.cs", "Attack/Programs.cs", "Attack/Smith.cs", "Safety/Build.cs")):
+    for name, *sources in (("random", "Random/Program.cs"), ("spec", "Spec/Program.cs"), ("safety", "Safety/Program.cs", "Safety/Build.cs"), ("use", "Use/Program.cs", "Safety/Build.cs", "../samples/wasi/WasiPlugin.cs"), ("attack", "Attack/Program.cs", "Attack/Misbehave.cs", "Attack/Programs.cs", "Attack/Smith.cs", "Safety/Build.cs")):
         (folder / (name + ".runtimeconfig.json")).write_text(
             '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
         problem = build(folder / (name + ".dll"), [project / "test" / x for x in sources], "-r:%s" % (folder / "WasmCore.dll"))

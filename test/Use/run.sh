@@ -10,6 +10,7 @@ vectors="$cache/ed25519-cb2308fa.json"
 [ -f "$vectors" ] || curl -sSfo "$vectors" https://raw.githubusercontent.com/C2SP/wycheproof/cb2308fa39a7451e03405ef4796d62dc9924d82d/testvectors_v1/ed25519_test.json
 rustc -O --target wasm32-wasip1 -o "$out/hello.wasm" "$here/programs/hello.rs"
 rustc -O --target wasm32-unknown-unknown --crate-type cdylib -o "$out/plugin.wasm" "$here/programs/plugin.rs"
+"$here/../../samples/wasi/build.sh" "$out/wasi.wasm"
 cp "$modules/quickjs.wasm" "$modules/lua.wasm" "$out/"
 node "$here/make.mjs" "$vectors" "$out/plugin.wasm" "$out"
 [ -z "${FILL:-}" ] || { echo "$out"; exit 0; }

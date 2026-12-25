@@ -31,6 +31,11 @@
       "displayName": "JavaScript",
       "description": "Runs JavaScript as text with QuickJS, which comes from an address, and saves the started engine on the device. Add JavaScriptSample to an empty object and press Play twice.",
       "path": "Samples~/JavaScript"
+    },
+    {
+      "displayName": "Wasi",
+      "description": "A program that prints, with the WASI of the core or with a plugin of 1 KB in its place. Add WasiSample to an empty object and press Play.",
+      "path": "Samples~/Wasi"
     }
   ]
 }
