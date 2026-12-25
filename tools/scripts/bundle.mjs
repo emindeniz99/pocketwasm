@@ -15,13 +15,13 @@ export function types(script) {
   }
 }
 
-/** { messages, modules: name -> text, functions, files: name -> path }. With an error among the messages there are no modules. */
-export function bundle(script, game = types(script)) {
+/** { messages, modules: name -> text, functions, files: name -> path }. With an error among the messages there are no modules. forJz: say what JZ does otherwise. */
+export function bundle(script, game = types(script), forJz = true) {
   script = slash(path.resolve(script)); game = game && slash(path.resolve(game))
   const all = read(script, game), { messages, checker } = all, root = path.dirname(script), modules = {}, files = {}
   const found = functions(all, messages)
   for (const file of all.files) {
-    messages.push(...rules(file, checker))
+    if (forJz) messages.push(...rules(file, checker))
     const edits = []
     ts.forEachChild(file, node => {
       const from = (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier

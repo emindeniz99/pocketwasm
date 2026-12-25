@@ -66,11 +66,13 @@ function signature(checker, name, symbol, node, messages) {
   return { name, parameters, result: kind(checker, call.getReturnType(), node, messages) }
 }
 
-/** The functions of the game (module "game" in game.d.ts) and those that the script exports. */
-export function functions({ checker, main, game }, messages) {
-  const of = (symbol, wrong) => {
+/** The functions of the game (module "game" in game.d.ts) that the script imports, and those that the script exports. */
+export function functions({ checker, main, game, files }, messages) {
+  const used = new Set(files.flatMap(f => f.statements.filter(s => ts.isImportDeclaration(s) && s.moduleSpecifier.text === 'game').flatMap(s => s.importClause?.namedBindings?.elements?.map(e => (e.propertyName ?? e.name).text) ?? [])))
+  for (const f of files) for (const s of f.statements) if (ts.isImportDeclaration(s) && s.moduleSpecifier.text === 'game' && s.importClause && !(s.importClause.namedBindings && ts.isNamedImports(s.importClause.namedBindings))) messages.push(message('error', s, 'name what you import: import { ask } from "game"'))
+  const of = (symbol, wrong, wanted = () => true) => {
     if (!symbol) return []
-    return checker.getExportsOfModule(symbol).flatMap(one => {
+    return checker.getExportsOfModule(symbol).filter(s => wanted(s.name)).flatMap(one => {
       const real = one.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(one) : one, node = real.valueDeclaration
       if (!node) return []
       const f = signature(checker, one.name, real, node, messages)
@@ -80,14 +82,15 @@ export function functions({ checker, main, game }, messages) {
   }
   const ambient = game && checker.getAmbientModules().find(m => m.name === '"game"')
   if (game && !ambient) messages.push(message('error', game, 'game.d.ts needs: declare module "game" { ... }', game))
-  const theirs = of(ambient, n => `${n}: the game can only offer functions`), ours = of(checker.getSymbolAtLocation(main), n => `${n}: a script can only export functions, make it export function ${n}()`)
+  const theirs = of(ambient, n => `${n}: the game can only offer functions`, n => used.has(n)), ours = of(checker.getSymbolAtLocation(main), n => `${n}: a script can only export functions, make it export function ${n}()`)
   for (const f of ours) {
     for (const p of f.parameters) if (p.is === 'promise' || p.is === 'callback') messages.push(message('error', main, `${f.name}: the game cannot give a script a function or a promise`, main))
     if (f.result.is === 'callback') messages.push(message('error', main, `${f.name}: a script cannot give the game a function`, main))
   }
   for (const f of theirs) for (const p of f.parameters) if (p.is === 'promise') messages.push(message('error', game, `${f.name}: the game cannot take a promise`, game))
   if (ours.length === 0) messages.push(message('error', main, 'the script exports no function, so the game has nothing to call', main))
-  return { theirs, ours }
+  const names = ambient ? checker.getExportsOfModule(ambient).map(s => s.name) : []
+  return { theirs, ours, unused: names.filter(n => !used.has(n)) }
 }
 
 // ---- the glue
@@ -95,8 +98,9 @@ export function functions({ checker, main, game }, messages) {
 const letters = (n) => Array.from({ length: n }, (_, i) => 'a' + i)
 
 // Code that makes the value of the script from what C# gave, or the other way. A conversion also tells JZ what it is, and so keeps its module small.
+// Bytes need it: JZ gives a parameter that only numbers are read from the form of a Float64Array, and leaves it to its bridge in JavaScript to make one.
 function take(k, x) {
-  const one = { number: `+${x}`, text: `'' + ${x}`, boolean: `${x} === true`, json: `JSON.parse('' + ${x})`, void: 'undefined' }[k.is]
+  const one = { number: `+${x}`, text: `'' + ${x}`, boolean: `${x} === true`, json: `JSON.parse('' + ${x})`, void: 'undefined', bytes: `new Uint8Array(${x})` }[k.is]
   if (!one) return x
   const none = k.optional ? 'undefined' : 'null'
   return k.maybe || k.optional ? `(${x} === null ? ${none} : ${one})` : `(${one})`

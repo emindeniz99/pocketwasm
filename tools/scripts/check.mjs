@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// check.mjs SCRIPT [TESTS] [--game game.d.ts] [--module FILE] [--without-engine]: whether a script may go to players. TESTS is SCRIPT with .test.json without it.
+// check.mjs SCRIPT [TESTS] [--game game.d.ts] [--module FILE]: whether a script may go to players. TESTS is SCRIPT with .test.json without it.
+// FILE is a module that is there already, of build.mjs or scriptc/build.mjs. Without it, JZ makes one.
 // It plays the tests on JZ's module on WasmCore, in Node, on the JavaScript engine in C#, and on JZ's module in V8, and says where they differ. Ends with 1 when they do, or when a test does not give what it says.
 import { execFile, execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -37,7 +38,7 @@ const wire = (v) => Object.is(v, -0) ? { number: '-0' } : v
 const cross = (k, v) => v === undefined || v === null ? null : k.is === 'json' || k.is === 'any' && typeof v === 'object' && v.bytes === undefined ? JSON.stringify(v) : wire(v)
 
 /** What the players need: the tests with each value in the form in which it crosses. */
-export function plan(tests, { theirs, ours }) {
+export function plan(tests, { theirs, ours, unused }) {
   const wrong = [], later = {}, known = new Map([...theirs, ...ours].map(f => [f.name, f])), waits = {}
   for (const f of theirs) {
     const at = f.result.is === 'promise' ? f.parameters.length : f.parameters.findIndex(p => p.is === 'callback')
@@ -51,7 +52,7 @@ export function plan(tests, { theirs, ours }) {
   }
   const list = tests.tests.map((t, i) => {
     const name = t.name ?? 'test ' + (i + 1), game = Object.fromEntries(theirs.map(f => [f.name, []]))
-    for (const [k, v] of Object.entries({ ...tests.game, ...t.game })) game[k] = answers(k, v, name)
+    for (const [k, v] of Object.entries({ ...tests.game, ...t.game })) if (!unused.includes(k)) game[k] = answers(k, v, name)
     for (const f of theirs) if (!game[f.name].length && !later[f.name] && !['void', 'any'].includes(f.result.is) && !f.result.maybe) wrong.push(`${name}: say in "game" what ${f.name} gives`)
     const steps = t.steps.map((s, j) => {
       if (s.wait !== undefined) return { wait: s.wait * 1000 }
@@ -105,8 +106,10 @@ function parse(text) {
 function expectations(tests, trace) {
   const wrong = []
   tests.tests.forEach((t, i) => t.steps.forEach((s, j) => {
-    const events = trace[i]?.[j + 1] ?? [], where = `${t.name ?? 'test ' + (i + 1)}, step ${j + 1}`, end = events.at(-1)
-    if (s.throws !== undefined ? end?.[0] !== 'throws' || !end.slice(1).join(': ').includes(s.throws) : s.gives !== undefined ? end?.[0] !== 'gives' || apart(cross({ is: 'any' }, s.gives), end[1]) === 2 : end?.[0] !== 'gives')
+    const events = trace[i]?.[j + 1] ?? [], where = `${t.name ?? 'test ' + (i + 1)}, step ${j + 1}`
+    // An error after an await has no caller. It counts as one of this step.
+    const end = events.find(e => e[0] === 'unhandled') ?? events.at(-1)
+    if (s.throws !== undefined ? !['throws', 'unhandled'].includes(end?.[0]) || !end.slice(1).join(': ').includes(s.throws) : s.gives !== undefined ? end?.[0] !== 'gives' || apart(cross({ is: 'any' }, s.gives), end[1]) === 2 : end?.[0] !== 'gives')
       wrong.push(`${where}: should ${s.throws !== undefined ? 'throw ' + s.throws : s.gives !== undefined ? 'give ' + JSON.stringify(s.gives) : 'end well'} and ${say(end)}`)
     let at = 0
     for (const [name, ...a] of s.game ?? []) {
@@ -132,11 +135,11 @@ export async function check(got, wasm, tests) {
     times[name] = Math.round(performance.now() - t)
     return [name, parse(text)]
   }
-  const js = path.join(here, 'check/play.mjs')
+  const js = path.join(here, 'check/play.mjs'), jz = !WebAssembly.Module.imports(new WebAssembly.Module(wasm)).some(i => i.module === 'scriptc'), core = jz ? 'JZ on WasmCore' : 'scriptc on WasmCore'
   const all = Object.fromEntries(await Promise.all([
     play('Node', process.execPath, '--experimental-vm-modules', js, 'text', file('plan.json'), file('modules.json')),
-    play('JZ on WasmCore', 'dotnet', dll, 'core', file('plan.json'), file('script.wasm')),
-    play('JZ on V8', process.execPath, js, 'jz', file('plan.json'), file('script.wasm')),
+    play(core, 'dotnet', dll, 'core', file('plan.json'), file('script.wasm')),
+    ...(jz ? [play('JZ on V8', process.execPath, js, 'jz', file('plan.json'), file('script.wasm'))] : []),
     ...(engine ? [play('our JavaScript engine', 'dotnet', dll, 'engine', file('plan.json'), file('modules.json'))] : []),
   ]))
   fs.rmSync(folder, { recursive: true })
@@ -157,7 +160,7 @@ export async function check(got, wasm, tests) {
       }
     }
   })
-  return { differences, digits, wrong: expectations(tests, all['JZ on WasmCore']), times, missing: engine ? [] : ['our JavaScript engine: projects/csharp-js-engine is not beside this project; JS_ENGINE names the folder of its sources'], all }
+  return { differences, digits, wrong: expectations(tests, all[core]), times, missing: engine ? [] : ['our JavaScript engine: projects/csharp-js-engine is not beside this project; JS_ENGINE names the folder of its sources'], all }
 }
 
 /** What a difference means for the author. */
@@ -167,6 +170,7 @@ export function verdict(differences) {
   const out = []
   if (core && core === v8) out.push('JZ compiles this otherwise than JavaScript is. Write the line in another way.')
   else if (core || v8) out.push('JZ\'s module does one thing on WasmCore and another on V8: a fault of WasmCore, of csharp/JzScript.cs or of JZ\'s own bridge. Please report it with this script.')
+  if (by('scriptc on WasmCore')) out.push('scriptc compiles this otherwise than JavaScript is, or WasmCore or csharp/ScriptcScript.cs has a fault.')
   if (own) out.push('Our JavaScript engine differs from Node: a fault of csharp-js-engine, or something that the standard leaves open.')
   return out
 }
@@ -175,7 +179,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { game: { type: 'string' }, module: { type: 'string' } } })
   if (positionals.length < 1 || positionals.length > 2) { console.error('check.mjs SCRIPT [TESTS] [--game game.d.ts] [--module FILE]'); process.exit(2) }
   const [script, file = script.replace(/\.[cm]?[jt]s$/, '') + '.test.json'] = positionals
-  const got = bundle(script, values.game)
+  const got = bundle(script, values.game, !values.module || !fs.readFileSync(values.module).includes('scriptc_alloc'))
   show(got.messages)
   if (!got.modules) process.exit(1)
   const made = values.module ? { wasm: fs.readFileSync(values.module), messages: [] } : build(got)
