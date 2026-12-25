@@ -125,10 +125,13 @@ namespace WasmCore
 			}
 		}
 
+		static long Size(Thrown x) { return 64 + x.Values.Length * 16L; }
+
 		// used: registers above it hold nothing that counts.
 		int Reference(Thrown x, int used)
 		{
 			if (x.Number != 0) return x.Number;
+			if (!Take(Size(x))) { Collect(x, used); nextCaught = 0; Take(Size(x), "exceptions"); }
 			while (nextCaught < caught.Length && caught[nextCaught] != null) nextCaught++;
 			if (nextCaught == caught.Length)
 			{
@@ -158,7 +161,7 @@ namespace WasmCore
 				foreach (int one in tables[i].Items) Keep(old, order, ref found, one);
 			}
 			for (int i = 0; i < found; i++) { long[] values = old[order[i]].Values; Keep(old, order, ref found, values, values.Length); }
-			foreach (Thrown one in old) if (one != null && one.Number >= 0 && caught[one.Number - FirstReference] == null) one.Number = 0;
+			foreach (Thrown one in old) if (one != null && one.Number >= 0 && caught[one.Number - FirstReference] == null) { one.Number = 0; Take(-Size(one)); }
 			if (found * 2 > old.Length)
 			{
 				Take(old.Length * 64L, "exceptions");

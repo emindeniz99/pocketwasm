@@ -25,6 +25,9 @@ namespace WasmCore
 
 		const string Name = "wasi_snapshot_preview1";
 		const int Success = 0, BadFile = 8, Invalid = 28, NotSupported = 58;
+		// With their types: a module that says another one is not linked. Answer has the numbers of the places here.
+		static readonly string[] Names = ("args_sizes_get ii:i args_get ii:i environ_sizes_get ii:i environ_get ii:i clock_res_get ii:i clock_time_get ili:i random_get ii:i proc_exit i: sched_yield :i " +
+			"fd_write iiii:i fd_read iiii:i fd_fdstat_get ii:i fd_close i:i fd_prestat_get ii:i fd_prestat_dir_name iii:i").Split(' ');
 
 		/// <summary>Gives a module what it imports of WASI.</summary>
 		public Imports AddTo(Imports imports, Module module)
@@ -33,8 +36,9 @@ namespace WasmCore
 			for (int i = 0; i < names.Length; i += 2)
 			{
 				if (names[i] != Name) continue;
-				HostFunction f = Find(names[i + 1]);
-				imports.Add(Name, names[i + 1], null, f);
+				int which = Names.Length - 2;
+				while (which >= 0 && Names[which] != names[i + 1]) which -= 2;
+				imports.Add(Name, names[i + 1], which < 0 ? null : Names[which + 1], c => Answer(which / 2, c));
 			}
 			return imports;
 		}
@@ -46,44 +50,38 @@ namespace WasmCore
 			catch (WasmTrap e) when (e.Kind == TrapKind.Exit) { return e.Code; }
 		}
 
-		HostFunction Find(string name)
+		long Answer(int which, Call c)
 		{
-			switch (name)
+			switch (which)
 			{
-				case "args_sizes_get": return c => Sizes(c, Arguments);
-				case "args_get": return c => List(c, Arguments);
-				case "environ_sizes_get": return c => Sizes(c, Environment);
-				case "environ_get": return c => List(c, Environment);
-				case "clock_res_get": return c => { Put(c, c.Int(1), 1000L); return Success; };
-				case "clock_time_get": return c => { Put(c, c.Int(2), Time(c.Int(0))); return c.Int(0) > 3 ? Invalid : Success; };
-				case "random_get":
-					return c =>
+				case 0: return Sizes(c, Arguments);
+				case 1: return List(c, Arguments);
+				case 2: return Sizes(c, Environment);
+				case 3: return List(c, Environment);
+				case 4: Put(c, c.Int(1), 1000, 8); return Success;
+				case 5: Put(c, c.Int(2), Time(c.Int(0)), 8); return c.Int(0) > 3 ? Invalid : Success;
+				case 6:
 					{
 						c.Spend(c.Int(1));
 						Span<byte> to = c.Bytes(0);
 						Bytes(to.Length).CopyTo(to);
 						return Success;
-					};
-				case "proc_exit": return c => throw new WasmTrap(TrapKind.Exit, "the program ended itself", null, c.Int(0));
-				case "sched_yield": return c => Success;
-				case "fd_write": return c => Stream(c, true);
-				case "fd_read": return c => Stream(c, false);
-				case "fd_close": case "fd_prestat_get": case "fd_prestat_dir_name": return c => BadFile;
-				// A stream that is no file: writing is allowed, moving in it is not.
-				case "fd_fdstat_get":
-					return c =>
-					{
-						if ((uint)c.Int(0) > 2) return BadFile;
-						int at = c.Int(1);
-						Put(c, at, 2); Put(c, at + 8, 0x42L); Put(c, at + 16, 0L);
-						return Success;
-					};
-				default: return c => NotSupported;
+					}
+				case 7: throw new WasmTrap(TrapKind.Exit, "the program ended itself", null, c.Int(0));
+				case 8: return Success;
+				case 9: return Stream(c, true);
+				case 10: return Stream(c, false);
+				case 11:
+					// A stream that is no file: reading and writing are allowed, moving in it is not.
+					if ((uint)c.Int(0) > 2) return BadFile;
+					Put(c, c.Int(1), 2, 8); Put(c, c.Int(1) + 8, 0x42, 8); Put(c, c.Int(1) + 16, 0, 8);
+					return Success;
+				case 12: case 13: case 14: return BadFile;
+				default: return NotSupported;
 			}
 		}
 
-		static void Put(Call c, int at, long value) { Span<byte> b = c.Memory.Slice(at, 8); for (int i = 0; i < 8; i++) b[i] = (byte)(value >> i * 8); }
-		static void Put(Call c, int at, int value) { Span<byte> b = c.Memory.Slice(at, 4); for (int i = 0; i < 4; i++) b[i] = (byte)(value >> i * 8); }
+		static void Put(Call c, int at, long value, int size) { Span<byte> b = c.Memory.Slice(at, size); for (int i = 0; i < size; i++) b[i] = (byte)(value >> i * 8); }
 		static int Get(Call c, int at) { Span<byte> b = c.Memory.Slice(at, 4); return b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24; }
 
 		long Time(int clock)
@@ -105,7 +103,7 @@ namespace WasmCore
 		{
 			int size = 0;
 			foreach (string one in texts) size += Encoding.UTF8.GetByteCount(one) + 1;
-			Put(c, c.Int(0), texts.Length); Put(c, c.Int(1), size);
+			Put(c, c.Int(0), texts.Length, 4); Put(c, c.Int(1), size, 4);
 			return Success;
 		}
 
@@ -115,7 +113,7 @@ namespace WasmCore
 			for (int i = 0; i < texts.Length; i++)
 			{
 				byte[] b = Encoding.UTF8.GetBytes(texts[i] + "\0");
-				Put(c, c.Int(0) + i * 4, at);
+				Put(c, c.Int(0) + i * 4, at, 4);
 				b.CopyTo(c.Memory.Slice(at, b.Length));
 				at += b.Length;
 			}
@@ -140,7 +138,7 @@ namespace WasmCore
 				all += got.Length;
 				if (got.Length < size) break;
 			}
-			Put(c, c.Int(3), all);
+			Put(c, c.Int(3), all, 4);
 			return Success;
 		}
 	}

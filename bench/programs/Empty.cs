@@ -10,12 +10,14 @@ namespace WasmCore
 	public sealed class Module { public byte[] Bytes; public Module(byte[] bytes) { Bytes = bytes; } }
 	public sealed class Imports { public HostFunction Function; public Imports Add(string module, string name, string signature, HostFunction function) { Function = function; return this; } }
 	public sealed class Wasi { public string[] Arguments; public Action<int, byte[]> Write; public Imports AddTo(Imports imports, Module module) { Write(1, module.Bytes); return imports; } }
+	public delegate bool FileCheck(string name, int version, byte[] file);
+	public static class Signature { public static FileCheck Of(byte[] key) { return (name, version, file) => file == key; } }
 	public sealed class Loader
 	{
-		readonly byte[] key; readonly string folder;
-		public Loader(byte[] key, string folder) { this.key = key; this.folder = folder; }
-		public Module Find(string name, int version) { return folder == name ? new Module(key) : null; }
-		public Module Keep(string name, byte[] file, int version) { return folder == name ? new Module(file) : null; }
+		readonly FileCheck check; readonly string folder;
+		public Loader(string folder, FileCheck check) { this.check = check; this.folder = folder; }
+		public Module Find(string name, int version) { return check(folder, version, null) ? new Module(null) : null; }
+		public Module Keep(string name, int version, byte[] file) { return check(name, version, file) ? new Module(file) : null; }
 	}
 	public sealed class Limits { public long Fuel; }
 	public sealed class Store { public Limits Limits; public Store(Limits limits) { Limits = limits; } }

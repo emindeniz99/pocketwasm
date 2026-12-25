@@ -426,39 +426,89 @@ Wasi.cs
 > GetByteCount(one);
 
 a signature with S of L and more
-Ed25519.cs
+Signature.cs
 < if (s > l) return false;
 > if (s > l) break;
 
 a key that anybody can sign for
-Ed25519.cs
+Signature.cs
 < if (Same(small[0], new long[16])) return false;
 > 
 
 a signature that does not depend on the key
-Ed25519.cs
+Signature.cs
 < sum.Add(key, 0, 32);
 > 
 
 only half of the signature counts
-Ed25519.cs
+Signature.cs
 < for (int i = 0; i < 32; i++) if (r[i] != signature[i]) return false;
 > for (int i = 0; i < 16; i++) if (r[i] != signature[i]) return false;
 
 one module for another
-Loader.cs
-< if (space < 0 || about.Substring(0, space) != name)
-> if (space < 0)
+Signature.cs
+< good = r.Name() == name && r.U() == version;
+> good = r.Name() != "" && r.U() == version;
 
 an old module for a new one
-Loader.cs
-< if (int.Parse(about.Substring(space + 1)) < version)
-> if (int.Parse(about.Substring(space + 1)) < 0)
+Signature.cs
+< good = r.Name() == name && r.U() == version;
+> good = r.Name() == name;
 
-bytes behind the signature
+half a file in the folder
 Loader.cs
-< int length = file.Length - (3 + label.Length + 64);
-> int length = Array.LastIndexOf(file, (byte)'s') - 3;
+< || BitConverter.ToInt32(b, length + 4) != Reader.Sum(b, length + 4)) return null;
+> ) return null;
+
+the older of two files
+Loader.cs
+< a != null && versionA > versionB;
+> a != null && versionA < versionB;
+
+a new file over the one that works
+Loader.cs
+< bool first = Kept(Path(name, 0), out int versionA) == null || Kept
+> bool first = Kept(Path(name, 0), out int versionA) != null || Kept
+
+the game is not asked
+Loader.cs
+< if (check != null && !check(name, version, file))
+> if (check == null)
+
+a C# function without a memory
+Imports.cs
+< return Caller != null ? Caller.Main : store.NoMemory;
+> return Caller.Memory;
+
+an argument that is not there
+Imports.cs
+< if ((uint)i >= (uint)type.Params.Length)
+> if (i < 0)
+
+a text for nothing
+Imports.cs
+< store.Spend(bytes.Length >> 2);
+> 
+
+the code of a function while it is made
+Compiler.cs
+< store.Room(cn * 32L);
+> 
+
+exceptions that a module keeps
+Exceptions.cs
+< if (!Take(Size(x))) { Collect(x, used); nextCaught = 0; Take(Size(x), "exceptions"); }
+> 
+
+a table that does not grow costs as much as one that does
+Externs.cs
+< if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;\n\t\t\tif (pay) Store.Spend(was + by >> 2);
+> if (pay) Store.Spend(was + by >> 2);\n\t\t\tif (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
+
+WASI with other types
+Wasi.cs
+< which < 0 ? null : Names[which + 1]
+> null
 
 a name that leaves the folder
 Loader.cs

@@ -298,6 +298,8 @@ static class Program
 		Same(End(() => one.Call("random_get", 0, 65536)) + (one.Store.Fuel < 1000000 - 65536), "True", "random bytes, and what they cost");
 		Check(one.Memory.Slice(0, 65536).ToArray().AsSpan().IndexOf(new byte[12]) < 0, "random bytes are not 0");
 		Same(End(() => one.Call("random_get", 0, 65537)), "Trap", "random bytes outside");
+		var other = new Module(new Build().Type("", "i").Add(2, "wasi_snapshot_preview1", "fd_write", 0, 0).Bytes());
+		Same(End(() => new Instance(other, new Wasi().AddTo(new Imports(), other))), "Unlinkable", "a function of WASI with another type");
 		// The answers by the numbers of the standard: 8 no such stream, 28 a wrong argument, 58 not supported.
 		Same(one.Call("fd_write", 3, 0, 0, 0) + " " + one.Call("fd_read", 1, 0, 0, 0) + " " + one.Call("fd_fdstat_get", 3, 0) + " " + one.Call("fd_prestat_get", 3, 0) + " " + one.Call("clock_time_get", 4, 0, 0) + " " + one.Call("path_open", 0, 0, 0, 0, 0, 0, 0, 0, 0), "8 8 8 8 28 58", "answers");
 		Func<int, int> number = at => BitConverter.ToInt32(one.Memory.Slice(at, 4));
@@ -346,33 +348,53 @@ static class Program
 		byte[] key = Convert.FromBase64String(File.ReadAllText(Path.Combine(folder, "key.txt")));
 		Check(!Ed25519.Check(new byte[32], new byte[64], new byte[0], 0), "a forgotten key");
 		string cache = Path.Combine(folder, "cache-" + Guid.NewGuid().ToString("N"));
-		var loader = new Loader(key, cache);
-		byte[] good = Bytes("good.wasm");
+		Directory.CreateDirectory(cache);
+		FileCheck signed = Signature.Of(key);
+		var loader = new Loader(cache, signed);
+		byte[] good = Bytes("good.wasm"), newer = Bytes("signed-twice.wasm");
 		Check(loader.Find("plugin") == null, "nothing there yet");
-		Check(loader.Keep("plugin", good, 5) != null && File.Exists(Path.Combine(cache, "plugin.wasm")) && Directory.GetFiles(cache).Length == 1, "kept");
-		Check(loader.Find("plugin", 5) != null && new Loader(key, cache).Find("plugin").ExportNames.Length > 0, "found again");
+		Check(loader.Keep("plugin", 5, good) != null && Directory.GetFiles(cache).Length == 1, "kept");
+		Check(loader.Find("plugin", 5) != null && new Loader(cache, signed).Find("plugin").ExportNames.Length > 0, "found again");
 		Check(loader.Find("plugin", 6) == null, "a newer one is wanted");
 		Check(loader.Find("another") == null, "another name");
-		foreach (string name in new[] { "unsigned", "other-key", "other-name", "changed", "longer", "shorter", "moved" }) Same(End(() => loader.Keep("plugin", Bytes(name + ".wasm"))), "Malformed", name);
-		Same(End(() => loader.Keep("plugin", good, 6)), "Malformed", "too old");
+		foreach (string name in new[] { "unsigned", "other-key", "other-name", "changed", "longer", "shorter", "moved" }) Same(End(() => loader.Keep("plugin", 5, Bytes(name + ".wasm"))), "Malformed", name);
+		Same(End(() => loader.Keep("plugin", 6, good)), "Malformed", "version 5 as version 6");
 		Check(loader.Find("plugin", 5) != null, "the kept one is still there");
-		loader.Keep("plugin", Bytes("signed-twice.wasm"), 6);
-		Check(loader.Find("plugin", 6) != null, "a newer one took its place");
+		byte[] five = File.ReadAllBytes(Directory.GetFiles(cache)[0]);
+		loader.Keep("plugin", 6, newer);
+		Check(loader.Find("plugin", 6) != null && Directory.GetFiles(cache).Length == 1, "a newer one took its place");
+		byte[] six = File.ReadAllBytes(Directory.GetFiles(cache)[0]);
 		Check(loader.Find("az-09") == null, "a name may have a, z, 0, 9 and -");
-		Same(End(() => new Loader(null, cache)) + End(() => new Loader(new byte[31], cache)) + End(() => new Loader(key, null)), "ArgumentExceptionArgumentExceptionArgumentNullException", "without a key or a folder");
+		Same(End(() => Signature.Of(null)) + End(() => Signature.Of(new byte[31])) + End(() => new Loader(null, signed)), "ArgumentExceptionArgumentExceptionArgumentNullException", "without a key or a folder");
 		foreach (string name in new[] { "../plugin", "A", "a.b", "a/b", "ü", "`", "{", ":" }) Same(End(() => loader.Find(name)), "ArgumentException", "the name " + name);
-		// Each short piece and each changed byte.
-		for (int length = 0; length < 200; length++) { var cut = new byte[length]; Array.Copy(good, good.Length - length, cut, 0, length); Same(End(() => loader.Read("plugin", cut)), "Malformed", "the last " + length + " bytes"); }
-		string path = Path.Combine(cache, "plugin.wasm");
-		File.WriteAllBytes(path, Bytes("changed.wasm"));
-		Check(loader.Find("plugin") == null, "a damaged file in the folder");
-		File.WriteAllBytes(path, new byte[0]);
-		Check(loader.Find("plugin") == null, "an empty file in the folder");
-		Check(loader.Keep("plugin", good) != null && loader.Find("plugin") != null, "and it repairs itself");
+		for (int length = 0; length < 200; length++) { var cut = new byte[length]; Array.Copy(good, good.Length - length, cut, 0, length); Same(End(() => loader.Read("plugin", 5, cut)), "Malformed", "the last " + length + " bytes"); }
+
+		// The game ends at any time: whatever stands in the two places, the newest whole one is found, and the next Keep repairs the rest. Which version of the two places?
+		string first = Path.Combine(cache, "plugin.0"), second = Path.Combine(cache, "plugin.1");
+		int asked = 0;
+		var open = new Loader(cache, (name, version, file) => { asked = version; return file.Length + 8 == (version == 5 ? five : six).Length; });
+		byte[] half = new byte[six.Length / 2], zeros = new byte[six.Length], end = (byte[])six.Clone(), oneByte = (byte[])six.Clone();
+		Array.Copy(six, half, half.Length); Array.Clear(end, six.Length - 8, 8); oneByte[100] ^= 1;
+		foreach (var (a, b, want) in new (byte[], byte[], int)[] { (five, null, 5), (null, five, 5), (five, six, 6), (six, five, 6), (five, half, 5), (half, five, 5), (five, zeros, 5), (zeros, five, 5), (five, end, 5), (five, oneByte, 5), (oneByte, five, 5), (five, new byte[0], 5), (half, zeros, 0), (null, null, 0), (new byte[7], new byte[8], 0) })
+			foreach (Loader one in new[] { open, loader })
+			{
+				foreach (var (path, bytes) in new[] { (first, a), (second, b) }) if (bytes == null) File.Delete(path); else File.WriteAllBytes(path, bytes);
+				asked = 0;
+				Module found = one.Find("plugin");
+				Check(found != null == want > 0 && (one != open || asked == want), "places with " + (a == null ? -1 : a.Length) + " and " + (b == null ? -1 : b.Length) + ": " + asked + ", want " + want);
+				// While Keep writes, the good one stays.
+				string good_ = a == (want == 5 ? five : six) ? first : second;
+				if (want > 0) { byte[] was = File.ReadAllBytes(good_); one.Keep("plugin", want == 5 ? 6 : 5, want == 5 ? newer : good); Check(!File.Exists(good_) && Directory.GetFiles(cache).Length == 1, "a new one goes to the other place"); }
+			}
+		// The newer one is whole, and the game takes it no longer.
+		File.WriteAllBytes(first, five); File.WriteAllBytes(second, six);
+		Check(new Loader(cache, (name, version, file) => version == 5).Find("plugin") != null && new Loader(cache, (name, version, file) => false).Find("plugin") == null, "the game says no");
+		Check(new Loader(cache, null).Find("plugin", 6) != null, "without a check");
+
 		// A module that is signed and wrong: the validator still looks, unless the game says no.
-		Same(End(() => loader.Read("wrong", Bytes("wrong.wasm"))), "Invalid", "a wrong module that is signed");
-		loader.Check = false;
-		Check(loader.Read("wrong", Bytes("wrong.wasm")) != null, "without the validator");
+		Same(End(() => loader.Read("wrong", 1, Bytes("wrong.wasm"))), "Invalid", "a wrong module that is signed");
+		loader.Validate = false;
+		Check(loader.Read("wrong", 1, Bytes("wrong.wasm")) != null, "without the validator");
 	}
 
 	// ---- QuickJS
