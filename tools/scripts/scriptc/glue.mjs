@@ -1,5 +1,5 @@
 // The code between a script and the game, for scriptc. A library of scriptc takes numbers and texts and gets only a number back from C#, so here each value is a text whose first letter says what it is:
-// 0 null, T and F, n a number, t a text or JSON, b bytes as characters, x an error. C# keeps the text that it gives, and the script fetches it, two characters in one number.
+// 0 null, T and F, n a number, t a text or JSON, b bytes as characters, x an error. C# keeps the text that it gives, and the script fetches it, three characters in one number.
 import ts from 'typescript'
 import { hostNames } from '../glue.mjs'
 
@@ -32,7 +32,7 @@ export const put = (run: Run): string => { const id = next++; waiting.set(id, ru
 export const fetch = (length: number): string => {
   if (length < 0) throw new Error(fetch(_error_0()).slice(1))
   let s = ""
-  for (let i = 0; i < length; i += 2) { const two = _char(i); s += String.fromCodePoint(two % 2097152); if (i + 1 < length) s += String.fromCodePoint(Math.floor(two / 2097152)) }
+  for (let i = 0; i < length; i += 3) { let three = _char(i); for (let k = i; k < i + 3 && k < length; k++) { s += String.fromCharCode(three % 65536); three = Math.floor(three / 65536) } }
   return s
 }
 export const setTimeout = (run: () => void, ms?: number): number => { const id = next++; waiting.set(id, () => { run() }); _after_2("n" + String(id), "n" + String(ms !== undefined && ms > 0 ? ms : 0)); return id }

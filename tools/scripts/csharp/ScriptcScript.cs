@@ -12,8 +12,8 @@ namespace WasmCore.Scripts
 	{
 		readonly Instance wasm;
 		readonly Function allocate, free;
-		// What the last function of the game gave, as code points, until the script has fetched it.
-		int[] given = new int[16];
+		// What the last function of the game gave, until the script has fetched it.
+		string given = "";
 		string panic;
 		bool runs, broken;
 
@@ -28,7 +28,7 @@ namespace WasmCore.Scripts
 				string name = names[i + 1];
 				if (names[i] != "scriptc") continue;
 				if (name == "panic") imports.Add("scriptc", name, "ii:", c => { panic = c.Text(0); throw new WasmTrap(TrapKind.Trap, panic); });
-				else if (name == "_char") imports.Add("scriptc", name, "d:d", c => Bits.Of(Two(c.Double(0))));
+				else if (name == "_char") imports.Add("scriptc", name, "d:d", c => Bits.Of(Three(c.Double(0))));
 				else
 				{
 					// Behind the last _ stands how many arguments the function takes, each a place and a length. A _ in front stands for the $ of Script's own functions, which scriptc does not allow.
@@ -84,22 +84,25 @@ namespace WasmCore.Scripts
 
 		int Get(int at) { Span<byte> b = wasm.Memory.Slice(at, 4); return b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24; }
 
-		// The number of code points, or -1 for an error.
+		// The length of what the game gave, or -1 for an error.
 		int Called(string name, int count, Call c)
 		{
 			var a = new object[count];
 			for (int i = 0; i < count; i++) { c.Spend(c.Int(2 * i + 1)); a[i] = Take(c.Text(2 * i)); }
 			object r = Host(name, a);
 			if (r == Undefined) return -1;
-			string s = Give(r);
-			if (given.Length < s.Length) given = new int[s.Length];
-			c.Spend(s.Length);
-			int n = 0;
-			for (int i = 0; i < s.Length; i++) given[n++] = char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1]) ? char.ConvertToUtf32(s[i], s[++i]) : s[i];
-			return n;
+			given = Give(r);
+			c.Spend(given.Length);
+			return given.Length;
 		}
 
-		double Two(double at) { int i = (int)at; return (uint)i >= (uint)given.Length ? 0 : given[i] + (i + 1 < given.Length ? given[i + 1] * 2097152.0 : 0); }
+		// Three characters in one number, which holds 53 bits.
+		double Three(double at)
+		{
+			double r = 0;
+			for (int i = (int)Math.Min(at, given.Length - 1.0) + 2; i >= at; i--) r = r * 65536 + (i >= 0 && i < given.Length ? given[i] : 0);
+			return r;
+		}
 
 		// The forms of glue.mjs.
 		static string Give(object value)

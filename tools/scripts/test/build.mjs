@@ -49,6 +49,22 @@ is('the clock', check('export function f(): string { return new Date().toISOStri
 is('answers', check('import { ask, say } from "game"\nexport async function f(): Promise<void> { const a = await ask("1"), b = await ask("2"); say(a + b); throw new Error("later") }', [[{ call: 'f' }, { answer: 'x' }, { answer: 'y', game: [['say', 'xy']], throws: 'later' }]]), 0, 'can go to players')
 is('JavaScript with JSDoc', check('import { open } from "game"\n/** @param {{ id: string }} box @param {string[]} [more] @returns {{ got: boolean, n: number }} */\nexport function f(box, more = []) {\n  return { got: open(box), n: more.length }\n}', [[{ call: 'f', with: [{ id: 'x' }, ['a']], gives: { got: true, n: 1 }, game: [['open', { id: 'x' }]] }, { call: 'f', with: [{ id: 'y' }], gives: { got: true, n: 0 } }]], { open: true }, 'a.js'), 0, 'can go to players')
 is('JavaScript without types', check('export function f(a, b) { return [a, b, a + b] }\nexport function g(s) { return s + "!" }\nexport function h() {}', [[{ call: 'f', with: [1, 2], gives: [1, 2, 3] }, { call: 'f', with: ['x', 'yz1234567'], gives: ['x', 'yz1234567', 'xyz1234567'] }, { call: 'g', with: ['Größe'], gives: 'Größe!' }, { call: 'h' }]], {}, 'a.js'), 0, 'can go to players')
+// JzScript lets JZ clear its memory in scripts with promises too, which JZ's own bridge does not: many calls, answers far apart, and what they keep has to stay whole.
+is('memory with promises', check(`import { ask, say } from "game"
+interface Row { id: number; text: string; tags: string[]; next?: Row }
+let rows = new Map<string, Row>(), last: Row | undefined
+export async function add(id: number): Promise<void> {
+  const mine: Row = { id, text: "row " + id + " ä".repeat(id % 50), tags: Array.from({ length: 200 }, (_, i) => "tag " + (i * id)) }
+  if (id % 3 === 0) mine.next = last
+  rows.set("r" + (id % 40), mine)
+  last = mine
+  const answer = await ask("about " + mine.text)
+  await Promise.all([1, 2].map(async n => { await null; mine.tags = mine.tags.map(t => t + n).slice(0, 50) }))
+  if (rows.get("r" + (id % 40)) === mine) rows.set("r" + (id % 40), { ...mine, text: mine.text + answer })
+  say(mine.text + mine.tags[id % 50] + answer)
+}
+export function sum(): string { let n = 0, s = ""; for (const [k, r] of rows) { n += r.id * r.tags.length + (r.next?.id ?? 0); s += k + r.text.length + r.tags.at(-1) } return n + s }`,
+[Array.from({ length: 1200 }, (_, i) => i % 4 === 3 ? { answer: 'answer ' + i } : i % 100 === 98 ? { call: 'sum' } : { call: 'add', with: [i] })]), 0, 'can go to players')
 // The first one builds the C# program that the others use. Then as many at a time as there are processors.
 await all.pop()()
 await Promise.all(Array.from({ length: os.availableParallelism() }, async () => { while (all.length) await all.pop()() }))

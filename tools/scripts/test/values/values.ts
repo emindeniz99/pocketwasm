@@ -22,6 +22,7 @@ export function passes(): void { nothing() }
 export function waits(): void { later("first", t => { kept.push(t === null ? "null" : t.name) }); later("second", t => { if (t === null) throw new TypeError("no answer"); kept.push(t.name + t.list.length) }) }
 export function state(): string { return kept.join() }
 export function timers(): void { kept = []; const stop = setInterval(() => { kept.push("i" + ++count); if (count === 3) clearInterval(stop) }, 100); setTimeout(() => { kept.push("t") }, 250); const never = setTimeout(() => { kept.push("never") }, 10); clearTimeout(never) }
+export function clears(n: number): void { for (let i = 0; i < n; i++) clearTimeout(setTimeout(() => { kept.push("never") }, 5)) }
 export function garbage(n: number): number { const all: Thing[] = []; for (let i = 0; i < n; i++) all.push({ name: "thing " + i, list: [i], inner: { on: null } }); kept = [String(all.length)]; return all.length }
 export function endless(): number { let n = 0; for (;;) n++ }
 export function prints(): void { console.log("a", 1, true, null, { b: [2] }); console.warn("w") }

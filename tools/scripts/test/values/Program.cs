@@ -57,7 +57,7 @@ static class Program
 			Same("text", s.Call("sendText", t), t); Same("text seen", seen[0], t); Same("length", s.Call("lengths", t), (double)t.Length); Same("maybe", s.Call("sendMaybe", t), t);
 		}
 		Same("part of a text", s.Call("slice", "0123456789äbcdefghijklmnopqrstuvwxyz0123456789"), "3456789äbcdefghijklmnopqrstuvwxyz0123");
-		Same("true", s.Call("sendTruth", true), true); Same("false", s.Call("sendTruth", false), false);
+		seen.Clear(); Same("true", s.Call("sendTruth", true), true); Same("true seen", seen[0], true); Same("false", s.Call("sendTruth", false), false);
 		Same("null", s.Call("sendMaybe", new object[] { null }), null); Same("missing", s.Call("sendMaybeNumber"), null); Same("0 is there", s.Call("sendMaybeNumber", 0), 0.0);
 		foreach (byte[] b in new[] { new byte[0], new byte[] { 1 }, new byte[] { 0, 127, 128, 255, 10 }, new byte[5000] })
 		{
@@ -97,10 +97,17 @@ static class Program
 		s.Call("timers"); s.Advance(99); Same("too early", s.Call("state"), "");
 		s.Advance(1); Same("one", s.Call("state"), "i1"); s.Advance(1000); Same("in their order", s.Call("state"), "i1,i2,t,i3"); Same("time", s.Time, 1100.0);
 
+		for (int i = 0; i < 4; i++) s.Call("clears", 4000);
+		s.Advance(10); Same("timers that were cleared", s.Call("state"), "i1,i2,t,i3");
+
 		var log = new List<string>();
 		s.Log = (level, line) => log.Add(level + ": " + line);
 		s.Call("prints"); Same("log", string.Join("; ", log), "log: a 1 true null {\"b\":[2]}; warn: w");
 
+		// 110 MB of texts go in, one after the other.
+		var wide = new string('ß', 70000);
+		for (int i = 0; i < 800; i++) s.Call("lengths", wide);
+		Same("many texts", s.Call("lengths", wide), 70000.0);
 		// 40 MB of things that nobody needs any more go through a memory that may have less.
 		for (int i = 0; i < 400; i++) s.Call("garbage", 1000);
 		Same("garbage", s.Call("state"), "1000");
