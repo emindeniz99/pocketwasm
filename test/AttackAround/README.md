@@ -7,5 +7,6 @@ The other half of [test/Attack](../Attack): the loader, saved states, the glue o
 | Part | What it does |
 |---|---|
 | `loader` | Files cut at each byte, with each bit turned, exchanged, locked; a full disk, no rights, names; two threads that keep at once; a chain of three downloads that each end between any two steps; what `strace` sees reach the disk |
+| `states` | 100,000 damaged states beside a neighbour that must not change; states that are cut off, of another module, made while the module runs, with a reference to an object of C#; restoring again and again, also without fuel. Where the core has `SavedStart`: its files damaged with a wrong and with a right sum, locked, without a folder, two starts at once |
 
 You need what `test/check.sh` needs, and strace. Linux only.
