@@ -182,6 +182,8 @@ static class Program
 			}
 			catch (WasmTrap e)
 			{
+				// The check is there to say no by itself, not to stumble. In a run outside of the memory .NET says no.
+				if (e.InnerException != null && !(e.InnerException is IndexOutOfRangeException && f[3] == "uninstantiable")) { Fails("stumbles: " + e.InnerException); return; }
 				TrapKind kind = f[3] == "malformed" ? TrapKind.Malformed : f[3] == "invalid" ? TrapKind.Invalid : f[3] == "unlinkable" ? TrapKind.Unlinkable : TrapKind.Trap;
 				if (e.Kind == kind && Alike(e.Message, f[4])) { passed++; return; }
 				otherReason++;

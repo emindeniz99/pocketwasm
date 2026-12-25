@@ -10,7 +10,9 @@ namespace WasmCore
 			RefNull = 0xD0, RefIsNull = 0xD1, RefFunc = 0xD2,
 			Saturate = 0x100, MemoryInit = 0x108, DataDrop = 0x109, MemoryCopy = 0x10A, MemoryFill = 0x10B, TableInit = 0x10C, ElemDrop = 0x10D, TableCopy = 0x10E, TableGrow = 0x10F, TableSize = 0x110, TableFill = 0x111,
 			// Of the register code only.
-			BrIfNot = 0x05, Copy = 0x20, CopyRange = 0x21, Const = 0x41, BrIfCompare = 0x120, FirstSimd = 0x200,
+			BrIfNot = 0x05, Copy = 0x20, CopyRange = 0x21, Const = 0x41,
+			// Joined: a comparison of 32 bits and a jump, with two registers or with a register and a constant; arithmetic with a constant.
+			BrIfCompare = 0x120, BrIfCompareConst = 0x12A, AddConst = 0x134, ShlConst = 0x135, ShrSConst = 0x136, ShrUConst = 0x137, AndConst = 0x138, FirstSimd = 0x200,
 			// With vectors: both halves of a register.
 			CopyWide = 0x300, CopyRangeWide = 0x301, SelectWide = 0x302, GlobalGetWide = 0x303, GlobalSetWide = 0x304,
 			// Added to an operation that has more numbers in the next instruction.

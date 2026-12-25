@@ -128,7 +128,7 @@ namespace WasmCore
 					case Op.Br: pc = i.D; break;
 					case Op.BrIf: if ((int)s[fp + i.A] != 0) pc = i.D; break;
 					case Op.BrIfNot: if ((int)s[fp + i.A] == 0) pc = i.D; break;
-					case Op.BrTable: { uint k = (uint)s[fp + i.A]; pc += (int)(k < (uint)i.B ? k : (uint)i.B); } break;
+					case Op.BrTable: { uint k = (uint)s[fp + i.A]; pc = c[pc + (int)(k < (uint)i.B ? k : (uint)i.B)].D; } break;
 					case Op.Return:
 						s[fp] = s[fp + i.A];
 						if (depth == bottom) return;
@@ -194,13 +194,27 @@ namespace WasmCore
 					// Memory: the check of the array is the check of the standard, because e is less than 2^33 and a word has 4 bytes.
 					case 0x28: case 0x2A: case 0x34: { long e = (uint)s[fp + i.A] + (long)(uint)i.B; s[fp + i.D] = (e & 3) == 0 ? m[(int)(e >> 2)] : Numerics.Load(m, e); } break;
 					case 0x35: { long e = (uint)s[fp + i.A] + (long)(uint)i.B; s[fp + i.D] = (uint)((e & 3) == 0 ? m[(int)(e >> 2)] : Numerics.Load(m, e)); } break;
-					case 0x29: case 0x2B: { long e = (uint)s[fp + i.A] + (long)(uint)i.B; s[fp + i.D] = Numerics.LoadLong(m, e); } break;
+					case 0x29: case 0x2B:
+						{
+							long e = (uint)s[fp + i.A] + (long)(uint)i.B;
+							if ((e & 3) != 0) { s[fp + i.D] = Numerics.LoadLong(m, e); break; }
+							int k = (int)(e >> 2);
+							s[fp + i.D] = (uint)m[k] | (long)m[k + 1] << 32;
+						}
+						break;
 					case 0x2C: case 0x30: { long e = (uint)s[fp + i.A] + (long)(uint)i.B; s[fp + i.D] = (sbyte)(m[(int)(e >> 2)] >> ((int)e << 3)); } break;
 					case 0x2D: case 0x31: { long e = (uint)s[fp + i.A] + (long)(uint)i.B; s[fp + i.D] = (byte)(m[(int)(e >> 2)] >> ((int)e << 3)); } break;
 					case 0x2E: case 0x32: { long e = (uint)s[fp + i.A] + (long)(uint)i.B; s[fp + i.D] = (short)((e & 3) == 3 ? Numerics.LoadShort(m, e) : m[(int)(e >> 2)] >> ((int)e << 3)); } break;
 					case 0x2F: case 0x33: { long e = (uint)s[fp + i.A] + (long)(uint)i.B; s[fp + i.D] = (ushort)((e & 3) == 3 ? Numerics.LoadShort(m, e) : m[(int)(e >> 2)] >> ((int)e << 3)); } break;
 					case 0x36: case 0x38: case 0x3E: { long e = (uint)s[fp + i.A] + (long)(uint)i.D; int x = (int)s[fp + i.B]; if ((e & 3) == 0) m[(int)(e >> 2)] = x; else Numerics.Store(m, e, x); } break;
-					case 0x37: case 0x39: { long e = (uint)s[fp + i.A] + (long)(uint)i.D; Numerics.StoreLong(m, e, s[fp + i.B]); } break;
+					case 0x37: case 0x39:
+						{
+							long e = (uint)s[fp + i.A] + (long)(uint)i.D, x = s[fp + i.B];
+							if ((e & 3) != 0) { Numerics.StoreLong(m, e, x); break; }
+							int k = (int)(e >> 2);
+							m[k + 1] = (int)(x >> 32); m[k] = (int)x;
+						}
+						break;
 					case 0x3A: case 0x3C: { long e = (uint)s[fp + i.A] + (long)(uint)i.D; int k = (int)e << 3 & 31; ref int w = ref m[(int)(e >> 2)]; w = w & ~(0xFF << k) | ((int)s[fp + i.B] & 0xFF) << k; } break;
 					case 0x3B: case 0x3D:
 						{
@@ -340,6 +354,21 @@ namespace WasmCore
 					case Op.BrIfCompare + 7: if ((uint)s[fp + i.A] <= (uint)s[fp + i.B]) pc = i.D; break;
 					case Op.BrIfCompare + 8: if ((int)s[fp + i.A] >= (int)s[fp + i.B]) pc = i.D; break;
 					case Op.BrIfCompare + 9: if ((uint)s[fp + i.A] >= (uint)s[fp + i.B]) pc = i.D; break;
+					case Op.BrIfCompareConst + 0: if ((int)s[fp + i.A] == i.B) pc = i.D; break;
+					case Op.BrIfCompareConst + 1: if ((int)s[fp + i.A] != i.B) pc = i.D; break;
+					case Op.BrIfCompareConst + 2: if ((int)s[fp + i.A] < i.B) pc = i.D; break;
+					case Op.BrIfCompareConst + 3: if ((uint)s[fp + i.A] < (uint)i.B) pc = i.D; break;
+					case Op.BrIfCompareConst + 4: if ((int)s[fp + i.A] > i.B) pc = i.D; break;
+					case Op.BrIfCompareConst + 5: if ((uint)s[fp + i.A] > (uint)i.B) pc = i.D; break;
+					case Op.BrIfCompareConst + 6: if ((int)s[fp + i.A] <= i.B) pc = i.D; break;
+					case Op.BrIfCompareConst + 7: if ((uint)s[fp + i.A] <= (uint)i.B) pc = i.D; break;
+					case Op.BrIfCompareConst + 8: if ((int)s[fp + i.A] >= i.B) pc = i.D; break;
+					case Op.BrIfCompareConst + 9: if ((uint)s[fp + i.A] >= (uint)i.B) pc = i.D; break;
+					case Op.AddConst: s[fp + i.D] = (int)s[fp + i.A] + i.B; break;
+					case Op.ShlConst: s[fp + i.D] = (int)s[fp + i.A] << i.B; break;
+					case Op.ShrSConst: s[fp + i.D] = (int)s[fp + i.A] >> i.B; break;
+					case Op.ShrUConst: s[fp + i.D] = (int)((uint)s[fp + i.A] >> i.B); break;
+					case Op.AndConst: s[fp + i.D] = (int)s[fp + i.A] & i.B; break;
 					default:
 #if WASM_SIMD
 						if (i.Op < Op.FirstSimd) Fail.Invalid("an operation that is not known");

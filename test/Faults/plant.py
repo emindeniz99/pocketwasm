@@ -4,7 +4,7 @@
 Without "random": the faults of faults.txt, all of which both kinds of tests together have to notice; ends with 1 when one gets through.
 random COUNT: so many small changes at places chosen by SEED: another comparison, sign, number or a statement less. It prints those that nobody noticed: some change nothing that can be seen, the others show
 what no test covers.
-A fault is noticed when the official tests of 3.0 or the random modules (test/Random, made once) fail, or end in no time. Needs what those tests need. Uses all cores.
+A fault is noticed when the official tests, with those of test/Spec/own, or the random modules (test/Random, made once) fail, or end in no time. Needs what those tests need. Uses all cores.
 """
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -79,7 +79,7 @@ def judge(name, file, old, new, place=None):
         return noticed
     if build(folder, sources, project / "test/Spec/Program.cs", "spec"):
         return None
-    if not run(folder / "spec.dll", cache / "tests-3.0", "-known", project / "test/Spec/known.txt"):
+    if not all(run(folder / "spec.dll", cache / ("tests-" + v), "-known", project / "test/Spec/known.txt") for v in ("own", "2.0", "3.0")):
         noticed.add("official")
     return noticed
 

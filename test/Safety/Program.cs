@@ -282,6 +282,9 @@ static class Program
 		// Wrong modules.
 		Check(Start(One(none, 0x23, 0, 0x1A).Bytes()) == "Invalid", "a global that does not exist");
 		Check(Start(One(none, 0x41, 0, 0x28, 2, 0, 0x1A).Bytes()) == "Invalid", "a load without a memory");
+		Check(Start(One(none).Add(5, 0, 1).Add(5, 0, 1).Bytes()) == "Invalid", "two memories");
+		Check(Start(One(none, 0xD0, Func, 0xD0, Func, 0x41, 0, 0x1B, 0x1A).Bytes()) == "Invalid", "a select of references that does not say so");
+		Check(Start(One(none, 0x00, 0xD0, Func, 0x41, 0, 0x1B, 0x1A).Bytes()) == "Invalid", "the same behind a jump, where one can be anything");
 		Check(Start(One(none, 0x0B).Bytes()) == "Malformed", "code after the end of a function");
 		Check(Start(new byte[0]) == "Malformed" && Start(new byte[] { 0, 0x61, 0x73, 0x6D }) == "Malformed", "a file that ends in its head");
 		Check(End(() => new Module(null)) == "ArgumentNullException", "no bytes");

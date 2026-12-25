@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""prepare.py [2.0|3.0]...: brings the official tests of WebAssembly into the cache and makes files of them that test/Spec/Program.cs reads. Once; without a version, both.
+"""prepare.py [2.0|3.0|own]...: brings the official tests of WebAssembly into the cache and makes files of them that test/Spec/Program.cs reads. Once; without a version, all.
+own: the tests in the folder own beside this file, each time.
 
 Needs git and wasm-tools (cargo install wasm-tools --version 1.264.0 --locked). Nothing of it is committed. TESTS: the folder, ~/.cache/csharp-wasm-core-tests without it.
 
@@ -36,6 +37,7 @@ def needs(file):
     """The proposals of 3.0 that a module needs."""
     if valid(file, PROPOSALS):
         return ""
+    assert valid(file, []), "%s is no valid module" % file
     without = []
     for one in PROPOSALS:
         if valid(file, without + [one]):
@@ -92,7 +94,13 @@ def convert(source, folder, out):
     (out / (name + ".txt")).write_text("texts\t%d\n" % texts + "".join("\t".join(map(str, one)) + "\n" for one in lines), encoding="utf-8")
 
 
-for version in sys.argv[1:] or COMMITS:
+for version in sys.argv[1:] or [*COMMITS, "own"]:
+    if version == "own":
+        folder, out = Path(__file__).resolve().parent / "own", home / "tests-own"
+        out.mkdir(exist_ok=True, parents=True)
+        for f in sorted(folder.glob("*.wast")):
+            convert(f, folder, out)
+        continue
     out, spec = home / ("tests-" + version), home / ("spec-" + version)
     if (out / "complete").exists():
         continue

@@ -202,8 +202,8 @@ static class Program
 		try { new Module(Convert.FromBase64String(p[2])); if (good) return 0; }
 		catch (WasmTrap e)
 		{
-			if (!good) return 0;
-			why = e.Message;
+			if (!good && e.InnerException == null) return 0;
+			why = e.Message + (e.InnerException == null ? "" : " by " + e.InnerException);
 			feature = why.Contains("only ") || why == "malformed memop flags" || why == "illegal opcode" || why == "malformed value type" || why == "malformed reference type";
 		}
 		catch (Exception e) { why = e.ToString(); }

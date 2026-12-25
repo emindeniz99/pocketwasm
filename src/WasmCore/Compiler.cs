@@ -174,7 +174,7 @@ namespace WasmCore
 						else if (op >= Op.FirstSimd) Simd(op);
 #endif
 						else if (op >= Op.MemoryInit) { int k = op == Op.TableGrow ? 2 : 3; Take(k); Emit(op, X, L + n, Y); if (k == 2) Push(L + n, 0); }
-						else if ((Op.Signature(op) & 16) != 0) { int y = Pop(); Give(op, Pop(), y); }
+						else if ((Op.Signature(op) & 16) != 0) Binary(op);
 						else Give(op, Pop(), 0);
 						break;
 				}
@@ -229,6 +229,28 @@ namespace WasmCore
 			if (l.Kind == Op.Loop) { Emit(op, l.Start, x, y); return; }
 			Emit(op, l.Chain, x, y);
 			l.Chain = cn - 1;
+		}
+
+		// With a constant on the right the common ones are one instruction instead of two.
+		void Binary(int op)
+		{
+			Want(2);
+			if (v[n - 1] == Constant)
+			{
+				int value = (int)constants[n - 1], joined = 0;
+				switch (op)
+				{
+					case 0x6A: joined = Op.AddConst; break;
+					case 0x6B: joined = Op.AddConst; value = -value; break;
+					case 0x74: joined = Op.ShlConst; break;
+					case 0x75: joined = Op.ShrSConst; break;
+					case 0x76: joined = Op.ShrUConst; break;
+					case 0x71: joined = Op.AndConst; break;
+				}
+				if (joined != 0) { Drop(); Give(joined, Pop(), value); return; }
+			}
+			int y = Pop();
+			Give(op, Pop(), y);
 		}
 
 		// ---- operands
@@ -346,6 +368,8 @@ namespace WasmCore
 				// The opposite of eq ne lt_s lt_u gt_s gt_u le_s le_u ge_s ge_u.
 				if (!when) op = op < 2 ? op ^ 1 : op < 4 ? op + 6 : op < 6 ? op + 2 : op < 8 ? op - 2 : op - 6;
 				jump = Op.BrIfCompare + op;
+				// Its second operand is a constant that the instruction before put into a register for it.
+				if (jumpB >= L && last > 0 && code[last - 1].Op == Op.Const && code[last - 1].D == jumpB) { jump += Op.BrIfCompareConst - Op.BrIfCompare; jumpB = code[--last].A; }
 			}
 			cn = last; last = -1; n = i;
 			Lower();
@@ -406,8 +430,8 @@ namespace WasmCore
 		{
 			if (jump == Op.BrIf) return Op.BrIfNot;
 			if (jump == Op.BrIfNot) return Op.BrIf;
-			int op = jump - Op.BrIfCompare;
-			return Op.BrIfCompare + (op < 2 ? op ^ 1 : op < 4 ? op + 6 : op < 6 ? op + 2 : op < 8 ? op - 2 : op - 6);
+			int first = jump < Op.BrIfCompareConst ? Op.BrIfCompare : Op.BrIfCompareConst, op = jump - first;
+			return first + (op < 2 ? op ^ 1 : op < 4 ? op + 6 : op < 6 ? op + 2 : op < 8 ? op - 2 : op - 6);
 		}
 
 		// The instruction, then a jump for each target. A target whose operand has to move jumps to a few instructions behind them.
