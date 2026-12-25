@@ -1,0 +1,144 @@
+--- a/Exceptions.cs
++++ b/Exceptions.cs
+@@ -121,7 +121,7 @@
+ 					if (one.Reference) Stack[to + k] = Reference(x, to + k);
+ 					return;
+ 				}
+-				if (depth == bottom) throw new WasmTrap(TrapKind.Exception, "uncaught exception");
++				if (depth == bottom) throw new Passing(x);
+ 			}
+ 		}
+ 
+--- a/Externs.cs
++++ b/Externs.cs
+@@ -25,7 +25,10 @@
+ 	{
+ 		public override ExternKind Kind { get { return ExternKind.Function; } }
+ 		internal readonly FuncType Type;
+-		internal readonly HostFunction Host;
++		internal HostFunction Host;
++		// Made C# when the game was built: its object, and the number of its type there. Host is Store.Native then.
++		internal Compiled Native;
++		internal int Shape;
+ 		// The instance whose memory it uses. Null for a function of C#.
+ 		internal readonly Instance Home;
+ 		internal readonly int TypeId;
+--- a/Instance.cs
++++ b/Instance.cs
+@@ -36,6 +36,7 @@
+ 				for (int kind = 0; kind < 5; kind++)
+ 					for (int i = here[kind]; i < Items[kind].Length; i++) Items[kind][i] = Make(module.Items[kind][i], (ExternKind)kind, (i - here[kind]) * 2, r);
+ 				Main = Memory ?? store.NoMemory;
++				if (module.Native != null) module.Native(this);
+ 				DataLengths = new int[module.Data.Length];
+ 				Elements = new int[module.Elements.Length][];
+ 				for (int i = 0; i < Elements.Length; i++)
+--- a/Interpreter.cs
++++ b/Interpreter.cs
+@@ -150,7 +150,21 @@
+ 						at = fp + i.A;
+ 						if (to.Host != null)
+ 						{
+-							Fuel -= pc; CallHost(to, at, f.Home); Fuel += pc;
++							Fuel -= pc;
++#if WASM_EXCEPTIONS
++							Thrown thrown = CallOutside(to, at, f.Home);
++							Fuel += pc;
++							if (thrown != null)
++							{
++								int r = depth * 3;
++								frames[r] = f.Address; frames[r + 1] = pc; frames[r + 2] = fp;
++								Unwind(thrown, bottom);
++								globals = Globals;
++								goto Resume;
++							}
++#else
++							CallHost(to, at, f.Home); Fuel += pc;
++#endif
+ 							// It may have called a module that made its memory grow, or made another instance.
+ 							globals = Globals; m = f.Home.Main.Words;
+ 							break;
+@@ -169,11 +183,20 @@
+ 						MoveArguments(to.Type.Params.Length, fp + i.A, fp);
+ 						at = fp;
+ 						if (to.Host == null) goto Enter;
+-						Fuel -= pc; CallHost(to, at, f.Home);
++						Fuel -= pc;
++#if WASM_EXCEPTIONS
++						Thrown passed = CallOutside(to, at, f.Home);
++						if (passed != null && depth == bottom) throw new Passing(passed);
++#else
++						CallHost(to, at, f.Home);
++#endif
+ 						globals = Globals;
+ 						if (depth == bottom) return;
+ 						Fuel += pc;
+ 						depth--;
++#if WASM_EXCEPTIONS
++						if (passed != null) Unwind(passed, bottom);
++#endif
+ 						goto Resume;
+ #endif
+ #if WASM_EXCEPTIONS
+--- a/Limits.cs
++++ b/Limits.cs
+@@ -13,5 +13,7 @@
+ 		public int Depth = 1 << 13;
+ 		/// <summary>How often a C# function that a module called may call into a module again. Each time takes some of the thread's own stack.</summary>
+ 		public int Nesting = 16;
++		/// <summary>Bytes of the thread's own stack that functions may take which were compiled with the game.</summary>
++		public int NativeStack = 1 << 19;
+ 	}
+ }
+--- a/Module.cs
++++ b/Module.cs
+@@ -85,6 +85,8 @@
+ 		// Two for each function that is not imported: where its code starts and ends.
+ 		internal int[] Bodies = new int[0];
+ 		internal int Start = -1, DataCount = -1;
++		// Makes the compiled functions for an instance, or null.
++		internal Func<Instance, Compiled> Native;
+ 
+ 		/// <summary>Reads a module.</summary>
+ 		/// <param name="maxBytes">What the lists that it makes may take, about 100 bytes for each function, import, export and so on. A file of a stranger can have millions of them.</param>
+--- a/Store.cs
++++ b/Store.cs
+@@ -104,9 +104,9 @@
+ 		internal long Call(Function f, long[] arguments, long[] results)
+ 		{
+ 			byte[] parameters = f.Type.Params, gives = f.Type.Results;
+-			int at = top, was = depth;
++			int at = top, was = depth, had = room;
+ 			bool host = inHost;
+-			if (nesting == 0) Fuel = limits.Fuel;
++			if (nesting == 0) { Fuel = limits.Fuel; room = Room(); }
+ 			if (nesting > limits.Nesting) Fail.Limit("C# and the module call each other too deep");
+ 			if (at + Math.Max(parameters.Length, gives.Length) >= Stack.Length) Fail.Limit("call stack exhausted");
+ 			int n = 0;
+@@ -127,7 +127,7 @@
+ 			{
+ 				// Where it stopped, Fuel may have up to one function too much: see Run.
+ 				if (!ended) Fuel -= Longest;
+-				nesting--; inHost = host; top = at; depth = was;
++				nesting--; inHost = host; top = at; depth = was; room = had;
+ 			}
+ 			if (results != null)
+ 			{
+@@ -146,6 +146,7 @@
+ 		// The arguments stand from at on, and the results go there.
+ 		void CallHost(Function f, int at, Instance caller)
+ 		{
++			if (f.Native != null) { Enter(f, at); return; }
+ 			int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
+ 			if (end >= Stack.Length) Fail.Limit("call stack exhausted");
+ 			top = end; inHost = true;
+@@ -159,6 +160,9 @@
+ 		// What the core or .NET throws because of what a module does. The checks of arrays are the checks of the memory.
+ 		internal static WasmTrap Converted(Exception e)
+ 		{
++#if WASM_EXCEPTIONS
++			if (e is Passing) return new WasmTrap(TrapKind.Exception, "uncaught exception");
++#endif
+ 			if (e is IndexOutOfRangeException) return new WasmTrap(TrapKind.Trap, "out of bounds memory access", e);
+ 			if (e is OutOfMemoryException) return new WasmTrap(TrapKind.Limit, "the device has no more memory", e);
+ 			return new WasmTrap(TrapKind.Trap, e.Message, e);
