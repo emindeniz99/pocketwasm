@@ -31,7 +31,7 @@ namespace WasmCore.Editor
 				Without = "Unlinkable: unknown import: wasi_snapshot_preview1.fd_write" },
 			new Part { Name = "Saved states", Symbol = "WASM_NO_SNAPSHOTS", Text = "Instance.Save, Restore and Continue. With the stripping level High they are only in a game that uses them",
 				Without = "C# that uses them does not compile" },
-			new Part { Name = "Modules from a server", Symbol = "WASM_NO_URL", Text = "the source Url of the component. Unity's own code for the network comes with it, if the game has no other use of it; that is not in the KB",
+			new Part { Name = "Modules from a server", Symbol = "WASM_NO_URL", Text = "the source Url of the component. If the game has no other use of UnityWebRequest, that comes on top",
 				Without = "modules from a server are not in this game" },
 			new Part { Name = "Signed modules", Symbol = "WASM_LOADER", IsExtra = true, Text = "takes only modules that your key signed (Ed25519), for their name and version, and keeps them on the device. "
 				+ "Not in Full, because it is no part of WebAssembly, and a game that checks its files itself does not need it", Without = "signatures are not in this game" },
@@ -100,7 +100,7 @@ namespace WasmCore.Editor
 			bool isOn = IsTicked(p);
 			if (EditorGUILayout.ToggleLeft(p.Name + " (" + KB(WasmSizes.Of(p.Symbol, isHigh)) + ")", isOn) != isOn) Tick(p, !isOn);
 			EditorGUI.indentLevel += 2;
-			Text(p.Text + ". Without it: " + p.Without + ".");
+			Text(p.Text + (p.Symbol == "WASM_NO_URL" ? ": " + KB(WasmSizes.Of("WEB", isHigh)) + ", and Unity's C++" : "") + ". Without it: " + p.Without + ".");
 			EditorGUI.indentLevel -= 2;
 		}
 

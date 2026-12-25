@@ -8,19 +8,20 @@ player="$UNITY/PlaybackEngines/LinuxStandaloneSupport/Variations/il2cpp/Managed"
 work="$(mktemp -d "$BENCH/build/ticks.XXXX")"; "$here/../stage.sh" "$work/package" > /dev/null
 mapfile -t parts < <(sed -n 's/.*Symbol = "\([A-Z_]*\)".*/\1/p' "$here/../Editor/WasmSettings.cs")
 small="$(sed -n '/InSmall = true/d; s/.*Symbol = "\(WASM_NO_[A-Z_]*\)".*/\1/p' "$here/../Editor/WasmSettings.cs" | paste -sd ';')"
-bytes() { # NONE, FULL, SMALL or a symbol, and the level: the download
+bytes() { # NONE, NO_WEB (the game without a use of the network), FULL, SMALL or a symbol, and the level: the download
   local dll="$work/$1" ticks="$1"; case "$1" in FULL) ticks=NONE;; SMALL) ticks="$small";; esac
   if [ ! -d "$dll" ]; then
     mkdir -p "$dll/engine"; cp "$player"/UnityEngine*.dll "$dll/engine/"
-    if [ "$1" != NONE ]; then TICKS="$ticks" KINDS=player "$here/../unity-csc.sh" "$UNITY" "$work/package" "$work/csc-$1" > /dev/null; cp "$work/csc-$1"/player/WasmCore*.dll "$dll/"; fi
-    { [ "$1" = NONE ] || echo "-define:WASM;$ticks"; echo "$here/Program.cs"; } > "$work/$1.rsp"
+    if [[ "$1" != NO* ]]; then TICKS="$ticks" KINDS=player "$here/../unity-csc.sh" "$UNITY" "$work/package" "$work/csc-$1" > /dev/null; cp "$work/csc-$1"/player/WasmCore*.dll "$dll/"; fi
+    { if [[ "$1" = NO* ]]; then echo "-define:$1"; else echo "-define:WASM;$ticks"; fi; echo "$here/Program.cs"; } > "$work/$1.rsp"
   fi
   size_of "$(il2cpp "ticks-$1" "$dll" "@$work/$1.rsp" "$2")" | awk '{ print $3 + $4 }'
 }
-[ $# -gt 0 ] || set -- FULL SMALL "${parts[@]}"
+[ $# -gt 0 ] || { set -- FULL SMALL "${parts[@]}" WEB; sed -i '/case "/d' "$list"; }
 declare -A none full; for level in Experimental Minimal; do none[$level]="$(bytes NONE $level)"; full[$level]="$(bytes FULL $level)"; done
 for one in "$@"; do
   n=(); for level in Experimental Minimal; do
+    [ "$one" != WEB ] || { n+=($((${none[$level]} - $(bytes NO_WEB $level)))); continue; }
     with=$(bytes "$one" $level); case "$one" in FULL | SMALL) n+=($((with - ${none[$level]})));; *) n+=($((with > ${full[$level]} ? with - ${full[$level]} : ${full[$level]} - with)));; esac
   done
   echo "$one: High ${n[0]}, Minimal ${n[1]}"
@@ -30,7 +31,7 @@ done
 python3 -I - "$list" "$here/../Editor/WasmSettings.cs" "$page" <<'P'
 import re, sys
 sizes = {m[0]: m[1:] for m in re.findall(r'case "(\w+)": return isHigh \? (-?\d+) : (-?\d+)', open(sys.argv[1], encoding="utf-8").read())}
-names = [("**Full**, which a new project has", "FULL"), ("**Small**", "SMALL")] + re.findall(r'Name = "([^"]+)", Symbol = "(\w+)"', open(sys.argv[2], encoding="utf-8").read())
+names = [("**Full**, which a new project has", "FULL"), ("**Small**", "SMALL")] + re.findall(r'Name = "([^"]+)", Symbol = "(\w+)"', open(sys.argv[2], encoding="utf-8").read()) + [("`UnityWebRequest`, for a game that does not use it yet", "WEB")]
 rows = "".join("| %s | %.1f | %.1f |\n" % (name, int(sizes[s][1]) / 1000, int(sizes[s][0]) / 1000) for name, s in names if s in sizes)
 text = open(sys.argv[3], encoding="utf-8").read()
 head = "| Part | Minimal | High |\n|---|---:|---:|\n"

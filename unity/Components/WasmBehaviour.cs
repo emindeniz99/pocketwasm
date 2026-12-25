@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.IO;
 using UnityEngine;
 
@@ -90,7 +89,7 @@ namespace WasmCore
 			if (Source == WasmSource.Url)
 			{
 #if WASM_URL
-				StartCoroutine(Download());
+				Download();
 #else
 				Fail("load it", "modules from a server are not in this game: Project Settings > WebAssembly, tick \"Modules from a server\"");
 #endif
@@ -124,24 +123,29 @@ namespace WasmCore
 #endif
 
 #if WASM_URL
-		IEnumerator Download()
+		// With a callback and not as a coroutine: with that, the stripping level Minimal keeps 23 KB of all kinds of lists of .NET.
+		void Download()
 		{
-			Module module = null;
 #if WASM_LOADER
 			if (PublicKey.Length > 0)
 			{
-				try { module = Loader().Find(SignedName, LowestVersion); }
-				catch (Exception e) { Fail("load it", e); yield break; }
+				Module kept;
+				try { kept = Loader().Find(SignedName, LowestVersion); }
+				catch (Exception e) { Fail("load it", e); return; }
+				if (kept != null) { Begin(kept); return; }
 			}
 #endif
-			if (module == null)
-				using (var request = UnityEngine.Networking.UnityWebRequest.Get(Place))
+			var request = UnityEngine.Networking.UnityWebRequest.Get(Place);
+			request.SendWebRequest().completed += done =>
+			{
+				using (request)
 				{
-					yield return request.SendWebRequest();
-					if (request.result != UnityEngine.Networking.UnityWebRequest.Result.Success) { Fail("load it", request.error + ": " + Place); yield break; }
-					byte[] file = request.downloadHandler.data;
+					if (this == null) return; // the object is gone
+					if (request.result != UnityEngine.Networking.UnityWebRequest.Result.Success) { Fail("load it", request.error + ": " + Place); return; }
+					Module module = null;
 					try
 					{
+						byte[] file = request.downloadHandler.data;
 #if WASM_LOADER
 						if (PublicKey.Length > 0)
 							try { module = Loader().Keep(SignedName, file, LowestVersion); }
@@ -149,9 +153,10 @@ namespace WasmCore
 #endif
 						if (module == null) module = Read(file);
 					}
-					catch (Exception e) { Fail("load it", e); yield break; }
+					catch (Exception e) { Fail("load it", e); return; }
+					Begin(module);
 				}
-			Begin(module);
+			};
 		}
 #endif
 

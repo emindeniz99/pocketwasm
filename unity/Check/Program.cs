@@ -207,6 +207,9 @@ static class Program
 		Is("from a server", b.Call("frames") > 0 && b.ModuleName == "plugin.wasm" && Lines() == "", true);
 		From(WasmSource.Url, "https://example.com/none.wasm"); Frames(3);
 		Is("a server without it", Lines(), "Error: WebAssembly: none.wasm: could not load it: HTTP/1.1 404 Not Found: https://example.com/none.wasm");
+		b = From(WasmSource.Url, url); b.Started += x => Is("gone while it loads", "started", "");
+		Frames(1); UnityEngine.Object.Destroy(b); Frames(3);
+		Is("gone while it loads", b.Instance == null, true);
 #if WASM_LOADER
 		UnityWebRequest.Asked = 0;
 		b = From(WasmSource.Url, url, Key()); Frames(3);
@@ -328,7 +331,7 @@ static class Program
 		Is("Custom by its ticks", shows("WebAssembly in the game: Custom"), true);
 		choose(0); tick("Signed modules"); apply();
 		Is("Full again", on("Android") + "," + on("iPhone"), "MINE,");
-		foreach (string symbol in WasmSettings.Parts.Select(p => p.Symbol).Append("FULL").Append("SMALL")) Is(symbol + " is measured", WasmSizes.Of(symbol, true) > 0 && WasmSizes.Of(symbol, false) > 0, true);
+		foreach (string symbol in WasmSettings.Parts.Select(p => p.Symbol).Append("FULL").Append("SMALL").Append("WEB")) Is(symbol + " is measured", WasmSizes.Of(symbol, true) > 0 && WasmSizes.Of(symbol, false) > 0, true);
 		PlayerSettings.Stripping = ManagedStrippingLevel.High; look();
 		Is("what Small saves, for this project's level", shows("Small saves " + ((WasmSizes.Of("FULL", true) - WasmSizes.Of("SMALL", true)) / 1000.0).ToString("0.0") + " KB of download. It leaves out SIMD, Exceptions, "), true);
 	}

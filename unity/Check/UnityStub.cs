@@ -19,9 +19,16 @@ namespace UnityEngine
 
 	public class Object
 	{
+		// What was destroyed is null, as in Unity.
+		bool isGone;
+		public static bool operator ==(Object a, Object b) { return ReferenceEquals(a, b) || (ReferenceEquals(a, null) || a.isGone) && (ReferenceEquals(b, null) || b.isGone); }
+		public static bool operator !=(Object a, Object b) { return !(a == b); }
+		public override bool Equals(object other) { return ReferenceEquals(this, other); }
+		public override int GetHashCode() { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this); }
 		public string name { get; set; } = "";
 		public static void Destroy(Object o)
 		{
+			o.isGone = true;
 			if (o is Component c) { Scene.Send(c, "OnDestroy"); Scene.All.Remove(c); }
 			if (o is GameObject g) foreach (GameObject one in Scene.Made.ToArray()) if (one.transform.IsIn(g.transform)) { Scene.Made.Remove(one); Scene.All.RemoveAll(x => x.gameObject == one); }
 		}
@@ -35,7 +42,7 @@ namespace UnityEngine
 		public Vector3 position { get; set; }
 		Transform parent;
 		public void SetParent(Transform parent, bool worldPositionStays) { this.parent = parent; }
-		internal bool IsIn(Transform t) { return this == t || parent != null && parent.IsIn(t); }
+		public bool IsIn(Transform t) { return this == t || parent != null && parent.IsIn(t); }
 	}
 
 	public class RectTransform : Transform { public Vector2 anchorMin { get; set; } public Vector2 anchorMax { get; set; } public Vector2 offsetMin { get; set; } public Vector2 offsetMax { get; set; } }
@@ -46,6 +53,7 @@ namespace UnityEngine
 	public enum RenderMode { ScreenSpaceOverlay }
 	public class Canvas : Behaviour { public RenderMode renderMode { get; set; } }
 	public class Coroutine { }
+	public class AsyncOperation { public event Action<AsyncOperation> completed; internal void End() { completed?.Invoke(this); } }
 
 	public class MonoBehaviour : Behaviour
 	{
@@ -177,6 +185,7 @@ namespace UnityEngine
 		public static readonly List<IEnumerator> Routines = new List<IEnumerator>();
 		public static Func<string, Object> Import;
 		public static double Clock = 100;
+		public static readonly List<AsyncOperation> Loading = new List<AsyncOperation>();
 
 		public static void Send(Component c, string message)
 		{
@@ -187,6 +196,7 @@ namespace UnityEngine
 		public static void Frame()
 		{
 			Clock += Time.deltaTime;
+			foreach (AsyncOperation one in Loading.ToArray()) { Loading.Remove(one); one.End(); }
 			foreach (Component c in All.ToArray())
 			{
 				if (!(c is MonoBehaviour b)) continue;
@@ -197,13 +207,13 @@ namespace UnityEngine
 			foreach (IEnumerator r in Routines.ToArray()) if (!r.MoveNext()) Routines.Remove(r);
 		}
 
-		public static void Clear() { All.Clear(); Made.Clear(); Routines.Clear(); Debug.Lines.Clear(); }
+		public static void Clear() { All.Clear(); Made.Clear(); Routines.Clear(); Loading.Clear(); Debug.Lines.Clear(); }
 	}
 }
 
 namespace UnityEngine.Networking
 {
-	public class UnityWebRequestAsyncOperation { }
+	public class UnityWebRequestAsyncOperation : AsyncOperation { }
 	public class DownloadHandler { public byte[] data { get; internal set; } }
 	public static class UnityWebRequestTexture { public static UnityWebRequest GetTexture(string uri) { return UnityWebRequest.Get(uri); } }
 	public static class DownloadHandlerTexture { public static Texture2D GetContent(UnityWebRequest www) { return new Texture2D { name = www.downloadHandler.data.Length + "" }; } }
@@ -225,7 +235,9 @@ namespace UnityEngine.Networking
 			Asked++;
 			if (Server.TryGetValue(url, out byte[] file)) { result = Result.Success; downloadHandler.data = file; }
 			else { result = Result.ProtocolError; error = "HTTP/1.1 404 Not Found"; }
-			return new UnityWebRequestAsyncOperation();
+			var operation = new UnityWebRequestAsyncOperation();
+			Scene.Loading.Add(operation);
+			return operation;
 		}
 		public void Dispose() { }
 	}

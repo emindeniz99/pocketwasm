@@ -1,4 +1,4 @@
-// What ticks.sh measures: a game with a component of its own, and with WASM also with a WebAssembly component that it makes, gives a function and calls. The rest is what the component uses by itself.
+// What ticks.sh measures: a game with a component of its own that asks a server for something, as most games do (not with NO_WEB), and with WASM also with a WebAssembly component that it makes, gives a function and calls. The rest is what the component uses by itself.
 using System;
 using UnityEngine;
 #if WASM
@@ -14,6 +14,10 @@ static class Program
 		try
 		{
 			new GameObject().AddComponent<Own>();
+#if !NO_WEB
+			var request = UnityEngine.Networking.UnityWebRequest.Get("https://example.com/scores");
+			request.SendWebRequest().completed += x => Debug.Log(request.result + " " + request.error + request.downloadHandler.data.Length);
+#endif
 #if WASM
 			WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Resources.Load<WasmFile>("a"));
 			b.FrameFunction = "update";
