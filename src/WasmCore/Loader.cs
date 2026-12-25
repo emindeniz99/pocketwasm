@@ -1,4 +1,4 @@
-#if WASM_LOADER
+#if WASM_LOADER || WASM_SIGNATURES
 using System;
 using System.IO;
 
@@ -6,6 +6,7 @@ namespace WasmCore
 {
 	/// <summary>Whether a game takes a file. It gets the name and the version that the game asked for, and the bytes.</summary>
 	public delegate bool FileCheck(string name, int version, byte[] file);
+#if WASM_LOADER
 
 	/// <summary>Keeps downloaded modules in a folder. It does not download, because each game has its own way to do that. The last good file of a name stays until the next one is written whole.</summary>
 	public sealed class Loader
@@ -83,5 +84,6 @@ namespace WasmCore
 			return module;
 		}
 	}
+#endif
 }
 #endif

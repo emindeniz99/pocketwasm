@@ -25,9 +25,9 @@ namespace WasmCore
 		[Tooltip("Where the module comes from")] public WasmSource Source;
 		[Tooltip("For Asset: a .wasm file of the project")] public WasmFile Asset;
 		[Tooltip("For File: a path, below Application.persistentDataPath if it does not begin at the root. For Url: the address")] public string Place = "";
-		[Tooltip("For File and Url: 32 bytes as base64, which tools/sign.mjs prints. With it only modules are taken that this key signed, and those of a server are kept for the next start")] public string PublicKey = "";
-		[Tooltip("With a public key: the name that the module is signed for")] public string SignedName = "";
-		[Tooltip("With a public key: the lowest version to take")] public int LowestVersion;
+		[Tooltip("For File and Url: 32 bytes as base64, which tools/sign.mjs prints. With it only modules are taken that this key signed. Needs the tick Signed modules")] public string PublicKey = "";
+		[Tooltip("With a public key: the name that the module is signed for. With the tick Kept modules a module of a server stays on the device under this name, and the next start does not ask the server. Small letters, digits and -")] public string KnownAs = "";
+		[Tooltip("The version that belongs to the name. Raise it to get a newer module than the one on the device")] public int Version;
 		[Tooltip("A function to call when the module is there. Empty: none. _initialize is called by itself")] public string StartFunction = "";
 		[Tooltip("A function to call in each frame. Empty: none. It may take the seconds since the last frame, as float or double")] public string FrameFunction = "";
 		[Tooltip("Millions of steps for the start and for each call. A step is about one instruction")] public float MillionSteps = 500;
@@ -107,19 +107,33 @@ namespace WasmCore
 			catch (Exception e) { Fail("load it", e); }
 		}
 
-		// A module from outside. A key without the part that checks it is an error: to take the module then would be worse than none.
-		Module Read(byte[] file)
+		// Whether the key signed a file from outside. A key without the part that checks it is an error: to take the module then would be worse than none.
+		bool IsGood(int version, byte[] file)
 		{
-			if (PublicKey.Length == 0) return new Module(file, true, (long)Megabytes << 20);
-#if WASM_LOADER
-			return Loader().Read(SignedName, file, LowestVersion);
+			if (PublicKey.Length == 0) return true;
+#if WASM_SIGNATURES
+			return Signature.Of(Convert.FromBase64String(PublicKey))(KnownAs, version, file);
 #else
 			throw new NotSupportedException("signatures are not in this game: Project Settings > WebAssembly, tick \"Signed modules\"");
 #endif
 		}
 
-#if WASM_LOADER
-		Loader Loader() { return new Loader(Convert.FromBase64String(PublicKey), Path.Combine(Application.persistentDataPath, "wasm")); }
+		Module Read(byte[] file)
+		{
+			if (!IsGood(Version, file)) throw new InvalidOperationException("this key did not sign it as " + KnownAs + ", version " + Version);
+			return new Module(file, true, (long)Megabytes << 20);
+		}
+
+#if WASM_LOADER && WASM_URL
+		// Null: the module is not to be kept.
+		Loader Kept()
+		{
+			if (KnownAs.Length == 0) return null;
+			string folder = Path.Combine(Application.persistentDataPath, "wasm");
+			Directory.CreateDirectory(folder);
+			// The validator has seen the file when it came.
+			return new Loader(folder, (name, version, file) => IsGood(version, file)) { Validate = false };
+		}
 #endif
 
 #if WASM_URL
@@ -127,13 +141,10 @@ namespace WasmCore
 		void Download()
 		{
 #if WASM_LOADER
-			if (PublicKey.Length > 0)
-			{
-				Module kept;
-				try { kept = Loader().Find(SignedName, LowestVersion); }
-				catch (Exception e) { Fail("load it", e); return; }
-				if (kept != null) { Begin(kept); return; }
-			}
+			Module kept;
+			try { kept = Kept()?.Find(KnownAs, Version); }
+			catch (Exception e) { Fail("load it", e); return; }
+			if (kept != null) { Begin(kept); return; }
 #endif
 			var request = UnityEngine.Networking.UnityWebRequest.Get(Place);
 			request.SendWebRequest().completed += done =>
@@ -142,16 +153,15 @@ namespace WasmCore
 				{
 					if (this == null) return; // the object is gone
 					if (request.result != UnityEngine.Networking.UnityWebRequest.Result.Success) { Fail("load it", request.error + ": " + Place); return; }
-					Module module = null;
+					Module module;
 					try
 					{
 						byte[] file = request.downloadHandler.data;
+						module = Read(file);
 #if WASM_LOADER
-						if (PublicKey.Length > 0)
-							try { module = Loader().Keep(SignedName, file, LowestVersion); }
-							catch (IOException) { } // no room on the device: it runs, and is loaded again the next time
+						try { Kept()?.Keep(KnownAs, Version, file); }
+						catch (IOException) { } // no room on the device: it runs, and is loaded again the next time
 #endif
-						if (module == null) module = Read(file);
 					}
 					catch (Exception e) { Fail("load it", e); return; }
 					Begin(module);

@@ -17,7 +17,7 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | Signed modules | 18.5 | 23.2 |
 | `UnityWebRequest`, for a game that does not use it yet | 37.8 | 44.9 |
 
-Full and Small are what the package adds, the component included. A line of a part is what a game saves without it, and for signed modules what it pays for them. The game uses saved states here; one that does not, and has the
+Full and Small are what the package adds, the component included. A line of a part is what a game saves without it, and for kept and signed modules what it pays for them. The game uses saved states here; one that does not, and has the
 stripping level High, does not have them anyway. The game uses
 `UnityWebRequest` by itself, as most games do. One that does not also pays the last line for modules from a server, and that part of Unity's C++, which was not measured.
 

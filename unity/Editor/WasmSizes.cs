@@ -19,6 +19,7 @@ namespace WasmCore.Editor
 				case "WASM_NO_URL": return isHigh ? 1437 : 1859;
 				case "WASM_LOADER": return isHigh ? 23211 : 18477;
 				case "WEB": return isHigh ? 44918 : 37787;
+				case "WASM_SIGNATURES": return isHigh ? 1 : 1;
 				default: return 0;
 			}
 		}

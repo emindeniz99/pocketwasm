@@ -16,19 +16,19 @@ files or a build.
 6. *Scripts > WebAssembly* on an object: look at the Inspector. **Fields in this order: Source, Asset, Place, Public Key .. Megabytes, with tooltips.** Give it `orbit` without functions, Play. **One red line:
    "WebAssembly: orbit: could not start it: Unlinkable: unknown import: game.move" or `.say`.** A click on it selects the object.
 7. Copy a text file to `Assets/wrong.wasm`. **An import error: "Malformed: magic header not detected".** Delete it.
-8. *Project Settings > WebAssembly*: **the choice says Full with its KB, below it what Small saves, and one tick, Signed modules, that is off.** Choose Small, then Apply. **Unity compiles once; no error.**
+8. *Project Settings > WebAssembly*: **the choice says Full with its KB, below it what Small saves, and two ticks, Kept modules and Signed modules, that are off.** Choose Small, then Apply. **Unity compiles once; no error.**
 9. `unity/Check/make.sh ~/wasm-modules` (needs `brew install llvm lld`; Apple's clang has no WebAssembly), copy `simd.wasm` into Assets. **An import error that names the tick "SIMD" and the others that are off.** Choose Custom, tick
    SIMD, Apply. **The error is gone without a new import by hand.** If it stays, note it, and whether *Reimport* helps.
-10. Tick Signed modules, take the validator away, Apply. **No error.** Then Full again, Apply, no error.
+10. Tick Kept modules and Signed modules, take the validator away, Apply. **No error.** Then Full again, Apply, no error.
 11. *Player > Managed Stripping Level*: High. **The KB on the page change.**
 
 ## On a phone, and in a browser
 
 1. A scene with Orbit and Offer, and one with Event. Android, IL2CPP, ARM64, *Managed Stripping Level* High, not a development build. **The cube flies; `adb logcat -s Unity` shows the lines of steps 3 and 4 above.** The same with Minimal.
 2. The size: build once without the package's components and samples and once with them, both times High, and compare the size of the APK. The page's table says what C# adds; note the difference.
-3. Modules from a server: tick *Signed modules*. Make a key and sign: `node tools/sign.mjs new-key key.pem`, `node tools/sign.mjs key.pem orbit 1 unity/Samples/Orbit/Resources/orbit.wasm signed.wasm`.
-   Serve it over **https**, for Android and iOS refuse plain http. A component with Source Url, the public key and the name `orbit`, without functions. **The error of step 6 above: so it was loaded and its signature is right.**
-   Turn the network off and start the game again: **the same error, not one of the network.** Change a byte of the file under another name of the server: **"the signature is wrong".**
+3. Modules from a server: tick *Kept modules* and *Signed modules*. Make a key and sign: `node tools/sign.mjs new-key key.pem`, `node tools/sign.mjs key.pem orbit 1 unity/Samples/Orbit/Resources/orbit.wasm signed.wasm`.
+   Serve it over **https**, for Android and iOS refuse plain http. A component with Source Url, the public key, Known As `orbit` and Version 1, without functions. **The error of step 6 above: so it was loaded and its signature is right.**
+   Turn the network off and start the game again: **the same error, not one of the network.** Change a byte of the file under another name of the server: **"this key did not sign it as orbit, version 1".**
 4. Put `unity/Samples/Event/Resources/event.wasm` on a web server and its https address into *Address* of the sample Event. **The same event.** Set the clock of the phone a year ahead: **no change.** Put the game into the background for 30
    seconds: **the time ran on.**
 5. iOS with IL2CPP, the same as 1. WebGL: build and open; **the cube flies.**

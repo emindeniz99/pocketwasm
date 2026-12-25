@@ -5,7 +5,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../bench/common.sh"; "$bench/unity.sh"
 [ $# -gt 0 ] || set -- Minimal Conservative Aggressive Experimental
-ticks="${TICKS-WASM_LOADER}"; ticks="${ticks:-NONE}"
+ticks="${TICKS-WASM_LOADER;WASM_SIGNATURES}"; ticks="${ticks:-NONE}"
 work="$(mktemp -d "$BENCH/build/package.XXXX")"; dll="$work/dll"; mkdir -p "$dll"
 "$here/stage.sh" "$work/package"; "$here/Check/make.sh" "$work/modules"
 # shellcheck disable=SC2046 # one argument per file

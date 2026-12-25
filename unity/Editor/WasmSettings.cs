@@ -33,8 +33,10 @@ namespace WasmCore.Editor
 				Without = "C# that uses them does not compile" },
 			new Part { Name = "Modules from a server", Symbol = "WASM_NO_URL", Text = "the source Url of the component. If the game has no other use of UnityWebRequest, that comes on top",
 				Without = "modules from a server are not in this game" },
-			new Part { Name = "Signed modules", Symbol = "WASM_LOADER", IsExtra = true, Text = "takes only modules that your key signed (Ed25519), for their name and version, and keeps them on the device. "
-				+ "Not in Full, because it is no part of WebAssembly, and a game that checks its files itself does not need it", Without = "signatures are not in this game" },
+			new Part { Name = "Kept modules", Symbol = "WASM_LOADER", IsExtra = true, Text = "a module of a server stays on the device, so the next start does not wait for the server and works without a network. "
+				+ "Not in Full, because it is no part of WebAssembly", Without = "each start asks the server" },
+			new Part { Name = "Signed modules", Symbol = "WASM_SIGNATURES", IsExtra = true, Text = "takes only modules that your key signed (Ed25519), for their name and version. "
+				+ "Not in Full, because it is no part of WebAssembly, and a game that trusts its server and HTTPS does not need it", Without = "signatures are not in this game" },
 		};
 
 		/// <summary>The parts that this editor was compiled with.</summary>

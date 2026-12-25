@@ -14,7 +14,7 @@ CHECK=1 "$here/Samples/build.sh" || bad=1
 "$here/Check/make.sh" "$work/modules" || bad=1
 
 small="$(sed -n '/InSmall = true/d; s/.*Symbol = "\(WASM_NO_[A-Z_]*\)".*/\1/p' "$here/Editor/WasmSettings.cs" | paste -sd ';')"
-sets=("" WASM_LOADER "$small" "WASM_NO_VALIDATOR;WASM_NO_URL;WASM_LOADER")
+sets=("" "WASM_LOADER;WASM_SIGNATURES" WASM_LOADER "$small" "WASM_NO_VALIDATOR;WASM_NO_URL;WASM_SIGNATURES")
 play() { # as the editor or not, ticks
   local out="$work/play-$1-${2//;/-}"; mkdir -p "$out/run"
   dotnet build "$here/Check" -c Release -nologo -v q -clp:NoSummary "-p:Package=$package" "-p:Editor=$1" "-p:Ticks=${2//;/%3B}" "-p:BaseIntermediateOutputPath=$out/obj/" -o "$out/bin" > "$out/log" || { grep error "$out/log" | sort -u | head; return 1; }

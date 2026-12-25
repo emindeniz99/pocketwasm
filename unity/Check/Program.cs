@@ -149,10 +149,10 @@ static class Program
 		Is("no memory at all", Lines().StartsWith("Error: WebAssembly: test: could not start it: Limit: "), true);
 	}
 
-	static WasmBehaviour From(WasmSource source, string place, string key = "", string name = "plugin", int version = 0)
+	static WasmBehaviour From(WasmSource source, string place, string key = "", string name = null, int version = 5)
 	{
 		var b = new GameObject().AddComponent<WasmBehaviour>();
-		b.Source = source; b.Place = place; b.PublicKey = key; b.SignedName = name; b.LowestVersion = version; b.FrameFunction = "frame";
+		b.Source = source; b.Place = place; b.PublicKey = key; b.KnownAs = name ?? (key.Length > 0 ? "plugin" : ""); b.Version = version; b.FrameFunction = "frame";
 		b.Imports.Add("game", "add", "ii:i", c => c.Int(0) + c.Int(1));
 		return b;
 	}
@@ -180,18 +180,18 @@ static class Program
 	{
 		string signed = Path.Combine(modules, "signed.wasm");
 		WasmBehaviour b = From(WasmSource.File, signed, Key()); Frames(1);
-#if WASM_LOADER
+#if WASM_SIGNATURES
 		Is("a signed file", b.Call("frames") + Lines(), "1");
-		foreach (var (what, file, key, name, version, says) in new[]
+		foreach (var (what, file, key, name, version) in new[]
 		{
-			("a file without a signature", "test.wasm", Key(), "plugin", 0, "the module is not signed"),
-			("for another name", "signed.wasm", Key(), "other", 0, "the module is signed for another name"),
-			("too old", "signed.wasm", Key(), "plugin", 6, "the module is too old"),
-			("another key", "signed.wasm", Convert.ToBase64String(new byte[32]), "plugin", 0, "the signature is wrong"),
+			("a file without a signature", "test.wasm", Key(), "plugin", 5),
+			("for another name", "signed.wasm", Key(), "other", 5),
+			("too old", "signed.wasm", Key(), "plugin", 6),
+			("another key", "signed.wasm", Convert.ToBase64String(new byte[32]), "plugin", 5),
 		})
 		{
 			b = From(WasmSource.File, Path.Combine(modules, file), key, name, version); Frames(1);
-			Is(what, Lines() + (b.Instance == null), "Error: WebAssembly: " + file + ": could not load it: Malformed: " + says + "True");
+			Is(what, Lines() + (b.Instance == null), "Error: WebAssembly: " + file + ": could not load it: this key did not sign it as " + name + ", version " + version + "True");
 		}
 		From(WasmSource.File, signed, "abc"); Frames(1);
 		Is("a key that is none", Lines().StartsWith("Error: WebAssembly: signed.wasm: could not load it: System.FormatException"), true);
@@ -214,12 +214,31 @@ static class Program
 		Is("gone while it loads", b.Instance == null, true);
 #if WASM_LOADER
 		UnityWebRequest.Asked = 0;
-		b = From(WasmSource.Url, url, Key()); Frames(3);
-		Is("signed, from a server", (b.Call("frames") > 0) + " " + UnityWebRequest.Asked, "True 1");
-		b = From(WasmSource.Url, url, Key()); Frames(3);
+#if WASM_SIGNATURES
+		string key = Key();
+#else
+		string key = "";
+#endif
+		b = From(WasmSource.Url, url, key, ""); Frames(3);
+		Is("one without a name is not kept", Directory.Exists(Path.Combine("persistent", "wasm")), false);
+		Lines(); UnityWebRequest.Asked = 0;
+		b = From(WasmSource.Url, url, key, "plugin"); Frames(3);
+		Is("from a server, to keep", (b.Call("frames") > 0) + " " + UnityWebRequest.Asked, "True 1");
+		b = From(WasmSource.Url, url, key, "plugin"); Frames(3);
 		Is("the next time from the device", (b.Call("frames") > 0) + " " + UnityWebRequest.Asked, "True 1");
-		b = From(WasmSource.Url, url, Key(), "plugin", 6); Frames(3);
-		Is("a newer one is asked for", UnityWebRequest.Asked + Lines(), "2Error: WebAssembly: plugin.wasm: could not load it: Malformed: the module is too old");
+		b = From(WasmSource.Url, url, key, "plugin", 6); Frames(3);
+#if WASM_SIGNATURES
+		Is("a newer one is asked for", UnityWebRequest.Asked + Lines(), "2Error: WebAssembly: plugin.wasm: could not load it: this key did not sign it as plugin, version 6");
+		b = From(WasmSource.Url, url, Convert.ToBase64String(new byte[32])); Frames(3);
+		Is("one on the device that another key signed", UnityWebRequest.Asked + Lines(), "3Error: WebAssembly: plugin.wasm: could not load it: this key did not sign it as plugin, version 5");
+#else
+		Is("a newer one is asked for", UnityWebRequest.Asked + Lines(), "2");
+#endif
+		string kept = Directory.GetFiles(Path.Combine("persistent", "wasm"))[0];
+		File.WriteAllBytes(kept, File.ReadAllBytes(kept).Take(300).ToArray());
+		UnityWebRequest.Asked = 0;
+		b = From(WasmSource.Url, url, key, "plugin"); Frames(3);
+		Is("one that is cut off comes again", (b.Call("frames") > 0) + " " + UnityWebRequest.Asked + Lines(), "True 1");
 #endif
 #else
 		Is("no server in this game", Lines() + (b.Instance == null), "Error: WebAssembly: plugin.wasm: could not load it: modules from a server are not in this game: Project Settings > WebAssembly, tick \"Modules from a server\"True");
@@ -320,7 +339,7 @@ static class Program
 		Action<int> choose = k => { EditorGUILayout.Choose = k; page.guiHandler(""); look(); };
 		const string small = "WASM_NO_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_URL";
 		look();
-		Is("a new project has all but the extra", shows("WebAssembly in the game: Full (") + " " + shows("[x]") + " " + shows("[ ] Signed modules (") + " " + EditorGUILayout.Shown.Count(l => l.StartsWith("[")), "True False True 1");
+		Is("a new project has all but the extras", shows("WebAssembly in the game: Full (") + " " + shows("[x]") + " " + shows("[ ] Signed modules (") + " " + EditorGUILayout.Shown.Count(l => l.StartsWith("[")), "True False True 2");
 		choose(1);
 		Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");
 		apply();
@@ -328,10 +347,10 @@ static class Program
 		Is("Small stays chosen", shows("WebAssembly in the game: Small ("), true);
 		choose(2);
 		Is("Custom opens the ticks", shows("[x] Validator (") + " " + shows("[ ] SIMD ("), "True True");
-		tick("SIMD"); tick("WASI"); tick("WASI"); tick("Signed modules"); apply();
-		Is("Custom", on("iPhone"), small.Replace("WASM_NO_SIMD ", "") + " WASM_LOADER");
+		tick("SIMD"); tick("WASI"); tick("WASI"); tick("Signed modules"); tick("Kept modules"); apply();
+		Is("Custom", on("iPhone"), small.Replace("WASM_NO_SIMD ", "") + " WASM_LOADER WASM_SIGNATURES");
 		Is("Custom by its ticks", shows("WebAssembly in the game: Custom"), true);
-		choose(0); tick("Signed modules"); apply();
+		choose(0); tick("Signed modules"); tick("Kept modules"); apply();
 		Is("Full again", on("Android") + "," + on("iPhone"), "MINE,");
 		foreach (string symbol in WasmSettings.Parts.Select(p => p.Symbol).Append("FULL").Append("SMALL").Append("WEB")) Is(symbol + " is measured", WasmSizes.Of(symbol, true) > 0 && WasmSizes.Of(symbol, false) > 0, true);
 		PlayerSettings.Stripping = ManagedStrippingLevel.High; look();

@@ -49,9 +49,11 @@ back. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, an
 | File | a path on the device; without a root it is below `Application.persistentDataPath`. The folder StreamingAssets of an Android game is no folder of files: use an asset |
 | Url | an address. *Modules from a server* of the settings has to be on, as it is in a new project |
 
+**Keep a module of a server on the device.** Switch on *Kept modules* in the settings and give the component a name in *Known As*. The next start does not ask the server and works without a network. Raise *Version* to get a newer module. The
+validator checks a file when it comes and not at each start.
+
 **Sign what comes from outside.** `node Tools~/sign.mjs new-key KEY.pem` makes a key and prints its public half for *Public Key*. `node Tools~/sign.mjs KEY.pem NAME VERSION in.wasm out.wasm` signs a module for a name and a version. With a public
-key the component takes only modules that this key signed, for *Signed Name* and at least *Lowest Version*, and keeps those of a server on the device: the next start does not ask the server. Raise *Lowest Version* to get a newer one. Needs
-the tick *Signed modules*; without it a public key is an error, and nothing runs.
+key the component takes only modules that this key signed as *Known As* and *Version*. Needs the tick *Signed modules*; without it a public key is an error, and nothing runs. If you trust your server and use HTTPS, you do not need it.
 
 ### Events for a live game
 
@@ -86,10 +88,10 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 - **Small**: the core with the validator. Without SIMD, exceptions, tail calls, WASI, saved states and modules from a server.
 - **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
 
-**Signed modules** has a tick of its own and is in neither: it is no part of WebAssembly, and a game that checks its files itself does not need it.
+**Kept modules** and **Signed modules** have ticks of their own and are in neither, because they are no part of WebAssembly.
 
 A module that needs a part that is off gets an error with the name of the tick, when its file is imported. A finished game says only what failed, so look in the editor. **Apply** writes all changes at once, as scripting define symbols
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS`, `WASM_NO_URL`, and `WASM_LOADER` for signed modules.
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS`, `WASM_NO_URL`, and to add something `WASM_LOADER` for kept modules and `WASM_SIGNATURES` for signed ones.
 
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 
