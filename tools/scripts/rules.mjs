@@ -33,6 +33,7 @@ const members = {
 }
 const missing = {
   Proxy: 'Proxy does not exist here', Reflect: 'Reflect does not exist here: use Object.keys and the like', Intl: 'Intl does not exist here: let the game write numbers and dates for the player', Temporal: 'Temporal does not exist here: use Date',
+  Atomics: 'Atomics does not exist here: a script runs on one thread', SharedArrayBuffer: 'SharedArrayBuffer does not exist here: a script runs on one thread',
   eval: 'eval does not exist here: a script is compiled before it is sent', Function: 'new Function does not exist here: a script is compiled before it is sent',
 }
 const weak = 'keeps its objects alive here: delete what you do not need'

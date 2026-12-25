@@ -3,9 +3,9 @@
 import { createRequire } from 'node:module'
 
 const native = createRequire(import.meta.url)(process.env.ADDON), REAL = globalThis.WebAssembly
-class CompileError extends Error { get name() { return 'CompileError' } }
-class LinkError extends Error { get name() { return 'LinkError' } }
-class RuntimeError extends Error { get name() { return 'RuntimeError' } }
+// As V8's, they work without new too.
+const error = (name) => { const C = { [name]: function (message) { const e = Reflect.construct(Error, [message], new.target ?? C); return e } }[name]; C.prototype = Object.create(Error.prototype, { constructor: { value: C, writable: true, configurable: true }, name: { value: name, writable: true, configurable: true } }); Object.setPrototypeOf(C, Error); return C }
+const CompileError = error('CompileError'), LinkError = error('LinkError'), RuntimeError = error('RuntimeError')
 
 const secret = Symbol('native'), forget = new FinalizationRegistry(id => native.free(id))
 const own = (o, id) => { o[secret] = id; forget.register(o, id); return o }
