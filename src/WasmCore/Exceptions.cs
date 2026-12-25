@@ -130,8 +130,42 @@ namespace WasmCore
 					if (one.Reference) Stack[to + k] = Reference(x, to + k);
 					return;
 				}
-				if (depth == bottom) throw new WasmTrap(TrapKind.Exception, "uncaught exception");
+				if (depth == bottom)
+				{
+					var e = new WasmTrap(TrapKind.Exception, "uncaught exception");
+#if !WASM_NO_GC
+					foreach (int one in x.Tag.Type.Params) if (Type.Followed(one)) { e.Held = Hold(Reference(x, frames[frame + 2])); break; }
+					e.Thrown = x;
+#else
+					// A reference to another exception would have to be kept alive while C# has this one. Such an exception ends at the C# function.
+					if (Array.IndexOf(x.Tag.Type.Params, Type.Exn) < 0) e.Thrown = x;
+#endif
+					throw e;
+				}
 			}
+		}
+
+		// Calls a C# function for function f, which waits at pc. When a module that it called throws an exception and it lets that through, a block of the waiting functions may catch it: false when one did.
+		bool Called(Function to, int at, Function f, int pc, int fp, int bottom)
+		{
+			Thrown x;
+			Fuel -= pc;
+			try { CallHost(to, at, f.Home); Fuel += pc; return true; }
+			catch (WasmTrap e) when (e.Thrown != null && e.Thrown.Tag.Store == this) 
+			{
+				x = e.Thrown;
+#if !WASM_NO_GC
+				// Without this, many exceptions would fill the store until .NET's collector comes. A module catches one with objects in it once, whatever C# does with it later.
+				if (e.Held != null) { Forget(e.Held); e.Held = null; e.Thrown = null; }
+#endif
+			}
+			inHost = false;
+			if (Fuel < 0) Spend(0);
+			Fuel = Math.Min(Fuel, MostFuel) + pc;
+			int r = depth * 3;
+			frames[r] = f.Address; frames[r + 1] = pc; frames[r + 2] = fp;
+			Unwind(x, bottom);
+			return false;
 		}
 
 		static long Size(Thrown x) { return 64 + x.Values.Length * 16L; }

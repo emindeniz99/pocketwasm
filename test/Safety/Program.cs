@@ -269,11 +269,80 @@ static class Program
 #if !WASM_NO_GC
 		Shared();
 #endif
+#if !WASM_NO_EXCEPTIONS
+		Thrown();
+#endif
 
 		// Two stores do not see each other.
 		var alone = new Instance(module, imports, new Store());
 		Check(End(() => new Instance(new Module(new Build().Type("i", "i").Add(2, "x", "call", 0, 0).Bytes()), new Imports().Add("x", alone), store)) == "Unlinkable", "a function of another store");
 	}
+
+#if !WASM_NO_EXCEPTIONS
+	// Exceptions of a module that cross a function of C#.
+	static void Thrown()
+	{
+		// throw(i) throws i. call(i) is h(i). catch(i) gives h(i) + 100, or what was thrown; all(i) the same with catch_all, or what stands in a global. tail(i): as catch, and h is the end of a function between. again(i) does catch for ever.
+		byte[] take = Join(0x02, I32, 0x1F, 0x40, 1, 0, 0, 0, 0x20, 0, 0x10), after = Join(0x41, 0xE4, 0, 0x6A, 0x0F, 0x0B, 0x00, 0x0B);
+		var build = new Build().Type("i", "i").Type("i", "").Type("e", "").Type("e", "e").Add(2, "e", "h", 0, 0).Add(2, "e", "x", 0, 3).Add(13, 0, 1).Add(13, 0, 2)
+			.Function(1, null, 0x20, 0, 0x08, 0).Function(0, null, 0x20, 0, 0x10, 0).Function(0, null, take, 0, after)
+			.Function(0, null, 0x02, 0x40, 0x1F, 0x40, 1, 2, 0, 0x20, 0, 0x10, 0, 0x41, 0xE4, 0, 0x6A, 0x0F, 0x0B, 0x00, 0x0B, 0x23, 0)
+			.Function(1, null, 0x03, 0x40, 0x20, 0, 0x10, 4, 0x1A, 0x0C, 0, 0x0B)
+			.Function(2, null, 0x20, 0, 0x08, 1).Function(3, null, 0x02, Build.Extern, 0x1F, 0x40, 1, 0, 1, 0, 0x20, 0, 0x10, 1, 0x0F, 0x0B, 0x00, 0x0B)
+#if !WASM_NO_TAIL_CALLS
+			.Function(0, null, 0x20, 0, 0x12, 0).Function(0, null, take, 9, after).Export("tail", 0, 10)
+#endif
+			.Add(6, I32, 0, 0x41, 55, 0x0B).Export("throw", 0, 2).Export("call", 0, 3).Export("catch", 0, 4).Export("all", 0, 5).Export("again", 0, 6).Export("throwE", 0, 7).Export("catchE", 0, 8);
+		var module = new Module(build.Bytes());
+		HostFunction now = null;
+		var imports = new Imports().Add("e", "h", "i:i", c => now(c)).Add("e", "x", "e:e", c => now(c));
+		var store = new Store(new Limits { Fuel = 5000000, Bytes = 8 << 20 });
+		var one = new Instance(module, imports, store);
+		now = c => c.Int(0);
+		Check(one.Call("catch", 1) == 101, "nothing thrown");
+		now = c => one.Call("throw", c.Int(0) + 1);
+		Check(one.Call("catch", 5) == 6 && one.Call("all", 5) == 55, "an exception that crosses C#");
+#if !WASM_NO_TAIL_CALLS
+		Check(one.Call("tail", 5) == 6, "one behind a tail call");
+		Check(one.Call("tail", 7) == 8, "and again");
+#endif
+		Check(End(() => one.Call("call", 1)) == "Exception", "one that nobody catches");
+		now = c => { for (int i = 0; i < 100; i++) new Instance(module, imports, store); return one.Call("throw", 9); };
+		Check(one.Call("all", 5) == 55, "a global after the store grew");
+		now = c => c.Int(0) == 0 ? one.Call("throw", 77) : one.Call("call", c.Int(0) - 1);
+		Check(one.Call("catch", 5) == 77, "through six calls into each other");
+		now = c => { try { one.Call("throw", 5); } catch (WasmTrap) { } return 3; };
+		Check(one.Call("catch", 1) == 103, "one that C# catches");
+		now = c => throw new InvalidOperationException("mine");
+		Check(End(() => one.Call("all", 1)) == "InvalidOperationException", "an exception of the game goes to the game");
+		now = c => { new Instance(new Module(new Build().Type().Function(0, null, 0x00).Export("f", 0, 0).Bytes()), null, store).Call("f"); return 0; };
+		Check(End(() => one.Call("all", 1)) == "Trap", "a trap is no exception of a module");
+
+		// C# keeps it and throws it later, also into another store, which does not know its kind.
+		WasmTrap kept = null;
+		try { one.Call("throw", 66); } catch (WasmTrap e) { kept = e; }
+		now = c => throw kept;
+		Check(one.Call("catch", 1) == 66 && one.Call("catch", 1) == 66, "one that C# kept");
+		var other = new Instance(module, imports, new Store());
+		Check(End(() => other.Call("catch", 1)) == "Exception" && End(() => other.Call("all", 1)) == "Exception", "one of another store");
+#if !WASM_NO_GC
+		var mine = new object();
+		try { one.Call("throwE", store.Reference(mine)); } catch (WasmTrap e) { kept = e; }
+		now = c => 0;
+		for (int i = 0; i < 300000; i++) one.Call("catchE", store.Reference(new object()));
+		store.Collect(); store.Reference(new object());
+		now = c => throw kept;
+		Check(store.Object(one.Call("catchE", 0)) == mine, "an object in an exception that C# kept");
+		now = c => one.Call("throwE", c.Long(0));
+		for (int i = 0; i < 100000; i++) one.Call("catchE", store.Reference(mine));
+		Check(store.Object(one.Call("catchE", store.Reference(mine))) == mine, "many exceptions with objects");
+#endif
+		now = c => one.Call("throw", c.Int(0) + 1);
+		Check(End(() => one.Call("again", 1)) == "Limit", "exceptions through C# for ever");
+		for (int i = 0; i < 20; i++) End(() => one.Call("again", 1));
+		Check(one.Call("catch", 5) == 6 && store.BytesUsed < 8 << 20, "and after many");
+	}
+#endif
 
 #if !WASM_NO_GC
 	// Objects that C# and a module share.

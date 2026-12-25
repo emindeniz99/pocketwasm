@@ -475,6 +475,8 @@ namespace WasmCore
 			return x;
 		}
 
+		void Forget(Held x) { for (int i = heldCount - 1; i >= 0; i--) if (held[i].Target == x) { held[i] = held[--heldCount]; return; } }
+
 		/// <summary>Frees the objects that nobody can reach. It happens by itself when room is needed; a game can choose a better time, such as while it loads.</summary>
 		public void Collect()
 		{

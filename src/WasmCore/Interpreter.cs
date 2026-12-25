@@ -162,7 +162,11 @@ namespace WasmCore
 						at = fp + i.A;
 						if (to.Host != null)
 						{
+#if !WASM_NO_EXCEPTIONS
+							if (!Called(to, at, f, pc, fp, bottom)) { globals = Globals; goto Resume; }
+#else
 							Fuel -= pc; CallHost(to, at, f.Home); Fuel += pc;
+#endif
 							// It may have called a module that made its memory grow, or made another instance.
 							globals = Globals; m = f.Home.Main.Words;
 							break;
@@ -188,7 +192,13 @@ namespace WasmCore
 						MoveArguments(to.Type.Params.Length, fp + i.A, fp);
 						at = fp;
 						if (to.Host == null) goto Enter;
-						Fuel -= pc; CallHost(to, at, f.Home);
+						Fuel -= pc;
+#if !WASM_NO_EXCEPTIONS
+						// This function is over, so none of its blocks catches.
+						if (!Called(to, at, f, 0, fp, bottom)) { Fuel += pc; globals = Globals; goto Resume; }
+#else
+						CallHost(to, at, f.Home);
+#endif
 						globals = Globals;
 						if (depth == bottom) return;
 						Fuel += pc;
