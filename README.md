@@ -29,14 +29,22 @@ long sum = instance.Call("add", 2, 3);
 - **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)` and `Memory.Slice` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
 - **States.** `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
 
-A game that downloads modules checks who made them:
+The loader keeps downloaded modules in a folder. The game says which files it takes; the last good one stays until the next is written whole:
 
 ```csharp
-var loader = new Loader(publicKey, Application.persistentDataPath);
-Module quickjs = loader.Find("quickjs", 3) ?? loader.Keep("quickjs", await Download("quickjs.wasm"), 3);
+var loader = new Loader(Application.persistentDataPath, (name, version, file) => Hash(file) == hashFromMyConfiguration);
+Module quickjs = loader.Find("quickjs", 3) ?? loader.Keep("quickjs", 3, await Download("quickjs.wasm"));
 ```
 
-`node tools/sign.mjs new-key key.pem` makes the key and prints its public half; `node tools/sign.mjs key.pem quickjs 3 in.wasm out.wasm` signs a module for its name and version. Keep `key.pem` out of the repository.
+Three ways to decide:
+
+| The game compares | It protects against | It adds |
+|---|---|---|
+| A SHA-256 that comes with the game's configuration over HTTPS | a file that was changed on its way, on a CDN or on the device. Not against somebody who can change your configuration | .NET's `SHA256` |
+| An RSA signature, with .NET's `RSA` | also against whoever holds your servers but not your key | 294 KB zipped in a game without other cryptography, [measured](../csharp-js-engine/docs/research/2026-12-25-compilers-to-webassembly.md) by another session |
+| An Ed25519 signature, with `Signature.Of(publicKey)` and `WASM_SIGNATURES` | the same. No expert has checked this code yet | about 6 KB |
+
+For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints its public half; `node tools/sign.mjs key.pem quickjs 3 in.wasm out.wasm` signs a module for its name and version. Keep `key.pem` out of the repository.
 
 [samples/two-engines](samples/two-engines) gives one list of C# functions to two engines, [csharp-js-engine](../csharp-js-engine) and QuickJS on this core, and runs the same script on both. `test/Use` runs Lua 5.4 and a plugin in Rust.
 
@@ -53,7 +61,8 @@ WebAssembly 2.0, without its text format. The rest is in parts that you tick whe
 | Exceptions, as version 3.0 has them | `WASM_EXCEPTIONS` | 4.0 KB |
 | Tail calls | `WASM_TAIL_CALLS` | 0.8 KB |
 | WASI preview 1: arguments, clock, random, standard streams; no files, no network | `WASM_WASI` | 8.8 KB |
-| Loader: signatures and a folder of modules | `WASM_LOADER` | 9.1 KB |
+| Loader: a folder of modules | `WASM_LOADER` | 3 KB |
+| Ed25519 signatures | `WASM_SIGNATURES` | 6 KB |
 | Saving and restoring a state | none, it costs only games that call it | 3.5 KB |
 
 Without the validator a wrong module is as harmless as with it, but it fails later or gives a wrong result. Take it out when you only run modules that you checked yourself.

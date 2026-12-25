@@ -13,5 +13,5 @@ rustc -O --target wasm32-unknown-unknown --crate-type cdylib -o "$out/plugin.was
 cp "$modules/quickjs.wasm" "$modules/lua.wasm" "$out/"
 node "$here/make.mjs" "$vectors" "$out/plugin.wasm" "$out"
 [ -z "${FILL:-}" ] || { echo "$out"; exit 0; }
-dotnet build "$here" -c Release -v q -nologo -clp:NoSummary '-p:Ticks="WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER"' -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
+dotnet build "$here" -c Release -v q -nologo -clp:NoSummary '-p:Ticks="WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER;WASM_SIGNATURES"' -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 dotnet "$out/program/use.dll" "$out"

@@ -41,6 +41,14 @@ namespace WasmCore
 		}
 
 		// 32 bits without sign; an int above 2^31 is negative.
+		// Two files with the same number are the same, as far as mistakes go. It says nothing against somebody who wants to make another file with it: that needs a signature.
+		public static int Sum(byte[] bytes, int length)
+		{
+			int h = length;
+			for (int i = 0; i < length; i++) h = (h ^ bytes[i]) * 0x01000193;
+			return h;
+		}
+
 		[MethodImpl(MethodImplOptions.NoInlining)] public int U()
 		{
 			int r = 0;

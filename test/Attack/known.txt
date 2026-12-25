@@ -1,2 +1,1 @@
-# Faults that stand, found on 2026-12-25: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.
-slow exports with one hash code | (only il2cpp) Module.cs:83 and :251: string.GetHashCode of Unity's class library is the same everywhere and simple, so a file can have names that all fall into one place of the dictionary: 60,000 names of 64 letters take 24 s to read, others 0.05 s
+# Faults that stand. All 20 that this folder found on 2026-12-25 are repaired. A line has: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.

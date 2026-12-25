@@ -1,8 +1,42 @@
-#if WASM_LOADER
+#if WASM_SIGNATURES
 using System;
 
 namespace WasmCore
 {
+	/// <summary>Which files a game takes from tools/sign.mjs: those signed with its key, for the name and the version that it asks for. A signed file stays a normal .wasm file.</summary>
+	public static class Signature
+	{
+		/// <summary>For <see cref="Loader"/>. No expert has looked at this code yet; test/Attack compares it with OpenSSL and the vectors of others.</summary>
+		/// <param name="publicKey">The 32 bytes that <c>tools/sign.mjs new-key</c> prints.</param>
+		public static FileCheck Of(byte[] publicKey)
+		{
+			if (publicKey == null || publicKey.Length != 32) throw new ArgumentException("the key has 32 bytes");
+			return (name, version, file) => { try { return Good(publicKey, name, version, file); } catch (WasmTrap) { return false; } };
+		}
+
+		// At the end stand a section "about" with the name and the version, and a section "signature" for everything before it: 0, the size, the length of its name, its name, 64 bytes.
+		static bool Good(byte[] key, string name, int version, byte[] file)
+		{
+			const string label = "signature";
+			int length = file.Length - (3 + label.Length + 64);
+			if (length < 8) return false;
+			var r = new Reader(file, length, file.Length);
+			if (r.Byte() != 0 || r.U() != 1 + label.Length + 64 || r.Name() != label) return false;
+			var signature = new byte[64];
+			Array.Copy(file, r.P, signature, 0, 64);
+			if (!Ed25519.Check(key, signature, file, length)) return false;
+			bool good = false;
+			r = new Reader(file, 8, length);
+			while (r.P < length)
+			{
+				int id = r.Byte(), end = r.Count() + r.P;
+				if (id == 0 && r.Name() == "about") { r.End = end; good = r.Name() == name && r.U() == version; r.End = length; }
+				r.P = end;
+			}
+			return good;
+		}
+	}
+
 	/// <summary>Checks signatures of Ed25519 (RFC 8032). It only checks: there is no secret here that time could tell.</summary>
 	public static class Ed25519
 	{

@@ -16,21 +16,13 @@ namespace WasmCore
 		// "WCS1"
 		const int Magic = 0x31534357;
 
-		// Two modules with the same number are the same file, as far as mistakes go. A snapshot of a stranger needs a signature, as a module does.
-		static int Sum(byte[] bytes)
-		{
-			int h = bytes.Length;
-			foreach (byte b in bytes) h = (h ^ b) * 0x01000193;
-			return h;
-		}
-
 		/// <summary>Saves the state, for <see cref="Restore"/> or <see cref="Continue"/>. Not while the module runs.</summary>
 		/// <exception cref="InvalidOperationException">A table or global refers to a function of another module or of C#, or to an exception.</exception>
 		public byte[] Save()
 		{
 			Store.Idle();
 			var w = new Writer();
-			w.Int(Magic); w.Int(Sum(Module.Bytes));
+			w.Int(Magic); w.Int(Reader.Sum(Module.Bytes, Module.Bytes.Length));
 			foreach (Extern one in Items[3])
 			{
 				var g = (Global)one;
@@ -73,7 +65,7 @@ namespace WasmCore
 			try
 			{
 				var r = new Reader(state, 0, state.Length);
-				if ((int)r.Fixed(4) != Magic || (int)r.Fixed(4) != Sum(Module.Bytes)) Fail.Malformed("the state is not one of this module");
+				if ((int)r.Fixed(4) != Magic || (int)r.Fixed(4) != Reader.Sum(Module.Bytes, Module.Bytes.Length)) Fail.Malformed("the state is not one of this module");
 				foreach (Extern one in Items[3])
 				{
 					var g = (Global)one;
