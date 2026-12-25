@@ -17,7 +17,7 @@ node "$here/build.mjs" || code=1
 dotnet build "$here/values" -c Release -v q -nologo -clp:NoSummary -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 dotnet "$out/program/values.dll" "${files[@]}" || code=1
 if [ -n "${IL2CPP:-}" ]; then
-  . "$scripts/../../bench/common.sh"; "$bench/unity.sh" >&2; ticks="WASM_EXCEPTIONS;WASM_SIMD;WASM_TAIL_CALLS;WASM_WASI"
+  . "$scripts/../../bench/common.sh"; "$bench/unity.sh" >&2; ticks="NONE"
   dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
   { echo "-define:$ticks"; sources "$scripts/csharp"; echo "$here/values/Program.cs"; } | while read -r l; do case "$l" in /*) realpath "$l" ;; *) echo "$l" ;; esac; done > "$dll/values.rsp"
   OPT=-O3; export OPT; app="$(il2cpp test-scripts "$dll" "@$dll/values.rsp" Experimental)"; echo "il2cpp:"; run "$app" "${files[@]}" || code=1

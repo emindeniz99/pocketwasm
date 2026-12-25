@@ -4,7 +4,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>9.0</LangVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <DefineConstants>$(DefineConstants);WASM_EXCEPTIONS;WASM_SIMD;WASM_TAIL_CALLS;WASM_WASI</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../../src/WasmCore/*.cs" />

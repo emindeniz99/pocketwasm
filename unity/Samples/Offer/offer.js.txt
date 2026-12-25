@@ -1,0 +1,22 @@
+// The offers of the shop, as JavaScript that JZ compiles to WebAssembly: ../build.sh makes Resources/offer.wasm of it. A game downloads a new one when the shop changes.
+// The name ends in .txt so that Unity takes it for a text and no other package for a script.
+
+// Price in gold, the lowest level that sees it, and the days that it wants a player to have been away. The names are in OfferSample.cs.
+const prices = [100, 450, 900, 60]
+const levels = [1, 5, 12, 1]
+const away = [0, 0, 0, 7]
+
+// The number of the best offer that the player can pay, or -1.
+export let choose = (level, gold, days) => {
+	let best = -1, most = 0
+	for (let i = 0; i < prices.length; i++) {
+		if (level < levels[i] || days < away[i] || price(i, days) > gold) continue
+		// Who comes back after a week sees the welcome first.
+		let worth = away[i] > 0 ? 10000 : prices[i]
+		if (worth > most) { most = worth; best = i }
+	}
+	return best
+}
+
+// What it costs today: 2% less for each day away, at most 30%. `| 0` tells JZ that the number is whole: the module is a twentieth of the size.
+export let price = (offer, days) => Math.round(prices[offer | 0] * (1 - Math.min(days * 0.02, 0.3)))

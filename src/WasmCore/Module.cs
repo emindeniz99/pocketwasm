@@ -4,6 +4,9 @@
 #if WASM_NO_FUNCTION_REFERENCES && !WASM_NO_GC
 #error WASM_NO_FUNCTION_REFERENCES needs WASM_NO_GC too
 #endif
+#if WASM_SIGNATURES && WASM_NO_LOADER
+#error WASM_SIGNATURES has no use with WASM_NO_LOADER
+#endif
 using System;
 using System.Collections.Generic;
 #if !WASM_NO_FUNCTION_REFERENCES

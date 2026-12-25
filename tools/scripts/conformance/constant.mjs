@@ -1,6 +1,6 @@
-// The smallest example of a wrong result of WasmCore (Compiler.Condition): a comparison whose second operand is the result of an if, and whose else arm ends in a constant, goes wrong when the other arm ran: its jump leads behind the comparison.
+// The smallest example of a wrong result that WasmCore had (Compiler.Condition): a comparison whose second operand is the result of an if, and whose else arm ends in a constant, goes wrong when the other arm ran: its jump leads behind the comparison.
 //   node constant.mjs                                        V8: 20
-//   ADDON=$(./build.sh) node --import ./webassembly.mjs constant.mjs    WasmCore, until it is repaired: 10
+//   ADDON=$(./build.sh) node --import ./webassembly.mjs constant.mjs    WasmCore: 20 too, since the repair
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 const { compile } = await import(pathToFileURL(createRequire(createRequire(import.meta.url).resolve('jz')).resolve('watr')).href)

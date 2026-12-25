@@ -4,7 +4,7 @@ using System.IO;
 
 namespace WasmCore
 {
-	/// <summary>Whether a game takes a file. It gets the name and the version that the game asked for, and the bytes.</summary>
+	/// <summary>Whether a game takes a file. It gets the name and the version that the game asked for, and the bytes. Instead of false it may throw a <see cref="WasmTrap"/> that says why not.</summary>
 	public delegate bool FileCheck(string name, int version, byte[] file);
 
 	/// <summary>Keeps downloaded modules in a folder. It does not download, because each game has its own way to do that. The last good file of a name stays until the next one is written whole.</summary>

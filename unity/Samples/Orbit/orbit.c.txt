@@ -1,0 +1,41 @@
+// The plugin of the sample Orbit: it moves something of the game along a flower, and speaks when a round is over. ../build.sh makes Resources/orbit.wasm of it.
+// The name ends in .txt because Unity would compile a .c file into the game.
+
+// Two functions of the game. OrbitSample.cs gives them.
+__attribute__((import_module("game"), import_name("move"))) void move(float x, float y, float z);
+__attribute__((import_module("game"), import_name("say"))) void say(const char *text, int length);
+
+static float angle, radius = 3, speed = 1;
+static int rounds;
+
+// Without the library of C there is no sine. This one is good to three digits.
+static float sine(float x)
+{
+	x -= 6.2831853f * (int)(x / 6.2831853f);
+	if (x < 0) x += 6.2831853f;
+	float sign = x > 3.1415927f ? -1 : 1;
+	if (x > 3.1415927f) x -= 3.1415927f;
+	float p = x * (3.1415927f - x);
+	return sign * 16 * p / (49.348022f - 4 * p);
+}
+
+// The game calls it once.
+__attribute__((export_name("start"))) void start(void) { say("The plugin starts", 17); }
+
+// In each frame, with the seconds since the last one.
+__attribute__((export_name("update"))) void update(float seconds)
+{
+	angle += seconds * speed;
+	if (angle >= 6.2831853f)
+	{
+		static char text[] = "Round 0";
+		angle -= 6.2831853f;
+		text[6] = '0' + ++rounds % 10;
+		say(text, 7);
+	}
+	float r = radius * (1 + 0.3f * sine(5 * angle));
+	move(r * sine(angle + 1.5707963f), 0, r * sine(angle));
+}
+
+// When the game wants it.
+__attribute__((export_name("faster"))) float faster(float by) { return speed += by; }

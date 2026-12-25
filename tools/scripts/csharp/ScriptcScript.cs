@@ -1,4 +1,4 @@
-#if WASM_WASI
+#if !WASM_NO_WASI
 using System;
 using System.Collections.Generic;
 using System.Globalization;

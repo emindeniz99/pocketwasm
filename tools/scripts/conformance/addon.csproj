@@ -9,7 +9,6 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <OptimizationPreference>Speed</OptimizationPreference>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
-    <DefineConstants>$(DefineConstants);WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS</DefineConstants>
   </PropertyGroup>
   <ItemGroup><Compile Include="$(Core)/*.cs" /></ItemGroup>
 </Project>
