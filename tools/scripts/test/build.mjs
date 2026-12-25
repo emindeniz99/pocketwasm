@@ -39,7 +39,7 @@ is('a Date from the game', build('import { when } from "game"\nexport function f
 is('import *', build('import * as game from "game"\nexport function f(): void { game.say("a") }'), 1, 'a.ts:1:1: error: name what you import')
 is('a warning does not stop it', build('import { say } from "game"\nexport function f(s: string): void { say(s.toUpperCase()) }'), 0, 'a.ts:2:44: warning: toUpperCase')
 
-const check = (text, tests, game = {}) => () => run('check.mjs', { 'a.ts': text, 'a.test.json': JSON.stringify({ game, tests: tests.map(steps => ({ steps })) }) }, 'a.ts')
+const check = (text, tests, game = {}, name = 'a.ts') => () => run('check.mjs', { [name]: text, 'a.test.json': JSON.stringify({ game, tests: tests.map(steps => ({ steps })) }) }, name)
 is('a difference', check('import { say } from "game"\nexport function f(s: string): void {\n  say(s.toUpperCase())\n}', [[{ call: 'f', with: ['größe'] }]]), 1, 'DIFFERENT test 1, step 1, a.ts:3', 'Node: say("GRÖSSE")', 'JZ on WasmCore: say("GRößE")', 'JZ compiles this otherwise')
 is('last digits', check('export function f(x: number): number { return Math.sin(x) }', [[{ call: 'f', with: [12345.678] }]]), 0, 'last digits test 1')
 is('expectations', check('import { say, open } from "game"\nexport function f(): boolean { say("a"); return open({ id: "x" }) }', [[{ call: 'f', gives: false, game: [['say', 'b'], ['open', { id: 'x' }]] }]], { open: true }), 1, 'step 1: should give false and gives true', 'should call say("b") and calls say("a")')
@@ -47,6 +47,8 @@ is('expected errors', check('import { say } from "game"\nexport function f(): vo
 is('an error that nobody expects', check('export function f(): void { throw new Error("oh") }', [[{ call: 'f' }]]), 1, 'should end well and throws Error: oh')
 is('the clock', check('export function f(): string { return new Date().toISOString() + Date.now() }', [[{ wait: 60 }, { call: 'f', gives: '2027-01-01T12:01:00.000Z1798804860000' }]]), 0, 'can go to players')
 is('answers', check('import { ask, say } from "game"\nexport async function f(): Promise<void> { const a = await ask("1"), b = await ask("2"); say(a + b); throw new Error("later") }', [[{ call: 'f' }, { answer: 'x' }, { answer: 'y', game: [['say', 'xy']], throws: 'later' }]]), 0, 'can go to players')
+is('JavaScript with JSDoc', check('import { open } from "game"\n/** @param {{ id: string }} box @param {string[]} [more] @returns {{ got: boolean, n: number }} */\nexport function f(box, more = []) {\n  return { got: open(box), n: more.length }\n}', [[{ call: 'f', with: [{ id: 'x' }, ['a']], gives: { got: true, n: 1 }, game: [['open', { id: 'x' }]] }, { call: 'f', with: [{ id: 'y' }], gives: { got: true, n: 0 } }]], { open: true }, 'a.js'), 0, 'can go to players')
+is('JavaScript without types', check('export function f(a, b) { return [a, b, a + b] }\nexport function g(s) { return s + "!" }\nexport function h() {}', [[{ call: 'f', with: [1, 2], gives: [1, 2, 3] }, { call: 'f', with: ['x', 'yz1234567'], gives: ['x', 'yz1234567', 'xyz1234567'] }, { call: 'g', with: ['Größe'], gives: 'Größe!' }, { call: 'h' }]], {}, 'a.js'), 0, 'can go to players')
 // The first one builds the C# program that the others use. Then as many at a time as there are processors.
 await all.pop()()
 await Promise.all(Array.from({ length: os.availableParallelism() }, async () => { while (all.length) await all.pop()() }))

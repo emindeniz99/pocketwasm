@@ -116,7 +116,8 @@ namespace WasmCore.Scripts
 					return new string(c);
 				default:
 					double d = Number(value);
-					return "n" + (double.IsPositiveInfinity(d) ? "Infinity" : double.IsNegativeInfinity(d) ? "-Infinity" : d.ToString("R", CultureInfo.InvariantCulture));
+					// The library of Unity's il2cpp loses the sign of -0 in both directions.
+					return "n" + (d == 0 && double.IsNegative(d) ? "-0" : double.IsPositiveInfinity(d) ? "Infinity" : double.IsNegativeInfinity(d) ? "-Infinity" : d.ToString("R", CultureInfo.InvariantCulture));
 			}
 		}
 
@@ -130,7 +131,7 @@ namespace WasmCore.Scripts
 					case 'F': return false;
 					case 't': return s.Substring(1);
 					case 'x': return Undefined;
-					case 'n': return s == "nInfinity" ? double.PositiveInfinity : s == "n-Infinity" ? double.NegativeInfinity : double.Parse(s.Substring(1), NumberStyles.Float, CultureInfo.InvariantCulture);
+					case 'n': return s == "n-0" ? -0.0 : s == "nInfinity" ? double.PositiveInfinity : s == "n-Infinity" ? double.NegativeInfinity : double.Parse(s.Substring(1), NumberStyles.Float, CultureInfo.InvariantCulture);
 					case 'b':
 						var b = new byte[s.Length - 1];
 						for (int i = 0; i < b.Length; i++) b[i] = (byte)s[i + 1];
