@@ -1,0 +1,174 @@
+// The code between a script and the game. It is JavaScript and written anew for each script, from the types in game.d.ts and in the script.
+// Only numbers, texts, booleans, null and byte arrays go to C# and come back; lists and objects travel as JSON. The compilers and the engines all run this same text, so a difference between two of them is theirs.
+import ts from 'typescript'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const globals = fileURLToPath(new URL('globals.d.ts', import.meta.url))
+export const slash = (p) => p.replaceAll('\\', '/')
+
+/** A mistake of the script: where it is and what to do. level: error, warning. */
+export function message(level, node, text, file = node?.getSourceFile()) {
+  const at = node && file ? file.getLineAndCharacterOfPosition(node.getStart(file)) : null
+  return { level, file: file?.fileName, line: at ? at.line + 1 : 0, column: at ? at.character + 1 : 0, text }
+}
+
+/** Reads a script, what it imports, and the types of the game. */
+export function read(script, game) {
+  const options = {
+    target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, moduleDetection: ts.ModuleDetectionKind.Force, lib: ['lib.es2023.d.ts'], types: [],
+    strict: true, noEmit: true, allowJs: true, checkJs: false, allowImportingTsExtensions: true, erasableSyntaxOnly: true, verbatimModuleSyntax: true, skipLibCheck: true,
+  }
+  const program = ts.createProgram([globals, ...(game ? [game] : []), script], options), checker = program.getTypeChecker()
+  const messages = ts.getPreEmitDiagnostics(program).map(d => {
+    const at = d.file?.getLineAndCharacterOfPosition(d.start)
+    return { level: 'error', file: d.file?.fileName, line: at ? at.line + 1 : 0, column: at ? at.character + 1 : 0, text: ts.flattenDiagnosticMessageText(d.messageText, ' ') }
+  })
+  const files = program.getSourceFiles().filter(f => !f.isDeclarationFile && !program.isSourceFileFromExternalLibrary(f))
+  return { program, checker, files, main: program.getSourceFile(script), game: game && program.getSourceFile(game), messages }
+}
+
+// ---- what kind of value a type is
+
+const has = (type, flag) => (type.flags & flag) !== 0
+const every = (type, flag) => type.isUnion() ? type.types.every(t => has(t, flag)) : has(type, flag)
+
+function kind(checker, type, node, messages) {
+  if (has(type, ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return { is: 'any' }
+  if (has(type, ts.TypeFlags.Void | ts.TypeFlags.Undefined | ts.TypeFlags.Never)) return { is: 'void' }
+  if (has(type, ts.TypeFlags.Null)) return { is: 'any' }
+  const plain = checker.getNonNullableType(type), maybe = plain !== type, name = plain.getSymbol()?.name
+  if (every(plain, ts.TypeFlags.NumberLike)) return { is: 'number', maybe }
+  if (every(plain, ts.TypeFlags.StringLike)) return { is: 'text', maybe }
+  if (every(plain, ts.TypeFlags.BooleanLike)) return { is: 'boolean', maybe }
+  if (name === 'Uint8Array') return { is: 'bytes', maybe }
+  if (name === 'Promise') return { is: 'promise', of: kind(checker, checker.getTypeArguments(plain)[0], node, messages) }
+  const call = plain.getCallSignatures()[0]
+  if (call) {
+    if (call.parameters.length > 1) messages.push(message('error', node, 'a function that the game calls later takes one value: put several into an object'))
+    const one = call.parameters[0]
+    return { is: 'callback', of: one ? kind(checker, checker.getTypeOfSymbolAtLocation(one, node), node, messages) : { is: 'void' } }
+  }
+  if (['Map', 'Set', 'WeakMap', 'WeakSet', 'Date', 'RegExp'].includes(name) || has(plain, ts.TypeFlags.BigIntLike | ts.TypeFlags.ESSymbolLike))
+    messages.push(message('error', node, `${checker.typeToString(plain)} cannot go between the script and the game: use numbers, texts, booleans, null, Uint8Array, or lists and objects of these`))
+  return { is: 'json', maybe }
+}
+
+function signature(checker, name, symbol, node, messages) {
+  const call = checker.getTypeOfSymbolAtLocation(symbol, node).getCallSignatures()[0]
+  if (!call) return null
+  const parameters = call.parameters.map(p => {
+    const declared = p.valueDeclaration
+    if (declared && ts.isParameter(declared) && declared.dotDotDotToken) messages.push(message('error', declared, 'give a list in place of ...' + p.name))
+    const k = kind(checker, checker.getTypeOfSymbolAtLocation(p, declared ?? node), declared ?? node, messages)
+    return { ...k, optional: !!(declared && ts.isParameter(declared) && (declared.questionToken || declared.initializer)) }
+  })
+  return { name, parameters, result: kind(checker, call.getReturnType(), node, messages) }
+}
+
+/** The functions of the game (module "game" in game.d.ts) and those that the script exports. */
+export function functions({ checker, main, game }, messages) {
+  const of = (symbol, wrong) => {
+    if (!symbol) return []
+    return checker.getExportsOfModule(symbol).flatMap(one => {
+      const real = one.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(one) : one, node = real.valueDeclaration
+      if (!node) return []
+      const f = signature(checker, one.name, real, node, messages)
+      if (!f) messages.push(message('error', node, wrong(one.name)))
+      return f ? [f] : []
+    })
+  }
+  const ambient = game && checker.getAmbientModules().find(m => m.name === '"game"')
+  if (game && !ambient) messages.push(message('error', game, 'game.d.ts needs: declare module "game" { ... }', game))
+  const theirs = of(ambient, n => `${n}: the game can only offer functions`), ours = of(checker.getSymbolAtLocation(main), n => `${n}: a script can only export functions, make it export function ${n}()`)
+  for (const f of ours) {
+    for (const p of f.parameters) if (p.is === 'promise' || p.is === 'callback') messages.push(message('error', main, `${f.name}: the game cannot give a script a function or a promise`, main))
+    if (f.result.is === 'callback') messages.push(message('error', main, `${f.name}: a script cannot give the game a function`, main))
+  }
+  for (const f of theirs) for (const p of f.parameters) if (p.is === 'promise') messages.push(message('error', game, `${f.name}: the game cannot take a promise`, game))
+  if (ours.length === 0) messages.push(message('error', main, 'the script exports no function, so the game has nothing to call', main))
+  return { theirs, ours }
+}
+
+// ---- the glue
+
+const letters = (n) => Array.from({ length: n }, (_, i) => 'a' + i)
+
+// Code that makes the value of the script from what C# gave, or the other way. A conversion also tells JZ what it is, and so keeps its module small.
+function take(k, x) {
+  const one = { number: `+${x}`, text: `'' + ${x}`, boolean: `${x} === true`, json: `JSON.parse('' + ${x})`, void: 'undefined' }[k.is]
+  if (!one) return x
+  const none = k.optional ? 'undefined' : 'null'
+  return k.maybe || k.optional ? `(${x} === null ? ${none} : ${one})` : `(${one})`
+}
+function give(k, x) {
+  if (k.is === 'json') return `JSON.stringify(${x} ?? null)`
+  if (k.is === 'any') return `plain(${x})`
+  return k.maybe || k.optional ? `(${x} ?? null)` : x
+}
+
+// What C# always offers, and how many arguments it takes. The number stands in the name of each import, because a module does not say it: JZ adds one where there is none.
+const fixed = [['$after', 2], ['$cancel', 1], ['$error', 0], ['$fail', 2], ['$log', 2]]
+const there = (f) => `${f.name}$${f.parameters.length + (f.result.is === 'promise' ? 1 : 0)}`
+export const hostNames = ({ theirs }) => [...fixed.map(([n, count]) => `${n}$${count}`), ...theirs.map(there)]
+
+/** The modules that stand between: "game" is what the script imports, "game:start" goes in front of each file, "game:main" is what C# calls. Their module "host" is C#. */
+export function write({ theirs, ours }, main) {
+  const start = `import { ${fixed.map(([n, count]) => `${n}$${count} as ${n}`).join(', ')} } from "host"
+let next = 1
+const waiting = new Map()
+export const put = (run) => { const id = next++; waiting.set(id, run); return id }
+export const setTimeout = (run, ms) => { const id = put(run); $after(id, ms > 0 ? +ms : 0); return id }
+export const setInterval = (run, ms) => { const id = next++, every = ms > 1 ? +ms : 1; const again = () => { waiting.set(id, again); $after(id, every); run() }; waiting.set(id, again); $after(id, every); return id }
+export const clearTimeout = (id) => { if (waiting.delete(id)) $cancel(id) }
+export const clearInterval = clearTimeout
+export const answer = (id, value) => { const run = waiting.get(id); if (run) { waiting.delete(id); run(value) } }
+export const plain = (v) => v === undefined ? null : typeof v === 'object' && v !== null && !(v instanceof Uint8Array) ? JSON.stringify(v) : v
+const word = (v) => typeof v === 'string' ? v : typeof v === 'object' && v !== null ? (v instanceof Error ? v.name + ': ' + v.message : '' + JSON.stringify(v)) : '' + v
+const line = (level, all) => { $log(level, all.map(word).join(' ')) }
+export const console = { log: (...all) => line('log', all), warn: (...all) => line('warn', all), error: (...all) => line('error', all) }
+export const failed = (e) => { $fail(e instanceof Error ? '' + e.name : 'Error', e instanceof Error ? '' + e.message : word(e)) }
+export const check = (r) => { if (r === undefined) throw new Error('' + $error()) }
+`
+  const game = [`import { put, check, plain } from "game:start"`]
+  if (theirs.length) game.push(`import { ${theirs.map(f => `${there(f)} as $${f.name}`).join(', ')} } from "host"`)
+  for (const f of theirs) {
+    const names = letters(f.parameters.length), later = f.result.is === 'promise'
+    const values = f.parameters.map((p, i) => p.is === 'callback' ? `put((v) => { ${names[i]}(${p.of.is === 'void' ? '' : take(p.of, 'v')}) })` : give(p, names[i]))
+    const call = (more) => `$${f.name}(${[...values, ...more].join(', ')})`
+    if (later) game.push(`export const ${f.name} = (${names.join(', ')}) => new Promise((yes) => { check(${call([`put((v) => { yes(${take(f.result.of, 'v')}) })`])}) })`)
+    else game.push(`export const ${f.name} = (${names.join(', ')}) => { const r = ${call([])}; check(r)${f.result.is === 'void' ? '' : `; return ${take(f.result, 'r')}`} }`)
+  }
+  const out = [`import { answer, plain, failed } from "game:start"`, `import { ${ours.map(f => `${f.name} as $${f.name}`).join(', ')} } from ${JSON.stringify(main)}`]
+  for (const f of ours) {
+    const names = letters(f.parameters.length), call = `$${f.name}(${f.parameters.map((p, i) => take(p, names[i])).join(', ')})`
+    const does = f.result.is === 'void' ? `${call}; return null` : f.result.is === 'promise' ? `${call}.then(() => {}, failed); return null` : `return ${give(f.result, call)}`
+    out.push(`export const ${f.name} = (${names.join(', ')}) => { try { ${does} } catch (e) { failed(e); return undefined } }`)
+  }
+  out.push('export const $answer = (id, value) => { try { answer(+id, value); return null } catch (e) { failed(e); return undefined } }')
+  return { 'game:start': start, game: game.join('\n') + '\n', 'game:main': out.join('\n') + '\n' }
+}
+
+/** The module "host" for an engine that runs the text: its global $host gets the name and the arguments. */
+export const hostText = (functions) => hostNames(functions).map(n => {
+  const [, name, count] = n.match(/^(.*)\$(\d+)$/), names = letters(+count)
+  return `export const ${n} = (${names.join(', ')}) => $host(${[JSON.stringify(name), ...names].join(', ')})\n`
+}).join('')
+
+const mine = new Set(['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'console'])
+
+/** The names of globals.d.ts that a file uses: an import of them goes in front of its first line, so each line keeps its number. */
+export function front(checker, file) {
+  const used = new Set()
+  const visit = (node) => {
+    if (ts.isIdentifier(node) && mine.has(node.text)) {
+      const symbol = checker.getSymbolAtLocation(node)
+      if (symbol?.declarations?.some(d => slash(d.getSourceFile().fileName) === slash(globals))) used.add(node.text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return used.size ? `import { ${[...used].join(', ')} } from "game:start"; ` : ''
+}
+
+export const relative = (from, to) => { const r = slash(path.relative(from, to)); return r.startsWith('.') ? r : './' + r }
