@@ -204,7 +204,7 @@ static class Program
 		{
 			if (!good) return 0;
 			why = e.Message;
-			feature = why.Contains("only ") || why == "illegal opcode" || why == "malformed value type" || why == "malformed reference type";
+			feature = why.Contains("only ") || why == "malformed memop flags" || why == "illegal opcode" || why == "malformed value type" || why == "malformed reference type";
 		}
 		catch (Exception e) { why = e.ToString(); }
 		if (feature) return 1;

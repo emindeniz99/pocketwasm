@@ -400,7 +400,7 @@ namespace WasmCore
 					case 103: case 116: z = Math.Ceiling(x); break;
 					case 104: case 117: z = Math.Floor(x); break;
 					case 105: case 122: z = Math.Truncate(x); break;
-					default: z = Math.Round(x); break;
+					default: z = Numerics.Nearest(x); break;
 				}
 				// A float in double: rounding twice gives the same for these.
 				r = small ? Bits.Of((float)z) : Bits.Of(z);

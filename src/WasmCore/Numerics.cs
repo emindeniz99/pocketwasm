@@ -8,6 +8,16 @@ namespace WasmCore
 		public static double Min(double x, double y) { return double.IsNaN(x) || double.IsNaN(y) ? double.NaN : x == y ? (Bits.Of(x) < 0 ? x : y) : x < y ? x : y; }
 		public static double Max(double x, double y) { return double.IsNaN(x) || double.IsNaN(y) ? double.NaN : x == y ? (Bits.Of(x) < 0 ? y : x) : x > y ? x : y; }
 
+		// The nearest whole number, the even one of two. Math.Round of Unity's il2cpp gives 0 for -0, 1 for the number just below 0.5 and other numbers for large ones.
+		public static double Nearest(double x)
+		{
+			const double large = 4503599627370496.0; // 2^52: from here on all are whole, and adding it to less rounds
+			double most = Math.Abs(x);
+			if (!(most < large)) return x + 0.0;
+			most = most + large - large;
+			return Bits.Of(x) < 0 ? -most : most;
+		}
+
 		public static int LeadingZeros(ulong x)
 		{
 			if (x == 0) return 64;

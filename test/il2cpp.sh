@@ -17,8 +17,8 @@ for test in "$@"; do
     spec) python3 "$here/Spec/prepare.py"; app="$(program spec Spec)"
       for v in 2.0 3.0; do (cd "$app" && timeout 300 ./app "$cache/tests-$v" -known "$here/Spec/known.txt") | grep -v '^left out' || code=1; done ;;
     random) app="$(program random Random)"; out="$(mktemp -d "$cache/random.XXXX")"
-      for i in 0 1 2 3; do parts=("" "simd tail exceptions" "simd" "tail exceptions")
-        node --experimental-wasm-exnref "$here/Random/make.js" $((5000 + i)) 3000 "${parts[$i]}" > "$out/$i.txt"; (cd "$app" && timeout 300 ./app "$out/$i.txt") || code=1
+      for i in 0 1 2 3 4; do parts=("" "simd tail exceptions" "simd" "tail exceptions" "simd operations")
+        node --experimental-wasm-exnref "$here/Random/make.js" $((5000 + i)) $((i < 4 ? 3000 : 30)) "${parts[$i]}" > "$out/$i.txt"; (cd "$app" && timeout 300 ./app "$out/$i.txt") || code=1
       done ;;
     safety) app="$(program safety Safety)"; out="$(mktemp -d "$cache/safety.XXXX")"
       for part in callbacks edges attacks; do (cd "$app" && timeout 300 ./app $part) > "$out/$part.txt" || { code=1; grep WRONG "$out/$part.txt" || tail -3 "$out/$part.txt"; }; echo "$part: $(tail -1 "$out/$part.txt")"; done

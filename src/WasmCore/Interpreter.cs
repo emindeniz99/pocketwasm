@@ -279,7 +279,7 @@ namespace WasmCore
 					case 0x8D: s[fp + i.D] = Bits.Of((float)Math.Ceiling(Bits.Float(s[fp + i.A]))); break;
 					case 0x8E: s[fp + i.D] = Bits.Of((float)Math.Floor(Bits.Float(s[fp + i.A]))); break;
 					case 0x8F: s[fp + i.D] = Bits.Of((float)Math.Truncate(Bits.Float(s[fp + i.A]))); break;
-					case 0x90: s[fp + i.D] = Bits.Of((float)Math.Round(Bits.Float(s[fp + i.A]))); break;
+					case 0x90: s[fp + i.D] = Bits.Of((float)Numerics.Nearest(Bits.Float(s[fp + i.A]))); break;
 					case 0x91: s[fp + i.D] = Bits.Of((float)Math.Sqrt(Bits.Float(s[fp + i.A]))); break;
 					case 0x92: s[fp + i.D] = Bits.Of((float)(Bits.Float(s[fp + i.A]) + Bits.Float(s[fp + i.B]))); break;
 					case 0x93: s[fp + i.D] = Bits.Of((float)(Bits.Float(s[fp + i.A]) - Bits.Float(s[fp + i.B]))); break;
@@ -293,7 +293,7 @@ namespace WasmCore
 					case 0x9B: s[fp + i.D] = Bits.Of(Math.Ceiling(Bits.Double(s[fp + i.A]))); break;
 					case 0x9C: s[fp + i.D] = Bits.Of(Math.Floor(Bits.Double(s[fp + i.A]))); break;
 					case 0x9D: s[fp + i.D] = Bits.Of(Math.Truncate(Bits.Double(s[fp + i.A]))); break;
-					case 0x9E: s[fp + i.D] = Bits.Of(Math.Round(Bits.Double(s[fp + i.A]))); break;
+					case 0x9E: s[fp + i.D] = Bits.Of(Numerics.Nearest(Bits.Double(s[fp + i.A]))); break;
 					case 0x9F: s[fp + i.D] = Bits.Of(Math.Sqrt(Bits.Double(s[fp + i.A]))); break;
 					case 0xA0: s[fp + i.D] = Bits.Of(Bits.Double(s[fp + i.A]) + Bits.Double(s[fp + i.B])); break;
 					case 0xA1: s[fp + i.D] = Bits.Of(Bits.Double(s[fp + i.A]) - Bits.Double(s[fp + i.B])); break;
