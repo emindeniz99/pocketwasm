@@ -12,6 +12,7 @@ Tests of the core by somebody who did not write it. The question of each: does a
 | `smith.sh COUNT SEED` | Modules of wasm-smith; and save, continue, little fuel and threads on the same modules |
 | `damage.sh COUNT SEED` | Damaged modules: the validator's verdict against V8's, beside a neighbour that must not change |
 | `objects.sh` | Garbage collection and typed references by hand: objects that go from one module to another, the collector against a model in C# |
+| `objects.sh`, second part | What a reading of the source line by line put into question: `Lines.cs` |
 | `compiled.sh`, `bulk.sh` | Modules that `tools/to-csharp` writes as C#: by hand, and wasm-smith and programs against V8. `tocsharp.sh` builds such a program |
 | `ticks.sh COUNT` | Builds with fewer parts |
 | `signatures.sh SEED COUNT` | Ed25519 against vectors of others, OpenSSL and a second checker; the loader's own section |

@@ -3,4 +3,5 @@
 set -euo pipefail
 . "$(dirname "$0")/common.sh"; out="$(mktemp -d "$work/objects.XXXX")"
 for f in "$here"/programs/objects/*.wat; do wasm-tools parse "$f" -o "$out/$(basename "$f" .wat).wasm"; done
-if [ -n "${APP:-}" ]; then "$APP/app" objects "$out" "$here/known.txt"; else dotnet "$BIN/attack.dll" objects "$out" "$here/known.txt"; fi
+if [ -n "${APP:-}" ]; then core=("$APP/app"); else core=(dotnet "${BIN:-$cache/bin/attack}/attack.dll"); fi
+code=0; for part in objects lines; do "${core[@]}" $part "$out" "$here/known.txt" || code=1; done; exit $code
