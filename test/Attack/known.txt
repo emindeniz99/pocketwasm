@@ -1,4 +1,4 @@
-# Faults that stand, found on 2026-12-25: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.
+# Faults that stand, found on 2026-12-25. Those under "objects" are in the branch feat/csharp-wasm-gc, those under "compiled" in feat/csharp-wasm-to-csharp. Each line: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.
 hosts host-no-memory-say | Imports.cs:25, Call.Memory, and with it Call.Bytes and Call.Text: a caller without a memory gives a NullReferenceException. The module chooses whether it has one
 hosts host-no-memory-bytes | the same
 hosts host-no-caller | Imports.cs:25: Caller is null when C# calls an import that the module exports, or that is its start function
@@ -19,3 +19,17 @@ slow exports with one hash code | (only il2cpp) Module.cs:83 and :251: string.Ge
 signatures loader-no-number | Loader.cs:55: int.Parse of the version throws a FormatException, also out of Find, which catches only a WasmTrap. Only the holder of the key can sign such a file, and tools/sign.mjs refuses to
 signatures loader-empty-version | the same
 signatures loader-large | the same, an OverflowException
+slow types with one hash code | (only il2cpp) Store.cs:21 and Intern, and in the branch feat/csharp-wasm-gc References.cs:37, TypeList.groups: the same as for exports. 16,000 types with 336 parameters, 5 MB, take 13 s, others 0.1 s
+objects argument-of-another-type-is-read | branch feat/csharp-wasm-gc, Store.cs:125 and Heap.cs:465, Known: looks whether a number is an object, not whether it is of the type of the parameter. C# that carries an object of one module to another lets that one read what lies behind it in the heap
+objects argument-of-another-type-is-written | the same, and write
+objects argument-that-is-no-array | the same, for any other type
+objects a reference of C# for each call | Heap.cs:432 and :413: Reference takes a new place each time, and only a call of C#, a throw or a new object collects. A function that does none of these fills Limits.Bytes, 32 bytes for each call
+objects collect after a call without fuel | Heap.cs:410 and :462: Collect() pays from the fuel that the last call left, and throws a WasmTrap at C#
+objects collect in each frame | the same: nothing fills the fuel again but a call
+objects a new instance after a call without fuel | Heap.cs:98 and :143: objects in constants pay from the fuel that the last call left
+objects types that differ by 2^20 | References.cs:77-78, Describe: bits 30 and 31 of (number + 1) * 1024 go lost under 0x8000 and the cast to char, so type n and type n + 2^20 look the same in the key of a group. A module with 1,048,576 types, 10 MB, gets casts to its own type through for objects of another module, and reads and writes behind them
+objects a state with a function of another type | Snapshot.cs:154, Reference: a function of any type goes into a variable or table of a typed reference, and call_ref does not look. The arguments are registers that hold something else
+compiled steps in small pieces | branch feat/csharp-wasm-to-csharp, Writer.cs:256: a piece of up to 12 steps is free, so a round of a loop with 1000 ifs of 7 steps costs 1 or 2. Limits.Fuel says nothing about time any more
+compiled steps that an exception gives back | core.patch, Unwind and CallOutside: Fuel holds pc too while Run works, and an exception that leaves Run does not take it out. A function that jumps forwards and throws gives steps back each time, so a loop can run for ever
+compiled a memory that another module makes grow | Writer.cs:42: "nobody else has it" does not see functions that come as references from C#, through parameters, results or globals. The compiled function goes on with the old array: reads trap, and what it writes is lost
+compiled bits of a constant NaN | (only .NET) Writer.cs:439 writes N.F(2140519691), and the compiler of .NET 10 makes a quiet NaN of a constant signalling one. il2cpp keeps the bits, so games are not touched

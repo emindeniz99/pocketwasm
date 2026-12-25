@@ -9,7 +9,7 @@ const why = e => {
 	if (e instanceof WebAssembly.Exception) return "exception";
 	const m = String(e.message);
 	if (e instanceof RangeError && /call stack/.test(m)) return "stack";
-	return /unreachable/.test(m) ? "unreachable" : /by zero/.test(m) ? "zero" : /unrepresentable/.test(m) ? "overflow" : /memory access|data segment/.test(m) ? "memory" : /table index|table access|table initializer|element segment/.test(m) ? "table" : /null function|signature mismatch|rethrowing null/.test(m) ? "call" : "?" + e;
+	return /dereferencing a null|null pointer/.test(m) ? "null" : /illegal cast/.test(m) ? "cast" : /array element access|array access|array index/.test(m) ? "array" : /array is too large|array too large/.test(m) ? "large" : /unreachable/.test(m) ? "unreachable" : /by zero/.test(m) ? "zero" : /unrepresentable/.test(m) ? "overflow" : /memory access|data segment/.test(m) ? "memory" : /table index|table access|table initializer|element segment/.test(m) ? "table" : /null function|signature mismatch|rethrowing null/.test(m) ? "call" : "?" + String(e).replace(/[\x00-\x1F|]/g, " ");
 };
 for (const line of fs.readFileSync(process.argv[2], "utf8").split("\n")) {
 	if (!line) continue;
@@ -31,7 +31,7 @@ for (const line of fs.readFileSync(process.argv[2], "utf8").split("\n")) {
 		if (one) for (const n of WebAssembly.Module.exports(module)) {
 			if (n.kind !== "function") continue;
 			const [takes, results] = gives.split(";")[k++].split(":");
-			if (/[vx]/.test(takes + results)) { out.push("-"); continue; }
+			if (/[vx]/.test(takes + results) || takes.includes("n")) { out.push("-"); continue; }
 			try { const r = one.exports[n.name](...[...takes].map((t, j) => value(t, k + j))); out.push(results.length === 0 ? "" : results.length === 1 ? bits(results, r) : [...results].map((t, j) => bits(t, r[j])).join(" ")); }
 			catch (e) { out.push(why(e)); }
 		}
@@ -41,6 +41,6 @@ for (const line of fs.readFileSync(process.argv[2], "utf8").split("\n")) {
 			else if (x instanceof WebAssembly.Global) { let v; try { v = x.value; } catch { out.push("g-"); continue; } out.push("g" + (typeof v === "bigint" ? v : typeof v === "number" ? v !== v ? "nan" : Object.is(v, -0) ? "0" : Number.isInteger(v) && v >= -(2 ** 31) && v < 2 ** 31 ? v : "f" : v === null ? "null" : typeof v === "function" ? "function" : "other")); }
 		}
 		out.push("c" + calls);
-	} catch (e) { out.length = 0; out.push("refused " + e); }
+	} catch (e) { out.length = 0; out.push("refused " + String(e).replace(/[\x00-\x1F|]/g, " ")); }
 	console.log(line + "\t" + out.join("|"));
 }
