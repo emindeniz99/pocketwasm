@@ -283,6 +283,7 @@ namespace WasmCore
 				case Op.ReturnCall: case Op.ReturnCallIndirect:
 					{
 						FuncType f = op == Op.ReturnCall ? At(m.Items[0], X, "unknown function").Function : Indirect();
+						Work(f.Results.Length);
 						if (!Same(f.Results, controls[0].Out)) Mismatch();
 						Pop(f.Params); Dead();
 					}

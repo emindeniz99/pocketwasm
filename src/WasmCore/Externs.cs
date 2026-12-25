@@ -77,11 +77,12 @@ namespace WasmCore
 
 		internal override bool Fits(Item wanted) { return Type == wanted.Type && Inside(Items.Length, Max, wanted); }
 
-		// The size before, or -1.
-		internal int Grow(long by, int value)
+		// The size before, or -1. pay: whether a module asked. It pays for the copy, when there is one.
+		internal int Grow(long by, int value, bool pay = false)
 		{
 			int was = Items.Length;
 			if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
+			if (pay) Store.Spend(was + by >> 2);
 			Array.Resize(ref Items, was + (int)by);
 			for (int i = was; value != 0 && i < Items.Length; i++) Items[i] = value;
 			return was;
@@ -115,11 +116,12 @@ namespace WasmCore
 		internal override bool Fits(Item wanted) { return Inside(Pages, Max, wanted); }
 
 		// The size before in pages, or -1. An array of C# has less than 2^31 bytes here.
-		internal int Grow(long by)
+		internal int Grow(long by, bool pay = false)
 		{
 			int was = Pages;
 			if (was + by > Math.Min(Max, 32767) || !Store.Take(by << 16)) return -1;
 			if (by == 0) return was;
+			if (pay) Store.Spend(was + by << 10);
 			try { Array.Resize(ref Words, (int)(was + by) << 14); }
 			catch (OutOfMemoryException) { Store.Take(-by << 16); return -1; }
 			return was;

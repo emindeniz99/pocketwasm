@@ -47,8 +47,9 @@ for (let n = 0; n < 300; n++) { const k = crypto.generateKeyPairSync("ed25519"),
 {
 	const { section, text, publicKey } = await import(new URL("../../tools/sign.mjs", import.meta.url)), k = good.privateKey, head = Buffer.from("0061736d01000000", "hex"), files = [Buffer.from(publicKey(k), "base64url").toString("hex")];
 	const add = (what, body) => files.push(what + " " + Buffer.concat([body, section("signature", crypto.sign(null, body, k))]).toString("hex"));
-	const about = { good: "plugin 3", "no-version": "plugin", "no-number": "plugin x", "large": "plugin 99999999999", "empty-version": "plugin ", "below-zero": "plugin -5", "other": "plugins 3", "nothing": "", "two-spaces": "plugin  3" };
-	for (const [what, words] of Object.entries(about)) add(what, Buffer.concat([head, section("about", text(words))]));
+	// The name, then the version as a number of LEB128.
+	const about = { good: ["plugin", 3], "no-version": ["plugin"], "older": ["plugin", 2], "no-end": ["plugin", 0x83], "large": ["plugin", 0xFF, 0xFF, 0xFF, 0xFF, 0x7F], "other": ["plugins", 3], "nothing": ["", 3], "old-form": ["plugin 3"] };
+	for (const [what, [name, ...version]] of Object.entries(about)) add(what, Buffer.concat([head, section("about", Buffer.concat([text(name), Buffer.from(version)]))]));
 	add("no-about", head); add("no-head", Buffer.alloc(0)); add("not-text", Buffer.concat([head, section("about", Buffer.from([2, 0xFF, 0xFE]))])); add("too-long", Buffer.concat([head, section("about", Buffer.from([200, 1, 65]))])); add("section-too-long", Buffer.concat([head, Buffer.from([0, 200, 1, 5, 97])]));
 	fs.writeFileSync(folder + "/loader.txt", files.join("\n") + "\n");
 }

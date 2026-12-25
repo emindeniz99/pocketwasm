@@ -80,7 +80,7 @@ namespace WasmCore
 		internal readonly Item[][] Items = { new Item[0], new Item[0], new Item[0], new Item[0], new Item[0] };
 		internal readonly int[] Imported = new int[5];
 		internal Item[] Exports = new Item[0];
-		internal readonly Dictionary<string, Item> ExportsByName = new Dictionary<string, Item>();
+		internal readonly Dictionary<string, Item> ExportsByName = new Dictionary<string, Item>(NameHash.Compare);
 		internal Segment[] Elements = new Segment[0], Data = new Segment[0];
 		// Two for each function that is not imported: where its code starts and ends.
 		internal int[] Bodies = new int[0];

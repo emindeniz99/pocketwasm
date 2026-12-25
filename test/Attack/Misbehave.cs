@@ -22,9 +22,9 @@ static class Misbehave
 		catch (Exception e) { return e.GetType().Name; }
 	}
 
-	static Build One(byte[] locals, params object[] code) { return new Build().Type().Function(0, locals, code).Export("f", 0, 0); }
+	public static Build One(byte[] locals, params object[] code) { return new Build().Type().Function(0, locals, code).Export("f", 0, 0); }
 
-	static Instance Make(byte[] b, Imports imports = null, Limits limits = null, bool check = true) { return new Instance(new Module(b, check), imports, new Store(limits)); }
+	public static Instance Make(byte[] b, Imports imports = null, Limits limits = null, bool check = true) { return new Instance(new Module(b, check), imports, new Store(limits)); }
 
 	public static void Part(string part, Tests t)
 	{
@@ -136,7 +136,7 @@ static class Misbehave
 
 	// ---- time: nothing in the size of a small file may cost more than the budget of the core allows for all of it
 
-	static long Milliseconds(Action f) { var w = Stopwatch.StartNew(); End(f); return w.ElapsedMilliseconds; }
+	public static long Milliseconds(Action f) { var w = Stopwatch.StartNew(); End(f); return w.ElapsedMilliseconds; }
 
 	static void Slow(Tests t)
 	{
@@ -186,11 +186,10 @@ static class Misbehave
 		return unchecked(a + b * 1566083941);
 	}
 
-	static List<string> SameHash(int count)
+	public static List<string> SameHash(int count, int state = 5381)
 	{
 		// Two letters that follow each other in the same half: after x comes (33 x ^ p) * 33 ^ q. Another p and q with the same result exist for each x, so each step doubles the number of names.
 		var names = new List<string> { "" };
-		int state = 5381;
 		while (names.Count < count)
 		{
 			var pairs = new Dictionary<int, string>(); string one = null, two = null;
@@ -248,7 +247,13 @@ static class Misbehave
 			return ms;
 		};
 		long plain = time(i => { byte[] p = (byte[])same[i].Clone(); for (int k = 0; k < p.Length; k += 2) p[k] = (byte)(0x7F - random.Next(4)); return p; }), equal = time(i => same[i]);
-		t.Check("types with one hash code", equal < 20 * plain + 200, count + " types with " + same[0].Length + " parameters take " + equal + " ms, others " + plain + " ms");
+		t.Check(
+#if WASM_FUNCTION_REFERENCES
+			"types with one hash code, in groups",
+#else
+			"types with one hash code",
+#endif
+			 equal < 20 * plain + 200, count + " types with " + same[0].Length + " parameters take " + equal + " ms, others " + plain + " ms");
 	}
 
 	static void Names(Tests t)
@@ -343,7 +348,7 @@ static class Misbehave
 
 	// ---- memory: what the store counts against what is really kept
 
-	static long Kept(Func<object> make, out long counted)
+	public static long Kept(Func<object> make, out long counted)
 	{
 		GC.Collect(); GC.WaitForPendingFinalizers();
 		long before = GC.GetTotalMemory(true);

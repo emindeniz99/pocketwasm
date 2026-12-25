@@ -45,6 +45,8 @@ static class Program
 		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 		if (a[0] == "objects") { var o = new Tests(a.Length > 2 ? a[2] : null, "objects"); Objects.All(a[1], o); return o.Done(); }
 		if (a[0] == "compiled") { var c = new Tests(a.Length > 2 ? a[2] : null, "compiled"); CompiledModules.All(a[1], c); return c.Done(); }
+		if (a[0] == "repairs") { var r = new Tests(a.Length > 1 ? a[1] : null, "repairs"); Repairs.All(r); return r.Done(); }
+		if (a[0] == "peak") return Repairs.Peak(a[1], int.Parse(a[2]));
 		if (a[0] == "deep") return CompiledModules.Deep(a[1]);
 		if (a[0] == "programs") return Programs.Run(a);
 		if (a[0] == "more") return Smith.More(a[1]);
@@ -56,7 +58,7 @@ static class Program
 		return tests.Done();
 	}
 
-#if WASM_LOADER
+#if WASM_SIGNATURES
 	static byte[] Hex(string s) { if (s == "-") return new byte[0]; var r = new byte[s.Length / 2]; for (int i = 0; i < r.Length; i++) r[i] = Convert.ToByte(s.Substring(i * 2, 2), 16); return r; }
 #endif
 
@@ -64,7 +66,7 @@ static class Program
 	static int Signatures(string file, string known)
 	{
 		int all = 0, wrong = 0;
-#if WASM_LOADER
+#if WASM_SIGNATURES
 		foreach (string line in File.ReadLines(file))
 		{
 			string[] p = line.Split(' ');
@@ -75,16 +77,16 @@ static class Program
 			if (got != p[3] && ++wrong <= 10) Console.WriteLine("WRONG says " + got + ": " + (line.Length > 400 ? line.Substring(0, 400) : line));
 		}
 #endif
-#if WASM_LOADER
+#if WASM_SIGNATURES
 		// Files that the right key signed, each whole, cut everywhere and with one byte changed everywhere: a module or a WasmTrap.
 		string[] files = File.ReadAllLines(Path.Combine(Path.GetDirectoryName(file), "loader.txt"));
-		var loader = new WasmCore.Loader(Hex(files[0]), "nowhere");
+		var loader = new WasmCore.Loader("nowhere", WasmCore.Signature.Of(Hex(files[0])));
 		var tests = new Tests(known, "signatures");
 		for (int i = 1; i < files.Length; i++)
 		{
 			string[] p = files[i].Split(' ');
 			byte[] whole = Hex(p[1]);
-			Func<byte[], string> read = b => { try { loader.Read("plugin", b, 2); return "a module"; } catch (WasmCore.WasmTrap e) { return e.Kind.ToString(); } catch (Exception e) { return e.GetType().Name; } };
+			Func<byte[], string> read = b => { try { loader.Read("plugin", 3, b); return "a module"; } catch (WasmCore.WasmTrap e) { return e.Kind.ToString(); } catch (Exception e) { return e.GetType().Name; } };
 			tests.Same("loader-" + p[0], read(whole), p[0] == "good" ? "a module" : "Malformed");
 			if (p[0] != "good") continue;
 			string bad = "";

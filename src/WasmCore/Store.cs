@@ -7,7 +7,7 @@ namespace WasmCore
 	public sealed partial class Store
 	{
 		readonly Limits limits;
-		readonly Dictionary<string, FuncType> types = new Dictionary<string, FuncType>();
+		readonly Dictionary<string, FuncType> types = new Dictionary<string, FuncType>(NameHash.Compare);
 		// The first one stays empty: 0 is null.
 		internal Function[] Functions = new Function[16];
 		internal long[] Globals = new long[16];
@@ -44,6 +44,9 @@ namespace WasmCore
 		/// <summary>The bytes that count against <see cref="Limits.Bytes"/>.</summary>
 		public long BytesUsed { get { return taken; } }
 
+		// So that the place in the code can be added: see Run.
+		const long MostFuel = long.MaxValue / 2;
+
 		// False when the limit does not allow it.
 		internal bool Take(long bytes)
 		{
@@ -53,6 +56,9 @@ namespace WasmCore
 		}
 
 		internal void Take(long bytes, string what) { if (!Take(bytes)) Fail.Limit("too much memory: " + what); }
+
+		// For a list that grows and is counted when it is done.
+		internal void Room(long bytes) { if (taken + bytes > limits.Bytes) Fail.Limit("too much memory: code"); }
 
 		internal void Idle() { if (nesting > 0) throw new InvalidOperationException("a module of the store is running"); }
 
@@ -106,7 +112,7 @@ namespace WasmCore
 			byte[] parameters = f.Type.Params, gives = f.Type.Results;
 			int at = top, was = depth;
 			bool host = inHost;
-			if (nesting == 0) Fuel = limits.Fuel;
+			if (nesting == 0) Fuel = Math.Min(limits.Fuel, MostFuel);
 			if (nesting > limits.Nesting) Fail.Limit("C# and the module call each other too deep");
 			if (at + Math.Max(parameters.Length, gives.Length) >= Stack.Length) Fail.Limit("call stack exhausted");
 			int n = 0;
@@ -149,10 +155,11 @@ namespace WasmCore
 			int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
 			if (end >= Stack.Length) Fail.Limit("call stack exhausted");
 			top = end; inHost = true;
-			long r = f.Host(new Call(this, caller, at));
+			long r = f.Host(new Call(this, caller, f.Type, at));
 			inHost = false;
 			// It may have caught that a call inside ran out of fuel. Without new fuel this call ends too.
 			if (Fuel < 0) Spend(0);
+			Fuel = Math.Min(Fuel, MostFuel);
 			if (f.Type.Results.Length > 0) Stack[at] = r;
 		}
 

@@ -1,25 +1,16 @@
-# Faults that stand, found on 2026-12-25. Those under "objects" are in the branch feat/csharp-wasm-gc, those under "compiled" in feat/csharp-wasm-to-csharp. Each line: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.
-hosts host-no-memory-say | Imports.cs:25, Call.Memory, and with it Call.Bytes and Call.Text: a caller without a memory gives a NullReferenceException. The module chooses whether it has one
-hosts host-no-memory-bytes | the same
-hosts host-no-caller | Imports.cs:25: Caller is null when C# calls an import that the module exports, or that is its start function
-hosts wasi-no-memory | the same as host-no-memory, from Wasi.cs:85-87 (Put, Get) and :63
-hosts wasi-as-start | the same as host-no-caller: new Instance ends with it
-hosts wasi-no-caller | the same as host-no-caller
-hosts wasi-other-type-at-the-end-of-the-stack | Wasi.cs:37 takes each import with the type that the module says, so Call.Int reads registers that are no arguments, and behind the end of the stack an IndexOutOfRangeException. Store.cs CallHost has set inHost, so nobody converts it
-hosts fuel-highest | Interpreter.cs:130-132 and all jumps: Fuel is what is left plus pc, so a jump forwards in a function that is already compiled goes over the end of a long: "out of fuel" at once
-hosts failed-grow-of-a-table-costs-little | Interpreter.cs:63: table.grow pays for the elements before Table.Grow says whether they fit, up to 2^26 steps for an answer of -1. Found by wasm-smith: V8 ends such a program, the core runs out of fuel
-hosts not-checked-start-that-does-not-exist | Instance.cs:68: with check: false the start function is looked up and called outside of the try, so an IndexOutOfRangeException reaches C#
-hosts not-checked-start-with-parameters | the same line: an ArgumentException of Store.Call
-slow work that is not counted: return_call | Validator.cs:286: Same() compares up to 1000 results for two bytes of code, and Work() does not see it
-slow a text of 4 MB costs steps | Imports.cs:34, Externs.cs:142: Text makes a string of any size for no fuel. The example in README.md does not call Spend either
-memory memory: exceptions with 1000 values | Exceptions.cs:85-94: the values of an exception are never taken from Limits.Bytes. Collect takes 64 bytes for each place in its list, whatever the exception holds
-memory memory: a jump table of 3 MB | Compiler.cs:182 and :201: the list of instructions grows without a limit and is counted only when it is done. 48 bytes and more for a byte of the file, and the compiler keeps the list for the next function
-steps step: vectors | Simd.cs: an operation on 16 lanes costs one step like i32.add, and takes up to 100 times as long
-slow exports with one hash code | (only il2cpp) Module.cs:83 and :251: string.GetHashCode of Unity's class library is the same everywhere and simple, so a file can have names that all fall into one place of the dictionary: 60,000 names of 64 letters take 24 s to read, others 0.05 s
-signatures loader-no-number | Loader.cs:55: int.Parse of the version throws a FormatException, also out of Find, which catches only a WasmTrap. Only the holder of the key can sign such a file, and tools/sign.mjs refuses to
-signatures loader-empty-version | the same
-signatures loader-large | the same, an OverflowException
-slow types with one hash code | (only il2cpp) Store.cs:21 and Intern, and in the branch feat/csharp-wasm-gc References.cs:37, TypeList.groups: the same as for exports. 16,000 types with 336 parameters, 5 MB, take 13 s, others 0.1 s
+# Faults that stand, found on 2026-12-25. The 13 causes of the first round are repaired in 0a550c4 and f25d621, and those under "repairs" are ways around the repairs, or the same mistake in another place. Those under "objects" are in the branch feat/csharp-wasm-gc, those under "compiled" in feat/csharp-wasm-to-csharp. Each line: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.
+repairs memory.grow without fuel takes nothing | Externs.cs:122-124: Grow takes the bytes from Limits.Bytes, and only then pays. Without fuel the call ends and the bytes stay counted, so a few such calls use up the store for good
+repairs table.grow without fuel takes nothing | Externs.cs:84-85: the same
+repairs fuel-highest-inside | Store.cs:115 and :162: the highest fuel is cut when C# calls and when a C# function returns, not when that function calls the module again. Store.Fuel is a field, so nobody sees what it is set to
+repairs a length below zero gives no fuel: random_get | Interpreter.cs:12, Spend adds fuel for a number below 0, and Wasi.cs:65 gives it the length before it looks at it. The call traps, but behind a C# function that catches traps, such as pcall, the module goes on with 2^31 steps more, for ever
+repairs a length below zero gives no fuel: readme | the same with Call.Spend, Imports.cs:40, used the way that README.md shows: c.Spend(length)
+repairs a number is no function | Wasi.cs:41 with Imports.cs:91: a name that WASI does not have is linked with any type, also one that gives a function. Its answer 58 is then the function with the address 58 in the store, whosever it is. The same for each C# function that is added without a signature and gives a number
+repairs a result that the module does not have | Imports.cs:51: Call.Result does not look whether the type has a result i, as Argument does. At the end of the stack it is an IndexOutOfRangeException in C#, elsewhere it writes into a register that nobody uses
+repairs memory: catch clauses of several functions | Compiler.cs:190 and Exceptions.cs:52: a Region for each catch clause, some 72 bytes, is kept with the function and never counted. Only its instruction is, with 16
+repairs imports with one hash code | (only il2cpp) Imports.cs:59: the dictionary of the imports still has the hash code of the class library. Wasi.AddTo puts names into it that the module chose, and Add(name, instance) those that another module exports
+repairs a collection without fuel loses nothing | Exceptions.cs:152-153: Collect empties the list and then pays. Without fuel the call ends, and all exceptions that globals and tables hold are gone: null, or later another one with the same number
+repairs exceptions of calls that failed | the same lines: what was in the list is never given back to Limits.Bytes, so each such call makes the store smaller for good
+repairs step: exceptions when the memory is full | Exceptions.cs:134 and :163: with the memory full each new exception makes the collector look at all values of all exceptions that are in use, and it pays for their number only
 objects argument-of-another-type-is-read | branch feat/csharp-wasm-gc, Store.cs:125 and Heap.cs:465, Known: looks whether a number is an object, not whether it is of the type of the parameter. C# that carries an object of one module to another lets that one read what lies behind it in the heap
 objects argument-of-another-type-is-written | the same, and write
 objects argument-that-is-no-array | the same, for any other type

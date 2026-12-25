@@ -4,7 +4,7 @@ Tests of the core by somebody who did not write it. The question of each: does a
 
 | Script | What it does |
 |---|---|
-| `misbehave.sh` | Hand-made modules, each against one promise: C# functions, WASI, limits, time, memory, snapshots, many instances |
+| `misbehave.sh` | Hand-made modules, each against one promise: C# functions, WASI, limits, time, memory, snapshots, many instances; and ways around repaired faults |
 | `torture.sh c\|more\|cpp` | GCC's own tests that run, C and C++ with exceptions |
 | `csmith.sh COUNT SEED` | Random C programs |
 | `libraries.sh` | Lua and its tests, SQLite with its fuzz databases and speedtest1, zlib, PCRE2 and its tests |
