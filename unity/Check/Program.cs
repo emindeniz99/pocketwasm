@@ -140,6 +140,8 @@ static class Program
 		b = Make("test", "forever"); b.MillionStepsPerFrame = 1; Frames(2);
 		string said = Lines();
 		Is("an endless frame ends", said.StartsWith("Error: WebAssembly: test: could not call forever, which is not called any more: Limit: ") && !said.Contains("|"), true);
+		long rounds = b.Call("frames");
+		Is("after a million steps, not those of a call", rounds > 50000 && rounds <= 1000000 ? "" : rounds + "", "");
 		b = Make("test"); b.Megabytes = 4; Frames(1);
 		long most = 0; while (b.Call("grow", 1) != -1 && most < 1000) most++;
 		Is("memory ends at 4 MB", most > 50 && most < 64, true);
