@@ -128,6 +128,9 @@ static class Misbehave
 		t.Same("bytes-highest", End(() => Make(One(none).Add(5, 0, 1).Bytes(), null, new Limits { Bytes = long.MaxValue }).Call("f")), "returned");
 		foreach (int registers in new[] { 0, 1, 2, 3, 4 })
 			t.Check("registers-" + registers, "returned Limit".Contains(End(() => Make(new Build().Type("ll", "ll").Function(0, none, 0x20, 1, 0x20, 0).Export("f", 0, 0).Bytes(), null, new Limits { Registers = registers }).Call("f", 1, 2))), "");
+		// A table of at most 10 elements, and a wish for 2^27 more: the answer is -1. memory.grow gives it for nothing.
+		var grows = Make(new Build().Type("", "i").Function(0, none, 0xD0, Func, 0x41, S(1 << 27), 0xFC, 15, 0).Function(0, none, 0x41, S(1 << 27), 0x40, 0).Add(4, Func, 1, 1, 10).Add(5, 1, 1, 10).Export("table", 0, 0).Export("memory", 0, 1).Bytes());
+		foreach (string f in new[] { "memory", "table" }) { long r = grows.Call(f), cost = 10000000000 - grows.Store.Fuel; t.Check("failed-grow-of-a-" + f + "-costs-little", r == -1 && cost < 1000, "gives " + r + " and costs " + cost + " steps"); }
 		t.Same("depth-0", End(() => Make(One(none, 0x10, 0).Bytes(), null, new Limits { Depth = 0 }).Call("f")), "Limit");
 	}
 

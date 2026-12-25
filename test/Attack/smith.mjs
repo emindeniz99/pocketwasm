@@ -21,7 +21,7 @@ for (const line of fs.readFileSync(process.argv[2], "utf8").split("\n")) {
 		wants.split(";").filter(x => x).forEach((w, k) => {
 			const [kind, a, b, c] = w.split(":"), n = names[k];
 			const x = kind === "f" ? () => { calls++; const r = [...b].map((t, j) => value(t, calls + j)); return b.length < 2 ? r[0] : r; }
-				: kind === "g" ? new WebAssembly.Global({ value: LONG[a], mutable: b === "1" }, value(a, k)) : kind === "t" ? new WebAssembly.Table({ element: LONG[a], initial: +b, maximum: c === "" ? undefined : +c })
+				: kind === "g" ? new WebAssembly.Global({ value: LONG[a], mutable: b === "1" }, value(a, k)) : kind === "t" ? new WebAssembly.Table({ element: LONG[a], initial: +b, maximum: c === "" ? undefined : +c }, null)
 				: kind === "m" ? new WebAssembly.Memory({ initial: +a, maximum: b === "" ? undefined : +b }) : new WebAssembly.Tag({ parameters: [...a].map(t => LONG[t]) });
 			(imports[n.module] ??= {})[n.name] = x; own.push(x);
 		});

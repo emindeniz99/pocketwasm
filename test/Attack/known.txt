@@ -7,6 +7,7 @@ hosts wasi-as-start | the same as host-no-caller: new Instance ends with it
 hosts wasi-no-caller | the same as host-no-caller
 hosts wasi-other-type-at-the-end-of-the-stack | Wasi.cs:37 takes each import with the type that the module says, so Call.Int reads registers that are no arguments, and behind the end of the stack an IndexOutOfRangeException. Store.cs CallHost has set inHost, so nobody converts it
 hosts fuel-highest | Interpreter.cs:130-132 and all jumps: Fuel is what is left plus pc, so a jump forwards in a function that is already compiled goes over the end of a long: "out of fuel" at once
+hosts failed-grow-of-a-table-costs-little | Interpreter.cs:63: table.grow pays for the elements before Table.Grow says whether they fit, up to 2^26 steps for an answer of -1. Found by wasm-smith: V8 ends such a program, the core runs out of fuel
 hosts not-checked-start-that-does-not-exist | Instance.cs:68: with check: false the start function is looked up and called outside of the try, so an IndexOutOfRangeException reaches C#
 hosts not-checked-start-with-parameters | the same line: an ArgumentException of Store.Call
 slow work that is not counted: return_call | Validator.cs:286: Same() compares up to 1000 results for two bytes of code, and Work() does not see it

@@ -96,7 +96,8 @@ static class Smith
 		}
 	}
 
-	static Limits Wide { get { return new Limits { Fuel = 200000000, Registers = 1 << 18 }; } }
+	// So much fuel because a table.grow that fails costs up to 2^26 steps: see known.txt.
+	static Limits Wide { get { return new Limits { Fuel = 40000000000, Registers = 1 << 18 }; } }
 
 	static string Run(string[] p)
 	{
