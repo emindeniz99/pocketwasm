@@ -52,6 +52,8 @@ namespace WasmCore
 
 		internal void Take(long bytes, string what) { if (!Take(bytes)) Fail.Limit("too much memory: " + what); }
 
+		internal void Idle() { if (nesting > 0) throw new InvalidOperationException("a module of the store is running"); }
+
 		internal FuncType Intern(FuncType type)
 		{
 			if (!types.TryGetValue(type.Key, out FuncType known))

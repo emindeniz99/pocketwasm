@@ -3,7 +3,7 @@ using System;
 namespace WasmCore
 {
 	/// <summary>A module that runs: with its memory, its variables and what it imported.</summary>
-	public sealed class Instance
+	public sealed partial class Instance
 	{
 		public readonly Module Module;
 		public readonly Store Store;
@@ -18,7 +18,8 @@ namespace WasmCore
 
 		/// <summary>Links a module and runs its start function.</summary>
 		/// <param name="store">Where it lives. Modules that import from each other share one; without it the instance gets its own.</param>
-		public Instance(Module module, Imports imports = null, Store store = null)
+		/// <param name="state">What <see cref="Save"/> gave for another instance of the module: this one goes on there, and neither its data nor its start function are used.</param>
+		public Instance(Module module, Imports imports = null, Store store = null, byte[] state = null)
 		{
 			Module = module ?? throw new ArgumentNullException(nameof(module));
 			Store = store = store ?? new Store();
@@ -37,16 +38,13 @@ namespace WasmCore
 				Elements = new int[module.Elements.Length][];
 				for (int i = 0; i < Elements.Length; i++)
 				{
-					Segment one = module.Elements[i];
-					var items = Elements[i] = new int[one.Declared ? 0 : one.Length];
-					store.Take(items.Length * 4L, "elements");
-					r.P = one.Start;
-					for (int k = 0; k < items.Length; k++) items[k] = one.Constants ? (int)module.Constant(r, this) : Items[0][r.U()].Address;
+					store.Take(module.Elements[i].Length * 4L, "elements");
+					Elements[i] = Segment(module.Elements[i]);
 				}
 				for (int i = 0; i < Elements.Length; i++)
 				{
 					Segment one = module.Elements[i];
-					if (!one.Active) continue;
+					if (!one.Active || state != null) continue;
 					int[] table = Table(one.Target).Items;
 					int to = (int)Constant(r, one.Offset);
 					store.Within((uint)to, one.Length, table.Length, "out of bounds table access");
@@ -57,7 +55,7 @@ namespace WasmCore
 				{
 					Segment one = module.Data[i];
 					DataLengths[i] = one.Length;
-					if (!one.Active) continue;
+					if (!one.Active || state != null) continue;
 					int to = (int)Constant(r, one.Offset);
 					store.Within((uint)to, one.Length, Main.Words.Length * 4, "out of bounds memory access");
 					Buffer.BlockCopy(module.Bytes, one.Start, Main.Words, to, one.Length);
@@ -65,7 +63,8 @@ namespace WasmCore
 				}
 			}
 			catch (Exception e) when (!(e is WasmTrap)) { throw Store.Converted(e); }
-			if (module.Start >= 0) ((Function)Items[0][module.Start]).Call();
+			if (state != null) Restore(state);
+			else if (module.Start >= 0) ((Function)Items[0][module.Start]).Call();
 		}
 
 		Extern Make(Item one, ExternKind kind, int body, Reader r)
@@ -87,6 +86,14 @@ namespace WasmCore
 						return global;
 					}
 			}
+		}
+
+		int[] Segment(Segment one)
+		{
+			var items = new int[one.Declared ? 0 : one.Length];
+			var r = new Reader(Module.Bytes, one.Start, Module.Bytes.Length);
+			for (int i = 0; i < items.Length; i++) items[i] = one.Constants ? (int)Module.Constant(r, this) : Items[0][r.U()].Address;
+			return items;
 		}
 
 		internal Table Table(int i) { return (Table)Items[1][i]; }
