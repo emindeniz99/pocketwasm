@@ -36,6 +36,8 @@ namespace WasmCore.Samples
 				try { player = JsonUtility.FromJson<Player>(File.ReadAllText(path)) ?? begin; }
 				catch (Exception e) when (e is IOException || e is ArgumentException) { Debug.LogWarning("The saved player cannot be read: " + e.Message, null); }
 			windows.ShowPlayer(player);
+			// The answer comes later: the last argument is what the script waits for.
+			Func<object[], object> ask = a => { windows.Ask((string)a[0], JsonUtility.FromJson<Texts>("{\"list\":" + a[1] + "}").list, place => answer(a[2], place)); return null; };
 			Functions = new Dictionary<string, Func<object[], object>>
 			{
 				{ "playerName", a => player.name },
@@ -62,8 +64,7 @@ namespace WasmCore.Samples
 					} },
 				{ "showOffer", a => { windows.Show(JsonUtility.FromJson<Offer>((string)a[0]), (double)a[1]); return null; } },
 				{ "hideOffer", a => { windows.Hide((string)a[0]); return null; } },
-				// The answer comes later: the last argument is what the script waits for.
-				{ "ask", a => { windows.Ask((string)a[0], JsonUtility.FromJson<Texts>("{\"list\":" + a[1] + "}").list, place => answer(a[2], place)); return null; } },
+				{ "ask", ask }, { "askThen", ask },
 			};
 		}
 

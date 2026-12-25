@@ -5,16 +5,16 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 107.8 | 81.5 |
+| **Full**, which a new project has | 85.8 | 81.6 |
 | **Small** | 61.8 | 56.6 |
-| Validator | 6.2 | 5.1 |
-| SIMD | 7.3 | 6.2 |
-| Exceptions | 2.8 | 1.0 |
-| Tail calls | 0.7 | 0.2 |
-| WASI | 5.4 | 4.7 |
-| Saved states | 2.6 | 1.2 |
-| Modules from a server | 23.9 | 1.4 |
-| Signed modules | 18.8 | 23.7 |
+| Validator | 7.6 | 6.2 |
+| SIMD | 7.6 | 6.4 |
+| Exceptions | 5.4 | 1.9 |
+| Tail calls | 0.9 | 0.6 |
+| WASI | 7.0 | 5.3 |
+| Saved states | 4.3 | 1.2 |
+| Modules from a server | 1.9 | 1.4 |
+| Signed modules | 18.5 | 23.2 |
 | `UnityWebRequest`, for a game that does not use it yet | 37.8 | 44.9 |
 
 Full and Small are what the package adds, the component included. A line of a part is what a game saves without it, and for signed modules what it pays for them. The game uses saved states here; one that does not, and has the
