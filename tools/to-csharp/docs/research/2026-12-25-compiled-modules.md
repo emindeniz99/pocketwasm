@@ -63,10 +63,10 @@ The C programs are compiled in both columns. The start of QuickJS hardly gains. 
 - Official tests 2.0 and 3.0 and the core's own, every module as C#: the same counts as the interpreter, 52,862 and 59,397 passed, on .NET and as il2cpp code; 3.0 also with a random half of the functions compiled; 2.0 and the own ones on ARM64 with qemu. Of the 5,762 functions in the modules of 3.0, 1,555 stay interpreted, most because they use vectors.
 - Random modules against V8: over 7,000 on .NET and 750 as il2cpp code, some with half of the functions compiled, and none differs. In those with vectors nearly every function is interpreted, so they say little here.
 - `test/Limits`, 246 checks on a thread with 1 MB of stack: endless loops and recursions, memory that grows below a caller, exceptions and C# functions between both kinds. On .NET, x64 and ARM64.
-- 25 planted faults, all noticed. The first round let four through, and tests for them came after.
+- 25 planted faults, all noticed. The first round let five through: three got new tests, one changed no result, and one shows only as il2cpp code, so another stands in its place.
 - `bench/stack.py` compares what a function pays for the stack with what clang gives it. With 8 bytes for each variable, 1,625 functions of QuickJS paid 325 KB for 150 KB, but the worst took twice what it paid. Now a variable pays 12 bytes, so by the same numbers the worst takes 1.5 times.
 
-Two faults showed only as il2cpp code. clang drops `x * 1` and `x - 0`, and with them the step that makes a signalling NaN quiet, so 22 official tests failed. And clang takes 256 brackets inside each other, which one long row of assignments reached, because the C# compiler and il2cpp join them.
+Two faults showed only as il2cpp code. clang drops `x * 1` and `x - 0`, and with them the step that makes a signalling NaN quiet, so 24 official tests failed. And clang takes 256 brackets inside each other, which one long row of assignments reached, because the C# compiler and il2cpp join them.
 
 ## Pausing
 
