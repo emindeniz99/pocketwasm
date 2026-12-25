@@ -447,13 +447,13 @@ Ed25519.cs
 
 one module for another
 Loader.cs
-< if (space < 0 || about.Substring(0, space) != name)
-> if (space < 0)
+< if (about != name)
+> if (about == null)
 
 an old module for a new one
 Loader.cs
-< if (int.Parse(about.Substring(space + 1)) < version)
-> if (int.Parse(about.Substring(space + 1)) < 0)
+< if (has < version)
+> if (has < 0)
 
 bytes behind the signature
 Loader.cs
