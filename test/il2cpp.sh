@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# il2cpp.sh [spec|random|safety...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all three.
+# il2cpp.sh [spec|random|safety|use...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all four.
 # What it needs and where it writes: bench/README.md. TICKS: the parts of the core, all of them without it. OPT: -O3 or -Os. ARCH: x64, or arm64, which qemu runs, some 20 times slower.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../bench/common.sh"; "$bench/unity.sh" >&2; [ "${ARCH:-x64}" = x64 ] || "$bench/arm64.sh" >&2
 cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; export OPT="${OPT:--O3}"
-ticks="${TICKS-WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS}"
-[ $# -gt 0 ] || set -- spec random safety
+ticks="${TICKS-WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER}"
+[ $# -gt 0 ] || set -- spec random safety use
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
 program() { # NAME FOLDER: prints the folder of the program
-  { echo "-define:$ticks"; sources "$here/$2"; } > "$dll/$1.rsp"
+  { echo "-define:$ticks"; sources "$here/$2"; [ "$1" != use ] || echo "$here/Safety/Build.cs"; } > "$dll/$1.rsp"
   il2cpp "test-$1" "$dll" "@$dll/$1.rsp" Experimental
 }
 code=0
@@ -24,6 +24,7 @@ for test in "$@"; do
       for part in callbacks edges attacks; do run "$app" $part > "$out/$part.txt" || { code=1; grep WRONG "$out/$part.txt" || tail -3 "$out/$part.txt"; }; echo "$part: $(tail -1 "$out/$part.txt")"; done
       node --experimental-wasm-exnref "$here/Random/make.js" 78 2000 "simd tail exceptions" > "$out/modules.txt"
       for off in "" -off; do run "$app" damage 5 10000 "$out/modules.txt" $off | cut -c1-300 || code=1; done ;;
+    use) app="$(program use Use)"; run "$app" "$(FILL=1 "$here/Use/run.sh")" || code=1 ;;
   esac
 done
 exit $code
