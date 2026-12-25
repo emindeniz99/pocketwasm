@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- WasmCore as an add-on of Node, only for tests. The core stays safe C#; this program around it is not, because Node wants pointers. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>addon</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <DefineConstants>$(DefineConstants);WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="$(Core)/*.cs" /></ItemGroup>
+</Project>

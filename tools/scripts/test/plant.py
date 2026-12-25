@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""plant.py FILES...: plants one fault after another in a copy of csharp/ and looks whether test/values notices. FILES are its arguments: values.wasm evil.wasm [scriptc.wasm]. Ends with 1 when a fault stays unseen."""
+import os, re, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+here = os.path.dirname(os.path.abspath(__file__)); scripts = os.path.dirname(here); core = os.path.abspath(os.path.join(scripts, '../../src/WasmCore'))
+# file, text, what stands there with the fault
+# Not here, because .NET does not show it: the minus of -0 in ScriptcScript, which only Unity's class library loses.
+faults = [
+    ('Script.cs', 'if (r == Undefined || Unhandled == null) throw e;', ''),
+    ('Script.cs', 'one.Due < first.Due', 'one.Due > first.Due'),
+    ('Script.cs', 'one.Due <= end', 'one.Due < end'),
+    ('Script.cs', '{ timers.RemoveAt(i); break; }', '{ break; }'),
+    ('Script.cs', 'error = e.Message; return Undefined;', 'error = e.Message; return null;'),
+    ('Script.cs', "function[0] != '$' && !game", "function[0] == '$' && !game"),
+    ('JzScript.cs', 'b ? True : False', 'b ? False : True'),
+    ('JzScript.cs', 's.Length <= 6;', 's.Length <= 7;'),
+    ('JzScript.cs', 'small = s[i] < 128', 'small = s[i] < 256'),
+    ('JzScript.cs', '(byte)(s[i] >> 8)', '0'),
+    ('JzScript.cs', '(details >> 10) & 7', '(details >> 10) & 3'),
+    ('JzScript.cs', '(details & Part) != 0 ? details & 0x1FFF : Get(at - 4)', 'Get(at - 4)'),
+    ('JzScript.cs', 'double.IsNaN(d) ? Box : Bits.Of(d)', 'double.IsNaN(d) ? Null : Bits.Of(d)'),
+    ('JzScript.cs', '(details & View) != 0 ? wasm', '(details & View) == 1 ? wasm'),
+    ('JzScript.cs', 'Put(at - 8, b.Length);', 'Put(at - 8, 0);'),
+    ('JzScript.cs', '(details & Kind) == Byte', 'true'),
+    ('JzScript.cs', 'if ((uint)length > 1 << 29) throw', 'if (false) throw'),
+    ('JzScript.cs', 'if (compact == null ||', 'if (true ||'),
+    ('JzScript.cs', 'broken |= !ended;', ''),
+    ('JzScript.cs', 'catch (Exception e) when (!(e is WasmTrap)) { ended = true; throw; }', ''),
+    ('JzScript.cs', 'if (arguments.Length > count) throw', 'if (false) throw'),
+    ('ScriptcScript.cs', 'r * 65536', 'r * 65535'),
+    ('ScriptcScript.cs', 'if (r == Undefined) return -1;', 'if (r == Undefined) return 0;'),
+    ('ScriptcScript.cs', "case 'T': return true;", "case 'T': return false;"),
+    ('ScriptcScript.cs', 'broken = !ended;', ''),
+    ('ScriptcScript.cs', 'for (int i = 0; i <= count; i++) free.Call(a[2 * i]);', ''),
+]
+work = tempfile.mkdtemp(); env = dict(os.environ, DOTNET_NOLOGO='1', DOTNET_CLI_TELEMETRY_OPTOUT='1')
+def attempt(i):
+    folder = os.path.join(work, str(i)); shutil.copytree(os.path.join(scripts, 'csharp'), os.path.join(folder, 'csharp')); os.makedirs(os.path.join(folder, 'values'))
+    shutil.copy(os.path.join(here, 'values/Program.cs'), os.path.join(folder, 'values'))
+    project = open(os.path.join(here, 'values/values.csproj')).read().replace('../../../../src/WasmCore', core).replace('../../csharp', '../csharp')
+    open(os.path.join(folder, 'values/values.csproj'), 'w').write(project)
+    if i >= 0:
+        name, old, new = faults[i]; path = os.path.join(folder, 'csharp', name); text = open(path).read()
+        if text.count(old) != 1: return f'the text of the fault stands there {text.count(old)} times'
+        open(path, 'w').write(text.replace(old, new))
+    r = subprocess.run(['dotnet', 'build', os.path.join(folder, 'values'), '-c', 'Release', '-v', 'q', '-clp:NoSummary', '-o', os.path.join(folder, 'out')], capture_output=True, text=True, env=env)
+    if r.returncode: return 'does not build: ' + ''.join(re.findall('error .*', r.stdout)[:1])
+    try: r = subprocess.run(['dotnet', os.path.join(folder, 'out/values.dll')] + [os.path.abspath(f) for f in sys.argv[1:]], capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired: return 'seen'
+    return 'seen' if r.returncode else 'NOT SEEN'
+if attempt(-1) != 'NOT SEEN': sys.exit('the tests fail without a fault')
+with ThreadPoolExecutor(int(os.environ.get('JOBS', '3'))) as pool: results = list(pool.map(attempt, range(len(faults))))
+shutil.rmtree(work)
+for (name, old, new), r in zip(faults, results):
+    if r != 'seen': print(f'{r}: {name}: {old} -> {new}')
+print(f'{results.count("seen")} of {len(faults)} faults seen'); sys.exit(results.count('seen') != len(faults))

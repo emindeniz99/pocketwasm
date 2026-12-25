@@ -1,0 +1,99 @@
+# Scripts for a game, as WebAssembly
+
+A game's team writes an event in TypeScript or JavaScript. One command makes a module of it, another one checks it, and the game downloads the module and runs it on the core. Nothing here is part of the core: a game that does not use scripts contains none of it.
+
+```sh
+npm ci --ignore-scripts                          # once, in this folder
+node build.mjs offer.ts -o offer.wasm            # the module
+node check.mjs offer.ts                          # may it go to players?
+```
+
+[samples/scripts](../../samples/scripts) is a whole event: the types of the game's functions, an offer with a timer and a dialog, its tests, and the C# program that runs it. `samples/scripts/run.sh` does everything.
+
+## What the author writes
+
+`game.d.ts`, beside the script or in a folder above it, says what the game offers. The team that makes the game writes it once.
+
+```ts
+declare module "game" {
+  export interface Offer { id: string; price: number }
+  export function coins(): number
+  export function showOffer(offer: Offer): void
+  export function ask(text: string, buttons: string[]): Promise<number | null>
+}
+```
+
+- **A script imports those functions and exports its own,** which the game calls. It can import other files of its folder. There is `console.log`, `setTimeout` and `setInterval`, and no DOM and no Node.
+- **Between script and game go** numbers, texts, booleans, `null`, `Uint8Array`, and lists and objects of these. C# gets and gives lists and objects as JSON. `Map`, `Date` and `bigint` do not go.
+- **An answer that comes later** is a `Promise` in `game.d.ts`, or a function as the last argument, which the game calls once.
+- **An exception in C#** is an `Error` in the script, and the script can catch it.
+- **A `.js` file** works too. Say the types of its exported functions in JSDoc: a value without a type arrives in C# only when it is a number, text, boolean, `null` or `Uint8Array`, and lists and objects that the script gives arrive as JSON.
+
+## What the check does
+
+`offer.test.json` names calls, answers and waiting times, and what the game's functions give. It has no code, so it means the same everywhere. The [sample](../../samples/scripts/offer.test.json) shows each form.
+
+| In a step | |
+|---|---|
+| `"call": "start", "with": [..]` | calls a function of the script |
+| `"answer": 0` | answers the question that waits longest |
+| `"wait": 60` | lets 60 seconds pass |
+| `"gives"`, `"throws"` | what has to come back |
+| `"game": [["pay", 400]]` | what the script has to call meanwhile, in this order; other calls may stand between |
+
+In `"game"` at the top or in one test, a function has a value, `{ "each": [1, 2] }` for one after the other, or `{ "error": "text" }`.
+
+The tests run on four engines: JZ's module on WasmCore as players get it, the text in Node, the text on [csharp-js-engine](../../../csharp-js-engine), and JZ's module on V8. When WasmCore and V8 agree against Node, JZ compiles that line otherwise than JavaScript is. When only WasmCore is alone, the fault is ours. The check ends with 1 for any difference, and for a test that does not give what it says.
+
+Before that, `build.mjs` and `check.mjs` name what JZ does otherwise, with file, line and what to do. [test/rules/differences.ts](test/rules/differences.ts) has a line for each of these messages. The most likely ones in an event:
+
+- `toUpperCase` changes only a to z; `localeCompare` compares character codes; there is no `Intl` and no `toLocaleString`.
+- `getHours` and its like mean UTC. There is no `setDate`.
+- `Object.freeze` does nothing.
+- `Math.sin`, `Math.pow` and others can differ in the last digits.
+- A regular expression has to be known when the script is compiled.
+
+The check sees only what the tests reach. A line that no test runs was only looked at by the rules.
+
+## In C#
+
+[csharp](csharp) has `Script`, `JzScript` and `ScriptcScript`. Copy the ones that you need beside the core. `JzScript` needs the tick `WASM_EXCEPTIONS`, `ScriptcScript` needs `WASM_WASI`.
+
+```csharp
+var script = new JzScript(new Module(file), new Dictionary<string, Func<object[], object>>
+{
+	["coins"] = a => coins,
+	["showOffer"] = a => { shop.Show(JsonUtility.FromJson<Offer>((string)a[0])); return null; },
+	["ask"] = a => { dialog.Show((string)a[0], button => script.Answer(a[2], button)); return null; },
+});
+script.Call("start", "{\"minutes\":60}");
+script.Advance(Time.deltaTime * 1000);      // in Update
+```
+
+- **`ask` gets one argument more than `game.d.ts` says**, the last one: give it to `Answer`. In the place of a callback stands the same.
+- **`ScriptException`:** the script threw. It can go on. An error after an `await` goes to `Unhandled`.
+- **`WasmTrap`:** the script reached a limit or broke. Take a new one.
+- **A function of the game that the script needs and that is missing** is a `WasmTrap` when the script is made, not in the middle of an event.
+- **Module and class belong together:** JZ says that its form of values can change with each version. Pin both; `package.json` does it for the module.
+
+## JZ or scriptc
+
+[JZ](https://github.com/dy/jz) 1.0.3 is the usual way. [scriptc](https://github.com/vercel-labs/scriptc) 0.6.0 by Vercel Labs takes only strict TypeScript, calls itself experimental, and frees memory while a call runs.
+
+| | JZ | scriptc |
+|---|---|---|
+| installed | 4 MB, and TypeScript | 1.1 GB, and zig |
+| promises, `async` | yes | no: use callbacks |
+| the game calls the script from inside a function that the script called | yes | no |
+
+```sh
+npm ci --ignore-scripts --prefix scriptc         # once; zig: python3 -m pip install ziglang==0.16.0
+node scriptc/build.mjs gift.ts -o gift.wasm
+node check.mjs gift.ts --module gift.wasm
+```
+
+## Work on it
+
+`test/run.sh` runs the tests; `IL2CPP=1` runs those of C# as a Unity program too. `conformance/run.mjs` runs JZ's own tests and its part of test262 on WasmCore. Reports are in [docs/research](docs/research).
+
+An exception that starts in C# cannot be caught by a module on this core, so the glue gives errors back as a value and throws them itself. When the core learns it, `check` in `glue.mjs` can go.
