@@ -38,6 +38,8 @@ namespace WasmCore
 		Ins[] code = new Ins[256];
 		// How many instructions; the last one if it gives a value and nothing jumps behind it, or -1; the instructions that one round of the current loop runs at most.
 		int cn, last;
+		// The last place that a jump comes to.
+		int target;
 
 		// The operands: the register of each, or Constant. next: the operand below that is a copy of the same variable.
 		int[] v = new int[64], next = new int[64];
@@ -78,7 +80,7 @@ namespace WasmCore
 			store.Spend(L);
 			if (copies.Length < L) copies = new int[L];
 			for (int i = 0; i < L; i++) copies[i] = -1;
-			cn = n = max = clean = floor = ln = 0; last = -1;
+			cn = n = max = clean = floor = ln = 0; last = target = -1;
 #if WASM_GC
 			castPlace = -1;
 #endif
@@ -247,7 +249,7 @@ namespace WasmCore
 		{
 			if (chain < 0) return;
 			while (chain >= 0) { int before = code[chain].D; code[chain].D = cn; chain = before; }
-			last = -1;
+			last = -1; target = cn;
 		}
 
 		[MethodImpl(MethodImplOptions.NoInlining)] void Jump(int op, int x, int y, Label l)
@@ -403,8 +405,8 @@ namespace WasmCore
 				// The opposite of eq ne lt_s lt_u gt_s gt_u le_s le_u ge_s ge_u.
 				if (!when) op = op < 2 ? op ^ 1 : op < 4 ? op + 6 : op < 6 ? op + 2 : op < 8 ? op - 2 : op - 6;
 				jump = Op.BrIfCompare + op;
-				// Its second operand is a constant that the instruction before put into a register for it.
-				if (jumpB >= L && last > 0 && code[last - 1].Op == Op.Const && code[last - 1].D == jumpB) { jump += Op.BrIfCompareConst - Op.BrIfCompare; jumpB = code[--last].A; }
+				// Its second operand is a constant that the instruction before put into a register for it, and no jump comes to the comparison with another one.
+				if (jumpB >= L && last > 0 && target != last && code[last - 1].Op == Op.Const && code[last - 1].D == jumpB) { jump += Op.BrIfCompareConst - Op.BrIfCompare; jumpB = code[--last].A; }
 			}
 			cn = last; last = -1; n = i;
 			Lower();

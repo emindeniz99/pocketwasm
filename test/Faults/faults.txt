@@ -464,3 +464,8 @@ a name that leaves the folder
 Loader.cs
 < foreach (char c in name) if
 > foreach (char c in "") if
+
+a comparison takes a constant although a jump brings something else
+Compiler.cs
+< if (jumpB >= L && last > 0 && target != last &&
+> if (jumpB >= L && last > 0 &&

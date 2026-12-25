@@ -1,0 +1,15 @@
+;; A comparison whose second operand is a constant on one way and something else on the other: the jump lands between the constant and the comparison.
+(module
+  (func (export "if") (param $x i32) (param $jump i32) (result i32)
+    (if (result i32) (i32.eq (local.get $x) (block $l (result i32) (drop (br_if $l (i32.const 7) (local.get $jump))) (i32.const 5)))
+      (then (i32.const 1)) (else (i32.const 0))))
+  (func (export "br_if") (param $x i32) (param $jump i32) (result i32)
+    (block $out (br_if $out (i32.lt_s (local.get $x) (block $l (result i32) (drop (br_if $l (i32.const 7) (local.get $jump))) (i32.const 5)))) (return (i32.const 0)))
+    (i32.const 1))
+)
+(assert_return (invoke "if" (i32.const 5) (i32.const 0)) (i32.const 1))
+(assert_return (invoke "if" (i32.const 7) (i32.const 0)) (i32.const 0))
+(assert_return (invoke "if" (i32.const 7) (i32.const 1)) (i32.const 1))
+(assert_return (invoke "if" (i32.const 5) (i32.const 1)) (i32.const 0))
+(assert_return (invoke "br_if" (i32.const 6) (i32.const 1)) (i32.const 1))
+(assert_return (invoke "br_if" (i32.const 6) (i32.const 0)) (i32.const 0))
