@@ -1,0 +1,75 @@
+# common.sh, for the other scripts of this folder.
+# BENCH: where downloads and builds go, outside the repository. Nothing in it may be published: it holds Unity's code.
+# From csharp-js-engine's bench/common.sh; new here: a build has a folder named after what it is made of, so nothing is built twice and nothing deleted.
+bench="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; project="$(dirname "$bench")"
+export BENCH="${BENCH:-$HOME/.cache/csharp-wasm-core-bench}"; mkdir -p "$BENCH/build" "$BENCH/nuget"; BENCH="$(cd "$BENCH" && pwd)"
+UNITY="${UNITY:-$BENCH/unity}"
+export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
+for tool in dotnet clang ld.lld ninja llvm-strip llvm-size curl python3; do command -v $tool > /dev/null || { echo "$tool is missing (the SDK of .NET 10; Ubuntu: apt-get install clang lld ninja-build llvm)" >&2; exit 2; }; done
+
+package() { # NuGet name, version, sha256: prints its folder
+  local to="$BENCH/nuget/$1.$2" file="$BENCH/nuget/$1.$2.zip"
+  [ -f "$file" ] || curl -sSfo "$file" "https://api.nuget.org/v3-flatcontainer/$1/$2/$1.$2.nupkg"
+  echo "$3  $file" | sha256sum -c --quiet >&2 || return 1
+  [ -d "$to" ] || python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$file" "$to"
+  echo "$to"
+}
+
+csc() { # Unity's compiler as a project of Unity 6 calls it. A folder with DLLs, then the arguments
+  local dlls="$1"; shift
+  # shellcheck disable=SC2046 # one argument per reference
+  dotnet "$UNITY/DotNetSdkRoslyn/csc.dll" -nologo -noconfig -nostdlib -langversion:9.0 -optimize+ -deterministic -warn:0 \
+    "-define:UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_2022_1_OR_NEWER;UNITY_6000_0_OR_NEWER;UNITY_STANDALONE;UNITY_STANDALONE_LINUX;ENABLE_IL2CPP;NETSTANDARD;NETSTANDARD2_1" \
+    "-r:$UNITY/NetStandard/ref/2.1.0/netstandard.dll" $(find "$UNITY/NetStandard/compat/2.1.0/shims" "$dlls" -name '*.dll' | sed 's/^/-r:/') "$@"
+}
+
+unity() { # a program of Unity, its arguments. UnityLinker crashes now and then (SIGSEGV), and not with the same call again: so once more after a crash
+  local name="$1" code=0; shift
+  "$UNITY/il2cpp/build/deploy/$name" "$@" || code=$?
+  [ $code -gt 128 ] || return $code
+  echo "$name crashed ($code), once more" >&2; "$UNITY/il2cpp/build/deploy/$name" "$@"
+}
+
+sources() { find "$1" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' | LC_ALL=C sort; }
+
+# library FOLDER DEFINES: src/WasmCore with Unity's compiler into FOLDER/WasmCore.dll. DEFINES: the ticks, such as "WASM_NO_VALIDATOR;WASM_SIMD".
+library() {
+  # shellcheck disable=SC2046 # one argument per file
+  mkdir -p "$1"; csc "$1" -target:library "-define:${2:-NONE}" "-out:$1/WasmCore.dll" $(sources "$project/src/WasmCore")
+}
+
+# il2cpp NAME DLLS MAIN LEVEL [link.xml]: a program of a C# file and a folder of DLLs, by Unity's linker and il2cpp, for Linux x64. Prints the folder: app and Data.
+# LEVEL: the linker's name of the stripping level, Minimal (IL2CPP's default) to Experimental (High). OPT: -O3 (without it) or Android's -Os.
+il2cpp() {
+  local dlls="$2" main="$3" level="$4" xml="${5:-}" dll args hash out
+  hash="$(cat "$dlls"/*.dll "$main" $xml "$bench/build.py" /dev/null | cat - <(echo "$level ${OPT:-}") | sha256sum | cut -c1-12)"
+  out="$BENCH/build/$1-$hash"; echo "$out"
+  if [ ! -f "$out/made" ]; then
+    mkdir -p "$out/in"
+    csc "$dlls" -target:exe "-out:$out/in/app.exe" "$main" > "$out/log" || { head -5 "$out/log" >&2; return 1; }
+    args=(--out="$out/linked" --search-directory="$out/in" --include-directory="$out/in" --dotnetruntime=il2cpp --dotnetprofile=unityaot-linux --use-editor-options
+      --rule-set="$level" --platform=Linux --architecture=x64 --include-link-xml="$out/app.xml" --include-unity-root-assembly="$out/in/app.exe")
+    echo '<linker><assembly fullname="app" preserve="all"/></linker>' > "$out/app.xml"
+    [ -z "$xml" ] || args+=(--include-link-xml="$xml")
+    for dll in "$dlls"/*.dll; do [ ! -f "$dll" ] || args+=(--include-unity-root-assembly="$out/in/$(basename "$dll")"); done
+    cp "$UNITY"/MonoBleedingEdge/lib/mono/unityaot-linux/*.dll "$UNITY"/MonoBleedingEdge/lib/mono/unityaot-linux/Facades/*.dll "$out/in/"
+    find "$dlls" -name '*.dll' -exec cp {} "$out/in/" \;
+    for dll in "$out"/in/*; do args+=(--allowed-assembly="$dll"); done
+    unity UnityLinker "${args[@]}" > "$out/log" 2>&1 || { tail -20 "$out/log" >&2; return 1; }
+    unity il2cpp --convert-to-cpp --directory="$out/linked" --generatedcppdir="$out/cpp" --data-folder="$out/Data" \
+      --dotnetprofile=unityaot-linux --platform=Linux --architecture=x64 --emit-null-checks --enable-array-bounds-check > "$out/log" 2>&1 || { tail -20 "$out/log" >&2; return 1; }
+  fi
+  [ ! -f "$out/made" ] || return 0
+  python3 "$bench/build.py" "$UNITY/il2cpp" "$out/cpp" "$out" "$BENCH/build/libil2cpp${OPT:-}" x64 > "$out/log" 2>&1 || { grep -m 5 -A 3 'error:' "$out/log" >&2 || tail -5 "$out/log" >&2; return 1; }
+  touch "$out/made"
+}
+
+size_of() { # the folder of il2cpp: machine code, metadata, and the compressed bytes of program and metadata, in one line
+  local out="$1"
+  llvm-strip --strip-unneeded -o "$out/stripped" "$out/app"
+  python3 -I -c '
+import os, sys, zlib
+program, metadata, code = sys.argv[1:]
+print(code, os.path.getsize(metadata), *(len(zlib.compress(open(f, "rb").read(), 9)) for f in (program, metadata)))' \
+    "$out/stripped" "$(find "$out/Data" -name global-metadata.dat)" "$(llvm-size -A "$out/stripped" | awk '$1 == ".text" || $1 == "il2cpp" { t += $2 } END { print t }')"
+}

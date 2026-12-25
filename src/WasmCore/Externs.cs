@@ -1,0 +1,214 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace WasmCore
+{
+	/// <summary>A function, table, memory, global or tag that exists: an export of an <see cref="Instance"/>, or made in C#.</summary>
+	public abstract class Extern
+	{
+		internal readonly Store Store;
+		internal Extern(Store store) { Store = store ?? throw new ArgumentNullException(nameof(store)); }
+
+		public abstract ExternKind Kind { get; }
+
+		// Whether this can stand for what a module asks for, which is of the same kind.
+		internal abstract bool Fits(Item wanted);
+
+		internal static bool Inside(long min, long max, Item wanted) { return min >= wanted.Min && max <= wanted.Max; }
+	}
+
+	/// <summary>A function of a module, or one of C# that modules can call.</summary>
+	public sealed class Function : Extern
+	{
+		public override ExternKind Kind { get { return ExternKind.Function; } }
+		internal readonly FuncType Type;
+		internal readonly HostFunction Host;
+		// The instance whose memory it uses. Null for a function of C#.
+		internal readonly Instance Home;
+		internal readonly int TypeId;
+		// The number in the store: what a reference to it is.
+		internal int Address;
+		// Where its code stands in the file.
+		internal int Start, End;
+		// After the first call: the code, how many of its registers are variables, how many it needs, what a call costs.
+		internal Ins[] Code;
+		internal int Locals, Frame, Cost;
+#if WASM_EXCEPTIONS
+		internal Region[] Regions;
+#endif
+
+		internal Function(Store store, FuncType type, Instance home, HostFunction host) : base(store) { Type = type; TypeId = type.Id; Home = home; Host = host; store.Add(this); }
+
+		internal override bool Fits(Item wanted) { return Type.Key == wanted.Function.Key; }
+
+		/// <summary>Calls the function.</summary>
+		/// <param name="arguments">One for each parameter. Floating point: <see cref="Bits"/>.</param>
+		/// <returns>The first result, or 0.</returns>
+		public long Call(params long[] arguments) { return Store.Call(this, arguments, null); }
+
+		/// <summary>Calls the function without making garbage, and gives all results.</summary>
+		public void Call(long[] arguments, long[] results) { Store.Call(this, arguments, results); }
+	}
+
+	/// <summary>A table: references to functions, or numbers that C# gave out.</summary>
+	public sealed class Table : Extern
+	{
+		public override ExternKind Kind { get { return ExternKind.Table; } }
+		internal readonly byte Type;
+		internal readonly long Max;
+		internal readonly int Address;
+		internal int[] Items = new int[0];
+
+		/// <summary>A table for modules to import.</summary>
+		/// <param name="type">r: functions. e: numbers that C# gives out.</param>
+		public Table(Store store, char type, int length, int maxLength = int.MaxValue) : this(store, Signature.Of(type), length, maxLength) { }
+
+		internal Table(Store store, byte type, long min, long max) : base(store)
+		{
+			Type = type; Max = max; Address = store.AddTable(this);
+			if (Grow(min, -1) < 0) Fail.Limit("table too large");
+		}
+
+		internal override bool Fits(Item wanted) { return Type == wanted.Type && Inside(Items.Length, Max, wanted); }
+
+		// The size before, or -1.
+		internal int Grow(long by, int value)
+		{
+			int was = Items.Length;
+			if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
+			Array.Resize(ref Items, was + (int)by);
+			for (int i = was; i < Items.Length; i++) Items[i] = value;
+			return was;
+		}
+
+		/// <summary>How many elements it has.</summary>
+		public int Length { get { return Items.Length; } }
+
+		/// <summary>An element: the function there, or null.</summary>
+		public Function this[int i] { get { int at = Items[i]; return at < 0 || Type != WasmCore.Type.Func ? null : Store.Functions[at]; } }
+	}
+
+	/// <summary>A memory. A page has 65,536 bytes.</summary>
+	public sealed class Memory : Extern
+	{
+		public override ExternKind Kind { get { return ExternKind.Memory; } }
+		internal static readonly int[] None = new int[0];
+		// Whole words, because an access to one is a single check for .NET. The bytes stand as WebAssembly wants them, the lowest first, on each processor that Unity supports.
+		internal int[] Words = None;
+		internal readonly long Max;
+
+		/// <summary>A memory for modules to import.</summary>
+		public Memory(Store store, int pages, int maxPages = 65536) : this(store, (long)pages, maxPages) { }
+
+		internal Memory(Store store, long min, long max) : base(store)
+		{
+			Max = max;
+			if (min < 0 || Grow(min) < 0) Fail.Limit("memory too large");
+		}
+
+		internal override bool Fits(Item wanted) { return Inside(Pages, Max, wanted); }
+
+		// The size before in pages, or -1. An array of C# has less than 2^31 bytes here.
+		internal int Grow(long by)
+		{
+			int was = Pages;
+			if (was + by > Math.Min(Max, 32767) || !Store.Take(by << 16)) return -1;
+			if (by == 0) return was;
+			try { Array.Resize(ref Words, (int)(was + by) << 14); }
+			catch (OutOfMemoryException) { Store.Take(-by << 16); return -1; }
+			return was;
+		}
+
+		/// <summary>The size in pages.</summary>
+		public int Pages { get { return Words.Length >> 14; } }
+
+		/// <summary>The bytes. A call into a module can make them move, so ask again after one.</summary>
+		public Span<byte> Bytes { get { return MemoryMarshal.AsBytes(new Span<int>(Words)); } }
+
+		/// <summary>Text as UTF-8, from its place and length.</summary>
+		public string Text(int at, int length) { return Encoding.UTF8.GetString(Bytes.Slice(at, length)); }
+	}
+
+	/// <summary>A variable of a module that others can see.</summary>
+	public sealed class Global : Extern
+	{
+		public override ExternKind Kind { get { return ExternKind.Global; } }
+		internal readonly byte Type;
+		internal readonly bool Mutable;
+		internal readonly int Address;
+
+		internal Global(Store store, byte type, bool mutable, long value) : base(store) { Type = type; Mutable = mutable; Address = store.AddGlobal(value); }
+
+		/// <summary>A global for modules to import.</summary>
+		/// <param name="type">i, l, f or d: 32 or 64 bits, float or double. r or e: a reference to a function or a number that C# gives out.</param>
+		public Global(Store store, char type, long value, bool mutable = false) : this(store, Signature.Of(type), mutable, value) { }
+
+		internal override bool Fits(Item wanted) { return Type == wanted.Type && Mutable == wanted.Mutable; }
+
+		/// <summary>The value. Floating point: <see cref="Bits"/>.</summary>
+		public long Value
+		{
+			get { return Bits.Clean(Store.Globals[Address], Type); }
+			set { if (!Mutable) throw new InvalidOperationException("the global cannot be changed"); Store.Globals[Address] = value; }
+		}
+	}
+
+#if WASM_EXCEPTIONS
+	/// <summary>A kind of exception.</summary>
+	public sealed class Tag : Extern
+	{
+		public override ExternKind Kind { get { return ExternKind.Tag; } }
+		internal readonly FuncType Type;
+		internal readonly int Address;
+
+		internal Tag(Store store, FuncType type) : base(store) { Type = type; Address = store.AddTag(this); }
+
+		internal override bool Fits(Item wanted) { return Type.Key == wanted.Function.Key; }
+	}
+#endif
+
+	/// <summary>Floating point as the bits that calls and globals take.</summary>
+	public static class Bits
+	{
+		public static long Of(float x) { return BitConverter.SingleToInt32Bits(x); }
+		public static long Of(double x) { return BitConverter.DoubleToInt64Bits(x); }
+		public static float Float(long bits) { return BitConverter.Int32BitsToSingle((int)bits); }
+		public static double Double(long bits) { return BitConverter.Int64BitsToDouble(bits); }
+
+		// A register of 32 bits can have anything in its upper half.
+		internal static long Clean(long x, byte type) { return type == Type.I64 || type == Type.F64 || type == Type.V128 ? x : (int)x; }
+	}
+
+	static class Signature
+	{
+		// "il:d" is a function that takes 32 and 64 bits and gives a double.
+		public static FuncType Parse(string text)
+		{
+			int colon = text.IndexOf(':');
+			if (colon < 0) throw new ArgumentException("a signature is like \"ii:i\": " + text);
+			return new FuncType(Of(text, 0, colon), Of(text, colon + 1, text.Length));
+		}
+
+		static byte[] Of(string text, int from, int to)
+		{
+			var r = new byte[to - from];
+			for (int i = from; i < to; i++) r[i - from] = Of(text[i]);
+			return r;
+		}
+
+		public static byte Of(char c)
+		{
+			switch (c)
+			{
+				case 'i': return Type.I32;
+				case 'l': return Type.I64;
+				case 'f': return Type.F32;
+				case 'd': return Type.F64;
+				case 'r': return Type.Func;
+				case 'e': return Type.Extern;
+				default: throw new ArgumentException("no type is called " + c);
+			}
+		}
+	}
+}

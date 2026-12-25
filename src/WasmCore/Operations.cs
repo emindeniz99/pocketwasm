@@ -1,0 +1,28 @@
+namespace WasmCore
+{
+	// The operations as the core numbers them: those of the standard with one byte as they are, those after 0xFC from 0x100 on, those after 0xFD from 0x200 on.
+	static class Op
+	{
+		public const int Unreachable = 0x00, Nop = 0x01, Block = 0x02, Loop = 0x03, If = 0x04, Else = 0x05, Throw = 0x08, ThrowRef = 0x0A, End = 0x0B, Br = 0x0C, BrIf = 0x0D, BrTable = 0x0E,
+			Return = 0x0F, Call = 0x10, CallIndirect = 0x11, ReturnCall = 0x12, ReturnCallIndirect = 0x13, Drop = 0x1A, Select = 0x1B, SelectTyped = 0x1C, TryTable = 0x1F,
+			LocalGet = 0x20, LocalSet = 0x21, LocalTee = 0x22, GlobalGet = 0x23, GlobalSet = 0x24, TableGet = 0x25, TableSet = 0x26, FirstLoad = 0x28, FirstStore = 0x36, LastStore = 0x3E,
+			MemorySize = 0x3F, MemoryGrow = 0x40, I32Const = 0x41, I64Const = 0x42, F32Const = 0x43, F64Const = 0x44, I32Eqz = 0x45, I32Eq = 0x46, I32GeU = 0x4F, LastPlain = 0xC4,
+			RefNull = 0xD0, RefIsNull = 0xD1, RefFunc = 0xD2,
+			Saturate = 0x100, MemoryInit = 0x108, DataDrop = 0x109, MemoryCopy = 0x10A, MemoryFill = 0x10B, TableInit = 0x10C, ElemDrop = 0x10D, TableCopy = 0x10E, TableGrow = 0x10F, TableSize = 0x110, TableFill = 0x111,
+			// Of the register code only.
+			BrIfNot = 0x05, Copy = 0x20, CopyRange = 0x21, Const = 0x41, BrIfCompare = 0x120, FirstSimd = 0x200;
+
+		// For each operation from I32Eqz on, and then for the eight conversions that saturate: '0' and in its bits what it takes (1, 2), what it gives (4, 8) and whether it takes two (16).
+		// The types are in the order i32, i64, f32, f64. tools/tables.py writes the texts.
+		const string Plain = "0@@@@@@@@@@1AAAAAAAAAABBBBBBCCCCCC000@@@@@@@@@@@@@@@555EEEEEEEEEEEEEEE:::::::JJJJJJJ???????OOOOOOO122334466778899;<<==>278=0055522336677";
+
+		// The same for loads and stores: the type (1, 2) and the logarithm of the bytes (4, 8).
+		const string Accesses = "8=:?00441155998=:?04159";
+
+		public static int Signature(int op) { return (op >= Saturate ? Plain[op - Saturate + LastPlain - I32Eqz + 1] : Plain[op - I32Eqz]) - '0'; }
+		public static int Access(int op) { return Accesses[op - FirstLoad] - '0'; }
+	}
+
+	// An instruction of the register code: what to do, the register of the result or the target of a jump, and two registers or a constant.
+	struct Ins { public int Op, D, A, B; }
+}

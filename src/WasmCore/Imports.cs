@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+
+namespace WasmCore
+{
+	/// <summary>A function of C# for modules. It returns the first result, or 0 when there is none; floating point as <see cref="Bits"/>.</summary>
+	public delegate long HostFunction(Call call);
+
+	/// <summary>What a function of C# sees of the call. It is valid until the function returns.</summary>
+	public readonly struct Call
+	{
+		readonly Store store;
+		readonly int at;
+		/// <summary>The instance that called, or null when C# did.</summary>
+		public readonly Instance Caller;
+
+		internal Call(Store store, Instance caller, int at) { this.store = store; Caller = caller; this.at = at; }
+
+		public int Int(int i) { return (int)store.Stack[at + i]; }
+		public long Long(int i) { return store.Stack[at + i]; }
+		public float Float(int i) { return Bits.Float(store.Stack[at + i]); }
+		public double Double(int i) { return Bits.Double(store.Stack[at + i]); }
+
+		/// <summary>The memory of the caller.</summary>
+		public Memory Memory { get { return Caller.Memory; } }
+
+		/// <summary>Text in the memory of the caller: the arguments i and i + 1 are its place and its length.</summary>
+		public string Text(int i) { return Memory.Text(Int(i), Int(i + 1)); }
+
+		/// <summary>Gives a second or later result. Read the arguments before.</summary>
+		public void Result(int i, long value) { store.Stack[at + i] = value; }
+	}
+
+	/// <summary>What a module may import.</summary>
+	public sealed class Imports
+	{
+		sealed class Host { public FuncType Type; public HostFunction Function; }
+
+		readonly Dictionary<string, object> items = new Dictionary<string, object>();
+
+		/// <summary>With this a function that nobody gives is no error until the module calls it.</summary>
+		public bool MissingFunctionsTrap;
+
+		// A zero byte cannot make two names one: each name comes with the length of the first.
+		static string Key(string module, string name) { return module.Length + ":" + module + name; }
+
+		/// <summary>Gives a function of C#.</summary>
+		/// <param name="signature">Parameters and results, such as "id:l": i, l, f and d for 32 and 64 bits, float and double; r and e for references to functions and numbers that C# gives out.</param>
+		public Imports Add(string module, string name, string signature, HostFunction function)
+		{
+			items[Key(module, name)] = new Host { Type = Signature.Parse(signature), Function = function ?? throw new ArgumentNullException(nameof(function)) };
+			return this;
+		}
+
+		/// <summary>Gives an export of another instance, or something made in C#.</summary>
+		public Imports Add(string module, string name, Extern item) { items[Key(module, name)] = item ?? throw new ArgumentNullException(nameof(item)); return this; }
+
+		/// <summary>Gives all exports of an instance.</summary>
+		public Imports Add(string module, Instance instance)
+		{
+			foreach (Item one in instance.Module.Exports) Add(module, one.Name, instance.At(one));
+			return this;
+		}
+
+		internal Extern Find(Store store, Item wanted)
+		{
+			string name = wanted.Module + "." + wanted.Name;
+			items.TryGetValue(Key(wanted.Module, wanted.Name), out object found);
+			if (found is Host host)
+			{
+				if (wanted.Kind == ExternKind.Function && host.Type.Key == wanted.Function.Key) return new Function(store, store.Intern(host.Type), null, host.Function);
+			}
+			else if (found is Extern item)
+			{
+				if (item.Store != store) Fail.Unlinkable("the import is of another store: " + name);
+				if (item.Kind == wanted.Kind && item.Fits(wanted)) return item;
+			}
+			else if (MissingFunctionsTrap && wanted.Kind == ExternKind.Function)
+				return new Function(store, store.Intern(wanted.Function), null, call => { Fail.Trap("nothing gives the function " + name); return 0; });
+			else Fail.Unlinkable("unknown import: " + name);
+			Fail.Unlinkable("incompatible import type: " + name);
+			return null;
+		}
+	}
+}

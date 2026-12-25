@@ -1,0 +1,217 @@
+using System;
+using System.Text;
+
+namespace WasmCore
+{
+	// Reads the binary format. Nothing is read beyond End, whatever a length in the file says.
+	class Reader
+	{
+		protected byte[] b;
+		public int P, End;
+#if WASM_SIMD
+		// The upper half of the last constant of 128 bits.
+		public long High;
+#endif
+
+		public Reader(byte[] bytes, int start, int end) { b = bytes; P = start; End = end; }
+
+		public int Byte()
+		{
+			if (P >= End) Fail.Malformed("unexpected end");
+			return b[P++];
+		}
+
+		// 32 bits without sign; an int above 2^31 is negative.
+		public int U()
+		{
+			int r = 0;
+			for (int s = 0; ; s += 7)
+			{
+				int x = Byte();
+				if (s == 28 && x > 15) Bad(x);
+				r |= (x & 127) << s;
+				if (x < 128) return r;
+			}
+		}
+
+		// A whole number with sign, of so many bits.
+		public long S(int bits)
+		{
+			long r = 0;
+			for (int s = 0; ; s += 7)
+			{
+				int x = Byte();
+				if (bits - s <= 7)
+				{
+					// The last byte: what is above the bits has to repeat the sign.
+					int rest = x << 25 >> 25 >> (bits - s - 1);
+					if (x > 127 || rest != 0 && rest != -1) Bad(x);
+				}
+				r |= (long)(x & 127) << s;
+				if (x < 128) return s < 57 && (x & 64) != 0 ? r | -1L << s + 7 : r;
+			}
+		}
+
+		static void Bad(int last) { Fail.Malformed(last > 127 ? "integer representation too long" : "integer too large"); }
+
+		// How many entries follow. Each has a byte at least, so a small file cannot ask for much memory.
+		public int Count()
+		{
+			int n = U();
+			if ((uint)n > (uint)(End - P)) Fail.Malformed("unexpected end, length out of bounds");
+			return n;
+		}
+
+		public int Skip(int n)
+		{
+			if ((uint)n > (uint)(End - P)) Fail.Malformed("unexpected end");
+			P += n;
+			return P - n;
+		}
+
+		public long Fixed(int bytes)
+		{
+			long r = 0;
+			int at = Skip(bytes);
+			for (int i = 0; i < bytes; i++) r |= (long)b[at + i] << i * 8;
+			return r;
+		}
+
+		public string Name()
+		{
+			int n = Count(), at = Skip(n);
+			try { return new UTF8Encoding(false, true).GetString(b, at, n); }
+			catch (ArgumentException) { Fail.Malformed("malformed UTF-8 encoding"); return null; }
+		}
+
+		// A type of a value, as the byte in the file. 0 is no type.
+		public byte ValueType()
+		{
+			int t = Byte();
+			if (t >= 0x7C && t <= 0x7F || t == Type.Func || t == Type.Extern) return (byte)t;
+#if WASM_SIMD
+			if (t == Type.V128) return (byte)t;
+#endif
+#if WASM_EXCEPTIONS
+			if (t == Type.Exn) return (byte)t;
+#endif
+			Fail.Malformed("malformed value type");
+			return 0;
+		}
+
+		public byte ReferenceType()
+		{
+			byte t = ValueType();
+			if (!Type.IsReference(t)) Fail.Malformed("malformed reference type");
+			return t;
+		}
+
+		public byte[] Types()
+		{
+			var r = new byte[Count()];
+			for (int i = 0; i < r.Length; i++) r[i] = ValueType();
+			return r;
+		}
+
+		// ---- operations: the next one, and what stands behind it
+
+		public int X, Y;
+		public long W;
+		// The type of a block.
+		public FuncType Block;
+		readonly FuncType[] single = new FuncType[128];
+
+		public int Next(Module m)
+		{
+			int op = Byte();
+			X = Y = 0; W = 0;
+			if (op >= Op.FirstLoad && op <= Op.LastStore) { Address(); return op; }
+			switch (op)
+			{
+				case Op.Block: case Op.Loop: case Op.If: BlockType(m); break;
+				case Op.Br: case Op.BrIf: case Op.Call: case Op.RefFunc: X = U(); break;
+				case Op.LocalGet: case Op.LocalSet: case Op.LocalTee: case Op.GlobalGet: case Op.GlobalSet: case Op.TableGet: case Op.TableSet: X = U(); break;
+				case Op.CallIndirect: X = U(); Y = U(); break;
+				// X: where the targets stand. Y: how many before the last one.
+				case Op.BrTable: Y = Count(); X = P; for (int i = 0; i <= Y; i++) U(); break;
+				case Op.SelectTyped:
+					{
+						byte[] t = Types();
+						if (t.Length != 1) Fail.Invalid("invalid result arity");
+						Y = t[0];
+					}
+					break;
+				case Op.I32Const: W = S(32); break;
+				case Op.I64Const: W = S(64); break;
+				case Op.F32Const: W = (int)Fixed(4); break;
+				case Op.F64Const: W = Fixed(8); break;
+				case Op.MemorySize: case Op.MemoryGrow: OnlyMemory(); break;
+				case Op.RefNull: Y = ReferenceType(); break;
+#if WASM_TAIL_CALLS
+				case Op.ReturnCall: X = U(); break;
+				case Op.ReturnCallIndirect: X = U(); Y = U(); break;
+#endif
+#if WASM_EXCEPTIONS
+				case Op.Throw: X = U(); break;
+				case Op.ThrowRef: break;
+				// X: where the clauses stand. Y: how many.
+				case Op.TryTable:
+					BlockType(m);
+					Y = Count(); X = P;
+					for (int i = 0; i < Y; i++)
+					{
+						int kind = Byte();
+						if (kind > 3) Fail.Malformed("malformed catch clause");
+						if (kind < 2) U();
+						U();
+					}
+					break;
+#endif
+				case 0xFC:
+					op = U();
+					if ((uint)op > 17) Fail.Malformed("illegal opcode");
+					op += 0x100;
+					if (op < Op.MemoryInit) break;
+					if (op == Op.MemoryCopy) { OnlyMemory(); OnlyMemory(); break; }
+					if (op == Op.MemoryFill) { OnlyMemory(); break; }
+					X = U();
+					if (op == Op.MemoryInit) OnlyMemory();
+					else if (op == Op.TableInit || op == Op.TableCopy) Y = U();
+					break;
+#if WASM_SIMD
+				case 0xFD: return Simd();
+#endif
+				default:
+					if (op > Op.RefIsNull || op > Op.LastPlain && op < Op.RefNull || op > Op.Return && op < Op.Drop || op > Op.Select && op < Op.LocalGet || op > Op.Else && op < Op.End || op == 0x27) Fail.Malformed("illegal opcode");
+					break;
+			}
+			return op;
+		}
+
+		void OnlyMemory() { if (U() != 0) Fail.Malformed("zero byte expected: only one memory is known here"); }
+
+		// X: the offset. Y: the logarithm of the alignment.
+		void Address()
+		{
+			Y = U(); X = U();
+			if ((uint)Y > 31) Fail.Malformed("malformed memop flags");
+		}
+
+		void BlockType(Module m)
+		{
+			int t = Byte();
+			if (t == 0x40) t = 0;
+			else if (t > 0x40 && t < 0x80) { P--; t = ValueType(); }
+			else
+			{
+				P--;
+				long i = S(33);
+				if (i < 0) Fail.Malformed("malformed block type");
+				if (i >= m.Types.Length) Fail.Invalid("unknown type");
+				Block = m.Types[(int)i];
+				return;
+			}
+			Block = single[t] ?? (single[t] = new FuncType(new byte[0], t == 0 ? new byte[0] : new[] { (byte)t }));
+		}
+	}
+}

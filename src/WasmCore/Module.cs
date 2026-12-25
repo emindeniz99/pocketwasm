@@ -1,0 +1,334 @@
+using System;
+using System.Collections.Generic;
+
+namespace WasmCore
+{
+	// The bytes that stand for types in a module.
+	static class Type
+	{
+		public const byte I32 = 0x7F, I64 = 0x7E, F32 = 0x7D, F64 = 0x7C, V128 = 0x7B, Func = 0x70, Extern = 0x6F, Exn = 0x69;
+		public static bool IsReference(byte t) { return t <= Func; }
+	}
+
+	sealed class FuncType
+	{
+		public readonly byte[] Params, Results;
+		// Two types are the same when their keys are.
+		public readonly string Key;
+		// The number in the store, which is the same for the same type of several modules.
+		public int Id;
+
+		public FuncType(byte[] parameters, byte[] results)
+		{
+			Params = parameters; Results = results;
+			var key = new char[parameters.Length + 1 + results.Length];
+			for (int i = 0; i < parameters.Length; i++) key[i] = (char)parameters[i];
+			key[parameters.Length] = ':';
+			for (int i = 0; i < results.Length; i++) key[parameters.Length + 1 + i] = (char)results[i];
+			Key = new string(key);
+		}
+
+#if WASM_SIMD
+		public bool Wide { get { return Key.IndexOf((char)Type.V128) >= 0; } }
+#endif
+	}
+
+	/// <summary>What a module imports or exports.</summary>
+	public enum ExternKind { Function, Table, Memory, Global, Tag }
+
+	// What is known of a function, table, memory, global or tag before it exists, or of an export.
+	sealed class Item
+	{
+		public ExternKind Kind;
+		// Of an import.
+		public string Module;
+		public string Name;
+		// A function or a tag.
+		public FuncType Function;
+		// The type of a global or of what a table holds.
+		public byte Type;
+		public bool Mutable;
+		// Pages or elements. No maximum: long.MaxValue.
+		public long Min, Max;
+		// Where the first value of a global stands in the file. An export: the number of what is exported.
+		public int At;
+	}
+
+	sealed class Segment
+	{
+		// Active: into a table or memory while the module starts. Declared: only named, never used.
+		public bool Active, Declared;
+		public int Target;
+		// Where the constant for the place stands in the file.
+		public int Offset;
+		// Data: the bytes. Elements: the first one, and how many.
+		public int Start, Length;
+		// Elements: whether each is a constant, not the number of a function.
+		public bool Constants;
+		public byte Type;
+	}
+
+	/// <summary>A WebAssembly module that was read and checked. It has no state: <see cref="Instance"/> has.</summary>
+	public sealed class Module
+	{
+		internal readonly byte[] Bytes;
+		internal FuncType[] Types = new FuncType[0];
+		internal Item[] Imports = new Item[0];
+		// By kind, the imports first.
+		internal readonly Item[][] Items = { new Item[0], new Item[0], new Item[0], new Item[0], new Item[0] };
+		internal readonly int[] Imported = new int[5];
+		internal Item[] Exports = new Item[0];
+		internal readonly Dictionary<string, Item> ExportsByName = new Dictionary<string, Item>();
+		internal Segment[] Elements = new Segment[0], Data = new Segment[0];
+		// Two for each function that is not imported: where its code starts and ends.
+		internal int[] Bodies = new int[0];
+		internal int Start = -1, DataCount = -1;
+		// Functions that ref.func may name: those that stand somewhere outside the code.
+		internal bool[] Named = new bool[0];
+
+		/// <summary>Reads a module.</summary>
+		/// <param name="check">Whether to check it as the standard asks. Without it a wrong module can disturb other modules of its store, though never C#:
+		/// for modules that were checked on the machine that built them and are signed.</param>
+		public Module(byte[] bytes, bool check = true)
+		{
+			Bytes = bytes ?? throw new ArgumentNullException(nameof(bytes));
+			try
+			{
+				Read(new Reader(bytes, 0, bytes.Length));
+#if !WASM_NO_VALIDATOR
+				if (check) new Validator(this).Check();
+#endif
+			}
+			catch (Exception e) when (!(e is WasmTrap)) { throw Store.Converted(e); }
+		}
+
+		void Read(Reader r)
+		{
+			int all = Bytes.Length;
+			if (r.Fixed(4) != 0x6D736100) Fail.Malformed("magic header not detected");
+			if (r.Fixed(4) != 1) Fail.Malformed("unknown binary version");
+			int before = 0, code = 0;
+			while (r.P < all)
+			{
+				r.End = all;
+				int id = r.Byte(), size = r.Count(), end = r.P + size;
+				r.End = end;
+				if (id == 0) { r.Name(); r.P = end; continue; }
+				// Tags stand between memories and globals, the number of data segments before the code.
+				int rank = id == 13 ? 11 : id == 12 ? 19 : id * 2;
+				if (id > 13) Fail.Malformed("malformed section id");
+				if (rank <= before) Fail.Malformed("unexpected content after last section: a section twice or in the wrong order");
+				before = rank;
+				if (id == 8) Start = r.U();
+				else if (id == 12) { DataCount = r.U(); if (DataCount < 0) Fail.Malformed("data count and data section have inconsistent lengths"); }
+				else
+				{
+					int count = r.Count();
+					switch (id)
+					{
+						case 1: Types = new FuncType[count]; for (int i = 0; i < count; i++) Types[i] = ReadType(r); break;
+						case 2: ReadImports(r, count); break;
+						case 3:
+							{
+								Item[] items = More(ExternKind.Function, count);
+								for (int i = items.Length - count; i < items.Length; i++) items[i] = new Item { Function = TypeAt(r.U()) };
+							}
+							break;
+						case 10:
+							Bodies = new int[count * 2]; code = count;
+							for (int i = 0; i < count; i++) { int n = r.Count(); Bodies[i * 2] = r.P; Bodies[i * 2 + 1] = r.P += n; }
+							break;
+						case 7: ReadExports(r, count); break;
+						case 9: Elements = new Segment[count]; for (int i = 0; i < count; i++) Elements[i] = ReadElements(r); break;
+						case 11: Data = new Segment[count]; for (int i = 0; i < count; i++) Data[i] = ReadData(r); break;
+						default:
+							{
+								ExternKind kind = id == 4 ? ExternKind.Table : id == 5 ? ExternKind.Memory : id == 6 ? ExternKind.Global : ExternKind.Tag;
+								Item[] items = More(kind, count);
+								for (int i = items.Length - count; i < items.Length; i++)
+								{
+									Item one = items[i] = ReadItem(r, kind);
+									if (kind == ExternKind.Global) { one.At = r.P; Constant(r, null); }
+								}
+							}
+							break;
+					}
+				}
+				if (r.P != end) Fail.Malformed("section size mismatch");
+			}
+			if (code != Items[0].Length - Imported[0]) Fail.Malformed("function and code section have inconsistent lengths");
+			if (DataCount >= 0 && DataCount != Data.Length) Fail.Malformed("data count and data section have inconsistent lengths");
+		}
+
+		Item[] More(ExternKind kind, int count)
+		{
+			Array.Resize(ref Items[(int)kind], Imported[(int)kind] + count);
+			if (kind == ExternKind.Function) Array.Resize(ref Named, Items[0].Length);
+			return Items[(int)kind];
+		}
+
+		FuncType ReadType(Reader r)
+		{
+			if (r.Byte() != 0x60) Fail.Malformed("malformed type: only functions are known here");
+			byte[] parameters = r.Types(), results = r.Types();
+			if (parameters.Length > 1000 || results.Length > 1000) Fail.Limit("more than 1000 parameters or results");
+			return new FuncType(parameters, results);
+		}
+
+		FuncType TypeAt(int i)
+		{
+			if ((uint)i >= (uint)Types.Length) Fail.Invalid("unknown type");
+			return Types[i];
+		}
+
+		Item ReadItem(Reader r, ExternKind kind)
+		{
+			var item = new Item { Kind = kind };
+			if (kind == ExternKind.Function) item.Function = TypeAt(r.U());
+			else if (kind == ExternKind.Global)
+			{
+				item.Type = r.ValueType();
+				int mutable = r.Byte();
+				if (mutable > 1) Fail.Malformed("malformed mutability");
+				item.Mutable = mutable == 1;
+			}
+			else if (kind == ExternKind.Tag)
+			{
+#if WASM_EXCEPTIONS
+				if (r.Byte() != 0) Fail.Malformed("malformed tag attribute");
+				item.Function = TypeAt(r.U());
+#else
+				Fail.Malformed("malformed section id: exceptions are not in this build");
+#endif
+			}
+			else
+			{
+				if (kind == ExternKind.Table) item.Type = r.ReferenceType();
+				int flag = r.Byte();
+				if (flag > 1) Fail.Malformed("malformed limits flags: only memory of 32 bits without threads is known here");
+				item.Min = (uint)r.U();
+				item.Max = flag == 1 ? (uint)r.U() : long.MaxValue;
+			}
+			return item;
+		}
+
+		void ReadImports(Reader r, int count)
+		{
+			Imports = new Item[count];
+			for (int i = 0; i < count; i++)
+			{
+				string module = r.Name(), name = r.Name();
+				int kind = r.Byte();
+				if (kind > 4) Fail.Malformed("malformed import kind");
+				Imports[i] = ReadItem(r, (ExternKind)kind);
+				Imports[i].Module = module; Imports[i].Name = name;
+				Imported[kind]++;
+			}
+			for (int kind = 0; kind < 5; kind++)
+			{
+				Item[] items = More((ExternKind)kind, 0);
+				int n = 0;
+				foreach (Item one in Imports) if ((int)one.Kind == kind) items[n++] = one;
+			}
+		}
+
+		void ReadExports(Reader r, int count)
+		{
+			Exports = new Item[count];
+			for (int i = 0; i < count; i++)
+			{
+				var one = Exports[i] = new Item { Name = r.Name() };
+				int kind = r.Byte();
+				if (kind > 4) Fail.Malformed("malformed export kind");
+				one.Kind = (ExternKind)kind;
+				one.At = r.U();
+				if ((uint)one.At >= (uint)Items[kind].Length) Fail.Invalid("unknown function, table, memory, global or tag in an export");
+				if (kind == 0) Named[one.At] = true;
+				if (!ExportsByName.TryAdd(one.Name, one)) Fail.Invalid("duplicate export name");
+			}
+		}
+
+		Segment ReadElements(Reader r)
+		{
+			int flag = r.U();
+			if ((uint)flag > 7) Fail.Malformed("malformed elements segment kind");
+			var s = new Segment { Active = (flag & 1) == 0, Declared = (flag & 3) == 3, Constants = (flag & 4) != 0, Type = Type.Func };
+			if ((flag & 3) == 2) s.Target = r.U();
+			if (s.Active) { s.Offset = r.P; Constant(r, null); }
+			if ((flag & 3) != 0)
+			{
+				if (s.Constants) s.Type = r.ReferenceType();
+				else if (r.Byte() != 0) Fail.Malformed("malformed element kind");
+			}
+			s.Length = r.Count(); s.Start = r.P;
+			for (int i = 0; i < s.Length; i++) if (s.Constants) Constant(r, null); else Name(r.U());
+			return s;
+		}
+
+		void Name(int function)
+		{
+			if ((uint)function >= (uint)Named.Length) Fail.Invalid("unknown function");
+			Named[function] = true;
+		}
+
+		Segment ReadData(Reader r)
+		{
+			int flag = r.U();
+			if ((uint)flag > 2) Fail.Malformed("malformed data segment kind");
+			var s = new Segment { Active = flag != 1 };
+			if (flag == 2) s.Target = r.U();
+			if (s.Active) { s.Offset = r.P; Constant(r, null); }
+			s.Length = r.Count(); s.Start = r.Skip(s.Length);
+			return s;
+		}
+
+		// Works out a constant. Without an instance it only finds its end and the functions in it.
+		internal long Constant(Reader r, Instance instance)
+		{
+			var v = new long[2];
+			for (int n = 0; ;)
+			{
+				if (n == v.Length) Array.Resize(ref v, n * 2);
+				int op = r.Byte();
+				switch (op)
+				{
+					case 0x0B: return v[0];
+					case 0x41: v[n++] = r.S(32); break;
+					case 0x42: v[n++] = r.S(64); break;
+					case 0x43: v[n++] = (int)r.Fixed(4); break;
+					case 0x44: v[n++] = r.Fixed(8); break;
+					case 0x23: { int i = r.U(); v[n++] = instance == null ? 0 : instance.Global(i, r); } break;
+					case 0xD0: r.ReferenceType(); v[n++] = -1; break;
+					case 0xD2: { int i = r.U(); if (instance == null) { Name(i); n++; } else v[n++] = instance.Functions[i]; } break;
+#if WASM_SIMD
+					case 0xFD: if (r.U() != 12) goto default; v[n++] = r.Fixed(8); r.High = r.Fixed(8); break;
+#endif
+					case 0x6A: case 0x6B: case 0x6C: case 0x7C: case 0x7D: case 0x7E:
+						{
+							if (n < 2) Fail.Invalid("type mismatch");
+							long x = v[--n], y = v[n - 1];
+							y = op == 0x6A || op == 0x7C ? y + x : op == 0x6B || op == 0x7D ? y - x : y * x;
+							v[n - 1] = op < 0x70 ? (int)y : y;
+						}
+						break;
+					default: Fail.Invalid("constant expression required"); break;
+				}
+			}
+		}
+
+		/// <summary>The names of the exports, in the order of the file.</summary>
+		public string[] ExportNames { get { return Names(Exports); } }
+
+		/// <summary>What it imports, in the order of the file: the name of the module and the name there, two for each.</summary>
+		public string[] ImportNames { get { return Names(Imports); } }
+
+		static string[] Names(Item[] items)
+		{
+			bool imports = items.Length > 0 && items[0].Module != null;
+			var r = new string[imports ? items.Length * 2 : items.Length];
+			for (int i = 0; i < items.Length; i++)
+				if (imports) { r[i * 2] = items[i].Module; r[i * 2 + 1] = items[i].Name; } else r[i] = items[i].Name;
+			return r;
+		}
+	}
+}

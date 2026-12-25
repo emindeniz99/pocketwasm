@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>WasmCore</AssemblyName>
+    <RootNamespace>WasmCore</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Ticks: the parts beyond the core, as -p:Ticks="WASM_SIMD%3BWASM_EXCEPTIONS". README.md lists them. -->
+    <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
+  </PropertyGroup>
+</Project>

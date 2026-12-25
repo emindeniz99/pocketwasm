@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""prepare.py [2.0|3.0]...: brings the official tests of WebAssembly into the cache and makes files of them that test/Spec/Program.cs reads. Once; without a version, both.
+
+Needs git and wasm-tools (cargo install wasm-tools --version 1.264.0 --locked). Nothing of it is committed. TESTS: the folder, ~/.cache/csharp-wasm-core-tests without it.
+
+A file NAME.txt has a line for each command, with tabs between the fields:
+  module LINE FILE NAME NEEDS       define LINE FILE NAME NEEDS     instance LINE NAME MODULE     register LINE AS NAME
+  refuse LINE FILE KIND TEXT        KIND: malformed, invalid, unlinkable, uninstantiable
+  WHAT LINE NAME FIELD ARGUMENTS EXPECTED     WHAT: return, trap, exhaustion, exception, action, get
+In names %00001f is the character 31. NEEDS: the proposals that the module cannot do without, as wasm-tools says. A value is TYPE:BITS, BITS a number, null, nc or na (canonical or arithmetic NaN), any; v128 is v:LANE:BITS,BITS...
+"""
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+COMMITS = {"2.0": "fffc6e12fa454e475455a7b58d3b5dc343980c10", "3.0": "7296ef2a49f97948933a429d754ef3beb4a132ac"}  # the tag wg-2.0, and main on 2026-12-21
+PROPOSALS = ["gc", "function-references", "memory64", "multi-memory", "relaxed-simd", "exceptions", "tail-call", "simd"]
+home = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+tools = shutil.which("wasm-tools") or str(Path.home() / ".cache/tools/cargo/bin/wasm-tools")
+
+
+def run(*command, **more):
+    return subprocess.run([str(c) for c in command], check=True, **more)
+
+
+def valid(file, without):
+    features = ",".join(["wasm3"] + ["-" + w for w in without])
+    return subprocess.run([tools, "validate", "--features=" + features, str(file)], capture_output=True).returncode == 0
+
+
+def needs(file):
+    """The proposals of 3.0 that a module needs."""
+    if valid(file, PROPOSALS):
+        return ""
+    without = []
+    for one in PROPOSALS:
+        if valid(file, without + [one]):
+            without.append(one)
+    return ",".join(p for p in PROPOSALS if p not in without) or "?"
+
+
+def value(v):
+    kind, bits = v["type"], v.get("value")
+    if kind == "either":
+        return "|".join(value(one) for one in v["values"])
+    if kind == "v128":
+        return "v:%s:%s" % (v["lane_type"], ",".join(short(b) for b in bits))
+    return "%s:%s" % (kind, "any" if bits is None else short(bits))
+
+
+def short(bits):
+    return {"nan:canonical": "nc", "nan:arithmetic": "na"}.get(bits, bits)
+
+
+def plain(name):
+    """A name without tabs and the like: %00001f is the character 31."""
+    return "".join(c if "!" <= c <= "~" and c != "%" else "%%%06x" % ord(c) for c in name or "")
+
+
+def convert(source, folder, out):
+    name = str(source.relative_to(folder).with_suffix("")).replace("/", "_")
+    to = out / name
+    to.mkdir(parents=True, exist_ok=True)
+    run(tools, "json-from-wast", source, "-o", to / "all.json", "--wasm-dir", to)
+    lines, texts = [], 0
+    for c in json.loads((to / "all.json").read_text())["commands"]:
+        kind, line = c["type"], c["line"]
+        file = c.get("binary_filename") or c.get("filename", "")
+        if kind in ("module", "module_definition"):
+            lines.append(["module" if kind == "module" else "define", line, file, plain(c.get("name")), needs(to / file)])
+        elif kind == "module_instance":
+            lines.append(["instance", line, plain(c.get("instance")), plain(c.get("module"))])
+        elif kind == "register":
+            lines.append(["register", line, plain(c["as"]), plain(c.get("name"))])
+        elif kind in ("assert_malformed", "assert_invalid", "assert_unlinkable", "assert_uninstantiable"):
+            if file.endswith(".wat"):
+                texts += 1  # about the text format, which has no place here
+            else:
+                lines.append(["refuse", line, file, kind[7:], c["text"]])
+        else:
+            a = c["action"]
+            what = "get" if a["type"] == "get" else kind.replace("assert_", "")
+            lines.append([what, line, plain(a.get("module")), plain(a["field"]), " ".join(value(v) for v in a.get("args", [])),
+                          " ".join(value(v) for v in c.get("expected", [])) or c.get("text", "")])
+    for one in lines:
+        for field in one:
+            assert "\t" not in str(field) and "\n" not in str(field), one
+    (out / (name + ".txt")).write_text("texts\t%d\n" % texts + "".join("\t".join(map(str, one)) + "\n" for one in lines), encoding="utf-8")
+
+
+for version in sys.argv[1:] or COMMITS:
+    out, spec = home / ("tests-" + version), home / ("spec-" + version)
+    if (out / "complete").exists():
+        continue
+    if not (spec / ".git").exists():
+        run("git", "init", "-q", spec)
+    run("git", "-C", spec, "fetch", "-q", "--depth", "1", "https://github.com/WebAssembly/spec.git", COMMITS[version])
+    run("git", "-C", spec, "checkout", "-q", "--detach", COMMITS[version])
+    folder = spec / "test/core"
+    out.mkdir(exist_ok=True)
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        list(pool.map(lambda f: convert(f, folder, out), sorted(folder.rglob("*.wast"))))
+    (out / "complete").touch()
+    print("%s: %d files in %s" % (version, len(list(out.glob("*.txt"))), out))
