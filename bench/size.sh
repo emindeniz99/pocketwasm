@@ -6,13 +6,13 @@
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
 "$bench/unity.sh"; [ "${ARCH:-x64}" = x64 ] || "$bench/arm64.sh"
-if [ $# -eq 0 ]; then set -- "core=WASM_NO_VALIDATOR" "with the validator=" "and SIMD=WASM_SIMD" "and exceptions=WASM_EXCEPTIONS" "and tail calls=WASM_TAIL_CALLS" "and saving a state=SNAPSHOT" "and WASI=WASM_WASI" "and the loader=WASM_LOADER" "with all of them=WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER;SNAPSHOT"; fi
+if [ $# -eq 0 ]; then set -- "core=WASM_NO_VALIDATOR" "with the validator=" "and SIMD=WASM_SIMD" "and exceptions=WASM_EXCEPTIONS" "and tail calls=WASM_TAIL_CALLS" "and saving a state=SNAPSHOT" "and WASI=WASM_WASI" "and the loader=WASM_LOADER" "and the loader with signatures=WASM_LOADER;WASM_SIGNATURES" "with all of them=WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER;WASM_SIGNATURES;SNAPSHOT"; fi
 measure() { # TICKS, empty: the columns of size_of
   local dll ticks="${1%@*}" from=""; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; [[ "$1" != *@* ]] || from="${1#*@}"
   if [ -n "${2:-}" ]; then csc "$dll" -target:library "-out:$dll/WasmCore.dll" "${EMPTY:-$bench/programs/Empty.cs}"
   elif [ -n "$from" ]; then (project="$(cd "$from" && pwd)"; library "$dll" "$ticks"); else library "$dll" "$ticks"; fi
   # The program itself only knows these three, so the other lines share one empty program.
-  { echo "-define:NONE;$(tr ';' '\n' <<< "$ticks" | grep -E 'WASI|LOADER|SNAPSHOT' | tr '\n' ';')"; echo "${MAIN:-$bench/programs/Size.cs}"; } > "$dll/main.rsp"
+  { echo "-define:NONE;$(tr ';' '\n' <<< "$ticks" | grep -E 'WASI|LOADER|SIGNATURES|SNAPSHOT' | tr '\n' ';')"; echo "${MAIN:-$bench/programs/Size.cs}"; } > "$dll/main.rsp"
   size_of "$(il2cpp size "$dll" "@$dll/main.rsp" Experimental)"
 }
 for OPT in ${OPTS:--O3 -Os}; do

@@ -181,6 +181,8 @@ namespace WasmCore
 				case Op.GlobalGetWide: s[fp + i.D] = Globals[i.A]; h[fp + i.D] = GlobalsHigh[i.A]; return;
 				case Op.GlobalSetWide: Globals[i.D] = s[fp + i.A]; GlobalsHigh[i.D] = h[fp + i.A]; return;
 			}
+			// Up to 16 lanes, one after the other: some 100 ns.
+			Fuel -= 8;
 			long low = 0, up = 0;
 			char kind = Vector.Signature(op);
 			int log = Vector.Access(op);

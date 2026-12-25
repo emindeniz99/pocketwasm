@@ -40,7 +40,8 @@ static class Program
 
 	static string only;
 	// Two times what a slow phone would take is still a second here.
-	const int MostMilliseconds = 3000;
+	// SLOWER: how many times as much an emulator may take.
+	static readonly int MostMilliseconds = 3000 * int.Parse(Environment.GetEnvironmentVariable("SLOWER") ?? "1");
 
 	// Reads the module, starts it and calls "f". kind: how it has to end, or null for any end. Fuel: 20 million steps, which are some tenths of a second.
 	static void Attack(string name, TrapKind? kind, Func<byte[]> make, Imports imports = null, Limits limits = null)
@@ -212,6 +213,10 @@ static class Program
 			traps = new Instance(new Module(pair), new Imports().Add("e", "h", ":", c => { times++; End(() => traps.Call("trap")); return 0; }), new Store(new Limits { Fuel = 1000000 }));
 			Check(End(() => traps.Call("go")) == "Limit" && times > 2 && times <= (jumped ? 300000 : 30), "calls that trap" + (jumped ? " behind a jump" : "") + " used up a million steps after " + times);
 		}
+
+		// Added without a signature, so the module says how many arguments there are. Another one than those is not a register of somebody else.
+		var fewer = new Instance(new Module(new Build().Type("i", "i").Add(2, "e", "h", 0, 0).Function(0, null, 0x20, 0, 0x10, 0).Export("f", 0, 1).Bytes()), new Imports().Add("e", "h", null, c => c.Int(0) == 1 ? c.Int(0) + c.Int(1) : c.Int(0)));
+		Check(fewer.Call("f", 2) == 2 && End(() => fewer.Call("f", 1)) == "Trap", "an argument that the module does not give");
 
 		// The memory moves while the module waits for C#.
 		now = c => { one.Call("grow"); one.Memory.Bytes[c.Int(0)] = 77; return 0; };

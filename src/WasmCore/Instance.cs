@@ -23,6 +23,7 @@ namespace WasmCore
 		// begin: false when a saved state follows, then neither its data nor its start function are used.
 		Instance(Module module, Imports imports, Store store, bool begin)
 		{
+			Function start = null;
 			Module = module ?? throw new ArgumentNullException(nameof(module));
 			Store = store = store ?? new Store();
 			try
@@ -63,9 +64,13 @@ namespace WasmCore
 					Buffer.BlockCopy(module.Bytes, one.Start, Main.Words, to, one.Length);
 					DataLengths[i] = 0;
 				}
+				// Without the validator it can be anything.
+				if (begin && module.Start >= 0) start = (Function)Items[0][module.Start];
+				if (start != null && start.Type.Key != ":") Fail.Trap("the start function has parameters or results");
 			}
 			catch (Exception e) when (!(e is WasmTrap)) { throw Store.Converted(e); }
-			if (begin && module.Start >= 0) ((Function)Items[0][module.Start]).Call();
+			// Outside: an exception of a C# function passes as it is.
+			if (start != null) start.Call();
 		}
 
 		Extern Make(Item one, ExternKind kind, int body, Reader r)

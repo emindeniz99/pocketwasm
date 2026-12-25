@@ -31,8 +31,8 @@ static class Sample
 		string script = File.ReadAllText(a[2]);
 
 		// A game has the public key in its code, asks its folder first, and downloads what is not there.
-		var loader = new Loader(Convert.FromBase64String(File.ReadAllText(a[0])), a[3]);
-		Module quickjs = loader.Find("quickjs", 1) ?? loader.Keep("quickjs", File.ReadAllBytes(a[1]), 1);
+		var loader = new Loader(a[3], Signature.Of(Convert.FromBase64String(File.ReadAllText(a[0]))));
+		Module quickjs = loader.Find("quickjs", 1) ?? loader.Keep("quickjs", 1, File.ReadAllBytes(a[1]));
 		byte[] state = null;
 
 		string own = Play("JavaScript engine in C#    ", () => new OwnEngine(), script);

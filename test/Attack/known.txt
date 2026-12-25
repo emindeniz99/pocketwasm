@@ -1,0 +1,1 @@
+# Faults that stand. All 20 that this folder found on 2026-12-25 are repaired. A line has: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.

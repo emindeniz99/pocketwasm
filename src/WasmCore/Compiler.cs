@@ -48,6 +48,8 @@ namespace WasmCore
 
 		public Compiler(Store store) : base(null, 0, 0) { this.store = store; }
 
+		public bool IsLarge { get { return code.Length > 1 << 16 || labels.Length > 1 << 12; } }
+
 		public void Compile(Function f)
 		{
 			home = f.Home; module = home.Module; b = module.Bytes; P = f.Start; End = f.End;
@@ -198,7 +200,7 @@ namespace WasmCore
 
 		[MethodImpl(MethodImplOptions.NoInlining)] void Emit(int op, int d, int x, int y)
 		{
-			if (cn == code.Length) Array.Resize(ref code, cn * 2);
+			if (cn == code.Length) { store.Room(cn * 32L); Array.Resize(ref code, cn * 2); }
 			ref Ins i = ref code[cn++];
 			i.Op = op; i.D = d; i.A = x; i.B = y;
 			last = -1;
