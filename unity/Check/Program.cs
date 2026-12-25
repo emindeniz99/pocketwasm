@@ -1,0 +1,357 @@
+#if !WASM_NO_SIMD
+#define WASM_SIMD
+#endif
+#if !WASM_NO_EXCEPTIONS
+#define WASM_EXCEPTIONS
+#endif
+#if !WASM_NO_TAIL_CALLS
+#define WASM_TAIL_CALLS
+#endif
+#if !WASM_NO_WASI
+#define WASM_WASI
+#endif
+#if !WASM_NO_URL
+#define WASM_URL
+#endif
+// Plays the package on UnityStub.cs: the component with each source, what goes wrong and what the Console says then, the importer, the page of settings, the samples.
+// check PACKAGE MODULES: the staged package and what make.sh made. Works in the current folder. What a tick changes stands in #if here too.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.AssetImporters;
+using UnityEngine;
+using UnityEngine.Networking;
+using WasmCore;
+using WasmCore.Editor;
+using WasmCore.Samples;
+using Debug = UnityEngine.Debug;
+
+static class Program
+{
+	static int bad, good;
+	static string modules;
+
+	static void Is(string what, object got, object wanted)
+	{
+		if (Equals(got + "", wanted + "")) { good++; return; }
+		bad++;
+		Console.WriteLine("FAILED " + what + "\n  got    " + got + "\n  wanted " + wanted);
+	}
+
+	static string Lines() { string all = string.Join(" | ", Debug.Lines); Debug.Lines.Clear(); return all; }
+	static void Frames(int n) { for (int i = 0; i < n; i++) Scene.Frame(); }
+
+	static UnityEngine.Object Import(string path)
+	{
+		var asset = new AssetImportContext(path.Replace('\\', '/'));
+		new WasmImporter().OnImportAsset(asset);
+		return asset.mainObject;
+	}
+
+	// An asset of the project, as the importer makes it.
+	static WasmFile Asset(string name)
+	{
+		File.Copy(Path.Combine(modules, name + ".wasm"), Path.Combine("Assets", name + ".wasm"), true);
+		return (WasmFile)Import("Assets/" + name + ".wasm");
+	}
+
+	static WasmBehaviour Make(string name, string frame = "", string start = "")
+	{
+		WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Asset(name));
+		b.FrameFunction = frame; b.StartFunction = start;
+		b.Imports.Add("game", "add", "ii:i", c => c.Int(0) + c.Int(1));
+		return b;
+	}
+
+	static int Main(string[] a)
+	{
+		string package = Path.GetFullPath(a[0]); modules = Path.GetFullPath(a[1]);
+		foreach (string folder in new[] { "Assets", "persistent" }) { if (Directory.Exists(folder)) Directory.Delete(folder, true); Directory.CreateDirectory(folder); }
+		typeof(WasmImporter).GetMethod("TellTicks", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null); // Unity does it: InitializeOnLoadMethod
+		Scene.Import = Import;
+		foreach (Action test in new Action[] { Runs, Wrong, Limited, FromFile, Signed, FromUrl, Prints, Parts, Continues, Imports, Page })
+		{
+			Scene.Clear();
+			try { test(); }
+			catch (Exception e) { Is(test.Method.Name, e, "no exception"); }
+		}
+		foreach (string file in Directory.GetFiles(Path.Combine(package, "Samples~"), "*", SearchOption.AllDirectories)) File.Copy(file, Path.Combine("Assets", Path.GetFileName(file)), true);
+		Samples();
+		Speed();
+		Console.WriteLine((bad == 0 ? "PASS: " : "FAIL: ") + good + " good, " + bad + " bad");
+		return bad == 0 ? 0 : 1;
+	}
+
+	static void Runs()
+	{
+		WasmBehaviour b = Make("test", "frame", "start");
+		int started = 0;
+		b.Started += x => { started++; Is("Started comes when it runs", x == b && b.Instance != null, true); };
+		Is("not before its Start", b.Instance == null && b.Error == null, true);
+		try { b.Call("frames"); Is("a call too early", "no exception", ""); }
+		catch (InvalidOperationException e) { Is("a call too early", e.Message, "test is not loaded yet: use Started"); }
+		Frames(3);
+		Is("_initialize, start, three frames, once", b.Call("begun") + " " + b.Call("frames") + " " + started, "101 3 1");
+		foreach (var (frame, seconds) in new[] { ("frame_float", "0.5"), ("frame_double", "0.5") })
+		{
+			b = Make("test", frame); Frames(2);
+			Is(frame + " gets the seconds", Bits.Float(b.Call("seconds")).ToString(), seconds);
+		}
+		Is("nothing in the Console", Lines(), "");
+	}
+
+	static void Wrong()
+	{
+		WasmBehaviour b = Make("test", "frame_third"); Frames(6);
+		Is("an error in a frame, once", Lines(), "Error: WebAssembly: test: could not call frame_third, which is not called any more: Trap: unreachable");
+		Is("the rest still works", b.Call("frames"), 3);
+		b = Make("test", "frame_wrong"); Frames(2);
+		Is("a wrong signature", Lines(), "Error: WebAssembly: test: could not call frame_wrong: it has the signature i:. A function for each frame takes nothing, or the seconds as float or double");
+		Is("and no instance", b.Instance == null && b.Error.EndsWith("double"), true);
+		Make("test", "", "nobody"); Frames(1);
+		Is("no such function", Lines(), "Error: WebAssembly: test: could not call nobody: Unlinkable: the module exports no function nobody");
+		WasmBehaviour.Create(new GameObject(), Asset("test")); Frames(1);
+		Is("a function that the game does not give", Lines(), "Error: WebAssembly: test: could not start it: Unlinkable: unknown import: game.add");
+		new GameObject().AddComponent<WasmBehaviour>(); Frames(1);
+		Is("no file", Lines(), "Error: WebAssembly: no file: could not load it: the component has no file");
+		b = WasmBehaviour.Create(new GameObject(), Asset("test")); b.FrameFunction = "frame";
+		b.Imports.Add("game", "add", "ii:i", c => throw new InvalidCastException("mine")); Frames(2);
+		string said = Lines();
+		Is("an exception of the game's own function", said.StartsWith("Error: WebAssembly: test: could not call frame, which is not called any more: System.InvalidCastException: mine") && said.Contains("\n"), true);
+		try { b.Call("grow", 1, 2); Is("for Call the caller gets the error", "no exception", ""); }
+		catch (ArgumentException e) { Is("for Call the caller gets the error", e.Message + Lines(), "the function takes 1 arguments and got 2"); }
+	}
+
+	static void Limited()
+	{
+		WasmBehaviour b = Make("test"); b.MillionSteps = 3; Frames(1);
+		var watch = Stopwatch.StartNew();
+		try { b.Call("forever"); Is("an endless loop ends", "it did not", ""); }
+		catch (WasmTrap e) { Is("an endless loop ends", e.Kind, TrapKind.Limit); }
+		Is("and soon", watch.ElapsedMilliseconds < 3000, true);
+		Is("the next call has new steps", b.Call("loop", 100000) != 0, true);
+		b = Make("test", "forever"); b.MillionStepsPerFrame = 1; Frames(2);
+		string said = Lines();
+		Is("an endless frame ends", said.StartsWith("Error: WebAssembly: test: could not call forever, which is not called any more: Limit: ") && !said.Contains("|"), true);
+		b = Make("test"); b.Megabytes = 4; Frames(1);
+		long most = 0; while (b.Call("grow", 1) != -1 && most < 1000) most++;
+		Is("memory ends at 4 MB", most > 50 && most < 64, true);
+		b = Make("test"); b.Megabytes = 0; Frames(1);
+		Is("no memory at all", Lines().StartsWith("Error: WebAssembly: test: could not start it: Limit: "), true);
+	}
+
+	static WasmBehaviour From(WasmSource source, string place, string key = "", string name = "plugin", int version = 0)
+	{
+		var b = new GameObject().AddComponent<WasmBehaviour>();
+		b.Source = source; b.Place = place; b.PublicKey = key; b.SignedName = name; b.LowestVersion = version; b.FrameFunction = "frame";
+		b.Imports.Add("game", "add", "ii:i", c => c.Int(0) + c.Int(1));
+		return b;
+	}
+
+	static void FromFile()
+	{
+		File.Copy(Path.Combine(modules, "test.wasm"), Path.Combine("persistent", "here.wasm"));
+		WasmBehaviour b = From(WasmSource.File, "here.wasm"), whole = From(WasmSource.File, Path.Combine(modules, "test.wasm")); Frames(2);
+		Is("a file by its name and by its path", b.Call("frames") + " " + whole.Call("frames") + " " + b.ModuleName + " " + whole.ModuleName, "2 2 here.wasm test.wasm");
+		From(WasmSource.File, "missing.wasm"); Frames(1);
+		Is("a file that is not there", Lines().StartsWith("Error: WebAssembly: missing.wasm: could not load it: Could not find "), true);
+		From(WasmSource.File, Path.Combine(modules, "text.wasm")); Frames(1);
+		Is("a file that is no module", Lines(), "Error: WebAssembly: text.wasm: could not load it: Malformed: magic header not detected");
+		From(WasmSource.File, Path.Combine(modules, "invalid.wasm")); Frames(1);
+#if WASM_NO_VALIDATOR
+		Is("a wrong module without the validator", Lines().StartsWith("Error: WebAssembly: invalid.wasm: could not "), true);
+#else
+		Is("a wrong module from outside is checked", Lines().StartsWith("Error: WebAssembly: invalid.wasm: could not load it: Invalid: "), true);
+#endif
+	}
+
+	static string Key() { return File.ReadAllText(Path.Combine(modules, "key.txt")); }
+
+	static void Signed()
+	{
+		string signed = Path.Combine(modules, "signed.wasm");
+		WasmBehaviour b = From(WasmSource.File, signed, Key()); Frames(1);
+#if WASM_LOADER
+		Is("a signed file", b.Call("frames") + Lines(), "1");
+		foreach (var (what, file, key, name, version, says) in new[]
+		{
+			("a file without a signature", "test.wasm", Key(), "plugin", 0, "the module is not signed"),
+			("for another name", "signed.wasm", Key(), "other", 0, "the module is signed for another name"),
+			("too old", "signed.wasm", Key(), "plugin", 6, "the module is too old"),
+			("another key", "signed.wasm", Convert.ToBase64String(new byte[32]), "plugin", 0, "the signature is wrong"),
+		})
+		{
+			b = From(WasmSource.File, Path.Combine(modules, file), key, name, version); Frames(1);
+			Is(what, Lines() + (b.Instance == null), "Error: WebAssembly: " + file + ": could not load it: Malformed: " + says + "True");
+		}
+		From(WasmSource.File, signed, "abc"); Frames(1);
+		Is("a key that is none", Lines().StartsWith("Error: WebAssembly: signed.wasm: could not load it: System.FormatException"), true);
+#else
+		Is("a key without the part that checks it", Lines() + (b.Instance == null), "Error: WebAssembly: signed.wasm: could not load it: signatures are not in this game: Project Settings > WebAssembly, tick \"Signed modules\"True");
+#endif
+	}
+
+	static void FromUrl()
+	{
+		const string url = "https://example.com/a/plugin.wasm?v=5";
+		UnityWebRequest.Server[url] = File.ReadAllBytes(Path.Combine(modules, "signed.wasm"));
+		WasmBehaviour b = From(WasmSource.Url, url); Frames(3);
+#if WASM_URL
+		Is("from a server", b.Call("frames") > 0 && b.ModuleName == "plugin.wasm" && Lines() == "", true);
+		From(WasmSource.Url, "https://example.com/none.wasm"); Frames(3);
+		Is("a server without it", Lines(), "Error: WebAssembly: none.wasm: could not load it: HTTP/1.1 404 Not Found: https://example.com/none.wasm");
+#if WASM_LOADER
+		UnityWebRequest.Asked = 0;
+		b = From(WasmSource.Url, url, Key()); Frames(3);
+		Is("signed, from a server", (b.Call("frames") > 0) + " " + UnityWebRequest.Asked, "True 1");
+		b = From(WasmSource.Url, url, Key()); Frames(3);
+		Is("the next time from the device", (b.Call("frames") > 0) + " " + UnityWebRequest.Asked, "True 1");
+		b = From(WasmSource.Url, url, Key(), "plugin", 6); Frames(3);
+		Is("a newer one is asked for", UnityWebRequest.Asked + Lines(), "2Error: WebAssembly: plugin.wasm: could not load it: Malformed: the module is too old");
+#endif
+#else
+		Is("no server in this game", Lines() + (b.Instance == null), "Error: WebAssembly: plugin.wasm: could not load it: modules from a server are not in this game: Project Settings > WebAssembly, tick \"Modules from a server\"True");
+#endif
+	}
+
+	static void Prints()
+	{
+		Make("wasi", "", "_start"); Frames(1);
+#if WASM_WASI
+		Is("what a program prints", Lines(), "wasi: one | wasi: twö | Warning: wasi: threebad");
+		Make("exit3", "", "_start"); Frames(1);
+		Is("a program that ends with 3", Lines().EndsWith("Error: WebAssembly: exit3: could not call _start: Exit: the program ended itself with 3"), true);
+#elif UNITY_EDITOR || DEVELOPMENT_BUILD
+		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write. If the module uses what is not in this game: Project Settings > WebAssembly, tick \"WASI\"");
+#else
+		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write");
+#endif
+	}
+
+	// A module that needs a part: it runs with the part, and without it the importer says which tick is missing.
+	static void Parts()
+	{
+		foreach (var (name, says, tick, call, result) in new[]
+		{
+			("simd", "Malformed: ", "SIMD",
+#if WASM_SIMD
+			5, 54
+#else
+			-1, 0
+#endif
+			),
+			("tail", "Malformed: illegal opcode", "Tail calls",
+#if WASM_TAIL_CALLS
+			100000, 7
+#else
+			-1, 0
+#endif
+			),
+			("exceptions", "Malformed: malformed section id: exceptions are not in this build", "Exceptions",
+#if WASM_EXCEPTIONS
+			0, 0
+#else
+			-1, 0
+#endif
+			),
+		})
+		{
+			WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Asset(name));
+			string said = Lines();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			if (call < 0) Is(name + " without its tick", said.StartsWith("Import error: Assets/" + name + ".wasm: " + says) && said.Contains("tick \"") && said.Contains("\"" + tick + "\"") ? "" : said, "");
+#endif
+			if (call < 0) continue;
+			Frames(1);
+			Is(name + " with its tick", said + Lines() + (call > 0 ? b.Call("f", call) : 0), result);
+		}
+	}
+
+	static void Continues()
+	{
+#if !WASM_NO_SNAPSHOTS
+		WasmBehaviour b = Make("test", "frame", "start"); Frames(5);
+		byte[] state = b.Instance.Save();
+		b = Make("test", "frame");
+		b.Make = (module, imports, store) => Instance.Continue(state, module, imports, store); Frames(2);
+		Is("goes on from a saved state", b.Call("begun") + " " + b.Call("frames"), "101 7");
+#endif
+	}
+
+	static void Imports()
+	{
+		Is("the ticks are known to Unity", AssetDatabase.Known["WasmCore/ticks"], WasmSettings.Compiled);
+		WasmFile file = Asset("test");
+		Is("a good file", Lines() + file.name + file.Bytes.Length, "test" + new FileInfo(Path.Combine(modules, "test.wasm")).Length);
+		Asset("text");
+		Is("a file that is no module", Lines(), "Import error: Assets/text.wasm: Malformed: magic header not detected");
+		file = Asset("invalid");
+#if WASM_NO_VALIDATOR
+		Is("no validator", Lines() + file.isChecked, "False");
+#else
+		Is("a wrong module", Lines().StartsWith("Import error: Assets/invalid.wasm: Invalid: ") && !file.isChecked, true);
+		Is("a checked one is not checked again", Asset("test").isChecked, true);
+#endif
+		string text = WasmFileInspector.Describe(Asset("test"));
+		Is("the Inspector", text.Contains(" KB\nExports: memory, _initialize, start, ") && text.EndsWith("\nImports: game.add"), true);
+	}
+
+	static void Page()
+	{
+		SettingsProvider page = WasmSettings.Page();
+		PlayerSettings.Defines["Android"] = new[] { "MINE" };
+		Action look = () => { EditorGUILayout.Shown.Clear(); page.guiHandler(""); };
+		Action<string> tick = name => { EditorGUILayout.Click = name; page.guiHandler(""); EditorGUILayout.Click = null; look(); };
+		Action apply = () => { GUILayout.Press = "Apply: Unity compiles again"; page.guiHandler(""); GUILayout.Press = null; look(); };
+		Func<string, string> on = target => PlayerSettings.Defines.TryGetValue(target, out string[] all) ? string.Join(" ", all) : "-";
+		Func<string, bool> shows = line => EditorGUILayout.Shown.Exists(l => l.StartsWith(line));
+		Action<int> choose = k => { EditorGUILayout.Choose = k; page.guiHandler(""); look(); };
+		const string small = "WASM_NO_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_URL";
+		look();
+		Is("a new project has all but the extra", shows("WebAssembly in the game: Full (") + " " + shows("[x]") + " " + shows("[ ] Signed modules (") + " " + EditorGUILayout.Shown.Count(l => l.StartsWith("[")), "True False True 1");
+		choose(1);
+		Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");
+		apply();
+		Is("Small on all platforms", on("Android") + "," + on("iPhone") + "," + on("WebGL"), "MINE " + small + "," + small + "," + small);
+		Is("Small stays chosen", shows("WebAssembly in the game: Small ("), true);
+		choose(2);
+		Is("Custom opens the ticks", shows("[x] Validator (") + " " + shows("[ ] SIMD ("), "True True");
+		tick("SIMD"); tick("WASI"); tick("WASI"); tick("Signed modules"); apply();
+		Is("Custom", on("iPhone"), small.Replace("WASM_NO_SIMD ", "") + " WASM_LOADER");
+		Is("Custom by its ticks", shows("WebAssembly in the game: Custom"), true);
+		choose(0); tick("Signed modules"); apply();
+		Is("Full again", on("Android") + "," + on("iPhone"), "MINE,");
+		foreach (string symbol in WasmSettings.Parts.Select(p => p.Symbol).Append("FULL").Append("SMALL")) Is(symbol + " is measured", WasmSizes.Of(symbol, true) > 0 && WasmSizes.Of(symbol, false) > 0, true);
+		PlayerSettings.Stripping = ManagedStrippingLevel.High; look();
+		Is("what Small saves, for this project's level", shows("Small saves " + ((WasmSizes.Of("FULL", true) - WasmSizes.Of("SMALL", true)) / 1000.0).ToString("0.0") + " KB of download. It leaves out SIMD, Exceptions, "), true);
+	}
+
+	static void Samples()
+	{
+		Scene.Clear();
+		var orbit = new GameObject().AddComponent<OrbitSample>(); Frames(40);
+		Vector3 at = Scene.Made.Find(o => o.name == "Cube").transform.position;
+		Is("Orbit", Lines(), "The plugin starts | Round 1");
+		Is("the cube is on its way", Math.Sqrt(at.x * at.x + at.z * at.z) > 1.9 && at.y == 0, true);
+		Is("faster", orbit.Faster(), 1.5f);
+		Scene.Clear();
+		new GameObject().AddComponent<OfferSample>(); Frames(2);
+		Is("Offer", Lines(), "A beginner: a handful of gems for 100 gold | Somebody who was away for nine days: the welcome back for 49 gold | Somebody without gold: no offer");
+	}
+
+	// What stands in the README about steps.
+	static void Speed()
+	{
+		Scene.Clear();
+		WasmBehaviour b = Make("test"); Frames(1);
+		b.Call("loop", 1000);
+		long before = 0; var watch = new Stopwatch();
+		for (int i = 0; i < 5; i++) { watch.Restart(); b.Call("loop", 1000000); if (before == 0 || watch.ElapsedTicks < before) before = watch.ElapsedTicks; }
+		long used = 500000000 - b.Instance.Store.Fuel;
+		Console.WriteLine("a million steps: " + (before * 1000.0 / Stopwatch.Frequency / (used / 1e6)).ToString("0.0") + " ms");
+	}
+}

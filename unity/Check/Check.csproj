@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plays the staged package without Unity: ../check.sh. All in one program, so that the tests see what is internal. Package: the staged package. Ticks: symbols of the page, with %3B between them. Editor=true: as in the editor. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>check</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);0649;0067</NoWarn>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <DefineConstants>$(DefineConstants);UNITY_2022_3_OR_NEWER;$(Ticks)</DefineConstants>
+    <DefineConstants Condition="'$(Editor)' == 'true'">$(DefineConstants);UNITY_EDITOR</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;UnityStub.cs;$(Package)/Runtime/**/*.cs;$(Package)/Components/**/*.cs;$(Package)/Editor/**/*.cs;$(Package)/Samples~/**/*.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,29 @@
+// What ticks.sh measures: a game with a component of its own, and with WASM also with a WebAssembly component that it makes, gives a function and calls. The rest is what the component uses by itself.
+using System;
+using UnityEngine;
+#if WASM
+using WasmCore;
+#endif
+
+public class Own : MonoBehaviour { void Update() { transform.position += new Vector3(Time.deltaTime, 0, 0); } }
+
+static class Program
+{
+	static void Main()
+	{
+		try
+		{
+			new GameObject().AddComponent<Own>();
+#if WASM
+			WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Resources.Load<WasmFile>("a"));
+			b.FrameFunction = "update";
+			b.Imports.Add("game", "say", "ii:", c => { Debug.Log(c.Text(0)); return 0; });
+			b.Started += x => Debug.Log(x.Call("add", 2, 3));
+#if !WASM_NO_SNAPSHOTS
+			b.Make = (module, imports, store) => Instance.Continue(new Instance(module, imports).Save(), module, imports, store);
+#endif
+#endif
+		}
+		catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+	}
+}

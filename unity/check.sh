@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# check.sh [ZIP]: stages the package, also as ZIP, and checks it: a .meta with a GUID of its own for everything, the modules of the samples against their sources, and Check/Program.cs on a stand-in for Unity,
+# as in the editor and as in a player, with different ticks. For each folder in UNITY_DATA, "/opt/2022.3/Editor/Data /opt/6000.0/Editor/Data", it is also compiled with that editor's own compiler and
+# assemblies; without UNITY_DATA with what ../bench/unity.sh has downloaded. About a minute. il2cpp.sh runs the same program as code of Unity's il2cpp. Needs .NET 10, clang, lld, node.
+set -uo pipefail
+case "${1:-}" in -*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
+here="$(cd "$(dirname "$0")" && pwd)"; work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT; package="$work/package"; bad=0
+"$here/stage.sh" "$package" "${1:-$work/package.zip}" || exit 1
+while IFS= read -r path; do grep -Eqs '^guid: [0-9a-f]{32}$' "$path.meta" || { echo "no GUID for $path"; bad=1; }; done < <(find "$package" -mindepth 1 ! -name '*.meta' ! -name '*~')
+twice="$(find "$package" -name '*.meta' -exec sed -n 's/^guid: //p' {} + | sort | uniq -d)"; [ -z "$twice" ] || { echo "GUIDs used twice: $twice"; bad=1; }
+for json in "$package"/package.json "$package"/*/*.asmdef; do python3 -m json.tool "$json" > /dev/null || bad=1; done
+for sample in "$package"/Samples~/*/; do grep -q "Samples~/$(basename "$sample")\"" "$package/package.json" || { echo "package.json does not name $sample"; bad=1; }; done
+CHECK=1 "$here/Samples/build.sh" || bad=1
+"$here/Check/make.sh" "$work/modules" || bad=1
+
+small="$(sed -n '/InSmall = true/d; s/.*Symbol = "\(WASM_NO_[A-Z_]*\)".*/\1/p' "$here/Editor/WasmSettings.cs" | paste -sd ';')"
+sets=("" WASM_LOADER "$small" "WASM_NO_VALIDATOR;WASM_NO_URL;WASM_LOADER")
+play() { # as the editor or not, ticks
+  local out="$work/play-$1-${2//;/-}"; mkdir -p "$out/run"
+  dotnet build "$here/Check" -c Release -nologo -v q -clp:NoSummary "-p:Package=$package" "-p:Editor=$1" "-p:Ticks=${2//;/%3B}" "-p:BaseIntermediateOutputPath=$out/obj/" -o "$out/bin" > "$out/log" || { grep error "$out/log" | sort -u | head; return 1; }
+  echo "editor: $1, symbols: ${2:-none}"; (cd "$out/run" && timeout 60 dotnet "$out/bin/check.dll" "$package" "$work/modules")
+}
+for editor in true false; do for ticks in "${sets[@]}"; do play $editor "$ticks" || bad=1; done; done
+
+data="${UNITY_DATA:-}"; bench="${BENCH:-$HOME/.cache/csharp-wasm-core-bench}/unity"; [ -n "$data" ] || [ ! -d "$bench/Managed/UnityEngine" ] || data="$bench"
+for one in $data; do for ticks in "${sets[@]}"; do TICKS="$ticks" "$here/unity-csc.sh" "$one" "$package" "$work/unity" || bad=1; done; done
+[ -n "$data" ] || echo "NOT RUN: an editor's own compiler, for there is no UNITY_DATA and nothing from bench/unity.sh"
+[ $bad = 0 ] && echo "PACKAGE_PASS" || { echo "PACKAGE_FAIL"; exit 1; }

@@ -1,0 +1,26 @@
+{
+  "name": "com.emindeniz99.csharp-wasm-core",
+  "version": "0.1.0",
+  "displayName": "WebAssembly",
+  "description": "Runs WebAssembly modules in managed code only: Mono and IL2CPP, with limits on steps and memory.",
+  "unity": "2022.3",
+  "author": {
+    "name": "emindeniz99"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "com.unity.modules.unitywebrequest": "1.0.0"
+  },
+  "samples": [
+    {
+      "displayName": "Orbit",
+      "description": "A plugin in C moves a cube in each frame and calls two functions of the game. Add OrbitSample to an empty object and press Play.",
+      "path": "Samples~/Orbit"
+    },
+    {
+      "displayName": "Offer",
+      "description": "JavaScript that JZ compiled to WebAssembly chooses an offer of the shop. Add OfferSample to an empty object and press Play.",
+      "path": "Samples~/Offer"
+    }
+  ]
+}
