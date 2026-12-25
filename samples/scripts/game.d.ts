@@ -17,4 +17,6 @@ declare module "game" {
   export function hideOffer(id: string): void
   /** Asks the player. The answer comes when a button is touched: its place in the list, or null when the player closes the dialog. */
   export function ask(text: string, buttons: string[]): Promise<number | null>
+  /** The same for a script without promises: the game calls answer later. */
+  export function askThen(text: string, buttons: string[], answer: (button: number | null) => void): void
 }

@@ -1,0 +1,16 @@
+{
+  "game": { "playerName": "Çağla 👑", "level": 1, "coins": 7, "bought": ["a", "b"] },
+  "tests": [
+    {
+      "name": "a week",
+      "steps": [
+        { "call": "visit", "with": [6], "gives": 60, "game": [["askThen", "Welcome back 🎁 Çağla 👑! Day 6: 60 gold"]] },
+        { "call": "visit", "with": [7], "gives": 130 },
+        { "answer": 1, "game": [["giveItems", [{ "kind": "gold", "count": 120 }]]] },
+        { "answer": null },
+        { "call": "history", "gives": { "days": [6, 7], "bought": 2 } }
+      ]
+    },
+    { "name": "a wrong day", "steps": [{ "call": "visit", "with": [0], "throws": "RangeError: there is no day 0" }, { "call": "history", "gives": { "days": [], "bought": 2 } }] }
+  ]
+}

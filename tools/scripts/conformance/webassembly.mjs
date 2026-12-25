@@ -21,7 +21,7 @@ function fail(e) {
   if (kind === 'Malformed' || kind === 'Invalid') throw new CompileError('WebAssembly.Module(): ' + text)
   if (kind === 'Unlinkable') throw new LinkError('WebAssembly.Instance(): ' + text)
   if (kind === 'Trap') throw new RuntimeError(names[text] ?? text)
-  if (kind === 'Exception') throw new Exception(null, [])
+  if (kind === 'Exception') throw own(new Exception(null, []), +text)
   if (kind === 'Limit') throw /stack/.test(text) ? new RangeError('Maximum call stack size exceeded') : new RuntimeError('WasmCore: ' + text)
   throw new Error('WasmCore: ' + kind + ': ' + text)
 }
@@ -60,7 +60,9 @@ function hosted(f, type) {
   const [takes, gives] = type.split(':'), id = ++count
   functions.set(id, () => {
     fresh()
-    const a = Array.from(takes, (t, i) => get(t, i)), r = f(...a)
+    const a = Array.from(takes, (t, i) => get(t, i))
+    let r
+    try { r = f(...a) } catch (e) { if (e instanceof Exception && e[secret] !== undefined) return e[secret]; throw e }
     if (gives.length === 1) put(gives, 0, r)
     else if (gives.length > 1) { const all = [...r]; if (all.length !== gives.length) throw new TypeError('multi-return length mismatch'); all.forEach((v, i) => put(gives[i], i, v)) }
   })

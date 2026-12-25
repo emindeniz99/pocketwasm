@@ -59,6 +59,8 @@ static unsafe class Addon
 			return body(a);
 		}
 		catch (Thrown t) { nint v; getReference(e, t.Reference, &v); deleteReference(e, t.Reference); throwValue(e, v); }
+		// JavaScript holds the exception of a module by its number. When it comes back through a function of JavaScript, the core gets the same one again.
+		catch (WasmTrap x) when (x.Kind == TrapKind.Exception) { Throw("Exception: " + Keep(x)); }
 		catch (Exception x) { Throw((x is WasmTrap t ? t.Kind.ToString() : x.GetType().Name) + ": " + x.Message); }
 		finally { env = before == 0 ? e : before; }
 		return 0;
@@ -114,6 +116,7 @@ static unsafe class Addon
 		{
 			for (int i = 0; i < parameters; i++) slots[i] = Bits.Clean(c.Long(i), type.Params[i]);
 			nint scope, f, r, a = 0;
+			double again = -1;
 			openScope(env, &scope);
 			try
 			{
@@ -125,8 +128,10 @@ static unsafe class Addon
 					var t = new Thrown(); nint reference; newReference(env, thrown, 1, &reference); t.Reference = reference;
 					throw t;
 				}
+				if (getDouble(env, r, &again) != 0) again = -1;
 			}
 			finally { closeScope(env, scope); }
+			if (again >= 0) throw (WasmTrap)things[(int)again];
 			long first = slots[0];
 			for (int i = 1; i < results; i++) c.Result(i, slots[i]);
 			return first;

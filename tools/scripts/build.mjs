@@ -17,6 +17,10 @@ export function build({ modules, functions, files }, { fast = false, simd = fals
   catch (e) { return { wasm: null, messages: [{ ...place(e, files), level: 'error', text: 'JZ: ' + e.message.split('\n')[0] }] } }
   for (const one of WebAssembly.Module.imports(new WebAssembly.Module(wasm)))
     if (one.kind !== 'function' || one.module !== 'host' && one.module !== 'env') messages.push({ level: 'error', text: `${one.name} does not exist for scripts` })
+  // A slot of a parameter that wants one kind of typed array: JZ's bridge in JavaScript converts, JzScript.cs does not. The glue has to keep it from happening.
+  const [slots] = WebAssembly.Module.customSections(new WebAssembly.Module(wasm), 'jz:i64exp')
+  for (const e of slots ? JSON.parse(Buffer.from(slots).toString()) : [])
+    if (e.t && !e.name.startsWith('__jz_') && Object.values(e.t).some(t => t !== 'Array+')) messages.push({ level: 'error', text: `${e.name}: JZ wants an argument as ${Object.values(e.t).join()}: a fault of glue.mjs, please report it` })
   return { wasm, messages }
 }
 

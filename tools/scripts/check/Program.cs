@@ -99,7 +99,8 @@ static class Check
 		if (a[0] == "core")
 		{
 			var module = new Module(File.ReadAllBytes(a[2]));
-			start = game => new JzScript(module, game);
+			if (Array.IndexOf(module.ImportNames, "scriptc") >= 0) start = game => new ScriptcScript(module, game);
+			else start = game => new JzScript(module, game);
 		}
 		else
 		{

@@ -1,0 +1,11 @@
+{
+  "name": "csharp-wasm-core-scriptc",
+  "private": true,
+  "type": "module",
+  "description": "Turns a script in strict TypeScript into a WebAssembly module with scriptc. 1.1 GB, so it stands apart; nothing else needs it.",
+  "engines": { "node": ">=24" },
+  "dependencies": {
+    "@scriptc/runtime-wasm32-wasi": "0.6.0",
+    "scriptc": "0.6.0"
+  }
+}
