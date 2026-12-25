@@ -22,7 +22,7 @@ for one in "$@"; do
   printf '%s\n' "$bench/programs/Loads.cs" "$bench/programs/$adaptor.cs" > "$dll/files.rsp"
   app="$(il2cpp "speed-$name" "$dll" "@$dll/files.rsp" Minimal)"
   for order in $(seq "$orders"); do
-    [ -f "$app/app-$order" ] || { ORDER=$order python3 "$bench/build.py" "$UNITY/il2cpp" "$app/cpp" "$app" "$BENCH/build/libil2cpp$OPT" x64 > "$app/log" 2>&1; cp "$app/app" "$app/app-$order"; }
+    [ -f "$app/app-$order" ] || { ORDER=$order python3 "$bench/build.py" "$UNITY/il2cpp" "$app/cpp" "$app" "$BENCH/build/libil2cpp-x64$OPT" x64 > "$app/log" 2>&1; cp "$app/app" "$app/app-$order"; }
   done
   names+=("$name"); apps+=("$app")
 done

@@ -38,11 +38,11 @@ library() {
   mkdir -p "$1"; csc "$1" -target:library "-define:${2:-NONE}" "-out:$1/WasmCore.dll" $(sources "$project/src/WasmCore")
 }
 
-# il2cpp NAME DLLS MAIN LEVEL [link.xml]: a program of a C# file and a folder of DLLs, by Unity's linker and il2cpp, for Linux x64. Prints the folder: app and Data.
+# il2cpp NAME DLLS MAIN LEVEL [link.xml]: a program of a C# file and a folder of DLLs, by Unity's linker and il2cpp. Prints the folder: app and Data. ARCH: x64 (without it) or arm64, which needs arm64.sh.
 # LEVEL: the linker's name of the stripping level, Minimal (IL2CPP's default) to Experimental (High). OPT: -O3 (without it) or Android's -Os.
 il2cpp() {
   local dlls="$2" main="$3" level="$4" xml="${5:-}" dll args hash out
-  hash="$({ cat "$dlls"/*.dll "${main#@}" $xml "$bench/build.py"; [ "${main#@}" = "$main" ] || grep "^/" "${main#@}" | xargs cat; echo "$level ${OPT:-}"; } | sha256sum | cut -c1-12)"
+  hash="$({ cat "$dlls"/*.dll "${main#@}" $xml "$bench/build.py"; [ "${main#@}" = "$main" ] || grep "^/" "${main#@}" | xargs cat; echo "$level ${OPT:-} ${ARCH:-x64}"; } | sha256sum | cut -c1-12)"
   out="$BENCH/build/$1-$hash"; echo "$out"
   if [ ! -f "$out/made" ]; then
     mkdir -p "$out/in"
@@ -57,11 +57,18 @@ il2cpp() {
     for dll in "$out"/in/*; do args+=(--allowed-assembly="$dll"); done
     unity UnityLinker "${args[@]}" > "$out/log" 2>&1 || { tail -20 "$out/log" >&2; return 1; }
     unity il2cpp --convert-to-cpp --directory="$out/linked" --generatedcppdir="$out/cpp" --data-folder="$out/Data" \
-      --dotnetprofile=unityaot-linux --platform=Linux --architecture=x64 --emit-null-checks --enable-array-bounds-check > "$out/log" 2>&1 || { tail -20 "$out/log" >&2; return 1; }
+      --dotnetprofile=unityaot-linux --platform=Linux --architecture="${ARCH:-x64}" --emit-null-checks --enable-array-bounds-check > "$out/log" 2>&1 || { tail -20 "$out/log" >&2; return 1; }
   fi
   [ ! -f "$out/made" ] || return 0
-  python3 "$bench/build.py" "$UNITY/il2cpp" "$out/cpp" "$out" "$BENCH/build/libil2cpp${OPT:-}" x64 > "$out/log" 2>&1 || { grep -m 5 -A 3 'error:' "$out/log" >&2 || tail -5 "$out/log" >&2; return 1; }
+  python3 "$bench/build.py" "$UNITY/il2cpp" "$out/cpp" "$out" "$BENCH/build/libil2cpp-${ARCH:-x64}${OPT:-}" "${ARCH:-x64}" "$BENCH/arm64" > "$out/log" 2>&1 || { grep -m 5 -A 3 'error:' "$out/log" >&2 || tail -5 "$out/log" >&2; return 1; }
   touch "$out/made"
+}
+
+# run FOLDER ARGUMENTS: runs the program of a folder, with qemu when it is for ARM64.
+run() {
+  local app="$1/app" how=(); shift
+  [ "${ARCH:-x64}" = x64 ] || how=("$BENCH/arm64/usr/bin/qemu-aarch64" -L "$BENCH/arm64/usr/aarch64-linux-gnu")
+  (cd "$(dirname "$app")" && "${how[@]}" "$app" "$@")
 }
 
 size_of() { # the folder of il2cpp: machine code, metadata, and the compressed bytes of program and metadata, in one line
