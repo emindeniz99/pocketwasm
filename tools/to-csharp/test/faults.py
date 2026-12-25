@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -53,14 +54,18 @@ def noticed(i):
         return name, "IS NOT THERE"
     (copy / file).write_text(text.replace(old, new, 1))
     for half, test in (("0", ["limits"]), ("3", ["spec", "3.0"]), ("0", ["spec", "3.0"]), ("0", ["random", "5", "400", ""]), ("6", ["random", "6", "400", "tail exceptions"])):
+        # A session of its own, so that a program that does not end can be stopped with all that it started.
+        r = subprocess.Popen([copy / "test/run.sh", "net", *test], env=dict(os.environ, HALF=half), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
         try:
-            r = subprocess.run([copy / "test/run.sh", "net", *test], env=dict(os.environ, HALF=half), capture_output=True, text=True, timeout=170)
+            said = r.communicate(timeout=90)[0]
         except subprocess.TimeoutExpired:
+            os.killpg(r.pid, signal.SIGKILL)
+            r.communicate()
             return name, "noticed by %s, which does not end" % test[0]
         if r.returncode:
-            if "error CS" not in r.stdout:
+            if "error CS" not in said:
                 return name, "noticed by " + " ".join(test)
-            if "Writer.cs" in r.stdout or "Program.cs" in r.stdout or "Compiled.cs" in r.stdout:
+            if "Writer.cs" in said or "Program.cs" in said or "Compiled.cs" in said:
                 return name, "THE FAULT ITSELF DOES NOT COMPILE"
             return name, "noticed by the compiler of C#, in " + " ".join(test)
     return name, "NOBODY NOTICED"

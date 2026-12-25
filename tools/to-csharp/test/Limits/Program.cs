@@ -47,7 +47,7 @@ static class Program
 		Is("endless", Try(i, "endless"), fuel);
 		Is("endless2", Try(i, "endless2", 1), fuel);
 		Is("endless3", Try(i, "endless3"), fuel);
-		Is("endless4", Try(i, "endless4"), fuel);
+		Is("endless4", Try(i, "endless4"), fuel); Is("endless5", Try(i, "endless5"), fuel); Is("endless6", Try(i, "endless6"), fuel);
 		foreach (string f in new[] { "deep", "deep2", "deep3", "wide" })
 		{
 			Is(f + " a little", Try(i, f, 100), "100");

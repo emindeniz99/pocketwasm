@@ -42,6 +42,13 @@
   (func $endless3 (export "endless3") (loop $l (drop (call $little (i32.const 0))) (br $l)))
   (func $little2 (param i32) (result i32) (loop $l (br_if $l (i32.gt_s (local.tee 0 (i32.sub (local.get 0) (i32.const 1))) (i32.const 0)))) (local.get 0))
   (func $endless4 (export "endless4") (loop $l (drop (call $little2 (i32.const 0))) (br $l)))
+  ;; the same, far from the start of the function: what the interpreter ran has to be paid before it calls
+  (func $endless5 (export "endless5")
+    (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3))
+    (loop $l (drop (call $little (i32.const 0))) (br $l)))
+  (func $endless6 (export "endless6")
+    (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3)) (global.set $g (i32.const 3))
+    (loop $l (drop (call $little (i32.const 0))) (br $l)))
   ;; several results
   (func $two_a (export "two_a") (param i32 i64) (result i64 i32 f64) (i64.add (local.get 1) (i64.const 1)) (i32.add (local.get 0) (i32.const 2)) (f64.convert_i32_s (local.get 0)))
   (func $two_b (export "two_b") (param i32 i64) (result i64 i32 f64) (call $two_a (local.get 0) (local.get 1)))
