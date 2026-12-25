@@ -28,6 +28,7 @@ for OPT in ${OPTS:--O3 -Os}; do
   for one in "$@"; do
     read -r code0 metadata0 zipped0 zipped_metadata0 <<< "$(measure "${one#*=}" empty)"
     read -r code metadata zipped zipped_metadata <<< "$(measure "${one#*=}")"
+    [ -n "${zipped_metadata0:-}" ] && [ -n "${zipped_metadata:-}" ] || { echo "no number for ${one%%=*}, see above" >&2; exit 1; }
     printf "| %s | %d | %d | %d |\n" "${one%%=*}" $((zipped + zipped_metadata - zipped0 - zipped_metadata0)) $((zipped_metadata - zipped_metadata0)) $((code - code0))
   done
 done

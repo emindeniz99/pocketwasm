@@ -11,12 +11,12 @@ static class Program
 		if (a.Length == 0) return;
 		var imports = new Imports().Add("game", "say", "ii:i", c => { Console.WriteLine(c.Text(0)); return 1; });
 		byte[] file = File.ReadAllBytes(a[0]);
+#if !WASM_NO_LOADER
 #if WASM_SIGNATURES
 		FileCheck check = Signature.Of(file);
 #else
 		FileCheck check = (name, version, bytes) => bytes.Length > version;
 #endif
-#if !WASM_NO_LOADER
 		Module module = new Loader(a[0], check).Keep("plugin", 3, file) ?? new Loader(a[0], check).Find("plugin", 3);
 #else
 		var module = new Module(file);
