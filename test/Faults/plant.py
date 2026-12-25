@@ -6,7 +6,7 @@ objects: with typed references to functions and garbage collection in the build,
 Without "random": the faults of faults.txt, all of which the tests together have to notice; ends with 1 when one gets through.
 random COUNT: so many small changes at places chosen by SEED: another comparison, sign, number or a statement less. It prints those that nobody noticed: some change nothing that can be seen, the others show
 what no test covers.
-A fault is noticed when the official tests, with those of test/Spec/own, the random modules (test/Random, made once) or the tests of test/Safety (without attacks and damage) and test/Use fail or do not end.
+A fault is noticed when the official tests, with those of test/Spec/own, the random modules (test/Random, made once) or the tests of test/Safety (without attacks and damage), test/Use and test/Attack (misbehave) fail or do not end.
 -only PART: only faults in that file, such as Compiler. Needs what those tests need. Uses all cores.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -26,7 +26,7 @@ dotnet = Path(os.path.realpath(subprocess.run(["which", "dotnet"], check=True, c
 csc = sorted(dotnet.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
 references = sorted(dotnet.glob("packs/Microsoft.NETCore.App.Ref/*/ref/net10.0"))[-1]
 OBJECTS = "objects" in sys.argv
-TICKS = "WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER" + (";WASM_RELAXED_SIMD;WASM_FUNCTION_REFERENCES;WASM_GC" if OBJECTS else "")
+TICKS = "WASM_SIGNATURES" + ("" if OBJECTS else ";WASM_NO_RELAXED_SIMD;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC")
 CORE = {f.name: f.read_text() for f in sorted((project / "src/WasmCore").glob("*.cs"))}  # as it is now, whatever changes meanwhile
 
 
@@ -74,7 +74,7 @@ def programs():
     """The test programs, made once. Only the core beside them changes with a fault."""
     folder = Path(tempfile.mkdtemp(prefix="programs.", dir=cache))
     assert core(folder) is None
-    for name, *sources in (("random", "Random/Program.cs"), ("spec", "Spec/Program.cs"), ("safety", "Safety/Program.cs", "Safety/Build.cs"), ("use", "Use/Program.cs", "Safety/Build.cs")):
+    for name, *sources in (("random", "Random/Program.cs"), ("spec", "Spec/Program.cs"), ("safety", "Safety/Program.cs", "Safety/Build.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("attack", "Attack/Program.cs", "Attack/Misbehave.cs", "Attack/Programs.cs", "Attack/Smith.cs", "Safety/Build.cs")):
         (folder / (name + ".runtimeconfig.json")).write_text(
             '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
         problem = build(folder / (name + ".dll"), [project / "test" / x for x in sources], "-r:%s" % (folder / "WasmCore.dll"))
@@ -111,7 +111,8 @@ def judge(name, file, old, new, place=None):
             ("random", [("random.dll", e, "-first") for e in modules]),
             ("official", [("spec.dll", cache / ("tests-" + v), "-known", project / "test/Spec/known.txt") for v in ("own", "2.0", "3.0")]),
             ("safety", [("safety.dll", part) for part in ("callbacks", "edges")]),
-            ("use", [("use.dll", files, "short")])):
+            ("use", [("use.dll", files, "short")]),
+            ("attack", [("attack.dll", part, project / "test/Attack/known.txt") for part in ("hosts", "slow", "memory")])):
         if not all(run(folder / command[0], *command[1:]) for command in commands):
             noticed.add(kind)
             if not every:
@@ -178,6 +179,6 @@ if arguments[:1] == ["random"]:
     print("\n".join("not noticed: " + m for m in missed))
 elif len(compiled) < len(faults):
     print("do not compile: " + "; ".join(x[0] for x, r in zip(faults, results) if r is None))
-print("%d faults: %d noticed, by the random modules %d, by the official tests %d, by those of Safety %d and of Use %d%s; %d not noticed; %d do not compile" % (
-    len(faults), len(compiled) - len(missed), *(sum(kind in r for _, r in compiled) for kind in ("random", "official", "safety", "use")), "" if every else ", each of what was left", len(missed), len(faults) - len(compiled)))
+print("%d faults: %d noticed, by the random modules %d, by the official tests %d, by those of Safety %d, of Use %d and of Attack %d%s; %d not noticed; %d do not compile" % (
+    len(faults), len(compiled) - len(missed), *(sum(kind in r for _, r in compiled) for kind in ("random", "official", "safety", "use", "attack")), "" if every else ", each of what was left", len(missed), len(faults) - len(compiled)))
 sys.exit(1 if arguments[:1] != ["random"] and (missed or len(compiled) < len(faults)) else 0)

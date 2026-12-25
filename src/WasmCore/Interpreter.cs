@@ -24,7 +24,7 @@ namespace WasmCore
 			if ((uint)at >= (uint)items.Length) Fail.Trap("undefined element");
 			Function f = Functions[items[(int)at]];
 			if (f == null) { Fail.Trap("uninitialized element"); return null; }
-#if WASM_GC
+#if !WASM_NO_GC
 			if (f.TypeId != (target & 0xFFFFF) && !TypeList.Is(f.Type, List.All[target & 0xFFFFF])) Fail.Trap("indirect call type mismatch");
 #else
 			if (f.TypeId != (target & 0xFFFFF)) Fail.Trap("indirect call type mismatch");
@@ -32,7 +32,14 @@ namespace WasmCore
 			return f;
 		}
 
-		void Compile(Function f) { (compiler ?? (compiler = new Compiler(this))).Compile(f); }
+		void Compile(Function f)
+		{
+			// One that needed much, or that failed, is not kept.
+			Compiler c = compiler ?? new Compiler(this);
+			compiler = null;
+			c.Compile(f);
+			if (!c.IsLarge) compiler = c;
+		}
 
 		static int Element(long at, int[] items)
 		{
@@ -63,9 +70,7 @@ namespace WasmCore
 					Numerics.Fill(words, (int)to, (int)size, (byte)from);
 					break;
 				case Op.TableGrow:
-					// More never fits.
-					if (size < 1 << 28) Spend(size + home.Table(x).Length >> 2);
-					s[at] = home.Table(x).Grow(size, (int)to);
+					s[at] = home.Table(x).Grow(size, (int)to, true);
 					break;
 				case Op.TableFill:
 					{
@@ -85,19 +90,11 @@ namespace WasmCore
 			}
 		}
 
-		// Growing copies everything, and costs so.
-		long Grow(Memory memory, uint pages)
-		{
-			if (memory.Pages + (long)pages > Math.Min(memory.Max, 32767)) return -1;
-			if (pages > 0) Spend(memory.Pages + (long)pages << 10);
-			return memory.Grow(pages);
-		}
-
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 		void MoveArguments(int count, int from, int to)
 		{
 			Array.Copy(Stack, from, Stack, to, count);
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 			if (high != null) Array.Copy(high, from, high, to, count);
 #endif
 		}
@@ -118,7 +115,7 @@ namespace WasmCore
 			if (fp + f.Frame > s.Length) Fail.Limit("call stack exhausted");
 			if ((Fuel -= f.Cost) < 0) Spend(0);
 			for (int k = f.Type.Params.Length; k < f.Locals; k++) s[fp + k] = 0;
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 			if (f.Wide) Array.Clear(High(), fp + f.Type.Params.Length, f.Locals - f.Type.Params.Length);
 #endif
 			m = f.Home.Main.Words;
@@ -130,7 +127,7 @@ namespace WasmCore
 				{
 					case Op.Unreachable: Fail.Trap("unreachable"); break;
 					case Op.Nop: break;
-#if WASM_GC
+#if !WASM_NO_GC
 					case Op.BrOnCast: if (Is((int)s[fp + i.A], i.B)) { Fuel += i.D - pc; pc = i.D; } break;
 					case Op.BrOnCastFail: if (!Is((int)s[fp + i.A], i.B)) { Fuel += i.D - pc; pc = i.D; } break;
 					// The most common ones of Heap.cs.
@@ -176,14 +173,14 @@ namespace WasmCore
 							frames[r] = f.Address; frames[r + 1] = pc; frames[r + 2] = fp;
 						}
 						goto Enter;
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 					case Op.CallRef: to = Referred(s[fp + i.B]); goto Call;
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 					case Op.ReturnCallRef: to = Referred(s[fp + i.B]); goto TailCall;
 #endif
 					case Op.RefAsNonNull: if ((int)s[fp + i.A] == 0) Fail.Trap("null reference"); break;
 #endif
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 					case Op.ReturnCallIndirect: to = Indirect(i.D, s[fp + i.B]); goto TailCall;
 					case Op.ReturnCall:
 						to = Functions[i.D];
@@ -198,7 +195,7 @@ namespace WasmCore
 						depth--;
 						goto Resume;
 #endif
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 					case Op.Throw: case Op.ThrowRef:
 						{
 							int r = depth * 3;
@@ -251,7 +248,7 @@ namespace WasmCore
 						}
 						break;
 					case Op.MemorySize: s[fp + i.D] = m.Length >> 14; break;
-					case Op.MemoryGrow: s[fp + i.D] = Grow(f.Home.Main, (uint)s[fp + i.A]); m = f.Home.Main.Words; break;
+					case Op.MemoryGrow: s[fp + i.D] = f.Home.Main.Grow((uint)s[fp + i.A], true); m = f.Home.Main.Words; break;
 
 					case 0x45: s[fp + i.D] = (int)s[fp + i.A] == 0 ? 1 : 0; break;
 					case 0x46: s[fp + i.D] = (int)s[fp + i.A] == (int)s[fp + i.B] ? 1 : 0; break;
@@ -369,10 +366,10 @@ namespace WasmCore
 					case Op.ShrUConst: s[fp + i.D] = (int)((uint)s[fp + i.A] >> i.B); break;
 					case Op.AndConst: s[fp + i.D] = (int)s[fp + i.A] & i.B; break;
 					default:
-#if WASM_GC
+#if !WASM_NO_GC
 						if (i.Op >= Op.StructNew && i.Op < Op.FirstSimd) { pc += Objects(c, pc, fp, f); break; }
 #endif
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 						if (i.Op < Op.FirstSimd) Fail.Invalid("an operation that is not known");
 						Simd(ref i, fp, m, ref c[pc]);
 						if (i.Op >= Op.TwoInstructions) pc++;

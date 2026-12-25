@@ -5,7 +5,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../bench/common.sh"; "$bench/unity.sh" >&2; [ "${ARCH:-x64}" = x64 ] || "$bench/arm64.sh" >&2
 [ "${ARCH:-x64}" = x64 ] || export SLOWER=20
 cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; export OPT="${OPT:--O3}"
-ticks="${TICKS-WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_RELAXED_SIMD;WASM_FUNCTION_REFERENCES;WASM_GC;WASM_WASI;WASM_LOADER}"
+ticks="${TICKS-WASM_SIGNATURES}"
 [ $# -gt 0 ] || set -- spec random safety use
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
 program() { # NAME FOLDER: prints the folder of the program
@@ -21,13 +21,13 @@ for test in "$@"; do
       for i in 0 1 2 3 4; do parts=("" "simd tail exceptions" "simd" "tail exceptions" "simd operations")
         node --experimental-wasm-exnref "$here/Random/make.js" $((5000 + i)) $((i < 4 ? 3000 : 30)) "${parts[$i]}" > "$out/$i.txt"; run "$app" "$out/$i.txt" || code=1
       done
-      [[ "$ticks" != *WASM_GC* ]] || for i in 5 6; do parts[5]=""; parts[6]="simd exceptions"
+      [[ "$ticks" = *WASM_NO_GC* ]] || for i in 5 6; do parts[5]=""; parts[6]="simd exceptions"
         node --experimental-wasm-exnref "$here/Random/objects.js" $((5000 + i)) 3000 "${parts[$i]}" > "$out/$i.txt"; run "$app" "$out/$i.txt" || code=1
       done ;;
     safety) app="$(program safety Safety)"; out="$(mktemp -d "$cache/safety.XXXX")"
       for part in callbacks edges attacks; do run "$app" $part > "$out/$part.txt" || { code=1; grep WRONG "$out/$part.txt" || tail -3 "$out/$part.txt"; }; echo "$part: $(tail -1 "$out/$part.txt")"; done
       node --experimental-wasm-exnref "$here/Random/make.js" 78 2000 "simd tail exceptions" > "$out/modules.txt"
-      [[ "$ticks" != *WASM_GC* ]] || node --experimental-wasm-exnref "$here/Random/objects.js" 79 1000 "simd exceptions" | grep ^G >> "$out/modules.txt"
+      [[ "$ticks" = *WASM_NO_GC* ]] || node --experimental-wasm-exnref "$here/Random/objects.js" 79 1000 "simd exceptions" | grep ^G >> "$out/modules.txt"
       for off in "" -off; do run "$app" damage 5 10000 "$out/modules.txt" $off | cut -c1-300 || code=1; done ;;
     use) app="$(program use Use)"; run "$app" "$(FILL=1 "$here/Use/run.sh")" || code=1 ;;
   esac

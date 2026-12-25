@@ -2,6 +2,8 @@
 
 2026-12-25, branch `feat/csharp-wasm-gc`. It adds typed references to functions, garbage collection and relaxed SIMD, each behind a tick. **Programs that js2, Kotlin and Dart compile run on the core** and give the results that they should. How objects live, and why not as objects of C#: [objects.md](../objects.md).
 
+The names of the ticks are those of the day's measurements. Since 0394dd9 every part is in a plain build and `WASM_NO_GC` and the like take one out; the sizes and speeds were measured before that.
+
 ## What works
 
 | Test | Result |
@@ -47,7 +49,7 @@ A module of test262 has 367 KB on average.
 
 ## Size
 
-What the core adds to a game, zipped bytes, ARM64, `-Os` (`bench/size.sh`, `LEVEL=Minimal` for the second column):
+What the core adds to a game, zipped bytes, ARM64, `-Os` (`bench/size.sh`, `LEVELS="High Minimal"` for both columns):
 
 | | High | Minimal |
 |---|---:|---:|

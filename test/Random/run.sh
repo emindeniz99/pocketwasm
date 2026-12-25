@@ -7,8 +7,8 @@ out="$(mktemp -d "$cache/random.XXXX")"
 one() { # NUMBER PARTS COUNT
 	node --experimental-wasm-exnref "$here/${4:-make.js}" $((seed * 1000 + $1)) "$3" "$2" > "$out/$1.txt" && dotnet "$out/${5:-}random.dll" "$out/$1.txt" > "$out/$1.log"
 }
-dotnet build "$here" -c Release -v q -nologo -clp:NoSummary '-p:Ticks="WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS"' -o "$out" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
-dotnet build "$here" -c Release -v q -nologo -clp:NoSummary '-p:Ticks="WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_FUNCTION_REFERENCES;WASM_GC"' -o "$out/objects" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
+dotnet build "$here" -c Release -v q -nologo -clp:NoSummary '-p:Ticks="WASM_NO_GC;WASM_NO_FUNCTION_REFERENCES;WASM_NO_RELAXED_SIMD"' -o "$out" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
+dotnet build "$here" -c Release -v q -nologo -clp:NoSummary '-p:Ticks="WASM_SIGNATURES"' -o "$out/objects" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 one 0 "simd operations" 100 & pids=($!)
 one 6 "" "$count" objects.js objects/ & pids+=($!)
 one 7 "simd exceptions" "$count" objects.js objects/ & pids+=($!)

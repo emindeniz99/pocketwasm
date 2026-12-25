@@ -32,7 +32,7 @@ unity() { # a program of Unity, its arguments. UnityLinker crashes now and then 
 
 sources() { find "$1" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' | LC_ALL=C sort; }
 
-# library FOLDER DEFINES: src/WasmCore with Unity's compiler into FOLDER/WasmCore.dll. DEFINES: the ticks, such as "WASM_NO_VALIDATOR;WASM_SIMD".
+# library FOLDER DEFINES: src/WasmCore with Unity's compiler into FOLDER/WasmCore.dll. DEFINES: the ticks, such as "WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD".
 library() {
   # shellcheck disable=SC2046 # one argument per file
   mkdir -p "$1"; csc "$1" -target:library "-define:${2:-NONE}" "-out:$1/WasmCore.dll" $(sources "$project/src/WasmCore")

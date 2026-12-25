@@ -1,4 +1,4 @@
-#if WASM_WASI
+#if !WASM_NO_WASI
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -25,8 +25,9 @@ namespace WasmCore
 
 		const string Name = "wasi_snapshot_preview1";
 		const int Success = 0, BadFile = 8, Invalid = 28, NotSupported = 58;
-		// By the numbers that Answer has for them.
-		static readonly string[] Names = "args_sizes_get args_get environ_sizes_get environ_get clock_res_get clock_time_get random_get proc_exit sched_yield fd_write fd_read fd_fdstat_get fd_close fd_prestat_get fd_prestat_dir_name".Split(' ');
+		// With their types: a module that says another one is not linked. Answer has the numbers of the places here.
+		static readonly string[] Names = ("args_sizes_get ii:i args_get ii:i environ_sizes_get ii:i environ_get ii:i clock_res_get ii:i clock_time_get ili:i random_get ii:i proc_exit i: sched_yield :i " +
+			"fd_write iiii:i fd_read iiii:i fd_fdstat_get ii:i fd_close i:i fd_prestat_get ii:i fd_prestat_dir_name iii:i").Split(' ');
 
 		/// <summary>Gives a module what it imports of WASI.</summary>
 		public Imports AddTo(Imports imports, Module module)
@@ -35,9 +36,9 @@ namespace WasmCore
 			for (int i = 0; i < names.Length; i += 2)
 			{
 				if (names[i] != Name) continue;
-				int which = Names.Length - 1;
-				while (which >= 0 && Names[which] != names[i + 1]) which--;
-				imports.Add(Name, names[i + 1], null, c => Answer(which, c));
+				int which = Names.Length - 2;
+				while (which >= 0 && Names[which] != names[i + 1]) which -= 2;
+				imports.Add(Name, names[i + 1], which < 0 ? null : Names[which + 1], c => Answer(which / 2, c));
 			}
 			return imports;
 		}

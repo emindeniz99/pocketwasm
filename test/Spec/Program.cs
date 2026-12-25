@@ -13,22 +13,22 @@ static class Program
 {
 	static readonly HashSet<string> Has = new HashSet<string>
 	{
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 		"simd",
 #endif
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 		"exceptions",
 #endif
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 		"tail-call",
 #endif
-#if WASM_RELAXED_SIMD
+#if !WASM_NO_RELAXED_SIMD
 		"relaxed-simd",
 #endif
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 		"function-references",
 #endif
-#if WASM_GC
+#if !WASM_NO_GC
 		"gc",
 #endif
 	};
@@ -263,7 +263,7 @@ static class Program
 		{
 			if (text == "null" || type.StartsWith("null", StringComparison.Ordinal)) return 0;
 			// 0 is null, so the numbers of the tests move by one.
-#if WASM_GC
+#if !WASM_NO_GC
 			if (type == "externref" || type == "anyref") return store.Reference(text);
 #else
 			if (type == "externref") return long.Parse(text) + 1;
@@ -291,7 +291,7 @@ static class Program
 
 		bool One(string type, string want, long got)
 		{
-#if WASM_GC
+#if !WASM_NO_GC
 			if (type.EndsWith("ref", StringComparison.Ordinal) && want != "any" && want != "null") return (string)store.Object(got) == want;
 			if (type == "i31ref") return (got & 1) != 0;
 			if (type == "structref" || type == "arrayref") return (int)got > 0 && (got & 1) == 0;

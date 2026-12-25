@@ -1,6 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 using ValType = System.Int32;
 #else
 using ValType = System.Byte;
@@ -24,7 +24,7 @@ namespace WasmCore
 			// A loop: its first instruction.
 			public int Start;
 			public int Takes { get { return Kind == Op.Loop ? Params : Results; } }
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 			public Region[] Regions;
 #endif
 		}
@@ -55,22 +55,24 @@ namespace WasmCore
 
 		public Compiler(Store store) : base(null, 0, 0) { this.store = store; }
 
+		public bool IsLarge { get { return code.Length > 1 << 16 || labels.Length > 1 << 12; } }
+
 		public void Compile(Function f)
 		{
 			home = f.Home; module = home.Module; b = module.Bytes; P = f.Start; End = f.End;
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 			Known = store.List; Numbers = home.Numbers;
 #endif
 			store.Spend(End - P);
 			long all = f.Type.Params.Length;
-			#if WASM_SIMD
+			#if !WASM_NO_SIMD
 			wide = f.Type.Wide;
 #endif
 			for (int i = U(); i > 0; i--)
 			{
 				all += (uint)U();
 				ValType t = ValueType();
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 				wide |= t == Type.V128;
 #endif
 				if (all > 50000) break;
@@ -81,10 +83,10 @@ namespace WasmCore
 			if (copies.Length < L) copies = new int[L];
 			for (int i = 0; i < L; i++) copies[i] = -1;
 			cn = n = max = clean = floor = ln = 0; last = target = -1;
-#if WASM_GC
+#if !WASM_NO_GC
 			castPlace = -1;
 #endif
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 			regionCount = 0;
 #endif
 			Open(Op.Nop, new FuncType(new ValType[0], f.Type.Results));
@@ -119,7 +121,7 @@ namespace WasmCore
 							if (ln == 0) { if (!skip) { Ready(l); Go(l); } break; }
 							if (!skip) { Want(l.Results); Flush(l.Results); }
 							floor = labels[ln - 1].Height;
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 							if (l.Kind == Op.TryTable) Close(l);
 #endif
 							Patch(ref l.Else); Patch(ref l.Chain); skip = false;
@@ -132,18 +134,18 @@ namespace WasmCore
 					case Op.Return: Ready(labels[0]); Go(labels[0]); skip = true; break;
 					case Op.Call: { Function g = (Function)home.Items[0][X]; CallTo(op, g.Address, g.Type, 0); } break;
 					case Op.CallIndirect: { int i = Pop(); FuncType t = home.Types[X]; CallTo(op, store.Target(t, home.Table(Y)), t, i); } break;
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 					case Op.ReturnCall: { Function g = (Function)home.Items[0][X]; TailCall(op, g.Address, g.Type, 0); skip = true; } break;
 					case Op.ReturnCallIndirect: { int i = Pop(); FuncType t = home.Types[X]; TailCall(op, store.Target(t, home.Table(Y)), t, i); skip = true; } break;
 #endif
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 					case Op.Throw: Take(((Tag)home.Items[4][X]).Type.Params.Length); Emit(op, X, L + n, 0); skip = true; break;
 					case Op.ThrowRef: Emit(op, 0, Pop(), 0); skip = true; break;
 					case Op.TryTable: Try(); break;
 #endif
-#if WASM_FUNCTION_REFERENCES
+#if !WASM_NO_FUNCTION_REFERENCES
 					case Op.CallRef: { int r = Pop(); CallTo(op, 0, home.Types[X], r); } break;
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 					case Op.ReturnCallRef: { int r = Pop(); TailCall(op, 0, home.Types[X], r); skip = true; } break;
 #endif
 					case Op.RefAsNonNull: Emit(op, 0, Top(), 0); break;
@@ -154,7 +156,7 @@ namespace WasmCore
 					case Op.Select: case Op.SelectTyped:
 						{
 							int condition = Pop(), no = Pop(), yes = Pop();
-							#if WASM_SIMD
+							#if !WASM_NO_SIMD
 							if (wide) { Give(Op.SelectWide | Op.TwoInstructions, yes, no); Emit(Op.Nop, 0, condition, 0); last = cn - 2; break; }
 #endif
 							Give(Op.Select, yes, no); Emit(Op.Nop, 0, condition, 0); last = cn - 2;
@@ -165,13 +167,13 @@ namespace WasmCore
 						if (op == Op.LocalGet) Variable(X); else Set(X, op == Op.LocalTee);
 						break;
 					case Op.GlobalGet:
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 						if (((Global)home.Items[3][X]).Type == Type.V128) { wide = true; Give(Op.GlobalGetWide, home.Items[3][X].Address, 0); break; }
 #endif
 						Give(op, home.Items[3][X].Address, 0);
 						break;
 					case Op.GlobalSet:
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 						if (((Global)home.Items[3][X]).Type == Type.V128) { Emit(Op.GlobalSetWide, home.Items[3][X].Address, Pop(), 0); break; }
 #endif
 						Emit(op, home.Items[3][X].Address, Pop(), 0);
@@ -192,10 +194,10 @@ namespace WasmCore
 					default:
 						if (op >= Op.FirstLoad && op < Op.FirstStore) Give(op, Pop(), X);
 						else if (op >= Op.FirstStore && op <= Op.LastStore) { int value = Pop(); Emit(op, X, Pop(), value); }
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 						else if (op >= Op.FirstSimd) Simd(op);
 #endif
-#if WASM_GC
+#if !WASM_NO_GC
 						else if (op >= Op.StructNew) Objects(op);
 						// References to the same thing are the same number.
 						else if (op == Op.RefEq) Binary(Op.I32Eq);
@@ -211,11 +213,11 @@ namespace WasmCore
 			Array.Copy(code, made, cn);
 			f.Locals = L; f.Frame = Math.Max(L + max, f.Type.Results.Length) + 1; f.Cost = 1 + (L >> 3);
 			store.Longest = Math.Max(store.Longest, cn);
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 			f.Regions = new Region[regionCount];
 			Array.Copy(regions, f.Regions, regionCount);
 #endif
-			#if WASM_SIMD
+			#if !WASM_NO_SIMD
 			f.Wide = wide;
 #endif
 			f.Code = made;
@@ -225,7 +227,7 @@ namespace WasmCore
 
 		[MethodImpl(MethodImplOptions.NoInlining)] void Emit(int op, int d, int x, int y)
 		{
-			if (cn == code.Length) Array.Resize(ref code, cn * 2);
+			if (cn == code.Length) { store.Room(cn * 32L); Array.Resize(ref code, cn * 2); }
 			ref Ins i = ref code[cn++];
 			i.Op = op; i.D = d; i.A = x; i.B = y;
 			last = -1;
@@ -233,7 +235,7 @@ namespace WasmCore
 
 		[MethodImpl(MethodImplOptions.NoInlining)] void Copy(int to, int from)
 		{
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 			if (wide) { Emit(Op.CopyWide, to, from, 0); return; }
 #endif
 			Emit(Op.Copy, to, from, 0);
@@ -387,7 +389,7 @@ namespace WasmCore
 			Want(1);
 			int i = n - 1, op = last >= 0 && v[i] == L + i && code[last].D == L + i ? code[last].Op : 0;
 			jump = when ? Op.BrIf : Op.BrIfNot; jumpB = 0;
-#if WASM_GC
+#if !WASM_NO_GC
 			if (op == Op.RefTest)
 			{
 				jump = when ? Op.BrOnCast : Op.BrOnCastFail; jumpA = code[last].A; jumpB = code[last].B;
@@ -433,7 +435,7 @@ namespace WasmCore
 			if (k > 1) { if (from != to)
 				{
 					int op = Op.CopyRange;
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 					if (wide) op = Op.CopyRangeWide;
 #endif
 					Emit(op, to, from, k);
@@ -442,7 +444,7 @@ namespace WasmCore
 			{
 				int r = v[n - 1];
 				if (r == Constant) Fixed(to, constants[n - 1]);
-				#if WASM_SIMD
+				#if !WASM_NO_SIMD
 				else if (wide && l.Kind == Op.Nop) Copy(0, r);
 #endif
 				else if (l.Kind == Op.Nop) at = r;
@@ -467,7 +469,7 @@ namespace WasmCore
 		{
 			if (jump == Op.BrIf) return Op.BrIfNot;
 			if (jump == Op.BrIfNot) return Op.BrIf;
-#if WASM_GC
+#if !WASM_NO_GC
 			if (jump == Op.BrOnCast) return Op.BrOnCastFail;
 			if (jump == Op.BrOnCastFail) return Op.BrOnCast;
 #endif
@@ -499,7 +501,7 @@ namespace WasmCore
 			P = after;
 		}
 
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 		// The arguments go to the first registers of this function, which ends. Then it is a call from the same place.
 		void TailCall(int op, int target, FuncType type, int register)
 		{
@@ -511,7 +513,7 @@ namespace WasmCore
 		// The arguments become the first registers of the function, so they stay where they are.
 		void CallTo(int op, int target, FuncType type, int register)
 		{
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 			wide |= type.Wide;
 #endif
 			Take(type.Params.Length);
