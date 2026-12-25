@@ -170,6 +170,8 @@ namespace WasmCore
 		}
 #endif
 
+		internal Store NewStore() { return new Store(limits); }
+
 		void Begin(Module module)
 		{
 			string doing = "start it";
@@ -177,7 +179,7 @@ namespace WasmCore
 			{
 				limits.Fuel = Steps(MillionSteps);
 				limits.Bytes = (long)Megabytes << 20;
-				var store = new Store(limits);
+				Store store = NewStore();
 #if WASM_WASI
 				new Wasi { Arguments = new[] { ModuleName }, Write = Print }.AddTo(Imports, module);
 #endif

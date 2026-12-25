@@ -70,10 +70,10 @@ static class Program
 	static int Main(string[] a)
 	{
 		string package = Path.GetFullPath(a[0]); modules = Path.GetFullPath(a[1]);
-		foreach (string folder in new[] { "Assets", "persistent" }) { if (Directory.Exists(folder)) Directory.Delete(folder, true); Directory.CreateDirectory(folder); }
+		foreach (string folder in new[] { "Assets", "persistent", "cache" }) { if (Directory.Exists(folder)) Directory.Delete(folder, true); Directory.CreateDirectory(folder); }
 		typeof(WasmImporter).GetMethod("TellTicks", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null); // Unity does it: InitializeOnLoadMethod
 		Scene.Import = Import;
-		foreach (Action test in new Action[] { Runs, Wrong, Limited, FromFile, Signed, FromUrl, Prints, Parts, Continues, Imports, Page })
+		foreach (Action test in new Action[] { Runs, Wrong, Limited, FromFile, Signed, FromUrl, Prints, Parts, Continues, SavedStarts, Imports, Page })
 		{
 			Scene.Clear();
 			try { test(); }
@@ -81,6 +81,7 @@ static class Program
 		}
 		foreach (string file in Directory.GetFiles(Path.Combine(package, "Samples~"), "*", SearchOption.AllDirectories)) File.Copy(file, Path.Combine("Assets", Path.GetFileName(file)), true);
 		Samples();
+		try { JavaScript(); } catch (Exception e) { Is("JavaScript", e, "no exception"); }
 #if !WASM_NO_EXCEPTIONS
 		foreach (Action test in new Action[] { Event, EventFromServer }) try { test(); } catch (Exception e) { Is(test.Method.Name, e, "no exception"); }
 #endif
@@ -309,6 +310,38 @@ static class Program
 #endif
 	}
 
+	static void SavedStarts()
+	{
+		int firsts = 0;
+		string folder = Path.Combine("cache", "wasm");
+		Func<int, string, string> start = (version, name) =>
+		{
+			WasmBehaviour b = Make("test", "frame");
+			var s = b.gameObject.AddComponent<WasmSavedStart>();
+			s.Version = version; s.FileName = name; s.Functions = new[] { "start" };
+			s.First = x => { firsts++; Is("the functions come first", x.Call("begun"), 101); x.Call("frame"); x.Call("frame"); };
+			firsts = 0; Frames(3);
+			return b.Call("begun") + " " + b.Call("frames") + " " + firsts + " " + s.WasSaved + Lines();
+		};
+		// Two calls of the first part, and three frames.
+		const string first = "101 5 1 False";
+#if !WASM_NO_SNAPSHOTS
+		const string on = "101 5 0 True";
+		Is("a first start and a second", start(1, "") + "," + start(1, ""), first + "," + on);
+		Is("another version", start(2, "") + "," + start(2, ""), first + "," + on);
+		Is("another name", start(2, "b") + "," + start(2, ""), first + "," + on);
+		string file = Directory.GetFiles(folder, "test.state.*").Single();
+		File.WriteAllBytes(file, File.ReadAllBytes(file).SkipLast(9).ToArray());
+		Is("a file that is cut off", start(2, "") + "," + start(2, ""), first + "," + on);
+		Is("a folder that is not there", start(1, "none/test").StartsWith(first + "Warning: WebAssembly: test: could not save its start, so the next one takes as long: Could not find "), true);
+#else
+		Is("without saved states each start is a first one", start(1, "") + "," + start(1, ""), first + "," + first);
+#endif
+		WasmBehaviour wrong = Make("test");
+		wrong.gameObject.AddComponent<WasmSavedStart>().Functions = new[] { "nobody" }; Frames(1);
+		Is("an error of the first start", Lines() + (wrong.Instance == null), "Error: WebAssembly: test: could not start it: Unlinkable: the module exports no function nobodyTrue");
+	}
+
 	static void Imports()
 	{
 		Is("the ticks are known to Unity", AssetDatabase.Known["WasmCore/ticks"], WasmSettings.Compiled);
@@ -368,6 +401,31 @@ static class Program
 		Scene.Clear();
 		new GameObject().AddComponent<OfferSample>(); Frames(2);
 		Is("Offer", Lines(), "A beginner: a handful of gems for 100 gold | Somebody who was away for nine days: the welcome back for 49 gold | Somebody without gold: no offer");
+	}
+
+	static void JavaScript()
+	{
+		Func<string, string> play = script =>
+		{
+			Scene.Clear();
+			var sample = new GameObject().AddComponent<JavaScriptSample>();
+			UnityWebRequest.Server[sample.Address] = File.ReadAllBytes(Path.Combine(modules, "quickjs.wasm"));
+			if (script != null) sample.Script = script;
+			Frames(3);
+			return Lines();
+		};
+#if WASM_URL && WASM_WASI
+		const string rest = " | Ada, level 1 joins you for 60 gold | Alan, level 2 joins you for 90 gold | Grace, level 3 stays at home: you have 0 gold | A die: 6";
+		Is("JavaScript", play(null), "QuickJS starts for the first time" + rest);
+#if !WASM_NO_SNAPSHOTS
+		Is("JavaScript again", play(null), "QuickJS goes on from the device" + rest);
+#endif
+		Is("an endless script", play("for (;;);").EndsWith(" | Error: The script: too much time"), true);
+		File.AppendAllText(Path.Combine("Assets", "heroes.txt"), "heroes.length = 1;");
+		Is("another library", play(null), "QuickJS starts for the first time | Ada, level 1 joins you for 60 gold | A die: 6");
+#else
+		Is("JavaScript says which tick is missing", play(null).Contains("Project Settings > WebAssembly, tick \"Modules from a server\""), true);
+#endif
 	}
 
 	// ---- the sample Event, touched as a player does

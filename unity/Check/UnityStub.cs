@@ -35,7 +35,7 @@ namespace UnityEngine
 	}
 
 	public class ScriptableObject : Object { public static T CreateInstance<T>() where T : ScriptableObject, new() { return new T(); } }
-	public class Component : Object { public GameObject gameObject; public Transform transform { get { return gameObject.transform; } } }
+	public class Component : Object { public T GetComponent<T>() where T : Component { return (T)Scene.All.Find(c => c is T && c.gameObject == gameObject); } public GameObject gameObject; public Transform transform { get { return gameObject.transform; } } }
 	public class Behaviour : Component { }
 	public class Transform : Component
 	{
@@ -47,6 +47,7 @@ namespace UnityEngine
 
 	public class RectTransform : Transform { public Vector2 anchorMin { get; set; } public Vector2 anchorMax { get; set; } public Vector2 offsetMin { get; set; } public Vector2 offsetMax { get; set; } }
 	public class Texture : Object { }
+	public class TextAsset : Object { public string text; }
 	public class Texture2D : Texture { }
 	public class Font : Object { }
 	public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter }
@@ -73,7 +74,8 @@ namespace UnityEngine
 	public enum PrimitiveType { Sphere, Capsule, Cylinder, Cube }
 
 	public static class Time { public static float deltaTime { get { return 0.25f; } } public static double realtimeSinceStartupAsDouble { get { return Scene.Clock; } } }
-	public static class Application { public static string persistentDataPath { get { return Path.GetFullPath("persistent"); } } }
+	public static class Application { public static string persistentDataPath { get { return Path.GetFullPath("persistent"); } } public static string temporaryCachePath { get { return Path.GetFullPath("cache"); } } }
+	public static class Random { public static float value { get { return 0.99f; } } }
 
 	public static class Debug
 	{
@@ -89,12 +91,15 @@ namespace UnityEngine
 		public static T GetBuiltinResource<T>(string path) where T : Object, new() { return path == "LegacyRuntime.ttf" ? new T() : throw new ArgumentException(path); }
 		public static T Load<T>(string path) where T : Object
 		{
+			if (typeof(T) == typeof(TextAsset)) return (T)(Object)new TextAsset { text = File.ReadAllText(Path.Combine("Assets", path + ".txt")) };
 			string file = Directory.GetFiles("Assets", path + ".*", SearchOption.AllDirectories).First(f => !f.EndsWith(".meta") && !f.EndsWith(".txt"));
 			return (T)(Object)Scene.Import(file);
 		}
 	}
 
 	[AttributeUsage(AttributeTargets.Class)] public class AddComponentMenu : Attribute { public AddComponentMenu(string menuName) { } }
+	[AttributeUsage(AttributeTargets.Class)] public class RequireComponent : Attribute { public RequireComponent(Type type) { } }
+	[AttributeUsage(AttributeTargets.Field)] public class TextAreaAttribute : Attribute { }
 	[AttributeUsage(AttributeTargets.Field)] public class SerializeField : Attribute { }
 	[AttributeUsage(AttributeTargets.Field)] public class HideInInspector : Attribute { }
 	[AttributeUsage(AttributeTargets.Field)] public class TooltipAttribute : Attribute { public TooltipAttribute(string tooltip) { } }

@@ -25,7 +25,7 @@ for kind in ${KINDS:-editor player}; do
     csc "$o/Assembly-CSharp.dll" "$package/Samples~" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll" "-r:$o/UnityEngine.UI.dll"
   else
     echo "NOT COMPILED: the sample Event, for there is no $ui"
-    for sample in Orbit Offer; do csc "$o/$sample.dll" "$package/Samples~/$sample" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll"; done
+    for sample in Orbit Offer JavaScript; do csc "$o/$sample.dll" "$package/Samples~/$sample" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll"; done
   fi
 done
 echo "compiled with $(basename "$data"), ${KINDS:-editor and player}, symbols: ${TICKS:-none}"

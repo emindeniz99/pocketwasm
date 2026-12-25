@@ -22,6 +22,7 @@ namespace WasmCore
 	public sealed class Limits { public long Fuel; }
 	public sealed class Store { public Limits Limits; public Store(Limits limits) { Limits = limits; } }
 	public sealed class Memory { public int Pages; }
+	public sealed class SavedStart { readonly string path; public SavedStart(string path, int version) { this.path = path + version; } public Instance Start(Module module, Imports imports, Func<Store> store, Action<Instance> first) { var i = new Instance(module, imports, store()); if (path != null) first(i); return i; } }
 	public sealed class Instance
 	{
 		public Imports Imports; public Memory Memory = new Memory();

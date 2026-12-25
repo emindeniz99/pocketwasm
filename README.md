@@ -28,6 +28,8 @@ long sum = instance.Call("add", 2, 3);
 - **`"ii:"` is the type of a function**: two whole numbers of 32 bits, no result. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
 - **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)` and `Memory.Slice` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
 - **States.** `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
+- **Saved starts.** `new SavedStart(path, version).Start(module, imports, () => new Store(), first)` does `first` once, saves the state in a file and goes on from it at the next starts. QuickJS with a library of 52 KB is ready after 5 ms instead of 173.
+  A damaged file, or one of another module or version, is not used. [What a file can do and what it brings along](docs/research/2026-12-25-saved-start.md).
 
 The loader keeps downloaded modules in a folder. The game says which files it takes; the last good one stays until the next is written whole:
 
@@ -64,8 +66,9 @@ WebAssembly 2.0, without its text format. The rest is in parts that you tick whe
 | Loader: a folder of modules | `WASM_LOADER` | 3 KB |
 | Ed25519 signatures | `WASM_SIGNATURES` | 6 KB |
 | Saving and restoring a state | none, it costs only games that call it | 3.5 KB |
+| Saved starts | the same | 3.5 KB more |
 
-Without the validator a wrong module is as harmless as with it, but it fails later or gives a wrong result. Take it out when you only run modules that you checked yourself.
+Without the validator a wrong module is as harmless as with it, but it fails later or gives a wrong result. Take it out when you only run modules that you checked yourself. `Loader.Validate = false` skips it for a file that the loader checked when it came: QuickJS is read in 0.7 ms then instead of 8.
 
 It leaves out threads, 64-bit memory, several memories and garbage collection. [PLAN.md](PLAN.md) has what is decided and what is open.
 

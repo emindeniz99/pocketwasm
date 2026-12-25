@@ -9,11 +9,12 @@ It interprets, so it is for events, rules and small work in a frame, not for hea
 
 Unpack the zip into the folder `Packages` of your project, so that `Packages/com.emindeniz99.csharp-wasm-core/package.json` is there. In the repository `unity/stage.sh OUT ZIP` makes both.
 
-*Window > Package Manager > In Project > WebAssembly > Samples* has three samples. Import one, add its component to an empty object and press Play:
+*Window > Package Manager > In Project > WebAssembly > Samples* has four samples. Import one, add its component to an empty object and press Play:
 
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
 - **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which most projects have.
+- **JavaScript**: scripts as text, without a build step. QuickJS runs them and comes from an address; the started engine stays on the device.
 
 ## Use
 
@@ -96,6 +97,23 @@ for all platforms, and Unity compiles once. A build script can set them too: `WA
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 
 All stripping levels work, Minimal to High, and no `link.xml` is needed: nothing here is found by its name at run time but the messages of Unity.
+
+## Saved starts
+
+A script engine with a library of the game has much to do before the first script. Add the component *Scripts > WebAssembly Saved Start* beside the first one: the first start does it and saves the state on the device, and the next ones go on
+from there. On a server's processor QuickJS with a library of 52 KB was ready after 5 ms instead of 173.
+
+```csharp
+var saved = gameObject.AddComponent<WasmSavedStart>();
+saved.Version = 3;
+saved.First = instance => { scripts.First(instance); scripts.Run(library); };
+```
+
+*Functions* of the component calls functions of the module without any C#. Raise *Version* when the library or the functions of the game change. A new module needs no new version, and a damaged file is written again.
+
+- What belongs to every start goes into `Started`. The state has the seed of random numbers too, so a script engine draws the same ones at each start: the sample JavaScript gives it `Random.value` of Unity.
+- The file is in `Application.temporaryCachePath`: the device may delete it, and then the next start is a first one.
+- A player who changes the file changes what the scripts do, as with every file on a device. Let a server decide what is worth money, and keep secrets out of the engine.
 
 ## Saved states, and pausing
 

@@ -1,5 +1,5 @@
 // What a game does with the core, for size.sh: a module from bytes, a function of C# for it, a call, its memory. The same with Empty.cs in the place of the core.
-// With WASM_WASI, WASM_LOADER or SNAPSHOT it also uses that part, because the linker throws away what nobody uses.
+// With WASM_WASI, WASM_LOADER, SNAPSHOT or SAVED_START it also uses that part, because the linker throws away what nobody uses.
 using System;
 using System.IO;
 using WasmCore;
@@ -11,12 +11,12 @@ static class Program
 		if (a.Length == 0) return;
 		var imports = new Imports().Add("game", "say", "ii:i", c => { Console.WriteLine(c.Text(0)); return 1; });
 		byte[] file = File.ReadAllBytes(a[0]);
+#if WASM_LOADER
 #if WASM_SIGNATURES
 		FileCheck check = Signature.Of(file);
 #else
 		FileCheck check = (name, version, bytes) => bytes.Length > version;
 #endif
-#if WASM_LOADER
 		Module module = new Loader(a[0], check).Keep("plugin", 3, file) ?? new Loader(a[0], check).Find("plugin", 3);
 #else
 		var module = new Module(file);
@@ -24,7 +24,9 @@ static class Program
 #if WASM_WASI
 		new Wasi { Arguments = a, Write = (stream, bytes) => Console.WriteLine(bytes.Length) }.AddTo(imports, module);
 #endif
-#if SNAPSHOT
+#if SAVED_START
+		Instance instance = new SavedStart(a[0], 3).Start(module, imports, () => new Store(new Limits { Fuel = 1000000 }), x => x.Call("start"));
+#elif SNAPSHOT
 		var instance = Instance.Continue(new Instance(module, imports).Save(), module, imports, new Store(new Limits { Fuel = 1000000 }));
 #else
 		var instance = new Instance(module, imports, new Store(new Limits { Fuel = 1000000 }));
