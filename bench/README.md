@@ -1,9 +1,12 @@
 # What the core adds to a game, and how fast it is
 
 `size.sh` builds programs for Linux with Unity's own compiler, linker, il2cpp and libil2cpp (6000.0.85f1), without the editor and without a licence, and compares each with the same program that has an empty class
-in the place of the core. `where.py` lists the functions that make the difference.
+in the place of the core. `where.py` lists the functions that make the difference. `ARCH=arm64` builds for phones, and qemu can run such a program.
 
-You need the SDK of .NET 10, clang, lld, ninja, llvm and Python 3. The first run reads 5.3 GB and keeps 0.3 GB in `~/.cache/csharp-wasm-core-bench`, or in the folder that `BENCH` names.
+`speed.sh` runs 20 programs, small ones in C and JavaScript in QuickJS, on this core and on [WaaS](https://github.com/ruccho/WaaS) and [WACS](https://github.com/kelnishi/WACS), which it downloads by hash. Each engine is linked in several orders, because the place of a function alone changes its time by some percent.
+Leave the machine alone meanwhile. `ONLY=fib` runs one of them; `speed.sh before=FOLDER ours` compares with another checkout.
+
+You need the SDK of .NET 10, clang, lld, ninja, llvm, node and Python 3. The first run reads 5.3 GB and keeps 0.3 GB in `~/.cache/csharp-wasm-core-bench`, or in the folder that `BENCH` names.
 
 **Everything there holds Unity's code. Never commit, publish or upload it, nor a program that was built there.**
 
