@@ -34,8 +34,9 @@ try {
   }
   for (const [name, text] of Object.entries(typed.files)) fs.writeFileSync(path.join(folder, name), text)
   if (process.env.KEEP) fs.cpSync(folder, process.env.KEEP, { recursive: true })
-  const r = spawnSync(process.execPath, [path.join(here, 'node_modules/scriptc/launcher.mjs'), 'build', '--lib', '--profile', path.join(folder, 'game.json'), '-o', to], { cwd: here, encoding: 'utf8', env: { ...process.env, SCRIPTC_TARGET: 'wasm32-wasi' } })
+  const r = spawnSync(process.execPath, [path.join(here, 'node_modules/scriptc/launcher.mjs'), 'build', '--lib', '--profile', path.join(folder, 'game.json'), '-o', path.join(folder, 'script.wasm')], { cwd: here, encoding: 'utf8', env: { ...process.env, SCRIPTC_TARGET: 'wasm32-wasi' } })
   const said = (r.stdout + r.stderr).replaceAll(fs.realpathSync(folder) + '/', '').replaceAll(folder + '/', '')
   if (r.status !== 0) { console.error(said.trim() || String(r.error)); process.exit(1) }
+  fs.copyFileSync(path.join(folder, 'script.wasm'), to)
   console.log(`${to}: ${fs.statSync(to).size} bytes`)
 } finally { fs.rmSync(folder, { recursive: true, force: true }) }
