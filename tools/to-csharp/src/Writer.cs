@@ -178,8 +178,8 @@ sealed class Writer
 	/// <summary>One function.</summary>
 	sealed class Body : Reader
 	{
-		// An operand that waits: an expression without side effects, what it reads, and its form as a condition when it has one.
-		sealed record Entry(char Type, string Text, string[] Reads, string? Condition = null, bool Constant = false);
+		// An operand that waits: an expression without side effects, what it reads, its form as a condition when it has one, and how many operations are in it.
+		sealed record Entry(char Type, string Text, string[] Reads, string? Condition = null, bool Constant = false, int Deep = 0);
 
 		sealed class Label
 		{
@@ -208,7 +208,16 @@ sealed class Writer
 
 		public string Text { get; }
 
-		const int Free = 24, Longest = 160;
+		// Behind what throws, so that C++ knows that nothing follows.
+		string Leave => type.Results.Length == 0 ? "return;" : "return 0;";
+
+		// A function that calls nothing and has no loop is free up to so many instructions, and so is a piece of a function without a loop's start. Each such payment is 8 bytes of machine code.
+		const int Free = 24, Small = 12;
+		// The most characters of an operand that waits.
+		const int Longest = 160;
+		// The most operations in one expression, over all variables that it goes through.
+		const int Deepest = 30;
+		readonly Dictionary<string, int> deep = [];
 
 		public Body(Writer w, int number) : base(w.m.Bytes, w.m.Bodies[(number - w.imported) * 2], w.m.Bodies[(number - w.imported) * 2 + 1])
 		{
@@ -226,7 +235,7 @@ sealed class Writer
 			var r = new StringBuilder($"\t\t{Returns(type)} f{number}(int o{Parameters(type)})\n\t\t{{\n\t\t\tunchecked\n\t\t\t{{\n");
 			void Line(string x) { if (x != "") r.Append("\t\t\t\t").Append(x).Append('\n'); }
 			Line("Store s = S;");
-			if (!leaf) Line($"if ((o -= {frame}) < 0) s.Deep();");
+			if (!leaf) Line($"if ((o -= {frame}) < 0) {{ s.Deep(); {Leave} }}");
 			else lines[0] = "";
 			if (memory) Line("int[] m = M.Words;"); else foreach (int i in reload) lines[i] = "";
 			foreach (var group in Enumerable.Range(type.Params.Length, locals.Count - type.Params.Length).GroupBy(i => locals[i])) Line($"{Sharp(group.Key)} {string.Join(", ", group.Select(i => $"a{i} = 0"))};");
@@ -243,7 +252,7 @@ sealed class Writer
 		void Pay()
 		{
 			total += pay;
-			if (pay > 0) lines[payAt] += payChecks ? $" if ((s.Fuel -= {pay}) < 0) s.Dry();" : $" s.Fuel -= {pay};";
+			if (payChecks || pay > Small) lines[payAt] += payChecks ? $" if ((s.Fuel -= {pay}) < 0) {{ s.Dry(); {Leave} }}" : $" s.Fuel -= {pay};";
 			lines[payAt] = lines[payAt].Trim();
 			pay = 0;
 		}
@@ -258,16 +267,21 @@ sealed class Writer
 			stack.Add(e);
 			if (!e.Constant && e.Text.Length > Longest) Settle(stack.Count - 1);
 		}
-		void Push(char t, string text, params Entry[] from) => Push(new Entry(t, text, from.SelectMany(e => e.Reads).Distinct().ToArray()));
-		void Test(string condition, params Entry[] from) => Push(new Entry('i', $"({condition} ? 1 : 0)", from.SelectMany(e => e.Reads).Distinct().ToArray(), condition));
+		void Push(char t, string text, params Entry[] from) => Push(new Entry(t, text, from.SelectMany(e => e.Reads).Distinct().ToArray(), null, false, 1 + from.Select(e => e.Deep).Append(0).Max()));
+		void Test(string condition, params Entry[] from) => Push(new Entry('i', $"({condition} ? 1 : 0)", from.SelectMany(e => e.Reads).Distinct().ToArray(), condition, false, 1 + from.Select(e => e.Deep).Append(0).Max()));
+		void Variable(char t, string name) => stack.Add(new Entry(t, name, [name], null, false, deep.GetValueOrDefault(name)));
 		Entry Pop() { Entry e = stack[^1]; stack.RemoveAt(stack.Count - 1); return e; }
 		static string Condition(Entry e) => e.Condition ?? $"{e.Text} != 0";
 
 		void Emit(string x) => lines.Add(x);
 
 		// Before a variable changes, the operands that read it are worked out.
-		void Assign(string variable, string text, int except = -1)
+		// The compilers of C# and of Unity take a variable out that is used once, so a long row of assignments is one expression of C++ in the end, and clang takes no more than 256 brackets in brackets.
+		// N.Keep ends such an expression and makes no machine code.
+		void Assign(string variable, string text, int operations = 0, int except = -1)
 		{
+			if (operations > Deepest) { text = $"N.Keep({text})"; operations = 0; }
+			deep[variable] = operations;
 			for (int i = 0; i < stack.Count; i++) if (i != except && stack[i].Reads.Contains(variable)) Settle(i);
 			Emit($"{variable} = {text};");
 		}
@@ -279,8 +293,8 @@ sealed class Writer
 			string slot = Slot(e.Type, i);
 			if (e.Text == slot) return;
 			slots.Add(slot);
-			Assign(slot, e.Text, i);
-			stack[i] = new Entry(e.Type, slot, [slot]);
+			Assign(slot, e.Text, e.Deep, i);
+			stack[i] = new Entry(e.Type, slot, [slot], null, false, deep[slot]);
 		}
 
 		// What cannot wait: a load, a call.
@@ -289,7 +303,7 @@ sealed class Writer
 			string slot = Slot(t, stack.Count);
 			slots.Add(slot);
 			Assign(slot, text);
-			stack.Add(new Entry(t, slot, [slot]));
+			Variable(t, slot);
 		}
 
 		// Before a block: nothing may wait, but constants can. Its own operands go to their places.
@@ -301,7 +315,7 @@ sealed class Writer
 		void Reset(int height, char[] of)
 		{
 			stack.RemoveRange(height, stack.Count - height);
-			foreach (char t in of) { string slot = Slot(t, stack.Count); slots.Add(slot); stack.Add(new Entry(t, slot, [slot])); }
+			foreach (char t in of) { string slot = Slot(t, stack.Count); slots.Add(slot); deep[slot] = 0; Variable(t, slot); }
 		}
 
 		// ---- jumps
@@ -359,7 +373,7 @@ sealed class Writer
 				switch (op)
 				{
 					case Op.Nop: break;
-					case Op.Unreachable: Emit("s.Unreachable();"); Emit(type.Results.Length == 0 ? "return;" : "return 0;"); dead = true; break;
+					case Op.Unreachable: Emit("s.Unreachable();"); Emit(Leave); dead = true; break;
 					case Op.Block: Rest(Block.Params.Length); Open(op); break;
 					case Op.Loop:
 						{
@@ -414,9 +428,9 @@ sealed class Writer
 					case Op.CallIndirect: w.usedTables.Add(Y); Call(-1, m.Types[X], $"s.Item(b{Y}, {Pop().Text})"); break;
 					case Op.Drop: Pop(); break;
 					case Op.Select: case Op.SelectTyped: { Entry c = Pop(), no = Pop(), yes = Pop(); Push(yes.Type, $"({Condition(c)} ? {yes.Text} : {no.Text})", yes, no, c); } break;
-					case Op.LocalGet: Push(new Entry(locals[X], "a" + X, ["a" + X])); break;
-					case Op.LocalSet: { Entry e = Pop(); if (e.Text != "a" + X) Assign("a" + X, e.Text); } break;
-					case Op.LocalTee: { Entry e = Pop(); if (e.Text != "a" + X) Assign("a" + X, e.Text); Push(new Entry(locals[X], "a" + X, ["a" + X])); } break;
+					case Op.LocalGet: Variable(locals[X], "a" + X); break;
+					case Op.LocalSet: { Entry e = Pop(); if (e.Text != "a" + X) Assign("a" + X, e.Text, e.Deep); } break;
+					case Op.LocalTee: { Entry e = Pop(); if (e.Text != "a" + X) Assign("a" + X, e.Text, e.Deep); Variable(locals[X], "a" + X); } break;
 					case Op.GlobalGet: { char t = Letter(m.Items[3][X].Type); Now(t, FromBits(t, w.Global(X))); } break;
 					case Op.GlobalSet: { Entry e = Pop(); Emit($"{w.Global(X)} = {ToBits(e.Type, e.Text)};"); } break;
 					case Op.I32Const: Constant('i', (int)W == int.MinValue ? "int.MinValue" : W < 0 ? $"({W})" : $"{W}"); break;
@@ -467,7 +481,7 @@ sealed class Writer
 
 		void Call(int function, FuncType f, string? address)
 		{
-			calls = true;
+			calls = true; pay += 2;
 			var arguments = new Entry[f.Params.Length];
 			for (int i = arguments.Length - 1; i >= 0; i--) arguments[i] = Pop();
 			string list = "(o" + string.Concat(arguments.Select(a => ", " + a.Text)), call;
@@ -508,6 +522,8 @@ sealed class Writer
 			string f = op switch { 0x36 or 0x38 or 0x3E => "PL", 0x37 or 0x39 => "PLL", 0x3A or 0x3C => "PB", _ => "PH" };
 			Emit($"N.{f}(m, {Pop().Text}, {(uint)X}u, {x});");
 		}
+
+		static bool Plainest(Entry e) => e.Text is "(0f)" or "(1f)" or "(-1f)" or "(0d)" or "(1d)" or "(-1d)" or "N.F(int.MinValue)" or "N.D(long.MinValue)";
 
 		static readonly string[] Compare = ["==", "!=", "<", "<", ">", ">", "<=", "<=", ">=", ">="];
 
@@ -565,6 +581,8 @@ sealed class Writer
 				0x100 or 0x102 => $"N.IntSat({p})", 0x101 or 0x103 => $"N.IntUSat({p})", 0x104 or 0x106 => $"N.LongSat({p})", 0x105 or 0x107 => $"N.LongUSat({p})",
 				_ => throw new NotSupportedException($"operation {op:X}")
 			};
+			// Compilers leave these out when they see the constant, and with it that a signalling NaN becomes a quiet one.
+			if ((op is >= 0x92 and <= 0x95 or >= 0xA0 and <= 0xA3) && (Plainest(x) || Plainest(y!))) text = $"N.Quiet({text})";
 			Entry[] from = y == null ? [x] : [x, y];
 			Push(gives, text, from);
 		}

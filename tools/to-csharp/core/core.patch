@@ -11,7 +11,7 @@
  
 --- a/Externs.cs
 +++ b/Externs.cs
-@@ -25,7 +25,10 @@
+@@ -25,7 +25,14 @@
  	{
  		public override ExternKind Kind { get { return ExternKind.Function; } }
  		internal readonly FuncType Type;
@@ -20,6 +20,10 @@
 +		// Made C# when the game was built: its object, and the number of its type there. Host is Store.Native then.
 +		internal Compiled Native;
 +		internal int Shape;
++#if WASM_PROFILE
++		// The steps that ran in it, and some for each time that it began or went on.
++		internal long Steps;
++#endif
  		// The instance whose memory it uses. Null for a function of C#.
  		internal readonly Instance Home;
  		internal readonly int TypeId;
@@ -35,7 +39,43 @@
  				for (int i = 0; i < Elements.Length; i++)
 --- a/Interpreter.cs
 +++ b/Interpreter.cs
-@@ -150,7 +150,21 @@
+@@ -110,6 +110,9 @@
+ 		Enter:
+ 			f = to; fp = at; Fuel -= pc; pc = 0;
+ 			if (f.Code == null) Compile(f);
++#if WASM_PROFILE
++			Count(f, Fuel);
++#endif
+ 			c = f.Code;
+ 			if (fp + f.Frame > s.Length) Fail.Limit("call stack exhausted");
+ 			if ((Fuel -= f.Cost) < 0) Spend(0);
+@@ -133,7 +136,14 @@
+ 					case Op.BrTable: { uint k = (uint)s[fp + i.A]; int go = c[pc + (int)(k < (uint)i.B ? k : (uint)i.B)].D; Fuel += go - pc; pc = go; } break;
+ 					case Op.Return:
+ 						s[fp] = s[fp + i.A];
+-						if (depth == bottom) { Fuel -= pc; return; }
++						if (depth == bottom)
++						{
++							Fuel -= pc;
++#if WASM_PROFILE
++							Count(null, Fuel);
++#endif
++							return;
++						}
+ 						depth--;
+ 						goto Resume;
+ 					Resume:
+@@ -141,6 +151,9 @@
+ 							int r = depth * 3;
+ 							f = Functions[frames[r]]; Fuel += frames[r + 1] - pc; pc = frames[r + 1]; fp = frames[r + 2];
+ 							c = f.Code; m = f.Home.Main.Words;
++#if WASM_PROFILE
++							Count(f, Fuel - pc);
++#endif
+ 						}
+ 						break;
+ 					case Op.CallIndirect: to = Indirect(i.D, s[fp + i.B]); goto Call;
+@@ -150,7 +163,21 @@
  						at = fp + i.A;
  						if (to.Host != null)
  						{
@@ -58,7 +98,7 @@
  							// It may have called a module that made its memory grow, or made another instance.
  							globals = Globals; m = f.Home.Main.Words;
  							break;
-@@ -169,11 +183,20 @@
+@@ -169,11 +196,20 @@
  						MoveArguments(to.Type.Params.Length, fp + i.A, fp);
  						at = fp;
  						if (to.Host == null) goto Enter;
@@ -103,7 +143,7 @@
  		/// <param name="maxBytes">What the lists that it makes may take, about 100 bytes for each function, import, export and so on. A file of a stranger can have millions of them.</param>
 --- a/Store.cs
 +++ b/Store.cs
-@@ -104,9 +104,9 @@
+@@ -104,9 +104,12 @@
  		internal long Call(Function f, long[] arguments, long[] results)
  		{
  			byte[] parameters = f.Type.Params, gives = f.Type.Results;
@@ -112,10 +152,13 @@
  			bool host = inHost;
 -			if (nesting == 0) Fuel = limits.Fuel;
 +			if (nesting == 0) { Fuel = limits.Fuel; room = Room(); }
++#if WASM_PROFILE
++			if (nesting == 0) counted = null;
++#endif
  			if (nesting > limits.Nesting) Fail.Limit("C# and the module call each other too deep");
  			if (at + Math.Max(parameters.Length, gives.Length) >= Stack.Length) Fail.Limit("call stack exhausted");
  			int n = 0;
-@@ -127,7 +127,7 @@
+@@ -127,7 +130,7 @@
  			{
  				// Where it stopped, Fuel may have up to one function too much: see Run.
  				if (!ended) Fuel -= Longest;
@@ -124,7 +167,7 @@
  			}
  			if (results != null)
  			{
-@@ -146,6 +146,7 @@
+@@ -146,6 +149,7 @@
  		// The arguments stand from at on, and the results go there.
  		void CallHost(Function f, int at, Instance caller)
  		{
@@ -132,7 +175,7 @@
  			int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
  			if (end >= Stack.Length) Fail.Limit("call stack exhausted");
  			top = end; inHost = true;
-@@ -159,6 +160,9 @@
+@@ -159,6 +163,9 @@
  		// What the core or .NET throws because of what a module does. The checks of arrays are the checks of the memory.
  		internal static WasmTrap Converted(Exception e)
  		{

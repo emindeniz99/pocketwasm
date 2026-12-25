@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# run.sh {net|il2cpp} {spec 2.0|spec 3.0|spec own|random SEED COUNT [PARTS]}: a test program of the core, where every module that it loads runs as C# that to-csharp wrote.
+# run.sh {net|il2cpp} {spec 2.0|spec 3.0|spec own|random SEED COUNT [PARTS]|limits}: a test program of the core, where every module that it loads runs as C# that to-csharp wrote.
 # net: with .NET. il2cpp: as Unity's il2cpp makes it, for Linux; bench/README.md of the project says what that needs. ARCH=arm64: with qemu.
+# HALF=SEED: only about half of the functions, others for each SEED, so that both kinds call each other.
 # The program is the core's own, unchanged. Only the constructor of Module gets one more line, which looks for the C# of the module.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; mine="$(dirname "$here")"; project="$(cd "$mine/../.." && pwd)"
@@ -11,6 +12,7 @@ ticks="WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS"
 (flock 9; bash "$mine/core.sh" "$mine/obj/core"; dotnet build "$mine" -c Release -v q -nologo -clp:NoSummary > "$work/tool.txt" || { grep -m 5 error "$work/tool.txt"; exit 1; }) 9> "$cache/to-csharp.lock"
 cp -r "$mine/bin/Release/net10.0" "$work/tool"
 
+write() { dotnet "$work/tool/to-csharp.dll" "$@"; }
 case $test in
   spec) python3 "$project/test/Spec/prepare.py" "$1"; modules="$cache/tests-$1"; program="$project/test/Spec/Program.cs"; arguments=("$modules" -known "$project/test/Spec/known.txt") ;;
   random) modules="$work/modules"; mkdir "$modules"; program="$project/test/Random/Program.cs"; arguments=("$work/random.txt")
@@ -25,15 +27,32 @@ for line in open(sys.argv[1]):
         open("%s/%06d.wasm" % (sys.argv[2], n), "wb").write(base64.b64decode(one))
 PY
     ;;
+  limits) program="$here/Limits/Program.cs"; arguments=("$work/limits.wasm" "$("$project/bench/modules.sh")/plain.wasm")
+    # $wide: 300 variables from the memory, the call, and then all of them again.
+    python3 - "$here/Limits/limits.wat" > "$work/limits.wat" <<'PY'
+import sys
+n = 300
+body = "(local%s) (if (i32.eqz (local.get 0)) (then (return (i32.const 0)))) " % (" i32" * n)
+body += "".join("(local.set %d (i32.load offset=%d (i32.const 0)))" % (i + 1, i * 4) for i in range(n))
+body += "(i32.store (i32.const 4) (i32.const 0)) (call $wide (i32.sub (local.get 0) (i32.const 1)))"
+body += "".join("(i32.add (local.get %d))" % (i + 1) for i in range(n)) + "(i32.add (i32.const 1))"
+print(open(sys.argv[1]).read().replace("LOCALS", body))
+PY
+    wasm-tools parse "$work/limits.wat" -o "$work/limits.wasm" ;;
 esac
 bash "$mine/core.sh" "$work/src"
+if [ "$test" = limits ]; then
+  write "$work/limits.wasm" "$work/src/Whole.cs" -class Whole; write "${arguments[1]}" "$work/src/Plain.cs" -class Plain
+  write "$work/limits.wasm" "$work/src/Second.cs" -class Second -only "$(seq -s, 0 2 60)"; write "$work/limits.wasm" "$work/src/Other.cs" -class Other -only "$(seq -s, 1 2 60)"
+else
 python3 - "$work/src/Module.cs" <<'PY'
 import sys
 text, mark = open(sys.argv[1]).read(), "\t\t\t\tif (check) new Validator(this).Check();\n#endif\n"
 assert text.count(mark) == 1
 open(sys.argv[1], "w").write(text.replace(mark, mark + "\t\t\t\tAttached.To(this);\n"))
 PY
-dotnet "$work/tool/to-csharp.dll" -many "$modules" "$work/src/made"
+write -many "$modules" "$work/src/made" "${HALF:-0}"
+fi
 if [ "$how" = net ]; then
   mkdir "$work/app"; cp "$program" "$work/app/"
   cat > "$work/app/app.csproj" <<X

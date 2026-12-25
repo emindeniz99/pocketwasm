@@ -3,21 +3,32 @@ using System.Globalization;
 using System.Text;
 using WasmCore;
 
-// to-csharp MODULE.wasm OUT.cs [-class NAME] [-only LIST]     LIST: a file with numbers of functions, or 12,40-50
-// to-csharp -many FOLDER OUT                                  for the tests: every module of a folder, and a class Attached that finds the right one
+// to-csharp MODULE.wasm OUT.cs [-class NAME] [-only LIST | -profile FILE [-share PERCENT]]     LIST: a file with numbers of functions, or 12,40-50
+// to-csharp -many FOLDER OUT [SEED]                          for the tests: every module of a folder, and a class Attached that finds the right one. SEED: only about half of the functions
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-if (args.Length < 2) { Console.Error.WriteLine("to-csharp MODULE.wasm OUT.cs [-class NAME] [-only LIST]\n  LIST: numbers of functions, such as 12,40-50, or a file with them. What is not on it is interpreted."); return 2; }
+if (args.Length < 2) { Console.Error.WriteLine("to-csharp MODULE.wasm OUT.cs [-class NAME] [-only LIST | -profile FILE [-share PERCENT]]\n  LIST: numbers of functions, such as 12,40-50, or a file with them.\n  FILE: what Instance.Profile() gave in a build with WASM_PROFILE. The functions in which most steps ran are written, until they make PERCENT of all, 99 without it.\n  What is not chosen is interpreted."); return 2; }
 
-if (args[0] == "-many") return Many(args[1], args[2]);
+if (args[0] == "-many") return Many(args[1], args[2], args.Length > 3 ? int.Parse(args[3]) : 0);
 
 string name = "Compiled" + new string(Path.GetFileNameWithoutExtension(args[0]).Where(char.IsLetterOrDigit).ToArray());
 HashSet<int>? only = null;
+string? profile = null;
+double share = 99;
 for (int i = 2; i + 1 < args.Length; i += 2)
 	if (args[i] == "-class") name = args[i + 1];
 	else if (args[i] == "-only") only = Numbers(args[i + 1]);
+	else if (args[i] == "-profile") profile = args[i + 1];
+	else if (args[i] == "-share") share = double.Parse(args[i + 1]);
 	else { Console.Error.WriteLine("what is " + args[i] + "?"); return 2; }
 try
 {
+	if (profile != null)
+	{
+		var steps = File.ReadLines(profile).Select(l => l.Split(' ')).Select(p => (Function: int.Parse(p[0]), Steps: double.Parse(p[1]))).OrderByDescending(x => x.Steps).ToList();
+		double want = steps.Sum(x => x.Steps) * share / 100;
+		only = [];
+		foreach (var one in steps) { if (want <= 0) break; only.Add(one.Function); want -= one.Steps; }
+	}
 	var watch = Stopwatch.StartNew();
 	var writer = new Writer(new Module(File.ReadAllBytes(args[0])), name, only);
 	string text = writer.Write("WasmCore");
@@ -40,7 +51,9 @@ static HashSet<int> Numbers(string list)
 	return r;
 }
 
-static int Many(string folder, string to)
+static int HashCode(int x, int y, int z) { uint h = (uint)(x * 73856093 ^ y * 19349663 ^ z * 83492791); h ^= h >> 15; h *= 0x2C1B3C6D; h ^= h >> 13; return (int)h; }
+
+static int Many(string folder, string to, int seed)
 {
 	Directory.CreateDirectory(to);
 	var seen = new HashSet<(int, ulong)>();
@@ -53,7 +66,7 @@ static int Many(string folder, string to)
 		Module module;
 		try { module = new Module(bytes); } catch (WasmTrap) { continue; }
 		string name = "W" + seen.Count;
-		var writer = new Writer(module, name, null);
+		var writer = new Writer(module, name, seed == 0 ? null : Enumerable.Range(0, module.Items[0].Length).Where(i => (uint)HashCode(seen.Count, i, seed) % 2 == 0).ToHashSet());
 		string text = writer.Write("WasmCore");
 		functions += writer.Written; left += writer.Left.Count;
 		if (writer.Written == 0) continue;
