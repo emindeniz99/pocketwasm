@@ -95,8 +95,8 @@ static class Program
 			x.Call("held"); x.Call("fill");
 			Same(x.Call("call", 0) + " " + x.Call("get", 100) + " " + x.Call("count"), "77 67305985 9", what + ": variables and segments");
 		};
-		right(new Instance(module, null, null, state), "a new instance");
-		right(new Instance(new Module(State().Bytes()), null, null, state), "of the same file read again");
+		right(Instance.Continue(state, module, null, null), "a new instance");
+		right(Instance.Continue(state, new Module(State().Bytes()), null, null), "of the same file read again");
 		// The state goes on from where it was, whatever came meanwhile.
 		one.Call("grow", 5); one.Call("put", 8, 3); one.Call("longer", 10); one.Call("drop"); one.Call("count");
 		Same(End(() => one.Call("fill")), "Trap", "a dropped segment");
@@ -113,11 +113,11 @@ static class Program
 		for (int i = 0; i < 3000; i++) { one.Restore(state); one.Call("grow", 3); one.Call("longer", 5); one.Restore(later); }
 		Same(one.Store.BytesUsed + "", used + "", "bytes after 3,000 times");
 		var small = new Store(new Limits { Bytes = 150000 });
-		Same(End(() => new Instance(module, null, small, state)), "Limit", "a state that is larger than the limit");
+		Same(End(() => Instance.Continue(state, module, null, small)), "Limit", "a state that is larger than the limit");
 
 		// Several in one store: functions have other numbers there.
 		var store = new Store();
-		new Instance(module, null, store); right(new Instance(module, null, store, state), "the second one of a store");
+		new Instance(module, null, store); right(Instance.Continue(state, module, null, store), "the second one of a store");
 
 		// What cannot be saved, and when.
 		var other = new Instance(module, null, one.Store);
@@ -138,11 +138,11 @@ static class Program
 		Same(runs.Call("go") + said, "4InvalidOperationExceptionInvalidOperationException", "while the module runs");
 		// No memory, no table, nothing.
 		var nothing = new Module(new Build().Type("", "i").Function(0, null, 0x41, 3).Export("f", 0, 0).Bytes());
-		Same(new Instance(nothing, null, null, new Instance(nothing).Save()).Call("f") + "", "3", "a module without a state");
+		Same(Instance.Continue(new Instance(nothing).Save(), nothing, null, null).Call("f") + "", "3", "a module without a state");
 		// The start function has run already.
 		var starts = new Module(new Build().Type("", "").Add(5, 0, 1).Add(8, 0).Function(0, null, 0x41, 0, 0x41, 0, 0x28, 2, 0, 0x41, 1, 0x6A, 0x36, 2, 0).Export("m", 2, 0).Bytes());
 		var first = new Instance(starts);
-		Same(first.Memory.Bytes[0] + " " + new Instance(starts, null, null, first.Save()).Memory.Bytes[0], "1 1", "the start function runs once");
+		Same(first.Memory.Bytes[0] + " " + Instance.Continue(first.Save(), starts, null, null).Memory.Bytes[0], "1 1", "the start function runs once");
 	}
 
 	// A state that is cut, longer or changed somewhere: a WasmTrap or an instance that works, and no endless loop.
@@ -152,7 +152,7 @@ static class Program
 		var one = new Instance(module);
 		one.Call("grow", 1); one.Call("put", 70000, 5); one.Call("longer", 3);
 		byte[] state = one.Save();
-		for (int length = 0; length < state.Length; length++) { var cut = new byte[length]; Array.Copy(state, cut, length); string end = End(() => new Instance(module, null, null, cut)); Check(end == "Malformed" || end == "Trap", "a state cut at " + length + ": " + end); }
+		for (int length = 0; length < state.Length; length++) { var cut = new byte[length]; Array.Copy(state, cut, length); string end = End(() => Instance.Continue(cut, module, null, null)); Check(end == "Malformed" || end == "Trap", "a state cut at " + length + ": " + end); }
 		var random = new Random(5);
 		var ends = new SortedDictionary<string, int>();
 		for (int i = 0; i < 20000; i++)
@@ -163,7 +163,7 @@ static class Program
 				else BitConverter.GetBytes(new[] { -1, int.MaxValue, int.MinValue, 1, 0, 16384, 0x7FFFC000, state.Length }[random.Next(8)]).CopyTo(bad, random.Next(2, bad.Length / 4) * 4);
 			string end = End(() =>
 			{
-				var x = new Instance(module, null, new Store(new Limits { Fuel = 100000, Bytes = 10 << 20 }), bad);
+				var x = Instance.Continue(bad, module, null, new Store(new Limits { Fuel = 100000, Bytes = 10 << 20 }));
 				for (int k = 0; k < 8; k++) End(() => x.Call("call", k));
 				x.Call("put", 0, 1); x.Call("held"); x.Call("count");
 			});
@@ -355,7 +355,7 @@ static class Program
 		w.Restart();
 		byte[] state = one.Save();
 		double save = w.Elapsed.TotalMilliseconds; w.Restart();
-		var two = new Instance(module, wasi.AddTo(imports(), module), null, state);
+		var two = Instance.Continue(state, module, wasi.AddTo(imports(), module), null);
 		double again = w.Elapsed.TotalMilliseconds; w.Restart();
 		double first = Eval(two, "f(12) + ++counter + words.length");
 		double call = w.Elapsed.TotalMilliseconds;

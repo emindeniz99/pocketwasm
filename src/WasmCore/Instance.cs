@@ -18,8 +18,10 @@ namespace WasmCore
 
 		/// <summary>Links a module and runs its start function.</summary>
 		/// <param name="store">Where it lives. Modules that import from each other share one; without it the instance gets its own.</param>
-		/// <param name="state">What <see cref="Save"/> gave for another instance of the module: this one goes on there, and neither its data nor its start function are used.</param>
-		public Instance(Module module, Imports imports = null, Store store = null, byte[] state = null)
+		public Instance(Module module, Imports imports = null, Store store = null) : this(module, imports, store, true) { }
+
+		// begin: false when a saved state follows, then neither its data nor its start function are used.
+		Instance(Module module, Imports imports, Store store, bool begin)
 		{
 			Module = module ?? throw new ArgumentNullException(nameof(module));
 			Store = store = store ?? new Store();
@@ -44,7 +46,7 @@ namespace WasmCore
 				for (int i = 0; i < Elements.Length; i++)
 				{
 					Segment one = module.Elements[i];
-					if (!one.Active || state != null) continue;
+					if (!one.Active || !begin) continue;
 					int[] table = Table(one.Target).Items;
 					int to = (int)Constant(r, one.Offset);
 					store.Within((uint)to, one.Length, table.Length, "out of bounds table access");
@@ -55,7 +57,7 @@ namespace WasmCore
 				{
 					Segment one = module.Data[i];
 					DataLengths[i] = one.Length;
-					if (!one.Active || state != null) continue;
+					if (!one.Active || !begin) continue;
 					int to = (int)Constant(r, one.Offset);
 					store.Within((uint)to, one.Length, Main.Words.Length * 4, "out of bounds memory access");
 					Buffer.BlockCopy(module.Bytes, one.Start, Main.Words, to, one.Length);
@@ -63,8 +65,7 @@ namespace WasmCore
 				}
 			}
 			catch (Exception e) when (!(e is WasmTrap)) { throw Store.Converted(e); }
-			if (state != null) Restore(state);
-			else if (module.Start >= 0) ((Function)Items[0][module.Start]).Call();
+			if (begin && module.Start >= 0) ((Function)Items[0][module.Start]).Call();
 		}
 
 		Extern Make(Item one, ExternKind kind, int body, Reader r)

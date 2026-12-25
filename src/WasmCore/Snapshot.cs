@@ -5,6 +5,14 @@ namespace WasmCore
 	// The state of an instance as bytes: its memory, the globals and tables that are its own or that it imported, and which segments it dropped.
 	public sealed partial class Instance
 	{
+		/// <summary>An instance that goes on where <see cref="Save"/> was called on another one of the same module. Its start function does not run. Where a module has much to do at its start, as QuickJS has, this is faster.</summary>
+		public static Instance Continue(byte[] state, Module module, Imports imports = null, Store store = null)
+		{
+			var instance = new Instance(module, imports, store, false);
+			instance.Restore(state);
+			return instance;
+		}
+
 		// "WCS1"
 		const int Magic = 0x31534357;
 
@@ -16,7 +24,7 @@ namespace WasmCore
 			return h;
 		}
 
-		/// <summary>Saves the state, for <see cref="Restore"/> or for a new instance that starts from it. Not while the module runs.</summary>
+		/// <summary>Saves the state, for <see cref="Restore"/> or <see cref="Continue"/>. Not while the module runs.</summary>
 		/// <exception cref="InvalidOperationException">A table or global refers to a function of another module or of C#, or to an exception.</exception>
 		public byte[] Save()
 		{
