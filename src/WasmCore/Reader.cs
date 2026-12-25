@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace WasmCore
@@ -15,14 +16,14 @@ namespace WasmCore
 
 		public Reader(byte[] bytes, int start, int end) { b = bytes; P = start; End = end; }
 
-		public int Byte()
+		[MethodImpl(MethodImplOptions.NoInlining)] public int Byte()
 		{
 			if (P >= End) Fail.Malformed("unexpected end");
 			return b[P++];
 		}
 
 		// 32 bits without sign; an int above 2^31 is negative.
-		public int U()
+		[MethodImpl(MethodImplOptions.NoInlining)] public int U()
 		{
 			int r = 0;
 			for (int s = 0; ; s += 7)
@@ -35,7 +36,7 @@ namespace WasmCore
 		}
 
 		// A whole number with sign, of so many bits.
-		public long S(int bits)
+		[MethodImpl(MethodImplOptions.NoInlining)] public long S(int bits)
 		{
 			long r = 0;
 			for (int s = 0; ; s += 7)
@@ -55,21 +56,21 @@ namespace WasmCore
 		static void Bad(int last) { Fail.Malformed(last > 127 ? "integer representation too long" : "integer too large"); }
 
 		// How many entries follow. Each has a byte at least, so a small file cannot ask for much memory.
-		public int Count()
+		[MethodImpl(MethodImplOptions.NoInlining)] public int Count()
 		{
 			int n = U();
 			if ((uint)n > (uint)(End - P)) Fail.Malformed("unexpected end, length out of bounds");
 			return n;
 		}
 
-		public int Skip(int n)
+		[MethodImpl(MethodImplOptions.NoInlining)] public int Skip(int n)
 		{
 			if ((uint)n > (uint)(End - P)) Fail.Malformed("unexpected end");
 			P += n;
 			return P - n;
 		}
 
-		public long Fixed(int bytes)
+		[MethodImpl(MethodImplOptions.NoInlining)] public long Fixed(int bytes)
 		{
 			long r = 0;
 			int at = Skip(bytes);
@@ -77,7 +78,7 @@ namespace WasmCore
 			return r;
 		}
 
-		public string Name()
+		[MethodImpl(MethodImplOptions.NoInlining)] public string Name()
 		{
 			int n = Count(), at = Skip(n);
 			try { return new UTF8Encoding(false, true).GetString(b, at, n); }
@@ -85,7 +86,7 @@ namespace WasmCore
 		}
 
 		// A type of a value, as the byte in the file. 0 is no type.
-		public byte ValueType()
+		[MethodImpl(MethodImplOptions.NoInlining)] public byte ValueType()
 		{
 			int t = Byte();
 			if (t >= 0x7C && t <= 0x7F || t == Type.Func || t == Type.Extern) return (byte)t;
@@ -99,7 +100,7 @@ namespace WasmCore
 			return 0;
 		}
 
-		public byte ReferenceType()
+		[MethodImpl(MethodImplOptions.NoInlining)] public byte ReferenceType()
 		{
 			byte t = ValueType();
 			if (!Type.IsReference(t)) Fail.Malformed("malformed reference type");
@@ -188,7 +189,7 @@ namespace WasmCore
 			return op;
 		}
 
-		void OnlyMemory() { if (U() != 0) Fail.Malformed("zero byte expected: only one memory is known here"); }
+		[MethodImpl(MethodImplOptions.NoInlining)] void OnlyMemory() { if (U() != 0) Fail.Malformed("zero byte expected: only one memory is known here"); }
 
 		// X: the offset. Y: the logarithm of the alignment.
 		void Address()
@@ -197,7 +198,7 @@ namespace WasmCore
 			if ((uint)Y > 31) Fail.Malformed("malformed memop flags");
 		}
 
-		void BlockType(Module m)
+		[MethodImpl(MethodImplOptions.NoInlining)] void BlockType(Module m)
 		{
 			int t = Byte();
 			if (t == 0x40) t = 0;

@@ -74,6 +74,61 @@ namespace WasmCore
 			return op == 0 ? x / y : x % y;
 		}
 
+		// Operations that few programs need often. An operation of one operand gets anything as y.
+		public static long Rare(int op, long x, long y)
+		{
+			// The conversions that saturate stand in the order: to 32 bits of a float, of a double, to 64 bits of a float, of a double; each with sign and without.
+			if (op >= Op.Saturate) return Whole((op & 2) == 0 ? Bits.Float(x) : Bits.Double(x), (op & 4) >> 1 | op & 1, true);
+			switch (op)
+			{
+				case 0x67: return LeadingZeros((uint)x) - 32;
+				case 0x68: return TrailingZeros((uint)x | 1UL << 32);
+				case 0x69: return Ones((uint)x);
+				case 0x79: return LeadingZeros((ulong)x);
+				case 0x7A: return TrailingZeros((ulong)x);
+				case 0x7B: return Ones((ulong)x);
+				case 0x6D: case 0x6E: case 0x6F: case 0x70: case 0x7F: case 0x80: case 0x81: case 0x82: return Divide(op, x, y);
+				case 0x78: { uint u = (uint)x; int k = (int)y & 31; return (int)(u >> k | u << (32 - k & 31)); }
+				case 0x8A: { ulong u = (ulong)x; int k = (int)y & 63; return (long)(u >> k | u << (64 - k & 63)); }
+				case 0x98: return (int)x & int.MaxValue | (int)y & int.MinValue;
+				case 0xA6: return x & long.MaxValue | y & long.MinValue;
+				case 0xA8: case 0xA9: return Whole(Bits.Float(x), op - 0xA8, false);
+				case 0xAA: case 0xAB: return Whole(Bits.Double(x), op - 0xAA, false);
+				case 0xAE: case 0xAF: return Whole(Bits.Float(x), op - 0xAC, false);
+				case 0xB0: case 0xB1: return Whole(Bits.Double(x), op - 0xAE, false);
+				case 0xB4: return Bits.Of((float)x);
+				case 0xB5: return Bits.Of(ToFloat(x));
+				case 0xB9: return Bits.Of((double)x);
+				case 0xBA: return Bits.Of(ToDouble(x));
+			}
+			// What is left gives a whole number or one of its operands, which is the same in float and in double.
+			bool small = op < 0x99;
+			double p = small ? Bits.Float(x) : Bits.Double(x), q = small ? Bits.Float(y) : Bits.Double(y);
+			switch (small ? op : op - 0x0E)
+			{
+				case 0x8D: p = Math.Ceiling(p); break;
+				case 0x8E: p = Math.Floor(p); break;
+				case 0x8F: p = Math.Truncate(p); break;
+				case 0x90: p = Nearest(p); break;
+				case 0x96: p = Min(p, q); break;
+				default: p = Max(p, q); break;
+			}
+			return small ? Bits.Of((float)p) : Bits.Of(p);
+		}
+
+		public static void Fill(int[] m, int to, int size, byte value)
+		{
+			int done = Math.Min(size, 64);
+			for (int i = 0; i < done; i++)
+			{
+				int k = to + i << 3 & 31;
+				ref int w = ref m[to + i >> 2];
+				w = w & ~(0xFF << k) | value << k;
+			}
+			// The rest is copies of what is there, each twice as long.
+			for (; done < size; done *= 2) Buffer.BlockCopy(m, to, m, to + done, Math.Min(done, size - done));
+		}
+
 		// ---- memory, where the bytes are not in one word. e: the place of the first byte. The highest word comes first, so that nothing changes when it does not exist.
 
 		public static int Load(int[] m, long e)

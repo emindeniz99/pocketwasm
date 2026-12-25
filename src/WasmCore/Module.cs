@@ -48,6 +48,8 @@ namespace WasmCore
 		// The type of a global or of what a table holds.
 		public byte Type;
 		public bool Mutable;
+		// A function that stands somewhere outside the code. Only those may ref.func name.
+		public bool Named;
 		// Pages or elements. No maximum: long.MaxValue.
 		public long Min, Max;
 		// Where the first value of a global stands in the file. An export: the number of what is exported.
@@ -83,8 +85,6 @@ namespace WasmCore
 		// Two for each function that is not imported: where its code starts and ends.
 		internal int[] Bodies = new int[0];
 		internal int Start = -1, DataCount = -1;
-		// Functions that ref.func may name: those that stand somewhere outside the code.
-		internal bool[] Named = new bool[0];
 
 		/// <summary>Reads a module.</summary>
 		/// <param name="maxBytes">What the lists that it makes may take, about 100 bytes for each function, import, export and so on. A file of a stranger can have millions of them.</param>
@@ -168,7 +168,6 @@ namespace WasmCore
 		Item[] More(ExternKind kind, int count)
 		{
 			Array.Resize(ref Items[(int)kind], Imported[(int)kind] + count);
-			if (kind == ExternKind.Function) Array.Resize(ref Named, Items[0].Length);
 			return Items[(int)kind];
 		}
 
@@ -248,7 +247,7 @@ namespace WasmCore
 				one.Kind = (ExternKind)kind;
 				one.At = r.U();
 				if ((uint)one.At >= (uint)Items[kind].Length) Fail.Invalid("unknown function, table, memory, global or tag in an export");
-				if (kind == 0) Named[one.At] = true;
+				if (kind == 0) Name(one.At);
 				if (!ExportsByName.TryAdd(one.Name, one)) Fail.Invalid("duplicate export name");
 			}
 		}
@@ -272,8 +271,8 @@ namespace WasmCore
 
 		void Name(int function)
 		{
-			if ((uint)function >= (uint)Named.Length) Fail.Invalid("unknown function");
-			Named[function] = true;
+			if ((uint)function >= (uint)Items[0].Length) Fail.Invalid("unknown function");
+			Items[0][function].Named = true;
 		}
 
 		Segment ReadData(Reader r)
@@ -304,7 +303,7 @@ namespace WasmCore
 					case 0x44: v[n++] = r.Fixed(8); break;
 					case 0x23: { int i = r.U(); v[n++] = instance == null ? 0 : instance.Global(i, r); } break;
 					case 0xD0: r.ReferenceType(); v[n++] = 0; break;
-					case 0xD2: { int i = r.U(); if (instance == null) { Name(i); n++; } else v[n++] = instance.Functions[i]; } break;
+					case 0xD2: { int i = r.U(); if (instance == null) { Name(i); n++; } else v[n++] = instance.Items[0][i].Address; } break;
 #if WASM_SIMD
 					case 0xFD: if (r.U() != 12) goto default; v[n++] = r.Fixed(8); r.High = r.Fixed(8); break;
 #endif

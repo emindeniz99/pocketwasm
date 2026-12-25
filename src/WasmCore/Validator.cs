@@ -1,12 +1,13 @@
 #if !WASM_NO_VALIDATOR
 using System;
+using System.Runtime.CompilerServices;
 
 namespace WasmCore
 {
 	// Checks a module as the standard asks, with the algorithm of its appendix: a stack of types, and a stack of blocks.
 	sealed partial class Validator : Reader
 	{
-		struct Control
+		sealed class Control
 		{
 			public int Op, Height;
 			// After a jump the operands can be of any type, until the block ends.
@@ -31,7 +32,7 @@ namespace WasmCore
 
 		public Validator(Module module) : base(module.Bytes, 0, module.Bytes.Length) { m = module; work = (1L << 28) + module.Bytes.Length * 16L; }
 
-		static void Mismatch() { Fail.Invalid("type mismatch"); }
+		[MethodImpl(MethodImplOptions.NoInlining)] static void Mismatch() { Fail.Invalid("type mismatch"); }
 
 		public void Check()
 		{
@@ -88,7 +89,7 @@ namespace WasmCore
 
 		byte Pop()
 		{
-			ref Control c = ref controls[cn - 1];
+			Control c = controls[cn - 1];
 			if (n > c.Height) return types[--n];
 			if (!c.Dead) Mismatch();
 			return Any;
@@ -97,26 +98,28 @@ namespace WasmCore
 		void Pop(byte want) { byte t = Pop(); if (t != want && t != Any && want != Any) Mismatch(); }
 		void Pop(byte[] ts) { Work(ts.Length); for (int i = ts.Length - 1; i >= 0; i--) Pop(ts[i]); }
 
-		void Work(int steps) { if ((work -= steps) < 0) Fail.Limit("too much work to check"); }
+		[MethodImpl(MethodImplOptions.NoInlining)] void Work(int steps) { if ((work -= steps) < 0) Fail.Limit("too much work to check"); }
 
-		void Open(int op, byte[] takes, byte[] gives)
+		[MethodImpl(MethodImplOptions.NoInlining)] void Open(int op, byte[] takes, byte[] gives)
 		{
 			if (cn == controls.Length) Array.Resize(ref controls, cn * 2);
-			controls[cn++] = new Control { Op = op, In = takes, Out = gives, Height = n };
+			Control c = controls[cn] ?? (controls[cn] = new Control());
+			cn++;
+			c.Op = op; c.In = takes; c.Out = gives; c.Height = n; c.Dead = false;
 			Push(takes);
 		}
 
 		// Takes the results of the innermost block, and nothing may be left.
-		void Finish()
+		[MethodImpl(MethodImplOptions.NoInlining)] void Finish()
 		{
-			ref Control c = ref controls[cn - 1];
+			Control c = controls[cn - 1];
 			Pop(c.Out);
 			if (n != c.Height) Mismatch();
 		}
 
-		void Dead() { ref Control c = ref controls[cn - 1]; n = c.Height; c.Dead = true; }
+		[MethodImpl(MethodImplOptions.NoInlining)] void Dead() { Control c = controls[cn - 1]; n = c.Height; c.Dead = true; }
 
-		byte[] LabelAt(int i)
+		[MethodImpl(MethodImplOptions.NoInlining)] byte[] LabelAt(int i)
 		{
 			if ((uint)i >= (uint)cn) Fail.Invalid("unknown label");
 			return controls[cn - 1 - i].Takes;
@@ -261,7 +264,7 @@ namespace WasmCore
 							byte[] takes = LabelAt(U());
 							if (takes.Length != arity) Mismatch();
 							Work(arity);
-							ref Control c = ref controls[cn - 1];
+							Control c = controls[cn - 1];
 							for (int k = 0; k < arity; k++)
 							{
 								int at = n - arity + k;
@@ -345,8 +348,7 @@ namespace WasmCore
 				case Op.RefNull: Push((byte)Y); break;
 				case Op.RefIsNull: { byte t = Pop(); if (t != Any && !Type.IsReference(t)) Mismatch(); Push(Type.I32); } break;
 				case Op.RefFunc:
-					At(m.Items[0], X, "unknown function");
-					if (!m.Named[X]) Fail.Invalid("undeclared function reference");
+					if (!At(m.Items[0], X, "unknown function").Named) Fail.Invalid("undeclared function reference");
 					Push(Type.Func);
 					break;
 				default:

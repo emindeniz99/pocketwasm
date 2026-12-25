@@ -24,16 +24,15 @@ namespace WasmCore
 		bool inHost;
 		// Registers of all running functions, and where to go on after a call.
 		internal readonly long[] Stack;
-		readonly Frame[] frames;
-
-		struct Frame { public int Function, Pc, Fp; }
+		// Three for each call: the function, its next instruction, its first register.
+		readonly int[] frames;
 
 		public Store(Limits limits = null)
 		{
 			this.limits = limits = limits ?? new Limits();
 			Fuel = limits.Fuel;
 			Stack = new long[limits.Registers];
-			frames = new Frame[limits.Depth + 1];
+			frames = new int[limits.Depth * 3 + 3];
 			NoMemory = new Memory(this, 0L, 0L);
 		}
 

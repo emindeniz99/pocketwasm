@@ -8,6 +8,8 @@ namespace WasmCore
 	public abstract class Extern
 	{
 		internal readonly Store Store;
+		// The number of a function, table or global in the store. A reference to a function is its number: 0 is null, so variables and tables start with null by themselves.
+		internal int Address;
 		internal Extern(Store store) { Store = store ?? throw new ArgumentNullException(nameof(store)); }
 
 		public abstract ExternKind Kind { get; }
@@ -27,8 +29,6 @@ namespace WasmCore
 		// The instance whose memory it uses. Null for a function of C#.
 		internal readonly Instance Home;
 		internal readonly int TypeId;
-		// The number in the store: what a reference to it is. 0 is null, so variables and tables start with null by themselves.
-		internal int Address;
 		// Where its code stands in the file.
 		internal int Start, End;
 		// After the first call: the code, how many of its registers are variables, how many it needs, what a call costs.
@@ -63,7 +63,6 @@ namespace WasmCore
 		public override ExternKind Kind { get { return ExternKind.Table; } }
 		internal readonly byte Type;
 		internal readonly long Max;
-		internal readonly int Address;
 		internal int[] Items = new int[0];
 
 		/// <summary>A table for modules to import.</summary>
@@ -142,7 +141,6 @@ namespace WasmCore
 		public override ExternKind Kind { get { return ExternKind.Global; } }
 		internal readonly byte Type;
 		internal readonly bool Mutable;
-		internal readonly int Address;
 
 		internal Global(Store store, byte type, bool mutable, long value) : base(store) { Type = type; Mutable = mutable; Address = store.AddGlobal(value); }
 
@@ -169,9 +167,8 @@ namespace WasmCore
 	{
 		public override ExternKind Kind { get { return ExternKind.Tag; } }
 		internal readonly FuncType Type;
-		internal readonly int Address;
 
-		internal Tag(Store store, FuncType type) : base(store) { Type = type; Address = store.AddTag(this); }
+		internal Tag(Store store, FuncType type) : base(store) { Type = type; store.Take(64, "tags"); }
 
 		internal override bool Fits(Item wanted) { return Type.Key == wanted.Function.Key; }
 	}

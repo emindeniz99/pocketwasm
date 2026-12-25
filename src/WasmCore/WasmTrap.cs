@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 
 namespace WasmCore
 {
@@ -33,10 +34,10 @@ namespace WasmCore
 	// A call of these is a few bytes of machine code; a throw at each place would be dozens.
 	static class Fail
 	{
-		public static void Malformed(string message) { throw new WasmTrap(TrapKind.Malformed, message); }
-		public static void Invalid(string message) { throw new WasmTrap(TrapKind.Invalid, message); }
-		public static void Unlinkable(string message) { throw new WasmTrap(TrapKind.Unlinkable, message); }
-		public static void Trap(string message) { throw new WasmTrap(TrapKind.Trap, message); }
-		public static void Limit(string message) { throw new WasmTrap(TrapKind.Limit, message); }
+		[MethodImpl(MethodImplOptions.NoInlining)] public static void Malformed(string message) { throw new WasmTrap(TrapKind.Malformed, message); }
+		[MethodImpl(MethodImplOptions.NoInlining)] public static void Invalid(string message) { throw new WasmTrap(TrapKind.Invalid, message); }
+		[MethodImpl(MethodImplOptions.NoInlining)] public static void Unlinkable(string message) { throw new WasmTrap(TrapKind.Unlinkable, message); }
+		[MethodImpl(MethodImplOptions.NoInlining)] public static void Trap(string message) { throw new WasmTrap(TrapKind.Trap, message); }
+		[MethodImpl(MethodImplOptions.NoInlining)] public static void Limit(string message) { throw new WasmTrap(TrapKind.Limit, message); }
 	}
 }

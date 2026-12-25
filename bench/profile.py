@@ -29,7 +29,7 @@ wat = {0x20: "copy", 0x21: "copy range", 0x41: "const", 0x28: "i32.load", 0x29: 
        0x37: "i64.store", 0x38: "f32.store", 0x39: "f64.store", 0x3A: "i32.store8", 0x3B: "i32.store16", 0x45: "i32.eqz", 0x50: "i64.eqz", 0x6A: "i32.add", 0x6B: "i32.sub", 0x6C: "i32.mul", 0x71: "i32.and", 0x72: "i32.or", 0x73: "i32.xor",
        0x74: "i32.shl", 0x75: "i32.shr_s", 0x76: "i32.shr_u", 0x7C: "i64.add", 0x7D: "i64.sub", 0x83: "i64.and", 0x84: "i64.or", 0x86: "i64.shl", 0x87: "i64.shr_s", 0x88: "i64.shr_u", 0xA0: "f64.add", 0xA2: "f64.mul", 0xAC: "i64.extend_s", 0xAD: "i64.extend_u"}
 compare = ["eq", "ne", "lt_s", "lt_u", "gt_s", "gt_u", "le_s", "le_u", "ge_s", "ge_u"]
-wat.update({0x46 + i: "i32." + c for i, c in enumerate(compare)}); wat.update({0x51 + i: "i64." + c for i, c in enumerate(compare)}); wat.update({0x120 + i: "br_if " + c for i, c in enumerate(compare)})  # noqa: E702
+wat.update({0x46 + i: "i32." + c for i, c in enumerate(compare)}); wat.update({0x51 + i: "i64." + c for i, c in enumerate(compare)}); wat.update({0x120 + i: "br_if " + c for i, c in enumerate(compare)}); wat.update({0x12A + i: "br_if " + c + " const" for i, c in enumerate(compare)})  # noqa: E702
 
 
 def name(op):
@@ -42,4 +42,4 @@ two = sorted(((int(n), int(op)) for kind, op, n in rows if kind == "TWO"), rever
 total = sum(n for n, _ in one)
 print("%d million instructions" % (total / 1e6))
 print("  ".join("%s %.1f%%" % (name(op), 100 * n / total) for n, op in one[:45]))
-print("\n".join("%5.1f%%  %s, %s" % (100 * n / total, name(op >> 10), name(op & 1023)) for n, op in two[:40]))
+print("\n".join("%5.1f%%  %s, %s" % (100 * n / total, name(op >> 10), name(op & 1023)) for n, op in two[:55]))

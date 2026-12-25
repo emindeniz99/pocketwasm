@@ -6,8 +6,9 @@ namespace WasmCore
 	// A catch clause: instructions From to To jump to Pc when they throw this kind, and its values go to the registers from At on.
 	sealed class Region
 	{
-		// The number of the tag in the store, or -1 for all.
-		public int From, To, Tag, Pc, At;
+		public int From, To, Pc, At;
+		// Null for all.
+		public Tag Tag;
 		// Whether a reference to the exception comes after the values.
 		public bool Reference;
 	}
@@ -42,9 +43,9 @@ namespace WasmCore
 			for (int i = 0; i < count; i++)
 			{
 				int kind = Byte();
-				Tag tag = kind < 2 ? home.Tags[U()] : null;
+				Tag tag = kind < 2 ? (Tag)home.Items[4][U()] : null;
 				Label l = labels[ln - 1 - U()];
-				clauses[i] = new Region { Tag = tag == null ? -1 : tag.Address, Reference = (kind & 1) != 0, Pc = cn, At = L + n };
+				clauses[i] = new Region { Tag = tag, Reference = (kind & 1) != 0, Pc = cn, At = L + n };
 				int k = (tag == null ? 0 : tag.Type.Params.Length) + (kind & 1), was = n;
 #if WASM_SIMD
 				wide |= tag != null && tag.Type.Wide;
@@ -75,25 +76,15 @@ namespace WasmCore
 
 	partial class Store
 	{
-		Tag[] tags = new Tag[4];
-		int tagCount;
 		// Exceptions that a module has references to. The number of a reference starts high, so that few other numbers look like one.
 		Thrown[] caught = new Thrown[64];
 		int nextCaught;
 		const int FirstReference = 0x5E000000;
 
-		internal int AddTag(Tag tag)
-		{
-			Take(64, "tags");
-			if (tagCount == tags.Length) Array.Resize(ref tags, tagCount * 2);
-			tags[tagCount] = tag;
-			return tagCount++;
-		}
-
 		// A new exception whose values stand from register at on.
-		Thrown Throw(int tag, int at)
+		Thrown Throw(Tag tag, int at)
 		{
-			var x = new Thrown { Tag = tags[tag] };
+			var x = new Thrown { Tag = tag };
 			int k = x.Tag.Type.Params.Length;
 			x.Values = new long[k];
 			Array.Copy(Stack, at, x.Values, 0, k);
@@ -114,19 +105,19 @@ namespace WasmCore
 		{
 			for (; ; depth--)
 			{
-				ref Frame r = ref frames[depth];
-				Region[] regions = Functions[r.Function].Regions;
-				int at = r.Pc - 1;
+				int frame = depth * 3;
+				Region[] regions = Functions[frames[frame]].Regions;
+				int at = frames[frame + 1] - 1;
 				Spend(regions.Length + 1);
 				foreach (Region one in regions)
 				{
-					if (at < one.From || at >= one.To || one.Tag >= 0 && one.Tag != x.Tag.Address) continue;
-					int to = r.Fp + one.At, k = one.Tag < 0 ? 0 : x.Values.Length;
+					if (at < one.From || at >= one.To || one.Tag != null && one.Tag != x.Tag) continue;
+					int to = frames[frame + 2] + one.At, k = one.Tag == null ? 0 : x.Values.Length;
 					Array.Copy(x.Values, 0, Stack, to, k);
 #if WASM_SIMD
 					if (x.High != null) Array.Copy(x.High, 0, high, to, k);
 #endif
-					r.Pc = one.Pc;
+					frames[frame + 1] = one.Pc;
 					if (one.Reference) Stack[to + k] = Reference(x, to + k);
 					return;
 				}

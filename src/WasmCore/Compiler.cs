@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 
 namespace WasmCore
 {
@@ -117,14 +118,14 @@ namespace WasmCore
 					case Op.BrIf: BranchIf(labels[ln - 1 - X]); break;
 					case Op.BrTable: BranchTable(); skip = true; break;
 					case Op.Return: Ready(labels[0]); Go(labels[0]); skip = true; break;
-					case Op.Call: { Function g = store.Functions[home.Functions[X]]; CallTo(op, g.Address, g.Type, 0); } break;
-					case Op.CallIndirect: { int i = Pop(); FuncType t = home.Types[X]; CallTo(op, store.Target(t, home.Tables[Y]), t, i); } break;
+					case Op.Call: { Function g = (Function)home.Items[0][X]; CallTo(op, g.Address, g.Type, 0); } break;
+					case Op.CallIndirect: { int i = Pop(); FuncType t = home.Types[X]; CallTo(op, store.Target(t, home.Table(Y)), t, i); } break;
 #if WASM_TAIL_CALLS
-					case Op.ReturnCall: { Function g = store.Functions[home.Functions[X]]; TailCall(op, g.Address, g.Type, 0); skip = true; } break;
-					case Op.ReturnCallIndirect: { int i = Pop(); FuncType t = home.Types[X]; TailCall(op, store.Target(t, home.Tables[Y]), t, i); skip = true; } break;
+					case Op.ReturnCall: { Function g = (Function)home.Items[0][X]; TailCall(op, g.Address, g.Type, 0); skip = true; } break;
+					case Op.ReturnCallIndirect: { int i = Pop(); FuncType t = home.Types[X]; TailCall(op, store.Target(t, home.Table(Y)), t, i); skip = true; } break;
 #endif
 #if WASM_EXCEPTIONS
-					case Op.Throw: { Tag t = home.Tags[X]; Take(t.Type.Params.Length); Emit(op, t.Address, L + n, 0); skip = true; } break;
+					case Op.Throw: Take(((Tag)home.Items[4][X]).Type.Params.Length); Emit(op, X, L + n, 0); skip = true; break;
 					case Op.ThrowRef: Emit(op, 0, Pop(), 0); skip = true; break;
 					case Op.TryTable: Try(); break;
 #endif
@@ -144,27 +145,27 @@ namespace WasmCore
 						break;
 					case Op.GlobalGet:
 #if WASM_SIMD
-						if (home.Globals[X].Type == Type.V128) { wide = true; Give(Op.GlobalGetWide, home.Globals[X].Address, 0); break; }
+						if (((Global)home.Items[3][X]).Type == Type.V128) { wide = true; Give(Op.GlobalGetWide, home.Items[3][X].Address, 0); break; }
 #endif
-						Give(op, home.Globals[X].Address, 0);
+						Give(op, home.Items[3][X].Address, 0);
 						break;
 					case Op.GlobalSet:
 #if WASM_SIMD
-						if (home.Globals[X].Type == Type.V128) { Emit(Op.GlobalSetWide, home.Globals[X].Address, Pop(), 0); break; }
+						if (((Global)home.Items[3][X]).Type == Type.V128) { Emit(Op.GlobalSetWide, home.Items[3][X].Address, Pop(), 0); break; }
 #endif
-						Emit(op, home.Globals[X].Address, Pop(), 0);
+						Emit(op, home.Items[3][X].Address, Pop(), 0);
 						break;
-					case Op.TableGet: Give(op, Pop(), home.Tables[X].Address); break;
-					case Op.TableSet: { int value = Pop(); Emit(op, home.Tables[X].Address, Pop(), value); } break;
+					case Op.TableGet: Give(op, Pop(), home.Items[1][X].Address); break;
+					case Op.TableSet: { int value = Pop(); Emit(op, home.Items[1][X].Address, Pop(), value); } break;
 					case Op.I32Const: case Op.I64Const: case Op.F32Const: case Op.F64Const: Fixed(W, true); break;
 					case Op.RefNull: Fixed(0, true); break;
-					case Op.RefFunc: Fixed(home.Functions[X], true); break;
+					case Op.RefFunc: Fixed(home.Items[0][X].Address, true); break;
 					case Op.MemorySize: Give(op, 0, 0); break;
 					case Op.MemoryGrow: Give(op, Pop(), 0); break;
 					// Null is 0.
 					case Op.RefIsNull: Give(Op.I32Eqz, Pop(), 0); break;
 					case Op.DataDrop: case Op.ElemDrop: Emit(op, X, 0, 0); break;
-					case Op.TableSize: Give(op, home.Tables[X].Address, 0); break;
+					case Op.TableSize: Give(op, home.Items[1][X].Address, 0); break;
 					// The same bits: a register of 32 bits may have anything in its upper half.
 					case 0xA7: case 0xBC: case 0xBD: case 0xBE: case 0xBF: break;
 					default:
@@ -195,7 +196,7 @@ namespace WasmCore
 
 		// ---- instructions
 
-		void Emit(int op, int d, int x, int y)
+		[MethodImpl(MethodImplOptions.NoInlining)] void Emit(int op, int d, int x, int y)
 		{
 			if (cn == code.Length) Array.Resize(ref code, cn * 2);
 			ref Ins i = ref code[cn++];
@@ -203,7 +204,7 @@ namespace WasmCore
 			steps++; last = -1;
 		}
 
-		void Copy(int to, int from)
+		[MethodImpl(MethodImplOptions.NoInlining)] void Copy(int to, int from)
 		{
 #if WASM_SIMD
 			if (wide) { Emit(Op.CopyWide, to, from, 0); return; }
@@ -214,17 +215,17 @@ namespace WasmCore
 		void Fixed(int to, long value) { Emit(Op.Const, to, (int)value, (int)(value >> 32)); }
 
 		// An instruction whose result is a new operand.
-		void Give(int op, int x, int y) { int d = L + n; Push(d, 0); Emit(op, d, x, y); last = cn - 1; }
+		[MethodImpl(MethodImplOptions.NoInlining)] void Give(int op, int x, int y) { int d = L + n; Push(d, 0); Emit(op, d, x, y); last = cn - 1; }
 
 		// Gives the jumps of a chain the place after the last instruction.
-		void Patch(ref int chain)
+		[MethodImpl(MethodImplOptions.NoInlining)] void Patch(ref int chain)
 		{
 			if (chain < 0) return;
 			while (chain >= 0) { int before = code[chain].D; code[chain].D = cn; chain = before; }
 			last = -1;
 		}
 
-		void Jump(int op, int x, int y, Label l)
+		[MethodImpl(MethodImplOptions.NoInlining)] void Jump(int op, int x, int y, Label l)
 		{
 			if (l.Kind == Op.Loop) { Emit(op, l.Start, x, y); return; }
 			Emit(op, l.Chain, x, y);
@@ -255,7 +256,7 @@ namespace WasmCore
 
 		// ---- operands
 
-		void Push(int register, long constant)
+		[MethodImpl(MethodImplOptions.NoInlining)] void Push(int register, long constant)
 		{
 			if (n == v.Length)
 			{
@@ -272,7 +273,7 @@ namespace WasmCore
 		// After operands went.
 		void Lower() { if (clean > n) clean = n; }
 
-		void Drop()
+		[MethodImpl(MethodImplOptions.NoInlining)] void Drop()
 		{
 			int r = v[--n];
 			if (r != Constant && r < L) copies[r] = next[n];
@@ -280,7 +281,7 @@ namespace WasmCore
 		}
 
 		// The register of the topmost operand, which goes.
-		int Pop()
+		[MethodImpl(MethodImplOptions.NoInlining)] int Pop()
 		{
 			Want(1);
 			int i = --n, r = v[i];
@@ -291,10 +292,10 @@ namespace WasmCore
 		}
 
 		// Without the validator a function can have too few operands. Then nothing below may be true any more, so it ends here.
-		void Want(int k) { if (n - k < floor) Fail.Invalid("type mismatch"); }
+		[MethodImpl(MethodImplOptions.NoInlining)] void Want(int k) { if (n - k < floor) Fail.Invalid("type mismatch"); }
 
 		// Brings the topmost k operands into their own registers.
-		void Flush(int k)
+		[MethodImpl(MethodImplOptions.NoInlining)] void Flush(int k)
 		{
 			int from = n - k;
 			for (int i = n - 1; i >= from && i >= clean; i--)
@@ -321,7 +322,7 @@ namespace WasmCore
 			clean = n;
 		}
 
-		void Set(int x, bool keep)
+		[MethodImpl(MethodImplOptions.NoInlining)] void Set(int x, bool keep)
 		{
 			Want(1);
 			int i = --n, r = v[i];
@@ -339,7 +340,7 @@ namespace WasmCore
 		// ---- labels and jumps
 
 		// The operands that it takes are on the stack.
-		Label Open(int kind, FuncType type)
+		[MethodImpl(MethodImplOptions.NoInlining)] Label Open(int kind, FuncType type)
 		{
 			if (ln == labels.Length) Array.Resize(ref labels, ln * 2);
 			Label l = labels[ln] ?? (labels[ln] = new Label());
@@ -354,7 +355,7 @@ namespace WasmCore
 		int jump, jumpA, jumpB;
 
 		// Takes the topmost operand as the condition of a jump, which is made when it is not 0, or when it is. A comparison just before becomes part of the jump.
-		void Condition(bool when)
+		[MethodImpl(MethodImplOptions.NoInlining)] void Condition(bool when)
 		{
 			Want(1);
 			int i = n - 1, op = last >= 0 && v[i] == L + i && code[last].D == L + i ? code[last].Op : 0;
@@ -376,7 +377,7 @@ namespace WasmCore
 		}
 
 		// Whether the operands that a label takes are where it wants them. More than one: after Flush.
-		bool Still(Label l)
+		[MethodImpl(MethodImplOptions.NoInlining)] bool Still(Label l)
 		{
 			int k = l.Takes;
 			return l.Kind != Op.Nop && (k == 0 || v[n - 1] == L + l.Height + k - 1);
@@ -390,7 +391,7 @@ namespace WasmCore
 		}
 
 		// Brings the operands that a label takes to it, and jumps.
-		void Go(Label l)
+		[MethodImpl(MethodImplOptions.NoInlining)] void Go(Label l)
 		{
 			int k = l.Takes, to = l.Kind == Op.Nop ? 0 : L + l.Height, from = L + n - k, at = 0;
 			if (k > 1) { if (from != to)

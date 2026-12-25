@@ -54,16 +54,16 @@ namespace WasmCore
 					break;
 				case Op.MemoryFill:
 					Within(to, size, bytes, memory); Spend(size >> 4);
-					home.Main.Bytes.Slice((int)to, (int)size).Fill((byte)from);
+					Numerics.Fill(words, (int)to, (int)size, (byte)from);
 					break;
 				case Op.TableGrow:
 					// More never fits.
-					if (size < 1 << 28) Spend(size + home.Tables[x].Length >> 2);
-					s[at] = home.Tables[x].Grow(size, (int)to);
+					if (size < 1 << 28) Spend(size + home.Table(x).Length >> 2);
+					s[at] = home.Table(x).Grow(size, (int)to);
 					break;
 				case Op.TableFill:
 					{
-						int[] target = home.Tables[x].Items;
+						int[] target = home.Table(x).Items;
 						size = (uint)s[at + 2];
 						Within(to, size, target.Length, table); Spend(size >> 2);
 						for (int i = 0; i < (int)size; i++) target[(int)to + i] = (int)from;
@@ -71,7 +71,7 @@ namespace WasmCore
 					break;
 				default:
 					{
-						int[] items = op == Op.TableInit ? home.Elements[x] : home.Tables[y].Items, target = home.Tables[op == Op.TableInit ? y : x].Items;
+						int[] items = op == Op.TableInit ? home.Elements[x] : home.Table(y).Items, target = home.Table(op == Op.TableInit ? y : x).Items;
 						Within(from, size, items.Length, table); Within(to, size, target.Length, table); Spend(size >> 2);
 						Array.Copy(items, (int)from, target, (int)to, (int)size);
 					}
@@ -136,8 +136,8 @@ namespace WasmCore
 						goto Resume;
 					Resume:
 						{
-							ref Frame r = ref frames[depth];
-							f = Functions[r.Function]; pc = r.Pc; fp = r.Fp;
+							int r = depth * 3;
+							f = Functions[frames[r]]; pc = frames[r + 1]; fp = frames[r + 2];
 							c = f.Code; m = f.Home.Main.Words;
 						}
 						break;
@@ -154,9 +154,9 @@ namespace WasmCore
 							break;
 						}
 						{
-							if (depth == frames.Length - 1) Fail.Limit("call stack exhausted");
-							ref Frame r = ref frames[depth++];
-							r.Function = f.Address; r.Pc = pc; r.Fp = fp;
+							if (depth == limits.Depth) Fail.Limit("call stack exhausted");
+							int r = depth++ * 3;
+							frames[r] = f.Address; frames[r + 1] = pc; frames[r + 2] = fp;
 						}
 						goto Enter;
 #if WASM_TAIL_CALLS
@@ -176,9 +176,9 @@ namespace WasmCore
 #if WASM_EXCEPTIONS
 					case Op.Throw: case Op.ThrowRef:
 						{
-							ref Frame r = ref frames[depth];
-							r.Function = f.Address; r.Pc = pc; r.Fp = fp;
-							Unwind(i.Op == Op.Throw ? Throw(i.D, fp + i.A) : Again((int)s[fp + i.A]), bottom);
+							int r = depth * 3;
+							frames[r] = f.Address; frames[r + 1] = pc; frames[r + 2] = fp;
+							Unwind(i.Op == Op.Throw ? Throw((Tag)f.Home.Items[4][i.D], fp + i.A) : Again((int)s[fp + i.A]), bottom);
 						}
 						goto Resume;
 #endif
@@ -262,13 +262,16 @@ namespace WasmCore
 					case 0x64: s[fp + i.D] = Bits.Double(s[fp + i.A]) > Bits.Double(s[fp + i.B]) ? 1 : 0; break;
 					case 0x65: s[fp + i.D] = Bits.Double(s[fp + i.A]) <= Bits.Double(s[fp + i.B]) ? 1 : 0; break;
 					case 0x66: s[fp + i.D] = Bits.Double(s[fp + i.A]) >= Bits.Double(s[fp + i.B]) ? 1 : 0; break;
-					case 0x67: s[fp + i.D] = Numerics.LeadingZeros((uint)s[fp + i.A]) - 32; break;
-					case 0x68: s[fp + i.D] = Math.Min(32, Numerics.TrailingZeros((uint)s[fp + i.A])); break;
-					case 0x69: s[fp + i.D] = Numerics.Ones((uint)s[fp + i.A]); break;
+					// Rare ones, together to save space.
+					case 0x67: case 0x68: case 0x69: case 0x6D: case 0x6E: case 0x6F: case 0x70: case 0x7F: case 0x80: case 0x81: case 0x82: case 0x78: case 0x79: case 0x7A: case 0x7B: case 0x8A:
+					case 0x8D: case 0x8E: case 0x8F: case 0x90: case 0x96: case 0x97: case 0x98: case 0x9B: case 0x9C: case 0x9D: case 0x9E: case 0xA4: case 0xA5: case 0xA6: case 0xA8: case 0xA9:
+					case 0xAA: case 0xAB: case 0xAE: case 0xAF: case 0xB0: case 0xB1: case 0xB4: case 0xB5: case 0xB9: case 0xBA: case 0x100: case 0x101: case 0x104: case 0x105: case 0x102: case 0x103:
+					case 0x106: case 0x107:
+						s[fp + i.D] = Numerics.Rare(i.Op, s[fp + i.A], s[fp + i.B]);
+						break;
 					case 0x6A: s[fp + i.D] = (int)s[fp + i.A] + (int)s[fp + i.B]; break;
 					case 0x6B: s[fp + i.D] = (int)s[fp + i.A] - (int)s[fp + i.B]; break;
 					case 0x6C: s[fp + i.D] = (int)s[fp + i.A] * (int)s[fp + i.B]; break;
-					case 0x6D: case 0x6E: case 0x6F: case 0x70: case 0x7F: case 0x80: case 0x81: case 0x82: s[fp + i.D] = Numerics.Divide(i.Op, s[fp + i.A], s[fp + i.B]); break;
 					case 0x71: case 0x83: s[fp + i.D] = s[fp + i.A] & s[fp + i.B]; break;
 					case 0x72: case 0x84: s[fp + i.D] = s[fp + i.A] | s[fp + i.B]; break;
 					case 0x73: case 0x85: s[fp + i.D] = s[fp + i.A] ^ s[fp + i.B]; break;
@@ -276,10 +279,6 @@ namespace WasmCore
 					case 0x75: s[fp + i.D] = (int)s[fp + i.A] >> (int)s[fp + i.B]; break;
 					case 0x76: s[fp + i.D] = (int)((uint)s[fp + i.A] >> (int)s[fp + i.B]); break;
 					case 0x77: { uint x = (uint)s[fp + i.A]; int k = (int)s[fp + i.B] & 31; s[fp + i.D] = (int)(x << k | x >> (32 - k & 31)); } break;
-					case 0x78: { uint x = (uint)s[fp + i.A]; int k = (int)s[fp + i.B] & 31; s[fp + i.D] = (int)(x >> k | x << (32 - k & 31)); } break;
-					case 0x79: s[fp + i.D] = Numerics.LeadingZeros((ulong)s[fp + i.A]); break;
-					case 0x7A: s[fp + i.D] = Numerics.TrailingZeros((ulong)s[fp + i.A]); break;
-					case 0x7B: s[fp + i.D] = Numerics.Ones((ulong)s[fp + i.A]); break;
 					case 0x7C: s[fp + i.D] = s[fp + i.A] + s[fp + i.B]; break;
 					case 0x7D: s[fp + i.D] = s[fp + i.A] - s[fp + i.B]; break;
 					case 0x7E: s[fp + i.D] = s[fp + i.A] * s[fp + i.B]; break;
@@ -287,55 +286,30 @@ namespace WasmCore
 					case 0x87: s[fp + i.D] = s[fp + i.A] >> (int)s[fp + i.B]; break;
 					case 0x88: s[fp + i.D] = (long)((ulong)s[fp + i.A] >> (int)s[fp + i.B]); break;
 					case 0x89: { ulong x = (ulong)s[fp + i.A]; int k = (int)s[fp + i.B] & 63; s[fp + i.D] = (long)(x << k | x >> (64 - k & 63)); } break;
-					case 0x8A: { ulong x = (ulong)s[fp + i.A]; int k = (int)s[fp + i.B] & 63; s[fp + i.D] = (long)(x >> k | x << (64 - k & 63)); } break;
 					case 0x8B: s[fp + i.D] = (int)s[fp + i.A] & 0x7FFFFFFF; break;
 					case 0x8C: s[fp + i.D] = (int)s[fp + i.A] ^ int.MinValue; break;
-					case 0x8D: s[fp + i.D] = Bits.Of((float)Math.Ceiling(Bits.Float(s[fp + i.A]))); break;
-					case 0x8E: s[fp + i.D] = Bits.Of((float)Math.Floor(Bits.Float(s[fp + i.A]))); break;
-					case 0x8F: s[fp + i.D] = Bits.Of((float)Math.Truncate(Bits.Float(s[fp + i.A]))); break;
-					case 0x90: s[fp + i.D] = Bits.Of((float)Numerics.Nearest(Bits.Float(s[fp + i.A]))); break;
 					case 0x91: s[fp + i.D] = Bits.Of((float)Math.Sqrt(Bits.Float(s[fp + i.A]))); break;
 					case 0x92: s[fp + i.D] = Bits.Of((float)(Bits.Float(s[fp + i.A]) + Bits.Float(s[fp + i.B]))); break;
 					case 0x93: s[fp + i.D] = Bits.Of((float)(Bits.Float(s[fp + i.A]) - Bits.Float(s[fp + i.B]))); break;
 					case 0x94: s[fp + i.D] = Bits.Of((float)(Bits.Float(s[fp + i.A]) * Bits.Float(s[fp + i.B]))); break;
 					case 0x95: s[fp + i.D] = Bits.Of((float)(Bits.Float(s[fp + i.A]) / Bits.Float(s[fp + i.B]))); break;
-					case 0x96: s[fp + i.D] = Bits.Of((float)Numerics.Min(Bits.Float(s[fp + i.A]), Bits.Float(s[fp + i.B]))); break;
-					case 0x97: s[fp + i.D] = Bits.Of((float)Numerics.Max(Bits.Float(s[fp + i.A]), Bits.Float(s[fp + i.B]))); break;
-					case 0x98: s[fp + i.D] = (int)s[fp + i.A] & 0x7FFFFFFF | (int)s[fp + i.B] & int.MinValue; break;
 					case 0x99: s[fp + i.D] = s[fp + i.A] & long.MaxValue; break;
 					case 0x9A: s[fp + i.D] = s[fp + i.A] ^ long.MinValue; break;
-					case 0x9B: s[fp + i.D] = Bits.Of(Math.Ceiling(Bits.Double(s[fp + i.A]))); break;
-					case 0x9C: s[fp + i.D] = Bits.Of(Math.Floor(Bits.Double(s[fp + i.A]))); break;
-					case 0x9D: s[fp + i.D] = Bits.Of(Math.Truncate(Bits.Double(s[fp + i.A]))); break;
-					case 0x9E: s[fp + i.D] = Bits.Of(Numerics.Nearest(Bits.Double(s[fp + i.A]))); break;
 					case 0x9F: s[fp + i.D] = Bits.Of(Math.Sqrt(Bits.Double(s[fp + i.A]))); break;
 					case 0xA0: s[fp + i.D] = Bits.Of(Bits.Double(s[fp + i.A]) + Bits.Double(s[fp + i.B])); break;
 					case 0xA1: s[fp + i.D] = Bits.Of(Bits.Double(s[fp + i.A]) - Bits.Double(s[fp + i.B])); break;
 					case 0xA2: s[fp + i.D] = Bits.Of(Bits.Double(s[fp + i.A]) * Bits.Double(s[fp + i.B])); break;
 					case 0xA3: s[fp + i.D] = Bits.Of(Bits.Double(s[fp + i.A]) / Bits.Double(s[fp + i.B])); break;
-					case 0xA4: s[fp + i.D] = Bits.Of(Numerics.Min(Bits.Double(s[fp + i.A]), Bits.Double(s[fp + i.B]))); break;
-					case 0xA5: s[fp + i.D] = Bits.Of(Numerics.Max(Bits.Double(s[fp + i.A]), Bits.Double(s[fp + i.B]))); break;
-					case 0xA6: s[fp + i.D] = s[fp + i.A] & long.MaxValue | s[fp + i.B] & long.MinValue; break;
-					case 0xA8: case 0xA9: s[fp + i.D] = Numerics.Whole(Bits.Float(s[fp + i.A]), i.Op - 0xA8, false); break;
-					case 0xAA: case 0xAB: s[fp + i.D] = Numerics.Whole(Bits.Double(s[fp + i.A]), i.Op - 0xAA, false); break;
 					case 0xAC: case 0xC4: s[fp + i.D] = (int)s[fp + i.A]; break;
 					case 0xAD: s[fp + i.D] = (uint)s[fp + i.A]; break;
-					case 0xAE: case 0xAF: s[fp + i.D] = Numerics.Whole(Bits.Float(s[fp + i.A]), i.Op - 0xAC, false); break;
-					case 0xB0: case 0xB1: s[fp + i.D] = Numerics.Whole(Bits.Double(s[fp + i.A]), i.Op - 0xAE, false); break;
 					case 0xB2: s[fp + i.D] = Bits.Of((float)(int)s[fp + i.A]); break;
 					case 0xB3: s[fp + i.D] = Bits.Of((float)(long)(uint)s[fp + i.A]); break;
-					case 0xB4: s[fp + i.D] = Bits.Of((float)s[fp + i.A]); break;
-					case 0xB5: s[fp + i.D] = Bits.Of(Numerics.ToFloat(s[fp + i.A])); break;
 					case 0xB6: s[fp + i.D] = Bits.Of((float)Bits.Double(s[fp + i.A])); break;
 					case 0xB7: s[fp + i.D] = Bits.Of((double)(int)s[fp + i.A]); break;
 					case 0xB8: s[fp + i.D] = Bits.Of((double)(uint)s[fp + i.A]); break;
-					case 0xB9: s[fp + i.D] = Bits.Of((double)s[fp + i.A]); break;
-					case 0xBA: s[fp + i.D] = Bits.Of(Numerics.ToDouble(s[fp + i.A])); break;
 					case 0xBB: s[fp + i.D] = Bits.Of((double)Bits.Float(s[fp + i.A])); break;
 					case 0xC0: case 0xC2: s[fp + i.D] = (sbyte)s[fp + i.A]; break;
 					case 0xC1: case 0xC3: s[fp + i.D] = (short)s[fp + i.A]; break;
-					case 0x100: case 0x101: case 0x104: case 0x105: { int k = i.Op - 0x100; s[fp + i.D] = Numerics.Whole(Bits.Float(s[fp + i.A]), k >> 1 | k & 1, true); } break;
-					case 0x102: case 0x103: case 0x106: case 0x107: { int k = i.Op - 0x102; s[fp + i.D] = Numerics.Whole(Bits.Double(s[fp + i.A]), k >> 1 | k & 1, true); } break;
 
 					case Op.DataDrop: f.Home.DataLengths[i.D] = 0; break;
 					case Op.ElemDrop: f.Home.Elements[i.D] = new int[0]; break;

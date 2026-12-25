@@ -58,7 +58,7 @@ namespace WasmCore
 		/// <summary>Gives all exports of an instance.</summary>
 		public Imports Add(string module, Instance instance)
 		{
-			foreach (Item one in instance.Module.Exports) Add(module, one.Name, instance.At(one));
+			foreach (Item one in instance.Module.Exports) Add(module, one.Name, instance.Export(one.Name));
 			return this;
 		}
 
