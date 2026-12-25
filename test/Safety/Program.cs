@@ -203,6 +203,16 @@ static class Program
 		now = c => { End(() => one.Call("loop")); store.Fuel = 1000; return 1; };
 		Check(one.Call("call", 1) == 2, "C# may give new fuel");
 
+		// Traps that C# catches are not free: long code that ran before one counts, and a jump over long code gives no steps back. The count of a stopped call is not exact, and must not be too low.
+		foreach (bool jumped in new[] { false, true })
+		{
+			byte[] longCode = jumped ? Join(0x02, 0x40, 0x23, 0, 0x45, 0x0D, 0, Repeat(20000, 0x23, 0, 0x24, 0), 0x0B, 0x00) : Join(Repeat(20000, 0x23, 0, 0x24, 0), 0x00);
+			Instance traps = null; int times = 0;
+			byte[] pair = new Build().Type("", "").Add(2, "e", "h", 0, 0).Function(0, null, 0x03, 0x40, 0x10, 0, 0x0C, 0, 0x0B).Function(0, null, longCode).Add(6, I32, 1, 0x41, 0, 0x0B).Export("go", 0, 1).Export("trap", 0, 2).Bytes();
+			traps = new Instance(new Module(pair), new Imports().Add("e", "h", ":", c => { times++; End(() => traps.Call("trap")); return 0; }), new Store(new Limits { Fuel = 1000000 }));
+			Check(End(() => traps.Call("go")) == "Limit" && times > 2 && times <= (jumped ? 300000 : 30), "calls that trap" + (jumped ? " behind a jump" : "") + " used up a million steps after " + times);
+		}
+
 		// The memory moves while the module waits for C#.
 		now = c => { one.Call("grow"); one.Memory.Bytes[c.Int(0)] = 77; return 0; };
 		Check(one.Call("get", 65536) == 77, "memory that grew inside");
@@ -278,6 +288,13 @@ static class Program
 		byte[] nested = One(Join(1, 2, I32), 0x41, 10, 0x21, 0, 0x03, 0x40, 0x41, 10, 0x21, 1, 0x03, 0x40, 0x20, 1, 0x41, 1, 0x6B, 0x22, 1, 0x0D, 0, 0x0B, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B).Bytes();
 		long inner = Cost(nested);
 		Check(inner > 100 * 2 && inner < 100 * 5 + 10 * 8 + 10, "a loop of 10 in a loop of 10 costs " + inner);
+
+		// The main loop of an interpreter: 50 cases of 100 instructions, of which each round runs one.
+		byte[] cases = Join(1, 1, I32, 0x41, 20, 0x21, 0, 0x03, 0x40, Repeat(51, 0x02, 0x40), 0x20, 0, 0x0E, 50);
+		for (int k = 0; k <= 50; k++) cases = Join(cases, k);
+		for (int k = 0; k < 50; k++) cases = Join(cases, 0x0B, Repeat(50, 0x23, 0, 0x24, 0), 0x0C, 49 - k);
+		long table = Cost(One(Join(cases, 0x0B, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B)).Add(6, I32, 1, 0x41, 0, 0x0B).Bytes());
+		Check(table > 2000 && table < 2200, "20 rounds of one case of 100 instructions cost " + table);
 
 		// Wrong modules.
 		Check(Start(One(none, 0x23, 0, 0x1A).Bytes()) == "Invalid", "a global that does not exist");

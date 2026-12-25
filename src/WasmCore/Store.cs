@@ -26,6 +26,8 @@ namespace WasmCore
 		internal readonly long[] Stack;
 		// Three for each call: the function, its next instruction, its first register.
 		readonly int[] frames;
+		// The number of instructions of the longest function.
+		internal int Longest;
 
 		public Store(Limits limits = null)
 		{
@@ -118,9 +120,15 @@ namespace WasmCore
 			}
 			if (n != arguments.Length) throw new ArgumentException("the function takes " + n + " arguments and got " + arguments.Length);
 			nesting++; inHost = false;
-			try { if (f.Host != null) CallHost(f, at, null); else Run(f, at); }
+			bool ended = false;
+			try { if (f.Host != null) CallHost(f, at, null); else Run(f, at); ended = true; }
 			catch (Exception e) when (!inHost && !(e is WasmTrap)) { throw Converted(e); }
-			finally { nesting--; inHost = host; top = at; depth = was; }
+			finally
+			{
+				// Where it stopped, Fuel may have up to one function too much: see Run.
+				if (!ended) Fuel -= Longest;
+				nesting--; inHost = host; top = at; depth = was;
+			}
 			if (results != null)
 			{
 				n = 0;

@@ -3,6 +3,8 @@ using System;
 namespace WasmCore
 {
 	// Runs register code. The registers of a function start at fp: its parameters, its variables, its operands.
+	// Fuel counts instructions that ran. Nobody counts them one by one: while Run works, Fuel is what is left plus pc, so pc++ pays for an instruction, and only a jump has to change Fuel, by its length.
+	// What charged a whole loop at its head was simpler, but the main loop of an interpreter has 20,000 instructions and runs 20 of them in a round.
 	public sealed partial class Store
 	{
 		Compiler compiler;
@@ -99,14 +101,14 @@ namespace WasmCore
 
 		void Run(Function to, int at)
 		{
-			int bottom = depth, pc, fp;
+			int bottom = depth, pc = 0, fp;
 			long[] s = Stack, globals = Globals;
 			Function f;
 			Ins[] c;
 			int[] m;
 
 		Enter:
-			f = to; fp = at; pc = 0;
+			f = to; fp = at; Fuel -= pc; pc = 0;
 			if (f.Code == null) Compile(f);
 			c = f.Code;
 			if (fp + f.Frame > s.Length) Fail.Limit("call stack exhausted");
@@ -124,20 +126,20 @@ namespace WasmCore
 				{
 					case Op.Unreachable: Fail.Trap("unreachable"); break;
 					case Op.Nop: break;
-					case Op.Loop: if ((Fuel -= i.A) < 0) Spend(0); break;
-					case Op.Br: pc = i.D; break;
-					case Op.BrIf: if ((int)s[fp + i.A] != 0) pc = i.D; break;
-					case Op.BrIfNot: if ((int)s[fp + i.A] == 0) pc = i.D; break;
-					case Op.BrTable: { uint k = (uint)s[fp + i.A]; pc = c[pc + (int)(k < (uint)i.B ? k : (uint)i.B)].D; } break;
+					case Op.Loop: if (Fuel < pc) Fail.Limit("out of fuel"); break;
+					case Op.Br: Fuel += i.D - pc; pc = i.D; break;
+					case Op.BrIf: if ((int)s[fp + i.A] != 0) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfNot: if ((int)s[fp + i.A] == 0) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrTable: { uint k = (uint)s[fp + i.A]; int go = c[pc + (int)(k < (uint)i.B ? k : (uint)i.B)].D; Fuel += go - pc; pc = go; } break;
 					case Op.Return:
 						s[fp] = s[fp + i.A];
-						if (depth == bottom) return;
+						if (depth == bottom) { Fuel -= pc; return; }
 						depth--;
 						goto Resume;
 					Resume:
 						{
 							int r = depth * 3;
-							f = Functions[frames[r]]; pc = frames[r + 1]; fp = frames[r + 2];
+							f = Functions[frames[r]]; Fuel += frames[r + 1] - pc; pc = frames[r + 1]; fp = frames[r + 2];
 							c = f.Code; m = f.Home.Main.Words;
 						}
 						break;
@@ -148,7 +150,7 @@ namespace WasmCore
 						at = fp + i.A;
 						if (to.Host != null)
 						{
-							CallHost(to, at, f.Home);
+							Fuel -= pc; CallHost(to, at, f.Home); Fuel += pc;
 							// It may have called a module that made its memory grow, or made another instance.
 							globals = Globals; m = f.Home.Main.Words;
 							break;
@@ -167,9 +169,10 @@ namespace WasmCore
 						MoveArguments(to.Type.Params.Length, fp + i.A, fp);
 						at = fp;
 						if (to.Host == null) goto Enter;
-						CallHost(to, at, f.Home);
+						Fuel -= pc; CallHost(to, at, f.Home);
 						globals = Globals;
 						if (depth == bottom) return;
+						Fuel += pc;
 						depth--;
 						goto Resume;
 #endif
@@ -184,7 +187,7 @@ namespace WasmCore
 #endif
 					case Op.Select: s[fp + i.D] = (int)s[fp + c[pc].A] != 0 ? s[fp + i.A] : s[fp + i.B]; pc++; break;
 					case Op.Copy: s[fp + i.D] = s[fp + i.A]; break;
-					case Op.CopyRange: Array.Copy(s, fp + i.A, s, fp + i.D, i.B); break;
+					case Op.CopyRange: Array.Copy(s, fp + i.A, s, fp + i.D, i.B); Fuel -= i.B >> 2; break;
 					case Op.Const: s[fp + i.D] = (long)i.B << 32 | (uint)i.A; break;
 					case Op.GlobalGet: s[fp + i.D] = globals[i.A]; break;
 					case Op.GlobalSet: globals[i.D] = s[fp + i.A]; break;
@@ -318,26 +321,26 @@ namespace WasmCore
 						Range(i.Op, i.D, fp + i.A, i.B, f.Home);
 						break;
 
-					case Op.BrIfCompare + 0: if ((int)s[fp + i.A] == (int)s[fp + i.B]) pc = i.D; break;
-					case Op.BrIfCompare + 1: if ((int)s[fp + i.A] != (int)s[fp + i.B]) pc = i.D; break;
-					case Op.BrIfCompare + 2: if ((int)s[fp + i.A] < (int)s[fp + i.B]) pc = i.D; break;
-					case Op.BrIfCompare + 3: if ((uint)s[fp + i.A] < (uint)s[fp + i.B]) pc = i.D; break;
-					case Op.BrIfCompare + 4: if ((int)s[fp + i.A] > (int)s[fp + i.B]) pc = i.D; break;
-					case Op.BrIfCompare + 5: if ((uint)s[fp + i.A] > (uint)s[fp + i.B]) pc = i.D; break;
-					case Op.BrIfCompare + 6: if ((int)s[fp + i.A] <= (int)s[fp + i.B]) pc = i.D; break;
-					case Op.BrIfCompare + 7: if ((uint)s[fp + i.A] <= (uint)s[fp + i.B]) pc = i.D; break;
-					case Op.BrIfCompare + 8: if ((int)s[fp + i.A] >= (int)s[fp + i.B]) pc = i.D; break;
-					case Op.BrIfCompare + 9: if ((uint)s[fp + i.A] >= (uint)s[fp + i.B]) pc = i.D; break;
-					case Op.BrIfCompareConst + 0: if ((int)s[fp + i.A] == i.B) pc = i.D; break;
-					case Op.BrIfCompareConst + 1: if ((int)s[fp + i.A] != i.B) pc = i.D; break;
-					case Op.BrIfCompareConst + 2: if ((int)s[fp + i.A] < i.B) pc = i.D; break;
-					case Op.BrIfCompareConst + 3: if ((uint)s[fp + i.A] < (uint)i.B) pc = i.D; break;
-					case Op.BrIfCompareConst + 4: if ((int)s[fp + i.A] > i.B) pc = i.D; break;
-					case Op.BrIfCompareConst + 5: if ((uint)s[fp + i.A] > (uint)i.B) pc = i.D; break;
-					case Op.BrIfCompareConst + 6: if ((int)s[fp + i.A] <= i.B) pc = i.D; break;
-					case Op.BrIfCompareConst + 7: if ((uint)s[fp + i.A] <= (uint)i.B) pc = i.D; break;
-					case Op.BrIfCompareConst + 8: if ((int)s[fp + i.A] >= i.B) pc = i.D; break;
-					case Op.BrIfCompareConst + 9: if ((uint)s[fp + i.A] >= (uint)i.B) pc = i.D; break;
+					case Op.BrIfCompare + 0: if ((int)s[fp + i.A] == (int)s[fp + i.B]) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompare + 1: if ((int)s[fp + i.A] != (int)s[fp + i.B]) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompare + 2: if ((int)s[fp + i.A] < (int)s[fp + i.B]) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompare + 3: if ((uint)s[fp + i.A] < (uint)s[fp + i.B]) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompare + 4: if ((int)s[fp + i.A] > (int)s[fp + i.B]) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompare + 5: if ((uint)s[fp + i.A] > (uint)s[fp + i.B]) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompare + 6: if ((int)s[fp + i.A] <= (int)s[fp + i.B]) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompare + 7: if ((uint)s[fp + i.A] <= (uint)s[fp + i.B]) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompare + 8: if ((int)s[fp + i.A] >= (int)s[fp + i.B]) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompare + 9: if ((uint)s[fp + i.A] >= (uint)s[fp + i.B]) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompareConst + 0: if ((int)s[fp + i.A] == i.B) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompareConst + 1: if ((int)s[fp + i.A] != i.B) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompareConst + 2: if ((int)s[fp + i.A] < i.B) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompareConst + 3: if ((uint)s[fp + i.A] < (uint)i.B) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompareConst + 4: if ((int)s[fp + i.A] > i.B) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompareConst + 5: if ((uint)s[fp + i.A] > (uint)i.B) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompareConst + 6: if ((int)s[fp + i.A] <= i.B) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompareConst + 7: if ((uint)s[fp + i.A] <= (uint)i.B) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompareConst + 8: if ((int)s[fp + i.A] >= i.B) { Fuel += i.D - pc; pc = i.D; } break;
+					case Op.BrIfCompareConst + 9: if ((uint)s[fp + i.A] >= (uint)i.B) { Fuel += i.D - pc; pc = i.D; } break;
 					case Op.AddConst: s[fp + i.D] = (int)s[fp + i.A] + i.B; break;
 					case Op.ShlConst: s[fp + i.D] = (int)s[fp + i.A] << i.B; break;
 					case Op.ShrSConst: s[fp + i.D] = (int)s[fp + i.A] >> i.B; break;

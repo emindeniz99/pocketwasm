@@ -16,8 +16,8 @@ namespace WasmCore
 			public int Height, Params, Results;
 			// Jumps to its end, and the one to its else: the last one, whose D is the one before. -1: none.
 			public int Chain, Else;
-			// A loop: its first instruction. Steps: of the code around it.
-			public int Start, Steps;
+			// A loop: its first instruction.
+			public int Start;
 			public int Takes { get { return Kind == Op.Loop ? Params : Results; } }
 #if WASM_EXCEPTIONS
 			public Region[] Regions;
@@ -32,7 +32,7 @@ namespace WasmCore
 
 		Ins[] code = new Ins[256];
 		// How many instructions; the last one if it gives a value and nothing jumps behind it, or -1; the instructions that one round of the current loop runs at most.
-		int cn, last, steps;
+		int cn, last;
 
 		// The operands: the register of each, or Constant. next: the operand below that is a copy of the same variable.
 		int[] v = new int[64], next = new int[64];
@@ -70,7 +70,7 @@ namespace WasmCore
 			store.Spend(L);
 			if (copies.Length < L) copies = new int[L];
 			for (int i = 0; i < L; i++) copies[i] = -1;
-			cn = n = max = clean = floor = ln = steps = 0; last = -1;
+			cn = n = max = clean = floor = ln = 0; last = -1;
 #if WASM_EXCEPTIONS
 			regionCount = 0;
 #endif
@@ -90,7 +90,7 @@ namespace WasmCore
 					case Op.Unreachable: Emit(Op.Unreachable, 0, 0, 0); skip = true; break;
 					case Op.Nop: break;
 					case Op.Block: Flush(n); Open(op, Block); last = -1; break;
-					case Op.Loop: { Flush(n); Label l = Open(op, Block); l.Start = cn; l.Steps = steps; steps = 0; Emit(Op.Loop, 0, 0, 0); } break;
+					case Op.Loop: { Flush(n); Label l = Open(op, Block); l.Start = cn; Emit(Op.Loop, 0, 0, 0); } break;
 					case Op.If: { Condition(false); Flush(n); Label l = Open(op, Block); l.Else = cn; Emit(jump, -1, jumpA, jumpB); } break;
 					case Op.Else:
 						{
@@ -106,7 +106,6 @@ namespace WasmCore
 							if (ln == 0) { if (!skip) { Ready(l); Go(l); } break; }
 							if (!skip) { Want(l.Results); Flush(l.Results); }
 							floor = labels[ln - 1].Height;
-							if (l.Kind == Op.Loop) { code[l.Start].A = steps; steps = l.Steps; }
 #if WASM_EXCEPTIONS
 							if (l.Kind == Op.TryTable) Close(l);
 #endif
@@ -183,7 +182,8 @@ namespace WasmCore
 			store.Take(cn * 16L, "code");
 			var made = new Ins[cn];
 			Array.Copy(code, made, cn);
-			f.Locals = L; f.Frame = Math.Max(L + max, f.Type.Results.Length) + 1; f.Cost = 1 + steps + (L >> 3);
+			f.Locals = L; f.Frame = Math.Max(L + max, f.Type.Results.Length) + 1; f.Cost = 1 + (L >> 3);
+			store.Longest = Math.Max(store.Longest, cn);
 #if WASM_EXCEPTIONS
 			f.Regions = new Region[regionCount];
 			Array.Copy(regions, f.Regions, regionCount);
@@ -201,7 +201,7 @@ namespace WasmCore
 			if (cn == code.Length) Array.Resize(ref code, cn * 2);
 			ref Ins i = ref code[cn++];
 			i.Op = op; i.D = d; i.A = x; i.B = y;
-			steps++; last = -1;
+			last = -1;
 		}
 
 		[MethodImpl(MethodImplOptions.NoInlining)] void Copy(int to, int from)
@@ -400,7 +400,7 @@ namespace WasmCore
 #if WASM_SIMD
 					if (wide) op = Op.CopyRangeWide;
 #endif
-					Emit(op, to, from, k); steps += k >> 2;
+					Emit(op, to, from, k);
 				} }
 			else if (k == 1)
 			{

@@ -176,7 +176,7 @@ namespace WasmCore
 			switch (op)
 			{
 				case Op.CopyWide: s[fp + i.D] = s[fp + i.A]; h[fp + i.D] = h[fp + i.A]; return;
-				case Op.CopyRangeWide: Array.Copy(s, fp + i.A, s, fp + i.D, i.B); Array.Copy(h, fp + i.A, h, fp + i.D, i.B); return;
+				case Op.CopyRangeWide: Array.Copy(s, fp + i.A, s, fp + i.D, i.B); Array.Copy(h, fp + i.A, h, fp + i.D, i.B); Fuel -= i.B >> 1; return;
 				case Op.SelectWide: { int from = fp + ((int)s[fp + more.A] != 0 ? i.A : i.B); s[fp + i.D] = s[from]; h[fp + i.D] = h[from]; } return;
 				case Op.GlobalGetWide: s[fp + i.D] = Globals[i.A]; h[fp + i.D] = GlobalsHigh[i.A]; return;
 				case Op.GlobalSetWide: Globals[i.D] = s[fp + i.A]; GlobalsHigh[i.D] = h[fp + i.A]; return;
