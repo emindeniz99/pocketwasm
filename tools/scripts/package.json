@@ -1,0 +1,11 @@
+{
+  "name": "csharp-wasm-core-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Turns a script of a game's team into a WebAssembly module with JZ, and checks it before players get it.",
+  "engines": { "node": ">=22.13" },
+  "dependencies": {
+    "jz": "1.0.3",
+    "typescript": "5.9.3"
+  }
+}

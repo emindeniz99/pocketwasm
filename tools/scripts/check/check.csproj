@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TieredPGO>true</TieredPGO>
+    <!-- The JavaScript engine is another project of the same repository. Its sources come in here, so nothing is written into its folder. Without it the program knows the core only. -->
+    <JsEngine Condition="'$(JsEngine)' == ''">../../../../csharp-js-engine/src/JsEngine</JsEngine>
+    <DefineConstants>$(DefineConstants);WASM_EXCEPTIONS;WASM_SIMD;WASM_TAIL_CALLS;WASM_WASI</DefineConstants>
+    <DefineConstants Condition="Exists('$(JsEngine)')">$(DefineConstants);OWN_ENGINE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../src/WasmCore/*.cs" />
+    <Compile Include="../csharp/*.cs" />
+    <Compile Include="$(JsEngine)/**/*.cs" Exclude="$(JsEngine)/obj/**;$(JsEngine)/bin/**" Condition="Exists('$(JsEngine)')" />
+  </ItemGroup>
+</Project>
