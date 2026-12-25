@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# build.sh: builds the programs of this folder for .NET, makes the modules, and prints the folder. CORE: the project that is attacked, such as another checkout; this one without it.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/around"
+out="$cache/$(echo "$core" | sha256sum | cut -c1-10)"; mkdir -p "$out/around" "$out/unity" "$out/modules"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 NODE_NO_WARNINGS=1
+# A core from before every part was on has other names.
+grep -rqs WASM_NO_LOADER "$core/src/WasmCore" && ticks="WASM_SIGNATURES" || ticks="WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER;WASM_SIGNATURES;WASM_SNAPSHOTS;WASM_URL;OLD_NAMES"
+[ ! -f "$core/src/WasmCore/SavedStart.cs" ] || ticks="$ticks;SAVED_START"
+for f in "$here"/modules/*.wat; do wasm-tools parse "$f" -o "$out/modules/$(basename "$f" .wat).wasm"; done
+[ -d "$core/tools/scripts/node_modules/jz" ] || npm ci --prefix "$core/tools/scripts" --ignore-scripts --no-audit --no-fund >&2
+node "$core/tools/scripts/build.mjs" "$here/modules/values.ts" -o "$out/modules/values.wasm" >&2
+project() { # NAME, the sources
+  cat > "$out/$1/$1.csproj" <<P
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><InvariantGlobalization>true</InvariantGlobalization><DebugType>none</DebugType>
+    <TieredCompilation>false</TieredCompilation><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>\$(NoWarn);0649;0067</NoWarn><DefineConstants>\$(DefineConstants);UNITY_2022_3_OR_NEWER;$ticks</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="$2" /></ItemGroup>
+</Project>
+P
+  dotnet build "$out/$1" -c Release -v q -nologo -clp:NoSummary -o "$out/$1/bin" > "$out/$1/log.txt" || { grep -m 10 error "$out/$1/log.txt" | sort -u >&2; return 1; }
+}
+project around "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$here/Tests.cs;$here/Around.cs;$here/LoaderPart.cs;$here/StatesPart.cs;$here/ScriptsPart.cs" & one=$!
+if [ -f "$here/UnityPart.cs" ]; then
+  "$core/unity/stage.sh" "$out/package" > /dev/null
+  "$core/unity/Check/make.sh" "$out/unitymodules" >&2 || true
+  project unity "$core/unity/Check/UnityStub.cs;$out/package/Runtime/**/*.cs;$out/package/Components/**/*.cs;$out/package/Editor/**/*.cs;$out/package/Samples~/**/*.cs;$here/Tests.cs;$here/UnityPart.cs"
+fi
+wait $one
+echo "$out"
