@@ -46,6 +46,8 @@ static class Program
 		Instance i = Make(few);
 		Is("endless", Try(i, "endless"), fuel);
 		Is("endless2", Try(i, "endless2", 1), fuel);
+		Is("endless3", Try(i, "endless3"), fuel);
+		Is("endless4", Try(i, "endless4"), fuel);
 		foreach (string f in new[] { "deep", "deep2", "deep3", "wide" })
 		{
 			Is(f + " a little", Try(i, f, 100), "100");
@@ -59,6 +61,7 @@ static class Program
 
 		Is("grows", Try(i, "grows", 2), "1077"); Is("pages", i.Memory.Pages, 3);
 		Is("grows2", Try(Make(), "grows2", 1), "5");
+		Is("grows3", Try(Make(), "grows3", 1), "6"); Is("grows4", Try(Make(), "grows4", 1), "7");
 		Is("too large", Try(i, "grow", 1000), "-1");
 		Is("C# makes it grow", Try(i, "host", 0), "4"); Is("pages", i.Memory.Pages, 4);
 

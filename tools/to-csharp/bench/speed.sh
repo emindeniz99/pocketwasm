@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# speed.sh [NAME...]: the programs of the project's bench/programs/Loads.cs with il2cpp, on one core. NAME: interpreted; compiled, all functions as C#; NAME=LIST, only those of a list (to-csharp's -only) for QuickJS; NAME@FOLDER, with the to-csharp of another checkout.
+# speed.sh [NAME...]: the programs of the project's bench/programs/Loads.cs with il2cpp, on one core. NAME: interpreted; compiled, all functions as C#; NAME=LIST, only those of a list (to-csharp's -only) for QuickJS; NAME=FILE:SHARE, with -profile and -share; NAME@FOLDER, with the to-csharp of another checkout.
 # Without one: interpreted compiled. OPT: -O3 (without it) or -Os. ONLY: a part of the names of the programs. TIMES: how often each program runs, 1 without it.
 # Prints what each adds in bytes too: machine code, the program and its metadata compressed.
 set -euo pipefail
@@ -16,7 +16,7 @@ for one in "$@"; do
   bash "$from/core.sh" "$src"
   attach=""
   if [ "$one" != interpreted ]; then
-    only=(); [ "$name" = "$one" ] || only=(-only "${one#*=}")
+    only=(); list="${one#*=}"; case "$one" in *=*:*) only=(-profile "${list%:*}" -share "${list##*:}") ;; *=*) only=(-only "$list") ;; esac
     dotnet "$from/bin/Release/net10.0/to-csharp.dll" "$modules/plain.wasm" "$src/Plain.cs" -class Plain >&2
     dotnet "$from/bin/Release/net10.0/to-csharp.dll" "$modules/quickjs-alone.wasm" "$src/Quick.cs" -class Quick "${only[@]}" >&2
     attach='if (!WasmCore.Plain.Attach(m) && !WasmCore.Quick.Attach(m)) throw new System.Exception("not attached");'

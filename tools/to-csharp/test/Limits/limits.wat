@@ -26,6 +26,22 @@
     (drop (i32.load (i32.const 0)))
     (drop (call_indirect (type $u) (local.get 0) (i32.const 2)))
     (i32.store (i32.const 65536) (i32.const 5)) (i32.load (i32.const 65536)))
+  ;; the same through one more function, and through the table
+  (func $grow_far (param i32) (result i32) (call $grow (local.get 0)))
+  (func $grow_table (param i32) (result i32) (call_indirect (type $u) (local.get 0) (i32.const 2)))
+  (func $grows3 (export "grows3") (param i32) (result i32)
+    (drop (i32.load (i32.const 0)))
+    (drop (call $grow_far (local.get 0)))
+    (i32.store (i32.const 65536) (i32.const 6)) (i32.load (i32.const 65536)))
+  (func $grows4 (export "grows4") (param i32) (result i32)
+    (drop (i32.load (i32.const 0)))
+    (drop (call $grow_table (local.get 0)))
+    (i32.store (i32.const 65536) (i32.const 7)) (i32.load (i32.const 65536)))
+  ;; a loop that does nothing but call: what it calls has to pay from the same fuel
+  (func $little (export "little") (param i32) (result i32) (i32.add (local.get 0) (i32.const 1)))
+  (func $endless3 (export "endless3") (loop $l (drop (call $little (i32.const 0))) (br $l)))
+  (func $little2 (param i32) (result i32) (loop $l (br_if $l (i32.gt_s (local.tee 0 (i32.sub (local.get 0) (i32.const 1))) (i32.const 0)))) (local.get 0))
+  (func $endless4 (export "endless4") (loop $l (drop (call $little2 (i32.const 0))) (br $l)))
   ;; several results
   (func $two_a (export "two_a") (param i32 i64) (result i64 i32 f64) (i64.add (local.get 1) (i64.const 1)) (i32.add (local.get 0) (i32.const 2)) (f64.convert_i32_s (local.get 0)))
   (func $two_b (export "two_b") (param i32 i64) (result i64 i32 f64) (call $two_a (local.get 0) (local.get 1)))

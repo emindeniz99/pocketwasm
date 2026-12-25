@@ -230,7 +230,8 @@ sealed class Writer
 			All();
 			Pay();
 
-			int frame = WasmCore.Store.Least + 8 * (locals.Count + slots.Count);
+			// What clang takes on x64: bench/stack.py compares.
+			int frame = WasmCore.Store.Least + 12 * (locals.Count + slots.Count);
 			bool leaf = !calls && !loops && total <= Free && frame < 1024;
 			var r = new StringBuilder($"\t\t{Returns(type)} f{number}(int o{Parameters(type)})\n\t\t{{\n\t\t\tunchecked\n\t\t\t{{\n");
 			void Line(string x) { if (x != "") r.Append("\t\t\t\t").Append(x).Append('\n'); }
