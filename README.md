@@ -41,8 +41,8 @@ Three ways to decide:
 | The game compares | It protects against | It adds |
 |---|---|---|
 | A SHA-256 that comes with the game's configuration over HTTPS | a file that was changed on its way, on a CDN or on the device. Not against somebody who can change your configuration | .NET's `SHA256` |
-| An RSA signature, with .NET's `RSA` | also against whoever holds your servers but not your key | 294 KB zipped in a game without other cryptography, [measured](../csharp-js-engine/docs/research/2026-12-25-compilers-to-webassembly.md) by another session |
-| An Ed25519 signature, with `Signature.Of(publicKey)` and `WASM_SIGNATURES` | the same. No expert has checked this code yet | about 6 KB |
+| An RSA signature, with .NET's `RSA` | also against whoever holds your servers but not your key | 294 KB zipped in a game without other cryptography, as the maintainers of csharp-js-engine measured; there is no report about it yet |
+| An Ed25519 signature, with `Signature.Of(publicKey)` and `WASM_SIGNATURES` | the same. No expert has checked this code yet | see below |
 
 For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints its public half; `node tools/sign.mjs key.pem quickjs 3 in.wasm out.wasm` signs a module for its name and version. Keep `key.pem` out of the repository.
 
@@ -50,27 +50,13 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 ## What it runs, and what each part adds
 
-WebAssembly 2.0, without its text format. The rest is in parts that you tick when you build. "Adds" is what a Unity game grows by, zipped: IL2CPP for ARM64 with `-Os` as Android has it, stripping High.
-[How it was measured](docs/research/2026-12-25-first-version.md).
+WebAssembly 3.0 without its text format, threads, 64-bit memory and several memories. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
 
-| Part | Define | Adds |
-|---|---|---:|
-| The core | | 42.0 KB |
-| Validator: refuses wrong modules before they run | on; `WASM_NO_VALIDATOR` takes it out | 5.5 KB |
-| 128-bit SIMD | `WASM_SIMD` | 7.8 KB |
-| The relaxed operations of SIMD; needs the line above | `WASM_RELAXED_SIMD` | |
-| Exceptions, as version 3.0 has them | `WASM_EXCEPTIONS` | 4.0 KB |
-| Tail calls | `WASM_TAIL_CALLS` | 0.8 KB |
-| Typed references to functions | `WASM_FUNCTION_REFERENCES` | |
-| Garbage collection: structures, arrays, casts. Needs the line above; [how objects live](docs/objects.md). Not yet in saved states | `WASM_GC` | |
-| WASI preview 1: arguments, clock, random, standard streams; no files, no network | `WASM_WASI` | 8.8 KB |
-| Loader: a folder of modules | `WASM_LOADER` | 3 KB |
-| Ed25519 signatures | `WASM_SIGNATURES` | 6 KB |
-| Saving and restoring a state | none, it costs only games that call it | 3.5 KB |
+SIZES
 
 Without the validator a wrong module is as harmless as with it, but it fails later or gives a wrong result. Take it out when you only run modules that you checked yourself.
 
-It leaves out threads, 64-bit memory and several memories. [PLAN.md](PLAN.md) has what is decided and what is open.
+[PLAN.md](PLAN.md) has what is decided and what is open.
 
 ## Work on it
 
