@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TieredPGO>true</TieredPGO>
+    <!-- The other engine is another project of the same repository. Its sources come in here, so nothing is written into its folder. -->
+    <JsEngine Condition="'$(JsEngine)' == ''">../../../csharp-js-engine/src/JsEngine</JsEngine>
+    <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(JsEngine)/**/*.cs" Exclude="$(JsEngine)/obj/**;$(JsEngine)/bin/**" />
+    <ProjectReference Include="../../src/WasmCore/WasmCore.csproj" />
+  </ItemGroup>
+</Project>
