@@ -28,7 +28,7 @@ static class Misbehave
 
 	public static void Part(string part, Tests t)
 	{
-		if (part == "hosts") { Hosts(t); Wasi_(t); Limits_(t); Middle(t); States(t); Many(t); }
+		if (part == "hosts") { Hosts(t); NotChecked(t); Wasi_(t); Limits_(t); Middle(t); States(t); Many(t); }
 		else if (part == "slow") { Slow(t); Names(t); Free(t); }
 		else if (part == "steps") Steps(t);
 		else Memory_(t);
@@ -74,6 +74,13 @@ static class Misbehave
 		// Any number as a reference to a function.
 		foreach (long bad in new long[] { -1, 999999, int.MinValue, 1L << 32 | 5 })
 			t.Same("host-gives-wrong-reference " + bad, End(() => Make(new Build().Type("", "r").Type().Add(2, "e", "r", 0, 0).Add(4, Func, 0, 1).Function(1, none, 0x41, 0, 0x10, 0, 0x26, 0, 0x41, 0, 0x11, 1, 0).Export("f", 0, 1).Bytes(), new Imports().Add("e", "r", ":r", c => bad)).Call("f")), "Trap");
+	}
+
+	// Without the validator "a wrong module can disturb other modules of its store, though never C#" (Module.cs).
+	static void NotChecked(Tests t)
+	{
+		t.Same("not-checked-start-that-does-not-exist", End(() => Make(new Build().Type().Function(0, none).Add(8, 5).Bytes(), null, null, false)), "Trap");
+		t.Same("not-checked-start-with-parameters", End(() => Make(new Build().Type("i").Function(0, none).Add(8, 0).Bytes(), null, null, false)), "Trap");
 	}
 
 	// ---- WASI: a module declares the types of its imports itself
@@ -321,6 +328,8 @@ static class Misbehave
 #endif
 		holds("deep blocks", () => One(none, Repeat(400000, 0x02, 0x40), Repeat(400000, 0x0B)).Bytes(), "f");
 		holds("a jump table", () => One(none, 0x02, I32, 0x41, 1, 0x41, 1, 0x0E, U(400000), Repeat(400001, 0), 0x0B, 0x1A).Bytes(), "f");
+		// Three instructions of 16 bytes for each byte of the file, and the limit is 32 MB.
+		holds("a jump table of 3 MB", () => One(none, 0x02, I32, 0x41, 1, 0x41, 1, 0x0E, U(3000000), Repeat(3000001, 0), 0x0B, 0x1A).Bytes(), "f");
 		holds("functions", () => { var b = new Build().Type(); for (int i = 0; i < 200000; i++) b.Function(0, none); return b.Export("f", 0, 0).Bytes(); }, "f");
 		holds("globals", () => { var b = One(none); for (int i = 0; i < 200000; i++) b.Add(6, I32, 0, 0x41, 0, 0x0B); return b.Bytes(); }, "f");
 	}

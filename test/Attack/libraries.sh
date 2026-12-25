@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# libraries.sh [NAME...]: programs that many people use, in V8 and in the core, each with three sets of flags: lua (the tests of Lua 5.4.7), sqlite (its own fuzz databases, and speedtest1), zlib, pcre2 (its regular expression tests).
+# libraries.sh [NAME...]: programs that many people use, in V8 and in the core, each with three sets of flags: lua (the tests of Lua 5.4.7), sqlite (its own fuzz databases, and speedtest1), zlib, pcre2 (its regular expression tests), exceptions (programs/exceptions.wat).
 set -euo pipefail
 . "$(dirname "$0")/common.sh"; sdk
-[ $# -gt 0 ] || set -- lua sqlite zlib pcre2
+[ $# -gt 0 ] || set -- lua sqlite zlib pcre2 exceptions
 out="$(mktemp -d "$work/libraries.XXXX")"; export out here work
 unpack() { [ -d "$work/$2" ] || { mkdir -p "$work/$2.part"; case $1 in *.zip) python3 -I -m zipfile -e "$work/$1" "$work/$2.part" ;; *) tar -xzf "$work/$1" -C "$work/$2.part" ;; esac; mv "$work/$2.part" "$work/$2"; }; }
 sets=("-O0" "-O2 -msimd128 -mtail-call" "-Os -mextended-const")
 build() { # NAME FLAGS NUMBER
   local common="-w -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_GETPID -D_WASI_EMULATED_MMAN" libs="-lwasi-emulated-signal -lwasi-emulated-process-clocks -lwasi-emulated-getpid -lwasi-emulated-mman -lm -Wl,-z,stack-size=8388608" l
   case $1 in
+    exceptions) [ "$3" != 0 ] || wasm-tools parse "$here/programs/exceptions.wat" -o "$out/exceptions-0.wasm" ;;
     lua) l="$work/lua/lua-5.4.7/src"; "$CC" $common $2 -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false -DLUA_USE_C89 -I"$l" "$here/programs/lua.c" $(ls "$l"/*.c | grep -v -e '/lua\.c' -e luac.c -e loslib.c -e liolib.c -e linit.c) $libs -lsetjmp -o "$out/lua-$3.wasm" ;;
     sqlite) l="$work/sqlite-amalgamation/sqlite-amalgamation-3550000"; local q="-DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_OMIT_WAL -DSQLITE_MAX_MMAP_SIZE=0 -DSQLITE_ENABLE_FTS5 -DSQLITE_ENABLE_RTREE -DSQLITE_ENABLE_MATH_FUNCTIONS -DSQLITE_OMIT_SHARED_CACHE"
       "$CC" $common $2 $q -c "$l/sqlite3.c" -o "$out/sqlite3-$3.o"
@@ -54,6 +55,7 @@ for k in "012":
             of = "12" if small else "3"
             add(f"{out}/sqlite-{k}.wasm", k, of, f"<{work}/sqlite-src/sqlite-src-3550000/test/fuzzdata{db}.db")
         for t in ["main", "cte", "fp", "orm", "rtree", "json", "star"]: add(f"{out}/speedtest1-{k}.wasm", "--memdb", "--verify", "--size", "1", "--testset", t)
+    if "exceptions" in names: add(f"{out}/exceptions-{k}.wasm")
     if "zlib" in names: add(f"{out}/zlib-{k}.wasm")
     if "pcre2" in names:
         for n in [1, 2, 4, 5, 6, 7, 10, 18, 20, 21, 22, 23, 26]: add(f"{out}/pcre2test-{k}.wasm", "-q", f"<{work}/pcre2/pcre2-10.44/testdata/testinput{n}")

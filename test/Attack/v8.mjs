@@ -1,11 +1,25 @@
 // v8.mjs LIST OUT [PART OF]: runs the programs of a list in V8, with the same small WASI as src/WasmCore/Wasi.cs, and writes the same lines as Programs.cs. Run node with --experimental-wasm-exnref.
-import fs from "node:fs";
+// A program that V8 does not end in ten seconds gets the end "endless", and the core has to stop it at its limit.
+import fs from "node:fs"; import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads"; import { fileURLToPath } from "node:url";
 const [list, to, part = "0", of = "1"] = process.argv.slice(2);
-const lines = fs.readFileSync(list, "utf8").split("\n").filter(x => x), log = fs.openSync(to, "w");
+const lines = fs.readFileSync(list, "utf8").split("\n").filter(x => x);
+if (isMainThread) {
+	fs.writeFileSync(to, "");
+	for (let from = +part; from < lines.length;) from = await new Promise(done => {
+		let now = from, clock;
+		const worker = new Worker(fileURLToPath(import.meta.url), { workerData: from, argv: process.argv.slice(2), resourceLimits: { stackSizeMb: 3.8 } });
+		const wait = () => { clearTimeout(clock); clock = setTimeout(async () => { await worker.terminate(); fs.appendFileSync(to, [now, lines[now], "endless", 0, "0", 10000, 0].join("\t") + "\n"); done(now + +of); }, 10000); };
+		worker.on("message", i => { if (i < 0) { clearTimeout(clock); done(lines.length); } else { now = i; wait(); } });
+		worker.on("error", e => { clearTimeout(clock); console.error(lines[now] + " ended the worker: " + e); fs.appendFileSync(to, [now, lines[now], "WORKER " + e.message, 0, "0", 0, 0].join("\t") + "\n"); done(now + +of); });
+	});
+	process.exit(0);
+}
+const log = fs.openSync(to, "a");
 class Exit { constructor(code) { this.code = code; } }
 const why = m => /unreachable/.test(m) ? "unreachable" : /divide by zero|remainder by zero/.test(m) ? "integer divide by zero" : /divide result unrepresentable|float unrepresentable/.test(m) ? "integer overflow" : /memory access out of bounds/.test(m) ? "out of bounds memory access"
 	: /table index is out of bounds/.test(m) ? "undefined element" : /null function or function signature mismatch|rethrowing null/.test(m) ? "indirect call type mismatch" : m;
-for (let i = +part; i < lines.length; i += +of) {
+for (let i = workerData; i < lines.length; i += +of) {
+	parentPort.postMessage(i);
 	const p = lines[i].split("\t"), said = [], began = Date.now();
 	let input = Buffer.alloc(0), at = 0, size = 0, end, memory, gone; // gone: V8 lets a module catch an exception of JavaScript, so what comes after the end does not count
 	if (p.at(-1).startsWith("<")) input = fs.readFileSync(p.pop().slice(1));
@@ -44,3 +58,4 @@ for (let i = +part; i < lines.length; i += +of) {
 	fs.writeFileSync(to + "." + i, all);
 	fs.writeSync(log, [i, lines[i], end, all.length, (h >>> 0).toString(16).padStart(8, "0"), Date.now() - began, 0].join("\t") + "\n");
 }
+parentPort.postMessage(-1);

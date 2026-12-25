@@ -3,7 +3,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; list="$(realpath "$1")"; jobs="${2:-4}"; out="$(mktemp -d "$(dirname "$list")/compare.XXXX")"
 if [ -n "${APP:-}" ]; then core=("$APP/app"); else core=(dotnet "${BIN:-${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/bin/attack}/attack.dll"); fi
-one() { timeout "${SECONDS_EACH:-240}" node --experimental-wasm-exnref --stack-size=3900 "$here/v8.mjs" "$list" "$out/v8.$1" "$1" "$jobs" || echo "V8, part $1: ended with $?"; (cd "$(dirname "${core[-1]}")" && timeout "${SECONDS_EACH:-240}" "${core[@]}" programs "$list" "$out/core.$1" "$1" "$jobs") || echo "core, part $1: ended with $?"; }
+one() { timeout "${SECONDS_EACH:-240}" node --experimental-wasm-exnref --stack-size=3900 "$here/v8.mjs" "$list" "$out/v8.$1" "$1" "$jobs" || echo "V8, part $1: ended with $?"; (cd "$(dirname "${core[-1]}")" && timeout "${SECONDS_EACH:-240}" "${core[@]}" programs "$list" "$out/core.$1" "$1" "$jobs" "$out/v8.$1") || echo "core, part $1: ended with $?"; }
 ulimit -s 65536 || true
 for i in $(seq 0 $((jobs - 1))); do one "$i" & done; wait
 python3 -I - "$out" "$jobs" "$list" <<'PY'
@@ -18,7 +18,7 @@ def read(who):
             f = line.rstrip("\n").split("\t"); r[int(f[0])] = (f[-5], f[-4], f[-3], int(f[-2]), int(f[-1]), "\t".join(f[1:-5]))
     return r
 # V8 has one message for two traps of an indirect call. How deep calls may go is each engine's own, so what happens after that says nothing.
-same = lambda x: (x[0].replace('uninitialized element', 'indirect call type mismatch'),) + x[1:3]
+same = lambda x: (x[0].replace('uninitialized element', 'indirect call type mismatch'),) + x[1:3] if x[0] not in ('endless', 'Limit out of fuel') else 'endless'
 v8, core = read("v8"), read("core"); differ = deep = 0; ends = collections.Counter()
 for i in range(len(listed)):
     a, b = v8.get(i), core.get(i)

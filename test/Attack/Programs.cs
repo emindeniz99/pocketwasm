@@ -1,6 +1,8 @@
-// Runs programs for WASI and writes what they did, for a comparison with v8.mjs: attack programs LIST OUT [PART OF].
+// Runs programs for WASI and writes what they did, for a comparison with v8.mjs: attack programs LIST OUT [PART OF V8].
+// V8: what v8.mjs wrote. A program that it calls endless gets little fuel.
 // LIST: a file with one program in each line, then its arguments, separated by tabs; "<FILE" is its standard input. OUT gets a line for each: name, end, bytes and hash of what it wrote. The output itself: OUT.N, N the number of the line.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -28,6 +30,8 @@ static class Programs
 #if WASM_WASI
 		string[] lines = File.ReadAllLines(a[1]);
 		int part = a.Length > 3 ? int.Parse(a[3]) : 0, of = a.Length > 4 ? int.Parse(a[4]) : 1;
+		var endless = new HashSet<string>();
+		if (a.Length > 5) foreach (string line in File.ReadAllLines(a[5])) if (line.IndexOf("\tendless\t") > 0) endless.Add(line.Substring(0, line.IndexOf('\t')));
 		using (var o = new StreamWriter(a[2]))
 			for (int i = part; i < lines.Length; i += of)
 			{
@@ -40,7 +44,7 @@ static class Programs
 				int at = 0;
 				var w = Stopwatch.StartNew();
 				string end;
-				long steps = 0;
+				long steps = 0, fuel = endless.Contains(i.ToString()) ? 300000000 : 40000000000;
 				Store store = null;
 				try
 				{
@@ -51,12 +55,12 @@ static class Programs
 						Write = (s, b) => { if (all.Length < 50000000) all.Write(b, 0, b.Length); },
 						Read = most => { var r = new byte[Math.Min(most, input.Length - at)]; Array.Copy(input, at, r, 0, r.Length); at += r.Length; return r; }
 					};
-					store = new Store(new Limits { Fuel = 40000000000, Bytes = 1 << 30, Registers = 1 << 20, Depth = 1 << 16 });
+					store = new Store(new Limits { Fuel = fuel, Bytes = 1 << 30, Registers = 1 << 20, Depth = 1 << 16 });
 					end = "exit " + Wasi.Run(new Instance(module, wasi.AddTo(new Imports(), module), store));
 				}
 				catch (WasmTrap e) { end = (e.Kind == TrapKind.Trap ? "trap " : e.Kind + " ") + e.Message + (e.InnerException == null || e.InnerException is IndexOutOfRangeException ? "" : " BY " + e.InnerException); }
 				catch (Exception e) { end = "EXCEPTION " + e.ToString().Replace("\n", " "); }
-				if (store != null) steps = 40000000000 - store.Fuel;
+				if (store != null) steps = fuel - store.Fuel;
 				byte[] said = all.ToArray();
 				said = WithoutTimes(said);
 				uint h = 2166136261;

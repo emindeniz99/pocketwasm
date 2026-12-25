@@ -1,5 +1,5 @@
 // Attacks on the core, by somebody who did not write it: attack hosts|slow|steps|memory [KNOWN]: hand-made modules, each against one promise of the core.
-// attack programs ... and attack smith|more ...: see Programs.cs and Smith.cs. attack signatures FILE: see signatures.mjs.
+// attack programs ... and attack smith|more|damage ...: see Programs.cs and Smith.cs. attack signatures FILE: see signatures.mjs.
 // Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something is wrong that known.txt does not name, or when a known fault is gone.
 using System;
 using System.Collections.Generic;
@@ -44,8 +44,9 @@ static class Program
 		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 		if (a[0] == "programs") return Programs.Run(a);
 		if (a[0] == "more") return Smith.More(a[1]);
+		if (a[0] == "damage") return Smith.Damage(a);
 		if (a[0] == "smith") return Smith.Main(a[1]);
-		if (a[0] == "signatures") return Signatures(a[1]);
+		if (a[0] == "signatures") return Signatures(a[1], a.Length > 2 ? a[2] : null);
 		var tests = new Tests(a.Length > 1 ? a[1] : null, a[0]);
 		Misbehave.Part(a[0], tests);
 		return tests.Done();
@@ -56,7 +57,7 @@ static class Program
 #endif
 
 	// The lines of signatures.mjs.
-	static int Signatures(string file)
+	static int Signatures(string file, string known)
 	{
 		int all = 0, wrong = 0;
 #if WASM_LOADER
@@ -69,6 +70,24 @@ static class Program
 			all++;
 			if (got != p[3] && ++wrong <= 10) Console.WriteLine("WRONG says " + got + ": " + (line.Length > 400 ? line.Substring(0, 400) : line));
 		}
+#endif
+#if WASM_LOADER
+		// Files that the right key signed, each whole, cut everywhere and with one byte changed everywhere: a module or a WasmTrap.
+		string[] files = File.ReadAllLines(Path.Combine(Path.GetDirectoryName(file), "loader.txt"));
+		var loader = new WasmCore.Loader(Hex(files[0]), "nowhere");
+		var tests = new Tests(known, "signatures");
+		for (int i = 1; i < files.Length; i++)
+		{
+			string[] p = files[i].Split(' ');
+			byte[] whole = Hex(p[1]);
+			Func<byte[], string> read = b => { try { loader.Read("plugin", b, 2); return "a module"; } catch (WasmCore.WasmTrap e) { return e.Kind.ToString(); } catch (Exception e) { return e.GetType().Name; } };
+			tests.Same("loader-" + p[0], read(whole), p[0] == "good" ? "a module" : "Malformed");
+			if (p[0] != "good") continue;
+			string bad = "";
+			for (int k = 0; k < whole.Length; k++) { byte[] b = (byte[])whole.Clone(); b[k] ^= 1; string s = read(b); Array.Resize(ref b, k); s += read(b); if (s != "MalformedMalformed") bad += k + ":" + s + " "; }
+			tests.Same("loader-damaged", bad, "");
+		}
+		if (tests.Done() != 0) wrong++;
 #endif
 		Console.WriteLine(all + " signatures, " + wrong + " wrong");
 		return wrong > 0 || all == 0 ? 1 : 0;

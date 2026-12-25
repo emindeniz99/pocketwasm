@@ -178,5 +178,71 @@ static class Smith
 		return wrong > 0 || modules == 0 ? 1 : 0;
 	}
 
+	// Whether the core thinks of damaged modules as V8 does, and what those that it takes do: attack damage FILE [-off]. They run beside another instance, which must stay as it is. -off: without the validator, where only an exception of .NET and an endless loop are wrong.
+	public static int Damage(string[] a)
+	{
+		bool check = a.Length < 3;
+		int modules = 0, taken = 0, wrong = 0, parts = 0, calls = 0; long slowest = 0;
+		var neighbour = new Module(new Build().Type("i", "i").Add(5, 0, 1).Add(4, 0x70, 0, 4).Add(6, 0x7F, 1, 0x41, 7, 0x0B).Add(9, 0, 0x41, 1, 0x0B, 1, 0).Function(0, null, 0x23, 0, 0x20, 0, 0x6A).Export("f", 0, 0).Export("t", 1, 0).Export("m", 2, 0).Export("g", 3, 0).Bytes());
+		var watch = new System.Diagnostics.Stopwatch();
+		foreach (string line in File.ReadLines(a[1]))
+		{
+			modules++;
+			string[] p = line.Split('\t');
+			byte[] b = Convert.FromBase64String(p[0]);
+			string bad = null;
+			watch.Restart();
+			// A loop that nothing stops would hang here, so say where.
+			var clock = new System.Threading.Timer(x => { Console.WriteLine("ENDLESS module " + x + ": " + p[0]); Environment.Exit(3); }, modules, 20000, -1);
+			try
+			{
+				Module module = null;
+				string why = null;
+				try { module = new Module(b, check); } catch (WasmTrap e) { why = e.InnerException != null ? "by " + e.InnerException : e.Message; }
+				if (check && (module != null) != (p[1] == "1"))
+				{
+					// V8 knows proposals that the core has not, and has other limits.
+					if (module == null && (why.IndexOf("only ") >= 0 || why == "malformed memop flags" || why == "illegal opcode" || why == "malformed value type" || why == "malformed reference type" || why.StartsWith("malformed type") || why == "malformed block type" || why.StartsWith("malformed tag") || why.StartsWith("more than"))) parts++;
+					else bad = module == null ? "V8 takes it: " + why : "V8 refuses it";
+				}
+				else if (check && why != null && why.StartsWith("by ")) bad = why;
+				if (module != null)
+				{
+					taken++;
+					var store = new Store(new Limits { Fuel = 100000, Bytes = 16 << 20, Registers = 1 << 14, Depth = 500 });
+					var other = new Instance(neighbour, null, store);
+					for (int i = 0; i < 65536; i += 977) other.Memory.Bytes[i] = (byte)i;
+					var imports = new Imports { MissingFunctionsTrap = true };
+					Instance one = null;
+					try { one = new Instance(module, imports, store); } catch (WasmTrap) { }
+					if (one != null)
+						foreach (string name in module.ExportNames)
+						{
+							if (!(one.Export(name) is Function f)) continue;
+							string s = f.Signature; int k = 0;
+							for (int i = 0; s[i] != ':'; i++) k += s[i] == 'v' ? 2 : 1;
+							calls++;
+							try { f.Call(new long[k]); } catch (WasmTrap e) { if (check && e.InnerException != null && !(e.InnerException is IndexOutOfRangeException)) bad = e.InnerException.ToString(); }
+						}
+					if (check)
+					{
+						var t = (Table)other.Export("t");
+						bool same = other.Memory.Pages == 1 && t.Length == 4 && t[0] == null && t[2] == null && t[1] == other.Function("f") && other.Call("f", 5) == 12;
+						for (int i = 0; i < 65536; i++) if (other.Memory.Bytes[i] != (i % 977 == 0 ? (byte)i : 0)) same = false;
+						if (!same) bad = "the neighbour changed";
+						if (store.BytesUsed > 16 << 20) bad = "more memory than the limit";
+					}
+				}
+			}
+			catch (Exception e) { bad = e.ToString(); }
+			clock.Dispose();
+			slowest = Math.Max(slowest, watch.ElapsedMilliseconds);
+			if (watch.ElapsedMilliseconds > 3000) bad = "took " + watch.ElapsedMilliseconds + " ms";
+			if (bad != null && ++wrong <= 8) Console.WriteLine("WRONG module " + modules + " " + Cut(bad) + "\n  " + (p[0].Length > 3000 ? p[0].Length + " letters" : p[0]));
+		}
+		Console.WriteLine(modules + " damaged modules" + (check ? "" : ", not checked") + ", " + taken + " taken, " + calls + " calls, " + parts + " use parts that only V8 has, " + wrong + " wrong, the slowest took " + slowest + " ms");
+		return wrong > 0 || modules == 0 ? 1 : 0;
+	}
+
 	static string Cut(string s) { return s.Length > 600 ? s.Substring(0, 600) + "..." : s; }
 }

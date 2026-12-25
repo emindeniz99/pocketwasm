@@ -6,7 +6,7 @@ out="$(mktemp -d "$work/csmith.XXXX")"; export out here
 make() { # SEED
   csmith --seed "$1" --float --builtins --max-funcs 12 > "$out/$1.c" 2> /dev/null || { rm -f "$out/$1.c"; return 0; }
   k=0
-  for flags in "-O0 -msimd128" "-O2 -msimd128 -mtail-call" "-Os" "-O3 -msimd128 -funroll-loops"; do k=$((k + 1)); timeout 30 "$CC" -w $flags '-D__builtin_ia32_crc32qi(a,b)=((a)*31u+(b))' -I/usr/include/csmith "$out/$1.c" -lm -o "$out/$1-$k.wasm" 2> /dev/null || rm -f "$out/$1-$k.wasm"; done
+  for flags in "-O0 -msimd128" "-O2 -msimd128 -mtail-call" "-Os" "-O3 -msimd128 -funroll-loops"; do k=$((k + 1)); timeout 30 "$CC" -w -Wno-incompatible-pointer-types $flags '-D__builtin_ia32_crc32qi(a,b)=((a)*31u+(b))' -I/usr/include/csmith "$out/$1.c" -lm -o "$out/$1-$k.wasm" 2> /dev/null || rm -f "$out/$1-$k.wasm"; done
   [ -f "$out/$1-3.wasm" ] || return 0
   echo "$out/$1-3.wasm" > "$out/$1.one"
   timeout 2 node "$here/v8.mjs" "$out/$1.one" "$out/$1.first" > /dev/null 2>&1 || rm -f "$out/$1"-*.wasm

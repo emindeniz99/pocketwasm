@@ -43,6 +43,15 @@ for (let i = 0; i < +count; i++) {
 for (const s of [0n, 1n, L - 1n, L, L + 1n, 2n * L, 2n ** 252n, 2n ** 253n - 1n, 2n ** 256n - 1n, L ^ 1n, L - 256n, L + 256n, L - (1n << 248n)]) { const a = number(random()) % L, key = pack(times(a, BASE)); put(key, Buffer.concat([pack(times(s % L, BASE)), bytes(s)]), Buffer.from("s"), "s-edge"); }
 // The ends of the prime inside the numbers: random keys whose signature is right, of many lengths around the blocks of SHA-512.
 for (let n = 0; n < 300; n++) { const k = crypto.generateKeyPairSync("ed25519"), data = crypto.randomBytes(n), key = k.publicKey.export({ format: "der", type: "spki" }).subarray(-32), sig = crypto.sign(null, data, k.privateKey); put(key, sig, data, "length-" + n); if (n) { data[below(n)] ^= 1 << below(8); put(key, sig, data, "changed-" + n); } }
+// Files that are signed rightly and have an odd section "about", for the class Loader: the key, then in each line what it is and the file.
+{
+	const { section, text, publicKey } = await import(new URL("../../tools/sign.mjs", import.meta.url)), k = good.privateKey, head = Buffer.from("0061736d01000000", "hex"), files = [Buffer.from(publicKey(k), "base64url").toString("hex")];
+	const add = (what, body) => files.push(what + " " + Buffer.concat([body, section("signature", crypto.sign(null, body, k))]).toString("hex"));
+	const about = { good: "plugin 3", "no-version": "plugin", "no-number": "plugin x", "large": "plugin 99999999999", "empty-version": "plugin ", "below-zero": "plugin -5", "other": "plugins 3", "nothing": "", "two-spaces": "plugin  3" };
+	for (const [what, words] of Object.entries(about)) add(what, Buffer.concat([head, section("about", text(words))]));
+	add("no-about", head); add("no-head", Buffer.alloc(0)); add("not-text", Buffer.concat([head, section("about", Buffer.from([2, 0xFF, 0xFE]))])); add("too-long", Buffer.concat([head, section("about", Buffer.from([200, 1, 65]))])); add("section-too-long", Buffer.concat([head, Buffer.from([0, 200, 1, 5, 97])]));
+	fs.writeFileSync(folder + "/loader.txt", files.join("\n") + "\n");
+}
 fs.writeFileSync(folder + "/signatures.txt", lines.join("\n") + "\n");
 console.log(lines.length + " signatures, " + lines.filter(l => / 1 [^ ]*$/.test(l)).length + " right, the judges differ about " + apart);
 process.exit(apart ? 1 : 0);
