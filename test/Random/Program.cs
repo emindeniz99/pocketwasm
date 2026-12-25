@@ -1,0 +1,232 @@
+// Runs what make.js wrote and compares with V8: random FILE [-v | -first]. -first: only until something differs. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something differs.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using WasmCore;
+
+static class Program
+{
+	static readonly List<string> log = new List<string>();
+
+	static string Show(byte type, long x)
+	{
+		if (type == 0x7D && float.IsNaN(Bits.Float(x)) || type == 0x7C && double.IsNaN(Bits.Double(x))) return "nan";
+		return type == 0x7D || type == 0x7F ? ((int)x).ToString() : x.ToString();
+	}
+
+	// The words of make.js. V8 says the same for a NaN and for a number that is too large.
+	static string Reason(WasmTrap e)
+	{
+		switch (e.Message)
+		{
+			case "unreachable": return "unreachable";
+			case "integer divide by zero": return "zero";
+			case "integer overflow": case "invalid conversion to integer": return "overflow";
+			case "out of bounds memory access": return "memory";
+			case "out of bounds table access": case "undefined element": return "table";
+			case "uninitialized element": case "indirect call type mismatch": return "call";
+			case "null exception reference": return "null";
+			case "uncaught exception": return "exception";
+			case "call stack exhausted": return "stack";
+			default: return "?" + e.Message;
+		}
+	}
+
+	static int Hash(ReadOnlySpan<int> words)
+	{
+		int h = 17;
+		foreach (int w in words) h = unchecked((h ^ w) * 0x01000193 + (int)((uint)h >> 15));
+		return h;
+	}
+
+	// As make.js counts the log: each byte is a word.
+	static int HashText(string text)
+	{
+		var words = new int[text.Length];
+		for (int i = 0; i < words.Length; i++) words[i] = text[i];
+		return Hash(words);
+	}
+
+	static int wrong;
+	static bool first;
+
+	static void Differs(string what, string want, string got)
+	{
+		wrong++;
+		if (first) { Console.WriteLine("differs"); Environment.Exit(1); }
+		if (wrong <= 20) Console.WriteLine(what + "\n  V8   " + want + "\n  here " + got);
+	}
+
+	static int Main(string[] a)
+	{
+		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+		first = a.Length > 1 && a[1] == "-first";
+		int modules = 0, calls = 0, others = 0;
+		Instance[] pair = null;
+		string seed = "";
+		var numbers = new Dictionary<Function, string>();
+		foreach (string line in File.ReadLines(a[0]))
+		{
+			string[] p = line.Split('\t');
+			if (p[0] == "M")
+			{
+				modules++; seed = p[1]; pair = null;
+				try
+				{
+					// V8 has room for more calls than the limits allow without being asked.
+					var store = new Store(new Limits { Registers = 1 << 18, Fuel = 100000000 });
+					var imports = Hosts();
+					numbers.Clear();
+					var made = new Instance[p.Length - 2];
+					for (int i = 0; i < made.Length; i++)
+					{
+						made[i] = new Instance(new Module(Convert.FromBase64String(p[2 + i])), imports, store);
+						imports.Add("a", made[i]);
+						foreach (string name in made[i].Module.ExportNames) if (name[0] == 'f') numbers[made[i].Function(name)] = "ab"[i] + name.Substring(1);
+					}
+					pair = made;
+				}
+				catch (Exception e) { Differs("seed " + seed, "takes it", e.ToString()); }
+				continue;
+			}
+			calls++;
+			if (p[0] == "D") { others += Judge(p); continue; }
+			if (pair == null) continue;
+			if (p[0] == "C")
+			{
+				string got = Program1(pair, p, numbers), want = string.Join("\t", p, 3, p.Length - 3);
+				if (got == want) continue;
+				string[] g = got.Split('\t'), w = want.Split('\t'), what = { "result", "log", "globals", "memories", "tables" };
+				string wants = "", gives = "";
+				for (int i = 0; i < 5; i++) if (g[i] != w[i]) { wants += what[i] + ": " + w[i] + "  "; gives += what[i] + ": " + g[i] + "  "; }
+				Differs("seed " + seed + ", " + p[1] + "(" + p[2] + ")", wants, gives);
+				// What follows in this module starts from another state.
+				pair = null;
+			}
+			else
+			{
+				string got = Operation(pair[0], p), want = p[0] == "O" ? p[3] : p[0] == "V" ? p[3] + "\t" + p[6] : p[3] + "\t" + p[4];
+				if (got != want) Differs("operation " + line, want, got);
+			}
+		}
+		Console.WriteLine(modules + " modules, " + calls + " calls, " + wrong + " differ" + (others > 0 ? "; " + others + " that V8 takes use something that is not in this build" : ""));
+		return wrong > 0 || calls == 0 ? 1 : 0;
+	}
+
+	static Imports Hosts()
+	{
+		var imports = new Imports();
+		imports.Add("h", "i", "i:i", c => { log.Add("i" + c.Int(0)); return unchecked(c.Int(0) * 3 + 1); });
+		imports.Add("h", "l", "l:l", c => { log.Add("l" + c.Long(0)); return unchecked(c.Long(0) * 3 + 1); });
+		imports.Add("h", "f", "f:f", c => { log.Add("f" + Show(0x7D, c.Long(0))); return Bits.Of(c.Float(0) / 2); });
+		imports.Add("h", "d", "d:d", c => { log.Add("d" + Show(0x7C, c.Long(0))); return Bits.Of(c.Double(0) / 2); });
+		return imports;
+	}
+
+	static long[] Numbers(string text)
+	{
+		string[] words = text == "" ? new string[0] : text.Split(' ');
+		var r = new long[words.Length];
+		for (int i = 0; i < r.Length; i++) r[i] = long.Parse(words[i]);
+		return r;
+	}
+
+	// Calls it, and says what came back or why nothing did.
+	static string Call(Function f, string arguments)
+	{
+		try
+		{
+			string types = f.Signature.Substring(f.Signature.IndexOf(':') + 1);
+			var results = new long[types.Length];
+			f.Call(Numbers(arguments), results);
+			var shown = new StringBuilder();
+			for (int i = 0; i < results.Length; i++) shown.Append(i == 0 ? "" : " ").Append(Show(TypeOf(types[i]), results[i]));
+			return shown.ToString();
+		}
+		catch (WasmTrap e) { return Reason(e) + (e.InnerException == null || e.InnerException is IndexOutOfRangeException ? "" : " by " + e.InnerException); }
+		catch (Exception e) { return e.ToString(); }
+	}
+
+	static string Program1(Instance[] pair, string[] p, Dictionary<Function, string> numbers)
+	{
+		Instance one = pair[p[1][0] - 'a'], a = pair[0], b = pair[1];
+		log.Clear();
+		((Global)one.Export("g0")).Value = 300;
+		string result = Call(one.Function("f" + p[1].Substring(1)), p[2]);
+		return string.Join("\t", result, log.Count + ":" + HashText(string.Join(",", log)), Globals(a) + "/" + Globals(b), Memory(a) + "/" + Memory(b),
+			Items(a, "t0", numbers) + "/" + Items(a, "t1", numbers) + "/" + Items(b, "t0", numbers) + "/" + Items(b, "t1", numbers));
+	}
+
+	static string Memory(Instance instance) { return instance.Memory.Pages + ":" + Hash(MemoryMarshal.Cast<byte, int>(instance.Memory.Bytes)); }
+
+	static string Hex(ReadOnlySpan<byte> bytes)
+	{
+		var r = new char[bytes.Length * 2];
+		for (int i = 0; i < bytes.Length; i++) { r[i * 2] = "0123456789abcdef"[bytes[i] >> 4]; r[i * 2 + 1] = "0123456789abcdef"[bytes[i] & 15]; }
+		return new string(r);
+	}
+
+	static string Operation(Instance instance, string[] p)
+	{
+		Function f = instance.Function("f" + p[1]);
+		if (p[0] == "O") return Call(f, p[2]);
+		Span<byte> m = instance.Memory.Bytes;
+		if (p[0] == "V")
+		{
+			m.Slice(0, 64).Clear();
+			for (int i = 0; i < 48; i++) m[i] = (byte)int.Parse(p[4].Substring(i * 2, 2), NumberStyles.HexNumber);
+			string r = Call(f, p[2]), to = Hex(m.Slice(48, 16));
+			if (p[5] == "") return r + "\t" + to;
+			int size = p[5] == "f32" ? 4 : 8;
+			var lanes = new string[16 / size];
+			for (int k = 0; k < lanes.Length; k++)
+			{
+				ReadOnlySpan<byte> one = m.Slice(48 + k * size, size);
+				lanes[k] = (size == 4 ? float.IsNaN(MemoryMarshal.Read<float>(one)) : double.IsNaN(MemoryMarshal.Read<double>(one))) ? "nan" : Hex(one);
+			}
+			return r + "\t" + string.Join(" ", lanes);
+		}
+		for (int k = 0; k < 64; k++) { m[k] = (byte)(k * 37 + 129); m[65472 + k] = (byte)(k * 73 + 200); }
+		return Call(f, p[2]) + "\t" + Hex(m.Slice(0, 64)) + Hex(m.Slice(65472, 64));
+	}
+
+	// Whether the validator thinks as V8 does. V8 knows more proposals: 1 when that is why it takes what the core refuses.
+	static int Judge(string[] p)
+	{
+		bool good = p[3] == "1";
+		string why = "takes it";
+		bool feature = false;
+		try { new Module(Convert.FromBase64String(p[2])); if (good) return 0; }
+		catch (WasmTrap e)
+		{
+			if (!good) return 0;
+			why = e.Message;
+			feature = why.Contains("only ") || why == "illegal opcode" || why == "malformed value type" || why == "malformed reference type";
+		}
+		catch (Exception e) { why = e.ToString(); }
+		if (feature) return 1;
+		Differs("damaged module " + p[1] + "\t" + p[2], good ? "takes it" : "refuses it", why);
+		return 0;
+	}
+
+	static byte TypeOf(char c) { return (byte)(c == 'i' ? 0x7F : c == 'l' ? 0x7E : c == 'f' ? 0x7D : c == 'd' ? 0x7C : 0); }
+
+	static string Globals(Instance instance)
+	{
+		var r = new StringBuilder();
+		foreach (string name in instance.Module.ExportNames)
+			if (name[0] == 'g') { var g = (Global)instance.Export(name); r.Append(r.Length > 0 ? " " : "").Append(Show(TypeOf(g.TypeName), g.Value)); }
+		return r.ToString();
+	}
+
+	static string Items(Instance instance, string name, Dictionary<Function, string> numbers)
+	{
+		var t = (Table)instance.Export(name);
+		var r = new StringBuilder();
+		for (int i = 0; i < t.Length; i++) r.Append(i > 0 ? " " : "").Append(t[i] == null ? "-" : numbers.TryGetValue(t[i], out string n) ? n : "?");
+		return r.ToString();
+	}
+}

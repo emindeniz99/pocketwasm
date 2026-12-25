@@ -36,8 +36,8 @@ namespace WasmCore
 		// The operands: the register of each, or Constant. next: the operand below that is a copy of the same variable.
 		int[] v = new int[64], next = new int[64];
 		long[] constants = new long[64];
-		// How many operands, the most there were, how many at the bottom are in their own registers for sure.
-		int n, max, clean;
+		// How many operands, the most there were, how many at the bottom are in their own registers for sure, how many belong to the blocks around this one.
+		int n, max, clean, floor;
 		// The number of parameters and variables, and for each the highest operand that is a copy of it, or -1.
 		int L;
 		int[] copies = new int[64];
@@ -69,12 +69,11 @@ namespace WasmCore
 			store.Spend(L);
 			if (copies.Length < L) copies = new int[L];
 			for (int i = 0; i < L; i++) copies[i] = -1;
-			cn = n = max = clean = ln = steps = 0; last = -1;
+			cn = n = max = clean = floor = ln = steps = 0; last = -1;
 #if WASM_EXCEPTIONS
 			regionCount = 0;
 #endif
-			Open(Op.Nop, f.Type);
-			labels[0].Height = 0;
+			Open(Op.Nop, new FuncType(new byte[0], f.Type.Results));
 			int dead = 0;
 			bool skip = false;
 			while (ln > 0)
@@ -95,7 +94,7 @@ namespace WasmCore
 					case Op.Else:
 						{
 							Label l = labels[ln - 1];
-							if (!skip) { Flush(l.Results); Jump(Op.Br, 0, 0, l); }
+							if (!skip) { Want(l.Results); Flush(l.Results); Jump(Op.Br, 0, 0, l); }
 							Patch(ref l.Else); skip = false;
 							Reset(l.Height, l.Params);
 						}
@@ -103,8 +102,9 @@ namespace WasmCore
 					case Op.End:
 						{
 							Label l = labels[--ln];
-							if (ln == 0) { if (!skip) { if (l.Results > 1) Flush(l.Results); Go(l); } break; }
-							if (!skip) Flush(l.Results);
+							if (ln == 0) { if (!skip) { Ready(l); Go(l); } break; }
+							if (!skip) { Want(l.Results); Flush(l.Results); }
+							floor = labels[ln - 1].Height;
 							if (l.Kind == Op.Loop) { code[l.Start].A = steps; steps = l.Steps; }
 #if WASM_EXCEPTIONS
 							if (l.Kind == Op.TryTable) Close(l);
@@ -113,10 +113,10 @@ namespace WasmCore
 							Reset(l.Height, l.Results);
 						}
 						break;
-					case Op.Br: { Label l = labels[ln - 1 - X]; if (l.Takes > 1) Flush(l.Takes); Go(l); skip = true; } break;
+					case Op.Br: { Label l = labels[ln - 1 - X]; Ready(l); Go(l); skip = true; } break;
 					case Op.BrIf: BranchIf(labels[ln - 1 - X]); break;
 					case Op.BrTable: BranchTable(); skip = true; break;
-					case Op.Return: { Label l = labels[0]; if (l.Results > 1) Flush(l.Results); Go(l); skip = true; } break;
+					case Op.Return: Ready(labels[0]); Go(labels[0]); skip = true; break;
 					case Op.Call: { Function g = store.Functions[home.Functions[X]]; CallTo(op, g.Address, g.Type, 0); } break;
 					case Op.CallIndirect: { int i = Pop(); FuncType t = home.Types[X]; CallTo(op, store.Target(t, home.Tables[Y]), t, i); } break;
 #if WASM_TAIL_CALLS
@@ -128,7 +128,7 @@ namespace WasmCore
 					case Op.ThrowRef: Emit(op, 0, Pop(), 0); skip = true; break;
 					case Op.TryTable: Try(); break;
 #endif
-					case Op.Drop: Drop(); break;
+					case Op.Drop: Want(1); Drop(); break;
 					case Op.Select: case Op.SelectTyped:
 						{
 							int condition = Pop(), no = Pop(), yes = Pop();
@@ -138,9 +138,10 @@ namespace WasmCore
 							Give(Op.Select, yes, no); Emit(Op.Nop, 0, condition, 0); last = cn - 2;
 						}
 						break;
-					case Op.LocalGet: Variable(X); break;
-					case Op.LocalSet: Set(X, false); break;
-					case Op.LocalTee: Set(X, true); break;
+					case Op.LocalGet: case Op.LocalSet: case Op.LocalTee:
+						if ((uint)X >= (uint)L) Fail.Invalid("unknown local");
+						if (op == Op.LocalGet) Variable(X); else Set(X, op == Op.LocalTee);
+						break;
 					case Op.GlobalGet:
 #if WASM_SIMD
 						if (home.Globals[X].Type == Type.V128) { wide = true; Give(Op.GlobalGetWide, home.Globals[X].Address, 0); break; }
@@ -156,10 +157,12 @@ namespace WasmCore
 					case Op.TableGet: Give(op, Pop(), home.Tables[X].Address); break;
 					case Op.TableSet: { int value = Pop(); Emit(op, home.Tables[X].Address, Pop(), value); } break;
 					case Op.I32Const: case Op.I64Const: case Op.F32Const: case Op.F64Const: Fixed(W, true); break;
-					case Op.RefNull: Fixed(-1, true); break;
+					case Op.RefNull: Fixed(0, true); break;
 					case Op.RefFunc: Fixed(home.Functions[X], true); break;
 					case Op.MemorySize: Give(op, 0, 0); break;
-					case Op.MemoryGrow: case Op.RefIsNull: Give(op, Pop(), 0); break;
+					case Op.MemoryGrow: Give(op, Pop(), 0); break;
+					// Null is 0.
+					case Op.RefIsNull: Give(Op.I32Eqz, Pop(), 0); break;
 					case Op.DataDrop: case Op.ElemDrop: Emit(op, X, 0, 0); break;
 					case Op.TableSize: Give(op, home.Tables[X].Address, 0); break;
 					// The same bits: a register of 32 bits may have anything in its upper half.
@@ -257,12 +260,16 @@ namespace WasmCore
 		// The register of the topmost operand, which goes.
 		int Pop()
 		{
+			Want(1);
 			int i = --n, r = v[i];
 			Lower();
 			if (r == Constant) { Fixed(L + i, constants[i]); return L + i; }
 			if (r < L) copies[r] = next[i];
 			return r;
 		}
+
+		// Without the validator a function can have too few operands. Then nothing below may be true any more, so it ends here.
+		void Want(int k) { if (n - k < floor) Fail.Invalid("type mismatch"); }
 
 		// Brings the topmost k operands into their own registers.
 		void Flush(int k)
@@ -279,7 +286,7 @@ namespace WasmCore
 		}
 
 		// The same, and they go.
-		void Take(int k) { Flush(k); n -= k; Lower(); }
+		void Take(int k) { Want(k); Flush(k); n -= k; Lower(); }
 
 		// After a label: so many operands, all in their own registers.
 		void Reset(int height, int k)
@@ -294,6 +301,7 @@ namespace WasmCore
 
 		void Set(int x, bool keep)
 		{
+			Want(1);
 			int i = --n, r = v[i];
 			if (r != Constant && r < L) copies[r] = next[i];
 			// Operands that are copies of the old value.
@@ -314,7 +322,9 @@ namespace WasmCore
 			if (ln == labels.Length) Array.Resize(ref labels, ln * 2);
 			Label l = labels[ln] ?? (labels[ln] = new Label());
 			ln++;
+			Want(type.Params.Length);
 			l.Kind = kind; l.Params = type.Params.Length; l.Results = type.Results.Length; l.Height = n - l.Params; l.Chain = l.Else = -1;
+			floor = l.Height;
 			return l;
 		}
 
@@ -324,6 +334,7 @@ namespace WasmCore
 		// Takes the topmost operand as the condition of a jump, which is made when it is not 0, or when it is. A comparison just before becomes part of the jump.
 		void Condition(bool when)
 		{
+			Want(1);
 			int i = n - 1, op = last >= 0 && v[i] == L + i && code[last].D == L + i ? code[last].Op : 0;
 			jump = when ? Op.BrIf : Op.BrIfNot; jumpB = 0;
 			if (op < Op.I32Eqz || op > Op.I32GeU) { jumpA = Pop(); return; }
@@ -345,6 +356,13 @@ namespace WasmCore
 		{
 			int k = l.Takes;
 			return l.Kind != Op.Nop && (k == 0 || v[n - 1] == L + l.Height + k - 1);
+		}
+
+		// Before a jump to a label: the operands that it takes are there, and in a row when they are several.
+		void Ready(Label l)
+		{
+			Want(l.Takes);
+			if (l.Takes > 1) Flush(l.Takes);
 		}
 
 		// Brings the operands that a label takes to it, and jumps.
@@ -375,8 +393,8 @@ namespace WasmCore
 		void BranchIf(Label l)
 		{
 			// The operands below the condition have to be in place before the jump, but the comparison stands last.
-			if (l.Takes > 1) { int condition = Pop(); Flush(l.Takes); jump = Op.BrIf; jumpA = condition; jumpB = 0; }
-			else Condition(true);
+			if (l.Takes > 1) { int condition = Pop(); Ready(l); jump = Op.BrIf; jumpA = condition; jumpB = 0; }
+			else { Condition(true); Ready(l); }
 			if (Still(l)) { Jump(jump, jumpA, jumpB, l); return; }
 			int over = cn;
 			Emit(Opposite(jump), -1, jumpA, jumpB);
@@ -398,6 +416,7 @@ namespace WasmCore
 			int register = Pop(), count = Y, after = P;
 			P = X;
 			int takes = labels[ln - 1 - U()].Takes;
+			Want(takes);
 			if (takes > 1) Flush(takes);
 			Emit(Op.BrTable, 0, register, count);
 			int first = cn;
@@ -407,6 +426,7 @@ namespace WasmCore
 				for (int i = 0; i <= count; i++)
 				{
 					Label l = labels[ln - 1 - U()];
+					if (l.Takes != takes) Fail.Invalid("type mismatch");
 					if (pass == 0) { if (Still(l)) Jump(Op.Br, 0, 0, l); else Emit(Op.Br, -1, 0, 0); }
 					else if (!Still(l)) { code[first + i].D = cn; Go(l); }
 				}

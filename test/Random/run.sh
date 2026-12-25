@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# run.sh [COUNT] [SEED]: random modules in V8 (Node 22) and in the core: COUNT for each of four choices of parts, all operations with edge values, and damaged modules for the validator.
+# How they are made: make.js.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; count=${1:-1500}; seed=${2:-1}; 
+out="$(mktemp -d "$cache/random.XXXX")"
+one() { # NUMBER PARTS COUNT
+	node --experimental-wasm-exnref "$here/make.js" $((seed * 1000 + $1)) "$3" "$2" > "$out/$1.txt" && dotnet "$out/random.dll" "$out/$1.txt" > "$out/$1.log"
+}
+dotnet build "$here" -c Release -v q -nologo -clp:NoSummary '-p:Ticks="WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS"' -o "$out" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
+one 0 "simd operations" 100 & pids=($!)
+one 5 "simd tail exceptions damage" $((count * 4)) & pids+=($!)
+one 1 "" "$count" & pids+=($!)
+one 2 "simd tail exceptions" "$count" & pids+=($!)
+one 3 "simd" "$count" & pids+=($!)
+one 4 "tail exceptions" "$count" & pids+=($!)
+code=0; for p in "${pids[@]}"; do wait "$p" || code=1; done
+cat "$out"/*.log; echo "$out"; exit $code

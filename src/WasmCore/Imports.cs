@@ -45,7 +45,7 @@ namespace WasmCore
 		static string Key(string module, string name) { return module.Length + ":" + module + name; }
 
 		/// <summary>Gives a function of C#.</summary>
-		/// <param name="signature">Parameters and results, such as "id:l": i, l, f and d for 32 and 64 bits, float and double; r and e for references to functions and numbers that C# gives out.</param>
+		/// <param name="signature">Parameters and results, such as "id:l": i, l, f and d for 32 and 64 bits, float and double; r and e for references to functions and numbers that C# gives out, where 0 is null.</param>
 		public Imports Add(string module, string name, string signature, HostFunction function)
 		{
 			items[Key(module, name)] = new Host { Type = Signature.Parse(signature), Function = function ?? throw new ArgumentNullException(nameof(function)) };

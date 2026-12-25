@@ -87,11 +87,13 @@ namespace WasmCore
 		internal bool[] Named = new bool[0];
 
 		/// <summary>Reads a module.</summary>
+		/// <param name="maxBytes">What the lists that it makes may take, about 100 bytes for each function, import, export and so on. A file of a stranger can have millions of them.</param>
 		/// <param name="check">Whether to check it as the standard asks. Without it a wrong module can disturb other modules of its store, though never C#:
 		/// for modules that were checked on the machine that built them and are signed.</param>
-		public Module(byte[] bytes, bool check = true)
+		public Module(byte[] bytes, bool check = true, long maxBytes = 256 << 20)
 		{
 			Bytes = bytes ?? throw new ArgumentNullException(nameof(bytes));
+			left = maxBytes;
 			try
 			{
 				Read(new Reader(bytes, 0, bytes.Length));
@@ -101,6 +103,8 @@ namespace WasmCore
 			}
 			catch (Exception e) when (!(e is WasmTrap)) { throw Store.Converted(e); }
 		}
+
+		long left;
 
 		void Read(Reader r)
 		{
@@ -124,6 +128,7 @@ namespace WasmCore
 				else
 				{
 					int count = r.Count();
+					if ((left -= count * 100L) < 0) Fail.Limit("the module has too many parts");
 					switch (id)
 					{
 						case 1: Types = new FuncType[count]; for (int i = 0; i < count; i++) Types[i] = ReadType(r); break;
@@ -298,7 +303,7 @@ namespace WasmCore
 					case 0x43: v[n++] = (int)r.Fixed(4); break;
 					case 0x44: v[n++] = r.Fixed(8); break;
 					case 0x23: { int i = r.U(); v[n++] = instance == null ? 0 : instance.Global(i, r); } break;
-					case 0xD0: r.ReferenceType(); v[n++] = -1; break;
+					case 0xD0: r.ReferenceType(); v[n++] = 0; break;
 					case 0xD2: { int i = r.U(); if (instance == null) { Name(i); n++; } else v[n++] = instance.Functions[i]; } break;
 #if WASM_SIMD
 					case 0xFD: if (r.U() != 12) goto default; v[n++] = r.Fixed(8); r.High = r.Fixed(8); break;

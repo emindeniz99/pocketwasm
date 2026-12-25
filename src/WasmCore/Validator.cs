@@ -75,7 +75,12 @@ namespace WasmCore
 
 		void Push(byte t)
 		{
-			if (n == types.Length) Array.Resize(ref types, n * 2);
+			if (n == types.Length)
+			{
+				// No store has so many registers.
+				if (n >= 1 << 20) Fail.Limit("too many operands");
+				Array.Resize(ref types, n * 2);
+			}
 			types[n++] = t;
 		}
 

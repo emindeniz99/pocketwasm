@@ -20,9 +20,8 @@ namespace WasmCore
 		{
 			int[] items = tables[target >> 20].Items;
 			if ((uint)at >= (uint)items.Length) Fail.Trap("undefined element");
-			int address = items[(int)at];
-			if (address < 0) Fail.Trap("uninitialized element");
-			Function f = Functions[address];
+			Function f = Functions[items[(int)at]];
+			if (f == null) { Fail.Trap("uninitialized element"); return null; }
 			if (f.TypeId != (target & 0xFFFFF)) Fail.Trap("indirect call type mismatch");
 			return f;
 		}
@@ -324,7 +323,6 @@ namespace WasmCore
 					case 0x100: case 0x101: case 0x104: case 0x105: { int k = i.Op - 0x100; s[fp + i.D] = Numerics.Whole(Bits.Float(s[fp + i.A]), k >> 1 | k & 1, true); } break;
 					case 0x102: case 0x103: case 0x106: case 0x107: { int k = i.Op - 0x102; s[fp + i.D] = Numerics.Whole(Bits.Double(s[fp + i.A]), k >> 1 | k & 1, true); } break;
 
-					case Op.RefIsNull: s[fp + i.D] = (int)s[fp + i.A] == -1 ? 1 : 0; break;
 					case Op.DataDrop: f.Home.DataLengths[i.D] = 0; break;
 					case Op.ElemDrop: f.Home.Elements[i.D] = new int[0]; break;
 					case Op.TableSize: s[fp + i.D] = tables[i.A].Items.Length; break;

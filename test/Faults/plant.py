@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""plant.py [random COUNT [SEED]] [-only PART]: plants faults in copies of the core and looks whether the tests notice them.
+
+Without "random": the faults of faults.txt, all of which both kinds of tests together have to notice; ends with 1 when one gets through.
+random COUNT: so many small changes at places chosen by SEED: another comparison, sign, number or a statement less. It prints those that nobody noticed: some change nothing that can be seen, the others show
+what no test covers.
+A fault is noticed when the official tests of 3.0 or the random modules (test/Random, made once) fail, or end in no time. Needs what those tests need. Uses all cores.
+"""
+from concurrent.futures import ThreadPoolExecutor
+import os
+from pathlib import Path
+import random
+import re
+import subprocess
+import sys
+import tempfile
+
+here = Path(__file__).resolve().parent
+project = here.parent.parent
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+dotnet = Path(os.path.realpath(subprocess.run(["which", "dotnet"], check=True, capture_output=True, text=True).stdout.strip())).parent
+csc = sorted(dotnet.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
+references = sorted(dotnet.glob("packs/Microsoft.NETCore.App.Ref/*/ref/net10.0"))[-1]
+TICKS = "WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS"
+CORE = {f.name: f.read_text() for f in sorted((project / "src/WasmCore").glob("*.cs"))}  # as it is now, whatever changes meanwhile
+
+
+def expectations():
+    """What V8 does with the random modules, once for each version of make.js."""
+    made = []
+    for i, (parts, count) in enumerate([("simd operations", 40), ("", 1200), ("simd tail exceptions", 1200), ("simd", 1200), ("tail exceptions", 2000), ("simd tail exceptions damage", 6000)]):
+        file = cache / ("faults-%d-%d-%d.txt" % (i, count, hash_of(project / "test/Random/make.js")))
+        if not file.exists():
+            text = subprocess.run(["node", "--experimental-wasm-exnref", project / "test/Random/make.js", str(77000 + i), str(count), parts], check=True, capture_output=True).stdout
+            file.write_bytes(text)
+        made.append(file)
+    return made
+
+
+def hash_of(file):
+    import zlib
+    return zlib.crc32(file.read_bytes())
+
+
+def build(folder, sources, program, name):
+    """None, or what the compiler says."""
+    config = folder / (name + ".runtimeconfig.json")
+    config.write_text('{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
+    r = subprocess.run(["dotnet", csc, "-nologo", "-optimize+", "-langversion:9.0", "-warn:0", "-define:" + TICKS, "-out:%s" % (folder / (name + ".dll")), program,
+                        *["-r:%s" % d for d in references.glob("*.dll")], *sources], capture_output=True, text=True)
+    return r.stdout.strip().split("\n")[0] if r.returncode else None
+
+
+def run(*command):
+    """True when the test passes."""
+    try:
+        return subprocess.run(["dotnet", *map(str, command)], capture_output=True, timeout=60).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
+
+
+def judge(name, file, old, new, place=None):
+    """Which tests notice it: a set, or None when it does not compile."""
+    folder = Path(tempfile.mkdtemp(prefix="fault.", dir=cache))
+    sources = []
+    for core, text in CORE.items():
+        if core == file:
+            at = text.index(old) if place is None else place
+            assert text[at:at + len(old)] == old
+            text = text[:at] + new + text[at + len(old):]
+        (folder / core).write_text(text)
+        sources.append(folder / core)
+    if build(folder, sources, project / "test/Random/Program.cs", "random"):
+        return None
+    noticed = set()
+    if not all(run(folder / "random.dll", e, "-first") for e in modules):
+        noticed.add("random")
+    if noticed and not both:
+        return noticed
+    if build(folder, sources, project / "test/Spec/Program.cs", "spec"):
+        return None
+    if not run(folder / "spec.dll", cache / "tests-3.0", "-known", project / "test/Spec/known.txt"):
+        noticed.add("official")
+    return noticed
+
+
+def listed():
+    r = []
+    for block in (here / "faults.txt").read_text().split("\n\n"):
+        lines = [x for x in block.split("\n") if x and not x.startswith("#")]
+        if lines:
+            assert len(lines) == 4, block
+            r.append((lines[0], lines[1], *(x[2:].replace("\\n", "\n").replace("\\t", "\t") for x in lines[2:])))
+    return r
+
+
+SWAPS = [("<=", "<"), (">=", ">"), (" < ", " <= "), (" > ", " >= "), ("==", "!="), ("!=", "=="), (" + ", " - "), (" - ", " + "), (" & ", " | "), (" | ", " & "), (" && ", " || "), (" || ", " && "), (" ^ ", " & "),
+         ("<<", ">>"), (">>", "<<"), ("++", "--"), (" * ", " + "), ("true", "false"), ("false", "true"), ("(int)", "(sbyte)"), ("(uint)", "(int)"), ("(ulong)", "(long)"), ("(short)", "(ushort)"), ("(byte)", "(sbyte)")]
+
+
+def chosen(count, only):
+    """Places in the code, not in comments, and a small change at each."""
+    places = []
+    for name, text in CORE.items():
+        if only and name != only + ".cs":
+            continue
+        for line in re.finditer(r"[^\n]*\n", text):
+            code = line[0]
+            if code.strip().startswith(("//", "#", "using", "const string")) or "///" in code:
+                continue
+            code = code.split("//")[0]
+            for old, new in SWAPS:
+                for m in re.finditer(re.escape(old), code):
+                    places.append((name, old, new, line.start() + m.start(), line[0].strip()))
+            for m in re.finditer(r"(?<![\w.\"])\d+(?![\w.\"])", code):
+                places.append((name, m[0], str(int(m[0]) + 1), line.start() + m.start(), line[0].strip()))
+            if re.fullmatch(r"\s*[^{}]*;\s*", code) and not re.match(r"\s*(int|long|return|break|goto|var|bool|public|internal|readonly|private)\b", code):
+                places.append((name, code.strip(), ";", line.start() + len(code) - len(code.lstrip()), line[0].strip()))
+    return random.sample(places, min(count, len(places)))
+
+
+arguments = sys.argv[1:]
+only = arguments[arguments.index("-only") + 1] if "-only" in arguments else None
+modules = expectations()
+both = arguments[:1] != ["random"]  # to look for gaps, one kind of test that notices is enough
+if arguments[:1] == ["random"]:
+    random.seed(int(arguments[2]) if len(arguments) > 2 and arguments[2].isdigit() else 1)
+    faults = [("%s:%d: %s -> %s in: %s" % (f, CORE[f].count("\n", 0, at) + 1, o, n, line), f, o, n, at) for f, o, n, at, line in chosen(int(arguments[1]), only)]
+else:
+    faults = [(*x, None) for x in listed()]
+    assert judge("nothing", "", "", "") == set(), "the tests fail without a fault"
+with ThreadPoolExecutor(os.cpu_count()) as pool:
+    results = list(pool.map(lambda x: judge(*x), faults))
+compiled = [(x, r) for x, r in zip(faults, results) if r is not None]
+missed = [x[0] for x, r in compiled if not r]
+for x, r in compiled:
+    if arguments[:1] != ["random"] and r != {"random", "official"}:
+        print("noticed only by the %s tests: %s" % (" ".join(r), x[0]) if r else "NOT NOTICED: " + x[0])
+if arguments[:1] == ["random"]:
+    print("\n".join("not noticed: " + m for m in missed))
+elif len(compiled) < len(faults):
+    print("do not compile: " + "; ".join(x[0] for x, r in zip(faults, results) if r is None))
+print("%d faults: %d noticed, by the random modules %d, by the official tests %d%s; %d not noticed; %d do not compile" % (
+    len(faults), len(compiled) - len(missed), sum("random" in r for _, r in compiled), sum("official" in r for _, r in compiled), "" if both else " of the rest", len(missed), len(faults) - len(compiled)))
+sys.exit(1 if arguments[:1] != ["random"] and (missed or len(compiled) < len(faults)) else 0)

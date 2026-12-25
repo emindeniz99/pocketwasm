@@ -8,13 +8,14 @@ namespace WasmCore
 	{
 		readonly Limits limits;
 		readonly Dictionary<string, FuncType> types = new Dictionary<string, FuncType>();
+		// The first one stays empty: 0 is null.
 		internal Function[] Functions = new Function[16];
 		internal long[] Globals = new long[16];
 #if WASM_SIMD
 		internal long[] GlobalsHigh = new long[16];
 #endif
 		Table[] tables = new Table[4];
-		int functionCount, globalCount, tableCount;
+		int functionCount = 1, globalCount, tableCount;
 		long taken;
 		internal readonly Memory NoMemory;
 
@@ -141,6 +142,8 @@ namespace WasmCore
 			top = end; inHost = true;
 			long r = f.Host(new Call(this, caller, at));
 			inHost = false;
+			// It may have caught that a call inside ran out of fuel. Without new fuel this call ends too.
+			if (Fuel < 0) Spend(0);
 			if (f.Type.Results.Length > 0) Stack[at] = r;
 		}
 

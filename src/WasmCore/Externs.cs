@@ -27,7 +27,7 @@ namespace WasmCore
 		// The instance whose memory it uses. Null for a function of C#.
 		internal readonly Instance Home;
 		internal readonly int TypeId;
-		// The number in the store: what a reference to it is.
+		// The number in the store: what a reference to it is. 0 is null, so variables and tables start with null by themselves.
 		internal int Address;
 		// Where its code stands in the file.
 		internal int Start, End;
@@ -44,6 +44,9 @@ namespace WasmCore
 		internal Function(Store store, FuncType type, Instance home, HostFunction host) : base(store) { Type = type; TypeId = type.Id; Home = home; Host = host; store.Add(this); }
 
 		internal override bool Fits(Item wanted) { return Type.Key == wanted.Function.Key; }
+
+		/// <summary>The type as <see cref="Imports.Add(string, string, string, HostFunction)"/> takes it, such as "il:d".</summary>
+		public string Signature { get { return WasmCore.Signature.Show(Type); } }
 
 		/// <summary>Calls the function.</summary>
 		/// <param name="arguments">One for each parameter. Floating point: <see cref="Bits"/>.</param>
@@ -64,13 +67,13 @@ namespace WasmCore
 		internal int[] Items = new int[0];
 
 		/// <summary>A table for modules to import.</summary>
-		/// <param name="type">r: functions. e: numbers that C# gives out.</param>
+		/// <param name="type">r: functions. e: numbers that C# gives out, where 0 is null.</param>
 		public Table(Store store, char type, int length, int maxLength = int.MaxValue) : this(store, Signature.Of(type), length, maxLength) { }
 
 		internal Table(Store store, byte type, long min, long max) : base(store)
 		{
 			Type = type; Max = max; Address = store.AddTable(this);
-			if (Grow(min, -1) < 0) Fail.Limit("table too large");
+			if (Grow(min, 0) < 0) Fail.Limit("table too large");
 		}
 
 		internal override bool Fits(Item wanted) { return Type == wanted.Type && Inside(Items.Length, Max, wanted); }
@@ -81,7 +84,7 @@ namespace WasmCore
 			int was = Items.Length;
 			if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
 			Array.Resize(ref Items, was + (int)by);
-			for (int i = was; i < Items.Length; i++) Items[i] = value;
+			for (int i = was; value != 0 && i < Items.Length; i++) Items[i] = value;
 			return was;
 		}
 
@@ -89,7 +92,7 @@ namespace WasmCore
 		public int Length { get { return Items.Length; } }
 
 		/// <summary>An element: the function there, or null.</summary>
-		public Function this[int i] { get { int at = Items[i]; return at < 0 || Type != WasmCore.Type.Func ? null : Store.Functions[at]; } }
+		public Function this[int i] { get { return Type == WasmCore.Type.Func ? Store.Functions[Items[i]] : null; } }
 	}
 
 	/// <summary>A memory. A page has 65,536 bytes.</summary>
@@ -144,10 +147,13 @@ namespace WasmCore
 		internal Global(Store store, byte type, bool mutable, long value) : base(store) { Type = type; Mutable = mutable; Address = store.AddGlobal(value); }
 
 		/// <summary>A global for modules to import.</summary>
-		/// <param name="type">i, l, f or d: 32 or 64 bits, float or double. r or e: a reference to a function or a number that C# gives out.</param>
+		/// <param name="type">i, l, f or d: 32 or 64 bits, float or double. r or e: a reference to a function or a number that C# gives out, where 0 is null.</param>
 		public Global(Store store, char type, long value, bool mutable = false) : this(store, Signature.Of(type), mutable, value) { }
 
 		internal override bool Fits(Item wanted) { return Type == wanted.Type && Mutable == wanted.Mutable; }
+
+		/// <summary>The type: i, l, f, d, r or e.</summary>
+		public char TypeName { get { return Signature.Show(Type); } }
 
 		/// <summary>The value. Floating point: <see cref="Bits"/>.</summary>
 		public long Value
@@ -200,18 +206,23 @@ namespace WasmCore
 			return r;
 		}
 
+		// Letters and the types that they mean.
+		const string Letters = "ilfdvrex", Types = "\x7F\x7E\x7D\x7C\x7B\x70\x6F\x69";
+
 		public static byte Of(char c)
 		{
-			switch (c)
-			{
-				case 'i': return Type.I32;
-				case 'l': return Type.I64;
-				case 'f': return Type.F32;
-				case 'd': return Type.F64;
-				case 'r': return Type.Func;
-				case 'e': return Type.Extern;
-				default: throw new ArgumentException("no type is called " + c);
-			}
+			int i = Letters.IndexOf(c);
+			if (i < 0) throw new ArgumentException("no type is called " + c);
+			return (byte)Types[i];
+		}
+
+		public static char Show(byte type) { return Letters[Types.IndexOf((char)type)]; }
+
+		public static string Show(FuncType type)
+		{
+			var r = new char[type.Key.Length];
+			for (int i = 0; i < r.Length; i++) r[i] = type.Key[i] == ':' ? ':' : Show((byte)type.Key[i]);
+			return new string(r);
 		}
 	}
 }

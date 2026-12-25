@@ -42,7 +42,7 @@ library() {
 # LEVEL: the linker's name of the stripping level, Minimal (IL2CPP's default) to Experimental (High). OPT: -O3 (without it) or Android's -Os.
 il2cpp() {
   local dlls="$2" main="$3" level="$4" xml="${5:-}" dll args hash out
-  hash="$(cat "$dlls"/*.dll "$main" $xml "$bench/build.py" /dev/null | cat - <(echo "$level ${OPT:-}") | sha256sum | cut -c1-12)"
+  hash="$({ cat "$dlls"/*.dll "${main#@}" $xml "$bench/build.py"; [ "${main#@}" = "$main" ] || grep "^/" "${main#@}" | xargs cat; echo "$level ${OPT:-}"; } | sha256sum | cut -c1-12)"
   out="$BENCH/build/$1-$hash"; echo "$out"
   if [ ! -f "$out/made" ]; then
     mkdir -p "$out/in"

@@ -105,7 +105,7 @@ namespace WasmCore
 
 		Thrown Again(int reference)
 		{
-			if (reference == -1) Fail.Trap("null exception reference");
+			if (reference == 0) Fail.Trap("null exception reference");
 			return caught[reference - FirstReference];
 		}
 

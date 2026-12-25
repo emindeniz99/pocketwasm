@@ -241,7 +241,9 @@ static class Program
 
 		static long Number(string type, string text)
 		{
-			if (text == "null") return -1;
+			if (text == "null") return 0;
+			// 0 is null, so the numbers of the tests move by one.
+			if (type == "externref") return long.Parse(text) + 1;
 			if (type == "i64" || type == "f64") return text[0] == '-' ? long.Parse(text) : (long)ulong.Parse(text);
 			return text[0] == '-' ? int.Parse(text) : (int)uint.Parse(text);
 		}
@@ -267,8 +269,8 @@ static class Program
 		{
 			switch (want)
 			{
-				case "any": return got != -1 || !type.EndsWith("ref", StringComparison.Ordinal);
-				case "null": return got == -1;
+				case "any": return got != 0 || !type.EndsWith("ref", StringComparison.Ordinal);
+				case "null": return got == 0;
 				case "nc": return type == "f32" ? ((int)got & 0x7FFFFFFF) == 0x7FC00000 : (got & long.MaxValue) == 0x7FF8000000000000;
 				case "na": return type == "f32" ? ((int)got & 0x7FC00000) == 0x7FC00000 : (got & 0x7FF8000000000000) == 0x7FF8000000000000;
 				default: return Number(type, want) == got;
