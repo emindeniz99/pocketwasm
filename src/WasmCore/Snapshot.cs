@@ -1,4 +1,9 @@
 using System;
+#if WASM_FUNCTION_REFERENCES
+using ValType = System.Int32;
+#else
+using ValType = System.Byte;
+#endif
 
 namespace WasmCore
 {
@@ -113,7 +118,7 @@ namespace WasmCore
 		}
 
 		// A reference to a function as the number that the module has for it, plus 1.
-		int Number(byte type, int reference)
+		int Number(ValType type, int reference)
 		{
 			if (reference == 0 || type == Type.Extern) return reference;
 			if (type == Type.Func)
@@ -127,7 +132,7 @@ namespace WasmCore
 			throw new InvalidOperationException("a table or global refers to something outside of the module");
 		}
 
-		int Reference(byte type, int number)
+		int Reference(ValType type, int number)
 		{
 			if (number == 0 || type == Type.Extern) return number;
 			if (type != Type.Func || (uint)(number - 1) >= (uint)Items[0].Length) Fail.Malformed("the state is damaged");

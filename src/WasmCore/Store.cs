@@ -1,5 +1,10 @@
 using System;
 using System.Collections.Generic;
+#if WASM_FUNCTION_REFERENCES
+using ValType = System.Int32;
+#else
+using ValType = System.Byte;
+#endif
 
 namespace WasmCore
 {
@@ -7,7 +12,9 @@ namespace WasmCore
 	public sealed partial class Store
 	{
 		readonly Limits limits;
+#if !WASM_FUNCTION_REFERENCES
 		readonly Dictionary<string, FuncType> types = new Dictionary<string, FuncType>();
+#endif
 		// The first one stays empty: 0 is null.
 		internal Function[] Functions = new Function[16];
 		internal long[] Globals = new long[16];
@@ -56,6 +63,7 @@ namespace WasmCore
 
 		internal void Idle() { if (nesting > 0) throw new InvalidOperationException("a module of the store is running"); }
 
+#if !WASM_FUNCTION_REFERENCES
 		internal FuncType Intern(FuncType type)
 		{
 			if (!types.TryGetValue(type.Key, out FuncType known))
@@ -65,6 +73,7 @@ namespace WasmCore
 			}
 			return known;
 		}
+#endif
 
 		internal void Add(Function f)
 		{
@@ -103,7 +112,7 @@ namespace WasmCore
 
 		internal long Call(Function f, long[] arguments, long[] results)
 		{
-			byte[] parameters = f.Type.Params, gives = f.Type.Results;
+			ValType[] parameters = f.Type.Params, gives = f.Type.Results;
 			int at = top, was = depth;
 			bool host = inHost;
 			if (nesting == 0) Fuel = limits.Fuel;

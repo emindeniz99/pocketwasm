@@ -28,11 +28,22 @@ namespace WasmCore
 			try
 			{
 				Types = new FuncType[module.Types.Length];
+#if WASM_FUNCTION_REFERENCES
+				Link();
+#else
 				for (int i = 0; i < Types.Length; i++) Types[i] = store.Intern(module.Types[i]);
+#endif
 				for (int kind = 0; kind < 5; kind++) Items[kind] = new Extern[module.Items[kind].Length];
 				var here = new int[5];
+#if WASM_FUNCTION_REFERENCES
+				foreach (Item one in module.Imports) { int kind = (int)one.Kind; Items[kind][here[kind]++] = (imports ?? new Imports()).Find(store, Here(one)); }
+#else
 				foreach (Item one in module.Imports) { int kind = (int)one.Kind; Items[kind][here[kind]++] = (imports ?? new Imports()).Find(store, one); }
+#endif
 				var r = new Reader(module.Bytes, 0, module.Bytes.Length);
+#if WASM_FUNCTION_REFERENCES
+				r.Known = store.List; r.Numbers = Numbers;
+#endif
 				for (int kind = 0; kind < 5; kind++)
 					for (int i = here[kind]; i < Items[kind].Length; i++) Items[kind][i] = Make(module.Items[kind][i], (ExternKind)kind, (i - here[kind]) * 2, r);
 				Main = Memory ?? store.NoMemory;
@@ -70,10 +81,22 @@ namespace WasmCore
 
 		Extern Make(Item one, ExternKind kind, int body, Reader r)
 		{
+#if WASM_FUNCTION_REFERENCES
+			one = Here(one);
+#endif
 			switch (kind)
 			{
 				case ExternKind.Function: return new Function(Store, Store.Intern(one.Function), this, null) { Start = Module.Bodies[body], End = Module.Bodies[body + 1] };
+#if WASM_FUNCTION_REFERENCES
+				case ExternKind.Table:
+					{
+						var table = new Table(Store, one.Type, 0, one.Max);
+						if (table.Grow(one.Min, one.At > 0 ? (int)Constant(r, one.At) : 0) < 0) Fail.Limit("table too large");
+						return table;
+					}
+#else
 				case ExternKind.Table: return new Table(Store, one.Type, one.Min, one.Max);
+#endif
 				case ExternKind.Memory: return new Memory(Store, one.Min, one.Max);
 #if WASM_EXCEPTIONS
 				case ExternKind.Tag: return new Tag(Store, Store.Intern(one.Function));
@@ -93,6 +116,9 @@ namespace WasmCore
 		{
 			var items = new int[one.Declared ? 0 : one.Length];
 			var r = new Reader(Module.Bytes, one.Start, Module.Bytes.Length);
+#if WASM_FUNCTION_REFERENCES
+			r.Known = Store.List; r.Numbers = Numbers;
+#endif
 			for (int i = 0; i < items.Length; i++) items[i] = one.Constants ? (int)Module.Constant(r, this) : Items[0][r.U()].Address;
 			return items;
 		}

@@ -22,6 +22,12 @@ static class Program
 #if WASM_TAIL_CALLS
 		"tail-call",
 #endif
+#if WASM_FUNCTION_REFERENCES
+		"function-references",
+#endif
+#if WASM_GC
+		"gc",
+#endif
 	};
 
 	static string folder;
@@ -132,6 +138,8 @@ static class Program
 						string name = Name(f[3]), missing = "";
 						foreach (string need in f[4].Split(',')) if (need != "" && !Has.Contains(need)) missing += (missing == "" ? "" : ", ") + need;
 						if (f[0] == "module") { instances[""] = null; if (name != "") instances[name] = null; }
+						// wasm-tools does not say so.
+						if (file == "return_call_ref" && !Has.Contains("tail-call")) missing = "tail-call";
 						absent[""] = absent[name] = missing;
 						if (missing != "") { LeaveOut(missing); return; }
 						Module module = modules[""] = modules[name] = Read(f[2]);

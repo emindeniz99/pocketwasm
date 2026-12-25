@@ -1,5 +1,10 @@
 using System;
 using System.Runtime.CompilerServices;
+#if WASM_FUNCTION_REFERENCES
+using ValType = System.Int32;
+#else
+using ValType = System.Byte;
+#endif
 
 namespace WasmCore
 {
@@ -51,6 +56,9 @@ namespace WasmCore
 		public void Compile(Function f)
 		{
 			home = f.Home; module = home.Module; b = module.Bytes; P = f.Start; End = f.End;
+#if WASM_FUNCTION_REFERENCES
+			Known = store.List; Numbers = home.Numbers;
+#endif
 			store.Spend(End - P);
 			long all = f.Type.Params.Length;
 			#if WASM_SIMD
@@ -59,7 +67,7 @@ namespace WasmCore
 			for (int i = U(); i > 0; i--)
 			{
 				all += (uint)U();
-				byte t = ValueType();
+				ValType t = ValueType();
 #if WASM_SIMD
 				wide |= t == Type.V128;
 #endif
@@ -74,7 +82,7 @@ namespace WasmCore
 #if WASM_EXCEPTIONS
 			regionCount = 0;
 #endif
-			Open(Op.Nop, new FuncType(new byte[0], f.Type.Results));
+			Open(Op.Nop, new FuncType(new ValType[0], f.Type.Results));
 			int dead = 0;
 			bool skip = false;
 			while (ln > 0)
@@ -127,6 +135,15 @@ namespace WasmCore
 					case Op.Throw: Take(((Tag)home.Items[4][X]).Type.Params.Length); Emit(op, X, L + n, 0); skip = true; break;
 					case Op.ThrowRef: Emit(op, 0, Pop(), 0); skip = true; break;
 					case Op.TryTable: Try(); break;
+#endif
+#if WASM_FUNCTION_REFERENCES
+					case Op.CallRef: { int r = Pop(); CallTo(op, 0, home.Types[X], r); } break;
+#if WASM_TAIL_CALLS
+					case Op.ReturnCallRef: { int r = Pop(); TailCall(op, 0, home.Types[X], r); skip = true; } break;
+#endif
+					case Op.RefAsNonNull: Emit(op, 0, Top(), 0); break;
+					case Op.BrOnNull: BranchOnNull(labels[ln - 1 - X]); break;
+					case Op.BrOnNonNull: BranchOnNonNull(labels[ln - 1 - X]); break;
 #endif
 					case Op.Drop: Want(1); Drop(); break;
 					case Op.Select: case Op.SelectTyped:

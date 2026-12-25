@@ -1,5 +1,10 @@
 #if WASM_SIMD
 using System;
+#if WASM_FUNCTION_REFERENCES
+using ValType = System.Int32;
+#else
+using ValType = System.Byte;
+#endif
 
 namespace WasmCore
 {
@@ -22,12 +27,12 @@ namespace WasmCore
 		}
 
 		// The type of one lane, for operations with letters p, e and r; and how many lanes there are.
-		public static byte Lane(int op, out int count)
+		public static ValType Lane(int op, out int count)
 		{
 			op -= Op.FirstSimd;
 			int shape = op < 21 ? op - 15 : op < 24 ? 0 : op < 27 ? 1 : (op - 23) / 2;
 			count = shape < 4 ? 16 >> shape : 8 >> shape - 3;
-			return shape < 3 ? Type.I32 : (byte)(Type.I32 - (shape - 2));
+			return shape < 3 ? Type.I32 : (ValType)(Type.I32 - (shape - 2));
 		}
 
 		public static long Get(long low, long high, int bits, int lane, bool unsigned)
@@ -91,7 +96,7 @@ namespace WasmCore
 					break;
 				case 'p': case 'e': case 'r':
 					{
-						byte lane = Vector.Lane(op, out int count);
+						ValType lane = Vector.Lane(op, out int count);
 						if (s != 'p' && X >= count) Fail.Invalid("invalid lane index");
 						if (s != 'e') Pop(lane);
 						if (s != 'p') Pop(Type.V128);

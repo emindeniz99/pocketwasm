@@ -36,6 +36,7 @@ WebAssembly 2.0, without its text format. The rest is in parts that you tick whe
 | 128-bit SIMD, without the relaxed operations | `WASM_SIMD` | done |
 | Exceptions, as version 3.0 has them | `WASM_EXCEPTIONS` | done |
 | Tail calls | `WASM_TAIL_CALLS` | done |
+| Typed references to functions | `WASM_FUNCTION_REFERENCES` | done |
 | WASI preview 1 | `WASM_WASI` | to do |
 
 It leaves out threads, 64-bit memory, several memories and garbage collection. [PLAN.md](PLAN.md) has the steps and their state.

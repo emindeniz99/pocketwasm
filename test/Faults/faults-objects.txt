@@ -1,0 +1,106 @@
+# Faults in what WASM_FUNCTION_REFERENCES and WASM_GC add, in the form of faults.txt: plant.py objects.
+
+a type that comes twice gets two numbers
+References.cs
+< if (groups.TryGetValue(text, out FuncType first))
+> if (groups.TryGetValue(text, out FuncType first) && start < 0)
+
+types outside of a group are compared by their place in the file
+References.cs
+< (n < start ? numbers[n] + 1 << 1
+> (n < start ? n + 1 << 1
+
+a type that names itself looks like one that names another
+References.cs
+< n - start + 1 << 1 | 1)
+> n - start + 1 << 1)
+
+null and not null are the same type
+References.cs
+< << 9 | t & Type.NotNull | 1;
+> << 9 | 1;
+
+a reference that can be null stands where none may
+References.cs
+< || (want & ~t & Type.NotNull) != 0) return false;
+> ) return false;
+
+every function fits every type of functions
+References.cs
+< return x > 0 ? Is(All[x - 1], All[y - 1]) :
+> return x > 0 ? true :
+
+nofunc fits no type of functions
+References.cs
+< t == (want == Type.Func ? Type.NoFunc : Type.None);
+> t == Type.None;
+
+a variable without a value can be read
+References.cs
+< if ((t & Type.NotNull) != 0 && variable >= parameters.Length && (written == null
+> if (variable < 0 && (written == null
+
+what an inner block wrote counts behind it
+References.cs
+< while (writes > c.Writes) written[order[--writes]] = false;
+> ;
+
+parameters have to be written too
+References.cs
+< if ((t & Type.NotNull) != 0 && variable >= parameters.Length &&
+> if ((t & Type.NotNull) != 0 &&
+
+a table of references that are not null starts with null
+References.cs
+< else if ((one.Type & Type.NotNull) != 0) Mismatch();
+> ;
+
+an indirect call through a reference to null
+References.cs
+< if (f == null) Fail.Trap("null function reference"); return f;
+> return f;
+
+after a jump on null the reference may still be null
+References.cs
+< Push(takes); Push(t | Type.NotNull); } break;\n\t\t\t\tcase Op.BrOnNonNull
+> Push(takes); Push(t & ~Type.NotNull); } break;\n\t\t\t\tcase Op.BrOnNonNull
+
+a jump on null forgets the reference
+References.cs
+< if (r < L) Variable(r); else Push(r, 0);
+> Push(r, 0);
+
+a jump on null happens on something
+References.cs
+< jump = Op.BrIfNot; jumpA = r;
+> jump = Op.BrIf; jumpA = r;
+
+a jump on something keeps the reference on the stack
+References.cs
+< jumpA = Top(); jumpB = 0;\n\t\t\tLeave(l);\n\t\t\tDrop();
+> jumpA = Top(); jumpB = 0;\n\t\t\tLeave(l);
+
+a jump with a value forgets to move it
+References.cs
+< int over = cn;\n\t\t\tEmit(Opposite(jump), -1, jumpA, jumpB);\n\t\t\tGo(l);
+> int over = cn;\n\t\t\tEmit(Opposite(jump), -1, jumpA, jumpB);\n\t\t\tJump(Op.Br, 0, 0, l);
+
+a constant has no register
+References.cs
+< if (v[n - 1] == Constant) Flush(1);
+> ;
+
+a table forgets the constant that it starts with
+Instance.cs
+< one.At > 0 ? (int)Constant(r, one.At) : 0
+> 0
+
+a global that changes can be imported as a more general type
+Externs.cs
+< (Mutable ? Type == wanted.Type : Store.List.Fits(Type, wanted.Type))
+> Store.List.Fits(Type, wanted.Type)
+
+a reference is not checked for null
+Interpreter.cs
+< case Op.RefAsNonNull: if ((int)s[fp + i.A] == 0) Fail.Trap("null reference"); break;
+> case Op.RefAsNonNull: break;

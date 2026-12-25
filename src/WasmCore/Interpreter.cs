@@ -161,6 +161,13 @@ namespace WasmCore
 							frames[r] = f.Address; frames[r + 1] = pc; frames[r + 2] = fp;
 						}
 						goto Enter;
+#if WASM_FUNCTION_REFERENCES
+					case Op.CallRef: to = Referred(s[fp + i.B]); goto Call;
+#if WASM_TAIL_CALLS
+					case Op.ReturnCallRef: to = Referred(s[fp + i.B]); goto TailCall;
+#endif
+					case Op.RefAsNonNull: if ((int)s[fp + i.A] == 0) Fail.Trap("null reference"); break;
+#endif
 #if WASM_TAIL_CALLS
 					case Op.ReturnCallIndirect: to = Indirect(i.D, s[fp + i.B]); goto TailCall;
 					case Op.ReturnCall:
