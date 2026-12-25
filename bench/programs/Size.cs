@@ -1,5 +1,5 @@
 // What a game does with the core, for size.sh: a module from bytes, a function of C# for it, a call, its memory. The same with Empty.cs in the place of the core.
-// With WASM_WASI, WASM_LOADER or SNAPSHOT it also uses that part, because the linker throws away what nobody uses.
+// It uses WASI and the loader when they are there, and with SNAPSHOT saved states, because the linker throws away what nobody uses.
 using System;
 using System.IO;
 using WasmCore;

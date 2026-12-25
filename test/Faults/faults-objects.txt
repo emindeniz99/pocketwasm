@@ -1,4 +1,4 @@
-# Faults in what WASM_FUNCTION_REFERENCES and WASM_GC add, in the form of faults.txt: plant.py objects.
+# Faults in what typed references and garbage collection add, in the form of faults.txt: plant.py objects.
 
 a type that comes twice gets two numbers
 References.cs

@@ -1,7 +1,4 @@
 #if !WASM_NO_GC
-#if WASM_NO_FUNCTION_REFERENCES
-#error WASM_GC needs WASM_FUNCTION_REFERENCES too
-#endif
 using System;
 using System.Text;
 

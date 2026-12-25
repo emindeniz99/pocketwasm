@@ -6,7 +6,7 @@
     <RootNamespace>WasmCore</RootNamespace>
     <IsPackable>false</IsPackable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <!-- Ticks: the parts beyond the core, as -p:Ticks="WASM_SIMD%3BWASM_EXCEPTIONS". README.md lists them. -->
+    <!-- Ticks: the parts to take out, as -p:Ticks="WASM_NO_SIMD%3BWASM_NO_RELAXED_SIMD". README.md lists them. -->
     <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
   </PropertyGroup>
 </Project>
