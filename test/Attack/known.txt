@@ -1,0 +1,14 @@
+# Faults that stand, found on 2026-12-25: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.
+hosts host-no-memory-say | Imports.cs:25, Call.Memory, and with it Call.Bytes and Call.Text: a caller without a memory gives a NullReferenceException. The module chooses whether it has one
+hosts host-no-memory-bytes | the same
+hosts host-no-caller | Imports.cs:25: Caller is null when C# calls an import that the module exports, or that is its start function
+hosts wasi-no-memory | the same as host-no-memory, from Wasi.cs:85-87 (Put, Get) and :63
+hosts wasi-as-start | the same as host-no-caller: new Instance ends with it
+hosts wasi-no-caller | the same as host-no-caller
+hosts wasi-other-type-at-the-end-of-the-stack | Wasi.cs:37 takes each import with the type that the module says, so Call.Int reads registers that are no arguments, and behind the end of the stack an IndexOutOfRangeException. Store.cs CallHost has set inHost, so nobody converts it
+hosts fuel-highest | Interpreter.cs:130-132 and all jumps: Fuel is what is left plus pc, so a jump forwards in a function that is already compiled goes over the end of a long: "out of fuel" at once
+slow work that is not counted: return_call | Validator.cs:286: Same() compares up to 1000 results for two bytes of code, and Work() does not see it
+slow a text of 4 MB costs steps | Imports.cs:34, Externs.cs:142: Text makes a string of any size for no fuel. The example in README.md does not call Spend either
+memory memory: exceptions with 1000 values | Exceptions.cs:85-94: the values of an exception are never taken from Limits.Bytes. Collect takes 64 bytes for each place in its list, whatever the exception holds
+steps step: vectors | Simd.cs: an operation on 16 lanes costs one step like i32.add, and takes up to 100 times as long
+slow exports with one hash code | (only il2cpp) Module.cs:83 and :251: string.GetHashCode of Unity's class library is the same everywhere and simple, so a file can have names that all fall into one place of the dictionary: 60,000 names of 64 letters take 24 s to read, others 0.05 s

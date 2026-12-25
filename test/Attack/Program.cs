@@ -1,0 +1,76 @@
+// Attacks on the core, by somebody who did not write it: attack hosts|slow|steps|memory [KNOWN]: hand-made modules, each against one promise of the core.
+// attack programs ... and attack smith|more ...: see Programs.cs and Smith.cs. attack signatures FILE: see signatures.mjs.
+// Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something is wrong that known.txt does not name, or when a known fault is gone.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+
+// Counts, and knows which faults are known.
+sealed class Tests
+{
+	readonly Dictionary<string, string> known = new Dictionary<string, string>();
+	readonly HashSet<string> seen = new HashSet<string>();
+	int count, wrong, expected;
+
+	// Each line of the file: a part of the program, the name of a test up to the first " | ", and the cause.
+	public Tests(string file, string part)
+	{
+		if (file == null) return;
+		foreach (string line in File.ReadAllLines(file))
+			if (line.StartsWith(part + " ") && (line.IndexOf("(only il2cpp)") < 0 || "abcd".GetHashCode() == Misbehave.OldHash("abcd"))) { int bar = line.IndexOf(" | "); known[line.Substring(part.Length + 1, bar - part.Length - 1)] = line.Substring(bar + 3); }
+	}
+
+	public void Note(string text) { Console.WriteLine(text); }
+	public void Same(string name, string got, string want) { Check(name, got == want, "got " + got + ", want " + want); }
+
+	public void Check(string name, bool good, string what)
+	{
+		count++; seen.Add(name);
+		bool isKnown = known.ContainsKey(name);
+		if (good && !isKnown) return;
+		if (good) { wrong++; Console.WriteLine("REPAIRED " + name + ": take it out of known.txt"); return; }
+		if (isKnown) { expected++; Console.WriteLine("known " + name + ": " + what); return; }
+		wrong++; Console.WriteLine("WRONG " + name + ": " + what);
+	}
+
+	public int Done() { Console.WriteLine(count + " tests, " + wrong + " wrong, " + expected + " known faults"); return wrong > 0 || count == 0 ? 1 : 0; }
+}
+
+static class Program
+{
+	static int Main(string[] a)
+	{
+		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+		if (a[0] == "programs") return Programs.Run(a);
+		if (a[0] == "more") return Smith.More(a[1]);
+		if (a[0] == "smith") return Smith.Main(a[1]);
+		if (a[0] == "signatures") return Signatures(a[1]);
+		var tests = new Tests(a.Length > 1 ? a[1] : null, a[0]);
+		Misbehave.Part(a[0], tests);
+		return tests.Done();
+	}
+
+#if WASM_LOADER
+	static byte[] Hex(string s) { if (s == "-") return new byte[0]; var r = new byte[s.Length / 2]; for (int i = 0; i < r.Length; i++) r[i] = Convert.ToByte(s.Substring(i * 2, 2), 16); return r; }
+#endif
+
+	// The lines of signatures.mjs.
+	static int Signatures(string file)
+	{
+		int all = 0, wrong = 0;
+#if WASM_LOADER
+		foreach (string line in File.ReadLines(file))
+		{
+			string[] p = line.Split(' ');
+			byte[] data = Hex(p[2]);
+			string got;
+			try { got = WasmCore.Ed25519.Check(Hex(p[0]), Hex(p[1]), data, data.Length) ? "1" : "0"; } catch (Exception e) { got = e.GetType().Name; }
+			all++;
+			if (got != p[3] && ++wrong <= 10) Console.WriteLine("WRONG says " + got + ": " + (line.Length > 400 ? line.Substring(0, 400) : line));
+		}
+#endif
+		Console.WriteLine(all + " signatures, " + wrong + " wrong");
+		return wrong > 0 || all == 0 ? 1 : 0;
+	}
+}
