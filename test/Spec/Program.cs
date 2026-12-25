@@ -34,7 +34,7 @@ static class Program
 	};
 
 	static string folder;
-	static bool verbose;
+	static bool verbose, table;
 	static int passed, failed, otherReason, knownFailed;
 	// By file and line: why it may fail.
 	static readonly Dictionary<string, string> known = new Dictionary<string, string>();
@@ -45,12 +45,13 @@ static class Program
 		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 		folder = a[0];
 		var files = new List<string>();
-		for (int i = 1; i < a.Length; i++) if (a[i] == "-v") verbose = true; else if (a[i] == "-known") Known(a[++i]); else files.Add(Path.Combine(folder, a[i] + ".txt"));
+		for (int i = 1; i < a.Length; i++) if (a[i] == "-v") verbose = true; else if (a[i] == "-table") table = true; else if (a[i] == "-known") Known(a[++i]); else files.Add(Path.Combine(folder, a[i] + ".txt"));
 		if (files.Count == 0) { files.AddRange(Directory.GetFiles(folder, "*.txt")); files.Sort(StringComparer.Ordinal); }
 		int all = 0, clean = 0;
 		foreach (string file in files)
 		{
-			int p = passed, f = failed, o = otherReason;
+			int p = passed, f = failed, o = otherReason, k = knownFailed;
+			var before = new Dictionary<string, int>(leftOut);
 			int left = Sum();
 			string name = Path.GetFileNameWithoutExtension(file);
 			try { new Run(name).All(File.ReadAllLines(file)); }
@@ -58,6 +59,12 @@ static class Program
 			all++;
 			left = Sum() - left;
 			if (failed == f && left == 0) clean++;
+			if (table)
+			{
+				var why = new List<string>();
+				foreach (var one in leftOut) { before.TryGetValue(one.Key, out int n); if (one.Value > n) why.Add(one.Value - n + " " + one.Key); }
+				Console.WriteLine("| " + name + " | " + (passed - p) + " | " + (otherReason - o) + " | " + (knownFailed - k) + " | " + (failed - f) + " | " + string.Join(", ", why) + " |");
+			}
 			if (verbose || failed > f) Console.WriteLine(name + ": " + (passed - p) + " passed, " + (failed - f) + " failed, " + left + " left out, " + (otherReason - o) + " refused with other words");
 		}
 		if (all > 1) foreach (var one in known) { failed++; Console.WriteLine(one.Key + ": passes, but the list says it fails: " + one.Value); }

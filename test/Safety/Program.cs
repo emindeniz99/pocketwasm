@@ -40,7 +40,8 @@ static class Program
 
 	static string only;
 	// Two times what a slow phone would take is still a second here.
-	const int MostMilliseconds = 3000;
+	// SLOWER: how many times as much an emulator may take.
+	static readonly int MostMilliseconds = 3000 * int.Parse(Environment.GetEnvironmentVariable("SLOWER") ?? "1");
 
 	// Reads the module, starts it and calls "f". kind: how it has to end, or null for any end. Fuel: 20 million steps, which are some tenths of a second.
 	static void Attack(string name, TrapKind? kind, Func<byte[]> make, Imports imports = null, Limits limits = null)

@@ -346,6 +346,7 @@ static class Program
 		byte[] key = Convert.FromBase64String(File.ReadAllText(Path.Combine(folder, "key.txt")));
 		Check(!Ed25519.Check(new byte[32], new byte[64], new byte[0], 0), "a forgotten key");
 		string cache = Path.Combine(folder, "cache-" + Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(cache);
 		var loader = new Loader(key, cache);
 		byte[] good = Bytes("good.wasm");
 		Check(loader.Find("plugin") == null, "nothing there yet");

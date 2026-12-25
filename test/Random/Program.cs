@@ -189,8 +189,10 @@ static class Program
 
 	static string Memory(Instance instance) { return instance.Memory.Pages + ":" + Hash(MemoryMarshal.Cast<byte, int>(instance.Memory.Bytes)); }
 
-	static string Hex(ReadOnlySpan<byte> bytes)
+	static string Hex(ReadOnlySpan<byte> span)
 	{
+		// The compiler cannot index a ReadOnlySpan of Mono 6.8.
+		byte[] bytes = span.ToArray();
 		var r = new char[bytes.Length * 2];
 		for (int i = 0; i < bytes.Length; i++) { r[i * 2] = "0123456789abcdef"[bytes[i] >> 4]; r[i * 2 + 1] = "0123456789abcdef"[bytes[i] & 15]; }
 		return new string(r);
