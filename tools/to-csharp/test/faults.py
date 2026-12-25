@@ -34,7 +34,7 @@ FAULTS = [
     ("no look at the type in a call through a table", C, 'if (f.TypeId != type) Fail.Trap("indirect call type mismatch");', ""),
     ("the stack that is left is not brought back", C, "Stack[at + i] = Stack[end + i];\n\t\t\troom = was;", "Stack[at + i] = Stack[end + i];\n\t\t\troom = 0;"),
     ("the first free register is not brought back", C, "Run(f, at);\n\t\t\ttop = at;", "Run(f, at);\n\t\t\ttop = at + 1;"),
-    ("a change between the kinds costs no stack", C, "const int Change = 1024;", "const int Change = 0;"),
+    ("a change between the kinds costs no stack", C, "const int Change = 768;", "const int Change = 0;"),
     ("an exception ends at compiled functions", "core/core.patch", '+				if (depth == bottom) throw new Passing(x);', '+				if (depth == bottom) throw new WasmTrap(TrapKind.Exception, "uncaught exception");'),
     ("fuel is not known to C# or the other kind", "core/core.patch", "+							Fuel -= pc;\n+#if WASM_EXCEPTIONS\n+							Thrown", "+							Fuel -= 0;\n+#if WASM_EXCEPTIONS\n+							Thrown"),
     ("another file is taken for the same", C, "|| Sum(module.Bytes) != sum", ""),

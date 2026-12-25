@@ -85,8 +85,8 @@ namespace WasmCore
 
 		// About how many bytes of the thread's stack compiled functions may still take. They hand the number on from call to call; here it stands while something else runs.
 		int room;
-		// What a change between compiled and interpreted code or C# takes.
-		const int Change = 1024;
+		// What a change between compiled and interpreted code or C# takes: 576 bytes of clang on x64, by bench/stack.py.
+		const int Change = 768;
 		// No function takes less, so as many calls fit as Limits.Depth says.
 		internal const int Least = 128;
 
