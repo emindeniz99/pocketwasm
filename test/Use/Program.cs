@@ -38,7 +38,7 @@ static class Program
 	{
 		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 		folder = a[0]; rounds = a.Length > 1 ? 1000 : 20000;
-		foreach (var part in new (string, Action)[] { ("snapshots", Snapshots), ("damaged states", Damaged), ("plugin", Plugin), ("WASI", Program_), ("hostile WASI", Hostile), ("signatures", Signatures), ("loader", Loading), ("QuickJS", QuickJs), ("Lua", Lua) })
+		foreach (var part in new (string, Action)[] { ("snapshots", Snapshots), ("damaged states", Damaged), ("saved starts", SavedStarts), ("plugin", Plugin), ("WASI", Program_), ("hostile WASI", Hostile), ("signatures", Signatures), ("loader", Loading), ("QuickJS", QuickJs), ("Lua", Lua) })
 		{
 			int before = tests, bad = wrong;
 			var w = Stopwatch.StartNew();
@@ -397,6 +397,84 @@ static class Program
 		Check(loader.Read("wrong", 1, Bytes("wrong.wasm")) != null, "without the validator");
 	}
 
+	// ---- saved starts
+
+	static void SavedStarts()
+	{
+		string cache = Path.Combine(folder, "starts-" + Guid.NewGuid().ToString("N")), path = Path.Combine(cache, "plugin");
+		Directory.CreateDirectory(cache);
+		var module = new Module(State().Bytes());
+		int firsts = 0, stores = 0;
+		// What it does shows whether the first part ran, and how often one went on: count() gives 7 both ways.
+		Func<SavedStart, Module, Instance> go = (s, m) => s.Start(m, null, () => { stores++; return new Store(new Limits { Bytes = 1 << 20 }); }, x => { firsts++; x.Call("count"); x.Call("put", 8, 5); });
+		Func<SavedStart, Module, string> run = (s, m) =>
+		{
+			firsts = stores = 0;
+			Instance x = go(s, m);
+			return x.Call("count") + " " + x.Call("get", 8) + " " + firsts + " " + s.WasSaved + " " + (s.NotSaved == null ? "" : s.NotSaved.GetType().Name) + Directory.GetFiles(cache).Length;
+		};
+		const string anew = "7 5 1 False 1", on = "7 5 0 True 1";
+		var one = new SavedStart(path, 3);
+		Same(run(one, module), anew, "the first start");
+		Same(run(one, module) + stores, on + "1", "the second");
+		Same(run(new SavedStart(path, 3), new Module(State().Bytes())), on, "after the game was closed");
+		byte[] good = File.ReadAllBytes(Directory.GetFiles(cache)[0]);
+		Same(run(new SavedStart(path, 4), module) + run(new SavedStart(path, 4), module), anew + on, "a newer version");
+		Same(run(one, module), anew, "an older version");
+		byte[] changed = State().Bytes();
+		for (int i = 0; i < changed.Length - 2; i++) if (changed[i] == 0x41 && changed[i + 1] == 0xCD) changed[i + 1]++;
+		var other = new Module(changed);
+		Same(run(one, other) + run(one, other), anew + on, "a changed module");
+		Same(run(one, module) + stores, anew + "2", "and back: another store after the wrong file");
+
+		// Whatever stands in the two places.
+		string first = path + ".0", second = path + ".1";
+		Action<byte[], byte[]> put = (a, b) => { foreach (var (to, bytes) in new[] { (first, a), (second, b) }) if (bytes == null) File.Delete(to); else File.WriteAllBytes(to, bytes); };
+		for (int length = 0; length < good.Length; length++)
+		{
+			byte[] cut = new byte[length], full = new byte[good.Length], flipped = (byte[])good.Clone();
+			Array.Copy(good, cut, length); Array.Copy(good, full, length); flipped[length] ^= 1;
+			foreach (byte[] bad in new[] { cut, full, flipped })
+			{
+				if (bad == full && good[good.Length - 1] == 0 && length == good.Length - 1) continue; // the same file
+				put(bad, null);
+				string got = run(one, module);
+				if (got != anew) Same(got, anew, "a file that is wrong from byte " + length + " on");
+			}
+		}
+		put(new byte[good.Length], good); Same(run(one, module).Substring(0, 11), on.Substring(0, 11), "a wrong one and a good one");
+		put(good, new byte[3]); Same(run(one, module).Substring(0, 11), on.Substring(0, 11), "a good one and a wrong one");
+		put(null, null); Same(run(one, module), anew, "files that are gone");
+
+		// Somebody changes the file and knows the sum: it goes on, or begins anew, and never more than that.
+		var random = new Random(5); int went = 0;
+		for (int i = 0; i < rounds / 10; i++)
+		{
+			byte[] bad = (byte[])good.Clone();
+			for (int k = random.Next(4); k >= 0; k--) bad[random.Next(bad.Length - 8)] = (byte)random.Next(256);
+			BitConverter.GetBytes(Reader_Sum(bad)).CopyTo(bad, bad.Length - 4);
+			put(bad, null);
+			string end = End(() => { if (go(one, module).Memory.Pages > 16) throw new Exception("too much memory"); });
+			if (one.WasSaved) went++;
+			if (end != "") Check(false, "a changed state with the right sum: " + end);
+		}
+		Check(went > 0 && went < rounds / 10, "some go on and some do not: " + went);
+
+		// What fails.
+		put(null, null);
+		Same(End(() => one.Start(module, null, () => new Store(), x => throw new FormatException())) + Directory.GetFiles(cache).Length, "FormatException0", "an exception of the first part");
+		Same(End(() => one.Start(module, null, () => new Store(), x => x.Call("call", 0))) + Directory.GetFiles(cache).Length, "Trap0", "a trap in the first part");
+		Same(run(new SavedStart(Path.Combine(cache, "none", "plugin"), 1), module), "7 5 1 False DirectoryNotFoundException0", "a folder that is not there");
+		var outside = new Module(new Build().Type("", "i").Add(4, 0x70, 1, 1, 9).Function(0, null, 0x41, 7).Export("t", 1, 0).Bytes());
+		byte[] puts = new Build().Type("", "i").Add(9, 3, 0, 1, 0).Add(2, "e", "t", 1, 0x70, 0, 1).Function(0, null, 0x41, 7).Function(0, null, 0x41, 0, 0xD2, 0, 0x26, 0, 0x41, 1).Export("put", 0, 1).Bytes();
+		Instance refers = one.Start(outside, null, () => new Store(), x => new Instance(new Module(puts), new Imports().Add("e", "t", x.Export("t")), x.Store).Call("put"));
+		Same(one.NotSaved?.GetType().Name + ((Table)refers.Export("t"))[0].Call(), "InvalidOperationException7", "a state that cannot be saved");
+		Same(End(() => new SavedStart(null, 1)), "ArgumentNullException", "no path");
+	}
+
+	// As Reader.Sum of the core, over all but the last four bytes.
+	static int Reader_Sum(byte[] b) { int h = b.Length - 4; for (int i = 0; i < b.Length - 4; i++) h = (h ^ b[i]) * 0x01000193; return h; }
+
 	// ---- QuickJS
 
 	static double Eval(Instance js, string s)
@@ -428,6 +506,13 @@ static class Program
 		double first = Eval(two, "f(12) + ++counter + words.length");
 		double call = w.Elapsed.TotalMilliseconds;
 		Same(first + " " + Eval(one, "++counter") + " " + Eval(two, "++counter"), "187 41 42", "QuickJS from a snapshot");
+		// The game's own library belongs to the first start. So does the seed of Math.random: each start draws the same numbers, until the game gives another function.
+		var library = new SavedStart(Path.Combine(folder, "quickjs-" + Guid.NewGuid().ToString("N")), 1);
+		int loaded = 0;
+		Func<Instance> game = () => library.Start(module, wasi.AddTo(imports(), module), () => new Store(), x => { loaded++; x.Call("_initialize"); x.Call("qjs_init"); Eval(x, "class Hero { constructor() { this.gold = 5; } } var heroes = [new Hero(), new Hero()]; 0"); });
+		Instance day1 = game(), day2 = game(), day3 = game();
+		Same(Eval(day1, "heroes.length + heroes[1].gold + new Hero().gold") + " " + Eval(day2, "heroes.length + heroes[1].gold + new Hero().gold") + " " + loaded + library.WasSaved, "12 12 1True", "QuickJS with a library from a saved start");
+		Check(Eval(day2, "Math.random()") == Eval(day3, "Math.random()"), "two starts from one state draw the same random numbers");
 		Console.WriteLine("read " + read.ToString("F1") + " ms (without validator " + fast.ToString("F1") + "), start " + start.ToString("F1") + ", save " + save.ToString("F1") + " (" + state.Length + " bytes), start from it " + again.ToString("F1") + ", first script " + call.ToString("F1") + " ms");
 	}
 

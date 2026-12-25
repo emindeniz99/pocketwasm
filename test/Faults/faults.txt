@@ -456,7 +456,7 @@ Signature.cs
 > good = r.Name() == name;
 
 half a file in the folder
-Loader.cs
+TwoPlaces.cs
 < || BitConverter.ToInt32(b, length + 4) != Reader.Sum(b, length + 4)) return null;
 > ) return null;
 
@@ -466,9 +466,9 @@ Loader.cs
 > a != null && versionA < versionB;
 
 a new file over the one that works
-Loader.cs
-< bool first = Kept(Path(name, 0), out int versionA) == null || Kept
-> bool first = Kept(Path(name, 0), out int versionA) != null || Kept
+TwoPlaces.cs
+< int place = Read(path, 0, out int versionA) == null ||
+> int place = Read(path, 0, out int versionA) != null ||
 
 the game is not asked
 Loader.cs
@@ -514,3 +514,33 @@ a name that leaves the folder
 Loader.cs
 < foreach (char c in name) if
 > foreach (char c in "") if
+
+two files of one name stay
+TwoPlaces.cs
+< File.Delete(path + "." + (1 - place));
+> 
+
+the state of an old version
+SavedStart.cs
+< if (state == null || found != version) continue;
+> if (state == null) continue;
+
+a saved start that does the first part again
+SavedStart.cs
+< WasSaved = true;\n\t\t\t\t\treturn instance;
+> WasSaved = true; first(instance);\n\t\t\t\t\treturn instance;
+
+a state from before the first part
+SavedStart.cs
+< first(instance);\n\t\t\ttry { TwoPlaces.Write(path, version, instance.Save()); }
+> byte[] early = instance.Save(); first(instance);\n\t\t\ttry { TwoPlaces.Write(path, version, early); }
+
+a wrong state ends the game
+SavedStart.cs
+< catch (Exception e) when (e is WasmTrap || e is IOException
+> catch (Exception e) when (e is IOException
+
+only the first place is read
+SavedStart.cs
+< place < 2; place++
+> place < 1; place++

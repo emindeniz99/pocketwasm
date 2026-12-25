@@ -1,6 +1,5 @@
 #if WASM_LOADER || WASM_SIGNATURES
 using System;
-using System.IO;
 
 namespace WasmCore
 {
@@ -25,24 +24,10 @@ namespace WasmCore
 			this.check = check;
 		}
 
-		// A name has two places in the folder. A new file goes to the free one, and then the other one is deleted. So when the game ends in between, one of the two is whole.
-		string Path(string name, int place)
+		string Path(string name)
 		{
 			foreach (char c in name) if (!(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-')) throw new ArgumentException("a name has small letters, digits and -");
-			return folder + "/" + name + "." + place;
-		}
-
-		// Behind the module stand its version and the sum of all bytes before: a file that was not written to its end has another one.
-		byte[] Kept(string path, out int version)
-		{
-			version = 0;
-			if (!File.Exists(path)) return null;
-			byte[] b = File.ReadAllBytes(path);
-			int length = b.Length - 8;
-			if (length < 0 || BitConverter.ToInt32(b, length + 4) != Reader.Sum(b, length + 4)) return null;
-			version = BitConverter.ToInt32(b, length);
-			Array.Resize(ref b, length);
-			return b;
+			return folder + "/" + name;
 		}
 
 		/// <summary>Asks the game about a file and reads the module in it.</summary>
@@ -56,7 +41,7 @@ namespace WasmCore
 		/// <summary>The newest module of this name from the folder, or null when there is none, or none from this version on that the game takes. Then download it and give it to <see cref="Keep"/>.</summary>
 		public Module Find(string name, int version = 0)
 		{
-			byte[] a = Kept(Path(name, 0), out int versionA), b = Kept(Path(name, 1), out int versionB);
+			byte[] a = TwoPlaces.Read(Path(name), 0, out int versionA), b = TwoPlaces.Read(Path(name), 1, out int versionB);
 			for (int i = 0; i < 2; i++)
 			{
 				bool first = b == null || a != null && versionA > versionB;
@@ -73,14 +58,7 @@ namespace WasmCore
 		public Module Keep(string name, int version, byte[] file)
 		{
 			Module module = Read(name, version, file);
-			var b = new byte[file.Length + 8];
-			file.CopyTo(b, 0);
-			BitConverter.GetBytes(version).CopyTo(b, file.Length);
-			BitConverter.GetBytes(Reader.Sum(b, file.Length + 4)).CopyTo(b, file.Length + 4);
-			// Over a broken file, or the older of two: both are there only when the game ended before the last line of this function.
-			bool first = Kept(Path(name, 0), out int versionA) == null || Kept(Path(name, 1), out int versionB) != null && versionA < versionB;
-			File.WriteAllBytes(Path(name, first ? 0 : 1), b);
-			File.Delete(Path(name, first ? 1 : 0));
+			TwoPlaces.Write(Path(name), version, file);
 			return module;
 		}
 	}
