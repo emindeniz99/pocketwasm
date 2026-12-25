@@ -22,6 +22,9 @@ static class Program
 #if WASM_TAIL_CALLS
 		"tail-call",
 #endif
+#if WASM_RELAXED_SIMD
+		"relaxed-simd",
+#endif
 #if WASM_FUNCTION_REFERENCES
 		"function-references",
 #endif

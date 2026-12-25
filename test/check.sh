@@ -10,7 +10,7 @@ code=0
 export TICKS="WASM_SIMD WASM_EXCEPTIONS WASM_TAIL_CALLS"
 for part in "spec-2.0:$here/Spec/run.sh 2.0" "spec-own:$here/Spec/run.sh own" "use:env -u TICKS $here/Use/run.sh" "spec-core-only:env TICKS= $here/Spec/run.sh 2.0"; do start "${part%%:*}" ${part#*:}; wait_for "${part%%:*}"; done
 start spec-3.0 "$here/Spec/run.sh" 3.0; start random "$here/Random/run.sh" 1000; wait_for spec-3.0; wait_for random
-export TICKS="$TICKS WASM_FUNCTION_REFERENCES WASM_GC"
+export TICKS="$TICKS WASM_RELAXED_SIMD WASM_FUNCTION_REFERENCES WASM_GC"
 start spec-own-objects "$here/Spec/run.sh" own; wait_for spec-own-objects; start spec-3.0-objects "$here/Spec/run.sh" 3.0; wait_for spec-3.0-objects
 unset TICKS
 start safety "$here/Safety/run.sh" 5000; wait_for safety

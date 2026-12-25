@@ -403,7 +403,12 @@ static class Program
 		Check(End(() => new Module(null)) == "ArgumentNullException", "no bytes");
 #if WASM_SIMD
 		Check(Start(One(none, 0x41, 0, 0xFD, 0, 4, 0, 0x1A).Bytes()) == "Invalid", "a load of a vector without a memory");
+#if !WASM_RELAXED_SIMD
 		Check(Start(One(none, 0x41, 0, 0xFD, U(256), 0x1A).Bytes()) == "Malformed", "a relaxed operation");
+#else
+		Check(Start(One(none, 0xFD, 12, new byte[16], 0xFD, 12, new byte[16], 0xFD, U(0x100), 0x1A).Bytes()) == "returned", "a relaxed operation");
+		Check(Start(One(none, 0xFD, 12, new byte[16], 0xFD, U(162), 0x1A).Bytes()) == "Malformed", "a number that no operation has, though the core uses it inside");
+#endif
 #else
 		Check(Start(One(none, 0x41, 0, 0xFD, 15, 0x1A).Bytes()) == "Malformed", "a vector in a build without them");
 #endif

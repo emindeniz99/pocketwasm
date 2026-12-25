@@ -33,7 +33,8 @@ WebAssembly 2.0, without its text format. The rest is in parts that you tick whe
 | Part | Define | State |
 |---|---|---|
 | Validator: refuses wrong modules before they run | on; `WASM_NO_VALIDATOR` takes it out | done |
-| 128-bit SIMD, without the relaxed operations | `WASM_SIMD` | done |
+| 128-bit SIMD | `WASM_SIMD` | done |
+| The relaxed operations of SIMD; needs the line above | `WASM_RELAXED_SIMD` | done |
 | Exceptions, as version 3.0 has them | `WASM_EXCEPTIONS` | done |
 | Tail calls | `WASM_TAIL_CALLS` | done |
 | Typed references to functions | `WASM_FUNCTION_REFERENCES` | done |

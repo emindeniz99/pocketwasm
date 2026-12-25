@@ -324,3 +324,28 @@ a cast to another type is left out behind a jump
 Objects.cs
 < || code[cn - 1].B != Y) Emit
 > ) Emit
+
+a relaxed product with the other sign keeps its sign
+Simd.cs
+< r = (float)((minus ? -r : r) + Bits.Float(z));
+> r = (float)(r + Bits.Float(z));
+
+a relaxed product of doubles forgets what is added
+Simd.cs
+< r = (double)((minus ? -r : r) + Bits.Double(z));
+> r = (double)(minus ? -r : r);
+
+a relaxed sum of four products adds only two
+Simd.cs
+< int each = wide ? 4 : 2;\n\t\t\tfor (int k = 0; k < 16 / each; k++)
+> int each = wide ? 4 : 2;\n\t\t\tfor (int k = 0; k < 8 / each; k++)
+
+a relaxed sum forgets the number that is added
+Simd.cs
+< long sum = wide ? Vector.Get(e, f, 32, k, false) : 0;
+> long sum = 0;
+
+a number that the core uses inside is an operation of a file
+Simd.cs
+< else if (own.IndexOf((char)op) >= 0) Fail.Malformed("illegal opcode");
+> 
