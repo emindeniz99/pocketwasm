@@ -191,6 +191,10 @@ namespace WasmCore
 					}
 					break;
 #endif
+#if WASM_GC
+				case Op.RefEq: break;
+				case 0xFB: return Object();
+#endif
 				case 0xFC:
 					op = U();
 					if ((uint)op > 17) Fail.Malformed("illegal opcode");
@@ -233,6 +237,9 @@ namespace WasmCore
 				if (i < 0) Fail.Malformed("malformed block type");
 				if (i >= m.Types.Length) Fail.Invalid("unknown type");
 				Block = m.Types[(int)i];
+#if WASM_GC
+				if (Block.Form != Type.Func) Fail.Invalid("type mismatch: a block of no type of functions");
+#endif
 				return;
 			}
 #if WASM_FUNCTION_REFERENCES

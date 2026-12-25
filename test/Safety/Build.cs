@@ -5,7 +5,7 @@ using System.Text;
 
 sealed class Build
 {
-	public const byte I32 = 0x7F, I64 = 0x7E, F64 = 0x7C, Func = 0x70, Extern = 0x6F, Exn = 0x69;
+	public const byte I32 = 0x7F, I64 = 0x7E, F64 = 0x7C, Func = 0x70, Extern = 0x6F, Any = 0x6E, Exn = 0x69;
 
 	readonly SortedDictionary<int, List<byte[]>> sections = new SortedDictionary<int, List<byte[]>>();
 
@@ -61,7 +61,7 @@ sealed class Build
 	static byte[] Letters(string s)
 	{
 		var r = new byte[s.Length];
-		for (int i = 0; i < r.Length; i++) r[i] = s[i] == 'i' ? I32 : s[i] == 'l' ? I64 : s[i] == 'd' ? F64 : s[i] == 'r' ? Func : s[i] == 'x' ? Exn : Extern;
+		for (int i = 0; i < r.Length; i++) r[i] = s[i] == 'i' ? I32 : s[i] == 'l' ? I64 : s[i] == 'd' ? F64 : s[i] == 'r' ? Func : s[i] == 'x' ? Exn : s[i] == 'a' ? Any : Extern;
 		return Join(U(r.Length), r);
 	}
 

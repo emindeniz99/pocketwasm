@@ -12,7 +12,16 @@ namespace WasmCore
 			// Of the register code only.
 			BrIfNot = 0x05, Copy = 0x20, CopyRange = 0x21, Const = 0x41,
 			// Joined: a comparison of 32 bits and a jump, with two registers or with a register and a constant; arithmetic with a constant.
-			BrIfCompare = 0x120, BrIfCompareConst = 0x12A, AddConst = 0x134, ShlConst = 0x135, ShrSConst = 0x136, ShrUConst = 0x137, AndConst = 0x138, FirstSimd = 0x200,
+			BrIfCompare = 0x120, BrIfCompareConst = 0x12A, AddConst = 0x134, ShlConst = 0x135, ShrSConst = 0x136, ShrUConst = 0x137, AndConst = 0x138,
+#if WASM_GC
+			// Those after 0xFB from here on. Some have a second one behind them, with sign and without, or for null too.
+			StructNew = 0x140, StructNewDefault = 0x141, StructGet = 0x142, StructSet = 0x145, ArrayNew = 0x146, ArrayNewDefault = 0x147, ArrayNewFixed = 0x148, ArrayNewData = 0x149, ArrayNewElem = 0x14A,
+			ArrayGet = 0x14B, ArraySet = 0x14E, ArrayLen = 0x14F, ArrayFill = 0x150, ArrayCopy = 0x151, ArrayInitData = 0x152, ArrayInitElem = 0x153, RefTest = 0x154, RefCast = 0x156, BrOnCast = 0x158, BrOnCastFail = 0x159,
+			ConvertExtern = 0x15A, ConvertAny = 0x15B, RefI31 = 0x15C, I31GetS = 0x15D, I31GetU = 0x15E,
+			// Of the register code only: a field or element of 8 bits with sign, without, 16 bits with sign, without, 32, 64, 128; writing a field of up to 32, 64, 128 bits, an element of 8, 16, 32, 64, 128.
+			FieldGet = 0x160, FieldSet = 0x168, ElementGet = 0x170, ElementSet = 0x178,
+#endif
+			FirstSimd = 0x200,
 			// With vectors: both halves of a register.
 			CopyWide = 0x300, CopyRangeWide = 0x301, SelectWide = 0x302, GlobalGetWide = 0x303, GlobalSetWide = 0x304,
 			// Added to an operation that has more numbers in the next instruction.

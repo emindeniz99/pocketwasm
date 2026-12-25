@@ -232,7 +232,11 @@ namespace WasmCore
 		}
 
 		// Letters and the types that they mean.
+#if WASM_GC
+		const string Names = "ilfdvrexa", Types = "\x7F\x7E\x7D\x7C\x7B\x70\x6F\x69\x6E";
+#else
 		const string Names = "ilfdvrex", Types = "\x7F\x7E\x7D\x7C\x7B\x70\x6F\x69";
+#endif
 
 		public static ValType Of(char c)
 		{

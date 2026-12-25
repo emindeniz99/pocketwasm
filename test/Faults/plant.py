@@ -24,13 +24,20 @@ dotnet = Path(os.path.realpath(subprocess.run(["which", "dotnet"], check=True, c
 csc = sorted(dotnet.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
 references = sorted(dotnet.glob("packs/Microsoft.NETCore.App.Ref/*/ref/net10.0"))[-1]
 OBJECTS = "objects" in sys.argv
-TICKS = "WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS" + (";WASM_FUNCTION_REFERENCES" if OBJECTS else "")
+TICKS = "WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS" + (";WASM_FUNCTION_REFERENCES;WASM_GC" if OBJECTS else "")
 CORE = {f.name: f.read_text() for f in sorted((project / "src/WasmCore").glob("*.cs"))}  # as it is now, whatever changes meanwhile
 
 
 def expectations():
     """What V8 does with the random modules, once for each version of make.js."""
     made = []
+    if OBJECTS:
+        for i, (parts, count) in enumerate([("simd exceptions", 900), ("", 700), ("simd exceptions damage", 4000)]):
+            file = cache / ("faults-objects-%d-%d-%d.txt" % (i, count, hash_of(project / "test/Random/objects.js")))
+            if not file.exists():
+                file.write_bytes(subprocess.run(["node", "--experimental-wasm-exnref", project / "test/Random/objects.js", str(78000 + i), str(count), parts], check=True, capture_output=True).stdout)
+            made.append(file)
+        return made
     for i, (parts, count) in enumerate([("simd operations", 40), ("", 1200), ("simd tail exceptions", 1200), ("simd", 1200), ("tail exceptions", 2000), ("simd tail exceptions damage", 6000)]):
         file = cache / ("faults-%d-%d-%d.txt" % (i, count, hash_of(project / "test/Random/make.js")))
         if not file.exists():

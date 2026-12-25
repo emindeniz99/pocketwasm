@@ -61,6 +61,9 @@ namespace WasmCore
 			}
 			foreach (Item one in m.Items[4]) if (one.Function.Results.Length > 0) Fail.Invalid("non-empty tag result type");
 #if WASM_FUNCTION_REFERENCES
+#if WASM_GC
+			m.List.Check();
+#endif
 			Tables();
 #endif
 			for (int i = m.Imported[3]; i < globals.Length; i++) { P = globals[i].At; Constant(globals[i].Type, i); }
@@ -198,6 +201,9 @@ namespace WasmCore
 						break;
 #if WASM_SIMD
 					case Op.FirstSimd + 12: Push(Type.V128); break;
+#endif
+#if WASM_GC
+					case Op.StructNew: case Op.StructNewDefault: case Op.ArrayNew: case Op.ArrayNewDefault: case Op.ArrayNewFixed: case Op.ConvertAny: case Op.ConvertExtern: case Op.RefI31: Objects(op); break;
 #endif
 					// The reader refused what else is no constant.
 					default: Plain(Op.Signature(op)); break;
@@ -437,6 +443,9 @@ namespace WasmCore
 				default:
 #if WASM_SIMD
 					if (op >= Op.FirstSimd) { Simd(op); break; }
+#endif
+#if WASM_GC
+					if (op == Op.RefEq || op >= Op.StructNew) { Objects(op); break; }
 #endif
 					if (op >= Op.FirstLoad && op <= Op.LastStore)
 					{

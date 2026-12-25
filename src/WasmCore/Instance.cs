@@ -49,6 +49,10 @@ namespace WasmCore
 				Main = Memory ?? store.NoMemory;
 				DataLengths = new int[module.Data.Length];
 				Elements = new int[module.Elements.Length][];
+#if WASM_GC
+				for (int i = 0; i < Elements.Length; i++) Elements[i] = new int[0];
+				store.Add(this);
+#endif
 				for (int i = 0; i < Elements.Length; i++)
 				{
 					store.Take(module.Elements[i].Length * 4L, "elements");

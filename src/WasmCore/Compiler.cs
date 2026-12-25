@@ -190,6 +190,11 @@ namespace WasmCore
 #if WASM_SIMD
 						else if (op >= Op.FirstSimd) Simd(op);
 #endif
+#if WASM_GC
+						else if (op >= Op.StructNew) Objects(op);
+						// References to the same thing are the same number.
+						else if (op == Op.RefEq) Binary(Op.I32Eq);
+#endif
 						else if (op >= Op.MemoryInit) { int k = op == Op.TableGrow ? 2 : 3; Take(k); Emit(op, X, L + n, Y); if (k == 2) Push(L + n, 0); }
 						else if ((Op.Signature(op) & 16) != 0) Binary(op);
 						else Give(op, Pop(), 0);
@@ -377,6 +382,15 @@ namespace WasmCore
 			Want(1);
 			int i = n - 1, op = last >= 0 && v[i] == L + i && code[last].D == L + i ? code[last].Op : 0;
 			jump = when ? Op.BrIf : Op.BrIfNot; jumpB = 0;
+#if WASM_GC
+			if (op == Op.RefTest)
+			{
+				jump = when ? Op.BrOnCast : Op.BrOnCastFail; jumpA = code[last].A; jumpB = code[last].B;
+				cn = last; last = -1; n = i;
+				Lower();
+				return;
+			}
+#endif
 			if (op < Op.I32Eqz || op > Op.I32GeU) { jumpA = Pop(); return; }
 			jumpA = code[last].A; jumpB = code[last].B;
 			if (op == Op.I32Eqz) jump = when ? Op.BrIfNot : Op.BrIf;
@@ -448,6 +462,10 @@ namespace WasmCore
 		{
 			if (jump == Op.BrIf) return Op.BrIfNot;
 			if (jump == Op.BrIfNot) return Op.BrIf;
+#if WASM_GC
+			if (jump == Op.BrOnCast) return Op.BrOnCastFail;
+			if (jump == Op.BrOnCastFail) return Op.BrOnCast;
+#endif
 			int first = jump < Op.BrIfCompareConst ? Op.BrIfCompare : Op.BrIfCompareConst, op = jump - first;
 			return first + (op < 2 ? op ^ 1 : op < 4 ? op + 6 : op < 6 ? op + 2 : op < 8 ? op - 2 : op - 6);
 		}

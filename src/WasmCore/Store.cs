@@ -121,6 +121,9 @@ namespace WasmCore
 			int n = 0;
 			for (int i = 0; i < parameters.Length; i++)
 			{
+#if WASM_GC
+				if (n < arguments.Length && Type.Followed(parameters[i])) Known(arguments[n]);
+#endif
 				if (n < arguments.Length) Stack[at + i] = arguments[n];
 				n++;
 #if WASM_SIMD
@@ -157,11 +160,17 @@ namespace WasmCore
 		{
 			int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
 			if (end >= Stack.Length) Fail.Limit("call stack exhausted");
+#if WASM_GC
+			if (crowded) Collect(end);
+#endif
 			top = end; inHost = true;
 			long r = f.Host(new Call(this, caller, at));
 			inHost = false;
 			// It may have caught that a call inside ran out of fuel. Without new fuel this call ends too.
 			if (Fuel < 0) Spend(0);
+#if WASM_GC
+			if (f.Type.Results.Length > 0 && Type.Followed(f.Type.Results[0])) Known(r);
+#endif
 			if (f.Type.Results.Length > 0) Stack[at] = r;
 		}
 

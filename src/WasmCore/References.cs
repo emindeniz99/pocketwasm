@@ -39,6 +39,7 @@ namespace WasmCore
 		// Takes a group from another list, whose types have the numbers here that numbers says; the group gets them too.
 		public void Add(FuncType[] from, int start, int end, int[] numbers)
 		{
+			if (start == end) return;
 			var key = new StringBuilder();
 			for (int i = start; i < end; i++)
 			{
@@ -174,6 +175,7 @@ namespace WasmCore
 #endif
 				List.Add(all, start, n, Numbers);
 			}
+			Array.Resize(ref Numbers, n);
 			Types = new FuncType[n];
 			for (int i = 0; i < n; i++) Types[i] = List.All[Numbers[i]];
 			r.Numbers = Numbers; r.Known = List;
@@ -305,7 +307,7 @@ namespace WasmCore
 #endif
 				case Op.RefAsNonNull: Push(PopReference() | Type.NotNull); break;
 				case Op.BrOnNull: { int t = PopReference(); int[] takes = LabelAt(X); Pop(takes); Push(takes); Push(t | Type.NotNull); } break;
-				case Op.BrOnNonNull: { Push(PopReference() | Type.NotNull); int[] takes = LabelAt(X); Pop(takes); Push(takes); if (takes.Length == 0) Mismatch(); Pop(); } break;
+				case Op.BrOnNonNull: { Push(PopReference() | Type.NotNull); int[] takes = LabelAt(X); Pop(takes); Push(takes); if (takes.Length == 0) Fail.Invalid("type mismatch: the label takes no reference"); Pop(); } break;
 			}
 		}
 	}

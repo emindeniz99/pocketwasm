@@ -203,6 +203,9 @@ namespace WasmCore
 		FuncType TypeAt(int i)
 		{
 			if ((uint)i >= (uint)Types.Length) Fail.Invalid("unknown type");
+#if WASM_GC
+			if (Types[i].Form != Type.Func) Fail.Invalid("type mismatch: no type of functions");
+#endif
 			return Types[i];
 		}
 
@@ -321,9 +324,19 @@ namespace WasmCore
 		internal long Constant(Reader r, Instance instance)
 		{
 			var v = new long[2];
+#if WASM_GC
+			// The upper halves of vectors, which fields of an object can need.
+			var high = new long[2];
+#endif
 			for (int n = 0; ;)
 			{
 				if (n == v.Length) Array.Resize(ref v, n * 2);
+#if WASM_GC
+				if (n == high.Length) Array.Resize(ref high, n * 2);
+#if WASM_SIMD
+				if (n > 0) high[n - 1] = r.High;
+#endif
+#endif
 				int op = r.Byte();
 				switch (op)
 				{
@@ -339,6 +352,9 @@ namespace WasmCore
 					case 0xD0: r.ReferenceType(); v[n++] = 0; break;
 #endif
 					case 0xD2: { int i = r.U(); if (instance == null) { Name(i); n++; } else v[n++] = instance.Items[0][i].Address; } break;
+#if WASM_GC
+					case 0xFB: n = r.Object(instance, v, high, n); break;
+#endif
 #if WASM_SIMD
 					case 0xFD: if (r.U() != 12) goto default; v[n++] = r.Fixed(8); r.High = r.Fixed(8); break;
 #endif
