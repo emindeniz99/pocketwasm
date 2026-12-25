@@ -1,5 +1,6 @@
 #if WASM_GC
 using System;
+using System.Runtime.CompilerServices;
 
 namespace WasmCore
 {
@@ -211,7 +212,7 @@ namespace WasmCore
 
 		// ---- types
 
-		bool Is(int r, int want)
+		[MethodImpl(MethodImplOptions.NoInlining)] bool Is(int r, int want)
 		{
 			if (r == 0) return (want & Type.NotNull) == 0;
 			int form = want & 0xFF;
@@ -226,10 +227,14 @@ namespace WasmCore
 			return form == Type.Eq ? r > 0 || (r & 1) != 0 : form <= Type.Func;
 		}
 
-		// ---- operations; the most common ones stand in Interpreter.cs. used: the end of the registers of the function.
+		// ---- operations; the most common ones stand in Interpreter.cs. Few arguments and no inlining here: whatever takes one more register in the main loop costs each instruction of each module.
 
-		void Objects(ref Ins i, int fp, int used, ref Ins more, Instance home)
+		// Runs the instruction before pc and gives how many more belong to it.
+		[MethodImpl(MethodImplOptions.NoInlining)] int Objects(Ins[] c, int pc, int fp, Function f)
 		{
+			ref Ins i = ref c[pc - 1], more = ref c[pc];
+			int used = fp + f.Frame;
+			Instance home = f.Home;
 			long[] s = Stack;
 			int[] h = heap;
 			switch (i.Op)
@@ -302,12 +307,13 @@ namespace WasmCore
 					break;
 				default: Fail.Invalid("an operation that is not known"); break;
 			}
+			return i.Op >= Op.ArrayNewFixed && i.Op <= Op.ArrayNewElem ? 1 : 0;
 		}
 
-		static int NotNull(long r) { if ((int)r == 0) Fail.Trap("null structure reference"); return (int)r; }
+		[MethodImpl(MethodImplOptions.NoInlining)] static int NotNull(long r) { if ((int)r == 0) Fail.Trap("null structure reference"); return (int)r; }
 
 		// An array that has an element i.
-		static int Array_(long r, long i, int[] h)
+		[MethodImpl(MethodImplOptions.NoInlining)] static int Array_(long r, long i, int[] h)
 		{
 			int p = (int)r;
 			if (p == 0) Fail.Trap("null array reference");

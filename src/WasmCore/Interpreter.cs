@@ -370,7 +370,7 @@ namespace WasmCore
 					case Op.AndConst: s[fp + i.D] = (int)s[fp + i.A] & i.B; break;
 					default:
 #if WASM_GC
-						if (i.Op >= Op.StructNew && i.Op < Op.FirstSimd) { Objects(ref i, fp, fp + f.Frame, ref c[pc], f.Home); if (i.Op >= Op.ArrayNewFixed && i.Op <= Op.ArrayNewElem) pc++; break; }
+						if (i.Op >= Op.StructNew && i.Op < Op.FirstSimd) { pc += Objects(c, pc, fp, f); break; }
 #endif
 #if WASM_SIMD
 						if (i.Op < Op.FirstSimd) Fail.Invalid("an operation that is not known");
