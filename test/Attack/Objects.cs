@@ -10,13 +10,13 @@ static class Objects
 {
 	public static void All(string folder, Tests t)
 	{
-#if WASM_GC
+#if !WASM_NO_GC
 		Func<string, Module> read = name => new Module(File.ReadAllBytes(Path.Combine(folder, name + ".wasm")));
 		Thieves(t, read); Store_(t, read); Types(t, read); Typed(t, read); Shared(t, read);
 #endif
 	}
 
-#if WASM_GC
+#if !WASM_NO_GC
 	static readonly byte[] none = null;
 
 	// ---- C# carries an object from one module to another, which says that it is of another type

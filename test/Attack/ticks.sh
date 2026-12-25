@@ -11,6 +11,9 @@ one() { # PARTS
   { for f in plain full; do dotnet "$app/attack.dll" smith "$out/$f.v8" && dotnet "$app/attack.dll" more "$out/$f.txt"; done; dotnet "$app/attack.dll" hosts "$here/known.txt"; dotnet "$app/attack.dll" memory "$here/known.txt"; } > "$out/$name.log" 2>&1 || true
   echo "[$name] $(grep -cE ' 0 (differ|wrong)[, ]|, 0 wrong$' "$out/$name.log") of 6 right"; grep -E -A2 'WRONG|DIFFERS|Unhandled|REPAIRED' "$out/$name.log" | cut -c1-300 | head -8 || true
 }
-sets=("" "WASM_SIMD" "WASM_EXCEPTIONS" "WASM_TAIL_CALLS" "WASM_WASI" "WASM_NO_VALIDATOR" "WASM_NO_VALIDATOR;WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS" "WASM_SIMD;WASM_TAIL_CALLS" ${ALSO:-})
+without() { local s=WASM_SIGNATURES p; for p; do s="$s;WASM_NO_$p"; done; echo "$s"; }
+vectors=(SIMD RELAXED_SIMD) objects=(GC FUNCTION_REFERENCES)
+sets=("" "$(without "${vectors[@]}")" "$(without EXCEPTIONS)" "$(without TAIL_CALLS)" "$(without RELAXED_SIMD)" "$(without GC)" "$(without "${objects[@]}")" "WASM_NO_WASI;WASM_NO_LOADER" "$(without VALIDATOR)"
+  "$(without VALIDATOR "${vectors[@]}" EXCEPTIONS TAIL_CALLS "${objects[@]}")" "$(without "${vectors[@]}" EXCEPTIONS TAIL_CALLS "${objects[@]}")" "$(without EXCEPTIONS "${objects[@]}")" ${ALSO:-})
 for ((i = 0; i < ${#sets[@]}; i += 4)); do for s in "${sets[@]:i:4}"; do one "$s" & done; wait; done
 echo "$out"

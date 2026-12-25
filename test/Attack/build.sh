@@ -2,7 +2,9 @@
 # build.sh: builds the program for .NET and prints its folder. CORE: the project whose core is attacked, such as another checkout; this one without it. TICKS: the parts of the core, all of them without it. SRC: a folder with the C# of the core instead of CORE's src.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; core="$(cd "${CORE:-$here/../..}" && pwd)"; src="${SRC:-$core/src/WasmCore}"
-ticks="${TICKS-WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER}"; [ -n "${TICKS+x}" ] || [ ! -e "$src/Signature.cs" ] || ticks="$ticks;WASM_SIGNATURES"
+# A core from before every part was on has other names.
+grep -rqs WASM_NO_SIMD "$src" && all="WASM_SIGNATURES" || all="WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER;WASM_NO_GC;WASM_NO_FUNCTION_REFERENCES;WASM_NO_RELAXED_SIMD"
+ticks="${TICKS-$all}"
 name=attack; [ -z "${CORE:-}${SRC:-}${TICKS+x}" ] || name="attack-$(echo "$core $src $ticks" | sha256sum | cut -c1-10)"
 mkdir -p "$cache/bin" "$cache/projects/$name"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 cat > "$cache/projects/$name/attack.csproj" <<X

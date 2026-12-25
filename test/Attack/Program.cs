@@ -19,6 +19,11 @@ sealed class Tests
 	{
 		if (file == null) return;
 		foreach (string line in File.ReadAllLines(file))
+#if WASM_NO_GC
+			if (line.IndexOf("(only with GC)") < 0)
+#else
+			if (line.IndexOf("(only without GC)") < 0)
+#endif
 			if (line.StartsWith(part + " ") && line.IndexOf("abcd".GetHashCode() == Misbehave.OldHash("abcd") ? "(only .NET)" : "(only il2cpp)") < 0) { int bar = line.IndexOf(" | "); known[line.Substring(part.Length + 1, bar - part.Length - 1)] = line.Substring(bar + 3); }
 	}
 

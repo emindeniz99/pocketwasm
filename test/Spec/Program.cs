@@ -13,14 +13,23 @@ static class Program
 {
 	static readonly HashSet<string> Has = new HashSet<string>
 	{
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 		"simd",
 #endif
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 		"exceptions",
 #endif
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 		"tail-call",
+#endif
+#if !WASM_NO_RELAXED_SIMD
+		"relaxed-simd",
+#endif
+#if !WASM_NO_FUNCTION_REFERENCES
+		"function-references",
+#endif
+#if !WASM_NO_GC
+		"gc",
 #endif
 	};
 
@@ -139,6 +148,8 @@ static class Program
 						string name = Name(f[3]), missing = "";
 						foreach (string need in f[4].Split(',')) if (need != "" && !Has.Contains(need)) missing += (missing == "" ? "" : ", ") + need;
 						if (f[0] == "module") { instances[""] = null; if (name != "") instances[name] = null; }
+						// wasm-tools does not say so.
+						if (file == "return_call_ref" && !Has.Contains("tail-call")) missing = "tail-call";
 						absent[""] = absent[name] = missing;
 						if (missing != "") { LeaveOut(missing); return; }
 						Module module = modules[""] = modules[name] = Read(f[2]);
@@ -232,7 +243,7 @@ static class Program
 			passed++;
 		}
 
-		static long[] Value(string text)
+		long[] Value(string text)
 		{
 			string[] p = text.Split(':');
 			if (p[0] != "v") return new[] { Number(p[0], p[1]) };
@@ -248,16 +259,20 @@ static class Program
 			return r;
 		}
 
-		static long Number(string type, string text)
+		long Number(string type, string text)
 		{
-			if (text == "null") return 0;
+			if (text == "null" || type.StartsWith("null", StringComparison.Ordinal)) return 0;
 			// 0 is null, so the numbers of the tests move by one.
+#if !WASM_NO_GC
+			if (type == "externref" || type == "anyref") return store.Reference(text);
+#else
 			if (type == "externref") return long.Parse(text) + 1;
+#endif
 			if (type == "i64" || type == "f64") return text[0] == '-' ? long.Parse(text) : (long)ulong.Parse(text);
 			return text[0] == '-' ? int.Parse(text) : (int)uint.Parse(text);
 		}
 
-		static bool Matches(string want, long low, long high)
+		bool Matches(string want, long low, long high)
 		{
 			string[] p = want.Split(':');
 			if (p[0] != "v") return One(p[0], p[1], low);
@@ -274,8 +289,14 @@ static class Program
 			return true;
 		}
 
-		static bool One(string type, string want, long got)
+		bool One(string type, string want, long got)
 		{
+#if !WASM_NO_GC
+			if (type.EndsWith("ref", StringComparison.Ordinal) && want != "any" && want != "null") return (string)store.Object(got) == want;
+			if (type == "i31ref") return (got & 1) != 0;
+			if (type == "structref" || type == "arrayref") return (int)got > 0 && (got & 1) == 0;
+#endif
+			if (type == "refnull" || type.StartsWith("null", StringComparison.Ordinal)) return got == 0;
 			switch (want)
 			{
 				case "any": return got != 0 || !type.EndsWith("ref", StringComparison.Ordinal);

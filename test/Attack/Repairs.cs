@@ -14,10 +14,10 @@ static class Repairs
 	public static void All(Tests t)
 	{
 		Growing(t); Fuel(t); References(t); Results(t); Kept(t);
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 		Exceptions(t);
 #endif
-#if WASM_LOADER && WASM_SIGNATURES
+#if !WASM_NO_LOADER && WASM_SIGNATURES
 		Files(t);
 #endif
 	}
@@ -57,7 +57,7 @@ static class Repairs
 			var module = new Module(b);
 			// The way that README.md shows: "take fuel for it: c.Spend(length)".
 			var gives = new Imports().Add("e", "readme", "ii:i", c => { c.Spend(c.Int(1)); c.Bytes(0); return 0; });
-#if WASM_WASI
+#if !WASM_NO_WASI
 			new Wasi().AddTo(gives, module);
 #else
 			if (how != "readme") continue;
@@ -73,7 +73,7 @@ static class Repairs
 
 	static void References(Tests t)
 	{
-#if WASM_WASI
+#if !WASM_NO_WASI
 		var store = new Store();
 		// Another module in the store. It gives nothing away.
 		var secret = new Build().Type("", "i"); for (int i = 0; i < 70; i++) secret.Function(0, none, 0x41, S(4242));
@@ -109,7 +109,7 @@ static class Repairs
 
 	static void Kept(Tests t)
 	{
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 		const long limit = 32 << 20;
 		var b = new Build().Type();
 		const int functions = 8;
@@ -119,7 +119,7 @@ static class Repairs
 		t.Note("  catch clauses, a file of " + (file.Length >> 10) + " KB: keeps " + (kept >> 20) + " MB, counts " + (counted >> 20) + " MB, limit " + (limit >> 20) + " MB: " + end);
 		t.Check("memory: catch clauses of several functions", kept < limit * 2 + file.Length, "keeps " + (kept >> 20) + " MB, and the limit is " + (limit >> 20) + " MB");
 #endif
-#if WASM_WASI
+#if !WASM_NO_WASI
 		// The names that a module wants of WASI go into the game's own dictionary, and the names that it exports too when another one gets them.
 		const string prefix = "22:" + WASI;
 		int state = 5381;
@@ -139,7 +139,7 @@ static class Repairs
 #endif
 	}
 
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 	static byte[] Module()
 	{
 		// make: keeps an exception with 42 in a global. get: throws it again and gives the 42. fill: for ever new exceptions. many(n): so many exceptions of 1000 values into the table, then for ever new ones. clear: empties the table.
@@ -205,7 +205,7 @@ static class Repairs
 	}
 #endif
 
-#if WASM_LOADER && WASM_SIGNATURES
+#if !WASM_NO_LOADER && WASM_SIGNATURES
 	// ---- the game ends while the loader writes
 
 	static void Files(Tests t)

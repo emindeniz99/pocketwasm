@@ -121,7 +121,7 @@ static class Program
 		right(one, "at the same size");
 		var smaller = new Instance(module); smaller.Call("put", 60000, 3); smaller.Restore(state);
 		right(smaller, "a smaller one");
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 		// A vector: set() makes both halves 7, half(1) reads the upper one of a variable that starts with 1 and 2.
 		var vector = new Module(new Build().Type("", "").Type("", "l").Function(0, null, 0x42, 7, 0xFD, 18, 0x24, 0).Function(1, null, 0x23, 0, 0xFD, 29, 1)
 			.Add(6, 0x7B, 1, 0xFD, 12, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0x0B).Export("set", 0, 0).Export("half", 0, 1).Bytes());

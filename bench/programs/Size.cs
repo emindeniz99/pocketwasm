@@ -16,12 +16,12 @@ static class Program
 #else
 		FileCheck check = (name, version, bytes) => bytes.Length > version;
 #endif
-#if WASM_LOADER
+#if !WASM_NO_LOADER
 		Module module = new Loader(a[0], check).Keep("plugin", 3, file) ?? new Loader(a[0], check).Find("plugin", 3);
 #else
 		var module = new Module(file);
 #endif
-#if WASM_WASI
+#if !WASM_NO_WASI
 		new Wasi { Arguments = a, Write = (stream, bytes) => Console.WriteLine(bytes.Length) }.AddTo(imports, module);
 #endif
 #if SNAPSHOT

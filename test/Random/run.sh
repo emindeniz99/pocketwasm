@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
 # run.sh [COUNT] [SEED]: random modules in V8 (Node 22) and in the core: COUNT for each of four choices of parts, all operations with edge values, and damaged modules for the validator.
-# How they are made: make.js.
+# And modules with objects of garbage collection, in a build that has it. How they are made: make.js, objects.js.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; count=${1:-1500}; seed=${2:-1}; 
 out="$(mktemp -d "$cache/random.XXXX")"
 one() { # NUMBER PARTS COUNT
-	node --experimental-wasm-exnref "$here/make.js" $((seed * 1000 + $1)) "$3" "$2" > "$out/$1.txt" && dotnet "$out/random.dll" "$out/$1.txt" > "$out/$1.log"
+	node --experimental-wasm-exnref "$here/${4:-make.js}" $((seed * 1000 + $1)) "$3" "$2" > "$out/$1.txt" && dotnet "$out/${5:-}random.dll" "$out/$1.txt" > "$out/$1.log"
 }
-dotnet build "$here" -c Release -v q -nologo -clp:NoSummary '-p:Ticks="WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS"' -o "$out" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
+dotnet build "$here" -c Release -v q -nologo -clp:NoSummary '-p:Ticks="WASM_NO_GC;WASM_NO_FUNCTION_REFERENCES;WASM_NO_RELAXED_SIMD"' -o "$out" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
+dotnet build "$here" -c Release -v q -nologo -clp:NoSummary '-p:Ticks="WASM_SIGNATURES"' -o "$out/objects" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 one 0 "simd operations" 100 & pids=($!)
+one 6 "" "$count" objects.js objects/ & pids+=($!)
+one 7 "simd exceptions" "$count" objects.js objects/ & pids+=($!)
+one 8 "simd exceptions damage" $((count * 4)) objects.js objects/ & pids+=($!)
+one 9 "simd tail exceptions" "$count" make.js objects/ & pids+=($!)
 one 5 "simd tail exceptions damage" $((count * 4)) & pids+=($!)
 one 1 "" "$count" & pids+=($!)
 one 2 "simd tail exceptions" "$count" & pids+=($!)

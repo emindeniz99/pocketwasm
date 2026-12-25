@@ -1,34 +1,54 @@
+#if WASM_NO_SIMD && !WASM_NO_RELAXED_SIMD
+#error WASM_NO_SIMD needs WASM_NO_RELAXED_SIMD too
+#endif
+#if WASM_NO_FUNCTION_REFERENCES && !WASM_NO_GC
+#error WASM_NO_FUNCTION_REFERENCES needs WASM_NO_GC too
+#endif
 using System;
 using System.Collections.Generic;
+#if !WASM_NO_FUNCTION_REFERENCES
+using ValType = System.Int32;
+#else
+using ValType = System.Byte;
+#endif
 
 namespace WasmCore
 {
 	// The bytes that stand for types in a module.
-	static class Type
+	static partial class Type
 	{
 		public const byte I32 = 0x7F, I64 = 0x7E, F32 = 0x7D, F64 = 0x7C, V128 = 0x7B, Func = 0x70, Extern = 0x6F, Exn = 0x69;
+#if !WASM_NO_FUNCTION_REFERENCES
+		public static bool IsReference(int t) { return (t & 0xFF) <= NoExn; }
+#else
 		public static bool IsReference(byte t) { return t <= Func; }
+#endif
 	}
 
-	sealed class FuncType
+	sealed partial class FuncType
 	{
-		public readonly byte[] Params, Results;
+		public readonly ValType[] Params, Results;
 		// Two types are the same when their keys are.
 		public readonly string Key;
 		// The number in the store, which is the same for the same type of several modules.
 		public int Id;
 
-		public FuncType(byte[] parameters, byte[] results)
+		public FuncType(ValType[] parameters, ValType[] results)
 		{
 			Params = parameters; Results = results;
 			var key = new char[parameters.Length + 1 + results.Length];
 			for (int i = 0; i < parameters.Length; i++) key[i] = (char)parameters[i];
 			key[parameters.Length] = ':';
 			for (int i = 0; i < results.Length; i++) key[parameters.Length + 1 + i] = (char)results[i];
+#if !WASM_NO_FUNCTION_REFERENCES
+			// References to types of the module are all one letter: only types without them have to differ here.
+			for (int i = 0; i < parameters.Length; i++) if (parameters[i] > 0x1FF) key[i] = (char)(parameters[i] & 0x1FF | 0x200);
+			for (int i = 0; i < results.Length; i++) if (results[i] > 0x1FF) key[parameters.Length + 1 + i] = (char)(results[i] & 0x1FF | 0x200);
+#endif
 			Key = new string(key);
 		}
 
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 		public bool Wide { get { return Key.IndexOf((char)Type.V128) >= 0; } }
 #endif
 	}
@@ -46,7 +66,7 @@ namespace WasmCore
 		// A function or a tag.
 		public FuncType Function;
 		// The type of a global or of what a table holds.
-		public byte Type;
+		public ValType Type;
 		public bool Mutable;
 		// A function that stands somewhere outside the code. Only those may ref.func name.
 		public bool Named;
@@ -67,11 +87,11 @@ namespace WasmCore
 		public int Start, Length;
 		// Elements: whether each is a constant, not the number of a function.
 		public bool Constants;
-		public byte Type;
+		public ValType Type;
 	}
 
 	/// <summary>A WebAssembly module that was read and checked. It has no state: <see cref="Instance"/> has.</summary>
-	public sealed class Module
+	public sealed partial class Module
 	{
 		internal readonly byte[] Bytes;
 		internal FuncType[] Types = new FuncType[0];
@@ -131,7 +151,11 @@ namespace WasmCore
 					if ((left -= count * 100L) < 0) Fail.Limit("the module has too many parts");
 					switch (id)
 					{
+#if !WASM_NO_FUNCTION_REFERENCES
+						case 1: ReadTypes(r, count); break;
+#else
 						case 1: Types = new FuncType[count]; for (int i = 0; i < count; i++) Types[i] = ReadType(r); break;
+#endif
 						case 2: ReadImports(r, count); break;
 						case 3:
 							{
@@ -154,6 +178,9 @@ namespace WasmCore
 								{
 									Item one = items[i] = ReadItem(r, kind);
 									if (kind == ExternKind.Global) { one.At = r.P; Constant(r, null); }
+#if !WASM_NO_FUNCTION_REFERENCES
+									if (kind == ExternKind.Table && one.At > 0) { one.At = r.P; Constant(r, null); }
+#endif
 								}
 							}
 							break;
@@ -173,8 +200,12 @@ namespace WasmCore
 
 		FuncType ReadType(Reader r)
 		{
-			if (r.Byte() != 0x60) Fail.Malformed("malformed type: only functions are known here");
-			byte[] parameters = r.Types(), results = r.Types();
+			int form = r.Byte();
+#if WASM_NO_GC
+			if (form >= 0x4D && form <= 0x5F) Reader.Without("WASM_NO_GC");
+#endif
+			if (form != 0x60) Fail.Malformed("malformed type");
+			ValType[] parameters = r.Types(), results = r.Types();
 			if (parameters.Length > 1000 || results.Length > 1000) Fail.Limit("more than 1000 parameters or results");
 			return new FuncType(parameters, results);
 		}
@@ -182,6 +213,9 @@ namespace WasmCore
 		FuncType TypeAt(int i)
 		{
 			if ((uint)i >= (uint)Types.Length) Fail.Invalid("unknown type");
+#if !WASM_NO_GC
+			if (Types[i].Form != Type.Func) Fail.Invalid("type mismatch: no type of functions");
+#endif
 			return Types[i];
 		}
 
@@ -198,16 +232,23 @@ namespace WasmCore
 			}
 			else if (kind == ExternKind.Tag)
 			{
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 				if (r.Byte() != 0) Fail.Malformed("malformed tag attribute");
 				item.Function = TypeAt(r.U());
 #else
-				Fail.Malformed("malformed section id: exceptions are not in this build");
+				Reader.Without("WASM_NO_EXCEPTIONS");
 #endif
 			}
 			else
 			{
-				if (kind == ExternKind.Table) item.Type = r.ReferenceType();
+				if (kind == ExternKind.Table)
+				{
+#if !WASM_NO_FUNCTION_REFERENCES
+					// A table whose elements start as a constant. An import has none.
+					if (item.Module == null && r.Peek() == 0x40) { r.Byte(); if (r.Byte() != 0) Fail.Malformed("malformed table"); item.At = 1; }
+#endif
+					item.Type = r.ReferenceType();
+				}
 				int flag = r.Byte();
 				if (flag > 1) Fail.Malformed("malformed limits flags: only memory of 32 bits without threads is known here");
 				item.Min = (uint)r.U();
@@ -257,6 +298,9 @@ namespace WasmCore
 			int flag = r.U();
 			if ((uint)flag > 7) Fail.Malformed("malformed elements segment kind");
 			var s = new Segment { Active = (flag & 1) == 0, Declared = (flag & 3) == 3, Constants = (flag & 4) != 0, Type = Type.Func };
+#if !WASM_NO_FUNCTION_REFERENCES
+			if (!s.Constants) s.Type |= Type.NotNull;
+#endif
 			if ((flag & 3) == 2) s.Target = r.U();
 			if (s.Active) { s.Offset = r.P; Constant(r, null); }
 			if ((flag & 3) != 0)
@@ -290,9 +334,19 @@ namespace WasmCore
 		internal long Constant(Reader r, Instance instance)
 		{
 			var v = new long[2];
+#if !WASM_NO_GC
+			// The upper halves of vectors, which fields of an object can need.
+			var high = new long[2];
+#endif
 			for (int n = 0; ;)
 			{
 				if (n == v.Length) Array.Resize(ref v, n * 2);
+#if !WASM_NO_GC
+				if (n == high.Length) Array.Resize(ref high, n * 2);
+#if !WASM_NO_SIMD
+				if (n > 0) high[n - 1] = r.High;
+#endif
+#endif
 				int op = r.Byte();
 				switch (op)
 				{
@@ -302,9 +356,16 @@ namespace WasmCore
 					case 0x43: v[n++] = (int)r.Fixed(4); break;
 					case 0x44: v[n++] = r.Fixed(8); break;
 					case 0x23: { int i = r.U(); v[n++] = instance == null ? 0 : instance.Global(i, r); } break;
+#if !WASM_NO_FUNCTION_REFERENCES
+					case 0xD0: r.HeapType(); v[n++] = 0; break;
+#else
 					case 0xD0: r.ReferenceType(); v[n++] = 0; break;
+#endif
 					case 0xD2: { int i = r.U(); if (instance == null) { Name(i); n++; } else v[n++] = instance.Items[0][i].Address; } break;
-#if WASM_SIMD
+#if !WASM_NO_GC
+					case 0xFB: n = r.Object(instance, v, high, n); break;
+#endif
+#if !WASM_NO_SIMD
 					case 0xFD: if (r.U() != 12) goto default; v[n++] = r.Fixed(8); r.High = r.Fixed(8); break;
 #endif
 					case 0x6A: case 0x6B: case 0x6C: case 0x7C: case 0x7D: case 0x7E:

@@ -18,7 +18,7 @@ Tests of the core by somebody who did not write it. The question of each: does a
 
 `KIND=objects` gives `smith.sh` and `damage.sh` modules with garbage collection.
 
-Run `build.sh` first. It takes the core of another checkout with `CORE=FOLDER`, other parts with `TICKS=`, and prints the folder for `BIN=`: `BIN=$(CORE=../../../gc TICKS="$ticks;WASM_FUNCTION_REFERENCES;WASM_GC" ./build.sh) KIND=objects ./smith.sh`. For il2cpp: `APP=$(./il2cpp.sh) ./smith.sh`, and `ARCH=arm64 ./il2cpp.sh` for ARM64. Never publish what that builds.
+Run `build.sh` first. It takes the core of another checkout with `CORE=FOLDER`, fewer parts with `TICKS="WASM_NO_GC;WASM_NO_SIMD;..."`, and prints the folder for `BIN=`. `il2cpp.sh` does the same with Unity's il2cpp and prints the folder for `APP=`; `OPT=-Os` and `ARCH=arm64` choose how.
 
 `known.txt` names each fault that stands, with its file, line and cause. Repair one and its test says so: take the line out then.
 
