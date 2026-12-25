@@ -1,9 +1,27 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace WasmCore
 {
+	// The hash code of names that modules choose. That of .NET has a secret for each process, but that of Unity's class library is the same everywhere: a file could bring 60,000 names of one code, which take 24 s to read.
+	sealed class NameHash : IEqualityComparer<string>
+	{
+		public static readonly NameHash Compare = new NameHash();
+
+		readonly ulong secret = (ulong)Guid.NewGuid().GetHashCode() << 32 | (uint)Guid.NewGuid().GetHashCode() | 1;
+
+		public bool Equals(string x, string y) { return string.Equals(x, y); }
+
+		public int GetHashCode(string s)
+		{
+			ulong h = secret;
+			foreach (char c in s) { h = (h ^ c) * secret; h ^= h >> 29; }
+			return (int)(h >> 32);
+		}
+	}
+
 	// Reads the binary format. Nothing is read beyond End, whatever a length in the file says.
 	partial class Reader
 	{

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace WasmCore
 {
@@ -10,19 +11,27 @@ namespace WasmCore
 	public readonly struct Call
 	{
 		readonly Store store;
+		readonly FuncType type;
 		readonly int at;
 		/// <summary>The instance that called, or null when C# did.</summary>
 		public readonly Instance Caller;
 
-		internal Call(Store store, Instance caller, int at) { this.store = store; Caller = caller; this.at = at; }
+		internal Call(Store store, Instance caller, FuncType type, int at) { this.store = store; Caller = caller; this.type = type; this.at = at; }
 
-		public int Int(int i) { return (int)store.Stack[at + i]; }
-		public long Long(int i) { return store.Stack[at + i]; }
-		public float Float(int i) { return Bits.Float(store.Stack[at + i]); }
-		public double Double(int i) { return Bits.Double(store.Stack[at + i]); }
+		// The module says how many there are when the import was added without a signature.
+		long Argument(int i)
+		{
+			if ((uint)i >= (uint)type.Params.Length) Fail.Trap("the module gives a C# function fewer arguments than it needs");
+			return store.Stack[at + i];
+		}
 
-		/// <summary>The memory of the caller.</summary>
-		public Memory Memory { get { return Caller.Memory; } }
+		public int Int(int i) { return (int)Argument(i); }
+		public long Long(int i) { return Argument(i); }
+		public float Float(int i) { return Bits.Float(Argument(i)); }
+		public double Double(int i) { return Bits.Double(Argument(i)); }
+
+		/// <summary>The memory of the caller. When it has none, or C# is the caller, a memory of 0 bytes: whatever the module names in it ends in a <see cref="WasmTrap"/>.</summary>
+		public Memory Memory { get { return Caller != null ? Caller.Main : store.NoMemory; } }
 
 		/// <summary>Bytes in the memory of the caller: the arguments i and i + 1 are their place and how many they are.</summary>
 		public Span<byte> Bytes(int i) { return Memory.Slice(Int(i), Int(i + 1)); }
@@ -30,8 +39,13 @@ namespace WasmCore
 		/// <summary>Takes fuel for work of the C# function whose size the module chose, about one for four bytes. Without it a module can make C# work for nothing.</summary>
 		public void Spend(long steps) { store.Spend(steps); }
 
-		/// <summary>Text in the memory of the caller: the arguments i and i + 1 are its place and its length.</summary>
-		public string Text(int i) { return Memory.Text(Int(i), Int(i + 1)); }
+		/// <summary>Text in the memory of the caller: the arguments i and i + 1 are its place and its length. It costs fuel for its length.</summary>
+		public string Text(int i)
+		{
+			Span<byte> bytes = Bytes(i);
+			store.Spend(bytes.Length >> 2);
+			return Encoding.UTF8.GetString(bytes);
+		}
 
 		/// <summary>Gives a second or later result. Read the arguments before.</summary>
 		public void Result(int i, long value) { store.Stack[at + i] = value; }

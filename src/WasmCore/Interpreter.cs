@@ -28,7 +28,14 @@ namespace WasmCore
 			return f;
 		}
 
-		void Compile(Function f) { (compiler ?? (compiler = new Compiler(this))).Compile(f); }
+		void Compile(Function f)
+		{
+			// One that needed much, or that failed, is not kept.
+			Compiler c = compiler ?? new Compiler(this);
+			compiler = null;
+			c.Compile(f);
+			if (!c.IsLarge) compiler = c;
+		}
 
 		static int Element(long at, int[] items)
 		{
@@ -59,9 +66,7 @@ namespace WasmCore
 					Numerics.Fill(words, (int)to, (int)size, (byte)from);
 					break;
 				case Op.TableGrow:
-					// More never fits.
-					if (size < 1 << 28) Spend(size + home.Table(x).Length >> 2);
-					s[at] = home.Table(x).Grow(size, (int)to);
+					s[at] = home.Table(x).Grow(size, (int)to, true);
 					break;
 				case Op.TableFill:
 					{
@@ -79,14 +84,6 @@ namespace WasmCore
 					}
 					break;
 			}
-		}
-
-		// Growing copies everything, and costs so.
-		long Grow(Memory memory, uint pages)
-		{
-			if (memory.Pages + (long)pages > Math.Min(memory.Max, 32767)) return -1;
-			if (pages > 0) Spend(memory.Pages + (long)pages << 10);
-			return memory.Grow(pages);
 		}
 
 #if WASM_TAIL_CALLS
@@ -229,7 +226,7 @@ namespace WasmCore
 						}
 						break;
 					case Op.MemorySize: s[fp + i.D] = m.Length >> 14; break;
-					case Op.MemoryGrow: s[fp + i.D] = Grow(f.Home.Main, (uint)s[fp + i.A]); m = f.Home.Main.Words; break;
+					case Op.MemoryGrow: s[fp + i.D] = f.Home.Main.Grow((uint)s[fp + i.A], true); m = f.Home.Main.Words; break;
 
 					case 0x45: s[fp + i.D] = (int)s[fp + i.A] == 0 ? 1 : 0; break;
 					case 0x46: s[fp + i.D] = (int)s[fp + i.A] == (int)s[fp + i.B] ? 1 : 0; break;
