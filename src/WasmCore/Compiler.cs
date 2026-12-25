@@ -79,6 +79,9 @@ namespace WasmCore
 			if (copies.Length < L) copies = new int[L];
 			for (int i = 0; i < L; i++) copies[i] = -1;
 			cn = n = max = clean = floor = ln = 0; last = -1;
+#if WASM_GC
+			castPlace = -1;
+#endif
 #if WASM_EXCEPTIONS
 			regionCount = 0;
 #endif

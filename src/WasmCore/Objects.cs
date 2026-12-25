@@ -307,6 +307,9 @@ namespace WasmCore
 			return first + (size < 2 ? size * 2 + (kind >> 1) : size + 2);
 		}
 
+		// Behind the last jump that goes on with a reference of its type: how many instructions there were, and how many blocks.
+		int castPlace = -1, castDepth;
+
 		void Objects(int op)
 		{
 			FuncType t = op < Op.RefTest && op != Op.ArrayLen ? home.Types[X] : null;
@@ -331,12 +334,16 @@ namespace WasmCore
 				case Op.ArrayCopy: Take(5); Emit(op, t.Id, L + n, 0); break;
 				case Op.ArrayInitData: case Op.ArrayInitElem: Take(4); Emit(op, t.Id, L + n, Y); break;
 				case Op.RefTest: case Op.RefTest + 1: Give(Op.RefTest, Pop(), Y); break;
-				case Op.RefCast: case Op.RefCast + 1: Emit(Op.RefCast, 0, Top(), Y); break;
+				case Op.RefCast: case Op.RefCast + 1:
+					// Compilers like to cast again what a jump just found to be of the type. Then nothing jumps here: the same blocks are open and no instruction came since.
+					if (castPlace != cn || castDepth != ln || code[cn - 1].Op != Op.BrOnCastFail || code[cn - 1].A != Top() || code[cn - 1].B != Y) Emit(Op.RefCast, 0, Top(), Y);
+					break;
 				case Op.BrOnCast: case Op.BrOnCastFail:
 					{
 						Label l = labels[ln - 1 - X];
 						Ready(l);
 						jump = op; jumpA = Top(); jumpB = Y;
+						if (Still(l) && op == Op.BrOnCastFail) { castPlace = cn + 1; castDepth = ln; }
 						Leave(l);
 					}
 					break;

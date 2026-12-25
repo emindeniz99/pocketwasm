@@ -133,6 +133,13 @@ namespace WasmCore
 #if WASM_GC
 					case Op.BrOnCast: if (Is((int)s[fp + i.A], i.B)) { Fuel += i.D - pc; pc = i.D; } break;
 					case Op.BrOnCastFail: if (!Is((int)s[fp + i.A], i.B)) { Fuel += i.D - pc; pc = i.D; } break;
+					// The most common ones of Heap.cs.
+					case Op.RefTest: s[fp + i.D] = Is((int)s[fp + i.A], i.B) ? 1 : 0; break;
+					case Op.RefCast: if (!Is((int)s[fp + i.A], i.B)) Fail.Trap("cast failure"); break;
+					case Op.FieldGet + 4: s[fp + i.D] = heap[NotNull(s[fp + i.A]) + i.B]; break;
+					case Op.FieldSet: heap[NotNull(s[fp + i.A]) + i.D] = (int)s[fp + i.B]; break;
+					case Op.ElementGet + 3: { int[] h = heap; int k = (int)s[fp + i.B]; s[fp + i.D] = (ushort)(h[Array_(s[fp + i.A], k, h) + 2 + (k >> 1)] >> (k << 4)); } break;
+					case Op.ElementGet + 4: { int[] h = heap; int k = (int)s[fp + i.B]; s[fp + i.D] = h[Array_(s[fp + i.A], k, h) + 2 + k]; } break;
 #endif
 					case Op.Loop: if (Fuel < pc) Fail.Limit("out of fuel"); break;
 					case Op.Br: Fuel += i.D - pc; pc = i.D; break;

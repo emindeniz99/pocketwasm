@@ -218,14 +218,15 @@ namespace WasmCore
 			if (want > 0x1FF)
 			{
 				if (form != Type.Func && (r < 0 || (r & 1) != 0)) return false;
-				return TypeList.Is(form == Type.Func ? Functions[r].Type : List.All[heap[r]], List.All[(want >> 9) - 1]);
+				int id = form == Type.Func ? Functions[r].TypeId : heap[r];
+				return id == (want >> 9) - 1 || TypeList.Is(List.All[id], List.All[(want >> 9) - 1]);
 			}
 			if (form == Type.Struct || form == Type.Array) return r > 0 && (r & 1) == 0 && List.All[heap[r]].Form == form;
 			if (form == Type.I31) return (r & 1) != 0;
 			return form == Type.Eq ? r > 0 || (r & 1) != 0 : form <= Type.Func;
 		}
 
-		// ---- operations. used: the end of the registers of the function.
+		// ---- operations; the most common ones stand in Interpreter.cs. used: the end of the registers of the function.
 
 		void Objects(ref Ins i, int fp, int used, ref Ins more, Instance home)
 		{
@@ -233,13 +234,11 @@ namespace WasmCore
 			int[] h = heap;
 			switch (i.Op)
 			{
-				case Op.FieldGet + 4: s[fp + i.D] = h[NotNull(s[fp + i.A]) + i.B]; break;
 				case Op.FieldGet + 5: { int p = NotNull(s[fp + i.A]) + i.B; s[fp + i.D] = (uint)h[p] | (long)h[p + 1] << 32; } break;
 				case Op.FieldGet: s[fp + i.D] = (sbyte)h[NotNull(s[fp + i.A]) + i.B]; break;
 				case Op.FieldGet + 1: s[fp + i.D] = (byte)h[NotNull(s[fp + i.A]) + i.B]; break;
 				case Op.FieldGet + 2: s[fp + i.D] = (short)h[NotNull(s[fp + i.A]) + i.B]; break;
 				case Op.FieldGet + 3: s[fp + i.D] = (ushort)h[NotNull(s[fp + i.A]) + i.B]; break;
-				case Op.FieldSet: h[NotNull(s[fp + i.A]) + i.D] = (int)s[fp + i.B]; break;
 				case Op.FieldSet + 1: { int p = NotNull(s[fp + i.A]) + i.D; long x = s[fp + i.B]; h[p] = (int)x; h[p + 1] = (int)(x >> 32); } break;
 #if WASM_SIMD
 				case Op.FieldGet + 6: { int p = NotNull(s[fp + i.A]) + i.B; s[fp + i.D] = (uint)h[p] | (long)h[p + 1] << 32; High()[fp + i.D] = (uint)h[p + 2] | (long)h[p + 3] << 32; } break;
@@ -250,15 +249,11 @@ namespace WasmCore
 				case Op.ElementGet: s[fp + i.D] = (sbyte)Element(h, Array_(s[fp + i.A], s[fp + i.B], h), (int)s[fp + i.B], 0); break;
 				case Op.ElementGet + 1: s[fp + i.D] = Element(h, Array_(s[fp + i.A], s[fp + i.B], h), (int)s[fp + i.B], 0); break;
 				case Op.ElementGet + 2: s[fp + i.D] = (short)Element(h, Array_(s[fp + i.A], s[fp + i.B], h), (int)s[fp + i.B], 1); break;
-				case Op.ElementGet + 3: s[fp + i.D] = Element(h, Array_(s[fp + i.A], s[fp + i.B], h), (int)s[fp + i.B], 1); break;
-				case Op.ElementGet + 4: s[fp + i.D] = h[Array_(s[fp + i.A], s[fp + i.B], h) + 2 + (int)s[fp + i.B]]; break;
 				case Op.ElementGet + 5: s[fp + i.D] = Element(h, Array_(s[fp + i.A], s[fp + i.B], h), (int)s[fp + i.B], 3); break;
 				case Op.ElementSet: case Op.ElementSet + 1: case Op.ElementSet + 2: case Op.ElementSet + 3:
 					SetElement(h, Array_(s[fp + i.D], s[fp + i.A], h), (int)s[fp + i.A], i.Op - Op.ElementSet, s[fp + i.B]);
 					break;
 				case Op.ArrayLen: { int p = (int)s[fp + i.A]; if (p == 0) Fail.Trap("null array reference"); s[fp + i.D] = h[p + 1]; } break;
-				case Op.RefTest: s[fp + i.D] = Is((int)s[fp + i.A], i.B) ? 1 : 0; break;
-				case Op.RefCast: if (!Is((int)s[fp + i.A], i.B)) Fail.Trap("cast failure"); break;
 				case Op.RefI31: s[fp + i.D] = (int)s[fp + i.A] << 1 | 1; break;
 				case Op.I31GetS: case Op.I31GetU:
 					{

@@ -59,3 +59,28 @@
 (assert_return (invoke "second") (v128.const i32x4 7 8 9 10))
 (assert_return (invoke "elements") (v128.const i32x4 26 28 30 32))
 (assert_return (invoke "filled") (v128.const i32x4 1 2 3 4))
+
+;; A cast right behind a jump that found out the same, and one that only looks so.
+(module
+  (type $a (sub (struct (field i32)))) (type $b (sub $a (struct (field i32) (field i32)))) (type $c (sub $a (struct (field i32) (field i64))))
+  (func $make (param i32) (result (ref $a))
+    (if (i32.eq (local.get 0) (i32.const 1)) (then (return (struct.new $b (i32.const 10) (i32.const 11)))))
+    (if (i32.eq (local.get 0) (i32.const 2)) (then (return (struct.new $c (i32.const 20) (i64.const 21)))))
+    (struct.new $a (i32.const 30)))
+  (func (export "same") (param i32) (result i32)
+    (block $no (result anyref) (return (struct.get $b 1 (ref.cast (ref $b) (br_on_cast_fail $no anyref (ref $b) (call $make (local.get 0)))))))
+    (drop) (i32.const -1))
+  (func (export "another") (param i32) (result i32)
+    (block $no (result anyref) (return (struct.get $a 0 (ref.cast (ref $c) (br_on_cast_fail $no (ref null $a) (ref $a) (call $make (local.get 0)))))))
+    (drop) (i32.const -1))
+  ;; The block ends between them, and the jump comes to the cast with the wrong type.
+  (func (export "behind") (param i32) (result i32)
+    (struct.get $b 1 (ref.cast (ref $b) (block $no (result anyref) (br_on_cast_fail $no anyref (ref $b) (call $make (local.get 0)))))))
+)
+(assert_return (invoke "same" (i32.const 1)) (i32.const 11))
+(assert_return (invoke "same" (i32.const 2)) (i32.const -1))
+(assert_return (invoke "another" (i32.const 2)) (i32.const 20))
+(assert_trap (invoke "another" (i32.const 1)) "cast failure")
+(assert_trap (invoke "another" (i32.const 3)) "cast failure")
+(assert_return (invoke "behind" (i32.const 1)) (i32.const 11))
+(assert_trap (invoke "behind" (i32.const 2)) "cast failure")

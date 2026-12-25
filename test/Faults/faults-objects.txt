@@ -241,7 +241,7 @@ Objects.cs
 > return t == want || t.Line.Length > depth + 1 && t.Line[depth - 1] == want;
 
 a cast that fails goes on
-Heap.cs
+Interpreter.cs
 < if (!Is((int)s[fp + i.A], i.B)) Fail.Trap("cast failure");
 > ;
 
@@ -314,3 +314,13 @@ a constant forgets the upper half of a vector
 Module.cs
 < if (n > 0) high[n - 1] = r.High;
 > ;
+
+a cast behind a block is left out because of a jump in front of its end
+Objects.cs
+< if (castPlace != cn || castDepth != ln ||
+> if (castPlace != cn ||
+
+a cast to another type is left out behind a jump
+Objects.cs
+< || code[cn - 1].B != Y) Emit
+> ) Emit
