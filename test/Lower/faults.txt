@@ -284,3 +284,8 @@ a saved state has values of the game
 Snapshot.cs
 <                     && Store.Object(reference) == null
 >                     || reference == 0
+
+values of the game in stacks that stand still go
+Lowered.cs
+< Keep((int)one.Registers[k], kept);
+> Keep(0, kept);

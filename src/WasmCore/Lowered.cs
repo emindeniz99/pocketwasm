@@ -182,6 +182,18 @@ namespace WasmCore
                     Keep((int)apart[i].Registers[k], kept);
             }
 #endif
+#if !WASM_NO_STACKS
+            // The registers of an open one are among those above, and one that did not begin has only a number.
+            for (int i = 0; i < stackCount; i++)
+            {
+                Stacks.One one = stacks[i];
+                if (one.IsOpen || one.First != null)
+                    continue;
+                all += one.Size;
+                for (int k = 0; k < one.Size; k++)
+                    Keep((int)one.Registers[k], kept);
+            }
+#endif
             for (int i = 0; i < globalCount; i++)
                 Keep((int)Globals[i], kept);
             for (int i = 0; i < tableCount; i++)

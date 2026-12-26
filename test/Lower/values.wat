@@ -3,7 +3,12 @@
   ;; A new value, and whether it gets the right three back.
   (import "game" "make" (func $make (result externref)))
   (import "game" "check" (func $check (param externref externref externref) (result i32)))
+  (import "stacks-1" "new" (func $new (param i32 i32) (result i32)))
+  (import "stacks-1" "resume" (func $resume (param i32) (result i32)))
+  (import "stacks-1" "suspend" (func $suspend))
+  (table $tasks funcref (elem $task))
   (table $values 1000 externref)
+  (global $good (mut i32) (i32.const 0))
   (global $value (mut externref) (ref.null extern))
   (memory (export "memory") 1)
   ;; $n others come and go meanwhile.
@@ -21,6 +26,19 @@
       (drop (call $make))
       (br_if $again (local.tee $n (i32.sub (local.get $n) (i32.const 1)))))
     (call $check (local.get $a) (local.get $b) (local.get $c)))
+  ;; A stack with three in its variables stands still while $n others come and go.
+  (func $task (param i32) (local $a externref) (local $b externref) (local $c externref)
+    (local.set $a (call $make)) (local.set $b (call $make)) (local.set $c (call $make))
+    (call $suspend)
+    (global.set $good (call $check (local.get $a) (local.get $b) (local.get $c))))
+  (func (export "in_stack") (param $n i32) (result i32) (local $s i32)
+    (local.set $s (call $new (i32.const 0) (i32.const 0)))
+    (drop (call $resume (local.get $s)))
+    (loop $again
+      (drop (call $make))
+      (br_if $again (local.tee $n (i32.sub (local.get $n) (i32.const 1)))))
+    (drop (call $resume (local.get $s)))
+    (global.get $good))
   ;; These do not call the game.
   (func (export "put") (param $i i32) (param $x externref) (table.set $values (i32.rem_u (local.get $i) (i32.const 1000)) (local.get $x)))
   (func (export "at") (param $i i32) (result externref) (table.get $values (local.get $i)))

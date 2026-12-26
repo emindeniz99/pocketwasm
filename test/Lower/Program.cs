@@ -286,7 +286,7 @@ static class Program
                     ? 1
                     : 0;
             });
-        return new Instance(new Module(values), imports, store);
+        return new Instance(new Module(values), new Stacks(store).AddTo(imports), store);
     }
 
     // Objects of C# that a module got: those that it has stay, and the others go.
@@ -296,6 +296,7 @@ static class Program
         Instance x = MakeValues(store),
             y = MakeValues(store);
         Is("values in a variable, a global and a table", x.Call("values", 100000), 1);
+        Is("values of a stack that stands still", x.Call("in_stack", 100000), 1);
         Is("values in variables", x.Call("in_variable", 100000), 1);
         Is("few places for the others: " + store.BytesUsed, store.BytesUsed < 1 << 20 ? 1 : 0, 1);
         // The same while calls stand still, of two instances, so that one of them lies beside the stack.

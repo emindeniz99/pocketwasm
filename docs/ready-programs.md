@@ -38,7 +38,7 @@ Three engines run, and give the same bits as in V8. They are too slow to interpr
 No phone ran this. A cheap one took [three to six times as long](research/2026-12-26-what-a-frame-holds.md) for other programs, and twice that when it does the work once in a frame. The pile alone would fill the 16.7 ms of a frame there. So:
 
 - **Take Unity's own physics** when the devices may differ in the last digit. It is C++.
-- **You need the same result on each device,** for a replay or a match between phones: take Box3D and let [tools/to-csharp](../tools/to-csharp/README.md) make C# of its eight busy functions. That adds 175 KB to the download (ARM64, `-Os`) and is seven times as fast here, and a newer module from your server still runs, interpreted.
+- **You need the same result on each device,** for a replay or a match between phones: take Box3D and let [tools/to-csharp](../tools/to-csharp/README.md) make C# of its eight busy functions. That adds 175 KB to the download (ARM64, `-Os`) and is six times as fast here, and a newer module from your server still runs, interpreted.
 - **Up to ten moving boxes** cost about half a millisecond interpreted here, 20 cost 1.3 to 1.8.
 - **Let things sleep.** Box3D takes 0.02 ms for the same 50 boxes when they lie still.
 - **Take the file without SIMD.** Box3D and Rapier with SIMD take 2.8 times as long here, because each vector is many steps for an interpreter.
