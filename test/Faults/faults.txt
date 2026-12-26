@@ -92,8 +92,8 @@ Interpreter.cs
 
 a memory that grew is not looked at again
 Interpreter.cs
-< s[fp + i.D] = Grow(f.Home.Main, (uint)s[fp + i.A]); m = f.Home.Main.Words;
-> s[fp + i.D] = Grow(f.Home.Main, (uint)s[fp + i.A]);
+< s[fp + i.D] = f.Home.Main.Grow((uint)s[fp + i.A], true); m = f.Home.Main.Words;
+> s[fp + i.D] = f.Home.Main.Grow((uint)s[fp + i.A], true);
 
 an address with its offset wraps around at 32 bits
 Interpreter.cs
@@ -136,9 +136,9 @@ Interpreter.cs
 > home.Table(x).Items, target = home.Table(op == Op.TableInit ? y : x).Items
 
 memory.grow says the new size
-Interpreter.cs
-< return memory.Grow(pages);
-> return memory.Grow(pages) + pages;
+Externs.cs
+< catch (OutOfMemoryException) { Store.Take(-by << 16); return -1; }\n\t\t\treturn was;
+> catch (OutOfMemoryException) { Store.Take(-by << 16); return -1; }\n\t\t\treturn Pages;
 
 a dropped data segment can still be read
 Interpreter.cs
@@ -397,7 +397,7 @@ Snapshot.cs
 
 the state of another module
 Snapshot.cs
-< || (int)r.Fixed(4) != Sum(Module.Bytes))
+< || (int)r.Fixed(4) != Reader.Sum(Module.Bytes, Module.Bytes.Length))
 > || (int)r.Fixed(4) == 7)
 
 a new instance from a state starts again
@@ -544,3 +544,8 @@ only the first place is read
 SavedStart.cs
 < place < 2; place++
 > place < 1; place++
+
+WASI in the place of what the game gave
+Wasi.cs
+< if (names[i] != Name || imports.Has(Name, names[i + 1])) continue;
+> if (names[i] != Name) continue;
