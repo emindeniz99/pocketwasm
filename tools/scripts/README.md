@@ -22,6 +22,10 @@ node panel/build.mjs -o events                   # needs the SDK of .NET 10
 python3 -m http.server 8080 --bind 127.0.0.1 --directory events
 ```
 
+![The panel in seven pictures: choose the template "Offer in the shop", fill in what the player gets, start it, touch the offer, see the lower price half an hour later, check it, and save two files.](docs/pictures/panel-en.gif)
+
+The same [in Turkish](docs/pictures/panel-tr.gif). `node panel/film.mjs events docs/pictures` makes both again after the panel has changed.
+
 - **Your game:** `--game FOLDER` names a folder with `game.d.ts`, `preview.mjs` (what those functions do in the preview), `rules.mjs` (which reads the limits out of `EventRules`, so forms, preview, check and game have one table), `offer.ts` with its tests as the first example, `templates/` and `languages/`. [samples/scripts](../../samples/scripts) is one.
 - **The editor** proposes the functions of `game.d.ts`, brings their import, says what a word is, and marks mistakes where they are. It is CodeMirror, with TypeScript itself behind it.
 - **A template** has `NAME.ts`, `NAME.test.json` and `NAME.schema.json`, from which the panel makes the form. `panel/build.mjs` stops when a test fails.
