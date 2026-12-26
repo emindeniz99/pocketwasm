@@ -22,7 +22,13 @@ namespace WasmCore
         /// <summary>An argument.</summary>
         public object this[int i]
         {
-            get { return Arguments[i]; }
+            get
+            {
+                // A component of a stranger says itself what it gives.
+                if ((uint)i >= (uint)Arguments.Length)
+                    Fail.Trap("the component gives a C# function fewer arguments than it needs");
+                return Arguments[i];
+            }
         }
 
 #if !WASM_NO_ASYNC

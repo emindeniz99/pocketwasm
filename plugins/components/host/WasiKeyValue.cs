@@ -1,9 +1,11 @@
 // wasi:keyvalue for components: values that a program finds again the next time. The draft 0.2.0-draft2, github.com/WebAssembly/wasi-keyvalue at aa972c86, which can still change. Its interface watcher, which a program gives, is not used.
-#if WASM_COMPONENTS
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+#if !WASM_COMPONENTS
+using WasmCore.Converted;
+#endif
 
 namespace WasmCore.Components
 {
@@ -244,4 +246,3 @@ namespace WasmCore.Components
         }
     }
 }
-#endif
