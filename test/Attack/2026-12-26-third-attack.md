@@ -22,7 +22,7 @@ All 22 repaired faults stay repaired. No difference to V8 or to a model in any o
 
 | What | How much |
 |---|---|
-| The whole set on one state of the core | 17,427 C and C++ programs and 292 libraries, with .NET and il2cpp; 40,000 modules of wasm-smith; 88,000 damaged modules; 17 kinds of builds |
+| The whole set on one state of the core | 17,427 C and C++ programs and 292 libraries, with .NET and il2cpp; 40,000 modules of wasm-smith; 88,000 damaged modules; 12 of 17 kinds of builds. In the other five two of these new tests were wrong themselves, for builds without exceptions or without the validator, and `ticks.sh` ended with 0 all the same. Both are repaired, and all 17 were right in the fourth round |
 | Pauses | about 117,000 modules and 1,923 programs with .NET; 20,000 and 1,923 with il2cpp |
 | Casts and jumps (`casts.sh`) | 12,000 modules with .NET, 3,600 with il2cpp, at once and in slices. With the old fault put back, 34 differences in 4,500 |
 | Several memories, 64 bits, pages of one byte | 10,000 modules, and 60,000 operations against a model |

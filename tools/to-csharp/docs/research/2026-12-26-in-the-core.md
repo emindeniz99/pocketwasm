@@ -50,7 +50,7 @@ Lua 5.4 as Emscripten builds it for wasmoon: 658 functions, 236 KB of code. 89 f
 ## What changed in the tool
 
 - **Imported functions that come late.** The class kept the `Function` that an import had when the instance was made, so it never saw what `Instance.Link` put there. Now it keeps the number. `test/Limits/late.wat` failed before.
-- **Variables cost fuel.** A function with 4,000 of them took 80 ns for a step that it paid for, because .NET sets them to 0 at each call. It pays an eighth of a step for each now, like the interpreter. The attack session found this one.
+- **Variables cost fuel.** A function with 4,000 of them took 80 ns for a step that it paid for, because .NET sets them to 0 at each call. It pays an eighth of a step for each now, like the interpreter. The attack found this one.
 - **Changes between the kinds cost too much of the stack.** Each paid 1,024 bytes and clang takes 816 for the way there and back, so a deep nesting of compiled and interpreted functions ended early. As il2cpp code each pays 416 now. .NET keeps 1,024.
 - **The memory is looked up at each access** through its object. Before, functions kept its words and fetched them again after each call that might make it grow. Lua's tables went from 5.5 to 8.8 times faster, methods from 6.0 to 7.6, and the search for functions that may make it grow is gone, with four faults that it could have had.
 - **Several classes.** A new one begins after 50 KB of WebAssembly, so clang uses more than one core. On four cores all of QuickJS builds in 46 seconds in place of 67, at the same speed.
