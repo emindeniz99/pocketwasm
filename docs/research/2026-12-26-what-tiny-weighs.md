@@ -85,7 +85,7 @@ A small game with `UnityWebRequest`, all of its machine code, KB zipped, Minimal
 
 A game sets them in an editor script: `PlayerSettings.SetAdditionalIl2CppArgs("--compiler-flags=-fno-asynchronous-unwind-tables --linker-flags=-Wl,--pack-dyn-relocs=android")`. That compiler flags arrive there [was seen on a Mac](2026-12-26-a-step-after-il2cpp.md#compiler-flags); linker flags were not tried.
 
-**What I would do:** build one APK with them on a Mac, look at `libil2cpp.so` with `readelf -S`, and start it on the Moto. If it runs, the page of settings gets a tick for it, off at first, with the KB of the game at hand.
+**What I would do:** build one APK with them on a Mac, look at `libil2cpp.so` with `readelf -S`, and start it on the Moto. The page of settings has a tick for it since, off, and [MAC.md](../../unity/MAC.md#the-tick-for-smaller-code-on-android) has the steps.
 
 ## Run it
 

@@ -220,6 +220,14 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 - **Tiny**: the core with the validator, kept modules, services (files, time, random numbers), memory in pieces, pausing, and stacks for plugins that bring tasks. [What a server can bring later, and what not](#the-smallest-app).
 - **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
 
+### A smaller game for Android
+
+The tick *Smaller code for Android* is not about this engine. It builds all C++ of the game with two more flags, that of Unity's il2cpp too: a small game had 2.51 MB of code to download in place of 2.72, [more than Tiny adds](../docs/research/2026-12-26-what-tiny-weighs.md#flags-for-the-whole-game). It is off, because nobody has tried it on a phone yet.
+
+- The flags are `-fno-asynchronous-unwind-tables` for clang and `--pack-dyn-relocs=android` for the linker. Exceptions work as before. A crash report can have fewer lines.
+- Android reads the second one since version 6 (API 23). If your game allows older ones, it gets the first flag only, about a third of what both save.
+- The package puts them into `PlayerSettings.SetAdditionalIl2CppArgs` when a build for Android begins, and takes them out when it ends. Unity gives these arguments to all platforms, and Xcode would stop at the second one. If your project has compiler or linker flags of its own there, the Console names the two, and you add them.
+
 ### The smallest app
 
 Take *Tiny*. It adds 122 KB to a game at the stripping level High and 130 KB at Minimal, zipped, where *Full* adds 194 and 200 ([measured](Size/README.md)). A game that makes its modules in C# can take the tick *Unity components* away too: Tiny is then 108 and 121 KB. For a source *Url* add the tick *Modules from a server*.
