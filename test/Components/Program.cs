@@ -1,0 +1,340 @@
+// Runs the official tests of the Component Model that prepare.py wrote: components FOLDER [-known LIST] [-v] [FILE...]. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
+// LIST names the tests that may fail, each with the reason. Ends with 1 when another one fails, or when one of the list passes.
+// SLICES in the environment: calls run in pieces of so many steps.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using WasmCore;
+
+static class Program
+{
+	static int passed,
+		failed,
+		otherReason,
+		knownFailed;
+	static bool verbose;
+	static long slices;
+	static readonly Dictionary<string, string> known = new Dictionary<string, string>();
+
+	static int Main(string[] a)
+	{
+		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+		string folder = a[0];
+		long.TryParse(Environment.GetEnvironmentVariable("SLICES"), out slices);
+		var files = new List<string>();
+		for (int i = 1; i < a.Length; i++)
+			if (a[i] == "-v")
+				verbose = true;
+			else if (a[i] == "-known")
+				foreach (string line in File.ReadAllLines(a[++i]))
+				{
+					string[] p = line.Split(new[] { ' ' }, 2);
+					if (p.Length == 2 && p[0] != "#")
+						known.Add(p[0], p[1]);
+				}
+			else
+				files.Add(Path.Combine(folder, a[i] + ".txt"));
+		bool all = files.Count == 0;
+		if (all)
+		{
+			files.AddRange(Directory.GetFiles(folder, "*.txt"));
+			files.Sort(StringComparer.Ordinal);
+		}
+		int clean = 0;
+		foreach (string file in files)
+		{
+			int f = failed + knownFailed;
+			new Run(Path.Combine(folder, Path.GetFileNameWithoutExtension(file))).All(File.ReadAllLines(file));
+			if (failed + knownFailed == f)
+				clean++;
+		}
+		if (all)
+			foreach (var one in known)
+			{
+				failed++;
+				Console.WriteLine(one.Key + ": passes, but the list says it fails: " + one.Value);
+			}
+		Console.WriteLine(
+			files.Count
+				+ " files, "
+				+ clean
+				+ " of them complete: "
+				+ passed
+				+ " passed, "
+				+ otherReason
+				+ " of them with other words, "
+				+ failed
+				+ " failed, "
+				+ knownFailed
+				+ " failed for a known reason"
+				+ (slices > 0 ? ", in slices of " + slices : "")
+		);
+		return failed > 0 ? 1 : 0;
+	}
+
+	sealed class Run
+	{
+		readonly string folder;
+		readonly Dictionary<string, Component> components = new Dictionary<string, Component>();
+		ComponentInstance now;
+		string problem;
+
+		public Run(string folder)
+		{
+			this.folder = folder;
+		}
+
+		public void All(string[] lines)
+		{
+			foreach (string line in lines)
+			{
+				string[] p = line.Split('\t');
+				if (p[0] == "texts")
+					continue;
+				string error;
+				try
+				{
+					error = One(p);
+				}
+				catch (WasmTrap e)
+				{
+					error = e.Kind + ": " + e.Message;
+					if (p[0] == "module" || p[0] == "instance")
+					{
+						now = null;
+						problem = error;
+					}
+				}
+				catch (Exception e)
+				{
+					error = "another exception: " + e;
+				}
+				string at = Path.GetFileName(folder) + ":" + p[1];
+				if (error == null)
+				{
+					passed++;
+					continue;
+				}
+				if (known.Remove(at))
+				{
+					knownFailed++;
+					continue;
+				}
+				failed++;
+				Console.WriteLine(at + " " + p[0] + ": " + error);
+			}
+		}
+
+		byte[] Bytes(string file)
+		{
+			return File.ReadAllBytes(Path.Combine(folder, file));
+		}
+
+		static ComponentInstance Make(Component one)
+		{
+			return new ComponentInstance(one, null, new Store(new Limits { Fuel = 100000000 }));
+		}
+
+		string One(string[] p)
+		{
+			switch (p[0])
+			{
+				case "module":
+					now = null;
+					now = Make(new Component(Bytes(p[2])));
+					return null;
+				case "define":
+					components[p[3]] = new Component(Bytes(p[2]));
+					return null;
+				case "instance":
+					now = null;
+					now = Make(components[p[2]]);
+					return null;
+				case "refuse":
+					try
+					{
+						new Component(Bytes(p[2]));
+					}
+					catch (WasmTrap e) when (e.Kind == TrapKind.Malformed || e.Kind == TrapKind.Invalid)
+					{
+						Words(p, e.Message, p[3]);
+						return null;
+					}
+					return "it was not refused: " + p[3];
+				case "stop":
+					var good = new Component(Bytes(p[2]));
+					try
+					{
+						Make(good);
+					}
+					catch (WasmTrap e) when (e.Kind >= TrapKind.Trap || e.Kind == TrapKind.Unlinkable)
+					{
+						Words(p, e.Message, p[3]);
+						return null;
+					}
+					return "no error: " + p[3];
+			}
+			if (now == null)
+				return "there is no instance: " + problem;
+			object[] arguments = new Values(p[3]).All();
+			object result;
+			try
+			{
+				if (slices == 0)
+					result = now.Call(p[2], arguments);
+				else
+				{
+					ComponentCall call = now.Begin(p[2], arguments);
+					for (int i = 0; !call.Run(slices); i++)
+						if (call.IsWaiting || i > 1000000)
+							return "it does not end";
+					result = call.Result;
+				}
+			}
+			catch (WasmTrap e) when (p[0] == "trap")
+			{
+				Words(p, e.Message, p[4]);
+				return null;
+			}
+			if (p[0] == "trap")
+				return "no error, but " + Values.Show(result) + ": " + p[4];
+			object[] expected = new Values(p[4]).All();
+			if (expected.Length == 0)
+				return result == null ? null : "no result expected, and got " + Values.Show(result);
+			return Values.Same(result, expected[0])
+				? null
+				: "expected " + Values.Show(expected[0]) + ", got " + Values.Show(result);
+		}
+
+		void Words(string[] p, string said, string expected)
+		{
+			const string prefix = "wasm trap: ";
+			if (expected.StartsWith(prefix, StringComparison.Ordinal))
+				expected = expected.Substring(prefix.Length);
+			if (said.IndexOf(expected, StringComparison.OrdinalIgnoreCase) >= 0)
+				return;
+			otherReason++;
+			if (verbose)
+				Console.WriteLine(
+					Path.GetFileName(folder) + ":" + p[1] + " says \"" + said + "\", not \"" + expected + "\""
+				);
+		}
+	}
+
+	sealed class Values
+	{
+		readonly string[] words;
+		int at;
+
+		public Values(string text)
+		{
+			words = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+		}
+
+		public object[] All()
+		{
+			var r = new List<object>();
+			while (at < words.Length && words[at] != "]")
+				r.Add(One());
+			return r.ToArray();
+		}
+
+		object One()
+		{
+			string w = words[at++];
+			if (w == "n")
+				return null;
+			if (w == "[")
+			{
+				object[] r = All();
+				at++;
+				return r;
+			}
+			if (w == "<")
+			{
+				string name = words[at++];
+				object value = words[at] == ">" ? null : One();
+				at++;
+				return new Case(name, value);
+			}
+			if (w == "{")
+			{
+				var r = new List<string>();
+				while (words[at] != "}")
+					r.Add(words[at++]);
+				at++;
+				return r.ToArray();
+			}
+			string x = w.Substring(2);
+			switch (w[0])
+			{
+				case 'b':
+					return x == "1";
+				case 'c':
+					return int.Parse(x);
+				case 'f':
+					return Bits.Float(uint.Parse(x));
+				case 'd':
+					return Bits.Double((long)ulong.Parse(x));
+				case 's':
+					var bytes = new byte[x.Length / 2];
+					for (int i = 0; i < bytes.Length; i++)
+						bytes[i] = Convert.ToByte(x.Substring(i * 2, 2), 16);
+					return Encoding.UTF8.GetString(bytes);
+				default:
+					return x[0] == '-' || x.Length < 19 ? (object)long.Parse(x) : ulong.Parse(x);
+			}
+		}
+
+		// The names of flags are not in what C# gets, so only their number is compared.
+		public static bool Same(object got, object expected)
+		{
+			if (expected is string[] flags)
+			{
+				int n = 0;
+				if (!(got is uint))
+					return false;
+				for (uint x = (uint)got; x != 0; x &= x - 1)
+					n++;
+				return n == flags.Length;
+			}
+			if (expected is Array b)
+			{
+				var a = got as Array;
+				if (a == null || a.Length != b.Length)
+					return false;
+				for (int i = 0; i < a.Length; i++)
+					if (!Same(a.GetValue(i), b.GetValue(i)))
+						return false;
+				return true;
+			}
+			if (expected is Case d)
+				return got is Case c && c.Name == d.Name && Same(c.Value, d.Value);
+			return Show(got) == Show(expected);
+		}
+
+		public static string Show(object v)
+		{
+			if (v == null)
+				return "nothing";
+			if (v is string s)
+				return "\"" + s + "\"";
+			if (v is Case c)
+				return c.Name + "(" + Show(c.Value) + ")";
+			if (v is Array a)
+			{
+				var r = new List<string>();
+				foreach (object one in a)
+					r.Add(Show(one));
+				return "[" + string.Join(", ", r) + "]";
+			}
+			if (v is float f)
+				return "f" + Bits.Of(f);
+			if (v is double d)
+				return "d" + Bits.Of(d);
+			return Convert.ToString(v, CultureInfo.InvariantCulture);
+		}
+	}
+}
