@@ -10,7 +10,7 @@ if [ ! -d "$wit" ]; then
 	new="$(mktemp -d "$cache/wit.XXXX")"; mkdir "$new/deps"; git init -q "$new/git"
 	git -C "$new/git" fetch -q --depth 1 https://github.com/WebAssembly/WASI.git "$commit"; git -C "$new/git" checkout -q FETCH_HEAD
 	for one in io cli clocks filesystem random sockets http; do [ ! -d "$new/git/proposals/$one/wit" ] || { mkdir "$new/deps/$one"; cp "$new/git/proposals/$one/wit"/*.wit "$new/deps/$one/"; }; done
-	mv -T "$new" "$wit" 2> /dev/null || [ -d "$wit" ]
+	python3 -I -c 'import os, sys; os.rename(*sys.argv[1:])' "$new" "$wit" 2> /dev/null || [ -d "$wit" ]
 fi
 work="$(mktemp -d "$cache/plugin.XXXX")"
 mkdir "$work/wit"; cp -r "$wit/deps" "$work/wit/"

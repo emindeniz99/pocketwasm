@@ -7,5 +7,13 @@ edition = "2024"
 wasmtime-environ = { version = "=52.0.1", features = ["component-model", "compile"] }
 wasmparser = { version = "=0.264.0", features = ["component-model"] }
 wasm-encoder = { version = "=0.264.0", features = ["wasmparser"] }
+wac-graph = "0.12.1"
+wat = "1.264.0"
 
 [workspace]
+
+[profile.release]
+strip = true
+opt-level = "s"
+lto = true
+codegen-units = 1

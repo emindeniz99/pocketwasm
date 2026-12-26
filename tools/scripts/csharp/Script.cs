@@ -10,11 +10,41 @@ namespace WasmCore.Scripts
         /// <summary>The class of the error in the script.</summary>
         public readonly string Name;
 
-        public ScriptException(string name, string message)
+        /// <summary>The line of the script that ran: "42", or "1:42" for a line of the second file. Null when the script does not say it: build.mjs --fast.</summary>
+        public readonly string Place;
+
+        /// <summary>The function of the game whose error it is, or null.</summary>
+        public readonly string Refused;
+
+        public ScriptException(string name, string message, string place = null, string refused = null)
             : base(message)
         {
             Name = name;
+            Place = place;
+            Refused = refused;
         }
+
+        /// <summary>What a game can send home: the class, the line, and which function of the game refused. Not the message, for a script can write the name of a player into it.</summary>
+        public string Report()
+        {
+            // A script can give its own class any name.
+            string known = Array.IndexOf(names, Name) >= 0 ? Name : "an error of its own";
+            return "error: "
+                + known
+                + (Place == null ? "" : "\nline: " + Place)
+                + (Refused == null ? "" : "\ncall: " + Refused);
+        }
+
+        static readonly string[] names =
+        {
+            "Error",
+            "TypeError",
+            "RangeError",
+            "SyntaxError",
+            "ReferenceError",
+            "URIError",
+            "EvalError",
+        };
     }
 
     /// <summary>A script that tools/scripts made into a module, and the functions of the game that it can call. For one thread at a time.
@@ -32,7 +62,8 @@ namespace WasmCore.Scripts
 
         readonly Dictionary<string, Func<object[], object>> game;
         readonly List<Timer> timers = new List<Timer>();
-        string error;
+        string error,
+            refused;
         ScriptException failed;
 
         // Questions of a script get numbers that begin somewhere else each time: an answer for the one before must not fit this one. Below 2^53, so that a double holds them.
@@ -202,6 +233,41 @@ namespace WasmCore.Scripts
                 throw thrown;
         }
 
+        // A note of lines.mjs: 100000 for each file before it, and the line.
+        protected static string PlaceOf(double note)
+        {
+            if (!(note >= 1 && note < 1e9) || note % 100000 == 0)
+                return null;
+            int file = (int)note / 100000,
+                line = (int)note % 100000;
+            return file == 0 ? line + "" : file + ":" + line;
+        }
+
+        /// <summary>The line where a script broke, as in <see cref="ScriptException.Place"/>, or null.</summary>
+        public virtual string Place
+        {
+            get { return null; }
+        }
+
+        /// <summary>What a game can send home of an exception of this script: what it was, the line, the steps so far, and for a trap the calls. Nothing that the script worked with, so also no message but that of a limit.</summary>
+        public string Report(Exception e)
+        {
+            string r = e is ScriptException thrown
+                ? thrown.Report()
+                : "error: "
+                    + (
+                        e is WasmTrap t ? t.Kind + (t.Kind == TrapKind.Limit ? ", " + t.Message : "") : e.GetType().Name
+                    );
+            if (!(e is ScriptException) && Place != null)
+                r += "\nline: " + Place;
+            r += "\nsteps: " + Steps;
+#if !WASM_NO_TRACES
+            if (e is WasmTrap trap && trap.Calls != "")
+                r += "\n" + trap.Calls.TrimEnd();
+#endif
+            return r;
+        }
+
         /// <summary>Whether the script exports a function with this name.</summary>
         public abstract bool Has(string name);
 
@@ -232,7 +298,8 @@ namespace WasmCore.Scripts
                 if (
                     count
                     != (
-                        function == "$after" || function == "$fail" || function == "$log" ? 2
+                        function == "$fail" && count == 3 ? 3
+                        : function == "$after" || function == "$fail" || function == "$log" ? 2
                         : function == "$cancel" ? 1
                         : function == "$error" || function == "$first" ? 0
                         : -1
@@ -283,7 +350,12 @@ namespace WasmCore.Scripts
                     return error;
                 case "$fail":
                     if (failed == null)
-                        failed = new ScriptException(As<string>(a[0]), As<string>(a[1]));
+                        failed = new ScriptException(
+                            As<string>(a[0]),
+                            As<string>(a[1]),
+                            a.Length > 2 ? PlaceOf(As<double>(a[2])) : null,
+                            refused != null && error == As<string>(a[1]) ? refused : null
+                        );
                     return null;
                 case "$log":
                 {
@@ -316,6 +388,7 @@ namespace WasmCore.Scripts
                 Asked = asked;
 #endif
                 error = e.Message;
+                refused = name;
                 return Undefined;
             }
         }

@@ -22,6 +22,10 @@ The other half of [test/Attack](../Attack): the loader, saved states, the glue o
 
 `./mono.sh` does the states, the scripts, QuickJS, the files and the host of events on Mono, as in Unity's editor.
 
+`./stack.sh net|mono|x64|arm64 [-O3|-Os|-O0]` measures what the engine takes of the thread's own stack: at most, and for each turn between C# and a module. x64 and arm64 are IL2CPP code, arm64 runs in qemu, and -O0 is a debug build. `HOLD=512` goes as deep as the limits allow on a thread of 512 KB, in one process for each way, and names the ways that end the process. `NESTING` and `NATIVE` try other values for `Limits.Nesting` and `Limits.NativeStack`, and `WAYS` takes a part of the names.
+
+`./il2cpp.sh [PART...]` runs the parts above as IL2CPP code, with `OPT`, `ARCH` and `STACK` as its first lines say. Both need what [bench/README.md](../../bench/README.md) says, and nothing that they build may be published.
+
 `WASMTIME=PROGRAM ./components.sh $(./build.sh) [SEED]` runs random components here and in wasmtime 52 or newer, or wasm-tools, and prints where they differ: streams, futures and tasks of two instances, threads, values with places that lie, names. One minute.
 
 `programs/reach2.rs` and `reach3.rs` are programs for WASI 0.2 and 0.3 that try to leave their folder. `comp.dll wasi PROGRAM WASI2 WASI3` runs one with the two plugins and prints what wasmtime prints for `--dir FOLDER::/`. They need the crates `wasip2` and `wit-bindgen` and the target wasm32-wasip2.

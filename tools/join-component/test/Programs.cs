@@ -1,4 +1,4 @@
-// Runs the programs of test/ComponentPrograms after join-component: programs FOLDER JOINED EMPTY KNOWN. FOLDER is what test/ComponentPrograms/prepare.py prints, JOINED has a joined module for each, EMPTY is a folder that this may fill, KNOWN names those that fail with the loader too.
+// Runs programs for WASI 0.2 after join-component: programs FILE.wasm FOLDER, or those of test/ComponentPrograms: programs FOLDER JOINED EMPTY KNOWN. FOLDER is what test/ComponentPrograms/prepare.py prints, JOINED has a joined module for each, EMPTY is a folder that this may fill, KNOWN names those that fail with the loader too.
 using System;
 using System.IO;
 using System.Linq;
@@ -67,6 +67,24 @@ static class Programs
 
     static int Main(string[] a)
     {
+        if (a.Length == 2)
+        {
+            var services = new Services
+            {
+                Folder = a[1],
+                Write = (stream, bytes) => Console.Write(Encoding.UTF8.GetString(bytes)),
+            };
+            var module = new Module(File.ReadAllBytes(a[0]));
+            string run = module.Exports.First(x => x.Name.StartsWith("wasi:cli/run@")).Name;
+            try
+            {
+                return (int)new Instance(module, services.AddTo(new Imports())).Call(run);
+            }
+            catch (WasmTrap e) when (e.Kind == TrapKind.Exit)
+            {
+                return e.Code;
+            }
+        }
         string[] known = File.ReadAllLines(a[3]).Select(x => x.Split(' ')[0]).ToArray();
         int passed = 0,
             expected = 0,

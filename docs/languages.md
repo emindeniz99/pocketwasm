@@ -63,7 +63,7 @@ The program counts 20,000 words in a map, sorts them, throws and catches an erro
 
 ## Components
 
-A component is a file with modules in it that says which texts, lists and records its functions take. C# makes nothing else, and Go and Python can. The core runs them with [its part for the Component Model](components.md) and the plugin for WASI 0.2. That part adds some 120 KB to a game's download, zipped. The same program there, measured in the same way:
+A component is a file with modules in it that says which texts, lists and records its functions take. C# makes nothing else, and Go and Python can. The core runs them with [its part for the Component Model](components.md) and the plugin for WASI 0.2. That part adds 95 KB to a game's download, zipped, 76 without async and 61 without the check too. The same program there, measured in the same way:
 
 | | File, KB | Zipped, KB | Time, ms | Memory, MB |
 |---|---:|---:|---:|---:|

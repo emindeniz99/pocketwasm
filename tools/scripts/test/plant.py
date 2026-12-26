@@ -12,7 +12,9 @@ faults = [
     ('Script.cs', 'one.Due <= end', 'one.Due < end'),
     ('Script.cs', '{ timers.RemoveAt(i); break; }', '{ break; }'),
     ('Script.cs', '''error = e.Message;
+				refused = name;
 				return Undefined;''', '''error = e.Message;
+				refused = name;
 				return null;'''),
     ('Script.cs', 'else if (!game.ContainsKey(function))', 'else if (false)'),
     ('Script.cs', 'else thrown = thrown ?? e;', 'else throw e;'),

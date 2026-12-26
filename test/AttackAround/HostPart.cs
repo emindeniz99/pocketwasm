@@ -12,7 +12,7 @@ using WasmCore;
 using WasmCore.Scripts;
 using Item = EventSample.Item;
 using Module = WasmCore.Module;
-#if !MONO
+#if !MONO && !IL2CPP
 using System.Text.Json;
 #endif
 
@@ -219,6 +219,7 @@ static class HostPart
                 new Limits { Fuel = 20000000, Bytes = 16 << 20 }
             );
             Script.Clock = () => day * 86400000.0;
+            Script.Unhandled = e => Host.Failed(e);
             Host.Begin(Script);
         }
 
@@ -566,7 +567,7 @@ static class HostPart
         }
     }
 
-#if !MONO
+#if !MONO && !IL2CPP
     // What the form of the panel lets a designer write, each number at its largest, on the limits of the game.
     static void Templates()
     {
@@ -649,7 +650,7 @@ static class HostPart
         Frames();
         Pictures();
         Demo();
-#if !MONO
+#if !MONO && !IL2CPP
         Templates();
 #endif
         return t.Done();

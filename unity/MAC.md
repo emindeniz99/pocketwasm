@@ -6,7 +6,7 @@ Two things: an app that tries the engine on a phone by itself, and a short list 
 
 [Trial](Trial) has 20 parts: the official tests in three ways, WASI 0.1, 0.2 and 0.3, HTTP over `UnityWebRequest`, files while the app dies, saved starts, the five events, frame times, speed, and how deep the stack goes. It needs no hand.
 
-**1. Build.** You need what `test/check.sh` and `test/il2cpp.sh` need: .NET 10, node, Python 3, clang with lld, `wasm-tools`, and cargo with the targets `wasm32-wasip1`, `wasm32-wasip2`, `wasm32-wasip3` and `wasm32-unknown-unknown`.
+**1. Build.** You need what `test/check.sh` and `test/il2cpp.sh` need: .NET 10, node, Python 3, `wasm-tools`, `brew install llvm lld ninja` with `llvm` first on the `PATH`, because Apple's clang has no WebAssembly, and cargo with the targets `wasm32-wasip1`, `wasm32-wasip2`, `wasm32-wasip3` and `wasm32-unknown-unknown`.
 
 ```sh
 unity/Trial/make.sh ~/wasm-trial/project        # a Unity project, 60 MB of tests in it
