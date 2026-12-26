@@ -261,7 +261,8 @@ namespace UnityEngine.Networking
 		internal bool Next()
 		{
 			if (isAborted) { result = Result.ConnectionError; error = "Request aborted"; return true; }
-			if (rest == null) return true;
+			if (result == Result.ProtocolError) return true;
+			if (rest == null) { result = Result.Success; return true; } // an empty answer
 			downloadedBytes = Slow ? Math.Min(downloadedBytes + 1000000, (ulong)rest.Length) : (ulong)rest.Length;
 			if (downloadedBytes < (ulong)rest.Length) return false;
 			result = Result.Success; downloadHandler.data = rest;

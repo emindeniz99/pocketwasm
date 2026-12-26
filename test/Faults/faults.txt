@@ -322,7 +322,7 @@ Interpreter.cs
 
 a loop does not look at the fuel
 Interpreter.cs
-< if (Fuel < pc) Fail.Limit("out of fuel"); break;
+< if (Fuel < pc) { Stop(f, pc, fp); return; } break;
 > break;
 
 a jump table charges the code that it leaves out
@@ -352,8 +352,8 @@ Store.cs
 
 an instance is saved while it runs
 Store.cs
-< internal void Idle() { if (nesting > 0)
-> internal void Idle() { if (nesting > 1)
+< if (nesting > 0) throw new InvalidOperationException("a module
+> if (nesting > 1) throw new InvalidOperationException("a module
 
 a call of C# leaves the stack higher
 Store.cs
@@ -461,14 +461,14 @@ TwoPlaces.cs
 > ) return null;
 
 the older of two files
-Loader.cs
-< a != null && versionA > versionB;
-> a != null && versionA < versionB;
+TwoPlaces.cs
+< a != null && versionA > versionB ?
+> a != null && versionA < versionB ?
 
 a new file over the one that works
 TwoPlaces.cs
-< int place = Read(path, 0, out int versionA) == null ||
-> int place = Read(path, 0, out int versionA) != null ||
+< int place = good == 0 ? 1 : 0;
+> int place = good == 0 ? 0 : 1;
 
 the game is not asked
 Loader.cs
@@ -522,28 +522,28 @@ TwoPlaces.cs
 
 the state of an old version
 SavedStart.cs
-< if (state == null || found != version) continue;
-> if (state == null) continue;
+< if (found != version) return false;
+> 
 
 a saved start that does the first part again
 SavedStart.cs
-< WasSaved = true;\n\t\t\t\t\treturn instance;
-> WasSaved = true; first(instance);\n\t\t\t\t\treturn instance;
+< if (WasSaved = instance != null) return instance;
+> if (WasSaved = instance != null) { first(instance); return instance; }
 
 a state from before the first part
 SavedStart.cs
-< first(instance);\n\t\t\ttry { TwoPlaces.Write(path, version, instance.Save()); }
-> byte[] early = instance.Save(); first(instance);\n\t\t\ttry { TwoPlaces.Write(path, version, early); }
+< first(instance);\n
+> byte[] early = instance.Save(); first(instance); instance = Instance.Continue(early, module, imports, store());\n
 
 a wrong state ends the game
 SavedStart.cs
-< catch (Exception e) when (e is WasmTrap || e is IOException
-> catch (Exception e) when (e is IOException
+< catch (WasmTrap) { return false; }
+> catch (FormatException) { return false; }
 
 only the first place is read
-SavedStart.cs
-< place < 2; place++
-> place < 1; place++
+TwoPlaces.cs
+< for (int i = 0; i < 2; i++)
+> for (int i = 0; i < 1; i++)
 
 WASI in the place of what the game gave
 Wasi.cs
@@ -644,3 +644,18 @@ a deep call that can pause above a paused one
 Pause.cs
 < if (depth > limits.Depth) Fail
 > if (depth > limits.Depth + 5) Fail
+
+a file that cannot be read now
+TwoPlaces.cs
+< catch (Exception e) when (IsOfFiles(e)) { return null; }
+> catch (FormatException) { return null; }
+
+a new file over the one that the game takes
+Loader.cs
+< try { return check == null || check(name, found, old); }
+> try { return true; }
+
+two threads that write
+TwoPlaces.cs
+< lock (turn)\n\t\t\t\tusing (new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
+> 

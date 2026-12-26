@@ -404,6 +404,31 @@ static class Program
 		Check(new Loader(cache, (name, version, file) => version == 5).Find("plugin") != null && new Loader(cache, (name, version, file) => false).Find("plugin") == null, "the game says no");
 		Check(new Loader(cache, null).Find("plugin", 6) != null, "without a check");
 
+		// The newer one is whole and the game takes it no longer: the next one goes over it, and not over the good one.
+		File.WriteAllBytes(first, five); File.WriteAllBytes(second, six);
+		string during = null;
+		var picky = new Loader(cache, (name, version, file) => version != 6);
+		using (new FileStream(second, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+		{
+			Check(new Loader(cache, signed).Find("plugin", 5) != null, "one that another program has open counts as none");
+			during = End(() => picky.Keep("plugin", 7, good));
+		}
+		Same(during + File.Exists(first), "IOExceptionTrue", "the place of the refused one is taken, and the good one stays");
+		picky.Keep("plugin", 7, good);
+		Check(!File.Exists(first) && File.Exists(second), "a new one goes over the refused one");
+		Same(End(() => loader.Find("nul")) + End(() => loader.Find("com1")) + End(() => loader.Find("comb")), "ArgumentExceptionArgumentException", "names that Windows keeps for devices");
+		// Two threads that keep at once: one file stays.
+		var race = new Loader(cache, null); int gone = 0;
+		for (int round = 0; round < 80; round++)
+		{
+			int number = 10 + round; string failed = "";
+			var threads = new System.Threading.Thread[2];
+			for (int i = 0; i < 2; i++) { int k = i; threads[i] = new System.Threading.Thread(() => { string end = End(() => race.Keep("plugin", number + k, good)); if (end != "") failed = end; }); threads[i].Start(); }
+			foreach (var one in threads) one.Join();
+			if (failed != "" || race.Find("plugin", number) == null) gone++;
+		}
+		Same(gone + "", "0", "two threads that keep at once");
+
 		// A module that is signed and wrong: the validator still looks, unless the game says no.
 		Same(End(() => loader.Read("wrong", 1, Bytes("wrong.wasm"))), "Invalid", "a wrong module that is signed");
 		loader.Validate = false;
