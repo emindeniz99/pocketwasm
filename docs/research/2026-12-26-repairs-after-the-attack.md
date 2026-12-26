@@ -1,6 +1,6 @@
 # What an attack on the core found, and how it is repaired
 
-2026-12-26. A second session read the source line by line and wrote a module or a program against each promise that looked weak: `test/Attack`, parts `lines` and `repairs`. 22 of them broke the core. All 22 are repaired, each at its cause, and the same thought led to eight more places.
+2026-12-26. A second session read the source line by line and wrote a module or a program against each promise that looked weak: `test/Attack`, parts `lines` and `repairs`. 22 of them broke the core. All 22 are repaired, each at its cause, and the same thought led to eleven more places.
 
 ## The worst first
 
@@ -36,6 +36,12 @@ The attack had no test for these. All have one now but the one about .NET's memo
 - `wasm.join`, which came to the core meanwhile, paid ten steps for each byte of a module, and the validator allowed itself 2^28 comparisons for any file. A module of 43 KB took 50 ms to check and paid for 2. Its work now follows the length of the module.
 - The types that a refused module brings stayed in the store without being counted, also after the core began to count types.
 
+Three more came with memory in pieces, and were repaired when it was merged:
+
+- A memory whose pages have one byte counted one byte, and a write makes a piece of 64 KB. A file of 58 KB could take 320 MB. Such a memory counts in whole pieces.
+- `Call.Bytes` makes a copy when the bytes lie in two pieces. A loop made the core copy 6 MB four million times. The bytes cost fuel now, one step for 16.
+- `Save` did not come to an end for more than a gigabyte: the double of 2^30 is below 0, as in `memory.fill`.
+
 ## Planted faults that no test noticed
 
 `test/Faults/plant.py` changes the core at one place and looks whether a test fails. Six known ones got through. The tests that notice them now:
@@ -56,4 +62,5 @@ The core had repaired both before this work: a comparison took the constant of o
 
 - A C# function that was added with `null` for its signature may not give a number as a reference any more. Say `r` or `e` when it should.
 - `Call.Spend` with a number below 0 and `Call.Result` for a result that does not exist are traps.
+- `Call.Bytes` takes some fuel for the length.
 - `Store.BytesUsed` is a little higher: some 500 bytes for an instance and 330 for each new type.
