@@ -33,11 +33,22 @@ namespace WasmCore
 		/// <summary>The memory of the caller. When it has none, or C# is the caller, a memory of 0 bytes: whatever the module names in it ends in a <see cref="WasmTrap"/>.</summary>
 		public Memory Memory { get { return Caller != null ? Caller.Main : store.NoMemory; } }
 
-		/// <summary>Bytes in the memory of the caller: the arguments i and i + 1 are their place and how many they are. Use them before anything writes there. To write: <c>Memory.Write(Int(i), bytes)</c>.</summary>
-		public ReadOnlySpan<byte> Bytes(int i) { return Memory.Read(Int(i), Int(i + 1)); }
+		/// <summary>Bytes in the memory of the caller: the arguments i and i + 1 are their place and how many they are. Use them before anything writes there. To write: <c>Memory.Write(Int(i), bytes)</c>. It costs some fuel for their length, because they may be a copy.</summary>
+		public ReadOnlySpan<byte> Bytes(int i)
+		{
+			int at = Int(i), length = Int(i + 1);
+			Memory.Check(at, length);
+			store.Spend((uint)length >> 4);
+			return Memory.Read(at, length);
+		}
 
 		/// <summary>Takes fuel for work of the C# function whose size the module chose, about one for four bytes. Without it a module can make C# work for nothing.</summary>
-		public void Spend(long steps) { store.Spend(steps); }
+		public void Spend(long steps)
+		{
+			// A length of the module that is more than 2^31. It would give the module fuel, and no array is so long.
+			if (steps < 0) Fail.Trap("a length below zero");
+			store.Spend(steps);
+		}
 
 		/// <summary>Text in the memory of the caller: the arguments i and i + 1 are its place and its length. It costs fuel for its length.</summary>
 		public string Text(int i)
@@ -56,7 +67,11 @@ namespace WasmCore
 #endif
 
 		/// <summary>Gives a second or later result. Read the arguments before.</summary>
-		public void Result(int i, long value) { store.Stack[at + i] = value; }
+		public void Result(int i, long value)
+		{
+			if ((uint)i >= (uint)type.Results.Length) Fail.Trap("the module takes fewer results than a C# function gives");
+			store.Stack[at + i] = value;
+		}
 	}
 
 	/// <summary>What a module may import.</summary>
@@ -64,7 +79,7 @@ namespace WasmCore
 	{
 		sealed class Host { public FuncType Type; public HostFunction Function; }
 
-		readonly Dictionary<string, object> items = new Dictionary<string, object>();
+		readonly Dictionary<string, object> items = new Dictionary<string, object>(NameHash.Compare);
 
 		/// <summary>With this a function that nobody gives is no error until the module calls it.</summary>
 		public bool MissingFunctionsTrap;
@@ -83,7 +98,7 @@ namespace WasmCore
 		static string Key(string module, string name) { return module.Length + ":" + module + name; }
 
 		/// <summary>Gives a function of C#.</summary>
-		/// <param name="signature">Parameters and results, such as "id:l": i, l, f and d for 32 and 64 bits, float and double; r and e for references to functions and numbers that C# gives out, where 0 is null. Null: whatever the module says.</param>
+		/// <param name="signature">Parameters and results, such as "id:l": i, l, f and d for 32 and 64 bits, float and double; r and e for references to functions and numbers that C# gives out, where 0 is null. Null: whatever the module says; as a reference it can then give only 0 and what <c>Store.Reference</c> gave.</param>
 		public Imports Add(string module, string name, string signature, HostFunction function)
 		{
 			items[Key(module, name)] = new Host { Type = signature == null ? null : Letters.Parse(signature), Function = function ?? throw new ArgumentNullException(nameof(function)) };
@@ -108,7 +123,7 @@ namespace WasmCore
 			items.TryGetValue(Key(wanted.Module, wanted.Name), out object found);
 			if (found is Host host)
 			{
-				if (wanted.Kind == ExternKind.Function && (host.Type ?? wanted.Function).Key == wanted.Function.Key) return new Function(store, store.Intern(wanted.Function), null, host.Function);
+				if (wanted.Kind == ExternKind.Function && (host.Type ?? wanted.Function).Key == wanted.Function.Key) return new Function(store, store.Intern(wanted.Function), null, host.Function) { Loose = host.Type == null };
 			}
 			else if (found is Extern item)
 			{

@@ -55,7 +55,11 @@ namespace WasmCore
 
 		public Compiler(Store store) : base(null, 0, 0) { this.store = store; }
 
+#if !WASM_NO_EXCEPTIONS
+		public bool IsLarge { get { return code.Length > 1 << 16 || labels.Length > 1 << 12 || regions.Length > 1 << 12; } }
+#else
 		public bool IsLarge { get { return code.Length > 1 << 16 || labels.Length > 1 << 12; } }
+#endif
 
 		public void Compile(Function f)
 		{
@@ -83,11 +87,8 @@ namespace WasmCore
 			if (copies.Length < L) copies = new int[L];
 			for (int i = 0; i < L; i++) copies[i] = -1;
 			cn = n = max = clean = floor = ln = 0; last = target = -1;
-#if !WASM_NO_GC
-			castPlace = -1;
-#endif
 #if !WASM_NO_EXCEPTIONS
-			regionCount = 0;
+			regionCount = clauseCount = 0;
 #endif
 			Open(Op.Nop, new FuncType(new ValType[0], f.Type.Results));
 			int dead = 0;
@@ -211,6 +212,14 @@ namespace WasmCore
 						// References to the same thing are the same number.
 						else if (op == Op.RefEq) Binary(Op.I32Eq);
 #endif
+#if WASM_PROPOSALS
+						else if (op >= Op.Add128 && op <= Op.MulWideU)
+						{
+							Take(op <= Op.Sub128 ? 4 : 2);
+							Emit(op, 0, L + n, 0);
+							Push(L + n, 0); Push(L + n, 0);
+						}
+#endif
 						else if (op >= Op.MemoryInit)
 						{
 							Take(op == Op.TableGrow || op == Op.MemoryDiscard ? 2 : 3);
@@ -225,7 +234,11 @@ namespace WasmCore
 						break;
 				}
 			}
-			store.Take(cn * 16L, "code");
+			long bytes = cn * 16L;
+#if !WASM_NO_EXCEPTIONS
+			bytes += regionCount * (long)Region.Bytes;
+#endif
+			store.Take(bytes, "code");
 			var made = new Ins[cn];
 			Array.Copy(code, made, cn);
 			f.Locals = L; f.Frame = Math.Max(L + max, f.Type.Results.Length) + 1; f.Cost = 1 + (L >> 3);

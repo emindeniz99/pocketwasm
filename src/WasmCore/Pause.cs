@@ -55,6 +55,8 @@ namespace WasmCore
 	{
 		internal readonly FuncType Type;
 		internal readonly int At;
+		// Of a function without a signature, see Function.
+		internal bool Loose;
 		// Another thread may give them.
 		internal volatile long[] Results;
 
@@ -134,6 +136,7 @@ namespace WasmCore
 						Pending p = x.Waits;
 						Array.Copy(p.Results, 0, Stack, p.At, p.Results.Length);
 						x.Waits = null;
+						if (p.Loose) Strict(p.Type, p.At);
 #if !WASM_NO_FUNCTION_REFERENCES
 						Admit(p.Type, p.At);
 #endif

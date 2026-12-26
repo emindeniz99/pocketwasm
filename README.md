@@ -64,7 +64,7 @@ var loader = new Loader(Application.persistentDataPath, (name, version, file) =>
 Module quickjs = loader.Find("quickjs", 3) ?? loader.Keep("quickjs", 3, await Download("quickjs.wasm"));
 ```
 
-A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For a start that is ready at once, keep a saved state beside it: `loader.KeepState("quickjs", 3, instance.Save())`, and at the next start `Instance.Continue(loader.FindState("quickjs", 3), module, imports)`.
+A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For a start that is ready at once, use a `SavedStart`.
 `instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. [Why there is no cache of translated code](docs/research/2026-12-26-translated-code.md).
 
 Three ways to decide which files to take:
@@ -77,11 +77,14 @@ Three ways to decide which files to take:
 
 For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints its public half; `node tools/sign.mjs key.pem quickjs 3 in.wasm out.wasm` signs a module for its name and version. Keep `key.pem` out of the repository.
 
+**Programs with files.** `new Services { Folder = ... }` gives a program one folder, with a limit for what it may fill. A [plugin of 4 KB](plugins/wasi/README.md) makes the interface WASI of it, which programs in Rust, C and Go expect; the game can download it too.
+[samples/files](samples/files) keeps high scores that way.
+
 [samples/two-engines](samples/two-engines) gives one list of C# functions to two engines, [csharp-js-engine](../csharp-js-engine) and QuickJS on this core, and runs the same script on both. [samples/wasi](samples/wasi) runs one program with the WASI of the core and with a plugin of 1 KB in its place. `test/Use` runs Lua 5.4 and a plugin in Rust.
 
 ## What it runs, and what each part adds
 
-WebAssembly 3.0 without its text format, and two proposals: pages of 1 byte and `memory.discard`. No threads. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
+WebAssembly 3.0 without its text format, and two proposals: pages of 1 byte and `memory.discard`. No threads. With the define `WASM_PROPOSALS` it also has the compact import section, wide arithmetic and `func.new` of the JIT interface, which can still change. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
 
 SIZES
 

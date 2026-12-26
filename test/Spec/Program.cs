@@ -31,6 +31,9 @@ static class Program
 #if !WASM_NO_FUNCTION_REFERENCES
 		"function-references",
 #endif
+#if WASM_PROPOSALS
+		"compact-import-section", "wide-arithmetic",
+#endif
 #if !WASM_NO_GC
 		"gc",
 #endif

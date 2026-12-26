@@ -38,13 +38,13 @@ namespace WasmCore
 		// What the lists of types of blocks and calls cost. A small file can name long lists often.
 		long work;
 
-		public Validator(Module module) : base(module.Bytes, 0, module.Bytes.Length)
+		public Validator(Module module, long work) : base(module.Bytes, 0, module.Bytes.Length)
 		{
 			m = module;
 #if !WASM_NO_FUNCTION_REFERENCES
 			Known = module.List; Numbers = module.Numbers;
 #endif
-			work = (1L << 28) + module.Bytes.Length * 16L;
+			this.work = work + module.Bytes.Length * 16L;
 		}
 
 		[MethodImpl(MethodImplOptions.NoInlining)] static void Mismatch() { Fail.Invalid("type mismatch"); }
@@ -95,7 +95,7 @@ namespace WasmCore
 				Item to = At(memories, one.Target, "unknown memory");
 				P = one.Offset; Constant(Place(to), globals.Length);
 			}
-			if (m.Start != -1 && At(functions, m.Start, "unknown function").Function.Key != ":") Fail.Invalid("start function");
+			if (m.Start >= 0 && At(functions, m.Start, "unknown function").Function.Key != ":") Fail.Invalid("start function");
 			for (int i = m.Imported[0], k = 0; i < functions.Length; i++, k += 2) Body(functions[i].Function, m.Bodies[k], m.Bodies[k + 1]);
 		}
 
@@ -449,6 +449,10 @@ namespace WasmCore
 				case Op.DataDrop: DataSegment(X); break;
 				case Op.MemoryCopy: Copies(Memory(X), Memory(Y)); break;
 				case Op.MemoryFill: Three(Memory(X), Type.I32, Memory(X)); break;
+#if WASM_PROPOSALS
+				case Op.Add128: case Op.Sub128: Pop(Type.I64); Pop(Type.I64); goto case Op.MulWideS;
+				case Op.MulWideS: case Op.MulWideU: Pop(Type.I64); Pop(Type.I64); Push(Type.I64); Push(Type.I64); break;
+#endif
 #if !WASM_NO_MEMORIES
 				case Op.MemoryDiscard: Pop(Memory(X)); Pop(Memory(X)); break;
 #endif

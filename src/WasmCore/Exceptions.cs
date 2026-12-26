@@ -6,6 +6,8 @@ namespace WasmCore
 	// A catch clause: instructions From to To jump to Pc when they throw this kind, and its values go to the registers from At on.
 	sealed class Region
 	{
+		// What one takes, with its place in a list.
+		public const int Bytes = 80;
 		public int From, To, Pc, At;
 		// Null for all.
 		public Tag Tag;
@@ -29,11 +31,14 @@ namespace WasmCore
 		// The clauses of all blocks that are closed, so the inner ones come first.
 		Region[] regions = new Region[4];
 		int regionCount;
+		// Those of the open blocks too, for the limit.
+		int clauseCount;
 
 		// Each clause becomes a few instructions before the block, which bring the values to its label.
 		void Try()
 		{
 			int count = Y, after = P, over = cn;
+			store.Room((clauseCount += count) * (long)Region.Bytes);
 			FuncType type = Block;
 			Flush(n);
 			over = cn;
@@ -154,13 +159,17 @@ namespace WasmCore
 			int i = (x.Number & int.MaxValue) >> 1;
 			if (x.Number != 0 && i < outside.Length && outside[i] == x) return x.Number;
 			x.Number = Outside(x);
-			// Its own place is above used, and what it holds is kept with it there.
-			if (!Take(Size(x)))
+			if (Take(Size(x))) return x.Number;
+			// What was not counted may not stay there, also when the collection ends without fuel: the next one takes it off the count.
+			bool counted = false;
+			try
 			{
+				// Its own place is above used, and what it holds is kept with it there.
 				Stack[used] = x.Number; Collect(used + 1);
-				// What was not counted may not stand there: a collection takes it off the count.
-				if (!Take(Size(x))) { outside[(x.Number & int.MaxValue) >> 1] = null; x.Number = 0; Fail.Limit("too much memory: exceptions"); }
+				Take(Size(x), "exceptions");
+				counted = true;
 			}
+			finally { if (!counted) { outside[(x.Number & int.MaxValue) >> 1] = null; x.Number = 0; } }
 			return x.Number;
 		}
 #else
@@ -168,13 +177,14 @@ namespace WasmCore
 		int Reference(Thrown x, int used)
 		{
 			if (x.Number != 0) return x.Number;
-			if (!Take(Size(x))) { Collect(x, used); nextCaught = 0; Take(Size(x), "exceptions"); }
 			while (nextCaught < caught.Length && caught[nextCaught] != null) nextCaught++;
-			if (nextCaught == caught.Length)
+			if (nextCaught == caught.Length || !Take(Size(x)))
 			{
+				// Counted behind the collection, which can end the call: only what stands in the list is taken off the count again.
 				Collect(x, used);
 				nextCaught = 0;
 				while (nextCaught < caught.Length && caught[nextCaught] != null) nextCaught++;
+				Take(Size(x), "exceptions");
 			}
 			caught[nextCaught] = x;
 			return x.Number = FirstReference + nextCaught++;
@@ -186,19 +196,21 @@ namespace WasmCore
 			Thrown[] old = caught;
 			var order = new int[old.Length];
 			int found = 0;
+			long all = used + globalCount + old.Length + thrown.Values.Length;
 			caught = new Thrown[old.Length];
-			Spend(used + globalCount + old.Length);
 			Keep(old, order, ref found, Stack, used);
 			Keep(old, order, ref found, Globals, globalCount);
 			Keep(old, order, ref found, thrown.Values, thrown.Values.Length);
 			for (int i = 0; i < tableCount; i++)
 			{
 				if (tables[i].Type != Type.Exn) continue;
-				Spend(tables[i].Length);
+				all += tables[i].Length;
 				foreach (int one in tables[i].Items) Keep(old, order, ref found, one);
 			}
-			for (int i = 0; i < found; i++) { long[] values = old[order[i]].Values; Keep(old, order, ref found, values, values.Length); }
+			for (int i = 0; i < found; i++) { long[] values = old[order[i]].Values; all += values.Length; Keep(old, order, ref found, values, values.Length); }
 			foreach (Thrown one in old) if (one != null && one.Number >= 0 && caught[one.Number - FirstReference] == null) { one.Number = 0; Take(-Size(one)); }
+			// Only here, where the list and the count are right again: without fuel the call ends.
+			Spend(all);
 			if (found * 2 > old.Length)
 			{
 				Take(old.Length * 64L, "exceptions");

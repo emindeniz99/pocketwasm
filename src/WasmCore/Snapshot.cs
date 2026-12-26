@@ -147,7 +147,9 @@ namespace WasmCore
 			if (number == 0) Store.Admit(0, wanted);
 #endif
 #if !WASM_NO_GC
-			if (number == 0 || type != Type.Func && (number & 1) != 0) return number;
+			// A whole number is a reference too, but not where only a structure, an array or an exception can stand.
+			if (type != Type.Func && (number & 1) != 0) { Store.Admit(number, wanted); return number; }
+			if (number == 0) return number;
 #else
 			if (number == 0 || type == Type.Extern) return number;
 #endif
@@ -164,7 +166,14 @@ namespace WasmCore
 			byte[] b = new byte[1024];
 			int n;
 
-			void Room(int more) { if (n + more > b.Length) Array.Resize(ref b, Math.Max(b.Length * 2, n + more)); }
+			void Room(int more)
+			{
+				if (n + (long)more <= b.Length) return;
+				// The longest array of C#.
+				const int most = 0x7FFFFFC7;
+				if (n + (long)more > most) throw new InvalidOperationException("the state is larger than an array of C# can be");
+				Array.Resize(ref b, (int)Math.Min(Math.Max(b.Length * 2L, n + more), most));
+			}
 			public void Int(int x) { Room(4); b[n++] = (byte)x; b[n++] = (byte)(x >> 8); b[n++] = (byte)(x >> 16); b[n++] = (byte)(x >> 24); }
 			public byte[] Done() { Array.Resize(ref b, n); return b; }
 		}

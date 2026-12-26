@@ -74,15 +74,6 @@ namespace WasmCore
 			});
 			return module;
 		}
-
-		/// <summary>Keeps a state that <see cref="Instance.Save"/> gave, in the place of the one before: with it a script engine starts where it is ready. version: of the module, or any other number that changes when the state is of no use any more.</summary>
-		public void KeepState(string name, int version, byte[] state) { TwoPlaces.Write(Path(name) + ".state", version, 0, state, (found, mark, old) => true); }
-
-		/// <summary>The state that was kept with this version, for <see cref="Instance.Continue"/>, or null. A state of another module or of another build of the core is no state: <c>Continue</c> ends in a <see cref="WasmTrap"/>, so make a new instance then. <see cref="SavedStart"/> does all of it.</summary>
-		public byte[] FindState(string name, int version)
-		{
-			return TwoPlaces.Find(Path(name) + ".state", (found, mark, state) => found == version);
-		}
 	}
 }
 #endif

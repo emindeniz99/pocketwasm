@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# il2cpp.sh [spec|random|safety|use...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all four.
+# il2cpp.sh [spec|random|safety|use|wasi...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all five.
 # What it needs and where it writes: bench/README.md. TICKS: the parts of the core, all of them without it. OPT: -O3 or -Os. ARCH: x64, or arm64, which qemu runs, some 20 times slower.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../bench/common.sh"; "$bench/unity.sh" >&2; [ "${ARCH:-x64}" = x64 ] || "$bench/arm64.sh" >&2
 [ "${ARCH:-x64}" = x64 ] || export SLOWER=20
 cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; export OPT="${OPT:--O3}"
 ticks="${TICKS-WASM_SIGNATURES}"
-[ $# -gt 0 ] || set -- spec random safety use
+[ $# -gt 0 ] || set -- spec random safety use wasi
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
 program() { # NAME FOLDER: prints the folder of the program
-  { echo "-define:$ticks"; sources "$here/$2"; case $1 in use) echo "$here/Safety/Build.cs"; echo "$here/../samples/wasi/WasiPlugin.cs" ;; random) echo "$here/Slices.cs" ;; spec) echo "$here/Slices.cs"; echo "$here/Safety/Build.cs" ;; esac; } > "$dll/$1.rsp"
+  { echo "-define:$ticks"; sources "$here/$2"; case $1 in use) echo "$here/Safety/Build.cs"; echo "$here/../samples/wasi/WasiPlugin.cs" ;; wasi) echo "$here/Safety/Build.cs" ;; random) echo "$here/Slices.cs" ;; spec) echo "$here/Slices.cs"; echo "$here/Safety/Build.cs" ;; esac; } > "$dll/$1.rsp"
   il2cpp "test-$1" "$dll" "@$dll/$1.rsp" Experimental
 }
 one() { # NAME: one kind of test
@@ -31,6 +31,7 @@ one() { # NAME: one kind of test
       [[ "$ticks" = *WASM_NO_GC* ]] || node --experimental-wasm-exnref "$here/Random/objects.js" 79 1000 "simd exceptions" | grep ^G >> "$out/modules.txt"
       for off in "" -off; do run "$app" damage 5 10000 "$out/modules.txt" $off | cut -c1-300 || code=1; done ;;
     use) app="$(program use Use)"; run "$app" "$(FILL=1 "$here/Use/run.sh")" || code=1 ;;
+    wasi) app="$(program wasi Wasi)"; read -ra arguments <<< "$(FILL=1 "$here/Wasi/run.sh")"; run "$app" "${arguments[@]}" || code=1 ;;
   esac
   return $code
 }

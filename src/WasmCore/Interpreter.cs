@@ -15,8 +15,15 @@ namespace WasmCore
 		{
 #if !WASM_NO_PAUSE
 			// It may be in the middle of something, and stops at the next loop or call.
-			if (CanStop && (reserve += Fuel) >= 0) { Fuel = 0; return; }
+			if (CanStop)
+			{
+				long left = reserve + Fuel;
+				reserve = Math.Max(left, 0);
+				if (left >= 0) { Fuel = 0; return; }
+			}
 #endif
+			// How much is missing says nothing. C# may catch this and go on, and a module that asks for 2^63 again and again must not come out above 0.
+			Fuel = -1;
 			Fail.Limit("out of fuel");
 		}
 
@@ -65,6 +72,26 @@ namespace WasmCore
 			try { if (f.Code == null && f.Host == null) Compile(f); }
 			catch (Exception e) when (!(e is WasmTrap)) { throw Converted(e); }
 		}
+
+#if WASM_PROPOSALS
+		// Numbers of 128 bits as two registers, the lower half first: wide arithmetic.
+		static void Wide(long[] s, int op, int at)
+		{
+			ulong a = (ulong)s[at], b = (ulong)s[at + 1];
+			if (op <= Op.Sub128)
+			{
+				ulong c = (ulong)s[at + 2], d = (ulong)s[at + 3], low = op == Op.Add128 ? a + c : a - c;
+				s[at] = (long)low;
+				s[at + 1] = (long)(op == Op.Add128 ? b + d + (low < a ? 1UL : 0) : b - d - (a < c ? 1UL : 0));
+				return;
+			}
+			ulong al = (uint)a, ah = a >> 32, bl = (uint)b, bh = b >> 32, x = al * bl, y = ah * bl + (x >> 32), z = al * bh + (uint)y, high = ah * bh + (y >> 32) + (z >> 32);
+			// A negative number is 2^64 more without its sign.
+			if (op == Op.MulWideS) high -= ((long)a < 0 ? b : 0) + ((long)b < 0 ? a : 0);
+			s[at] = (long)(a * b);
+			s[at + 1] = (long)high;
+		}
+#endif
 
 		static int Element(long at, int[] items)
 		{
@@ -412,6 +439,9 @@ namespace WasmCore
 					case Op.DataDrop: f.Home.DataLengths[i.D] = 0; break;
 					case Op.ElemDrop: f.Home.Elements[i.D] = new int[0]; break;
 					case Op.TableSize: s[fp + i.D] = tables[i.A].Items.Length; break;
+#if WASM_PROPOSALS
+					case Op.Add128: case Op.Sub128: case Op.MulWideS: case Op.MulWideU: Wide(s, i.Op, fp + i.A); break;
+#endif
 #if !WASM_NO_MEMORIES
 					case Op.MemoryDiscard:
 #endif

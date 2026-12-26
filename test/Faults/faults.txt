@@ -347,8 +347,8 @@ Store.cs
 
 a table that grows beyond the limit of bytes
 Externs.cs
-< || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
-> || was + by > Math.Min(Max, int.MaxValue / 8)) return -1;
+< || !Store.Has(by * 4)) return -1;
+> ) return -1;
 
 a state loses the end of what is not zero
 Snapshot.cs
@@ -431,9 +431,9 @@ Signature.cs
 > if (signed < 0)
 
 half a file in the folder
-TwoPlaces.cs
-< || BitConverter.ToInt32(b, length + 8) != Reader.Sum(b, length + 8)) return null;
-> ) return null;
+KeptFile.cs
+< if (length < 0 || BitConverter.ToInt32(b, length + 8) != Reader.Sum(b, length + 8)) return null;
+> if (length < 0) return null;
 
 the older of two files
 TwoPlaces.cs
@@ -472,13 +472,13 @@ Compiler.cs
 
 exceptions that a module keeps
 Exceptions.cs
-< if (!Take(Size(x))) { Collect(x, used); nextCaught = 0; Take(Size(x), "exceptions"); }
-> 
+< || !Take(Size(x)))
+> )
 
 a table that does not grow costs as much as one that does
 Externs.cs
-< if (by > int.MaxValue / 8 || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;\n\t\t\tif (pay) Store.Spend(was + by >> 2);
-> if (pay) Store.Spend(was + by >> 2);\n\t\t\tif (by > int.MaxValue / 8 || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
+< || !Store.Has(by * 4)) return -1;\n\t\t\tif (pay) Store.Spend(was + by >> 2);
+> ) return -1;\n\t\t\tif (pay) Store.Spend(was + by >> 2);\n\t\t\tif (!Store.Has(by * 4)) return -1;
 
 WASI with other types
 Wasi.cs
@@ -607,8 +607,8 @@ Store.cs
 
 what an instruction takes more than a run has ends the call
 Interpreter.cs
-< if (CanStop && (reserve += Fuel) >= 0)
-> if (CanStop && reserve < 0)
+< if (left >= 0) { Fuel = 0; return; }
+> 
 
 a state is saved while a call is paused
 Store.cs
@@ -737,12 +737,12 @@ Memory.cs
 
 a memory grows and loses what it takes
 Memory.cs
-< || !Store.Take(by << PageLog)) return -1;
-> ) return -1;
+< if (!Store.Has(more)) return -1;
+> 
 
 a smaller state keeps the count of the larger one
 Memory.cs
-< Store.Take(-Size);
+< Store.Take(-Counted(Size));
 > 
 
 an address of 64 bits loses its upper half
@@ -814,3 +814,263 @@ Prepare leaves out a function
 Instance.cs
 < prepared = Math.Max(prepared, Module.Imported[0]);
 > prepared = Math.Max(prepared, Items[0].Length);
+
+a link of functions that is half done
+Instance.cs
+< if (pass == 1) { if (here.Host
+> if (pass >= 0) { if (here.Host
+
+.. leads out of the folder that is open
+Services.cs
+< else if (parent == from) return Outside;
+> else if (parent.Parent == null) return Outside;
+
+a name goes on through a file
+Services.cs
+< if (!next.IsFolder) return NoFolder;
+> 
+
+a name with a 0
+Services.cs
+< if (path.IndexOf('\0') >= 0) return Invalid;
+> 
+
+a name in a folder that is gone
+Services.cs
+< || from.IsGone
+> 
+
+a long name
+Services.cs
+< if (part.Length > 255) return LongName;
+> 
+
+writing takes no room
+Services.cs
+< if (!files.Room(from + n - one.Node.Size)) return -NoRoom;
+> 
+
+a longer size takes no room
+Services.cs
+< if (size > Farthest || !files.Room(size - one.Node.Size)) return -NoRoom;
+> if (size > Farthest) return -NoRoom;
+
+a new file takes no room
+Services.cs
+< if (!files.Room(1024)) return -NoRoom;\n\t\t\t\t\tone.Node
+> one.Node
+
+a new folder takes no room
+Services.cs
+< if (!files.Room(1024)) return -NoRoom;\n\t\t\t\tfiles.Add
+> files.Add
+
+any number of open files
+Services.cs
+< if (i >= MostOpen) return -TooMany;
+> 
+
+write into a file for reading
+Services.cs
+< if (!(write ? one.Writes : one.Reads)) return -BadFile;
+> 
+
+read only is forgotten when files change
+Services.cs
+< if (IsReadOnly) return -ReadOnly;\n\t\t\tif ((uint)what
+> if ((uint)what
+
+read only is forgotten when a file is opened
+Services.cs
+< if (IsReadOnly && (node == null
+> if (false && (node == null
+
+write at an offset moves the place
+Services.cs
+< if (at < 0) one.Place = from + n;
+> one.Place = from + n;
+
+calls for files cost nothing
+Services.cs
+< c.Spend(5000);
+> 
+
+the number of a closed file
+Services.cs
+< if (one == null || to != -1 && One(to) == null) return -BadFile;
+> if (one == null) return -BadFile;
+
+a folder into itself
+Services.cs
+< for (Node up = toParent; up != null; up = up.Parent) if (up == node) return -Invalid;
+> 
+
+a folder that is not empty is removed
+Services.cs
+< if (what == 2 && files.In(gone).Length > 0) return -NotEmpty;
+> 
+
+a folder over one that is not empty
+Services.cs
+< if (gone != null && gone.IsFolder && files.In(gone).Length > 0) return -NotEmpty;
+> 
+
+a program sleeps and nobody hears
+Services.cs
+< Sleep?.Invoke(c, c.Long(0));
+> 
+
+the game writes a file with .. in its name
+Services.cs
+< || parts[i] == ".."
+> 
+
+a file that is gone stays on the disk after the end of the game
+Files.cs
+< if (all[i].IsGone) Forget(all[i]);
+> if (all[i].IsGone) all.Remove(all[i]);
+
+a removed file that is open gives its room back
+Files.cs
+< if (node.Users > 0) return;
+> if (node.Users > 0) { used -= 1024 + node.Size; node.Size = -1024; return; }
+
+the older index counts
+Files.cs
+< if (b == null || a != null && versionA > version)
+> if (b == null || a != null && versionA < version)
+
+the index goes over the only good one
+Files.cs
+< KeptFile.Write(Index(1 - place), ++version
+> KeptFile.Write(Index(place), ++version
+
+times are lost
+Files.cs
+< BitConverter.GetBytes(one.Written).CopyTo(b, at + 16);
+> 
+
+files that are there take no room
+Files.cs
+< used += 1024 + one.Size;
+> 
+
+the numbers begin again
+Files.cs
+< next = Math.Max(next, one.Number);
+> 
+
+a file is deleted before the index says so
+Files.cs
+< if (old != null) Remove(old);\n\t\t\tSave();
+> if (old != null) { Remove(old); Forget(old); old = null; }
+
+two names are one
+Files.cs
+< one.Parent == parent && one.Name == name
+> one.Parent == parent && string.Equals(one.Name, name, StringComparison.OrdinalIgnoreCase)
+
+a number of a C# function without a signature is a function of the store
+Store.cs
+< if (f.Loose) Strict(f.Type, at);
+> 
+
+the same for a result that comes later
+Pause.cs
+< if (p.Loose) Strict(p.Type, p.At);
+> 
+
+a length below zero gives fuel
+Imports.cs
+< if (steps < 0) Fail.Trap("a length below zero");
+> 
+
+fuel wraps around after many that ran out
+Interpreter.cs
+< Fuel = -1;
+> 
+
+the reserve wraps around after many that ran out
+Interpreter.cs
+< reserve = Math.Max(left, 0);
+> reserve = left;
+
+the highest fuel, given by C# that calls back
+Store.cs
+< Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel);
+> if (nesting == 0) Fuel = Math.Min(limits.Fuel, MostFuel);
+
+a result that the module does not have
+Imports.cs
+< if ((uint)i >= (uint)type.Results.Length) Fail
+> if ((uint)i >= (uint)type.Results.Length + 1) Fail
+
+results of a C# function that somebody left there
+Store.cs
+< if (left > 0) Array.Clear(Stack, at + given, left);
+> 
+
+a table that has no fuel to grow stays counted
+Externs.cs
+< if (pay) Store.Spend(was + by >> 2);\n\t\t\tArray.Resize(ref Items, was + (int)by);\n\t\t\tStore.Take(by * 4);
+> Store.Take(by * 4);\n\t\t\tif (pay) Store.Spend(was + by >> 2);\n\t\t\tArray.Resize(ref Items, was + (int)by);
+
+a memory that has no fuel to grow stays counted
+Memory.cs
+< if (pay) Store.Spend(Words.Length);
+> if (pay) { Store.Take(more); Store.Spend(Words.Length); Store.Take(-more); }
+
+a start function above 2^31 is none
+Module.cs
+< if (Start < 0) Fail.Invalid("unknown function");
+> 
+
+the lists of an instance are not counted
+Instance.cs
+< store.Take(lists, "an instance");
+> 
+
+catch clauses are not counted
+Compiler.cs
+< bytes += regionCount * (long)Region.Bytes;
+> 
+
+code that grows is not counted until it is whole
+Compiler.cs
+< store.Room(cn * 32L);
+> 
+
+clauses are not counted until the code is whole
+Exceptions.cs
+< store.Room((clauseCount += count) * (long)Region.Bytes);
+> 
+
+the lists of a joined module stay counted
+Instance.cs
+< store.Making(lists);
+> 
+
+clauses of a joined module stay counted
+Joiner.cs
+< if (f.Code != null) one.Bytes += f.Regions.Length * (long)Region.Bytes;
+> 
+
+the validator works as long for a joined module as for a file
+Joiner.cs
+< store.Rest, 1 << 14);
+> store.Rest, 1 << 28);
+
+callers of one joiner that take turns
+Joiner.cs
+< c.Spend(caller.Module.Exports.Length * 100L);
+> 
+
+a memory with small pages counts less than its pieces
+Memory.cs
+< return size + Piece - 1 >> Log << Log;
+> return size;
+
+bytes that are copied for C# cost nothing
+Imports.cs
+< store.Spend((uint)length >> 4);
+> 

@@ -29,6 +29,8 @@ namespace WasmCore
 		public override ExternKind Kind { get { return ExternKind.Function; } }
 		internal readonly FuncType Type;
 		internal readonly HostFunction Host;
+		// A function of C# that was added without a signature: it does not know that the module takes what it gives for a reference.
+		internal bool Loose;
 		// The instance whose memory it uses. Null for a function of C#.
 		internal readonly Instance Home;
 		internal readonly int TypeId;
@@ -105,9 +107,10 @@ namespace WasmCore
 		internal int Grow(long by, int value, bool pay = false)
 		{
 			int was = Items.Length;
-			if (by > int.MaxValue / 8 || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
+			if (by > int.MaxValue / 8 || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Has(by * 4)) return -1;
 			if (pay) Store.Spend(was + by >> 2);
 			Array.Resize(ref Items, was + (int)by);
+			Store.Take(by * 4);
 			for (int i = was; value != 0 && i < Items.Length; i++) Items[i] = value;
 			return was;
 		}

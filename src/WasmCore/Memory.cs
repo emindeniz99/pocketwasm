@@ -112,6 +112,13 @@ namespace WasmCore
 			}
 		}
 
+		// What a memory of this size can take: whole pieces, also when its pages have one byte. Otherwise thousands of memories with a byte each would take 64 KB each and count as nothing.
+#if !WASM_NO_PIECES
+		static long Counted(long size) { return size + Piece - 1 >> Log << Log; }
+#else
+		static long Counted(long size) { return size; }
+#endif
+
 		// The size before in pages, or -1. pay: a module asks.
 		internal long Grow(long by, bool pay = false)
 		{
@@ -124,17 +131,19 @@ namespace WasmCore
 #else
 			const long most = 1L << 32;
 #endif
-			if (by < 0 || by > most >> PageLog || was + by > Math.Min(Max, most >> PageLog) || !Store.Take(by << PageLog)) return -1;
+			if (by < 0 || by > most >> PageLog || was + by > Math.Min(Max, most >> PageLog)) return -1;
 			if (by == 0) return was;
-			long size = Size + (by << PageLog);
+			long size = Size + (by << PageLog), more = Counted(size) - Counted(Size);
+			if (!Store.Has(more)) return -1;
 #if !WASM_NO_PIECES
 			if (pay) Store.Spend(Words.Length);
 			Array.Resize(ref Words, (int)(size + Piece - 1 >> Log));
 #else
 			if (pay) Store.Spend(size >> 6);
 			try { Array.Resize(ref Words, (int)(size + 3 >> 2)); }
-			catch (OutOfMemoryException) { Store.Take(Size - size); return -1; }
+			catch (OutOfMemoryException) { return -1; }
 #endif
+			Store.Take(more);
 			Size = size;
 			return was;
 		}
@@ -142,7 +151,7 @@ namespace WasmCore
 		// For a state that is smaller: everything is 0 after it, and it has so many bytes.
 		internal void Clear(long size)
 		{
-			Store.Take(-Size);
+			Store.Take(-Counted(Size));
 			Words = None; Size = 0;
 			if ((size & (1L << PageLog) - 1) != 0) Fail.Malformed("the state is damaged");
 			if (Grow(size >> PageLog) < 0) Fail.Limit("memory too large");
@@ -238,17 +247,29 @@ namespace WasmCore
 				int n = (int)Math.Min(size, Piece - ((int)to & Piece - 1));
 				// A piece without anything but 0 need not be there.
 				if (value == 0 && n == Piece) Words[(int)(to >> Log)] = null;
-				else { Span<byte> part = Part(to, n, value != 0); if (part.Length > 0) part.Fill(value); }
+				else if (Part(to, n, value != 0).Length > 0) Fill(Words[(int)(to >> Log)], (int)to & Piece - 1, n, value);
 				to += n; size -= n;
 			}
 #else
-			MemoryMarshal.AsBytes(new Span<int>(Words)).Slice((int)to, (int)size).Fill(value);
+			Fill(Words, (int)to, (int)size, value);
 #endif
+		}
+
+		// Span.Fill does the same and is 4 KB of machine code.
+		static void Fill(int[] words, int at, int size, byte value)
+		{
+			int end = at + size, all = value * 0x01010101;
+			while (at < end && ((at & 3) != 0 || end - at < 4)) { int k = at * 8; ref int w = ref words[at++ >> 2]; w = w & ~(0xFF << k) | value << k; }
+			if (at == end) return;
+			if (value == 0) Array.Clear(words, at >> 2, (end >> 2) - (at >> 2));
+			else for (int i = at >> 2; i < end >> 2; i++) words[i] = all;
+			at = end & ~3;
+			if (at < end) Fill(words, at, end - at, value);
 		}
 
 		// ---- for C#
 
-		long Check(int at, int length)
+		internal long Check(int at, int length)
 		{
 			if ((uint)at + (long)(uint)length > Size) Fail.Trap("out of bounds memory access");
 			return (uint)at;
