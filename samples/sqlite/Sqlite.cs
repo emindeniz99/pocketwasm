@@ -273,10 +273,7 @@ namespace WasmCore.Samples
 
         internal string Text(int at)
         {
-            int length = 0;
-            while (memory.Read(at + length, 1)[0] != 0)
-                length++;
-            return memory.Text(at, length);
+            return Emscripten.Text(memory, at);
         }
 
         internal Memory Memory

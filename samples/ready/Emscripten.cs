@@ -52,18 +52,27 @@ namespace WasmCore.Samples
         }
 
         // To so many bytes, and some more if there is room, so that it does not ask for each page.
-        static bool Grow(Memory memory, long bytes)
+        public static bool Grow(Memory memory, long bytes)
         {
             long pages = (bytes - memory.Size + 65535) >> 16;
             return pages <= 0 || memory.Grow(pages + memory.Pages / 5) >= 0 || memory.Grow(pages) >= 0;
         }
 
-        static long Copy(Call c)
+        public static long Copy(Call c)
         {
             int length = c.Int(2);
             c.Spend((uint)length >> 2);
             c.Memory.Write(c.Int(0), c.Memory.Read(c.Int(1), length).ToArray());
             return 0;
+        }
+
+        /// <summary>A text of C, which has a 0 at its end.</summary>
+        public static string Text(Memory memory, int at)
+        {
+            int length = 0;
+            while (memory.Read(at + length, 1)[0] != 0)
+                length++;
+            return memory.Text(at, length);
         }
 
         // struct tm: seconds, minutes, hours, day, month from 0, years since 1900, day of the week, day of the year from 0, summer time, seconds east of Greenwich.
