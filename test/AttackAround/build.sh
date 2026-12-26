@@ -5,7 +5,6 @@ here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)
 out="$cache/$(echo "$core" | sha256sum | cut -c1-10)"; mkdir -p "$out/around" "$out/unity" "$out/modules"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 NODE_NO_WARNINGS=1
 ticks="WASM_SIGNATURES;WASM_SAMPLE_UI"
 [ ! -f "$core/src/WasmCore/SavedStart.cs" ] || ticks="$ticks;SAVED_START"
-plugin="$core/samples/wasi/WasiPlugin.cs"; if [ -f "$plugin" ]; then ticks="$ticks;WASI_PLUGIN"; cp "$core/unity/Samples/Wasi/Resources/wasi.wasm" "$out/modules/"; fi
 if [ -f "$core/plugins/wasi/build.sh" ]; then ticks="$ticks;FILES"; "$core/plugins/wasi/build.sh" "$out/modules/files.wasm" >&2; fi
 for f in "$here"/modules/*.wat; do wasm-tools parse "$f" -o "$out/modules/$(basename "$f" .wat).wasm"; done
 [ -d "$core/tools/scripts/node_modules/jz" ] || npm ci --prefix "$core/tools/scripts" --ignore-scripts --no-audit --no-fund >&2
@@ -23,7 +22,7 @@ project() { # NAME, the sources
 P
   dotnet build "$out/$1" -c Release -v q -nologo -clp:NoSummary -o "$out/$1/bin" > "$out/$1/log.txt" || { grep -m 10 error "$out/$1/log.txt" | sort -u >&2; return 1; }
 }
-project around "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$here/Tests.cs;$here/Around.cs;$here/LoaderPart.cs;$here/StatesPart.cs;$here/ScriptsPart.cs;$here/QuickPart.cs;$here/FilesPart.cs;$core/samples/two-engines/QuickJs.cs;$core/samples/two-engines/Game.cs;$core/samples/two-engines/IScripts*.cs;$core/samples/wasi/WasiPlugin*.cs" & one=$!
+project around "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$here/Tests.cs;$here/Around.cs;$here/LoaderPart.cs;$here/StatesPart.cs;$here/ScriptsPart.cs;$here/QuickPart.cs;$here/FilesPart.cs;$core/samples/two-engines/QuickJs.cs;$core/samples/two-engines/Game.cs;$core/samples/two-engines/IScripts*.cs" & one=$!
 if [ -f "$here/UnityPart.cs" ]; then
   "$core/unity/stage.sh" "$out/package" > /dev/null
   # A new folder each time: make.sh writes no key over one that is there.

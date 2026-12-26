@@ -7,7 +7,7 @@ namespace WasmCore
 	/// <summary>
 	/// A call that can stop in the middle and go on later, such as in the next frame: <see cref="Function.Begin"/> makes it, <see cref="Run"/> goes on with it. It needs no thread.
 	/// It stops when the steps of a <see cref="Run"/> are used up, or when a C# function says with <see cref="Call.Wait"/> that its result comes later.
-	/// While it is paused, other calls into the store run as always. One that is paused too has to end before this one goes on.
+	/// While it is paused, other calls into the store run as always. One that began later and is paused too has to end before this one goes on: until then <see cref="Run"/> does nothing.
 	/// </summary>
 	public sealed class Execution
 	{
@@ -18,6 +18,8 @@ namespace WasmCore
 		// The paused one that began before it.
 		internal Execution Below;
 		internal Pending Waits;
+		// Lets its paused functions go on.
+		internal Function On;
 
 		internal Execution(Function function, long[] arguments) { Function = function; Arguments = arguments; }
 
@@ -42,7 +44,7 @@ namespace WasmCore
 			// Some hundredths of a millisecond each, so that a look at the clock costs little.
 			const int steps = 20000;
 			var watch = Stopwatch.StartNew();
-			while (!Run(steps)) if (IsWaiting || watch.Elapsed.TotalMilliseconds >= milliseconds) return false;
+			while (!Run(steps)) if (IsWaiting || Function.Store.IsBelow(this) || watch.Elapsed.TotalMilliseconds >= milliseconds) return false;
 			return true;
 		}
 
@@ -96,7 +98,6 @@ namespace WasmCore
 			return running.Waits = running.Waits ?? new Pending(type, at);
 		}
 
-		// The place where a paused function goes on: its frame is the last one.
 		void Pause(Function f, int pc, int fp)
 		{
 			int r = depth++ * 3;
@@ -111,6 +112,9 @@ namespace WasmCore
 			Arguments(f, arguments, top);
 		}
 
+		// Whether a call that began later is paused too, and has to end first.
+		internal bool IsBelow(Execution x) { return x.At >= 0 && x != paused; }
+
 		internal bool Go(Execution x, long steps)
 		{
 			if (x.IsDone)
@@ -119,8 +123,7 @@ namespace WasmCore
 				return true;
 			}
 			if (nesting > 0) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
-			if (x.At >= 0 && x != paused) throw new InvalidOperationException("a call that began later is paused too, and has to end first");
-			if (x.IsWaiting) return false;
+			if (x.IsWaiting || IsBelow(x)) return false;
 			Function f = x.Function;
 			bool stays = false, begins = x.At < 0;
 			if (begins)
@@ -151,7 +154,7 @@ namespace WasmCore
 #endif
 					}
 					if (begins) { begins = false; if (f.Host != null) CallHost(f, x.At, null); else Run(f, x.At); }
-					else if (depth > x.Bottom) { depth--; Run(null, x.Bottom); }
+					else if (depth > x.Bottom) { depth--; Fuel++; Run(x.On = x.On ?? new Function(this, f.Home, f.Type), x.At); }
 					if (x.Waits != null) continue;
 					if (depth > x.Bottom) { stays = true; return false; }
 					int count = f.Type.Results.Length;

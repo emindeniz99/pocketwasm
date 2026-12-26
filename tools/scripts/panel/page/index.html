@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Nothing leaves this page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<title>Events</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; --line: light-dark(#c8ccd2, #454b54); --soft: light-dark(#f3f5f7, #22262b); --main: light-dark(#0b5cad, #7cb8ff); --bad: light-dark(#b00020, #ff8a80); --warn: light-dark(#7a4f00, #ffcc66); --good: light-dark(#0a6b3d, #7fdcab); }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; padding: 1rem; max-width: 84rem; }
+  header, .row { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; }
+  h1 { font-size: 1.25rem; margin: 0; }
+  h2 { font-size: 1rem; margin: 1.25rem 0 .5rem; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1.5rem; margin-top: 1rem; }
+  @media (max-width: 60rem) { main { grid-template-columns: minmax(0, 1fr); } }
+  button, select, input, textarea { font: inherit; color: inherit; background: Field; border: 1px solid var(--line); border-radius: 6px; padding: .3rem .7rem; }
+  button { background: var(--soft); cursor: pointer; }
+  button.main { background: var(--main); color: Canvas; border-color: transparent; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--main); outline-offset: 1px; }
+  textarea { width: 100%; resize: vertical; font: 14px/1.5 ui-monospace, Consolas, monospace; tab-size: 2; }
+  #script { height: 26rem; white-space: pre; }
+  label { display: block; }
+  small { display: block; opacity: .75; }
+  #messages, #result, #log { list-style: none; margin: .5rem 0; padding: 0; font: 13px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
+  #messages button { all: unset; cursor: pointer; text-decoration: underline; }
+  .error { color: var(--bad); } .warning, .warn { color: var(--warn); } .good { color: var(--good); }
+  fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 .75rem; padding: .5rem .75rem; }
+  .field { margin-bottom: .75rem; } .field > input:not([type=checkbox]), .field > select { width: 100%; }
+  .item { display: flex; gap: .5rem; margin: .25rem 0; } .item > * { flex: 1; min-width: 0; } .item > button { flex: none; }
+  #phone { border: 1px solid var(--line); border-radius: 18px; background: var(--soft); min-height: 22rem; padding: 1rem; position: relative; display: flex; flex-direction: column; gap: .75rem; }
+  #phone > * { margin: 0; } #player { font-size: .875rem; }
+  #badge { align-self: flex-end; border-radius: 999px; background: var(--main); color: Canvas; padding: .15rem .75rem; }
+  #shop { text-align: left; background: Canvas; padding: .75rem; } #shop b { display: block; }
+  #dialog { position: absolute; inset: 0; border-radius: 18px; background: #0008; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+  #dialog > div { background: Canvas; border-radius: 10px; padding: 1rem; width: 100%; }
+  #log { max-height: 14rem; overflow: auto; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Events</h1>
+  <label>Begin with <select id="template"><option value="">a script of your own</option></select></label>
+  <span id="state" role="status">Loading</span>
+</header>
+<main>
+  <div>
+    <section id="write">
+      <label for="script">Script in TypeScript</label>
+      <textarea id="script" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <ul id="messages" aria-live="polite"></ul>
+      <details><summary>Tests</summary><label for="tests">Calls, answers and waiting times: README.md says how</label><textarea id="tests" rows="12" spellcheck="false"></textarea></details>
+      <details><summary>What the game offers</summary><textarea id="game" rows="16" readonly aria-label="game.d.ts"></textarea></details>
+      <label for="settings">Settings for <code>start</code>, as JSON</label>
+      <textarea id="settings" rows="2" spellcheck="false"></textarea>
+    </section>
+    <section id="fill" hidden><p id="about"></p><form id="form"></form></section>
+    <div class="row"><button id="check" type="button" disabled>Check</button><span id="checked"></span></div>
+    <ul id="result" aria-live="polite"></ul>
+    <h2>Save for the game</h2>
+    <div class="row">
+      <label>Name <input id="name" value="weekend" size="14" pattern="[a-z0-9-]+"></label>
+      <label>Version <input id="version" type="number" min="1" max="999999999" value="1" style="width:6rem"></label>
+      <label>Begins (UTC) <input id="begins" type="datetime-local"></label>
+      <label>Ends (UTC) <input id="ends" type="datetime-local"></label>
+      <label>Key, to sign <input id="key" type="file" accept=".pem"></label>
+      <button id="save" type="button" disabled>Save</button>
+    </div>
+    <small>Two files: the module, and what it is. Nothing is sent anywhere: a person puts them where the game looks. Save opens when the check of this very text has passed.</small>
+  </div>
+  <div>
+    <div class="row"><button id="start" class="main" type="button" disabled>Start</button><button data-time="1000" type="button">+1 s</button><button data-time="60000" type="button">+1 min</button><button data-time="3600000" type="button">+1 h</button><button data-time="86400000" type="button">+1 day</button></div>
+    <h2>What the player sees</h2>
+    <div id="phone"><p id="player"></p><div id="badge" hidden></div><button id="shop" type="button" hidden></button><div id="dialog" role="dialog" aria-label="Dialog" hidden><div></div></div></div>
+    <p id="price"></p>
+    <div class="row"><label>Player's level <input id="level" type="number" value="12" min="0" style="width:5rem"></label><label>Coins <input id="coins" type="number" value="1000" min="0" style="width:7rem"></label><button id="again" type="button">New player</button></div>
+    <div class="row"><label>Steps for a call, in millions <input id="fuel" type="number" value="20" min="1" max="10000" style="width:6rem"></label><label>MB <input id="megabytes" type="number" value="16" min="1" max="256" style="width:5rem"></label></div>
+    <h2>What happened</h2>
+    <ul id="log"></ul>
+  </div>
+</main>
+<script type="module" src="page.js"></script>
+</body>
+</html>

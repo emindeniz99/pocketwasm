@@ -27,8 +27,10 @@ export function all(s: string, n: number): void { const day = new Date(n);
   new Function("1") // ! Function
   new WeakMap() // ? alive
   new Date(2027, 0, 1) // ? UTC
-  new Date("2027-01-01T10:00") // ? Z
-  new Date("2027-01-01T10:00Z")
+  new Date("2027-01-01T10:00") // ? time in it is lost
+  Date.parse("2027-01-01T10:00Z") // ? time in it is lost
+  new Date(s) // ? time in it is lost
+  new Date("2027-01-01")
   new RegExp(s) // ! known when
   new RegExp("a")
   say(String(/a/d.test(s))) // ! flag d

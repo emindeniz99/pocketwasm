@@ -64,3 +64,45 @@ The core had repaired both before this work: a comparison took the constant of o
 - `Call.Spend` with a number below 0 and `Call.Result` for a result that does not exist are traps.
 - `Call.Bytes` takes some fuel for the length.
 - `Store.BytesUsed` is a little higher: some 500 bytes for an instance and 330 for each new type.
+
+# The second round
+
+Later on 2026-12-26 the attacks went on with files, joined modules, links and saved states: 19 lines about files in `test/AttackAround/known.txt`, nine of "new" in `test/Attack/known.txt`, and four about states and downloads. All are repaired, and one more of modules that run as C#.
+
+## What a player could lose
+
+- **A save without room hid each later one.** `WriteFile` put the new file into the list before its bytes were written. Without room the half file stayed there. The next index gave it the name of the good one, and after the next start `ReadFile` found it first.
+- **A battery that dies.** What a program wrote was not on the disk when the index already counted on it, and `fd_sync` did nothing. The order is now content, index, old file. `strace` checks it in `test/AttackAround`.
+- **A change that failed came later.** The program heard that a file still had its old name, and the next index gave it the new one.
+- **A new file began with the content of another one**, when the game had ended between the two writes or the index was lost.
+- **An index that was locked once**, by a virus scanner for example, left the program without files until the next `Services`.
+
+One function makes each change now, and takes it back when the index cannot be written.
+
+## What a module could do
+
+- With one `Joiner` for two stores, a module that waited to go in one store took functions out of the other.
+- `Instance.Link` changed the function for other instances too, and did not reach code that was translated before, nor functions that `tools/to-csharp` wrote.
+- A length above 2^31, a program without a memory, a `_start` with arguments and an index that somebody changed ended in exceptions of .NET.
+- Paths with 800 parts, random bytes and changes of files cost far fewer steps than they took. Something that has to be on the disk costs 200,000 steps now.
+- A damaged state could make a table smaller than its module begins.
+
+## The same thought in other places
+
+- After a link, `Save` refused a table with a function that had been missing before.
+- A module that joins others with objects in their segments, and lets them go, filled the heap: such objects never started a collection. It was the same with states that come back.
+- Bytes that found no room waited in the buffer of the file and came with the next write.
+- When a file is too large for the device, .NET throws an `ArgumentOutOfRangeException`, which left the module.
+- `Close` stopped at the first file that failed and left the others open.
+- `Prepare` stayed at a function that it cannot translate.
+
+## What games see
+
+- `Services.WriteFile` throws when the file could not be written, as before, and the old file is still the one that counts. Without a `Folder` it throws an `InvalidOperationException`; `FileNames` and `ReadFile` say that there is nothing.
+- A program that changes files pays more fuel: with the usual ten billion steps it can write 50,000 times.
+- A module keeps the array of its file. Give `Module` a copy when the next download goes into the same array.
+
+## What stands
+
+- `test/AttackAround/known.txt` has five lines: four about the Unity package, and `Loader.Find` beside another process that writes at the same moment.
+- A function that `tools/to-csharp` wrote pays nothing for its variables, which .NET sets to 0 at each call. IL2CPP was not measured for this.

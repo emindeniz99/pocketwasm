@@ -49,7 +49,11 @@ namespace WasmCore.Scripts
 		/// <exception cref="WasmTrap">The script reached a limit or broke. Take a new one.</exception>
 		public object Call(string name, params object[] arguments)
 		{
-			object r = Run(name, arguments);
+			return Settled(Run(name, arguments));
+		}
+
+		object Settled(object r)
+		{
 			ScriptException e = failed;
 			failed = null;
 			if (e == null) return r;
@@ -59,13 +63,51 @@ namespace WasmCore.Scripts
 		}
 
 		/// <summary>Gives the answer that a script waits for. The id is the last argument that the function of the game got where game.d.ts says Promise, or the one in the place of a callback.</summary>
-		public void Answer(object id, object value = null) { Call("$answer", id, value); }
+		public void Answer(object id, object value = null)
+		{
+#if !WASM_NO_PAUSE
+			if (id is Question one)
+			{
+				// One that was answered, or of another script.
+				if (one != Asked) return;
+				Resume(value);
+				if (failed != null) Settled(Unhandled == null ? Undefined : null);
+				return;
+			}
+#endif
+			Call("$answer", id, value);
+		}
+
+#if !WASM_NO_PAUSE
+		sealed class Question { }
+
+		// What the script stands still for.
+		protected object Asked;
+
+		/// <summary>Whether the script stands still in the middle of a call, until <see cref="Answer"/>. Other calls and timers run meanwhile; a promise goes on after it.</summary>
+		public bool IsWaiting { get { return Asked != null; } }
+
+		// Whether the script can stand still where it is now.
+		protected virtual bool CanWait { get { return false; } }
+		protected virtual void Resume(object value) { }
+
+		/// <summary>For a function of the game whose answer comes later, but which game.d.ts shows as a plain one: <c>return script.Wait()</c>, and give what it returned to <see cref="Answer"/> as the id. The script stands still in that line, and the call that brought it there gives null.
+		/// Call it before you show a dialog: where the script cannot wait it throws, and the script gets an Error.</summary>
+		public object Wait()
+		{
+			if (!CanWait) throw new InvalidOperationException("the script cannot wait here: it waits already, or MayWait is off, or a function of the game called it");
+			return Asked = new Question();
+		}
+#endif
 
 		/// <summary>Whether the script reached a limit or broke. It is of no use any more.</summary>
 		public bool IsBroken { get; protected set; }
 
-		// The steps that the script took so far, and those that one call may take. Work: what Host did for it since somebody asked, for which it has to pay.
-		protected long Steps, Work;
+		/// <summary>The steps that calls and timers took so far, about one for each instruction: the price of an event, the same on each device.</summary>
+		public long Steps { get; protected set; }
+
+		// Those that one call may take. Work: what Host did for it since somebody asked, for which it has to pay.
+		protected long Work;
 		protected virtual long MostSteps { get { return long.MaxValue; } }
 
 		/// <summary>Lets time pass for setTimeout and setInterval. Call it in each frame or each second, with 0 while the game stands still.</summary>
@@ -145,13 +187,26 @@ namespace WasmCore.Scripts
 					return null;
 				case "$log": { string level = As<string>(a[0]), line = As<string>(a[1]); Log?.Invoke(level, line); return null; }
 			}
+#if !WASM_NO_PAUSE
+			object asked = Asked;
+#endif
 			try
 			{
 				object r = game[name](a);
+#if !WASM_NO_PAUSE
+				if (Asked != asked) { if (r == Asked) return r; Asked = asked; }
+#endif
 				return r == null || r is bool || r is string || r is byte[] ? r : Number(r);
 			}
 			// The script gets it as an Error that it can catch, also when another module behind the function reached its limit. A trap of the script itself, which the function called, ends it.
-			catch (Exception e) when (!(e is WasmTrap && IsBroken)) { error = e.Message; return Undefined; }
+			catch (Exception e) when (!(e is WasmTrap && IsBroken)) 
+			{
+#if !WASM_NO_PAUSE
+				Asked = asked;
+#endif
+				error = e.Message;
+				return Undefined;
+			}
 		}
 
 		protected double Now() { return Clock != null ? Clock() : (DateTime.UtcNow.Ticks - 621355968000000000) / 10000.0; }

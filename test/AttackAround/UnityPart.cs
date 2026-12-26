@@ -142,7 +142,8 @@ static class UnityPart
 		// What unity/README.md shows, while the function of the frame is not at its end.
 		b = Slow("slow"); Frames(1); Execution solve = b.Instance.Begin("solve", 5000000); string end = "";
 		for (int i = 0; i < 60 && end == ""; i++) { end = Tests.End(() => { if (!solve.IsDone) solve.Run(300000); }); Frames(1); }
-		rounds = b.Instance.Call("rounds"); t.Check("a long call of the game beside a slow function of the frame", b.Error == null && rounds > 5, b.Error + " " + rounds + " rounds, " + end);
+		// It waits for the call that began later, and goes on after it.
+		Frames(40); rounds = b.Instance.Call("rounds"); t.Check("a long call of the game beside a slow function of the frame", b.Error == null && rounds > 5, b.Error + " " + rounds + " rounds, " + end);
 		t.Check("and that call comes to its end", solve.IsDone && end == "", end);
 
 		Lines(); Scene.Clear();

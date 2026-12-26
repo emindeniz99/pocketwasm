@@ -1,0 +1,49 @@
+{
+  "game": {"saved": null},
+  "tests": [
+    {
+      "name": "the first day",
+      "game": {"askNow": 0},
+      "steps": [
+        {"call": "start", "with": [{"rewards": [{"kind": "gold", "count": 50}, {"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "text": "Day {day}: {count} {kind} for you", "take": "Take", "mustBeInRow": true}], "gives": true, "game": [["askNow", "Day 1: 50 gold for you", ["Take"]], ["save", "{\"count\":1,\"day\":20819}"], ["giveItems", [{"kind": "gold", "count": 50}]]]}
+      ]
+    },
+    {
+      "name": "the same day again",
+      "game": {"saved": "{\"count\":1,\"day\":20819}"},
+      "steps": [
+        {"call": "start", "with": [{"rewards": [{"kind": "gold", "count": 50}, {"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "text": "Day {day}: {count} {kind} for you", "take": "Take", "mustBeInRow": true}], "gives": false}
+      ]
+    },
+    {
+      "name": "a clock that was turned back",
+      "game": {"saved": "{\"count\":1,\"day\":20820}"},
+      "steps": [
+        {"call": "start", "with": [{"rewards": [{"kind": "gold", "count": 50}, {"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "text": "Day {day}: {count} {kind} for you", "take": "Take", "mustBeInRow": true}], "gives": false}
+      ]
+    },
+    {
+      "name": "the third day in a row, then the first again",
+      "game": {"saved": {"each": ["{\"count\":2,\"day\":20818}", "{\"count\":3,\"day\":20818}"]}, "askNow": 0},
+      "steps": [
+        {"call": "start", "with": [{"rewards": [{"kind": "gold", "count": 50}, {"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "text": "Day {day}: {count} {kind} for you", "take": "Take", "mustBeInRow": true}], "gives": true, "game": [["giveItems", [{"kind": "gem", "count": 10}]]]},
+        {"call": "start", "with": [{"rewards": [{"kind": "gold", "count": 50}, {"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "text": "Day {day}: {count} {kind} for you", "take": "Take", "mustBeInRow": true}], "gives": true, "game": [["askNow", "Day 4: 50 gold for you"]]}
+      ]
+    },
+    {
+      "name": "a day is missing",
+      "game": {"saved": "{\"count\":2,\"day\":20817}", "askNow": 0},
+      "steps": [
+        {"call": "start", "with": [{"rewards": [{"kind": "gold", "count": 50}, {"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "text": "Day {day}: {count} {kind} for you", "take": "Take", "mustBeInRow": true}], "gives": true, "game": [["giveItems", [{"kind": "gold", "count": 50}]]]},
+        {"call": "start", "with": [{"rewards": [{"kind": "gold", "count": 50}, {"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "text": "Day {day}: {count} {kind} for you", "take": "Take", "mustBeInRow": false}], "gives": true, "game": [["giveItems", [{"kind": "gem", "count": 10}]]]}
+      ]
+    },
+    {
+      "name": "closes it and can come again",
+      "game": {"askNow": null},
+      "steps": [
+        {"call": "start", "with": [{"rewards": [{"kind": "gold", "count": 50}, {"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "text": "Day {day}: {count} {kind} for you", "take": "Take", "mustBeInRow": true}], "gives": false}
+      ]
+    }
+  ]
+}

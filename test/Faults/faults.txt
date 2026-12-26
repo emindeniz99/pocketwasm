@@ -540,11 +540,6 @@ Store.cs
 < when (e.Thrown != null && e.Thrown.Tag.Store == this)
 > when (e.Thrown != null)
 
-globals after an exception that crossed C#
-Interpreter.cs
-< globals = Globals;\n\t\t\t\t\t\t\t\tgoto Resume;
-> goto Resume;
-
 a paused function goes on one instruction too far
 Pause.cs
 < frames[r + 1] = pc;
@@ -559,11 +554,6 @@ the frame of a paused function is free for others
 Pause.cs
 < int r = depth++ * 3;
 > int r = depth * 3;
-
-an older paused call may go on
-Pause.cs
-< if (x.At >= 0 && x != paused)
-> if (x.At >= 0 && paused == null)
 
 a stopped call keeps its registers
 Pause.cs
@@ -1279,3 +1269,13 @@ a state with less than the smallest memory
 Snapshot.cs
 < if (size < memory.Least) Fail.Malformed("the state is damaged");
 > if (size < 0) Fail.Malformed("the state is damaged");
+
+an older call goes on while a later one is paused
+Pause.cs
+< if (x.IsWaiting || IsBelow(x)) return false;
+> if (x.IsWaiting) return false;
+
+a call that cannot go on yet takes the whole time
+Pause.cs
+< if (IsWaiting || Function.Store.IsBelow(this) || watch.
+> if (IsWaiting || watch.

@@ -31,3 +31,20 @@ So these came in its place:
 `new Module(bytes)` touches no store, so a game can read and check a module on another thread. `Prepare` cannot run beside the game, because a store belongs to one thread at a time; in slices it also works in a browser.
 
 **Look again when** a game ships a module of many megabytes whose first calls are slow after `Prepare`, or when translation does more work than now, such as joining more instructions.
+
+## Where the memory of a large module goes
+
+The question came with the compiler [JZ](https://github.com/dy/jz), which compiled itself to a module of 41 MB: it held 247 MB on the core of 25 December, and most of that was thought to be translated code. `test/Compilers/run.sh jz` builds that module, lets it compile five scripts, compares each result with V8's byte for byte, and counts. On .NET, after the five scripts:
+
+| | MB |
+|---|---:|
+| The file and its tables | 44.0 |
+| Translated code: 5,247 of 19,419 functions, 12.7 of their 34.4 MB | 53.8 |
+| The module's memory: it asked for 64 and wrote to these | 31.9 |
+| The rest: 16 for registers, because the test allows a stack of a million, and objects for each function | 23.3 |
+| **Together** | **152.9** |
+
+- A byte of the module becomes 4.2 bytes of translated code: 3.5 million instructions with 16 bytes each. The core translates a function at its first call, so three quarters of the functions take nothing.
+- Memory in pieces saves 32 MB here. `Limits.Registers` at its normal size saves most of the 16.
+- An instruction of 8 bytes would halve the 54 MB. Its numbers of registers would have 16 bits or fewer and each long constant a second place, so each instruction would do more work. That costs all programs speed for the sake of one of 41 MB, so it stays.
+- The file stays in memory because a function is translated from it when it is called first.

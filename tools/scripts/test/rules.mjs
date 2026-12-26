@@ -1,7 +1,7 @@
 // Whether each rule says what rules/differences.ts expects, on that line and nowhere else, and whether JZ really refuses the lines with an error or gives something else for those with a warning.
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { bundle } from '../bundle.mjs'
+import { bundle } from '../disk.mjs'
 const file = fileURLToPath(new URL('rules/differences.ts', import.meta.url)), lines = fs.readFileSync(file, 'utf8').split('\n'), { messages } = bundle(file)
 let wrong = 0, right = 0
 lines.forEach((line, i) => {

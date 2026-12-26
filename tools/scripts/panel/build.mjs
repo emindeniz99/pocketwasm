@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// build.mjs [-o FOLDER] [--game FOLDER] [--aot]: makes the panel, a folder of plain files for any web server. FOLDER of --game has game.d.ts, preview.mjs, offer.ts with its tests as the first example, and templates/.
+// Needs `npm ci --ignore-scripts` here and in the folder above, and the SDK of .NET 10. --aot: the engine runs some nine times as fast and is larger; needs `dotnet workload install wasm-tools`.
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+import { build as esbuild } from 'esbuild'
+import { build } from '../compile.mjs'
+import { bundle, show } from '../disk.mjs'
+import { check, player } from '../check.mjs'
+import { defaults, mistakes } from '../settings.mjs'
+
+const here = path.dirname(fileURLToPath(import.meta.url)), { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/panel') }, game: { type: 'string', default: path.join(here, '../../../samples/scripts') }, aot: { type: 'boolean' } } })
+const out = path.resolve(values.output), from = path.resolve(values.game), text = (...p) => fs.readFileSync(path.join(...p), 'utf8'), stop = (why) => { console.error(why); process.exit(1) }
+if (fs.existsSync(out) && fs.readdirSync(out).length) stop(`${out} is not empty: name a new folder with -o`)
+fs.mkdirSync(path.join(out, 'templates'), { recursive: true })
+
+// The templates come tested: a designer changes only the settings.
+player()
+const templates = {}
+await Promise.all(fs.readdirSync(path.join(from, 'templates')).filter(f => f.endsWith('.ts')).map(async f => {
+  const name = f.slice(0, -3), schema = JSON.parse(text(from, 'templates', name + '.schema.json')), got = bundle(path.join(from, 'templates', f), path.join(from, 'game.d.ts'))
+  show(got.messages)
+  const made = got.modules && build(got), wrong = mistakes(schema, defaults(schema))
+  if (wrong.length) stop(`${name}: the settings that it begins with: ${wrong.join('; ')}`)
+  if (!made?.wasm || made.messages.some(m => m.level === 'error')) stop(`${name} does not compile`)
+  const r = await check(got, made.wasm, JSON.parse(text(from, 'templates', name + '.test.json')))
+  if (r.wrong.length || r.differences.length) stop(`${name} does not pass its tests: node check.mjs says more`)
+  fs.writeFileSync(path.join(out, 'templates', name + '.wasm'), made.wasm)
+  templates[name] = { schema, functions: got.functions }
+}))
+const compiler = 'jz ' + JSON.parse(text(here, '../node_modules/jz/package.json')).version
+const example = { script: text(from, 'offer.ts'), tests: text(from, 'offer.test.json'), settings: '{ "minutes": 60, "discount": 25, "minimumLevel": 5 }' }
+fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ game: text(from, 'game.d.ts'), example, compiler, templates: Object.fromEntries(Object.entries(templates).sort(([a], [b]) => a < b ? -1 : 1)) }))
+
+const types = path.join(here, '../node_modules/typescript/lib')
+await esbuild({
+  entryPoints: ['tools.js', 'engine.js', 'browser.js', 'page.js'].map(f => path.join(here, 'page', f)), outdir: out, bundle: true, minify: true, format: 'esm', target: 'es2024', legalComments: 'none', logLevel: 'warning',
+  alias: { typescript: path.join(types, 'typescript.js'), preview: path.join(from, 'preview.mjs'), jz: path.join(here, '../node_modules/jz/index.js'), 'jz/interop': path.join(here, '../node_modules/jz/instantiate.js') },
+  loader: { '.d.ts': 'text' },
+  plugins: [{ name: 'text of types', setup(b) {
+    b.onLoad({ filter: /globals\.d\.ts$/ }, () => ({ contents: text(here, '../globals.d.ts'), loader: 'text' }))
+    b.onResolve({ filter: /^typescript-libs$/ }, () => ({ path: 'typescript-libs', namespace: 'made' }))
+    b.onLoad({ filter: /.*/, namespace: 'made' }, () => {
+      const libs = {}, add = (name) => { const file = `lib.${name}.d.ts`; if (libs['/lib/' + file] !== undefined) return; libs['/lib/' + file] = text(types, file); for (const [, more] of libs['/lib/' + file].matchAll(/reference lib="([^"]+)"/g)) add(more) }
+      add('es2023')
+      return { contents: JSON.stringify(libs), loader: 'json' }
+    })
+  } }],
+})
+for (const f of ['index.html', 'frame.html']) fs.copyFileSync(path.join(here, 'page', f), path.join(out, f))
+const made = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR ?? '/tmp'), 'panel-'))
+try { execFileSync('dotnet', ['publish', path.join(here, 'engine'), '-c', 'Release', '-v', 'q', '-nologo', '-clp:NoSummary', `-p:Aot=${!!values.aot}`, '-o', made], { encoding: 'utf8', stdio: 'pipe' }) }
+catch (e) { stop('the engine does not build:\n' + [...new Set((e.stdout ?? e.message).split('\n').filter(l => /error/.test(l)))].slice(0, 5).join('\n')) }
+fs.cpSync(path.join(made, 'wwwroot/_framework'), path.join(out, '_framework'), { recursive: true })
+fs.rmSync(made, { recursive: true })
+console.log(out)

@@ -31,6 +31,8 @@ static class Lines
 
 	static void Large(Tests t)
 	{
+		// plant.py gives .NET a limit. To reach it can end the whole program, and not only this test.
+		if (GC.GetGCMemoryInfo().TotalAvailableMemoryBytes < 4L << 30) { t.Note("  no room for a memory of 1.3 GB"); return; }
 		var limits = new Limits { Bytes = 1L << 32 };
 		byte[] b = new Build().Type("iii").Type("i", "i").Add(5, 0, U(20000)).Function(0, none, 0x20, 0, 0x20, 1, 0x20, 2, 0xFC, 11, 0).Function(0, none, 0x20, 0, 0x20, 1, 0x20, 2, 0xFC, 10, 0, 0).Function(1, none, 0x20, 0, 0x2D, 0, 0)
 			.Export("fill", 0, 0).Export("copy", 0, 1).Export("get", 0, 2).Bytes();
@@ -42,7 +44,7 @@ static class Lines
 		int size = 20000 << 16;
 		// In pieces the memory is only asked for here.
 		string filled = Misbehave.End(() => one.Call("fill", 0, 7, size));
-		if (filled.StartsWith("Limit")) { one = null; GC.Collect(); t.Note("  no room to fill a memory of 1.3 GB"); return; }
+		if (filled.StartsWith("Limit")) { t.Note("  no room to fill a memory of 1.3 GB"); return; }
 		t.Same("memory.fill of 1.3 GB", filled + " " + one.Call("get", size - 1), "returned 7");
 		t.Same("memory.copy of 1.3 GB", Misbehave.End(() => one.Call("copy", 0, 1, size - 1)), "returned");
 		t.Same("save of 1.3 GB", Misbehave.End(() => { byte[] s = one.Save(); if (s.Length < size) throw new InvalidDataException(); }), "returned");

@@ -318,10 +318,10 @@ namespace WasmCore
 			return i.Op >= Op.ArrayNewFixed && i.Op <= Op.ArrayNewElem ? 1 : 0;
 		}
 
-		[MethodImpl(MethodImplOptions.NoInlining)] static int NotNull(long r) { if ((int)r == 0) Fail.Trap("null structure reference"); return (int)r; }
+		static int NotNull(long r) { if ((int)r == 0) Fail.Trap("null structure reference"); return (int)r; }
 
 		// An array that has an element i.
-		[MethodImpl(MethodImplOptions.NoInlining)] static int Array_(long r, long i, int[] h)
+		static int Array_(long r, long i, int[] h)
 		{
 			int p = (int)r;
 			if (p == 0) Fail.Trap("null array reference");
