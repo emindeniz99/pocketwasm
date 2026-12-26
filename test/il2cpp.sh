@@ -17,10 +17,14 @@ one() { # NAME: one kind of test
   case $1 in
     spec) python3 "$here/Spec/prepare.py"; app="$(program spec Spec)"
       for v in 2.0 3.0 own custom-page-sizes; do run "$app" "$cache/tests-$v" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1; done
+      [[ "$ticks" != *WASM_ATOMICS* ]] || run "$app" "$cache/tests-threads" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1
       SLICES=1 run "$app" "$cache/tests-3.0" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1 ;;
     random) app="$(program random Random)"; out="$(mktemp -d "$cache/random.XXXX")"
       for i in 0 1 2 3 4; do parts=("" "simd tail exceptions memories" "simd" "tail exceptions" "simd operations")
         node --experimental-wasm-exnref "$here/Random/make.js" $((5000 + i)) $((i < 4 ? 3000 : 30)) "${parts[$i]}" > "$out/$i.txt"; run "$app" "$out/$i.txt" || code=1
+      done
+      [[ "$ticks" != *WASM_ATOMICS* ]] || for i in 7 8; do parts[7]="simd tail exceptions memories atomics"; parts[8]="simd atomics operations"
+        node --experimental-wasm-exnref "$here/Random/make.js" $((5000 + i)) $((i < 8 ? 3000 : 1)) "${parts[$i]}" > "$out/$i.txt"; run "$app" "$out/$i.txt" || code=1
       done
       [[ "$ticks" = *WASM_NO_GC* ]] || for i in 5 6; do parts[5]=""; parts[6]="simd exceptions"
         node --experimental-wasm-exnref "$here/Random/objects.js" $((5000 + i)) 3000 "${parts[$i]}" > "$out/$i.txt"; run "$app" "$out/$i.txt" || code=1
