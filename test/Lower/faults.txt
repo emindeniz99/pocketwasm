@@ -251,32 +251,32 @@ Lowered.cs
 > if (k < apartCount && k < 1)
 
 a value of the game in a paused call is gone
-Outside.cs
+HeapOutside.cs
 < for (int i = 0; i < apartCount; i++)
 > for (int i = 0; i < 0; i++)
 
 a value of the game in a table is gone
-Outside.cs
+HeapOutside.cs
 < for (int i = 0; i < tableCount; i++)
 > for (int i = 1; i < tableCount; i++)
 
 a value of the game in a global is gone
-Outside.cs
+HeapOutside.cs
 < Numbers(Globals, globalCount)
 > Numbers(Globals, 0)
 
 a value of the game in a variable is gone
-Outside.cs
+HeapOutside.cs
 < Numbers(Stack, used)
 > Numbers(Stack, 0)
 
 values that a module forgot stay in C#
-Outside.cs
+HeapOutside.cs
 <                 f.Call();
 >                 f.GetHashCode();
 
 values stay when no call of C# comes at the right time
-Outside.cs
+HeapOutside.cs
 < stuck = caller == null && chance == int.MaxValue;
 > stuck = false;
 
@@ -306,6 +306,6 @@ runtime.wat
 > (nop)
 
 a stack that waits loses what it has of C#
-Outside.cs
+HeapOutside.cs
 < all += Numbers(stacks[i].Registers, stacks[i].Size);
 > all += 0;

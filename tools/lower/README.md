@@ -4,14 +4,14 @@ An app can leave out garbage collection, exceptions, SIMD and the like, and its 
 
 | IL2CPP on x64, `-O3` | the core's own objects, ms | translated, ms | times as slow |
 |---|---:|---:|---:|
-| Kotlin | 97 | 130 | 1.3 |
-| OCaml | 53 | 67 | 1.3 |
-| MoonBit | 28 | 36 | 1.3 |
-| Java (TeaVM) | 54 | 66 | 1.2 |
-| Dart | 84 | 143 | 1.7 |
-| 2 million small objects and nothing else | 157 | 378 | 2.4 |
+| Kotlin | 98 | 125 | 1.3 |
+| OCaml | 50 | 61 | 1.2 |
+| MoonBit | 29 | 35 | 1.2 |
+| Java (TeaVM) | 54 | 60 | 1.1 |
+| Dart | 82 | 142 | 1.7 |
+| 2 million small objects and nothing else | 148 | 216 | 1.5 |
 
-Each language ran the same program, which counts and sorts words. The numbers are the best of 30 runs on 2026-12-26. [How it works, vectors, and the other way that we tried](../../docs/research/2026-12-26-lowering.md).
+Each language ran the same program, which counts and sorts words. The numbers are the best of 60 runs on 2026-12-26, translated on a core without the parts that the tool replaces. [How it works, vectors, and the other way that we tried](../../docs/research/2026-12-26-lowering.md).
 
 ## Do you need it?
 

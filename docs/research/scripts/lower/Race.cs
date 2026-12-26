@@ -29,7 +29,7 @@ static class Program
                 var store = new Store(limits);
                 var imports = new Imports { MissingFunctionsTrap = true };
 #if WASM_LOWERED
-                Lowered.AddTo(imports); if (Environment.GetEnvironmentVariable("NOGC") != null) imports.Add("lower", "roots", "iiiii:i", c => -1);
+                Lowered.AddTo(imports);
 #endif
                 Action<Instance> go;
                 Action<string> print = s => said.Append(s).Append('\n');
@@ -37,18 +37,12 @@ static class Program
                 else if (p[0] == "lower") { byte[] input = File.ReadAllBytes(p[2]); go = x => { x.Memory.Write((int)x.Call("room", input.Length), input); int at = (int)x.Call("lower", input.Length, 512, 0, 0); said.Append(x.Memory.ReadInt(at + 4)); }; }
                 else if (p[0] == "wasi") { var wasi = new Wasi { Arguments = new[] { "x" }, Write = (s, b) => said.Append(Encoding.UTF8.GetString(b)) }; wasi.AddTo(imports, module); go = x => Wasi.Run(x); }
                 else if (p[0] == "dart") { var dart = new Dart(limits) { Print = print }; store = dart.Store; dart.AddTo(imports, module); go = x => { dart.Run(x); while (dart.IsWaiting) dart.Update(); }; }
-                else if (p[0] == "teavm") { var java = new TeaVm(store) { Print = (s, e) => print(s) }; java.AddTo(imports, module, File.ReadAllBytes("csharp-wasm-core-tests/languages/out/teavm.wasm"));
-#if LOWERED_BRIDGE
-                    imports.Add("env", "memory", new Memory(store, 1024));
-#endif
+                else if (p[0] == "teavm") { var java = new TeaVm(store) { Print = (s, e) => print(s) }; java.AddTo(imports, module, file);
                     go = x => java.Run(x); }
                 else if (p[0] == "moonbit") { MoonBit.AddTo(imports, print); go = x => x.Call("_start"); }
                 else { imports.Add("wave", "fs_write", "iii:i", c => 0); go = x => said.Append(x.Call("entry")); }
                 w.Restart();
                 var instance = new Instance(module, imports, store);
-#if LOWERED_BRIDGE
-                Bridge.Of_ = instance;
-#endif
                 t = w.Elapsed.TotalMilliseconds; start = Math.Min(start, t);
                 w.Restart();
                 try { go(instance); } catch (WasmTrap e) { said.Append(e.Kind + ": " + e); }

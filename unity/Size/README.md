@@ -9,17 +9,17 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | **Tiny**, for modules from a server | 130.2 | 121.2 |
 | Validator | 11.0 | 11.7 |
 | SIMD | 10.3 | 12.5 |
-| Relaxed SIMD | 0.3 | 1.3 |
-| Exceptions | 3.5 | 5.3 |
-| Tail calls | 0.5 | 0.9 |
+| Relaxed SIMD | 0.4 | 1.3 |
+| Exceptions | 3.6 | 5.3 |
+| Tail calls | 0.6 | 0.9 |
 | Typed references | 25.0 | 24.3 |
 | Objects | 20.1 | 19.4 |
 | Other memories | 1.6 | 2.1 |
-| Memory in pieces | 2.2 | 1.9 |
+| Memory in pieces | 2.1 | 1.9 |
 | WASI | 4.4 | 5.3 |
 | Saved states | 6.3 | 8.1 |
 | Saved starts | 3.8 | 2.6 |
-| Pausing | 6.7 | 6.4 |
+| Pausing | 6.8 | 6.4 |
 | Stacks | 7.1 | 7.9 |
 | Joining | 4.1 | 7.1 |
 | Services | 25.0 | 25.0 |
@@ -27,9 +27,9 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | Modules from a server | 3.5 | 4.5 |
 | Kept modules | 3.7 | 4.1 |
 | Translated modules | 1.7 | 1.2 |
-| Objects of C# for them | 3.2 | 2.0 |
-| Programs for threads | 3.5 | 2.4 |
-| Signed modules | 6.1 | 8.8 |
+| Objects of C# for them | 2.3 | 2.2 |
+| Programs for threads | 3.4 | 2.4 |
+| Signed modules | 6.1 | 8.7 |
 | Component Model | 96.9 | 91.4 |
 | Async in components | 20.5 | 20.9 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
