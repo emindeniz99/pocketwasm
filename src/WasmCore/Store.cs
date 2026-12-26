@@ -134,7 +134,7 @@ namespace WasmCore
             if (nesting > 0)
                 throw new InvalidOperationException("a module of the store is running");
 #if !WASM_NO_PAUSE
-            if (paused != null)
+            if (paused != null || apartCount > 0)
                 throw new InvalidOperationException("a call into the store is paused");
 #endif
         }

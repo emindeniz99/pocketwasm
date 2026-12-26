@@ -231,29 +231,33 @@ namespace WasmCore
             Whole(at, 4);
             int woken = 0;
 #if !WASM_NO_PAUSE
-            // A call that is paused goes on only after all that began later are done, so those below wait longer. Only here does a time end, not between the two loops.
-            long skip = -(long)count;
-            for (Execution x = paused; x != null; x = x.Below)
+            for (; (uint)woken < count; woken++)
             {
-                Look(x.Waits);
-                if (Sleeps(x.Waits, memory, at))
-                    skip++;
+                Pending first = null;
+                for (Execution x = paused; x != null; x = x.Below)
+                    first = Sooner(first, x.Waits, memory, at);
+                if (nesting > 0)
+                    Spend(apartCount);
+                for (int i = 0; i < apartCount; i++)
+                    first = Sooner(first, apart[i].Waits, memory, at);
+                if (first == null)
+                    break;
+                first.Results = new long[] { 0 };
             }
-            for (Execution x = paused; x != null; x = x.Below)
-                if (Sleeps(x.Waits, memory, at) && --skip < 0)
-                {
-                    x.Waits.Results = new long[] { 0 };
-                    woken++;
-                }
 #endif
             return woken;
         }
 
 #if !WASM_NO_PAUSE
-        static bool Sleeps(Pending p, Memory memory, long at)
+        // Which of two began to wait first. first: null for none. p: only when it waits there.
+        Pending Sooner(Pending first, Pending p, Memory memory, long at)
         {
-            return p != null && p.Memory == memory && p.Place == at && p.Results == null;
+            Look(p);
+            bool sleeps = p != null && p.Memory == memory && p.Place == at && p.Results == null;
+            return sleeps && (first == null || p.Turn < first.Turn) ? p : first;
         }
+
+        long turns;
 
         // Gives a wait whose time is over its result.
         internal void Look(Pending p)
@@ -296,6 +300,7 @@ namespace WasmCore
                 Pending p = c.Wait();
                 p.Memory = memory;
                 p.Place = e;
+                p.Turn = ++turns;
                 long now = time < 0 ? 0 : Time();
                 p.Until = time < 0 || time > long.MaxValue - now ? long.MaxValue : now + time;
                 return 0;

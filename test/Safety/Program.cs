@@ -2444,20 +2444,19 @@ static class Program
         x.Run(100);
         Execution y = one.Begin("sum", 2000),
             z = one.Begin("sum", 10);
-        Check(
-            !y.Run(100) && !x.Run(100000) && !x.RunFor(1000000) && !x.IsDone && !x.IsWaiting,
-            "the older of two waits for the younger one"
-        );
+        Check(!y.Run(100) && !x.Run(100) && !y.Run(100) && !x.IsDone && !x.IsWaiting, "two by turns");
         Check(z.Run(1000) && z.Result == 55, "a third one that ends");
         while (!y.Run(1000)) { }
         while (!x.Run(1000)) { }
-        Check(y.Result == 2001000 && x.Result == 500500, "one after the other");
+        Check(y.Result == 2001000 && x.Result == 500500, "and both come to their end");
         x = one.Begin("sum", 1000);
         x.Run(100);
         y = one.Begin("sum", 2000);
         y.Run(100);
         x.Stop();
-        Check(y.IsDone && one.Call("sum", 4) == 10, "with the older one the newer one stops too");
+        Check(!y.IsDone && one.Call("sum", 4) == 10, "the older one stops, and the newer one goes on");
+        while (!y.Run(1000)) { }
+        Check(y.Result == 2001000, "to its end");
         x = one.Begin("sum", 1000);
         x.Run(100);
 #if !WASM_NO_SNAPSHOTS
@@ -2491,6 +2490,47 @@ static class Program
         x = at.Begin("run");
         Check(!x.Run(10000) && calls > 1000 && calls < 10000, "steps of a loop that waits: " + calls + " calls");
         x.Stop();
+#if !WASM_NO_SNAPSHOTS
+        x = one.Begin("sum", 1000);
+        x.Run(100);
+        Check(
+            one.Begin("sum", 5).Run(1000) && End(() => one.Save()) == "InvalidOperationException",
+            "a state while a call is paused whose place another one took"
+        );
+        x.Stop();
+        Check(End(() => one.Save()) == "returned", "a state after it stopped");
+#endif
+        // Many in any order, with other calls between them: what each gives, and that nothing stays counted.
+        long free = one.Store.BytesUsed;
+        var turns = new Random(4);
+        var many = new Execution[300];
+        var sums = new int[300];
+        int ended = 0,
+            badSums = 0;
+        for (int i = 0; i < 60000; i++)
+        {
+            int k = turns.Next(many.Length);
+            if (many[k] == null)
+                many[k] = one.Begin("sum", sums[k] = turns.Next(1, 400));
+            else if (turns.Next(200) == 0)
+            {
+                many[k].Stop();
+                many[k] = null;
+            }
+            else if (many[k].Run(turns.Next(1, 300)))
+            {
+                if (many[k].Result != sums[k] * (sums[k] + 1) / 2)
+                    badSums++;
+                ended++;
+                many[k] = null;
+            }
+            if (turns.Next(50) == 0 && one.Call("sum", 20) != 210)
+                badSums++;
+        }
+        Check(badSums == 0 && ended > 3000 && one.Store.BytesUsed > free, "300 calls in any order: " + ended);
+        foreach (Execution each in many)
+            each?.Stop();
+        Check(one.Store.BytesUsed == free, "nothing stays counted: " + (one.Store.BytesUsed - free));
         // As deep as the limits allow.
         x = one.Begin("wide", 1);
         string end = "returned";
