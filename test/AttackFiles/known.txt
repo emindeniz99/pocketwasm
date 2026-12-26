@@ -1,0 +1,27 @@
+# Faults that stand: the name of the test | place, cause, and how bad it is for a game. A line whose fault is repaired has to go out.
+device/a kill, a start, a write, and the battery | files.c load and names: blocks that only the index before names are free at once, though the index that was found may not be on the disk yet (unsure). A finished save has the bytes of another file. Bad, and rare
+device/fd_sync and Flush after a kill | files.c size and flush: with nothing changed they flush file 0 or nothing, and not the index that the start found (unsure = 1). What a program saw and flushed is gone
+device/a refused flush, and the battery | files.c save: the zeros over an index whose flush failed are not flushed themselves, so the index may be found. An error that happened after all
+device/a refused flush, a write, and the battery | the same place, and the blocks of the refused change are used again. The save of before is gone, and in its place are the bytes of another file. Bad, and rare
+device/a flush that is refused, and tried again | files.c save and size: a second fsync after one that failed says nothing about the bytes of before (Linux forgets them). They would have to be written again
+states/an old files.0 from a backup | nothing says that files.0 and the index belong together. A backup made while the game runs, or a cloud that brings one of the three files back, gives zeros and bytes of other files without an error
+states/an index of a later version | files.c look: another sign counts as damage, so an old files.wasm puts the files of a newer one aside, and the damage after that deletes them. Has to be right in the first release
+states/a file with the number 2^30 | files.c names refuses numbers from 2^30 + 1 on, and node() gives them: at the next start all files count as damaged. A player who changes one number, or 2^30 new files
+game/a program ends, and its open files with it | Instance.Run calls Flush, which leaves the files open. A program that ends without fclose, run 60 times with one Services, can open nothing more
+game/a program that closes its root, and the next one | the same: what one program does with its handles is there for the next one on the same Services
+game/a large WriteFile over the old one, then new files of the program | Services.Fits counts the length of files.0 with the blocks that are free. After a level of 10 MB was written twice, a limit of 16 MB has no room for a longer index
+game/WriteFile with IsReadOnly | Services.Door lets a NotSupportedException of FileStream out. A game that catches IOException ends
+game/a second Services on the folder | FileShare.Read: .NET on Linux and macOS lets a second writer in, and the last index wins. The page forbids it, and nothing tells
+game/two threads on one Services | nothing refuses the second thread, and no page says it. Files that nobody wrote are changed for good. A game that saves from a Task while it reads is enough
+game/the steps end in the middle, and Flush | files.c .flush gives 0 while busy is set, and the start after it forgets what was written before the call that ended. Flush says that all is well
+stranger/files.wasm says that a file has 2^40 bytes | Services.Get makes an array of the size that the module says: OverflowException, or 2 GB of memory
+stranger/files.wasm fills the device while the game reads | Services.Fits: own != null counts as a write of the game, also in ReadFile
+stranger/files.wasm that never ends | Services.Own gives 2^61 steps, and Limits of files.wasm 4 GB of memory. ReadFile, WriteFile, FileNames, Flush, Close and the first call of a program hang the game
+program/FileNames of deep folders | files.c names_: the paths of all files have no limit together, and sorting them compares from the start. 1,000 names of a plugin, 2 MB of its limit, hold the game for 72 s and take 218 MB for good
+program/many handles on one folder | files.c entry: each open folder has a copy of all names, in the memory of the file system, which the limits of the program do not count and which never becomes smaller
+names/. at the end | files.c resolve: rmdir d/. removes d, mkdir n/. makes n. POSIX refuses both
+names/halves of letters of the game | files.c utf8: each half of a letter becomes U+FFFD, so two names of the game are one file
+names/ReadFile of a file with / behind it | files.c .get does not look at Path.folder
+much/ReadFile of a file with more than 2 GB | Services.Get: OverflowException where MostBytes is 2 GB or more. Below that, a program makes the game take as much memory as MostBytes says with one call, for a file without a block
+device/an end while damaged files are put aside, battery | files.c aside: files.0 is emptied before the empty indexes are on the disk, so the next start copies nothing over what was kept. Only for the team, and rare
+programs/a database of samples/sqlite that is open when the app is killed | samples/sqlite/Sqlite.cs opens with SQLite's own locks, a folder game.db.lock on WASI, which stays when the app is killed. Each start after it says "database is locked", for ever. The name "unix-none" for the last argument of sqlite3_open_v2 repairs it
