@@ -1,1 +1,2 @@
 # Faults that stand. A line has: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.
+lines an offset in six bytes | Reader.cs, Address: reads the offset of a load or store with U(), at most five bytes, unless the memory has addresses of 64 bits. The standard has a u64 there for each memory (binary/instructions, memarg) and refuses one of 2^32 and more only then. V8 and wasm-tools take the module. No compiler is known to write that
