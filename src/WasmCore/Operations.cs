@@ -18,6 +18,8 @@ namespace WasmCore
 			BrIfCompare = 0x120, BrIfCompareConst = 0x12A, AddConst = 0x134, ShlConst = 0x135, ShrSConst = 0x136, ShrUConst = 0x137, AndConst = 0x138,
 			// For memories of another kind: see Memories.cs.
 			Narrow = 0x139, CheckPlace = 0x13A, UseMemory = 0x13B,
+			// A paused call goes on.
+			GoOn = 0x13C,
 #if !WASM_NO_GC
 			// Those after 0xFB from here on. Some have a second one behind them, with sign and without, or for null too.
 			StructNew = 0x140, StructNewDefault = 0x141, StructGet = 0x142, StructSet = 0x145, ArrayNew = 0x146, ArrayNewDefault = 0x147, ArrayNewFixed = 0x148, ArrayNewData = 0x149, ArrayNewElem = 0x14A,
