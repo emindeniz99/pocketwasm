@@ -268,6 +268,10 @@ namespace WasmCore
         // How many types are in it when each is counted where it stands. Who goes through all of them pays for them.
         public long Weight = 1;
 
+        // How deep types stand in each other here. Many functions go down one call for each, and so does a value, on the stack of the thread. wasmtime has the same limit.
+        public int Deep = 1;
+        public const int MostDeep = 100;
+
         // In a memory with addresses of 32 and of 64 bits.
         readonly long size,
             wideSize;
@@ -330,6 +334,8 @@ namespace WasmCore
             IsRigid |= one.IsRigid;
             if ((Weight += one.Weight) > MostWeight)
                 Fail.Limit("a type of a component is too large");
+            if (one.Deep >= Deep && (Deep = one.Deep + 1) > MostDeep)
+                Fail.Limit("types inside of types, too deep");
         }
 
         public long Size(bool wide)
@@ -514,7 +520,7 @@ namespace WasmCore
             if (a.Kind == Kind.Resource)
                 return Matches(a.Resource, b.Resource, known);
             if (a.Kind >= Kind.Instance)
-                return Fits(a, b, known) && Fits(new Copy(known, null).Of(b), a, null);
+                return Fits(a, b, known, true);
             if (
                 a.Of.Length != b.Of.Length
                 || a.Names.Length != b.Names.Length
@@ -543,7 +549,7 @@ namespace WasmCore
 
         // ---- one that has at least what is wanted
 
-        public static bool Fits(Thing have, Thing want, Map known)
+        public static bool Fits(Thing have, Thing want, Map known, bool exact = false)
         {
             if (have == null || have.Sort != want.Sort)
                 return false;
@@ -551,20 +557,21 @@ namespace WasmCore
                 return CoreFits(have.Core, want.Core);
             return have.Sort == Sort.Type || have.Sort == Sort.Func
                 ? Same(have.Type, want.Type, known)
-                : Fits(have.Type, want.Type, known);
+                : Fits(have.Type, want.Type, known, exact);
         }
 
-        public static bool Fits(CType have, CType want, Map known)
+        // exact: it has nothing more. As many resources of its own too, so that no two of them turn out to be one. To look from both sides in place of it takes twice as long for each type inside of a type.
+        static bool Fits(CType have, CType want, Map known, bool exact)
         {
             if (have == want && (known == null || !have.HasResource))
                 return true;
-            if (have.Kind != want.Kind)
+            if (have.Kind != want.Kind || exact && (have.Own?.Count ?? 0) != (want.Own?.Count ?? 0))
                 return false;
             if (have.Kind == Kind.Component)
             {
                 // It may need less, and what it gives depends on what it gets.
                 var gets = Unknown(have.Own, null);
-                if (!All(want.Imports, have.Imports, gets))
+                if (!All(want.Imports, have.Imports, gets, exact))
                     return false;
                 have = new Copy(gets, null).Of(have);
                 known = Unknown(want.Own, known);
@@ -577,18 +584,20 @@ namespace WasmCore
             }
             else if (have.Kind == Kind.Module)
             {
-                if (!All(want.Imports, have.Imports, null))
+                if (!All(want.Imports, have.Imports, null, exact))
                     return false;
             }
             else if (want.Own != null)
                 known = Unknown(want.Own, known);
-            return All(have.Exports, want.Exports, known);
+            return All(have.Exports, want.Exports, known, exact);
         }
 
-        static bool All(Bag have, Bag want, Map known)
+        static bool All(Bag have, Bag want, Map known, bool exact)
         {
+            if (exact && have.Count != want.Count)
+                return false;
             for (int i = 0; i < want.Count; i++)
-                if (!Fits(have.Find(want.Name(i)), want[i], known))
+                if (!Fits(have.Find(want.Name(i)), want[i], known, exact))
                     return false;
             return true;
         }
@@ -699,6 +708,7 @@ namespace WasmCore
             r.HasResource = t.HasResource;
             r.IsRigid = t.IsRigid;
             r.Weight = t.Weight;
+            r.Deep = t.Deep;
             return r;
         }
 
