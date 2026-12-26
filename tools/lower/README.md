@@ -4,12 +4,12 @@ An app can leave out garbage collection, exceptions, SIMD and the like, and its 
 
 | IL2CPP on x64, `-O3` | the core's own objects, ms | translated, ms | times as slow |
 |---|---:|---:|---:|
-| Kotlin | 98 | 125 | 1.3 |
-| OCaml | 50 | 61 | 1.2 |
-| MoonBit | 29 | 35 | 1.2 |
-| Java (TeaVM) | 54 | 60 | 1.1 |
-| Dart | 82 | 142 | 1.7 |
-| 2 million small objects and nothing else | 148 | 216 | 1.5 |
+| Kotlin | 97 | 116 | 1.2 |
+| OCaml | 50 | 62 | 1.2 |
+| MoonBit | 29 | 36 | 1.2 |
+| Java (TeaVM) | 54 | 57 | 1.1 |
+| Dart | 82 | 114 | 1.4 |
+| 2 million small objects and nothing else | 146 | 204 | 1.4 |
 
 Each language ran the same program, which counts and sorts words. The numbers are the best of 60 runs on 2026-12-26, translated on a core without the parts that the tool replaces. [How it works, vectors, and the other way that we tried](../../docs/research/2026-12-26-lowering.md).
 
@@ -132,7 +132,7 @@ node out/lower.mjs -map plugin.wasm small.wasm
 It takes a quarter of a second for Kotlin's 195 KB, and the same file comes out each time. Sign or check the new file, not the old one.
 
 - **`-map`** writes `small.wasm.map`. Keep it beside `plugin.wasm`: [tools/where.mjs](../where.mjs) then leads from a trap in the new file to the place in the old one, and to the line of the source when that has a map of its own. The names of functions stay in the module, so `Report()` says the same as before.
-- **`-room 64`** sets how many megabytes each memory of the module may grow to when it needs objects or has several memories. Without it that is 32. The room counts against `Limits.Bytes`, and takes no memory in the phone until somebody writes there.
+- **`-room 64`** sets how many megabytes each memory of the module may grow to when it needs objects or has several memories. Without it that is 4 in front of objects and 32 in front of another memory. Languages with objects use their memory only for texts that go in and out and for files: give a plugin that reads a file of 10 MB `-room 16`. The room counts against `Limits.Bytes`, and takes no memory in the phone until somebody writes there.
 - **`-hide`** takes a module whose memories the game cannot all see. Without it the tool refuses one that exports its second memory.
 
 ### Two modules that belong together
@@ -148,7 +148,7 @@ An exception that leaves a translated module ends in the trap `unreachable`, and
 
 ## In the game
 
-Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, 2 KB of a download (ARM64, `-Os`), and memory in pieces, which `WASM_NO_PIECES` takes out:
+Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, 5 to 7 KB of a download (ARM64, `-Os`, stripping High and Minimal), and memory in pieces, which `WASM_NO_PIECES` takes out:
 
 ```csharp
 Imports imports = Lowered.AddTo(new Imports());
@@ -169,6 +169,8 @@ plugin.Call("lower.release", held);
 
 An object that a module turned into an `externref` lives as long as its instance. Objects of your game are not touched by this: a class with `[Guest]` gives the module numbers, which are no references.
 
+**A collection stops the module for a moment**, about 0.2 ms with 1,000 objects that stay and 1.5 with 10,000 on the machine of the table above, and some five times as long on a cheap phone. It comes after each megabyte of new objects. While a loading screen is up you can have it at once: `plugin.Call("lower.collect")`.
+
 **Give a module of strangers a store of its own**, as always. The collector reads the registers of all calls in a store, so it would see numbers of its neighbours.
 
 ### On the phone
@@ -183,7 +185,7 @@ static byte[] Lower(byte[] tool, byte[] module)
 	try
 	{
 		one.Memory.Write((int)one.Call("room", module.Length), module);
-		return At(one.Call("lower", module.Length, 512, 0, 0)).ToArray();    // 512 pages are the 32 MB of -room
+		return At(one.Call("lower", module.Length, 0, 0, 0)).ToArray();    // the first 0 is -room in pages of 64 KB, 0 for the usual
 	}
 	catch (WasmTrap e) when (e.Kind == TrapKind.Trap)
 	{
@@ -205,4 +207,4 @@ static byte[] Lower(byte[] tool, byte[] module)
 
 ## Tests
 
-`test/Lower/run.sh` runs the official tests on a core without any of these parts, after the tool translated them: 60,772 pass. 93 fail for a reason that stands in `known.txt`, most of them because two modules share a memory or a type, and 200 were left out because the tool refuses their module. It also compares random modules with V8, and damages modules. `test/Lower/faults.py` plants 62 faults in the tool, its collector and `Lowered.cs`, and a test notices each.
+`test/Lower/run.sh` runs the official tests on a core without any of these parts, after the tool translated them: 60,772 pass. 93 fail for a reason that stands in `known.txt`, most of them because two modules share a memory or a type, and 200 were left out because the tool refuses their module. It also compares random modules with V8, and damages modules. `test/Lower/faults.py` plants 65 faults in the tool and in its side of C#, and a test notices each.

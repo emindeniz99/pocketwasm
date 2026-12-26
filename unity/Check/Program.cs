@@ -647,13 +647,13 @@ static class Program
         Is(
             "and in the game",
             Lines(),
-            "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.roots. Imports.Add has to give it as \"iiiii:i\". tools/lower translated it: it needs the tick \"Translated modules\" in Project Settings > WebAssembly"
+            "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.clean. Imports.Add has to give it as \"iii:i\". tools/lower translated it: it needs the tick \"Translated modules\" in Project Settings > WebAssembly"
         );
 #else
         Is(
             "translated, without its tick",
             Lines(),
-            "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.roots. Imports.Add has to give it as \"iiiii:i\""
+            "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.clean. Imports.Add has to give it as \"iii:i\""
         );
 #endif
     }

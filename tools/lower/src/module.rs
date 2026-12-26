@@ -197,7 +197,7 @@ impl<'a> Made<'a> {
                 },
                 Payload::ImportSection(r) => for i in r.into_imports() {
                     let i = i.unwrap();
-                    match i.name { "roots" => functions.push(roots), "globals" => functions.push(globals), "whole" => functions.push(roots + 1), "box" => functions.push(roots + 2), "unbox" => functions.push(roots + 3), "handles" => handles = self.own_table("handles", Ref::EXTERNREF), "memory" => {}, n => constants.push(numbers.iter().find(|x| x.0 == n).unwrap().1) }
+                    match i.name { "clean" => functions.push(roots), "variables" => functions.push(globals), "whole" => functions.push(roots + 1), "box" => functions.push(roots + 2), "unbox" => functions.push(roots + 3), "handles" => handles = self.own_table("handles", Ref::EXTERNREF), "memory" => {}, n => constants.push(numbers.iter().find(|x| x.0 == n).unwrap().1) }
                 },
                 Payload::FunctionSection(r) => for t in r { let t = types[t.unwrap() as usize]; signatures.push(t); functions.push(self.reserve(t)) },
                 Payload::ExportSection(r) => for e in r { let e = e.unwrap(); self.names.insert(e.name.to_string(), functions[e.index as usize]); },
@@ -253,7 +253,7 @@ fn counted(e: &wasmparser::ConstExpr) -> Option<u64> {
     s.pop().map(|x| x.0)
 }
 
-/// room: how many pages of 64 KB a memory may grow to that does not say it, when something stands behind it. hide: the game sees only the first of the memories that it could see.
+/// room: how many pages of 64 KB a memory may grow to that does not say it, when something stands behind it. 0: 64 in front of objects, 512 in front of another memory, and none when no function of the module makes it larger. hide: the game sees only the first of the memories that it could see.
 pub struct Options { pub room: u64, pub hide: bool }
 
 /// The new module, and for places in its file those in the old one: the second is where each new instruction comes from.
@@ -339,12 +339,14 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     let mut called: HashSet<(u32, u32)> = HashSet::new();
     let mut circle: HashSet<u32> = HashSet::new();
     let mut raw: Vec<(Vec<u32>, Vec<u32>, bool, Vec<u32>, Vec<u32>, bool)> = vec![];
+    let mut grows = false;
     for (_, b) in &bodies {
         let mut x = (vec![], vec![], false, vec![], vec![], false);
         for op in b.get_operators_reader().unwrap() {
             let op = op.unwrap();
             look(&op, &mut plan);
             match op {
+                O::MemoryGrow { .. } => grows = true,
                 O::Call { function_index } => x.0.push(function_index),
                 O::CallIndirect { type_index, table_index } => { x.1.push(type_index); called.insert((type_index, table_index)); }
                 O::CallRef { type_index } => x.1.push(type_index),
@@ -469,7 +471,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         }
     }
     let table_imports = m.plan.tables.len() as u32;
-    if objects { let t = m.plan.add_type(vec![V::I32; 5], vec![V::I32]); section.push(("lower", "roots", EntityType::Function(t))); let t = m.plan.add_type(vec![V::I32; 2], vec![V::I32]); section.push(("lower", "whole", EntityType::Function(t))); }
+    if objects { let t = m.plan.add_type(vec![V::I32; 3], vec![V::I32]); section.push(("lower", "clean", EntityType::Function(t))); let t = m.plan.add_type(vec![V::I32; 2], vec![V::I32]); section.push(("lower", "whole", EntityType::Function(t))); }
     if m.plan.boxes { let (a, b) = (m.plan.add_type(vec![V::I32], vec![V::Ref(Ref::EXTERNREF)]), m.plan.add_type(vec![V::Ref(Ref::EXTERNREF)], vec![V::I32])); section.push(("lower", "box", EntityType::Function(a))); section.push(("lower", "unbox", EntityType::Function(b))); }
 
     // One memory for all. The one that the game sees comes first, so that its places stay as they are. Behind each is room for what it may grow to, and at the end stand the objects. Without them the last memory grows as before.
@@ -481,13 +483,14 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     let native = !objects && memories.len() == 1 && memories[0].page_size_log2.is_none_or(|p| p == 16);
     if native && memories[0].initial > 65536 || tables.iter().any(|t| t.ty.initial > u32::MAX as u64) { fail("more than 4 GB cannot be here") }
     m.plan.memories = memories.iter().map(|&ty| Memory { ty, base: 0, limit: None, most: 0, last: false }).collect();
+    let room = if options.room > 0 { options.room } else if !grows { 0 } else if objects { 64 } else { 512 };
     let (mut next, mut needed) = (0u64, 0u64);
     for (n, &k) in order.iter().enumerate() {
         let last = !objects && n == order.len() - 1;
         let p = &m.plan.memories[k];
         let (page, first) = (p.page(), p.bytes());
         let most = p.ty.maximum.unwrap_or(u64::MAX).min(u64::MAX >> page) << page;
-        let most = if last { most.min((65535 << 16) - next) } else { most.min(options.room << 16).max(first) };
+        let most = if last { most.min((65535 << 16) - next) } else { most.min(room << 16).max(first) };
         if next + first > 65535 << 16 && !native { fail("its memories have more than 4 GB together") }
         let limit = if native { None } else { Some(m.global(V::I32, true, I::I32Const(first as i32))) };
         let p = &mut m.plan.memories[k];
@@ -582,10 +585,10 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         for f in m.plan.slot_list.clone() { let t = &m.plan.list[m.plan.signatures[f as usize] as usize]; block.push(m.plan.ranges[&t.id].0) }
     }
     let heap = (m.plan.base + TYPES + 4 * block.len() as u32 + 0xffff) >> 16 << 16;
-    let empty = m.plan.add_type(vec![], vec![]);
     let marks = if objects {
-        let marks = m.reserve(empty);
-        m.collector(roots, marks, &[("base", m.plan.base), ("types", m.plan.base + TYPES), ("stack", m.plan.base + BUFFERS), ("stack_end", m.plan.base + TYPES), ("heap", heap)]);
+        let number = m.plan.add_type(vec![], vec![V::I32]);
+        let marks = m.reserve(number);
+        m.collector(roots, marks, &[("base", m.plan.base), ("heap", heap)]);
         Some(marks)
     } else { None };
 
@@ -797,14 +800,16 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     });
 
     if let Some(f) = marks {
-        let mark = m.names["mark"];
         let mut c = vec![];
         let mut list: Vec<u32> = vec![];
         for g in &m.plan.globals { if matches!(g.ty, ValType::Ref(r) if matches!(m.plan.kind(r.heap_type()), Kind::Object | Kind::Extern)) { list.extend(&g.to) } }
         list.extend(m.plan.tables.iter().filter_map(|t| t.array));
         list.extend(m.plan.segments.values());
         list.sort();
-        for g in list { c.extend([I::GlobalGet(g), I::Call(mark)]) }
+        // They stand in a row for the game, which cannot see them.
+        if list.len() > ((TYPES - BUFFERS) / 4) as usize { fail("it has more than 65,536 variables with objects") }
+        for (k, g) in list.iter().enumerate() { c.extend([I::I32Const((m.plan.base + BUFFERS) as i32 + 4 * k as i32), I::GlobalGet(*g), I::I32Store(mem(0, 2))]) }
+        c.push(I::I32Const(list.len() as i32));
         m.put(f, plain(&[], c));
     }
 

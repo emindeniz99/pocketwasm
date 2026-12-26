@@ -39,7 +39,7 @@ tools/scripts/docs/building-blocks.md | export function remind( | a part of game
 tools/scripts/docs/building-blocks.md | export function put( | a part of game.d.ts
 tools/lower/README.md | tools/lower/build.sh out | test/Lower/run.sh module runs both
 tools/lower/README.md | node out/lower.mjs -map | the same
-tools/lower/README.md | Imports imports = Lowered.AddTo | needs WASM_LOWERED; test/Lower/Program.cs does it
+tools/lower/README.md | Imports imports = Lowered.AddTo(new Imports()); | needs WASM_LOWERED; test/Lower/Program.cs does it
 tools/lower/README.md | long hero = plugin.Call("hero") | a module that is not there; Hold in test/Lower/Program.cs does it
 tools/lower/README.md | static byte[] Lower(byte[] tool | test/Lower/Program.cs has the same function, and test/Lower/run.sh module plays it
 docs/ready-programs.md | string[] wants = | one line with a file that is not there
@@ -51,6 +51,6 @@ docs/languages.md | mvn process-classes | the same
 docs/languages.md | dart compile wasm | the same
 docs/languages.md | ocamlc -no-check-prims | the same
 docs/languages.md | moon build --release | the same
-docs/languages.md | node lower.mjs -room 4 | the same
+docs/languages.md | node lower.mjs plugin.wasm small.wasm | the same
 docs/languages.md | var store = new Store(new Limits { Fuel = 50000000 | test/Languages/Plugin.cs calls the five plugins this way
 docs/languages.md | // Java | the same

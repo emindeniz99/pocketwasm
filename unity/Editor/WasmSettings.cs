@@ -195,7 +195,7 @@ namespace WasmCore.Editor
                 Text =
                     "modules with objects, such as those of Kotlin, that tools/lower of the repository translated before you published them. They run without the ticks Objects, Exceptions and SIMD. "
                     + "With C++ and other languages without objects a translated module needs no tick",
-                Without = "Unlinkable: unknown import: lower.roots",
+                Without = "Unlinkable: unknown import: lower.clean",
             },
             new Part
             {

@@ -78,6 +78,8 @@
         (br_if $next (local.get $i)))
       (br_if $again (local.tee $n (i32.sub (local.get $n) (i32.const 1)))))
     (local.get $r))
+  ;; An array of so many references that stays.
+  (func (export "nulls") (param $n i32) (global.set $wide (array.new_default $list (local.get $n))))
   ;; An array of so many references.
   (func (export "huge") (param $n i32) (result i32) (array.len (array.new_default $list (local.get $n))))
   (func (export "throws") (throw $t (ref.null $node)))

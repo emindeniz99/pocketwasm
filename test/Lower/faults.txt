@@ -6,39 +6,34 @@ runtime.wat
 > (drop (i32.load offset=4 (local.get $a)))
 
 the lists keep old cells when all free ones are added
-runtime.wat
-< (memory.fill (global.get $base) (i32.const 0) (i32.const 116))
-> (memory.fill (global.get $base) (i32.const 0) (i32.const 0))
+LoweredHeap.cs
+< for (uint k = 0; k < 29; k++)
+> for (uint k = 0; k < 0; k++)
 
 globals are no roots
-runtime.wat
-<     (call $globals)
->     (nop)
-
-only the first part of the registers counts
-runtime.wat
-< (br_if $part (local.get $from))
-> (br_if $part (i32.const 0))
+LoweredHeap.cs
+< MarkAt(m, Word(m, at + VariablesAt + 4 * (uint)i));
+> _ = i;
 
 marks of a collection that was cut off stay
-runtime.wat
-<     (call $cells (i32.const 0))
->     (nop)
+LoweredHeap.cs
+< Array.Clear(q, (int)(a & 0xFFFF) >> 2, 64);
+> _ = q;
 
 a mark stack that is full forgets objects
-runtime.wat
-< (then (i32.store offset=148 (global.get $base) (i32.const 1)) (return))
-> (then (return))
+LoweredHeap.cs
+< while (missed)
+> while (missed && top < 0)
 
 a large object loses what it refers to
-runtime.wat
-< (br_if $done (i32.eq (local.get $p) (local.get $end)))
-> (br_if $done (i32.ge_u (i32.add (local.get $p) (i32.const 40000)) (local.get $end)))
+LoweredHeap.cs
+< from = end;
+> from = to;
 
 the last field of a struct is not followed
-runtime.wat
-< (br_if $field (i32.lt_u (local.get $list) (local.get $end)))
-> (br_if $field (i32.lt_u (i32.add (local.get $list) (i32.const 4)) (local.get $end)))
+LoweredHeap.cs
+< for (; n > 0; n--)
+> for (; n > 1; n--)
 
 a page that is free is given to two
 runtime.wat
@@ -46,14 +41,14 @@ runtime.wat
 > (nop)
 
 a page with objects is freed
-runtime.wat
-<             (local.set $live (i32.const 1))
->             (local.set $live (i32.const 0))
+LoweredHeap.cs
+< live = q[first + k] != 0;
+> live = false;
 
 no page is ever freed
-runtime.wat
-<       (local.set $live (i32.const 0))
->       (local.set $live (i32.const 1))
+LoweredHeap.cs
+< bool live = kind == ValueKind;
+> bool live = true;
 
 the size of an array wraps
 runtime.wat
@@ -71,9 +66,12 @@ runtime.wat
 >     (nop))
 
 a collection that was cut off waits for the next million
-runtime.wat
-<     (i32.store offset=148 (global.get $base) (i32.const 0))
->     (i32.store offset=148 (global.get $base) (i32.const 0)) (i32.store offset=132 (global.get $base) (i32.const 0))
+LoweredHeap.cs
+<                 missed = false;
+<                 long[] registers;
+>                 missed = false;
+>                 Memory.To(m, at + 132) = 0;
+>                 long[] registers;
 
 a part of an array may begin behind its end
 runtime.wat
@@ -201,14 +199,14 @@ body.rs
 > self.frames.iter().rev().find(|f| !f.caught.is_empty()).unwrap().caught.clone()
 
 what the game holds is no root
-runtime.wat
-< (call $mark (i32.load offset=164 (global.get $base)))
-> (nop)
+LoweredHeap.cs
+< MarkAt(m, Word(m, at + 164));
+> _ = 0;
 
 an object that went out can go
-runtime.wat
-< (call $mark (i32.load offset=176 (global.get $base)))
-> (nop)
+LoweredHeap.cs
+< MarkAt(m, Word(m, at + 176));
+> _ = 0;
 
 what the game lets go of stays
 runtime.wat
@@ -230,30 +228,25 @@ runtime.wat
 < (if (i32.eq (i32.load offset=9 (i32.add (local.get $list) (i32.shl (local.get $i) (i32.const 2)))) (local.get $p)) (then (return (local.get $i))))
 > (nop)
 
-a module of strangers reads registers that are not there
-Lowered.cs
-<             while (i >= 0)
->             while (i >= -1)
-
 another function of the module does the slow steps
 Lowered.cs
 < if (!c.HasTypeOf(f))
 > if (!c.HasTypeOf(f) && n > 2)
 
 paused calls beside the stack hold nothing
-Lowered.cs
-< if (k < apartCount)
-> if (k > apartCount)
+LoweredHeap.cs
+< size = apart[i].Size;
+> size = 0;
 
 only the first paused call beside the stack holds something
-Lowered.cs
-< if (k < apartCount)
-> if (k < apartCount && k < 1)
+LoweredHeap.cs
+< size = apart[i].Size;
+> size = i == 0 ? apart[i].Size : 0;
 
 values of the game in variables go
-Lowered.cs
-< Keep((int)Stack[i], kept);
-> Keep(0, kept);
+LoweredHeap.cs
+< return Stack;
+> return new long[size];
 
 values of the game in globals go
 Lowered.cs
@@ -267,8 +260,8 @@ Lowered.cs
 
 values of the game in paused calls go
 Lowered.cs
-< Keep((int)apart[i].Registers[k], kept);
-> Keep(0, kept);
+< Keep((int)registers[k], kept);
+> Keep(i == 0 ? (int)registers[k] : 0, kept);
 
 values of the game stay for ever
 Lowered.cs
@@ -286,9 +279,9 @@ Snapshot.cs
 >                     || reference == 0
 
 values of the game in stacks that stand still go
-Lowered.cs
-< Keep((int)one.Registers[k], kept);
-> Keep(0, kept);
+LoweredHeap.cs
+< size = one.IsOpen ? 0 : one.Size;
+> size = 0;
 
 nobody says that it was an exception
 module.rs
@@ -296,16 +289,41 @@ module.rs
 > self.names.insert("uncaught".to_string(), f);
 
 a page with one object is taken for an empty one
-runtime.wat
-< (i32.add (local.get $marks) (i32.const 8))) (i32.const 255)
-> (i32.add (local.get $marks) (i32.const 8))) (i32.const 127)
+LoweredHeap.cs
+< for (int k = 0; k < 64 && !live; k++)
+> for (int k = 0; k < 32 && !live; k++)
 
 pages with values of the game are freed with them
-runtime.wat
-< (br_if $some (local.get $values))
-> (nop)
+LoweredHeap.cs
+< bool live = kind == ValueKind;
+> bool live = false;
 
 an array that a paused call fills is freed
+LoweredHeap.cs
+< IsObject(m, at, heap, (uint)x + 1))
+> IsObject(m, at, heap, (uint)x + 1) && Memory.At(m, x + 1L) != 0)
+
+a place in the middle of a cell is an object
+LoweredHeap.cs
+< return inside % size == 0 && inside + size <= 0x3F00;
+> return inside + size <= 0x3F00;
+
+a heap of strangers ends the game
+LoweredHeap.cs
+< catch (IndexOutOfRangeException)
+> catch (OutOfMemoryException)
+
+an array of strangers costs nothing
+LoweredHeap.cs
+< Spend(steps + n);
+> Spend(steps);
+
+the inside of a large object is taken for marks
+LoweredHeap.cs
+< k = kind == 0 || kind == 65 ? 2048 : 32;
+> k = kind == 0 ? 2048 : 32;
+
+each value of the game that comes and goes takes a new place
 runtime.wat
-< (call $mark (local.get $p)))
-> (if (i32.load offset=1 (local.get $p)) (then (call $mark (local.get $p)))))
+< (if (i32.le_s (i32.load offset=144 (global.get $base)) (i32.const 0)) (then
+> (if (i32.const 0) (then
