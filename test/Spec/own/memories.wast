@@ -30,6 +30,8 @@
   (func (export "zero-c") (param i32) (result i64) (i64x2.extract_lane 1 (v128.load64_zero $c (local.get 0))))
   (func (export "far") (param i64) (result i32) (i32.load8_u $b offset=0x100000000 (local.get 0)))
   (func (export "init-b") (param i64 i32 i32) (memory.init $b $d (local.get 0) (local.get 1) (local.get 2)))
+  ;; The upper half of the length is what the wrapped number had there.
+  (func (export "copy-ab-wrapped") (param i32 i64 i64) (memory.copy $a $b (local.get 0) (local.get 1) (i32.wrap_i64 (local.get 2))))
   (func (export "copy-ab") (param i32 i64 i32) (memory.copy $a $b (local.get 0) (local.get 1) (local.get 2)))
   (func (export "copy-bb") (param i64 i64 i64) (memory.copy $b $b (local.get 0) (local.get 1) (local.get 2)))
   (func (export "copy-ca") (param i32 i32 i32) (memory.copy $c $a (local.get 0) (local.get 1) (local.get 2)))
@@ -102,6 +104,7 @@
 (assert_return (invoke "get-b" (i64.const 65544)) (i32.const 16))
 (assert_return (invoke "copy-ab" (i32.const 131064) (i64.const 65528) (i32.const 17)))
 (assert_return (invoke "get" (i32.const 131072)) (i32.const 8))
+(assert_return (invoke "copy-ab-wrapped" (i32.const 131064) (i64.const 65528) (i64.const 0x700000011)))
 (assert_return (invoke "copy-ca" (i32.const 69999) (i32.const 131072) (i32.const 1)))
 (assert_return (invoke "get-c" (i32.const 69999)) (i32.const 8))
 (assert_trap (invoke "copy-ca" (i32.const 69999) (i32.const 131072) (i32.const 2)) "out of bounds memory access")
@@ -117,3 +120,19 @@
 (assert_return (invoke "grow-b" (i64.const 2)) (i64.const 3))
 (assert_return (invoke "size-b") (i64.const 5))
 (assert_return (invoke "get-b" (i64.const 327679)) (i32.const 0))
+
+;; Places in a table with addresses of 64 bits.
+(module
+  (type $f (func (result i32)))
+  (table $t i64 4 funcref)
+  (elem (table $t) (i64.const 0) func $one)
+  (func $one (result i32) (i32.const 1))
+  (func (export "call") (param i64) (result i32) (call_indirect $t (type $f) (local.get 0)))
+  (func (export "is-null") (param i64) (result i32) (ref.is_null (table.get $t (local.get 0))))
+  (func (export "set") (param i64) (table.set $t (local.get 0) (ref.null func))))
+(assert_return (invoke "call" (i64.const 0)) (i32.const 1))
+(assert_trap (invoke "call" (i64.const 0x100000000)) "undefined element")
+(assert_return (invoke "is-null" (i64.const 3)) (i32.const 1))
+(assert_trap (invoke "is-null" (i64.const 0x100000003)) "out of bounds table access")
+(assert_trap (invoke "set" (i64.const 0x100000000)) "out of bounds table access")
+(assert_return (invoke "call" (i64.const 0)) (i32.const 1))

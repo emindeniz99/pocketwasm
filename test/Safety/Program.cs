@@ -328,6 +328,12 @@ static class Program
 		Check(End(() => one.Call("call", 1)) == "Exception", "one that nobody catches");
 		now = c => { for (int i = 0; i < 100; i++) new Instance(module, imports, store); return one.Call("throw", 9); };
 		Check(one.Call("all", 5) == 55, "a global after the store grew");
+		// What it writes then goes to the new list of the store.
+		var sets = new Instance(new Module(new Build().Type("i", "i").Type().Add(2, "e", "h", 0, 0).Function(1, null, 0x02, 0x40, 0x1F, 0x40, 1, 2, 0, 0x41, 0, 0x10, 0, 0x1A, 0x0B, 0x0B, 0x41, 7, 0x24, 0)
+			.Add(6, I32, 1, 0x41, 1, 0x0B).Export("f", 0, 1).Export("g", 3, 0).Bytes()), imports, store);
+		now = c => { for (int i = 0; i < 1000; i++) new Global(store, 'i', i); return one.Call("throw", 9); };
+		sets.Call("f");
+		Check(((Global)sets.Export("g")).Value == 7, "a global that is set after the store grew");
 		now = c => c.Int(0) == 0 ? one.Call("throw", 77) : one.Call("call", c.Int(0) - 1);
 		Check(one.Call("catch", 5) == 77, "through six calls into each other");
 		now = c => { try { one.Call("throw", 5); } catch (WasmTrap) { } return 3; };
