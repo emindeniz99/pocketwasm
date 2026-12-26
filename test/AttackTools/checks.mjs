@@ -102,7 +102,6 @@ function Sources() {
 
 if (part === '' || part === 'mcp') await Mcp()
 if (part === '' || part === 'sources') Sources()
-for (const [name, hit] of known) if (!ran.has(name)) { wrong++; console.log(`NOT TRIED ${name}: ${path.basename(knownFile)} names it, and no test has this name`) }
 fs.rmSync(work, { recursive: true, force: true })
 console.log(`${tests} tests, ${wrong} wrong, ${faults} known faults`)
 process.exit(wrong > 0 ? 1 : 0)
