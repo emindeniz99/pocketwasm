@@ -241,10 +241,12 @@ static class ValueTests
             "Unlinkable: the component exports no function nothing",
             "a function that is not there"
         );
+        string missing = Error(() => new ComponentInstance(component, null));
+        Same(missing.Split('#')[0], "Unlinkable: unknown import: test:host/all@1.2.3", "without functions");
         Same(
-            Error(() => new ComponentInstance(component, null)).Split('#')[0],
-            "Unlinkable: unknown import: test:host/all@1.2.3",
-            "without functions"
+            missing.Split(new[] { ". " }, StringSplitOptions.None)[1],
+            "ComponentImports.Add has to give it",
+            "what to do then"
         );
         one = new ComponentInstance(component, new ComponentImports { MissingFunctionsTrap = true });
         Same(

@@ -1,7 +1,7 @@
 # Stacks: many calls of one module by turns
 
 A module can have calls of its own functions that stand still in the middle, and go on with them in any order. With that a **plugin** can bring what otherwise the engine has to have: tasks, `async`, generators, green threads.
-You need this page when you write such a plugin. A game that only wants its own calls to take many frames uses [`Begin` and `Run`](../README.md#use), and paused calls of a game go on in any order too.
+You need this page when you write such a plugin. A game that only wants its own calls to take many frames uses [`Begin` and `Run`](use.md#calls-over-many-frames), and paused calls of a game go on in any order too.
 
 ## The six functions
 
@@ -18,7 +18,7 @@ The module imports them from `stacks-1`. The class `Stacks` gives them to it.
 
 A stack is a number from 1 on, so 0 can stand for none. A stack can make and resume others. Values go through the memory of the module.
 
-**2 is why one slow answer does not hold up the others.** The game says [`c.Wait()`](../README.md#use) in a function that a stack called. The stack then stands still like one that suspended itself, and the scheduler goes on with the rest. It resumes the waiting one again whenever it likes: that costs 20 steps and gives 2 until the answer is there. When every stack that is left says 2, call `wait`. Without it the scheduler asks in a circle until the steps of the frame are used up.
+**2 is why one slow answer does not hold up the others.** The game says [`c.Wait()`](use.md#calls-over-many-frames) in a function that a stack called. The stack then stands still like one that suspended itself, and the scheduler goes on with the rest. It resumes the waiting one again whenever it likes: that costs 20 steps and gives 2 until the answer is there. When every stack that is left says 2, call `wait`. Without it the scheduler asks in a circle until the steps of the frame are used up.
 
 `own` is for languages with garbage collection, whose programs drop a generator in the middle and do not say so. The owner is some object of the module, such as the generator, by `extern.convert_any`. The registers of the stack may know their own owner, or that of another stack: a circle that nobody else reaches goes as a whole. C and Rust call `end`, and do not import `own`.
 

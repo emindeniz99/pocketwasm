@@ -677,7 +677,7 @@ static class Program
             start(1, "none/test")
                 .StartsWith(
                     first
-                        + "Warning: WebAssembly: test: could not save its start, so the next one takes as long: Could not find "
+                        + "Warning: WebAssembly: test: could not save its start, so the next one takes as long: make the folder first: there is none for "
                 ),
             true
         );

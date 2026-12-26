@@ -61,7 +61,7 @@ static class Smith
         if (w.Kind == TrapKind.Exception)
             return "exception";
         string m = w.Message;
-        return m == "unreachable" ? m
+        return m.StartsWith("unreachable") ? "unreachable"
             : m == "integer divide by zero" ? "zero"
             : m == "integer overflow" || m == "invalid conversion to integer" ? "overflow"
             : m == "unaligned atomic" ? "unaligned"
@@ -520,7 +520,10 @@ static class Smith
                 }
                 if (small.One == null)
                 {
-                    if (!small.Start.StartsWith("Limit out of fuel") && small.Start != "Limit too much memory: code")
+                    if (
+                        !small.Start.StartsWith("Limit out of fuel")
+                        && !small.Start.StartsWith("Limit too much memory: code")
+                    )
                         differs("start with little fuel", "starts", small.Start);
                     else
                         stopped++;
