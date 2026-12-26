@@ -616,6 +616,11 @@ sealed class Model
                         Adopt(now, m, true);
                     if (Wrong != null)
                         return;
+                    // Of a file without a name only the open one shows what the write left.
+                    if (a.Writes != null && !tree.ContainsValue(a.Writes))
+                        foreach (var one in open)
+                            if (one.Value.Id == a.Writes.Id)
+                                one.Value.Data = box.Read(one.Key, 400000, 0);
                     may.RemoveAll(x => x.By == "live");
                     may.Add(Now("after an error"));
                 }

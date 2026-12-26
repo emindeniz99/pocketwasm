@@ -221,6 +221,11 @@ sealed class Box
     };
     readonly Instance system;
     string path = "";
+
+    // The memory of a real program, in the place of Memory.
+    public Memory Program;
+    public string[] Arguments = { "main" };
+    public Action<int, byte[]> Said;
     byte[] own;
 
     public Box(Module module, Flash flash)
@@ -252,23 +257,40 @@ sealed class Box
         long at = c.Long(2);
         void Get(byte[] b)
         {
-            if (whose == 0)
+            if (whose == 1 && Program != null)
+                Program.Write(p, b);
+            else if (whose == 0)
                 c.Memory.Write(p, b);
             else
                 b.CopyTo(whose == 1 ? Memory : own, p);
         }
         byte[] Have()
         {
+            if (whose == 1 && Program != null)
+                return Program.Read(p, n).ToArray();
             return whose == 0 ? c.Memory.Read(p, n).ToArray() : (whose == 1 ? Memory : own).AsSpan(p, n).ToArray();
         }
         switch (what)
         {
             case 0:
+                if (a < 2 && (a == 1 || at >= Arguments.Length))
+                    return -1;
+                string text = a == 0 ? Arguments[at] : path;
                 var s = new byte[n];
-                for (int i = 0; i < n && i < 2 * path.Length; i++)
-                    s[i] = (byte)(path[i >> 1] >> (i & 1) * 8);
+                for (int i = 0; i < n && i < 2 * text.Length; i++)
+                    s[i] = (byte)(text[i >> 1] >> (i & 1) * 8);
                 c.Memory.Write(p, s);
-                return path.Length;
+                return text.Length;
+            case 2:
+                Get(new byte[n]);
+                return 0;
+            case 4:
+                throw new WasmTrap(TrapKind.Exit, "exit", null, a);
+            case 5:
+                return 0;
+            case 6:
+                Said?.Invoke(a, Have());
+                return n;
             case 1:
                 return Clock += 1000;
             case 7:
@@ -278,6 +300,14 @@ sealed class Box
                     : IsReadOnly ? 1
                     : 0;
             case 8:
+                if (whose == 1 && Program != null)
+                {
+                    if (a != 0)
+                        Program.Write((int)at, c.Memory.Read(p, n));
+                    else
+                        c.Memory.Write(p, Program.Read((int)at, n));
+                    return 0;
+                }
                 byte[] other = whose == 2 ? own : Memory;
                 if (a != 0)
                     c.Memory.Read(p, n).ToArray().CopyTo(other, (int)at);
@@ -302,6 +332,48 @@ sealed class Box
                 return Flash.Size(a, at);
         }
         throw new Exception("the door has no " + what);
+    }
+
+    const string Functions =
+        "text iiii:i time i:l random ii: exit i: kind i:i open iiii:i close ii:i note il:l move iiiil:i seek ili:l size il:l change iiiiiii:i entry iiii:i info iiii:i times iiill:i";
+
+    // A program of WASI on this device, as Services runs it. Gives the code that it ends with.
+    public int Run(Module program, Module wasi, params string[] arguments)
+    {
+        Arguments = arguments;
+        var all = new Limits { Fuel = 1L << 50, Bytes = 1L << 30 };
+        var one = new Instance(program, new Imports { MissingFunctionsTrap = true }, new Store(all));
+        var app = new Imports().Add("env", "memory", one.Export("memory"));
+        string[] f = Functions.Split(' ');
+        for (int i = 0; i < f.Length; i += 2)
+        {
+            Function of = system.Function(f[i]);
+            int n = f[i + 1].IndexOf(':');
+            app.Add("app", f[i], f[i + 1], c =>
+            {
+                var a = new long[n];
+                for (int k = 0; k < n; k++)
+                    a[k] = c.Long(k);
+                limits.Fuel = system.Store.Fuel = 1L << 50;
+                return of.Call(a);
+            });
+        }
+        app.Add("app", "sleep", "l:", c => 0);
+        one.Link("wasi_snapshot_preview1", new Instance(wasi, app, one.Store));
+        Program = one.Memory;
+        try
+        {
+            one.Call("_start");
+            return 0;
+        }
+        catch (WasmTrap e) when (e.Kind == TrapKind.Exit)
+        {
+            return e.Code;
+        }
+        finally
+        {
+            Program = null;
+        }
     }
 
     public int Text(int at, string s)

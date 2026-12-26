@@ -9,3 +9,8 @@
 | `Flash.cs` | A device in memory under `files.wasm` as it is, without `Services`. It knows what is flushed, also over the end of the app, so an app can be killed, start again, and lose the battery then |
 | `Model.cs` | Random programs beside a dictionary. After each call, and after each end, what is there has to be a state that the page of the plugin promises. `FUZZ="khat 1 5000" ./run.sh` runs more of them |
 | `Tests.cs` | A short program for each fault, and what held |
+| `Bank.cs`, `programs/bank.c` | SQLite on that device, cut while it moves money, with each of its journals. `BANK="1 500 restarts" ./run.sh` runs more, and kills the app before the battery dies |
+| `programs/calls.c` | Random POSIX calls, the same source on Linux and as WASI, whose answers have to be the same |
+| `by-hand.sh` | What takes long, root, or a download: an app that is killed, a real disk that is full, 16,000 names, QuickJS and Python |
+
+SQLite and `calls.c` need [wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases); `run.sh` says when it left them out. All of it takes four minutes.

@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Safety/Build.cs" />
+    <Compile Include="$(Core)/samples/sqlite/Sqlite.cs;$(Core)/samples/ready/Emscripten.cs" />
     <ProjectReference Include="$(Core)/src/WasmCore/WasmCore.csproj" />
   </ItemGroup>
 </Project>

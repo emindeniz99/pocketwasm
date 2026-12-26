@@ -150,6 +150,7 @@ static partial class Program
         Strangers();
         Names();
         Much();
+        Real();
     }
 
     // ---- the device, in memory: Flash.cs
@@ -244,6 +245,46 @@ static partial class Program
                         if (save != S(Many(5000, 'o')) && (over ? save != S(Many(5000, 'n')) : true))
                             return "WriteFile of save said " + r + "; the next start finds in it " + save;
                     }
+                }
+                return null;
+            });
+        // Both indexes are damaged: what stood there is kept aside, also when the app or the battery ends while it is copied.
+        foreach (bool dies in new[] { false, true })
+            Test("device/an end while damaged files are put aside" + (dies ? ", battery" : ""), () =>
+            {
+                var flash = new Flash();
+                var box = new Box(system, flash);
+                for (int i = 0; i < 4; i++)
+                    box.Put("save" + i, Many(9000, (char)('a' + i)));
+                for (int i = 1; i < 3; i++)
+                    flash.Parts[i].Write(40, new byte[] { 1, 2, 3 });
+                foreach (Part one in flash.Parts)
+                    one.Flush();
+                byte[] blocks = flash.Parts[0].Now.AsSpan(0, flash.Parts[0].Length).ToArray();
+                for (int k = 0; k < 60; k++)
+                for (int seed = 0; seed < (dies ? 20 : 1); seed++)
+                {
+                    Flash f = flash.Copy();
+                    f.At = k;
+                    f.What = 'k';
+                    try
+                    {
+                        new Box(system, f)[".start", 0].ToString();
+                    }
+                    catch (Gone) { }
+                    f.At = long.MaxValue;
+                    if (dies)
+                        f = f.Dead(new Random(seed));
+                    // The next start, whole.
+                    new Box(system, f)[".start", 0].ToString();
+                    if (!f.Parts[3].Now.AsSpan(0, f.Parts[3].Length).SequenceEqual(blocks))
+                        return "ended at change "
+                            + k
+                            + ": files.0.damaged has "
+                            + f.Parts[3].Length
+                            + " bytes and not "
+                            + blocks.Length
+                            + " with the content";
                 }
                 return null;
             });
@@ -943,6 +984,70 @@ static partial class Program
     {
         app.Instance.Memory.Write(9000, b.Select(x => (byte)x).ToArray());
         return 9000;
+    }
+
+    // Programs that run.sh builds with wasi-sdk.
+    static string programs;
+
+    static void Real()
+    {
+        if (!File.Exists(Path.Combine(programs, "sqlite.wasm")))
+        {
+            Console.WriteLine("NOT TRIED: SQLite and other programs, which need wasi-sdk");
+            return;
+        }
+        Module M(string name) => new Module(File.ReadAllBytes(Path.Combine(programs, name + ".wasm")));
+        Module wasi = M("wasi");
+        Test("programs/a database of samples/sqlite that is open when the app is killed", () =>
+            Killed(M("sqlite"), wasi)
+        );
+        Test("programs/calls of POSIX say what Linux says", () =>
+        {
+            Module calls = M("calls");
+            for (int seed = 1; seed <= 40; seed++)
+            {
+                string at = New();
+                using (
+                    var p = Process.Start(
+                        new ProcessStartInfo(Path.Combine(programs, "calls"), seed + " 400 " + at)
+                        {
+                            RedirectStandardOutput = true,
+                        }
+                    )
+                )
+                {
+                    string want = p.StandardOutput.ReadToEnd();
+                    p.WaitForExit();
+                    var said = new StringBuilder();
+                    new Box(system, new Flash()) { Said = (stream, b) => said.Append(Encoding.UTF8.GetString(b)) }.Run(
+                        calls,
+                        wasi,
+                        "calls",
+                        seed + "",
+                        "400",
+                        "."
+                    );
+                    string[] a = want.Split('\n'),
+                        b = said.ToString().Split('\n');
+                    if (a.Length < 400)
+                        return "Linux says only " + want;
+                    for (int i = 0; i < a.Length; i++)
+                        if (i >= b.Length || a[i] != b[i])
+                            return "seed "
+                                + seed
+                                + ": "
+                                + (i < b.Length ? b[i] : "nothing")
+                                + "\n     and Linux: "
+                                + a[i];
+                }
+            }
+            return null;
+        });
+        Module bank = M("bank");
+        foreach (string journal in new[] { "delete", "truncate", "persist", "wal" })
+            Test("programs/a bank of SQLite, journal " + journal + ", cut 80 times", () =>
+                Bank(bank, wasi, journal, 1, 20, false, out _, out _)
+            );
     }
 
     static void Much()

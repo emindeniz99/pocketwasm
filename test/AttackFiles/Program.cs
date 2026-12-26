@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using WasmCore;
 
@@ -15,7 +16,8 @@ static partial class Program
         if (a[1] == "tests")
         {
             folder = a[2];
-            only = a.Length > 4 ? a[4] : null;
+            programs = a[4];
+            only = a.Length > 5 ? a[5] : null;
             foreach (string line in File.ReadAllLines(a[3]))
                 if (line.Length > 0 && line[0] != '#')
                     list.Add(line.Split(" | ")[0], line);
@@ -28,6 +30,104 @@ static partial class Program
                 }
             Console.WriteLine(tests + " tests, " + wrong + " wrong, " + known + " known faults");
             return wrong == 0 ? 0 : 1;
+        }
+        if (a[1] == "bank")
+        {
+            // bank BANK.wasm WASI.wasm SEED ROUNDS [restarts]
+            var bank = new Module(File.ReadAllBytes(a[2]));
+            var wasi = new Module(File.ReadAllBytes(a[3]));
+            foreach (string journal in new[] { "delete", "truncate", "persist", "wal" })
+            {
+                string first = Bank(
+                    bank,
+                    wasi,
+                    journal,
+                    int.Parse(a[4]),
+                    int.Parse(a[5]),
+                    a.Length > 6,
+                    out int ends,
+                    out int bad
+                );
+                Console.WriteLine(journal + ": " + ends + " ends, " + bad + " wrong " + first);
+            }
+            return 0;
+        }
+        if (a[1] == "much")
+        {
+            folder = a[2];
+            Amounts();
+            return 0;
+        }
+        if (a[1] == "run")
+        {
+            // run PROGRAM.wasm WASI.wasm ARGUMENT...: a program on the device in memory.
+            var box = new Box(system, new Flash());
+            var to = Console.OpenStandardOutput();
+            box.Said = (stream, b) => to.Write(b);
+            return box.Run(new Module(File.ReadAllBytes(a[2])), new Module(File.ReadAllBytes(a[3])), a[4..]);
+        }
+        if (a[1] == "services")
+        {
+            // services FOLDER PROGRAM.wasm WASI.wasm FROM ARGUMENT...: a program as a game runs it, with the files of the folder FROM.
+            var s = new Services
+            {
+                Files = system,
+                Folder = a[2],
+                Arguments = a[6..],
+                MostBytes = 1L << 30,
+            };
+            var to = Console.OpenStandardOutput();
+            s.Write = (stream, b) => to.Write(b);
+            foreach (string one in Directory.GetFiles(a[5], "*", SearchOption.AllDirectories))
+                s.WriteFile(Path.GetRelativePath(a[5], one), File.ReadAllBytes(one));
+            int code = Services.Run(
+                s.Start(
+                    new Module(File.ReadAllBytes(a[3])),
+                    new Module(File.ReadAllBytes(a[4])),
+                    limits: new Limits { Fuel = 1L << 50, Bytes = 1L << 30 }
+                )
+            );
+            Console.WriteLine(
+                "ends with " + code + "; files: " + string.Join(" ", s.FileNames()).Length + " letters of names"
+            );
+            s.Close();
+            return code;
+        }
+        if (a[1] == "saver")
+        {
+            // saver FOLDER: a game that saves until somebody kills it, and says each save that is done. saver FOLDER check: the number in the save.
+            var s = For(a[2]);
+            if (a.Length > 3)
+            {
+                byte[] b = s.ReadFile("save") ?? s.ReadFile("tmp");
+                byte[] log = s.ReadFile("log");
+                Console.WriteLine(
+                    b == null ? "0 0"
+                    : b.Skip(4).Distinct().Count() < 2 && log != null
+                        ? BitConverter.ToInt32(b, 0) + " " + log.Length / 100
+                    : "TORN"
+                );
+                return 0;
+            }
+            var app = new App(s);
+            byte[] was = s.ReadFile("save") ?? s.ReadFile("tmp");
+            for (int i = was == null ? 1 : BitConverter.ToInt32(was, 0) + 1; ; i++)
+            {
+                byte[] b = Many(4 + 4096 * (i % 7) + i % 100, (char)(i % 200 + 1));
+                BitConverter.GetBytes(i).CopyTo(b, 0);
+                s.WriteFile("save", b);
+                long f = app.Open("log", Create | Writes);
+                app.Write(f, Many(100, 'l'), -2);
+                app["close", f, -1].ToString();
+                app.Change(3, "save", "tmp").ToString();
+                app.Change(3, "tmp", "save").ToString();
+                Console.WriteLine(i);
+            }
+        }
+        if (a[1] == "full")
+        {
+            Full(a[2]);
+            return 0;
         }
         if (a[1] == "fuzz")
         {

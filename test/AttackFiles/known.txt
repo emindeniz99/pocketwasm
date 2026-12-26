@@ -23,3 +23,5 @@ names/. at the end | files.c resolve: rmdir d/. removes d, mkdir n/. makes n. PO
 names/halves of letters of the game | files.c utf8: each half of a letter becomes U+FFFD, so two names of the game are one file
 names/ReadFile of a file with / behind it | files.c .get does not look at Path.folder
 much/ReadFile of a file with more than 2 GB | Services.Get: OverflowException where MostBytes is 2 GB or more. Below that, a program makes the game take as much memory as MostBytes says with one call, for a file without a block
+device/an end while damaged files are put aside, battery | files.c aside: files.0 is emptied before the empty indexes are on the disk, so the next start copies nothing over what was kept. Only for the team, and rare
+programs/a database of samples/sqlite that is open when the app is killed | samples/sqlite/Sqlite.cs opens with SQLite's own locks, a folder game.db.lock on WASI, which stays when the app is killed. Each start after it says "database is locked", for ever. The name "unix-none" for the last argument of sqlite3_open_v2 repairs it
