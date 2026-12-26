@@ -159,6 +159,27 @@ static class Program
         Is("outside", Try(i, "outside", 0), "Trap: out of bounds memory access");
         Is("outside", Try(i, "outside", -1), "Trap: out of bounds memory access");
         Is("never", Try(i, "never"), "Trap: unreachable");
+#if !WASM_NO_TRACES
+        // An interpreted function has the offset of its instruction, one that runs as C# only its number.
+        foreach (string f in new[] { "divide", "outside" })
+        {
+            string calls = "";
+            try
+            {
+                if (f == "divide")
+                    i.Call(f, 7, 0);
+                else
+                    i.Call(f, -1);
+            }
+            catch (WasmTrap e)
+            {
+                calls = e.Calls;
+            }
+            Is(f + " says its number", calls.Contains("wasm-function["), true);
+            if (way == "interpreted" || way == "compiled")
+                Is(f + " says its place", calls.Contains(":0x"), way == "interpreted");
+        }
+#endif
 
         // In slices: a compiled function runs to its end on the fuel of a whole call, an interpreted one stops. The result is the same.
         foreach (string f in new[] { "deep", "deep2", "deep3" })

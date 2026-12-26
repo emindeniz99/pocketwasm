@@ -149,6 +149,11 @@ namespace WasmCore
     public sealed partial class Module
     {
         internal readonly byte[] Bytes;
+#if !WASM_NO_TRACES
+
+        /// <summary>What <see cref="WasmTrap.Calls"/> calls the module, such as "event 3". The game chooses it; <see cref="Loader"/> sets the name and the version.</summary>
+        public string Name { get; set; }
+#endif
         internal FuncType[] Types = new FuncType[0];
         internal Item[] Imports = new Item[0];
 
@@ -533,7 +538,7 @@ namespace WasmCore
                 if ((uint)one.At >= (uint)Items[kind].Length)
                     Fail.Invalid("unknown function, table, memory, global or tag in an export");
                 if (kind == 0)
-                    Name(one.At);
+                    Refer(one.At);
                 if (!ExportsByName.TryAdd(one.Name, one))
                     Fail.Invalid("duplicate export name");
             }
@@ -575,11 +580,11 @@ namespace WasmCore
                 if (s.Constants)
                     Constant(r, null);
                 else
-                    Name(r.U());
+                    Refer(r.U());
             return s;
         }
 
-        void Name(int function)
+        void Refer(int function)
         {
             if ((uint)function >= (uint)Items[0].Length)
                 Fail.Invalid("unknown function");
@@ -663,7 +668,7 @@ namespace WasmCore
                             int i = r.U();
                             if (instance == null)
                             {
-                                Name(i);
+                                Refer(i);
                                 n++;
                             }
                             else

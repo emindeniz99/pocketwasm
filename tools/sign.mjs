@@ -25,9 +25,10 @@ function sections(b) {
 function sign(key, name, version, module) {
 	if (!/^[a-z0-9-]+$/.test(name)) throw new Error("a name has small letters, digits and -");
 	if (!/^\d{1,9}$/.test(version)) throw new Error("a version is a whole number");
-	const kept = sections(module).filter(([id, n]) => !(id === 0 && (n === "about" || n === "signature"))).map(([, , from, to]) => module.subarray(from, to));
+	// "signature" is the section of tool-conventions, for all bytes behind it: with ours at the end it would be wrong.
+	const kept = sections(module).filter(([id, n]) => !(id === 0 && (n === "about" || n === "signature" || n === "signature.ed25519"))).map(([, , from, to]) => module.subarray(from, to));
 	const body = Buffer.concat([module.subarray(0, 8), ...kept, section("about", Buffer.concat([text(name), u(Number(version))]))]);
-	return Buffer.concat([body, section("signature", crypto.sign(null, body, key))]);
+	return Buffer.concat([body, section("signature.ed25519", crypto.sign(null, body, key))]);
 }
 
 export { sign, publicKey, section, text };

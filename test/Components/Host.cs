@@ -1,0 +1,339 @@
+// The side of C#: values of every type there and back, results that come later, streams, resources, calls inside of calls, and what happens after a mistake. The component is own/host.wat.
+using System;
+using System.Collections;
+using System.Text;
+using WasmCore;
+
+static class Host
+{
+    static int tests,
+        wrong;
+
+    static void Same(string got, string want, string what)
+    {
+        tests++;
+        if (got == want)
+            return;
+        wrong++;
+        Console.WriteLine("WRONG " + what + ": " + got + ", want " + want);
+    }
+
+    // A value as text, with the type of its numbers.
+    static string Show(object v)
+    {
+        if (v == null)
+            return "null";
+        if (v is string s)
+            return "\"" + s + "\"";
+        if (v is Case c)
+            return c.Name + "(" + Show(c.Value) + ")";
+        if (v is Array all)
+        {
+            var b = new StringBuilder(v is object[] ? "[" : all.GetType().GetElementType().Name + "[");
+            foreach (object one in (IEnumerable)all)
+                b.Append(Show(one)).Append(' ');
+            return b.Append("]").ToString();
+        }
+        return v.GetType().Name + " " + v;
+    }
+
+    static string Error(Action run)
+    {
+        try
+        {
+            run();
+            return "none";
+        }
+        catch (WasmTrap e)
+        {
+            return e.Kind + ": " + e.Message;
+        }
+        catch (Exception e)
+        {
+            return e.GetType().Name + ": " + e.Message;
+        }
+    }
+
+    sealed class Thing
+    {
+        public uint Number;
+    }
+
+    // What the functions of C# saw.
+    static HostCall slow;
+    static string seen,
+        dropped;
+    static ComponentStream writer;
+    static Func<HostCall, object> add = c => (uint)c[0] + (uint)c[1];
+
+    static ComponentInstance Make(ComponentFile component, Limits limits = null)
+    {
+        const string host = "test:host/all@1.5.0";
+        ComponentImports imports = new ComponentImports()
+            .Add(host, "echo", c =>
+            {
+                seen = Show(c[0]);
+                return c[0];
+            })
+            .Add(host, "add", c => add(c))
+            .Add(host, "slow", c =>
+            {
+                slow = c.Later();
+                return null;
+            })
+            .Add(host, "pipe", c => c.Stream(-1, out writer))
+            .Add(host, "soon", c => new object[] { 5u, c.Stream(1, out writer) })
+            .AddResource(host, "thing", x => dropped += "dropped " + ((Thing)x).Number + ";")
+            .Add(host, "make", c => new Thing { Number = (uint)c[0] })
+            .Add(host, "look", c => ((Thing)c[0]).Number * 2);
+        return new ComponentInstance(component, imports, new Store(limits));
+    }
+
+    static object[] All()
+    {
+        return new object[]
+        {
+            true,
+            (sbyte)-5,
+            (ushort)65000,
+            long.MinValue,
+            1.5f,
+            0x1F600,
+            "a text \u00e9\u4e00\U0001F600",
+            new ushort[] { 1, 2, 65535 },
+            new byte[] { 0, 255 },
+            new object[] { new object[] { "one", 1u }, new object[] { "", uint.MaxValue } },
+            new object[] { "x", "yz" },
+            "some",
+            new Case("some"),
+            new Case("error", "why"),
+            new Case("high"),
+            5u,
+            new Case("text", "t"),
+            new object[] { (byte)7, (int)'q' },
+            new ushort[] { 4, 3, 2, 1 },
+        };
+    }
+
+    static void Values(ComponentInstance one)
+    {
+        object[] all = All();
+        string want =
+            "[Boolean True SByte -5 UInt16 65000 Int64 -9223372036854775808 Single 1.5 Int32 128512 \"a text \u00e9\u4e00\U0001F600\" UInt16[UInt16 1 UInt16 2 UInt16 65535 ] Byte[Byte 0 Byte 255 ] "
+            + "[[\"one\" UInt32 1 ] [\"\" UInt32 4294967295 ] ] [\"x\" \"yz\" ] \"some\" some(null) error(\"why\") high(null) UInt32 5 text(\"t\") [Byte 7 Int32 113 ] UInt16[UInt16 4 UInt16 3 UInt16 2 UInt16 1 ] ]";
+        Same(Show(one.Call("echo", new object[] { all })), want, "values of every type");
+        Same(seen, want, "the same in C#");
+        all[11] = null;
+        all[12] = new Case("some", 3u);
+        all[13] = Case.Ok(9u);
+        all[14] = new Case(0);
+        all[16] = new Case(1, 0.25);
+        string back = Show(one.Call("echo", new object[] { all }));
+        Same(
+            back,
+            want.Replace(
+                    "\"yz\" ] \"some\" some(null) error(\"why\") high",
+                    "\"yz\" ] null some(UInt32 3) ok(UInt32 9) low"
+                )
+                .Replace("text(\"t\")", "number(Double 0.25)"),
+            "the other cases"
+        );
+        all[12] = new Case("none");
+        Same(
+            Show(((object[])one.Call("echo", new object[] { all }))[12]),
+            "none(null)",
+            "an option of an option that has nothing"
+        );
+        Same(Show(one.Call("add", 2u, 3u)), "UInt32 5", "numbers");
+    }
+
+    static void Later(ComponentInstance one)
+    {
+        ComponentCall call = one.Begin("slow", 1u);
+        Same(call.Run(1000) + " " + call.IsWaiting, "False True", "a call that waits");
+        // Another call meanwhile.
+        Same(Show(one.Call("add", 2u, 3u)), "UInt32 5", "a call while another one waits");
+        slow.Done(10u);
+        Same(call.Run(1000) + " " + call.IsWaiting + " " + slow.Arguments[0], "False True 10", "the second wait");
+        slow.Done(20u);
+        Same(call.Run(1000) + " " + Show(call.Result), "True UInt32 20", "the result");
+        Same(Error(() => slow.Done(1u)), "InvalidOperationException: the result is there already", "a second result");
+        Same(Show(one.Call("give-up")) + " " + slow.IsCancelled, "UInt32 4 True", "a call that the component cancels");
+        slow.Done(99u);
+        one.Run(1000);
+        Same(Show(one.Call("found")), "UInt32 0", "a result that nobody wants any more");
+        // Two at a time: a function that waits without a callback lets no other of its component begin, unless it is not async.
+        ComponentCall a = one.Begin("slow", 1u),
+            b = one.Begin("slow", 2u);
+        a.Run(1000);
+        HostCall first = slow;
+        b.Run(1000);
+        Same((first == slow).ToString(), "True", "the second call waits for the first one");
+        while (!a.Run(1000))
+            slow.Done(7u);
+        while (!b.Run(1000))
+            slow.Done(8u);
+        Same(Show(a.Result) + " " + Show(b.Result), "UInt32 7 UInt32 8", "both results");
+    }
+
+    static void Streams(ComponentInstance one)
+    {
+        var reader = (ComponentStream)one.Call("pipe");
+        Same(Show(reader.Read(4)), "null", "nothing yet");
+        Same(
+            writer.Write(new byte[] { 1, 2, 3, 4, 5, 6 }) + " " + writer.IsBusy,
+            "True True",
+            "a write that is too long"
+        );
+        Same(Show(reader.Read(100)), "Byte[Byte 1 Byte 2 Byte 3 Byte 4 ]", "what the first read wanted");
+        Same(Show(reader.Read(100)) + " " + writer.IsBusy, "Byte[Byte 5 Byte 6 ] False", "the rest");
+        Same(
+            Show(reader.Read(1)) + " " + Error(() => writer.Read(1)),
+            "null InvalidOperationException: this end writes",
+            "the wrong end"
+        );
+        writer.Close();
+        Same(Show(reader.Read(1)) + " " + reader.IsClosed, "null True", "the end");
+        // Through a component.
+        ComponentStream mine = one.Stream("pass", 0, out ComponentStream into);
+        var its = (ComponentStream)one.Call("pass", mine);
+        into.Write(new byte[] { 9 });
+        Same(Show(its.Read(10)), "Byte[Byte 9 ]", "a stream that went through a component");
+        its.Close();
+        Same(into.Write(new byte[] { 9 }) + " " + into.IsClosed, "False True", "nobody reads any more");
+        Same(
+            Error(() => mine.Read(1)),
+            "InvalidOperationException: the stream was closed or given away",
+            "a stream that was given away"
+        );
+        var soon = (object[])one.Call("soon");
+        var future = (ComponentStream)soon[1];
+        Same(Show(future.Read(1)), "null", "a future before");
+        Same(
+            Error(() => writer.Close()),
+            "InvalidOperationException: a future needs its value before it is closed",
+            "a future without a value"
+        );
+        writer.Write(new object[] { "now" });
+        Same(Show(future.Read(1)) + " " + future.IsClosed, "[\"now\" ] True", "a future after");
+    }
+
+    static void Resources(ComponentInstance one)
+    {
+        dropped = "";
+        Same(Show(one.Call("use", 21u)) + " " + dropped, "UInt32 42 dropped 21;", "a resource of C#");
+        Same(
+            Show(one.Call("take", new Thing { Number = 4 })) + " " + dropped,
+            "UInt32 8 dropped 21;dropped 4;",
+            "one that C# gives"
+        );
+        var box = (ComponentResource)one.Call("[constructor]box", 11u);
+        Same(
+            Show(one.Call("[method]box.number", box)) + " " + box.IsOwned,
+            "UInt32 11 True",
+            "a resource of the component"
+        );
+        one.Drop(box);
+        Same(Show(one.Call("gone")), "UInt32 11", "it hears that C# let go");
+        Same(Error(() => one.Drop(box)), "InvalidOperationException: the resource does not belong to C#", "twice");
+        box = (ComponentResource)one.Call("[constructor]box", 5u);
+        one.Call("[static]box.eat", box);
+        Same(Show(one.Call("gone")), "UInt32 16", "one that C# gave away");
+    }
+
+    static void Mistakes(ComponentFile component)
+    {
+        ComponentInstance one = Make(component);
+        // C# that a component calls, and that calls the component.
+        add = c => (uint)c[0] == 0 ? 0u : (uint)one.Call("add", (uint)c[0] - 1, 0u) + 1;
+        Same(Show(one.Call("add", 20u, 0u)), "UInt32 20", "calls inside of calls");
+        ComponentCall sliced = one.Begin("add", 20u, 0u);
+        int slices = 0;
+        while (!sliced.Run(7))
+            slices++;
+        Same((slices > 2) + " " + Show(sliced.Result), "True UInt32 20", "the same in slices");
+        ComponentCall waits = one.Begin("slow", 1u);
+        waits.Run(1000);
+        Same(
+            Error(() => one.Call("add", 100000u, 0u)),
+            "Limit: C# and components call each other too deep",
+            "calls without end"
+        );
+        Same(
+            Error(() => one.Call("gone")),
+            "Trap: cannot enter component instance: an error stopped the components of this store",
+            "after an error"
+        );
+        slow.Done(1u);
+        Same(
+            Error(() => waits.Run(1000)),
+            "Trap: cannot enter component instance: an error stopped the components of this store",
+            "a call that waited when the error came"
+        );
+        one = Make(component);
+        add = c => throw new InvalidOperationException("mine");
+        Same(Error(() => one.Call("add", 1u, 1u)), "InvalidOperationException: mine", "an exception of the game");
+        one = Make(component);
+        add = c => "a text";
+        Same(
+            Error(() => one.Call("add", 1u, 1u)).Split(':')[0],
+            "ArgumentException",
+            "a result of another type than the interface says"
+        );
+        one = Make(component);
+        Same(Error(() => one.Call("add", 1u)).Split(':')[0], "ArgumentException", "too few arguments");
+        one = Make(component);
+        Same(
+            Error(() => one.Call("nothing")),
+            "Unlinkable: the component exports no function nothing",
+            "a function that is not there"
+        );
+        Same(
+            Error(() => one.Call("slow", 1u)),
+            "InvalidOperationException: the component waits for a function of C#: call it with Begin",
+            "a call that cannot wait"
+        );
+        Same(
+            Error(() => new ComponentInstance(component)).Split('#')[0],
+            "Unlinkable: unknown import: test:host/all@1.2.3",
+            "without functions"
+        );
+        one = new ComponentInstance(component, new ComponentImports { MissingFunctionsTrap = true });
+        Same(
+            Error(() => one.Call("add", 1u, 1u)),
+            "Trap: nothing gives the function test:host/all@1.2.3#add",
+            "a missing function when it is called"
+        );
+        // Work of C# whose size the component chose.
+        one = Make(component, new Limits { Fuel = 100000 });
+        add = c =>
+        {
+            c.Spend(1000000);
+            return 0u;
+        };
+        Same(Error(() => one.Call("add", 1u, 1u)), "Limit: out of fuel", "work of C#");
+        add = c => (uint)c[0] + (uint)c[1];
+    }
+
+    public static int Run(byte[] file)
+    {
+        var component = new ComponentFile(file);
+        Same(
+            ComponentFile.Is(file)
+                + " "
+                + ComponentFile.Is(new byte[] { 0, 0x61, 0x73, 0x6D, 1, 0, 0, 0 })
+                + " "
+                + ComponentFile.Is(new byte[8]),
+            "True False False",
+            "what is a component"
+        );
+        ComponentInstance one = Make(component);
+        Values(one);
+        Later(one);
+        Streams(one);
+        Resources(one);
+        Mistakes(component);
+        Console.WriteLine("the side of C#: " + tests + " tests, " + wrong + " wrong");
+        return wrong == 0 ? 0 : 1;
+    }
+}

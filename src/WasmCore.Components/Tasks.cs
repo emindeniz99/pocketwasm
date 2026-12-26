@@ -1,0 +1,994 @@
+#if WASM_COMPONENTS
+using System;
+using System.Collections.Generic;
+
+namespace WasmCore
+{
+    // An instance of a component, as its functions see it.
+    sealed class Inst
+    {
+        public readonly Tasks Tasks;
+
+        // False while something runs for a value that crosses, such as the function that gives memory: then nothing may be called.
+        public bool MayLeave = true;
+        public int Backpressure,
+            WaitingToEnter;
+
+        // The one that runs, when functions of this kind may only run one after the other.
+        public Thread Exclusive;
+        public readonly Slots Handles,
+            Threads;
+
+        public Inst(Tasks tasks)
+        {
+            Tasks = tasks;
+            Handles = new Slots(tasks.Store);
+            Threads = new Slots(tasks.Store);
+            tasks.Store.Take(1000, "an instance of a component");
+        }
+
+        // The first thing that a function does which modules can call. It takes about as long as so many instructions.
+        public void MustLeave()
+        {
+            Tasks.Store.Spend(50);
+            if (!MayLeave)
+                Fail.Trap("cannot leave component instance");
+        }
+    }
+
+    // Things with numbers, from 1 on. A number that is free again is the next one that is given.
+    sealed class Slots
+    {
+        object[] items = new object[4];
+        int[] free = new int[4];
+        int count = 1,
+            freed;
+        readonly Store store;
+        public const int Most = (1 << 28) - 1;
+
+        public Slots(Store store)
+        {
+            this.store = store;
+        }
+
+        public int Add(object one)
+        {
+            int i = freed > 0 ? free[--freed] : count;
+            if (i == count)
+            {
+                if (i == items.Length)
+                {
+                    if (i > Most)
+                        Fail.Trap("too many handles");
+                    // The list and what is in it.
+                    store.Take(i * 100L, "handles");
+                    Array.Resize(ref items, i * 2);
+                    Array.Resize(ref free, i * 2);
+                }
+                count++;
+            }
+            items[i] = one;
+            return i;
+        }
+
+        public object Get(int i)
+        {
+            if ((uint)i >= (uint)count || items[i] == null)
+                Fail.Trap("unknown handle index " + (uint)i);
+            return items[i];
+        }
+
+        public object Remove(int i)
+        {
+            object one = Get(i);
+            items[i] = null;
+            free[freed++] = i;
+            return one;
+        }
+
+        public static void Wrong(int i)
+        {
+            Fail.Trap("handle index " + (uint)i + " used with the wrong type");
+        }
+    }
+
+    // Code of a component that can stop and go on, on its own stack. It needs no thread of the system: when it stops, its part of the store's stack is put aside.
+    sealed class Thread
+    {
+        public readonly Task Task;
+        public readonly Inst Inst;
+
+        // The number in its instance.
+        public int Index;
+
+        // What it does when it gets control, before its code goes on.
+        public Action Then;
+
+        // The code that runs or is paused, what waits for its results, and the nested run of the scheduler that it belongs to.
+        public Execution Run;
+        public Action<long[]> Returned;
+        public int Level;
+
+        // The result that the code waits for. Null when it cannot pause, then Given has it.
+        public Pending Pending;
+        public long[] Given;
+
+        // Says whether it can go on. Null: it runs, or waits until another one says so.
+        public Func<bool> Ready;
+
+        // Whether it waits for something outside of all components.
+        public bool IsOutside;
+
+        // Who gets control when this one stops.
+        public Thread Resumer;
+        public bool CanCancel,
+            IsDone,
+            IsSuspended;
+        public long Storage;
+
+        // Its registers and open calls while another one runs.
+        public long[] Registers,
+            High;
+        public int[] Frames;
+#if !WASM_NO_GC
+        public Table Roots;
+#endif
+
+        public Thread(Task task, Inst inst)
+        {
+            Task = task;
+            Inst = inst;
+        }
+
+        public bool IsReady
+        {
+            get { return Ready != null && Ready(); }
+        }
+
+        // The results that its code waits for.
+        public void Give(params long[] results)
+        {
+            Pending p = Pending;
+            Pending = null;
+            if (p != null)
+                p.Done(results);
+            else
+                Given = results;
+        }
+    }
+
+    // All threads of the components of a store. One has control, the others wait. Nothing here calls itself, however deep components call each other.
+    sealed class Tasks
+    {
+        public readonly Store Store;
+        public Thread Current;
+        readonly List<Thread> waiting = new List<Thread>();
+
+        // After an error of a component nothing in the store runs any more: nobody knows in which state it stopped.
+        public bool IsDead;
+
+        // How many components are being started, one by the other.
+        public int Deep;
+        int level;
+
+        // Whether the call goes on in pieces. Then C# in it that calls a component has more steps than the piece, as in the core.
+        bool isSliced;
+
+        public Tasks(Store store)
+        {
+            Store = store;
+        }
+
+        public static Tasks Of(Store store)
+        {
+            return store.Tasks = store.Tasks ?? new Tasks(store);
+        }
+
+        public void MustLive()
+        {
+            if (IsDead)
+                Fail.Trap("cannot enter component instance: an error stopped the components of this store");
+        }
+
+        // For code that runs while an instance is made.
+        public Inst Enter(Inst inst)
+        {
+            Current = new Thread(null, inst);
+            return inst;
+        }
+
+        public void Leave(Inst inst)
+        {
+            Current = new Thread(null, inst);
+        }
+
+        // ---- what the thread that has control can do. Each is the last thing in its step.
+
+        // Waits until ready says yes, or without it until another thread wants it.
+        public void Block(Func<bool> ready, Action then, bool outside = false)
+        {
+            Thread me = Current;
+            me.Then = then;
+            Wait(me, ready, outside);
+            Current = me.Resumer;
+            me.Resumer = null;
+        }
+
+        // Lets another one run, and goes on when that one stops.
+        public void Resume(Thread other, Action then)
+        {
+            Current.Then = then;
+            other.Resumer = Current;
+            Wake(other);
+            Current = other;
+        }
+
+        // Lets another one run in its place.
+        public void Switch(Thread other, Func<bool> ready, Action then)
+        {
+            Thread me = Current;
+            Block(ready, then);
+            other.Resumer = Current;
+            Wake(other);
+            Current = other;
+        }
+
+        void Wait(Thread one, Func<bool> ready, bool outside)
+        {
+            one.Ready = ready;
+            one.IsOutside = outside;
+            one.IsSuspended = ready == null;
+            if (ready != null)
+                waiting.Add(one);
+        }
+
+        // One that was told to go on later.
+        public void Later(Thread one, Func<bool> ready = null)
+        {
+            Wait(one, ready ?? always, ready != null);
+        }
+
+        static readonly Func<bool> always = () => true;
+
+        void Wake(Thread one)
+        {
+            if (one.Ready != null)
+                waiting.Remove(one);
+            one.Ready = null;
+            one.IsSuspended = false;
+        }
+
+        // Runs a function of a module in the thread that has control.
+        public void Run(Function f, long[] arguments, Action<long[]> then)
+        {
+            Current.Run = f.Begin(arguments);
+            Current.Returned = then;
+            Current.Level = level;
+        }
+
+        public void End()
+        {
+            Thread me = Current;
+            me.IsDone = true;
+            Current = me.Resumer;
+            me.Resumer = null;
+            Store.Take(-ThreadBytes);
+        }
+
+        const long ThreadBytes = 600;
+
+        public Thread New(Task task, Inst inst)
+        {
+            Store.Take(ThreadBytes, "tasks");
+            return new Thread(task, inst);
+        }
+
+        // For a function of C# that a module called, and that has to give control away: start does so. When the module cannot stop, because C# stands between it and here, the others run inside of this call.
+        public long Pause(Call c, Action start)
+        {
+            Thread me = Current;
+            bool pauses = Store.MayPause;
+            me.Pending = pauses ? c.Wait() : null;
+            start();
+            if (pauses)
+                return 0;
+            Inside(() => Current == me && me.Then == null);
+            return me.Given.Length > 0 ? me.Given[0] : 0;
+        }
+
+        // ---- calls between components
+
+        // The thread that has control calls f. gives: its arguments, when it wants them; takes: its result, or null when it was cancelled. then: when it is done, or waits; one that is not async has its result then.
+        public void Call(
+            ComponentFunction f,
+            Func<object[]> gives,
+            Action<object, bool> takes,
+            Action<Task> then,
+            bool isForHost = false
+        )
+        {
+            var task = new Task(f, gives, takes) { IsForHost = isForHost };
+            Thread one = New(task, f.Inst);
+            task.Implicit = one;
+            one.Then = task.Enter;
+            Resume(one, () => Settle(task, then));
+        }
+
+        void Settle(Task task, Action<Task> then)
+        {
+            if (task.F.Type.IsAsync || task.IsResolved)
+            {
+                then(task);
+                return;
+            }
+            // The others of its instance may help it to its end.
+            Thread next = Helper(task, true);
+            if (next != null)
+                Resume(next, () => Settle(task, then));
+            // A function of C# that takes its time holds up only the time: the component cannot see it.
+            else if (Helper(task, false) != null)
+                Block(() => task.IsResolved || Helper(task, true) != null, () => Settle(task, then), true);
+            else
+                Fail.Trap("cannot block a synchronous task before returning");
+        }
+
+        // A thread of the task's instance that can go on, or one that waits for a function of C#.
+        Thread Helper(Task task, bool isReady)
+        {
+            foreach (Thread one in waiting)
+                if (
+                    one.Inst == task.F.Inst
+                    && one.Index > 0
+                    && (one.Run == null || one.Level == level)
+                    && (isReady ? one.Ready() : one.IsOutside)
+                )
+                    return one;
+            return null;
+        }
+
+        // Lets go of a resource: its component hears of it, or C#.
+        public void Drop(Resource type, object rep, Action then)
+        {
+            if (type.Dropped != null)
+            {
+                InGame = true;
+                type.Dropped(rep);
+                InGame = false;
+                then();
+            }
+            else if (type.Drop == null)
+                then();
+            else
+                Call(
+                    new ComponentFunction
+                    {
+                        Type = drops,
+                        Callee = type.Drop,
+                        Options = plain,
+                        Inst = type.Home,
+                    },
+                    () => new[] { (object)(uint)(int)rep },
+                    (r, cancelled) => { },
+                    task => then()
+                );
+        }
+
+        static readonly CType drops = new CType(Kind.Func, new[] { new CType(Kind.U32) }, new[] { "rep" });
+        static readonly Options plain = new Options();
+
+        // Functions of C# for modules look for their memory at the instance that calls. Here this is one with nothing but the memory.
+        public Instance Around(Memory memory)
+        {
+            if (memory == null || lastAround != null && lastAround.Main == memory)
+                return memory == null ? null : lastAround;
+            byte wide = 0;
+#if !WASM_NO_MEMORIES
+            if (memory.Wide)
+                wide = 4;
+#endif
+            var module = new Module(
+                new byte[] { 0, 0x61, 0x73, 0x6D, 1, 0, 0, 0, 2, 8, 1, 1, 0x6D, 1, 0x6D, 2, wide, 0 }
+            );
+            return lastAround = new Instance(module, new Imports().Add("m", "m", memory), Store);
+        }
+
+        Instance lastAround;
+
+        // Whether code of the game runs, whose errors pass as they are.
+        public bool InGame;
+
+        // Asks a task to end early.
+        public void Cancel(Task task, Action then)
+        {
+            bool begins = task.State == TaskState.Initial;
+            task.State = TaskState.PendingCancel;
+            if (begins || task.Implicit.CanCancel && task.Implicit.IsReady)
+                Resume(task.Implicit, then);
+            else
+                then();
+        }
+
+        // ---- the loop
+
+        // Goes on until done says so. False when the steps are used up, or when everything waits for something outside.
+        public bool Loop(Func<bool> done, ref long steps, bool sliced)
+        {
+            long reserve = sliced ? Store.MostSteps : 0;
+            isSliced = sliced;
+            steps = Math.Min(steps, Store.MostSteps);
+            try
+            {
+                while (!done())
+                {
+                    if (Current == null)
+                    {
+                        steps -= waiting.Count;
+                        Current = Pick(out bool outside);
+                        if (Current == null)
+                        {
+                            if (outside)
+                                return false;
+                            Fail.Trap("deadlock detected: event loop cannot make further progress");
+                        }
+                        Wake(Current);
+                    }
+                    if (steps <= 0)
+                    {
+                        if (sliced)
+                            return false;
+                        Fail.Limit("out of fuel");
+                    }
+                    Step(ref steps, reserve);
+                }
+                return true;
+            }
+            catch (WasmTrap e)
+            {
+                Stop();
+                // An exception of a module ends at the edge of its component.
+                if (e.Kind == TrapKind.Exception)
+                    throw new WasmTrap(TrapKind.Trap, e.Message, e);
+                throw;
+            }
+            catch (Exception e)
+            {
+                Stop();
+                // A wrong argument is a mistake of the game too.
+                if (InGame || e is ArgumentException)
+                {
+                    InGame = false;
+                    throw;
+                }
+                throw Store.Converted(e);
+            }
+        }
+
+        // Whether anything is left that can run now.
+        public bool IsIdle
+        {
+            get { return Current == null && Pick(out _) == null; }
+        }
+
+        void Stop()
+        {
+            IsDead = true;
+            Current = null;
+            waiting.Clear();
+            Store.Abandon();
+        }
+
+        Thread Pick(out bool outside)
+        {
+            outside = false;
+            for (int i = 0; i < waiting.Count; i++)
+            {
+                Thread one = waiting[i];
+                // Code that was paused outside of the call where this runs cannot go on in it.
+                if (one.Run != null && one.Level != level)
+                {
+                    outside |= one.IsOutside;
+                    continue;
+                }
+                if (one.Ready())
+                    return one;
+                outside |= one.IsOutside;
+            }
+            return null;
+        }
+
+        void Step(ref long steps, long reserve)
+        {
+            Thread me = Current;
+            if (me.Then != null)
+            {
+                Action then = me.Then;
+                me.Then = null;
+                Store.Refill(steps + reserve);
+                then();
+                if (Store.Fuel < 0)
+                    Fail.Limit("out of fuel");
+                steps = Math.Max(0, Store.Fuel - reserve) - 100;
+                return;
+            }
+            if (me.Run == null)
+            {
+                End();
+                return;
+            }
+            bool done = Store.GoOn(me, steps);
+            steps = Math.Min(steps, Store.Fuel) - 1;
+            if (done)
+            {
+                Execution run = me.Run;
+                me.Run = null;
+                me.Then = () => me.Returned(run.Results);
+            }
+            // A function of C# for modules said that its result comes later.
+            else if (me.Run.IsWaiting && Current == me && me.Then == null)
+                Block(() => !me.Run.IsWaiting, null, true);
+        }
+
+        // The same inside of a function of C# that a module called.
+        public void Inside(Func<bool> done)
+        {
+            if (level >= Store.MostNested)
+                Fail.Limit("C# and components call each other too deep");
+            var was = Store.EnterInside(isSliced, out long steps);
+            level++;
+            bool wasSliced = isSliced;
+            try
+            {
+                if (!Loop(done, ref steps, false))
+                    Fail.Trap("cannot block a synchronous task before returning: it waits for a function of C#");
+            }
+            finally
+            {
+                level--;
+                isSliced = wasSliced;
+                Store.LeaveInside(was, steps);
+            }
+        }
+    }
+
+    enum TaskState
+    {
+        Initial,
+        Started,
+        PendingCancel,
+        CancelDelivered,
+        Resolved,
+    }
+
+    // A call of a function that a component gives.
+    sealed class Task
+    {
+        public readonly ComponentFunction F;
+        readonly Func<object[]> gives;
+        readonly Action<object, bool> takes;
+        public TaskState State;
+
+        // Whether C# calls.
+        public bool IsForHost;
+
+        // How many handles it was lent and has not given back.
+        public int Borrows;
+        public Thread Implicit;
+
+        public Task(ComponentFunction f, Func<object[]> gives, Action<object, bool> takes)
+        {
+            F = f;
+            this.gives = gives;
+            this.takes = takes;
+        }
+
+        public bool IsResolved
+        {
+            get { return State == TaskState.Resolved; }
+        }
+
+        Tasks Tasks
+        {
+            get { return F.Inst.Tasks; }
+        }
+        bool IsAlone
+        {
+            get { return F.Type.IsAsync && (!F.Options.IsAsync || F.Options.Callback != null); }
+        }
+        bool HasBackpressure
+        {
+            get { return F.Inst.Backpressure > 0 || IsAlone && F.Inst.Exclusive != null; }
+        }
+
+        public void Enter()
+        {
+            Inst inst = F.Inst;
+            if (!F.Type.IsAsync || !HasBackpressure && inst.WaitingToEnter == 0)
+            {
+                Begin();
+                return;
+            }
+            inst.WaitingToEnter++;
+            Tasks.Block(
+                () => !HasBackpressure,
+                () =>
+                {
+                    inst.WaitingToEnter--;
+                    if (IsCancelled())
+                    {
+                        Cancel();
+                        Tasks.End();
+                    }
+                    else
+                        Begin();
+                }
+            );
+        }
+
+        void Begin()
+        {
+            if (IsAlone)
+                F.Inst.Exclusive = Implicit;
+            Implicit.Index = F.Inst.Threads.Add(Implicit);
+            State = TaskState.Started;
+            long[] flat = new Abi(F.Options, F.Inst) { Task = this, IsForHost = IsForHost }.Lower(
+                F.Type.Of,
+                gives(),
+                CType.MostFlat
+            );
+            if (!F.Options.IsAsync)
+                Tasks.Run(F.Callee, flat, Done);
+            else if (F.Options.Callback == null)
+                Tasks.Run(F.Callee, flat, r => Leave());
+            else
+                Tasks.Run(F.Callee, flat, r => Next((int)r[0]));
+        }
+
+        void Done(long[] flat)
+        {
+            CType result = F.Type.Result;
+            Return(
+                result == null
+                    ? null
+                    : new Abi(F.Options, F.Inst) { Task = this, IsForHost = IsForHost }.Lift(new[] { result }, flat, 1)[
+                        0
+                    ]
+            );
+            if (F.Options.PostReturn != null)
+            {
+                F.Inst.MayLeave = false;
+                F.Inst.Tasks.Store.CallInside(F.Options.PostReturn, flat);
+                F.Inst.MayLeave = true;
+            }
+            Leave();
+        }
+
+        void Leave()
+        {
+            F.Inst.Threads.Remove(Implicit.Index);
+            if (IsAlone)
+                F.Inst.Exclusive = null;
+            Tasks.End();
+        }
+
+        // What the function or its callback said: done, let others run, or wait for a set.
+        void Next(int packed)
+        {
+            int code = packed & 15;
+            Inst inst = F.Inst;
+            if (code == 0)
+            {
+                Leave();
+                return;
+            }
+            if (code > 2)
+                Fail.Trap("unsupported callback code: " + code);
+            if (IsCancelled())
+            {
+                Callback(6, 0, 0);
+                return;
+            }
+            WaitableSet set = null;
+            if (code == 2)
+                set =
+                    inst.Handles.Get((int)((uint)packed >> 4)) as WaitableSet
+                    ?? WaitableSet.Wrong((int)((uint)packed >> 4));
+            inst.Exclusive = null;
+            Implicit.CanCancel = true;
+            if (set != null)
+                set.Waiting++;
+            Tasks.Block(
+                () => inst.Exclusive == null && (set == null || set.IsReady || State == TaskState.PendingCancel),
+                () =>
+                {
+                    if (set != null)
+                        set.Waiting--;
+                    Implicit.CanCancel = false;
+                    inst.Exclusive = Implicit;
+                    if (IsCancelled())
+                        Callback(6, 0, 0);
+                    else if (set == null)
+                        Callback(0, 0, 0);
+                    else
+                    {
+                        Waitable one = set.Take();
+                        int payload = one.TakeEvent();
+                        Callback(one.Code, one.Index, payload);
+                    }
+                }
+            );
+        }
+
+        void Callback(int code, int index, int payload)
+        {
+            Tasks.Run(F.Options.Callback, new long[] { code, index, payload }, r => Next((int)r[0]));
+        }
+
+        // Whether it was asked to end. It hears that once.
+        public bool IsCancelled()
+        {
+            if (State != TaskState.PendingCancel)
+                return false;
+            State = TaskState.CancelDelivered;
+            return true;
+        }
+
+        public void Return(object result)
+        {
+            if (IsResolved)
+                Fail.Trap("`task.return` or `task.cancel` called more than once for current task");
+            if (Borrows > 0)
+                Fail.Trap("borrow handles still remain at the end of the call");
+            State = TaskState.Resolved;
+            takes(result, false);
+        }
+
+        public void Cancel()
+        {
+            if (State != TaskState.CancelDelivered)
+                Fail.Trap("`task.cancel` called by task which has not been cancelled");
+            if (Borrows > 0)
+                Fail.Trap("borrow handles still remain at the end of the call");
+            State = TaskState.Resolved;
+            takes(null, true);
+        }
+    }
+
+    // A function that a component gives, or one of C#.
+    sealed class ComponentFunction
+    {
+        public CType Type;
+        public Function Callee;
+        public Options Options;
+        public Inst Inst;
+
+        // One of C#: with values, or as modules see it.
+        public Func<HostCall, object> Host;
+        public Function Raw;
+    }
+
+    // How values cross for a function: the options of a file.
+    sealed class Options
+    {
+        public Memory Memory;
+        public Function Realloc,
+            PostReturn,
+            Callback;
+
+        // 0: UTF-8, 1: UTF-16, 2: Latin-1 or UTF-16.
+        public int Encoding;
+        public bool IsAsync,
+            HasMemory;
+
+        // While a component is checked: which options were there.
+        public Item MemoryType,
+            ReallocType,
+            PostReturnType,
+            CallbackType;
+
+#if !WASM_NO_MEMORIES
+        public bool IsWide
+        {
+            get { return Memory != null ? Memory.Wide : MemoryType != null && MemoryType.Wide; }
+        }
+#else
+        public bool IsWide
+        {
+            get { return false; }
+        }
+#endif
+    }
+
+    // What the store needs for this. It pauses a call where it stands on its stack, so only the newest can go on. Here others go on too: what is above is put aside and comes back later, at the same place.
+    partial class Store
+    {
+        internal Tasks Tasks;
+
+        // The thread whose code stands on the stack.
+        Thread placed;
+
+        internal bool MayPause
+        {
+            get { return CanStop; }
+        }
+        internal bool IsBusy
+        {
+            get { return nesting > 0; }
+        }
+        internal long MostSteps
+        {
+            get { return Math.Min(limits.Fuel, MostFuel / 2); }
+        }
+        internal int MostNested
+        {
+            get { return limits.Nesting; }
+        }
+
+        internal bool GoOn(Thread one, long steps)
+        {
+            if (placed != one)
+            {
+                if (placed != null)
+                    PutAside(placed);
+                placed = one;
+                if (one.Registers != null)
+                    BringBack(one);
+            }
+            bool done = Go(one.Run, steps);
+            if (done)
+                placed = null;
+            return done;
+        }
+
+        void PutAside(Thread one)
+        {
+            Execution x = one.Run;
+            if (x.At < 0)
+                return;
+            if (paused != x)
+                throw new InvalidOperationException("a call into the store that began later is paused");
+            int size = top - x.At,
+                calls = (depth - x.Bottom) * 3;
+            Take(size * 8L + calls * 4L, "paused calls");
+            Array.Copy(Stack, x.At, one.Registers = new long[size], 0, size);
+#if !WASM_NO_SIMD
+            if (high != null)
+                Array.Copy(high, x.At, one.High = new long[size], 0, size);
+#endif
+            Array.Copy(frames, x.Bottom * 3, one.Frames = new int[calls], 0, calls);
+#if !WASM_NO_GC
+            if (heap.Length > 0 || outside.Length > 0)
+            {
+                // Its objects stay alive: the collector looks into tables.
+                one.Roots = free.Count > 0 ? free.Pop() : new Table(this, Type.Extern, 0L, long.MaxValue);
+                var roots = new int[size];
+                for (int i = 0; i < size; i++)
+                    roots[i] = (int)one.Registers[i];
+                one.Roots.Items = roots;
+            }
+#endif
+            paused = x.Below;
+            top = x.At;
+            depth = x.Bottom;
+        }
+
+#if !WASM_NO_GC
+        readonly Stack<Table> free = new Stack<Table>();
+#endif
+
+        void BringBack(Thread one)
+        {
+            Execution x = one.Run;
+            int size = one.Registers.Length,
+                calls = one.Frames.Length;
+            if (top > x.At)
+                throw new InvalidOperationException("a call into the store that began later is paused");
+            Take(-(size * 8L + calls * 4L));
+            Array.Copy(one.Registers, 0, Stack, x.At, size);
+#if !WASM_NO_SIMD
+            if (one.High != null)
+                Array.Copy(one.High, 0, High(), x.At, size);
+#endif
+            Array.Copy(one.Frames, 0, frames, x.Bottom * 3, calls);
+            x.Below = paused;
+            paused = x;
+            top = x.At + size;
+            depth = x.Bottom + calls / 3;
+            one.Registers = one.High = null;
+            one.Frames = null;
+#if !WASM_NO_GC
+            if (one.Roots != null)
+            {
+                one.Roots.Items = new int[0];
+                free.Push(one.Roots);
+                one.Roots = null;
+            }
+#endif
+        }
+
+        // A function of C# for modules in the place of one of a component, with the memory that this one names. It is called first of all, so its registers are the last ones.
+        internal long CallRaw(Function f, Instance caller)
+        {
+            return f.Host(new Call(this, caller, f.Type, top - Math.Max(f.Type.Params.Length, f.Type.Results.Length)));
+        }
+
+        // After an error: what was paused is gone.
+        internal void Abandon()
+        {
+            if (placed != null && !placed.Run.IsDone && nesting == 0)
+                Stop(placed.Run);
+            placed = null;
+        }
+
+        // A call that cannot stop, on the fuel that is there.
+        internal long CallInside(Function f, params long[] arguments)
+        {
+            int was = nesting;
+            if (was == 0)
+            {
+                nesting = 1;
+#if WASM_COMPILED
+                room = Room();
+#endif
+            }
+            try
+            {
+                return Call(f, arguments, null);
+            }
+            finally
+            {
+                nesting = was;
+            }
+        }
+
+        internal sealed class Stand
+        {
+            public int Nesting;
+            public bool InHost;
+            public Execution Running;
+            public Thread Placed;
+            public long Reserve,
+                Slice,
+                All;
+        }
+
+        internal void Refill(long steps)
+        {
+            Fuel = steps;
+            reserve = 0;
+        }
+
+        internal Stand EnterInside(bool sliced, out long steps)
+        {
+            steps = sliced ? Math.Min(Fuel + reserve, MostFuel) : Fuel;
+            var was = new Stand
+            {
+                Slice = Fuel,
+                All = steps,
+                Nesting = nesting,
+                InHost = inHost,
+                Running = running,
+                Placed = placed,
+                Reserve = reserve,
+            };
+            nesting = 0;
+            inHost = false;
+            running = null;
+            placed = null;
+            return was;
+        }
+
+        internal void LeaveInside(Stand was, long steps)
+        {
+            nesting = was.Nesting;
+            inHost = was.InHost;
+            running = was.Running;
+            placed = was.Placed;
+            Fuel = steps;
+            if (was.All == was.Slice)
+                reserve = was.Reserve;
+            else
+                Keep(was.Slice, was.All);
+        }
+    }
+}
+#endif

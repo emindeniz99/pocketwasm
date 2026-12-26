@@ -37,7 +37,7 @@ FEATURES = [
     ("JIT interface: func.new", "`WASM_PROPOSALS`", None, None, "/jit-interface", "no official tests yet; `test/Safety`"),
 ]
 PARTS = [("Memory in pieces", "and memory in pieces", CHECK, "memory takes room where it was written; some 2% of time ([docs/memory.md](memory.md))"), ("Saved states", "and saving a state", CHECK, ""), ("Functions as C#, only the place for them (`WASM_COMPILED`)", "and functions as C#", CHECK, "[tools/to-csharp](../tools/to-csharp/README.md)"), ("Pausing", "and pausing", CHECK, "2% of time"),
-         ("Joining", "and joining", CHECK, ""), ("Files and the rest for plugins (Services)", "and services", CHECK, ""), ("WASI without files", "and WASI", CHECK, ""), ("Loader", "and the loader", CHECK, "programs that already use files get it for almost nothing"),
+         ("Joining", "and joining", CHECK, ""), ("The calls of a trap", "and the calls of a trap", CHECK, "which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line"), ("Files and the rest for plugins (Services)", "and services", CHECK, ""), ("WASI without files", "and WASI", CHECK, ""), ("Loader", "and the loader", CHECK, "programs that already use files get it for almost nothing"),
          ("Loader with Ed25519", "and the loader with signatures", CHECK, "no expert has checked it"), ("**Everything**", "everything", None, "")]
 # What is not there, and why.
 LATER = {
@@ -163,7 +163,7 @@ The tests are the official ones, without those about the text format.
 for name, why in LATER.items():
     if why is not None:
         text += "| [%s](https://github.com/WebAssembly/%s) | %s | %s |\n" % (name, name, phase(name), why)
-text += "\nProposals about JavaScript, the web and the text format have no place in this core. The Component Model is work for tools on top: a plugin can do what it needs, as `plugins/wasi` does for WASI.\n"
+text += "\nProposals about JavaScript, the web and the text format have no place in this core. The Component Model is a part of its own, off without the define `WASM_COMPONENTS`: [components.md](components.md).\n"
 (project / "docs/features.md").write_text(text)
 print(text)
 if problems:
