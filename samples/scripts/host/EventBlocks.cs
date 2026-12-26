@@ -141,12 +141,15 @@ namespace EventSample
         sealed class Count
         {
             public string Key;
+
+            /// <summary>For all events of the game together, and not for each.</summary>
+            public bool IsShared;
             public double Day = -1;
             public int Of;
         }
 
         readonly Count counted = new Count { Key = "/tracked" },
-            shown = new Count { Key = "/ads" };
+            shown = new Count { Key = "/ads", IsShared = true };
         string[] holds,
             shows;
 
@@ -227,16 +230,18 @@ namespace EventSample
         bool IsCounted(Count one, int most, int ahead)
         {
             double day = Today();
-            if (one.Day != day)
+            // No event has the name _. Another one may have counted meanwhile, so it is read each time.
+            string key = (one.IsShared ? "_" : name) + one.Key;
+            if (one.Day != day || one.IsShared)
             {
                 one.Day = day;
-                string[] old = (game.Load(name + one.Key) ?? "").Split(' ');
+                string[] old = (game.Load(key) ?? "").Split(' ');
                 one.Of = old[0] == day + "" && old.Length > 1 && int.TryParse(old[1], out int n) ? n : 0;
             }
             if (one.Of >= most)
                 return false;
             if (one.Of++ % ahead == 0)
-                game.Save(name + one.Key, day + " " + (one.Of + ahead - 1));
+                game.Save(key, day + " " + (one.Of + ahead - 1));
             return true;
         }
 

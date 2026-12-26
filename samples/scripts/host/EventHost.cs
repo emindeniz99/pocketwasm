@@ -253,7 +253,8 @@ namespace EventSample
         /// <summary>An ad opens only for a touch. How long the script waits for one, and for a window of the phone.</summary>
         public int AdsInDay = 10,
             SecondsForAd = 600,
-            VibrationsInSecond = 5;
+            VibrationsInSecond = 5,
+            VibrationsForTouch = 10;
 
         /// <summary>Things in the scene, and how often an event puts, moves or plays one in a frame.</summary>
         public int Things = 10,
@@ -532,6 +533,7 @@ namespace EventSample
         void Touch()
         {
             restUntil = passed;
+            shakes = 0;
             touchedUntil = passed + rules.SecondsToPay * 1000.0;
             saidNo = false;
         }

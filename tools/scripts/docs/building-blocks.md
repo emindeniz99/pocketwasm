@@ -193,11 +193,11 @@ Each is an interface of its own in `EventOutside.cs`. **The host has the limits,
 
 | | What the host sees to | What your game does |
 |---|---|---|
-| `remind` | 3 that wait, 60 seconds to 30 days, 120 letters | asks the player for permission, at a good moment of its own: a phone lets a game ask once. Moves a message out of the night. For Unity: the package Mobile Notifications |
-| `showAd` | only after a touch, once for each, one at a time, 10 a day | says `watched` only when the ad ran to its end |
+| `remind` | 3 that wait for each event, 60 seconds to 30 days, 120 letters | asks the player for permission, at a good moment of its own: a phone lets a game ask once. Moves a message out of the night. For Unity: the package Mobile Notifications |
+| `showAd` | only after a touch, once for each, one at a time, 10 a day for all events of the game together | says `watched` only when the ad ran to its end |
 | `share` | only after a touch | opens the phone's window, with a plugin |
-| `askForRating` | once in a run of the event, and not just after a window was closed | keeps its own count. Not for a button: iOS may show nothing. For iOS: `Device.RequestStoreReview` |
-| `vibrate` | 5 times a second | obeys the player's own setting |
+| `askForRating` | once in a run of the event, within half a minute after a touch, and not just after a window was closed | keeps its own count. Not for a button: iOS may show nothing. For iOS: `Device.RequestStoreReview` |
+| `vibrate` | 5 times a second, and 10 times until the player touches the event again | obeys the player's own setting |
 
 - **What an ad gives, the game gives,** as with purchases: the script hears `"watched"` and calls `giveReward`, which has its own limits. When a reward is worth something, let the ad service tell your server.
 - **A reminder stays when the event ends.** Take it back with `remind(id, "", 0)`, or let its text be true on any day.
