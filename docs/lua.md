@@ -1,34 +1,45 @@
-# Lua: this engine, MoonSharp or xLua?
+# You have MoonSharp or xLua: what do you win here, and what do you lose?
 
-You know Lua in Unity from [MoonSharp](https://www.moonsharp.org) or [xLua](https://github.com/Tencent/xLua). Lua 5.5 runs here as a module of 107 KB, with [your classes in it](guests.md#give-it-to-scripts). This page says when to take which.
+Lua 5.5 runs on this engine as a module of 107 KB, with [your classes in it](guests.md#give-it-to-scripts). [MoonSharp](https://www.moonsharp.org) is a Lua in C#, [xLua](https://github.com/Tencent/xLua) brings the Lua in C to Unity.
 
-## Pick one
+**Where the others win:**
 
-- **Lua in C, such as xLua:** your team writes much of the game in Lua, or scripts have much to do in each frame. It is 30 times as fast as the two others. You trust the scripts, and you ship a library in C for each platform.
-- **MoonSharp:** scripts call C# all the time and compute little, or your team wants its debugger for Visual Studio Code. All of it is C#, and it uses any C# class without preparation. You trust the scripts, and garbage is no trouble.
-- **This engine:** players or others write the scripts, or scripts and other plugins come from a server. A script cannot run for ever, cannot take all memory, and leaves no garbage. It is Lua itself, not a new one that is like it.
-- **This engine, with Lua as C#:** the same, eight times as fast as MoonSharp, for 148 KB more in the app.
+- **Speed.** Lua in C, which xLua has, is some 30 times as fast as Lua interpreted here. MoonSharp is as fast as Lua here on phones and PCs, and three times as fast in WebGL.
+- **Calls into C#.** They take 2 µs here, 0.4 to 1.8 in MoonSharp, and far below that in xLua.
+- **Reach.** Both use classes that you did not prepare, with delegates and events. Here a script sees the classes that you mark with `[Guest]`.
+- **Tools.** MoonSharp has a debugger for Visual Studio Code. xLua can replace methods of C# in a finished game.
 
-**You have MoonSharp, and it does what you need? Keep it.** Interpreted, Lua here is not faster.
+**What you win:**
+
+- **Strangers can write the scripts.** An endless loop ends at `Fuel`, a script that wants all memory at `Bytes`, and the next one runs.
+- **No garbage** in C#, neither from calls with numbers nor from what scripts compute.
+- **Lua as C#,** if you turn the module into C# when you build the game: then it is eight times as fast as MoonSharp, and three times in WebGL. Scripts stay text from your server.
+- **It is Lua itself,** in the version of today, and the same door takes [JavaScript, Python](scripts.md) and plugins in Rust or Go.
+
+**So:** you write your own scripts, and MoonSharp or xLua does what you need? Keep it. Change when others write scripts, when garbage hurts, or when MoonSharp is too slow and you do not want a library in C for each platform.
 
 ## The numbers
 
-Nine small games, the same file `games.lua` in each engine, with the same results. IL2CPP code for x64 with `-O3` on one core of a cloud machine, the best of three runs.
+Nine small games, the same file `games.lua` in each engine, with the same results, as IL2CPP code with `-O3` on one core of the same cloud machine, the best of three runs. WebGL is a build for a browser, in Chromium on that machine.
 
-| | MoonSharp 3.0 | Lua 5.5 here | Lua 5.5 here, as C# | xLua's Lua 5.3 in C | its LuaJIT |
+| | MoonSharp 3.0 | Lua 5.5 here | Lua 5.5 here, as C# | the Lua 5.3 in C of xLua | its LuaJIT |
 |---|---:|---:|---:|---:|---:|
-| The games, geometric mean, ms | 34 | 32 | **4.3** | 1.0 | 0.1, on an iPhone 0.4 |
-| Start, ms | 11 | 4 and 2 | 4 and 1 | 1 | 0.3 |
+| The games, geometric mean, ms | 34 | 32 | **4.3** | 1.0 | 0.1; as on an iPhone, 0.4 |
+| the same in WebGL | 23 | 81 | **8.1** | not measured | does not run there |
+| Start, ms | 11 | 4 to read, 2 to start | 4 and 1 | 1 | 0.3 |
+| Start in WebGL, ms | 30 | 16 and 6 | 17 and 12 | not measured | |
 | Lua calls C# with two numbers, µs | 0.37 by hand, 1.8 for a class | 2.2 | 1.3 | 0.02 or more | 0.02 or more |
-| the same with a text, µs | 0.36, 1.1 for a class | 2.7 | 1.5 | 0.22 or more | 0.27 or more |
+| the same with a text, µs | 0.36 by hand, 1.1 for a class | 2.7 | 1.5 | 0.22 or more | 0.27 or more |
 | C# calls Lua, µs | 0.44 | 4.4 | 3.0 | 0.06 or more | 0.06 or more |
-| Garbage of such a call to C#, bytes | 409, 769 for a class | 0 | 0 | not measured | not measured |
-| KB for the app, zipped, ARM64 | 850 to 1,207 | 104 to 119, and the module 107 | 148 more | 481 to 816, its Lua in C 103 of it more | |
+| Garbage of a call into C# | 409 bytes, 769 for a class | 0 | 0 | not measured | not measured |
+| Garbage of one round of the games | 19 MB | 0 | 0 | 0, by its nature | 0 |
+| KB more for the app, zipped, ARM64 | 850 to 1,207 | 104 to 119 | 148 on top of that | 481 to 816, and 103 for its Lua in C | |
+| The module, zipped, in the app or from your server | | 107 | 107 | | |
 
-- **"Or more" for xLua:** these are the calls into C that its code makes, without its own bookkeeping. xLua itself was not measured.
-- **The sizes** are for an empty game. A real one has some of the classes of .NET already that MoonSharp and xLua bring with them. xLua's code for your classes comes on top. The module here can come from your server.
-- **MoonSharp makes garbage while it computes**, some 20 MB in one round of these games. Lua here keeps its objects in its own memory, and Unity's collector sees none of them.
-- No phone measured this. A cheap one took [three to six times as long](research/2026-12-26-what-a-frame-holds.md) for other programs.
+- **In WebGL** the collector of C# runs between frames, so its time is not in MoonSharp's 23 ms. Its garbage is 19 MB for each round there too.
+- **On a phone nobody measured these.** A cheap one took [three to six times as long](research/2026-12-26-what-a-frame-holds.md) for other programs on this engine. That does not say how the others do there.
+- **"Or more" for xLua:** the bare calls into C that its code makes, without its own bookkeeping. xLua itself was not measured.
+- **The sizes** are for an empty game. A real one has some of the classes of .NET already that MoonSharp and xLua bring along. The code that xLua generates for your classes comes on top.
 
 [How it was measured](research/2026-12-26-lua.md).
 
@@ -36,20 +47,37 @@ Nine small games, the same file `games.lua` in each engine, with the same result
 
 | | MoonSharp | xLua | Here |
 |---|---|---|---|
-| Language | Lua 5.2 with own additions | 5.3, 5.4 or LuaJIT (5.1) | 5.5 |
-| Runs on | all of Unity, it is C# | platforms with its library in C: it brings Windows, macOS, Linux, Android, iOS, WebGL | all of Unity, it is C# |
-| Stops an endless script | when you run it as a coroutine and count | with a hook that you write in C | yes, at `Fuel` |
-| Limits memory | no | no | yes, at `Bytes` |
-| Saves a script in the middle of its work | no | no | yes |
-| Uses your C# | any registered class, by reflection | any class, with generated code or by reflection | classes with `[Guest]`, by generated code |
-| Delegates and events of C# in Lua | yes | yes | no. A function that asks, or a call from C# |
-| Changes C# methods of a finished game | no | yes, hotfix | no |
-| Debugger | yes | others make some | no |
-| Other languages | no | no | JavaScript, Python, Rust, C, Go |
+| Language | Lua 5.2 with own additions | 5.3, 5.4 or LuaJIT, which is 5.1 | 5.5 |
+| iOS | yes, it is C# | yes, with its library in C; LuaJIT makes no machine code there | yes, it is C# |
+| WebGL | yes | with its Lua in C, not with LuaJIT | yes |
+| New scripts without a new app | run the text | run the text | run the text |
+| A script starts anew, without what the old one left | a new `Script` | a new `LuaEnv` | `instance.Restore(state)`, a state from before |
+| New methods of C# without a new app | no | yes, `[Hotfix]` | no |
+| Debugger | yes | others make some | no. An error has file, line and calls |
+| An editor knows the game's classes | no | no | yes, by a file for [LuaLS](https://luals.github.io) that the build writes |
+| Stops an endless script | when you run it as a coroutine and count | when you write that in C | yes |
+| Limits memory | no | no | yes |
+
+## Which word is which
+
+| You know | Here |
+|---|---|
+| `new Script()`, `new LuaEnv()` | an `Instance` of `lua.wasm` with a `ScriptHost`. Each has memory of its own, and its `Limits` |
+| `DoString(text)` | `scripts.Run(text, "shop.lua")` |
+| `UserData.RegisterType<Hero>()`, `[LuaCallCSharp]` | `[Guest]` on the class, which is `partial` |
+| `script.Globals["game"] = game` | `[Guest("game")]` on the class, and `scripts.Give(game)` before the start |
+| `script.Call(script.Globals["buy"], "sword")`, `Global.Get` | `scripts.Call("buy", "sword")` |
+| `Options.DebugPrint` | `scripts.Printed` |
+| a `Table` or `LuaTable` in C# | a struct with `[Guest]`, or a `Dictionary<string, object>` |
+| `yield return` of a Unity coroutine in Lua | a method that gives a `Task`: the line in Lua waits, and `scripts.Update()` in each frame lets it go on |
+| a delegate or an event of C# in Lua | not there. C# calls a function of the script |
+| `CoreModules.Preset_HardSandbox` | always so: no files, no network, no `debug` |
+| `AutoYieldCounter` | `Limits.Fuel`, and `scripts.Remember()` once, so that the next script runs |
+| `link.xml`, generated wrappers | none. The compiler writes the code of `[Guest]` while it compiles your game |
 
 ## Move your scripts
 
-Most scripts run as they are. These lines at the start give what older ones expect:
+Most run as they are. These lines at the start give what older ones expect:
 
 ```lua
 unpack, loadstring = table.unpack, load
@@ -64,16 +92,16 @@ bit32 = {
 |---|---|
 | `10 / 2` is `5.0` in a text, from Lua 5.3 on | `10 // 2` is `5`. MoonSharp and LuaJIT write `5` |
 | A `for` cannot change its own variable, from 5.5 on | take a local one |
-| `CS.UnityEngine...` of xLua, `UserData` of MoonSharp | a class with `[Guest]` that offers what scripts may do |
+| `CS.UnityEngine...` of xLua | a class with `[Guest]` that offers what scripts may do |
 | MoonSharp's `json`, `string.startsWith`, `\|x\| x + 1` | write them in Lua, or give a function of C# |
 | `require`, `io`, `os`, `debug`, `setfenv` | not there. Run several files one after the other: they share their globals |
 
 ## Make it fast
 
-[tools/to-csharp](../tools/to-csharp/README.md) turns the busy functions of `lua.wasm` into C#, which Unity compiles with the game. Scripts stay text, so new ones still come from a server, and an app store sees no code that changes.
+[tools/to-csharp](../tools/to-csharp/README.md) turns the busy functions of `lua.wasm` into C#, which Unity compiles with the game.
 
 1. Build `lua.wasm` with `plugins/guests/build.sh lua`, and ship this very file.
 2. Play once with `WASM_PROFILE` and keep `instance.Profile()`. Then `to-csharp lua.wasm Lua.cs -class FastLua -profile FILE -share 99`: 111 functions of 690.
 3. Call `FastLua.Attach(module)` before you make the instance.
 
-All tests of the bridge for scripts pass that way. One thing is different: a script that goes some hundred calls deep through C, such as `gsub` in `gsub`, ends as an endless loop does and not with an error that it can catch. So call `scripts.Remember()` once, as [the page for scripts](guests.md#give-it-to-scripts) says.
+One thing is different then: a script that goes some hundred calls deep through C, such as `gsub` in `gsub`, ends as an endless loop does and not with an error that it can catch. `scripts.Remember()` is for that too.
