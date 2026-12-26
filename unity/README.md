@@ -222,7 +222,7 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 
 ### The smallest app
 
-Take *Tiny*. It adds 75 KB to a game at the stripping level High and 122 KB at Minimal, zipped, where *Full* adds 148 and 190 ([measured](Size/README.md)). For a source *Url* add the tick *Modules from a server*.
+Take *Tiny*. It adds 122 KB to a game at the stripping level High and 130 KB at Minimal, zipped, where *Full* adds 194 and 200 ([measured](Size/README.md)). A game that makes its modules in C# can take the tick *Unity components* away too: Tiny is then 108 and 121 KB. For a source *Url* add the tick *Modules from a server*.
 
 **What your app does not have on the day it goes to the store, no download brings later.** So look at the last two rows of this table before you choose:
 
