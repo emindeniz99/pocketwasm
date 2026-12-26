@@ -31,6 +31,7 @@ namespace WasmCore
 
         readonly List<Waiting> waiting = new List<Waiting>();
 
+#if !WASM_NO_GUEST_PLUGINS
         GuestMemory memory;
 
         /// <summary>For generated code: values in the memory of a compiled guest.</summary>
@@ -39,6 +40,7 @@ namespace WasmCore
         {
             get { return memory = memory ?? new GuestMemory(this); }
         }
+#endif
 
         /// <summary>How many objects of C# the guest holds.</summary>
         public int Objects

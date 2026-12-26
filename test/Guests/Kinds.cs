@@ -200,6 +200,28 @@ namespace Tests
                 + f.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
+        // As many registers as a call may have, and one more.
+        public string Sixteen(string a, string b, string c, string d, string e, string f, string g, string h) =>
+            a + b + c + d + e + f + g + h;
+
+        public string Seventeen(
+            string a,
+            string b,
+            string c,
+            string d,
+            string e,
+            string f,
+            string g,
+            string h,
+            bool i
+        ) => a + b + c + d + e + f + g + h + i;
+
+        // What C# gets, and not only what comes back.
+        public string Sided(Side x) => x + " " + (int)x;
+
+        // An answer that is longer than its call.
+        public string Letters(int count) => new string('x', Math.Max(0, Math.Min(count, 300000)));
+
         [GuestCanFail]
         public double Pay(double price)
         {
@@ -256,8 +278,15 @@ namespace Tests
         [GuestCanFail]
         public async Task<string> Get(string name)
         {
-            await Task.Yield();
+            await Task.Delay(20);
             return name == "bad" ? throw new InvalidOperationException("no such file") : "file " + name;
+        }
+
+        // An answer that comes later and is one register.
+        public async Task<int> Soon(int x)
+        {
+            await Task.Delay(5);
+            return x;
         }
 
         public ValueTask Later() => new ValueTask(Task.CompletedTask);

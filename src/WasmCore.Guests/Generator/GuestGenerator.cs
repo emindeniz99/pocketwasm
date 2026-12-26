@@ -33,7 +33,7 @@ namespace WasmCore.Guests.Generator
         public void Execute(GeneratorExecutionContext context)
         {
             Compilation compilation = context.Compilation;
-            if (compilation.GetTypeByMetadataName("WasmCore.Generated.IGuest") == null)
+            if (compilation.GetTypeByMetadataName("WasmCore.GuestAttribute") == null)
                 return;
             var found = new List<INamedTypeSymbol>();
             Find(compilation.Assembly.GlobalNamespace, found);

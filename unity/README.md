@@ -43,6 +43,24 @@ public class Game : MonoBehaviour
 `"ii:"` says two whole numbers and no result. The letters are `i` and `l` for 32 and 64 bits, `f` for float and `d` for double. A call takes and gives `long`; `Bits.Of` and `Bits.Float` or `Bits.Double` turn floating point into it and
 back. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, and `new Instance(new Module(file.Bytes), imports)` without the component.
 
+### One class for plugins and scripts
+
+With the tick *One class for all guests* you write no letters for types. Mark a class with `[Guest("game")]`, and its public members are there for plugins in Rust, C, C++ and Go, and for scripts in JavaScript and Lua:
+
+```csharp
+[Guest("game")]
+public sealed partial class Game
+{
+	public int Gold { get; private set; } = 100;
+	public void Log(string text) { Debug.Log(text); }
+}
+
+// in Awake, before the module starts
+new Game().AddTo(plugin.Imports);
+```
+
+*Tools > WebAssembly > Write Files For Guests* writes `game.wit`, `game.d.ts` and `game.d.lua` for who makes them. `docs/guests.md` of the repository has the types, the limits, and how to run scripts.
+
 ### From a file or a server
 
 | Source | Place |
@@ -96,13 +114,13 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 - **Small**: the core with the validator. Without SIMD, exceptions, tail calls, typed references, objects, other memories, memory in pieces, WASI, saved states, pausing, joining, the calls of a trap and modules from a server.
 - **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
 
-**Signed modules** has a tick of its own and is in neither, because it is no part of WebAssembly and no expert has checked its code.
+**One class for all guests** and **Component Model** have ticks of their own and are in neither: a game needs them only when its code uses them. **Signed modules** too, because it is no part of WebAssembly and no expert has checked its code.
 
 **Modules from a server can cost much more than the page says for them.** They use `UnityWebRequest`. If nothing else in the game does, a phone downloads some 620 KB more, about 400 of them Unity's own C++. The tick is on all the same: a game
 with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. If your modules are all assets, take it away.
 
 A module that needs a part that is off gets an error with the symbol of that part, when its file is imported. A finished game says only what failed, so look in the editor. **Apply** writes all changes at once, as scripting define symbols
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS`, `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_URL`, and `WASM_SIGNATURES` for signed modules.
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS`, `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, and `WASM_COMPONENTS` for components.
 
 A module that comes with the game can run as C# of its own, for scripts five to six times as fast: `tools/to-csharp` of the repository writes that file. It needs the symbol `WASM_COMPILED`, which has no tick on the page, and a folder with an Assembly Definition Reference to `WasmCore`.
 

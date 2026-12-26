@@ -33,6 +33,28 @@ namespace WasmCore
 // Only generated code uses what is in here.
 namespace WasmCore.Generated
 {
+    /// <summary>The place of an enum's value among its names.</summary>
+    public static class GuestEnum
+    {
+        /// <summary>Which of an enum's values this is.</summary>
+        public static int Place(int[] values, int v)
+        {
+            int i = Array.IndexOf(values, v);
+            return i >= 0
+                ? i
+                : throw new InvalidOperationException("an enum for a guest has the value " + v + ", which has no name");
+        }
+
+        /// <summary>The number of an enum's value, when they count from 0.</summary>
+        public static int Case(int v, int count)
+        {
+            if ((uint)v >= (uint)count)
+                throw new InvalidOperationException("an enum for a guest has the value " + v + ", which has no name");
+            return v;
+        }
+    }
+
+#if !WASM_NO_GUEST_SCRIPTS
     /// <summary>What the generator writes for a class with [Guest].</summary>
     public interface IGuest
     {
@@ -70,5 +92,6 @@ namespace WasmCore.Generated
             return uses();
         }
     }
+#endif
 }
 #endif

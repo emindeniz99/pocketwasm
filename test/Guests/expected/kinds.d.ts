@@ -74,6 +74,10 @@ declare const kinds: {
 	sides(x: Side[]): Side[];
 	say(text: string): void;
 	many(a: string, b: number | bigint, c: Thing, d: boolean, e: string | null, f: number): string;
+	sixteen(a: string, b: string, c: string, d: string, e: string, f: string, g: string, h: string): string;
+	seventeen(a: string, b: string, c: string, d: string, e: string, f: string, g: string, h: string, i: boolean): string;
+	sided(x: Side): string;
+	letters(count: number): string;
 	/** @throws an Error with the reason when it does not work */
 	pay(price: number): number;
 	/** @throws an Error with the reason when it does not work */
@@ -90,6 +94,7 @@ declare const kinds: {
 	load(name: string): Promise<string>;
 	/** @throws an Error with the reason when it does not work */
 	get(name: string): Promise<string>;
+	soon(x: number): Promise<number>;
 	later(): Promise<void>;
 	optional(a: string, b?: number, c?: string | null, d?: Rarity, e?: number): string;
 };

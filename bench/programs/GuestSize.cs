@@ -1,4 +1,4 @@
-// A game that runs a module, for guest-size.sh. PLUGIN: it gives a class to a compiled guest; SCRIPTS: to a script engine; neither: the class is there and no guest gets it. MORE: twenty classes more.
+// A game that runs a module, for guest-size.sh. PLUGIN: it gives a class to a compiled guest; SCRIPTS: to a script engine.
 using System;
 using System.IO;
 using System.Threading.Tasks;

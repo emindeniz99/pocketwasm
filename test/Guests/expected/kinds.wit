@@ -88,6 +88,10 @@ interface kinds {
     sides: func(x: list<side-value>) -> list<side-value>;
     say: func(text: string);
     many: func(a: string, b: s64, c: thing-value, d: bool, e: option<string>, f: f64) -> string;
+    sixteen: func(a: string, b: string, c: string, d: string, e: string, f: string, g: string, h: string) -> string;
+    seventeen: func(a: string, b: string, c: string, d: string, e: string, f: string, g: string, h: string, i: bool) -> string;
+    sided: func(x: side-value) -> string;
+    letters: func(count: s32) -> string;
     pay: func(price: f64) -> result<f64, string>;
     check: func(good: bool) -> result<_, string>;
     broken: func() -> s32;
@@ -104,6 +108,8 @@ interface kinds {
     load: func(name: string) -> string;
     /// The answer can take a while, and the caller waits.
     get: func(name: string) -> result<string, string>;
+    /// The answer can take a while, and the caller waits.
+    soon: func(x: s32) -> s32;
     /// The answer can take a while, and the caller waits.
     later: func();
     optional: func(a: string, b: s32, c: option<string>, d: rarity-value, e: f32) -> string;

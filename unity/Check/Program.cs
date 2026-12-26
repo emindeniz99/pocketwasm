@@ -833,7 +833,7 @@ static class Program
     // One class for all guests: the generator of the package runs for this program.
     static void Guests()
     {
-#if WASM_GUESTS
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
         WasmBehaviour b = Make("guest");
         new Shop { Gold = 21 }.AddTo(b.Imports);
         Frames(1);

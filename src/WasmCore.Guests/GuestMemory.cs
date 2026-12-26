@@ -1,4 +1,4 @@
-#if WASM_GUESTS
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
 using System;
 using System.Text;
 // The Component Model has a class Task of its own in this namespace.
@@ -115,15 +115,6 @@ namespace WasmCore.Generated
             return v;
         }
 
-        /// <summary>Which of an enum's values this is.</summary>
-        public static int Place(int[] values, int v)
-        {
-            int i = Array.IndexOf(values, v);
-            return i >= 0
-                ? i
-                : throw new InvalidOperationException("an enum for a guest has the value " + v + ", which has no name");
-        }
-
         /// <summary>The guest lets go of an object.</summary>
         public long Drop(int number)
         {
@@ -233,14 +224,6 @@ namespace WasmCore.Generated
         public int Keep(object o, string what)
         {
             return host.Keep(NotNull(o, what));
-        }
-
-        /// <summary>The number of an enum's value, when they count from 0.</summary>
-        public static int Case(int v, int count)
-        {
-            if ((uint)v >= (uint)count)
-                throw new InvalidOperationException("an enum for a guest has the value " + v + ", which has no name");
-            return v;
         }
 
         /// <summary>Writes a message where a result has its error. offset: from the result to its value.</summary>

@@ -348,6 +348,27 @@ namespace Tests
                 l.Name + ", and on it goes"
             );
             Is(s.Objects < 100, l.Name + ", objects after it let go");
+            // A list with more objects than fit is an error, and nobody gets the ones that were in it already.
+            for (int i = 0; i < 150; i++)
+                play.Kinds.Heroes["many" + i] = new Hero();
+            Is(
+                Error(() => s.Run(l.Of("kinds.all()", "kinds.all()")))?.Message.Contains("hold 100 objects") == true,
+                l.Name + ", a list that is too long"
+            );
+            Is(s.Objects < 10, l.Name + ", objects of an answer that never came: " + s.Objects);
+            // Given twice, and forgotten once: the engine says how often it got each one.
+            while (play.Kinds.Heroes.Count > 60)
+                play.Kinds.Heroes.Remove(play.Kinds.Heroes.Keys.First());
+            s.Run(
+                l.Of(
+                    "{ const a = kinds.all(), b = kinds.all(); if (a[5] !== b[5]) throw 1 }",
+                    "local a, b = kinds.all(), kinds.all() assert(a[5] == b[5])"
+                )
+            );
+            play.Engine.Call("guest_collect");
+            Same(s.Objects, 1, l.Name + ", objects that were given twice");
+            play.Kinds.Heroes.Clear();
+            play.Kinds.Heroes["Ada"] = new Hero { Name = "Ada" };
             if (l.Name == "Lua")
             {
                 // A function that runs while the engine collects, and calls the game.
@@ -367,6 +388,41 @@ namespace Tests
                     ),
                     "'good'",
                     "Lua, the same object again and again"
+                );
+                // Many of them: Lua finishes only some at a time, and the game gives them again meanwhile.
+                for (int i = 0; i < 80; i++)
+                    play.Kinds.Heroes["h" + i] = new Hero { Name = "h" + i };
+                play.Kinds.Heroes.Remove("Ada");
+                Same(
+                    Show(
+                        s.Run(
+                            "for i = 1, 500 do for n, h in ipairs(kinds.all()) do if h.name ~= 'h' .. n - 1 then return i end end end return 'good'"
+                        )
+                    ),
+                    "'good'",
+                    "Lua, many objects again and again"
+                );
+                // The table is full in the middle of a list. The functions that run then call the game before the list is done.
+                Same(
+                    Show(
+                        s.Run(
+                            "for i = 1, 50 do for j = 1, 95 do kinds.make('x') end for j = 1, 5 do setmetatable({}, {__gc = function() kinds.text('litter') end}) end "
+                                + "local list = kinds.all() if #list ~= 80 or list[80].name ~= 'h79' then return i end end return 'good'"
+                        )
+                    ),
+                    "'good'",
+                    "Lua, a list while the engine collects"
+                );
+                // The same while Lua reads an answer.
+                Same(
+                    Show(
+                        s.Run(
+                            "for i = 1, 300 do for j = 1, 20 do setmetatable({}, {__gc = function() kinds.text(('litter'):rep(500)) end}) end local a = {} for j = 1, 100 do a[j] = ('text ' .. i * j):rep(20) end "
+                                + "local b = kinds.texts(a) for j = 1, 100 do if a[j] ~= b[j] then return i end end end return 'good'"
+                        )
+                    ),
+                    "'good'",
+                    "Lua, an answer while functions of the collector run"
                 );
             }
         }
@@ -424,6 +480,21 @@ namespace Tests
                 );
             }
             Same(Show(s.Call("gold")), "100", l.Name + ", after all limits");
+            if (l.Name == "Lua")
+            {
+                // Stopped by a function of the collector, while C# writes a list that has an object from before.
+                s.MostObjects = 50;
+                for (int i = 0; i < 60; i++)
+                    play.Kinds.Heroes["more" + i] = new Hero();
+                Is(
+                    Error(() =>
+                        s.Run("setmetatable({}, {__gc = function() while true do end end}) kinds.all()")
+                    )?.InnerException is WasmTrap,
+                    "Lua, stopped in a list"
+                );
+                Same(s.Objects, held, "Lua, its objects, stopped in a list");
+                Same(Show(s.Run("return ada.name")), "'Ada'", "Lua, an object from before, stopped in a list");
+            }
 
             // Without a state to go back to, it ends.
             play = new Play(l, 50000000);
@@ -466,13 +537,17 @@ namespace Tests
                 Show(
                     play.Scripts.Run(
                         l.Of(
-                            "[kinds.sword.name, kinds.find('Ada').name]",
-                            "return {kinds.sword.name, kinds.find('Ada').name}"
+                            "var both = [kinds.sword, kinds.find('Ada')]; both.map(x => x.name)",
+                            "both = {kinds.sword, kinds.find('Ada')} return {both[1].name, both[2].name}"
                         )
                     )
                 ),
                 "['sword','Ada']",
                 l.Name + ", new objects"
+            );
+            Is(
+                Error(() => play.Scripts.Run(l.Of("ada.name", "return ada.name")))?.Message.Contains("let go") == true,
+                l.Name + ", an object from before stands for a new one"
             );
         }
     }

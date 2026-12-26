@@ -145,6 +145,22 @@ namespace Tests
             // Members that wait stay in the list; nobody answers them.
             Is(scripts.Objects <= scripts.MostObjects, "objects");
 
+            // A text whose length is below zero, for a member that takes one.
+            string[] lines = ((IGuest)kinds).Type.Text.Split('\n');
+            foreach (int size in new[] { -1, -5, int.MinValue, 100 })
+            {
+                var bytes = new List<byte> { 6 };
+                Int(bytes, size);
+                bytes.AddRange(new byte[20]);
+                engine.Memory.Write(2048, bytes.ToArray());
+                Traps(
+                    TrapKind.Trap,
+                    "values that are none",
+                    () => send.Call(1, Array.IndexOf(lines, "m text") - 1, 2048, bytes.Count, 1000),
+                    "a text of " + size + " bytes"
+                );
+            }
+
             // As the answer of a script, with a length in front.
             foreach (int length in new[] { -1, 0, 1, int.MaxValue, 200000, 5 })
                 for (int i = 0; i < 300; i++)
@@ -199,7 +215,7 @@ namespace Tests
             Traps(TrapKind.Limit, "bytes", () => engine.Call("send", 1, 0, 0, -1, 100), "a call with too much");
             // What scripts begin with cannot be dropped, and dropping nobody does nothing.
             foreach (int number in new[] { 1, 0, -1, 99, int.MaxValue })
-                engine.Call("drop", number);
+                engine.Call("drop", number, 1);
             Same(scripts.Objects, 1, "what scripts begin with");
         }
 

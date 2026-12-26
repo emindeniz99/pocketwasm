@@ -85,6 +85,7 @@ EXPORT("wait") int wait(void) {
     K(load)(&later, &r); CHECK(is(&r, "a page"));
     CHECK(K(get)(&good, &r, &error) && is(&r, "file good"));
     CHECK(!K(get)(&bad, &r, &error) && is(&error, "no such file"));
+    CHECK(K(soon)(7) == 7);
     return 0;
 }
 

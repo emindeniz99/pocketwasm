@@ -47,6 +47,8 @@ same(k.texts(["a", "", "ü"]), ["a", "", "ü"], "texts"); same(k.lists([[], [1, 
 same(k.rarities(["rare", "common"]), ["rare", "common"], "rarities"); same(k.sides(["right", "left"]), ["right", "left"], "sides");
 fails(() => k.texts(["a", 1]), "texts: argument 1 should be a text and is a whole number"); fails(() => k.texts("a"), "should be a list and is a text"); fails(() => k.lists([[1], 2]), "should be a list");
 same(k.many("a", 2 ** 40, thing, true, "e", 0.5), "a1099511627776lamp2Truee0.5", "many");
+same(k.sixteen(..."abcdefgh"), "abcdefgh", "sixteen"); same(k.seventeen(..."abcdefgh", true), "abcdefghTrue", "seventeen"); same(k.sided("right"), "Right 7", "sided");
+for (const n of [0, 200, 300, 5000, 300000, 100]) same(k.letters(n), "x".repeat(n), "letters");
 fails(() => k.many("a", 1, thing, true), "argument 6 is missing, it should be a number");
 same(k.optional("a"), "a5-Rare1.5", "optional"); same(k.optional("a", 1, "c", "common", 2), "a1cCommon2", "all of them"); same(k.optional("a", undefined, null, "common"), "a5-Common1.5", "some of them");
 

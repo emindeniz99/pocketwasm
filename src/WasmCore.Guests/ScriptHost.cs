@@ -1,4 +1,4 @@
-#if WASM_GUESTS
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -35,6 +35,9 @@ namespace WasmCore
 
         // Which number an object has, so that a script gets the same one again.
         readonly Dictionary<object, int> places = new Dictionary<object, int>(new Same());
+
+        // How often the engine got the object of each number and has not let go of it.
+        int[] times = new int[16];
         readonly Packed packed;
         Instance engine;
         Function room,
@@ -57,6 +60,7 @@ namespace WasmCore
 #if !WASM_NO_SNAPSHOTS
         byte[] state;
         Action objects;
+        int[] timesThen;
 #endif
 
         sealed class Same : IEqualityComparer<object>
@@ -127,13 +131,33 @@ namespace WasmCore
             );
         }
 
-        internal int PlaceOf(IGuest o)
+        // The number of an object that goes to the engine now.
+        internal int Send(IGuest o)
         {
-            if (places.TryGetValue(o, out int number))
-                return number;
-            number = Keep(o);
-            places.Add(o, number);
+            if (!places.TryGetValue(o, out int number))
+            {
+                number = Keep(o);
+                places.Add(o, number);
+            }
+            if (number >= times.Length)
+                Array.Resize(ref times, number * 2);
+            // So many that it stays for ever.
+            if (times[number] != int.MaxValue)
+                times[number]++;
             return number;
+        }
+
+        // The engine lets go of an object that it got so many times. One that is on its way to it stays.
+        internal void Drop(int number, int count)
+        {
+            if (count <= 0 || number <= roots.Count || !(Find(number) is object o))
+                return;
+            if (times[number] != int.MaxValue && (times[number] -= count) <= 0)
+            {
+                places.Remove(o);
+                times[number] = 0;
+                Drop(number);
+            }
         }
 
         internal override void Full()
@@ -150,6 +174,7 @@ namespace WasmCore
                 finally
                 {
                     collects = false;
+                    answering = packed;
                 }
             }
             if (Objects >= MostObjects)
@@ -169,14 +194,9 @@ namespace WasmCore
                     answering.Clear();
                     return 0;
                 })
-                .Add("guest", "drop", "i:", c =>
+                .Add("guest", "drop", "ii:", c =>
                 {
-                    int number = c.Int(0);
-                    if (Find(number) is object o && number > roots.Count)
-                    {
-                        places.Remove(o);
-                        Drop(number);
-                    }
+                    Drop(c.Int(0), c.Int(1));
                     return 0;
                 })
                 .Add("guest", "failed", "ii:", c =>
@@ -206,7 +226,8 @@ namespace WasmCore
             c.Spend(20 + ((uint)length >> 2));
             if ((uint)length > (uint)MostBytes)
                 throw new WasmTrap(TrapKind.Limit, "the arguments take more than " + MostBytes + " bytes");
-            p.Clear();
+            // What an engine did not fetch.
+            p.Discard();
             p.Load(c.Memory.Read(c.Int(2), length));
             int turn = turns;
             var o = Find(c.Int(0)) as IGuest;
@@ -286,6 +307,7 @@ namespace WasmCore
             Ready();
             state = engine.Save();
             objects = Copied();
+            timesThen = (int[])times.Clone();
         }
 #endif
 
@@ -305,7 +327,7 @@ namespace WasmCore
         void End()
         {
             depth--;
-            packed.Clear();
+            packed.Discard();
         }
 
         long Put(byte[] bytes, int length)
@@ -405,11 +427,14 @@ namespace WasmCore
         ScriptError Stopped(WasmTrap e)
         {
             ForgetTasks();
+            // Its objects have other numbers from now on.
+            packed.Clear();
 #if !WASM_NO_SNAPSHOTS
             if (state != null)
             {
                 engine.Restore(state);
                 objects();
+                times = (int[])timesThen.Clone();
                 places.Clear();
                 for (int i = 1; i <= Highest; i++)
                     if (Find(i) is object o)

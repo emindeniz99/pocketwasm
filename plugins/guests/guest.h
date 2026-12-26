@@ -13,8 +13,8 @@
 // A script uses member number m of an object. The arguments are length bytes at a place; the answer goes to the same place, where there is room for so many bytes. Gives the length of the answer. Below zero: nothing was written, because there is too little room, or because C# called the engine meanwhile and the place may be old. Then guest_answer writes it.
 GUEST_IMPORT("call") int guest_call_(int object, int member, void *at, int length, int room);
 GUEST_IMPORT("answer") void guest_answer(void *at);
-// Nobody holds the object any more.
-GUEST_IMPORT("drop") void guest_drop(int object);
+// The engine lets go of an object that it got so many times. When C# sends it once more at the same moment, C# has a higher number and keeps it.
+GUEST_IMPORT("drop") void guest_drop(int object, int times);
 // An error that no call of C# can give back, and a line of a script.
 GUEST_IMPORT("failed") void guest_failed(const char *text, int length);
 GUEST_IMPORT("print") void guest_print(const char *text, int length);

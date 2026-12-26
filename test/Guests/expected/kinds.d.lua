@@ -176,6 +176,37 @@ function kinds.say(text) end
 ---@return string
 function kinds.many(a, b, c, d, e, f) end
 
+---@param a string
+---@param b string
+---@param c string
+---@param d string
+---@param e string
+---@param f string
+---@param g string
+---@param h string
+---@return string
+function kinds.sixteen(a, b, c, d, e, f, g, h) end
+
+---@param a string
+---@param b string
+---@param c string
+---@param d string
+---@param e string
+---@param f string
+---@param g string
+---@param h string
+---@param i boolean
+---@return string
+function kinds.seventeen(a, b, c, d, e, f, g, h, i) end
+
+---@param x Side
+---@return string
+function kinds.sided(x) end
+
+---@param count integer
+---@return string
+function kinds.letters(count) end
+
 ---Raises an error with the reason when it does not work.
 ---@param price number
 ---@return number
@@ -227,6 +258,11 @@ function kinds.load(name) end
 ---@param name string
 ---@return string
 function kinds.get(name) end
+
+---@async
+---@param x integer
+---@return integer
+function kinds.soon(x) end
 
 ---@async
 function kinds.later() end

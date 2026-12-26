@@ -1,4 +1,4 @@
-#if WASM_GUESTS
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -51,6 +51,10 @@ namespace WasmCore.Generated
         // What goes. It begins with Good, whenever nobody writes.
         internal byte[] Goes = new byte[256];
         internal int Length = 1;
+
+        // The objects in it.
+        int[] sent = new int[4];
+        int objects;
 
         internal Packed(ScriptHost scripts)
         {
@@ -293,7 +297,7 @@ namespace WasmCore.Generated
                 while (k < size && start + k < names.Length && names[start + k] == came[from + k])
                     k++;
                 int stop = start + k;
-                if (k == size && size > 0 && (stop == names.Length || names[stop] == ' '))
+                if (k == size && (stop == names.Length || names[stop] == ' '))
                     return i;
                 int next = names.IndexOf(' ', start);
                 if (next < 0)
@@ -452,6 +456,15 @@ namespace WasmCore.Generated
                 Goes = new byte[256];
             Goes[0] = Good;
             Length = 1;
+            objects = 0;
+        }
+
+        /// <summary>The engine never gets what stands here, so it cannot let go of the objects in it.</summary>
+        internal void Discard()
+        {
+            while (objects > 0)
+                scripts.Drop(sent[--objects], 1);
+            Clear();
         }
 
         void Head(byte kind, int x)
@@ -559,8 +572,11 @@ namespace WasmCore.Generated
                 GiveNull();
                 return;
             }
-            int number = scripts.PlaceOf(x),
-                type = scripts.NumberOf(x.Type);
+            int type = scripts.NumberOf(x.Type),
+                number = scripts.Send(x);
+            if (objects == sent.Length)
+                Array.Resize(ref sent, objects * 2);
+            sent[objects++] = number;
             Head(Object_, number);
             Room(4);
             Four(Length, type);
@@ -621,7 +637,7 @@ namespace WasmCore.Generated
         /// <summary>An exception of C# as an answer.</summary>
         internal void Fail(Exception e, string before = "")
         {
-            Clear();
+            Discard();
             Goes[0] = IsWrong(e) ? Wrong_ : Bad;
             Give(before + e.Message);
         }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guest-size.sh: what [Guest] adds to a Unity game that runs a module already, zipped: the class of GuestSize.cs with a struct, an object and a task for a compiled guest, for a script engine and for both, and each class more. ARCH: arm64 (without it) or x64. LEVELS: "High Minimal". OPT: -Os. The first time some minutes.
+# guest-size.sh: what [Guest] adds to a Unity game that runs a module already, zipped: the class of GuestSize.cs with a struct, an object and a task, for compiled guests alone, for scripts alone and for both, and each class more. The code of the game stays whole, as in Unity below the stripping level High. ARCH: arm64 (without it) or x64. LEVELS: "High Minimal". OPT: -Os. The first time some minutes.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
 export ARCH="${ARCH:-arm64}" OPT="${OPT:--Os}"; "$bench/unity.sh"; [ "$ARCH" = x64 ] || "$bench/arm64.sh"
@@ -21,15 +21,15 @@ print("#if SCRIPTS\npublic static void Give(WasmCore.ScriptHost s) { " + each("s
 P
 }
 one() { # LEVEL DEFINES COUNT
-  local dll; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$none$([ "$2" = NONE ] || echo ";WASM_GUESTS")"
+  local dll; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$none$([ "$2" = NONE ] || echo ";WASM_GUESTS;$2")"
   { echo "using WasmCore;"; more "$3"; } > "$dll/more.cs"; { echo "-define:$2$([ "$2" = NONE ] || echo ";WASM_GUESTS")"; [ "$2" = NONE ] || generator; echo "$bench/programs/GuestSize.cs"; echo "$dll/more.cs"; } > "$dll/main.rsp"
   read -r _ _ zipped metadata <<< "$(size_of "$(il2cpp guest-size "$dll" "@$dll/main.rsp" "$1")")"; echo $((zipped + metadata))
 }
 generator > /dev/null
-jobs=(); for level in ${LEVELS:-High Minimal}; do for what in NONE UNUSED PLUGIN SCRIPTS "PLUGIN;SCRIPTS"; do for count in 0 20; do jobs+=("$level $what $count"); done; done; done
+jobs=(); for level in ${LEVELS:-High Minimal}; do for what in NONE "PLUGIN;WASM_NO_GUEST_SCRIPTS" "SCRIPTS;WASM_NO_GUEST_PLUGINS" "PLUGIN;SCRIPTS"; do for count in 0 20; do jobs+=("$level $what $count"); done; done; done
 # Two at a time: each compiles C++ with several processes of its own.
 for job in "${jobs[@]}"; do while [ "$(jobs -rp | wc -l)" -ge 2 ]; do wait -n; done; read -r level what count <<< "$job"; one "$([ "$level" = High ] && echo Experimental || echo "$level")" "$what" "$count" > "$out/$level.$what.$count" & done; wait
 echo "| $ARCH, $OPT, bytes zipped | $(sed 's/ / | each class more | /g' <<< "${LEVELS:-High Minimal}") | each class more |"; echo "|---|---:|---:|---:|---:|"
-for what in UNUSED PLUGIN SCRIPTS "PLUGIN;SCRIPTS"; do
+for what in "PLUGIN;WASM_NO_GUEST_SCRIPTS" "SCRIPTS;WASM_NO_GUEST_PLUGINS" "PLUGIN;SCRIPTS"; do
   row="| $what |"; for level in ${LEVELS:-High Minimal}; do a=$(($(cat "$out/$level.$what.0") - $(cat "$out/$level.NONE.0"))); b=$(($(cat "$out/$level.$what.20") - $(cat "$out/$level.NONE.20"))); row="$row $a | $(((b - a) / 20)) |"; done; echo "$row"
 done

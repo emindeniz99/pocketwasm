@@ -2,7 +2,7 @@
 (module
   (import "guest" "call" (func $call (param i32 i32 i32 i32 i32) (result i32)))
   (import "guest" "answer" (func $answer (param i32)))
-  (import "guest" "drop" (func $drop (param i32)))
+  (import "guest" "drop" (func $drop (param i32 i32)))
   (import "guest" "failed" (func $failed (param i32 i32)))
   (memory (export "memory") 4 4)
   (global $place (mut i32) (i32.const 0))
@@ -17,5 +17,5 @@
   (func (export "set") (param i32 i32) (global.set $place (local.get 0)) (global.set $room (local.get 1)))
   (func (export "send") (param i32 i32 i32 i32 i32) (result i32) (call $call (local.get 0) (local.get 1) (local.get 2) (local.get 3) (local.get 4)))
   (func (export "answer") (param i32) (call $answer (local.get 0)))
-  (func (export "drop") (param i32) (call $drop (local.get 0)))
+  (func (export "drop") (param i32 i32) (call $drop (local.get 0) (local.get 1)))
   (func (export "failed") (param i32 i32) (call $failed (local.get 0) (local.get 1))))

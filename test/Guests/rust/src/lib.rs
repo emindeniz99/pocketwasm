@@ -39,6 +39,10 @@ pub extern "C" fn values() -> i32 {
         k::rarities(&[RarityValue::Common, RarityValue::VeryRare]) == [RarityValue::Common, RarityValue::VeryRare];
         k::sides(&[SideValue::Right, SideValue::Left]) == [SideValue::Right, SideValue::Left];
         k::many("a", 1 << 40, &thing("b"), true, Some("e"), 0.5) == "a1099511627776b3Truee0.5";
+        k::sixteen("a", "b", "c", "d", "e", "f", "g", "h") == "abcdefgh";
+        k::seventeen("a", "b", "c", "d", "e", "f", "g", "h", true) == "abcdefghTrue";
+        k::sided(SideValue::Right) == "Right 7";
+        k::letters(100000).len() == 100000;
         k::optional("a", 1, None, RarityValue::Common, 0.5) == "a1-Common0.5";
     }
 }
@@ -91,7 +95,7 @@ pub extern "C" fn now() -> i32 {
 pub extern "C" fn wait() -> i32 {
     let a = k::ask("Buy?", &["yes".into(), "no".into()]);
     let b = k::ask("Sure?", &[]);
-    check! { a == Some(1); b.is_none(); k::load("later") == "a page"; k::get("good") == Ok("file good".into()); k::get("bad") == Err("no such file".into()); }
+    check! { a == Some(1); b.is_none(); k::load("later") == "a page"; k::get("good") == Ok("file good".into()); k::get("bad") == Err("no such file".into()); k::soon(7) == 7; }
 }
 
 #[no_mangle]

@@ -58,10 +58,19 @@ namespace WasmCore.Guests.Generator
             Line("{");
             Line("internal static class GuestLists");
             Line("{");
-            foreach (string one in lists.Values)
-            foreach (string line in one.Split('\n'))
-                if (line.Length > 0)
-                    Line(line);
+            foreach (KeyValuePair<string, string> one in lists)
+            {
+                void Write()
+                {
+                    foreach (string line in one.Value.Split('\n'))
+                        if (line.Length > 0)
+                            Line(line);
+                }
+                if (one.Key.StartsWith("Values"))
+                    Write();
+                else
+                    Half(one.Key.StartsWith("Take") || one.Key.StartsWith("Give") ? Scripts : Plugins, Write);
+            }
             Line("}");
             Line("}");
         }
@@ -74,12 +83,24 @@ namespace WasmCore.Guests.Generator
                 Line("namespace " + t.ContainingNamespace.ToDisplayString());
                 Line("{");
             }
-            Line("partial " + (t.TypeKind == TypeKind.Struct ? "struct " : "class ") + t.Name + " : " + implements);
+            Line("partial " + (t.TypeKind == TypeKind.Struct ? "struct " : "class ") + t.Name);
+            Half(Scripts, () => Line(": " + implements));
             Line("{");
             body();
             Line("}");
             if (isNamed)
                 Line("}");
+        }
+
+        // A game can leave out the half that it does not need. The compiler of the game sees its defines, so the generator does not look at them.
+        const string Scripts = "WASM_NO_GUEST_SCRIPTS",
+            Plugins = "WASM_NO_GUEST_PLUGINS";
+
+        void Half(string without, Action body)
+        {
+            Line("#if !" + without);
+            body();
+            Line("#endif");
         }
 
         static string Quote(string s)
@@ -120,33 +141,39 @@ namespace WasmCore.Guests.Generator
                     for (Shape one = f.Shape; one != null; one = one.Of)
                         if (one.Kind == Kind.Record || one.Kind == Kind.Object)
                             uses.Add(one);
-                TypeText(
-                    null,
-                    "r " + s.Symbol.Name + string.Concat(s.Fields.Select(f => "\nf " + f.Name)),
-                    null,
-                    uses.Select(u => u.Code).Distinct(),
-                    false
-                );
-                Reads("GuestFlat(" + W + "Call c, " + G + "GuestMemory m, int i)", s, f =>
-                    Flat(f.Shape, "i + " + f.Register)
-                );
-                Reads("GuestRead(" + G + "GuestMemory m, int at)", s, f => Read(f.Shape, "at + " + f.At));
-                Line(Hide + "public void GuestPut(" + G + "GuestMemory m, int at)");
-                Line("{");
-                foreach (Field f in s.Fields)
-                    Put(f.Shape, "at + " + f.At, f.Symbol.Name);
-                Line("}");
-                Take(s);
-                Line(Hide + "public void GuestGive(" + G + "Packed p)");
-                Line("{");
-                Line("p.GiveFields(GuestType);");
-                foreach (Field f in s.Fields)
-                    Give(f.Shape, f.Symbol.Name);
-                Line("}");
-                Line("void " + G + "IGuestCopy.Give(" + G + "Packed p)");
-                Line("{");
-                Line("GuestGive(p);");
-                Line("}");
+                Half(Plugins, () =>
+                {
+                    Reads("GuestFlat(" + W + "Call c, " + G + "GuestMemory m, int i)", s, f =>
+                        Flat(f.Shape, "i + " + f.Register)
+                    );
+                    Reads("GuestRead(" + G + "GuestMemory m, int at)", s, f => Read(f.Shape, "at + " + f.At));
+                    Line(Hide + "public void GuestPut(" + G + "GuestMemory m, int at)");
+                    Line("{");
+                    foreach (Field f in s.Fields)
+                        Put(f.Shape, "at + " + f.At, f.Symbol.Name);
+                    Line("}");
+                });
+                Half(Scripts, () =>
+                {
+                    TypeText(
+                        null,
+                        "r " + s.Symbol.Name + string.Concat(s.Fields.Select(f => "\nf " + f.Name)),
+                        null,
+                        uses.Select(u => u.Code).Distinct(),
+                        false
+                    );
+                    Take(s);
+                    Line(Hide + "public void GuestGive(" + G + "Packed p)");
+                    Line("{");
+                    Line("p.GiveFields(GuestType);");
+                    foreach (Field f in s.Fields)
+                        Give(f.Shape, f.Symbol.Name);
+                    Line("}");
+                    Line("void " + G + "IGuestCopy.Give(" + G + "Packed p)");
+                    Line("{");
+                    Line("GuestGive(p);");
+                    Line("}");
+                });
             });
         }
 
@@ -198,52 +225,58 @@ namespace WasmCore.Guests.Generator
             Part(c.Symbol, G + "IGuest", () =>
             {
                 bool hides = c.Symbol.BaseType != null && Shapes.Mark(c.Symbol.BaseType) != null;
-                string letters = "gsm";
-                TypeText(
-                    c.Root,
-                    "c "
-                        + c.Symbol.Name
-                        + string.Concat(
-                            c.Members.Select(m => "\n" + (m.IsLater ? 'a' : letters[(int)m.Use]) + " " + m.Name)
-                        ),
-                    hides ? Shapes.CodeOf(c.Symbol.BaseType) + ".GuestType" : null,
-                    c.Uses.Select(u => u.Code).Concat(Below(c)),
-                    hides
-                );
-                Line(G + "GuestType " + G + "IGuest.Type");
-                Line("{");
-                Line("get { return GuestType; }");
-                Line("}");
-                Line("void " + G + "IGuest.Call(int member, " + G + "Packed p)");
-                Line("{");
-                Line("switch (member)");
-                Line("{");
-                for (int i = 0; i < c.Members.Count; i++)
-                    Script(i, c.Members[i]);
-                Line("default: throw new global::System.InvalidOperationException(\"there is no such member\");");
-                Line("}");
-                Line("}");
-                if (c.Root != null)
-                    Add(c, hides);
-                Line(
-                    "/// <summary>Adds the functions of an object of this class, which the guest names by a number.</summary>"
-                );
-                Line(
-                    Hide
-                        + "public "
-                        + (hides ? "new " : "")
-                        + "static void GuestAdd("
-                        + W
-                        + "Imports imports, string at, string type, "
-                        + G
-                        + "GuestMemory m)"
-                );
-                Line("{");
-                Line("string start = \"[method]\" + type + \".\";");
-                foreach (Member m in c.Members)
-                    Compiled(m, m.Kebab, c);
-                Line("imports.Add(at, \"[resource-drop]\" + type, \"i:\", c => m.Drop(c.Int(0)));");
-                Line("}");
+                Half(Scripts, () =>
+                {
+                    string letters = "gsm";
+                    TypeText(
+                        c.Root,
+                        "c "
+                            + c.Symbol.Name
+                            + string.Concat(
+                                c.Members.Select(m => "\n" + (m.IsLater ? 'a' : letters[(int)m.Use]) + " " + m.Name)
+                            ),
+                        hides ? Shapes.CodeOf(c.Symbol.BaseType) + ".GuestType" : null,
+                        c.Uses.Select(u => u.Code).Concat(Below(c)),
+                        hides
+                    );
+                    Line(G + "GuestType " + G + "IGuest.Type");
+                    Line("{");
+                    Line("get { return GuestType; }");
+                    Line("}");
+                    Line("void " + G + "IGuest.Call(int member, " + G + "Packed p)");
+                    Line("{");
+                    Line("switch (member)");
+                    Line("{");
+                    for (int i = 0; i < c.Members.Count; i++)
+                        Script(i, c.Members[i]);
+                    Line("default: throw new global::System.InvalidOperationException(\"there is no such member\");");
+                    Line("}");
+                    Line("}");
+                });
+                Half(Plugins, () =>
+                {
+                    if (c.Root != null)
+                        Add(c, hides);
+                    Line(
+                        "/// <summary>Adds the functions of an object of this class, which the guest names by a number.</summary>"
+                    );
+                    Line(
+                        Hide
+                            + "public "
+                            + (hides ? "new " : "")
+                            + "static void GuestAdd("
+                            + W
+                            + "Imports imports, string at, string type, "
+                            + G
+                            + "GuestMemory m)"
+                    );
+                    Line("{");
+                    Line("string start = \"[method]\" + type + \".\";");
+                    foreach (Member m in c.Members)
+                        Compiled(m, m.Kebab, c);
+                    Line("imports.Add(at, \"[resource-drop]\" + type, \"i:\", c => m.Drop(c.Int(0)));");
+                    Line("}");
+                });
             });
         }
 
@@ -452,8 +485,8 @@ namespace WasmCore.Guests.Generator
         string Number(Shape s, string v)
         {
             return s.CountsFromZero
-                ? G + "GuestMemory.Case((int)" + v + ", " + s.Cases.Length + ")"
-                : G + "GuestMemory.Place(" + ValuesOf(s) + ", (int)" + v + ")";
+                ? G + "GuestEnum.Case((int)" + v + ", " + s.Cases.Length + ")"
+                : G + "GuestEnum.Place(" + ValuesOf(s) + ", (int)" + v + ")";
         }
 
         // One result in a register.

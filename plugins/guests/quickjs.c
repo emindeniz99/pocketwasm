@@ -17,6 +17,7 @@ static int depth;
 
 // The script's object for each object of the game that it holds, without a count: the finalizer takes it out.
 static JSValue *live;
+static int *times;        // how often C# sent it since the engine has it
 static int live_count;
 
 // Promises whose answers have not come.
@@ -41,20 +42,21 @@ static void finalize(JSRuntime *r, JSValueConst v) {
     int object = number_of(v);
     if (!object) return;
     live[object] = JS_UNDEFINED;
-    guest_drop(object);
+    guest_drop(object, times[object]);
 }
 
 static JSValue object_of(int object, int type) {
-    if (object < live_count && !JS_IsUndefined(live[object])) return JS_DupValue(ctx, live[object]);
+    if (object < live_count && !JS_IsUndefined(live[object])) { times[object]++; return JS_DupValue(ctx, live[object]); }
     while (object >= live_count) {
         int was = live_count;
         live = more(live, live_count, &live_count, sizeof *live);
+        if (!(times = realloc(times, live_count * sizeof *times))) __builtin_trap();
         for (int i = was; i < live_count; i++) live[i] = JS_UNDEFINED;
     }
     JSValue r = JS_NewObjectProtoClass(ctx, protos[type], class);
-    if (JS_IsException(r)) { guest_drop(object); return r; }
+    if (JS_IsException(r)) { guest_drop(object, 1); return r; }
     JS_SetOpaque(r, (void *)(intptr_t)object);
-    live[object] = r;
+    live[object] = r; times[object] = 1;
     return r;
 }
 

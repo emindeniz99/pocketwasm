@@ -8,13 +8,13 @@
 #define GUEST_REALLOC realloc
 #include "guest.h"
 
-struct object { int number, type; };
+// times: how often C# sent it since this one is there. turn: that of forget below.
+struct object { int number, type, times, turn; };
 
 static lua_State *L;
 
-// For each number the script's object that has it now. Lua can drop an old one after the game gave the object again.
-static struct object **owner;
-static int owner_count;
+// An object from before a saved state names nobody. Lua can still have it, also when nothing holds it any more.
+static int turn;
 
 // Keys of the registry.
 static const char k_live, k_types, k_names, k_waiting, k_answer;
@@ -23,29 +23,25 @@ static void push(lua_State *S, int *at);
 
 // ---- objects
 
+// The script's object for each number, as long as something else holds it.
+static void live_table(lua_State *S) { lua_newtable(S); lua_newtable(S); lua_pushstring(S, "v"); lua_setfield(S, -2, "__mode"); lua_setmetatable(S, -2); lua_rawsetp(S, LUA_REGISTRYINDEX, &k_live); }
+
+static int number_of(struct object *o) { return o->turn == turn || o->number <= g_root_count ? o->number : 0; }
+
 static int collected(lua_State *S) {
     struct object *o = lua_touserdata(S, 1);
-    if (o->number && owner[o->number] == o) { owner[o->number] = NULL; guest_drop(o->number); }
+    if (number_of(o)) guest_drop(o->number, o->times);
     o->number = 0;
     return 0;
 }
 
 static void push_object(lua_State *S, int number, int type) {
     lua_rawgetp(S, LUA_REGISTRYINDEX, &k_live);
-    if (number < owner_count && owner[number]) {
-        if (lua_rawgeti(S, -1, number) == LUA_TUSERDATA) { lua_remove(S, -2); return; }
-        lua_pop(S, 1);
-    }
-    if (number >= owner_count) {
-        int size = number * 2 + 16;
-        owner = realloc(owner, size * sizeof *owner);
-        if (!owner) __builtin_trap();
-        memset(owner + owner_count, 0, (size - owner_count) * sizeof *owner);
-        owner_count = size;
-    }
+    // Lua takes one out as soon as nothing holds it, and calls collected later. The next one then counts from the beginning.
+    if (lua_rawgeti(S, -1, number) == LUA_TUSERDATA) { ((struct object *)lua_touserdata(S, -1))->times++; lua_remove(S, -2); return; }
+    lua_pop(S, 1);
     struct object *o = lua_newuserdatauv(S, sizeof *o, 0);
-    *o = (struct object) { number, type };
-    owner[number] = o;
+    *o = (struct object) { number, type, 1, turn };
     lua_rawgetp(S, LUA_REGISTRYINDEX, &k_types);
     lua_rawgeti(S, -1, type + 1);
     lua_setmetatable(S, -3);
@@ -66,7 +62,7 @@ static const char *put(lua_State *S, int i, int deep) {
     case LUA_TSTRING: { const char *s = lua_tolstring(S, i, &length); g_put_text(G_TEXT, s, length); return NULL; }
     case LUA_TUSERDATA: {
         struct object *o = lua_touserdata(S, i);
-        if (!o->number) return "the game has let go of this object";
+        if (!number_of(o)) return "the game has let go of this object";
         g_put_head(G_OBJECT, o->number);
         return NULL;
     }
@@ -172,7 +168,7 @@ static int self(lua_State *S, int m, int *first) {
     struct object *o = lua_touserdata(S, 1);
     int type = g_members[m].type;
     *first = 1;
-    if (o && o->type == type) { *first = 2; return o->number ? o->number : luaL_error(S, "the game has let go of this object"); }
+    if (o && o->type == type) { *first = 2; return number_of(o) ? o->number : luaL_error(S, "the game has let go of this object"); }
     if (g_types[type].root) return g_types[type].root;
     return luaL_error(S, o ? "%s is of %s, and this object is not" : "%s needs its object of the game: write a colon, %s:%s", g_members[m].name, g_types[type].name, g_members[m].name);
 }
@@ -189,7 +185,7 @@ static int index_(lua_State *S) {
     lua_rawget(S, lua_upvalueindex(1));
     if (!lua_isinteger(S, -1)) return 1;
     int m = (int)lua_tointeger(S, -1);
-    if (!o->number) return luaL_error(S, "the game has let go of this object");
+    if (!number_of(o)) return luaL_error(S, "the game has let go of this object");
     lua_settop(S, 1);
     return use(S, o->number, m, 2);
 }
@@ -200,7 +196,7 @@ static int newindex(lua_State *S) {
     lua_rawget(S, lua_upvalueindex(1));
     if (!lua_isinteger(S, -1)) return luaL_error(S, "%s has no %s that a script can set", g_types[o->type].name, luaL_tolstring(S, 2, NULL));
     int m = (int)lua_tointeger(S, -1);
-    if (!o->number) return luaL_error(S, "the game has let go of this object");
+    if (!number_of(o)) return luaL_error(S, "the game has let go of this object");
     lua_pop(S, 1);
     use(S, o->number, m, 3);
     return 0;
@@ -229,7 +225,7 @@ static int engine_begin(void) {
     // There are no files.
     lua_pushnil(L); lua_setglobal(L, "dofile"); lua_pushnil(L); lua_setglobal(L, "loadfile");
     lua_pushcfunction(L, print); lua_setglobal(L, "print");
-    lua_newtable(L); lua_newtable(L); lua_pushstring(L, "v"); lua_setfield(L, -2, "__mode"); lua_setmetatable(L, -2); lua_rawsetp(L, LUA_REGISTRYINDEX, &k_live);
+    live_table(L);
     lua_newtable(L); lua_rawsetp(L, LUA_REGISTRYINDEX, &k_types);
     lua_newtable(L); lua_rawsetp(L, LUA_REGISTRYINDEX, &k_names);
     lua_newtable(L); lua_rawsetp(L, LUA_REGISTRYINDEX, &k_waiting);
@@ -404,7 +400,8 @@ static int done(lua_State *M) {
 static int collect(lua_State *M) { lua_gc(M, LUA_GCCOLLECT); lua_gc(M, LUA_GCCOLLECT); return 0; }
 
 static int forget(lua_State *M) {
-    for (int i = g_root_count + 1; i < owner_count; i++) if (owner[i]) { owner[i]->number = 0; owner[i] = NULL; }
+    turn++;
+    live_table(M);
     lua_newtable(M); lua_rawsetp(M, LUA_REGISTRYINDEX, &k_waiting);
     return 0;
 }
