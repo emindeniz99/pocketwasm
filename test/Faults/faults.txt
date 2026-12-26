@@ -1814,3 +1814,8 @@ an answer of a wrong kind goes to the stack
 Pause.cs
 < if (p.Loose)
 > if (false)
+
+a trap that comes through C# finds its stack gone
+Stacks.cs
+< Stacks.One one = group.Look((int)registers[calls[i + 2] - at]);
+> Stacks.One one = group.Find((int)registers[calls[i + 2] - at]);

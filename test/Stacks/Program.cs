@@ -402,6 +402,13 @@ static class Program
                         .StartsWith("Trap: a C# function can only wait in a call that Begin made"),
                     "a question in a plain call"
                 );
+                // A trap in a plain call that C# makes for a stack goes through both, and says what it said first. Another stack stands beside.
+                Check(ends("one", 1) == "0", "a stack that stands beside");
+                thing = c => one.Call("suspends");
+                string said = ends("one", 2);
+                Check(said == "Trap: nobody resumed this one", "a trap through C#: " + said);
+                Check(store.BytesUsed > used && ends("go on", 1) == "0", "the other one goes on");
+                stacks.Stop();
                 // An answer of the wrong kind is a trap in the stack that asked.
                 Pending bad = null;
                 thing = c =>
@@ -472,6 +479,16 @@ static class Program
         Same(Ends("resume", -1), "Trap: no such stack", "no such stack");
         Same(Ends("ended"), "Trap: no such stack", "a stack that ended");
         Same(Ends("own", 5), "Trap: no such stack", "nothing that somebody could own");
+        // C# can make one too.
+        int made = stacks.New(one.Function("keep"), 5);
+        Same(Ends("resume", made), "1", "a stack that C# made");
+        Same(End(() => stacks.New(one.Function("sum"), 5)), "Trap: indirect call type mismatch", "of another type");
+        Same(End(() => stacks.New(null, 5)).Split(':')[0], "ArgumentNullException", "of nothing");
+        Same(
+            End(() => stacks.New(Make(module, out _, limits).Function("keep"), 5)),
+            "ArgumentException: the function belongs to another store",
+            "of another store"
+        );
         // Stacks outlive the call that made them, and go on in a later one.
         Same(Goes("keep", 3), "0", "two stacks that stay");
         Same(Goes("one", 3, 0), "Trap: unreachable", "a trap beside them");

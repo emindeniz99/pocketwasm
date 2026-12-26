@@ -56,5 +56,6 @@
   (func (export "give up") (local $s i32)
     (local.set $s (call $new (i32.const 0) (i32.const 2))) (drop (call $resume (local.get $s))) (call $end (local.get $s)))
   (func (export "nobody") (call $wait))
+  (func (export "suspends") (call $suspend))
   (func (export "until") (drop (call $resume (call $new (i32.const 0) (i32.const 3)))) (call $wait))
   (func (export "go on") (param i32) (result i32) (call $resume (local.get 0))))

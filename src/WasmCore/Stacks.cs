@@ -165,11 +165,16 @@ namespace WasmCore
 
         internal One Find(int number)
         {
-            uint i = (uint)number - 1;
-            One one = i < (uint)all.Length ? all[i] : null;
+            One one = Look(number);
             if (one == null)
                 Fail.Trap("no such stack");
             return one;
+        }
+
+        internal One Look(int number)
+        {
+            uint i = (uint)number - 1;
+            return i < (uint)all.Length ? all[i] : null;
         }
 
         long Own(Call c)
@@ -231,18 +236,28 @@ namespace WasmCore
             Function f = store.Functions[table[c.Int(0)]];
             if (f == null)
                 Fail.Trap("uninitialized element");
+            return New(f, c.Int(1));
+        }
+
+        /// <summary>What <c>new</c> does, for C#: a stack of a function that takes an i32 and gives nothing. Gives its number.</summary>
+        public int New(Function f, int argument)
+        {
+            if (f == null)
+                throw new ArgumentNullException(nameof(f));
+            if (f.Store != store)
+                throw new ArgumentException("the function belongs to another store");
             if (f.Type.Params.Length != 1 || f.Type.Params[0] != Type.I32 || f.Type.Results.Length != 0)
                 Fail.Trap("indirect call type mismatch");
             if (f.Host != null)
                 Fail.Trap("a function that is C# cannot be a stack");
-            c.Spend(100);
+            store.Spend(100);
 #if !WASM_NO_GC
             store.CollectStacks(Bytes);
 #endif
             int i = next;
             while (i < all.Length && all[i] != null)
                 i++;
-            c.Spend(i - next);
+            store.Spend(i - next);
             store.Take(Bytes, "a stack");
             if (i == all.Length)
                 Array.Resize(ref all, i * 2);
@@ -251,7 +266,7 @@ namespace WasmCore
                 all[i] = new One
                 {
                     First = f,
-                    Argument = c.Int(1),
+                    Argument = argument,
                     Group = this,
                     Number = next,
                 }
@@ -356,8 +371,12 @@ namespace WasmCore
             for (int i = from; stackCount > 0 && i < to; i += 3)
             {
                 Stacks group = Functions[calls[i]].Home.Group;
-                if (group != null && Functions[calls[i]] == group.Resume)
-                    group.Remove(group.Find((int)registers[calls[i + 2] - at]));
+                if (group == null || Functions[calls[i]] != group.Resume)
+                    continue;
+                // An error that came through a C# function in the middle was here before.
+                Stacks.One one = group.Look((int)registers[calls[i + 2] - at]);
+                if (one != null)
+                    group.Remove(one);
             }
         }
 

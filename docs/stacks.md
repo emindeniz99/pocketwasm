@@ -87,6 +87,7 @@ while (!run.Run(100000)) yield return null; // so many steps in each frame, for 
 - **All other stacks stay**, also when the call is done. They hold their memory, so give them up with `Stop` when you go on with a module after a trap. `Stop` leaves those alone that a call runs.
 - **A stack that waits for the game keeps its question** when the call ends or is stopped. The answer reaches it when somebody resumes it, and does no harm when the stack is gone. A wrong answer is a trap in the stack that asked.
 - **Each stack counts against `Limits.Bytes`**: 300 bytes, 8 for each register, and 12 for each function that waits. That bounds how many a module can make.
+- C# can make a stack too: `stacks.New(function, argument)` gives its number, for the module to resume. So a module without a table can use stacks.
 - A stack begins with a function of a module. For one of C#, write a function that calls it.
 - `resume` and `suspend` cannot go through a C# function that calls the module again, nor through functions that were [compiled to C#](../tools/to-csharp/README.md).
 - A state cannot be saved while a call is paused or a stack stands.
