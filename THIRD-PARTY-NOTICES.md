@@ -9,7 +9,7 @@
 The pictures in `samples/scripts/pictures` were drawn for this project. The modules `orbit.wasm`, `greeting.wasm` and `wasi.wasm` hold only code of this project.
 
 **Downloaded by the tests, tools and benchmarks, and not part of the project:** the official tests of [WebAssembly](https://github.com/WebAssembly/spec), its proposals, the [Component Model](https://github.com/WebAssembly/component-model) and [WASI](https://github.com/WebAssembly/wasi-testsuite), [wasmtime](https://github.com/bytecodealliance/wasmtime)'s programs, [Wycheproof](https://github.com/C2SP/wycheproof), QuickJS-ng in [quickjs-wasi](https://www.npmjs.com/package/quickjs-wasi), Lua in
-[wasmoon](https://www.npmjs.com/package/wasmoon), [WaaS](https://github.com/ruccho/WaaS), [WACS](https://github.com/kelnishi/WACS), [wasm3](https://github.com/wasm3/wasm3), the compilers of `test/Languages`, and packages of npm and crates.io by their lock files. The panel of `tools/scripts` puts CodeMirror and TypeScript into the page that it builds; whoever publishes that page passes on their licences too.
+[wasmoon](https://www.npmjs.com/package/wasmoon), [WaaS](https://github.com/ruccho/WaaS), [WACS](https://github.com/kelnishi/WACS), [wasm3](https://github.com/wasm3/wasm3), the compilers of `test/Languages`, SQLite with its source, and the programs and the font of [samples/ready](samples/ready/get.py), and packages of npm and crates.io by their lock files. The panel of `tools/scripts` puts CodeMirror and TypeScript into the page that it builds; whoever publishes that page passes on their licences too.
 
 **Unity's files** are downloaded by `bench/unity.sh` from Unity. They may not be passed on in any form, nor a program that was built with them.
 
