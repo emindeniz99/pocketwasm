@@ -34,3 +34,7 @@ JZ itself takes 1.2 to 5.1 seconds for one of them. The most steps of one call w
 `samples/scripts/host/run.sh` plays all 474 checks of the host and the templates a second time on the core with the symbols of *Tiny*. An event that JZ made without the step stops there with "the module needs a part that WASM_NO_EXCEPTIONS took out of this build".
 
 **Not tried:** the time on a phone, and Unity itself with *Tiny*. Modules of scriptc do not go through this step.
+
+## The same evening: the team's tools
+
+The two attacks on [the signed orders](../../test/AttackOrder/2026-12-26-report.md) and [the tools](../../test/AttackTools/2026-12-26-report.md) found 25 faults, and the one on [ads and things in the scene](../../test/AttackStage/2026-12-26-report.md) three more. All of them are repaired, but for one that no code of ours can repair and that the page for programmers says now: who holds the server says what day it is, so a gift of once a day comes with each start.
