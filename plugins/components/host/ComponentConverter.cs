@@ -17,8 +17,8 @@ namespace WasmCore.Converted
         /// <summary>The module, when <see cref="Run"/> said that it is done. Give it to <see cref="Keep"/>, or to the constructor of <see cref="ComponentModule"/>, which checks it.</summary>
         public byte[] Result { get; private set; }
 
-        /// <summary>The most steps for one component. Real ones take 10 to 90 for each byte, so this is enough for 40 MB.</summary>
-        public long MostSteps = 4000000000;
+        /// <summary>The most steps for one component. The constructor sets it by the size of the files: real ones take 10 to 90 for each byte, and may take 500.</summary>
+        public long MostSteps = 20000000;
 
         /// <param name="tool">plugins/components/join/build.sh makes it.</param>
         /// <param name="files">The component, then the plugins that it may use, such as the one for WASI 0.2.</param>
@@ -26,6 +26,8 @@ namespace WasmCore.Converted
         {
             this.tool = tool;
             this.files = files;
+            foreach (byte[] file in files)
+                MostSteps += 500L * file.Length;
         }
 
         /// <summary>Goes on for about so many milliseconds, and says whether it is done.</summary>
