@@ -461,11 +461,25 @@ static class Misbehave
 
     // ---- time: nothing in the size of a small file may cost more than the budget of the core allows for all of it
 
+    // How long this thread itself computed, where Linux says it: a busy machine does not change that. Else what the clock says.
     public static long Milliseconds(Action f)
     {
         var w = Stopwatch.StartNew();
+        long before = Computed();
         End(f);
-        return w.ElapsedMilliseconds;
+        return before < 0 ? w.ElapsedMilliseconds : (Computed() - before) / 1000000;
+    }
+
+    static long Computed()
+    {
+        try
+        {
+            return long.Parse(System.IO.File.ReadAllText("/proc/thread-self/schedstat").Split(' ')[0]);
+        }
+        catch (System.IO.IOException)
+        {
+            return -1;
+        }
     }
 
     static void Slow(Tests t)
@@ -531,6 +545,8 @@ static class Misbehave
             ),
 #endif
         };
+        long most = -1;
+        string slowest = "";
         foreach (var (name, make) in files)
         {
             byte[] b = make();
@@ -542,7 +558,19 @@ static class Misbehave
             t.Note("  1 MB of " + name + ": checked in " + read + " ms, called in " + runs + " ms");
             // 1000 ms: .NET on this machine takes 200 to 600 for what the budget of the validator (2^28 steps) allows.
             t.Check("slow: " + name, read < 1000 && runs < 1500, read + " ms, " + runs + " ms");
+            if (read > most)
+            {
+                most = read;
+                slowest = name;
+            }
         }
+        Slowest(t, "1 MB of " + slowest + " checked", most, 1000);
+    }
+
+    // Printed also when all is right, so that a slow growth is seen.
+    static void Slowest(Tests t, string what, long ms, long most)
+    {
+        t.Note("  slowest: " + what + ", " + ms + " ms of at most " + most);
     }
 
     // What the core does for a function of C#, without a step for it: a text of 4 MB is made anew for each call.

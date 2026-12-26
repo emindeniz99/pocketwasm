@@ -81,7 +81,7 @@ if part languages; then
   start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
 fi
 if part safety; then
-  attack() { "$here/Attack/build.sh" && { "$here/Attack/misbehave.sh" && "$here/Attack/objects.sh"; } | grep -E "WRONG|REPAIRED|tests," ; test "${PIPESTATUS[0]}" = 0; }
+  attack() { "$here/Attack/build.sh" && { "$here/Attack/misbehave.sh" && "$here/Attack/objects.sh"; } | grep -E "WRONG|REPAIRED|tests,|slowest:" ; test "${PIPESTATUS[0]}" = 0; }
   start safety "$here/Safety/run.sh" 5000; wait_for safety
   start safety-proposals env TICKS=WASM_PROPOSALS "$here/Safety/run.sh" 1000; wait_for safety-proposals
   start safety-atomics env TICKS="WASM_ATOMICS;${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-atomics

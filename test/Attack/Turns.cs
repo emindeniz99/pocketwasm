@@ -67,7 +67,10 @@ static class Turns
             t.Note("  without the work: " + e.Message);
         }
         Gone(t, module, file);
+#if !WASM_COMPILED
+        // A function that was compiled to C# would not stop in the middle of these.
         Many(t, module);
+#endif
         Wishes(t, module);
         if (work != null)
         {
@@ -142,10 +145,19 @@ static class Turns
         var store = new Store();
         Job now = null;
         bool may = false;
+        int compiled = 0;
         HostFunction pause = c =>
         {
-            if (may && random.Next(3) > 0)
-                now.Waits = c.Wait();
+            // Below a function that was compiled to C# it is a trap, and the call goes on at once.
+            try
+            {
+                if (may && random.Next(3) > 0)
+                    now.Waits = c.Wait();
+            }
+            catch (WasmTrap e) when (e.Message.IndexOf("compiled to C#") >= 0)
+            {
+                compiled++;
+            }
             return 0;
         };
         Instance one = Work(module, store, pause, new Stacks());
@@ -191,7 +203,7 @@ static class Turns
                     whole++;
                 }
                 if (random.Next(500) == 0)
-                    store.Collect();
+                    Collect(store);
                 if (now.Waits != null)
                 {
                     long before = now.Run.Steps;
@@ -230,7 +242,7 @@ static class Turns
         }
         t.Same("paused calls in any order give what each gives alone", bad, "");
         // Now with calls that let nothing grow, to the byte.
-        store.Collect();
+        Collect(store);
         long free = store.BytesUsed;
         for (int n = 0; n < 3; n++)
         {
@@ -258,6 +270,13 @@ static class Turns
         );
     }
 
+    static void Collect(Store store)
+    {
+#if !WASM_NO_GC
+        store.Collect();
+#endif
+    }
+
     static void RunSome(this Execution x, long steps)
     {
         if (!x.IsDone)
@@ -269,6 +288,7 @@ static class Turns
     {
         Instance single = Work(module, new Store(), c => 0, new Stacks());
         int all = 0,
+            refused = 0,
             slices = 0;
         foreach (long steps in new[] { long.MaxValue / 4, 20000, 300, 1 })
         {
@@ -299,10 +319,16 @@ static class Turns
                             beside[k] = plain.Begin("work" + random.Next(6), random.Next(4000));
                         beside[k].Run(random.Next(400));
                         if (random.Next(50) == 0)
-                            store.Collect();
+                            Collect(store);
                     }
                     return "done";
                 });
+                // Nothing can suspend itself below such a function, so there the call ends.
+                if (end.IndexOf("compiled to C#") >= 0)
+                {
+                    refused++;
+                    break;
+                }
                 if (end != "done")
                     bad = end;
                 int made = (int)((Global)one.Export("made")).Value,
@@ -330,7 +356,14 @@ static class Turns
                 x?.Stop();
             t.Same("stacks in slices of " + (steps > 1 << 30 ? "any number of" : steps + "") + " steps", bad, "");
         }
-        t.Note("  " + all + " tasks came to their end, in " + slices + " slices");
+        t.Note(
+            "  "
+                + all
+                + " tasks came to their end, in "
+                + slices
+                + " slices"
+                + (refused > 0 ? ", " + refused + " calls met a function compiled to C#" : "")
+        );
     }
 
     // A call takes as many steps in slices as in one go, and as many of the fuel as a plain call.
@@ -397,11 +430,13 @@ static class Turns
         var w = new World(module);
         Execution call = w.One.Begin("lasts", 0);
         t.Same("a call that stays", w.Stacks.Run(call, 500) + "", "False");
+#if !WASM_NO_SNAPSHOTS
         t.Same(
             "a state while stacks are there",
             End(() => w.One.Save().Length + ""),
             "InvalidOperationException: a call into the store is paused"
         );
+#endif
         t.Same(
             "another call with the same stacks",
             End(() => w.Stacks.Run(w.One.Begin("lasts", 0), 500) + ""),
