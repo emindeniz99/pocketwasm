@@ -147,7 +147,9 @@ static class Program
 		imports.Add("wasm:js-string", "compare", null, c => Math.Sign(string.CompareOrdinal(Text(c, 0), Text(c, 1))));
 		imports.Add("wasm:js-string", "length", null, c => Text(c, 0).Length);
 		imports.Add("wasm:js-string", "charCodeAt", null, c => Text(c, 0)[c.Int(1)]);
-		new Instance(module, imports, store).Call("$invokeMain", 0);
+		var instance = new Instance(module, imports, store);
+		// The arguments of main: Dart wants some object, not null, and does not look at it here.
+		instance.Call("$invokeMain", store.Reference(new string[0]));
 	}
 
 	static int Main(string[] a)
