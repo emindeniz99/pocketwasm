@@ -81,8 +81,9 @@ static class Program
         new SavedStart("a", 3).Start(module, imports, () => new Store(), x => x.Call("start"));
 #endif
 #if !WASM_NO_STACKS && !WASM_NO_PAUSE
-        var stacks = new Stacks();
-        while (!stacks.Run(new Instance(module, stacks.AddTo(imports)).Begin("run"), 1000))
+        var store = new Store();
+        var stacks = new Stacks(store);
+        while (!new Instance(module, stacks.AddTo(imports), store).Begin("run").Run(1000))
             stacks.Stop();
 #endif
 #if WASM_SIGNATURES
