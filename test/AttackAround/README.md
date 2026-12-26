@@ -9,5 +9,6 @@ The other half of [test/Attack](../Attack): the loader, saved states, the glue o
 | `loader` | Files cut at each byte, with each bit turned, exchanged, locked; a full disk, no rights, names; two threads that keep at once; a chain of three downloads that each end between any two steps; what `strace` sees reach the disk |
 | `states` | 100,000 damaged states beside a neighbour that must not change; states that are cut off, of another module, made while the module runs, with a reference to an object of C#; restoring again and again, also without fuel. Where the core has `SavedStart`: its files damaged with a wrong and with a right sum, locked, without a folder, two starts at once |
 | `scripts` | The classes of `tools/scripts/csharp`: modules that no compiler makes; halves of characters, zeros, lists in themselves, depth, numbers at the edges; answers that come twice, too early, for another script or for one that broke; timers and time; functions of the game that throw, call back in, or call a module that breaks |
+| `unity` | The component on the stand-in of `unity/Check`: modules of a server that are kept, broken, locked or have no place; the object goes meanwhile; two components with one file; what a module prints; and the saved player of the sample Event, cut between any two steps |
 
 You need what `test/check.sh` needs, and strace. Linux only.

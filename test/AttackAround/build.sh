@@ -23,7 +23,8 @@ P
 project around "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$here/Tests.cs;$here/Around.cs;$here/LoaderPart.cs;$here/StatesPart.cs;$here/ScriptsPart.cs" & one=$!
 if [ -f "$here/UnityPart.cs" ]; then
   "$core/unity/stage.sh" "$out/package" > /dev/null
-  "$core/unity/Check/make.sh" "$out/unitymodules" >&2 || true
+  # A new folder each time: make.sh writes no key over one that is there.
+  new="$(mktemp -d "$out/signed.XXXX")"; "$core/unity/Check/make.sh" "$new" >&2; ln -sfn "$new" "$out/unity-modules"
   project unity "$core/unity/Check/UnityStub.cs;$out/package/Runtime/**/*.cs;$out/package/Components/**/*.cs;$out/package/Editor/**/*.cs;$out/package/Samples~/**/*.cs;$here/Tests.cs;$here/UnityPart.cs"
 fi
 wait $one

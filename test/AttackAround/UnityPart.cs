@@ -1,0 +1,128 @@
+// The package for Unity on the stand-in of unity/Check: unity KNOWN PACKAGE UNITYMODULES MODULES. Works in the current folder.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor.AssetImporters;
+using UnityEngine;
+using UnityEngine.Networking;
+using WasmCore;
+using WasmCore.Editor;
+using WasmCore.Samples;
+
+static class UnityPart
+{
+	static Tests t;
+	static string game, ours;
+	const string url = "https://example.com/plugin.wasm";
+
+	static string Lines() { string all = string.Join(" | ", Debug.Lines); Debug.Lines.Clear(); return all; }
+	static void Frames(int n) { for (int i = 0; i < n; i++) Scene.Frame(); }
+	static WasmFile Asset(string path)
+	{
+		File.Copy(path, Path.Combine("Assets", Path.GetFileName(path)), true);
+		var context = new AssetImportContext("Assets/" + Path.GetFileName(path)); new WasmImporter().OnImportAsset(context);
+		return (WasmFile)context.mainObject;
+	}
+	static void Add(WasmBehaviour b) { b.Imports.Add("game", "add", "ii:i", c => c.Int(0) + c.Int(1)); }
+	static WasmBehaviour Make(WasmFile file, string frame = "", string start = "") { WasmBehaviour b = WasmBehaviour.Create(new GameObject(), file); b.FrameFunction = frame; b.StartFunction = start; Add(b); return b; }
+	static WasmBehaviour Signed(int lowest = 0)
+	{
+		var b = new GameObject().AddComponent<WasmBehaviour>(); Add(b);
+		b.Source = WasmSource.Url; b.Place = url; b.PublicKey = File.ReadAllText(Path.Combine(game, "key.txt")); b.SignedName = "plugin"; b.LowestVersion = lowest; b.FrameFunction = "frame";
+		return b;
+	}
+	static void Empty(bool folder)
+	{
+		Scene.Clear(); UnityWebRequest.Asked = 0;
+		foreach (string one in new[] { "Assets", "persistent" }) { if (Directory.Exists(one)) Directory.Move(one, one + "-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(one); }
+		if (folder) Directory.CreateDirectory(Path.Combine("persistent", "wasm"));
+	}
+
+	static int Main(string[] a)
+	{
+		t = new Tests(a[0], "unity"); game = a[2]; ours = a[3];
+		Empty(false); typeof(WasmImporter).GetMethod("TellTicks", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, null);
+		Kept(); Gone(); Many(); Prints(); None(); Saves(a[1]);
+		return t.Done();
+	}
+
+	static void Kept()
+	{
+		UnityWebRequest.Server[url] = File.ReadAllBytes(Path.Combine(game, "signed.wasm"));
+		Signed(); Frames(3); Scene.Clear(); WasmBehaviour b = Signed(); Frames(3);
+		t.Same("a signed module of a server stays on the device", "asked " + UnityWebRequest.Asked + " times, " + Directory.GetFiles("persistent", "*", SearchOption.AllDirectories).Length + " files", "asked 1 times, 1 files");
+		t.Check("and runs", b.Instance != null && Lines() == "", b.Error);
+
+		// The folder is there: made by the game, or by a repaired component.
+		Empty(true); Signed(); Frames(3); b = Signed(); Frames(3);
+		t.Same("with a folder it stays", UnityWebRequest.Asked, 1);
+		// No server any more: the kept one.
+		UnityWebRequest.Server.Clear(); b = Signed(); Frames(3); t.Check("without a network", b.Instance != null, b.Error);
+		// A newer one is wanted, and the download is broken: nothing is lost.
+		foreach (byte[] file in new[] { null, new byte[0], File.ReadAllBytes(Path.Combine(game, "text.wasm")), File.ReadAllBytes(Path.Combine(game, "signed.wasm")).Take(200).ToArray() })
+		{
+			UnityWebRequest.Server[url] = file;
+			b = Signed(6); Frames(3); t.Check("a broken download is an error of the component", b.Instance == null && b.Error != null && b.Error.StartsWith("WebAssembly: plugin.wasm: could not load it: "), b.Error);
+			b = Signed(); Frames(3); t.Check("and the one before is there", b.Instance != null, b.Error);
+		}
+		// Another program has the kept file open. The server has it too.
+		UnityWebRequest.Server[url] = File.ReadAllBytes(Path.Combine(game, "signed.wasm"));
+		using (new FileStream(Path.Combine("persistent", "wasm", "plugin.0"), FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { b = Signed(); Frames(3); }
+		t.Check("a kept file that cannot be read is downloaded", b.Instance != null, b.Error);
+		// A place where nobody may write: the module is good and came whole.
+		Empty(true); Directory.CreateDirectory(Path.Combine("persistent", "wasm", "plugin.0")); b = Signed(); Frames(3);
+		t.Check("a module that cannot be kept runs", b.Instance != null, b.Error);
+	}
+
+	static void Gone()
+	{
+		Empty(true); WasmBehaviour b = Signed(); bool started = false; b.Started += x => started = true;
+		Frames(1); UnityEngine.Object.Destroy(b); string end = Tests.End(() => Frames(3)); t.Same("gone while it loads", end + started + Lines(), "False");
+		// The object goes in the middle of a call of the module.
+		b = Make(Asset(Path.Combine(game, "test.wasm")), "frame"); b.Imports.Add("game", "add", "ii:i", c => { UnityEngine.Object.Destroy(b.gameObject); return 5; });
+		end = Tests.End(() => Frames(3)); t.Same("gone inside a function of the game", end + Lines(), "");
+		// Two at once, one goes.
+		b = Signed(); WasmBehaviour other = Signed(); Frames(1); UnityEngine.Object.Destroy(b.gameObject); Frames(3); t.Check("the other one with the same file goes on", other.Instance != null && other.Call("frames") > 0, other.Error);
+	}
+
+	static void Many()
+	{
+		Empty(true); WasmFile file = Asset(Path.Combine(game, "test.wasm")); var bytes = (byte[])file.Bytes.Clone();
+		WasmBehaviour a = Make(file, "frame_third"), b = Make(file, "frame"); Frames(10);
+		t.Same("one breaks and the other with the same file does not", b.Call("frames") + " " + (a.Error != null) + " " + Debug.Lines.Count(l => l.StartsWith("Error")), "10 True 1");
+		t.Same("the asset is as it was", bytes.SequenceEqual(file.Bytes), true);
+		a = Make(file, "forever"); a.MillionStepsPerFrame = 1; var clock = System.Diagnostics.Stopwatch.StartNew(); Frames(100); t.Check("one that never ends costs one frame", clock.ElapsedMilliseconds < 1000 && a.Error.Contains("out of fuel"), a.Error);
+	}
+
+	static void Prints()
+	{
+		Empty(true); WasmBehaviour b = Make(Asset(Path.Combine(ours, "prints.wasm")), "frame"); Frames(1);
+		int lines = Debug.Lines.Count; Lines();
+		t.Check("what a module prints in a frame has an end", lines < 1000, lines + " calls of Debug.Log in one frame, with the usual 20 million steps");
+		foreach (string where in new[] { "start", "frame" }) { Scene.Clear(); b = Make(Asset(Path.Combine(ours, "lastwords.wasm")), where == "frame" ? where : "", where == "start" ? where : ""); Frames(2); string said = Lines(); t.Check("the last words of a module that breaks: " + where, said.Contains("no gold mine"), said); }
+	}
+
+	static void None()
+	{
+		Empty(true);
+		foreach (string file in new[] { "text.wasm", "invalid.wasm" }) { WasmBehaviour b = Make(Asset(Path.Combine(game, file)), "frame"); string end = Tests.End(() => Frames(3)); t.Check("no module: " + file, end == "" && b.Instance == null && b.Error != null, end + b.Error); }
+		WasmBehaviour none = Make(null, "frame"); t.Check("no file", Tests.End(() => Frames(3)) == "" && none.Error.Contains("the component has no file"), none.Error);
+		string call = Tests.End(() => none.Call("x")); t.Check("a call before it is there", call.StartsWith("InvalidOperationException"), call);
+	}
+
+	// The sample Event saves the player's coins: it writes beside, deletes the old file and moves the new one. The game ends between any two of these.
+	static void Saves(string package)
+	{
+		Empty(true); string path = Path.Combine("persistent", "event-sample.json");
+		foreach (string f in Directory.GetFiles(Path.Combine(package, "Samples~"), "*", SearchOption.AllDirectories)) File.Copy(f, Path.Combine("Assets", Path.GetFileName(f)), true);
+		Func<int> coins = () => { Scene.Clear(); var windows = new EventWindows(new GameObject().AddComponent<WasmBehaviour>()); return (int)new EventGame(new Player { coins = 1000 }, false, windows, (x, y) => { }).Functions["coins"](null); };
+		const string rich = "{\"name\":\"A\",\"level\":3,\"coins\":77,\"bought\":[],\"things\":[]}", less = "{\"name\":\"A\",\"level\":3,\"coins\":55,\"bought\":[],\"things\":[]}";
+		string bad = "";
+		File.WriteAllText(path, rich); if (coins() != 77) bad += "whole; ";
+		File.WriteAllText(path + ".part", less.Substring(0, 20)); if (coins() != 77) bad += "the new one is half written; ";
+		File.WriteAllText(path + ".part", less); if (coins() != 77 && coins() != 55) bad += "the new one is written; ";
+		File.Delete(path); int got = coins(); if (got != 55) bad += "the old one is deleted: " + got + " coins; ";
+		t.Same("the saved player of the sample Event", bad, "");
+	}
+}
