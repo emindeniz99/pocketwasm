@@ -4,140 +4,204 @@ using System.Text;
 
 namespace WasmCore
 {
-	/// <summary>A function of C# for modules. It returns the first result, or 0 when there is none; floating point as <see cref="Bits"/>.</summary>
-	public delegate long HostFunction(Call call);
+    /// <summary>A function of C# for modules. It returns the first result, or 0 when there is none; floating point as <see cref="Bits"/>.</summary>
+    public delegate long HostFunction(Call call);
 
-	/// <summary>What a function of C# sees of the call. It is valid until the function returns.</summary>
-	public readonly struct Call
-	{
-		readonly Store store;
-		readonly FuncType type;
-		readonly int at;
-		/// <summary>The instance that called, or null when C# did.</summary>
-		public readonly Instance Caller;
+    /// <summary>What a function of C# sees of the call. It is valid until the function returns.</summary>
+    public readonly struct Call
+    {
+        readonly Store store;
+        readonly FuncType type;
+        readonly int at;
 
-		internal Call(Store store, Instance caller, FuncType type, int at) { this.store = store; Caller = caller; this.type = type; this.at = at; }
+        /// <summary>The instance that called, or null when C# did.</summary>
+        public readonly Instance Caller;
 
-		// The module says how many there are when the import was added without a signature.
-		long Argument(int i)
-		{
-			if ((uint)i >= (uint)type.Params.Length) Fail.Trap("the module gives a C# function fewer arguments than it needs");
-			return store.Stack[at + i];
-		}
+        internal Call(Store store, Instance caller, FuncType type, int at)
+        {
+            this.store = store;
+            Caller = caller;
+            this.type = type;
+            this.at = at;
+        }
 
-		public int Int(int i) { return (int)Argument(i); }
-		public long Long(int i) { return Argument(i); }
-		public float Float(int i) { return Bits.Float(Argument(i)); }
-		public double Double(int i) { return Bits.Double(Argument(i)); }
+        // The module says how many there are when the import was added without a signature.
+        long Argument(int i)
+        {
+            if ((uint)i >= (uint)type.Params.Length)
+                Fail.Trap("the module gives a C# function fewer arguments than it needs");
+            return store.Stack[at + i];
+        }
 
-		/// <summary>The memory of the caller. When it has none, or C# is the caller, a memory of 0 bytes: whatever the module names in it ends in a <see cref="WasmTrap"/>.</summary>
-		public Memory Memory { get { return Caller != null ? Caller.Main : store.NoMemory; } }
+        public int Int(int i)
+        {
+            return (int)Argument(i);
+        }
 
-		/// <summary>Bytes in the memory of the caller: the arguments i and i + 1 are their place and how many they are. Use them before anything writes there. To write: <c>Memory.Write(Int(i), bytes)</c>. It costs some fuel for their length, because they may be a copy.</summary>
-		public ReadOnlySpan<byte> Bytes(int i)
-		{
-			int at = Int(i), length = Int(i + 1);
-			Memory.Check(at, length);
-			store.Spend((uint)length >> 4);
-			return Memory.Read(at, length);
-		}
+        public long Long(int i)
+        {
+            return Argument(i);
+        }
 
-		/// <summary>Takes fuel for work of the C# function whose size the module chose, about one for four bytes. Without it a module can make C# work for nothing.</summary>
-		public void Spend(long steps)
-		{
-			// A length of the module that is more than 2^31. It would give the module fuel, and no array is so long.
-			if (steps < 0) Fail.Trap("a length below zero");
-			store.Spend(steps);
-		}
+        public float Float(int i)
+        {
+            return Bits.Float(Argument(i));
+        }
 
-		/// <summary>Text in the memory of the caller: the arguments i and i + 1 are its place and its length. It costs fuel for its length.</summary>
-		public string Text(int i)
-		{
-			ReadOnlySpan<byte> bytes = Bytes(i);
-			store.Spend(bytes.Length >> 2);
-			return Encoding.UTF8.GetString(bytes);
-		}
+        public double Double(int i)
+        {
+            return Bits.Double(Argument(i));
+        }
+
+        /// <summary>The memory of the caller. When it has none, or C# is the caller, a memory of 0 bytes: whatever the module names in it ends in a <see cref="WasmTrap"/>.</summary>
+        public Memory Memory
+        {
+            get { return Caller != null ? Caller.Main : store.NoMemory; }
+        }
+
+        /// <summary>Bytes in the memory of the caller: the arguments i and i + 1 are their place and how many they are. Use them before anything writes there. To write: <c>Memory.Write(Int(i), bytes)</c>. It costs some fuel for their length, because they may be a copy.</summary>
+        public ReadOnlySpan<byte> Bytes(int i)
+        {
+            int at = Int(i),
+                length = Int(i + 1);
+            Memory.Check(at, length);
+            store.Spend((uint)length >> 4);
+            return Memory.Read(at, length);
+        }
+
+        /// <summary>Takes fuel for work of the C# function whose size the module chose, about one for four bytes. Without it a module can make C# work for nothing.</summary>
+        public void Spend(long steps)
+        {
+            // A length of the module that is more than 2^31. It would give the module fuel, and no array is so long.
+            if (steps < 0)
+                Fail.Trap("a length below zero");
+            store.Spend(steps);
+        }
+
+        /// <summary>Text in the memory of the caller: the arguments i and i + 1 are its place and its length. It costs fuel for its length.</summary>
+        public string Text(int i)
+        {
+            ReadOnlySpan<byte> bytes = Bytes(i);
+            store.Spend(bytes.Length >> 2);
+            return Encoding.UTF8.GetString(bytes);
+        }
 
 #if !WASM_NO_PAUSE
-		/// <summary>
-		/// Says that the result comes later: what the function returns does not count then, the module stops, and <see cref="Execution.Run"/> returns. Keep what this gives, and give it the result with <see cref="Pending.Done"/>.
-		/// Read the arguments before, because a <see cref="Call"/> ends with the function. Only for calls that began with <see cref="Function.Begin"/>.
-		/// </summary>
-		public Pending Wait() { return store.Wait(type, at); }
+        /// <summary>
+        /// Says that the result comes later: what the function returns does not count then, the module stops, and <see cref="Execution.Run"/> returns. Keep what this gives, and give it the result with <see cref="Pending.Done"/>.
+        /// Read the arguments before, because a <see cref="Call"/> ends with the function. Only for calls that began with <see cref="Function.Begin"/>.
+        /// </summary>
+        public Pending Wait()
+        {
+            return store.Wait(type, at);
+        }
 #endif
 
-		/// <summary>Gives a second or later result. Read the arguments before.</summary>
-		public void Result(int i, long value)
-		{
-			if ((uint)i >= (uint)type.Results.Length) Fail.Trap("the module takes fewer results than a C# function gives");
-			store.Stack[at + i] = value;
-		}
-	}
+        /// <summary>Gives a second or later result. Read the arguments before.</summary>
+        public void Result(int i, long value)
+        {
+            if ((uint)i >= (uint)type.Results.Length)
+                Fail.Trap("the module takes fewer results than a C# function gives");
+            store.Stack[at + i] = value;
+        }
+    }
 
-	/// <summary>What a module may import.</summary>
-	public sealed class Imports
-	{
-		sealed class Host { public FuncType Type; public HostFunction Function; }
+    /// <summary>What a module may import.</summary>
+    public sealed class Imports
+    {
+        sealed class Host
+        {
+            public FuncType Type;
+            public HostFunction Function;
+        }
 
-		readonly Dictionary<string, object> items = new Dictionary<string, object>(NameHash.Compare);
+        readonly Dictionary<string, object> items = new Dictionary<string, object>(NameHash.Compare);
 
-		/// <summary>With this a function that nobody gives is no error until the module calls it.</summary>
-		public bool MissingFunctionsTrap;
+        /// <summary>With this a function that nobody gives is no error until the module calls it.</summary>
+        public bool MissingFunctionsTrap;
 
-		public Imports() { }
+        public Imports() { }
 
-		// What another one has.
-		internal Imports(Imports other)
-		{
-			if (other == null) return;
-			foreach (var one in other.items) items.Add(one.Key, one.Value);
-			MissingFunctionsTrap = other.MissingFunctionsTrap;
-		}
+        // What another one has.
+        internal Imports(Imports other)
+        {
+            if (other == null)
+                return;
+            foreach (var one in other.items)
+                items.Add(one.Key, one.Value);
+            MissingFunctionsTrap = other.MissingFunctionsTrap;
+        }
 
-		// A zero byte cannot make two names one: each name comes with the length of the first.
-		static string Key(string module, string name) { return module.Length + ":" + module + name; }
+        // A zero byte cannot make two names one: each name comes with the length of the first.
+        static string Key(string module, string name)
+        {
+            return module.Length + ":" + module + name;
+        }
 
-		/// <summary>Gives a function of C#.</summary>
-		/// <param name="signature">Parameters and results, such as "id:l": i, l, f and d for 32 and 64 bits, float and double; r and e for references to functions and numbers that C# gives out, where 0 is null. Null: whatever the module says; as a reference it can then give only 0 and what <c>Store.Reference</c> gave.</param>
-		public Imports Add(string module, string name, string signature, HostFunction function)
-		{
-			items[Key(module, name)] = new Host { Type = signature == null ? null : Letters.Parse(signature), Function = function ?? throw new ArgumentNullException(nameof(function)) };
-			return this;
-		}
+        /// <summary>Gives a function of C#.</summary>
+        /// <param name="signature">Parameters and results, such as "id:l": i, l, f and d for 32 and 64 bits, float and double; r and e for references to functions and numbers that C# gives out, where 0 is null. Null: whatever the module says; as a reference it can then give only 0 and what <c>Store.Reference</c> gave.</param>
+        public Imports Add(string module, string name, string signature, HostFunction function)
+        {
+            items[Key(module, name)] = new Host
+            {
+                Type = signature == null ? null : Letters.Parse(signature),
+                Function = function ?? throw new ArgumentNullException(nameof(function)),
+            };
+            return this;
+        }
 
-		/// <summary>Gives an export of another instance, or something made in C#.</summary>
-		public Imports Add(string module, string name, Extern item) { items[Key(module, name)] = item ?? throw new ArgumentNullException(nameof(item)); return this; }
+        /// <summary>Gives an export of another instance, or something made in C#.</summary>
+        public Imports Add(string module, string name, Extern item)
+        {
+            items[Key(module, name)] = item ?? throw new ArgumentNullException(nameof(item));
+            return this;
+        }
 
-		/// <summary>Gives all exports of an instance.</summary>
-		public Imports Add(string module, Instance instance)
-		{
-			foreach (Item one in instance.Module.Exports) Add(module, one.Name, instance.Export(one.Name));
-			return this;
-		}
+        /// <summary>Gives all exports of an instance.</summary>
+        public Imports Add(string module, Instance instance)
+        {
+            foreach (Item one in instance.Module.Exports)
+                Add(module, one.Name, instance.Export(one.Name));
+            return this;
+        }
 
-		internal bool Has(string module, string name) { return items.ContainsKey(Key(module, name)); }
+        internal bool Has(string module, string name)
+        {
+            return items.ContainsKey(Key(module, name));
+        }
 
-		// made: whether it is a new function for this instance alone.
-		internal Extern Find(Store store, Item wanted, out bool made)
-		{
-			made = true;
-			string name = wanted.Module + "." + wanted.Name;
-			items.TryGetValue(Key(wanted.Module, wanted.Name), out object found);
-			if (found is Host host)
-			{
-				if (wanted.Kind == ExternKind.Function && (host.Type ?? wanted.Function).Key == wanted.Function.Key) return new Function(store, store.Intern(wanted.Function), null, host.Function) { Loose = host.Type == null };
-			}
-			else if (found is Extern item)
-			{
-				if (item.Store != store) Fail.Unlinkable("the import is of another store: " + name);
-				made = false;
-				if (item.Kind == wanted.Kind && item.Fits(wanted)) return item;
-			}
-			else if (MissingFunctionsTrap && wanted.Kind == ExternKind.Function)
-				return new Function(store, store.Intern(wanted.Function), null, call => { Fail.Trap("nothing gives the function " + name); return 0; });
-			else Fail.Unlinkable("unknown import: " + name);
-			Fail.Unlinkable("incompatible import type: " + name);
-			return null;
-		}
-	}
+        // made: whether it is a new function for this instance alone.
+        internal Extern Find(Store store, Item wanted, out bool made)
+        {
+            made = true;
+            string name = wanted.Module + "." + wanted.Name;
+            items.TryGetValue(Key(wanted.Module, wanted.Name), out object found);
+            if (found is Host host)
+            {
+                if (wanted.Kind == ExternKind.Function && (host.Type ?? wanted.Function).Key == wanted.Function.Key)
+                    return new Function(store, store.Intern(wanted.Function), null, host.Function)
+                    {
+                        Loose = host.Type == null,
+                    };
+            }
+            else if (found is Extern item)
+            {
+                if (item.Store != store)
+                    Fail.Unlinkable("the import is of another store: " + name);
+                made = false;
+                if (item.Kind == wanted.Kind && item.Fits(wanted))
+                    return item;
+            }
+            else if (MissingFunctionsTrap && wanted.Kind == ExternKind.Function)
+                return new Function(store, store.Intern(wanted.Function), null, call =>
+                {
+                    Fail.Trap("nothing gives the function " + name);
+                    return 0;
+                });
+            else
+                Fail.Unlinkable("unknown import: " + name);
+            Fail.Unlinkable("incompatible import type: " + name);
+            return null;
+        }
+    }
 }
