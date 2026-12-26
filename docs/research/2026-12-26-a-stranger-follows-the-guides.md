@@ -6,44 +6,21 @@ Five readers began at the [README](../../README.md) on 2026-12-26, in a fresh cl
 
 ## What is left, worst first
 
-### 1. The sizes on the front page were too small
+What the first walk found first is repaired: the sizes are measured by one command, `unity/check.sh` tries Tiny, *Use* and the Unity page are split, and four more errors name their limit. The rest goes on here, with what the second walk added.
 
-`docs/sizes.md` was measured at midday. 36 commits to the core came after it, and nobody measured again. `bench/size.sh` on the evening of the same day, KB of 1,000 bytes, zipped:
+### 1. Classes of the game for scripts, and Lua with functions of the game
 
-| | The table says | Today |
-|---|---:|---:|
-| with the validator, ARM64, `-Os`, High | 52.3 | 57.6 |
-| everything, ARM64, `-Os`, High | 146.9 | 175.3 |
-| with the validator, x64, `-O3`, Minimal | 73.4 | 73.8 |
-| everything, x64, `-O3`, Minimal | 178.1 | 204.7 |
-
-"Today" has the new texts of errors in it, 0.7 KB in the build with the validator, x64, `-Os`, High: 59.7 without them and 60.3 with them.
-
-The first line of the README has the new numbers, and its table says that it is older. Left to do: run `bench/size.sh` for all lines, for `docs/sizes.md`, `docs/features.md`, the table of the README and `unity/Size`, which are older too. `test/grows.txt` stops a core that grows, and it does not know what the pages say.
+Somebody from MoonSharp or xLua looks for `UserData.RegisterType` or `[LuaCallCSharp]` first. There is nothing of the kind: each thing that a script may do is a function by itself, and an object crosses as a number. For Lua not even functions are ready to copy, only `test/Use` has a start. The work on bindings for guests brings both. [Scripts as text](../scripts.md) says today that they are not there, so it has to change with that work.
 
 ### 2. A designer can lock the panel with the first click
 
-Choose a template before the panel is ready, which takes 5 to 15 seconds. **Start** and **Check** stay off, the top says **Compiling**, and nothing ends it. No message, no error in the browser's console.
+Choose a template before the panel is ready, which takes 5 to 15 seconds. **Start** and **Check** stay off, the top says **Compiling**, and nothing ends it. The last line of `tools/scripts/panel/page/page.js` calls `compile()` when the engines are there. `compile()` switches both buttons off, and then returns early because a template is chosen. Three runs of three did it. Repair: call it there only when no template is chosen, and let `panel/test.mjs` choose one at once.
 
-The last line of `tools/scripts/panel/page/page.js` calls `compile()` when the engines are there. `compile()` switches both buttons off, and then returns early because a template is chosen: `if (mine !== turn || chosen) return`. Three runs of three did it. A change in the form brings the buttons back.
+### 3. Tiny shuts out the events of the panel, and the settings page does not say so
 
-Repair: call `compile()` there only when no template is chosen, and still set `ready`. Add a line to `panel/test.mjs` that chooses a template at once; that test waits for `ready` before it touches anything, so it cannot see this. The pages tell designers to wait and how to get out.
+All nine templates make modules with exceptions. Tiny has none, so a game that shipped with Tiny cannot show an event later. [The pages](../../unity/settings.md#the-smallest-app) say it now. *Project Settings > WebAssembly* speaks of C++ at *Exceptions*. It should name the panel and JZ.
 
-### 3. The Unity package is never tested with Tiny
-
-`unity/check.sh` asks `parts.py small` for the ticks. That word is gone, `tiny` took its place. `parts.py` prints its help and ends with 1, the script does not look, and the list of ticks is empty. So the run without ticks happens twice, and the last line is `PACKAGE_PASS`.
-
-With `tiny` in a copy of the script the package passes: 98 checks as in the editor, 95 as in a player. So Tiny works today, and nobody would notice if it stopped.
-
-Repair: write `tiny`, and end the script when `parts.py` fails.
-
-### 4. Tiny shuts out the events of the panel, and the settings page does not say so
-
-All nine templates make modules with exceptions. Tiny has none, so a game that shipped with Tiny can never show an event, and no download changes that. The pages say it now ([the smallest app](../../unity/settings.md#the-smallest-app)). *Project Settings > WebAssembly* does not: the text of *Exceptions* there speaks of C++. It should name the panel, JZ and Lua.
-
-Whether *Exceptions* belongs into Tiny is a decision: it costs 3 to 6 KB.
-
-### 5. Two wrong arguments give a wrong answer and no error
+### 4. Two wrong arguments give a wrong answer and no error
 
 | Call | What comes back |
 |---|---|
@@ -52,23 +29,23 @@ Whether *Exceptions* belongs into Tiny is a decision: it costs 3 to 6 KB.
 
 The second can be an `ArgumentException` for a number that fits neither `int` nor `uint`. The first cannot be seen in a `long`. A form of `Call` that takes `object` or `double` would see both, for some bytes.
 
-### 6. The address in the README is not there yet
+### 5. A script in QuickJS cannot wait
 
-`git clone` of the README is the first command, and the repository has not been made public. The README now also says what to do with the folder at hand. On the day of the publication, clone once from outside.
+`QuickJs.cs` calls the engine with `Call`, so a script runs to its end in one frame, and a function of the game that wants to give its result later is a trap. The engine can do both with `Begin`. A `RunFor` in that class, and a function that takes values and builds no text, would bring what coroutines of xLua users do. Generators work today, over many frames.
 
-### 7. The README is too long
+### 6. A phone was not at hand
 
-It has 2,900 words. *Try it* stands on the first screen now, and a reader can stop there. *Use* is a second page inside of it: a list of eight long points, calls over many frames, modules from a server, signatures. It should become `docs/use.md`, with one line for each point here. That was left undone because other work changes the same lines at the moment. `unity/README.md`, 3,800 words, has the same trouble below *Use*.
+The section [on the phone](../../unity/first-plugin.md#it-runs-in-the-editor-and-fails-on-the-phone) comes from the texts of the package and from the trial on two devices. Open: what the component says for an address with `http://` in a build. Unity refuses that when the request begins, and `Download` of `WasmBehaviour` does not catch what is thrown there, so `Error` may stay empty.
+
+### 7. The address in the README is not there yet
+
+`git clone` of the README is the first command, and the repository has not been made public. The README also says what to do with the folder at hand. On the day of the publication, clone once from outside.
 
 ### 8. Smaller things
 
-- **`too much memory: types`** does not name `Limits.Bytes`. The texts that begin so stand in seven places of `src`, and six files of tests name them.
-- **`Trap: unreachable`** is all that Rust says when memory runs out. `docs/net.md` says it; the engine could, when a growth was refused before.
-- **`Loader` without its folder** throws a `DirectoryNotFoundException` about `a.lock`, a file that the reader has never heard of.
-- **Components** say `unknown import: test:host/all@1.2.3#add` without the next step. The loader and the converter have to say the same, so a change belongs in both.
-- **`docs/features.md`** has a `?` in place of the KB of *Stacks* and *The calls of a trap*.
-- **`unity/Size/README.md`** ends with "weighed 4 KB and not 1". Its table says 3.4 and 5.6 for exceptions.
-- **Two words for one thing:** a tick and a define. `docs/net.md` explains it; the README uses *define* first.
+- **Files to copy bring some 20 warnings** into a new project of .NET, which checks for null: `QuickJs.cs`, `Utf8.cs` and those of `plugins`. A line `#nullable disable` at their top would end that. The page switches the check off for the whole project.
+- **`QuickJs.cs` does not say** that its module wants `MissingFunctionsTrap`. Only the page of `tools/started` did.
+- **Two words for one thing:** a tick and a define. `docs/net.md` explains it.
 - **"No event ran in Unity yet"** in [five events](../../tools/scripts/docs/five-events.md), and "the sample Event ran in the editors" in the Unity page. Both are true, of two different events, and read like a contradiction.
 - **The panel opens with an editor for code.** A designer has to know that the field *Begin with* makes it go away.
 
@@ -78,13 +55,25 @@ It has 2,900 words. *Try it* stands on the first screen now, and a reader can st
 |---|---:|---:|---|
 | README, *Try it* | 5, with the SDK | under 1 | at the first command: the address is not there |
 | (a) one method of C# called from a plugin, Unity | 3 | under 1 for the package and the plugin | no editor here. `test/Pages` plays the page's script on the stand-in |
-| (b) an event in the panel | 4 | 2, one of them for the build | at *Compiling*, see 2 |
+| (b) an event in the panel | 4 | 2, one of them for the build | at *Compiling*, see 2 above |
 | (c) a program in Rust | none on the pages | | no page showed the class `Wasi`. The source did |
 | (d) a component | 7 | under 1, and 2.5 to compile `wasm-tools` | `wasm-tools: command not found`. The C# named seven things that the page does not have |
 | (d) a module of Kotlin | none on the pages | | a line in a table said that it runs. It does, with the lines for the program in Rust |
 | (e) the smallest app | none | | the size of Tiny stood on a page without a link to it, and no page said what a server cannot bring |
 
 After the repair `test/Pages/pages.py` walks (c) and (d) too, and all 44 of its checks pass. A first component is there after 7 commands and under 30 seconds, without the time for `wasm-tools`.
+
+### The second walk
+
+Three others began at the README in a fresh clone after *Use* and the Unity page had been split.
+
+| Who | Before | Now |
+|---|---|---|
+| wants scripts of their own, in Lua or Python | "QuickJS or Lua as one download" in a table, and no link, command or C# | JavaScript with functions of the game, a reload and limits: 8 commands, under a minute. Lua and Python as programs, one command to build both |
+| comes from MoonSharp or xLua | none of the words that they know stood on any page | [a table](../scripts.md#you-come-from-moonsharp-or-xlua) with twelve of them, and what is not there |
+| has only a phone build that fails | no page said how to read the Console of a phone | a line for each cause that the package can name |
+
+The first try with QuickJS ended in `unknown import: env.host_module_normalize. Imports.Add has to give it as "ii:i"`. That named the place at once; what it could not say is that a script never calls this one.
 
 ### What was wrong on the pages
 
@@ -118,4 +107,6 @@ A small program made each mistake. The official tests compare the beginning of a
 
 **Not better, on purpose:** a bare `unexpected end` in the middle of a file. The official tests know longer texts that begin with it, and `unexpected end: ...` would be the beginning of none of them. A changed byte says `unknown local` or `unknown type`, which is the rule that it broke.
 
-`Texts` in `test/Safety/Program.cs` holds each text of the core.
+**Added later that day:** `too much memory: types, above Limits.Bytes`; `unreachable, after Limits.Bytes allowed no more memory`, when a growth was refused in the same call; `make the folder first: there is none for ...` of the loader and of saved starts; and `ComponentImports.Add has to give it` behind the missing function of a component, in the loader and in the converter.
+
+`Texts` in `test/Safety/Program.cs` holds the texts of the core.
