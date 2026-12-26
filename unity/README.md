@@ -91,6 +91,8 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 A module that needs a part that is off gets an error with the symbol of that part, when its file is imported. A finished game says only what failed, so look in the editor. **Apply** writes all changes at once, as scripting define symbols
 for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS`, `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_URL`, and `WASM_SIGNATURES` for signed modules.
 
+A module that comes with the game can run as C# of its own, for scripts five to six times as fast: `tools/to-csharp` of the repository writes that file. It needs the symbol `WASM_COMPILED`, which has no tick on the page, and a folder with an Assembly Definition Reference to `WasmCore`.
+
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 
 All stripping levels work, Minimal to High, and no `link.xml` is needed: nothing here is found by its name at run time but the messages of Unity.

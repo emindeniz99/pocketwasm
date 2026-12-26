@@ -17,6 +17,11 @@ static class CompiledModules
 		// 1000 ifs of six steps in each of 100 rounds.
 		long cost = Cost(Make(folder, "pieces", store()), fuel, 100, 1);
 		t.Check("steps in small pieces", cost > 300000, "700,000 steps cost " + cost);
+		long idle = Cost(Make(folder, "pieces", store()), fuel, 100, 0);
+		t.Check("steps in pieces that do not run", idle < cost * 0.6, "they cost " + idle + " and with them " + cost);
+		// Three ifs in each of 100,000 rounds.
+		cost = Cost(Make(folder, "few", store()), fuel, 100000, 1);
+		t.Check("steps in few small pieces", cost > 1200000, "1,500,000 steps, without those that only move something, cost " + cost);
 		// Each round throws once: it costs some steps, and gives none.
 		cost = Cost(Make(folder, "throws", store()), fuel, 1000);
 		t.Check("steps that an exception gives back", cost > 5000, "1000 rounds with an exception cost " + cost);

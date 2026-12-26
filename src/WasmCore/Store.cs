@@ -136,6 +136,13 @@ namespace WasmCore
 			int at = top, was = depth;
 			bool host = inHost;
 			Refuel();
+#if WASM_COMPILED
+			if (nesting == 0) room = Room();
+			int had = room, active = compiled;
+#endif
+#if WASM_PROFILE
+			if (nesting == 0) counted = null;
+#endif
 			if (nesting > limits.Nesting) Fail.Limit("C# and the module call each other too deep");
 #if !WASM_NO_PAUSE
 			if (depth > limits.Depth) Fail.Limit("call stack exhausted");
@@ -156,8 +163,11 @@ namespace WasmCore
 				// Where it stopped, Fuel may have up to one function too much: see Run.
 				if (!ended) Fuel -= Longest;
 				nesting--; inHost = host; top = at; depth = was;
+#if WASM_COMPILED
+				room = had; compiled = active;
+#endif
 #if !WASM_NO_PAUSE
-				if (inside && Fuel > 0) { long left = Math.Min(Fuel, Math.Max(0, slice - (all - Fuel))); reserve = Fuel - left; Fuel = left; }
+				if (inside && Fuel > 0) Keep(slice, all);
 #endif
 			}
 			return Results(f, at, results);
@@ -211,6 +221,9 @@ namespace WasmCore
 		// The arguments stand from at on, and the results go there.
 		void CallHost(Function f, int at, Instance caller)
 		{
+#if WASM_COMPILED
+			if (f.Native != null) { Enter(f, at); return; }
+#endif
 			int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
 			if (end >= Stack.Length) Fail.Limit("call stack exhausted");
 #if !WASM_NO_GC
