@@ -29,6 +29,8 @@ start wasi "$here/Wasi/run.sh"; wait_for wasi
 start signatures "$here/Signatures/run.sh"; wait_for signatures
 # A program of 3 MB that nobody made for this core, on all of it and on the smallest one.
 start verifier "$here/Verifier/run.sh"; wait_for verifier; start verifier-core env TICKS="$none" "$here/Verifier/run.sh"; wait_for verifier-core
+# Languages on top of each other: each floor reaches the game.
+start tower "$here/Tower/run.sh"; wait_for tower
 # Programs of 14 languages. The first time downloads their tools, 900 MB.
 start languages "$here/Languages/run.sh"; wait_for languages; for one in known hostile libraries; do start languages-$one "$here/Languages/run.sh" $one; wait_for languages-$one; done
 start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
