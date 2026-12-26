@@ -20,7 +20,17 @@ static class Check
             if (Array.IndexOf(module.ImportNames, "scriptc") >= 0)
                 start = game => new ScriptcScript(module, game);
             else
-                start = game => new JzScript(module, game);
+            {
+                // Those of the game, when the plan says them.
+                JsonNode most = plan["limits"];
+                start = game => new JzScript(
+                    module,
+                    game,
+                    most == null
+                        ? null
+                        : new Limits { Fuel = (long)most["steps"], Bytes = (long)most["megabytes"] << 20 }
+                );
+            }
         }
         else
         {

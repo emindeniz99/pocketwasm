@@ -1,4 +1,4 @@
-# Faults that the tests have to notice: a name, the file, what stands there, what stands there instead. The first place in the file counts. Blanks and line breaks do not, except in \n#if, which needs its whole line: tools/find_code.py. \n and \t stand for a new line and a tab. plant.py reads this.
+# Faults that the tests have to notice: a name, the file, what stands there, what stands there instead. The first place in the file counts. Blanks and line breaks do not: tools/find_code.py. \n and \t stand for a new line and a tab. plant.py reads this.
 
 drop forgets to lower the mark of operands in place
 Compiler.cs
@@ -1279,3 +1279,8 @@ a call that cannot go on yet takes the whole time
 Pause.cs
 < if (IsWaiting || Function.Store.IsBelow(this) || watch.
 > if (IsWaiting || watch.
+
+an offset of 33 bits loses the highest
+Reader.cs
+< if (!wide) Fail.Invalid("offset out of range");
+> 

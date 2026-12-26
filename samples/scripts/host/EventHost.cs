@@ -65,6 +65,17 @@ namespace EventSample
         public Product[] list = new Product[0];
     }
 
+    /// <summary>What an event gave so far. giving: how many times; open: what the game was to get when this was saved.</summary>
+    [Serializable]
+    public sealed class Given
+    {
+        public double day;
+        public int inDay,
+            giving;
+        public string[] ids = new string[0];
+        public Item[] open = new Item[0];
+    }
+
     /// <summary>The game behind the script. An answer may come at once, later, or never, and from the main thread. UnityGame.cs is one, TestGame.cs another.</summary>
     public interface IEventGame
     {
@@ -75,7 +86,10 @@ namespace EventSample
 
         /// <summary>The price is checked: a whole number from 0 to what the player has.</summary>
         void Pay(int price);
-        void Give(Item item);
+
+        /// <summary>Gives things that are checked, and saves the player before it returns. giving: a name that no other one has.
+        /// When the game ends in the middle, the same giving comes again at the next start. Save the name with the player, and give nothing for one that you know: then each reward comes once.</summary>
+        void Give(string giving, Item[] items);
         void Sold(string offer);
 
         void ShowOffer(Offer offer, double secondsLeft);
@@ -90,6 +104,8 @@ namespace EventSample
 
         /// <summary>What the game keeps for this player, or null. A game with a server keeps it there: a player can change what is on the device.</summary>
         string Load(string key);
+
+        /// <summary>Has to be whole or not there, whenever the game ends.</summary>
         void Save(string key, string text);
 
         string Setting(string name);
@@ -97,6 +113,9 @@ namespace EventSample
         /// <summary>The path is checked. An answer that is longer than most is a failure. Status 0: no answer.</summary>
         void Request(string path, string body, int most, Action<int, string> answer);
         void LoadPicture(string name, Action<bool> answer);
+
+        /// <summary>The event is over: nobody shows the picture any more.</summary>
+        void DropPicture(string name);
         void PlaySound(string name);
         void PlayEffect(string name);
         void FindProducts(string[] ids, Action<Product[]> answer);
@@ -114,7 +133,7 @@ namespace EventSample
         /// <summary>The functions of game.d.ts that this event may use. Null: all. A script that needs another one does not start.</summary>
         public string[] May;
 
-        /// <summary>What can be given, and how much of it at a time. A kind that is not here is never given.</summary>
+        /// <summary>What can be given, and how much of it at a time, all lines of a list together. A kind that is not here is never given.</summary>
         public Dictionary<string, int> MostOfKind = new Dictionary<string, int>
         {
             ["gem"] = 100,
@@ -123,6 +142,14 @@ namespace EventSample
         };
         public int RewardsInDay = 10;
         public int LettersSaved = 4000;
+
+        /// <summary>For all calls, answers and timers of one frame together. Each save waits for the disk, and a reward takes two.</summary>
+        public int SavesInFrame = 20,
+            LettersSavedInFrame = 20000;
+
+        /// <summary>What the script gets for one call; the answers and timers of a frame share as much.</summary>
+        public int Steps = 20000000,
+            Megabytes = 16;
         public int LettersInText = 1000,
             Buttons = 4;
 
@@ -131,7 +158,15 @@ namespace EventSample
         public int RequestsAtOnce = 2,
             RequestsInMinute = 10,
             LettersSent = 4000,
-            BytesReceived = 100000;
+            BytesReceived = 100000,
+            ProductsInMinute = 10;
+
+        /// <summary>How long a script waits for the store. Then the purchase failed for it, or there are no products. What the store confirms later, the game still gives.</summary>
+        public int SecondsForBuy = 600,
+            SecondsForProducts = 30;
+
+        /// <summary>Answers that wait for the next frame.</summary>
+        public int AnswersWaiting = 1000;
         public int Pictures = 8;
 
         /// <summary>More of them are dropped without an error: a script that plays too much is no reason to end an event.</summary>
@@ -146,21 +181,28 @@ namespace EventSample
         {
             public object Id,
                 Value;
+            public Action Then;
         }
 
         readonly string name;
         readonly IEventGame game;
         readonly EventRules rules;
         readonly Queue<Answer> answers = new Queue<Answer>();
-        readonly List<string> pictures = new List<string>();
+
+        // Who waits for a picture that is on its way. Null: it is there.
+        readonly Dictionary<string, List<object>> pictures = new Dictionary<string, List<object>>();
         JzScript script;
 
-        // The offer that is there: what is paid now is for it.
-        string shown;
-        bool window,
+        // The offer that is there, and whether it was sold since it was shown.
+        Offer offer;
+        bool sold,
+            window,
             buying;
         int requests,
             asked,
+            found,
+            saves,
+            letters,
             sounds,
             effects,
             picturesWanted;
@@ -183,14 +225,14 @@ namespace EventSample
                 ["bought"] = a => List(new Texts { list = game.Bought }),
                 ["pay"] = a =>
                 {
-                    game.Pay(Price((double)a[0]));
-                    if (shown != null)
-                        game.Sold(shown);
+                    Pay(Price((double)a[0]));
                     return null;
                 },
                 ["giveItems"] = a =>
                 {
-                    Give(Read<Items>(a[0]).list);
+                    Item[] items = Read<Items>(a[0]).list;
+                    Check(items);
+                    Give(Kept(), items);
                     return null;
                 },
                 ["giveReward"] = a => Reward(Name((string)a[0]), Read<Items>(a[1]).list),
@@ -201,13 +243,17 @@ namespace EventSample
                 },
                 ["hideOffer"] = a =>
                 {
-                    shown = null;
-                    game.HideOffer(Name((string)a[0]));
+                    string id = Name((string)a[0]);
+                    if (offer?.id == id)
+                    {
+                        offer = null;
+                        game.HideOffer(id);
+                    }
                     return null;
                 },
                 ["showBadge"] = a =>
                 {
-                    game.ShowBadge(Text(a[0]), a[1] == null ? -1 : Math.Max(0, (double)a[1]));
+                    game.ShowBadge(Text(a[0]), a[1] == null ? -1 : Seconds((double)a[1]));
                     return null;
                 },
                 ["hideBadge"] = a =>
@@ -234,7 +280,7 @@ namespace EventSample
                 {
                     if (((string)a[0]).Length > rules.LettersSaved)
                         throw new ArgumentException("an event keeps " + rules.LettersSaved + " letters at most");
-                    game.Save(this.name + "/saved", (string)a[0]);
+                    Save("/saved", (string)a[0]);
                     return null;
                 },
                 ["remote"] = a => game.Setting(Name((string)a[0])),
@@ -257,7 +303,14 @@ namespace EventSample
                 ["products"] = a =>
                 {
                     string[] ids = Few(a[0]);
-                    game.FindProducts(ids, found => Later(a[1], List(new Products { list = found ?? new Product[0] })));
+                    if (found++ >= rules.ProductsInMinute)
+                        throw new InvalidOperationException(
+                            "an event asks the store " + rules.ProductsInMinute + " times a minute at most"
+                        );
+                    Action<Product[]> got = Once<Product[]>(rules.SecondsForProducts, they =>
+                        Later(a[1], List(new Products { list = they ?? new Product[0] }))
+                    );
+                    game.FindProducts(ids, got);
                     return null;
                 },
                 ["buy"] = a =>
@@ -267,11 +320,10 @@ namespace EventSample
                     buying = true;
                     try
                     {
-                        game.Buy(Id((string)a[0]), r =>
-                        {
-                            buying = false;
-                            Later(a[1], r);
-                        });
+                        Action<string> got = Once<string>(rules.SecondsForBuy, r =>
+                            Later(a[1], r == "bought" || r == "cancelled" ? r : "failed", () => buying = false)
+                        );
+                        game.Buy(Id((string)a[0]), got);
                     }
                     catch
                     {
@@ -297,6 +349,10 @@ namespace EventSample
         {
             this.script = script;
             script.MayWait = true;
+            // What was on its way when the game ended.
+            Given kept = Kept();
+            if (kept.open.Length > 0)
+                Finish(kept);
         }
 
         /// <summary>Gives the answers that came since the last frame, and lets time pass.</summary>
@@ -312,15 +368,21 @@ namespace EventSample
             if ((minute += milliseconds) >= 60000)
             {
                 minute = 0;
-                asked = 0;
+                asked = found = 0;
             }
-            // Those that come meanwhile wait for the next frame.
-            for (int n = answers.Count; n > 0 && script != null; n--)
+            for (int i = waits.Count - 1; i >= 0; i--)
+                if ((waits[i].Left -= milliseconds) <= 0)
+                    waits[i].End();
+            saves = letters = 0;
+            long begin = script.Steps;
+            // All answers together get the steps of one call, and the timers what is left. Those that come meanwhile, and those for which no steps are left, wait for the next frame.
+            for (int n = answers.Count; n > 0 && script != null && script.Steps - begin < script.MostSteps; n--)
             {
                 Answer one = answers.Dequeue();
+                one.Then?.Invoke();
                 script.Answer(one.Id, one.Value);
             }
-            script?.Advance(milliseconds);
+            script?.Advance(milliseconds, script.Steps - begin);
         }
 
         /// <summary>The event is over. Answers that still come go nowhere.</summary>
@@ -328,13 +390,48 @@ namespace EventSample
         {
             script = null;
             answers.Clear();
+            waits.Clear();
+            foreach (KeyValuePair<string, List<object>> one in pictures)
+                if (one.Value == null)
+                    game.DropPicture(one.Key);
+            pictures.Clear();
+        }
+
+        sealed class Wait
+        {
+            public double Left;
+            public Action End;
+        }
+
+        readonly List<Wait> waits = new List<Wait>();
+
+        // A store can answer twice, or never. The first answer counts, or none when the time is over.
+        Action<T> Once<T>(int seconds, Action<T> answer)
+            where T : class
+        {
+            var wait = new Wait { Left = seconds * 1000.0 };
+            Action<T> got = value =>
+            {
+                if (waits.Remove(wait))
+                    answer(value);
+            };
+            wait.End = () => got(null);
+            waits.Add(wait);
+            return got;
         }
 
         // An answer never goes into a script that is running: it waits for the next frame.
-        void Later(object id, object value)
+        void Later(object id, object value, Action then = null)
         {
             if (script != null)
-                answers.Enqueue(new Answer { Id = id, Value = value });
+                answers.Enqueue(
+                    new Answer
+                    {
+                        Id = id,
+                        Value = value,
+                        Then = then,
+                    }
+                );
         }
 
         object Ask(object[] a)
@@ -353,17 +450,22 @@ namespace EventSample
         {
             Free();
             window = true;
+            bool open = true;
+            // Once, however often somebody touches the button: another window can be open by then.
             try
             {
                 game.ShowWindow(content, place =>
                 {
-                    window = false;
+                    if (!open)
+                        return;
+                    open = window = false;
                     Later(id, place < 0 ? null : (object)place);
                 });
             }
             catch
             {
-                window = false;
+                if (open)
+                    open = window = false;
                 throw;
             }
         }
@@ -373,7 +475,7 @@ namespace EventSample
             Text(w.title);
             Text(w.text);
             Buttons(w.buttons);
-            if (!string.IsNullOrEmpty(w.picture) && !pictures.Contains(w.picture))
+            if (!string.IsNullOrEmpty(w.picture) && !Has(w.picture))
                 throw new ArgumentException("load the picture first: " + w.picture);
             return w;
         }
@@ -384,71 +486,122 @@ namespace EventSample
             Text(offer.title);
             Price(offer.price, false);
             Check(offer.items);
-            game.ShowOffer(offer, Math.Max(0, secondsLeft));
-            shown = offer.id;
+            game.ShowOffer(offer, Seconds(secondsLeft));
+            this.offer = offer;
+            sold = false;
         }
 
-        // First kept, then given: when the game ends between, a player misses a reward and does not get two.
+        // Who pays the price of the offer that is there has bought it, once.
+        void Pay(int price)
+        {
+            game.Pay(price);
+            if (offer == null || sold || price != offer.price || Array.IndexOf(game.Bought, offer.id) >= 0)
+                return;
+            sold = true;
+            game.Sold(offer.id);
+        }
+
         object Reward(string id, Item[] items)
         {
             Check(items);
-            string key = name + "/rewards",
-                kept = game.Load(key) ?? "\n";
-            if (kept.Contains("\n" + id + "\n"))
+            Given kept = Kept();
+            if (Array.IndexOf(kept.ids, id) >= 0)
                 return false;
-            Count();
-            game.Save(key, kept + id + "\n");
-            foreach (Item one in items)
-                game.Give(one);
+            Array.Resize(ref kept.ids, kept.ids.Length + 1);
+            kept.ids[kept.ids.Length - 1] = id;
+            Give(kept, items);
             return true;
         }
 
-        void Give(Item[] items)
+        // That it is given and what it is stand in one file, which is saved in one step. When the game ends before the player has it, Begin goes on here.
+        void Give(Given kept, Item[] items)
         {
-            Check(items);
-            Count();
-            foreach (Item one in items)
-                game.Give(one);
+            if (kept.open.Length > 0)
+                Finish(kept);
+            double day = Math.Floor(
+                (
+                    script?.Clock != null
+                        ? script.Clock()
+                        : (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds
+                ) / 86400000
+            );
+            if (kept.day != day)
+            {
+                kept.day = day;
+                kept.inDay = 0;
+            }
+            if (kept.inDay >= rules.RewardsInDay)
+                throw new InvalidOperationException("an event gives " + rules.RewardsInDay + " times a day at most");
+            Room(2, 0);
+            kept.inDay++;
+            kept.giving++;
+            kept.open = items;
+            Save("/given", game.Write(kept), false);
+            Finish(kept);
+        }
+
+        void Finish(Given kept)
+        {
+            game.Give(name + "/" + kept.giving, kept.open);
+            kept.open = new Item[0];
+            // The player has it. A note that stays open is closed the next time, and the game knows this giving by then.
+            try
+            {
+                Save("/given", game.Write(kept), false);
+            }
+            catch (Exception) { }
+        }
+
+        void Room(int times, int size)
+        {
+            if (saves + times > rules.SavesInFrame || letters + size > rules.LettersSavedInFrame)
+                throw new InvalidOperationException(
+                    "an event saves "
+                        + rules.SavesInFrame
+                        + " times and "
+                        + rules.LettersSavedInFrame
+                        + " letters in a frame at most"
+                );
+        }
+
+        void Save(string key, string text, bool check = true)
+        {
+            if (check)
+                Room(1, text.Length);
+            saves++;
+            letters += text.Length;
+            game.Save(name + key, text);
+        }
+
+        Given Kept()
+        {
+            string text = game.Load(name + "/given");
+            return text == null ? new Given() : game.Read<Given>(text);
         }
 
         void Check(Item[] items)
         {
             if (items == null || items.Length > 10)
                 throw new ArgumentException("ten things at most");
+            var all = new Dictionary<string, long>();
             foreach (Item one in items)
+            {
+                long count = one?.count ?? 0;
+                if (count > 0 && one.kind != null)
+                {
+                    all.TryGetValue(one.kind, out long before);
+                    all[one.kind] = count += before;
+                }
                 if (
-                    one == null
+                    count < 1
                     || one.kind == null
                     || !rules.MostOfKind.TryGetValue(one.kind, out int most)
-                    || one.count < 1
-                    || one.count > most
+                    || count > most
                 )
                     throw new ArgumentException(
-                        "an event cannot give " + (one == null ? "nothing" : one.count + " " + one.kind)
+                        "an event cannot give " + (one == null ? "nothing" : count + " " + one.kind)
                     );
-        }
-
-        void Count()
-        {
-            string day =
-                    Math.Floor(
-                        script == null
-                            ? 0
-                            : (
-                                script.Clock != null
-                                    ? script.Clock()
-                                    : (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds
-                            ) / 86400000
-                    ) + " ",
-                key = name + "/today",
-                kept = game.Load(key);
-            int count =
-                kept != null && kept.StartsWith(day, StringComparison.Ordinal)
-                    ? int.Parse(kept.Substring(day.Length))
-                    : 0;
-            if (count >= rules.RewardsInDay)
-                throw new InvalidOperationException("an event gives " + rules.RewardsInDay + " times a day at most");
-            game.Save(key, day + (count + 1));
+            }
         }
 
         object Request(object[] a)
@@ -500,20 +653,53 @@ namespace EventSample
         object LoadPicture(object[] a)
         {
             string picture = Name((string)a[0]);
-            if (pictures.Contains(picture))
+            if (answers.Count >= rules.AnswersWaiting)
+                throw new InvalidOperationException("too many answers wait: go on in the next frame");
+            if (pictures.TryGetValue(picture, out List<object> waiting))
             {
-                Later(a[1], true);
+                if (waiting == null)
+                    Later(a[1], true);
+                else if (waiting.Count < rules.AnswersWaiting)
+                    waiting.Add(a[1]);
+                else
+                    throw new InvalidOperationException("too many answers wait: go on in the next frame");
                 return null;
             }
             if (picturesWanted++ >= rules.Pictures)
                 throw new InvalidOperationException("an event loads " + rules.Pictures + " pictures at most");
+            pictures[picture] = waiting = new List<object> { a[1] };
             game.LoadPicture(picture, good =>
             {
+                // Once, and one that comes after the end goes at once.
+                if (waiting == null)
+                    return;
+                List<object> all = waiting;
+                waiting = null;
+                if (script == null)
+                {
+                    if (good)
+                        game.DropPicture(picture);
+                    return;
+                }
                 if (good)
-                    pictures.Add(picture);
-                Later(a[1], good);
+                    pictures[picture] = null;
+                else
+                    pictures.Remove(picture);
+                foreach (object id in all)
+                    Later(id, good);
             });
             return null;
+        }
+
+        bool Has(string picture)
+        {
+            return pictures.TryGetValue(picture, out List<object> waiting) && waiting == null;
+        }
+
+        // A clock that no window can show would break the game: no number is 0, and no end is a year.
+        static double Seconds(double left)
+        {
+            return left > 0 ? Math.Min(left, 366 * 86400) : 0;
         }
 
         int Price(double price, bool coins = true)

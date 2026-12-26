@@ -9,11 +9,12 @@ declare module "game" {
   export function coins(): number
   /** What was sold before. */
   export function bought(): string[]
-  /** Takes coins from the player. An error when there are too few. */
+  /** Takes coins from the player. An error when there are too few. When it is the price of the offer that is there, the offer is sold: bought() has it from then on. */
   export function pay(price: number): void
   export function giveItems(items: Item[]): void
   /** Shows an offer in the shop until hideOffer. */
   export function showOffer(offer: Offer, secondsLeft: number): void
+  /** Hides the offer with this id. */
   export function hideOffer(id: string): void
   /** Asks the player. The answer comes when a button is touched: its place in the list, or null when the player closes the dialog. */
   export function ask(text: string, buttons: string[]): Promise<number | null>

@@ -22,12 +22,17 @@ project() { # NAME, the sources
 P
   dotnet build "$out/$1" -c Release -v q -nologo -clp:NoSummary -o "$out/$1/bin" > "$out/$1/log.txt" || { grep -m 10 error "$out/$1/log.txt" | sort -u >&2; return 1; }
 }
-project around "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$here/Tests.cs;$here/Around.cs;$here/LoaderPart.cs;$here/StatesPart.cs;$here/ScriptsPart.cs;$here/QuickPart.cs;$here/FilesPart.cs;$core/samples/two-engines/QuickJs.cs;$core/samples/two-engines/Game.cs;$core/samples/two-engines/IScripts*.cs" & one=$!
+project around "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$here/Tests.cs;$here/Around.cs;$here/LoaderPart.cs;$here/StatesPart.cs;$here/ScriptsPart.cs;$here/QuickPart.cs;$here/FilesPart.cs;$here/CutPart.cs;$core/samples/two-engines/QuickJs.cs;$core/samples/two-engines/Game.cs;$core/samples/two-engines/IScripts*.cs" & one=$!
 if [ -f "$here/UnityPart.cs" ]; then
   "$core/unity/stage.sh" "$out/package" > /dev/null
   # A new folder each time: make.sh writes no key over one that is there.
   new="$(mktemp -d "$out/signed.XXXX")"; "$core/unity/Check/make.sh" "$new" >&2; ln -sfn "$new" "$out/unity-modules"
   project unity "$core/unity/Check/UnityStub.cs;$out/package/Runtime/**/*.cs;$out/package/Components/**/*.cs;$out/package/Editor/**/*.cs;$out/package/Samples~/**/*.cs;$here/Tests.cs;$here/UnityPart.cs"
+fi
+if [ -f "$core/samples/scripts/host/EventHost.cs" ]; then
+  mkdir -p "$out/host"; cp "$core/samples/scripts/game.d.ts" "$core"/samples/scripts/templates/*.schema.json "$here"/modules/host/*.ts "$out/host/"
+  for f in "$here"/modules/host/*.ts; do node "$core/tools/scripts/build.mjs" "$out/host/$(basename "$f")" -o "$out/host/$(basename "$f" .ts).wasm" > "$out/host/log.txt" 2>&1 || { cat "$out/host/log.txt" >&2; exit 1; }; done
+  ticks="$ticks;UNITY_5_3_OR_NEWER"; project host "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$core/unity/Components/WasmFile.cs;$core/samples/scripts/host/EventHost.cs;$core/samples/scripts/host/UnityGame.cs;$core/samples/scripts/host/DemoGame.cs;$here/HostStub.cs;$here/HostPart.cs;$here/Tests.cs"
 fi
 wait $one
 echo "$out"

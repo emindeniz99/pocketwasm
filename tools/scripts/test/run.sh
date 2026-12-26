@@ -27,6 +27,8 @@ node "$scripts/check.mjs" "$samples/offer.ts" || code=1
 node "$scripts/check.mjs" "$samples/gift.ts" || code=1
 for t in offer daily message countdown treasure; do node "$scripts/check.mjs" "$samples/templates/$t.ts" || code=1; done
 node "$scripts/mcp/test.mjs" || code=1
+# The examples of the pages, as somebody copies them.
+mkdir "$out/examples"; node "$scripts/../../test/AttackAround/scripts/examples.mjs" "$scripts/../../test/AttackAround/known.txt" "$scripts/../.." "$out/examples" || code=1
 "$samples/host/run.sh" || code=1
 if [ -d "$scripts/panel/node_modules/esbuild" ]; then node "$scripts/panel/build.mjs" -o "$out/panel" && node "$scripts/panel/test.mjs" "$out/panel" || code=1
 else echo "NOT TRIED: the panel (npm ci --prefix tools/scripts/panel --ignore-scripts, and Playwright)"; fi

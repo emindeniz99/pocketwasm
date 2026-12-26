@@ -77,6 +77,7 @@ static partial class Exports
                 Unhandled = e => Log("error", e.Name + ": " + e.Message, script?.Time ?? 0),
             };
             script.Clock = () => clock + (script?.Time ?? 0);
+            script.Start();
             return null;
         });
     }
