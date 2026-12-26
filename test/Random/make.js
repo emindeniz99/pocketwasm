@@ -145,6 +145,17 @@ class Body {
 	// One new operand.
 	value(t) {
 		const same = []; for (let i = 0; i < this.usable; i++) if (this.locals[i] === t) same.push(i);
+		// What compilers write: a variable or a global plus a constant, the place in an array, a global that counts.
+		if (t === I32 && same.length && chance(12)) {
+			const wide = () => s(chance(70) ? below(300) - 100 : int()), one = () => chance(75) ? [0x20, ...this.local(pick(same))] : [0x23, FUEL];
+			const shifted = [...one(), 0x41, ...s(chance(80) ? below(5) : int()), 0x74], parts = [shifted, one()]; if (chance(50)) parts.reverse();
+			const g = []; for (let i = 1; i < globals.length; i++) if (globals[i] === I32) g.push(i);
+			if (g.length && chance(30)) { const to = pick(g), from = chance(60) ? to : pick(g); this.put(0x23, u(from), 0x41, wide(), 0x6A, 0x24, u(to)); }
+			this.put(...chance(50) ? [...parts, 0x6A] : [one(), 0x41, wide(), 0x6A]);
+			this.stack.push(t); return;
+		}
+		// The variable that got a value last, as programs do.
+		if (this.recent !== undefined && this.locals[this.recent] === t && chance(25)) { this.put(0x20, this.local(this.recent)); this.stack.push(t); return; }
 		const globalsOf = []; for (let i = 1; i < globals.length; i++) if (globals[i] === t) globalsOf.push(i);
 		if (same.length && chance(65)) this.put(0x20, this.local(pick(same)));
 		else if (globalsOf.length && chance(30)) this.put(0x23, u(pick(globalsOf)));
@@ -160,6 +171,17 @@ class Body {
 		for (const t of wanted) this.value(t);
 	}
 	pop(n) { this.stack.length -= n; }
+	// Half of the conditions are what programs have there: a comparison of a variable with another one or a constant, which often got its value just before.
+	condition(base) {
+		const same = []; for (let i = 0; i < this.usable; i++) if (this.locals[i] === I32) same.push(i);
+		if (!same.length || chance(50)) return this.need([I32], base);
+		const one = () => { const i = pick(same); if (chance(25)) { this.put(constant(I32), 0x21, this.local(i)); this.recent = i; } return i; };
+		const a = one(), b = one(), last = this.locals[this.recent] === I32 ? this.recent : a, constantly = chance(35);
+		if (chance(15)) this.put(0x20, this.local(a), 0x41, s(pick([1, -1, 4, 100])), 0x6A, 0x21, this.local(this.recent = a));
+		const operands = [[0x20, ...this.local(chance(60) ? last : a)], constantly ? constant(I32) : [0x20, ...this.local(b)]]; if (chance(50)) operands.reverse();
+		this.put(...operands, chance(15) ? [0x1A, 0x45] : 0x46 + below(10));
+		this.stack.push(I32);
+	}
 	// Makes the topmost operand the plain NaN if it is one.
 	plain(t) {
 		if (t !== F32 && t !== F64) return;
@@ -226,7 +248,7 @@ class Body {
 	blockType(takes, gives) { return takes.length === 0 && gives.length < 2 ? [gives.length ? gives[0] : 0x40] : s(typeAt(takes, gives)); }
 	block(base) {
 		const kind = pick(EXCEPTIONS ? [0x02, 0x03, 0x04, 0x1F] : [0x02, 0x03, 0x04]);
-		if (kind === 0x04) this.need([I32], base);
+		if (kind === 0x04) this.condition(base);
 		if (kind === 0x04) this.pop(1);
 		const k = Math.min(this.stack.length - base, chance(60) ? 0 : below(4)), takes = this.stack.slice(this.stack.length - k);
 		const gives = kind === 0x04 && chance(40) ? takes : chance(40) ? [] : someTypes(3);
@@ -285,7 +307,7 @@ class Body {
 		const depth = this.labels.length, label = below(depth), wanted = this.labels[depth - 1 - label].types;
 		switch (below(TAIL ? 7 : 6)) {
 			case 0: this.need(wanted, base); this.put(0x0C, u(label)); this.afterJump(base); break;
-			case 1: case 2: case 3: this.need([...wanted, I32], base); this.pop(1); this.put(0x0D, u(label)); break;
+			case 1: case 2: case 3: this.need(wanted, base); this.condition(this.stack.length); this.pop(1); this.put(0x0D, u(label)); break;
 			case 4: {
 				const targets = []; for (let i = 0; i < depth; i++) if (String(this.labels[depth - 1 - i].types) === String(wanted)) targets.push(i);
 				this.need([...wanted, I32], base); if (chance(80)) this.put(0x41, 7, 0x71);
@@ -351,11 +373,11 @@ class Body {
 		}
 	}
 	set(base) {
-		if (this.stack.length === base) this.value(someType());
+		if (this.stack.length === base || chance(15)) { const t = chance(50) ? I32 : someType(); if (chance(50)) { this.put(constant(t)); this.stack.push(t); } else this.value(t); }
 		const t = this.stack[this.stack.length - 1], same = [];
 		for (let i = 0; i < this.usable; i++) if (this.locals[i] === t) same.push(i);
 		const other = []; for (let i = 1; i < globals.length; i++) if (globals[i] === t) other.push(i);
-		if (same.length && chance(85)) { if (chance(50)) { this.put(0x21, this.local(pick(same))); this.pop(1); } else this.put(0x22, this.local(pick(same))); }
+		if (same.length && chance(85)) { const i = this.recent = pick(same); if (chance(50)) { this.put(0x21, this.local(i)); this.pop(1); } else this.put(0x22, this.local(i)); }
 		else if (other.length) { this.plain(t); this.put(0x24, u(pick(other))); this.pop(1); }
 		else if (chance(30)) { this.put(0x1A); this.pop(1); }
 	}

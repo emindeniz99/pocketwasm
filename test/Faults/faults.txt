@@ -527,8 +527,8 @@ Wasi.cs
 
 a comparison takes a constant although a jump brings something else
 Compiler.cs
-< if (last > 0 && constantAt == last - 1 && target != last)
-> if (last > 0 && constantAt == last - 1)
+< constantIn >= L && target != last)
+> constantIn >= L)
 
 a clause of a block that a tail call left
 Interpreter.cs
@@ -1989,3 +1989,8 @@ a function whose code went away has a size
 Store.cs
 < f.Frame = Function.Unmade;
 > ;
+
+a jump takes the constant of a variable, which stays as it was
+Compiler.cs
+< constantAt == last - 1 && constantIn >= L && target != last
+> constantAt == last - 1 && target != last

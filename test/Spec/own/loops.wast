@@ -57,3 +57,23 @@
 (assert_return (invoke "largest" (i32.const -1)) (i32.const 101100))
 (assert_return (invoke "largest" (i32.const 0x7FFFFFFF)) (i32.const 11100))
 (assert_return (invoke "largest" (i32.const 0x80000000)) (i32.const 101100))
+
+;; A variable that gets a constant just before a jump looks at it keeps the constant.
+(module
+  (func (export "right") (param i32) (result i32) (local i32)
+    (local.set 1 (i32.const 5))
+    (block (br_if 0 (i32.eq (local.get 0) (local.get 1))) (return (i32.add (local.get 1) (i32.const 100))))
+    (local.get 1))
+  (func (export "left") (param i32) (result i32) (local i32)
+    (local.set 1 (i32.const 5))
+    (if (i32.lt_u (local.get 1) (local.get 0)) (then (return (i32.add (local.get 1) (i32.const 100)))))
+    (local.get 1))
+  (func (export "both") (param i32) (result i32) (local i32)
+    (block (br_if 0 (i32.ne (local.get 0) (local.tee 1 (i32.const 5)))) (return (local.get 1)))
+    (i32.add (local.get 1) (i32.const 100))))
+(assert_return (invoke "right" (i32.const 5)) (i32.const 5))
+(assert_return (invoke "right" (i32.const 6)) (i32.const 105))
+(assert_return (invoke "left" (i32.const 5)) (i32.const 5))
+(assert_return (invoke "left" (i32.const 6)) (i32.const 105))
+(assert_return (invoke "both" (i32.const 5)) (i32.const 5))
+(assert_return (invoke "both" (i32.const 6)) (i32.const 105))

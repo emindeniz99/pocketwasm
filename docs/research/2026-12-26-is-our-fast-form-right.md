@@ -1,6 +1,8 @@
 # Is our fast form right?
 
-**The idea is right. The form is twice as large as it has to be.** Tried on 2026-12-26 in a copy; nothing in the core has changed.
+**The idea is right. The form is twice as large as it has to be.** Tried on 2026-12-26 in a copy.
+
+**Update, the same evening:** the better form is in the core now, together with the best parts of another trial: [the report](2026-12-26-cells-in-the-core.md). On the Moto it takes 31 % less time, on this PC 27 %. This page is about the first trial.
 
 Before the engine runs a downloaded module, it rewrites it into steps of its own. All fast engines of this kind do that. Ours writes 16 bytes for each step, and 8 are enough. The small step has a second gain: the engine no longer has to check at each step whether it stays inside its own notes, because the numbers in it cannot get so large.
 
@@ -14,7 +16,7 @@ Before the engine runs a downloaded module, it rewrites it into steps of its own
 | Time to rewrite a module, once at each start | 100 | 113 to 130 |
 | Download of the game | | 3 to 4 KB more |
 
-**Is it faster on a phone?** I expect 15 to 30 % while a script runs, more than on the PC. That is a guess from the count of operations. No phone has measured it; the app for phones can do that now.
+**Is it faster on a phone?** [Yes](2026-12-26-cells-on-a-phone.md): this trial takes 19 % less time on the Moto, and 3 % less on the large core of an M2.
 
 **And the file on the disk?** Your question was fair: the first reports looked at a PC only. What a file with ready steps saves at each start, at most:
 
@@ -52,7 +54,7 @@ Read on 2026-12-26 in their sources, papers and blog posts. "Fits us" means: saf
 Three conclusions:
 
 1. **Slots and translation at the first call are right.** Every fast interpreter without its own machine code arrived there. Titzer's in-place interpreter comes near them only with hand-written machine code: without a jump table of its own the older one of WAMR takes more than twice the time.
-2. **What makes wasm3 and wasmi 2.0 faster than us is the way from one instruction to the next,** and C# cannot say it.
+2. **What makes wasm3 and wasmi 2.0 faster than us is the way from one instruction to the next,** and C# cannot say it. I was half wrong there: when the `switch` is one block without a check, clang writes the jump behind each case for x64, though not for ARM64. [More](2026-12-26-cells-in-the-core.md#the-read-without-a-check).
 3. **Our instruction was the largest of its kind.** wasmi went from 16 to 8 bytes, JavaScriptCore halved its own.
 
 ## 2. What our instructions are

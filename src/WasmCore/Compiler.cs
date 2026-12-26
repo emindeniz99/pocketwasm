@@ -892,8 +892,8 @@ namespace WasmCore
                 {
                     // Binary leaves eq ne lt_s lt_u and le_s le_u.
                     jump = Op.BrIfCompare + op - (op < 0x4A ? Op.I32Eq : Op.I32Eq + 2);
-                    // One operand is a constant that the instruction before put into a register for it, and no jump comes to the comparison with another one.
-                    if (last > 0 && constantAt == last - 1 && target != last)
+                    // One operand is a constant that the instruction before put into a register for it, and not into a variable, and no jump comes to the comparison with another one.
+                    if (last > 0 && constantAt == last - 1 && constantIn >= L && target != last)
                         WithConstant();
                     if (!when)
                         Turn();
