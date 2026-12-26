@@ -217,6 +217,7 @@ static class Program
                     now = Make(new ComponentFile(Bytes(p[2])));
                     return null;
                 case "define":
+                    components[p[3]] = null;
                     components[p[3]] = new ComponentFile(Bytes(p[2]));
                     return null;
                 case "instance":

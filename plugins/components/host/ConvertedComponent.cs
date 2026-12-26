@@ -73,11 +73,18 @@ namespace WasmCore.Converted
         internal volatile bool IsDone;
         internal object Result;
         internal Action Goes;
+        internal HostCall Next;
 #endif
 
         public object this[int i]
         {
-            get { return Arguments[i]; }
+            get
+            {
+                // A component of a stranger says itself what it gives.
+                if ((uint)i >= (uint)Arguments.Length)
+                    throw Values.Trap("the component gives a C# function fewer arguments than it needs");
+                return Arguments[i];
+            }
         }
 
 #if !WASM_NO_PAUSE
@@ -227,8 +234,10 @@ namespace WasmCore.Converted
 
     sealed class Told
     {
+        // IsAsync: with the option async, so a function of the game has four registers and always a place for its result.
         public bool IsExport,
-            HasAfter;
+            HasAfter,
+            IsAsync;
         public string Interface,
             Name,
             Core,
@@ -238,7 +247,20 @@ namespace WasmCore.Converted
         public int Memory,
             Realloc,
             Encoding,
-            Inst;
+            Inst,
+            Words;
+
+        // How many registers its arguments have at most, and what they are then.
+        public int Most
+        {
+            get { return IsAsync && !IsExport ? 4 : 16; }
+        }
+
+        // Whether its result has a place in memory.
+        public bool HasPlace
+        {
+            get { return Gives != null && (Gives.Registers > 1 || IsAsync && !IsExport); }
+        }
     }
 
     /// <summary>The module that was made of a component, read and checked.</summary>
@@ -343,6 +365,8 @@ namespace WasmCore.Converted
                     Encoding = b[at++],
                     Inst = Number(),
                     HasAfter = b[at++] == 1,
+                    IsAsync = b[at++] == 1,
+                    Words = Number(),
                 };
                 one.Key = ComponentImports.Key(one.Interface, one.Name);
                 if (one.Takes.Deep > 100 || one.Gives != null && one.Gives.Deep > 100)
@@ -401,8 +425,93 @@ namespace WasmCore.Converted
             used = 1;
 #if !WASM_NO_PAUSE
 
-        // The calls of C# functions that give their results later.
+        // The calls of C# functions that give their results later. Without tasks there is one at most.
         internal HostCall Waits;
+
+        void Wait(HostCall call)
+        {
+            call.Next = Waits;
+            Waits = call;
+        }
+
+        // Goes on with those whose results are there.
+        internal void Answer()
+        {
+            HostCall one = Waits,
+                next;
+            Waits = null;
+            for (; one != null; one = next)
+            {
+                next = one.Next;
+                if (one.IsDone)
+                    one.Goes();
+                else
+                    Wait(one);
+            }
+        }
+#endif
+#if WASM_STACKS
+
+        // When a component has functions that are async, each call is a task with a stack of its own. The first stack is a function of the module that resumes the others and never ends.
+        readonly Stacks stacks;
+        Execution tasks;
+        Pending idle;
+        bool isOver,
+            stands;
+        ComponentCall open,
+            last;
+        internal bool IsIdle
+        {
+            get { return idle != null && stands; }
+        }
+
+        long Returned(Call c)
+        {
+            ComponentCall before = null;
+            for (ComponentCall one = open; one != null; before = one, one = one.Next)
+                if (one.Task == c.Int(0))
+                {
+                    if (before == null)
+                        open = one.Next;
+                    else
+                        before.Next = one.Next;
+                    one.Come(c.Int(1));
+                    last = one;
+                    return 0;
+                }
+            throw Values.Trap("no such call");
+        }
+
+        long Idle(Call c)
+        {
+            if (c.Int(0) == 0 && open != null)
+                throw Values.Trap("deadlock detected: event loop cannot make further progress");
+            idle = c.Wait();
+            stands = c.Int(0) != 2;
+            // What a function calls after its result was read is over too.
+            if (!stands)
+                last.IsDone = true;
+            return 0;
+        }
+
+        internal void Go(long steps)
+        {
+            MustLive();
+            isOver = true;
+            Answer();
+            tasks = tasks ?? Instance.Function("tasks").Begin();
+            Pending was = idle;
+            idle = null;
+            was?.Done();
+            stacks.Run(tasks, steps);
+            isOver = false;
+        }
+
+        void MustLive()
+        {
+            if (isOver)
+                throw Values.Trap("cannot enter component instance: an error stopped it");
+        }
 #endif
 
         /// <summary>Links the module and starts it.</summary>
@@ -423,6 +532,21 @@ namespace WasmCore.Converted
             Resources = component.Resources;
             functions = component.Functions;
             Instance one = null;
+#if WASM_STACKS
+            if (Array.IndexOf(component.Module.ExportNames, "tasks") >= 0)
+            {
+                stacks = new Stacks();
+                stacks.AddTo(raw);
+                raw.Add("component", "returned", "iii:", Returned);
+                raw.Add("component", "idle", "i:", Idle);
+            }
+#else
+            if (Array.IndexOf(component.Module.ExportNames, "tasks") >= 0)
+                throw new WasmTrap(
+                    TrapKind.Unlinkable,
+                    "the component has async functions, and this build of the engine has no stacks for them"
+                );
+#endif
             foreach (Told told in functions)
             {
                 if (told.IsExport)
@@ -461,23 +585,23 @@ namespace WasmCore.Converted
         long FromComponent(Told told, Func<HostCall, object> f, Call c)
         {
             Values v = Of(told, c.Caller);
-            int count = told.Takes.Registers > 16 ? 1 : told.Takes.Registers;
+            int count = told.Takes.Registers > told.Most ? 1 : told.Takes.Registers;
             var registers = new long[Math.Max(1, count)];
             for (int i = 0; i < count; i++)
                 registers[i] = c.Long(i);
-            int to = told.Gives != null && told.Gives.Registers > 1 ? c.Int(count) : 0;
+            int to = told.HasPlace ? c.Int(count) : 0;
             var call = new HostCall { Arguments = v.LiftAll(registers) };
             object result = f(call);
 #if !WASM_NO_PAUSE
             if (call.IsLater)
             {
                 Pending pending = c.Wait();
-                Waits = call;
+                Wait(call);
                 call.Goes = () =>
                 {
                     v.End();
                     long r = v.Give(call.Result, to);
-                    if (told.Gives == null || told.Gives.Registers > 1)
+                    if (told.Gives == null || told.HasPlace)
                         pending.Done();
                     else
                         pending.Done(r);
@@ -512,6 +636,18 @@ namespace WasmCore.Converted
         /// <returns>The result, or null when there is none.</returns>
         public object Call(string name, params object[] arguments)
         {
+#if WASM_STACKS
+            if (stacks != null)
+            {
+                ComponentCall one = Begin(name, arguments);
+                if (one.Run(Instance.Store.Fuel))
+                    return one.Result;
+                throw new WasmTrap(
+                    IsIdle ? TrapKind.Trap : TrapKind.Limit,
+                    IsIdle ? "the component waits for a function of C#: call it with Begin" : "out of fuel"
+                );
+            }
+#endif
             Values v = Start(name, out Function f);
             return v.Take(f.Call(v.LowerAll(arguments)));
         }
@@ -520,16 +656,28 @@ namespace WasmCore.Converted
         /// <summary>A call that can take many frames. Nothing runs before <see cref="ComponentCall.Run"/>. One that began later has to end first.</summary>
         public ComponentCall Begin(string name, params object[] arguments)
         {
+#if WASM_STACKS
+            if (stacks != null)
+            {
+                MustLive();
+                Told told = Find(name) ?? throw Missing(name);
+                Values its = Of(told, Instance);
+                return open = new ComponentCall(this, its, its.Begin(arguments)) { Next = open };
+            }
+#endif
             Values v = Start(name, out Function f);
             return new ComponentCall(this, v, f.Begin(v.LowerAll(arguments)));
         }
 #endif
 
+        static WasmTrap Missing(string name)
+        {
+            return new WasmTrap(TrapKind.Unlinkable, "the component exports no function " + name);
+        }
+
         Values Start(string name, out Function f)
         {
-            Told told = Find(name);
-            if (told == null)
-                throw new WasmTrap(TrapKind.Unlinkable, "the component exports no function " + name);
+            Told told = Find(name) ?? throw Missing(name);
             f = Instance.Function(told.Core);
             string own = f.Signature;
             int takes = told.Takes.Registers > 16 ? 1 : told.Takes.Registers;
@@ -538,17 +686,23 @@ namespace WasmCore.Converted
             return Of(told, Instance);
         }
 
-        /// <summary>Runs a program for WASI 0.2: the function run of the interface wasi:cli/run. Gives the number that it ends with. A program runs once.</summary>
+        /// <summary>Runs a program for WASI 0.2 or 0.3: the function run of the interface wasi:cli/run. Gives the number that it ends with. A program runs once.</summary>
         public int RunProgram()
         {
             try
             {
-                return Call("wasi:cli/run@0.2.0#run") is Case one && one.Index == 1 ? 1 : 0;
+                return Call(RunName) is Case one && one.Index == 1 ? 1 : 0;
             }
             catch (WasmTrap e) when (e.Kind == TrapKind.Exit)
             {
                 return e.Code;
             }
+        }
+
+        /// <summary>The function of a program, for <see cref="Begin"/>.</summary>
+        public string RunName
+        {
+            get { return Has("wasi:cli/run@0.3.0#run") ? "wasi:cli/run@0.3.0#run" : "wasi:cli/run@0.2.0#run"; }
         }
 
         /// <summary>Lets go of a resource that a component gave to C#.</summary>
@@ -613,7 +767,7 @@ namespace WasmCore.Converted
         readonly Execution run;
 
         /// <summary>Whether it came to its end.</summary>
-        public bool IsDone { get; private set; }
+        public bool IsDone { get; internal set; }
 
         /// <summary>What the function gave, when it is done.</summary>
         public object Result { get; private set; }
@@ -621,7 +775,21 @@ namespace WasmCore.Converted
         /// <summary>Whether it cannot go on now, because the component waits for a function of C#.</summary>
         public bool IsWaiting
         {
-            get { return one.Waits != null && !one.Waits.IsDone; }
+            get
+            {
+#if WASM_STACKS
+                if (Task != 0 && !one.IsIdle)
+                    return false;
+#endif
+                for (HostCall wait = one.Waits; wait != null; wait = wait.Next)
+                    if (wait.IsDone)
+                        return false;
+#if WASM_STACKS
+                if (Task != 0)
+                    return true;
+#endif
+                return run.IsWaiting;
+            }
         }
 
         internal ComponentCall(ComponentInstance one, Values values, Execution run)
@@ -630,17 +798,41 @@ namespace WasmCore.Converted
             this.values = values;
             this.run = run;
         }
+#if WASM_STACKS
+
+        // Its number in the module. 0: it is no task.
+        internal readonly int Task;
+        internal ComponentCall Next;
+
+        internal ComponentCall(ComponentInstance one, Values values, int task)
+        {
+            this.one = one;
+            this.values = values;
+            Task = task;
+        }
+
+        internal void Come(int registers)
+        {
+            Result = registers == 0 ? null : values.TakeAt(registers);
+            IsDone = !values.HasAfter;
+        }
+#endif
 
         /// <summary>Goes on for about so many steps, and says whether it is done.</summary>
         public bool Run(long steps)
         {
             if (IsDone)
                 return true;
+#if WASM_STACKS
+            if (Task != 0)
+            {
+                one.Go(steps);
+                return IsDone;
+            }
+#endif
             if (IsWaiting)
                 return false;
-            HostCall came = one.Waits;
-            one.Waits = null;
-            came?.Goes();
+            one.Answer();
             if (!run.Run(steps))
                 return false;
             Result = values.Take(run.Result);
@@ -739,7 +931,7 @@ namespace WasmCore.Converted
         public object[] LiftAll(long[] registers)
         {
             return (object[])(
-                told.Takes.Registers > 16 ? LiftAt(told.Takes, registers[0]) : Lift(told.Takes, registers, 0)
+                told.Takes.Registers > told.Most ? LiftAt(told.Takes, registers[0]) : Lift(told.Takes, registers, 0)
             );
         }
 
@@ -748,7 +940,7 @@ namespace WasmCore.Converted
         {
             if (told.Gives == null)
                 return 0;
-            if (told.Gives.Registers > 1)
+            if (told.HasPlace)
             {
                 Within(to, told.Gives.Size, told.Gives.Align);
                 Lower(told.Gives, result, null, to);
@@ -773,12 +965,46 @@ namespace WasmCore.Converted
             return new long[] { at };
         }
 
-        public object Take(long result)
+        public bool HasAfter
+        {
+            get { return told.HasAfter; }
+        }
+
+        void EndLoans()
         {
             taken = 0;
             for (; loans != null; loans = loans.Next)
                 if (!loans.IsOver)
                     one.Free(loans.At);
+        }
+#if WASM_STACKS
+
+        // A task: its registers stand in memory, at a place that does not depend on the component.
+        public int Begin(object[] arguments)
+        {
+            long[] registers = LowerAll(arguments);
+            int at = (int)instance.Function("task room").Call(told.Words);
+            for (int i = 0; i < registers.Length * 2; i++)
+                memory.WriteInt(at + i * 4, (int)(registers[i / 2] >> (i & 1) * 32));
+            return (int)instance.Function("task start").Call(at);
+        }
+
+        public object TakeAt(int at)
+        {
+            EndLoans();
+            Type t = told.Gives;
+            if (t == null)
+                return null;
+            var r = new long[t.Registers > (told.IsAsync ? 16 : 1) ? 1 : t.Registers];
+            for (int i = 0; i < r.Length; i++)
+                r[i] = (uint)memory.ReadInt(at + i * 8) | (long)memory.ReadInt(at + i * 8 + 4) << 32;
+            return r.Length < t.Registers ? LiftAt(t, r[0]) : Lift(t, r, 0);
+        }
+#endif
+
+        public object Take(long result)
+        {
+            EndLoans();
             Type t = told.Gives;
             object r =
                 t == null ? null

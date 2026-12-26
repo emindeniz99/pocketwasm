@@ -15,11 +15,14 @@ IN(pages) u32 pages(u32 memory);
 #define EXPORT(name) __attribute__((export_name(#name)))
 #define trap() __builtin_trap()
 
-enum { BOOL, S8, U8, S16, U16, S32, U32, S64, U64, F32, F64, CHAR, STRING, ERROR, LIST, FIXED, MAP, RECORD, TUPLE, FLAGS, VARIANT, ENUM, OPTION, RESULT, OWN, BORROW };
+enum { BOOL, S8, U8, S16, U16, S32, U32, S64, U64, F32, F64, CHAR, STRING, ERROR, LIST, FIXED, MAP, RECORD, TUPLE, FLAGS, VARIANT, ENUM, OPTION, RESULT, OWN, BORROW, STREAM, FUTURE };
 typedef struct Type { u32 kind, size, align, registers, count, valueAt, selector; struct { const struct Type *type; u32 at; } of[]; } Type;
 typedef struct { u32 memory, realloc, encoding, inst; } Side;
-typedef struct { const Type *params, *result; Side from, to; u32 after; } Call;
-typedef struct { u32 insts, resources; struct { u32 home, drop; } of[]; } World;
+// The rest is for tasks.c: how both sides call, which type the result is, and the functions that call the function itself with registers from memory, and its callback.
+enum { FROM_ASYNC = 1, TO_ASYNC = 2, ASYNC_TYPE = 4, FROM_GAME = 8, TO_GAME = 16 };
+typedef struct { const Type *params, *result; Side from, to; u32 after, flags, id, run, callback; } Call;
+// memory: the number of its own one. worker: where the function of this name stands.
+typedef struct { u32 insts, resources, memory, worker; struct { u32 home, drop; } of[]; } World;
 
 // ---- memory of its own: blocks of powers of two, from 16 bytes on, with a list of free ones for each size
 
@@ -52,14 +55,17 @@ static void drop_(void *p, u32 bytes) { if (!p) return; void **one = p; u32 k = 
 
 typedef struct Frame Frame;
 typedef struct { u32 resource, thing; Frame *lentTo; u32 lends; } Handle; // lentTo: 0 for one that is owned
-typedef struct { Handle *all; u32 n, room, free, cannotLeave; } Inst;
+typedef struct { Handle *all; u32 n, room, free; } Slots;
+typedef struct { Slots handles, threads; u32 cannotLeave, pressure, entering; struct Thread *exclusive; } Inst;
 static Inst *insts;
 static Inst *inst(u32 i) {
 	if (!insts) { u32 n = world()->insts * sizeof(Inst); insts = make(n); __builtin_memset(insts, 0, n); }
 	return &insts[i];
 }
 
-static u32 addHandle(Inst *i, Handle h) {
+// Numbers and no Handle: the compiler would put that into memory, see tasks.c.
+static u32 addHandle(Slots *i, u32 resource, u32 thing, Frame *lentTo) {
+	Handle h = {resource, thing, lentTo, 0};
 	if (i->free) { u32 at = i->free; i->free = i->all[at].thing; i->all[at] = h; return at; }
 	if (i->n == i->room) {
 		u32 room = i->room ? i->room * 2 : 8;
@@ -71,8 +77,9 @@ static u32 addHandle(Inst *i, Handle h) {
 	i->all[i->n] = h;
 	return i->n++;
 }
-static Handle *handle(Inst *i, u32 k, u32 resource) { if (k == 0 || k >= i->n || i->all[k].resource != resource) trap(); return &i->all[k]; }
-static void removeHandle(Inst *i, u32 k) { i->all[k] = (Handle){0, i->free, 0, 0}; i->free = k; }
+static Handle *slot(Slots *i, u32 k, u32 resource) { if (k == 0 || k >= i->n || i->all[k].resource != resource) trap(); return &i->all[k]; }
+static Handle *handle(Inst *i, u32 k, u32 resource) { return slot(&i->handles, k, resource); }
+static void removeHandle(Slots *i, u32 k) { Handle *h = &i->all[k]; h->resource = 0; h->thing = i->free; i->free = k; }
 
 // ---- calls that run, the newest first
 
@@ -206,11 +213,15 @@ static void copyText(Place a, Place b) {
 
 // ---- handles
 
+// A destructor cannot stand still.
+static void hush(u32 more);
 static void giveBack(u32 resource, u32 thing) {
 	u32 f = world()->of[resource - 1].drop;
 	u32 kept = contextNow;
 	contextNow = 0;
+	hush(1);
 	if (f) ((void (*)(u32))f)(thing);
+	hush(-1);
 	contextNow = kept;
 }
 
@@ -221,8 +232,8 @@ static void copyHandle(const Type *t, Place a, Place b, Frame *lends, Frame *bor
 	u32 thing = h->thing;
 	if (t->kind == OWN) {
 		if (h->lentTo || h->lends) trap();
-		removeHandle(from, k);
-		store(&b, 4, addHandle(to, (Handle){t->count, thing, 0, 0}));
+		removeHandle(&from->handles, k);
+		store(&b, 4, addHandle(&to->handles, t->count, thing, 0));
 		return;
 	}
 	h->lends++;
@@ -231,28 +242,30 @@ static void copyHandle(const Type *t, Place a, Place b, Frame *lends, Frame *bor
 	// The component that defines it sees its own number, not a handle.
 	if (world()->of[t->count - 1].home == b.side->inst) { store(&b, 4, thing); return; }
 	borrows->borrows++;
-	store(&b, 4, addHandle(to, (Handle){t->count, thing, borrows, 0}));
+	store(&b, 4, addHandle(&to->handles, t->count, thing, borrows));
 }
 
-EXPORT(give) u32 give(u32 i, u32 resource, u32 thing) { mayLeave(i); return addHandle(inst(i), (Handle){resource, thing, 0, 0}); }
+EXPORT(give) u32 give(u32 i, u32 resource, u32 thing) { mayLeave(i); return addHandle(&inst(i)->handles, resource, thing, 0); }
 EXPORT(thing) u32 thing(u32 i, u32 resource, u32 k) { mayLeave(i); return handle(inst(i), k, resource)->thing; }
 EXPORT(drop) void drop(u32 i, u32 resource, u32 k) {
 	mayLeave(i);
 	Handle h = *handle(inst(i), k, resource);
 	if (h.lends) trap();
-	removeHandle(inst(i), k);
+	removeHandle(&inst(i)->handles, k);
 	if (h.lentTo) h.lentTo->borrows--; else giveBack(resource, h.thing);
 }
 
 // For the game, which is no instance: it holds things, never handles.
 static Frame game;
-EXPORT(take) u32 take(u32 i, u32 resource, u32 k) { Handle h = *handle(inst(i), k, resource); if (h.lentTo || h.lends) trap(); removeHandle(inst(i), k); return h.thing; }
-EXPORT(lend) u32 lend(u32 i, u32 resource, u32 thing) { game.borrows++; return addHandle(inst(i), (Handle){resource, thing, &game, 0}); }
+EXPORT(take) u32 take(u32 i, u32 resource, u32 k) { Handle h = *handle(inst(i), k, resource); if (h.lentTo || h.lends) trap(); removeHandle(&inst(i)->handles, k); return h.thing; }
+EXPORT(lend) u32 lend(u32 i, u32 resource, u32 thing) { game.borrows++; return addHandle(&inst(i)->handles, resource, thing, &game); }
 EXPORT(end) void end(u32 resource, u32 thing) { giveBack(resource, thing); }
 
 // ---- one value from here to there
 
 static void copy(const Type *t, Place a, Place b, Frame *f);
+static void copyEnd(const Type *t, Place a, Place b);
+static void copyFault(Place a, Place b);
 
 static void copyMany(const Type *t, Place a, Place b, u32 n, Frame *f) {
 	if (isNumber(t->kind) && !a.registers && !b.registers) { copyBytes(base(b.side->memory) + b.at, base(a.side->memory) + a.at, n * t->size); return; }
@@ -288,6 +301,8 @@ static void copy(const Type *t, Place a, Place b, Frame *f) {
 	case RECORD: case TUPLE: { u32 at = 0; for (u32 i = 0; i < t->count; i++) { const Type *one = t->of[i].type; copy(one, part(a, t->of[i].at, at), part(b, t->of[i].at, at), f); at += one->registers; } break; }
 	case FLAGS: store(&b, t->size, (u32)load(&a, t->size) & (~0u >> (32 - t->count))); break;
 	case OWN: case BORROW: copyHandle(t, a, b, f, f); break;
+	case STREAM: case FUTURE: copyEnd(t, a, b); break;
+	case ERROR: copyFault(a, b); break;
 	default: {
 		u32 k = load(&a, t->selector);
 		if (k >= t->count) trap();
@@ -310,22 +325,26 @@ EXPORT(begin) u64 *begin(const Call *c) {
 	return f->slots;
 }
 
-EXPORT(enter) void enter(void) {
-	Frame *f = now; const Call *c = f->call; const Type *t = c->params;
+// most: how many registers the caller has for them.
+static __attribute__((noinline)) void enterFrame(Frame *f, u32 most) {
+	const Call *c = f->call; const Type *t = c->params;
 	u64 given[17];
 	__builtin_memcpy(given, f->slots, sizeof given);
-	int isLong = t->registers > 16;
+	int isLong = t->registers > most;
 	f->results = given[isLong ? 1 : t->registers];
 	Place a = {&c->from, 0, given}, b = {&c->to, 0, f->slots};
 	if (isLong) {
 		within(c->from.memory, given[0], t->size, t->align);
+		a = (Place){&c->from, given[0], 0};
+	}
+	if (t->registers > 16) {
 		u32 to = allocate(&c->to, 0, 0, t->align, t->size);
-		a = (Place){&c->from, given[0], 0}; b = (Place){&c->to, to, 0};
+		b = (Place){&c->to, to, 0};
 		f->slots[0] = to;
 	}
 	copy(t, a, b, f);
-	contextNow = 0;
 }
+EXPORT(enter) void enter(void) { enterFrame(now, 16); contextNow = 0; }
 
 // It takes what the function gave, in the type that this has as a register.
 static void callAfter(u32 f, const Type *t, u64 given) {
@@ -338,6 +357,8 @@ static void callAfter(u32 f, const Type *t, u64 given) {
 	else ((void (*)(u32))f)(given);
 }
 
+static void endLoans(Frame *f) { while (f->loans) { Loan *l = f->loans; l->inst->handles.all[l->handle].lends--; f->loans = l->next; drop_(l, sizeof(Loan)); } }
+
 EXPORT(leave) void leave(void) {
 	Frame *f = now; const Call *c = f->call; const Type *t = c->result;
 	u64 given = f->slots[0]; u32 raw = given;
@@ -347,10 +368,12 @@ EXPORT(leave) void leave(void) {
 		if (isLong) { within(c->to.memory, raw, t->size, t->align); within(c->from.memory, f->results, t->size, t->align); }
 		copy(t, (Place){&c->to, raw, isLong ? 0 : &given}, (Place){&c->from, f->results, isLong ? 0 : f->slots}, f);
 	}
-	while (f->loans) { Loan *l = f->loans; l->inst->all[l->handle].lends--; f->loans = l->next; drop_(l, sizeof(Loan)); }
+	endLoans(f);
 	if (c->after) { Inst *i = inst(c->to.inst); i->cannotLeave = 1; callAfter(c->after, t, given); i->cannotLeave = 0; }
 	contextNow = f->context;
 	now = f->up;
 	// Its registers are read once more, before anybody else can ask for a frame.
 	drop_(f, sizeof(Frame));
 }
+
+#include "tasks.c"
