@@ -119,6 +119,8 @@ bench/speed.sh           # and how fast it is, beside WaaS and WACS
 ```
 
 You need the .NET SDK 10, Python 3, git, node, rustc with the targets `wasm32-wasip1` and `wasm32-unknown-unknown`, clang with lld, and [wasm-tools](https://github.com/bytecodealliance/wasm-tools); for `bench` and `il2cpp.sh` also ninja and llvm.
+**A branch from before the C# was formatted:** merge the core up to the commit before the one in `.git-blame-ignore-revs`, run `tools/format.sh` and commit. Then `git merge -s ours` that one commit, which changes no file because your branch has the form already, and merge the rest as always.
+
 Read [AGENTS.md](AGENTS.md) first.
 
 `python3 tools/rename.py NAME FOLDER` gives the project another name everywhere.
