@@ -115,6 +115,21 @@ static unsafe class StackPart
         },
         new Way
         {
+            Name = "the same in slices",
+            Few = 50,
+            Many = 200,
+            Make = () =>
+            {
+                Instance i = Turns(Read("turns"), Fresh());
+                return n =>
+                {
+                    Execution run = i.Begin("turn", n);
+                    while (!run.Run(100)) { }
+                };
+            },
+        },
+        new Way
+        {
             Name = "the same with a text",
             Few = 50,
             Many = 200,
@@ -335,6 +350,17 @@ static unsafe class StackPart
         Instance one = Turns(Read("turns"), Fresh());
         yield return ("a call", () => one.Call("turn", 0));
         yield return ("a call that traps", () => End(() => one.Call("trap")));
+        byte[] file = File.ReadAllBytes(Path.Combine(folder, "deep.wasm"));
+        yield return ("reading 10,000 blocks, sums and constants in each other", () => new Module(file));
+        var deep = new Instance(new Module(file), null, new Store(new Limits { Bytes = 16 << 20 }));
+        yield return ("going through them", () => deep.Call("blocks"));
+        yield return ("a list of 100,000 objects, and collections", () => deep.Call("list"));
+        yield return ("garbage beside it", () => deep.Call("garbage"));
+        var saved = new Instance(
+            new Module(File.ReadAllBytes(Path.Combine(folder, "starts.wasm"))),
+            new Imports { MissingFunctionsTrap = false }.Add("e", "next", ":", c => 0)
+        );
+        yield return ("saving and restoring a state", () => saved.Restore(saved.Save()));
         yield return ("a damaged file", () => End(() => new Module(turns.Take(200).ToArray())));
     }
 
@@ -369,7 +395,11 @@ static unsafe class StackPart
         Way w = ways.First(x => x.Name == name);
         Action<int> act = w.Make();
         string end = null;
-        var thread = new Thread(() => end = End(() => act(1 << 20)));
+        // Mono takes 1 MB when it gets no size. IL2CPP for Linux does not look at it.
+        var thread = new Thread(
+            () => end = End(() => act(1 << 20)),
+            int.Parse(Environment.GetEnvironmentVariable("HOLD") ?? "0") << 10
+        );
         thread.Start();
         thread.Join();
         Console.WriteLine("HELD " + end);

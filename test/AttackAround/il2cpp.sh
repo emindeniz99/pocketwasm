@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# il2cpp.sh [loader|states|scripts|quick|files|host|comp...]: the parts as programs that Unity's il2cpp makes, for Linux. What it needs and where it writes: bench/README.md. Nothing of it may be published.
+# il2cpp.sh [loader|states|scripts|quick|files|host|comp|comp:PART...]: the parts as programs that Unity's il2cpp makes, for Linux. What it needs and where it writes: bench/README.md. Nothing of it may be published.
 # OPT: -O3 (without it), -Os as Android has it, or -O0, a debug build. ARCH=arm64: with qemu, some 20 times slower. COUNT: damaged states. CORE: another checkout; it needs one with components for comp.
 # STACK: KB for each thread, 8192 without it. IL2CPP looks at the size that new Thread gets only on iOS and Windows, so the system has to say it.
 set -uo pipefail
@@ -16,8 +16,8 @@ shopt -s nullglob
 for part in "$@"; do
   case $part in
     host) app="$(program host "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs -- "$core/unity/Components/WasmFile.cs" "$core"/samples/scripts/host/{EventHost,UnityGame,DemoGame}.cs "$here"/{Tests,HostStub,HostPart}.cs)" || { code=1; continue; }; mkdir "$out/host"; arguments=("$here/known.txt" "$bin/host" "$out/host") ;;
-    comp) [ -d "$core/src/WasmCore.Components" ] || { echo "NOT TRIED: comp, for this core has no components"; continue; }
-      app="$(program comp "$core"/src/WasmCore/*.cs "$core"/src/WasmCore.Components/*.cs -- "$here"/{Tests,CompPart}.cs)" || { code=1; continue; }; arguments=("$here/known.txt" "$bin/components") ;;
+    comp*) [ -d "$core/src/WasmCore.Components" ] || { echo "NOT TRIED: comp, for this core has no components"; continue; }
+      app="$(program comp "$core"/src/WasmCore/*.cs "$core"/src/WasmCore.Components/*.cs -- "$here"/{Tests,CompPart}.cs)" || { code=1; continue; }; arguments=("$here/known.txt" "$bin/components"); [ "$part" = comp ] || arguments+=("${part#comp:}") ;;
     *) app="$(program around "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs -- "$here"/{Tests,Around,LoaderPart,StatesPart,ScriptsPart,QuickPart,FilesPart,CutPart}.cs "$core"/samples/two-engines/{QuickJs,Game}.cs "$core"/samples/two-engines/IScripts*.cs)" || { code=1; continue; }
       arguments=("$part" "$here/known.txt" "$bin/modules"); [ "$part" != quick ] || arguments[2]="$bin/engines/quickjs.wasm"; [ "$part" != loader ] || arguments=(loader "$here/known.txt"); [ "$part" != states ] || arguments+=(1 "${COUNT:-3000}") ;;
   esac

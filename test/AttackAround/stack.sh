@@ -5,8 +5,8 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/around"; mkdir -p "$cache"; how=${1:-net}; export OPT="${2:--O3}" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 work="$(mktemp -d "$cache/stack.XXXX")"; mkdir "$work/modules"; ticks="WASM_SIGNATURES;WASM_COMPILED"
-python3 "$here/scripts/frames.py" > "$work/frames.wat"
-for f in "$here"/modules/stack/*.wat "$work/frames.wat"; do wasm-tools parse "$f" -o "$work/modules/$(basename "$f" .wat).wasm"; done
+for f in frames deep; do python3 "$here/scripts/$f.py" > "$work/$f.wat"; done
+for f in "$here"/modules/stack/*.wat "$work"/{frames,deep}.wat; do wasm-tools parse "$f" -o "$work/modules/$(basename "$f" .wat).wasm"; done
 cp "$("$core/bench/modules.sh")/quickjs.wasm" "$work/modules/"
 [ -d "$core/tools/scripts/node_modules/jz" ] || npm ci --prefix "$core/tools/scripts" --ignore-scripts --no-audit --no-fund >&2
 NODE_NO_WARNINGS=1 node "$core/tools/scripts/build.mjs" "$here/modules/values.ts" -o "$work/modules/values.wasm" >&2
