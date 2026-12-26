@@ -28,7 +28,7 @@ static class Program
 		new Joiner().AddTo(imports);
 #endif
 #if !WASM_NO_SERVICES
-		var services = new Services { Arguments = a, Folder = a[0], Write = (stream, bytes) => Console.WriteLine(bytes.Length) };
+		var services = new Services { Files = module, Arguments = a, Folder = a[0], Write = (stream, bytes) => Console.WriteLine(bytes.Length) };
 		services.AddTo(imports).MissingFunctionsTrap = true;
 #endif
 #if SAVED_START

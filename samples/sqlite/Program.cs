@@ -1,4 +1,4 @@
-// A game's items in SQLite: sqlite.dll SQLITE3.wasm OURS.wasm WASI.wasm FOLDER. First how a game uses it, then its corners. Ends with 1 when something is wrong.
+// A game's items in SQLite: sqlite.dll SQLITE3.wasm OURS.wasm WASI.wasm FILES.wasm FOLDER. First how a game uses it, then its corners. Ends with 1 when something is wrong.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -11,6 +11,9 @@ static class Program
 {
     static int good,
         wrong;
+
+    // plugins/files: names, folders and open files.
+    static Module system;
 
     static void Is(string what, object got, object want)
     {
@@ -45,14 +48,15 @@ static class Program
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         var sqlite = new Module(File.ReadAllBytes(a[0]));
-        Game(sqlite, a[3]);
+        system = new Module(File.ReadAllBytes(a[3]));
+        Game(sqlite, a[4]);
         Corners(sqlite);
         Stopped(sqlite);
         if (a[1] != "none")
             InFile(
                 new Module(File.ReadAllBytes(a[1])),
                 new Module(File.ReadAllBytes(a[2])),
-                Path.Combine(a[3], "file")
+                Path.Combine(a[4], "file")
             );
         Time(sqlite);
         Console.WriteLine("sqlite: " + good + " right, " + wrong + " wrong");
@@ -64,7 +68,7 @@ static class Program
     {
         folder = Path.Combine(folder, "saved");
         Directory.CreateDirectory(folder);
-        var files = new Services { Folder = folder };
+        var files = new Services { Files = system, Folder = folder };
         using (Sqlite db = Sqlite.Open(sqlite))
         {
             db.Run(
@@ -274,7 +278,7 @@ static class Program
         Directory.CreateDirectory(folder);
         for (int start = 0; start < 2; start++)
         {
-            var services = new Services { Folder = folder };
+            var services = new Services { Files = system, Folder = folder };
             using (Sqlite db = Sqlite.OpenFile(sqlite, wasi, services, "game.db"))
             {
                 if (start == 0)

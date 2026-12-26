@@ -161,7 +161,12 @@ static class CutPart
             bool good = Do(a, all[i]);
             File.AppendAllText(said, (good ? "yes" : "no") + "\n");
         }
-        a.Services.Close();
+        try
+        {
+            a.Services.Close();
+        }
+        // What a program wrote found no room.
+        catch (IOException) when (Environment.GetEnvironmentVariable("CUT_FULL") != null) { }
         return 0;
     }
 
@@ -253,18 +258,20 @@ static class CutPart
             return 1;
         }
         a.Services.Close();
-        int there = Directory.GetFiles(folder).Count(f => !Path.GetFileName(f).StartsWith("index."));
-        if (there != names.Length)
+        // Nothing counts as damaged, whenever the game ends.
+        string there = string.Join(
+            " ",
+            Directory.GetFiles(folder).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal)
+        );
+        if (there.Contains("damaged") || !there.StartsWith("files."))
         {
-            Console.WriteLine(
-                "cut in " + about + ": " + (there - names.Length) + " files without a name are left over"
-            );
+            Console.WriteLine("cut in " + about + ": the disk has " + there);
             return 2;
         }
         return 0;
     }
 
-    // For the part torn: 300 files at the first run. At each later one the program gives one of them the times that make the first block of the index end like a whole file, as in Torn of test/Wasi, and goes on with other changes.
+    // For the part torn: 300 files at the first run. At each later one a program changes the first of them, and goes on with other changes. Each index goes over an older one of the same length.
     public static int Torn(string modules, string folder)
     {
         FilesPart.Load(modules);
@@ -277,18 +284,7 @@ static class CutPart
             a.Services.Close();
             return 0;
         }
-        string index = Directory.GetFiles(folder, "index.?")[0];
-        byte[] block = File.ReadAllBytes(index).Take(4096).ToArray();
-        long read = 0,
-            written = -1;
-        for (uint free = 1; written < 0; free++)
-        {
-            read = (long)0x40000000 << 32 | free;
-            BitConverter.GetBytes(read).CopyTo(block, 4096 - 16);
-            BitConverter.GetBytes(1).CopyTo(block, 4096 - 8);
-            written = (long)Reader.Sum(block, 4092) << 32 | 1;
-        }
-        if (a["times", 3, 0, a.Text(0, name(112)), read, written] != 0)
+        if (a["times", 3, 0, a.Text(0, name(0)), 1, 2] != 0 || a["times", 3, 0, a.Text(0, name(299)), 3, 4] != 0)
             throw new Exception("no times");
         a.Services.WriteFile("more", new byte[5]);
         a.Change(1, "folder");

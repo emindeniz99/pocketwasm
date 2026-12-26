@@ -10,6 +10,20 @@ using WasmCore.Languages;
 
 static class Program
 {
+    static Module system;
+
+    // plugins/files/files.wasm, or the file that FILES_WASM names.
+    public static Module FileSystem([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+    {
+        return system = system
+            ?? new Module(
+                File.ReadAllBytes(
+                    System.Environment.GetEnvironmentVariable("FILES_WASM")
+                        ?? Path.Combine(Path.GetDirectoryName(here), "../../plugins/files/files.wasm")
+                )
+            );
+    }
+
     static int Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -135,6 +149,7 @@ static class Program
             {
                 var services = new Services
                 {
+                    Files = FileSystem(),
                     Arguments = arguments,
                     Environment = kind == "python" ? new[] { "PYTHONHOME=/" } : new string[0],
                     Folder = folder.Length > 0 ? folder : null,

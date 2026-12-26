@@ -1,4 +1,4 @@
-// A downloaded program that uses files: files SCORES.wasm WASI.wasm FOLDER.
+// A downloaded program that uses files: files SCORES.wasm WASI.wasm FILES.wasm FOLDER.
 using System;
 using System.IO;
 using System.Text;
@@ -8,18 +8,20 @@ static class Program
 {
     static int Main(string[] a)
     {
-        // Both can come as downloads.
+        // All three can come as downloads.
         Module program = new Module(File.ReadAllBytes(a[0])),
-            wasi = new Module(File.ReadAllBytes(a[1]));
-        string folder = Path.Combine(a[2], "scores");
+            wasi = new Module(File.ReadAllBytes(a[1])),
+            files = new Module(File.ReadAllBytes(a[2]));
+        string folder = Path.Combine(a[3], "scores");
         Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(a[2], "secret.txt"), "of the game");
+        File.WriteAllText(Path.Combine(a[3], "secret.txt"), "of the game");
         string said = "";
         foreach (string round in new[] { "Ada 120", "Grace 340", "Alan 90", "Edsger 200" })
         {
             said = "";
             var services = new Services
             {
+                Files = files,
                 Arguments = ("scores " + round).Split(' '),
                 Folder = folder, // all that the program sees
                 MostBytes = 100000, // all that it may fill

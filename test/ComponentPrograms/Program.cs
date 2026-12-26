@@ -10,6 +10,20 @@ using WasmCore;
 
 static class Program
 {
+    static Module system;
+
+    // plugins/files/files.wasm, or the file that FILES_WASM names.
+    public static Module FileSystem([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+    {
+        return system = system
+            ?? new Module(
+                File.ReadAllBytes(
+                    System.Environment.GetEnvironmentVariable("FILES_WASM")
+                        ?? Path.Combine(Path.GetDirectoryName(here), "../../plugins/files/files.wasm")
+                )
+            );
+    }
+
     static string[] Texts(string s)
     {
         if (s.Length == 0)
@@ -70,6 +84,8 @@ static class Program
             string wrong = One(a[0], p, between, Path.Combine(folder, "whole"), 1000000),
                 its = One(a[0], p, between, Path.Combine(folder, "steps"), 997);
             wrong = wrong ?? (its == null ? null : "in steps: " + its);
+            if (p[0].StartsWith("rust-forgets", StringComparison.Ordinal))
+                wrong = wrong ?? Forgets(Path.Combine(a[0], p[0]), between, Path.Combine(folder, "ends"));
             if (known.Remove(p[0]))
             {
                 if (wrong != null)
@@ -131,6 +147,7 @@ static class Program
             var watch = Stopwatch.StartNew();
             var services = new Services
             {
+                Files = FileSystem(),
                 Folder = folder,
                 Sleep = (call, time) => System.Threading.Thread.Sleep((int)Math.Min(40, time / 1000000 + 1)),
                 MostBytes = 1 << 20,
@@ -188,6 +205,24 @@ static class Program
         public Pending Call;
     }
 
+    // The program leaves a file open. RunProgram ends when it is on the disk, and nobody has closed the services yet.
+    static string Forgets(string file, ComponentFile[] between, string folder)
+    {
+        string copy = folder + "-copy";
+        Directory.CreateDirectory(folder);
+        Directory.CreateDirectory(copy);
+        var services = new Services { Files = FileSystem(), Folder = folder };
+        int code = ComponentInstance.Start(services, new ComponentFile(File.ReadAllBytes(file)), between).RunProgram();
+        foreach (string one in Directory.GetFiles(folder))
+            File.Copy(one, Path.Combine(copy, Path.GetFileName(one)), true);
+        services.Close();
+        var next = new Services { Files = FileSystem(), Folder = copy };
+        byte[] kept = next.ReadFile("kept.txt");
+        next.Close();
+        string has = kept == null ? "nothing" : Encoding.UTF8.GetString(kept);
+        return code == 0 && has == "until the end" ? null : "ends with " + code + " and the disk has " + has;
+    }
+
     static string One(string from, string[] p, ComponentFile[] between, string folder, long steps)
     {
         var said = new StringBuilder();
@@ -196,6 +231,7 @@ static class Program
         int read = 0;
         var services = new Services
         {
+            Files = FileSystem(),
             Arguments = Texts(p[4]),
             Environment = Texts(p[5]),
             Write = (stream, bytes) => said.Append(stream == 1 ? "" : "2:").Append(Encoding.UTF8.GetString(bytes)),

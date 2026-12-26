@@ -107,7 +107,19 @@ namespace UnityEngine
         public static T Load<T>(string path)
             where T : Object
         {
-            return null;
+            if (path != "files")
+                return null;
+            object file = new WasmCore.WasmFile();
+            typeof(WasmCore.WasmFile)
+                .GetField("bytes", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(file, System.IO.File.ReadAllBytes(FilesWasm()));
+            return (T)file;
+        }
+
+        static string FilesWasm([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+        {
+            return Environment.GetEnvironmentVariable("FILES_WASM")
+                ?? System.IO.Path.Combine(System.IO.Path.GetDirectoryName(here), "../../plugins/files/files.wasm");
         }
     }
 

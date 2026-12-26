@@ -1,4 +1,4 @@
-// The plugin for WASI and the functions below it: wasi TESTS PLUGIN.wasm FOLDER [-known FILE]. TESTS is what prepare.py prints: the official tests. FOLDER is an empty one that this may fill.
+// The plugin for WASI and the functions below it: wasi TESTS PLUGIN.wasm FOLDER FILES.wasm [-known FILE]. TESTS is what prepare.py prints: the official tests. FOLDER is an empty one that this may fill.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -6,12 +6,13 @@ using System.IO;
 using System.Text;
 using WasmCore;
 
-static class Program
+static partial class Program
 {
     static int tests,
         wrong;
     static string folder;
     static int folders;
+    static Module system;
 
     static void Check(bool good, string what)
     {
@@ -50,14 +51,22 @@ static class Program
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         folder = a[2];
         var plugin = new Module(File.ReadAllBytes(a[1]));
-        Official(a[0], plugin, a.Length > 4 ? a[4] : null);
+        system = new Module(File.ReadAllBytes(a[3]));
+        cut = new Module(File.ReadAllBytes(Path.ChangeExtension(a[3], ".cut")));
+        if (a.Length > 5 && a[4] == "cuts")
+        {
+            Cuts(int.Parse(a[5]), int.Parse(a[6]));
+            return wrong == 0 ? 0 : 1;
+        }
+        Official(a[0], plugin, a.Length > 5 ? a[5] : null);
         Console.WriteLine("official: " + tests + " tests, " + wrong + " wrong");
         Paths();
         Files();
         Ends();
         Fails(plugin);
         Damaged();
-        Torn();
+        Lies();
+        Cuts(1, 60);
         Full();
         Limited();
         Room();
@@ -82,6 +91,7 @@ static class Program
             var said = new StringBuilder();
             var services = new Services
             {
+                Files = system,
                 Arguments = Texts(p[4]),
                 Environment = Texts(p[5]),
                 Folder = p[1].Length > 0 ? New() : null,
@@ -126,6 +136,7 @@ static class Program
     {
         public readonly Services Services;
         public readonly Instance Instance;
+        readonly Limits limits;
         readonly string[] names =
         {
             "text iiii i",
@@ -168,12 +179,21 @@ static class Program
                     .Export(p[0], 0, names.Length + i);
             }
             b.Add(5, 0, 2).Export("memory", 2, 0);
+            this.limits = limits = limits ?? new Limits();
             Instance = new Instance(new Module(b.Bytes()), services.AddTo(new Imports()), new Store(limits));
         }
 
+        // The steps of its calls.
+        public long Used;
+
         public long this[string name, params long[] values]
         {
-            get { return Instance.Call(name, values); }
+            get
+            {
+                long r = Instance.Call(name, values);
+                Used += limits.Fuel - Instance.Store.Fuel;
+                return r;
+            }
         }
 
         public int Text(int at, string s)
@@ -217,18 +237,14 @@ static class Program
         Reads = 16,
         Writes = 32;
 
-    // What is on the disk are numbers and the index, whatever a program calls its files. So nothing outside the folder can be named.
+    // What is on the disk are three files, whatever a program calls its own. So nothing outside the folder can be named.
+    const string Three = "files.0 files.1 files.2";
+
     static string Disk(string folder)
     {
         var r = new List<string>();
         foreach (string one in Directory.GetFileSystemEntries(folder))
-        {
-            string name = Path.GetFileName(one);
-            // The room for the next index is always there.
-            if (name == "index.room")
-                continue;
-            r.Add(name.StartsWith("index.", StringComparison.Ordinal) ? "index" : name);
-        }
+            r.Add(Path.GetFileName(one));
         r.Sort(StringComparer.Ordinal);
         return string.Join(" ", r);
     }
@@ -239,7 +255,7 @@ static class Program
             inner = Path.Combine(outer, "in");
         Directory.CreateDirectory(inner);
         File.WriteAllText(Path.Combine(outer, "secret"), "secret");
-        var services = new Services { Folder = inner };
+        var services = new Services { Files = system, Folder = inner };
         services.WriteFile("a/f", Encoding.UTF8.GetBytes("inside"));
         services.WriteFile("a/b/x", new byte[3]);
         var app = new App(services);
@@ -280,7 +296,7 @@ static class Program
             "NUL",
             "con.txt",
             "a:stream",
-            "index.0",
+            "files.0",
             "1",
             "...",
             "a.",
@@ -307,23 +323,57 @@ static class Program
                 Encoding.UTF8.GetString(services.ReadFile(path)) == path.Substring(0, 1),
                 "'" + path + "' has its own content"
             );
-        Check(
-            Disk(outer) == "in secret"
-                && Disk(inner).Replace("index ", "").Replace(" index", "").Split(' ').Length == 2 + odd.Length
-                && Array.TrueForAll(Directory.GetFiles(inner), x =>
-                    Path.GetFileName(x) == "index.0"
-                    || Path.GetFileName(x) == "index.1"
-                    || Path.GetFileName(x) == "index.room"
-                    || int.TryParse(Path.GetFileName(x), out _)
-                ),
-            "the disk has numbers: " + Disk(inner)
-        );
+        Check(Disk(outer) == "in secret" && Disk(inner) == Three, "the disk has three files: " + Disk(inner));
         Same(app.Open(new string('x', 256), Create), -37, "a long name");
+        Same(app["close", app.Open(new string('é', 255), Create | Writes), -1], 0, "255 letters of two bytes");
+        // The game says names in letters of C#, and a program in UTF-8.
+        foreach (
+            string name in new[] { "\u007F\u0080\u07FF\u0800\uFFFF", "\uD83D\uDE00 \uD800\uDC00 \uDBFF\uDFFF", "ü€/ß" }
+        )
+        {
+            services.WriteFile("letters/" + name, new byte[7]);
+            Check(services.ReadFile("letters/" + name)?.Length == 7, "the game finds " + name);
+            Same(app["close", app.Open("letters/" + name, Reads), -1], 0, "and so does a program");
+            Check(Array.IndexOf(services.FileNames(), "letters/" + name) >= 0, "it is in the list");
+        }
+        // Half of a letter is none, and C# shows one for it.
+        services.WriteFile("half\uD83D-\uDE00", new byte[8]);
+        Check(services.ReadFile("half\uFFFD-\uFFFD")?.Length == 8, "half a letter");
         Same(app.Open("a\0b", Create), -28, "a name with a 0");
         Same(app.Open("", Create), -44, "no name");
         // A name that is no UTF-8, one that is too long, one that lies outside the memory.
         app.Instance.Memory.Write(0, new byte[] { 0x61, 0xC0, 0x80 });
         Same(app["open", 3, 0, 3, Create], -25, "bad UTF-8");
+        foreach (
+            string bad in new[]
+            {
+                "80",
+                "C1BF",
+                "C3",
+                "C3C3",
+                "E0",
+                "E080",
+                "E09FBF",
+                "E08080",
+                "EDA080",
+                "EDBFBF",
+                "E2828",
+                "F0808080",
+                "F08FBFBF",
+                "F4908080",
+                "F5808080",
+                "F09F98",
+                "FF",
+            }
+        )
+        {
+            byte[] letters = new byte[bad.Length / 2];
+            for (int k = 0; k < letters.Length; k++)
+                letters[k] = Convert.ToByte(bad.Substring(2 * k, 2), 16);
+            app.Instance.Memory.Write(0, letters);
+            // What the game's own reader says too.
+            Same(app["open", 3, 0, letters.Length, Create], -25, "bad UTF-8: " + bad);
+        }
         Same(app["open", 3, 0, 5000, Create], -37, "a long path");
         Check(
             End(() => app["open", 3, 131071, 2, 0].ToString()).StartsWith("Trap", StringComparison.Ordinal),
@@ -363,7 +413,7 @@ static class Program
     static void Files()
     {
         string root = New();
-        var app = new App(new Services { Folder = root });
+        var app = new App(new Services { Files = system, Folder = root });
         long f = app.Open("a", Create | Reads | Writes);
         Same(f, 4, "the first number");
         Same(app.Write(f, "hello"), 5, "write");
@@ -392,6 +442,20 @@ static class Program
         Same(app["size", f, -1], 3, "the size");
         Same(app["size", f, long.MaxValue], -51, "far too long");
         Same(app["size", f, 65 << 20], -51, "too long");
+        // Many files are open, each with its own content and place.
+        var numbers = new List<long>();
+        for (int i = 0; i < 40; i++)
+        {
+            numbers.Add(app.Open("m" + i, Create | Reads | Writes));
+            Same(app.Write(numbers[i], "file " + i), ("file " + i).Length, "write into file " + i);
+        }
+        for (int i = 0; i < 40; i++)
+        {
+            Check(numbers[i] == 5 + i && app.Read(numbers[i], 99, 0) == "file " + i, "file " + i + " is " + numbers[i]);
+            Same(app["seek", numbers[i], 0, 1], ("file " + i).Length, "and its place");
+        }
+        for (int i = 0; i < 40; i++)
+            Same(app["close", numbers[i], -1] | app.Change(0, "m" + i), 0, "and goes");
         Same(app["note", f, 7], 0, "the first note");
         Same(app["note", f, -1], 7, "the note");
         Same(app["note", f, -1], 7, "the note is still there");
@@ -483,6 +547,35 @@ static class Program
             "the times"
         );
 
+        // All that info says, of a new folder at the time of the game.
+        long clock = 1000;
+        var timed = new App(
+            new Services
+            {
+                Files = system,
+                Folder = New(),
+                Now = () => clock,
+            }
+        );
+        timed.Info(".").ToString();
+        clock = 2000;
+        timed.Change(1, "new").ToString();
+        long made = timed.Open("file", Create | Writes);
+        clock = 3000;
+        timed.Write(made, "abc");
+        string Says(string of)
+        {
+            timed.Info(of).ToString();
+            var r = new List<string>();
+            for (int i = 0; i < 8; i++)
+                r.Add(BitConverter.ToInt64(timed.Instance.Memory.Read(30000 + 8 * i, 8)) + "");
+            return string.Join(" ", r);
+        }
+        Check(Says("new") == "1 2 3 1 0 2000 2000 2000", "a new folder: " + Says("new"));
+        Check(Says("file") == "1 3 4 1 3 2000 3000 3000", "a file: " + Says("file"));
+        Check(Says(".") == "1 1 3 1 0 1000 1000 1000", "the root: " + Says("."));
+        timed.Services.Close();
+
         // Numbers of files: closed ones are free again, one takes the place of another.
         Same(app["close", f, -1], 0, "close");
         Same(app["close", f, -1], -8, "close again");
@@ -504,7 +597,14 @@ static class Program
         Check(app["kind", 3] == 3, "after Close all is as at the start");
         app.Services.Close();
 
-        var reader = new App(new Services { Folder = root, IsReadOnly = true });
+        var reader = new App(
+            new Services
+            {
+                Files = system,
+                Folder = root,
+                IsReadOnly = true,
+            }
+        );
         Check(reader.Read(reader.Open("empty/x", Reads), 9) == "", "read only: reading");
         foreach (int how in new[] { Writes, Create, Empty })
             Same(reader.Open(how == Create ? "new" : "w", how), -69, "read only: open with " + how);
@@ -513,52 +613,76 @@ static class Program
         Same(reader["times", 3, 0, reader.Text(0, "w"), 0, 0], -69, "read only: times");
         Check(reader.Services.ReadFile("new") == null, "read only: nothing new");
         reader.Services.Close();
-        var none = new App(new Services());
+        var none = new App(new Services { Files = system });
         Same(none["kind", 3], -8, "without a folder");
         Same(none.Open("x", Create), -8, "open without a folder");
-        var gone = new App(new Services { Folder = Path.Combine(root, "gone") });
+        var gone = new App(new Services { Files = system, Folder = Path.Combine(root, "gone") });
         Check(gone.Open("x", Create | Writes) < 0, "a folder that is not there");
     }
 
-    // The game can end between any two steps on the disk. After each start there is the old or the new state, and nothing is left over.
+    static byte[] Text_(string x)
+    {
+        return Encoding.UTF8.GetBytes(x);
+    }
+
+    static string Has(Services x)
+    {
+        string r = "";
+        foreach (string n in x.FileNames())
+            r += n + "=" + Encoding.UTF8.GetString(x.ReadFile(n)) + " ";
+        return r;
+    }
+
+    static string Has(string folder)
+    {
+        var x = new Services { Files = system, Folder = folder };
+        string r = Has(x);
+        x.Close();
+        return r;
+    }
+
+    static string CopyOf(string root)
+    {
+        string r = New();
+        foreach (string one in Directory.GetFiles(root))
+            File.Copy(one, Path.Combine(r, Path.GetFileName(one)));
+        return r;
+    }
+
+    // Which of the two indexes counts: 1 or 2. The version stands behind the sign.
+    static int Index(string root)
+    {
+        uint Version(int i)
+        {
+            byte[] b = File.ReadAllBytes(Path.Combine(root, "files." + i));
+            return b.Length < 8 ? 0 : BitConverter.ToUInt32(b, 4);
+        }
+        return Version(1) > Version(2) ? 1 : 2;
+    }
+
+    // The game can end at any time, and an index can be damaged. Device.cs tries each moment.
     static void Ends()
     {
-        string root = New(),
-            copy = null;
-        byte[] Text(string x)
-        {
-            return Encoding.UTF8.GetBytes(x);
-        }
-        void Keep()
-        {
-            copy = New();
-            foreach (string one in Directory.GetFiles(root))
-                File.Copy(one, Path.Combine(copy, Path.GetFileName(one)));
-        }
-        string Has(string at)
-        {
-            var x = new Services { Folder = at };
-            string r = "";
-            foreach (string n in x.FileNames())
-                r += n + "=" + Encoding.UTF8.GetString(x.ReadFile(n)) + " ";
-            x.Close();
-            return r;
-        }
-        var app = new App(new Services { Folder = root });
-        app.Services.WriteFile("save", Text("old"));
-        app.Services.WriteFile("d/e/f", Text("deep"));
+        string root = New();
+        var app = new App(new Services { Files = system, Folder = root });
+        app.Services.WriteFile("save", Text_("old"));
+        app.Services.WriteFile("d/e/f", Text_("deep"));
         // A file that the program removed while it is open, and the end of the game.
         long f = app.Open("save", Reads),
             g = app.Open("new", Create | Writes);
         app.Write(g, "content");
         Same(app.Change(3, "new", "save"), 0, "over a file that is open");
         Check(app.Read(f, 9) == "old", "the old one can still be read");
-        Keep();
-        int before = Directory.GetFiles(copy).Length;
-        Check(
-            Has(copy) == "d/e/f=deep save=content " && Directory.GetFiles(copy).Length == before - 1,
-            "the end of the game: " + Has(copy) + Disk(copy)
-        );
+        Check(Has(CopyOf(root)) == "d/e/f=deep save=content ", "the end of the game: " + Has(CopyOf(root)));
+        // What is neither closed nor flushed is only in the memory. Flush, fd_sync and the end of a program put it on the disk.
+        app.Write(g, " and more");
+        Check(Has(CopyOf(root)) == "d/e/f=deep save=content ", "not on the disk yet: " + Has(CopyOf(root)));
+        app.Services.Flush();
+        Check(Has(CopyOf(root)) == "d/e/f=deep save=content and more ", "after Flush: " + Has(CopyOf(root)));
+        app.Write(g, "!");
+        Same(app["size", g, -2], 17, "fd_sync");
+        Check(Has(CopyOf(root)) == "d/e/f=deep save=content and more! ", "after fd_sync: " + Has(CopyOf(root)));
+        Same(app["size", g, 7], 7, "shorter again");
         Same(app["times", 3, 0, app.Text(0, "d/e/f"), 5, 6], 0, "times");
         app.Services.Close();
         Same(app.Info("d/e/f"), 0, "info after a new start");
@@ -567,25 +691,26 @@ static class Program
             "times after a new start"
         );
         app.Services.Close();
-        Check(
-            Has(root) == "d/e/f=deep save=content " && Disk(root) == "4 5 index",
-            "closed: " + Has(root) + Disk(root)
-        );
+        Check(Has(root) == "d/e/f=deep save=content " && Disk(root) == Three, "closed: " + Has(root) + Disk(root));
+
         // Both places of the index: the newer one that is whole counts.
-        string[] places = { Path.Combine(root, "index.0"), Path.Combine(root, "index.1") };
-        int at = File.Exists(places[0]) ? 0 : 1;
-        byte[] old = File.ReadAllBytes(places[at]);
-        var next = new Services { Folder = root };
-        next.WriteFile("d/more", Text("m"));
+        byte[] Bytes(int i) => File.ReadAllBytes(Path.Combine(root, "files." + i));
+        byte[] old = Bytes(Index(root));
+        var next = new Services { Files = system, Folder = root };
+        next.WriteFile("d/more", Text_("m"));
         next.Close();
-        byte[] newer = File.ReadAllBytes(places[1 - at]);
-        Check(!File.Exists(places[at]), "the older index is gone");
+        byte[] newer = Bytes(Index(root));
         string both = "d/e/f=deep d/more=m save=content ",
             one_ = "d/e/f=deep save=content ";
-        byte[] half = new byte[newer.Length / 2],
-            bit = (byte[])newer.Clone();
-        Array.Copy(newer, half, half.Length);
-        bit[8] ^= 1;
+        byte[] Half(int length)
+        {
+            var r = new byte[length];
+            Array.Copy(newer, r, length);
+            return r;
+        }
+        byte[] bit = (byte[])newer.Clone(),
+            half = Half(100);
+        bit[30] ^= 1;
         foreach (
             var (x, y, want) in new[]
             {
@@ -595,36 +720,85 @@ static class Program
                 (old, null, one_),
                 (null, newer, both),
                 (half, half, ""),
+                (half, bit, ""),
                 (new byte[0], newer, both),
+                (new byte[4096], new byte[4096], ""),
+                (null, null, ""),
             }
         )
             for (int swap = 0; swap < 2; swap++)
             {
-                string here = New();
-                foreach (string file in Directory.GetFiles(root))
-                    if (!file.Contains("index"))
-                        File.Copy(file, Path.Combine(here, Path.GetFileName(file)));
+                string here = New(),
+                    what = "indexes of " + (x == null ? -1 : x.Length) + " and " + (y == null ? -1 : y.Length);
+                File.Copy(Path.Combine(root, "files.0"), Path.Combine(here, "files.0"));
                 if (x != null)
-                    File.WriteAllBytes(Path.Combine(here, "index." + swap), x);
+                    File.WriteAllBytes(Path.Combine(here, "files." + (1 + swap)), x);
                 if (y != null)
-                    File.WriteAllBytes(Path.Combine(here, "index." + (1 - swap)), y);
+                    File.WriteAllBytes(Path.Combine(here, "files." + (2 - swap)), y);
+                string has = Has(here);
+                Check(has == want, what + ": " + has);
+                // What nobody can read stays beside, for the team to look at. Room for an index is nothing to keep.
+                bool damaged = x == half;
                 Check(
-                    Has(here) == want,
-                    "an index of "
-                        + (x == null ? -1 : x.Length)
-                        + " and "
-                        + (y == null ? -1 : y.Length)
-                        + ": "
-                        + Has(here)
+                    File.Exists(Path.Combine(here, "files.0.damaged")) == damaged
+                        && (
+                            !damaged
+                            || File.ReadAllBytes(Path.Combine(here, "files." + (1 + swap) + ".damaged")).Length == 100
+                        ),
+                    what + ": what is kept beside is " + Disk(here)
                 );
-                var again = new Services { Folder = here };
-                again.WriteFile("z", Text("z"));
-                again.Close();
-                Check(Has(here) == want + "z=z ", "and it goes on: " + Has(here));
+                string more = "";
+                var again = new Services { Files = system, Folder = here };
+                for (int i = 0; i < 3; i++)
+                {
+                    again.WriteFile("z" + i, Text_("z"));
+                    again.Close();
+                    more += "z" + i + "=z ";
+                    Check(Has(here) == want + more, what + ", and it goes on: " + Has(here));
+                }
             }
-        // A file whose content is not there any more is empty.
-        File.Delete(Path.Combine(root, "4"));
-        Check(Has(root) == "d/e/f= d/more=m save=content ", "a file is missing: " + Has(root));
+        // Damaged once more: the new one takes the place of the one before, and only one stays. A game that only reads leaves all as it is.
+        string twice = CopyOf(root);
+        for (int time = 0; time < 2; time++)
+        {
+            for (int i = 1; i < 3; i++)
+                File.WriteAllText(Path.Combine(twice, "files." + i), "a damaged index " + time);
+            var reader = new Services
+            {
+                Files = system,
+                Folder = twice,
+                IsReadOnly = true,
+            };
+            Check(reader.FileNames().Length == 0 && File.Exists(Path.Combine(twice, "files.1")), "read only");
+            reader.Close();
+            Check(Has(twice) == "", "damaged");
+            Check(
+                File.ReadAllText(Path.Combine(twice, "files.2.damaged")) == "a damaged index " + time,
+                "the last one stays"
+            );
+        }
+        // The game ended in the middle of the first index: nothing was there, so nothing is damaged.
+        string early = New();
+        var one = new Services { Files = system, Folder = early };
+        one.WriteFile("a", new byte[1]);
+        one.Close();
+        string firstOne = Path.Combine(early, "files." + Index(early));
+        foreach (int length in new[] { 0, 8, 16, 40 })
+        {
+            string here = CopyOf(early);
+            File.WriteAllBytes(
+                Path.Combine(here, Path.GetFileName(firstOne)),
+                File.ReadAllBytes(firstOne).AsSpan(0, length).ToArray()
+            );
+            Check(
+                Has(here) == "" && Disk(here) == Three,
+                "the first index with " + length + " bytes: " + Has(here) + Disk(here)
+            );
+        }
+        // The blocks are gone: the names are there, with zeros.
+        string empty = CopyOf(root);
+        File.Delete(Path.Combine(empty, "files.0"));
+        Check(Has(empty) == "d/e/f=\0\0\0\0 d/more=\0 save=\0\0\0\0\0\0\0 ", "the content is missing: " + Has(empty));
         Check(
             EndOf(() => next.WriteFile("save/x", old)) == "ArgumentException"
                 && EndOf(() => next.WriteFile("d", old)) == "ArgumentException"
@@ -633,22 +807,36 @@ static class Program
             "a file as a folder, and the other way round"
         );
         next.Close();
+
+        // The battery dies in the middle of an index that is longer than a block, over an older one of the same length.
+        root = New();
+        app = new App(new Services { Files = system, Folder = root });
+        for (int i = 0; i < 300; i++)
+            app.Services.WriteFile("f" + (100 + i), new byte[1]);
+        app["times", 3, 0, app.Text(0, "f100"), 1, 1].ToString();
+        app.Services.Close();
+        int at = Index(root);
+        byte[] good = Bytes(at),
+            before = Bytes(3 - at);
+        app["times", 3, 0, app.Text(0, "f399"), 2, 2].ToString();
+        app.Services.Close();
+        byte[] after = Bytes(3 - at);
+        for (int cut_ = 0; cut_ <= 12288; cut_ += 512)
+        {
+            string here = New();
+            byte[] torn = (byte[])before.Clone();
+            Array.Copy(after, torn, cut_);
+            File.WriteAllBytes(Path.Combine(here, "files." + at), good);
+            File.WriteAllBytes(Path.Combine(here, "files." + (3 - at)), torn);
+            var x = new Services { Files = system, Folder = here };
+            Same(x.FileNames().Length, 300, "an index whose first " + cut_ + " bytes are new");
+            x.Close();
+        }
     }
 
     // What does not work did not happen: what a program or the game hears is so, now and after the next start.
     static void Fails(Module plugin)
     {
-        byte[] Text(string x)
-        {
-            return Encoding.UTF8.GetBytes(x);
-        }
-        string Has(Services x)
-        {
-            string r = "";
-            foreach (string n in x.FileNames())
-                r += n + "=" + Encoding.UTF8.GetString(x.ReadFile(n)) + " ";
-            return r;
-        }
         var tries = new (string Name, Func<App, long> Do, string Then)[]
         {
             ("make a file", a => a.Open("new", Create | Writes), "d/x=in new= other=2 save=1 "),
@@ -660,145 +848,125 @@ static class Program
             ("times", a => a["times", 3, 0, a.Text(0, "save"), 77, 78], "d/x=in other=2 save=1 "),
             (
                 "a new file of the game",
-                a => EndOf(() => a.Services.WriteFile("new", Text("3"))) == "" ? 0 : -1,
+                a => EndOf(() => a.Services.WriteFile("new", Text_("3"))) == "" ? 0 : -1,
                 "d/x=in new=3 other=2 save=1 "
             ),
             (
                 "a file of the game over another",
-                a => EndOf(() => a.Services.WriteFile("save", Text("3"))) == "" ? 0 : -1,
+                a => EndOf(() => a.Services.WriteFile("save", Text_("3"))) == "" ? 0 : -1,
                 "d/x=in other=2 save=3 "
             ),
             (
                 "a file of the game in new folders",
-                a => EndOf(() => a.Services.WriteFile("f/g/h", Text("3"))) == "" ? 0 : -1,
+                a => EndOf(() => a.Services.WriteFile("f/g/h", Text_("3"))) == "" ? 0 : -1,
                 "d/x=in f/g/h=3 other=2 save=1 "
             ),
         };
         const string was = "d/x=in other=2 save=1 ";
         foreach (var x in tries)
-        // Fuel: the steps for a write to the disk are not there, so it does not begin.
-        foreach (string why in new[] { "no room for the index", "no room for a file", "no fuel" })
-        {
-            bool ofGame = x.Name.Contains("game"),
-                file = x.Name == "make a file" || ofGame;
-            if (why == "no fuel" && ofGame || why == "no room for a file" && !file)
-                continue;
-            string root = New(),
-                what = x.Name + ", " + why;
-            var limits = new Limits();
-            var app = new App(new Services { Folder = root }, limits);
-            app.Services.WriteFile("save", Text("1"));
-            app.Services.WriteFile("other", Text("2"));
-            app.Services.WriteFile("d/x", Text("in"));
-            app.Info("save");
-            long read = app.Instance.Memory.ReadInt(30040);
-            // A folder in the place of the file that would be written. The numbers of the files so far are 1 to 4.
-            string free = Path.Combine(
-                root,
-                why == "no room for a file"
-                    ? x.Name.Contains("folders")
-                        ? "7"
-                        : "5"
-                    : File.Exists(Path.Combine(root, "index.0"))
-                        ? "index.1"
-                        : "index.0"
-            );
-            // The files of the program have numbers for names.
-            int Numbers() => Array.FindAll(Directory.GetFiles(root), f => char.IsDigit(Path.GetFileName(f)[0])).Length;
-            int before = Numbers();
-            if (why == "no fuel")
-                limits.Fuel = 100000;
-            else
-                Directory.CreateDirectory(free);
-            string end = End(() =>
+            // -1: the steps for a write to the disk are not there. Others: the device is full after so many changes.
+            for (int k = -1; k < 9; k++)
             {
-                if (x.Do(app) >= 0)
-                    throw new WasmTrap(TrapKind.Exit, "worked");
-            });
-            Check(
-                end.StartsWith(why == "no fuel" ? "Limit" : "", StringComparison.Ordinal)
-                    && !end.StartsWith("Exit", StringComparison.Ordinal),
-                what + " is no success: " + end
-            );
-            limits.Fuel = 100000000;
-            if (why != "no fuel")
-                Directory.Delete(free);
-            Same(Numbers(), before, what + ", no file is left of it");
-            Check(Has(app.Services) == was, what + ", now: " + Has(app.Services));
-            app.Info("save");
-            Same(app.Instance.Memory.ReadInt(30040), read, what + ", the time");
-            // The next index has only what happened.
-            app.Services.WriteFile("later", Text("4"));
-            app.Services.Close();
-            Check(
-                Has(app.Services).Replace("later=4 ", "") == was,
-                what + ", after the next start: " + Has(app.Services)
-            );
-            Same(app.Change(0, "later"), 0, "remove one");
-            Check(
-                x.Do(app) >= 0 && Has(app.Services) == x.Then,
-                what + ", when there is room again: " + Has(app.Services)
-            );
-            app.Services.Close();
-            int files = app.Services.FileNames().Length;
-            Same(Directory.GetFiles(root).Length, files + 2, what + ", files on the disk");
-            app.Services.Close();
-        }
+                bool ofGame = x.Name.Contains("game");
+                if (k < 0 && ofGame)
+                    continue;
+                var limits = new Limits();
+                var device = new Device(New(), 1 << 20, limits);
+                App app = device.App;
+                string what = x.Name + ", " + k;
+                app.Services.WriteFile("save", Text_("1"));
+                app.Services.WriteFile("other", Text_("2"));
+                app.Services.WriteFile("d/x", Text_("in"));
+                app.Info("save");
+                long read = app.Instance.Memory.ReadInt(30040);
+                if (k < 0)
+                    limits.Fuel = 100000;
+                else
+                    device.Left = k;
+                string end = End(() =>
+                {
+                    if (x.Do(app) >= 0)
+                        throw new WasmTrap(TrapKind.Exit, "worked");
+                });
+                // What only flushes works on a full device too.
+                bool worked = end.StartsWith("Exit", StringComparison.Ordinal),
+                    last_ = device.Left >= 0;
+                limits.Fuel = 100000000;
+                device.Left = int.MaxValue;
+                Check(k >= 0 || end.StartsWith("Limit", StringComparison.Ordinal), what + ": " + end);
+                if (worked)
+                {
+                    Check(Has(app.Services) == x.Then, what + ", there was room: " + Has(app.Services));
+                    app.Services.Close();
+                    Check(k > 0, what + " needs no room");
+                    if (last_)
+                        break;
+                    continue;
+                }
+                Check(Has(app.Services) == was, what + ", now: " + Has(app.Services));
+                app.Info("save");
+                Same(app.Instance.Memory.ReadInt(30040), read, what + ", the time");
+                // The next index has only what happened, and what is there keeps its blocks.
+                for (int i = 0; i < 3; i++)
+                    app.Services.WriteFile("later", Text_("4"));
+                app.Services.Close();
+                Check(
+                    Has(app.Services).Replace("later=4 ", "") == was,
+                    what + ", after the next start: " + Has(app.Services)
+                );
+                Same(app.Change(0, "later"), 0, "remove one");
+                Check(
+                    x.Do(app) >= 0 && Has(app.Services) == x.Then,
+                    what + ", when there is room again: " + Has(app.Services)
+                );
+                app.Services.Close();
+            }
 
-        // The number of a new file may belong to one that no index names.
-        string left = New();
-        File.WriteAllText(Path.Combine(left, "1"), "of another");
-        File.WriteAllText(Path.Combine(left, "2"), "of another");
-        var first = new App(new Services { Folder = left });
+        // A block that a file left has its bytes until the next one takes it, and a file that became shorter has the old end.
+        var first = new App(new Services { Files = system, Folder = New() });
+        first.Services.WriteFile("secret", Text_(new string('s', 9000)));
+        Same(first.Change(0, "secret"), 0, "remove it");
+        long a_ = first.Open("a", Create | Reads | Writes);
+        first.Write(a_, "x", 5000);
+        first.Write(a_, "y", 100);
+        string zeros = new string('\0', 200);
         Check(
-            first.Read(first.Open("a", Create | Reads), 99) == ""
-                && first.Read(first.Open("b", Create | Reads), 99) == "",
-            "a new file is empty"
+            first.Read(a_, 100, 0) == zeros.Substring(0, 100)
+                && first.Read(a_, 200, 4900) == zeros.Substring(0, 100) + "x"
+                && first.Read(a_, 201, 100) == "y" + zeros,
+            "nothing of a file that went is in the next one"
+        );
+        first.Write(a_, new string('z', 4000), 0);
+        Same(first["size", a_, 10], 10, "shorter");
+        Same(first["size", a_, 4000], 4000, "and longer");
+        Check(first.Read(a_, 4000, 0).TrimEnd('\0') == "zzzzzzzzzz", "what was cut off is zeros");
+        first["size", a_, 10].ToString();
+        first.Write(a_, "end", 300);
+        Check(
+            first.Read(a_, 999, 0) == "zzzzzzzzzz" + new string('\0', 290) + "end",
+            "also when a write is behind the end"
         );
         first.Services.Close();
-        File.WriteAllText(Path.Combine(left, "3"), "of another");
-        first.Services.FileNames();
-        Check(Disk(left) == "1 2 index", "one that the index does not name goes: " + Disk(left));
-        first.Services.Close();
-        // Also when files with higher numbers went before, in one run of the game: the next one gets the first number after those that are there.
-        foreach (string file in new[] { "c", "d", "e" })
-            first.Services.WriteFile(file, new byte[1]);
-        foreach (string file in new[] { "c", "d", "e" })
-            Same(first.Change(0, file), 0, "remove " + file);
-        first.Services.WriteFile("f", new byte[1]);
-        Check(Disk(left) == "1 2 3 index", "the next number: " + Disk(left));
-        first.Services.Close();
 
-        // Bytes that found no place do not come later. small.sh sets a limit of 1 GB for a file; without one the system takes everything here.
-        const long over = 1L << 31;
-        bool limited = false;
-        string probe = Path.Combine(New(), "probe");
-        try
-        {
-            using (var s = new FileStream(probe, FileMode.Create, FileAccess.Write, FileShare.None, 1))
+        // Holes take no room on the device. A file ends at 4 GB, with the limit for all of them.
+        string wide_ = New();
+        var far = new App(
+            new Services
             {
-                s.Position = over;
-                s.WriteByte(1);
+                Files = system,
+                Folder = wide_,
+                MostBytes = long.MaxValue,
             }
-        }
-        catch (Exception e) when (e is IOException || e is ArgumentException)
-        {
-            limited = true;
-        }
-        File.Delete(probe);
-        var far = new App(new Services { Folder = New(), MostBytes = long.MaxValue });
+        );
         long f = far.Open("a", Create | Reads | Writes);
-        if (limited)
-        {
-            Same(far.Write(f, "lost", over), -29, "a write that finds no room");
-            Same(far["size", f, over], -29, "a size that finds no room");
-            Same(far.Write(f, "kept", 0), 4, "the next one");
-            Check(far.Read(f, 99, 0) == "kept" && far["size", f, -1] == 4, "and only that is there");
-            Same(far.Write(f, "half", (1L << 30) - 2), 2 - 31, "a write that half fits");
-            Same(far["size", f, -1], 1L << 30, "the size is what is there");
-        }
-        else
-            Console.WriteLine("NOT TRIED: a write that finds no room, for this process may write files of any size");
+        Same(far.Write(f, "far", (1L << 32) - 10000), 3, "a write far behind the end");
+        Check(far.Read(f, 5, (1L << 32) - 10002) == "\0\0far", "and it is there");
+        Same(far.Write(f, "lost", 1L << 32), -51, "a write that finds no room");
+        Same(far["size", f, 1L << 40], -51, "a size that finds no room");
+        far.Services.Close();
+        Check(Size(wide_) < 100000, "what it takes: " + Size(wide_));
+        f = far.Open("a", Reads);
+        Check(far.Read(f, 9, (1L << 32) - 10000) == "far", "after the next start");
         far.Services.Close();
 
         // What a program from outside may lack ends in a trap.
@@ -818,34 +986,59 @@ static class Program
             }
         )
             Check(
-                End(() => Services.Run(new Services().Start(new Module(program.Bytes()), plugin)))
+                End(() => Services.Run(new Services { Files = system }.Start(new Module(program.Bytes()), plugin)))
                     .StartsWith("Unlinkable", StringComparison.Ordinal),
                 what
             );
 
         // Another program has the index at the start.
         string held = New();
-        var game = new Services { Folder = held };
-        game.WriteFile("save", Text("1"));
+        var game = new Services { Files = system, Folder = held };
+        game.WriteFile("save", Text_("1"));
         game.Close();
         var late = new App(game);
-        using (
-            new FileStream(
-                Path.Combine(held, File.Exists(Path.Combine(held, "index.0")) ? "index.0" : "index.1"),
-                FileMode.Open,
-                FileAccess.ReadWrite,
-                FileShare.None
-            )
+        foreach (string held_ in Three.Split(' '))
+            using (new FileStream(Path.Combine(held, held_), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Check(late.Open("save", Reads) < 0 && late["kind", 3] < 0, held_ + " that nobody can read");
+                Check(EndOf(() => game.FileNames()) == "IOException", "the game hears of it");
+                Check(EndOf(() => game.WriteFile("save", Text_("2"))) == "IOException", "and writes nothing");
+                game.Close();
+            }
+        Check(Has(game) == "save=1 " && late.Open("save", Reads) > 0, "and it is read when it is free");
+        Check(Disk(held) == Three, "nothing of it counts as damaged: " + Disk(held));
+        game.Close();
+        var nowhere = new Services { Files = system, Folder = Path.Combine(held, "none") };
+        Check(EndOf(() => nowhere.WriteFile("a", new byte[1])) == "IOException", "a folder that is not there");
+
+        // Without files.wasm one line says what is missing.
+        var lacks = new Services { Folder = held };
+        foreach (
+            Action one in new Action[]
+            {
+                () => lacks.ReadFile("save"),
+                () => lacks.WriteFile("save", new byte[1]),
+                () => lacks.FileNames(),
+                () => lacks.AddTo(new Imports()),
+            }
         )
         {
-            Check(late.Open("save", Reads) < 0 && late["kind", 3] < 0, "an index that nobody can read");
-            Check(EndOf(() => game.FileNames()) != "", "the game hears of it");
+            string says = "";
+            try
+            {
+                one();
+            }
+            catch (InvalidOperationException e)
+            {
+                says = e.Message;
+            }
+            Check(says.Contains("files.wasm") && says.Contains("Services.Files"), "without files.wasm: " + says);
         }
-        Check(Has(game) == "save=1 " && late.Open("save", Reads) > 0, "and it is read when it is free");
-        game.Close();
+        lacks.Flush();
+        lacks.Close();
 
         // Without a folder.
-        var none = new Services();
+        var none = new Services { Files = system };
         Check(
             none.FileNames().Length == 0
                 && none.ReadFile("a") == null
@@ -854,95 +1047,343 @@ static class Program
         );
         none.Close();
 
-        // Close closes all, also when the disk takes no index any more.
-        string end_ = New();
-        var last = new App(new Services { Folder = end_ });
-        last.Write(last.Open("a", Create | Writes), "x");
-        last.Write(last.Open("b", Create | Writes), "y");
-        string place = Path.Combine(end_, File.Exists(Path.Combine(end_, "index.0")) ? "index.1" : "index.0");
-        Directory.CreateDirectory(place);
-        Check(EndOf(() => last.Services.Close()) == "IOException", "Close says it");
-        Check(
-            EndOf(() =>
+        // Flush says that the device is full, and works when there is room. Close closes all the same.
+        var last = new Device(New());
+        last.App.Write(last.App.Open("a", Create | Writes), "x");
+        last.App.Write(last.App.Open("b", Create | Writes), "y");
+        last.Left = 0;
+        Check(EndOf(() => last.App.Services.Flush()) == "IOException", "Flush says it");
+        last.Left = int.MaxValue;
+        last.App.Services.Flush();
+        Check(Has(CopyOf(last.Folder)) == "a=x b=y ", "nothing is lost: " + Has(CopyOf(last.Folder)));
+        last.App.Write(last.App.Open("c", Create | Writes), "z");
+        last.Left = 0;
+        Check(EndOf(() => last.App.Services.Close()) == "IOException", "Close says it");
+        last.Left = int.MaxValue;
+        for (int i = 0; i < 3; i++)
+            Check(
+                EndOf(() =>
+                    new FileStream(
+                        Path.Combine(last.Folder, "files." + i),
+                        FileMode.Open,
+                        FileAccess.ReadWrite,
+                        FileShare.None
+                    ).Dispose()
+                ) == "",
+                "and all are closed"
+            );
+        Check(Has(last.App.Services) == "a=x b=y c= ", "with what was there: " + Has(last.App.Services));
+        last.App.Services.Close();
+
+        // The device takes an index and cannot say that it is on the disk: the program hears an error, so the next start finds what was there.
+        var unsure = new Device(New());
+        unsure.App.Services.WriteFile("a", Text_("x"));
+        unsure.App.Services.WriteFile("b", Text_("y"));
+        unsure.Left = 0;
+        unsure.Answer = 4;
+        Same(unsure.App.Change(3, "a", "c"), -29, "another name, and no answer from the disk");
+        Check(Has(CopyOf(unsure.Folder)) == "a=x b=y ", "it did not happen: " + Has(CopyOf(unsure.Folder)));
+        unsure.Left = int.MaxValue;
+        Same(unsure.App.Change(3, "a", "c"), 0, "again");
+        Check(Has(CopyOf(unsure.Folder)) == "b=y c=x ", "and now: " + Has(CopyOf(unsure.Folder)));
+        // Writes that find no room, again and again, take none.
+        unsure.App.Services.WriteFile("secret", Text_(new string('s', 40000)));
+        unsure.App.Change(0, "secret").ToString();
+        long file = unsure.App.Open("d", Create | Reads | Writes);
+        unsure.App["size", file, 40000].ToString();
+        unsure.Answer = 1;
+        for (int i = 0; i < 50; i++)
+        {
+            unsure.Left = 0;
+            Same(unsure.App["move", file, 0, 40000, 1, 0], -51, "a write that finds no room");
+        }
+        unsure.Left = int.MaxValue;
+        Check(unsure.App.Read(file, 40000, 0).Trim('\0') == "", "and leave nothing of a file that went");
+        Same(unsure.App["move", file, 0, 40000, 1, 0], 40000, "and one that does");
+        unsure.App.Services.Close();
+        Check(Size(unsure.Folder) < 100000, "what is on the disk: " + Size(unsure.Folder));
+
+        // The end of a program counts as closed, also with a code.
+        foreach (bool exits in new[] { false, true })
+        {
+            string kept = New();
+            var ends = new Services { Files = system, Folder = kept };
+            // open(3, "log", Create | Writes), move(of open, "line", write), and exit(7) or not.
+            var b = new Build()
+                .Type("iiii", "i")
+                .Type("iiiil", "i")
+                .Type("i", "")
+                .Type("", "")
+                .Add(2, "app", "open", 0, 0)
+                .Add(2, "app", "move", 0, 1)
+                .Add(2, "app", "exit", 0, 2)
+                .Add(5, 0, 1)
+                .Export("_start", 0, 3)
+                .Add(11, 0, 0x41, 0, 0x0B, "logline");
+            var code = new List<object>
             {
-                new FileStream(Path.Combine(end_, "1"), FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
-                new FileStream(Path.Combine(end_, "2"), FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
-            }) == "",
-            "and all are closed"
-        );
-        Directory.Delete(place);
-        Check(Has(last.Services) == "a=x b=y ", "nothing is lost: " + Has(last.Services));
-        last.Services.Close();
+                0x41,
+                3,
+                0x41,
+                0,
+                0x41,
+                3,
+                0x41,
+                Create | Writes,
+                0x10,
+                0,
+                0x41,
+                3,
+                0x41,
+                4,
+                0x41,
+                1,
+                0x42,
+                0x7F,
+                0x10,
+                1,
+                0x1A,
+            };
+            if (exits)
+                code.AddRange(new object[] { 0x41, 7, 0x10, 2 });
+            b.Function(3, null, code.ToArray());
+            var program = new Instance(new Module(b.Bytes()), ends.AddTo(new Imports()));
+            Same(Services.Run(program), exits ? 7 : 0, "a program that leaves its file open");
+            Check(Has(CopyOf(kept)) == "log=line ", "it is on the disk when it ends: " + Has(CopyOf(kept)));
+            ends.Close();
+        }
     }
 
-    // An index that somebody changed and whose sum is right counts as damaged: no names, and no exception.
+    // An index that somebody changed and whose sum is right counts as damaged: no names, no exception, and the game goes on.
     static void Damaged()
     {
         string root = New();
-        var services = new Services { Folder = root };
-        services.WriteFile("d/e/f", new byte[1]);
-        services.WriteFile("s", new byte[2]);
+        var services = new Services { Files = system, Folder = root };
+        services.WriteFile("d/e/f", new byte[] { 1 });
+        services.WriteFile("s", new byte[] { 2, 2 });
         services.Close();
-        string path = Path.Combine(root, File.Exists(Path.Combine(root, "index.0")) ? "index.0" : "index.1");
-        byte[] good = File.ReadAllBytes(path);
-        // Behind the sign and the length come the count and then d, e, f and s with names of one letter, so each takes 33 bytes: number at 0, parent at 4, what at 24, length at 28.
+        byte[] good = File.ReadAllBytes(Path.Combine(root, "files." + Index(root)));
+        // Behind the head of 16 bytes stand d, e, f and s with names of one letter: 48 bytes, the name in 4, and 8 for the one block of a file.
+        // Of each: number at 0, parent at 4, times, size at 24, whether it is a folder at 32, the length of the name at 36, how many rows at 40, the name at 48, the first block at 52 and how many at 56. See files.c.
         int At(int i, int field)
         {
-            return 8 + 4 + i * 33 + field;
+            return new[] { 16, 68, 120, 180, 240 }[i] + field;
+        }
+        // With the right sum, for a length.
+        byte[] Signed(byte[] from, int length)
+        {
+            byte[] b = (byte[])from.Clone();
+            uint sum = 2166136261;
+            for (int i = 16; i + 4 <= length && i + 4 <= b.Length; i += 4)
+                sum = (sum ^ BitConverter.ToUInt32(b, i)) * 16777619;
+            BitConverter.GetBytes(length).CopyTo(b, 8);
+            BitConverter.GetBytes(sum ^ BitConverter.ToUInt32(b, 4)).CopyTo(b, 12);
+            return b;
+        }
+        Check(
+            BitConverter.ToInt32(good, 8) == 240 && string.Join(" ", Signed(good, 240)) == string.Join(" ", good),
+            "the form of an index"
+        );
+        string Names(byte[] one, byte[] two, out string left)
+        {
+            string here = New();
+            File.Copy(Path.Combine(root, "files.0"), Path.Combine(here, "files.0"));
+            File.WriteAllBytes(Path.Combine(here, "files.1"), one);
+            if (two != null)
+                File.WriteAllBytes(Path.Combine(here, "files.2"), two);
+            var x = new Services { Files = system, Folder = here };
+            string r = null;
+            string end = EndOf(() =>
+            {
+                r = string.Join(" ", x.FileNames());
+                x.WriteFile("new", new byte[3]);
+                x.Close();
+                if (
+                    string.Join(" ", x.FileNames()).Replace(" ", "") != (two == null && r == "" ? "new" : "d/e/fnews")
+                    || x.ReadFile("new").Length != 3
+                )
+                    r = "then " + string.Join(" ", x.FileNames());
+                x.Close();
+            });
+            left = Disk(here);
+            return end + r;
         }
         foreach (
             var (at, value, what) in new[]
             {
-                (8, -1, "a count below 0"),
-                (8, 5, "one name too many"),
-                (8, 3, "one name too few"),
-                (8, int.MaxValue, "a huge count"),
-                (At(1, 28), -1, "a length below 0"),
-                (At(3, 28), 2, "a name over the end"),
-                (At(0, 28), int.MaxValue, "a huge length"),
+                (At(1, 36), -1, "a length below 0"),
+                (At(3, 36), 9, "a name over the end"),
+                (At(0, 36), int.MaxValue, "a huge length"),
+                (At(0, 36), 0, "no name"),
+                (At(0, 48), 0x2F, "a name of /"),
+                (At(0, 48), 0x2E, "a name of ."),
+                (At(0, 48), 0xFF, "a name that is no text"),
+                (At(0, 48), 0, "a name of a 0"),
                 (At(2, 4), 4, "a parent that is not there"),
                 (At(2, 4), int.MaxValue, "a huge parent"),
+                (At(2, 4), -2, "a parent below the root"),
                 (At(2, 4), 3, "a file as a parent"),
                 (At(0, 4), 1, "folders in each other"),
                 (At(1, 4), 1, "a folder in itself"),
-                (At(0, 24), 3, "a parent that is gone"),
                 (At(3, 0), int.MaxValue, "the last number"),
-                (At(3, 0), -5, "a number below 1"),
+                (At(3, 0), 0, "a number below 1"),
+                (At(3, 24), 5000, "a size without its blocks"),
+                (At(3, 24), 0, "blocks without a size"),
+                (At(3, 28), 1 << 20, "a huge size"),
+                (At(3, 28), -1, "a size below 0"),
+                (At(0, 24), 1, "a folder with a size"),
+                (At(3, 40), int.MaxValue, "a huge number of rows"),
+                (At(3, 40), 0, "no rows"),
+                (At(3, 56), int.MaxValue, "a huge row"),
+                (At(3, 56), -1, "a row below 0"),
+                (At(3, 56), 0, "an empty row"),
+                (At(3, 52), 1, "a block of two files"),
             }
         )
         {
             byte[] b = (byte[])good.Clone();
             BitConverter.GetBytes(value).CopyTo(b, at);
-            BitConverter.GetBytes(int.MaxValue).CopyTo(b, b.Length - 12);
-            string here = New();
-            BitConverter.GetBytes(Sum(b, b.Length - 4)).CopyTo(b, b.Length - 4);
-            File.WriteAllBytes(Path.Combine(here, Path.GetFileName(path)), b);
-            var x = new Services { Folder = here };
+            BitConverter.GetBytes(good[4] + 1000).CopyTo(b, 4);
+            b = Signed(b, 240);
+            string names = Names(b, null, out string left);
+            Check(
+                names == "" && left.Contains("files.1.damaged"),
+                "an index with " + what + ": " + names + ", " + left
+            );
+            // The other index is good and older. Then it counts, whatever the version of the wrong one says, and the next one goes over the wrong one.
+            names = Names(b, good, out left);
+            Check(
+                names == "d/e/f s" && left == Three,
+                "a good index beside one with " + what + ": " + names + ", " + left
+            );
+        }
+        foreach (int length in new[] { 0, 15, 17, 236, 244, 4097, int.MaxValue, int.MinValue })
+            Check(Names(Signed(good, length), null, out _) == "", "an index of " + length + " bytes");
+        // Not damaged: a block that the file does not have reads as zeros.
+        byte[] far = (byte[])good.Clone();
+        BitConverter.GetBytes(int.MaxValue).CopyTo(far, At(3, 52));
+        Check(Names(Signed(far, 240), null, out _) == "d/e/f s", "a block that is not there");
+        // Any version may be there, and the next one is newer.
+        foreach (uint version in new uint[] { 0, 1, int.MaxValue, 0x80000000, uint.MaxValue })
+        {
+            byte[] b = (byte[])good.Clone();
+            BitConverter.GetBytes(version).CopyTo(b, 4);
+            string names = Names(Signed(b, 240), null, out string left);
+            Check(names == "d/e/f s" && left == Three, "version " + version + ": " + names);
+        }
+        // At random: never an exception, and never without end.
+        var random = new Random(3);
+        for (int i = 0; i < 3000; i++)
+        {
+            byte[] b = (byte[])good.Clone();
+            for (int n = random.Next(1, 4); n > 0; n--)
+                BitConverter
+                    .GetBytes(random.Next(3) == 0 ? random.Next() : random.Next(-3, 6))
+                    .CopyTo(b, 16 + 4 * random.Next(56));
+            File.WriteAllBytes(Path.Combine(root, "files.1"), Signed(b, 240));
+            File.Delete(Path.Combine(root, "files.2"));
+            var x = new Services { Files = system, Folder = root };
             string end = EndOf(() =>
             {
-                if (x.FileNames().Length != 0)
-                    throw new InvalidDataException();
+                foreach (string name in x.FileNames())
+                    x.ReadFile(name);
                 x.WriteFile("new", new byte[3]);
                 x.Close();
-                if (x.FileNames().Length != 1 || x.ReadFile("new").Length != 3)
-                    throw new InvalidDataException();
-                x.Close();
             });
-            Check(end == "", "an index with " + what + ": " + end);
-            // The other index is good and older. Then it counts, whatever the version of the wrong one says, and the next one goes over the wrong one.
-            here = New();
-            File.WriteAllBytes(Path.Combine(here, "index.0"), b);
-            File.WriteAllBytes(Path.Combine(here, "index.1"), good);
-            x = new Services { Folder = here };
-            string names = string.Join(" ", x.FileNames());
-            x.WriteFile("new", new byte[3]);
-            x.Close();
-            Check(
-                names == "d/e/f s" && string.Join(" ", x.FileNames()) == "d/e/f new s",
-                "a good index beside one with " + what + ": " + names + ", " + string.Join(" ", x.FileNames())
-            );
-            x.Close();
+            if (end != "")
+            {
+                Check(false, "a random index: " + end);
+                break;
+            }
         }
+    }
+
+    // A file system that lies: it comes from a server, and can do nothing but fill its three files up to the limit.
+    static void Lies()
+    {
+        var b = new Build().Type("iiliii", "l").Add(2, "app", "door", 0, 0);
+        string[] names =
+        {
+            "text iiii i",
+            "time i l",
+            "random ii ",
+            "exit i ",
+            "kind i i",
+            "open iiii i",
+            "close ii i",
+            "note il l",
+            "move iiiil i",
+            "seek ili l",
+            "size il l",
+            "change iiiiiii i",
+            "entry iiii i",
+            "info iiii i",
+            "times iiill i",
+            ".start i i",
+            ".flush i i",
+            ".end i i",
+            ".names i i",
+            ".get i l",
+            ".put i i",
+        };
+        for (int i = 0; i < names.Length; i++)
+        {
+            string[] p = names[i].Split(' ');
+            // change(what, a, at, place, length, whose, any) goes through the door as it is.
+            object[] code =
+                p[0] == "change"
+                    ? new object[] { 0x20, 0, 0x20, 1, 0x20, 2, 0xAC, 0x20, 3, 0x20, 4, 0x20, 5, 0x10, 0, 0xA7 }
+                : p[2] == "" ? new object[0]
+                : p[2] == "l" ? new object[] { 0x42, 3 }
+                : new object[] { 0x41, 0 };
+            b.Type(p[1], p[2]).Function(i + 1, null, code).Export(p[0], 0, i + 1);
+        }
+        var liar = new Module(b.Add(5, 0, 1).Export("memory", 2, 0).Bytes());
+        string outer = New(),
+            inner = Path.Combine(outer, "in");
+        Directory.CreateDirectory(inner);
+        var app = new App(
+            new Services
+            {
+                Files = liar,
+                Folder = inner,
+                MostBytes = 100000,
+            }
+        );
+        var random = new Random(5);
+        var ends = new Dictionary<string, int>();
+        long kept = 0;
+        int[] edges = { -2, -1, 0, 1, 2, 5, 6, 65535, 65536, 5000000, int.MaxValue, int.MinValue };
+        for (int i = 0; i < 30000; i++)
+        {
+            int Any() => random.Next(4) == 0 ? edges[random.Next(edges.Length)] : random.Next(60000);
+            int what = random.Next(3) == 0 ? random.Next(-1, 15) : random.Next(10, 13);
+            // The end of the program is what it says.
+            string end = EndOf(() =>
+                app["change", what == 4 ? 9 : what, random.Next(-1, 7), Any(), Any(), Any(), random.Next(-1, 4), 0]
+                    .ToString()
+            );
+            ends[end] = ends.TryGetValue(end, out int n) ? n + 1 : 1;
+            if (i % 10 == 0)
+                kept = Math.Max(kept, Size(inner));
+            if (i % 1000 == 0)
+                EndOf(() =>
+                {
+                    app.Services.FileNames();
+                    app.Services.ReadFile("a");
+                    app.Services.WriteFile("a", new byte[9]);
+                });
+        }
+        string said = "";
+        foreach (var one in ends)
+            said += one.Key + ": " + one.Value + " ";
+        Check(ends.Count == 2 && ends[""] > 3000 && ends["WasmTrap"] > 3000, "what comes out: " + said);
+        app.Services.Close();
+        Check(Directory.GetFileSystemEntries(outer).Length == 1, "nothing outside");
+        foreach (string one in Directory.GetFiles(inner))
+            Check(Path.GetFileName(one).StartsWith("files.", StringComparison.Ordinal), "a file " + one);
+        // And as much again for what was damaged.
+        Check(kept <= 2 * (100000 + (1 << 20)), "what is on the disk: " + kept);
     }
 
     // As in KeptFile.
@@ -957,107 +1398,17 @@ static class Program
         return sum;
     }
 
-    // The battery dies in the middle of an index, and the disk has its first blocks. The module chose the bytes of the index so that they end like a whole one there: a version that wins, the mark of an index and the right sum, in the times of a file.
-    static void Torn()
-    {
-        string root = New();
-        var app = new App(new Services { Folder = root });
-        // An entry has 32 bytes and its name. With a first name of 32 letters and others of 4, the times of number 112 are the 16 bytes before the end of the first block.
-        const int count = 300,
-            which = 112,
-            block = 4096;
-        Func<int, string> name = i => (i == 0 ? new string('n', 28) : "") + "f" + (100 + i);
-        for (int i = 0; i < count; i++)
-            app.Services.WriteFile(name(i), new byte[1]);
-        string path = File.Exists(Path.Combine(root, "index.0")) ? "index.0" : "index.1";
-        byte[] good = File.ReadAllBytes(Path.Combine(root, path));
-        // The first 4 bytes are free, until the sum is a time that the module may give.
-        byte[] torn = new byte[block];
-        long read = 0,
-            written = -1;
-        Array.Copy(good, torn, block);
-        for (uint free = 1; written < 0; free++)
-        {
-            read = (long)0x40000000 << 32 | free;
-            BitConverter.GetBytes(read).CopyTo(torn, block - 16);
-            BitConverter.GetBytes(1).CopyTo(torn, block - 8);
-            written = (long)Sum(torn, block - 4) << 32 | 1;
-        }
-        Same(app["times", 3, 0, app.Text(0, name(which)), read, written], 0, "the times that a module chose");
-        app.Services.Close();
-        path = File.Exists(Path.Combine(root, "index.0")) ? "index.0" : "index.1";
-        byte[] shaped = File.ReadAllBytes(Path.Combine(root, path));
-        Array.Copy(shaped, torn, block);
-        Check(
-            BitConverter.ToInt32(torn, block - 12) == 0x40000000
-                && BitConverter.ToInt32(torn, block - 4) == Sum(torn, block - 4),
-            "the first block ends like a whole file"
-        );
-        foreach (int length in new[] { block, block * 2, block - 1, block + 1, shaped.Length - 1, shaped.Length })
-            for (int place = 0; place < 2; place++)
-            {
-                string here = New();
-                File.WriteAllBytes(Path.Combine(here, "index." + place), good);
-                byte[] part = new byte[length];
-                Array.Copy(shaped, part, length);
-                File.WriteAllBytes(Path.Combine(here, "index." + (1 - place)), part);
-                var again = new Services { Folder = here };
-                int names = again.FileNames().Length;
-                again.WriteFile("new", new byte[1]);
-                again.Close();
-                Check(
-                    names == count && again.FileNames().Length == count + 1,
-                    "an index that ends after " + length + " bytes: " + names + " names of " + count
-                );
-                again.Close();
-            }
-        // The same bytes in a file of the form before, which had no length at its start.
-        string old = New();
-        byte[] before = new byte[good.Length - 8];
-        Array.Copy(good, 8, before, 0, before.Length);
-        BitConverter.GetBytes(Sum(before, before.Length - 4)).CopyTo(before, before.Length - 4);
-        File.WriteAllBytes(Path.Combine(old, "index.0"), before);
-        var x = new Services { Folder = old };
-        Same(x.FileNames().Length, count, "an index of the form before");
-        x.Close();
-        // The disk has all of the file but nothing in it: that has the right sum of the form before only by chance, and is no index.
-        before = new byte[good.Length];
-        BitConverter.GetBytes(int.MaxValue).CopyTo(before, before.Length - 12);
-        BitConverter.GetBytes(1).CopyTo(before, before.Length - 8);
-        BitConverter.GetBytes(Sum(before, before.Length - 4)).CopyTo(before, before.Length - 4);
-        File.WriteAllBytes(Path.Combine(old, "index.0"), good);
-        File.WriteAllBytes(Path.Combine(old, "index.1"), before);
-        Same(x.FileNames().Length, count, "an index of zeros beside a good one");
-        x.Close();
-    }
-
     // What takes time costs steps. A write to the disk takes some milliseconds, and a step some nanoseconds.
     static void Costs()
     {
         var limits = new Limits();
-        var app = new App(new Services { Folder = New() }, limits);
-        // The fewest steps with which it gets through, to a few hundred.
+        var app = new App(new Services { Files = system, Folder = New() }, limits);
         long Cost(Func<long> run)
         {
-            long lo = 0,
-                hi = 1 << 30;
-            while (hi - lo > 300)
-            {
-                limits.Fuel = (lo + hi) / 2;
-                if (
-                    End(() =>
-                        {
-                            if (run() < 0)
-                                throw new WasmTrap(TrapKind.Exit, "failed");
-                        })
-                        .StartsWith("Limit", StringComparison.Ordinal)
-                )
-                    lo = (lo + hi) / 2;
-                else
-                    hi = (lo + hi) / 2;
-            }
-            limits.Fuel = 1 << 30;
-            return hi;
+            app.Used = 0;
+            if (run() < 0)
+                return -1;
+            return app.Used;
         }
         void Costs_(string what, long least, long most, Func<long> run)
         {
@@ -1065,46 +1416,53 @@ static class Program
             Check(got >= least && got <= most, what + " costs " + got + " steps");
         }
         int n = 0;
+        // The first change of a start also makes sure that the index is on the disk which it finds.
+        app.Change(1, "first").ToString();
+        app.Services.Close();
+        Costs_("the first change", 600000, 650000, () => app.Change(1, "folder" + n++));
         Costs_("a folder", 200000, 230000, () => app.Change(1, "folder" + n++));
         Costs_("times", 200000, 230000, () => app["times", 3, 0, app.Text(0, "folder1"), 1, 1]);
         Costs_("a file", 200000, 230000, () => app.Open("file" + n++, Create | Writes));
-        app.Services.Close();
-        long f = app.Open("a", Create | Writes);
+        long f = app.Open("a", Create | Reads | Writes);
         Costs_("all on the disk", 200000, 230000, () => app["size", f, -2]);
         app.Write(f, "x");
-        Same(app["size", f, -2], 1, "and it gives the size");
-        var many = new App(new Services { Folder = New() }, limits);
+        Costs_("a new content", 400000, 450000, () => app["size", f, -2]);
+        Same(app["size", f, -1], 1, "and it has its size");
+        var many = new App(new Services { Files = system, Folder = New() }, limits);
         for (int i = 0; i < 100; i++)
             many.Change(1, "many" + (100 + i));
-        // A phone takes twice as long for a change among 1,000 names.
-        Costs_("a folder among 100", 245000, 265000, () => many.Change(1, "folder" + n++));
-        Costs_("a write", 5000, 6000, () => app.Write(f, "x", 0));
-        // A disk without holes in files writes all that a longer size adds, and what lies before a place behind the end.
-        Costs_("a longer size", 1005000, 1007000, () => app["size", f, 0] | app["size", f, 1000000]);
-        Costs_("a write behind the end", 1005000, 1007000, () => app["size", f, 0] | app.Write(f, "x", 1000000));
-        app["size", f, 1].ToString();
-        Costs_("a file that did not change", 5000, 12000, () =>
+        many.Used = 0;
+        many.Change(1, "folder").ToString();
+        Check(many.Used > 220000 && many.Used < 300000, "a folder among 100 costs " + many.Used + " steps");
+        Costs_("a write", 5000, 8000, () => app.Write(f, "x", 0));
+        app.Instance.Memory.Write(30000, new byte[30000]);
+        Costs_("a write of 30,000 bytes", 35000, 45000, () => app["move", f, 30000, 30000, 1, 0]);
+        Costs_("reading them", 35000, 40000, () => app["move", f, 30000, 30000, 0, 0]);
+        // Holes are not written.
+        Costs_("a longer size", 5000, 20000, () => app["size", f, 1000000]);
+        Costs_("a file that did not change", 5000, 15000, () =>
         {
-            long g = app.Open("a", Reads);
+            long g = app.Open("folder1", 0);
             return g < 0 ? g : app["close", g, -1];
         });
         // Closed by itself, and by the number that another one takes.
-        app.Services.Close();
         foreach (bool other in new[] { false, true })
         {
-            limits.Fuel = 1 << 30;
-            long g = app.Open("a", Writes),
+            long g = app.Open("b", Create | Writes),
                 r = app.Open("folder1", 0);
             app.Write(g, "y");
-            limits.Fuel = 300000;
-            Check(
-                End(() => app["close", other ? r : g, other ? g : -1].ToString())
-                    .StartsWith("Limit", StringComparison.Ordinal),
-                "a changed file that is closed " + (other ? "by another" : "") + " costs two writes to the disk"
+            Costs_("a changed file that is closed" + (other ? " by another" : ""), 400000, 450000, () =>
+                app["close", other ? r : g, other ? g : -1]
             );
-            limits.Fuel = 1 << 30;
-            app.Services.Close();
         }
+        // Without the steps nothing begins, and the file system goes on.
+        limits.Fuel = 150000;
+        Check(
+            End(() => app.Change(1, "poor").ToString()).StartsWith("Limit", StringComparison.Ordinal),
+            "a change without steps for it"
+        );
+        limits.Fuel = 1 << 30;
+        Same(app.Info("poor"), -44, "and nothing changed");
         Costs_("random bytes", 40000, 41000, () =>
         {
             app["random", 0, 10000].ToString();
@@ -1114,12 +1472,12 @@ static class Program
         string wide = new string('w', 200);
         for (int i = 0; i < 300; i++)
             app.Change(1, i + wide);
-        Costs_("a change with many names", 700000, 900000, () => app["times", 3, 0, app.Text(0, "folder1"), 1, 1]);
+        Costs_("a change with many names", 400000, 550000, () => app["times", 3, 0, app.Text(0, "folder1"), 1, 1]);
         string turns = "";
         for (int i = 0; i < 350; i++)
             turns += "folder1/../";
         turns += "folder1";
-        Costs_("a path with 700 parts", 700 * 300, 700 * 300 * 6, () => app.Info(turns));
+        Costs_("a path with 700 parts", 700 * 200, 700 * 1000, () => app.Info(turns));
         app.Services.Close();
     }
 
@@ -1146,7 +1504,7 @@ static class Program
         }
         string folder = Path.Combine(disk, "files");
         Directory.CreateDirectory(folder);
-        var app = new App(new Services { Folder = folder });
+        var app = new App(new Services { Files = system, Folder = folder });
         const int count = 60;
         for (int i = 0; i < count; i++)
         {
@@ -1156,10 +1514,14 @@ static class Program
         app.Services.WriteFile("save", Encoding.UTF8.GetBytes("old"));
         long open = app.Open("save", Writes);
         Fill();
-        int files = Directory.GetFiles(folder).Length;
-        Same(app.Open("new", Create | Writes), -51, "a new file on a full disk");
-        Same(Directory.GetFiles(folder).Length, files, "and nothing of it stays");
-        Same(app.Change(1, "new"), -51, "a new folder");
+        // The index has room for some more names. Then a new one is refused, and nothing of it stays.
+        int more = 0;
+        long full;
+        while ((full = app.Change(1, "more" + more)) == 0 && more < 1000)
+            more++;
+        Check(full == -51 && more < 100, "new folders on a full disk: " + more + ", then " + full);
+        while (more > 0)
+            Same(app.Change(2, "more" + --more), 0, "and they go again");
         Same(app["move", open, 0, 9000, 1, 0], -51, "a write");
         Check(EndOf(() => app.Services.WriteFile("save", new byte[9000])) == "IOException", "WriteFile");
         app["close", open, -1].ToString();
@@ -1189,6 +1551,22 @@ static class Program
             "what is left: " + string.Join(" ", app.Services.FileNames())
         );
         app.Services.Close();
+        // A long name comes, the disk is full, and a short one goes: that index is longer than the one that it goes over.
+        string second = Path.Combine(disk, "second");
+        File.Delete(filler);
+        Directory.CreateDirectory(second);
+        var longer = new App(new Services { Files = system, Folder = second });
+        for (int i = 0; i < 12; i++)
+            longer.Change(1, "s" + i).ToString();
+        for (int i = 0; i < 12; i++)
+        {
+            File.Delete(filler);
+            Same(longer.Change(1, i + new string('€', 250)), 0, "a long name");
+            Fill();
+            Same(longer.Change(2, "s" + i), 0, "a short one goes on a full disk");
+        }
+        longer.Services.Close();
+        Directory.Delete(second, true);
         // Names until the disk is full: the one that would take the room for the next index is refused, so all of them can go again.
         Fill();
         using (var s = new FileStream(filler, FileMode.Open, FileAccess.Write, FileShare.None, 1))
@@ -1283,7 +1661,7 @@ static class Program
             Console.WriteLine("NOT TRIED: files that may not be long, for this is no Linux");
             return;
         }
-        var app = new App(new Services { Folder = root });
+        var app = new App(new Services { Files = system, Folder = root });
         long a = app.Open("a", Create | Writes),
             b = app.Open("b", Create | Writes);
         var module = new Module(
@@ -1304,12 +1682,7 @@ static class Program
             while ((said = app.Change(1, "folder" + made)) == 0 && made < 1000)
                 made++;
             Check(made > 50 && said < 0, "folders until the index is too long: " + made + ", " + said);
-            Check(
-                app.Open("new", Create | Writes) < 0
-                    && app["move", a, 0, most + 1, 1, 0] < 0
-                    && app["size", a, most + 1] < 0,
-                "a new file and a longer one"
-            );
+            Check(app["move", a, 0, most + 1, 1, 0] < 0, "a file whose bytes are too many");
             Check(EndOf(() => app.Services.WriteFile("long", new byte[most + 1])) == "IOException", "WriteFile");
             var start = new SavedStart(Path.Combine(New(), "state"), 1);
             Check(
@@ -1333,7 +1706,7 @@ static class Program
         {
             setrlimit(size, ref was);
         }
-        foreach (string one in new[] { "1", "2" })
+        foreach (string one in Three.Split(' '))
             Check(
                 EndOf(() =>
                     new FileStream(
@@ -1353,7 +1726,7 @@ static class Program
     {
         var store = new Store();
         var memory = new Memory(store, 1);
-        var services = new Services { Folder = New() };
+        var services = new Services { Files = system, Folder = New() };
         services.WriteFile("f", new byte[5]);
         var wasi = new Instance(plugin, services.AddTo(new Imports().Add("env", "memory", memory)), store);
         memory.Write(100, Encoding.UTF8.GetBytes("fnew"));
@@ -1411,6 +1784,7 @@ static class Program
         string root = New();
         var services = new Services
         {
+            Files = system,
             Folder = root,
             MostBytes = 60000,
             MostOpen = 10,
@@ -1463,7 +1837,14 @@ static class Program
         // Many small files: each takes a block of the disk, and counts one. The index may take two blocks more than what its names count.
         string small = New();
         const int most = 400000;
-        app = new App(new Services { Folder = small, MostBytes = most });
+        app = new App(
+            new Services
+            {
+                Files = system,
+                Folder = small,
+                MostBytes = most,
+            }
+        );
         for (made = 0; made < 1000; made++)
         {
             long one = app.Open("s" + made, Create | Writes);
@@ -1477,7 +1858,14 @@ static class Program
             blocks += (new FileInfo(file).Length + 4095) / 4096 * 4096;
         Check(made == most / 6144 && blocks <= most, made + " files of one byte take " + blocks + " bytes of the disk");
         // At the edge of a block: the last byte of one costs nothing, and the first of the next one all of it.
-        app = new App(new Services { Folder = New(), MostBytes = 6144 });
+        app = new App(
+            new Services
+            {
+                Files = system,
+                Folder = New(),
+                MostBytes = 6144,
+            }
+        );
         f = app.Open("a", Create | Writes);
         Check(
             app["size", f, 4096] == 4096
@@ -1495,6 +1883,7 @@ static class Program
         app = new App(
             new Services
             {
+                Files = system,
                 Folder = inner,
                 MostBytes = 200000,
                 MostOpen = 8,
@@ -1595,6 +1984,7 @@ static class Program
         var app = new App(
             new Services
             {
+                Files = system,
                 Arguments = new[] { "p", "ü" },
                 Environment = new[] { "a=b" },
                 Write = (s, b) => said.Add(s + Encoding.UTF8.GetString(b)),
@@ -1639,7 +2029,7 @@ static class Program
         {
             Check(e.Kind == TrapKind.Exit && e.Code == 5, "exit: " + e.Kind + " " + e.Code);
         }
-        var plain = new App(new Services());
+        var plain = new App(new Services { Files = system });
         plain["random", 0, 1000].ToString();
         var seen = new HashSet<byte>(plain.Instance.Memory.Read(0, 1000).ToArray());
         Check(seen.Count > 200, "random bytes: " + seen.Count + " kinds");
@@ -1683,7 +2073,7 @@ static class Program
                     )
                     .Bytes()
             ),
-            new Services { Write = (s, b) => calls++ }.AddTo(new Imports()),
+            new Services { Files = system, Write = (s, b) => calls++ }.AddTo(new Imports()),
             new Store(new Limits { Fuel = 100000 })
         );
         Check(
@@ -1724,6 +2114,7 @@ static class Program
         Pending later = null;
         var sleeper = new Services
         {
+            Files = system,
             Sleep = (call, n) =>
             {
                 nanoseconds = n;

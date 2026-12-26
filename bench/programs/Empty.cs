@@ -19,7 +19,7 @@ namespace WasmCore
 		public Module Find(string name, int version) { return check(folder, version, null) ? new Module(null) : null; }
 		public Module Keep(string name, int version, byte[] file) { return check(name, version, file) ? new Module(file) : null; }
 	}
-	public sealed class Services { public string[] Arguments; public string Folder; public Action<int, byte[]> Write; public Imports AddTo(Imports imports) { Write(1, null); return imports; } }
+	public sealed class Services { public Module Files; public string[] Arguments; public string Folder; public Action<int, byte[]> Write; public Imports AddTo(Imports imports) { Write(1, null); return imports; } }
 	public sealed class Joiner { public Imports AddTo(Imports imports) { return imports.Add("wasm", "join", "", c => 0); } }
 	public sealed class Limits { public long Fuel; }
 	public sealed class Store { public Limits Limits; public Store(Limits limits) { Limits = limits; } }

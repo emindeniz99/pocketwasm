@@ -19,7 +19,7 @@ ORDER = [
     ("Heap Exceptions", "what the collector sees, and when"),
     ("Pause Stacks Atomics Joiner NewCode", "what waits while something else runs or goes"),
     ("Snapshot SavedStart TwoPlaces KeptFile Loader Signature", "files that somebody changed. The curve in `Signature` needs an expert"),
-    ("Services Files Wasi", "names and sizes that a program chooses"),
+    ("Services Wasi", "names and sizes that a program chooses. Then plugins/files/files.c, where the file system is"),
     ("Simd", "much, and simple: one operation after the other"),
     ("Compiled Profile ../../tools/to-csharp/src/Writer", "only when the game brings compiled modules"),
 ]

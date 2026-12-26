@@ -11,6 +11,20 @@ using WasmCore.Converted;
 
 static class Game
 {
+    static Module system;
+
+    // plugins/files/files.wasm, or the file that FILES_WASM names.
+    public static Module FileSystem([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+    {
+        return system = system
+            ?? new Module(
+                File.ReadAllBytes(
+                    System.Environment.GetEnvironmentVariable("FILES_WASM")
+                        ?? Path.Combine(Path.GetDirectoryName(here), "../../plugins/files/files.wasm")
+                )
+            );
+    }
+
     static readonly Dictionary<string, uint> prices = new Dictionary<string, uint> { ["sword"] = 25 };
     static bool isQuiet;
 
@@ -119,6 +133,7 @@ static class Game
         var watch = Stopwatch.StartNew();
         var services = new Services
         {
+            Files = FileSystem(),
             Folder = a[1],
             Write = (stream, bytes) =>
             {

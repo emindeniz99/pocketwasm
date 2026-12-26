@@ -9,6 +9,20 @@ using static Build;
 
 static class New
 {
+    static Module system;
+
+    // plugins/files/files.wasm, or the file that FILES_WASM names.
+    public static Module FileSystem([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+    {
+        return system = system
+            ?? new Module(
+                File.ReadAllBytes(
+                    System.Environment.GetEnvironmentVariable("FILES_WASM")
+                        ?? Path.Combine(Path.GetDirectoryName(here), "../../plugins/files/files.wasm")
+                )
+            );
+    }
+
     static readonly byte[] none = null;
 
     public static void All(Tests t)
@@ -1387,7 +1401,12 @@ static class New
             Action start = () =>
             {
                 services?.Close();
-                services = new Services { Folder = folder, MostBytes = most };
+                services = new Services
+                {
+                    Files = FileSystem(),
+                    Folder = folder,
+                    MostBytes = most,
+                };
                 one = new Instance(module, services.AddTo(new Imports()), new Store());
             };
             start();
@@ -1735,11 +1754,17 @@ static class New
                     refused++;
                 if (bad == "" && i % 200 == 199)
                 {
-                    // The game ends without a word: what is on the disk goes to another folder.
+                    // The game goes to the background and ends there without a word: what is on the disk goes to another folder.
+                    services.Flush();
                     Directory.CreateDirectory(copy);
                     foreach (string x in Directory.GetFiles(folder))
                         File.Copy(x, Path.Combine(copy, Path.GetFileName(x)));
-                    var again = new Services { Folder = copy, MostBytes = most };
+                    var again = new Services
+                    {
+                        Files = FileSystem(),
+                        Folder = copy,
+                        MostBytes = most,
+                    };
                     var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
                     All_(root, "", files);
                     if (string.Join("|", again.FileNames()) != string.Join("|", files.Keys))
@@ -1755,11 +1780,19 @@ static class New
                             if (!new ReadOnlySpan<byte>(again.ReadFile(x.Key)).SequenceEqual(x.Value))
                                 bad = "step " + i + ", after an end: other bytes in " + x.Key;
                     again.Close();
-                    if (bad == "" && Directory.GetFiles(copy).Length > files.Count + 2)
-                    {
-                        int left = Directory.GetFiles(copy).Length - files.Count - 2;
-                        bad = "step " + i + ": " + left + " files stay for ever";
-                    }
+                    // Blocks of files that went are used again.
+                    long size = 0;
+                    foreach (string x in Directory.GetFiles(copy))
+                        size += new FileInfo(x).Length;
+                    if (bad == "" && (Directory.GetFiles(copy).Length != 3 || size > most + 16384))
+                        bad =
+                            "step "
+                            + i
+                            + ": "
+                            + Directory.GetFiles(copy).Length
+                            + " files with "
+                            + size
+                            + " bytes on the disk";
                     Directory.Delete(copy, true);
                 }
                 if (i % 1000 == 999)
@@ -1832,7 +1865,12 @@ static class New
         {
             for (int round = 0; round < calls / 2000 && bad == ""; round++)
             {
-                var services = new Services { Folder = folder, MostBytes = 1 << 20 };
+                var services = new Services
+                {
+                    Files = FileSystem(),
+                    Folder = folder,
+                    MostBytes = 1 << 20,
+                };
                 Instance one = services.Start(
                     program,
                     plugin,
@@ -1963,7 +2001,7 @@ static class New
         return bad == "" && worked > 0 ? 0 : 1;
     }
 
-    // ---- Services.cs, Files.cs
+    // ---- Services.cs and plugins/files
 
     static void Files_(Tests t)
     {
@@ -1971,7 +2009,7 @@ static class New
         t.Same(
             "a program without a memory",
             Misbehave.End(() =>
-                new Services().Start(
+                new Services { Files = FileSystem() }.Start(
                     new Module(new Build().Type().Function(0, none).Export("_start", 0, 0).Bytes()),
                     between
                 )
@@ -1983,7 +2021,7 @@ static class New
         Directory.CreateDirectory(folder);
         try
         {
-            var services = new Services { Folder = folder };
+            var services = new Services { Files = FileSystem(), Folder = folder };
             var b = new Build().Type("iiii", "i").Type("iiii", "").Type("", "");
             b.Add(2, "app", "open", 0, 0).Add(2, "app", "info", 0, 0).Add(5, 0, 1);
             // ask(folder, path, length, to): info, for ever.
@@ -2033,7 +2071,12 @@ static class New
             services.Close();
 
             // The same for the others, one round after the other for ever. What takes time has to cost steps.
-            services = new Services { Folder = folder, MostBytes = 1L << 30 };
+            services = new Services
+            {
+                Files = FileSystem(),
+                Folder = folder,
+                MostBytes = 1L << 30,
+            };
             var types = new Dictionary<string, string>
             {
                 { "random", "ii:" },

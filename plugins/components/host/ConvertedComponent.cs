@@ -523,7 +523,13 @@ namespace WasmCore.Converted
             Services services = null,
             Store store = null
         )
-            : this(component, imports, services?.AddTo(new Imports()), store) { }
+            : this(component, imports, services?.AddTo(new Imports()), store)
+        {
+            this.services = services;
+        }
+
+        // What a program wrote is on the disk when it ends.
+        readonly Services services;
 
         /// <param name="raw">What plugins need, such as Services.AddTo gives. This adds to it.</param>
         public ComponentInstance(ComponentModule component, ComponentImports imports, Imports raw, Store store = null)
@@ -736,14 +742,17 @@ namespace WasmCore.Converted
         /// <summary>Runs a program for WASI 0.2 or 0.3: the function run of the interface wasi:cli/run. Gives the number that it ends with. A program runs once.</summary>
         public int RunProgram()
         {
+            int code;
             try
             {
-                return Call(RunName) is Case one && one.Index == 1 ? 1 : 0;
+                code = Call(RunName) is Case one && one.Index == 1 ? 1 : 0;
             }
             catch (WasmTrap e) when (e.Kind == TrapKind.Exit)
             {
-                return e.Code;
+                code = e.Code;
             }
+            services?.Flush();
+            return code;
         }
 
         /// <summary>The function of a program, for <see cref="Begin"/>.</summary>

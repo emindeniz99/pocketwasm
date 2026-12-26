@@ -123,6 +123,22 @@ namespace WasmCore
             return bytes;
         }
 
+#if !WASM_NO_SERVICES
+        // The steps that a C# function may use which a module called: those of the next frames too.
+        internal long Left
+        {
+            get {
+#if !WASM_NO_PAUSE
+                if (CanStop)
+                    return Fuel + reserve;
+#endif
+                return Fuel; }
+        }
+
+        // Whom to tell that a program ended: those that it used last.
+        internal Services Services;
+#endif
+
         // Whether a module runs now, also when it waits for C#.
         internal bool IsRunning
         {

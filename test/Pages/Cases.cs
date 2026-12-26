@@ -266,13 +266,41 @@ static class Pages
             said = "";
         Directory.CreateDirectory(folder);
         byte[] scoresFile = Bytes("scores.wasm"),
-            wasiFile = Bytes("wasi.wasm");
+            wasiFile = Bytes("wasi.wasm"),
+            filesFile = Bytes("files.wasm");
         void Show(byte[] text)
         {
             said += Encoding.UTF8.GetString(text);
         }
         //@ plugins/wasi/README.md: var services = new Services
         Is("a program with files", code + " " + said.Contains("Ada"), "0 True");
+        Saved(folder, filesFile);
+        Levels(folder, filesFile);
+    }
+
+    static void Saved(string folder, byte[] filesFile)
+    {
+        var asset = UnityEngine.ScriptableObject.CreateInstance<WasmFile>();
+        typeof(WasmFile)
+            .GetField("bytes", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .SetValue(asset, filesFile);
+        WasmFile filesAsset = asset;
+        byte[] bytes = { 1, 2, 3 };
+        //@ unity/README.md: Files = new Module(filesAsset.Bytes)
+        //@ unity/README.md: void OnApplicationPause(bool pauses)
+        OnApplicationPause(true);
+        Is("a save of the game", services.ReadFile("save").Length, 3);
+        services.Close();
+    }
+
+    static void Levels(string folder, byte[] filesFile)
+    {
+        byte[] bytes = { 1, 2, 3 };
+        //@ plugins/files/README.md: services.WriteFile("levels/1.txt", bytes);
+        //@ plugins/files/README.md: void OnApplicationPause(bool pauses)
+        OnApplicationPause(true);
+        Is("a level", string.Join(" ", services.FileNames()).Contains("levels/1.txt"), true);
+        services.Close();
     }
 
     static void Component()
@@ -485,7 +513,8 @@ static class Pages
             //@ docs/components.md: ComponentCall call = plugin.Begin(
         }
         string folder = "";
-        byte[] wasi2 = file;
+        byte[] wasi2 = file,
+            filesFile = Bytes("files.wasm");
         void After(long nanoseconds, Action then) { }
         {
             //@ docs/components.md: Arguments = new[] { "report", "2026" }
