@@ -5,6 +5,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-
 tests="$(python3 "$here/prepare.py")"; out="$cache/bin/components-${ticks// /-}"
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${ticks// /;}\"" -o "$out" > "$cache/build.txt" || { grep -m 10 error "$cache/build.txt" | sort -u; exit 1; }
 [ $# -eq 0 ] || { dotnet "$out/components.dll" "$tests" -known "$here/known.txt" "$@"; exit; }
+dotnet "$out/components.dll" bombs | tail -1
 dotnet "$out/components.dll" "$tests-own"
 SLICES=7 dotnet "$out/components.dll" "$tests" -known "$here/known.txt"
 dotnet "$out/components.dll" "$tests" -known "$here/known.txt"

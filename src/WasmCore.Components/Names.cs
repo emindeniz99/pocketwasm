@@ -34,6 +34,9 @@ namespace WasmCore
 			if (type != null)
 			{
 				budget.Pay(type.Weight * 4);
+				if (import && one.Own != null)
+					foreach (Resource its in one.Own)
+						imported[its] = its;
 				if (one.Sort == Sort.Type)
 				{
 					one = new Thing
@@ -116,6 +119,9 @@ namespace WasmCore
 				}
 				return true;
 			}
+			// An import that is the same resource as another one: that one has to come in too.
+			if (import && type.Kind == Kind.Resource && !imported.ContainsKey(type.Resource))
+				return false;
 			foreach (CType one in type.Of)
 				if (!IsVisible(one, import))
 					return false;

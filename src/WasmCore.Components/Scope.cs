@@ -132,7 +132,7 @@ namespace WasmCore
 					Fail.Malformed("values and start functions of components are not known here");
 				for (int i = r.Count(); i > 0; i--)
 				{
-					budget.Take(100);
+					budget.Take(id == 2 || id == 5 || id == 7 ? 400 : 100);
 					switch (id)
 					{
 						case 2:
@@ -469,11 +469,15 @@ namespace WasmCore
 			var closure = component.Real as Closure;
 			if (closure == null)
 				Fail.Invalid("nothing gives the component");
+			// Only without the check can a component get itself.
+			if (++inst.Tasks.Deep > Definition.MostDeep)
+				Fail.Limit("components that start components, too deep");
 			Inst made = inst.Tasks.Enter(new Inst(inst.Tasks));
 			var scope = new Scope(closure.Definition, closure.Outer, budget, made, (name, wanted) =>
 				arguments.Find(name)
 			);
 			scope.Run();
+			inst.Tasks.Deep--;
 			inst.Tasks.Leave(inst);
 			return new Thing
 			{

@@ -27,8 +27,10 @@ namespace WasmCore
 			tasks.Store.Take(1000, "an instance of a component");
 		}
 
+		// The first thing that a function does which modules can call. It takes about as long as so many instructions.
 		public void MustLeave()
 		{
+			Tasks.Store.Spend(50);
 			if (!MayLeave)
 				Fail.Trap("cannot leave component instance");
 		}
@@ -164,6 +166,9 @@ namespace WasmCore
 
 		// After an error of a component nothing in the store runs any more: nobody knows in which state it stopped.
 		public bool IsDead;
+
+		// How many components are being started, one by the other.
+		public int Deep;
 		int level;
 
 		public Tasks(Store store)
@@ -486,7 +491,7 @@ namespace WasmCore
 				then();
 				if (Store.Fuel < 0)
 					Fail.Limit("out of fuel");
-				steps = Math.Max(0, Store.Fuel - reserve) - 1;
+				steps = Math.Max(0, Store.Fuel - reserve) - 100;
 				return;
 			}
 			if (me.Run == null)

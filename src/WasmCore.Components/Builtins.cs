@@ -980,6 +980,12 @@ namespace WasmCore
 			Thing table = At(Sort.Table, r.U());
 			if (type.Core == null || Letters.Show(type.Core.Function) != "i:")
 				Fail.Invalid("the start function of a thread takes one i32 and gives nothing");
+#if !WASM_NO_MEMORIES
+			if (table.Core != null && table.Core.Wide)
+				Fail.Invalid("the table of start functions has places of 64 bits");
+#endif
+			if (table.Core != null && table.Core.Type != WasmCore.Type.Func)
+				Fail.Invalid("the table of start functions is not a table of funcref");
 			return Core("ii:i", c =>
 			{
 				inst.MustLeave();

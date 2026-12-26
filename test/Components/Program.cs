@@ -21,6 +21,10 @@ static class Program
 	static int Main(string[] a)
 	{
 		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+		if (a[0] == "damage")
+			return Damage.Run(a);
+		if (a[0] == "bombs")
+			return Bombs.Run();
 		string folder = a[0];
 		long.TryParse(Environment.GetEnvironmentVariable("SLICES"), out slices);
 		var files = new List<string>();
@@ -223,7 +227,7 @@ static class Program
 		}
 	}
 
-	sealed class Values
+	internal sealed class Values
 	{
 		readonly string[] words;
 		int at;
