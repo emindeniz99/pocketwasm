@@ -1,4 +1,4 @@
-#if WASM_COMPONENTS
+#if WASM_COMPONENTS && !WASM_NO_ASYNC
 using System;
 
 namespace WasmCore
@@ -83,7 +83,7 @@ namespace WasmCore
             }
             if (done == null || done.Done == 0)
                 return null;
-            return (Array)done.Values ?? new object[done.Done];
+            return done.Values == null ? new object[done.Done] : done.Got();
         }
 
         /// <summary>Writes a list of values, or for a future a list with its one value. Not while <see cref="IsBusy"/>: the component takes them when it wants to. False when nobody reads any more.</summary>
@@ -125,8 +125,10 @@ namespace WasmCore
         }
 
         // To a component.
-        internal End Give(CType type)
+        internal End Give(CType type, Tasks to)
         {
+            if (to != tasks)
+                throw new ArgumentException("a stream or future of another store");
             if (end == null || !end.Is(type, true) || end.State != EndState.Idle)
                 throw new ArgumentException("not a stream or future of the type that the component wants, or not free");
             End r = end;

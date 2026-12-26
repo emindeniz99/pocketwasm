@@ -19,9 +19,16 @@ namespace WasmCore.Editor
                 Symbol,
                 Text,
                 Without,
-                Needs; // Needs: the symbol of a part that this one does not work without
+                Needs, // Needs: the symbol of a part that this one does not work without
+                Inside; // the symbol of an extra that has this one in it: the page shows it with that one only
             public bool InSmall,
-                IsExtra; // an extra is not in Full: its symbol switches it on, and that of another part leaves it out
+                IsExtra; // an extra is not in Full
+
+            // Whether the symbol leaves the part out, or takes it in.
+            public bool IsLeftOut
+            {
+                get { return Symbol.StartsWith("WASM_NO_", StringComparison.Ordinal); }
+            }
         }
 
         // Full is each finished part of WebAssembly. A line for each symbol: ../stage.sh reads this list too, and the errors of the component say these names.
@@ -180,6 +187,16 @@ namespace WasmCore.Editor
                     + "Not in Full, because the component of this package runs modules only. With the stripping level High the size above is for a game that does not use it yet",
                 Without = "components end in an error, and C# that uses these classes does not compile",
             },
+            new Part
+            {
+                Name = "Async in components",
+                Symbol = "WASM_NO_ASYNC",
+                Inside = "WASM_COMPONENTS",
+                IsExtra = true,
+                Text =
+                    "functions with async, streams, futures and threads. WASI 0.3 needs them, WASI 0.2 does not. A function of yours can give its result later in both",
+                Without = "Malformed: the module needs a part that WASM_NO_ASYNC took out of this build",
+            },
         };
 
         /// <summary>The parts that this editor was compiled with.</summary>
@@ -277,7 +294,7 @@ namespace WasmCore.Editor
                     Show(p, isHigh);
             EditorGUILayout.Space();
             foreach (Part p in Parts)
-                if (p.IsExtra)
+                if (p.IsExtra && (p.Inside == null || IsTicked(Parts.First(x => x.Symbol == p.Inside))))
                     Show(p, isHigh);
             EditorGUILayout.Space();
             Text(
@@ -330,7 +347,7 @@ namespace WasmCore.Editor
         internal static bool IsOn(Part p, NamedBuildTarget target)
         {
             PlayerSettings.GetScriptingDefineSymbols(target, out string[] symbols);
-            return Array.IndexOf(symbols, p.Symbol) >= 0 == p.IsExtra;
+            return Array.IndexOf(symbols, p.Symbol) >= 0 != p.IsLeftOut;
         }
 
         // For all platforms, so that a game is the same on each: also what another platform had of its own. Unity compiles again by itself.
@@ -353,7 +370,7 @@ namespace WasmCore.Editor
                 var all = new List<string>(symbols);
                 for (int i = 0; i < Parts.Length; i++)
                 {
-                    bool isThere = on[i] == Parts[i].IsExtra;
+                    bool isThere = on[i] != Parts[i].IsLeftOut;
                     if (isThere == all.Contains(Parts[i].Symbol))
                         continue;
                     if (isThere)

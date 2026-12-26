@@ -1,4 +1,8 @@
 #if WASM_COMPONENTS
+#if WASM_NO_VALIDATOR
+// What only the check does stands behind a constant.
+#pragma warning disable 162
+#endif
 using System;
 using System.Collections.Generic;
 
@@ -22,13 +26,18 @@ namespace WasmCore
         readonly Func<string, Thing, Thing> link;
         readonly Reader r;
 
-        readonly List<Thing>[] spaces = new List<Thing>[12];
+        readonly Bag[] spaces = new Bag[12];
         internal readonly Bag Imports = new Bag(),
             Exports = new Bag();
-        readonly List<Resource> own = new List<Resource>();
+        readonly ResourceList own = new ResourceList();
 
-        // The resources that are defined here, not imported.
-        readonly List<Resource> defined = new List<Resource>();
+#if WASM_NO_VALIDATOR
+        // So the compiler takes out what only the check does.
+        const bool IsReal = true;
+        internal const bool Rules = false;
+#else
+        // Whether what only a wrong file does is refused with a reason. Without it such a file fails somewhere else, or not at all.
+        internal const bool Rules = true;
 
         bool IsReal
         {
@@ -38,6 +47,7 @@ namespace WasmCore
         // To check it.
         public Scope(Definition definition, Scope outer, Budget budget)
             : this(definition, outer, budget, null, null, new Reader(definition.Bytes, 0, 0)) { }
+#endif
 
         // To make an instance.
         public Scope(Definition definition, Scope outer, Budget budget, Inst inst, Func<string, Thing, Thing> link)
@@ -63,9 +73,10 @@ namespace WasmCore
             if (deep > Definition.MostDeep)
                 Fail.Limit("components inside of components, too deep");
             for (int i = 0; i < spaces.Length; i++)
-                spaces[i] = new List<Thing>();
+                spaces[i] = new Bag();
         }
 
+#if !WASM_NO_VALIDATOR
         public CType Check()
         {
             Run();
@@ -78,54 +89,46 @@ namespace WasmCore
                 }
             );
         }
+#endif
 
         CType Typed(CType type)
         {
-            foreach (Thing one in Imports.Items.Values)
-                if (one.Type != null)
-                    type.Count(one.Type);
-            foreach (Thing one in Exports.Items.Values)
-                if (one.Type != null)
-                    type.Count(one.Type);
+            Count(type, Imports);
+            Count(type, Exports);
             type.HasBorrow = false;
             type.HasResource |= own.Count > 0;
             budget.Take(type.Weight >> 2);
             return type;
         }
 
+        static void Count(CType type, Bag all)
+        {
+            for (int i = 0; i < all.Count; i++)
+                if (all[i].Type != null)
+                    type.Count(all[i].Type);
+        }
+
         public void Run()
         {
-            int modules = 0,
-                components = 0;
-            foreach (int[] section in definition.Sections)
+            for (int k = 0; k < definition.Sections.Count; k++)
             {
-                r.P = section[1];
-                r.End = section[2];
-                int id = section[0];
+                Section section = definition.Sections[k];
+                int id = section.Id;
+                r.P = section.From;
+                r.End = section.End;
                 if (id == 1)
                 {
-                    Module module = definition.Modules[modules++];
-                    Add(
-                        new Thing
-                        {
-                            Sort = Sort.Module,
-                            Type = module.Shape,
-                            Real = module,
-                        }
-                    );
+                    Add(new Thing(Sort.Module, Rules ? section.Module.Shape : null, section.Module));
                     continue;
                 }
                 if (id == 4)
                 {
-                    Definition one = definition.Components[components++];
-                    Add(
-                        new Thing
-                        {
-                            Sort = Sort.Component,
-                            Type = IsReal ? null : new Scope(one, this, budget).Check(),
-                            Real = new Closure(one, this),
-                        }
-                    );
+                    CType its = null;
+#if !WASM_NO_VALIDATOR
+                    if (!IsReal)
+                        its = new Scope(section.Component, this, budget).Check();
+#endif
+                    Add(new Thing(Sort.Component, its, new Closure(section.Component, this)));
                     continue;
                 }
                 if (id == 9 || id == 12)
@@ -148,7 +151,7 @@ namespace WasmCore
                             Add(Alias());
                             break;
                         case 7:
-                            Add(new Thing { Sort = Sort.Type, Type = Type() });
+                            Add(new Thing(Sort.Type, Type()));
                             break;
                         case 8:
                             Add(Canon());
@@ -175,7 +178,7 @@ namespace WasmCore
 
         internal Thing At(Sort sort, int i)
         {
-            List<Thing> all = spaces[(int)sort];
+            Bag all = spaces[(int)sort];
             if ((uint)i >= (uint)all.Count)
                 Fail.Invalid("unknown " + sort + " " + (uint)i + ": index out of bounds");
             return all[i];
@@ -209,15 +212,15 @@ namespace WasmCore
             if (!type.HasResource)
                 return false;
             budget.Pay(type.Weight);
-            return IsFree(type, new Dictionary<object, object>());
+            return IsFree(type, new Map());
         }
 
-        static bool IsFree(CType type, Dictionary<object, object> own)
+        static bool IsFree(CType type, Map own)
         {
             if (type == null || !type.HasResource)
                 return false;
             if (type.Resource != null)
-                return !own.ContainsKey(type.Resource);
+                return !own.Has(type.Resource);
             CType.Unknown(type.Own, own);
             if (IsFree(type.Result, own))
                 return true;
@@ -227,10 +230,10 @@ namespace WasmCore
             return type.Kind == Kind.Instance && AnyFree(type.Exports, own);
         }
 
-        static bool AnyFree(Bag bag, Dictionary<object, object> own)
+        static bool AnyFree(Bag bag, Map own)
         {
-            foreach (string name in bag.Names)
-                if (IsFree(bag.Items[name].Type, own))
+            for (int i = 0; i < bag.Count; i++)
+                if (IsFree(bag[i].Type, own))
                     return true;
             return false;
         }
@@ -240,7 +243,7 @@ namespace WasmCore
             if (kind < 5)
                 return (Sort)kind;
             if (kind < 0x10 || kind > 0x12)
-                Fail.Malformed("invalid leading byte for core sort");
+                Lead("core sort");
             return Sort.CoreType + (kind - 0x10);
         }
 
@@ -250,7 +253,7 @@ namespace WasmCore
             if (kind == 0)
                 return CoreSort(r.Byte());
             if (kind == 2 || kind > 5)
-                Fail.Malformed("invalid leading byte for component external kind");
+                Lead("component external kind");
             return kind == 1 ? Sort.Func
                 : kind == 3 ? Sort.Type
                 : kind == 4 ? Sort.Component
@@ -265,14 +268,14 @@ namespace WasmCore
             int how = r.Byte();
             if (how == 0)
             {
-                var module = At(Sort.Module, r.U());
-                var arguments = new Dictionary<string, object>(NameHash.Compare);
+                var module = Next(Sort.Module);
+                var arguments = new Bag();
                 for (int i = r.Count(); i > 0; i--)
                 {
                     string name = r.Name();
                     if (r.Byte() != 0x12)
-                        Fail.Malformed("invalid leading byte for instantiation arg kind");
-                    if (!arguments.TryAdd(name, At(Sort.CoreInstance, r.U()).Type))
+                        Lead("instantiation arg kind");
+                    if (!arguments.Add(name, Next(Sort.CoreInstance)) && Rules)
                         Fail.Invalid("duplicate module instantiation argument named `" + name + "`");
                 }
                 if (IsReal)
@@ -280,7 +283,7 @@ namespace WasmCore
                 else
                 {
                     Module known = module.Real as Module;
-                    budget.Pay(module.Type.Imports.Names.Count);
+                    budget.Pay(module.Type.Imports.Count);
                     if (known != null)
                     {
                         if (!known.Links(arguments, out string missing))
@@ -288,7 +291,7 @@ namespace WasmCore
                     }
                     else if (!Links(module.Type, arguments))
                         Fail.Invalid("missing or incompatible module instantiation argument");
-                    budget.Take(module.Type.Exports.Names.Count * 100L);
+                    budget.Take(module.Type.Exports.Count * 100L);
                     all = module.Type.Exports;
                 }
             }
@@ -298,49 +301,47 @@ namespace WasmCore
                     string name = r.Name();
                     Thing one = At(CoreSort(r.Byte()), r.U());
                     budget.Take(100);
-                    if (one.Sort > Sort.Tag)
+                    if (Rules && one.Sort > Sort.Tag)
                         Fail.Invalid("a core instance exports functions, tables, memories, globals and tags");
-                    if (!all.Add(name, one))
+                    if (!all.Add(name, one) && Rules)
                         Fail.Invalid("export name `" + name + "` already defined");
                 }
             else
-                Fail.Malformed("invalid leading byte for core instance");
-            return new Thing
-            {
-                Sort = Sort.CoreInstance,
-                Type = new CType(Kind.CoreInstance) { Exports = all },
-            };
+                Lead("core instance");
+            return new Thing(Sort.CoreInstance, CType.Giving(all, Kind.CoreInstance));
         }
 
         // A module that is imported: only the names of its imports are known, both in one.
-        static bool Links(CType module, Dictionary<string, object> arguments)
+        static bool Links(CType module, Bag arguments)
         {
-            var have = new Bag();
-            foreach (var from in arguments)
-            foreach (string name in ((CType)from.Value).Exports.Names)
-                have.Add(from.Key.Length + ":" + from.Key + name, ((CType)from.Value).Exports.Items[name]);
-            foreach (string name in module.Imports.Names)
-                if (!CType.Fits(have.Find(name), module.Imports.Items[name], null))
+            for (int i = 0; i < module.Imports.Count; i++)
+            {
+                string both = module.Imports.Name(i);
+                int at = 0,
+                    length = 0;
+                while (both[at] != ':')
+                    length = length * 10 + both[at++] - '0';
+                Bag its = arguments.Find(both.Substring(at + 1, length))?.Type.Exports;
+                if (!CType.Fits(its?.Find(both.Substring(at + 1 + length)), module.Imports[i], null))
                     return false;
+            }
             return true;
         }
 
-        Bag Make(Module module, Dictionary<string, object> arguments)
+        Bag Make(Module module, Bag arguments)
         {
             var imports = new Imports();
             foreach (Item one in module.Imports)
             {
-                Thing have = arguments.TryGetValue(one.Module, out object from)
-                    ? ((CType)from).Exports.Find(one.Name)
-                    : null;
+                Thing have = arguments.Find(one.Module)?.Type.Exports.Find(one.Name);
                 if (have != null)
                     imports.Add(one.Module, one.Name, (Extern)have.Real);
             }
-            budget.Take(module.Exports.Length * 100L);
-            var instance = new Instance(module, imports, inst.Tasks.Store);
+            budget.Take((module.Imports.Length + module.Exports.Length) * 100L);
+            Instance instance = inst.Tasks.Store.Start(module, imports);
             var all = new Bag();
             foreach (Item one in module.Exports)
-                all.Add(one.Name, new Thing { Sort = (Sort)one.Kind, Real = instance.Export(one.Name) });
+                all.Add(one.Name, new Thing((Sort)one.Kind, null, instance.Export(one.Name)));
             return all;
         }
 
@@ -355,19 +356,13 @@ namespace WasmCore
             if (form == 0x50)
             {
                 r.Byte();
-                Add(new Thing { Sort = Sort.CoreType, Type = Module.ReadModuleType(r, this, budget) });
+                Add(new Thing(Sort.CoreType, Module.ReadModuleType(r, this, budget)));
                 return;
             }
             if (form == 0)
                 r.Byte();
             foreach (FuncType one in Module.ReadTypes(r))
-                Add(
-                    new Thing
-                    {
-                        Sort = Sort.CoreType,
-                        Core = new Item { Function = one },
-                    }
-                );
+                Add(new Thing(new Item { Function = one }) { Sort = Sort.CoreType });
         }
 
         int Peek()
@@ -382,12 +377,10 @@ namespace WasmCore
 
         Thing Instance()
         {
-            int how = r.Byte();
-            if (how > 1)
-                Fail.Malformed("invalid leading byte for instance");
+            int how = Byte(1, "instance");
             if (how == 0)
             {
-                Thing component = At(Sort.Component, r.U());
+                Thing component = Next(Sort.Component);
                 var arguments = new Bag();
 #if !WASM_NO_VALIDATOR
                 var given = new Names();
@@ -400,13 +393,17 @@ namespace WasmCore
                     if (!IsReal)
                         given.Add(name, "instantiation argument");
 #endif
-                    if (!arguments.Add(name, one))
+                    if (!arguments.Add(name, one) && Rules)
                         Fail.Invalid("instantiation argument `" + name + "` conflicts with previous argument");
                 }
-                return IsReal ? Start(component, arguments) : Result(component.Type, arguments);
+                if (!IsReal)
+                    return Result(component.Type, arguments);
+                Thing made = Start(component, arguments);
+                // One that came from outside, or whose type is told.
+                return component.Type == null ? made : Seen(made, component);
             }
             var all = new Bag();
-            var type = new CType(Kind.Instance) { Exports = all };
+            CType type = CType.Giving(all);
             var names = new Names();
             for (int i = r.Count(); i > 0; i--)
             {
@@ -414,54 +411,54 @@ namespace WasmCore
                 Thing one = At(ReadSort(), r.U());
                 budget.Take(100);
                 if (!IsReal)
-                    Take(name, extra, one, nothing, names, "export");
-                if (!all.Add(name, one))
+                    // What such an instance exports gets no name by it, so no function in it can belong to a resource.
+                    Take(name, extra, one, Fixed.Bag, names, "export");
+                if (!all.Add(name, one) && Rules)
                     Fail.Invalid("export name `" + name + "` conflicts with previous name");
                 if (one.Type != null)
                     type.Count(one.Type);
             }
             type.HasBorrow = false;
-            return new Thing { Sort = Sort.Instance, Type = type };
+            return new Thing(Sort.Instance, type);
         }
 
         // What an instance of a component gives, when only its type is known.
         Thing Result(CType type, Bag arguments)
         {
-            Dictionary<object, object> known = CType.Unknown(type.Own, null);
-            budget.Pay(type.Weight + arguments.Names.Count);
-            foreach (string name in type.Imports.Names)
+            Map known = CType.Unknown(type.Own, null);
+            budget.Pay(type.Weight + arguments.Count);
+            for (int i = 0; i < type.Imports.Count; i++)
             {
+                string name = type.Imports.Name(i);
                 Thing have = arguments.Find(name);
                 if (have == null)
                     Fail.Invalid("missing import named `" + name + "`");
                 if (have.Type != null)
                     budget.Pay(have.Type.Weight);
-                if (!CType.Fits(have, type.Imports.Items[name], known))
+                if (!CType.Fits(have, type.Imports[i], known))
                     Fail.Invalid("type mismatch for import `" + name + "`");
             }
-            foreach (Resource one in type.Own)
-                if (known[one] == null)
-                    known[one] = Fresh(null);
+            for (int i = 0; i < type.Own.Count; i++)
+                if (known[type.Own[i]] == null)
+                    known[type.Own[i]] = Fresh(null);
             // A type that came in keeps the name that it has here.
-            var types = new Dictionary<object, object>();
-            foreach (string name in type.Imports.Names)
-                Supply(arguments.Items[name], type.Imports.Items[name], types);
+            var types = new Map();
+            for (int i = 0; i < type.Imports.Count; i++)
+                Supply(arguments.Find(type.Imports.Name(i)), type.Imports[i], types);
             budget.Take(type.Weight * 100);
-            var r = new CType(Kind.Instance) { Exports = new Copy(known, types).Of(type.Exports) };
-            foreach (Thing one in r.Exports.Items.Values)
-                if (one.Type != null)
-                    r.Count(one.Type);
+            CType r = CType.Giving(new Copy(known, types).Of(type.Exports));
+            Count(r, r.Exports);
             r.HasBorrow = false;
-            return new Thing { Sort = Sort.Instance, Type = r };
+            return new Thing(Sort.Instance, r);
         }
 
-        static void Supply(Thing have, Thing want, Dictionary<object, object> types)
+        static void Supply(Thing have, Thing want, Map types)
         {
             if (want.Sort == Sort.Type)
                 types[want.Type] = have.Type;
             else if (want.Sort == Sort.Instance)
-                foreach (string name in want.Type.Exports.Names)
-                    Supply(have.Type.Exports.Items[name], want.Type.Exports.Items[name], types);
+                for (int i = 0; i < want.Type.Exports.Count; i++)
+                    Supply(have.Type.Exports.Find(want.Type.Exports.Name(i)), want.Type.Exports[i], types);
         }
 
         Thing Start(Thing component, Bag arguments)
@@ -479,11 +476,7 @@ namespace WasmCore
             scope.Run();
             inst.Tasks.Deep--;
             inst.Tasks.Leave(inst);
-            return new Thing
-            {
-                Sort = Sort.Instance,
-                Type = new CType(Kind.Instance) { Exports = scope.Exports },
-            };
+            return new Thing(Sort.Instance, CType.Giving(scope.Exports));
         }
 
         Thing Alias()
@@ -492,7 +485,7 @@ namespace WasmCore
             int how = r.Byte();
             bool inType = definition == null;
             if (how > 2)
-                Fail.Malformed("invalid leading byte for alias");
+                Lead("alias");
             if (how == 2)
             {
                 if (
@@ -500,12 +493,12 @@ namespace WasmCore
                     && sort != Sort.Type
                     && (inType || sort != Sort.Module && sort != Sort.Component)
                 )
-                    Fail.Malformed("invalid leading byte for component outer alias kind");
+                    Lead("component outer alias kind");
                 return Outer(r.U(), r.U(), sort);
             }
-            if (inType && (how == 1 || sort != Sort.Type && sort != Sort.Instance))
+            if (Rules && (inType && (how == 1 || sort != Sort.Type && sort != Sort.Instance)))
                 Fail.Invalid("aliases in types may only refer to types or instances");
-            if (how == 1 && sort > Sort.Tag)
+            if (Rules && how == 1 && sort > Sort.Tag)
                 Fail.Invalid("a core instance has functions, tables, memories, globals and tags");
             int i = r.U();
             Thing one = At(how == 0 ? Sort.Instance : Sort.CoreInstance, i);
@@ -523,18 +516,14 @@ namespace WasmCore
         // The name of an import or export. extra: the interface that it implements, the end of its version, a name for the outside, each null when it is not there.
         string Name(out string[] extra)
         {
-            int form = r.Byte();
-            if (form > 2)
-                Fail.Malformed("invalid leading byte for component name");
+            int form = Byte(2, "component name");
             string name = r.Name();
             extra = new string[3];
             if (form < 2)
                 return name;
             for (int i = r.Count(); i > 0; i--)
             {
-                int what = r.Byte();
-                if (what > 2)
-                    Fail.Malformed("invalid leading byte for name option");
+                int what = Byte(2, "name option");
                 if (extra[what] != null)
                     Fail.Malformed("duplicate option in name");
                 extra[what] = r.Name();
@@ -544,34 +533,43 @@ namespace WasmCore
 
         void Import()
         {
+            if (!IsReal)
+            {
+                Told(true);
+                return;
+            }
+            string name = Name(out _);
+            Thing one = Described();
+            Thing have = link(name, one);
+            if (have == null)
+                Fail.Unlinkable("unknown import: " + name);
+            if (have.Sort != one.Sort)
+                Fail.Unlinkable("incompatible import type: " + name);
+            one = Seen(have, one);
+            Add(one);
+            if (!Imports.Add(name, one) && Rules)
+                Fail.Invalid("import name `" + name + "` conflicts with previous name");
+        }
+
+        // One that a type or a check knows only by its type.
+        void Told(bool import)
+        {
             string name = Name(out string[] extra);
             Thing one = Described();
-            if (!IsReal)
-                Take(name, extra, ref one, true);
-            else
-            {
-                Thing have = link(name, one);
-                if (have == null)
-                    Fail.Unlinkable("unknown import: " + name);
-                if (have.Sort != one.Sort)
-                    Fail.Unlinkable("incompatible import type: " + name);
-                one = have;
-            }
+            Take(name, extra, ref one, import);
             Add(one);
-            if (!Imports.Add(name, one))
-                Fail.Invalid("import name `" + name + "` conflicts with previous name");
+            if (!(import ? Imports : Exports).Add(name, one) && Rules)
+                Fail.Invalid((import ? "import" : "export") + " name `" + name + "` conflicts with previous name");
         }
 
         void Export()
         {
             string name = Name(out string[] extra);
             Sort sort = ReadSort();
-            if (sort < Sort.Func && sort != Sort.Module)
+            if (Rules && sort < Sort.Func && sort != Sort.Module)
                 Fail.Invalid("invalid leading byte for component external kind: a module, not a part of one");
             Thing one = At(sort, r.U());
-            int typed = r.Byte();
-            if (typed > 1)
-                Fail.Malformed("invalid leading byte for optional component export type");
+            int typed = Byte(1, "optional component export type");
             if (typed == 1)
             {
                 Thing want = Described();
@@ -583,12 +581,34 @@ namespace WasmCore
                     want.Real = one.Real;
                     one = want;
                 }
+                else
+                    one = Seen(one, want);
             }
             if (!IsReal)
                 Take(name, extra, ref one, false);
             Add(one);
-            if (!Exports.Add(name, one))
+            if (!Exports.Add(name, one) && Rules)
                 Fail.Invalid("export name `" + name + "` conflicts with previous name");
+        }
+
+        // What others see of a thing whose type is told: nothing that the type leaves out.
+        static Thing Seen(Thing one, Thing type)
+        {
+            if (one.Sort == Sort.Module || one.Sort == Sort.Component)
+                return new Thing(one.Sort, type.Type, one.Real);
+            if (one.Sort != Sort.Instance)
+                return one;
+            var all = new Bag();
+            Bag wanted = type.Type.Exports;
+            for (int i = 0; i < wanted.Count; i++)
+            {
+                string name = wanted.Name(i);
+                Thing its = one.Type.Exports.Find(name);
+                if (its == null || its.Sort != wanted[i].Sort)
+                    Fail.Unlinkable("an instance gives nothing with the name " + name);
+                all.Add(name, Seen(its, wanted[i]));
+            }
+            return new Thing(Sort.Instance, CType.Giving(all));
         }
 
         // What a type says of an import or export, with resources of its own.
@@ -599,53 +619,42 @@ namespace WasmCore
             {
                 case 0:
                     if (r.Byte() != 0x11)
-                        Fail.Malformed("invalid leading byte for core module type");
-                    return new Thing { Sort = Sort.Module, Type = Expect(At(Sort.CoreType, r.U()), Kind.Module) };
+                        Lead("core module type");
+                    return new Thing(Sort.Module, Expect(Next(Sort.CoreType), Kind.Module));
                 case 1:
-                    return new Thing { Sort = Sort.Func, Type = Expect(At(Sort.Type, r.U()), Kind.Func) };
+                    return new Thing(Sort.Func, TypeOf(Kind.Func));
                 case 3:
                 {
-                    int bound = r.Byte();
-                    if (bound > 1)
-                        Fail.Malformed("invalid leading byte for type bound");
+                    int bound = Byte(1, "type bound");
                     if (bound == 0)
-                        return new Thing { Sort = Sort.Type, Type = At(Sort.Type, r.U()).Type };
-                    Resource resource = Fresh(null);
-                    return new Thing
-                    {
-                        Sort = Sort.Type,
-                        Type = new CType(Kind.Resource) { Resource = resource },
-                        Own = new List<Resource> { resource },
-                    };
+                        return new Thing(Sort.Type, Next(Sort.Type).Type);
+                    var its = new ResourceList();
+                    its.Add(Fresh(null));
+                    return new Thing(Sort.Type, CType.For(its[0])) { Own = its };
                 }
                 case 4:
-                    return new Thing { Sort = Sort.Component, Type = Expect(At(Sort.Type, r.U()), Kind.Component) };
+                    return new Thing(Sort.Component, TypeOf(Kind.Component));
                 case 5:
                 {
-                    CType type = Expect(At(Sort.Type, r.U()), Kind.Instance);
+                    CType type = TypeOf(Kind.Instance);
                     if (type.Own == null || type.Own.Count == 0)
-                        return new Thing { Sort = Sort.Instance, Type = type };
+                        return new Thing(Sort.Instance, type);
                     // Each instance has resources of its own.
-                    var known = new Dictionary<object, object>();
-                    var mine = new List<Resource>();
-                    foreach (Resource one in type.Own)
+                    var known = new Map();
+                    var mine = new ResourceList();
+                    for (int i = 0; i < type.Own.Count; i++)
                     {
                         Resource now = Fresh(null);
-                        known.Add(one, now);
+                        known[type.Own[i]] = now;
                         mine.Add(now);
                     }
                     budget.Take(type.Weight * 100);
                     type = new Copy(known, null).New(type);
                     type.Own = null;
-                    return new Thing
-                    {
-                        Sort = Sort.Instance,
-                        Type = type,
-                        Own = mine,
-                    };
+                    return new Thing(Sort.Instance, type) { Own = mine };
                 }
                 default:
-                    Fail.Malformed("invalid leading byte for component external kind");
+                    Lead("component external kind");
                     return null;
             }
         }
@@ -660,22 +669,12 @@ namespace WasmCore
 
         static CType Expect(Thing one, Kind kind)
         {
-            if (one.Type == null || one.Type.Kind != kind)
+            if (Rules && (one.Type == null || one.Type.Kind != kind))
                 Fail.Invalid("the type is not of the kind " + kind);
             return one.Type;
         }
 
         // ---- types
-
-        static readonly CType[] plain = Plain();
-
-        static CType[] Plain()
-        {
-            var all = new CType[(int)Kind.ErrorContext + 1];
-            for (int i = 0; i < all.Length; i++)
-                all[i] = new CType((Kind)i);
-            return all;
-        }
 
         // A type of a value: a number of 33 bits, below 0 for the simple ones.
         CType Value()
@@ -684,42 +683,75 @@ namespace WasmCore
             if (x < 0)
             {
                 if (x >= -13)
-                    return plain[(int)(-x) - 1];
+                    return Fixed.Types[(int)(-x) - 1];
                 if (x != -28)
-                    Fail.Malformed("invalid leading byte for component value type");
-                return plain[(int)Kind.ErrorContext];
+                    Lead("component value type");
+                Without(true);
+                return Fixed.Types[(int)Kind.ErrorContext];
             }
             if (x > int.MaxValue)
                 Fail.Invalid("type index out of bounds");
             CType type = At(Sort.Type, (int)x).Type;
-            if (type.Kind >= Kind.Resource)
+            if (Rules && type.Kind >= Kind.Resource)
                 Fail.Invalid("type index " + x + " is not a defined type");
             return type;
         }
 
         CType Maybe()
         {
-            int there = r.Byte();
-            if (there > 1)
-                Fail.Malformed("invalid leading byte for optional type");
+            int there = Byte(1, "optional type");
             return there == 0 ? null : Value();
         }
 
-        static void Zero(int b)
+        // For what only a build with async can do.
+        static void Without(bool isAsync)
         {
-            if (b != 0)
+#if WASM_NO_ASYNC
+            if (isAsync)
+                Reader.Without("WASM_NO_ASYNC");
+#endif
+        }
+
+        void Zero()
+        {
+            if (r.Byte() != 0)
                 Fail.Malformed("zero byte required");
+        }
+
+        internal static void Lead(string what)
+        {
+            Fail.Malformed("invalid leading byte for " + what);
+        }
+
+        // A byte that is not above another one.
+        int Byte(int most, string what)
+        {
+            int b = r.Byte();
+            if (b > most)
+                Lead(what);
+            return b;
+        }
+
+        Thing Next(Sort sort)
+        {
+            return At(sort, r.U());
+        }
+
+        CType TypeOf(Kind kind)
+        {
+            return Expect(Next(Sort.Type), kind);
         }
 
         CType Type()
         {
             int form = r.Byte();
             if (form >= 0x73 && form < 0x80)
-                return plain[0x7F - form];
+                return Fixed.Types[0x7F - form];
             switch (form)
             {
                 case 0x64:
-                    return plain[(int)Kind.ErrorContext];
+                    Without(true);
+                    return Fixed.Types[(int)Kind.ErrorContext];
                 case 0x72:
                 case 0x71:
                 case 0x6F:
@@ -732,33 +764,31 @@ namespace WasmCore
                 {
                     CType one = Value();
                     int length = r.U();
-                    if (length == 0)
+                    if (Rules && length == 0)
                         Fail.Invalid("a list of a fixed length must have one element at least");
-                    if (length < 0)
+                    if (Rules && length < 0)
                         Fail.Invalid("the type exceeds maximum byte size");
                     return new CType(Kind.FixedList, new[] { one }, null, (uint)length);
                 }
                 case 0x6B:
-                    return new CType(Kind.Option, new[] { null, Value() }, optionNames);
+                    return new CType(Kind.Option, new[] { null, Value() }, Fixed.Option);
                 case 0x6A:
                 {
                     CType ok = Maybe(),
                         error = Maybe();
-                    return new CType(Kind.Result, new[] { ok, error }, resultNames);
+                    return new CType(Kind.Result, new[] { ok, error }, Fixed.Result);
                 }
                 case 0x69:
                 case 0x68:
-                    return new CType(
-                        form == 0x69 ? Kind.Own : Kind.Borrow,
-                        new[] { Expect(At(Sort.Type, r.U()), Kind.Resource) }
-                    );
+                    return new CType(form == 0x69 ? Kind.Own : Kind.Borrow, new[] { TypeOf(Kind.Resource) });
                 case 0x66:
                 case 0x65:
                 {
+                    Without(true);
                     CType one = Maybe();
-                    if (one != null && one.HasBorrow)
+                    if (Rules && one != null && one.HasBorrow)
                         Fail.Invalid("a stream or future cannot contain a `borrow` type");
-                    if (one != null && one.Kind == Kind.Char && form == 0x66)
+                    if (Rules && one != null && one.Kind == Kind.Char && form == 0x66)
                         Fail.Invalid("`stream<char>` is not valid at this time");
                     return new CType(form == 0x66 ? Kind.Stream : Kind.Future, one == null ? null : new[] { one });
                 }
@@ -766,9 +796,9 @@ namespace WasmCore
                 {
                     CType key = Value(),
                         value = Value();
-                    if (key.Kind > Kind.String || key.Kind == Kind.F32 || key.Kind == Kind.F64)
+                    if (Rules && (key.Kind > Kind.String || key.Kind == Kind.F32 || key.Kind == Kind.F64))
                         Fail.Invalid("invalid map key type");
-                    if (value.HasHandle)
+                    if (Rules && value.HasHandle)
                         Fail.Invalid("map value type cannot contain a handle");
                     return new CType(Kind.Map, new[] { new CType(Kind.Tuple, new[] { key, value }, null, 1) });
                 }
@@ -781,22 +811,16 @@ namespace WasmCore
                 case 0x3F:
                     return Defined();
                 default:
-                    Fail.Malformed("invalid leading byte for type definition");
+                    Lead("type definition");
                     return null;
             }
         }
-
-        // What such an instance exports gets no name by it, so no function in it can belong to a resource.
-        static readonly Bag nothing = new Bag();
-
-        static readonly string[] optionNames =  { "none", "some" },
-            resultNames =  { "ok", "error" };
 
         CType Many(int form)
         {
             int count = r.Count();
             budget.Take(count * 40L);
-            if (count == 0)
+            if (Rules && count == 0)
                 Fail.Invalid(
                     form == 0x72 ? "record type must have at least one field"
                     : form == 0x71 ? "variant type must have at least one case"
@@ -804,7 +828,7 @@ namespace WasmCore
                     : form == 0x6E ? "flags must have at least one entry"
                     : "enum type must have at least one variant"
                 );
-            if (form == 0x6E && count > 32)
+            if (Rules && form == 0x6E && count > 32)
                 Fail.Invalid("cannot have more than 32 flags");
             string[] names = form == 0x6F ? null : new string[count];
             var of = form >= 0x6D && form <= 0x6E ? null : new CType[count];
@@ -815,7 +839,7 @@ namespace WasmCore
                 if (form == 0x71)
                 {
                     of[i] = Maybe();
-                    Zero(r.Byte());
+                    Zero();
                 }
                 else if (of != null)
                     of[i] = Value();
@@ -834,6 +858,7 @@ namespace WasmCore
 
         CType Function(bool async)
         {
+            Without(async);
             int count = r.Count();
             budget.Take(count * 40L);
             var names = new string[count];
@@ -844,19 +869,17 @@ namespace WasmCore
                 of[i] = Value();
             }
             Labels(names);
-            int results = r.Byte();
-            if (results > 1)
-                Fail.Malformed("invalid leading byte for component function results");
+            int results = Byte(1, "component function results");
             var type = new CType(Kind.Func, of, names) { IsAsync = async };
             type.HasBorrow = false;
             if (results == 0)
             {
                 type.Count(type.Result = Value());
-                if (type.HasBorrow)
+                if (Rules && type.HasBorrow)
                     Fail.Invalid("function result cannot contain a `borrow` type");
             }
             else
-                Zero(r.Byte());
+                Zero();
             return type;
         }
 
@@ -873,7 +896,7 @@ namespace WasmCore
                         scope.CoreType();
                         break;
                     case 1:
-                        scope.Add(new Thing { Sort = Sort.Type, Type = scope.Type() });
+                        scope.Add(new Thing(Sort.Type, scope.Type()));
                         break;
                     case 2:
                         scope.Add(scope.Alias());
@@ -881,20 +904,13 @@ namespace WasmCore
                     case 3:
                         if (ofInstance)
                             goto default;
-                        scope.Import();
+                        scope.Told(true);
                         break;
                     case 4:
-                        {
-                            string name = scope.Name(out string[] extra);
-                            Thing one = scope.Described();
-                            scope.Take(name, extra, ref one, false);
-                            scope.Add(one);
-                            if (!scope.Exports.Add(name, one))
-                                Fail.Invalid("export name `" + name + "` conflicts with previous name");
-                        }
+                        scope.Told(false);
                         break;
                     default:
-                        Fail.Malformed("invalid leading byte for component or instance type declaration");
+                        Lead("component or instance type declaration");
                         break;
                 }
             }
@@ -910,22 +926,20 @@ namespace WasmCore
 
         CType Defined()
         {
-            if (definition == null)
+            if (Rules && definition == null)
                 Fail.Invalid("resources can only be defined within a concrete component");
             int rep = r.Byte();
-            if (rep == 0x7E)
+            if (Rules && rep == 0x7E)
                 Fail.Invalid("resources can only be represented by `i32` here");
-            if (rep != 0x7F)
+            if (Rules && rep != 0x7F)
                 Fail.Invalid("resources can only be represented by `i32`");
-            int there = r.Byte();
-            if (there > 1)
-                Fail.Malformed("invalid leading byte for optional destructor");
-            Thing drop = there == 0 ? null : At(Sort.CoreFunc, r.U());
+            int there = Byte(1, "optional destructor");
+            Thing drop = there == 0 ? null : Next(Sort.CoreFunc);
             if (drop != null)
                 Signed(drop, "i:", "a destructor");
             Resource one = Fresh((Function)drop?.Real);
-            defined.Add(one);
-            return new CType(Kind.Resource) { Resource = one };
+            one.Definer = this;
+            return CType.For(one);
         }
     }
 }

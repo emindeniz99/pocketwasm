@@ -26,6 +26,9 @@ namespace WasmCore
 
         /// <summary>The program ended itself; <see cref="WasmTrap.Code"/> is what it said.</summary>
         Exit,
+
+        /// <summary>The core itself made a mistake: please report it. A wrong module that nobody checked does the same: one that was read with check = false, or in a build with WASM_NO_VALIDATOR.</summary>
+        Engine,
     }
 
     /// <summary>The only exception that a module can cause.</summary>

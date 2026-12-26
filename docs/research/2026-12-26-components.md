@@ -13,7 +13,7 @@
 | | (a) tool | (b) loader in C# | (c) plugin |
 |---|---|---|---|
 | A game without components pays | 0 | 0: the library is the same file, byte for byte | doors in the core |
-| A game with components pays (ARM64, `-Os`, zipped) | glue for each one | 119 KB once | not built |
+| A game with components pays (ARM64, `-Os`, zipped) | glue for each one | 119 KB once, [61 to 95 since the evening](#smaller) | not built |
 | A stranger's file, straight from a server | no: somebody has to run the tool first, and the file that arrives is no component | yes | yes |
 | Two components that call each other | only when they are turned together | yes | yes |
 | Async: several calls that wait at one time | needs what (b) has for it | yes | needs what (b) has for it |
@@ -26,7 +26,7 @@ C# that IL2CPP compiles would be larger than minified JavaScript. By these numbe
 
 **Why not (c).** A plugin cannot make instances of modules, look at their types, or call a function whose type it does not know. The core would need doors for all three, and each door is C# in every game that wants plugins, for all time. `Joiner` is the closest thing, and it joins modules to the memory of their maker, while a component wants its modules apart.
 
-**What stays open.** (a) can still be built on top: a tool that joins a component into one module would save a game 119 KB when it has a single plugin without async. Nothing in (b) stands in its way.
+**What stays open.** (a) can still be built on top, for a game that knows its plugins when it is built: [the tool](#the-tool-on-top) exists since the evening.
 
 ## What was measured
 
@@ -47,6 +47,82 @@ Components add 117 to 119 KB. Of the 168 KB of machine code behind that, 28 % is
 
 WASI in C# would have come on top. As plugins the two versions are downloads of 11 and 10 KB with gzip, and 0.4 will need no new game.
 
+## Smaller
+
+The table above is the first version. The same day the loader lost a fifth of its size without losing a function, and got a tick for async. Added to the same build without components, in bytes:
+
+| Stripping High, ARM64, `-Os`, zipped | first version | now |
+|---|---:|---:|
+| everything about components, with services and other memories | 117,292 | 95,223 |
+| without async (`WASM_NO_ASYNC`) | | 75,950 |
+| without async and without the validator | | 60,845 |
+| Unity's package, stripping Minimal: *Component Model* | 109,599 | 95,851 |
+| Unity's package, stripping Minimal: *Async in components* saves | | 21,333 |
+
+The aim was 60 KB for components with WASI 0.2. **That works only without the validator.** With it the least is 76 KB: the rules for names and types and their words cost 15 KB, and a game that takes files from strangers needs them.
+
+What saved bytes, from most to least:
+
+- One class for all functions that the standard gives to modules, with a `switch` over their number in the file. Before each was a closure or a class of its own.
+- Small lists and maps of our own in place of `List<T>` and `Dictionary<K, V>` at each use. IL2CPP writes 12 to 60 bytes into each function that uses one, even for a type that is there already.
+- Fields that never change in one class. A class with such fields makes each call of its static functions ask whether they are ready.
+- Constructors in place of objects with their fields in braces, and one function for each phrase that the reader repeats.
+- An encoder for texts of our own. The first use of one of .NET's encodings brings six of them.
+
+All fixed words of errors together cost 4.9 KB. They stayed.
+
+## After the attack
+
+Another session attacked this part for hours: [the fourth round](2026-12-26-attacks-around.md#fourth-round). Of its 18 faults 17 are repaired, each in a commit with its cause, and `test/check.sh` runs that part of the attack. The last one was none: wasmtime 52 traps when a task ends without its result, and the newest official test says that only who waits for the result does.
+
+Two things came out on the way that the attack had not found:
+
+- **Two towers of 60 types of instances that are compared never ended.** To say whether two types are the same they were compared from both sides, so twice as often for each floor. The bomb for it existed and wrote its types wrong.
+- **Most of the stack that C# and a component took by turns was not the calls.** Each turn caught an error and threw it again, and .NET keeps the stack of all of them until the last one is through. Now a turn takes 1.7 KB as IL2CPP code, 1 KB on .NET and 3.2 KB on Mono, with an error at the bottom too.
+
+## The tool on top
+
+A studio that builds its plugins itself needs no loader in the game. [tools/join-component](../../tools/join-component/README.md) makes one ordinary module of a component without async and its plugins, and writes the C# between it and the game: 830 lines of Rust and 50 of WebAssembly.
+
+| The same game, ARM64, `-Os`, stripping High, zipped | adds |
+|---|---:|
+| the joined module, with the C# of the tool for its two functions | 6.5 KB |
+| the component, with the loader without async and without the check | 67.5 KB |
+
+The first trial had C# by hand, 3.2 KB. The tool's C# is larger because it checks each length, case and character that the module gives.
+
+| | joined | component and plugin |
+|---|---:|---:|
+| download, with gzip | 29.8 KB | 39.7 KB, of which 11 are the plugin that all components share |
+| one call of `buy`, on .NET | 2.2 us | 3.5 us |
+
+All 73 programs for WASI 0.2 of the test suite can be joined. 62 pass on the smallest build, and the other 11 fail with the loader too, for want of links or because the official adapter stops. A program in Go (TinyGo 0.45) and one in C (WASI SDK 35) work as well.
+
+### What exists, and what it leaves over
+
+Tried on 2026-12-26 with the shop and its WASI plugin, a component of 120 KB:
+
+| Tool | What comes out | What is left to do |
+|---|---|---|
+| `wasm-tools component link` 1.264 | a component, from modules made for dynamic linking | the other direction |
+| `wasm-tools component unbundle` | the program's module of 63 KB, and a component of 16 KB that imports it | the component still needs a loader |
+| `wac plug` 0.12, `wasm-tools compose` | one component of several | everything. We use the library of `wac` for this step |
+| `jco transpile` | three modules and 225 KB of JavaScript | the glue is JavaScript, which a game cannot run |
+| `wasm-merge` of Binaryen, on the three modules of `jco` | one module with two memories and 53 imports | the imports are the JavaScript of `jco`: resources, copies, context |
+| [Meld](https://github.com/pulseengine/meld) 0.77 | one module of 98 KB with two memories, the glue between the components inside | 28 functions for resources, which the game has to write, a core with several memories, and the C# |
+
+Meld has the same aim and came closest. It refuses to put this shop into one memory unless all parts are built again with their relocations. Its README also warns that 0.77.0 and older "can produce programs that compute wrong results without an error", with no fixed version yet. None of the six writes C#.
+
+### Why Rust and not one file for Node
+
+Copying values between two memories is the hard part: `wasmtime-environ` has some 6,000 lines for it, which wasmtime tests and fuzzes. A tool in C# or JavaScript would need its own. So ours stays in Rust, compiled to WebAssembly. A developer runs it with Node and `join.mjs`, 15 lines, and needs no Rust. Its output is the same byte for byte.
+
+### What it costs
+
+- **The program and its plugin are no longer apart.** A program with a fault can write into the memory of its WASI plugin. It still cannot reach the game.
+- A file from a stranger's server still needs the loader, because the tool runs on the developer's machine.
+- `wasmtime-environ` may change with each release, so the versions are fixed.
+
 ## How it works
 
 - **One evaluator walks the definitions, twice.** The first time it only knows types, which is the check. The second time it makes instances. So the rules for names of things exist once.
@@ -55,7 +131,23 @@ WASI in C# would have come on top. As plugins the two versions are downloads of 
 - **Everything that a component chooses takes fuel or memory from the limits of its store**: comparing types, copying texts, tasks, handles, streams.
 - **A WASI plugin names the memory of the game's function.** Its functions take a `list<u8>`, which a plain C# function of the class `Imports` sees as a place and a length. Nothing is copied on the way.
 
-The core's own way to say this would be a `Call` with a chosen memory. Without it the loader makes a module of 18 bytes that only imports the memory, and calls the C# function from there.
+### No doors in the core
+
+A component says for each function whose memory its places mean, while the core asks the module that calls. The loader goes around that: it makes a module of 18 bytes that only imports the memory, and calls the C# function from there. The plan had two doors on a wish list, and both were tried on 2026-12-26:
+
+1. **A `Call` with a memory that somebody names**, a field and a parameter in the core.
+2. **A call of a C# function with that `Call` from other C#.** It needs no door. `Store` is a partial class and the components are compiled into the same library, so `Store.CallRaw` in their own folder does it.
+
+For the first one there is also a way without the core: a constructor of `Instance` in the folder of the components, for an instance with nothing but a memory.
+
+| Bytes of code and metadata, zipped, ARM64, `-Os`, stripping High, over an empty program | now | the door | the constructor |
+|---|---:|---:|---:|
+| smallest core, no components | 46,707 | +306 | 0 |
+| every part, no components | 158,645 | +793 | 0 |
+| components without async and without the check | 143,134 | +15 | +227 |
+| every part and components | 253,201 | +770 | +754 |
+
+The door costs a game without components bytes and saves none for one with them. The constructor saves none either. So the module of 18 bytes stays. Measured with `bench/size.sh NAME=TICKS@FOLDER` on copies of the sources. A zipped size moves by some hundred bytes when only the order of the code changes, but the machine code without components grows too: by 168 and 668 bytes, not zipped.
 
 ## How it was tested
 
@@ -67,9 +159,9 @@ The core's own way to say this would be a `Call` with a chosen memory. Without i
 | A plugin in JavaScript, by ComponentizeJS 0.25.1 | works. 11 MB, read in 0.4 s on .NET |
 | Damaged components | 600,000 with changed bytes, and 60,000 more on the last state: each ends in a `WasmTrap`, the slowest after 0.5 s. On 43,000 of them the verdict was compared with wasm-tools 1.264; one kind of difference is left, resources with a number of 64 bits, which wasm-tools takes with a feature that is off by default |
 | Damaged programs with WASI, or with a damaged plugin | 3,000: 0 wrong |
-| The side of C# | 46 tests: values of every type there and back, late results, streams, resources, calls inside of calls, mistakes of the game |
-| Planted faults | `test/Faults/components.py`: 18 of 18 noticed |
-| Small files that ask for much | 14 kinds, such as types that double 40 times: each is refused within a second and 250 MB of short-lived memory |
+| The side of C# | 50 tests: values of every type there and back, late results, streams, resources, calls inside of calls, mistakes of the game |
+| Planted faults | `test/Faults/components.py`: 30 of 30 noticed |
+| Small files that ask for much | 17 kinds, such as types that double 40 times: each is refused within a second and 250 MB of short-lived memory |
 
 ## What the tests found
 
@@ -85,7 +177,7 @@ The core's own way to say this would be a `Call` with a chosen memory. Without i
 
 ## Not done
 
-- Sockets and http.
+- Sockets. Http came the same day: [WASI beyond files](2026-12-26-wasi-beyond-files.md).
 - Speed was not measured. Each call of a component costs a few objects of C#.
 - A generator for C# classes from an interface.
 - Real phones. il2cpp ran on Linux for x64.

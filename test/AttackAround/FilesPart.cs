@@ -30,7 +30,7 @@ static class FilesPart
             Instance = new Instance(app, Services.AddTo(new Imports()), new Store(limits));
         }
 
-        int Text(int at, string s)
+        public int Text(int at, string s)
         {
             byte[] b = Encoding.UTF8.GetBytes(s);
             Instance.Memory.Write(at, b);
@@ -110,7 +110,7 @@ static class FilesPart
 
     static string Indexes(string folder)
     {
-        return string.Join(" ", Directory.GetFiles(folder, "index.*").Select(Path.GetFileName));
+        return string.Join(" ", Directory.GetFiles(folder, "index.?").Select(Path.GetFileName));
     }
 
     internal static void Load(string where)
@@ -219,7 +219,7 @@ static class FilesPart
         a = new App(f);
         a.Put("a", "the secret of a");
         a.Services.Close();
-        foreach (string one in Directory.GetFiles(f, "index.*"))
+        foreach (string one in Directory.GetFiles(f, "index.?"))
             File.WriteAllBytes(one, new byte[0]);
         a = new App(f);
         file = a.Open("b", Create | New | Reads | Writes);
@@ -280,7 +280,7 @@ static class FilesPart
                 a.Change(1, "sub");
             a.Services.Close();
             // The numbers stay, so the index of after can stand beside the files of before.
-            byte[] index = File.ReadAllBytes(Directory.GetFiles(after, "index.*")[0]);
+            byte[] index = File.ReadAllBytes(Directory.GetFiles(after, "index.?")[0]);
             string free = Indexes(f) == "index.0" ? "index.1" : "index.0";
             foreach (int cut in new[] { 0, 1, 40, index.Length - 1, index.Length })
             {
@@ -387,7 +387,7 @@ static class FilesPart
         a.Put("save", "old");
         a.Services.Close();
         a = new App(f);
-        using (new FileStream(Directory.GetFiles(f, "index.*")[0], FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        using (new FileStream(Directory.GetFiles(f, "index.?")[0], FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             long file = a.Open("save", Reads);
             t.Check("an index that is locked is an error", file < 0, file + "");
@@ -404,7 +404,7 @@ static class FilesPart
         a.Put("sub/x", "in");
         a.Put("save", "old");
         a.Services.Close();
-        string path = Directory.GetFiles(f, "index.*")[0];
+        string path = Directory.GetFiles(f, "index.?")[0];
         byte[] good = File.ReadAllBytes(path);
         var random = new Random(5);
         string bad = "",
@@ -512,18 +512,18 @@ static class FilesPart
         for (int i = 0; i < 1200; i++)
             if (a.Change(1, i + wide) != 0)
                 throw new Exception("no folder " + i);
-        long size = new FileInfo(Directory.GetFiles(f, "index.*").First()).Length;
+        long size = new FileInfo(Directory.GetFiles(f, "index.?").First()).Length;
         limits.Fuel = 20000000;
         byte[] name = Encoding.UTF8.GetBytes("0" + wide);
         a.Instance.Memory.Write(0, name);
         var clock = Stopwatch.StartNew();
         Tests.End(() => a.Instance.Call("forever"));
         double plain = clock.Elapsed.TotalMilliseconds;
-        long version = BitConverter.ToInt32(File.ReadAllBytes(Directory.GetFiles(f, "index.*")[0]), (int)size - 12);
+        long version = BitConverter.ToInt32(File.ReadAllBytes(Directory.GetFiles(f, "index.?")[0]), (int)size - 12);
         clock.Restart();
         Tests.End(() => a.Instance.Call("touch forever", 0, name.Length));
         double index = clock.Elapsed.TotalMilliseconds;
-        string last = Directory.GetFiles(f, "index.*").OrderByDescending(File.GetLastWriteTimeUtc).First();
+        string last = Directory.GetFiles(f, "index.?").OrderByDescending(File.GetLastWriteTimeUtc).First();
         long writes = BitConverter.ToInt32(File.ReadAllBytes(last), (int)size - 12) - version;
         t.Check(
             "what a program makes the disk write costs steps",

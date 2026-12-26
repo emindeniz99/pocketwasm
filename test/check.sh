@@ -30,8 +30,12 @@ start signatures "$here/Signatures/run.sh"; wait_for signatures
 start languages "$here/Languages/run.sh"; wait_for languages; for one in known hostile libraries; do start languages-$one "$here/Languages/run.sh" $one; wait_for languages-$one; done
 start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
 start components "$here/Components/run.sh"; wait_for components; start programs "$here/ComponentPrograms/run.sh"; wait_for programs
+start components-attack env ONLY=comp PARTS=comp "$here/AttackAround/run.sh"; wait_for components-attack
+start join-component "$here/../tools/join-component/test/run.sh"; wait_for join-component
 start http "$here/WasiHttp/run.sh"; wait_for http; start more "$here/WasiMore/run.sh"; wait_for more
 start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"; wait_for components-core
+start components-sync env TICKS=WASM_NO_ASYNC "$here/Components/run.sh"; wait_for components-sync; start programs-sync env TICKS=WASM_NO_ASYNC "$here/ComponentPrograms/run.sh"; wait_for programs-sync
+start components-least env TICKS="WASM_NO_ASYNC WASM_NO_VALIDATOR" "$here/Components/run.sh"; wait_for components-least
 start use "$here/Use/run.sh"; start random "$here/Random/run.sh" 1000; start spec-3.0 "$here/Spec/run.sh" 3.0; wait_for use; wait_for random; wait_for spec-3.0
 # The same in short runs with pauses between.
 start spec-slices env SLICES=1 "$here/Spec/run.sh" 3.0; start random-slices env SLICES=1 "$here/Random/run.sh" 300 7; wait_for spec-slices; wait_for random-slices
@@ -43,6 +47,7 @@ start safety "$here/Safety/run.sh" 5000; wait_for safety
 start safety-proposals env TICKS=WASM_PROPOSALS "$here/Safety/run.sh" 1000; wait_for safety-proposals
 start safety-core env TICKS="${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-core
 start attack attack; wait_for attack
+start review "$here/Review/run.sh"; wait_for review
 # The same modules as C#, which tools/to-csharp writes.
 compiled="$here/../tools/to-csharp/test/run.sh"
 start compiled-limits "$compiled" net limits; wait_for compiled-limits; start compiled-attack "$here/Attack/compiled.sh"; wait_for compiled-attack

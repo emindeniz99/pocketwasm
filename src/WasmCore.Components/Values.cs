@@ -61,18 +61,33 @@ namespace WasmCore
     /// <summary>A resource that a component made, in the hands of C#. Give it back to a function that wants it, or let it go with <see cref="ComponentInstance.Drop"/>.</summary>
     public sealed class ComponentResource
     {
-        internal readonly Resource Type;
-        internal readonly object Rep;
+        internal readonly Handle Handle;
+
+        // The call that lent it to C#, or null. Its end is the end of this.
+        readonly Subtask by;
         internal bool IsGone;
 
-        /// <summary>Whether it belongs to C# now. A borrowed one is only good until the function returns that got it.</summary>
-        public bool IsOwned { get; internal set; }
-
-        internal ComponentResource(Resource type, object rep, bool isOwned)
+        /// <summary>Whether it belongs to C# now. A borrowed one is only good until the function returns that got it, or gives the result that comes later.</summary>
+        public bool IsOwned
         {
-            Type = type;
-            Rep = rep;
-            IsOwned = isOwned;
+            get { return by == null; }
+        }
+
+        internal ComponentResource(Handle handle, Subtask by)
+        {
+            Handle = handle;
+            this.by = by;
+        }
+
+        // Why C# cannot use it, or null.
+        internal string Problem(bool forGood)
+        {
+            return IsGone ? "the resource was given away or dropped"
+                : by != null && by.IsDelivered ? "the resource was only borrowed for a call that is over"
+                : !forGood ? null
+                : by != null ? "the resource was only borrowed"
+                : Handle.Lends > 0 ? "the resource is lent to a call that runs"
+                : null;
         }
     }
 
@@ -88,6 +103,26 @@ namespace WasmCore
         public int Lends;
     }
 
+    // What a call has on loan, one after the other. It cannot go away before the call ends.
+    sealed class Loan
+    {
+        readonly Handle what;
+        readonly Loan next;
+
+        public Loan(Handle what, Loan next)
+        {
+            this.what = what;
+            this.next = next;
+            what.Lends++;
+        }
+
+        public static void End(ref Loan all)
+        {
+            for (; all != null; all = all.next)
+                all.what.Lends--;
+        }
+    }
+
     // A text on its way from one component to another, with the encoding that it had: 0 UTF-8, 1 UTF-16, 2 Latin-1, 3 UTF-16 where Latin-1 is possible too. The standard says from which one a component is asked for how much memory.
     sealed class TextValue
     {
@@ -96,10 +131,38 @@ namespace WasmCore
         public long Units;
     }
 
+#if !WASM_NO_ASYNC
     sealed class ErrorContext
     {
         public string Message;
+
+        // Each handle counts the text, for nobody knows which one is the last.
+        long Bytes
+        {
+            get { return Message.Length * 2L + 100; }
+        }
+
+        public int Into(Inst inst)
+        {
+            inst.Tasks.Store.Take(Bytes, "error contexts");
+            return inst.Handles.Add(this);
+        }
+
+        public static ErrorContext At(Inst inst, int k)
+        {
+            var one = inst.Handles.Get(k) as ErrorContext;
+            if (one == null)
+                Slots.Wrong(k);
+            return one;
+        }
+
+        public static void Drop(Inst inst, int k)
+        {
+            inst.Tasks.Store.Take(-At(inst, k).Bytes);
+            inst.Handles.Remove(k);
+        }
     }
+#endif
 
     // Takes values out of the memory and the registers of a module, and puts them there: the canonical ABI. The same code reads both: at is a place in memory, or i the next register.
     sealed class Abi
@@ -123,6 +186,11 @@ namespace WasmCore
 
         // What the values take that are on their way.
         long held;
+
+        public long Held
+        {
+            get { return held; }
+        }
 
         public bool IsWide
         {
@@ -208,7 +276,8 @@ namespace WasmCore
             {
                 int size = (int)type.Size(wide);
                 Hold((long)count * size);
-                byte[] bytes = options.Memory.Read((int)place, count * size).ToArray();
+                var bytes = new byte[count * size];
+                options.Memory.Read((int)place, bytes.Length).CopyTo(bytes);
                 r = type.Kind == Kind.U8 ? bytes : Numbers(type.Kind, count);
                 if (type.Kind != Kind.U8)
                     Buffer.BlockCopy(bytes, 0, (Array)r, 0, bytes.Length);
@@ -263,9 +332,6 @@ namespace WasmCore
             return x;
         }
 
-        static readonly object yes = true,
-            no = false;
-
         object Lift(CType type)
         {
             store.Spend(4);
@@ -276,7 +342,7 @@ namespace WasmCore
             switch (type.Kind)
             {
                 case Kind.Bool:
-                    r = (inMemory ? Next(1) & 0xFF : (uint)Next(1)) != 0 ? yes : no;
+                    r = (inMemory ? Next(1) & 0xFF : (uint)Next(1)) != 0 ? Fixed.Yes : Fixed.No;
                     break;
                 case Kind.S8:
                     r = (sbyte)Next(1);
@@ -383,18 +449,15 @@ namespace WasmCore
                             i = (int)start + type.Flat(wide).Length;
                     }
                     break;
+#if !WASM_NO_ASYNC
                 case Kind.Own:
                 case Kind.Borrow:
                     r = LiftHandle((int)Next(4), type);
                     break;
                 case Kind.ErrorContext:
                     {
-                        int k = (int)Next(4);
-                        r = inst.Handles.Get(k);
-                        if (!(r is ErrorContext))
-                            Slots.Wrong(k);
-                        if (IsForHost)
-                            r = ((ErrorContext)r).Message;
+                        var one = ErrorContext.At(inst, (int)Next(4));
+                        r = IsForHost ? one.Message : (object)one;
                     }
                     break;
                 default:
@@ -405,6 +468,11 @@ namespace WasmCore
                             r = new ComponentStream(inst.Tasks, (End)r);
                     }
                     break;
+#else
+                default:
+                    r = LiftHandle((int)Next(4), type);
+                    break;
+#endif
             }
             if (inMemory)
                 at = start + type.Size(wide);
@@ -432,26 +500,29 @@ namespace WasmCore
             place = Range(place, length, encoding == 1 ? 2 : 1, options.Encoding == 0 ? 1 : 2, "string");
             int count = (int)(wide ? length : (uint)length);
             Hold(count * 2L);
-            ReadOnlySpan<byte> bytes = options.Memory.Read((int)place, encoding == 1 ? count * 2 : count);
             string s = null;
-            try
-            {
-                if (encoding == 0)
-                    s = new UTF8Encoding(false, true).GetString(bytes);
-                else if (encoding == 1)
-                    s = new UnicodeEncoding(false, false, true).GetString(bytes);
-                else
+            if (encoding == 0)
+                try
                 {
-                    var all = new char[count];
-                    int k = 0;
-                    foreach (byte one in bytes)
-                        all[k++] = (char)one;
-                    s = new string(all);
+                    s = new UTF8Encoding(false, true).GetString(options.Memory.Read((int)place, count));
                 }
-            }
-            catch (ArgumentException)
+                catch (ArgumentException)
+                {
+                    Fail.Trap("invalid utf-8 sequence");
+                }
+            else
             {
-                Fail.Trap(encoding == 0 ? "invalid utf-8 sequence" : "unpaired surrogate found");
+                var all = new char[count];
+                int k = 0;
+                foreach (byte one in options.Memory.Read((int)place, count * (3 - encoding)))
+                {
+                    all[k >> 2 - encoding] |= (char)(one << (encoding == 1 ? (k & 1) * 8 : 0));
+                    k++;
+                }
+                s = new string(all);
+                for (int i = 0; i < count; i++)
+                    if (Letter(s, ref i) < 0)
+                        Fail.Trap("unpaired surrogate found");
             }
             if (IsForHost)
                 return s;
@@ -461,6 +532,63 @@ namespace WasmCore
                 Encoding = options.Encoding == 2 && encoding == 1 ? 3 : encoding,
                 Units = count,
             };
+        }
+
+        // The letter at a place, which moves to its end. Below 0 for half of one.
+        static int Letter(string s, ref int i)
+        {
+            int c = s[i];
+            if ((c & 0xF800) != 0xD800)
+                return c;
+            if (c >= 0xDC00 || i + 1 == s.Length || (s[i + 1] & 0xFC00) != 0xDC00)
+                return -1;
+            return (c << 10) + s[++i] - 0x35FDC00;
+        }
+
+        // A text as UTF-8 (0), UTF-16 (1) or Latin-1 (2). .NET has this too, and six encodings come into the game with it.
+        static byte[] Bytes(string s, int encoding)
+        {
+            var b = new byte[s.Length * (encoding == 0 ? 3 : 3 - encoding)];
+            int n = 0;
+            for (int i = 0; i < s.Length; i++)
+            {
+                int c = Letter(s, ref i);
+                if (c < 0)
+                    c = 0xFFFD;
+                if (encoding == 2 || encoding == 0 && c < 0x80)
+                    b[n++] = (byte)c;
+                else if (encoding == 1)
+                {
+                    if (c > 0xFFFF)
+                    {
+                        int high = (c >> 10) + 0xD7C0;
+                        b[n++] = (byte)high;
+                        b[n++] = (byte)(high >> 8);
+                        c = 0xDC00 | c & 0x3FF;
+                    }
+                    b[n++] = (byte)c;
+                    b[n++] = (byte)(c >> 8);
+                }
+                else
+                {
+                    if (c < 0x800)
+                        b[n++] = (byte)(0xC0 | c >> 6);
+                    else
+                    {
+                        if (c < 0x10000)
+                            b[n++] = (byte)(0xE0 | c >> 12);
+                        else
+                        {
+                            b[n++] = (byte)(0xF0 | c >> 18);
+                            b[n++] = (byte)(0x80 | c >> 12 & 63);
+                        }
+                        b[n++] = (byte)(0x80 | c >> 6 & 63);
+                    }
+                    b[n++] = (byte)(0x80 | c & 63);
+                }
+            }
+            Array.Resize(ref b, n);
+            return b;
         }
 
         object LiftHandle(int k, CType type)
@@ -477,10 +605,10 @@ namespace WasmCore
                 inst.Handles.Remove(k);
             }
             else
-                Subtask.Lend(one);
+                Subtask.Lent = new Loan(one, Subtask.Lent);
             return !IsForHost || one.Type.Dropped != null
                 ? one.Rep
-                : new ComponentResource(one.Type, one.Rep, type.Kind == Kind.Own);
+                : new ComponentResource(one, type.Kind == Kind.Own ? null : Subtask);
         }
 
         // ---- into a module
@@ -489,7 +617,7 @@ namespace WasmCore
         public long[] Lower(CType[] types, object[] values, int most, long place = -1)
         {
             if (values == null)
-                values = none;
+                values = Fixed.NoValues;
             if (values.Length != types.Length)
                 throw new ArgumentException("the function takes " + types.Length + " values and got " + values.Length);
             int count = Registers(types);
@@ -511,8 +639,6 @@ namespace WasmCore
                 Lower(types[k], values[k]);
             return flat;
         }
-
-        static readonly object[] none = new object[0];
 
         // A list of values into memory whose range was checked.
         public void LowerMany(CType type, object values, long place)
@@ -609,27 +735,11 @@ namespace WasmCore
             }
         }
 
-        // A number that C# gives for a type of fewer bits.
-        static long Whole(object v, long least, long most)
+        // C# gave another type than the interface has.
+        static ArgumentException Not(CType type, object v)
         {
-            long x = Whole(v);
-            if (x < least || x > most)
-                throw new ArgumentException(x + " is no number of this type");
-            return x;
-        }
-
-        static T Is<T>(object v, CType type)
-            where T : class
-        {
-            if (v is T r)
-                return r;
-            throw new ArgumentException(
-                "a value of the type "
-                    + type.Kind
-                    + " is a "
-                    + typeof(T).Name
-                    + ", not "
-                    + (v == null ? "null" : v.GetType().Name)
+            return new ArgumentException(
+                "a value of the type " + type.Kind + " cannot be " + (v == null ? "null" : "a " + v.GetType().Name)
             );
         }
 
@@ -647,26 +757,22 @@ namespace WasmCore
                     Put(1, (bool)v ? 1 : 0);
                     break;
                 case Kind.S8:
-                    Put(1, Whole(v, sbyte.MinValue, sbyte.MaxValue));
-                    break;
                 case Kind.U8:
-                    Put(1, Whole(v, 0, byte.MaxValue));
-                    break;
                 case Kind.S16:
-                    Put(2, Whole(v, short.MinValue, short.MaxValue));
-                    break;
                 case Kind.U16:
-                    Put(2, Whole(v, 0, ushort.MaxValue));
-                    break;
                 case Kind.S32:
-                    Put(4, Whole(v, int.MinValue, int.MaxValue));
-                    break;
                 case Kind.U32:
-                    Put(4, Whole(v, 0, uint.MaxValue));
-                    break;
                 case Kind.S64:
                 case Kind.U64:
-                    Put(8, Whole(v));
+                    {
+                        // Each second one has no sign.
+                        long x = Whole(v);
+                        int bytes = (int)type.Size(false),
+                            bits = bytes * 8 - (type.Kind - Kind.S8 & 1 ^ 1);
+                        if (bytes < 8 && x >> bits != 0 && (x >> bits != -1 || bits == bytes * 8))
+                            throw new ArgumentException(x + " is no number of the type " + type.Kind);
+                        Put(bytes, x);
+                    }
                     break;
                 case Kind.F32:
                     Put(4, (uint)Bits.Of(v is float f ? f : (float)Real(v)));
@@ -676,9 +782,9 @@ namespace WasmCore
                     break;
                 case Kind.Char:
                     {
-                        long c = Whole(v, 0, 0x10FFFF);
-                        if (c >= 0xD800 && c < 0xE000)
-                            throw new ArgumentException("half of a character");
+                        long c = Whole(v);
+                        if (c < 0 || c > 0x10FFFF || c >= 0xD800 && c < 0xE000)
+                            throw new ArgumentException(c + " is no character");
                         Put(4, c);
                     }
                     break;
@@ -688,7 +794,7 @@ namespace WasmCore
                             v as TextValue
                             ?? new TextValue
                             {
-                                Value = Is<string>(v, type),
+                                Value = (v as string ?? throw Not(type, v)),
                                 Encoding = 1,
                                 Units = ((string)v).Length,
                             };
@@ -700,7 +806,7 @@ namespace WasmCore
                 case Kind.List:
                 case Kind.Map:
                     {
-                        int count = Is<Array>(v, type).Length;
+                        int count = (v as Array ?? throw Not(type, v)).Length;
                         CType one = type.Of[0];
                         if (count * one.Size(wide) > uint.MaxValue)
                             Fail.Trap("list is too long");
@@ -712,7 +818,7 @@ namespace WasmCore
                     break;
                 case Kind.FixedList:
                     {
-                        Array all = Is<Array>(v, type);
+                        Array all = (v as Array ?? throw Not(type, v));
                         if (all.Length != type.Length)
                             throw new ArgumentException("the list has " + type.Length + " elements, not " + all.Length);
                         if (inMemory)
@@ -725,7 +831,7 @@ namespace WasmCore
                 case Kind.Record:
                 case Kind.Tuple:
                     {
-                        object[] all = Is<object[]>(v, type);
+                        object[] all = (v as object[] ?? throw Not(type, v));
                         if (all.Length != type.Of.Length)
                             throw new ArgumentException("a value has " + type.Of.Length + " fields, not " + all.Length);
                         for (int k = 0; k < all.Length; k++)
@@ -744,7 +850,9 @@ namespace WasmCore
                                 bits |= 1L << k;
                             }
                         else
-                            bits = Whole(v, 0, uint.MaxValue >> 32 - type.Names.Length);
+                            bits = Whole(v);
+                        if (bits >> type.Names.Length != 0)
+                            throw new ArgumentException("more flags than the type has");
                         Put((int)type.Size(wide), bits);
                     }
                     break;
@@ -756,7 +864,7 @@ namespace WasmCore
                         Case one =
                             IsShort(type) ? new Case(v == null ? 0 : 1, v)
                             : v is int k ? new Case(k)
-                            : Is<Case>(v, type);
+                            : (v as Case ?? throw Not(type, v));
                         int which = one.Index < 0 && one.Name != null ? Array.IndexOf(type.Names, one.Name) : one.Index;
                         if ((uint)which >= (uint)type.Names.Length)
                             throw new ArgumentException("the type has no case " + one);
@@ -771,16 +879,33 @@ namespace WasmCore
                             i = (int)start + type.Flat(wide).Length;
                     }
                     break;
+#if !WASM_NO_ASYNC
                 case Kind.Own:
                 case Kind.Borrow:
                     LowerHandle(v, type);
                     break;
                 case Kind.ErrorContext:
-                    Put(4, inst.Handles.Add(v as ErrorContext ?? new ErrorContext { Message = Is<string>(v, type) }));
+                    Put(
+                        4,
+                        (v as ErrorContext ?? new ErrorContext { Message = (v as string ?? throw Not(type, v)) }).Into(
+                            inst
+                        )
+                    );
                     break;
                 default:
-                    Put(4, End.Lower(inst, v is ComponentStream s ? s.Give(type) : Is<End>(v, type)));
+                    Put(
+                        4,
+                        End.Lower(
+                            inst,
+                            v is ComponentStream s ? s.Give(type, inst.Tasks) : (v as End ?? throw Not(type, v))
+                        )
+                    );
                     break;
+#else
+                default:
+                    LowerHandle(v, type);
+                    break;
+#endif
             }
             if (inMemory)
                 at = start + type.Size(wide);
@@ -796,18 +921,16 @@ namespace WasmCore
             Resource its = type.Of[0].Resource;
             if (IsForHost && its.Dropped == null)
             {
-                ComponentResource one = Is<ComponentResource>(v, type);
-                if (one.IsGone)
-                    throw new ArgumentException("the resource was given away or dropped");
-                if (one.Type != its)
-                    throw new ArgumentException("a resource of another type");
+                ComponentResource one = (v as ComponentResource ?? throw Not(type, v));
+                string problem =
+                    one.Handle.Type != its ? "a resource of another type" : one.Problem(type.Kind == Kind.Own);
+                if (problem != null)
+                    throw new ArgumentException(problem);
                 if (type.Kind == Kind.Own)
-                {
-                    if (!one.IsOwned)
-                        throw new ArgumentException("the resource was only borrowed");
                     one.IsGone = true;
-                }
-                v = one.Rep;
+                else
+                    Task.Lent = new Loan(one.Handle, Task.Lent);
+                v = one.Handle.Rep;
             }
             // The component that defines it sees its own number, not a handle.
             if (type.Kind == Kind.Borrow && its.Home == inst)
@@ -841,7 +964,7 @@ namespace WasmCore
             long place;
             if (options.Encoding == 0)
             {
-                bytes = Encoding.UTF8.GetBytes(s);
+                bytes = Bytes(s, 0);
                 place = Allocate(0, 0, 1, units);
                 if (text.Encoding != 0 && bytes.Length > units)
                 {
@@ -855,7 +978,7 @@ namespace WasmCore
             else if (options.Encoding == 1)
             {
                 long most = units * 2;
-                bytes = Encoding.Unicode.GetBytes(s);
+                bytes = Bytes(s, 1);
                 place = Allocate(0, 0, 2, most);
                 if (bytes.Length < most)
                     place = Allocate(place, most, 2, bytes.Length);
@@ -870,14 +993,7 @@ namespace WasmCore
                         small = false;
                         break;
                     }
-                if (small)
-                {
-                    bytes = new byte[s.Length];
-                    for (int k = 0; k < bytes.Length; k++)
-                        bytes[k] = (byte)s[k];
-                }
-                else
-                    bytes = Encoding.Unicode.GetBytes(s);
+                bytes = Bytes(s, small ? 2 : 1);
                 // One that came as two bytes for each letter is taken for one that needs them.
                 bool wasLarge = text.Encoding == 3;
                 long first = wasLarge ? units * 2 : units;

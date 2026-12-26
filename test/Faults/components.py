@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""components.py [random COUNT [SEED]] [-only PART] [-name TEXT]: plants faults in copies of src/WasmCore.Components and looks whether test/Components and test/ComponentPrograms notice them.
+"""components.py [random COUNT [SEED]] [-only PART] [-name TEXT]: plants faults in copies of src/WasmCore.Components and looks whether test/Components, test/ComponentPrograms and the attack on components notice them.
 
 Without "random": the faults of faults-components.txt, all of which have to be noticed; ends with 1 when one gets through. About two minutes.
 random COUNT: so many small changes at places chosen by SEED. It prints those that nobody noticed: some change nothing that can be seen, the others show what no test covers.
@@ -67,7 +67,8 @@ def judge(name, file, old, new, place=None):
                 ("own", ["components.dll", str(tests) + "-own", "-words"]),
                 ("official", ["components.dll", *official]),
                 ("bombs", ["components.dll", "bombs"]),
-                ("programs", ["programs.dll", *programs[:4], folder / "files", *programs[5:7], "3-", "rust", "1-c-"])):
+                ("programs", ["programs.dll", *programs[:4], folder / "files", *programs[5:7], "3-", "rust", "1-c-"]),
+                ("attack", ["attack.dll", project / "test/AttackAround/known.txt", attack, "borders", "strangers", "slow", "hog"])):
             if not run(folder, *command):
                 return kind
     return ""
@@ -112,14 +113,16 @@ named = arguments[arguments.index("-name") + 1] if "-name" in arguments else ""
 printed = lambda *command, **more: subprocess.run([str(x) for x in command], check=True, capture_output=True, text=True, env={**os.environ, **more}).stdout.strip()
 tests = printed("python3", project / "test/Components/prepare.py")
 programs = printed(project / "test/ComponentPrograms/run.sh", FILL="1").split()
+attack = printed(project / "test/AttackAround/build.sh", ONLY="comp").split("\n")[-1] + "/components"
 made = []
 with tempfile.TemporaryDirectory(prefix="made.", dir=cache) as folder:
     folder = Path(folder)
     problem = library(folder)
     assert problem is None, problem
-    for name, source in (("components", "Components"), ("programs", "ComponentPrograms")):
+    around = project / "test/AttackAround"
+    for name, sources in (("components", sorted((project / "test/Components").glob("*.cs"))), ("programs", sorted((project / "test/ComponentPrograms").glob("*.cs"))), ("attack", [around / "Tests.cs", around / "CompPart.cs"])):
         (folder / (name + ".runtimeconfig.json")).write_text(SETTINGS)
-        problem = build(folder / (name + ".dll"), sorted((project / "test" / source).glob("*.cs")), "-r:%s" % (folder / "WasmCore.dll"))
+        problem = build(folder / (name + ".dll"), sources, "-r:%s" % (folder / "WasmCore.dll"))
         assert problem is None, problem
         made += [folder / (name + ".dll"), folder / (name + ".runtimeconfig.json")]
     if arguments[:1] == ["random"]:

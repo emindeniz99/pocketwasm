@@ -264,6 +264,53 @@ static class CutPart
         return 0;
     }
 
+    // For the part torn: 300 files at the first run. At each later one the program gives one of them the times that make the first block of the index end like a whole file, as in Torn of test/Wasi, and goes on with other changes.
+    public static int Torn(string modules, string folder)
+    {
+        FilesPart.Load(modules);
+        var a = new FilesPart.App(folder, 1 << 24);
+        Func<int, string> name = i => (i == 0 ? new string('n', 28) : "") + "f" + (100 + i);
+        if (a.Services.FileNames().Length == 0)
+        {
+            for (int i = 0; i < 300; i++)
+                a.Services.WriteFile(name(i), new byte[1]);
+            a.Services.Close();
+            return 0;
+        }
+        string index = Directory.GetFiles(folder, "index.?")[0];
+        byte[] block = File.ReadAllBytes(index).Take(4096).ToArray();
+        long read = 0,
+            written = -1;
+        for (uint free = 1; written < 0; free++)
+        {
+            read = (long)0x40000000 << 32 | free;
+            BitConverter.GetBytes(read).CopyTo(block, 4096 - 16);
+            BitConverter.GetBytes(1).CopyTo(block, 4096 - 8);
+            written = (long)Reader.Sum(block, 4092) << 32 | 1;
+        }
+        if (a["times", 3, 0, a.Text(0, name(112)), read, written] != 0)
+            throw new Exception("no times");
+        a.Services.WriteFile("more", new byte[5]);
+        a.Change(1, "folder");
+        a.Change(0, "more");
+        a.Change(2, "folder");
+        a.Services.Close();
+        return 0;
+    }
+
+    public static int TornCheck(string modules, string folder)
+    {
+        FilesPart.Load(modules);
+        var a = new FilesPart.App(folder, 1 << 24);
+        int names = a.Services.FileNames().Count(n => n != "more");
+        a.Services.WriteFile("later", new byte[1]);
+        a.Services.Close();
+        int after = a.Services.FileNames().Count(n => n != "more");
+        if (names != 300 || after != 301)
+            Console.WriteLine(names + " names of 300, and " + after + " after one more");
+        return names == 300 && after == 301 ? 0 : 1;
+    }
+
     static string Short(string s)
     {
         return s.Length + ":" + (s.Length > 4 ? s.Substring(0, 4) : s);
