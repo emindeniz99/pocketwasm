@@ -65,12 +65,13 @@ namespace WasmCore
 
         /// <summary>The newest module of this name from the folder, or null when there is none, or none from this version on that the game takes. Then download it and give it to <see cref="Keep"/>.
         /// A file that cannot be read now, because another program has it, counts as none.</summary>
-        public Module Find(string name, int version = 0)
+        /// <param name="last">The highest version to take. With <c>Find("shop", 3, 3)</c> a team can go back from version 4 to 3.</param>
+        public Module Find(string name, int version = 0, int last = int.MaxValue)
         {
             Module module = null;
             TwoPlaces.Find(Path(name), (found, mark, file) =>
             {
-                if (found < version)
+                if (found < version || found > last)
                     return false;
                 try
                 {
@@ -85,9 +86,10 @@ namespace WasmCore
             return module;
         }
 
-        /// <summary>Reads the module in a file that was downloaded and keeps the file for the next start, in the place of the one before. The module reads its functions out of the array later, so do not change the array.
+        /// <summary>Reads the module in a file that was downloaded and keeps the file for the next start, in the place of the one before. When a newer one is there that the game takes, that one stays: the slower of two downloads may be the older one. The module reads its functions out of the array later, so do not change the array.
         /// An exception of the file system, an IOException or UnauthorizedAccessException such as for a full disk, passes to you; then use <see cref="Read"/>.</summary>
-        public Module Keep(string name, int version, byte[] file)
+        /// <param name="last">As for <see cref="Find"/>: a kept file above it does not count as newer and goes.</param>
+        public Module Keep(string name, int version, byte[] file, int last = int.MaxValue)
         {
             Module module = Read(name, version, file);
             int checkedNow = 0;
@@ -95,17 +97,24 @@ namespace WasmCore
             if (Validate)
                 checkedNow = Checked;
 #endif
-            TwoPlaces.Write(Path(name), version, checkedNow, file, (found, mark, old) =>
-            {
-                try
+            TwoPlaces.Write(
+                Path(name),
+                version,
+                checkedNow,
+                file,
+                (found, mark, old) =>
                 {
-                    return check == null || check(name, found, old);
-                }
-                catch (WasmTrap)
-                {
-                    return false;
-                }
-            });
+                    try
+                    {
+                        return check == null || check(name, found, old);
+                    }
+                    catch (WasmTrap)
+                    {
+                        return false;
+                    }
+                },
+                last
+            );
             return module;
         }
     }

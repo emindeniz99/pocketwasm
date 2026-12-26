@@ -177,7 +177,10 @@ static class Way
         Phone(true);
         var loader = new Loader(Application.persistentDataPath, Signature.Of(Key));
         t.Same("version 2 is kept", Try(() => loader.Find("gift", 2).Name), "gift 2");
-        t.Same("NAME.json goes back to version 1, with a key", Try(() => loader.Find("gift", 1).Name), "gift 1");
+        t.Check("NAME.json goes back to version 1, with a key", loader.Find("gift", 1, 1) == null);
+        byte[] first = File_("gift.1.signed.wasm");
+        t.Same("version 1 is downloaded again", Try(() => loader.Keep("gift", 1, first, 1).Name), "gift 1");
+        t.Same("and kept in the place of 2", Try(() => loader.Find("gift").Name), "gift 1");
 
         // No room on the device: a folder stands where the lock would, so nothing can be written.
         NewPhone();
@@ -245,6 +248,12 @@ static class Way
         // A slow download of the older version ends after the newer one, or somebody plays the old file to the phone.
         signed.Keep("plugin", 1, File_("one.1.signed.wasm"));
         t.Same("an older file that comes later leaves the newer one", Who(signed.Find("plugin")), "2");
+        signed.Keep("plugin", 2, File_("one.2.signed.wasm"));
+        t.Same("another file of the same version takes its place", Who(signed.Find("plugin")), "1");
+        // One that the game does not take, whatever number it has, is no newer one.
+        KeptFile.Write(Directory.GetFiles(at)[0], 9, 2, File_("evil.wasm"));
+        signed.Keep("plugin", 1, File_("one.1.signed.wasm"));
+        t.Same("a file of somebody else with a higher number goes", Try(() => signed.Find("plugin").Name), "plugin 1");
 
         // Two files with one name and version, which one key signed: the second one is the repair.
         NewPhone();

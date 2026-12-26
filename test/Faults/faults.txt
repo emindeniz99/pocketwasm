@@ -1634,3 +1634,18 @@ a change among many names costs as much as one among few
 Files.cs
 < r += 400 + one.Name.Length * 6L;
 > r += 32 + one.Name.Length * 3L;
+
+an older download goes over a newer file
+TwoPlaces.cs
+< if (good >= 0 && there > version && there <= last) return;
+> 
+
+a version that was taken back stays
+TwoPlaces.cs
+< if (good >= 0 && there > version && there <= last) return;
+> if (good >= 0 && there > version) return;
+
+a game that wants one version gets a newer one
+Loader.cs
+< if (found < version || found > last) return false;
+> if (found < version) return false;
