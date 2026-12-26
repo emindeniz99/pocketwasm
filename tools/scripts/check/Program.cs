@@ -18,7 +18,12 @@ static class Check
 		{
 			var module = new Module(File.ReadAllBytes(a[2]));
 			if (Array.IndexOf(module.ImportNames, "scriptc") >= 0) start = game => new ScriptcScript(module, game);
-			else start = game => new JzScript(module, game);
+			else
+			{
+				// Those of the game, when the plan says them.
+				JsonNode most = plan["limits"];
+				start = game => new JzScript(module, game, most == null ? null : new Limits { Fuel = (long)most["steps"], Bytes = (long)most["megabytes"] << 20 });
+			}
 		}
 		else
 		{

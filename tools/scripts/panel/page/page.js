@@ -213,6 +213,8 @@ async function check() {
   changed(); at('check').disabled = true; at('checked').textContent = t('Checking')
   const tell = (list, className) => at('result').append(...list.map(textContent => make('li', { className, textContent }))), mine = edits, value = structuredClone(settings()), late = setTimeout(() => checker.again(), 60000)
   try {
+    // The preview may take more, to try something. What passes has to run in the game.
+    if (limits().fuel > kit.rules.Steps || limits().bytes > kit.rules.Megabytes * 2 ** 20) return tell([t('The game gives an event {n} steps for a call and {mb} MB. Check it with that or less.', { n: number(kit.rules.Steps), mb: kit.rules.Megabytes })], 'error')
     if (chosen) {
       // The script of a template was tested when this panel was built. Here the settings are what is new.
       const { wasm, functions } = chosen, r = await begins(wasm, functions, value)
