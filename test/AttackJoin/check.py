@@ -30,6 +30,6 @@ for w in ("asks", "plugin", "program"):
         if p.returncode: print(w, p.stderr[:300])
 for name, files, a in (("a component that asks for a text and takes none", ["asks.wasm"], []), ("a plugin that asks the game for a text", ["program.wasm", "plugin.wasm"], ["x"])):
     made = os.path.join(g, files[0] + ".joined"); p = run("dotnet", dll, "make", small, made, *files, cwd=g); q = run("dotnet", dll, "game", made, *a); got = (p.stdout + q.stdout).strip(); test("join.wasm: " + name, "" if got == "10804" else "got %s, want 10804" % got)
-run("wasm-tools", "parse", os.path.join(here, "game/stream.wat"), "-o", os.path.join(g, "stream.wasm")); p = run("dotnet", dll, "make", small, os.path.join(g, "stream.joined"), os.path.join(g, "stream.wasm")); test("join.wasm: refuses a stream between the game and the component", "" if "refused" in p.stdout else "it makes a module")
+run("wasm-tools", "parse", os.path.join(here, "game/stream.wat"), "-o", os.path.join(g, "stream.wasm")); made = os.path.join(g, "stream.joined"); run("dotnet", dll, "make", small, made, os.path.join(g, "stream.wasm")); q = run("dotnet", dll, "game", made); test("join.wasm: a stream in a game with WASM_NO_ASYNC ends in a reason", "" if "WASM_NO_ASYNC took them out" in q.stdout else "got " + (q.stdout + q.stderr)[:200])
 for name in [n for n, x in known.items() if not x]: wrong += 1; print("NOT TRIED " + name)
 print("%d tests, %d wrong, %d known faults" % (count, wrong, found)); sys.exit(1 if wrong else 0)

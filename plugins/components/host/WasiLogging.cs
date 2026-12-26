@@ -1,7 +1,15 @@
 // wasi:logging for components: lines for the log of the game. The draft 0.1.0-draft, github.com/WebAssembly/wasi-logging at d31c41d0, which can still change.
-#if WASM_COMPONENTS
 using System;
 using System.Diagnostics;
+#if !WASM_COMPONENTS
+using WasmCore.Converted;
+#endif
+
+#if UNITY_5_3_OR_NEWER
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+#endif
 
 namespace WasmCore.Components
 {
@@ -49,4 +57,3 @@ namespace WasmCore.Components
         }
     }
 }
-#endif

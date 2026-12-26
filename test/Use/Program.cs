@@ -928,7 +928,7 @@ static class Program
             if (want > 0)
             {
                 byte[] was = File.ReadAllBytes(good_);
-                one.Keep("plugin", want == 5 ? 6 : 5, want == 5 ? newer : good);
+                one.Keep("plugin", want == 5 ? 6 : 5, want == 5 ? newer : good, want == 5 ? 6 : 5);
                 Check(
                     !File.Exists(good_) && Directory.GetFiles(cache).Length == 1,
                     "a new one goes to the other place"
@@ -944,6 +944,17 @@ static class Program
             "the game says no"
         );
         Check(new Loader(cache, null).Find("plugin", 6) != null, "without a check");
+        // The slower of two downloads is the older one. And a team that takes 6 back asks for 5 and nothing newer.
+        string own = cache + "-own";
+        Directory.CreateDirectory(own);
+        var plain = new Loader(own, null);
+        plain.Keep("plugin", 6, newer);
+        plain.Keep("plugin", 5, good);
+        Same(plain.Find("plugin").Name, "plugin 6", "an older one leaves the newer one");
+        Check(plain.Find("plugin", 5, 5) == null, "not the newer one, when the game says so");
+        plain.Keep("plugin", 5, good, 5);
+        Same(plain.Find("plugin").Name, "plugin 5", "the way back to an older one");
+        Same(plain.Find("plugin", 5, 5).Name, "plugin 5", "that one");
 
         // The newer one is whole and the game takes it no longer: the next one goes over it, and not over the good one.
         File.WriteAllBytes(first, five);

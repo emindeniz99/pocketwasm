@@ -184,7 +184,7 @@ typedef struct Type {
 	struct Type *result; u32 length; Resource *resource;
 	u32 size, align, valueAt, selector; char flat[FLAT + 2];
 	Bag *exports; const u8 *from; struct Scope *in; // of an instance: where it is told, so that each instance gets resources of its own
-	u32 described, told, hasHandle, hasBorrow, deep, isUsed, owns; struct Inst *seen;
+	u32 described, told, hasHandle, hasBorrow, deep, isUsed, owns, hasStream, id; struct Inst *seen;
 } Type;
 
 static u32 up(u32 at, u32 align) { return (at + align - 1) & -align; }
@@ -194,8 +194,9 @@ static char joined(char a, char b) { return a == b ? a : (a == 'i' || a == 'f') 
 static void layout(Type *t) {
 	u64 size = 4; u32 align = 4;
 	Type **of = (Type **)t->of.at;
-	t->hasHandle = t->kind == OWN || t->kind == BORROW; t->hasBorrow = t->kind == BORROW; t->deep = 1;
-	for (u32 i = 0; i < t->of.n; i++) if (of[i]) { t->hasPlace |= of[i]->hasPlace; t->hasHandle |= of[i]->hasHandle; t->hasBorrow |= of[i]->hasBorrow; if (of[i]->deep >= t->deep) t->deep = of[i]->deep + 1; }
+	t->hasHandle = t->kind == OWN || t->kind == BORROW; t->hasBorrow = t->kind == BORROW; t->deep = 1; t->hasStream = t->kind == STREAM || t->kind == FUTURE || t->kind == ERROR;
+	// The values of a stream cross later, with options of their own.
+	for (u32 i = 0; i < t->of.n; i++) if (of[i]) { t->hasPlace |= of[i]->hasPlace && !t->hasStream; t->hasHandle |= of[i]->hasHandle; t->hasBorrow |= of[i]->hasBorrow; t->hasStream |= of[i]->hasStream; if (of[i]->deep >= t->deep) t->deep = of[i]->deep + 1; }
 	// C# goes down one call for each, on the stack of its thread. The loader has the same limit.
 	if (t->deep > 100) fail("types inside of types, too deep");
 	switch (t->kind) {
@@ -243,13 +244,15 @@ typedef struct Part { Module *m; Inst *inst; struct Ref **items[5]; u32 firstDat
 
 typedef struct { u8 encoding, isAsync; struct Ref *memory, *realloc, *after, *callback; } Options;
 // A function of a component, or one of the game.
-typedef struct { Type *type; struct Ref *callee; Options *o; Inst *inst; Name interface, name; } Func;
+typedef struct { Type *type; struct Ref *callee; Options *o; Inst *inst; Name interface, name; struct Ref *runs; int isDoor; } Func;
 // One that a module imports: for each memory that its places can be in, for the game has to know which.
-typedef struct { Func *f; Options *o; Inst *inst; Name name; u32 number; int isPlain; } Game;
+typedef struct { Func *f; Options *o; Inst *inst; Name name; u32 number; int isPlain; Sig *sig; } Game;
 
 // A function that the tool writes. INLINE: one of the instructions at `number`, for runtime.c.
-enum { GAMES, CALLS, CONSTANT, INLINE, WHERE, GROWS, ENTRY, STARTS };
-typedef struct { u8 what; Func *f; Options *o; Inst *inst; const char *calls; u32 constants[2], number; struct Ref *ref; Game *game; } Helper;
+// For tasks.c. RUNS: calls a function with registers from a place, the first argument. SPAWNS: one of a table by its place. BUILTIN and RETURNS: see builtin().
+enum { GAMES, CALLS, CONSTANT, INLINE, WHERE, GROWS, ENTRY, STARTS, RUNS, SPAWNS, BUILTIN, RETURNS };
+#define NONE ~1u
+typedef struct { u8 what, form, isReader; Type *flow; Func *f; Options *o; Inst *inst; const char *calls; u32 constants[2], number; struct Ref *ref; Game *game; } Helper;
 
 // A function, table, memory, global or tag, whoever has it.
 typedef struct Ref { u8 kind, isUsed; Part *part; u32 index; Helper *helper; Sig *sig; u32 number; } Ref;
@@ -320,7 +323,7 @@ static Name portName(R *r) {
 
 static Type *value(Scope *s, R *r) {
 	i64 x = S(r, 33);
-	if (x < 0) { if (x >= -13) return simple(-x - 1); if (x == -28) fail("async: an error context"); fail("unknown byte for a type"); }
+	if (x < 0) { if (x >= -13) return simple(-x - 1); if (x == -28) return simple(ERROR); fail("unknown byte for a type"); }
 	Type *t = at(s, TYPES, x)->is;
 	if (t->kind >= RESOURCE) fail("a value has the type of something else");
 	return t;
@@ -366,7 +369,7 @@ static Type *readType(Scope *s, R *r) {
 	case 0x63: { Type *pair = typeOf(TUPLE); push(&pair->of, value(s, r)); push(&pair->of, value(s, r)); pair->length = 1; layout(pair); t->kind = MAP; push(&t->of, pair); break; }
 	case 0x69: case 0x68: { Type *its = next(s, r, TYPES); if (its->kind != RESOURCE) fail("a handle of something else than a resource"); t->kind = form == 0x69 ? OWN : BORROW; t->resource = its->resource; break; }
 	case 0x66: case 0x65: t->kind = form == 0x66 ? STREAM : FUTURE; push(&t->of, maybe(s, r)); break;
-	case 0x64: fail("async: an error context");
+	case 0x64: return simple(ERROR);
 	case 0x40: case 0x43:
 		t->kind = FUNCTION; t->isAsync = form == 0x43; names(t, C(r));
 		for (u32 i = 0; i < t->count; i++) { t->names[i] = N(r); push(&t->of, value(s, r)); }
@@ -436,6 +439,8 @@ static Thing *alias(Scope *s, R *r) {
 	return t;
 }
 
+// Whether any function has the option async, or a module wants a function that only tasks have. Then every call between components, and every call of the game, is a task with a stack of its own: tasks.c.
+static int hasTasks;
 static Options *options(Scope *s, R *r) {
 	Options *o = NEW(Options);
 	for (u32 i = C(r); i > 0; i--) {
@@ -447,7 +452,7 @@ static Options *options(Scope *s, R *r) {
 		else if (what == 6) o->isAsync = 1;
 		else o->callback = next(s, r, FUNC);
 	}
-	if (o->isAsync || o->callback) fail("async functions are not known here");
+	hasTasks |= o->isAsync;
 	return o;
 }
 
@@ -470,11 +475,28 @@ static Sig *flatSig(Type *t, int lowered) {
 	return sigFor(takes);
 }
 
+// The same with the option async: four registers for the arguments and always a place for the result, or it gives nothing but what the callback gives.
+static Sig *asyncSig(Type *t, Options *o, int lowered) {
+	char takes[64], gives[FLAT + 2];
+	flatOf(t, takes, gives);
+	u32 n = length(takes);
+	if (lowered) { if (n > 4) { takes[0] = 'i'; n = 1; } if (t->result) takes[n++] = 'i'; }
+	takes[n++] = ':';
+	if (lowered || o->callback) takes[n++] = 'i';
+	takes[n] = 0;
+	return sigFor(takes);
+}
+static Sig *sigOfCall(Type *t, Options *o, int lowered) { return o->isAsync ? asyncSig(t, o, lowered) : flatSig(t, lowered); }
+
 // What the types of a function need of its options. C# and the runtime call these functions and take their types for granted.
 static void need(Type *t, Options *o, int lowered) {
-	int in = 0, out = t->result && (t->result->hasPlace || t->result->flats > 1); u32 n = 0;
+	hasTasks |= t->result && t->result->hasStream;
+	for (u32 i = 0; i < t->of.n; i++) hasTasks |= ((Type *)t->of.at[i])->hasStream;
+	int in = 0, out = t->result && (t->result->hasPlace || t->result->flats > (!lowered && o->isAsync ? FLAT : 1)); u32 n = 0;
 	for (u32 i = 0; i < t->of.n; i++) { Type *of = t->of.at[i]; in |= of->hasPlace; n += of->flats; }
-	in |= n > FLAT;
+	in |= n > (lowered && o->isAsync ? 4 : FLAT); out |= lowered && o->isAsync && t->result;
+	if (o->isAsync && !t->isAsync) fail("a function that is not async has the option async");
+	if (o->callback && o->callback->sig != sigFor("iii:i")) fail("a callback has another type");
 	if ((in || out) && !o->memory) fail("a function with texts, lists or many values needs a memory");
 	if ((lowered ? t->result && t->result->hasPlace : in) && !o->realloc) fail("a function with texts, lists or many values needs a function that gives memory");
 	if (o->realloc && o->realloc->sig != sigFor("iiii:i")) fail("the function that gives memory has another type");
@@ -497,13 +519,104 @@ static void seesAll(Type *t, Inst *i) {
 
 static Resource *resourceOf(Scope *s, R *r) { Type *t = next(s, r, TYPES); if (t->kind != RESOURCE) fail("a function for handles without a resource"); return t->resource; }
 
+// Two streams have the same type when what they carry is the same, down to the resource.
+static int equal(Type *a, Type *b) {
+	if (a == b) return 1;
+	if (!a || !b || a->kind != b->kind || a->of.n != b->of.n || a->count != b->count || a->length != b->length || a->resource != b->resource || !a->names != !b->names) return 0;
+	if (a->names) for (u32 i = 0; i < a->count; i++) if (!same(a->names[i], b->names[i])) return 0;
+	for (u32 i = 0; i < a->of.n; i++) if (!equal(a->of.at[i], b->of.at[i])) return 0;
+	return 1;
+}
+static u32 idOf(Type *t) {
+	static List all;
+	if (!t || t->id) return t ? t->id : 0;
+	for (u32 i = 0; i < all.n; i++) if (equal(all.at[i], t)) return t->id = i + 1;
+	push(&all, t);
+	return t->id = all.n;
+}
+
+// A function that the standard gives to modules: one of tasks.c, with constants before and behind the arguments. first: the instance, the words of a Side, or those of a Flow.
+enum { ITS, SIDE, FLOW, FLOWS };
+static Thing *builtin(Scope *s, const char *calls, u8 form, const char *sig, u32 before, u32 after, Options *o) {
+	return thing(FUNC, helperOf((Helper){.what = BUILTIN, .calls = calls, .form = form, .inst = s->inst, .o = o, .constants = {before, after}}, sigFor(sig)));
+}
+static Thing *flowing(Scope *s, R *r, int what, const char *calls, int isReader, const char *sig, int how) {
+	static Options none;
+	Type *t = next(s, r, TYPES);
+	if (t->kind != (what == 0x2F || what > 0x14 && what < 0x20 ? FUTURE : STREAM)) fail("a function for streams without a stream, or one for futures without a future");
+	Options *o = &none;
+	if (how == 1) { o = options(s, r); if (t->of.at[0] && (!o->memory || isReader && ((Type *)t->of.at[0])->hasPlace && !o->realloc)) fail("a function for streams needs a memory"); }
+	if (how == 2) { Options *own = NEW(Options); own->isAsync = most(r, 1, "async"); o = own; }
+	Thing *is = builtin(s, calls, FLOW, sig, 0, how == 1 && t->kind == FUTURE, o);
+	Helper *h = ((Ref *)is->is)->helper;
+	h->flow = t; h->isReader = isReader;
+	if (t->of.at[0]) seesAll(t->of.at[0], s->inst);
+	return is;
+}
+static void zero(R *r) { most(r, 0, "a function"); }
+static Thing *taskCanon(Scope *s, R *r, int what) {
+
+	switch (what) {
+	case 0x05: return builtin(s, "taskCancel", ITS, ":", NONE, 0, 0);
+	case 0x06: { u32 isAsync = most(r, 1, "async"); return builtin(s, "cancelCall", ITS, "i:i", isAsync, 0, 0); }
+	case 0x09: {
+		Type *t = 0;
+		if (most(r, 1, "a result")) zero(r); else t = value(s, r);
+		if (t && t->hasBorrow) fail("a function gives what is only lent");
+		Options *o = options(s, r); char flat[FLAT + 4]; u32 n = 0;
+		if (t && t->flats > FLAT) flat[n++] = 'i'; else if (t) { n = t->flats; __builtin_memcpy(flat, t->flat, n); }
+		flat[n] = ':'; flat[n + 1] = 0;
+		if (t && (t->hasPlace || t->flats > FLAT) && !o->memory) fail("a function with texts, lists or many values needs a memory");
+		seesAll(t, s->inst);
+		Thing *is = builtin(s, "taskReturn", SIDE, flat, 0, 0, o);
+		((Ref *)is->is)->helper->what = RETURNS; ((Ref *)is->is)->helper->flow = t;
+		return is;
+	}
+	case 0x0C: zero(r); return builtin(s, "rest", ITS, ":i", 1, 1, 0);
+	case 0x0D: return builtin(s, "dropCall", ITS, "i:", NONE, 0, 0);
+	case 0x0E: case 0x15: return flowing(s, r, what, "pair", 1, ":l", 0);
+	case 0x0F: return flowing(s, r, what, "flows", 1, "iii:i", 1);
+	case 0x10: return flowing(s, r, what, "flows", 0, "iii:i", 1);
+	case 0x16: return flowing(s, r, what, "flows", 1, "ii:i", 1);
+	case 0x17: return flowing(s, r, what, "flows", 0, "ii:i", 1);
+	case 0x11: case 0x18: return flowing(s, r, what, "cancelFlow", 1, "i:i", 2);
+	case 0x12: case 0x19: return flowing(s, r, what, "cancelFlow", 0, "i:i", 2);
+	case 0x13: case 0x1A: return flowing(s, r, what, "dropFlow", 1, "i:", 0);
+	case 0x14: case 0x1B: return flowing(s, r, what, "dropFlow", 0, "i:", 0);
+	case 0x2E: case 0x2F: { Thing *is = flowing(s, r, what, "forward", 1, "ii:", 0); ((Ref *)is->is)->helper->form = FLOWS; return is; }
+	case 0x1C: return builtin(s, "newFault", SIDE, "ii:i", NONE, 0, options(s, r));
+	case 0x1D: return builtin(s, "faultSays", SIDE, "ii:", NONE, 0, options(s, r));
+	case 0x1E: return builtin(s, "dropFault", ITS, "i:", NONE, 0, 0);
+	case 0x1F: return builtin(s, "newSet", ITS, ":i", NONE, 0, 0);
+	case 0x20: case 0x21: { zero(r); Options *o = NEW(Options); o->memory = next(s, r, MEMORY); return builtin(s, "waitSet", SIDE, "ii:i", what == 0x20, 0, o); }
+	case 0x22: return builtin(s, "dropSet", ITS, "i:", NONE, 0, 0);
+	case 0x23: return builtin(s, "join", ITS, "ii:", NONE, 0, 0);
+	case 0x24: case 0x25: return builtin(s, "press", ITS, ":", what == 0x24 ? 1 : ~0u, 0, 0);
+	case 0x26: return builtin(s, "self", ITS, ":i", NONE, 0, 0);
+	case 0x27: {
+		if (next(s, r, TYPE) != sigFor("i:")) fail("the function of a thread has another type");
+		Ref *table = next(s, r, TABLE);
+		Thing *is = builtin(s, "spawn", ITS, "ii:i", NONE, 0, 0);
+		((Ref *)is->is)->helper->ref = table;
+		return is;
+	}
+	case 0x28: return builtin(s, "later", ITS, "i:", NONE, 0, 0);
+	case 0x29: zero(r); return builtin(s, "rest", ITS, ":i", 0, 1, 0);
+	case 0x2A: zero(r); return builtin(s, "rest", ITS, "i:i", 0x100, 0, 0);
+	case 0x2B: zero(r); return builtin(s, "rest", ITS, "i:i", 0x101, 0, 0);
+	case 0x2C: zero(r); return builtin(s, "rest", ITS, "i:i", 0x200, 0, 0);
+	case 0x2D: zero(r); return builtin(s, "rest", ITS, "i:i", 0x201, 0, 0);
+	default: fail("unknown byte for a function");
+	}
+}
+
 static Thing *canon(Scope *s, R *r) {
 	int what = B(r);
 	if (what == 0) {
 		most(r, 0, "a function");
 		Func *f = NEW(Func);
 		f->callee = next(s, r, FUNC); f->o = options(s, r); f->type = next(s, r, TYPES); f->inst = s->inst;
-		if (f->type->kind != FUNCTION || f->callee->sig != flatSig(f->type, 0)) fail("a function of a module has another type than the component says");
+		if (f->type->kind != FUNCTION || f->callee->sig != sigOfCall(f->type, f->o, 0)) fail("a function of a module has another type than the component says");
 		need(f->type, f->o, 0); seesAll(f->type, s->inst);
 		return thing(FUNCS, f);
 	}
@@ -511,7 +624,7 @@ static Thing *canon(Scope *s, R *r) {
 		most(r, 0, "a function");
 		Func *f = next(s, r, FUNCS); Options *o = options(s, r);
 		need(f->type, o, 1); seesAll(f->type, s->inst);
-		return thing(FUNC, helperOf((Helper){.what = f->callee ? CALLS : GAMES, .f = f, .o = o, .inst = s->inst}, flatSig(f->type, 1)));
+		return thing(FUNC, helperOf((Helper){.what = f->callee || o->isAsync ? CALLS : GAMES, .f = f, .o = o, .inst = s->inst}, sigOfCall(f->type, o, 1)));
 	}
 	if (what >= 2 && what <= 4) {
 		Resource *its = resourceOf(s, r);
@@ -524,7 +637,8 @@ static Thing *canon(Scope *s, R *r) {
 		if (B(r) != 0x7F || U(r)) fail("a context that is not known here");
 		return thing(FUNC, helperOf((Helper){.what = CONSTANT, .calls = what == 0x0A ? "context" : "setContext"}, sigFor(what == 0x0A ? ":i" : "i:")));
 	}
-	fail(what < 0x30 ? "async functions are not known here" : "unknown byte for a function");
+	hasTasks = 1;
+	return taskCanon(s, r, what);
 }
 
 static Thing *instance(Scope *s, R *r) {
@@ -681,6 +795,14 @@ static Ref *rt(const char *n) {
 		for (u32 i = 0; i < sizeof inlines / sizeof *inlines; i++) name_(all, name(inlines[i].name), thing(FUNC, helperOf((Helper){.what = INLINE, .calls = (const char *)inlines[i].op, .number = inlines[i].n}, sigFor(inlines[i].sig))));
 		for (int i = 0; i < 2; i++) name_(all, name(i ? "pages" : "base"), thing(FUNC, helperOf((Helper){.what = WHERE, .number = i}, sigFor("i:i"))));
 		name_(outer, name("in"), thing(COREINSTANCE, all));
+		static const char *const doors[][3] = {{"component", "resume", "i:i"}, {"component", "suspend", ":"}, {"component", "returned", "iii:"}, {"component", "idle", "i:"}, {"component", "cancelled", "i:"}};
+		static Options plain;
+		for (u32 i = 0; i < sizeof doors / sizeof *doors; i++) {
+			Func *f = NEW(Func); f->interface = name(doors[i][0]); f->name = name(doors[i][1]); f->isDoor = 1;
+			Thing *its = find(outer, f->interface);
+			if (!its) name_(outer, f->interface, its = thing(COREINSTANCE, NEW(Bag)));
+			name_(its->is, f->name, thing(FUNC, helperOf((Helper){.what = GAMES, .f = f, .o = &plain}, sigFor(doors[i][2]))));
+		}
 		Module *m = readModule((R){runtimeBytes, runtimeBytes + sizeof runtimeBytes});
 		instantiate(m, outer, NEW(Inst));
 		runtime = parts.at[parts.n - 1];
@@ -745,9 +867,9 @@ static int owns(Type *t) {
 	if (!t->owns) { int is = t->resource && !isPlain(t->resource); t->owns = 1; for (u32 i = 0; i < t->of.n; i++) is |= owns(t->of.at[i]); t->owns = 1 + is; }
 	return t->owns - 1;
 }
-static void useOptions(Options *o) { if (o->memory) use(o->memory); slot(o->realloc); slot(o->after); }
+static void useOptions(Options *o) { if (o->memory) use(o->memory); slot(o->realloc); slot(o->after); slot(o->callback); }
 // Each type once: one that has another one twice, and so on, would take for ever.
-static void useResources(Type *t) { if (!t || t->isUsed) return; t->isUsed = 1; if (t->resource) resourceNumber(t->resource); for (u32 i = 0; i < t->of.n; i++) useResources(t->of.at[i]); useResources(t->result); if (t->kind == STREAM || t->kind == FUTURE) fail("async: streams and futures"); }
+static void useResources(Type *t) { if (!t || t->isUsed) return; t->isUsed = 1; if (t->resource) resourceNumber(t->resource); for (u32 i = 0; i < t->of.n; i++) useResources(t->of.at[i]); useResources(t->result); }
 
 // What the game calls to make place, by its number: 0 is cabi_realloc.
 static List reallocs;
@@ -757,7 +879,24 @@ static int begins(Name n, const char *with) { u32 l = length(with); return n.n >
 // Handles that the game gives and takes.
 static const char *const handles[] = {"give", "take", "lend", "thing", "end"};
 static int gamesHandles;
+// The streams between the game and a component. later: the words of their types, which the module needs.
+static const char *const flowsOfGame[][2] = {{"stream pair", "gamesPair"}, {"stream event", "gamesEvent"}, {"stream flow", "gamesFlow"}, {"stream end", "gamesEnd"}, {"stream take", "gamesTake"}, {"stream give", "gamesGive"}, {"stream room", "gamesRoom"}};
+static List gamesStreams;
+static void streamsOf(Type *t) {
+	if (!t || !t->hasStream) return;
+	for (u32 i = 0; i < gamesStreams.n; i++) if (gamesStreams.at[i] == t) return;
+	push(&gamesStreams, t);
+	if (t->kind == ERROR) fail("async: an error context between the game and the component");
+	if (t->kind != STREAM && t->kind != FUTURE) { for (u32 i = 0; i < t->of.n; i++) streamsOf(t->of.at[i]); return; }
+	Type *its = t->of.at[0];
+	if (its && (its->hasStream || owns(its))) fail("async: a stream of resources or of streams between the game and the component");
+	for (u32 i = 0; i < sizeof flowsOfGame / sizeof *flowsOfGame; i++) use(rt(flowsOfGame[i][1]));
+	slot(rt("gamesRoom"));
+}
+static u32 describe(Type *t);
 static void useForGame(Type *f) {
+	streamsOf(f->result);
+	for (u32 i = 0; i < f->of.n; i++) streamsOf(f->of.at[i]);
 	int has = owns(f->result);
 	for (u32 i = 0; i < f->of.n; i++) has |= owns(f->of.at[i]);
 	useResources(f);
@@ -766,11 +905,32 @@ static void useForGame(Type *f) {
 	for (u32 i = 0; i < sizeof handles / sizeof *handles; i++) use(rt(handles[i]));
 }
 
-static void useHelper(Helper *h) {
+// The function that calls another one with registers from a place.
+static u32 runs(Ref **at, Ref *f) { if (!*at) *at = helperOf((Helper){.what = RUNS, .ref = f}, sigFor("i:")); return slot(*at); }
+static void useOptions(Options *o);
+static void useTask(Func *f) { runs(&f->runs, f->callee); useOptions(f->o); instNumber(f->inst); }
+static int isService(Func *f) { return begins(f->interface, "app:services/"); }
+// A function of the game that a component calls with the option async. It gets the same registers and gives nothing back but by its place in memory. One of Services takes only numbers, and is called as a component would be that has no memory.
+static void useGames(Helper *h) {
+	static Inst *services; static Options none;
+	if (isService(h->f)) {
+		if (!services) services = NEW(Inst);
+		Func *f = NEW(Func); *f = *h->f;
+		f->callee = helperOf((Helper){.what = GAMES, .f = h->f, .o = &none, .inst = services}, flatSig(f->type, 1));
+		f->o = &none; f->inst = services; h->f = f;
+		useTask(f);
+		return;
+	}
+	Sig *s = asyncSig(h->f->type, h->o, 1);
+	runs(&h->ref, helperOf((Helper){.what = GAMES, .f = h->f, .o = h->o, .inst = h->inst}, sigOf(s->types, s->takes, 0)));
+}
+
+static void useHelper(Ref *ref) {
+	Helper *h = ref->helper;
 	switch (h->what) {
 	case GAMES: {
 		// The functions of Services and the like take only numbers and places of bytes. Whoever calls them, the game sees places of the whole memory.
-		int isPlain = begins(h->f->interface, "app:services/"), same_ = 0;
+		int isPlain = h->f->isDoor || begins(h->f->interface, "app:services/"), same_ = 0;
 		if (h->o->memory) use(h->o->memory);
 		if (!isPlain) { slotless(h->o->realloc); useForGame(h->f->type); instNumber(h->inst); }
 		for (u32 i = 0; i < games.n; i++) {
@@ -781,15 +941,31 @@ static void useHelper(Helper *h) {
 		}
 		if (h->game) break;
 		Game *g = h->game = NEW(Game);
-		*g = (Game){h->f, h->o, h->inst, h->f->name, games.n, isPlain};
+		*g = (Game){h->f, h->o, h->inst, h->f->name, games.n, isPlain, ref->sig};
 		if (same_) { char *n = make(2); n[0] = ' '; n[1] = '1' + same_; if (same_ > 8) fail("a function of the game is used by too many parts"); g->name = both(g->name, (Name){(u8 *)n, 2}); }
 		push(&games, g);
 		break;
 	}
-	case CALLS: useOptions(h->o); useOptions(h->f->o); use(h->f->callee); useResources(h->f->type); instNumber(h->inst); instNumber(h->f->inst); use(rt("begin")); use(rt("enter")); use(rt("leave")); break;
+	case CALLS:
+		if (hasTasks) {
+			useOptions(h->o); useResources(h->f->type); instNumber(h->inst); use(rt("ask")); use(rt("call"));
+			if (h->f->callee) useTask(h->f); else useGames(h);
+			break;
+		}
+		useOptions(h->o); useOptions(h->f->o); use(h->f->callee); useResources(h->f->type); instNumber(h->inst); instNumber(h->f->inst); use(rt("begin")); use(rt("enter")); use(rt("leave")); break;
 	case CONSTANT:
 		if (h->inst && isPlain((Resource *)h->f)) { use(((Resource *)h->f)->drop); break; }
 		use(rt(h->calls)); if (h->inst) { h->constants[0] = instNumber(h->inst); h->constants[1] = resourceNumber((Resource *)h->f); } break;
+	case RUNS: use(h->ref); break;
+	case SPAWNS: use(h->ref); break;
+	case BUILTIN: case RETURNS:
+		use(rt(h->calls)); instNumber(h->inst);
+		if (h->o) useOptions(h->o);
+		if (h->what == RETURNS) { use(rt("slots")); useResources(h->flow); }
+		else if (h->flow) useResources(h->flow);
+		// A place in a table of a component, for a thread.
+		if (h->ref) { use(h->ref); h->constants[0] = slot(helperOf((Helper){.what = SPAWNS, .ref = h->ref}, sigFor("ii:"))); }
+		break;
 	case ENTRY: use(h->ref); use(rt("reset")); break;
 	default: break;
 	}
@@ -799,7 +975,7 @@ static void use(Ref *r) {
 	if (r->isUsed) return;
 	r->isUsed = 1;
 	if (r->sig) r->sig->isUsed = 1;
-	if (r->helper) { if (r->helper->what != INLINE) push(&helpers, r); useHelper(r->helper); return; }
+	if (r->helper) { if (r->helper->what != INLINE) push(&helpers, r); useHelper(r); return; }
 	live(r->part);
 	if (r->kind == MEMORY) push(&memories, r);
 	if (r->kind == FUNC) push(&work, r);
@@ -968,8 +1144,24 @@ static u32 describe(Type *t) {
 		w[7 + i * 2] = describe(of);
 		if (t->kind == RECORD || t->kind == TUPLE) { at = up(at, of->align); w[8 + i * 2] = at; at += of->size; }
 	}
-	w[0] = t->resource && isPlain(t->resource) ? U32 : t->kind; w[1] = t->size; w[2] = t->align; w[3] = t->flats; w[4] = t->kind == FIXED ? t->length : t->resource ? t->resource->number : t->count ? t->count : n; w[5] = t->valueAt; w[6] = t->selector;
+	w[0] = t->resource && isPlain(t->resource) ? U32 : t->kind; w[1] = t->size; w[2] = t->align; w[3] = t->flats; w[4] = t->kind == FIXED ? t->length : t->kind == STREAM || t->kind == FUTURE ? idOf(t->of.at[0]) : t->resource ? t->resource->number : t->count ? t->count : n; w[5] = t->valueAt; w[6] = t->selector;
 	return t->described = word(w, 7 + n * 2);
+}
+
+// A memory that a side does not have is none, and never the first one.
+#define PLACES(o) (o)->memory ? (o)->memory->number : ~0u, slot((o)->realloc), (o)->encoding
+// h: who calls, or 0 for the game. runs: the function that calls the function of the game, when it is that.
+static u32 describeTask(Helper *h, Func *f) {
+	static Options none;
+	Type *all = typeOf(TUPLE);
+	all->of = f->type->of; layout(all);
+	Options *a = h ? h->o : &none, *b = f->callee ? f->o : &none;
+	u32 params = describe(all), result = describe(f->type->result), flags = a->isAsync | b->isAsync << 1 | f->type->isAsync << 2 | !h << 3 | !f->callee << 4 | isService(f) << 5;
+	return word((u32[]){params, result, PLACES(a), h ? instNumber(h->inst) : 0, PLACES(b), f->callee ? instNumber(f->inst) : 0, slot(b->after), flags, idOf(f->type->result), slot(f->callee ? f->runs : h->ref), slot(b->callback)}, 15);
+}
+static u32 describeSide(Helper *h, int isFlow, int isReader) {
+	u32 side[] = {PLACES(h->o), instNumber(h->inst), isFlow ? idOf(h->flow->of.at[0]) : 0, isFlow ? describe(h->flow->of.at[0]) : 0, isFlow && h->flow->kind == FUTURE, isReader, h->o->isAsync};
+	return word(side, isFlow ? 9 : 4);
 }
 
 static u32 describeCall(Helper *h) {
@@ -1021,6 +1213,10 @@ static void places(Func *f, u8 *is) {
 	if (same(f->name, name("info")) && same(f->interface, name("app:services/raw"))) is[3] = 1;
 }
 
+static void fromSlot(Out *o, u32 i, u8 type) { byte(o, 0x29); byte(o, 3); num(o, i * 8); fromWords(o, type); }
+// The arguments of a function, to the place in a local.
+static void toSlots(Out *o, Sig *s, u32 local) { for (u32 i = 0; i < s->takes; i++) { slotAt(o, local); op1(o, LOCAL, i); toWords(o, s->types[i]); byte(o, 0x37); byte(o, 3); num(o, i * 8); } }
+
 static int throws; // whether any part has a tag
 static void writeHelper(Ref *ref, Out *o) {
 	Helper *h = ref->helper; Sig *s = ref->sig; u32 takes = s->takes;
@@ -1036,6 +1232,14 @@ static void writeHelper(Ref *ref, Out *o) {
 		break;
 	}
 	case CALLS: {
+		if (hasTasks) {
+			num(&c, 1); num(&c, 1); byte(&c, 0x7F);
+			constant(&c, describeTask(h, h->f)); op1(&c, CALL, rt("ask")->number); op1(&c, SETLOCAL, takes);
+			toSlots(&c, s, takes);
+			op1(&c, LOCAL, takes); op1(&c, CALL, rt("call")->number);
+			if (!h->o->isAsync) { op(&c, 0x1A); if (s->gives) { slotAt(&c, takes); fromSlot(&c, 0, s->types[takes]); } }
+			break;
+		}
 		Sig *its = h->f->callee->sig;
 		num(&c, 1 + its->gives); num(&c, 1); byte(&c, 0x7F);
 		if (its->gives) { num(&c, 1); byte(&c, its->types[its->takes]); }
@@ -1059,6 +1263,36 @@ static void writeHelper(Ref *ref, Out *o) {
 		if (h->inst && isPlain((Resource *)h->f)) { op1(&c, LOCAL, 0); op1(&c, CALL, ((Resource *)h->f)->drop->number); break; }
 		if (h->inst) { constant(&c, h->constants[0]); constant(&c, h->constants[1]); }
 		for (u32 i = 0; i < takes; i++) op1(&c, LOCAL, i);
+		op1(&c, CALL, rt(h->calls)->number);
+		break;
+	case RUNS: {
+		Sig *its = h->ref->sig;
+		num(&c, its->gives); if (its->gives) { num(&c, 1); byte(&c, its->types[its->takes]); }
+		if (throws) put(&c, "\2\x40\2\x40\x1F\x40\1\2\0", 9);
+		for (u32 i = 0; i < its->takes; i++) { slotAt(&c, 0); fromSlot(&c, i, its->types[i]); }
+		op1(&c, CALL, h->ref->number);
+		if (its->gives) op1(&c, SETLOCAL, 1);
+		if (throws) put(&c, "\x0B\x0C\1\x0B\0\x0B", 6);
+		if (its->gives) { slotAt(&c, 0); op1(&c, LOCAL, 1); toWords(&c, its->types[its->takes]); byte(&c, 0x37); byte(&c, 3); num(&c, 0); }
+		break;
+	}
+	case SPAWNS: num(&c, 0); op1(&c, LOCAL, 1); op1(&c, LOCAL, 0); op1(&c, 0x11, sigFor("i:")->number); num(&c, h->ref->number); break;
+	case RETURNS:
+		num(&c, 1); num(&c, 1); byte(&c, 0x7F);
+		op1(&c, CALL, rt("slots")->number); op1(&c, SETLOCAL, takes);
+		toSlots(&c, s, takes);
+		constant(&c, describeSide(h, 0, 0)); constant(&c, idOf(h->flow)); op1(&c, CALL, rt("taskReturn")->number);
+		break;
+	case BUILTIN:
+		num(&c, 0);
+		// A place of the table where nothing stands ends the one that asks and not the thread.
+		if (h->ref) { op1(&c, LOCAL, 0); op1(&c, 0x25, h->ref->number); put(&c, "\xD1\4\x40\0\x0B", 5); }
+		if (h->form == ITS) constant(&c, instNumber(h->inst)); else constant(&c, describeSide(h, h->form >= FLOW, h->isReader));
+		if (h->form == FLOWS) constant(&c, describeSide(h, 1, 0));
+		// rest() has two of them in one.
+		if (h->constants[0] != NONE && h->form < FLOW) { if (same(name(h->calls), name("rest"))) { constant(&c, h->constants[0] & 255); constant(&c, h->constants[0] >> 8); } else constant(&c, h->constants[0]); }
+		for (u32 i = 0; i < takes; i++) op1(&c, LOCAL, i);
+		if (h->constants[1]) constant(&c, h->constants[1] - (h->form == ITS));
 		op1(&c, CALL, rt(h->calls)->number);
 		break;
 	case ENTRY:
@@ -1105,7 +1339,7 @@ static void writeHelper(Ref *ref, Out *o) {
 
 // ---- the module
 
-typedef struct { Name interface, inner, name; Func *f; Ref *ref; } Export;
+typedef struct { Name interface, inner, name; Func *f; Ref *ref; u32 words; } Export;
 static List lifted;
 static Name joinedName(Name interface, Name n) { return interface.n ? both(both(interface, name("#")), n) : n; }
 static void collect(Bag *b, Name interface) {
@@ -1121,7 +1355,10 @@ static void collect(Bag *b, Name interface) {
 }
 
 static Name numbered(const char *what, u32 i) { char d[10]; u32 n = 10; do d[--n] = '0' + i % 10; while (i /= 10); return both(name(what), (Name){(u8 *)d + n, 10 - n}); }
+// The game gives the functions of Services as the module app, and those of app:services/http as http. A plugin calls the same ones with the option async under app:services/async-raw and the like.
+static Name serviceOf(Name n) { n.p += 13; n.n -= 13; if (begins(n, "async-")) { n.p += 6; n.n -= 6; } return same(n, name("raw")) ? name("app") : n; }
 static int gameSees(Ref *memory) {
+	if (gamesStreams.n && memory->part == runtime) return 1;
 	for (u32 i = 0; i < lifted.n; i++) if (((Export *)lifted.at[i])->f->o->memory == memory) return 1;
 	for (u32 i = 0; i < games.n; i++) if (!((Game *)games.at[i])->isPlain && ((Game *)games.at[i])->o->memory == memory) return 1;
 	return 0;
@@ -1134,8 +1371,8 @@ static u32 toldCount;
 static u32 tell(Type *t) {
 	if (!t) return 0;
 	if (t->told) return t->told;
-	Out o = {0}; u32 at = 0;
-	byte(&o, t->kind); num(&o, t->size); num(&o, t->align); num(&o, t->flats); num(&o, t->kind == FIXED ? t->length : t->resource ? t->resource->number : t->valueAt); num(&o, t->selector);
+	Out o = {0}; u32 at = 0; int isStream = t->kind == STREAM || t->kind == FUTURE;
+	byte(&o, t->kind); num(&o, t->size); num(&o, t->align); num(&o, t->flats); num(&o, t->kind == FIXED ? t->length : t->resource ? t->resource->number : isStream ? t->of.at[0] ? describe(t->of.at[0]) : 0 : t->valueAt); num(&o, isStream ? idOf(t->of.at[0]) : t->selector);
 	num(&o, t->of.n);
 	for (u32 i = 0; i < t->of.n; i++) {
 		Type *of = t->of.at[i];
@@ -1153,7 +1390,7 @@ static void tellFunction(Out *o, int isExport, Func *f, Name core, Options *side
 	all->of = f->type->of; layout(all);
 	byte(o, isExport); text(o, f->interface); text(o, f->name); text(o, core);
 	num(o, tell(all)); num(o, tell(f->type->result));
-	num(o, side->memory ? side->memory->number : 0); num(o, side->realloc ? slotless(side->realloc) : 0); byte(o, side->encoding); num(o, instNumber(inst)); byte(o, side->after != 0);
+	num(o, side->memory ? side->memory->number : 0); num(o, side->realloc ? slotless(side->realloc) : 0); byte(o, side->encoding); num(o, instNumber(inst)); byte(o, side->after != 0); byte(o, side->isAsync);
 }
 static void tellGame(Out *to) {
 	Out functions = {0}, all = {0}; u32 n = lifted.n;
@@ -1163,6 +1400,7 @@ static void tellGame(Out *to) {
 	num(&all, toldCount); put(&all, toldTypes.p, toldTypes.n);
 	num(&all, resources.n);
 	for (u32 i = 0; i < resources.n; i++) { Resource *r = resources.at[i]; byte(&all, r->isGames + isPlain(r)); num(&all, isPlain(r) ? 0 : instNumber(r->home)); text(&all, r->interface); text(&all, r->name); }
+	num(&all, gamesStreams.n ? memories.n - 1 : 0);
 	num(&all, n); put(&all, functions.p, functions.n);
 	byte(to, 0); sized(to, &all);
 }
@@ -1176,17 +1414,19 @@ static Out *finish(void) {
 		Func *f = ((Export *)lifted.at[i])->f;
 		if (f->o->memory && !first) first = f->o->memory;
 		slotless(f->o->realloc); useForGame(f->type); instNumber(f->inst);
+		if (hasTasks) { useTask(f); use(rt("which")); use(rt("ofGame")); use(rt("room")); use(rt("start")); use(rt("tasks")); use(rt("worker")); }
 	}
 	if (first) use(first);
 	program->isLive = 1;
-	for (u32 i = 0; i < program->parts.n; i++) { Part *p = program->parts.at[i]; if (acts(p->m)) live(p); }
+	// A start function runs, also in a component that nobody calls.
+	for (u32 i = 0; i < parts.n; i++) { Part *p = parts.at[i]; if (p->inst == program ? acts(p->m) : p->m->start != ~0u) live(p); }
 	for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; use(e->ref); if (e->f->o->memory) use(e->f->o->memory); if (e->f->o->after) use(e->f->o->after); }
 	// What code uses is only known when it was read.
 	int entries = 0;
 	for (u32 done = 0;; ) {
 		for (; done < work.n; done++) { Ref *f = work.at[done]; R r = *(R *)f->part->m->bodies.at[f->index - f->part->m->imported[FUNC]]; u32 groups; localsOf(&r, 0, &groups); walk(f->part, &r, 0, 0, 0, 0); }
 		// What the game calls begins with an empty context.
-		if (!runtime || !rt("setContext")->isUsed || entries++) break;
+		if (hasTasks || !runtime || !rt("setContext")->isUsed || entries++) break;
 		for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; e->ref = helperOf((Helper){.what = ENTRY, .ref = e->ref}, e->ref->sig); use(e->ref); }
 	}
 	// Without a place in what the game calls, the first one is that of a function which the program calls.
@@ -1237,10 +1477,12 @@ static Out *finish(void) {
 	for (u32 i = 0; i < memories.n; i++) { Ref *m = memories.at[i]; u32 *its = m->part->m->pages + (m->index - m->part->m->imported[MEMORY]) * 2; regions[i].base = i * 2; regions[i].pages = i * 2 + 1; regions[i].min = its[0]; regions[i].max = its[1]; regions[i].start = pages << 16; pages += its[0]; if (pages > 65535) fail("the memories are too large together"); }
 	if (runtime && runtime->isLive) {
 		// What it reads first: the instance that defines a resource, and its destructor.
-		word(&insts.n, 1); word(&resources.n, 1);
+		word((u32[]){insts.n, resources.n, memories.n - 1, gamesStreams.n ? slot(rt("gamesRoom")) : 0}, 4);
 		for (u32 i = 0; i < resources.n; i++) { Resource *its = resources.at[i]; word((u32[]){isPlain(its) ? 0 : its->home->number, isPlain(its) ? 0 : slot(its->drop)}, 2); }
 	}
 	for (u32 i = 0; i < helpers.n; i++) { Ref *r = helpers.at[i]; num(&functions, r->sig->number); writeHelper(r, &code); }
+	if (hasTasks) for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; e->words = describeTask(0, e->f); }
+	for (u32 i = 0; i < gamesStreams.n; i++) { Type *t = gamesStreams.at[i]; if (t->kind == STREAM || t->kind == FUTURE) describe(t->of.at[0]); }
 	if (runtime && runtime->isLive) { u32 more = words.n + 0xFFFF >> 16; regions[memories.n - 1].min += more; pages += more; }
 	Out memory = {0};
 	byte(&memory, !areMany && memories.n && regions[0].max != ~0u); num(&memory, pages);
@@ -1297,12 +1539,15 @@ static Out *finish(void) {
 	for (u32 i = 0; i < sigs.n; i++) { Sig *s = sigs.at[i]; byte(&types, 0x60); num(&types, s->takes); put(&types, s->types, s->takes); num(&types, s->gives); put(&types, s->types + s->takes, s->gives); }
 	for (u32 i = 0; i < games.n; i++) {
 		Game *g = games.at[i]; Func *f = g->f;
-		// The game gives the functions of Services as the module app, and those of app:services/http as http.
-		text(&imports, !g->isPlain ? f->interface : same(f->interface, name("app:services/raw")) ? name("app") : (Name){f->interface.p + 13, f->interface.n - 13}); text(&imports, g->name); byte(&imports, FUNC); num(&imports, flatSig(f->type, 1)->number);
+		text(&imports, !g->isPlain || f->isDoor ? f->interface : serviceOf(f->interface)); text(&imports, g->name); byte(&imports, FUNC); num(&imports, g->sig->number);
 	}
-	u32 exported = lifted.n;
-	for (u32 i = 0; i < lifted.n; i++) {
-		Export *e = lifted.at[i];
+	u32 exported = 0;
+	if (gamesStreams.n) for (u32 i = 0; i < sizeof flowsOfGame / sizeof *flowsOfGame; i++) { text(&exports, name(flowsOfGame[i][0])); byte(&exports, FUNC); num(&exports, rt(flowsOfGame[i][1])->number); exported++; }
+	if (hasTasks && lifted.n) for (int i = 0; i < 6; i++) { static const char *const its[][2] = {{"task stack", "worker"}, {"task which", "which"}, {"task new", "ofGame"}, {"task room", "room"}, {"task start", "start"}, {"task loop", "tasks"}}; text(&exports, name(its[i][0])); byte(&exports, FUNC); num(&exports, rt(its[i][1])->number); exported++; }
+	// A task cannot be called from outside: ComponentTasks.cs starts it, and wants the place of its words.
+	if (hasTasks) for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; byte(&globals, 0x7F); byte(&globals, 0); constant(&globals, e->words); byte(&globals, END); text(&exports, e->name); byte(&exports, GLOBAL); num(&exports, numbers[GLOBAL]++); exported++; }
+	else for (u32 i = 0; i < lifted.n; i++) {
+		Export *e = lifted.at[i]; exported++;
 		text(&exports, e->name); byte(&exports, FUNC); num(&exports, e->ref->number);
 		if (e->f->o->after) { text(&exports, both(name("cabi_post_"), e->name)); byte(&exports, FUNC); num(&exports, e->f->o->after->number); exported++; }
 	}

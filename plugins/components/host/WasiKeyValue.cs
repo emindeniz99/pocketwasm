@@ -1,9 +1,17 @@
 // wasi:keyvalue for components: values that a program finds again the next time. The draft 0.2.0-draft2, github.com/WebAssembly/wasi-keyvalue at aa972c86, which can still change. Its interface watcher, which a program gives, is not used.
-#if WASM_COMPONENTS
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+#if !WASM_COMPONENTS
+using WasmCore.Converted;
+#endif
+
+#if UNITY_5_3_OR_NEWER
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+#endif
 
 namespace WasmCore.Components
 {
@@ -244,4 +252,3 @@ namespace WasmCore.Components
         }
     }
 }
-#endif

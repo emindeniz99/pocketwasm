@@ -128,12 +128,12 @@ def build():
     replace(src / "Interpreter.cs", "case Op.Nop: break;", "case Op.Nop: if (i.D > 0) Counts.Ran[i.D - 1]++; break;")
     for kind in "Malformed Invalid Unlinkable Trap Limit".split():
         replace(src / "WasmTrap.cs", "throw new WasmTrap(TrapKind.%s, message);" % kind, 'Counts.Say("end %s " + message); throw new WasmTrap(TrapKind.%s, message);' % (kind, kind))
-    replace(src / "Store.cs", "internal static WasmTrap Converted(Exception e) {", 'internal static WasmTrap Converted(Exception e) { Counts.Say("end .NET " + e.GetType().Name);')
+    replace(src / "Store.cs", "internal static WasmTrap Converted(Exception e, bool runs = false) {", 'internal static WasmTrap Converted(Exception e, bool runs = false) { Counts.Say("end .NET " + e.GetType().Name);')
     replace(src / "Instance.cs", "Module = module ?? throw new ArgumentNullException(nameof(module));", "Module = module ?? throw new ArgumentNullException(nameof(module)); Counts.Made(module);")
-    env = dict(os.environ, SRC=str(src), ATTACK=str(home), TICKS="WASM_SIGNATURES;WASM_PROPOSALS")
+    env = dict(os.environ, SRC=str(src), ATTACK=str(home), TICKS="WASM_SIGNATURES;WASM_PROPOSALS;WASM_ATOMICS")
     attack = subprocess.run([here / "build.sh"], env=env, check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
     (home / "random.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><AssemblyName>random</AssemblyName><InvariantGlobalization>true</InvariantGlobalization>
-<EnableDefaultCompileItems>false</EnableDefaultCompileItems><DefineConstants>$(DefineConstants);WASM_SIGNATURES</DefineConstants></PropertyGroup><ItemGroup><Compile Include="src/*.cs;%s/test/Random/Program.cs;%s/test/Slices.cs" /></ItemGroup></Project>""" % (project, project))
+<EnableDefaultCompileItems>false</EnableDefaultCompileItems><DefineConstants>$(DefineConstants);WASM_SIGNATURES;WASM_ATOMICS</DefineConstants></PropertyGroup><ItemGroup><Compile Include="src/*.cs;%s/test/Random/Program.cs;%s/test/Slices.cs" /></ItemGroup></Project>""" % (project, project))
     r = subprocess.run(["dotnet", "build", home / "random.csproj", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", "-o", home / "random"], capture_output=True, text=True)
     if r.returncode:
         sys.exit(r.stdout[:2000])
@@ -157,6 +157,8 @@ def names():
         codes[0x100 + op] = b"\xfc" + leb(op)
     for op in range(0, 31):
         codes[0x140 + op] = b"\xfb" + leb(op)
+    for op in [*range(0, 4), *range(0x10, 0x4F)]:
+        codes[0x180 + op] = b"\xfe" + leb(op)
     for op in range(0, 0x114):
         codes[0x1000 + op] = b"\xfd" + leb(op)
     file = cache / "names.wasm"

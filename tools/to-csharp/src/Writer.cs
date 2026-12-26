@@ -237,7 +237,7 @@ sealed class Writer
             );
             for (int i = imported; i < compiled.Length; i++)
                 if (compiled[i] && outside[i] && typeOf[i] == t)
-                    body.Append($"\t\t\t\tcase {i}: {give}f{i}(this, o{arguments});{after}\n");
+                    body.Append($"\t\t\t\tcase {i}: {give}f{i}(this, o - Way{arguments});{after}\n");
             usedTypes.Add(t);
             outTypes.Add(t);
             body.Append($"\t\t\t}}\n\t\t\t{give}o{t}(o{arguments}, S.Callee(x, t{t}));\n\t\t}}\n");
@@ -429,7 +429,9 @@ sealed class Writer
             }
             Line("Store s = q.S;");
             if (!leaf)
-                Line($"if ((o -= {frame}) < 0) {{ s.Deep(); {Leave} }}");
+                Line(
+                    $"if ((o -= {frame}{(type.Params.Length == 0 ? "" : $" + {type.Params.Length} * Compiled.Argument")}) < 0) {{ s.Deep(); {Leave} }}"
+                );
             else
                 lines[0] = "";
             if (memory)

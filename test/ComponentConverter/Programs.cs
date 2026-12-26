@@ -1,11 +1,14 @@
 // Runs programs for WASI 0.2 after the converter made modules of them: one program with a folder, or those of test/ComponentPrograms.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using WasmCore;
 using WasmCore.Converted;
 // The app that tries everything on a phone has the loader too, with the same names.
+using Case = WasmCore.Converted.Case;
+using ComponentCall = WasmCore.Converted.ComponentCall;
 using ComponentInstance = WasmCore.Converted.ComponentInstance;
 
 static class Programs
@@ -22,6 +25,7 @@ static class Programs
         var said = new StringBuilder();
         byte[] reads = Encoding.UTF8.GetBytes(p[6].Length == 0 ? "" : Texts(p[6])[0]);
         int read = 0;
+        var sleepers = new List<(DateTime, Pending)>();
         var services = new Services
         {
             Arguments = Texts(p[4]),
@@ -33,7 +37,7 @@ static class Programs
                 read += r.Length;
                 return r;
             },
-            Sleep = (call, time) => System.Threading.Thread.Sleep((int)(time / 1000000) + 1),
+            Sleep = (call, time) => sleepers.Add((DateTime.UtcNow.AddTicks(time / 100 + 1), call.Wait())),
         };
         if (p[1].Length > 0)
         {
@@ -46,7 +50,38 @@ static class Programs
         int code;
         try
         {
-            code = new ComponentInstance(new ComponentModule(joined), null, services).RunProgram();
+            Func<long, bool> run;
+            Func<int> gives;
+#if !WASM_NO_ASYNC
+            // The official ones for 0.3 run without ConvertedComponent.cs.
+            if (p[0].StartsWith("3-"))
+            {
+                Imports imports = services.AddTo(new Imports());
+                var tasks = new ComponentTasks(imports);
+                tasks.Instance = new Instance(new Module(joined), imports);
+                TaskCall task = tasks.Begin("wasi:cli/run@0.3.0#run");
+                run = task.Run;
+                gives = () => (int)task.Result;
+            }
+            else
+#endif
+            {
+                var one = new ComponentInstance(new ComponentModule(joined), null, services);
+                ComponentCall call = one.Begin(one.RunName);
+                run = call.Run;
+                gives = () => call.Result is Case end && end.Index == 1 ? 1 : 0;
+            }
+            while (!run(1000000))
+                foreach (var sleeper in sleepers.Where(x => x.Item1 <= DateTime.UtcNow).ToArray())
+                {
+                    sleeper.Item2.Done();
+                    sleepers.Remove(sleeper);
+                }
+            code = gives();
+        }
+        catch (WasmTrap e) when (e.Kind == TrapKind.Exit)
+        {
+            code = e.Code;
         }
         catch (WasmTrap e)
         {
@@ -77,7 +112,7 @@ static class Programs
     }
 
     // FOLDER is what test/ComponentPrograms/prepare.py prints, EMPTY is a folder that this may fill, KNOWN names those that fail with the loader too.
-    public static int All(byte[] tool, byte[] wasi, string from, string empty, string knownFile)
+    public static int All(byte[] tool, byte[][] wasi, string from, string empty, string knownFile)
     {
         string[] known = File.ReadAllLines(knownFile).Select(x => x.Split(' ')[0]).ToArray();
         int passed = 0,
@@ -86,12 +121,19 @@ static class Programs
         foreach (string line in File.ReadAllLines(Path.Combine(from, "list.txt")))
         {
             string[] p = line.Split('\t');
+#if WASM_NO_ASYNC
+            // Those for 0.3 are async.
             if (!p[0].StartsWith("1-") && !p[0].StartsWith("rust-hello-2"))
                 continue;
+#endif
             string problem;
             try
             {
-                byte[] made = Program.Convert(tool, File.ReadAllBytes(Path.Combine(from, p[0])), wasi);
+                // The official tests of 0.3 want the plugin that names their folder so: the last one.
+                byte[][] files = wasi.Where((x, i) => i == 0 || i == 2 == p[0].StartsWith("3-"))
+                    .Prepend(File.ReadAllBytes(Path.Combine(from, p[0])))
+                    .ToArray();
+                byte[] made = Program.Convert(tool, files);
                 problem = One(from, made, Path.Combine(empty, p[0]), p);
             }
             catch (WasmTrap e)

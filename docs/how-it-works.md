@@ -86,7 +86,7 @@ An object begins with the number of its type, an array has its length next, then
 
 ## What nobody checks again
 
-This is the list to audit. Each line is something that one part relies on and does not look at. "If not" says what goes wrong when the promise is broken. The core is safe C#, so it is never a write outside of an array of .NET: at worst a module gets a wrong result, changes registers or objects of other modules in the same store, calls their functions, or hands C# an object that it never got.
+This is the list to audit. Each line is something that one part relies on and does not look at. "If not" says what goes wrong when the promise is broken. The core is safe C#, so it is never a write outside of an array of .NET, also as WebGL ([from il2cpp to everybody](#what-nobody-checks-again) below): at worst a module gets a wrong result, changes registers or objects of other modules in the same store, calls their functions, or hands C# an object that it never got.
 
 **From the validator to everybody behind it** (all of it falls away with `check: false` and `WASM_NO_VALIDATOR`)
 
@@ -115,6 +115,16 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 | An address of 64 bits, or a memory with pages of 1 byte, gets its check before the access | `Compiler.Reach`: `Narrow`, `CheckPlace` | the loads and stores | another place, still in a piece of this memory |
 | A function with a vector is marked | `wide` in `Compiler.Compile` | copies of registers take the upper halves only then | half a vector |
 | The code belongs to this store and these imports | `Compiler.Compile` writes numbers of the store into it | `Instance.Link` throws old code away with `Store.Drop` | calls the old function |
+
+**From il2cpp to everybody.** Whatever stands in an array is safe only as long as il2cpp writes the check of it. For WebGL it does not, unless a game changes *Enable Exceptions*, and then a module wrote outside of its memory. So `Checks.cs` asks for the checks of arrays and of null for the whole assembly, in each build.
+
+- The lines stand on the assembly, because an attribute on a class does not reach a class in it, a lambda or an iterator. The il2cpp of Unity 2021.3 to 6000.6 takes them there.
+- `Compiled.cs` takes them away in two places, with the reason: null for `N`, and the place inside of a piece in `N.In`.
+- The rest does not depend on that setting. A division looks for 0 by itself, for no build of Unity checks that. A `Span`, a `string` and a `List` look at the index in code of .NET, and so do casts and arrays of objects.
+- **A game's own functions are not covered.** `prices[c.Int(0)]` in a WebGL build reads what a module chose. So files of `plugins` have the same lines, and [unity/README.md](../unity/README.md#webgl) says what a game does.
+- *Enable Exceptions: None* cannot work: a trap would end the page.
+
+`tools/checks.py` looks for the lines, and `CHECKS=off test/il2cpp.sh` runs the tests in such a build and looks through the C++.
 
 **From the interpreter to itself**
 
@@ -183,7 +193,7 @@ A count that is taken first and a check that throws after it was the most common
 | `WASM_NO_MEMORIES` | one memory, 32 bits, pages of 64 KB: `Memories.cs` goes |
 | `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_SERVICES`, `WASM_NO_WASI`, `WASM_NO_LOADER`, `WASM_NO_SNAPSHOTS`, `WASM_NO_SAVED_START`, `WASM_NO_STACKS`, `WASM_NO_TRACES` | their files, and a few lines in `Store.cs` and `Interpreter.cs` |
 | `WASM_NO_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_RELAXED_SIMD` | their operations |
-| `WASM_PROPOSALS`, `WASM_ATOMICS`, `WASM_COMPILED`, `WASM_SIGNATURES`, `WASM_PROFILE` | add something: `NewCode.cs` and more, `Atomics.cs`, `Compiled.cs`, `Signature.cs`, `Profile.cs` |
+| `WASM_PROPOSALS`, `WASM_ATOMICS`, `WASM_SWITCHING`, `WASM_COMPILED`, `WASM_SIGNATURES`, `WASM_PROFILE` | add something: `NewCode.cs` and more, `Atomics.cs`, `Switching.cs`, `Compiled.cs`, `Signature.cs`, `Profile.cs` |
 
 ## Read in this order
 
@@ -192,20 +202,20 @@ The hours are an estimate: 400 lines an hour, which is slow reading with this pa
 <!-- made by tools/how-it-works.py -->
 | | Files | Lines | Hours | Look for |
 |---:|---|---:|---:|---|
-| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports` | 959 | 1.4 | the words that all others use: `Ins`, `Function`, `Call` |
-| 2 | `Reader`, `Module` | 1,330 | 2.0 | nothing is read beyond the end, no list is longer than the file |
-| 3 | `Validator`, `References`, `Objects` | 2,145 | 3.2 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
-| 4 | `Compiler` | 1,030 | 1.5 | the second table above. Take your time with `last`, `target`, `copies` and `clean` |
-| 5 | `Interpreter`, `Frame`, `Store`, `Numerics`, `Trace` | 2,374 | 3.5 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
-| 6 | `Memory`, `Memories` | 648 | 1.0 | sizes near 2^31 and 2^32, values across two pieces |
+| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports`, `Checks`, `Frame` | 1,038 | 1.5 | the words that all others use: `Ins`, `Function`, `Call` |
+| 2 | `Reader`, `Module` | 1,347 | 2.0 | nothing is read beyond the end, no list is longer than the file |
+| 3 | `Validator`, `References`, `Objects` | 2,200 | 3.2 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
+| 4 | `Compiler` | 1,034 | 1.5 | the second table above. Take your time with `last`, `target`, `copies` and `clean` |
+| 5 | `Interpreter`, `Store`, `Numerics`, `Trace` | 2,389 | 3.5 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
+| 6 | `Memory`, `Memories` | 654 | 1.0 | sizes near 2^31 and 2^32, values across two pieces |
 | 7 | `Instance` | 374 | 0.6 | the order of what is made, and what a failure in the middle leaves |
-| 8 | `Heap`, `Exceptions` | 1,160 | 1.7 | what the collector sees, and when |
-| 9 | `Pause`, `Stacks`, `Atomics`, `Joiner`, `NewCode` | 1,606 | 2.4 | what waits while something else runs or goes |
-| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,178 | 1.7 | files that somebody changed. The curve in `Signature` needs an expert |
+| 8 | `Heap`, `Exceptions` | 1,189 | 1.7 | what the collector sees, and when |
+| 9 | `Pause`, `Stacks`, `Switching`, `Atomics`, `Joiner`, `NewCode` | 2,303 | 3.4 | what waits while something else runs or goes |
+| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,191 | 1.8 | files that somebody changed. The curve in `Signature` needs an expert |
 | 11 | `Services`, `Files`, `Wasi` | 1,573 | 2.3 | names and sizes that a program chooses |
 | 12 | `Simd` | 988 | 1.5 | much, and simple: one operation after the other |
-| 13 | `Compiled`, `Profile`, `Writer` | 2,087 | 3.1 | only when the game brings compiled modules |
-| | all | 17,452 | 26 | |
+| 13 | `Compiled`, `Profile`, `Writer` | 2,078 | 3.1 | only when the game brings compiled modules |
+| | all | 18,358 | 27 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.

@@ -1627,13 +1627,13 @@ Pause.cs
 
 suspend goes to the nearest resume of anybody
 Stacks.cs
-< while (Functions[frames[d * 3]] != group.Resume);
-> while (Functions[frames[d * 3]].Home.Group == null);
+< for (d--; d >= bottom && Functions[frames[d * 3]] != group.Resume; d--) { }
+> for (d--; d >= bottom && Functions[frames[d * 3]].Home.Group == null; d--) { }
 
 suspend goes through a function of C#
 Stacks.cs
-< if (--d < bottom)
-> if (--d < 0)
+< for (d--; d >= bottom && Functions[frames[d * 3]] != group.Resume; d--) { }
+> for (d--; Functions[frames[d * 3]] != group.Resume; d--) { }
 
 resume says 0 at the end too
 Interpreter.cs
@@ -1729,3 +1729,88 @@ a stack comes back where only its last function has room
 Stacks.cs
 < if (most > Stack.Length ||
 > if (end > Stack.Length ||
+
+C# makes a memory larger for a module and nobody pays
+Memory.cs
+< return Grow(pages, Store.IsRunning);
+> return Grow(pages, false);
+
+an older download goes over a newer file
+TwoPlaces.cs
+< if (good >= 0 && there > version && there <= last) return;
+> 
+
+a version that was taken back stays
+TwoPlaces.cs
+< if (good >= 0 && there > version && there <= last) return;
+> if (good >= 0 && there > version) return;
+
+a game that wants one version gets a newer one
+Loader.cs
+< if (found < version || found > last) return false;
+> if (found < version) return false;
+
+a stack that waits for the game goes on without its answer
+Stacks.cs
+< if (p != null && !p.IsHere(this))
+> if (false)
+
+the answer of the game does not reach the stack
+Stacks.cs
+< Give(p, fp + 1);
+> ;
+
+an answer goes to another register of the stack
+Stacks.cs
+< p.At += running.At - frames[d * 3 + 2] - 1;
+> p.At += running.At - frames[d * 3 + 2];
+
+a stack that waits says that it suspended itself
+Stacks.cs
+< Stands(d, depth == d ? fp + 1 : fp + f.Frame, 7).Waits = p;
+> Stands(d, depth == d ? fp + 1 : fp + f.Frame, 3).Waits = p;
+
+a wait of a stack holds up the whole call
+Stacks.cs
+< running.Waits = null;
+> ;
+
+after a tail call to the game the function goes on that is over
+Stacks.cs
+< f = Functions[frames[--depth * 3]];
+> f = Functions[frames[depth * 3]];
+
+a stack is cut one function too short when it waits
+Stacks.cs
+< Stay(f, pc, fp);
+> { }
+
+a wait does not see the answer
+Stacks.cs
+< return 2;
+> came = 1;
+
+a wait for nothing never ends
+Stacks.cs
+< if (came == 0)
+> if (false)
+
+a wait of a wait is an answer of the game
+Stacks.cs
+< if (one != null && one.Waits != null && one.Waits.Group == null)
+> if (one != null && one.Waits != null)
+
+a wait goes over all stacks for nothing
+Stacks.cs
+< c.Spend(all.Length);
+> ;
+
+the end of a stack costs nothing
+Stacks.cs
+< c.Spend(20);
+> ;
+
+an answer of a wrong kind goes to the stack
+Pause.cs
+< if (p.Loose)
+> if (false)

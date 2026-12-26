@@ -141,6 +141,12 @@ namespace WasmCore
             return bytes;
         }
 
+        // Whether a module runs now, also when it waits for C#.
+        internal bool IsRunning
+        {
+            get { return nesting > 0; }
+        }
+
         internal void Idle()
         {
             if (nesting > 0)

@@ -18,6 +18,9 @@ static partial class Exports
     [JSImport("globalThis.game")]
     private static partial string Game(string name, string arguments, double time);
 
+    [JSImport("globalThis.stands")]
+    private static partial bool Stands(string name, string arguments);
+
     [JSImport("globalThis.log")]
     private static partial void Log(string level, string line, double time, string place);
 
@@ -39,7 +42,7 @@ static partial class Exports
         return Player.Play(JsonNode.Parse(plan), game => new JzScript(module, game, Limits(fuel, bytes)));
     }
 
-    /// <summary>Begins a script with the limits of the game. waits: the functions, with a space behind each, for which it stands still.</summary>
+    /// <summary>Begins a script with the limits of the game. waits: the functions, with a space behind each, for which it can stand still.</summary>
     [JSExport]
     internal static string Open(byte[] file, string functions, string waits, double fuel, double bytes, double now)
     {
@@ -51,13 +54,14 @@ static partial class Exports
             var game = new Dictionary<string, Func<object[], object>>();
             foreach (string name in functions.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
-                bool stands = (" " + waits).Contains(" " + name + " ");
+                bool may = (" " + waits).Contains(" " + name + " ");
                 game[name] = a =>
                 {
-                    object question = stands ? script.Wait() : null;
                     var all = new JsonArray();
                     foreach (object one in a)
                         all.Add(Node(one));
+                    bool stands = may && Stands(name, all.ToJsonString());
+                    object question = stands ? script.Wait() : null;
                     if (stands)
                     {
                         string id = "q" + questions.Count;
@@ -92,15 +96,18 @@ static partial class Exports
     }
 
     [JSExport]
-    internal static string Answer(string id, string value)
+    internal static string Answer(string id, string value, string error)
     {
         JsonNode one = JsonNode.Parse(id);
         return Try(() =>
         {
-            script.Answer(
-                one.GetValueKind() == System.Text.Json.JsonValueKind.String ? questions[(string)one] : (double)one,
-                Value(JsonNode.Parse(value))
-            );
+            if (error != null)
+                script.Refuse(questions[(string)one], error);
+            else
+                script.Answer(
+                    one.GetValueKind() == System.Text.Json.JsonValueKind.String ? questions[(string)one] : (double)one,
+                    Value(JsonNode.Parse(value))
+                );
             return null;
         });
     }
