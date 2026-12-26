@@ -71,7 +71,7 @@ The question was whether half of the host could be the script's own library, whi
 
 ## One class for all languages: the plan
 
-`feat/csharp-wasm-bindings` is not joined on the evening of 2026-12-26. Read in that branch at `5c420a311b`: a class with `[Guest]` serves plugins of Rust, C, C++ and Go, and scripts of QuickJS and Lua. Its page says that JZ has no generator, so **an event of the panel cannot use such a class yet.** The steps, once it is joined:
+The binding for all languages is not in the project yet on the evening of 2026-12-26. As its page stands then, a class with `[Guest]` serves plugins of Rust, C, C++ and Go, and scripts of QuickJS and Lua. Its page says that JZ has no generator, so **an event of the panel cannot use such a class yet.** The steps, once it is there:
 
 1. **A class `Events` with `[Guest("events")]`** has the functions of `game.d.ts` as methods, one interface for each group as today. `EventHost` stays what it is: the limits, the answers that come later, and the saved data. The class only calls it.
 2. **`Task<T>` in place of the id at the end** of a function that answers later. `Later(id, value)` becomes the end of a task.
