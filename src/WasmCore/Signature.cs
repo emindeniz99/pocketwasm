@@ -24,7 +24,7 @@ namespace WasmCore
                 Array.Copy(file, r.P, signature, 0, 64);
                 if (!Ed25519.Check(publicKey, signature, file, length))
                     Fail.Malformed("the signature is wrong");
-                int signed = Module.VersionOf(file, out string about);
+                int signed = Loader.VersionOf(file, out string about);
                 if (about != name)
                     Fail.Malformed("the module is signed for another name");
                 if (signed != version)
@@ -36,7 +36,7 @@ namespace WasmCore
         /// <summary>The version that a file says it has, or -1. Nobody has checked it here: give it to <see cref="Loader.Keep"/>, whose check does.</summary>
         public static int VersionOf(byte[] file)
         {
-            return Module.VersionOf(file, out string name);
+            return Loader.VersionOf(file, out string name);
         }
     }
 

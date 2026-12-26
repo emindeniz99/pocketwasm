@@ -205,7 +205,8 @@ namespace WasmCore
         // The version that a file says it has, or -1. With a key it is at least the lowest that the game takes: then the check says why it does not take the file.
         int Version(byte[] file)
         {
-            int version = Module.VersionOf(file, out string name);
+#if !WASM_NO_LOADER
+            int version = Loader.VersionOf(file, out string name);
             if (PublicKey.Length > 0)
                 return Math.Max(version, LowestVersion);
             if (name != null && SignedName.Length > 0 && name != SignedName)
@@ -213,6 +214,10 @@ namespace WasmCore
                     "the file says that it is \"" + name + "\" and not \"" + SignedName + "\""
                 );
             return version;
+#else
+            // Nothing is kept, so no old file can stay.
+            return LowestVersion;
+#endif
         }
 
 #if !WASM_NO_URL

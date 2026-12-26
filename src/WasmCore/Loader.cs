@@ -45,6 +45,32 @@ namespace WasmCore
         // The mark of a file that the validator of this format of the core took. Not 1, which files without a length at their start have: one that was cut off can say that of itself.
         const int Checked = 2;
 
+        /// <summary>The version and the name that a file says it has, or -1 and null. <c>tools/sign.mjs</c> writes them, with a signature or without. Without one anybody can: see <c>Signature</c>.</summary>
+        public static int VersionOf(byte[] file, out string name)
+        {
+            name = null;
+            try
+            {
+                var r = new Reader(file, Math.Min(8, file.Length), file.Length);
+                while (r.P < file.Length)
+                {
+                    int id = r.Byte(),
+                        end = r.Count() + r.P;
+                    if (id == 0 && r.Name() == "about")
+                    {
+                        r.End = end;
+                        string says = r.Name();
+                        int version = r.U();
+                        name = says;
+                        return version;
+                    }
+                    r.P = end;
+                }
+            }
+            catch (WasmTrap) { }
+            return -1;
+        }
+
         /// <summary>Asks the game about a file and reads the module in it. The module reads its functions out of the array later, so do not change the array.</summary>
         /// <exception cref="WasmTrap">The game does not take it, or it is no module.</exception>
         public Module Read(string name, int version, byte[] file)
