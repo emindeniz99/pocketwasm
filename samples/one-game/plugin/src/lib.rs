@@ -4,9 +4,10 @@ use guest::game::game;
 
 #[no_mangle]
 pub extern "C" fn shop() {
+    let rarities = ["common", "rare", "epic"];
     for offer in game::offers() {
         match game::pay(offer.price) {
-            Ok(()) => game::log(&format!("bought {} ({:?}), {} gold left", offer.name, offer.rarity, game::gold())),
+            Ok(()) => game::log(&format!("bought {} ({}), {} gold left", offer.name, rarities[offer.rarity as usize], game::gold())),
             Err(e) => game::log(&format!("no {}: {e}", offer.name)),
         }
     }

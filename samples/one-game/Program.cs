@@ -1,4 +1,4 @@
-// One class of the game, three guests: shop.js in QuickJS, shop.lua in Lua, and a plugin in Rust. run.sh starts it: quickjs.wasm lua.wasm shop.wasm FOLDER-OF-SCRIPTS
+// One class of the game for every guest: shop.js in QuickJS, shop.lua in Lua, and plugins in Rust, C++ and Go. run.sh starts it: FOLDER-OF-SCRIPTS quickjs.wasm lua.wasm PLUGIN.wasm ...
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -22,7 +22,7 @@ static class Program
     {
         Console.WriteLine(Path.GetFileName(file));
         var module = new Module(engine);
-        var scripts = new Scripts().Give(new Game(Window));
+        var scripts = new ScriptHost().Give(new Game(Window));
         scripts.Failed += e => Console.WriteLine("  failed: " + e.Message + "\n" + e.Calls);
         // QuickJS takes the clock and random numbers from WASI. Lua takes nothing.
         Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), module);
@@ -39,11 +39,16 @@ static class Program
         }
     }
 
-    static void PlayPlugin(byte[] file)
+    static void PlayPlugin(string file)
     {
-        Console.WriteLine("shop.wasm, from Rust");
+        Console.WriteLine(Path.GetFileName(file));
+        var module = new Module(File.ReadAllBytes(file));
         var host = new GuestHost();
-        var plugin = new Instance(new Module(file), new Game(Window).AddTo(new Imports(), host));
+        // The libraries of C++ and Go take a few functions of WASI. Rust takes nothing.
+        Imports imports = new Wasi().AddTo(new Game(Window).AddTo(new Imports(), host), module);
+        var plugin = new Instance(module, imports, new Store(new Limits { Fuel = 200000000, Bytes = 64 << 20 }));
+        if (Array.IndexOf(module.ExportNames, "_initialize") >= 0)
+            plugin.Call("_initialize");
         Execution call = plugin.Begin("shop");
         for (int frame = 0; !call.RunFor(2); frame++)
         {
@@ -62,9 +67,10 @@ static class Program
             return 0;
         }
 #endif
-        PlayScript(File.ReadAllBytes(a[0]), Path.Combine(a[3], "shop.js"));
-        PlayScript(File.ReadAllBytes(a[1]), Path.Combine(a[3], "shop.lua"));
-        PlayPlugin(File.ReadAllBytes(a[2]));
+        PlayScript(File.ReadAllBytes(a[1]), Path.Combine(a[0], "shop.js"));
+        PlayScript(File.ReadAllBytes(a[2]), Path.Combine(a[0], "shop.lua"));
+        for (int i = 3; i < a.Length; i++)
+            PlayPlugin(a[i]);
         return 0;
     }
 }

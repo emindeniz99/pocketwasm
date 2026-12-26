@@ -338,6 +338,10 @@ namespace WasmCore.Guests.Generator
                 case Kind.Record:
                 case Kind.Object:
                     return s.Symbol.Name;
+                case Kind.S64:
+                case Kind.U64:
+                    // Up to 2^53 it is a number.
+                    return "number | bigint";
                 default:
                     return "number";
             }

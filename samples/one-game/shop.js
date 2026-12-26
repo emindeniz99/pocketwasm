@@ -8,5 +8,7 @@ for (const offer of game.offers()) {
 	}
 }
 const hero = game.find("Ada");
-const button = await game.ask(`${hero.name} has ${hero.hp} points. Heal?`, ["yes", "no"]);
-if (button === 0) game.log(`${hero.name} has ${hero.heal(50)} points now`);
+if (hero) {
+	const button = await game.ask(`${hero.name} has ${hero.hp} points. Heal?`, ["yes", "no"]);
+	if (button === 0) game.log(`${hero.name} has ${hero.heal(50)} points now`);
+}

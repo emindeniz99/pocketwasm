@@ -18,7 +18,7 @@ interface Thing {
 	tiny: number;
 	/** What players read. */
 	name: string;
-	large: number;
+	large: number | bigint;
 	rarity: Rarity;
 	at?: Point | null;
 	note?: string | null;
@@ -52,8 +52,8 @@ declare const kinds: {
 	s16(x: number): number;
 	u32(x: number): number;
 	s32(x: number): number;
-	u64(x: number): number;
-	s64(x: number): number;
+	u64(x: number | bigint): number | bigint;
+	s64(x: number | bigint): number | bigint;
 	f32(x: number): number;
 	f64(x: number): number;
 	text(x: string): string;
@@ -73,7 +73,7 @@ declare const kinds: {
 	rarities(x: Rarity[]): Rarity[];
 	sides(x: Side[]): Side[];
 	say(text: string): void;
-	many(a: string, b: number, c: Thing, d: boolean, e: string | null, f: number): string;
+	many(a: string, b: number | bigint, c: Thing, d: boolean, e: string | null, f: number): string;
 	/** @throws an Error with the reason when it does not work */
 	pay(price: number): number;
 	/** @throws an Error with the reason when it does not work */
