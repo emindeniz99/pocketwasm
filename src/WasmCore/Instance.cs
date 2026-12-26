@@ -229,10 +229,11 @@ namespace WasmCore
 			Store.Idle();
 			var watch = System.Diagnostics.Stopwatch.StartNew();
 			prepared = Math.Max(prepared, Module.Imported[0]);
-			for (; prepared < Items[0].Length; prepared++)
+			while (prepared < Items[0].Length)
 			{
 				if (watch.Elapsed.TotalMilliseconds >= milliseconds) return false;
-				Store.Prepare((Function)Items[0][prepared]);
+				// One that cannot be translated throws here, and the next call goes on behind it.
+				Store.Prepare((Function)Items[0][prepared++]);
 			}
 			return true;
 		}
