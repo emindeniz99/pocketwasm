@@ -25,6 +25,8 @@ program="$(OPT=-O3 il2cpp trial "$dll" "@$dll/app.rsp" Experimental)"; mkdir "$w
 report="$work/run/persistent/trial"
 # As much stack as the main thread of iOS has. A thread gets the same: IL2CPP asks for another size on iOS only.
 ulimit -s 1024
+# One of the tests of files lets the system refuse long ones. IL2CPP does not know the signal that Linux sends then, see test/Wasi/small.sh.
+trap '' XFSZ
 for start in $(seq 12); do
   (cd "$work/run" && timeout "${MOST:-900}" "$program/app" "$to") 2>> "$work/run/errors.txt" || true
   [ "$(tail -1 "$report/state.txt" 2> /dev/null)" != end ] || break
