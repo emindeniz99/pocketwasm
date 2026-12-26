@@ -242,7 +242,7 @@ namespace WasmCore
             long x = code[last];
             code[last] =
                 (byte)x == Op.Rare ? (uint)x | (long)register << 32 : x & ~((long)Cell.Most << 8) | (long)register << 8;
-            if ((byte)x == Op.AddConst && ((int)(x >> 20) & Cell.Most) == register)
+            if ((byte)x == Op.AddConst && Cell.A(x) == register)
                 sumAt = last;
             last = -1;
         }
@@ -314,7 +314,7 @@ namespace WasmCore
                 if ((short)c == c)
                 {
                     op = Op.AddBr;
-                    x = (int)(sum >> 20) & Cell.Most;
+                    x = Cell.A(sum);
                     y = c;
                 }
                 else

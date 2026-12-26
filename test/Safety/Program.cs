@@ -3528,6 +3528,26 @@ static class Program
                 && little.BytesUsed <= 200000,
             "types that do not fit, twice"
         );
+        // Each way back to the start of a loop costs fuel: a jump, one with an addition, one with a condition, a table of jumps, a cast.
+        Func<byte[], string> endlessly = b =>
+            End(() => new Instance(new Module(b), null, new Store(new Limits { Fuel = 100000 })).Call("f"));
+        Check(
+            endlessly(One(none, 0x03, 0x40, 0x0C, 0, 0x0B).Bytes()) == "Limit"
+                && endlessly(One(Join(1, 1, I32), 0x03, 0x40, 0x20, 0, 0x41, 1, 0x6A, 0x21, 0, 0x0C, 0, 0x0B).Bytes())
+                    == "Limit"
+                && endlessly(One(none, 0x03, 0x40, 0x41, 1, 0x0D, 0, 0x0B).Bytes()) == "Limit"
+                && endlessly(One(none, 0x03, 0x40, 0x41, 0, 0x0E, 1, 0, 0, 0x0B).Bytes()) == "Limit",
+            "loops without an end"
+        );
+#if !WASM_NO_GC
+        byte[] cast = new Build()
+            .Type()
+            .Type(Join(1, 0x6C), U(0))
+            .Function(0, none, 0x41, 1, 0xFB, 0x1C, 0x03, 1, 0xFB, 0x18, 1, 0, 0x6C, 0x6C, 0x1A, 0x0B)
+            .Export("f", 0, 0)
+            .Bytes();
+        Check(endlessly(cast) == "Limit", "a loop without an end, by a cast");
+#endif
         // The compiler asks for room while the code of a function grows, not only at its end: here an operation that does not exist would come first.
         Func<byte[], int, string> compile = (b, bytes) =>
             End(() => new Instance(new Module(b, false), null, new Store(new Limits { Bytes = bytes })).Call("f"));

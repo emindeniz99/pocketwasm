@@ -1,5 +1,5 @@
 // make.js SEED COUNT PARTS: makes random WebAssembly modules, runs them in V8 and prints the modules with what V8 did, for Program.cs. The same SEED gives the same modules.
-// PARTS: some of "simd tail exceptions memories atomics", or nothing. memories: three of them, the last one with addresses of 64 bits. atomics: instructions of the proposal for threads, and shared memories. And one of these for another kind of test:
+// PARTS: some of "simd tail exceptions memories atomics many", or nothing. memories: three of them, the last one with addresses of 64 bits. atomics: instructions of the proposal for threads, and shared memories. many: most functions have some 4,000 variables more than they use, so that the core cannot name all registers with 12 bits. And one of these for another kind of test:
 //   where: beside any of these: a trap also says which functions it ended, and where each was.
 //   operations: each plain operation with all pairs of edge values, each vector operation with COUNT vectors, each memory operation at the ends of the memory.
 //   damage: COUNT modules with random damage, and whether V8 takes them.
@@ -14,7 +14,7 @@ const fs = require("fs");
 let state = Number(process.argv[2]) || 1;
 const COUNT = Number(process.argv[3]) || 10, PARTS = (process.argv[4] || "").split(/[ ,]+/);
 const WHERE = PARTS.includes("where"); if (WHERE) Error.stackTraceLimit = Infinity;
-const SIMD = PARTS.includes("simd"), TAIL = PARTS.includes("tail"), EXCEPTIONS = PARTS.includes("exceptions"), MEMORIES = PARTS.includes("memories"), ATOMICS = PARTS.includes("atomics");
+const SIMD = PARTS.includes("simd"), TAIL = PARTS.includes("tail"), EXCEPTIONS = PARTS.includes("exceptions"), MEMORIES = PARTS.includes("memories"), ATOMICS = PARTS.includes("atomics"), MANY = PARTS.includes("many");
 
 function random() { // mulberry32
 	state = (state + 0x6D2B79F5) | 0;
@@ -118,6 +118,9 @@ class Body {
 		this.index = index;
 		this.scratch = {};
 		this.locals = [...takes];
+		// So many unused ones come behind the parameters. The edge of the window lies in the variables, or in the operands behind them.
+		this.takes = takes.length;
+		this.unused = MANY && chance(40) ? 4040 + below(60) : 0;
 		for (let i = 2 + below(6); i > 0; i--) this.locals.push(someType());
 		if (EXCEPTIONS && chance(50)) this.locals.push(EXN);
 		for (const t of [I32, F32, F64, ...(SIMD ? [V] : [])]) { this.scratch[t] = this.locals.length; this.locals.push(t); }
@@ -130,18 +133,20 @@ class Body {
 		this.fill(0);
 		this.finish(gives, 0);
 		this.code.push(0x0B);
-		const groups = this.locals.slice(takes.length).map(t => [1, t]);
+		const groups = [...(this.unused ? [[...u(this.unused), I32]] : []), ...this.locals.slice(takes.length).map(t => [1, t])];
 		const body = [...vec(groups), ...this.code];
 		this.bytes = [...u(body.length), ...body];
 	}
+	local(i) { return u(i < this.takes ? i : i + this.unused); }
 	put(...b) { for (const x of b) if (Array.isArray(x)) for (const y of x) this.code.push(y); else this.code.push(x); }
-	takeFuel() { this.put(0x23, FUEL, 0x41, 1, 0x6B, 0x24, FUEL, 0x23, FUEL, 0x41, 0, 0x48, 0x04, 0x40, 0x00, 0x0B); }
+	// The stack of V8 has room for some 30 functions with 4,000 variables.
+	takeFuel() { this.put(0x23, FUEL, 0x41, MANY ? 7 : 1, 0x6B, 0x24, FUEL, 0x23, FUEL, 0x41, 0, 0x48, 0x04, 0x40, 0x00, 0x0B); }
 
 	// One new operand.
 	value(t) {
 		const same = []; for (let i = 0; i < this.usable; i++) if (this.locals[i] === t) same.push(i);
 		const globalsOf = []; for (let i = 1; i < globals.length; i++) if (globals[i] === t) globalsOf.push(i);
-		if (same.length && chance(65)) this.put(0x20, u(pick(same)));
+		if (same.length && chance(65)) this.put(0x20, this.local(pick(same)));
 		else if (globalsOf.length && chance(30)) this.put(0x23, u(pick(globalsOf)));
 		else this.put(constant(t));
 		this.stack.push(t);
@@ -158,11 +163,11 @@ class Body {
 	// Makes the topmost operand the plain NaN if it is one.
 	plain(t) {
 		if (t !== F32 && t !== F64) return;
-		const x = u(this.scratch[t]);
+		const x = this.local(this.scratch[t]);
 		this.put(0x22, x, t === F32 ? [0x43, 0, 0, 0xC0, 0x7F] : [0x44, 0, 0, 0, 0, 0, 0, 0xF8, 0x7F], 0x20, x, 0x20, x, t === F32 ? 0x5B : 0x61, 0x1B);
 	}
 	plainLanes(t) {
-		const x = u(this.scratch[V]), one = t === "f32" ? [0, 0, 0xC0, 0x7F] : [0, 0, 0, 0, 0, 0, 0xF8, 0x7F];
+		const x = this.local(this.scratch[V]), one = t === "f32" ? [0, 0, 0xC0, 0x7F] : [0, 0, 0, 0, 0, 0, 0xF8, 0x7F];
 		this.put(0x22, x, 0xFD, 12, ...Array(16 / one.length).fill(one), 0x20, x, 0x20, x, 0xFD, t === "f32" ? 65 : 71, 0xFD, 82);
 	}
 	// Mixes the topmost operand into a global, so that a wrong one shows at the end.
@@ -170,7 +175,7 @@ class Body {
 		if (t === F32 || t === F64) { this.plain(t); this.put(t === F32 ? 0xBC : 0xBD); }
 		if (t === FUNC || t === EXN) this.put(0xD1);
 		if (t === V) {
-			const x = u(this.scratch[V]);
+			const x = this.local(this.scratch[V]);
 			this.put(0x22, x, 0xFD, 29, 0, 0x42, 13, 0x89, 0x20, x, 0xFD, 29, 1, 0x7C);
 		}
 		if (t === I64 || t === F64 || t === V) this.put(0x23, 3, 0x42, 5, 0x89, 0x85, 0x24, 3); else this.put(0x23, 1, 0x41, 5, 0x77, 0x73, 0x24, 1);
@@ -350,7 +355,7 @@ class Body {
 		const t = this.stack[this.stack.length - 1], same = [];
 		for (let i = 0; i < this.usable; i++) if (this.locals[i] === t) same.push(i);
 		const other = []; for (let i = 1; i < globals.length; i++) if (globals[i] === t) other.push(i);
-		if (same.length && chance(85)) { if (chance(50)) { this.put(0x21, u(pick(same))); this.pop(1); } else this.put(0x22, u(pick(same))); }
+		if (same.length && chance(85)) { if (chance(50)) { this.put(0x21, this.local(pick(same))); this.pop(1); } else this.put(0x22, this.local(pick(same))); }
 		else if (other.length) { this.plain(t); this.put(0x24, u(pick(other))); this.pop(1); }
 		else if (chance(30)) { this.put(0x1A); this.pop(1); }
 	}

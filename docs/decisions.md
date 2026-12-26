@@ -4,7 +4,9 @@ What is settled and why. Change this page before the code that it describes.
 
 **The order of wishes:** a small download, safety, portability, room to grow, then speed. Where size costs speed, a define decides.
 
-- **Register code, made at a function's first call.** An operand that only copies a variable or is a constant gets no instruction. So the start is short, and an instruction is one entry of an array: one check of its bounds.
+- **Register code, made at a function's first call.** An operand that only copies a variable or is a constant gets no instruction. So the start is short.
+- **An instruction is one number of 64 bits, and names registers with 12** (2026-12-26). It was a struct of 16 bytes. The code takes half the memory, and the main loop compares nothing for a register: it sees 4,096 of them at once, and a number of 12 bits cannot be larger. [Measured](research/2026-12-26-is-our-fast-form-right.md).
+- **The next instruction is read without a check, in programs of IL2CPP** (2026-12-26). It is the one place where a fault of the compiler could read outside of an array, and it can only read. Without the check the way from one instruction to the next is one block, and clang writes it behind each instruction for x64, which nothing else in C# makes it do. The same source keeps the check in .NET and Mono, where all tests run.
 - **A program's files are numbers on the disk, and their names stand in an index** (2026-12-26). The first version gave the names to the system and checked them. Its listing of folders pulled 230 KB of .NET's machine code into the game, 114 KB zipped; with the index all of it is 25 KB.
   The checks for links, `NUL`, `a:b`, names that differ in case and renames in two steps are gone, because nothing of that can happen. The price: a person who looks into the folder sees numbers, and each new or renamed file writes the index.
 - **WASI comes as a plugin of 4 KB** over C# functions that know nothing of it, so the next interface needs no new game. The class `Wasi` stays for programs without files, because it is a third of the size.

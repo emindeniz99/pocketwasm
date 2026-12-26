@@ -589,11 +589,7 @@ namespace WasmCore
                     last = -1;
                     int second = Pop(),
                         first = Pop();
-                    Give(
-                        Op.AddShifted,
-                        of == n ? second : first,
-                        (int)(shift >> 20) & Cell.Most | ((int)(shift >> 32) & 31) << 12
-                    );
+                    Give(Op.AddShifted, of == n ? second : first, Cell.A(shift) | (int)(shift >> 32) << 12);
                     return;
                 }
             }
@@ -635,7 +631,7 @@ namespace WasmCore
             if (last < 0 || gives != d || v[n - 1] != d || (byte)code[last] != Op.AddConst || bits == 0)
                 return Pop();
             int c = (int)(code[last] >> 32),
-                from = (int)(code[last] >> 20) & Cell.Most;
+                from = Cell.A(code[last]);
             if (c << 32 - bits >> 32 - bits != c)
                 return Pop();
             plus = c;
@@ -884,8 +880,8 @@ namespace WasmCore
             }
             else
             {
-                jumpA = (int)(cell >> 20) & Cell.Most;
-                jumpB = (int)(cell >> 32) & Cell.Most;
+                jumpA = Cell.A(cell);
+                jumpB = Cell.B(cell);
                 if (op == Op.I32Eqz)
                     jump = when ? Op.BrIfNot : Op.BrIf;
                 else

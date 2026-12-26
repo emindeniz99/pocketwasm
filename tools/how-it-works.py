@@ -9,10 +9,10 @@ source, page = project / "src/WasmCore", project / "docs/how-it-works.md"
 HOUR = 680  # lines that somebody reads in an hour, with care: as much code as 400 lines before the formatter
 # What to read together, in this order, and what to look for.
 ORDER = [
-    ("Limits WasmTrap Operations Externs Imports", "the words that all others use: `Ins`, `Function`, `Call`"),
+    ("Limits WasmTrap Operations Externs Imports Il2Cpp", "the words that all others use: `Ins`, `Function`, `Call`"),
     ("Reader Module", "nothing is read beyond the end, no list is longer than the file"),
     ("Validator References Objects", "against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types"),
-    ("Compiler", "the second table above. Take your time with `last`, `target`, `copies` and `clean`"),
+    ("Compiler Cells", "the second table above. Take your time with `last`, `target`, `copies` and `clean`, and with who writes which bits of a cell"),
     ("Interpreter Store Numerics Trace", "`Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it"),
     ("Memory Memories", "sizes near 2^31 and 2^32, values across two pieces"),
     ("Instance", "the order of what is made, and what a failure in the middle leaves"),
