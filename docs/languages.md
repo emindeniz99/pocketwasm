@@ -10,7 +10,7 @@ This core runs one small program that 22 tools compiled from 19 languages. Each 
 |---|---|---|
 | Rules, events or a plugin, written by your own team | **Rust** | 82 KB with its library, less without; no garbage collector; exact types. It needs no optional part of the core |
 | The same, and your team writes C or C++ | **C or C++** with [wasi-sdk](https://github.com/WebAssembly/wasi-sdk) or Emscripten | 18 to 30 KB for C, 170 to 280 KB for C++ with exceptions. Read about [old exceptions](#old-exceptions) |
-| Mods from players who know JavaScript or Lua | **QuickJS or Lua as one download**, and scripts as text | 551 KB and 125 KB zipped, once for all scripts. A script starts without a compiler |
+| Mods from players who know JavaScript or Lua, or you come from MoonSharp or xLua | **[QuickJS or Lua as one download](scripts.md)**, and scripts as text | 303 KB for QuickJS without its command line, and 125 KB for Lua, zipped, once for all scripts. A script starts without a compiler |
 | Known scripts in JavaScript, fast | **[JZ](../tools/scripts/README.md)** | it compiles the script itself: 42 KB, and the fastest of all here |
 | A language like TypeScript, small files | **AssemblyScript** | 13 KB. Looks like TypeScript and is another language: no closures, for example |
 | Small files and garbage collection | **MoonBit** (12 to 15 KB), **OCaml** (105 KB) | OCaml is quick here, MoonBit is a young language |
@@ -24,7 +24,7 @@ C# as a mod is 4 MB (1.2 MB zipped) and quick. It suits a team that wants to rep
 
 ## The numbers
 
-The program counts 20,000 words in a map, sorts them, throws and catches an error and prints some lines with letters outside of ASCII. "Time" is all of it, from reading the file to the last line, as IL2CPP code for x64 with `-O3` on one core of a cloud machine, one run. No phone ran it. The parts are those that the module needs beside the plain core; [features.md](features.md) has the bytes of each.
+The program counts 20,000 words in a map, sorts them, throws and catches an error and prints some lines with letters outside of ASCII. "Time" is all of it, from reading the file to the last line, as IL2CPP code for x64 with `-O3` on one core of a cloud machine, one run. A cheap phone takes five to six times as long, by [what Kotlin took there](#on-a-cheap-phone). The parts are those that the module needs beside the plain core; [features.md](features.md) has the bytes of each.
 
 | | File, KB | Zipped, KB | Time, ms | Parts of the core | Beside WASI |
 |---|---:|---:|---:|---|---|
@@ -55,6 +55,23 @@ The program counts 20,000 words in a map, sorts them, throws and catches an erro
 | PHP 8.2 | 13,164 | 4,121 | 517 | none | |
 | Python 3.15 | 32,521 | 12,292 | 1,103 | none | its library as a file, 3 to 10 MB |
 | Ruby 4.0 | 37,154 | 12,141 | 2,014 | none | |
+
+### On a cheap phone
+
+Kotlin on a Moto G Play 2024: monsters in a list, 100 of them move in each frame, and each one makes four small objects.
+
+| ms | The core's own objects | Translated for a small app |
+|---|---:|---:|
+| 1,000 monsters, once in a frame, usual | 4.9 | 6.0 |
+| the same, 95 of 100 below | 6.3 | 7.5 |
+| **the longest pause for the collector** | 0.7 | **35** |
+| 10,000 monsters, in a loop | 18 | 26 |
+| the longest pause then | 7.7 | 143 |
+| 20,000 words, the program of the table above | 544 | 816 |
+
+So give a game that makes many objects in each frame the core's own collector, and use the translated form for plugins that are called now and then. Call each function once while the game loads: the first call took up to 12 ms. [All numbers](research/2026-12-26-what-a-frame-holds.md#kotlin-the-cores-own-collector-and-toolslower).
+
+### Notes
 
 - **WASI** is the interface through which a program reaches the system. Here it is the class [`Wasi`](net.md#a-program-with-a-main) of the core for programs that print and read the clock, and [plugins/wasi](../plugins/wasi/README.md) for programs with files.
 - **C is slower than C++** in this table because its program formats each word with `snprintf`. Compare languages by an order of magnitude and not by a factor of two: each library does the work in its own way.

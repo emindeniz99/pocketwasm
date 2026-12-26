@@ -9,8 +9,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs, promisify } from 'node:util'
 import { compare, expectations, lines, parse, plan } from './compare.mjs'
-import { build } from './compile.mjs'
-import { bundle, show } from './disk.mjs'
+import { build, bundle, show } from './disk.mjs'
 import { hostText } from './glue.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(process.env.TESTS ?? path.join(os.homedir(), '.cache/csharp-wasm-core-tests'), 'scripts')
@@ -39,13 +38,14 @@ export function player() {
 
 /** Plays the tests everywhere. { differences, digits, wrong, times, missing, first }
  * limits: { steps, megabytes } of the game, for JZ on WasmCore. Without them it has those of JzScript.
+ * own: the module as JZ made it, for V8: that for the game has no notes for JZ's bridge.
  * node: whether the text runs in Node too. Node keeps nobody in: false for scripts of somebody whom you would not give this computer. Then the text runs only on our JavaScript engine, which does. */
-export async function check(got, wasm, tests, { node = true, limits } = {}) {
+export async function check(got, wasm, tests, { node = true, limits, own: ofJz = wasm } = {}) {
   const p = { ...plan(tests, got.functions), limits }
   if (p.wrong.length) return { differences: [], digits: [], wrong: p.wrong, times: {}, missing: [] }
   fs.mkdirSync(cache, { recursive: true })
   const folder = fs.mkdtempSync(path.join(cache, 'run.')), file = (n) => path.join(folder, n), { dll, missing } = player(), times = {}
-  fs.writeFileSync(file('plan.json'), JSON.stringify(p)); fs.writeFileSync(file('modules.json'), JSON.stringify({ ...got.modules, host: hostText(got.functions) })); fs.writeFileSync(file('script.wasm'), wasm)
+  fs.writeFileSync(file('plan.json'), JSON.stringify(p)); fs.writeFileSync(file('modules.json'), JSON.stringify({ ...got.modules, host: hostText(got.functions) })); fs.writeFileSync(file('script.wasm'), wasm); fs.writeFileSync(file('own.wasm'), ofJz)
   const play = async (name, program, ...a) => {
     const t = performance.now()
     let text
@@ -55,19 +55,21 @@ export async function check(got, wasm, tests, { node = true, limits } = {}) {
     return [name, parse(text, got.names)]
   }
   const js = path.join(here, 'check/play.mjs'), jz = !WebAssembly.Module.imports(new WebAssembly.Module(wasm)).some(i => i.module === 'scriptc'), core = jz ? 'JZ on WasmCore' : 'scriptc on WasmCore'
+  // A file that was made before has no notes any more, and V8 cannot take it.
+  const forV8 = jz && WebAssembly.Module.customSections(new WebAssembly.Module(ofJz), 'jz:hostabi').length > 0
   // An event that reaches a limit of the game ends here: the others have none, and could run without an end.
   const own = limits && [core, (await play(core, 'dotnet', dll, 'core', file('plan.json'), file('script.wasm')))[1]]
   if (own?.[1].flat(2).some(e => e[0] === 'breaks' && e[1] === 'Limit')) { fs.rmSync(folder, { recursive: true }); return { differences: [], digits: [], first: null, wrong: expectations(tests, own[1]), times, missing: [], all: { [core]: own[1] } } }
   const all = Object.fromEntries(await Promise.all([
     ...(node ? [play('Node', process.execPath, '--experimental-vm-modules', js, 'text', file('plan.json'), file('modules.json'))] : []),
     own ?? play(core, 'dotnet', dll, 'core', file('plan.json'), file('script.wasm')),
-    ...(jz ? [play('JZ on V8', process.execPath, js, 'jz', file('plan.json'), file('script.wasm'))] : []),
+    ...(forV8 ? [play('JZ on V8', process.execPath, js, 'jz', file('plan.json'), file('own.wasm'))] : []),
     ...(missing ? [] : [play('our JavaScript engine', 'dotnet', dll, 'engine', file('plan.json'), file('modules.json'))]),
   ]))
   fs.rmSync(folder, { recursive: true })
   // What the others are compared with: the text, not the module.
   const first = node ? 'Node' : missing ? null : 'our JavaScript engine'
-  return { ...(first ? compare(p, all, first) : { differences: [], digits: [] }), first, wrong: expectations(tests, all[core]), times, missing: missing ? [missing] : [], all }
+  return { ...(first ? compare(p, all, first) : { differences: [], digits: [] }), first, wrong: expectations(tests, all[core]), times, missing: [...(missing ? [missing] : []), ...(jz && !forV8 ? ['V8: this module is for a game and has no notes for JZ on V8. Without --module it is compared too'] : [])], all }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
@@ -80,7 +82,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   const made = values.module ? { wasm: fs.readFileSync(values.module), messages: [] } : build(got)
   show(made.messages)
   if (!made.wasm || made.messages.some(m => m.level === 'error')) process.exit(1)
-  const tests = JSON.parse(fs.readFileSync(file, 'utf8')), r = await check(got, made.wasm, tests)
+  const tests = JSON.parse(fs.readFileSync(file, 'utf8')), r = await check(got, made.wasm, tests, { own: made.own })
   const bad = r.differences.length + r.wrong.length
   for (const line of lines(r)) console.log(line)
   if (!bad) console.log(`${tests.tests.length} tests give the same on ${Object.keys(r.all).join(', ')}.${r.missing.length ? '' : ' The script can go to players.'}`)

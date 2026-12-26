@@ -4,11 +4,15 @@ using System.Collections.Generic;
 using WasmCore;
 using WasmCore.Scripts;
 
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 // Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
 #endif
+
+// Some fields belong to files that a game may leave away.
+#pragma warning disable 169, 414, 649
 
 namespace EventSample
 {
@@ -253,7 +257,8 @@ namespace EventSample
         /// <summary>An ad opens only for a touch. How long the script waits for one, and for a window of the phone.</summary>
         public int AdsInDay = 10,
             SecondsForAd = 600,
-            VibrationsInSecond = 5;
+            VibrationsInSecond = 5,
+            VibrationsForTouch = 10;
 
         /// <summary>Things in the scene, and how often an event puts, moves or plays one in a frame.</summary>
         public int Things = 10,
@@ -475,6 +480,9 @@ namespace EventSample
                     Give(Kept(), items);
                     return null;
                 };
+            all["has"] = a => Has(all, (string)a[0]);
+            all["hostVersion"] = a => Host;
+            AddViews(all);
             AddBlocks(all);
             AddOutside(all);
             AddStage(all);
@@ -532,6 +540,7 @@ namespace EventSample
         void Touch()
         {
             restUntil = passed;
+            shakes = 0;
             touchedUntil = passed + rules.SecondsToPay * 1000.0;
             saidNo = false;
         }
@@ -583,6 +592,106 @@ namespace EventSample
             return script?.Clock != null
                 ? script.Clock()
                 : (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
+        }
+
+        /// <summary>What hostVersion() says: the highest @since of game.d.ts. Count it up when you add functions.</summary>
+        public const int Host = 3;
+
+        bool isPressed,
+            isAdOpen,
+            hasAsked;
+
+        // What an event did in this frame, this second or this minute.
+        int changes,
+            staged,
+            vibrations,
+            shakes,
+            tellings,
+            touches,
+            tracked,
+            screens;
+        double passed,
+            touchedUntil = -1;
+
+        // The other files of this class. A game that leaves one of them away has none of its functions, and has() says so: nothing here has to change.
+        partial void AddViews(Dictionary<string, Func<object[], object>> all);
+
+        partial void AddBlocks(Dictionary<string, Func<object[], object>> all);
+
+        partial void AddOutside(Dictionary<string, Func<object[], object>> all);
+
+        partial void AddStage(Dictionary<string, Func<object[], object>> all);
+
+        partial void HasPart(string kind, ref bool isThere);
+
+        partial void HasHappening(string what, ref bool isThere);
+
+        partial void Redraw();
+
+        partial void ClearView();
+
+        partial void ClearStage();
+
+        // What happens a few times in a day, whatever starts anew.
+        sealed class Count
+        {
+            public string Key;
+
+            /// <summary>For all events of the game together, and not for each.</summary>
+            public bool IsShared;
+            public double Day = -1;
+            public int Of;
+        }
+
+        readonly Count counted = new Count { Key = "/tracked" },
+            shown = new Count { Key = "/ads", IsShared = true };
+
+        bool Has(Dictionary<string, Func<object[], object>> all, string what)
+        {
+            int point = what.IndexOf('.');
+            if (point < 0)
+                return all.ContainsKey(what);
+            string of = what.Substring(0, point),
+                one = what.Substring(point + 1);
+            bool isThere = false;
+            if (of == "showView")
+                HasPart(one, ref isThere);
+            else if (of == "happened")
+                HasHappening(one, ref isThere);
+            return isThere;
+        }
+
+        // ahead: so many are saved at a time, because each save waits for the disk.
+        bool IsCounted(Count one, int most, int ahead)
+        {
+            double day = Today();
+            // No event has the name _. Another one may have counted meanwhile, so it is read each time.
+            string key = (one.IsShared ? "_" : name) + one.Key;
+            if (one.Day != day || one.IsShared)
+            {
+                one.Day = day;
+                string[] old = (game.Load(key) ?? "").Split(' ');
+                one.Of = old[0] == day + "" && old.Length > 1 && int.TryParse(old[1], out int n) ? n : 0;
+            }
+            if (one.Of >= most)
+                return false;
+            if (one.Of++ % ahead == 0)
+                game.Save(key, day + " " + (one.Of + ahead - 1));
+            return true;
+        }
+
+        static string Taken(string id)
+        {
+            return "another id than " + id + ", please: it is taken";
+        }
+
+        bool Call(Answer one, ref int count)
+        {
+            if (!script.Has(one.Function))
+                return false;
+            count++;
+            answers.Enqueue(one);
+            return true;
         }
 
         /// <summary>Gives the answers that came since the last frame, and lets time pass.</summary>
@@ -646,11 +755,7 @@ namespace EventSample
         {
             isOver = true;
             script = null;
-            // Also one that the script or the player closed in this frame.
-            if (isDrawn)
-                ((IEventViews)game).ShowView(name, null, null);
-            view = null;
-            isNew = isDrawn = false;
+            ClearView();
             later = null;
             ClearStage();
             answers.Clear();

@@ -19,9 +19,30 @@ npm has hundreds of finished WebAssembly files. Many run on this engine as they 
 | Physics in 2D, smaller | [box2d-wasm](https://www.npmjs.com/package/box2d-wasm) 7.0.0, Zlib | 161, 75 | 4 | more memory | `Others.Fall(module, 120)` |
 | WebP pictures, which Unity does not read | [@jsquash/webp](https://www.npmjs.com/package/@jsquash/webp) 1.5.0, Apache 2.0 | 138, 49 | 2 | five functions that stand for `new ImageData(...)` | `Others.Pixels(module, file, out w, out h)` |
 
-The first seven have a class that a game can copy. The last three are one call each, by hand, as an example for a module that nobody wrote a class for. `md4w` and `zstd-wasm-decoder` were looked for; the others are among the 213 below. Times are IL2CPP code for x64 with `-O3` on a shared cloud machine, one run; no phone.
+The first seven have a class that a game can copy. The last three are one call each, by hand, as an example for a module that nobody wrote a class for. `md4w` and `zstd-wasm-decoder` were looked for; the others are among the 213 below. Times in this table are IL2CPP code for x64 with `-O3` on a shared cloud machine, one run.
 
 SQLite from sqlite.org keeps a database in memory, and `Save` gives it as bytes for one file. [samples/sqlite](../samples/sqlite) also builds it with wasi-sdk for a database that stays in a file.
+
+**A program that nobody made for this engine:** `test/Verifier` takes `aprv.wasm` of [apple-purchase-receipt-verifier](https://github.com/emindeniz99/apple-purchase-receipt-verifier), 3 MB of Rust and OpenSSL that verify purchases of Apple's stores. All 764 calls of its tests give the answers of V8, byte for byte, also on a core without any optional part. The C# class that talks to it has some 50 lines.
+
+### On a cheap phone
+
+A Moto G Play 2024 is three to six times slower than that machine. This is one call in each frame, alone, at 60 frames in a second, where a frame has 16.7 ms for everything:
+
+| ms | Usual | 95 of 100 below | The first call |
+|---|---:|---:|---:|
+| Rapier in 2D, a step with 21 bodies | 4.6 | 7.6 | 24 to 38 |
+| with 51 | 4.9 | 7.9 | 37 to 40 |
+| Yoga, one part of a window of 101 changed | 4.1 | 4.3 | 20 to 21 |
+| HarfBuzz, a new line of 40 letters | 2.0 | 2.1 | 15 |
+| SQLite, 5 lookups by number | 0.7 | 1.4 | 1.0 |
+| SQLite, one row changed | 1.3 | 2.1 | 1.7 |
+
+- **Call each function once while the game loads.** The first call makes the function ready and can take three frames.
+- **Double what a loop tells you.** The same work once in a frame takes about twice as long as in a loop without a rest, because the phone lowers its clock between two frames.
+- Reading the module takes 84 ms for Rapier, 33 for SQLite, 14 for HarfBuzz and 3 for Yoga. That belongs into a loading screen too.
+
+Recast, zstd, Markdown and the last three were not measured there. [All numbers](research/2026-12-26-what-a-frame-holds.md).
 
 **Unity finds ways itself**, with the same Recast in C++ and faster. Take `Ways.cs` when a server without Unity has to find the same way, when each device must get the same corners, or when a downloaded level has no mesh of its own. The mesh belongs into a loading screen: the 154 ms are for 40 x 40 units in cells of a quarter.
 

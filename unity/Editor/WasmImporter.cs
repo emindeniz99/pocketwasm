@@ -53,6 +53,7 @@ namespace WasmCore.Editor
         }
     }
 
+#if !WASM_NO_BEHAVIOUR
     /// <summary>The fields of the component that do something: those for a server only when the module comes from one.</summary>
     [CustomEditor(typeof(WasmBehaviour)), CanEditMultipleObjects]
     sealed class WasmBehaviourInspector : UnityEditor.Editor
@@ -84,6 +85,7 @@ namespace WasmCore.Editor
             serializedObject.ApplyModifiedProperties();
         }
     }
+#endif
 
     /// <summary>Shows what a module exports and imports.</summary>
     [CustomEditor(typeof(WasmFile))]

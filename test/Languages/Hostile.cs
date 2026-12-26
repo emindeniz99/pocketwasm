@@ -211,7 +211,8 @@ static class Hostile
             for (int i = 0; i < arguments.Length; i++)
                 arguments[i] =
                     takes[i] == 'd' ? Bits.Of(Fractions[random.Next(Fractions.Length)])
-                    : takes[i] != 'e' ? Numbers[random.Next(Numbers.Length)]
+                    : takes[i] == 'i' ? (int)Numbers[random.Next(Numbers.Length)]
+                    : takes[i] == 'l' ? Numbers[random.Next(Numbers.Length)]
                     : store.Reference(Thing(random));
             try
             {

@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 // Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
@@ -34,9 +35,8 @@ namespace EventSample
         }
 
         readonly Dictionary<string, Thing> things = new Dictionary<string, Thing>();
-        int staged;
 
-        void AddStage(Dictionary<string, Func<object[], object>> all)
+        partial void AddStage(Dictionary<string, Func<object[], object>> all)
         {
             if (!(game is IEventStage stage))
                 return;
@@ -124,7 +124,7 @@ namespace EventSample
             stage.TakeAway(thing);
         }
 
-        void ClearStage()
+        partial void ClearStage()
         {
             foreach (KeyValuePair<string, Thing> one in things)
                 ((IEventStage)game).TakeAway(one.Value);

@@ -255,6 +255,16 @@ namespace UnityEngine
             return null;
         }
     }
+
+    public sealed class WaitForSecondsRealtime
+    {
+        internal readonly double End;
+
+        public WaitForSecondsRealtime(float seconds)
+        {
+            End = Scene.Clock + seconds;
+        }
+    }
 #endif
 
     public class GameObject : Object
@@ -559,6 +569,9 @@ namespace UnityEngine
         public static readonly List<GameObject> Made = new List<GameObject>();
         public static readonly List<IEnumerator> Routines = new List<IEnumerator>();
         public static Func<string, Object> Import;
+#if !TRIAL
+        static readonly Dictionary<IEnumerator, double> Waits = new Dictionary<IEnumerator, double>();
+#endif
         public static double Clock = 100;
         public static readonly List<AsyncOperation> Loading = new List<AsyncOperation>();
 
@@ -593,8 +606,20 @@ namespace UnityEngine
                 Send(b, "Update");
             }
             foreach (IEnumerator r in Routines.ToArray())
+            {
+#if !TRIAL
+                // Before the first step there is no Current.
+                if (Waits.TryGetValue(r, out double end) && Clock < end)
+                    continue;
+                Waits.Remove(r);
+#endif
                 if (!r.MoveNext())
                     Routines.Remove(r);
+#if !TRIAL
+                else if (r.Current is WaitForSecondsRealtime wait)
+                    Waits[r] = wait.End;
+#endif
+            }
         }
 
         public static void Clear()
@@ -709,6 +734,9 @@ namespace UnityEngine.Networking
 
         public UnityWebRequestAsyncOperation SendWebRequest()
         {
+            // As Unity does where "Allow downloads over HTTP" says no.
+            if (url.StartsWith("http://", StringComparison.Ordinal))
+                throw new InvalidOperationException("Insecure connection not allowed");
             Asked++;
             LastTimeout = timeout;
             LastRedirects = redirectLimit;

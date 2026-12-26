@@ -234,7 +234,7 @@ namespace WasmCore
             if (f == null)
             {
                 if (!MissingFunctionsTrap)
-                    Fail.Unlinkable("unknown import: " + full);
+                    Fail.Unlinkable("unknown import: " + full + ". ComponentImports.Add has to give it");
                 f = c =>
                 {
                     tasks.InGame = false;
@@ -398,6 +398,7 @@ namespace WasmCore
         public bool Run(long steps)
         {
             tasks.MustLive();
+            tasks.MustNotRun();
             return tasks.Loop(() => tasks.IsIdle, ref steps, true);
         }
 
@@ -442,7 +443,10 @@ namespace WasmCore
     public sealed class ComponentCall
     {
         readonly Tasks tasks;
-        bool hasResult;
+        Thread first;
+        bool hasResult,
+            hasBegun,
+            isStopped;
 
         /// <summary>Whether it came to its end.</summary>
         public bool IsDone { get; private set; }
@@ -450,7 +454,7 @@ namespace WasmCore
         /// <summary>What the function gave, when it is done.</summary>
         public object Result { get; private set; }
 
-        /// <summary>Whether nothing can go on now, because a component waits for a function of C#.</summary>
+        /// <summary>Whether nothing can go on now, because a component waits for a function of C#, or for a stream that the game writes or reads.</summary>
         public bool IsWaiting { get; private set; }
 
         internal ComponentCall(Tasks tasks, ComponentFunction f, object[] arguments)
@@ -485,9 +489,13 @@ namespace WasmCore
 
         void Begin(Action then)
         {
-            Thread one = tasks.New(null, null);
-            one.Then = then;
-            tasks.Later(one);
+            first = tasks.New(null, null);
+            first.Then = () =>
+            {
+                hasBegun = true;
+                then();
+            };
+            tasks.Later(first);
         }
 
         /// <summary>Goes on for about so many steps, and says whether it is done.</summary>
@@ -495,8 +503,27 @@ namespace WasmCore
         {
             if (IsDone)
                 return true;
+            if (isStopped)
+                throw new InvalidOperationException("the call was stopped");
             tasks.MustLive();
+            tasks.MustNotRun();
             return Loop(ref steps, true);
+        }
+
+        /// <summary>Gives it up. When it did not begin yet, that is all. Else everything in the store ends as after an error, and the store gets the memory of what stands still back: nobody knows in the middle of what it stands.</summary>
+        public void Stop()
+        {
+            if (IsDone || isStopped)
+                return;
+            if (!tasks.IsDead)
+            {
+                tasks.MustNotRun();
+                if (hasBegun)
+                    tasks.Stop();
+                else
+                    tasks.Forget(first);
+            }
+            isStopped = true;
         }
 
         bool Loop(ref long steps, bool sliced)

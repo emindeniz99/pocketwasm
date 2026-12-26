@@ -605,10 +605,10 @@ Store.cs
 < if (paused != null || apartCount > 0)
 > if (paused != null)
 
-a deep call that can pause above a paused one
+a paused call that stands deep ends others
 Pause.cs
-< if (depth > limits.Depth) Fail
-> if (depth > limits.Depth + 5) Fail
+< if (nesting == 0 && (depth > limits.Depth >> 1 || top > Stack.Length >> 1))
+> if (false)
 
 a file that cannot be read now
 TwoPlaces.cs
@@ -727,7 +727,7 @@ Memory.cs
 
 a memory grows and loses what it takes
 Memory.cs
-< if (!Store.Has(more)) return -1;
+< if (!Store.Has(more)) { Store.Refused = true; return -1; }
 > 
 
 a smaller state keeps the count of the larger one
@@ -1477,8 +1477,8 @@ Imports.cs
 
 a copy for C# stays counted
 Store.cs
-< if (!Has(bytes)) Fail.Limit("too much memory: a copy of "
-> if (!Take(bytes)) Fail.Limit("too much memory: a copy of "
+< if (!Has(bytes)) Fail.Memory("a copy of "
+> if (!Take(bytes)) Fail.Memory("a copy of "
 
 a fault of the core looks like one of the module
 Store.cs
@@ -1607,8 +1607,8 @@ Stacks.cs
 
 a turn costs nothing
 Stacks.cs
-< Spend(20);
-> ;
+< Spend(20); if (op == Op.StackResume)
+> if (op == Op.StackResume)
 
 a trap leaves the stacks open
 Trace.cs
@@ -1829,3 +1829,23 @@ a component says no more than another version
 Module.cs
 < version == 0x1000D
 > version == 0x2000D
+
+a memory that could not grow is not named when the module gives up
+Memory.cs
+< Store.Refused = true;
+> 
+
+a call takes the refusal of the call before for its own
+Store.cs
+< Refused &= nesting > 0;
+> 
+
+C# gives a number too large for 32 bits and it loses its upper half
+Externs.cs
+< return x == clean || x == (uint)clean;
+> return true;
+
+a number without sign does not fit into 32 bits
+Externs.cs
+< return x == clean || x == (uint)clean;
+> return x == clean;

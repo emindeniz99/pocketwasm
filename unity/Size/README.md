@@ -5,32 +5,33 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 199.9 | 193.9 |
-| **Tiny**, for modules from a server | 130.2 | 121.2 |
-| Validator | 11.6 | 11.8 |
-| SIMD | 10.7 | 12.3 |
-| Relaxed SIMD | 0.7 | 1.4 |
-| Exceptions | 3.7 | 5.4 |
-| Tail calls | 0.6 | 0.8 |
-| Typed references | 25.2 | 24.1 |
-| Objects | 20.3 | 19.2 |
-| Other memories | 1.6 | 2.5 |
-| Memory in pieces | 2.4 | 1.7 |
-| WASI | 4.6 | 5.1 |
-| Saved states | 6.4 | 8.2 |
-| Saved starts | 3.6 | 2.4 |
-| Pausing | 6.4 | 6.8 |
-| Stacks | 7.6 | 7.9 |
-| Joining | 4.4 | 7.4 |
-| Services | 25.2 | 25.0 |
-| Calls of a trap | 4.9 | 3.9 |
-| Modules from a server | 3.9 | 4.6 |
-| Kept modules | 3.6 | 3.9 |
-| Translated modules | 7.4 | 5.3 |
-| Programs for threads | 3.3 | 2.5 |
-| Signed modules | 5.7 | 8.9 |
-| Component Model | 96.9 | 91.4 |
-| Async in components | 20.7 | 21.2 |
+| **Full**, which a new project has | 200.4 | 194.7 |
+| **Tiny**, for modules from a server | 130.2 | 122.7 |
+| Validator | 9.3 | 12.2 |
+| SIMD | 9.7 | 11.9 |
+| Relaxed SIMD | 0.3 | 0.2 |
+| Exceptions | 3.9 | 5.2 |
+| Tail calls | 0.7 | 0.4 |
+| Typed references | 23.8 | 24.3 |
+| Objects | 19.0 | 19.5 |
+| Other memories | 1.9 | 2.0 |
+| Memory in pieces | 1.7 | 1.8 |
+| WASI | 3.7 | 4.8 |
+| Saved states | 5.1 | 7.5 |
+| Saved starts | 2.2 | 2.9 |
+| Pausing | 6.3 | 5.9 |
+| Stacks | 6.6 | 8.4 |
+| Joining | 4.8 | 5.6 |
+| Services | 23.7 | 24.6 |
+| Calls of a trap | 4.0 | 4.0 |
+| Unity components | 17.3 | 21.4 |
+| Modules from a server | 3.4 | 3.5 |
+| Kept modules | 3.6 | 3.3 |
+| Translated modules | 7.1 | 3.9 |
+| Programs for threads | 3.5 | 2.5 |
+| Signed modules | 6.3 | 8.4 |
+| Component Model | 99.3 | 92.5 |
+| Async in components | 21.4 | 19.7 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
 
 Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for the parts that are not in Full what it pays for them.

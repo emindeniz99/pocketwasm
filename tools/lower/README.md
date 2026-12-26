@@ -11,6 +11,8 @@ An app can leave out garbage collection, exceptions, SIMD and the like, and its 
 | Dart | 82 | 114 | 1.4 |
 | 2 million small objects and nothing else | 146 | 204 | 1.4 |
 
+**On a cheap phone a small game in Kotlin took 1.2 to 1.5 times as long in a frame.** The collector stopped it for up to 35 ms there with 1,000 objects that stay. Since then C# collects, and on the machine of this table that pause went from 6 to 0.2 ms. The phone has not run the new one yet. [How a frame looks there](../../docs/research/2026-12-26-what-a-frame-holds.md#kotlin-the-cores-own-collector-and-toolslower)
+
 Each language ran the same program, which counts and sorts words. The numbers are the best of 60 runs on 2026-12-26, translated on a core without the parts that the tool replaces. [How it works, vectors, and the other way that we tried](../../docs/research/2026-12-26-lowering.md).
 
 ## Do you need it?
@@ -148,7 +150,7 @@ An exception that leaves a translated module ends in the trap `unreachable`, and
 
 ## In the game
 
-Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, 5 to 7 KB of a download (ARM64, `-Os`, stripping High and Minimal), and memory in pieces, which `WASM_NO_PIECES` takes out:
+Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, 4 to 7 KB of a download (ARM64, `-Os`, stripping High and Minimal), and memory in pieces, which `WASM_NO_PIECES` takes out:
 
 ```csharp
 Imports imports = Lowered.AddTo(new Imports());
@@ -175,7 +177,7 @@ An object that a module turned into an `externref` lives as long as its instance
 
 ### On the phone
 
-`lower.wasm` runs on the smallest core too, for a game that lets its players load modules. It is 296 KB zipped, and takes 160 to 840 ms for a file of 30 to 200 KB on the machine of the table above. A phone will need some three to four times as long; none has run it yet.
+`lower.wasm` runs on the smallest core too, for a game that lets its players load modules. It is 296 KB zipped, and takes 160 to 840 ms for a file of 30 to 200 KB on the machine of the table above. A Moto G Play 2024 takes 0.8 s for 119 KB and 1.3 s for 194 KB, and makes the same file.
 
 ```csharp
 static byte[] Lower(byte[] tool, byte[] module)

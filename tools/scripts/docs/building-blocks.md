@@ -193,11 +193,11 @@ Each is an interface of its own in `EventOutside.cs`. **The host has the limits,
 
 | | What the host sees to | What your game does |
 |---|---|---|
-| `remind` | 3 that wait, 60 seconds to 30 days, 120 letters | asks the player for permission, at a good moment of its own: a phone lets a game ask once. Moves a message out of the night. For Unity: the package Mobile Notifications |
-| `showAd` | only after a touch, once for each, one at a time, 10 a day | says `watched` only when the ad ran to its end |
+| `remind` | 3 that wait for each event, 60 seconds to 30 days, 120 letters | asks the player for permission, at a good moment of its own: a phone lets a game ask once. Moves a message out of the night. For Unity: the package Mobile Notifications |
+| `showAd` | only after a touch, once for each, one at a time, 10 a day for all events of the game together | says `watched` only when the ad ran to its end |
 | `share` | only after a touch | opens the phone's window, with a plugin |
-| `askForRating` | once in a run of the event, and not just after a window was closed | keeps its own count. Not for a button: iOS may show nothing. For iOS: `Device.RequestStoreReview` |
-| `vibrate` | 5 times a second | obeys the player's own setting |
+| `askForRating` | once in a run of the event, within half a minute after a touch, and not just after a window was closed | keeps its own count. Not for a button: iOS may show nothing. For iOS: `Device.RequestStoreReview` |
+| `vibrate` | 5 times a second, and 10 times until the player touches the event again | obeys the player's own setting |
 
 - **What an ad gives, the game gives,** as with purchases: the script hears `"watched"` and calls `giveReward`, which has its own limits. When a reward is worth something, let the ad service tell your server.
 - **A reminder stays when the event ends.** Take it back with `remind(id, "", 0)`, or let its text be true on any day.
@@ -225,7 +225,19 @@ For Unity, put `UnityStage` on an object of your scene, give it the objects that
 
 ## What it costs
 
-**28 to 35 KB in the download of a game**, for all eight groups together and also when a game implements none of them, because the host asks for them while it runs. Some 10 KB of that are groups 7 and 8. A game that never wants those leaves `EventOutside.cs` and `EventStage.cs` away, and takes out the few lines that the compiler then names. Your own drawing of the parts comes on top. [How that was measured](../../../docs/research/2026-12-26-building-blocks.md).
+**You pay for the files that you copy.** `EventHost.cs` is the only one that an event needs. Leave another one away and nothing else changes: its functions are not there, and `has` says so to each event. KB in the download, more than the host of version 1:
+
+| Stripping, optimization | `EventHost.cs`, group 1 and prices | `EventViews.cs`, group 2 | `EventBlocks.cs`, groups 3 to 6 | `EventOutside.cs`, group 7 | `EventStage.cs`, group 8 | all |
+|---|---:|---:|---:|---:|---:|---:|
+| Minimal, `-Os` | 8.6 | 6.8 | 5.4 | 5.8 | 2.4 | 29.1 |
+| Minimal, `-O3` | 11.1 | 6.4 | 6.1 | 6.4 | 4.5 | 34.5 |
+| High, `-Os` | 7.5 | 7.9 | 4.6 | 3.9 | 5.4 | 29.2 |
+| High, `-O3` | 8.0 | 10.0 | 4.8 | 2.8 | 4.9 | 30.5 |
+
+- **What you leave away, no later event can have.** Without a reason, take all of them: 30 KB is a small picture.
+- **Windows and nothing else** are some 15 to 18 KB.
+- **`DemoGame` uses all of them.** In a game that leaves one away, take its interfaces and their functions out of your copy.
+- Your own drawing of the parts comes on top. [How this was measured](../../../docs/research/2026-12-26-building-blocks.md).
 
 ## Two events that use them
 

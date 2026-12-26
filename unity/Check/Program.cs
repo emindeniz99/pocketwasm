@@ -128,7 +128,7 @@ static class Program
         {
             Is("JavaScript", e, "no exception");
         }
-#if !WASM_NO_EXCEPTIONS
+        // Also with Tiny: the tools take exceptions out of an event.
         foreach (Action test in new Action[] { Event, EventFromServer })
             try
             {
@@ -138,7 +138,6 @@ static class Program
             {
                 Is(test.Method.Name, e, "no exception");
             }
-#endif
         Speed();
         Console.WriteLine((bad == 0 ? "PASS: " : "FAIL: ") + good + " good, " + bad + " bad");
         return bad == 0 ? 0 : 1;
@@ -431,6 +430,13 @@ static class Program
             Lines(),
             "Error: WebAssembly: none.wasm: could not load it: HTTP/1.1 404 Not Found: https://example.com/none.wasm"
         );
+        b = From(WasmSource.Url, "http://example.com/plugin.wasm");
+        Frames(1);
+        const string refused =
+            "WebAssembly: plugin.wasm: could not load it: Insecure connection not allowed: http://example.com/plugin.wasm";
+        Is("an address that Unity refuses", Lines() + (b.Error == refused), "Error: " + refused + "True");
+        UnityEngine.Object.Destroy(b);
+        Frames(1);
         b = From(WasmSource.Url, url);
         b.Started += x => Is("gone while it loads", "started", "");
         Frames(1);
@@ -707,7 +713,7 @@ static class Program
             start(1, "none/test")
                 .StartsWith(
                     first
-                        + "Warning: WebAssembly: test: could not save its start, so the next one takes as long: Could not find "
+                        + "Warning: WebAssembly: test: could not save its start, so the next one takes as long: make the folder first: there is none for "
                 ),
             true
         );

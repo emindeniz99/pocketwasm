@@ -10,7 +10,8 @@ namespace WasmCore
     {
         Compiler compiler;
 
-        internal void Spend(long steps)
+        /// <summary>Takes fuel for work of C# whose size a module chose, as <see cref="Call.Spend"/> does. At the end of a slice it takes from the next one, which changing <see cref="Fuel"/> does not.</summary>
+        public void Spend(long steps)
         {
             if ((Fuel -= steps) < 0)
                 Empty();
@@ -349,7 +350,7 @@ namespace WasmCore
                 switch (i.Op)
                 {
                     case Op.Unreachable:
-                        Trap(f, pc, "unreachable");
+                        Trap(f, pc, Dead());
                         return;
                     case Op.Nop:
                         break;

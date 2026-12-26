@@ -1,3 +1,4 @@
+#if !WASM_NO_BEHAVIOUR
 using System;
 using System.IO;
 using UnityEngine;
@@ -270,7 +271,20 @@ namespace WasmCore
             request.timeout = TimeoutSeconds;
             // Another server is none that you chose.
             request.redirectLimit = 0;
-            request.SendWebRequest().completed += done =>
+            UnityEngine.Networking.UnityWebRequestAsyncOperation sent;
+            try
+            {
+                sent = request.SendWebRequest();
+            }
+            catch (Exception e)
+            {
+                // Unity refuses some addresses here and not in the answer, such as one with http:// in a build.
+                download = null;
+                request.Dispose();
+                Fail("load it", e.Message + ": " + Place);
+                return;
+            }
+            sent.completed += done =>
             {
                 using (request)
                 {
@@ -559,3 +573,4 @@ namespace WasmCore
 #endif
     }
 }
+#endif
