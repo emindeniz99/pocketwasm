@@ -1,0 +1,3 @@
+class Offer { constructor(id,price){ this.id=id; this.price=price } cut(p){ return Math.round(this.price*(100-p))/100 } }
+const text='{"offers":[{"id":"gems","price":499,"tags":["new","hot"]},{"id":"gold","price":199,"tags":["hot"]},{"id":"skin","price":999,"tags":[]}],"cut":{"gems":20,"skin":50}}';
+export function run(){ let t=0; for(let r=0;r<2000;r++){ const d=JSON.parse(text); const seen=new Map(); for(const o of d.offers){ const x=new Offer(o.id,o.price); seen.set(x.id, x.cut(d.cut[o.id]??0)+o.tags.filter(g=>g==="hot").length) } for(const [k,v] of seen) t+=v+k.length } return Math.round(t) }

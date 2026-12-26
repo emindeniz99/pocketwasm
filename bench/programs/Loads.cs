@@ -53,6 +53,14 @@ static partial class Engine
 		Eval("var G=(" + games.Substring(games.IndexOf("(function", StringComparison.Ordinal)) + ");0");
 		foreach (string n in new[] { "entities", "vectors", "particles", "path", "events", "inventory", "results", "behaviour", "parse" })
 			Time("JS " + n, 4, () => Eval("Number(G.game_" + n + "(Math.ceil(G.game_" + n + ".steps/20)))"));
+		// Scripts that JZ compiled, when modules.sh made them. Not every engine has all that they need.
+		foreach (string n in new[] { "fib", "loop", "objects", "text", "event" })
+		{
+			string file = Path.Combine(Path.GetDirectoryName(a[0]), "jz-" + n + ".wasm");
+			if (!File.Exists(file)) continue;
+			try { Open(File.ReadAllBytes(file)); try { Call("_start"); } catch (Exception) { } Time("JZ " + n, 7, () => Call("run")); }
+			catch (Exception e) { Console.Error.WriteLine("JZ " + n + ": " + e.Message); }
+		}
 		return 0;
 	}
 }

@@ -211,7 +211,7 @@ namespace WasmCore
 				case 'l':
 					{
 						long e = (uint)s[fp + i.A] + (long)(uint)i.B;
-						if (op == 0) { up = Memory.Get(m, e + 8, 8); low = Memory.Get(m, e, 8); break; }
+						if (op == 0) { up = Memory.AtLong(m, e + 8); low = Memory.AtLong(m, e); break; }
 						long x = Memory.Get(m, e, 1 << log);
 						if (op < 7) Extend(x, 8 << (op - 1 >> 1), (op & 1) == 0, out low, out up);
 						else if (op < 11) Splat(x, 8 << log, out low, out up);
@@ -223,7 +223,7 @@ namespace WasmCore
 						long e = (uint)s[fp + i.A] + (long)(uint)i.D;
 						// The last byte exists, or nothing changes.
 						if (Memory.At(m, e + 15) == 0) { }
-						Memory.Set(m, e, 8, s[fp + i.B]); Memory.Set(m, e + 8, 8, h[fp + i.B]);
+						Memory.ToLong(m, e, s[fp + i.B]); Memory.ToLong(m, e + 8, h[fp + i.B]);
 					}
 					return;
 				case 'm':
@@ -256,7 +256,7 @@ namespace WasmCore
 		{
 			long a = Stack[fp + i.A], b = high[fp + i.A], c = 0, d = 0;
 			if (kind == 'b' || kind == 't' || kind == 'h') { c = Stack[fp + i.B]; d = high[fp + i.B]; }
-			low = up = 0;
+			if (Often(op, a, b, c, d, out low, out up)) return;
 			if (op == 13)
 			{
 				long want = (long)more.D << 32 | (uint)more.Op, wantUp = (long)more.B << 32 | (uint)more.A;
@@ -311,6 +311,40 @@ namespace WasmCore
 			if (op >= 214 && op < 220) { op -= 214; Compare(op < 2 ? op : op * 2 - 2, 64, a, b, c, d, out low, out up); return; }
 			if (op < 96 || op >= 224 || op >= 103 && op < 107 || op == 116 || op == 117 || op == 122 || op == 148) { Floats(op, a, b, c, d, out low, out up); return; }
 			Whole(op - 96 & 31, 8 << (op - 96 >> 5), a, b, c, d, (int)Stack[fp + i.B], out low, out up);
+		}
+
+		// The two lanes of 32 bits in half a vector.
+		static long Two(int x, int y) { return (uint)x | (long)y << 32; }
+		static long Two(float x, float y) { return (uint)Bits.Of(x) | Bits.Of(y) << 32; }
+
+		// The operations that loops have most, on half a vector at once: up to four times as fast as lane by lane.
+		static bool Often(int op, long a, long b, long c, long d, out long low, out long up)
+		{
+			// The highest bit of each lane, and the lowest one.
+			long top = long.MinValue, one = 0x0101010101010101;
+			switch (op)
+			{
+				case 110: case 113: top = one << 7; break;
+				case 142: case 145: top = unchecked((long)0x8000800080008000); break;
+				case 174: case 177: top = unchecked((long)0x8000000080000000); break;
+				case 155: one = 0x0001000100010001; break;
+			}
+			switch (op)
+			{
+				case 110: case 142: case 174: case 206: low = (a & ~top) + (c & ~top) ^ (a ^ c) & top; up = (b & ~top) + (d & ~top) ^ (b ^ d) & top; return true;
+				case 113: case 145: case 177: case 209: low = (a | top) - (c & ~top) ^ (a ^ ~c) & top; up = (b | top) - (d & ~top) ^ (b ^ ~d) & top; return true;
+				case 123: case 155: low = (a | c) - (long)((ulong)((a ^ c) & ~one) >> 1); up = (b | d) - (long)((ulong)((b ^ d) & ~one) >> 1); return true;
+				case 181: low = Two((int)a * (int)c, (int)(a >> 32) * (int)(c >> 32)); up = Two((int)b * (int)d, (int)(b >> 32) * (int)(d >> 32)); return true;
+				case 182: low = Two(Math.Min((int)a, (int)c), Math.Min((int)(a >> 32), (int)(c >> 32))); up = Two(Math.Min((int)b, (int)d), Math.Min((int)(b >> 32), (int)(d >> 32))); return true;
+				case 184: low = Two(Math.Max((int)a, (int)c), Math.Max((int)(a >> 32), (int)(c >> 32))); up = Two(Math.Max((int)b, (int)d), Math.Max((int)(b >> 32), (int)(d >> 32))); return true;
+				case 228: low = Two((float)(Bits.Float(a) + Bits.Float(c)), (float)(Bits.Float(a >> 32) + Bits.Float(c >> 32))); up = Two((float)(Bits.Float(b) + Bits.Float(d)), (float)(Bits.Float(b >> 32) + Bits.Float(d >> 32))); return true;
+				case 229: low = Two((float)(Bits.Float(a) - Bits.Float(c)), (float)(Bits.Float(a >> 32) - Bits.Float(c >> 32))); up = Two((float)(Bits.Float(b) - Bits.Float(d)), (float)(Bits.Float(b >> 32) - Bits.Float(d >> 32))); return true;
+				case 230: low = Two((float)(Bits.Float(a) * Bits.Float(c)), (float)(Bits.Float(a >> 32) * Bits.Float(c >> 32))); up = Two((float)(Bits.Float(b) * Bits.Float(d)), (float)(Bits.Float(b >> 32) * Bits.Float(d >> 32))); return true;
+				case 240: low = Bits.Of(Bits.Double(a) + Bits.Double(c)); up = Bits.Of(Bits.Double(b) + Bits.Double(d)); return true;
+				case 241: low = Bits.Of(Bits.Double(a) - Bits.Double(c)); up = Bits.Of(Bits.Double(b) - Bits.Double(d)); return true;
+				case 242: low = Bits.Of(Bits.Double(a) * Bits.Double(c)); up = Bits.Of(Bits.Double(b) * Bits.Double(d)); return true;
+				default: low = up = 0; return false;
+			}
 		}
 
 #if !WASM_NO_RELAXED_SIMD

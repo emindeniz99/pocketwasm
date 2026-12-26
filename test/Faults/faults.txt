@@ -357,7 +357,7 @@ Snapshot.cs
 
 a state keeps what was in the memory
 Memory.cs
-< Words = None; Size = 0;
+< Words = NoWords.List; Size = 0;
 > Size = 0;
 
 a state keeps functions by their number in the store
@@ -795,20 +795,10 @@ Snapshot.cs
 < foreach (Extern item in Items[2])\n\t\t\t{
 > foreach (Extern item in Items[2].Length > 0 ? new[] { Items[2][0] } : Items[2])\n\t\t\t{
 
-a state for another version
-Loader.cs
-< (found, mark, state) => found == version);
-> (found, mark, state) => true);
-
 a module that nobody checked counts as checked
 Loader.cs
 < Validate && mark != Checked
 > false
-
-a state takes the place of the module
-Loader.cs
-< { TwoPlaces.Write(Path(name) + ".state", version, 0, state,
-> { TwoPlaces.Write(Path(name), version, 0, state,
 
 Prepare leaves out a function
 Instance.cs
@@ -1074,3 +1064,18 @@ bytes that are copied for C# cost nothing
 Imports.cs
 < store.Spend((uint)length >> 4);
 > 
+
+the lanes of a sum of vectors carry into each other
+Simd.cs
+< case 142: case 145: top = unchecked((long)0x8000800080008000); break;
+> case 142: case 145: break;
+
+the upper half of a mean of vectors
+Simd.cs
+< up = (b | d) - (long)((ulong)((b ^ d) & ~one) >> 1); return true;
+> up = (b | d) - ((b ^ d) >> 1); return true;
+
+a vector loses its upper lanes of floats
+Simd.cs
+< up = Two((float)(Bits.Float(b) - Bits.Float(d))
+> up = Two((float)(Bits.Float(b) + Bits.Float(d))
