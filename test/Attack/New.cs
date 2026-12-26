@@ -31,6 +31,54 @@ static class New
 #endif
     }
 
+    // Without the validator a function shows what is wrong with it at its first call.
+#if WASM_NO_VALIDATOR
+    const bool NotChecked = true;
+#else
+    const bool NotChecked = false;
+#endif
+
+    // A module that needs a part which a build does not have is refused, with the name of the define, whatever else that build lacks. If the module only did something else, nobody would know why.
+    static void Missing(Tests t)
+    {
+        Action<string, string, Build> refuses = (name, define, module) =>
+        {
+            string got;
+            try
+            {
+                var one = new Instance(new Module(module.Bytes()), null, new Store());
+                got = one.Memory == null ? "it runs" : "it runs, and the first memory begins with " + one.Memory[0];
+            }
+            catch (WasmTrap e)
+            {
+                got = e.Kind + " " + e.Message;
+            }
+            t.Same(
+                name + " with " + define + (NotChecked ? " and no validator" : ""),
+                got,
+                "Malformed the module needs a part that " + define + " took out of this build"
+            );
+        };
+#if WASM_NO_MEMORIES
+        refuses(
+            "data for a second memory",
+            "WASM_NO_MEMORIES",
+            new Build().Add(5, 0, 1).Add(5, 0, 1).Add(11, 2, 1, 0x41, 0, 0x0B, 1, 120)
+        );
+#endif
+#if WASM_NO_GC
+        refuses(
+            "extern.convert_any in a constant",
+            "WASM_NO_GC",
+            new Build().Add(6, 0x6F, 0, 0x41, 5, 0xFB, 0x1C, 0xFB, 0x1B, 0x0B)
+        );
+        refuses("ref.i31 in a constant", "WASM_NO_GC", new Build().Add(6, 0x6C, 0, 0x41, 5, 0xFB, 0x1C, 0x0B));
+#endif
+#if WASM_NO_SIMD
+        refuses("a vector in a constant", "WASM_NO_SIMD", new Build().Add(6, 0x7B, 0, 0xFD, 12, new byte[16], 0x0B));
+#endif
+    }
+
 #if !WASM_NO_JOIN && !WASM_NO_PAUSE
     // ---- Joiner.cs
 
@@ -275,54 +323,6 @@ static class New
                 end + " after " + done + ", counts " + stays + ", keeps " + kept
             );
         }
-    }
-
-    // Without the validator a function shows what is wrong with it at its first call.
-#if WASM_NO_VALIDATOR
-    const bool NotChecked = true;
-#else
-    const bool NotChecked = false;
-#endif
-
-    // A module that needs a part which a build does not have is refused, with the name of the define, whatever else that build lacks. If the module only did something else, nobody would know why.
-    static void Missing(Tests t)
-    {
-        Action<string, string, Build> refuses = (name, define, module) =>
-        {
-            string got;
-            try
-            {
-                var one = new Instance(new Module(module.Bytes()), null, new Store());
-                got = one.Memory == null ? "it runs" : "it runs, and the first memory begins with " + one.Memory[0];
-            }
-            catch (WasmTrap e)
-            {
-                got = e.Kind + " " + e.Message;
-            }
-            t.Same(
-                name + " with " + define + (NotChecked ? " and no validator" : ""),
-                got,
-                "Malformed the module needs a part that " + define + " took out of this build"
-            );
-        };
-#if WASM_NO_MEMORIES
-        refuses(
-            "data for a second memory",
-            "WASM_NO_MEMORIES",
-            new Build().Add(5, 0, 1).Add(5, 0, 1).Add(11, 2, 1, 0x41, 0, 0x0B, 1, 120)
-        );
-#endif
-#if WASM_NO_GC
-        refuses(
-            "extern.convert_any in a constant",
-            "WASM_NO_GC",
-            new Build().Add(6, 0x6F, 0, 0x41, 5, 0xFB, 0x1C, 0xFB, 0x1B, 0x0B)
-        );
-        refuses("ref.i31 in a constant", "WASM_NO_GC", new Build().Add(6, 0x6C, 0, 0x41, 5, 0xFB, 0x1C, 0x0B));
-#endif
-#if WASM_NO_SIMD
-        refuses("a vector in a constant", "WASM_NO_SIMD", new Build().Add(6, 0x7B, 0, 0xFD, 12, new byte[16], 0x0B));
-#endif
     }
 
     // Modules that come and go at random, some of them damaged, while calls into them are paused. A list says what each place of the table answers.
