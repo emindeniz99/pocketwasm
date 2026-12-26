@@ -909,13 +909,13 @@ namespace WasmCore
                 other = jumpA;
             if (constantIn != jumpB)
             {
-                // c < x is x >= c + 1, c <= x is x >= c.
+                // c < x is x >= c + 1, c <= x is x >= c. Only for the largest number without a sign is there no c + 1 that would be right; the one with a sign is too large for a jump.
                 if (constantIn != jumpA)
                     return;
                 other = jumpB;
                 if (op == 2 || op == 3)
                 {
-                    if (++value == (op == 2 ? int.MinValue : 0))
+                    if (++value == 0 && op == 3)
                         return;
                     op += 2;
                 }
@@ -923,7 +923,7 @@ namespace WasmCore
             else if (op > 3)
             {
                 // x <= c is x < c + 1.
-                if (++value == (op == 4 ? int.MinValue : 0))
+                if (++value == 0 && op == 5)
                     return;
                 op -= 2;
             }

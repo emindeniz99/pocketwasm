@@ -3725,6 +3725,37 @@ static class Program
                 && little.BytesUsed <= 200000,
             "types that do not fit, twice"
         );
+        // Jumps longer than 16 bits, forth over 50,000 instructions and back, with a constant and with two variables in the comparison.
+        foreach (byte[] other in new[] { Join(0x41, 5), Join(0x20, 1) })
+        {
+            var far = new Instance(
+                new Module(
+                    new Build()
+                        .Type("ii", "i")
+                        .Function(
+                            0,
+                            Join(1, 1, I32),
+                            Join(0x02, 0x40, 0x20, 0, other, 0x46, 0x0D, 0),
+                            Join(0x03, 0x40, Repeat(50000, 0x23, 0, 0x24, 0)),
+                            Join(0x20, 2, 0x41, 1, 0x6A, 0x22, 2, other, 0x48, 0x0D, 0, 0x0B, 0x0B, 0x20, 2)
+                        )
+                        .Add(6, I32, 1, 0x41, 0, 0x0B)
+                        .Export("f", 0, 0)
+                        .Bytes()
+                )
+            );
+            Check(far.Call("f", 5, 5) == 0 && far.Call("f", 4, 5) == 5, "jumps over 50,000 instructions");
+        }
+        // The last registers that the limit allows are there: 3,000 variables in a stack of 3,100, and not in one of 2,900.
+        byte[] wideOne = One(Join(1, U(3000), I32), 0x41, 1, 0x21, U(2999)).Bytes();
+        Check(
+            End(() => new Instance(new Module(wideOne), null, new Store(new Limits { Registers = 3100 })).Call("f"))
+                == "returned"
+                && End(() =>
+                    new Instance(new Module(wideOne), null, new Store(new Limits { Registers = 2900 })).Call("f")
+                ) == "Limit",
+            "a function at the end of the stack"
+        );
         // Each way back to the start of a loop costs fuel: a jump, one with an addition, one with a condition, a table of jumps, a cast.
         Func<byte[], string> endlessly = b =>
             End(() => new Instance(new Module(b), null, new Store(new Limits { Fuel = 100000 })).Call("f"));

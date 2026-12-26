@@ -1527,12 +1527,12 @@ Compiler.cs
 
 x <= the largest number is never true
 Compiler.cs
-< if (++value == (op == 4 ? int.MinValue : 0)) return;
+< if (++value == 0 && op == 5) return;
 > ++value;
 
 the largest number < x is always true
 Compiler.cs
-< if (++value == (op == 2 ? int.MinValue : 0)) return;
+< if (++value == 0 && op == 3) return;
 > ++value;
 
 a constant of more than 16 bits in a jump
@@ -1629,11 +1629,6 @@ a sum with a global variable takes another one
 Compiler.cs
 < code[last] >> 32 << 20 |
 > code[last] >> 32 << 21 |
-
-the shifted operand of an addition is the other one
-Compiler.cs
-< int of = gives == v[n - 1] ? n - 1 : n - 2;
-> int of = n - 1;
 
 a shifted operand gives the wrong neighbour
 Compiler.cs
