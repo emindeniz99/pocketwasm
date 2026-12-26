@@ -168,7 +168,11 @@ static class Program
                         Words(p, e.Message, p[3]);
                         return null;
                     }
+#if WASM_NO_VALIDATOR
+                    return null;
+#else
                     return "it was not refused: " + p[3];
+#endif
                 case "stop":
                     var good = new Component(Bytes(p[2]));
                     try

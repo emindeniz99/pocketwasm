@@ -93,8 +93,10 @@ static class Bombs
                 var one = new Component(bytes, check == 1, 64 << 20);
                 new ComponentInstance(one, null, new Store(new Limits { Bytes = 64 << 20, Fuel = 100000000 }));
                 how = "works";
+#if !WASM_NO_VALIDATOR
                 if (!mayWork && check == 1)
                     wrong++;
+#endif
             }
             catch (WasmTrap e)
             {

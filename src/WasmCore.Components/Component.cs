@@ -44,6 +44,8 @@ namespace WasmCore
 #if !WASM_NO_VALIDATOR
                 if (check)
                     Type = new Scope(Root, null, budget).Check();
+#else
+                Type = null;
 #endif
             }
             catch (Exception e) when (!(e is WasmTrap))

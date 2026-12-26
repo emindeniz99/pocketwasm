@@ -443,8 +443,9 @@ namespace WasmCore
                 else
                 {
                     var all = new char[count];
-                    for (int k = 0; k < count; k++)
-                        all[k] = (char)bytes[k];
+                    int k = 0;
+                    foreach (byte one in bytes)
+                        all[k++] = (char)one;
                     s = new string(all);
                 }
             }
