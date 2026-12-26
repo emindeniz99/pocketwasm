@@ -18,6 +18,7 @@ static class New
         Many(t);
         Own(t);
 #endif
+        Missing(t);
         Linking(t);
         Lengths(t);
         Preparing(t);
@@ -27,6 +28,54 @@ static class New
 #if !WASM_NO_SERVICES
         Programs_(t);
         Files_(t);
+#endif
+    }
+
+    // Without the validator a function shows what is wrong with it at its first call.
+#if WASM_NO_VALIDATOR
+    const bool NotChecked = true;
+#else
+    const bool NotChecked = false;
+#endif
+
+    // A module that needs a part which a build does not have is refused, with the name of the define, whatever else that build lacks. If the module only did something else, nobody would know why.
+    static void Missing(Tests t)
+    {
+        Action<string, string, Build> refuses = (name, define, module) =>
+        {
+            string got;
+            try
+            {
+                var one = new Instance(new Module(module.Bytes()), null, new Store());
+                got = one.Memory == null ? "it runs" : "it runs, and the first memory begins with " + one.Memory[0];
+            }
+            catch (WasmTrap e)
+            {
+                got = e.Kind + " " + e.Message;
+            }
+            t.Same(
+                name + " with " + define + (NotChecked ? " and no validator" : ""),
+                got,
+                "Malformed the module needs a part that " + define + " took out of this build"
+            );
+        };
+#if WASM_NO_MEMORIES
+        refuses(
+            "data for a second memory",
+            "WASM_NO_MEMORIES",
+            new Build().Add(5, 0, 1).Add(5, 0, 1).Add(11, 2, 1, 0x41, 0, 0x0B, 1, 120)
+        );
+#endif
+#if WASM_NO_GC
+        refuses(
+            "extern.convert_any in a constant",
+            "WASM_NO_GC",
+            new Build().Add(6, 0x6F, 0, 0x41, 5, 0xFB, 0x1C, 0xFB, 0x1B, 0x0B)
+        );
+        refuses("ref.i31 in a constant", "WASM_NO_GC", new Build().Add(6, 0x6C, 0, 0x41, 5, 0xFB, 0x1C, 0x0B));
+#endif
+#if WASM_NO_SIMD
+        refuses("a vector in a constant", "WASM_NO_SIMD", new Build().Add(6, 0x7B, 0, 0xFD, 12, new byte[16], 0x0B));
 #endif
     }
 
@@ -211,7 +260,9 @@ static class New
                     return b.Add(2, "no", "thing", 0, 0).Bytes();
                 }
             },
+#if !WASM_NO_EXCEPTIONS
             { "tags", i => new Build().Type("i", "").Add(13, 0, 0).Bytes() },
+#endif
             {
                 "data",
                 i =>
@@ -334,14 +385,24 @@ static class New
                                 other.Memory.Write(1000, m);
                                 number = other.Call("join", 1000, m.Length);
                             });
-                            if (end != "returned" && end != "Limit" && end != "Trap")
+                            if (
+                                end != "returned"
+                                && end != "Limit"
+                                && end != "Trap"
+                                && !(NotChecked && end == "Engine")
+                            )
                                 bad = "a damaged module: " + end + " " + Convert.ToBase64String(m);
                             if (end == "returned" && number == 0)
                                 broken++;
                             for (int k = 1; k < 20; k++)
                             {
                                 end = Misbehave.End(() => other.Call("call", k));
-                                if (end != "returned" && end != "Limit" && end != "Trap")
+                                if (
+                                    end != "returned"
+                                    && end != "Limit"
+                                    && end != "Trap"
+                                    && !(NotChecked && (end == "Malformed" || end == "Invalid" || end == "Engine"))
+                                )
                                     bad = "a function of a damaged module: " + end + " " + Convert.ToBase64String(m);
                             }
                             if (other.Call("a") + other.Call("b") + other.Call("c") != 66)
@@ -1893,7 +1954,7 @@ static class New
                         + ns.ToString("0.0")
                         + " ns a step"
                 );
-                // Some write the index of all files.
+                // Some write the index of all files and wait for the disk, which takes longer when other programs use it: 3 to 20 ns alone, up to 70 beside three others. Before its price was right it was 500 to 800.
                 string part =
                     rounds[i].Key.IndexOf("random") >= 0 ? "random numbers"
                     : rounds[i].Key == "times" || rounds[i].Key.StartsWith("makes ") ? "the index of the files"
@@ -1904,7 +1965,7 @@ static class New
             foreach (var x in worst)
                 t.Check(
                     "step: " + x.Key,
-                    x.Value < 25,
+                    x.Value < (x.Key == "the index of the files" ? 100 : 25),
                     x.Value.ToString("0.0") + " ns, so ten billion steps are " + (int)(x.Value * 10) + " s"
                 );
             services.Close();

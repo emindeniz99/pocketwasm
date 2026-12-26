@@ -2310,7 +2310,7 @@ static class Program
         Execution y = one.Begin("sum", 2000),
             z = one.Begin("sum", 10);
         Check(
-            !y.Run(100) && !x.Run(100000) && !x.RunFor(100000) && !x.IsDone && !x.IsWaiting,
+            !y.Run(100) && !x.Run(100000) && !x.RunFor(1000000) && !x.IsDone && !x.IsWaiting,
             "the older of two waits for the younger one"
         );
         Check(z.Run(1000) && z.Result == 55, "a third one that ends");
@@ -2325,9 +2325,13 @@ static class Program
         Check(y.IsDone && one.Call("sum", 4) == 10, "with the older one the newer one stops too");
         x = one.Begin("sum", 1000);
         x.Run(100);
+#if !WASM_NO_SNAPSHOTS
         Check(End(() => one.Save()) == "InvalidOperationException", "a state while a call is paused");
         x.Stop();
         one.Save();
+#else
+        x.Stop();
+#endif
         for (int i = 0; i < 300000; i++)
         {
             x = one.Begin("sum", 1000);
@@ -2335,6 +2339,23 @@ static class Program
             x.Stop();
         }
         Check(one.Call("sum", 4) == 10, "many that were given up");
+        // C# that says "later" and has the result at once gives no steps for it: 1000 instructions stand before the call.
+        byte[] waits = new Build()
+            .Type("", "")
+            .Add(2, "e", "h", 0, 0)
+            .Function(0, null, Build.Repeat(500, 0x41, 1, 0x1A), 0x03, 0x40, 0x10, 0, 0x0C, 0, 0x0B)
+            .Export("run", 0, 1)
+            .Bytes();
+        int calls = 0;
+        var at = new Instance(new Module(waits), new Imports().Add("e", "h", ":", c =>
+            {
+                if (calls++ < 100000)
+                    c.Wait().Done();
+                return 0;
+            }), new Store());
+        x = at.Begin("run");
+        Check(!x.Run(10000) && calls > 1000 && calls < 10000, "steps of a loop that waits: " + calls + " calls");
+        x.Stop();
         // As deep as the limits allow.
         x = one.Begin("wide", 1);
         string end = "returned";
@@ -3076,9 +3097,11 @@ static class Program
             }
         }
         Check(wrongs == 0, "whole ranges across pieces: " + wrongs + " wrong");
+#if !WASM_NO_SNAPSHOTS
         byte[] state = one.Save();
         var again = Instance.Continue(state, one.Module);
         Check(again.Memory.Read(0, model.Length).SequenceEqual(model), "a state across pieces");
+#endif
         Check(
             one.Call("grow", 2) == 4
                 && m.Size == 6 << 16
@@ -3086,17 +3109,19 @@ static class Program
                 && m.Read(4 << 16, 2 << 16).IndexOf(new byte[1]) == 0,
             "after it grew"
         );
+#if !WASM_NO_SNAPSHOTS
         one.Restore(state);
         Check(m.Size == 4 << 16 && same(), "back to a smaller state");
+#endif
         // What C# reads and writes is checked too.
         Check(
-            End(() => m.Read(4 * 65536 - 3, 4)) == "Trap"
+            End(() => m.Read((int)m.Size - 3, 4)) == "Trap"
                 && End(() => m.Read(-1, 1)) == "Trap"
                 && End(() => m.Read(0, -1)) == "Trap"
-                && End(() => m.Write(4 * 65536, new byte[1])) == "Trap"
-                && m.Read(4 * 65536, 0).Length == 0
-                && End(() => m[4 * 65536] = 1) == "Trap"
-                && End(() => m.ReadInt(4 * 65536 - 3)) == "Trap"
+                && End(() => m.Write((int)m.Size, new byte[1])) == "Trap"
+                && m.Read((int)m.Size, 0).Length == 0
+                && End(() => m[(int)m.Size] = 1) == "Trap"
+                && End(() => m.ReadInt((int)m.Size - 3)) == "Trap"
                 && End(() => m.WriteInt(-4, 1)) == "Trap",
             "places that do not exist"
         );
@@ -3735,6 +3760,9 @@ static class Program
 #if WASM_NO_GC
             + "WASM_NO_GC "
 #endif
+#if WASM_NO_MEMORIES
+            + "WASM_NO_MEMORIES "
+#endif
         ;
         foreach (
             var (define, bytes) in new (string, byte[])[]
@@ -3759,13 +3787,44 @@ static class Program
                 ("WASM_NO_GC", One(none, 0xD3).Bytes()),
                 ("WASM_NO_GC", One(Join(1, 1, 0x6E)).Bytes()),
                 ("WASM_NO_GC", One(none, 0xD0, 0x6E).Bytes()),
+                ("WASM_NO_GC", new Build().Add(6, 0x6F, 0, 0x41, 5, 0xFB, 0x1C, 0xFB, 0x1B, 0x0B).Bytes()),
+                ("WASM_NO_GC", new Build().Add(6, 0x6C, 0, 0x41, 5, 0xFB, 0x1C, 0x0B).Bytes()),
+                ("WASM_NO_GC", new Build().Add(6, 0x63, 0x6B, 0, 0xD0, 0x6B, 0x0B).Bytes()),
+                ("WASM_NO_GC", new Build().Add(4, 0x6E, 0, 1).Bytes()),
+                ("WASM_NO_FUNCTION_REFERENCES", new Build().Add(4, 0x40, 0, 0x70, 0, 1, 0xD0, 0x70, 0x0B).Bytes()),
+                ("WASM_NO_FUNCTION_REFERENCES", new Build().Add(4, 0x64, 0x70, 0, 0).Bytes()),
+                ("WASM_NO_FUNCTION_REFERENCES", new Build().Add(1, 0x60, 1, 0x63, 0x70, 0).Bytes()),
+                ("WASM_NO_GC", new Build().Add(1, 0x4E, 1, 0x60, 0, 0).Bytes()),
+                ("WASM_NO_SIMD", new Build().Add(6, 0x7B, 0, 0xFD, 12, new byte[16], 0x0B).Bytes()),
+                ("WASM_NO_SIMD", new Build().Add(1, 0x60, 1, 0x7B, 0).Bytes()),
+                ("WASM_NO_EXCEPTIONS", new Build().Type().Add(2, "a", "b", 4, 0, 0).Bytes()),
+                ("WASM_NO_EXCEPTIONS", new Build().Add(6, 0x69, 0, 0xD0, 0x69, 0x0B).Bytes()),
+                ("WASM_NO_MEMORIES", new Build().Add(5, 0, 1).Add(5, 0, 1).Bytes()),
+                ("WASM_NO_MEMORIES", new Build().Add(2, "a", "b", 2, 0, 1).Add(5, 0, 1).Bytes()),
+                ("WASM_NO_MEMORIES", new Build().Add(5, 0, 1).Add(5, 0, 1).Add(11, 2, 1, 0x41, 0, 0x0B, 1, 7).Bytes()),
+                ("WASM_NO_MEMORIES", new Build().Add(5, 4, 1).Bytes()),
+                ("WASM_NO_MEMORIES", new Build().Add(5, 8, 1, 0).Bytes()),
+                ("WASM_NO_MEMORIES", new Build().Add(4, 0x70, 4, 1).Bytes()),
+                ("WASM_NO_MEMORIES", One(none, 0x41, 0, 0x28, 0x42, 1, 0, 0x1A).Add(5, 0, 1).Bytes()),
+                ("WASM_NO_MEMORIES", One(none, 0x3F, 1, 0x1A).Add(5, 0, 1).Bytes()),
+                ("WASM_NO_MEMORIES", One(none, 0x41, 1, 0x40, 1, 0x1A).Add(5, 0, 1).Bytes()),
+                ("WASM_NO_MEMORIES", One(none, 0x41, 0, 0x41, 0, 0x41, 0, 0xFC, 10, 0, 1).Add(5, 0, 1).Bytes()),
+                ("WASM_NO_MEMORIES", One(none, 0x41, 0, 0x41, 0, 0x41, 0, 0xFC, 11, 1).Add(5, 0, 1).Bytes()),
             }
         )
+        // Checked, and as a studio does that checks on its server: the build itself has to refuse it, when it reads the module or at the latest when it translates the function.
+        foreach (bool check in new[] { true, false })
         {
-            string message = "";
+#if WASM_NO_VALIDATOR
+            if (check)
+                continue;
+#endif
+            string message = "nothing";
             try
             {
-                new Module(bytes);
+                var module = new Module(bytes, check);
+                if (!check)
+                    new Instance(module, new Imports { MissingFunctionsTrap = true }, new Store()).Prepare();
             }
             catch (WasmTrap e)
             {
@@ -3775,8 +3834,14 @@ static class Program
                 continue;
             bool out_ = off.Contains(" " + define + " ");
             Check(
-                out_ ? message.Contains(define + " ") : !message.Contains(define + " "),
-                "without " + define + ": " + message
+                out_ ? message.Contains(" WASM_NO_") : !message.Contains(define + " "),
+                (check ? "" : "not checked, ")
+                    + "without "
+                    + define
+                    + ": "
+                    + message
+                    + ", "
+                    + BitConverter.ToString(bytes, 8)
             );
         }
     }
