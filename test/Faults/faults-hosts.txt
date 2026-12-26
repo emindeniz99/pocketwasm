@@ -1,0 +1,86 @@
+# Faults in the files of plugins/languages, plugins/extism and plugins/signatures, for hosts.py. The form is that of faults.txt, with the folder before the name of the file.
+
+numbers: a half goes down in toFixed
+languages/Numbers.cs
+< bool up = number[end] >= '5';
+> bool up = number[end] > '5';
+
+numbers: the border to 1e21 is one off
+languages/Numbers.cs
+< if (power >= 21 || power < -6)
+> if (power > 21 || power < -6)
+
+numbers: a carry of the exact digits gets lost
+languages/Numbers.cs
+< if (carry > 0) parts[count++] = (int)carry;
+> ;
+
+calls: a function with another number of parameters is called
+languages/Calls.cs
+< function.Signature.IndexOf(':') != arguments.Length
+> function.Signature == null
+
+emscripten: a caught exception is not one less
+languages/Emscripten.cs
+< uncaught--;
+> ;
+
+emscripten: the end of a catch does not let go of the exception
+languages/Emscripten.cs
+< caught.RemoveAt(caught.Count - 1);
+> ;
+
+libraries: a variable ignores where the memory of its library begins
+languages/SideModules.cs
+< return (int)one.Value + all[from].Memory;
+> return (int)one.Value;
+
+libraries: the memory of a library is not in line
+languages/SideModules.cs
+< at = at + align - 1 & -align;
+> ;
+
+libraries: a function gets a new place each time
+languages/SideModules.cs
+< places.Add(function, at);
+> ;
+
+libraries: memory for a library is not empty
+languages/SideModules.cs
+< helper.Call("zero", at, needs.Memory);
+> ;
+
+extism: the plugin's variables have no limit
+extism/Extism.cs
+< all > MostVariables
+> all < 0
+
+extism: a text of the plugin costs no fuel
+extism/Extism.cs
+< store.Fuel -= size >> 2;
+> ;
+
+extism: the texts of the last call stay
+extism/Extism.cs
+< kernel.Call("reset");
+> ;
+
+extism: a code that is not 0 is no error
+extism/Extism.cs
+< error != null || code != 0
+> error != null
+
+signatures: the hash of the file is not compared
+signatures/StandardSignature.cs
+< all &= file[at - 32 + i] == whole[i];
+> ;
+
+signatures: the version is not compared
+signatures/StandardSignature.cs
+< signedVersion == version
+> signedVersion >= 0
+
+signatures: the name is not compared
+signatures/StandardSignature.cs
+< Text(file, ref at, sectionEnd) == name
+> Text(file, ref at, sectionEnd) != null
