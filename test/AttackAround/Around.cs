@@ -7,6 +7,7 @@ static class Around
 	{
 #if !MONO
 		if (a[0] == "keep") return LoaderPart.KeepOnce(a[1]);
+		if (a[0] == "keepmany") return LoaderPart.KeepMany(a[1]);
 #endif
 #if FILES
 		if (a[0] == "keepfile") return FilesPart.KeepOnce(a[1], a[2]);

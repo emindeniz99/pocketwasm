@@ -11,7 +11,7 @@ The other half of [test/Attack](../Attack): the loader, saved states, the glue o
 | `scripts` | The classes of `tools/scripts/csharp`: modules that no compiler makes; halves of characters, zeros, lists in themselves, depth, numbers at the edges; answers that come twice, too early, for another script or for one that broke; timers and time; functions of the game that throw, call back in, or call a module that breaks; script and game that call each other without end on a thread of 512 KB |
 | `quick` | `samples/two-engines/QuickJs.cs`, which games copy: 19 scripts that end badly, each followed by one that has to run; values at the edges; prices that no shop has |
 | `files` | The files of a program, for a core that has `plugins/wasi`: a game that ends between any two steps, a device without room, a changed index, limits for bytes, what a step makes the disk do, programs that no compiler makes |
-| `unity` | The component on the stand-in of `unity/Check`: modules of a server that are kept, broken, locked or have no place; the object goes meanwhile; two components with one file; what a module prints; and the saved player of the sample Event, cut between any two steps |
+| `unity` | The component on the stand-in of `unity/Check`: modules of a server that are kept, broken, locked or have no place; the object goes meanwhile; two components with one file; what a module prints; the saved player of the sample Event, cut between any two steps; a function of a frame that is paused while the game calls, waits or goes |
 
 `./mono.sh` does the states, the scripts and QuickJS on Mono, as in Unity's editor.
 

@@ -9,7 +9,7 @@ plugin="$core/samples/wasi/WasiPlugin.cs"; if [ -f "$plugin" ]; then ticks="$tic
 if [ -f "$core/plugins/wasi/build.sh" ]; then ticks="$ticks;FILES"; "$core/plugins/wasi/build.sh" "$out/modules/files.wasm" >&2; fi
 for f in "$here"/modules/*.wat; do wasm-tools parse "$f" -o "$out/modules/$(basename "$f" .wat).wasm"; done
 [ -d "$core/tools/scripts/node_modules/jz" ] || npm ci --prefix "$core/tools/scripts" --ignore-scripts --no-audit --no-fund >&2
-for f in values exports; do node "$core/tools/scripts/build.mjs" "$here/modules/$f.ts" -o "$out/modules/$f.wasm" > "$out/$f.txt" 2>&1 || { : > "$out/modules/$f.wasm"; cat "$out/$f.txt" >&2; }; done
+for f in values exports noisy; do node "$core/tools/scripts/build.mjs" "$here/modules/$f.ts" -o "$out/modules/$f.wasm" > "$out/$f.txt" 2>&1 || { : > "$out/modules/$f.wasm"; cat "$out/$f.txt" >&2; }; done
 ln -sfn "$("$core/bench/modules.sh")" "$out/engines"
 project() { # NAME, the sources
   cat > "$out/$1/$1.csproj" <<P
