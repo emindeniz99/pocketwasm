@@ -19,6 +19,9 @@ static class New
         Own(t);
 #endif
         Missing(t);
+#if WASM_ATOMICS && !WASM_NO_PAUSE
+        Waits(t);
+#endif
 #if WASM_PROPOSALS
         NoImports(t);
 #endif
@@ -343,6 +346,197 @@ static class New
             got = e.Kind + " " + e.Message;
         }
         t.Same("a compact group of no imports with an unknown type", got, "0 names");
+    }
+#endif
+
+#if WASM_ATOMICS && !WASM_NO_PAUSE
+    sealed class Waiter
+    {
+        public Execution One;
+        public int At,
+            Left;
+        public long Until,
+            Time;
+
+        // What the wait gives, or -1 while it waits; and the sum of the waits before it.
+        public int Gives,
+            Sum;
+    }
+
+    // Calls that wait in shared memory, and what wakes them, against a model of it: notify wakes those that began first, time ends a wait, a call goes on only when all that began after it are done.
+    static void Waits(Tests t)
+    {
+        long now = 1000;
+        var store = new Store { Now = () => now };
+        // wait(at, expected, time, times) waits as often as times says and gives the sum of 1 + 3 * what each gave. notify(at, count).
+        var module = new Module(
+            new Build()
+                .Type("iili", "i")
+                .Type("ii", "i")
+                .Add(5, 3, 1, 1)
+                .Function(
+                    0,
+                    new byte[] { 1, 1, I32 },
+                    new object[]
+                    {
+                        0x03,
+                        0x40,
+                        0x20,
+                        4,
+                        0x41,
+                        1,
+                        0x6A,
+                        0x20,
+                        0,
+                        0x20,
+                        1,
+                        0x20,
+                        2,
+                        0xFE,
+                        1,
+                        2,
+                        4,
+                        0x41,
+                        3,
+                        0x6C,
+                        0x6A,
+                        0x21,
+                        4,
+                        0x20,
+                        3,
+                        0x41,
+                        1,
+                        0x6B,
+                        0x22,
+                        3,
+                        0x0D,
+                        0,
+                        0x0B,
+                        0x20,
+                        4,
+                    }
+                )
+                .Function(1, null, 0x20, 0, 0x20, 1, 0xFE, 0, 2, 4)
+                .Export("wait", 0, 0)
+                .Export("notify", 0, 1)
+                .Export("m", 2, 0)
+                .Bytes()
+        );
+        var one = new Instance(module, null, store);
+        var memory = (Memory)one.Export("m");
+        var random = new Random(5);
+        var all = new List<Waiter>();
+        string bad = "";
+        int woken = 0,
+            late = 0,
+            done = 0,
+            stopped = 0,
+            most = 0;
+        Action expire = () =>
+        {
+            foreach (Waiter w in all)
+                if (w.Gives < 0 && w.Until <= now)
+                {
+                    w.Gives = 2;
+                    late++;
+                }
+        };
+        for (int step = 0; step < 100000 && bad == ""; step++)
+        {
+            int what = random.Next(100),
+                at = random.Next(3) * 4;
+            if (what < 30 && all.Count < 40)
+            {
+                long time = random.Next(3) == 0 ? -1 - random.Next(5) : 1 + random.Next(300);
+                int times = 1 + random.Next(3);
+                Execution x = one.Begin("wait", at, 0, time, times);
+                if (x.Run(1000) || !x.IsWaiting)
+                    bad = "a call that should wait does not";
+                all.Add(
+                    new Waiter
+                    {
+                        One = x,
+                        At = at,
+                        Left = times,
+                        Time = time,
+                        Until = time < 0 ? long.MaxValue : now + time,
+                        Gives = -1,
+                    }
+                );
+                most = Math.Max(most, all.Count);
+            }
+            else if (what < 55)
+            {
+                int count = random.Next(5) - 1,
+                    want = 0;
+                expire();
+                foreach (Waiter w in all)
+                    if (w.Gives < 0 && w.At == at && (count < 0 || want < count))
+                    {
+                        w.Gives = 0;
+                        want++;
+                    }
+                long got = random.Next(2) == 0 ? one.Call("notify", at, count) : store.Notify(memory, at + 4, count);
+                woken += want;
+                if (got != want)
+                    bad = "notify of " + count + " woke " + got + ", want " + want;
+            }
+            else if (what < 65)
+                now += random.Next(120);
+            else if (what < 68 && all.Count > 0)
+            {
+                int k = random.Next(all.Count);
+                all[k].One.Stop();
+                stopped += all.Count - k;
+                all.RemoveRange(k, all.Count - k);
+            }
+            else if (all.Count > 0)
+            {
+                // Any of them may be asked to go on; only the newest can.
+                int k = random.Next(3) == 0 ? random.Next(all.Count) : all.Count - 1;
+                Waiter w = all[k];
+                expire();
+                bool ended = w.One.Run(1000);
+                if (k < all.Count - 1 || w.Gives < 0)
+                {
+                    if (ended)
+                        bad = "a call went on that had to stand still";
+                }
+                else
+                {
+                    w.Sum += 1 + 3 * w.Gives;
+                    if (--w.Left == 0)
+                    {
+                        if (!ended || w.One.Result != w.Sum)
+                            bad = "a call gives " + (ended ? w.One.Result + "" : "nothing") + ", want " + w.Sum;
+                        all.RemoveAt(k);
+                        done++;
+                    }
+                    else
+                    {
+                        // It waits again, behind all others.
+                        w.Gives = -1;
+                        w.Until = w.Time < 0 ? long.MaxValue : now + w.Time;
+                        if (ended || !w.One.IsWaiting)
+                            bad = "a call that should wait again does not";
+                    }
+                }
+            }
+        }
+        t.Same("waiting and waking against a model", bad, "");
+        t.Note(
+            "  "
+                + done
+                + " calls came to their end, "
+                + woken
+                + " waits were woken, "
+                + late
+                + " ran out of time, "
+                + stopped
+                + " calls were stopped, up to "
+                + most
+                + " waited at once"
+        );
     }
 #endif
 
