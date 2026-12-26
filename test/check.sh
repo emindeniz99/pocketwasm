@@ -62,7 +62,7 @@ fi
 if part components; then
   start components "$here/Components/run.sh"; wait_for components; start programs "$here/ComponentPrograms/run.sh"; wait_for programs
   start components-attack env ONLY=comp PARTS=comp "$here/AttackAround/run.sh"; wait_for components-attack
-  start converter "$here/ComponentConverter/run.sh"; wait_for converter
+  start converter "$here/ComponentConverter/run.sh"; wait_for converter; start converter-tasks "$here/ComponentConverter/tasks.sh"; wait_for converter-tasks
   start http "$here/WasiHttp/run.sh"; wait_for http; start more "$here/WasiMore/run.sh"; wait_for more
   start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"; wait_for components-core
   start components-sync env TICKS=WASM_NO_ASYNC "$here/Components/run.sh"; wait_for components-sync; start programs-sync env TICKS=WASM_NO_ASYNC "$here/ComponentPrograms/run.sh"; wait_for programs-sync
