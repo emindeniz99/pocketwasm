@@ -1,6 +1,6 @@
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Cells.cs b/projects/csharp-wasm-core/src/WasmCore/Cells.cs
 new file mode 100644
-index 00000000..908e20a4
+index 00000000..cc76cb67
 --- /dev/null
 +++ b/projects/csharp-wasm-core/src/WasmCore/Cells.cs
 @@ -0,0 +1,315 @@
@@ -46,9 +46,9 @@ index 00000000..908e20a4
 +            CopyOut = 0xED;
 +
 +        // The instruction of the cell before pc and the one there, and what stands behind it for it.
-+        public static Ins Read(ulong[] c, int pc)
++        public static Ins Read(long[] c, int pc)
 +        {
-+            ulong x = c[pc - 1],
++            long x = c[pc - 1],
 +                y = c[pc];
 +            return new Ins
 +            {
@@ -59,7 +59,7 @@ index 00000000..908e20a4
 +            };
 +        }
 +
-+        public static Ins More(ulong[] c, int pc)
++        public static Ins More(long[] c, int pc)
 +        {
 +            if (pc + 1 >= c.Length)
 +                return default;
@@ -75,7 +75,7 @@ index 00000000..908e20a4
 +
 +    partial class Compiler
 +    {
-+        ulong[] cells = new ulong[256];
++        long[] cells = new long[256];
 +
 +        // How many cells; where each instruction begins; the cells that jump, and to which instruction.
 +        int pn,
@@ -88,7 +88,7 @@ index 00000000..908e20a4
 +        bool far;
 +        int scratch;
 +
-+        void Put(ulong cell)
++        void Put(long cell)
 +        {
 +            if (pn == cells.Length)
 +            {
@@ -100,7 +100,7 @@ index 00000000..908e20a4
 +
 +        void Put(int op, int d, int a, int c)
 +        {
-+            Put((uint)(op | d << 8 | a << 20) | (ulong)(uint)c << 32);
++            Put((uint)(op | d << 8 | a << 20) | (long)(uint)c << 32);
 +        }
 +
 +        void PutJump(int op, int d, int a, int c, int to)
@@ -139,7 +139,7 @@ index 00000000..908e20a4
 +        void PutAll(int op, ref Ins i)
 +        {
 +            Put(op, i.Op, 0, i.D);
-+            Put((uint)i.A | (ulong)(uint)i.B << 32);
++            Put((uint)i.A | (long)(uint)i.B << 32);
 +        }
 +
 +        // The first register of a row, which can be behind the window.
@@ -157,7 +157,7 @@ index 00000000..908e20a4
 +            if (at.Length <= cn)
 +                at = new int[cn + 1];
 +            if (cells.Length < cn + (cn >> 2))
-+                cells = new ulong[cn + (cn >> 2)];
++                cells = new long[cn + (cn >> 2)];
 +            for (int k = 0; k < cn; k++)
 +            {
 +                at[k] = pn;
@@ -218,7 +218,7 @@ index 00000000..908e20a4
 +                        case Op.Call:
 +                        case Op.ReturnCall:
 +                        case Op.Throw:
-+                            Put((uint)(op | Row(i.A) << 8) | (ulong)(uint)i.D << 32);
++                            Put((uint)(op | Row(i.A) << 8) | (long)(uint)i.D << 32);
 +                            break;
 +                        case Op.CallIndirect:
 +                        case Op.ReturnCallIndirect:
@@ -251,7 +251,7 @@ index 00000000..908e20a4
 +                            {
 +                                bool isFar = far && i.D >= Cell.FarEnd;
 +                                Put(Cell.ConstLong, isFar ? Cell.Far : i.D, 0, 0);
-+                                Put((uint)i.A | (ulong)(uint)i.B << 32);
++                                Put((uint)i.A | (long)(uint)i.B << 32);
 +                                if (isFar)
 +                                    Put(Cell.CopyOut, 0, Cell.Far, i.D);
 +                            }
@@ -289,7 +289,7 @@ index 00000000..908e20a4
 +                                if (op == Op.BrOnCast || op == Op.BrOnCastFail)
 +                                {
 +                                    PutJump(Cell.Rare, op, 0, 0, i.D);
-+                                    Put((uint)i.A | (ulong)(uint)i.B << 32);
++                                    Put((uint)i.A | (long)(uint)i.B << 32);
 +                                    break;
 +                                }
 +#endif
@@ -298,8 +298,8 @@ index 00000000..908e20a4
 +                                    break;
 +                                at[++k] = pn;
 +                                ref Ins more = ref code[k];
-+                                Put((uint)more.Op | (ulong)(uint)more.D << 32);
-+                                Put((uint)more.A | (ulong)(uint)more.B << 32);
++                                Put((uint)more.Op | (long)(uint)more.D << 32);
++                                Put((uint)more.A | (long)(uint)more.B << 32);
 +                            }
 +                            break;
 +                    }
@@ -309,18 +309,18 @@ index 00000000..908e20a4
 +            {
 +                int from = jumping[k],
 +                    to = at[target_[k]];
-+                ulong x = cells[from];
++                long x = cells[from];
 +                int op = (byte)x;
 +                cells[from] =
-+                    op == Cell.Rare ? (uint)x | (ulong)(uint)to << 32
-+                    : op >= Cell.CompareConst && op < Cell.AddConst ? x | (ulong)(uint)(to - from - 1) << 48
-+                    : x | (ulong)(uint)(to - from - 1) << 32;
++                    op == Cell.Rare ? (uint)x | (long)(uint)to << 32
++                    : op >= Cell.CompareConst && op < Cell.AddConst ? x | (long)(uint)(to - from - 1) << 48
++                    : x | (long)(uint)(to - from - 1) << 32;
 +            }
 +        }
 +    }
 +}
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Compiler.cs b/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
-index 02298590..d7580f55 100644
+index 02298590..6ab39bd3 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
 +++ b/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
 @@ -80,17 +80,41 @@ namespace WasmCore
@@ -412,7 +412,7 @@ index 02298590..d7580f55 100644
              store.Take(bytes, "code");
 -            var made = new Ins[cn];
 -            Array.Copy(code, made, cn);
-+            var made = new ulong[pn];
++            var made = new long[pn];
 +            Array.Copy(cells, made, pn);
              f.Locals = L;
 -            f.Frame = Math.Max(L + max, f.Type.Results.Length) + 1;
@@ -433,7 +433,7 @@ index 02298590..d7580f55 100644
  #if !WASM_NO_SIMD
              f.Wide = wide;
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Externs.cs b/projects/csharp-wasm-core/src/WasmCore/Externs.cs
-index d13c4c75..7f5c17ec 100644
+index d13c4c75..0b6327d7 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Externs.cs
 +++ b/projects/csharp-wasm-core/src/WasmCore/Externs.cs
 @@ -66,7 +66,7 @@ namespace WasmCore
@@ -441,7 +441,7 @@ index d13c4c75..7f5c17ec 100644
  
          // After the first call: the code, how many of its registers are variables, how many it needs, what a call costs.
 -        internal Ins[] Code;
-+        internal ulong[] Code;
++        internal long[] Code;
          internal int Locals,
              Frame,
              Cost;
@@ -450,7 +450,7 @@ index d13c4c75..7f5c17ec 100644
              Type = type;
              Home = home;
 -            Code = new[] { new Ins { Op = Op.GoOn } };
-+            Code = new ulong[] { Cell.GoOn };
++            Code = new long[] { Cell.GoOn };
          }
  
          /// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
@@ -471,7 +471,7 @@ index 8adf3781..4dcff654 100644
              Instance home = f.Home;
              long[] s = Stack;
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
-index 1dbe0421..9b21bbb7 100644
+index 1dbe0421..e26ff5e4 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
 +++ b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
 @@ -251,7 +251,8 @@ namespace WasmCore
@@ -479,7 +479,7 @@ index 1dbe0421..9b21bbb7 100644
              long[] s = Stack;
              Function f;
 -            Ins[] c;
-+            Span<ulong> c = default;
++            Span<long> c = default;
 +            Span<long> r = default;
              // The words of memory 0.
              var m = NoWords.List;
@@ -490,7 +490,7 @@ index 1dbe0421..9b21bbb7 100644
  #endif
 -            c = f.Code;
 -            if (fp + f.Frame > s.Length)
-+            c = new Span<ulong>(f.Code);
++            c = new Span<long>(f.Code);
 +            if (fp + f.Frame > s.Length - Cell.Window)
              {
                  At(f, 0);
@@ -509,7 +509,7 @@ index 1dbe0421..9b21bbb7 100644
              {
 -                ref Ins i = ref c[pc++];
 -                switch (i.Op)
-+                ulong i = c[pc++];
++                long i = c[pc++];
 +                switch ((byte)i)
                  {
                      case Op.Unreachable:
@@ -577,7 +577,7 @@ index 1dbe0421..9b21bbb7 100644
 +                            Fuel += frames[k + 1] - pc;
 +                            pc = frames[k + 1];
 +                            fp = frames[k + 2];
-+                            c = new Span<ulong>(f.Code);
++                            c = new Span<long>(f.Code);
 +                            r = new Span<long>(s, fp, Cell.Window);
                              m = f.Home.Main.Words;
  #if WASM_PROFILE
@@ -1389,7 +1389,7 @@ index 1dbe0421..9b21bbb7 100644
 -                        Range(i.Op, i.D, fp + i.A, i.B, f.Home);
 +                    case Cell.Range:
 +                        {
-+                            ulong more = c[pc++];
++                            long more = c[pc++];
 +                            At(f, pc);
 +                            Range((int)(i >> 8) & Cell.Most, (int)(i >> 32), fp + (int)more, (int)(more >> 32), f.Home);
 +                        }
@@ -1797,3 +1797,16 @@ index 5ab0eba2..6d3e1bde 100644
          }
      }
  
+diff --git a/projects/csharp-wasm-core/src/WasmCore/WasmCore.csproj b/projects/csharp-wasm-core/src/WasmCore/WasmCore.csproj
+index fab5dfd8..2c7f85c8 100644
+--- a/projects/csharp-wasm-core/src/WasmCore/WasmCore.csproj
++++ b/projects/csharp-wasm-core/src/WasmCore/WasmCore.csproj
+@@ -9,6 +9,7 @@
+     <!-- Ticks: the parts to take out, as -p:Ticks="WASM_NO_SIMD%3BWASM_NO_RELAXED_SIMD". README.md lists them. -->
+     <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
+     <!-- A folder for each set of them, because tests with different ones build side by side. -->
+-    <IntermediateOutputPath Condition="'$(Ticks)' != ''">obj/$(Configuration)/$([MSBuild]::StableStringHash('$(Ticks)'))/</IntermediateOutputPath>
++    <IntermediateOutputPath Condition="'$(Ticks)' != ''"
++      >obj/$(Configuration)/$([MSBuild]::StableStringHash('$(Ticks)'))/</IntermediateOutputPath>
+   </PropertyGroup>
+ </Project>
