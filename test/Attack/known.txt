@@ -1,1 +1,1 @@
-# Faults that stand. Those under "compiled" are in the branch feat/csharp-wasm-to-csharp. A line has: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.
+# Faults that stand. A line has: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.

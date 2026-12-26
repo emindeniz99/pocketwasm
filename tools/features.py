@@ -22,7 +22,7 @@ CORE, CHECK = "the core", "with the validator"
 FEATURES = [
     ("Core: numbers, control, tables, bulk memory, references", "", CORE, None, "", "always there"),
     ("Validator", "WASM_NO_VALIDATOR", CHECK, CORE, None, "8 of the 9 ms that QuickJS takes to read"),
-    ("SIMD", "WASM_NO_SIMD", "and SIMD", CHECK, "simd_", "no use of it, no cost: registers keep 64 bits"),
+    ("SIMD", "WASM_NO_SIMD", "and SIMD", CHECK, "simd_", "for modules that need it, not for speed: loops with it take about as long as without. No use of it, no cost: registers keep 64 bits"),
     ("Relaxed SIMD", "WASM_NO_RELAXED_SIMD", "and relaxed SIMD", "and SIMD", "relaxed-simd_", ""),
     ("Exceptions", "WASM_NO_EXCEPTIONS", "and exceptions", CHECK, "exceptions_", ""),
     ("Tail calls", "WASM_NO_TAIL_CALLS", "and tail calls", CHECK, "return_call", ""),
@@ -36,7 +36,7 @@ FEATURES = [
     ("Wide arithmetic", "`WASM_PROPOSALS`", None, None, "/wide-arithmetic", ""),
     ("JIT interface: func.new", "`WASM_PROPOSALS`", None, None, "/jit-interface", "no official tests yet; `test/Safety`"),
 ]
-PARTS = [("Memory in pieces", "and memory in pieces", CHECK, "memory takes room where it was written; some 7% of time ([docs/memory.md](memory.md))"), ("Saved states", "and saving a state", CHECK, ""), ("Pausing", "and pausing", CHECK, "2% of time"),
+PARTS = [("Memory in pieces", "and memory in pieces", CHECK, "memory takes room where it was written; some 2% of time ([docs/memory.md](memory.md))"), ("Saved states", "and saving a state", CHECK, ""), ("Functions as C#, only the place for them (`WASM_COMPILED`)", "and functions as C#", CHECK, "[tools/to-csharp](../tools/to-csharp/README.md)"), ("Pausing", "and pausing", CHECK, "2% of time"),
          ("Joining", "and joining", CHECK, ""), ("Files and the rest for plugins (Services)", "and services", CHECK, ""), ("WASI without files", "and WASI", CHECK, ""), ("Loader", "and the loader", CHECK, "programs that already use files get it for almost nothing"),
          ("Loader with Ed25519", "and the loader with signatures", CHECK, "no expert has checked it"), ("**Everything**", "everything", None, "")]
 # What is not there, and why.

@@ -1,0 +1,55 @@
+# Features
+
+`tools/features.py` writes this page; change it there. Phases are those of the [list of proposals](https://github.com/WebAssembly/proposals/tree/d53053c706660f928036b846ba51108f4c09bbd2) of 2026-11-20. The core follows the text of the revision that stands beside each feature, without additions of its own.
+
+KB is what the part adds to a download: ARM64, `-Os`, zipped, at Unity's stripping levels Minimal and High. [sizes.md](sizes.md) has the other builds. A define that begins with `WASM_NO_` takes a part out of a build that has it; `WASM_PROPOSALS` adds the three that can still change.
+The tests are the official ones, without those about the text format.
+
+| Feature | State | Revision | Define | KB, Minimal | KB, High | Tests that pass | |
+|---|---|---|---|---:|---:|---:|---|
+| Core: numbers, control, tables, bulk memory, references | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) |  | 54.8 | 45.3 | 27,802 of 27,802 | always there |
+| Validator | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_VALIDATOR` | 6.6 | 7.0 |  | 8 of the 9 ms that QuickJS takes to read |
+| SIMD | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_SIMD` | 10.5 | 8.0 | 25,481 of 25,481 | for modules that need it, not for speed: loops with it take about as long as without. No use of it, no cost: registers keep 64 bits |
+| Relaxed SIMD | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_RELAXED_SIMD` | 1.3 | 0.4 | 79 of 79 |  |
+| Exceptions | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_EXCEPTIONS` | 6.1 | 4.5 | 126 of 126 |  |
+| Tail calls | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_TAIL_CALLS` | 0.3 | -0.7 | 179 of 179 |  |
+| Typed references to functions | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_FUNCTION_REFERENCES` | 7.5 | 6.0 | 135 of 135 |  |
+| Garbage collection | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_GC` | 16.8 | 14.1 | 834 of 834 | [docs/objects.md](objects.md) |
+| Several memories | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_MEMORIES` | 3.0 | 1.9 | 912 of 912 | all four of these are one part. An access to another memory costs three instructions |
+| Addresses of 64 bits | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_MEMORIES` | | | 8,703 of 8,703 | up to 4 GB |
+| Pages of 1 byte | phase 3 | [61c873a1](https://github.com/WebAssembly/custom-page-sizes/tree/61c873a1860acad2772539164f284cc5110f1b1b) | `WASM_NO_MEMORIES` | | | 76 of 76 |  |
+| memory.discard | phase 1 | [62fac131](https://github.com/WebAssembly/memory-control/tree/62fac131de7e6406c9c05b493457025c2e42a15c) | `WASM_NO_MEMORIES` | | | none yet | no official tests yet; `test/Spec/own/memories.wast` |
+| Compact import section | phase 4 | [c968af85](https://github.com/WebAssembly/compact-import-section/tree/c968af8596355ad5ba4f78a1d2b291bd136ca249) | `WASM_PROPOSALS` | 4.7 | 5.2 | 67 of 67 | all three of these are one part |
+| Wide arithmetic | phase 4 | [93d0a5a7](https://github.com/WebAssembly/wide-arithmetic/tree/93d0a5a7f5a2e09671fd1a6f1320d6af97a10b0a) | `WASM_PROPOSALS` | | | 109 of 109 |  |
+| JIT interface: func.new | phase 1 | [92ca4e20](https://github.com/WebAssembly/jit-interface/tree/92ca4e20bd8d3c8cc36b5d84af3a638e5451453f) | `WASM_PROPOSALS` | | | none yet | no official tests yet; `test/Safety` |
+
+## Parts that are not of WebAssembly
+
+| Part | KB, Minimal | KB, High | |
+|---|---:|---:|---|
+| Memory in pieces | 2.2 | 1.4 | memory takes room where it was written; some 2% of time ([docs/memory.md](memory.md)) |
+| Saved states | -0.1 | 3.4 |  |
+| Functions as C#, only the place for them (`WASM_COMPILED`) | 9.5 | 1.4 | [tools/to-csharp](../tools/to-csharp/README.md) |
+| Pausing | 6.6 | 5.6 | 2% of time |
+| Joining | 6.5 | 8.2 |  |
+| Files and the rest for plugins (Services) | 26.9 | 25.8 |  |
+| WASI without files | 7.8 | 7.5 |  |
+| Loader | 5.4 | 2.7 | programs that already use files get it for almost nothing |
+| Loader with Ed25519 | 13.8 | 9.9 | no expert has checked it |
+| **Everything** | 156.5 | 146.9 |  |
+
+## What is not there
+
+| Proposal | Phase | |
+|---|---|---|
+| [threads](https://github.com/WebAssembly/threads) | 4 | late: C# would need locks around each memory. A shared memory and memory in pieces go together: [docs/memory.md](memory.md) |
+| [stack-switching](https://github.com/WebAssembly/stack-switching) | 3 | late: pausing (`Begin`, `Wait`) covers what a game needs of it |
+| [custom-descriptors](https://github.com/WebAssembly/custom-descriptors) | 3 | late, with garbage collection |
+| [extended-name-section](https://github.com/WebAssembly/extended-name-section) | 3 | nothing to do: names of parts are for debuggers, and the core skips that section |
+| [relaxed-dead-code-validation](https://github.com/WebAssembly/relaxed-dead-code-validation) | 2 | waits: it would replace a few lines, and wrong modules of 3.0 would pass. Only when it is in the standard |
+| [rounding-mode-control](https://github.com/WebAssembly/rounding-mode-control) | 2 | no: C# has no rounding modes |
+| [multibyte-array-access](https://github.com/WebAssembly/multibyte-array-access) | 2 | late, with garbage collection |
+| [half-precision](https://github.com/WebAssembly/half-precision) | 2 | late, only with SIMD |
+| [compilation-hints](https://github.com/WebAssembly/compilation-hints) | 2 | nothing to do: a custom section that an engine may skip |
+
+Proposals about JavaScript, the web and the text format have no place in this core. The Component Model is work for tools on top: a plugin can do what it needs, as `plugins/wasi` does for WASI.

@@ -51,7 +51,7 @@ test/run.sh net limits              # limits, traps, changes between the kinds; 
 test/run.sh net spec 3.0            # the official tests, each module as C#. HALF=1: only every second function or so
 test/run.sh net random 1 2000 ""    # random modules against V8
 test/run.sh il2cpp spec 3.0         # any of them as il2cpp code; ARCH=arm64 with qemu
-test/faults.py                      # do these notice faults? Six minutes
+test/faults.py                      # do these notice faults? Seven minutes
 bench/speed.sh                      # speed, size and time to build; MODULE=lua for Lua
 bench/profile.sh OUT                # the profile of QuickJS that the numbers use
 ```

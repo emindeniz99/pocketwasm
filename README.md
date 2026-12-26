@@ -6,13 +6,14 @@ A small WebAssembly engine in safe C#, for Unity and .NET. A game ships this cor
 
 ## Why
 
-- **The download.** Script engines in C# add 0.7 MB and more to a game. This core adds 42 to 81 KB, zipped, and a script engine then comes as a file when the game needs it.
+- **The download.** Script engines in C# add 0.7 MB and more to a game. This core with its validator adds 52 to 73 KB, zipped, and a script engine then comes as a file when the game needs it.
 - **iPhones.** An app may not make machine code while it runs, and native plugins have to be built for each device. This core is C# that Unity compiles with the game: no native code, no `unsafe`, no reflection.
 - **Strangers' code.** A module reaches its own memory and the functions that you give it. Time, memory and stack have limits.
 - **Existing engines are larger.** In a Unity game [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.08 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 1.94 MB, because they carry the whole standard.
   [How that was measured](../csharp-js-engine/docs/research/2026-12-25-small-core-download-the-rest.md).
 
-It interprets, so it is slow: a script in QuickJS on this core takes some 30 times as long as in [csharp-js-engine](../csharp-js-engine). Use it for events, rules and plugins, not for work in each frame.
+It interprets, so it is slow: a script in QuickJS on this core takes some 50 times as long as in [csharp-js-engine](../csharp-js-engine), and a program in C about twice as long as on [wasm3](https://github.com/wasm3/wasm3), a fast interpreter in C. Use it for events, rules and plugins, not for work in each frame.
+A module that you know when you build the game can be part of it as C#, and is then about seven times as fast: [tools/to-csharp](tools/to-csharp/README.md).
 
 ## Use
 
@@ -86,7 +87,18 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 WebAssembly 3.0 without its text format, and two proposals: pages of 1 byte and `memory.discard`. No threads. With the define `WASM_PROPOSALS` it also has the compact import section, wide arithmetic and `func.new` of the JIT interface, which can still change. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
 
-SIZES
+What it adds to the download of a game, in KB, zipped, less the same game with empty classes:
+
+| Unity's stripping level | Minimal, the default | | | High | | |
+|---|---:|---:|---:|---:|---:|---:|
+| | core | with the validator | everything | core | with the validator | everything |
+| ARM64, `-Os`: small Android builds | 55 | 61 | 156 | 45 | 52 | 147 |
+| ARM64, `-O3` | 62 | 71 | 173 | 52 | 58 | 164 |
+| x64, `-Os` | 53 | 60 | 155 | 49 | 55 | 149 |
+| x64, `-O3` | 65 | 73 | 178 | 52 | 58 | 170 |
+
+The largest parts are the files for plugins (26 KB), garbage collection with its typed references (20), SIMD, joining and WASI without files (8 each). [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) the measurements.
+SIMD is there for modules that need it: loops with it take about as long as without.
 
 Without the validator a wrong module is as harmless as with it, but it fails later or gives a wrong result. Take it out when you only run modules that you checked yourself.
 
@@ -95,7 +107,7 @@ Without the validator a wrong module is as harmless as with it, but it fails lat
 ## Work on it
 
 ```sh
-test/check.sh            # all tests on .NET, about a minute; the first time it downloads the official ones
+test/check.sh            # all tests on .NET, five minutes; the first time it downloads the official ones
 test/il2cpp.sh           # the same as programs of Unity's il2cpp
 test/mono.sh             # the same on Mono, as in the editor
 python3 test/Faults/plant.py   # do the tests notice faults? Ten minutes

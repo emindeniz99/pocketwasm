@@ -147,7 +147,7 @@ sealed class Writer
 		if (m.Types.Length > 65000) Fail.Limit("too many types");
 		int most = m.Types.Length == 0 ? 0 : m.Types.Max(t => t.Results.Length);
 
-		all.Append("// Made by tools/to-csharp. Do not change it by hand.\n#pragma warning disable\nusing System;\n");
+		all.Append("// Made by tools/to-csharp. Do not change it by hand.\n#if !WASM_COMPILED\n#error Add WASM_COMPILED to the scripting define symbols of the game: without it the core has no place for the functions of this file.\n#else\n#pragma warning disable\nusing System;\n");
 		for (int i = 0; i < parts.Count; i++) all.Append($"using static {space}.{name}_{i};\n");
 		all.Append("namespace ").Append(space).Append("\n{\n");
 		all.Append($"\t[Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]\n\tpublic sealed class {name} : Compiled\n\t{{\n");
@@ -171,7 +171,7 @@ sealed class Writer
 		}
 		all.Append("\t\t\t}\n\t\t}\n\n").Append(body).Append("\t}\n");
 		for (int i = 0; i < parts.Count; i++) all.Append($"\n\t[Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]\n\tstatic class {name}_{i}\n\t{{\n").Append(parts[i]).Append("\t}\n");
-		all.Append("}\n");
+		all.Append("}\n#endif\n");
 		return all.ToString();
 	}
 

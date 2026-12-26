@@ -10,6 +10,8 @@
 | the same with `WASM_NO_PIECES` | 9.9 times, + 1.17 MB | 9.6 times, + 0.33 MB |
 | Lua 5.4, `WASM_NO_PIECES` | 7 to 13 times, + 0.56 MB | 7 to 9 times, + 0.15 MB |
 
+ARM64 `-Os` with `WASM_NO_PIECES`, sizes only: QuickJS + 1.04 MB zipped for all functions and + 0.30 MB for the hot ones, Lua + 0.50 and + 0.13 MB.
+
 **A game with compiled modules should set `WASM_NO_PIECES`** when it does not need pieces: it is a quarter faster and smaller. With pieces, each access reads the list, then the piece. An interpreter hides that behind its other work, and compiled code does not.
 
 ## Lua
@@ -35,13 +37,14 @@ Lua 5.4 as Emscripten builds it for wasmoon: 658 functions, 236 KB of code. 89 f
 ## What changed in the tool
 
 - **Imported functions that come late.** The class kept the `Function` that an import had when the instance was made, so it never saw what `Instance.Link` put there. Now it keeps the number. `test/Limits/late.wat` failed before.
+- **Variables cost fuel.** A function with 4,000 of them took 80 ns for a step that it paid for, because .NET sets them to 0 at each call. It pays an eighth of a step for each now, like the interpreter. The attack session found this one.
 - **Changes between the kinds cost too much of the stack.** Each paid 1,024 bytes and clang takes 816 for the way there and back, so a deep nesting of compiled and interpreted functions ended early. As il2cpp code each pays 416 now. .NET keeps 1,024.
 - **The memory is looked up at each access** through its object. Before, functions kept its words and fetched them again after each call that might make it grow. Lua's tables went from 5.5 to 8.8 times faster, methods from 6.0 to 7.6, and the search for functions that may make it grow is gone, with four faults that it could have had.
 - **Several classes.** A new one begins after 50 KB of WebAssembly, so clang uses more than one core. On four cores all of QuickJS builds in 46 seconds in place of 67, at the same speed.
 
 ## Checked
 
-Official tests 2.0 and 3.0, whole and with half of the functions, on .NET and as il2cpp code; random modules; limits; the attacks of `test/Attack`; 29 planted faults, all noticed.
+Official tests 2.0 and 3.0, whole and with half of the functions, on .NET and as il2cpp code; random modules; limits, on ARM64 too; the attacks of `test/Attack`; 30 planted faults, all noticed.
 
 ## Open
 
