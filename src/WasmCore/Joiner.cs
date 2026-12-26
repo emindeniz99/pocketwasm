@@ -47,6 +47,9 @@ namespace WasmCore
 			// To read and check a byte takes as long as some instructions.
 			ReadOnlySpan<byte> bytes = c.Bytes(0);
 			c.Spend(1000 + bytes.Length * 10L);
+#if !WASM_NO_GC
+			store.Tidy();
+#endif
 			var one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };
 			store.Take(one.Bytes, "a joined module");
 			try
@@ -93,14 +96,14 @@ namespace WasmCore
 			return 0;
 		}
 
-		// Lets go of those whose functions do not run.
+		// Lets go of those whose functions do not run. A joiner can have callers in several stores: those of another one wait for a call from there, because only it knows their numbers and what runs.
 		void Settle(Call c)
 		{
 			if (leaving == 0) return;
 			Store store = c.Caller.Store;
 			c.Spend(all.Length);
 			for (int i = 0; i < all.Length; i++)
-				if (all[i] != null && all[i].Leaves && !store.Runs(all[i])) { store.Part(all[i]); all[i] = null; leaving--; next = Math.Min(next, i); }
+				if (all[i] != null && all[i].Leaves && all[i].Caller.Store == store && !store.Runs(all[i])) { store.Part(all[i]); all[i] = null; leaving--; next = Math.Min(next, i); }
 		}
 	}
 
@@ -151,10 +154,7 @@ namespace WasmCore
 			for (int i = 0; i < one.Count; i++)
 			{
 				Function f = Functions[one.Functions[i]];
-				if (f.Code != null) one.Bytes += f.Code.Length * 16L;
-#if !WASM_NO_EXCEPTIONS
-				if (f.Code != null) one.Bytes += f.Regions.Length * (long)Region.Bytes;
-#endif
+				one.Bytes += Drop(f);
 				var gone = new Function(f) { Next = one.Caller.Free(f.TypeId) };
 				one.Caller.Free(f.TypeId) = f.Address;
 				Functions[f.Address] = gone;

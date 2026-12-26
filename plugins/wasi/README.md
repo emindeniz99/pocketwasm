@@ -38,7 +38,7 @@ A saved state does not hold open files. Save between two runs, or when the progr
 | ARM64, `-Os`, zipped, in a game with | High | Minimal |
 |---|---:|---:|
 | `Wasi`: arguments, time, random numbers, streams | 8 KB | 7 KB |
-| `Services`: the same and files, for this plugin | 25 KB | 27 KB |
+| `Services`: the same and files, for this plugin | 26 KB | 27 KB |
 
 A program that needs no files runs with `Wasi` and without the plugin. Take the other one out with `WASM_NO_WASI` or `WASM_NO_SERVICES`; stripping level High does it for you when nothing uses it.
 

@@ -36,6 +36,9 @@ namespace WasmCore
 		WeakReference[] held = new WeakReference[0];
 		int heldCount;
 
+		// How many words the objects in constants took since the last collection. While they are made nothing may be collected, so they only let the heap grow. See Tidy.
+		long quiet;
+
 		// For the segments of elements in them.
 		Instance[] instances = new Instance[4];
 		int instanceCount;
@@ -345,8 +348,9 @@ namespace WasmCore
 #if !WASM_NO_SIMD
 			if (t.Wide) Array.Copy(high, n, High(), at, k);
 #endif
-			if (op == Op.StructNew || op == Op.StructNewDefault) return NewStructure(t, op == Op.StructNew ? at : -1, -1);
-			return NewArray(op, t, at, k, -1);
+			int p = op == Op.StructNew || op == Op.StructNewDefault ? NewStructure(t, op == Op.StructNew ? at : -1, -1) : NewArray(op, t, at, k, -1);
+			quiet += Size(p);
+			return p;
 		}
 
 		// ---- collecting
@@ -422,7 +426,7 @@ namespace WasmCore
 			foreach (object x in outside) if (x != null) kept++;
 			// When more than half stays, the list grows instead.
 			chance = kept * 2 > outside.Length ? int.MaxValue : outside.Length / 4 * 3;
-			nextOutside = 0;
+			nextOutside = 0; quiet = 0;
 			crowded = false;
 			cursor = end = 2;
 			Spend(used + globalCount + live + all);
@@ -489,6 +493,9 @@ namespace WasmCore
 			try { Collect(top); }
 			finally { if (nesting == 0) Fuel = was; }
 		}
+
+		// Before constants make objects, again and again: a state that comes back, a module that is joined. A collection goes through the heap, so it has to be worth it.
+		internal void Tidy() { if (quiet > heap.Length >> 2) Collect(); }
 
 		// Whether something stands behind this number.
 		bool Known(int r)

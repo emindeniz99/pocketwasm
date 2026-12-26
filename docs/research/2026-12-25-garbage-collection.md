@@ -12,7 +12,7 @@ The names of the ticks are those of the day's measurements. Since 0394dd9 every 
 | Random modules with objects against V8, with collections forced in between | more than 100,000 calls on .NET, 42,000 each as IL2CPP code for x64 and for ARM64 in an emulator, 7,000 on Mono: no difference |
 | Hostile modules | 136 attacks on time and memory, and 10,000 damages to modules in each run, half of them without the validator: each ends in a `WasmTrap` |
 | Planted faults, `test/Faults/plant.py objects` | 70 of 70 noticed |
-| js2 on a sample of 600 files of test262 | 499 modules, and **all 499 end as they do in V8.** 381 pass their test; the other 118 fail in V8 too |
+| js2 on a sample of 600 files of test262 | 499 modules, and **all 499 end as they do in V8.** 381 pass their test; the other 118 fail in V8 too. [With js2's own runner](2026-12-26-js2-and-the-main-loop.md) it is 87%, as js2 states |
 | Kotlin 2.5.0, target `wasm-wasi` | classes, `HashMap`, sorting, exceptions, `println`: right. 773 KB, 211 KB zipped. Imports three functions of WASI |
 | Dart 3.14.5 | the same kind of program: right. 38 KB, 14 KB zipped. It expects the host to have texts; here each is a `string` of C# |
 
@@ -74,7 +74,7 @@ Milliseconds on a shared machine vary by up to 30%, so `bench/count.sh` counts m
 | SIMD, exceptions and tail calls, all older | +5.2% to +5.8% |
 | all | +5.2% to +6.1% |
 
-**On x64 the goal of 1% is missed:** with `WASM_GC` each instruction of a module costs one machine instruction more, about 6% by count. Phones are ARM64, so I left it.
+**On x64 the goal of 1% is missed:** with `WASM_GC` each instruction of a module costs one machine instruction more, about 6% by count. Phones are ARM64, so I left it that day; [the day after](2026-12-26-js2-and-the-main-loop.md) it went to zero.
 
 ## Found on the way
 

@@ -626,9 +626,9 @@ TwoPlaces.cs
 > 
 
 a joined module that is gone keeps the bytes of its code
-Joiner.cs
-< if (f.Code != null) one.Bytes += f.Code.Length * 16L;
-> 
+Store.cs
+< long bytes = f.Code.Length * 16L;
+> long bytes = 0;
 
 a joined module that is gone keeps its places
 Joiner.cs
@@ -797,8 +797,8 @@ Instance.cs
 
 a link of functions that is half done
 Instance.cs
-< if (pass == 1) { if (here.Host
-> if (pass >= 0) { if (here.Host
+< if (pass == 0) continue;
+> 
 
 .. leads out of the folder that is open
 Services.cs
@@ -1031,8 +1031,8 @@ Instance.cs
 > 
 
 clauses of a joined module stay counted
-Joiner.cs
-< if (f.Code != null) one.Bytes += f.Regions.Length * (long)Region.Bytes;
+Store.cs
+< bytes += f.Regions.Length * (long)Region.Bytes;
 > 
 
 the validator works as long for a joined module as for a file
@@ -1069,16 +1069,6 @@ a vector loses its upper lanes of floats
 Simd.cs
 < up = Two((float)(Bits.Float(b) - Bits.Float(d))
 > up = Two((float)(Bits.Float(b) + Bits.Float(d))
-
-an older call goes on while a later one is paused
-Pause.cs
-< if (x.IsWaiting || IsBelow(x)) return false;
-> if (x.IsWaiting) return false;
-
-a call that cannot go on yet takes the whole time
-Pause.cs
-< if (IsWaiting || Function.Store.IsBelow(this) || watch.
-> if (IsWaiting || watch.
 
 a change that could not be written stays: a new file or folder
 Files.cs
@@ -1224,3 +1214,68 @@ _start with arguments
 Instance.cs
 < if (start.Type.Params.Length != 0) Fail.Unlinkable("_start takes no arguments");
 > 
+
+a link leaves code that was made before
+Instance.cs
+< again |= here.Address != mine[at];
+> 
+
+a link changes a function that others import too
+Instance.cs
+< if (made) mine[i] = found.Address;
+> mine[i] = found.Address;
+
+a link leaves references to the missing function
+Instance.cs
+< if (mine[at] != 0) Store.Functions[mine[at]] = f;
+> 
+
+the code of a link stays counted
+Instance.cs
+< Store.Take(-Store.Drop((Function)Items[0][i]));
+> Store.Drop((Function)Items[0][i]);
+
+a state after a link does not know the missing function
+Snapshot.cs
+< || mine[i] == reference
+> 
+
+a joiner lets a module of another store go
+Joiner.cs
+< && all[i].Caller.Store == store
+> 
+
+Prepare stays at a function that it cannot translate
+Instance.cs
+< Store.Prepare((Function)Items[0][prepared++]);
+> { Store.Prepare((Function)Items[0][prepared]); prepared++; }
+
+more than 2 GB of a memory at a time
+Memory.cs
+< if ((uint)length > 0x7FFFFFC7) Fail.Limit("more than 2 GB at a time");
+> 
+
+a restored state gives the function that a link brought
+Snapshot.cs
+< mine[number - 1] != 0 ? mine[number - 1] : Items
+> false ? 0 : Items
+
+a state with less than the smallest table
+Snapshot.cs
+< if (length < t.Least) Fail.Malformed("the state is damaged");
+> 
+
+a state with less than the smallest memory
+Snapshot.cs
+< if (size < memory.Least) Fail.Malformed("the state is damaged");
+> if (size < 0) Fail.Malformed("the state is damaged");
+
+an older call goes on while a later one is paused
+Pause.cs
+< if (x.IsWaiting || IsBelow(x)) return false;
+> if (x.IsWaiting) return false;
+
+a call that cannot go on yet takes the whole time
+Pause.cs
+< if (IsWaiting || Function.Store.IsBelow(this) || watch.
+> if (IsWaiting || watch.
