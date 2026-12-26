@@ -1,13 +1,15 @@
 # From an idea to a phone
 
-An event is two files: `NAME.VERSION.wasm`, which is what happens, and `NAME.json`, which says what it is. You make them in the panel and give them to the game.
+An event is two files: `NAME.VERSION.wasm`, which is what happens, and `NAME.json`, which says what it is. You make them in the panel, a page in your browser, and give them to the game.
+
+**You only want to see it?** Ask a programmer for the address of the panel, or let them start one: [four commands and a minute](../README.md#the-panel). Then go through [the six steps for a designer](designer.md): nothing in them needs a game.
 
 ## Once, with a programmer: 1 to 5
 
 Before your game goes to the store, look through the [building blocks](building-blocks.md): what it lacks on that day, no later event can use. **Read [what a studio has to know](building-blocks.md#what-a-studio-has-to-know) there:** what an event may take from a player, what can leave the phone, and which screens it can open.
 
 1. Copy the folder `samples/scripts` of the repository and make it yours: put your own pictures as PNG into its `pictures`, 512 by 512 like those that are there. Then make the panel with `--game` and that folder, and put it where your team can open it. [How](../README.md#the-panel)
-2. Put the package WebAssembly into the Unity project. [How](../../../unity/README.md#install)
+2. Put the package WebAssembly into the Unity project. [How](../../../unity/README.md#install) Leave *Project Settings > WebAssembly* on **Full**, or tick **Exceptions**: without it no event of the panel runs, and a finished game cannot get it later.
 3. Copy into `Assets`: `Script.cs`, `JzScript.cs` and `Utf8.cs` from `tools/scripts/csharp`, and `EventHost.cs`, `EventBlocks.cs`, `UnityGame.cs` and `DemoGame.cs` from `host` of your folder of step 1, and `Checks.cs` from `src/WasmCore`.
 4. Copy the PNG files of `pictures` into `Assets/Resources/events`, also your own. Put sounds and effects for events there too. Write their names down: small letters, digits, - and _.
 5. Make an empty scene with one object and add the component **Demo Game** to it. This is your test game. Tick **Any Time**, so that an event can be tried before it begins.
@@ -35,11 +37,13 @@ Before your game goes to the store, look through the [building blocks](building-
 
 | You see | It means |
 |---|---|
+| The panel says **Compiling** and does not end | A template was chosen before the panel was ready. Change one field of the form, or choose another template and then yours |
+| the module needs a part that WASM_NO_EXCEPTIONS took out | The game was built without **Exceptions**: step 2. It needs a new version |
 | No event: not now | The phone's clock is before the beginning or after the end. **Any Time** of Demo Game tries it all the same |
 | the panel or the check: ... came with version 2 of the game | Players with an older game do not get this event. `apps.json` beside `game.d.ts` says which version is the oldest that they have |
 | the script needs a function of the game that is not there | The event is newer than this game: players need an update, or take another template |
 | an event cannot give ... | It gives more than the game allows. A programmer changes `EventRules` in `EventHost.cs` in both places, your folder and `Assets`, and makes the panel again |
-| out of fuel | The event works too long in one go. Tell a programmer |
+| out of fuel | A limit of steps: the event works too long in one go. Tell a programmer |
 | A sentence on the screen of the test game, or a warning in the Console | The event failed. The Console has the report, with the line |
 | Your server gets something at `/events/failed` | The event failed on a phone. A programmer pastes it into the panel and sees the line: [how](programmer.md#when-it-fails) |
 | The picture is missing | The name is wrong, the file is not in `Assets/Resources/events`, or there is no network. The event goes on without it |
