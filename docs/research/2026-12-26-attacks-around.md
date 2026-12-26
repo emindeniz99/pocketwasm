@@ -238,3 +238,5 @@ Repaired the same day, in KB on x64, at most with the usual limits:
 5. The three tests get their small stack from `ulimit -s` as IL2CPP code, 256 KB and 1 MB, and pass.
 
 Not repaired: item 6, which is a matter of .NET.
+
+In a small game this adds 2.8 KB, zipped, with -Os: 0.8 to find a build without optimization, 1.3 for `Turns`, the rest together. On phones, in a release build and before this repair, 778 turns went well on a thread of 512 KB of an iPad, three times what `Limits.Nesting` allows ([the report](2026-12-26-phones.md)). A debug build was not tried on a phone.

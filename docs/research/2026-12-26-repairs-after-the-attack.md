@@ -167,6 +167,14 @@ A function that `tools/to-csharp` wrote pays nothing for its variables, which .N
 
 The main loop runs the same number of instructions. Before is `81b3e7f`.
 
+## What the phones answered
+
+An iPad and a Moto ran the core before this round ([the report](2026-12-26-phones.md)). Blocks have 4,096 bytes on both, a full disk says 51, an open file can be deleted, and no name was lost when the app was killed. Three things followed:
+
+- `f64.trunc` and `f64.nearest` gave a signalling NaN back as it is. `bench/build.py` now links a `modf` as phones have it, so four official tests fail here too without the repair. The other one showed with clang 22, which leaves `x + 0.0` out as Apple's does; clang 18 of this machine does not.
+- A change among 1,000 names took the time of 682,000 steps, and 262,000 were counted. A name counts 400 steps now, and 6 for each letter.
+- On iOS a flushed file has not reached the memory chips. The README of `plugins/wasi` no longer promises that it survives a dead battery.
+
 ## What to ask a phone
 
 All of this ran on Linux: ext4, btrfs and a disk in memory. A test build with one page for it should write down, for `Application.persistentDataPath` of each device:
