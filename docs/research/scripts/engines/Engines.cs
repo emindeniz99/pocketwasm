@@ -1,5 +1,5 @@
 // engines NAME FILE.wasm SCRIPT [WASI.wasm FOLDER ARGUMENTS...]: the nine games in one engine. SCRIPT goes in as input, or with WASI.wasm (plugins/wasi) all files of FOLDER are there and ARGUMENTS name one.
-// The script prints "go" before each game and its name and result behind it, three times. Prints for each the best time, and before them the time to read the module, the time to the first line, and what the store holds in the end.
+// The script prints "go" before each game and its name and result behind it, three times. A name with "saved" in it: from a state that Save gave. Prints for each the best time, and before them the time to read the module, the time to the first line, and what the store holds in the end.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -86,21 +86,49 @@ static class Engines
             };
             store = new Store(limits);
             watch.Restart();
-            var program = new Instance(module, wasi.AddTo(new Imports(), module), store);
-            if (program.Export("run") == null)
+            // An engine of plugins/guests/guest.h, without a class of the game.
+            Imports imports = wasi.AddTo(new Imports(), module)
+                .Add("guest", "print", "ii:", c =>
+                {
+                    Say(1, c.Memory.Read(c.Int(0), c.Int(1)).ToArray());
+                    Say(1, new[] { (byte)'\n' });
+                    return 0;
+                })
+                .Add("guest", "failed", "ii:", c => 0)
+                .Add("guest", "drop", "ii:", c => 0)
+                .Add("guest", "call", "iiiii:i", c => 0)
+                .Add("guest", "answer", "i:", c => 0)
+                .Add("guest", "seed", ":i", c => 1);
+            var program = new Instance(module, imports, store);
+            if (program.Export("guest_run") == null)
                 code = Wasi.Run(program);
             else
             {
-                // cpython/entry.c. One of tools/started has begun already.
                 if (program.Export("_initialize") != null)
                     program.Call("_initialize");
-                if (program.Export("start") != null && a[0].IndexOf("started") < 0)
-                    program.Call("start", a[0].IndexOf("bare") < 0 ? 1 : 0);
-                Console.WriteLine("  started after " + watch.Elapsed.TotalMilliseconds.ToString("0.0") + " ms, " + program.Memory.BytesHeld / 1024 + " KB written");
-                int to = (int)program.Call("room", script.Length + 1);
-                program.Memory.Write(to, script);
-                program.Memory.Write(to + script.Length, new byte[1]);
-                code = (int)program.Call("run", to);
+                program.Call("guest_start", program.Call("guest_room", 1), 0);
+                double started = watch.Elapsed.TotalMilliseconds;
+                if (a[0].IndexOf("saved") >= 0)
+                {
+                    byte[] state = program.Save();
+                    Console.WriteLine("  a saved start has " + state.Length / 1024 + " KB");
+                    store = new Store(limits);
+                    watch.Restart();
+                    program = Instance.Continue(state, module, imports, store);
+                    program.Call("guest_forget");
+                    started = watch.Elapsed.TotalMilliseconds;
+                }
+                Console.WriteLine("  started after " + started.ToString("0.0") + " ms, " + program.Memory.BytesHeld / 1024 + " KB written");
+                // Two texts: the name of the script, and the script.
+                var bytes = new List<byte> { 0, 6, 1, 0, 0, 0, (byte)'g', 6 };
+                bytes.AddRange(BitConverter.GetBytes(script.Length));
+                bytes.AddRange(script);
+                int to = (int)program.Call("guest_room", bytes.Count);
+                program.Memory.Write(to, bytes.ToArray());
+                int said = (int)program.Call("guest_run", to, bytes.Count);
+                code = program.Memory.Read(said + 4, 1)[0];
+                if (code != 0)
+                    Console.WriteLine(Encoding.UTF8.GetString(program.Memory.Read(said + 10, program.Memory.ReadInt(said + 6))));
             }
             held = program.Memory.BytesHeld;
         }
