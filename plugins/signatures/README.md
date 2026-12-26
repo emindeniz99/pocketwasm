@@ -10,7 +10,7 @@ var loader = new Loader(folder, StandardSignature.Of(publicKey));
 
 | | `Signature`, the core's | the standard's |
 |---|---|---|
-| Where | the last section, `signature`: 64 bytes | the first section, also called `signature`: version, kind of hash, hashes, one signature or several |
+| Where | the last section, `signature.ed25519`: 64 bytes | the first section, `signature`: version, kind of hash, hashes, one signature or several |
 | What is signed | all bytes before it | SHA-256 of all bytes behind it |
 | Name and version of the module | section `about`, signed | not in the standard. The same section `about`, signed with the rest |
 | Several signers, parts of a file, a signature in a file of its own | no | yes. `StandardSignature` wants one good signature of Ed25519 for the whole file and passes over the others |
