@@ -40,6 +40,7 @@ namespace WasmTrial
                 new Part { Name = "frames", Do = Frames },
                 new Part { Name = "network", Do = Network },
                 new Part { Name = "speed", Do = Speed },
+                new Part { Name = "ready-code", Do = ReadyStarts },
                 new Part
                 {
                     Name = "stack-calls-main",
@@ -390,6 +391,16 @@ namespace WasmTrial
                 In("speed/quickjs-alone.wasm"),
                 In("speed/games.js")
             );
+        }
+
+        // How long a start takes, what its steps are, and whether a file with translated code would help: docs/research/2026-12-26-is-our-fast-form-right.md.
+        IEnumerator ReadyStarts()
+        {
+            string temporary = New("ready-code");
+            var lines = new List<string>();
+            yield return OnThread(() => lines.AddRange(StartTests.Starts.Run(In("starts"), temporary, 9)));
+            foreach (string line in lines)
+                Say(line);
         }
 
         IEnumerator Best(string what, int rounds, Func<long> f)
