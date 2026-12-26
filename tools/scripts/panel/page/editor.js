@@ -47,6 +47,10 @@ export function editor(parent, label, changed, ask) {
     set text(insert) { view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert } }) },
     /** Shows mistakes where they are. */
     mark(list) { view.dispatch(setDiagnostics(view.state, list.map(m => { const from = place(m), word = view.state.wordAt(from); return { from, to: word && word.from === from ? word.to : Math.min(from + 1, view.state.doc.length), severity: m.level, message: m.text } }))) },
+    /** The column where the words of a line begin. */
+    first(line) { const l = view.state.doc.line(Math.min(Math.max(1, line), view.state.doc.lines)); return l.text.length - l.text.trimStart().length + 1 },
+    /** Brings a place into sight, and leaves the keys where they are. */
+    show(m) { view.dispatch({ effects: EditorView.scrollIntoView(place(m), { y: 'center' }) }) },
     go(m) { const from = place(m); view.dispatch({ selection: { anchor: from }, effects: EditorView.scrollIntoView(from, { y: 'center' }) }); view.focus() },
   }
 }
