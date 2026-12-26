@@ -8,6 +8,8 @@ namespace WasmCore
 	{
 		const int Tail = 12;
 
+		public static bool IsOfFiles(Exception e) { return e is IOException || e is UnauthorizedAccessException; }
+
 		/// <summary>Null when it is not there, or not whole.</summary>
 		public static byte[] Read(string path, out int version, out int mark)
 		{

@@ -17,10 +17,8 @@ namespace WasmCore
 		{
 			version = mark = 0;
 			try { return KeptFile.Read(path + "." + place, out version, out mark); }
-			catch (Exception e) when (IsOfFiles(e)) { return null; }
+			catch (Exception e) when (KeptFile.IsOfFiles(e)) { return null; }
 		}
-
-		public static bool IsOfFiles(Exception e) { return e is IOException || e is UnauthorizedAccessException; }
 
 		// The newest file that the caller takes, or null. takes gets the version and the bytes.
 		public static byte[] Find(string path, Takes takes) { lock (turn) return Find(path, takes, out int place); }

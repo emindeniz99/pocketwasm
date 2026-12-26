@@ -199,26 +199,35 @@ namespace WasmCore
 		/// <summary>Closes all files. Call it when the program is not used any more, and before anybody else uses the folder.</summary>
 		public void Close()
 		{
-			if (open != null) foreach (Open one in open) if (one != null && IsFile(one)) files.Close(one.Node);
+			Open[] all = open;
+			FileTree of = files;
+			Exception first = null;
 			open = null; files = null;
+			if (all == null) return;
+			foreach (Open one in all)
+				try { if (one != null && IsFile(one)) of.Close(one.Node); }
+				catch (Exception e) when (KeptFile.IsOfFiles(e)) { first = first ?? e; }
+			// The others are closed all the same.
+			if (first != null) throw new IOException("a file could not be closed", first);
 		}
 
 		// ---- for the game
 
 		/// <summary>The files that are there, with / between the names of folders.</summary>
-		public string[] FileNames() { Start(); return files.Names(); }
+		public string[] FileNames() { Start(); return files == null ? new string[0] : files.Names(); }
 
 		/// <summary>What a file has, or null when there is none of this name.</summary>
 		public byte[] ReadFile(string path)
 		{
 			Start();
-			return Resolve(files.Root, path, out _, out _, out Node node, out _) == 0 && node != null && !node.IsFolder ? files.Get(node) : null;
+			return files != null && Resolve(files.Root, path, out _, out _, out Node node, out _) == 0 && node != null && !node.IsFolder ? files.Get(node) : null;
 		}
 
 		/// <summary>Makes a file, with the folders before it, or puts the new content in the place of the old one, in one step. The limits of the program do not count here.</summary>
 		public void WriteFile(string path, byte[] bytes)
 		{
 			Start();
+			if (files == null) throw new InvalidOperationException("the services have no Folder");
 			Node at = files.Root;
 			string[] parts = path.Split('/');
 			for (int i = 0; i < parts.Length; i++)
@@ -234,10 +243,12 @@ namespace WasmCore
 		void Start()
 		{
 			if (open != null) return;
+			// First what can fail: the next call tries it again.
+			FileTree tree = Folder == null ? null : new FileTree(Folder, IsReadOnly, MostBytes, Time);
 			open = new Open[8];
 			for (int k = 0; k < 3; k++) open[k] = new Open { Number = k, Reads = k == 0, Writes = k > 0 };
-			if (Folder == null) return;
-			files = new FileTree(Folder, IsReadOnly, MostBytes, Time);
+			if (tree == null) return;
+			files = tree;
 			open[3] = new Open { Node = files.Root };
 		}
 
