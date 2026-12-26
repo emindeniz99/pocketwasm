@@ -71,25 +71,35 @@ namespace WasmCore
             MulWideS = 0x115,
             MulWideU = 0x116,
 #endif
-            // Of the register code only.
+            // Of the register code only. Those that the main loop runs itself have one byte, in places that WebAssembly leaves free there, and all others more: see Cells.cs.
             BrIfNot = 0x05,
             Copy = 0x20,
             CopyRange = 0x21,
             Const = 0x41,
-            // Joined: a comparison of 32 bits and a jump, with two registers or with a register and a constant; arithmetic with a constant.
-            BrIfCompare = 0x120,
-            BrIfCompareConst = 0x12A,
-            AddConst = 0x134,
-            ShlConst = 0x135,
-            ShrSConst = 0x136,
-            ShrUConst = 0x137,
-            AndConst = 0x138,
+            // C is the upper half of a constant whose lower one is 0; the constant is the next cell.
+            ConstHigh = 0x42,
+            ConstLong = 0x43,
+            // Joined: a comparison of 32 bits and a jump, with two registers (eq ne lt_s lt_u le_s le_u) or with a register and a constant (eq ne lt_s lt_u ge_s ge_u); arithmetic with a constant.
+            BrIfCompare = 0xC5,
+            BrIfCompareConst = 0xCB,
+            AddConst = 0xD1,
+            ShlConst = 0xD2,
+            ShrSConst = 0xD3,
+            ShrUConst = 0xD4,
+            AndConst = 0xD5,
+            UseMemory = 0xD6,
+            // A paused call goes on.
+            GoOn = 0xD7,
+            Saturated = 0xD8,
+            // Two cells: see Compiler.Emit.
+            Rare = 0xE0,
+            // Between the window and a register behind it.
+            CopyIn = 0xE1,
+            CopyOut = 0xFF, // The last number: see Run.
             // For memories of another kind: see Memories.cs.
             Narrow = 0x139,
             CheckPlace = 0x13A,
-            UseMemory = 0x13B,
-            // A paused call goes on.
-            GoOn = 0x13C,
+            NotNull = 0x13B,
 #if !WASM_NO_GC
             // Those after 0xFB from here on. Some have a second one behind them, with sign and without, or for null too.
             StructNew = 0x140,
@@ -131,7 +141,7 @@ namespace WasmCore
             SelectWide = 0x302,
             GlobalGetWide = 0x303,
             GlobalSetWide = 0x304,
-            // Added to an operation that has more numbers in the next instruction.
+            // Added to an operation that has more numbers behind it.
             TwoInstructions = 0x400;
 
         // For each operation from I32Eqz on, and then for the eight conversions that saturate: '0' and in its bits what it takes (1, 2), what it gives (4, 8) and whether it takes two (16).
@@ -153,7 +163,7 @@ namespace WasmCore
         }
     }
 
-    // An instruction of the register code: what to do, the register of the result or the target of a jump, and two registers or a constant.
+    // An operation of two cells: what to do, the register of the result or the length of a jump, and two registers or a constant. Another one of these can stand behind it with more numbers.
     struct Ins
     {
         public int Op,

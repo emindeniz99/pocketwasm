@@ -2,30 +2,6 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace Unity.IL2CPP.CompilerServices
-{
-    // il2cpp looks for an attribute with this name. Everything that compiled code reads through was looked at when the instance was made, so it is never null.
-    enum Option
-    {
-        NullChecks = 1,
-        ArrayBoundsChecks = 2,
-        DivideByZeroChecks = 3,
-    }
-
-    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
-    sealed class Il2CppSetOptionAttribute : Attribute
-    {
-        public Option Option { get; }
-        public object Value { get; }
-
-        public Il2CppSetOptionAttribute(Option option, object value)
-        {
-            Option = option;
-            Value = value;
-        }
-    }
-}
-
 namespace WasmCore
 {
     /// <summary>Functions of a module that tools/to-csharp wrote as C#. One object for each instance.
@@ -166,7 +142,7 @@ namespace WasmCore
             int was = room,
                 results = f.Type.Results.Length,
                 end = at + Math.Max(f.Type.Params.Length, results);
-            if (end + f.Native.Most + 3 >= Stack.Length || room < Change)
+            if (end + f.Native.Most + 3 >= limits.Registers || room < Change)
                 Deep();
 #if !WASM_NO_PAUSE
             long slice = Fuel,
@@ -240,7 +216,7 @@ namespace WasmCore
         // The registers for so many arguments or results.
         internal long[] Registers(int count)
         {
-            if (top + count >= Stack.Length)
+            if (top + count >= limits.Registers)
                 Deep();
             return Stack;
         }

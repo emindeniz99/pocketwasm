@@ -66,7 +66,7 @@ namespace WasmCore
             End;
 
         // After the first call: the code, how many of its registers are variables, how many it needs, what a call costs.
-        internal Ins[] Code;
+        internal long[] Code;
         internal int Locals,
             Frame,
             Cost;
@@ -120,7 +120,7 @@ namespace WasmCore
         {
             Type = type;
             Home = home;
-            Code = new[] { new Ins { Op = Op.GoOn } };
+            Code = new long[] { Op.GoOn };
         }
 
         /// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>

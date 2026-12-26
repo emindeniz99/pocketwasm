@@ -1,0 +1,278 @@
+using System;
+using System.Runtime.CompilerServices;
+
+namespace WasmCore
+{
+    // The register code is a list of cells, numbers of 64 bits. From the lowest bit: the operation (8), D (12), A (12), C (32). D is the register of the result, A one that is read, and C a second one, a constant, an offset, a function or the length of a jump.
+    // The main loop sees the registers of a function through a window of 4096. A register of 12 bits is always in it, so no code compares anything: clang and .NET see that themselves.
+    static class Cell
+    {
+        public const int Window = 4096,
+            Most = Window - 1,
+            // A function with more registers than that copies those from FarEnd on in and out. The four between them are for that.
+            Far = Window - 8,
+            FarEnd = Far + 4;
+
+        // The next cell. Nobody compares pc in a program of IL2CPP: it comes from the compiler, and each function ends with a cell that jumps. A wrong one would run other cells, and none of them can write outside of what it may.
+        [Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]
+        [Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, false)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static long At(long[] code, int pc)
+        {
+            return code[pc];
+        }
+
+        // An operation of two cells, the first of them before pc.
+        public static Ins Read(long[] c, int pc)
+        {
+            long x = c[pc - 1],
+                y = c[pc];
+            return new Ins
+            {
+                Op = (int)(x >> 8) & Most,
+                D = (int)(x >> 32),
+                A = (int)y,
+                B = (int)(y >> 32),
+            };
+        }
+
+        // What stands behind it, if anything does.
+        public static Ins More(long[] c, int pc)
+        {
+            if (pc + 1 >= c.Length)
+                return default;
+            return new Ins
+            {
+                Op = (int)c[pc],
+                D = (int)(c[pc] >> 32),
+                A = (int)c[pc + 1],
+                B = (int)(c[pc + 1] >> 32),
+            };
+        }
+    }
+
+    partial class Compiler
+    {
+        long[] code = new long[256];
+
+        // For a jump whose place is not known yet: the one before it that goes there too, or -1.
+        int[] links = new int[256];
+
+        // How many cells; the last instruction if it gives a value and nothing jumps behind it, or -1, and its register.
+        int cn,
+            last,
+            gives;
+
+        // The last place that a jump comes to.
+        int target;
+
+        // The last jump that casts.
+        int leaped;
+
+        // Where a constant of 32 bits was just put into a register, and into which.
+        int constantAt,
+            constantIn;
+
+        // What Compile finds out on its way, and begins again with: there are more registers than the window shows; a jump is longer than 16 bits.
+        bool far,
+            distant,
+            again;
+
+        void Put(long cell)
+        {
+            if (cn == code.Length)
+            {
+                store.Room(cn * 24L);
+                Array.Resize(ref code, cn * 2);
+                Array.Resize(ref links, cn * 2);
+#if !WASM_NO_TRACES
+                if (places != null)
+                    Array.Resize(ref places, cn * 2);
+#endif
+            }
+#if !WASM_NO_TRACES
+            if (places != null)
+                places[cn] = here;
+#endif
+            code[cn++] = cell;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void Put(int op, int d, int a, int c)
+        {
+            Put((uint)(op | d << 8 | a << 20) | (long)c << 32);
+            last = -1;
+        }
+
+        // A register that an instruction reads: itself, or one of three that gets its value.
+        int In(int register, int which)
+        {
+            if (!far || register < Cell.FarEnd)
+                return register;
+            Put(Op.CopyIn, Cell.Far + which, 0, register);
+            return Cell.Far + which;
+        }
+
+        // An instruction that writes register d.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void To(int op, int d, int a, int c)
+        {
+            if (far && d >= Cell.FarEnd)
+            {
+                Put(op, Cell.Far, a, c);
+                Put(Op.CopyOut, 0, Cell.Far, d);
+            }
+            else
+                Put(op, d, a, c);
+        }
+
+        // An operation that is not in the main loop: two cells with four whole numbers.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void Emit(int op, int d, int x, int y)
+        {
+            Put(Op.Rare | op << 8, 0, 0, d);
+            Put((uint)x | (long)y << 32);
+        }
+
+        // Four numbers more for it.
+        void More(int p, int q, int r, int s)
+        {
+            Put((uint)p | (long)q << 32);
+            Put((uint)r | (long)s << 32);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void Copy(int to, int from)
+        {
+#if !WASM_NO_SIMD
+            if (wide)
+            {
+                Emit(Op.CopyWide, to, from, 0);
+                return;
+            }
+#endif
+            To(Op.Copy, to, In(from, 0), 0);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void Fixed(int to, long value)
+        {
+            int low = (int)value;
+            if (value == low)
+            {
+                To(Op.Const, to, 0, low);
+                constantAt = cn - 1;
+                constantIn = to;
+            }
+            else if (low == 0)
+                To(Op.ConstHigh, to, 0, (int)(value >> 32));
+            else
+            {
+                bool isFar = far && to >= Cell.FarEnd;
+                Put(Op.ConstLong, isFar ? Cell.Far : to, 0, 0);
+                Put(value);
+                if (isFar)
+                    Put(Op.CopyOut, 0, Cell.Far, to);
+            }
+        }
+
+        // An instruction whose result is a new operand. x is a register, y a constant or, from Binary, a register.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void Give(int op, int x, int y)
+        {
+            int d = L + n,
+                at = cn;
+            Push(d, 0);
+            if (op > 255)
+                Emit(op, d, x, y);
+            else
+            {
+                x = In(x, 0);
+                at = cn;
+                To(op, d, x, y);
+            }
+            if (far)
+                return;
+            last = at;
+            gives = d;
+        }
+
+        // The last instruction writes another register.
+        void Retarget(int register)
+        {
+            long x = code[last];
+            code[last] =
+                (byte)x == Op.Rare ? (uint)x | (long)register << 32 : x & ~((long)Cell.Most << 8) | (long)register << 8;
+            last = -1;
+        }
+
+        // ---- jumps
+
+        // A jump without a place, and where it stands. x and y: registers, or a register and a constant.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        int Leap(int op, int x, int y)
+        {
+            int at = cn;
+            if (op > 255)
+            {
+                leaped = at;
+                Emit(op, 0, x, y);
+            }
+            else
+            {
+                x = In(x, 0);
+                if (op >= Op.BrIfCompareConst)
+                    Put(op, 0, x, y & 0xFFFF);
+                else if (op >= Op.BrIfCompare)
+                    Put(op, x, In(y, 1), 0);
+                else
+                    Put(op, 0, x, 0);
+                at = cn - 1;
+            }
+            links[at] = -1;
+            return at;
+        }
+
+        // Gives the jump at a place its length, which counts from the cell behind it.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void Aim(int jump, int to)
+        {
+            to -= jump + 1;
+            long x = code[jump];
+            int op = (byte)x;
+            if (op >= Op.BrIfCompareConst && op < Op.AddConst)
+            {
+                if ((short)to != to)
+                    distant = again = true;
+                code[jump] = x & 0xFFFFFFFFFFFF | (long)to << 48;
+            }
+            else
+                code[jump] = (uint)x | (long)to << 32;
+        }
+
+        // Gives the jumps of a chain the place after the last instruction.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void Patch(ref int chain)
+        {
+            if (chain < 0)
+                return;
+            for (; chain >= 0; chain = links[chain])
+                Aim(chain, cn);
+            last = -1;
+            target = cn;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void Jump(int op, int x, int y, Label l)
+        {
+            int at = Leap(op, x, y);
+            if (l.Kind == Op.Loop)
+            {
+                Aim(at, l.Start);
+                return;
+            }
+            links[at] = l.Chain;
+            l.Chain = at;
+        }
+    }
+}

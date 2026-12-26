@@ -326,12 +326,10 @@ namespace WasmCore
 
         // ---- operations; the most common ones stand in Interpreter.cs. Few arguments and no inlining here: whatever takes one more register in the main loop costs each instruction of each module.
 
-        // Runs the instruction before pc and gives how many more belong to it.
+        // Runs an operation and says whether more belongs to it.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        int Objects(Ins[] c, int pc, int fp, Function f)
+        bool Objects(ref Ins i, ref Ins more, int fp, Function f)
         {
-            ref Ins i = ref c[pc - 1],
-                more = ref c[pc];
             int used = fp + f.Frame;
             Instance home = f.Home;
             long[] s = Stack;
@@ -523,7 +521,7 @@ namespace WasmCore
                     Fail.Invalid("an operation that is not known");
                     break;
             }
-            return i.Op >= Op.ArrayNewFixed && i.Op <= Op.ArrayNewElem ? 1 : 0;
+            return i.Op >= Op.ArrayNewFixed && i.Op <= Op.ArrayNewElem;
         }
 
         static int NotNull(long r)
@@ -566,7 +564,7 @@ namespace WasmCore
         internal long Constant(int op, FuncType t, long[] v, long[] high, int n, int k)
         {
             int at = top;
-            if (at + k > Stack.Length)
+            if (at + k > limits.Registers)
                 Fail.Limit("a constant needs too many registers");
             Array.Copy(v, n, Stack, at, k);
 #if !WASM_NO_SIMD

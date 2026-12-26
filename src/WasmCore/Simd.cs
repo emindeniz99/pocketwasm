@@ -206,11 +206,11 @@ namespace WasmCore
         // Whether vectors came up in this function. From then on every copy is of both halves.
         bool wide;
 
-        // An operation that needs more than three numbers: they stand in a second instruction.
+        // An operation that needs more than three numbers: they stand behind it.
         void Pair(int op, int d, int x, int y, int p, int q, int r, int s)
         {
             Emit(op | Op.TwoInstructions, d, x, y);
-            Emit(p, q, r, s);
+            More(p, q, r, s);
         }
 
         void Simd(int op)

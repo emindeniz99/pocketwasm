@@ -35,20 +35,20 @@ namespace WasmCore
             depth;
         bool inHost;
 
-        // Registers of all running functions, and where to go on after a call.
+        // Registers of all running functions, and where to go on after a call. The main loop looks at 4096 of them at once, so there are as many more than the limit allows: it is limits.Registers that everybody compares with.
         internal readonly long[] Stack;
 
         // Three for each call: the function, its next instruction, its first register.
         readonly int[] frames;
 
-        // The number of instructions of the longest function.
+        // The number of cells of the longest function.
         internal int Longest;
 
         public Store(Limits limits = null)
         {
             this.limits = limits = limits ?? new Limits();
             Fuel = limits.Fuel;
-            Stack = new long[limits.Registers];
+            Stack = new long[limits.Registers + Cell.Window];
             frames = new int[limits.Depth * 3 + 3];
             NoMemory = new Memory(this, 0L, 0L);
 #if !WASM_NO_FUNCTION_REFERENCES
@@ -114,7 +114,7 @@ namespace WasmCore
         {
             if (f.Code == null)
                 return 0;
-            long bytes = f.Code.Length * 16L;
+            long bytes = f.Code.Length * 8L;
 #if !WASM_NO_EXCEPTIONS
             bytes += f.Regions.Length * (long)Region.Bytes;
             f.Regions = null;
@@ -291,7 +291,7 @@ namespace WasmCore
             if (Functions[f.Address] != f)
                 Fail.Trap("the function belongs to a joined module that is gone");
 #endif
-            if (at + Math.Max(parameters.Length, f.Type.Results.Length) >= Stack.Length)
+            if (at + Math.Max(parameters.Length, f.Type.Results.Length) >= limits.Registers)
                 Fail.Limit("call stack exhausted");
             int n = 0;
             for (int i = 0; i < parameters.Length; i++)
@@ -351,7 +351,7 @@ namespace WasmCore
             }
 #endif
             int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
-            if (end >= Stack.Length)
+            if (end >= limits.Registers)
                 Fail.Limit("call stack exhausted");
 #if !WASM_NO_GC
             if (crowded)

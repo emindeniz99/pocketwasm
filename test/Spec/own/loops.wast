@@ -1,0 +1,21 @@
+;; An instruction that others jump behind stays as it is, and a loop gets the constants that it needs.
+(module
+  (func (export "over") (param i32) (result i32)
+    (if (i32.gt_u (local.get 0) (i32.const 0))
+      (then (block (br_if 0 (i32.eq (local.get 0) (i32.const 1))) (local.set 0 (i32.add (local.get 0) (i32.const 100)))))
+      (else (local.set 0 (i32.const 7))))
+    (local.get 0))
+  (func (export "constants") (param i32) (result i64) (local i64)
+    (loop
+      (local.set 1 (i64.xor (i64.mul (local.get 1) (i64.const 3)) (i64.const 0x100000003)))
+      (local.set 1 (i64.xor (i64.mul (local.get 1) (i64.const 5)) (i64.const 0x200000005)))
+      (local.set 1 (i64.xor (i64.mul (local.get 1) (i64.const 7)) (i64.const 0x300000007)))
+      (local.set 1 (i64.xor (i64.mul (local.get 1) (i64.const 9)) (i64.const 0x400000009)))
+      (local.set 1 (i64.xor (i64.mul (local.get 1) (i64.const 11)) (i64.const 0x50000000B)))
+      (br_if 0 (local.tee 0 (i32.sub (local.get 0) (i32.const 1)))))
+    (local.get 1)))
+(assert_return (invoke "over" (i32.const 1)) (i32.const 1))
+(assert_return (invoke "over" (i32.const 2)) (i32.const 102))
+(assert_return (invoke "over" (i32.const 0)) (i32.const 7))
+(assert_return (invoke "constants" (i32.const 1)) (i64.const 21470541519051))
+(assert_return (invoke "constants" (i32.const 2)) (i64.const 223177092155496342))

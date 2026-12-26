@@ -142,10 +142,11 @@ namespace WasmCore
         }
 
         // Operations that few programs need often. An operation of one operand gets anything as y.
-        public static long Rare(int op, long x, long y)
+        public static long Rare(long cell, long x, long y)
         {
+            int op = (byte)cell;
             // The conversions that saturate stand in the order: to 32 bits of a float, of a double, to 64 bits of a float, of a double; each with sign and without.
-            if (op >= Op.Saturate)
+            if (op >= Op.Saturated)
                 return Whole((op & 2) == 0 ? Bits.Float(x) : Bits.Double(x), (op & 4) >> 1 | op & 1, true);
             switch (op)
             {

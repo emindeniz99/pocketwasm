@@ -522,8 +522,8 @@ namespace WasmCore
                 Jump(jump, jumpA, jumpB, l);
                 return;
             }
-            int over = cn;
-            Emit(Opposite(jump), -1, jumpA, jumpB);
+            Turn();
+            int over = Leap(jump, jumpA, jumpB);
             Go(l);
             Patch(ref over);
         }
