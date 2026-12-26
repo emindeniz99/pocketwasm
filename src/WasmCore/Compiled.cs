@@ -52,6 +52,16 @@ namespace WasmCore
         // What an argument of a change takes on the stack: some 16 bytes in Enter, and 8 where the function gets it.
         internal const int Word = 24;
 
+        // What a function pays for each parameter beside its frame, and what a call through a table pays for the function that finds the target.
+        // Browsers give a frame of WebAssembly a place for each variable, 16 bytes in Safari, before they optimize it. Measured with test/AttackAround/web-stack.mjs.
+#if UNITY_WEBGL && !UNITY_EDITOR
+        internal const int Argument = 16,
+            Way = 256;
+#else
+        internal const int Argument = 0,
+            Way = 0;
+#endif
+
         // Calls a function with the arguments that stand in the registers from at on. Its first result goes there, the others to those from Top on.
         internal abstract void Enter(int shape, int address, int at, int o);
 
@@ -111,7 +121,10 @@ namespace WasmCore
         // About how many bytes of the thread's stack compiled functions may still take. They hand the number on from call to call; here it stands while something else runs.
         int room;
         // What a change between compiled and interpreted code or C# takes. Out and back again is 816 bytes of clang on x64, and pays twice this. .NET takes more before it optimizes, and would end the process.
-#if ENABLE_IL2CPP
+        // In a browser each way back goes through JavaScript, unless the game was built with exceptions of WebAssembly itself.
+#if UNITY_WEBGL && !UNITY_EDITOR
+        const int Change = 832;
+#elif ENABLE_IL2CPP
         const int Change = 416;
 #else
         const int Change = 1024;

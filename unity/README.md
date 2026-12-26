@@ -249,10 +249,11 @@ saved.First = instance => { scripts.First(instance); scripts.Run(library); };
 
 ## WebGL
 
-It runs in a browser. Unity builds WebGL without checks of arrays as long as *Player Settings > Publishing Settings > Enable Exceptions* says *Explicitly Thrown Exceptions Only*, which it does at first. The package asks for them in its own code, so a module stays inside of its memory with that setting. Three things are yours:
+It runs in a browser. Unity builds WebGL without checks of arrays as long as *Player Settings > Publishing Settings > Enable Exceptions* says *Explicitly Thrown Exceptions Only*, which it does at first. The package asks for them in its own code, so a module stays inside of its memory with that setting. Know this:
 
 - **Your own functions.** `prices[c.Int(0)]` takes a place that the module chose. Without a check it reads, or writes, whatever lies there in the game. Copy `Runtime/Checks.cs` of the package beside your scripts, once for each assembly that has such functions: Unity then checks each array in that assembly, also in WebGL. A file that you copied from `plugins` or `tools/scripts/csharp` of the repository does not compile without it.
 - **Not *None*.** An error of a module is an exception, and with *None* the first one ends the page.
+- **Less depth.** Safari on a phone has 1 MB for all calls, and at its end the page ends. So the usual limits are smaller here: C# and a module can call each other 100 times deep and not 250, and functions that were compiled with the game get 256 KB and not 512. `Limits` can say other numbers. [What was measured](../docs/research/2026-12-26-stack-in-webgl.md)
 - **More is not needed.** *Full Without Stacktrace* checks the whole game. That is 72 KB more, 16 with Brotli, and up to a fifth slower.
 
 ## Saved states, and pausing

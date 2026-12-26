@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// web.mjs APP [--files FOLDER]... [--browser chromium|webkit|firefox|jsc] [--stack KB] [--time SECONDS] [--] ARGUMENTS: runs a program that bench/common.sh made with WEB in a browser without a window, prints what it writes, and ends with its code.
+// web.mjs APP [--files FOLDER]... [--browser chromium|webkit|firefox|jsc|webkitgtk] [--stack KB] [--time SECONDS] [--] ARGUMENTS: runs a program that bench/common.sh made with WEB in a browser without a window, prints what it writes, and ends with its code.
 // jsc: the engine of Safari as a program, without a page (Ubuntu: libjavascriptcoregtk-bin). --stack: of the thread, for jsc; 1024 is what the main thread of an iPhone has.
+// webkitgtk: a page in WebKitGTK's MiniBrowser (Ubuntu: libwebkit2gtk-4.1-0 and xvfb), the nearest to Safari on Linux.
 // FOLDER: its files stand in the program under the same path. Needs Playwright. The page gives the program one long run, as a game has one frame: nothing is freed before its end.
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 const require = createRequire(import.meta.url);
@@ -43,18 +44,26 @@ const page = `<!doctype html><title>app</title><script src="app.js"></script><sc
 (async () => {
   const pack = await (await fetch("pack")).arrayBuffer(), n = new DataView(pack).getUint32(0, true), index = JSON.parse(new TextDecoder().decode(new Uint8Array(pack, 4, n)));
   let at = 4 + n, lines = [], code = -1;
-  const say = t => { lines.push(t); if (lines.length > 200) send(); }, send = () => { console.log("OUT" + lines.join("\\n")); lines = []; };
+  const say = t => { lines.push(t); if (lines.length > 200) send(); }, send = more => { const r = fetch("say", { method: "POST", body: lines.join("\\n") + (more ?? "") }); lines = []; return r; };
   try {
     const m = await makeApp({ thisProgram: "/app/app", print: say, printErr: say, onExit: c => code = c, quit: (c, e) => { code = c; throw e; } });
     for (const [name, size] of index) { const p = name.slice(0, name.lastIndexOf("/")) || "/"; m.FS.mkdirTree(p); m.FS.writeFile(name, new Uint8Array(pack, at, size)); at += size; }
     const from = performance.now();
-    try { const r = m.callMain(${JSON.stringify(own)}); if (code === -1) code = r; } catch (e) { if (code === -1) { say("THE PAGE ENDS: " + (e && e.stack || e)); code = 99; } }
+    try { const r = m.callMain(${JSON.stringify(own)}); if (code === -1) code = r; } catch (e) { if (code === -1 || !(e && e.name === "ExitStatus")) { say("THE PAGE ENDS: " + (e && e.stack || e)); code = 99; } }
     window.took = performance.now() - from;
   } catch (e) { say("THE PAGE ENDS: " + (e && e.stack || e)); code = 98; }
-  send(); console.log("END" + (code ?? 0));
+  send("\\nEND" + (code ?? 0));
 })();
 </script>`;
+let done; const ended = new Promise(r => done = r);
 const server = createServer((q, a) => {
+  if (q.method === "POST") {
+    const parts = []; q.on("data", d => parts.push(d)); q.on("end", () => {
+      a.end(); const text = Buffer.concat(parts).toString(), end = /\n?END(-?\d+)$/.exec(text), said = end ? text.slice(0, end.index) : text;
+      if (said) console.log(said); if (end) done(+end[1]);
+    });
+    return;
+  }
   const path = q.url.slice(1).split("?")[0];
   if (path === "") { a.setHeader("Content-Type", "text/html"); return a.end(page); }
   if (path === "pack") {
@@ -68,12 +77,17 @@ const server = createServer((q, a) => {
   a.setHeader("Content-Type", f.endsWith(".wasm") ? "application/wasm" : "text/javascript"); a.end(readFileSync(f));
 }).listen(0, "127.0.0.1");
 await new Promise(r => server.on("listening", r));
-const play = await require("playwright")[browser].launch();
-const tab = await play.newPage();
-const code = await new Promise(done => {
-  const late = setTimeout(() => { console.log("NOT DONE after " + time + " s"); done(97); }, time * 1000);
-  tab.on("console", m => { const t = m.text(); if (t.startsWith("OUT")) console.log(t.slice(3)); else if (t.startsWith("END")) { clearTimeout(late); done(+t.slice(3)); } else console.log(t); });
-  tab.on("crash", () => { console.log("THE PAGE CRASHED"); done(96); }); tab.on("pageerror", e => console.log("page error: " + e));
-  tab.goto("http://127.0.0.1:" + server.address().port + "/");
-});
-await play.close(); server.close(); process.exit(code & 255);
+const at = "http://127.0.0.1:" + server.address().port + "/";
+const late = setTimeout(() => { console.log("NOT DONE after " + time + " s"); done(97); }, time * 1000);
+let close;
+if (browser === "webkitgtk") {
+  // MiniBrowser starts the process of the page itself, which takes over the limit of the stack.
+  const child = spawn("bash", ["-c", `ulimit -s ${stack}; exec xvfb-run -a "$(find /usr/lib -name MiniBrowser | head -1)" "$1"`, "x", at], { detached: true, stdio: "ignore", env: { ...process.env, WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1", LIBGL_ALWAYS_SOFTWARE: "1" } });
+  close = () => { try { process.kill(-child.pid); } catch { /* it ended by itself */ } };
+} else {
+  const play = await require("playwright")[browser].launch(), tab = await play.newPage();
+  tab.on("console", m => console.log(m.text())); tab.on("crash", () => { console.log("THE PAGE CRASHED"); done(96); }); tab.on("pageerror", e => console.log("page error: " + e));
+  tab.goto(at); close = () => play.close();
+}
+const code = await ended;
+clearTimeout(late); await close(); server.close(); process.exit(code & 255);

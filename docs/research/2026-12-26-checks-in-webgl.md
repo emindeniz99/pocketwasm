@@ -26,7 +26,7 @@ On a class it misses the classes and structs inside of it, lambdas, iterators an
 | Division by 0, and the smallest number by -1 | never checked, on no platform. WebAssembly stops the page | `Numerics` and `Compiled` look themselves |
 | `Span`: an index, and making one | checked always, in all four versions | relies on it |
 | `string`, `List`, an object of another type in an array, casts | checked in code of .NET, or by a call that is always there | relies on it |
-| The end of the stack | a `RangeError` that C# cannot catch | limits: job for a report of its own |
+| The end of the stack | a `RangeError` that C# cannot catch | [limits for a browser](2026-12-26-stack-in-webgl.md) |
 | No more memory | the page ends | `Limits.Bytes` |
 
 ## The tests in such a build

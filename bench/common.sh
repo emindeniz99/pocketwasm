@@ -20,8 +20,9 @@ package() { # NuGet name, version, sha256: prints its folder
 csc() { # Unity's compiler as a project of Unity 6 calls it. A folder with DLLs, then the arguments
   local dlls="$1"; shift
   # shellcheck disable=SC2046 # one argument per reference
+  local for="UNITY_STANDALONE;UNITY_STANDALONE_LINUX"; [ -z "${WEB:-}" ] || for="UNITY_WEBGL"
   dotnet "$UNITY/DotNetSdkRoslyn/csc.dll" -nologo -noconfig -nostdlib -langversion:9.0 -optimize+ -deterministic -warn:0 \
-    "-define:UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_2022_1_OR_NEWER;UNITY_6000_0_OR_NEWER;UNITY_STANDALONE;UNITY_STANDALONE_LINUX;ENABLE_IL2CPP;NETSTANDARD;NETSTANDARD2_1" \
+    "-define:UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_2022_1_OR_NEWER;UNITY_6000_0_OR_NEWER;$for;ENABLE_IL2CPP;NETSTANDARD;NETSTANDARD2_1" \
     "-r:$UNITY/NetStandard/ref/2.1.0/netstandard.dll" $(find "$UNITY/NetStandard/compat/2.1.0/shims" "$dlls" -name '*.dll' | sed 's/^/-r:/') "$@"
 }
 
