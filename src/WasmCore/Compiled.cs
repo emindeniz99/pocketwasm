@@ -49,8 +49,8 @@ namespace WasmCore
 		// Calls a function with the arguments that stand in the registers from at on. Its first result goes there, the others to those from Top on.
 		internal abstract void Enter(int shape, int address, int at, int o);
 
-		internal Function Import(int i) { return (Function)I.Items[0][i]; }
-		[MethodImpl(MethodImplOptions.AggressiveInlining)] internal Words Now() { Words r; r.A = M.Words; return r; }
+		// Its number: Instance.Link can put another function in the place of an imported one.
+		internal int Import(int i) { return I.Items[0][i].Address; }
 		internal Table Table(int i) { return I.Table(i); }
 		internal int GlobalAt(int i) { return I.Items[3][i].Address; }
 		internal int TypeId(int i) { return I.Types[i].Id; }
@@ -81,8 +81,12 @@ namespace WasmCore
 		int compiled;
 		// About how many bytes of the thread's stack compiled functions may still take. They hand the number on from call to call; here it stands while something else runs.
 		int room;
-		// What a change between compiled and interpreted code or C# takes. Out and back again is 816 bytes of clang on x64 and pays twice this. .NET takes more before it optimizes, and would end the process.
+		// What a change between compiled and interpreted code or C# takes. Out and back again is 816 bytes of clang on x64, and pays twice this. .NET takes more before it optimizes, and would end the process.
+#if ENABLE_IL2CPP
+		const int Change = 416;
+#else
 		const int Change = 1024;
+#endif
 		// No function takes less, so as many calls fit as Limits.Depth says.
 		internal const int Least = 128;
 
@@ -169,16 +173,6 @@ namespace WasmCore
 		}
 	}
 
-	// The words of a memory in either shape, so that the functions below stand here once.
-	struct Words
-	{
-#if !WASM_NO_PIECES
-		public int[][] A;
-#else
-		public int[] A;
-#endif
-	}
-
 	// What compiled functions do at each step. il2cpp writes these in the place where they are used.
 	[Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]
 	static class N
@@ -186,24 +180,29 @@ namespace WasmCore
 		const MethodImplOptions Inline = MethodImplOptions.AggressiveInlining;
 
 		// ---- memory, as the interpreter does it. a: the place, o: the offset.
-		[MethodImpl(Inline)] public static int L(Words m, int a, uint o) { long e = (uint)a + (long)o; return (e & 3) == 0 ? Memory.At(m.A, e) : (int)Memory.Get(m.A, e, 4); }
-		[MethodImpl(Inline)] public static long LL(Words m, int a, uint o) { return Memory.AtLong(m.A, (uint)a + (long)o); }
-		[MethodImpl(Inline)] public static int B(Words m, int a, uint o) { long e = (uint)a + (long)o; return (byte)(Memory.At(m.A, e) >> ((int)e << 3)); }
-		[MethodImpl(Inline)] public static int SB(Words m, int a, uint o) { long e = (uint)a + (long)o; return (sbyte)(Memory.At(m.A, e) >> ((int)e << 3)); }
-		[MethodImpl(Inline)] public static int H(Words m, int a, uint o) { long e = (uint)a + (long)o; return (ushort)((e & 3) == 3 ? (int)Memory.Get(m.A, e, 2) : Memory.At(m.A, e) >> ((int)e << 3)); }
-		[MethodImpl(Inline)] public static int SH(Words m, int a, uint o) { long e = (uint)a + (long)o; return (short)((e & 3) == 3 ? (int)Memory.Get(m.A, e, 2) : Memory.At(m.A, e) >> ((int)e << 3)); }
+		[MethodImpl(Inline)] public static int L(Memory m, int a, uint o) { long e = (uint)a + (long)o; return (e & 3) == 0 ? Memory.At(m.Words, e) : Load(m, e); }
+		[MethodImpl(Inline)] public static long LL(Memory m, int a, uint o) { return Memory.AtLong(m.Words, (uint)a + (long)o); }
+		[MethodImpl(Inline)] public static int B(Memory m, int a, uint o) { long e = (uint)a + (long)o; return (byte)(Memory.At(m.Words, e) >> ((int)e << 3)); }
+		[MethodImpl(Inline)] public static int SB(Memory m, int a, uint o) { long e = (uint)a + (long)o; return (sbyte)(Memory.At(m.Words, e) >> ((int)e << 3)); }
+		[MethodImpl(Inline)] public static int H(Memory m, int a, uint o) { long e = (uint)a + (long)o; return (ushort)((e & 3) == 3 ? LoadShort(m, e) : Memory.At(m.Words, e) >> ((int)e << 3)); }
+		[MethodImpl(Inline)] public static int SH(Memory m, int a, uint o) { long e = (uint)a + (long)o; return (short)((e & 3) == 3 ? LoadShort(m, e) : Memory.At(m.Words, e) >> ((int)e << 3)); }
 
-		[MethodImpl(Inline)] public static void PL(Words m, int a, uint o, int x) { long e = (uint)a + (long)o; if ((e & 3) == 0) Memory.To(m.A, e) = x; else Memory.Set(m.A, e, 4, x); }
-		[MethodImpl(Inline)] public static void PLL(Words m, int a, uint o, long x) { Memory.ToLong(m.A, (uint)a + (long)o, x); }
-		[MethodImpl(Inline)] public static void PB(Words m, int a, uint o, int x) { long e = (uint)a + (long)o; int k = (int)e << 3 & 31; ref int w = ref Memory.To(m.A, e); w = w & ~(0xFF << k) | (x & 0xFF) << k; }
-		[MethodImpl(Inline)] public static void PH(Words m, int a, uint o, int x)
+		[MethodImpl(Inline)] public static void PL(Memory m, int a, uint o, int x) { long e = (uint)a + (long)o; if ((e & 3) == 0) Memory.To(m.Words, e) = x; else Store(m, e, x); }
+		[MethodImpl(Inline)] public static void PLL(Memory m, int a, uint o, long x) { Memory.ToLong(m.Words, (uint)a + (long)o, x); }
+		[MethodImpl(Inline)] public static void PB(Memory m, int a, uint o, int x) { long e = (uint)a + (long)o; int k = (int)e << 3 & 31; ref int w = ref Memory.To(m.Words, e); w = w & ~(0xFF << k) | (x & 0xFF) << k; }
+		[MethodImpl(Inline)] public static void PH(Memory m, int a, uint o, int x)
 		{
 			long e = (uint)a + (long)o;
 			int k = (int)e << 3 & 31;
-			if (k == 24) { Memory.Set(m.A, e, 2, x); return; }
-			ref int w = ref Memory.To(m.A, e);
+			if (k == 24) { StoreShort(m, e, x); return; }
+			ref int w = ref Memory.To(m.Words, e);
 			w = w & ~(0xFFFF << k) | (x & 0xFFFF) << k;
 		}
+
+		[MethodImpl(MethodImplOptions.NoInlining)] static int Load(Memory m, long e) { return (int)Memory.Get(m.Words, e, 4); }
+		[MethodImpl(MethodImplOptions.NoInlining)] static int LoadShort(Memory m, long e) { return (int)Memory.Get(m.Words, e, 2); }
+		[MethodImpl(MethodImplOptions.NoInlining)] static void Store(Memory m, long e, int x) { Memory.Set(m.Words, e, 4, x); }
+		[MethodImpl(MethodImplOptions.NoInlining)] static void StoreShort(Memory m, long e, int x) { Memory.Set(m.Words, e, 2, x); }
 
 		// ---- floating point as bits
 		[MethodImpl(Inline)] public static float F(int x) { return BitConverter.Int32BitsToSingle(x); }
