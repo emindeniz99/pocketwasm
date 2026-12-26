@@ -1,0 +1,14 @@
+speed Ok(Some("1.5")), colour Ok(None)
+[("speed", "1.5"), ("title", "Grüße")]
+another store: Some(Error::NoSuchStore)
+the last time 340
+Grüße  Ok(true) Ok(false)
+Ok(false) nothing
+Ok(3) Ok(-2) "-2"
+no number: true
+["a=1", "b=2", "c=nothing"]
+["b", "score", "wins"] None
+2 true
+true
+somebody else was first: 4 true
+6

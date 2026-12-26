@@ -21,6 +21,11 @@ namespace WasmCore
         // The paused one that began before it.
         internal Execution Below;
         internal Pending Waits;
+#if !WASM_NO_TRACES
+        // The steps of the slices that are over, and what this one may take.
+        internal long Used,
+            Given;
+#endif
 
         // Lets its paused functions go on.
         internal Function On;
@@ -203,6 +208,10 @@ namespace WasmCore
             reserve = Math.Min(limits.Fuel, MostFuel);
             nesting = 1;
             running = x;
+#if !WASM_NO_TRACES
+            x.Given = Fuel + reserve;
+            where = 0;
+#endif
 #if WASM_COMPILED
             room = Room();
 #endif
@@ -259,12 +268,21 @@ namespace WasmCore
                     return true;
                 }
             }
+            catch (WasmTrap e) when (Note(e, x.Bottom, true))
+            {
+                throw;
+            }
             catch (Exception e) when (!inHost && !(e is WasmTrap))
             {
-                throw Converted(e);
+                WasmTrap trap = Converted(e);
+                Note(trap, x.Bottom, true);
+                throw trap;
             }
             finally
             {
+#if !WASM_NO_TRACES
+                x.Used += x.Given - reserve - Fuel;
+#endif
                 nesting = 0;
                 running = null;
                 inHost = false;

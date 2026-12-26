@@ -41,7 +41,7 @@ await has('the offer', 'shop', 'Weekend chest', '50 gems', '01:00:00')
 await page.click('#shop'); await until('dialog', 'buy 50 gem'); await page.click('#dialog >> text="Buy"'); await until('player', '600 coins')
 await has('has bought', 'player', '50 gems, 1 skin'); is('no offer any more', !await page.isVisible('#shop'), 'there')
 await has('what it costs', 'price', 'steps so far', '20,000,000')
-await page.click('#again'); await until('shop', '400 coins'); await page.click('text="+1 h"'); await page.waitForFunction(() => document.getElementById('shop').hidden); await has('the lower price came', 'log', '"price":300')
+await page.click('#again'); await until('shop', '400 coins'); await page.click('text="+1 h"'); await page.waitForFunction(() => document.getElementById('shop').hidden); await until('log', '"price":300')
 
 is('the check passes', await checked() === 'Passed', await text('result')); await has('where', 'result', '3 tests give what they should, in our engine and in this browser')
 if (process.env.SCREENSHOT) { await page.click('#again'); await until('shop', '400 coins'); await page.click('#shop'); await until('dialog', 'buy 50 gem'); await page.screenshot({ path: process.env.SCREENSHOT, fullPage: true }) }
@@ -88,15 +88,15 @@ errors.length = errors.filter(e => !/Content Security Policy|Fetch API cannot lo
 
 // The templates.
 await pick('daily', '#f-text')
-await page.click('text="New player"'); await until('dialog', 'Day 1: 50 gold for you')
+await page.click('text="New player"'); await until('dialog', 'Day 1 of 7: 50 gold')
 await page.click('text="+1 min"'); is('stands still while time goes on', await page.isVisible('#dialog'), 'gone'); await page.click('#dialog >> text=Take'); await until('player', '1,050 coins'); await until('log', 'giveReward')
-await page.click('#start'); await until('log', 'start gives false')
+await page.click('#start'); await until('log', 'saved()'); is('one reward a day', !await page.isVisible('#dialog'), 'another')
 await page.fill('#f-take', ''); await has('a text that is empty', 'result', 'take: is empty'); is('no save', await page.isDisabled('#save') && await page.isDisabled('#start'), 'can')
 await page.fill('#f-take', 'Mine'); await page.fill('#f-rewards-0-count', '5000'); await has('more than the game gives', 'result', 'the game gives 1000 gold at a time, and this is 5000'); is('no check for it', await page.isDisabled('#check'), 'can'); await page.fill('#f-rewards-0-count', '7'); is('settings', await checked() === 'Passed', await text('result')); await page.fill('#begins', ''); await page.fill('#name', 'daily'); files = await saved(); about = JSON.parse(files['daily.json'])
 is('settings are saved', JSON.parse(about.start).take === 'Mine' && JSON.parse(about.start).rewards[0].count === 7 && about.template === 'daily' && about.ends === '2027-01-01T00:00:00Z', JSON.stringify(about))
 is('the module is as it was tested', Buffer.compare(files['daily.wasm'], fs.readFileSync(path.join(root, 'templates/daily.wasm'))) === 0, 'another')
 await pick('message', '#f-once'); await page.click('text="New player"'); await until('dialog', 'Thank you'); await page.click('[aria-label=Close]'); await page.waitForFunction(() => document.getElementById('dialog').hidden); await has('the message was closed', 'log', 'askNow')
-await pick('treasure', '#f-picture'); await page.fill('#remote', '{"double-weekend":"on"}'); await page.click('text="New player"'); await until('dialog', 'A treasure!'); await has('its picture', 'dialog', 'picture: chest'); await page.click('#dialog >> text="Open"'); await until('player', '1,200 coins'); await until('log', 'request("/events/taken"')
+await pick('treasure', '#f-picture'); await page.fill('#remote', '{"double-weekend":"on"}'); await page.click('text="New player"'); await until('dialog', 'A treasure!'); is('its picture too', await page.isVisible('#dialog img[src="pictures/chest.png"]'), 'none'); await page.click('#dialog >> text="Open"'); await until('player', '1,200 coins'); await until('log', 'request("/events/taken"')
 await page.click('#start'); await until('dialog', 'A treasure!'); await page.click('#dialog >> text="Open"'); await until('log', 'giveReward'); await has('not twice', 'player', '1,200 coins')
 await pick('countdown', '#f-until')
 await page.fill('#f-until', new Date(Date.now() + 7200000).toISOString().slice(0, 17) + '30'); await page.click('#start'); await until('badge', 'begins in'); await page.click('text="+1 h"'); await page.waitForFunction(() => /0[01]:(59|00):\d\d/.test(document.getElementById('badge').textContent)); await page.click('text="+1 h"'); await page.click('text="+1 min"'); await until('badge', 'is on')
@@ -105,6 +105,13 @@ await page.selectOption('#template', 'offer'); await page.waitForSelector('#f-ti
 await page.click('text="New player"'); await page.waitForSelector('#shop')
 is('for a designer no list of calls', !await page.isVisible('#log'), 'open')
 await page.evaluate(() => { const b = document.querySelector('[data-time="60000"]'); for (let i = 0; i < 31; i++) b.click() }); await page.waitForFunction(() => document.getElementById('log').textContent.includes('00:30:00') && document.querySelector('#shop .clock').textContent.startsWith('00:29'), null, { timeout: 5000 }).catch(() => { }); await page.waitForTimeout(300); is('29 of 60 minutes are left after 31', (await text('shop')).includes('00:29:00') && (await text('shop')).includes('300 coins'), await text('shop'))
+// The wheel: the chances before the turn, a prize of the game's drawing, a list in the form, and one turn a day.
+await page.selectOption('#template', 'wheel'); await page.waitForSelector('#f-prizes-4-shares'); await page.click('text="New player"'); await until('dialog', '1 skin: 1 %'); await page.click('#dialog >> text="Turn"'); await until('dialog', 'You get'); await page.click('#dialog >> text="Great"'); await page.click('#start'); await page.waitForTimeout(300); is('one turn a day', !await page.isVisible('#dialog'), 'another')
+await page.click('text="+1 day"'); await page.click('#f-prizes >> text="Add"'); is('a new prize', await page.inputValue('#f-prizes-5-count') === '1' && await page.inputValue('#f-prizes-5-shares') === '1', 'none'); await page.fill('#f-prizes-5-count', '101'); await has('too many gems on a wheel', 'result', 'number 6: the game gives 100 gem at a time'); await page.fill('#f-prizes-5-count', '1'); is('the wheel', await checked() === 'Passed', await text('result'))
+// A hunt has lists inside of a list.
+await page.selectOption('#template', 'hunt'); await page.waitForSelector('#f-clues-2-places-2'); await page.click('#f-clues > button'); is('a new clue', await page.locator('#f-clues-3-places input').count() === 2, 'none'); await has('is empty yet', 'result', 'clues, number 4.text: is empty'); await page.click('[aria-label="Remove number 4"]'); await page.fill('#f-clues-0-right', '4'); await page.click('#check'); await until('result', 'clue 1: place 4 is the right one, and there are 3'); await page.fill('#f-clues-0-right', '1')
+await page.click('text="New player"'); await until('dialog', 'ships sleep'); await page.click('[aria-label=Close]'); await until('badge', 'Treasure hunt'); await page.click('#badge'); await until('dialog', 'ships sleep'); await page.click('#dialog >> text="The harbour"'); await until('dialog', 'You found 100 gold!'); await page.click('#dialog >> text="Great"'); await until('badge', 'Next clue in'); await page.click('text="+1 day"'); await until('dialog', 'My arms turn')
+await page.selectOption('#template', 'offer'); await page.waitForSelector('#f-buy')
 // Turkish.
 is('each text has a Turkish one', untranslated(samples).tr.length === 0, untranslated(samples).tr.join(' | '))
 await page.selectOption('#language', 'tr'); await until('template', 'Mağazada teklif'); await has('the form', 'form', 'Başlık', 'Jeton olarak fiyat'); await page.click('text="Yeni oyuncu"'); await until('shop', '50 elmas'); is('the buttons', await text('start') === 'Başlat' && await page.getAttribute('html', 'lang') === 'tr', await text('start'))

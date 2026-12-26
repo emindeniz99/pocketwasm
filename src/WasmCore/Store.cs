@@ -192,7 +192,8 @@ namespace WasmCore
         {
             int at = top,
                 was = depth;
-            bool host = inHost;
+            bool host = inHost,
+                isLast = nesting == 0;
             Refuel();
 #if WASM_COMPILED
             if (nesting == 0)
@@ -225,6 +226,11 @@ namespace WasmCore
             nesting++;
             inHost = false;
             bool ended = false;
+#if !WASM_NO_TRACES
+            int hadWhere = where,
+                hadPlace = place;
+            where = 0;
+#endif
             try
             {
                 if (f.Host != null)
@@ -233,12 +239,24 @@ namespace WasmCore
                     Run(f, at);
                 ended = true;
             }
+#if !WASM_NO_TRACES
+            catch (WasmTrap e) when (Note(e, was, isLast) || Below(hadWhere, hadPlace))
+            {
+                throw;
+            }
+#endif
             catch (Exception e) when (!inHost && !(e is WasmTrap))
             {
-                throw Converted(e);
+                WasmTrap trap = Converted(e);
+                Note(trap, was, isLast);
+                throw trap;
             }
             finally
             {
+#if !WASM_NO_TRACES
+                where = hadWhere;
+                place = hadPlace;
+#endif
                 // Where it stopped, Fuel may have up to one function too much: see Run.
                 if (!ended)
                     Fuel -= Longest;
@@ -394,6 +412,11 @@ namespace WasmCore
         // Calls a C# function for function f, which is at pc. False when f does not just go on: a block of the waiting functions caught an exception that came through C#, or the result comes later.
         bool Called(Function to, int at, Function f, int pc, int fp, int bottom)
         {
+#if !WASM_NO_TRACES
+            // A tail call has no place: its function is over.
+            where = pc == 0 ? 0 : f.Address;
+            place = pc;
+#endif
             Fuel -= pc;
 #if WASM_NO_EXCEPTIONS
             CallHost(to, at, f.Home);
@@ -408,6 +431,9 @@ namespace WasmCore
             catch (WasmTrap e) when (e.Thrown != null && e.Thrown.Tag.Store == this)
             {
                 x = e.Thrown;
+#if !WASM_NO_TRACES
+                x.Way = e.Way;
+#endif
 #if !WASM_NO_GC
                 // Without this, many exceptions would fill the store until .NET's collector comes. A module catches one with objects in it once, whatever C# does with it later.
                 if (e.Held != null)

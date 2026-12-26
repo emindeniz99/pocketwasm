@@ -185,6 +185,9 @@ static class Program
             "an error in a frame, once",
             Lines(),
             "Error: WebAssembly: test: could not call frame_third, which is not called any more: Trap: unreachable"
+#if !WASM_NO_TRACES
+                + "\n    at test:wasm-function[8]:0x1b8"
+#endif
         );
         Is("the rest still works", b.Call("frames"), 3);
         b = Make("test", "frame_wrong");
@@ -730,18 +733,20 @@ static class Program
             look();
         };
         const string small =
-            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_PIECES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_URL";
+            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_PIECES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
-            "a new project has all but the extra",
+            "a new project has all but the two extras",
             shows("WebAssembly in the game: Full (")
                 + " "
                 + shows("[x]")
                 + " "
                 + shows("[ ] Signed modules (")
                 + " "
+                + shows("[ ] Component Model (")
+                + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
-            "True False True 1"
+            "True False True True 2"
         );
         choose(1);
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");

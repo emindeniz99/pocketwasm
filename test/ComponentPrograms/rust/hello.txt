@@ -1,0 +1,10 @@
+hello ["main", "one", "two"]
+[("FOO", "bar")]
+2:to stderr
+read "what it reads\n"
+some text and more
+["e"]
+true 18
+Err(NotFound)
+285
+7

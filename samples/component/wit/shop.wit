@@ -1,0 +1,43 @@
+package game:shop@1.0.0;
+
+/// What the game gives.
+interface host {
+    log: func(text: string);
+    price: func(item: string) -> option<u32>;
+}
+
+/// What a plugin gives.
+interface shop {
+    record offer {
+        name: string,
+        price: u32,
+        tags: list<string>,
+    }
+    variant answer {
+        sold(u32),
+        refused(string),
+    }
+    offers: func(level: u32) -> list<offer>;
+    buy: func(name: string, gold: u32) -> answer;
+}
+
+interface downloads {
+    load: async func(address: string) -> result<list<u8>, string>;
+}
+
+interface news {
+    /// The first lines of some pages, loaded at one time.
+    headlines: async func(addresses: list<string>) -> list<string>;
+}
+
+world plugin {
+    import host;
+    export shop;
+}
+
+/// The same with something that takes its time: WASI 0.3 calls it async.
+world plugin-with-news {
+    include plugin;
+    import downloads;
+    export news;
+}
