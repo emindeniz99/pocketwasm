@@ -1,7 +1,7 @@
 # Stacks: many calls of one module by turns
 
 A module can have calls of its own functions that stand still in the middle, and go on with them in any order. With that a **plugin** can bring what otherwise the engine has to have: tasks, `async`, generators, green threads.
-You need this page when you write such a plugin. A game that only wants its own calls to take many frames uses [`Begin` and `Run`](../README.md#use), and paused calls of a game go on in any order too.
+You need this page when you write such a plugin. A game that only wants its own calls to take many frames uses [`Begin` and `Run`](../README.md#use), and those of one store wait for each other.
 
 ## The six functions
 
@@ -78,7 +78,7 @@ while (!run.Run(100000)) yield return null; // so many steps in each frame, for 
 
 **C, C++ and Rust need one thing more.** They keep some variables in memory, on a stack of their own whose end is the global `__stack_pointer`. Each task needs its own part of the memory for it, and the scheduler has to set that global before and after each `resume`. The tasks above have only variables that fit into registers.
 
-Tasks change their turn only where they say so, in `suspend` and where they ask the game. So `malloc` and other code of the module is never left in the middle, and tasks of C can share a heap. That holds against other tasks. The steps of a frame can end anywhere, so C# still has to wait until the call as a whole is done or waits, before it calls into the module.
+Tasks change their turn only where they say so, in `suspend` and where they ask the game. So `malloc` and other code of the module is never left in the middle, and tasks of C can share a heap. That holds against other tasks. The steps of a frame can end anywhere, so the engine lets C# into the module only when the call as a whole is done or waits. A plugin that knows better, because its module has a function that may run at any time, sets `store.AnyOrder`.
 
 ## What holds
 

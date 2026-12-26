@@ -175,6 +175,10 @@ namespace WasmCore
         public Tasks(Store store)
         {
             Store = store;
+#if !WASM_NO_ASYNC
+            // Each task has a stack of its own, and one lets others in only where the Component Model says so.
+            store.AnyOrder = true;
+#endif
         }
 
         public static Tasks Of(Store store)

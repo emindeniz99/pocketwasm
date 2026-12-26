@@ -186,7 +186,7 @@ static class Program
             Lines(),
             "Error: WebAssembly: test: could not call frame_third, which is not called any more: Trap: unreachable"
 #if !WASM_NO_TRACES
-                + "\n    at test:wasm-function[8]:0x1b8"
+                + "\n    at test:wasm-function[8]:0x1c6"
 #endif
         );
         Is("the rest still works", b.Call("frames"), 3);
@@ -257,6 +257,10 @@ static class Program
         Is("the next call has new steps", b.Call("loop", 100000) != 0, true);
         b = Make("test", "forever");
         b.MillionStepsPerFrame = 1;
+#if !WASM_NO_PAUSE
+        // To look into the module while it runs.
+        b.Started += x => x.Instance.Store.AnyOrder = true;
+#endif
         Frames(2);
 #if !WASM_NO_PAUSE
         Is("an endless frame does not end", Lines(), "");
@@ -283,6 +287,29 @@ static class Program
             true
         );
         Is("the module can be called", b.Call("loop", 1000) != 0, true);
+        // A call of the game does not come into the middle of one for a frame, which could stand in malloc.
+        b = Make("test", "frame_long");
+        b.MillionStepsPerFrame = 0.1f;
+        Frames(2);
+        Execution mine = b.Instance.Begin("loop", 100000);
+        Is("a call that a game makes itself waits", mine.IsWaiting && !mine.Run(1000), true);
+        Is("Call ends the one for the frame first", b.Call("frames"), 1L);
+        Is("and then its own turn comes", mine.Run(10000000), true);
+        Frames(100);
+        long done = b.Call("frames");
+        Is("the function goes on with the next frame", done > 2 && done < 60 ? Lines() : done + "", "");
+        b = Make("test", "forever");
+        b.MillionStepsPerFrame = 1;
+        b.MillionSteps = 3;
+        Frames(2);
+        Is("a call after an endless one", b.Call("loop", 1000) != 0, true);
+        Is(
+            "which ends for good",
+            Lines().StartsWith("Error: WebAssembly: test: could not call forever, which is not called any more: Limit"),
+            true
+        );
+        Frames(2);
+        Is("in one line", Lines(), "");
 #else
         string said = Lines();
         Is(

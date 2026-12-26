@@ -42,6 +42,8 @@ namespace WasmCore.Converted
         /// <summary>Adds the functions that the tasks need.</summary>
         public ComponentTasks(Imports imports, Store store)
         {
+            // This knows itself when C# may come in.
+            store.AnyOrder = true;
             stacks = new Stacks(store);
             stacks.AddTo(imports);
             imports.Add("component", "new", ":i", c =>
