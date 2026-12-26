@@ -208,3 +208,5 @@ Everything is in [the folder of the trial](2026-12-26-the-browsers-engine). What
 | `size.sh` | the bytes |
 | `rewrite.mjs FOLDER` | which modules the counter fits, without a browser |
 | `pause.mjs` | a pause with JSPI |
+
+The official tests, the comparison and the bytes were taken again after the core of the evening was merged. The tests gave the same numbers, the bytes were within 100. The table of speeds is from before that merge.
