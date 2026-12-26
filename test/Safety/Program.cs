@@ -394,6 +394,12 @@ static class Program
 		sets = new Instance(new Module(new Build().Type().Type("i", "").Type("", "i").Add(2, "e", "h", 0, 0).Add(13, 0, 0).Function(1, null, 0x20, 0, 0x24, 0, 0x08, 0).Function(2, null, 0x02, 0x40, 0x1F, 0x40, 1, 2, 0, 0x10, 0, 0x0B, 0x0B, 0x23, 0)
 			.Add(6, I32, 1, 0x41, 55, 0x0B).Export("set", 0, 1).Export("get", 0, 2).Bytes()), new Imports().Add("e", "h", ":", c => { for (int i = 0; i < 1000; i++) new Instance(module, imports, store); sets.Call("set", 66); return 0; }), store);
 		Check(sets.Call("get") == 66, "a global that changed after the store grew");
+		// What it writes then goes to the new list of the store.
+		var writes = new Instance(new Module(new Build().Type("i", "i").Type().Add(2, "e", "h", 0, 0).Function(1, null, 0x02, 0x40, 0x1F, 0x40, 1, 2, 0, 0x41, 0, 0x10, 0, 0x1A, 0x0B, 0x0B, 0x41, 7, 0x24, 0)
+			.Add(6, I32, 1, 0x41, 1, 0x0B).Export("f", 0, 1).Export("g", 3, 0).Bytes()), imports, store);
+		now = c => { for (int i = 0; i < 1000; i++) new Global(store, 'i', i); return one.Call("throw", 9); };
+		writes.Call("f");
+		Check(((Global)writes.Export("g")).Value == 7, "a global that is set after the store grew");
 		now = c => c.Int(0) == 0 ? one.Call("throw", 77) : one.Call("call", c.Int(0) - 1);
 		Check(one.Call("catch", 5) == 77, "through six calls into each other");
 		now = c => { try { one.Call("throw", 5); } catch (WasmTrap) { } return 3; };
