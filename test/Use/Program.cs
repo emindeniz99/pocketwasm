@@ -478,10 +478,42 @@ static class Program
 		large.Restore(state);
 		Console.WriteLine("memory: started " + atStart + ", with 100,000 objects " + atMost + ", freed " + freed + ", after Restore " + takes(large));
 		Check(large.Memory.Size == one.Memory.Size && Eval(large, "counter") == 40, "a state after a large event");
+		LetGo(module, state);
 #if !WASM_NO_PAUSE
 		Frames(module, state);
 #endif
 		Console.WriteLine("read " + read.ToString("F1") + " ms (without validator " + fast.ToString("F1") + "), start " + start.ToString("F1") + ", save " + save.ToString("F1") + " (" + state.Length + " bytes), start from it " + again.ToString("F1") + ", first script " + call.ToString("F1") + " ms");
+	}
+
+	// What a game drops is gone: nothing in the core or in the module remembers an instance. Each of these holds 400 KB and more.
+	static void LetGo(Module module, byte[] state)
+	{
+		var w = Stopwatch.StartNew();
+		long after100 = 0, after = 0;
+		int rounds = Program.rounds < 20000 ? 200 : 1000;
+		for (int i = 0; i < rounds; i++)
+		{
+			OneOfMany(module, state, i);
+			if (i == 99) after100 = GC.GetTotalMemory(true);
+		}
+		after = GC.GetTotalMemory(true);
+		Console.WriteLine(rounds + " instances of QuickJS opened and dropped: " + after100 / 1024 + " KB after 100, " + after / 1024 + " KB after all, " + w.ElapsedMilliseconds + " ms");
+		Check(after - after100 < 8 << 20, "instances that were dropped: " + (after - after100) / 1024 + " KB more");
+	}
+
+	[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+	static void OneOfMany(Module module, byte[] state, int i)
+	{
+		// The function of the game holds the instance, and the instance the function.
+		Instance js = null;
+		var imports = new Imports { MissingFunctionsTrap = true };
+		js = Instance.Continue(state, module, new Wasi { Write = (stream, bytes) => js.Memory.Read(0, 1) }.AddTo(imports, module), new Store(new Limits { Fuel = i % 4 == 1 ? 20000 : 1L << 40 }));
+		// Some end in the middle of their work: out of fuel, or paused and never finished.
+		if (i % 4 == 1) End(() => Eval(js, "f(20)"));
+#if !WASM_NO_PAUSE
+		else if (i % 4 == 2) js.Begin("qjs_run_gc").Run(100);
+#endif
+		else Eval(js, "f(5)");
 	}
 
 #if !WASM_NO_PAUSE
