@@ -12,7 +12,7 @@ A small WebAssembly engine in safe C#, for Unity and .NET. A game ships this cor
 - **Existing engines are larger.** In a Unity game [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.08 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 1.94 MB, because they carry the whole standard.
   [How that was measured](../csharp-js-engine/docs/research/2026-12-25-small-core-download-the-rest.md).
 
-It interprets, so it is slow: a script in QuickJS on this core takes some 50 times as long as in [csharp-js-engine](../csharp-js-engine), and a program in C about twice as long as on [wasm3](https://github.com/wasm3/wasm3), a fast interpreter in C. Use it for events, rules and plugins, not for work in each frame.
+It interprets, so it is slow: a script in QuickJS on this core takes 50 to 90 times as long as in [csharp-js-engine](../csharp-js-engine), and a program in C about twice as long as on [wasm3](https://github.com/wasm3/wasm3), a fast interpreter in C ([all numbers](docs/research/2026-12-26-speed.md)). Use it for events, rules and plugins, not for work in each frame.
 A module that you know when you build the game can be part of it as C#, and is then about seven times as fast: [tools/to-csharp](tools/to-csharp/README.md).
 
 ## Use
