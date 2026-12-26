@@ -45,6 +45,32 @@ namespace WasmCore
         // The mark of a file that the validator of this format of the core took. Not 1, which files without a length at their start have: one that was cut off can say that of itself.
         const int Checked = 2;
 
+        /// <summary>The version and the name that a file says it has, or -1 and null. <c>tools/sign.mjs</c> writes them, with a signature or without. Without one anybody can: see <c>Signature</c>.</summary>
+        public static int VersionOf(byte[] file, out string name)
+        {
+            name = null;
+            try
+            {
+                var r = new Reader(file, Math.Min(8, file.Length), file.Length);
+                while (r.P < file.Length)
+                {
+                    int id = r.Byte(),
+                        end = r.Count() + r.P;
+                    if (id == 0 && r.Name() == "about")
+                    {
+                        r.End = end;
+                        string says = r.Name();
+                        int version = r.U();
+                        name = says;
+                        return version;
+                    }
+                    r.P = end;
+                }
+            }
+            catch (WasmTrap) { }
+            return -1;
+        }
+
         /// <summary>Asks the game about a file and reads the module in it. The module reads its functions out of the array later, so do not change the array.</summary>
         /// <exception cref="WasmTrap">The game does not take it, or it is no module.</exception>
         public Module Read(string name, int version, byte[] file)
@@ -65,12 +91,13 @@ namespace WasmCore
 
         /// <summary>The newest module of this name from the folder, or null when there is none, or none from this version on that the game takes. Then download it and give it to <see cref="Keep"/>.
         /// A file that cannot be read now, because another program has it, counts as none.</summary>
-        public Module Find(string name, int version = 0)
+        /// <param name="last">The highest version to take. With <c>Find("shop", 3, 3)</c> a team can go back from version 4 to 3.</param>
+        public Module Find(string name, int version = 0, int last = int.MaxValue)
         {
             Module module = null;
             TwoPlaces.Find(Path(name), (found, mark, file) =>
             {
-                if (found < version)
+                if (found < version || found > last)
                     return false;
                 try
                 {
@@ -85,9 +112,10 @@ namespace WasmCore
             return module;
         }
 
-        /// <summary>Reads the module in a file that was downloaded and keeps the file for the next start, in the place of the one before. The module reads its functions out of the array later, so do not change the array.
+        /// <summary>Reads the module in a file that was downloaded and keeps the file for the next start, in the place of the one before. When a newer one is there that the game takes, that one stays: the slower of two downloads may be the older one. The module reads its functions out of the array later, so do not change the array.
         /// An exception of the file system, an IOException or UnauthorizedAccessException such as for a full disk, passes to you; then use <see cref="Read"/>.</summary>
-        public Module Keep(string name, int version, byte[] file)
+        /// <param name="last">As for <see cref="Find"/>: a kept file above it does not count as newer and goes.</param>
+        public Module Keep(string name, int version, byte[] file, int last = int.MaxValue)
         {
             Module module = Read(name, version, file);
             int checkedNow = 0;
@@ -95,17 +123,24 @@ namespace WasmCore
             if (Validate)
                 checkedNow = Checked;
 #endif
-            TwoPlaces.Write(Path(name), version, checkedNow, file, (found, mark, old) =>
-            {
-                try
+            TwoPlaces.Write(
+                Path(name),
+                version,
+                checkedNow,
+                file,
+                (found, mark, old) =>
                 {
-                    return check == null || check(name, found, old);
-                }
-                catch (WasmTrap)
-                {
-                    return false;
-                }
-            });
+                    try
+                    {
+                        return check == null || check(name, found, old);
+                    }
+                    catch (WasmTrap)
+                    {
+                        return false;
+                    }
+                },
+                last
+            );
             return module;
         }
     }

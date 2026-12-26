@@ -30,10 +30,10 @@ namespace WasmCore
         public static byte[] Find(string path, Takes takes)
         {
             lock (turn)
-                return Find(path, takes, out int place);
+                return Find(path, takes, out int place, out int version);
         }
 
-        static byte[] Find(string path, Takes takes, out int place)
+        static byte[] Find(string path, Takes takes, out int place, out int version)
         {
             byte[] a,
                 b;
@@ -51,10 +51,11 @@ namespace WasmCore
             for (int i = 0; i < 2; i++)
             {
                 place = b == null || a != null && versionA > versionB ? 0 : 1;
+                version = place == 0 ? versionA : versionB;
                 byte[] file = place == 0 ? a : b;
                 if (file == null)
                     break;
-                if (takes(place == 0 ? versionA : versionB, place == 0 ? markA : markB, file))
+                if (takes(version, place == 0 ? markA : markB, file))
                     return file;
                 if (place == 0)
                     a = null;
@@ -62,11 +63,12 @@ namespace WasmCore
                     b = null;
             }
             place = -1;
+            version = 0;
             return null;
         }
 
-        // Never over the file that takes would find. An IOException when another process writes this file now.
-        public static void Write(string path, int version, int mark, byte[] file, Takes takes)
+        // Never over the file that takes would find. That one stays, and this one is not written, when it is newer and its version is up to last. An IOException when another process writes this file now.
+        public static void Write(string path, int version, int mark, byte[] file, Takes takes, int last = int.MinValue)
         {
             lock (turn)
                 using (
@@ -80,7 +82,9 @@ namespace WasmCore
                     )
                 )
                 {
-                    Find(path, takes, out int good);
+                    Find(path, takes, out int good, out int there);
+                    if (good >= 0 && there > version && there <= last)
+                        return;
                     int place = good == 0 ? 1 : 0;
                     KeptFile.Write(path + "." + place, version, mark, file);
                     File.Delete(path + "." + (1 - place));
