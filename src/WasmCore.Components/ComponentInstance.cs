@@ -269,6 +269,7 @@ namespace WasmCore
             try
             {
                 tasks.Deep = 0;
+                Store.Refuel();
                 Inst inst = tasks.Enter(new Inst(tasks));
                 imports = imports ?? new ComponentImports();
                 var scope = new Scope(component.Root, null, new Budget(0, Store), inst, (name, wanted) =>

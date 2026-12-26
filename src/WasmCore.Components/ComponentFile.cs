@@ -219,7 +219,8 @@ namespace WasmCore
             for (int i = r.Count(); i > 0; i--)
             {
                 budget.Take(100);
-                budget.Pay(all.Types.Length);
+                // Each new one copies the list.
+                budget.Pay(all.Types.Length * 4L);
                 int what = r.Byte();
                 if (what == 0)
                 {

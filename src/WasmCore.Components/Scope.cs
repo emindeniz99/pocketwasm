@@ -295,16 +295,17 @@ namespace WasmCore
         // A module that is imported: only the names of its imports are known, both in one.
         static bool Links(CType module, Bag arguments)
         {
-            var have = new Bag();
-            for (int i = 0; i < arguments.Count; i++)
-            {
-                Bag its = arguments[i].Type.Exports;
-                for (int k = 0; k < its.Count; k++)
-                    have.Add(Module.Two(arguments.Name(i), its.Name(k)), its[k]);
-            }
             for (int i = 0; i < module.Imports.Count; i++)
-                if (!CType.Fits(have.Find(module.Imports.Name(i)), module.Imports[i], null))
+            {
+                string both = module.Imports.Name(i);
+                int at = 0,
+                    length = 0;
+                while (both[at] != ':')
+                    length = length * 10 + both[at++] - '0';
+                Bag its = arguments.Find(both.Substring(at + 1, length))?.Type.Exports;
+                if (!CType.Fits(its?.Find(both.Substring(at + 1 + length)), module.Imports[i], null))
                     return false;
+            }
             return true;
         }
 
@@ -317,8 +318,8 @@ namespace WasmCore
                 if (have != null)
                     imports.Add(one.Module, one.Name, (Extern)have.Real);
             }
-            budget.Take(module.Exports.Length * 100L);
-            var instance = new Instance(module, imports, inst.Tasks.Store);
+            budget.Take((module.Imports.Length + module.Exports.Length) * 100L);
+            Instance instance = inst.Tasks.Store.Start(module, imports);
             var all = new Bag();
             foreach (Item one in module.Exports)
                 all.Add(one.Name, new Thing((Sort)one.Kind, null, instance.Export(one.Name)));
