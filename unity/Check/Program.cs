@@ -653,7 +653,7 @@ static class Program
         Is(
             "translated, without its tick",
             Lines(),
-            "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.roots"
+            "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.roots. Imports.Add has to give it as \"iiiii:i\""
         );
 #endif
     }
