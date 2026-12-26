@@ -1,0 +1,116 @@
+# Faults of WASM_SWITCHING, for plant.py switching.
+
+a continuation goes on twice
+Switching.cs
+< if (c.First == null && c.Calls == 0)
+> if (false)
+
+a consumed continuation still counts
+Switching.cs
+< Take(-c.Bytes);
+> ;
+
+a continuation counts nothing
+Switching.cs
+< Take(bytes, "a continuation");
+> ;
+
+a handler for a switch takes a suspend
+Switching.cs
+< if (one.From == at && one.Handler == kind && one.Tag == tag)
+> if (one.From == at && one.Handler > 0 && one.Tag == tag)
+
+a handler takes any tag
+Switching.cs
+< if (one.From == at && one.Handler == kind && one.Tag == tag)
+> if (one.From == at && one.Handler == kind)
+
+the handler of another resume in the function
+Switching.cs
+< if (one.From == at && one.Handler == kind && one.Tag == tag)
+> if (one.Handler == kind && one.Tag == tag)
+
+the values of cont.bind come behind the others
+Switching.cs
+< Array.Copy(Stack, from, c.Values, n, count);
+> Array.Copy(c.Values, 0, c.Values, count, n); Array.Copy(Stack, from, c.Values, 0, count);
+
+a vector for a continuation loses its half
+Switching.cs
+< Array.Copy(high, from, c.ValuesHigh, n, count);
+> ;
+
+a vector of a suspend loses its half
+Switching.cs
+< Array.Copy(high, at, high, to, k);
+> ;
+
+results of a suspend go to the first register
+Switching.cs
+< Put(c, at + c.To, 0, 0);
+> Put(c, at, 0, 0);
+
+resume_throw begins a function that did not begin
+Switching.cs
+< if (other.First == null) GoOn(other, at);
+> GoOn(other, at);
+
+a switch leaves the function that waits for it uncounted
+Switching.cs
+< if (first != null) depth++;
+> ;
+
+the registers of a continuation are collected
+Heap.cs
+< Mark((int)c.Registers[k - 1], ref n);
+> ;
+
+the values of a continuation are collected
+Heap.cs
+< foreach (long one in c.Values) Mark((int)one, ref n);
+> ;
+
+a continuation that nobody reaches still counts
+Heap.cs
+< Take(-c.Bytes);
+> ;
+
+C# gives an object for a continuation
+References.cs
+< good = r < 0 && Known(r) && outside[(r & int.MaxValue) >> 1] is Suspended;
+> good = Known(r);
+
+the results of a handler are not compared
+Switching.cs
+< Stands(tag.Results, f.Results, Behind(takes[takes.Length - 1]));
+> Behind(takes[takes.Length - 1]);
+
+a switch may have a tag with values
+Switching.cs
+< if (tag.Params.Length > 0 || f.Params.Length == 0)
+> if (f.Params.Length == 0)
+
+cont.bind leaves too many
+Switching.cs
+< Stands(rest, f.Results, to);
+> 
+
+a cast to a continuation
+Objects.cs
+< Fail.Invalid("no cast to a continuation");\n#endif\n                    Pop(
+> ;\n#endif\n                    Pop(
+
+a continuation of something that is no function
+Objects.cs
+< if (t.Form == Type.Cont && (t.Params[0] & 0xFF) != Type.Func)
+> if (false)
+
+a new continuation shows what stood in its place
+Switching.cs
+< clean = Math.Min(clean, at);
+> ;
+
+registers of a continuation that goes on show what stood there
+Stacks.cs
+< Array.Clear(Stack, end, most - end);
+> ;

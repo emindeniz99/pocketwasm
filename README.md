@@ -1,10 +1,14 @@
 # csharp-wasm-core
 
-A small WebAssembly engine in safe C#, for Unity and .NET. A game ships this core and can download the rest as `.wasm` files: QuickJS, Lua, a plugin in Rust or C.
+A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files, which compilers of Rust, C, TypeScript and other languages make. These pages call such a file a module, or a plugin.
+
+**For you** if your game or server has to take new rules, events or plugins without a new version of the app, also on iPhones.
+
+**It is not** for heavy work in each frame, because it interprets and makes no machine code. It is no script language: QuickJS or Lua run on it as modules. It is not finished: there is no release yet.
 
 | | |
 |---|---|
-| **Small** | adds 52 to 73 KB to a game's download with its validator, 147 to 178 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
+| **Small** | adds 61 to 69 KB to a game's download with its validator, 194 to 200 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
 | **Complete** | passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them, and all 1,876 of the Component Model. No threads |
 | **Closed** | a module reaches its own memory and the functions that you give it. Time, memory and stack have limits. No `unsafe`, no reflection, no native code |
 | **Slow** | it interprets. A program in C takes about twice as long as on [wasm3](https://github.com/wasm3/wasm3), a fast interpreter in C. [Numbers](docs/research/2026-12-26-speed.md) |
@@ -12,37 +16,34 @@ A small WebAssembly engine in safe C#, for Unity and .NET. A game ships this cor
 
 ## Begin here
 
+To see it work first, go to [Try it](#try-it): five minutes, with .NET alone.
+
 | You are | Read |
 |---|---|
 | a Unity programmer who wants one plugin in a game | [WebAssembly in Unity](unity/README.md) |
+| a Unity programmer who wants the smallest app, and the rest from a server | [The smallest app](unity/README.md#the-smallest-app) |
 | a .NET programmer, with a server perhaps | [In a .NET program or server](docs/net.md) |
 | a designer, or a programmer beside one: offers, a wheel of fortune, a treasure hunt in a finished game | [From an idea to a phone](tools/scripts/docs/idea-to-phone.md) |
+| somebody with a program in Rust, C, Go or Kotlin that has a `main` | [A program with a main](docs/net.md#a-program-with-a-main) |
+| somebody with a component, a `.wasm` file whose functions take texts, lists and records | [Components](docs/components.md) |
 | looking for the right language for plugins | [Which language](docs/languages.md) |
-
-## Why
-
-- **The download.** Script engines in C# add 0.7 MB and more to a game. With this core a script engine comes as a file, when the game needs it.
-- **iPhones.** An app may not make machine code while it runs, and native plugins have to be built for each device. This core is C# that Unity compiles with the game.
-- **Existing engines are larger.** In a Unity game [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.08 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 1.94 MB. WACS runs scripts in QuickJS about a fifth faster than this core. [All numbers](docs/research/2026-12-26-speed.md), of one day and one machine: measure your own game.
-
-Use it for events, rules and plugins, not for work in each frame. A module that you know when you build the game can be part of it as C#, and is then 7 to 10 times as fast: [tools/to-csharp](tools/to-csharp/README.md).
-
-**Modules of strangers:** nobody from outside has attacked the engine yet. [SECURITY.md](SECURITY.md) says what was tried and what counts as a hole.
 
 ## Try it
 
-There is no package to download yet. You need the [.NET SDK 10](https://dotnet.microsoft.com/download):
+You need the [.NET SDK 10](https://dotnet.microsoft.com/download) and no other tool. There is no package to download yet, so your project uses the source. If you do not have this folder yet, get it:
 
 ```sh
 git clone https://github.com/emindeniz99/csharp-wasm-core
 ```
+
+Stay in the folder that `csharp-wasm-core` lies in, and make a new project beside it:
 
 ```sh run
 dotnet new console -o hello
 dotnet add hello reference csharp-wasm-core/src/WasmCore
 ```
 
-Put this into `hello/Program.cs`:
+Put this into `hello/Program.cs`, in place of what is there. The plugin says something through a function of yours, `say`, and has a function of its own, `add`:
 
 ```csharp hello/Program.cs
 using System;
@@ -65,13 +66,25 @@ Hello from the plugin
 5
 ```
 
-[The same plugin in Rust](docs/net.md#a-first-plugin). A step is about one instruction. Without limits an endless loop runs for ten billion steps, about half a minute.
+`"ii:"` is the type of `say`: two whole numbers and no result. A text goes as two numbers, its place in the plugin's memory and its length, and `c.Text(0)` reads it. A step is about one instruction. Without limits an endless loop runs for ten billion steps, about half a minute.
 
-**In Unity**, 2022.3 or 6000.0 and later: close Unity and run `csharp-wasm-core/unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core`. It needs Python 3 on Linux or macOS. [unity/README.md](unity/README.md) goes on from there, with five samples.
+**Next:** [write that plugin yourself, in Rust](docs/net.md#a-first-plugin) or [in C, for Unity](unity/README.md#your-first-plugin).
+
+**In Unity**, 2022.3 or 6000.0 and later, one command puts the package into your project: [Install](unity/README.md#install).
+
+## Why
+
+- **The download.** Script engines in C# add 0.7 MB and more to a game. With this core a script engine comes as a file, when the game needs it.
+- **iPhones.** An app may not make machine code while it runs, and native plugins have to be built for each device. This core is C# that Unity compiles with the game.
+- **Existing engines are larger.** In a Unity game [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.08 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 1.94 MB. WACS runs scripts in QuickJS about a fifth faster than this core. [All numbers](docs/research/2026-12-26-speed.md), of one day and one machine: measure your own game.
+
+Use it for events, rules and plugins, not for work in each frame. A module that you know when you build the game can be part of it as C#, and is then 7 to 10 times as fast: [tools/to-csharp](tools/to-csharp/README.md).
+
+**Modules of strangers:** nobody from outside has attacked the engine yet. [SECURITY.md](SECURITY.md) says what was tried and what counts as a hole.
 
 ## Use
 
-- **A wrong or hostile module ends in a `WasmTrap`**. A function that is not there, or takes other numbers than you give, is an `ArgumentException`, and `Memory` is null in a module that exports none. A trap's `Kind` says why (`Engine` is a fault of this library: please report it), and `Calls` says where: `at buy (shop 3:wasm-function[12]:0x1a2)`, as a browser prints it. `Report()` is a short text to log or send home. The line of the source comes from `tools/where.mjs` [with a source map](docs/research/2026-12-26-where-a-trap-was.md), and from `wasm-tools addr2line` for Rust and C. An exception of your own function passes through the module unchanged.
+- **A wrong or hostile module ends in a `WasmTrap`**. So does `Call` with a name that the module does not export: its `Kind` is `Unlinkable`. Too few or too many arguments are an `ArgumentException`, and `Memory` is null in a module that exports none. A trap's `Kind` says why (`Engine` is a fault of this library: please report it), and `Calls` says where: `at buy (shop 3:wasm-function[12]:0x1a2)`, as a browser prints it. `Report()` is a short text to log or send home. The line of the source comes from `tools/where.mjs` [with a source map](docs/research/2026-12-26-where-a-trap-was.md), and from `wasm-tools addr2line` for Rust and C. An exception of your own function passes through the module unchanged.
 - **`"ii:"` is the type of a function**: two whole numbers of 32 bits, no result. A text takes two of them, its place and its length: `c.Text(0)` reads both. The next number is then `c.Int(2)`, `c.Float(2)` or `c.Double(2)`. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
 - **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)`, `Memory.Read` and `Memory.Write` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
 - **Memory exists where somebody wrote to it**, in pieces of 64 KB. QuickJS holds 384 KB of its 1,344 KB after the start. A large event takes more, and `instance.Restore(state)` gives it back. [How it works and what it costs](docs/memory.md).
@@ -141,12 +154,14 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 **A module that you know when you build the game** can run 7 to 10 times faster: [tools/to-csharp](tools/to-csharp/README.md) turns its hot functions into C#, and newer versions that the game downloads are interpreted.
 
+**Programs with a `main`** that only print and read the clock need [six lines of C#](docs/net.md#a-program-with-a-main).
+
 **Programs with files.** `new Services { Folder = ... }` gives a program one folder, with a limit for what it may fill. A [plugin of 4 KB](plugins/wasi/README.md) makes the interface WASI of it, which programs in Rust, C and Go expect; the game can download it too.
 [samples/files](samples/files) keeps high scores that way.
 
 **Ready programs from npm.** SQLite, HarfBuzz, Yoga, Rapier, Box2D and others run as they were published, with 30 to 200 lines of C# each that you can copy: [docs/ready-programs.md](docs/ready-programs.md). [samples/sqlite](samples/sqlite/README.md) is a database that a game saves as one file.
 
-**Components.** With the define `WASM_COMPONENTS` a plugin can take and give texts, lists and records, wait for a function of the game, use WASI 0.2 or 0.3, and ask the servers that you allow: [docs/components.md](docs/components.md). That adds 61 to 95 KB to a game that has the define, and nothing to others.
+**Components.** With the define `WASM_COMPONENTS` a plugin can take and give texts, lists and records, wait for a function of the game, use WASI 0.2 or 0.3, and ask the servers that you allow: [docs/components.md](docs/components.md). That adds 59 to 97 KB to a game that has the define, and nothing to others.
 
 **Many languages.** Rust, C, Go, Kotlin, Dart, Java, Python and others: [docs/languages.md](docs/languages.md) says which to take for a mod, how large and how fast each is, and what to do with files that have old exceptions. Some need a file of [plugins/languages](plugins/languages/README.md) beside the core. Plugins of Extism run with [plugins/extism](plugins/extism/README.md).
 
@@ -170,17 +185,17 @@ Without optimization means Unity's C++ configuration Debug and Xcode's scheme De
 
 WebAssembly 3.0 without its text format, and two proposals: pages of 1 byte and `memory.discard`. No threads; `WASM_ATOMICS` adds the instructions that programs for threads need to [run on one](docs/atomics.md). With the define `WASM_PROPOSALS` it also has the compact import section, wide arithmetic and `func.new` of the JIT interface, which can still change. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
 
-What it adds to the download of a game, in KB, zipped, less the same game with empty classes:
+What it adds to the download of a game, in KB, zipped, less the same game with empty classes.
 
-| Unity's stripping level | Minimal, the default | | | High | | |
-|---|---:|---:|---:|---:|---:|---:|
-| | core | with the validator | everything | core | with the validator | everything |
-| ARM64, `-Os`: small Android builds | 55 | 61 | 156 | 45 | 52 | 147 |
-| ARM64, `-O3` | 62 | 71 | 173 | 52 | 58 | 164 |
-| x64, `-Os` | 53 | 60 | 155 | 49 | 55 | 149 |
-| x64, `-O3` | 65 | 73 | 178 | 52 | 58 | 170 |
+| ARM64, `-Os`, as small Android builds have it | Minimal, Unity's default | High |
+|---|---:|---:|
+| The core alone, as sources | 64 | 54 |
+| The same with the validator | 69 | 61 |
+| Tiny: the package for modules from a server | 130 | 121 |
+| Full: the package with all of WebAssembly 3.0 | 200 | 194 |
 
-The largest parts are the files for plugins (26 KB), garbage collection with its typed references (20), SIMD, joining and WASI without files (8 each). [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) the measurements.
+The largest parts that a game can leave out: Services (25 KB), Typed references (24 KB), Objects (19 KB), SIMD (12 KB), Validator (12 KB), Saved states (8 KB).
+[docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.
 SIMD is there for modules that need it: loops with it take about as long as without.
 
 Without the validator a wrong module is as harmless as with it, but it fails later or gives a wrong result. Take it out when you only run modules that you checked yourself. `Loader.Validate = false` skips it for a file that the loader checked when it came: QuickJS is read in 0.7 ms then instead of 8.

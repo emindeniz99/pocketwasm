@@ -38,6 +38,7 @@ const others = {
   giveDrawn: () => [name(), list(() => ({ items: items(), shares: pick([1, 5, 1000000, 0, -1, 1000001]) }), 12)],
   showOffer: () => [{ id: name(), title: text(), price: pick([0, 400, -1, 0.5, 1e9, 1e9 + 1]), items: items() }, 60],
   save: () => ['x'.repeat(pick([0, 5, 4000, 4001]))], pay: () => [pick([0, 1, 5, 0.5, -1, 1e10])],
+  remind: () => [name(), pick(['', 'Come back', 'x'.repeat(120), 'x'.repeat(121)]), pick([60, 3600, 59, 2592000, 2592001, -1])], vibrate: () => [pick(['light', 'strong', 'long', 'Big'])], takeAway: () => [name()], put: () => [next(9) ? name() : 'close', name(), name()], showAd: () => [name()], share: () => [text(), pick([null, null, 'none', 'Big', ''])],
   ask: () => [text(), list(text, 4)], products: () => [list(() => pick(['a.b', ...names]), 20)],
   showWindow: () => [{ title: text(), text: text(), picture: null, buttons: list(text, 4), ...(next(2) ? {} : { price: pick([0, 5, 0.5, -1, 1e10]) }) }],
   request: () => [pick(['/events/a', '/events/a?b=c', '/events/a/', '/events/../x', '/events//x', '/other', '//evil.example/events/', '/events/a b', '/events/a\n', '/events/' + 'x'.repeat(192), '/events/' + 'x'.repeat(193), '']), pick([null, '', 'a', 'x'.repeat(4000), 'x'.repeat(4001)])],

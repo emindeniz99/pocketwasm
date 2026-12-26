@@ -92,7 +92,7 @@ namespace WasmCore
 
     partial class Store
     {
-        // What the running functions hold. A module cannot tell in WebAssembly, and here all variables of all calls of a store stand in one array, or in one for each paused call whose place another one took. So a module sees numbers of the others in its store when they look like places in its own memory: modules of strangers get a store each, as always.
+        // What the running functions hold. A module cannot tell in WebAssembly, and here all variables of all calls of a store stand in one array, or in one for each stack and each paused call whose place another one took. So a module sees numbers of the others in its store when they look like places in its own memory: modules of strangers get a store each, as always.
         // from..to of the heap; where the numbers go that may be references to there, room for how many with the 0 behind them, and which register is next. Gives the next one, or 0 after the last.
         internal long Roots(Memory memory, int from, int to, int place, int room, int i, int size)
         {
@@ -101,6 +101,9 @@ namespace WasmCore
                 end = place + 4 * room - 4;
 #if !WASM_NO_PAUSE
             int k = 0;
+#endif
+#if !WASM_NO_STACKS
+            int n = 0;
 #endif
             // A module of strangers may ask for anything.
             while (i >= 0)
@@ -123,6 +126,19 @@ namespace WasmCore
                 {
                     registers = apart[k].Registers;
                     size = apart[k++].Size;
+                    continue;
+                }
+#endif
+#if !WASM_NO_STACKS
+                if (n < stackCount)
+                {
+                    Stacks.One one = stacks[n++];
+                    // The registers of an open one are among those above. One that did not begin has its argument.
+                    registers = one.First != null ? new long[] { one.Argument } : one.Registers;
+                    size =
+                        one.IsOpen ? 0
+                        : one.First != null ? 1
+                        : one.Size;
                     continue;
                 }
 #endif

@@ -28,10 +28,9 @@ export function start(): void {
 ```csharp LiveEvent.cs
 using System;
 using System.Collections;
-using System.Security.Cryptography;
+using System.IO;
 using EventSample;
 using UnityEngine;
-using UnityEngine.Networking;
 using WasmCore;
 
 public class LiveEvent : MonoBehaviour
@@ -40,35 +39,54 @@ public class LiveEvent : MonoBehaviour
 
 	IEnumerator Start()
 	{
-		using var json = UnityWebRequest.Get(address + eventName + ".json");
-		yield return json.SendWebRequest();
-		if (json.result != UnityWebRequest.Result.Success) yield break;    // no event today
-		string text = json.downloadHandler.text;
-		var about = JsonUtility.FromJson<About>(text);
-		// Only the module that NAME.json names.
-		var loader = new Loader(Application.persistentDataPath, (name, version, file) => Hash(file) == about.module.sha256);
-		Module wasm = loader.Find(about.name, about.version);
+		var game = GetComponent<DemoGame>();
+		byte[] json = null, file = null;
+		yield return game.Download(address + eventName + ".json", 100000, got => json = got);
+		// No event today, or one that this game does not follow. Then the Console says why.
+		About about = json == null ? null : game.Follow(eventName, json);
+		if (about == null) yield break;
+		// Only the module that NAME.json names, also when it goes back to an older version.
+		var loader = new Loader(Application.persistentDataPath, about.Takes);
+		Module wasm = loader.Find(about.name, about.version, about.version);
 		if (wasm == null)
 		{
-			using var module = UnityWebRequest.Get(address + about.module.file);
-			yield return module.SendWebRequest();
-			if (module.result != UnityWebRequest.Result.Success) yield break;
+			yield return game.Download(address + about.module.file, 5000000, got => file = got);
+			if (file == null) yield break;
+			try { wasm = Keep(loader, about, file); }
 			// Not the file that NAME.json names, such as in the middle of an upload.
-			try { wasm = loader.Keep(about.name, about.version, module.downloadHandler.data); }
 			catch (WasmTrap e) { Debug.LogWarning(e.Message); yield break; }
 		}
-		GetComponent<DemoGame>().Begin(wasm, text);
+		game.Begin(wasm, about);
 	}
 
-	static string Hash(byte[] file)
+	static Module Keep(Loader loader, About about, byte[] file)
 	{
-		using var sha = SHA256.Create();
-		return BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
+		try { return loader.Keep(about.name, about.version, file, about.version); }
+		// The phone is full: play it now, and download it again the next time.
+		catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return loader.Read(about.name, about.version, file); }
 	}
 }
 ```
 
-Put the module on the server first and `NAME.json` last. Whoever can change `NAME.json` on your server can change the event. A key prevents that: [signed modules](../../../README.md#modules-from-a-server).
+`Download` takes files over HTTPS only, follows no other server, stops at the size that you give, and has a timeout. It also reads the time of your server: then the event begins and ends by that, and `Date.now()` in the script is that time too.
+
+Put the module on the server first and `NAME.json` last.
+
+### Sign what the game does
+
+**Without a key you trust whoever can write on your server:** they can change what an event gives, when it ends, and bring an old one back. With a key they can do none of that.
+
+1. Make a key once: `node tools/sign.mjs new-key key.pem`. Keep the file out of the repository. It prints the public half.
+2. Write the name of your game into `apps.json` beside `game.d.ts`: `{ "game": "com.example.mygame", "oldest": 1 }`.
+3. In Unity, tick *Signed modules* in the settings of this package. Write the public half into **Public Key** of your `DemoGame`, and the same name into **Game Id**. **Channel** is `store` for players; give the build for your test server another one.
+4. Sign each event: choose the key in the panel, or give `--key key.pem` to `approve.mjs`. When another person has the key, `--to-sign` leaves the order in `to-sign/`, and they run `node tools/sign.mjs order key.pem EVENTS/to-sign/NAME.json EVENTS/live/NAME.json`.
+
+**What is signed is `NAME.json`, every byte of it.** It is the order to the game: which event, for which game and channel, its number, begin and end, the functions, the most that it may give, its settings, and the SHA-256 of the module. So the module needs no signature of its own.
+
+- **The number only grows.** A phone remembers the highest `serial` that it followed for a name and takes no lower one, so an old event does not come back.
+- **To go back to version 1,** give a new order that names it: `approve.mjs EVENTS weekend --again 1 --key key.pem`. In the panel, open the source file of version 1 and save it as the next version.
+- **Do not change a signed file,** not even a space at its end or the ends of its lines. Git and some editors do that by themselves.
+- **What a key does not prevent:** whoever holds your server can keep the newest event from players, and can give a wrong time in the answer. A phone that follows its first event ever knows no number yet and takes any order that you signed. So give each event an end.
 
 ## When it fails
 

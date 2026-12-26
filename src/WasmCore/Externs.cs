@@ -406,7 +406,7 @@ namespace WasmCore
         {
             int i = Names.IndexOf(c);
             if (i < 0)
-                throw new ArgumentException("no type is called " + c);
+                throw new ArgumentException("no type is called " + c + ". Take i, l, f or d");
             return (ValType)Types[i];
         }
 
@@ -414,6 +414,11 @@ namespace WasmCore
         {
 #if !WASM_NO_FUNCTION_REFERENCES
             type = Type.Family(type);
+#if WASM_SWITCHING
+            // C# can only hand it on.
+            if (type == Type.Cont)
+                type = Type.Any;
+#endif
 #endif
             return Names[Types.IndexOf((char)type)];
         }

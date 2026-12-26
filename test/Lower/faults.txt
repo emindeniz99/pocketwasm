@@ -304,3 +304,8 @@ pages with values of the game are freed with them
 runtime.wat
 < (br_if $some (local.get $values))
 > (nop)
+
+a stack that waits loses what it has of C#
+Outside.cs
+< all += Numbers(stacks[i].Registers, stacks[i].Size);
+> all += 0;

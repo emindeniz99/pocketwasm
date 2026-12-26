@@ -1,4 +1,4 @@
-// Written by unity/Size/ticks.sh of the repository. Do not edit.
+// Written by tools/sizes.py of the repository. Do not edit.
 namespace WasmCore.Editor
 {
     static class WasmSizes
@@ -8,34 +8,34 @@ namespace WasmCore.Editor
         {
             switch (symbol)
             {
-                case "FULL": return isHigh ? 147605 : 189697;
-                case "TINY": return isHigh ? 75075 : 121610;
-                case "WASM_NO_VALIDATOR": return isHigh ? 8495 : 10123;
-                case "WASM_NO_SIMD": return isHigh ? 9932 : 10396;
-                case "WASM_NO_RELAXED_SIMD": return isHigh ? 75 : 1251;
-                case "WASM_NO_EXCEPTIONS": return isHigh ? 5635 : 3377;
-                case "WASM_NO_TAIL_CALLS": return isHigh ? 2 : 1109;
-                case "WASM_NO_FUNCTION_REFERENCES": return isHigh ? 23962 : 22373;
-                case "WASM_NO_GC": return isHigh ? 16469 : 16123;
-                case "WASM_NO_MEMORIES": return isHigh ? 1466 : 1879;
-                case "WASM_NO_PIECES": return isHigh ? 2864 : 1240;
-                case "WASM_NO_WASI": return isHigh ? 6401 : 4217;
-                case "WASM_NO_SNAPSHOTS": return isHigh ? 8043 : 7492;
-                case "WASM_NO_PAUSE": return isHigh ? 7279 : 11325;
-                case "WASM_NO_JOIN": return isHigh ? 1759 : 3669;
-                case "WASM_NO_SERVICES": return isHigh ? 0 : 22631;
-                case "WASM_NO_URL": return isHigh ? 5917 : 2034;
-                case "WASM_NO_LOADER": return isHigh ? 5048 : 3748;
-                case "WASM_SIGNATURES": return isHigh ? 13353 : 8478;
-                case "WEB": return isHigh ? 44918 : 37787;
-                case "WASM_NO_TRACES": return isHigh ? 6037 : 7194;
-                case "WASM_COMPONENTS": return isHigh ? 5798 : 95851;
-                case "WASM_NO_ASYNC": return isHigh ? 331 : 21333;
-                case "WASM_ATOMICS": return isHigh ? 3291 : 4420;
-                case "WASM_NO_SAVED_START": return isHigh ? 2548 : 2145;
-                case "WASM_NO_STACKS": return isHigh ? 0 : 3141;
-                case "WASM_LOWERED": return isHigh ? 2791 : 509;
-                case "WASM_LOWERED_VALUES": return isHigh ? 101 : 2718;
+                case "FULL": return isHigh ? 194103 : 199667;
+                case "TINY": return isHigh ? 121243 : 130183;
+                case "WASM_NO_VALIDATOR": return isHigh ? 11700 : 11029;
+                case "WASM_NO_SIMD": return isHigh ? 12480 : 10278;
+                case "WASM_NO_RELAXED_SIMD": return isHigh ? 1255 : 336;
+                case "WASM_NO_EXCEPTIONS": return isHigh ? 5293 : 3542;
+                case "WASM_NO_TAIL_CALLS": return isHigh ? 912 : 538;
+                case "WASM_NO_FUNCTION_REFERENCES": return isHigh ? 24303 : 24970;
+                case "WASM_NO_GC": return isHigh ? 19406 : 20055;
+                case "WASM_NO_MEMORIES": return isHigh ? 2137 : 1581;
+                case "WASM_NO_PIECES": return isHigh ? 1927 : 2156;
+                case "WASM_NO_WASI": return isHigh ? 5290 : 4368;
+                case "WASM_NO_SNAPSHOTS": return isHigh ? 8104 : 6256;
+                case "WASM_NO_SAVED_START": return isHigh ? 2579 : 3750;
+                case "WASM_NO_PAUSE": return isHigh ? 6364 : 6735;
+                case "WASM_NO_STACKS": return isHigh ? 7892 : 7065;
+                case "WASM_NO_JOIN": return isHigh ? 7141 : 4096;
+                case "WASM_NO_SERVICES": return isHigh ? 25022 : 24984;
+                case "WASM_NO_TRACES": return isHigh ? 4273 : 4753;
+                case "WASM_NO_URL": return isHigh ? 4465 : 3468;
+                case "WASM_NO_LOADER": return isHigh ? 4100 : 3727;
+                case "WASM_LOWERED": return isHigh ? 1165 : 1717;
+                case "WASM_LOWERED_VALUES": return isHigh ? 2019 : 3241;
+                case "WASM_ATOMICS": return isHigh ? 2377 : 3498;
+                case "WASM_SIGNATURES": return isHigh ? 8763 : 6120;
+                case "WASM_COMPONENTS": return isHigh ? 91366 : 96949;
+                case "WASM_NO_ASYNC": return isHigh ? 20903 : 20472;
+                case "WEB": return isHigh ? 231151 : 135156;
                 default: return -1;
             }
         }

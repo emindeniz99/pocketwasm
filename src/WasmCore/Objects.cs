@@ -122,6 +122,10 @@ namespace WasmCore
             for (int i = 0; i < count; i++)
             {
                 FuncType t = All[i];
+#if WASM_SWITCHING
+                if (t.Form == Type.Cont && (t.Params[0] & 0xFF) != Type.Func)
+                    Fail.Invalid("non-function type");
+#endif
                 if (t.Super >= 0 && !PartOf(t, All[t.Super]))
                     Fail.Invalid("sub type does not match super type");
             }
@@ -290,6 +294,15 @@ namespace WasmCore
                     r.P--;
                     t = ReadType(r);
                 }
+#if WASM_SWITCHING
+                else if (form == 0x5D)
+                {
+                    int of = r.HeapType();
+                    if (of < 0x200)
+                        Fail.Invalid("non-function type");
+                    t = new FuncType(new[] { of }, new int[0]) { Form = Type.Cont, Mutable = new bool[1] };
+                }
+#endif
                 else if (form == 0x5F || form == 0x5E)
                 {
                     int fields = form == 0x5F ? r.Count() : 1;
@@ -488,6 +501,10 @@ namespace WasmCore
                 case Op.RefTest + 1:
                 case Op.RefCast:
                 case Op.RefCast + 1:
+#if WASM_SWITCHING
+                    if (Type.Family(Y) == Type.Cont)
+                        Fail.Invalid("no cast to a continuation");
+#endif
                     Pop(Type.Family(Y));
                     Push(op < Op.RefCast ? Type.I32 : Y);
                     break;
@@ -497,6 +514,10 @@ namespace WasmCore
                         // What is left when the operand is not what the jump asks for.
                         int from = (int)W,
                             other = (Y & Type.NotNull) == 0 ? from | Type.NotNull : from;
+#if WASM_SWITCHING
+                        if (Type.Family(Y) == Type.Cont)
+                            Fail.Invalid("no cast to a continuation");
+#endif
                         if (!Fits(Y, from))
                             Mismatch();
                         Pop(from);

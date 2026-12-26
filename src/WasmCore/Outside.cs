@@ -81,6 +81,10 @@ namespace WasmCore
             if (x is Thrown)
                 return null;
 #endif
+#if WASM_SWITCHING
+            if (x is Suspended)
+                return null;
+#endif
             return x;
         }
 
@@ -105,6 +109,12 @@ namespace WasmCore
 #if !WASM_NO_PAUSE
             for (int i = 0; i < apartCount; i++)
                 all += Numbers(apart[i].Registers, apart[i].Size);
+#endif
+#if !WASM_NO_STACKS
+            // The registers of an open one are among those above.
+            for (int i = 0; i < stackCount; i++)
+                if (!stacks[i].IsOpen)
+                    all += Numbers(stacks[i].Registers, stacks[i].Size);
 #endif
             for (int i = 0; i < tableCount; i++)
             {

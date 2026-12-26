@@ -510,6 +510,13 @@ namespace WasmCore
                         );
                     }
                     break;
+#if WASM_SWITCHING
+                case Op.ContNew:
+                case Op.ContBind:
+                    At(f, pc);
+                    s[fp + i.D] = Make(ref i, fp, f);
+                    break;
+#endif
                 default:
                     Fail.Invalid("an operation that is not known");
                     break;
@@ -586,6 +593,10 @@ namespace WasmCore
                 if (outside[i] is Thrown)
                     Open(r, ref n);
 #endif
+#if WASM_SWITCHING
+                if (outside[i] is Suspended)
+                    Open(r, ref n);
+#endif
                 return;
             }
             if ((r & 1) != 0 || r >= heap.Length)
@@ -649,12 +660,53 @@ namespace WasmCore
                     held[i] = held[--heldCount];
             }
             live = 0;
+#if !WASM_NO_STACKS
+            int kept = MarkStacks(ref n, ref all);
+#else
+            Follow(ref n, ref all);
+#endif
+            // Until here nothing changed, so a module that ends at a limit in the middle does no harm.
+            int[] old = starts;
+            starts = marks;
+            marks = old;
+#if !WASM_NO_EXCEPTIONS
+            for (int i = 0; i < outside.Length; i++)
+                if (outside[i] is Thrown one && spare[i] == null)
+                    Take(-Size(one));
+#if WASM_SWITCHING
+                else if (outside[i] is Suspended c && spare[i] == null)
+                    Take(-c.Bytes);
+#endif
+#endif
+            Swap();
+            quiet = 0;
+            cursor = end = 2;
+#if !WASM_NO_STACKS
+            EndStacks(kept);
+#endif
+            Spend(used + globalCount + live + all);
+        }
+
+        // Marks what the open ones reach, until none is left.
+        void Follow(ref int n, ref long all)
+        {
             while (n > 0)
             {
                 int p = open[--n];
 #if !WASM_NO_EXCEPTIONS
                 if (p < 0)
                 {
+#if WASM_SWITCHING
+                    if (outside[(p & int.MaxValue) >> 1] is Suspended c)
+                    {
+                        for (int k = c.Size; k > 0; k--)
+                            Mark((int)c.Registers[k - 1], ref n);
+                        foreach (long one in c.Values)
+                            Mark((int)one, ref n);
+                        all += c.Bytes >> 3;
+                        continue;
+                    }
+#endif
                     long[] values = ((Thrown)outside[(p & int.MaxValue) >> 1]).Values;
                     all += values.Length;
                     foreach (long one in values)
@@ -671,19 +723,6 @@ namespace WasmCore
                     for (int i = heap[p + 1]; i > 0; i--)
                         Mark(heap[p + 1 + i], ref n);
             }
-            // Until here nothing changed, so a module that ends at a limit in the middle does no harm.
-            int[] old = starts;
-            starts = marks;
-            marks = old;
-#if !WASM_NO_EXCEPTIONS
-            for (int i = 0; i < outside.Length; i++)
-                if (outside[i] is Thrown one && spare[i] == null)
-                    Take(-Size(one));
-#endif
-            Swap();
-            quiet = 0;
-            cursor = end = 2;
-            Spend(used + globalCount + live + all);
         }
 
         // ---- for C#

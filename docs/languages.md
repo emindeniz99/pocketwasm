@@ -1,5 +1,7 @@
 # Which language for a plugin or a mod?
 
+You have a finished program or a Kotlin module already? [A program with a main](net.md#a-program-with-a-main) runs it with six lines of C#.
+
 This core runs one small program that 22 tools compiled from 19 languages. Each prints the same text as in Node. C# makes a [component](#components), and that runs too. The numbers are from 2026-12-26, with the newest release of each tool on that day.
 
 ## Pick one
@@ -54,7 +56,7 @@ The program counts 20,000 words in a map, sorts them, throws and catches an erro
 | Python 3.15 | 32,521 | 12,292 | 1,103 | none | its library as a file, 3 to 10 MB |
 | Ruby 4.0 | 37,154 | 12,141 | 2,014 | none | |
 
-- **WASI** is the class `Wasi` of the core for programs that print and read the clock, and [plugins/wasi](../plugins/wasi/README.md) for programs with files.
+- **WASI** is the interface through which a program reaches the system. Here it is the class [`Wasi`](net.md#a-program-with-a-main) of the core for programs that print and read the clock, and [plugins/wasi](../plugins/wasi/README.md) for programs with files.
 - **C is slower than C++** in this table because its program formats each word with `snprintf`. Compare languages by an order of magnitude and not by a factor of two: each library does the work in its own way.
 - **Scala.js** works in the test only. Its compiler writes JavaScript beside each module, so there is no one file of C# for all programs.
 - **A small app without a garbage collector** runs Kotlin, OCaml, Dart, Java and MoonBit when you [translate the file once](../tools/lower/README.md) before you publish it. They take 1.2 to 1.7 times as long there. Scala.js cannot, for the reason above.
@@ -80,7 +82,7 @@ A component is a file with modules in it that says which texts, lists and record
 
 ## Old exceptions
 
-WebAssembly had another form of exceptions before 3.0 (`try`, `catch`, `rethrow`). Browsers still run it, and the core refuses it with `illegal opcode`. Many tools make it by themselves, so say what you want:
+WebAssembly had another form of exceptions before 3.0 (`try`, `catch`, `rethrow`). Browsers still run it, and the core refuses it with `illegal opcode: exceptions from before 3.0`. Many tools make it by themselves, so say what you want:
 
 | Tool | Say |
 |---|---|

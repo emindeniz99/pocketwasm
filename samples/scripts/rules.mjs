@@ -59,6 +59,9 @@ export function refused(name_, args, rules) {
     case 'giveItems': return things(a, rules) ?? (rules.ServerClock ? null : 'giveItems needs the clock of the game\'s server, so that nobody gets a day twice. Give it a name with giveReward')
     case 'products': return !Array.isArray(a) || a.length > 20 ? '20 products at most' : first(a, id)
     case 'request': return typeof a === 'string' && a.startsWith(rules.Paths) && a.length <= 200 && !a.includes('..') && !a.includes('//') && /^[a-zA-Z0-9/_.?=&-]*$/.test(a) && !a.endsWith('\n') ? (b ?? '').length > rules.LettersSent ? `an event sends ${rules.LettersSent} letters at most` : null : `an event can ask for ${rules.Paths} only`
+    case 'remind': return b === '' ? null : b.length > rules.LettersInReminder ? `a reminder has ${rules.LettersInReminder} letters at most` : args[2] >= 60 && args[2] <= rules.DaysToReminder * 86400 ? null : `a reminder comes after 60 seconds or more, and ${rules.DaysToReminder} days at most`
+    case 'vibrate': return a === 'light' || a === 'strong' ? null : `light or strong, and not ${a}`
+    case 'put': return a === 'close' ? `another id than ${a}, please: it is taken` : null
     case 'save': return (a ?? '').length > rules.LettersSaved ? `an event keeps ${rules.LettersSaved} letters at most` : null
   }
   return null

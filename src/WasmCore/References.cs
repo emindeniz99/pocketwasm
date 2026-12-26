@@ -28,6 +28,9 @@ namespace WasmCore
             return t == NoFunc ? Func
                 : t == NoExtern ? Extern
                 : t == NoExn ? Exn
+#if WASM_SWITCHING
+                : t == NoCont ? Cont
+#endif
                 : t == None || t <= Any && t >= Array ? Any
                 : t;
         }
@@ -152,6 +155,10 @@ namespace WasmCore
             want &= 0xFF;
             if (t == 0)
                 return true;
+#if WASM_SWITCHING
+            if (y > 0 && want == Type.Cont && x == 0)
+                return t == Type.NoCont;
+#endif
             if (y > 0)
                 return x > 0 ? Is(All[x - 1], All[y - 1]) : t == (want == Type.Func ? Type.NoFunc : Type.None);
             if (
@@ -159,6 +166,9 @@ namespace WasmCore
                 || t == Type.NoFunc && want == Type.Func
                 || t == Type.NoExtern && want == Type.Extern
                 || t == Type.NoExn && want == Type.Exn
+#if WASM_SWITCHING
+                || t == Type.NoCont && want == Type.Cont
+#endif
             )
                 return true;
             return want == Type.Any && Type.Family(t) == Type.Any
@@ -189,6 +199,10 @@ namespace WasmCore
                             ? TypeList.Is(Functions[r].Type, List.All[(want >> 9) - 1])
                             : (want & 0xFF) == Type.Func
                     );
+#if WASM_SWITCHING
+            else if (r != 0 && Type.Family(want) == Type.Cont)
+                good = r < 0 && Known(r) && outside[(r & int.MaxValue) >> 1] is Suspended;
+#endif
 #if !WASM_NO_GC
             else if (r != 0)
                 good =
@@ -246,6 +260,9 @@ namespace WasmCore
 #endif
 #if !WASM_NO_GC
             good |= n >= -64 && (t >= Type.Array && t <= Type.Any || t == Type.None);
+#if WASM_SWITCHING
+            good |= n >= -64 && (t == Type.Cont || t == Type.NoCont);
+#endif
 #endif
 #if WASM_NO_EXCEPTIONS
             if (t == 0x69 || t == 0x74)

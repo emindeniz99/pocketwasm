@@ -41,7 +41,8 @@ one() { # NAME: one kind of test
       node --experimental-wasm-exnref "$here/Random/make.js" 78 2000 "simd tail exceptions" > "$out/modules.txt"
       [[ "$ticks" = *WASM_NO_GC* ]] || node --experimental-wasm-exnref "$here/Random/objects.js" 79 1000 "simd exceptions" | grep ^G >> "$out/modules.txt"
       for off in "" -off; do run "$app" damage 5 10000 "$out/modules.txt" $off | cut -c1-300 || code=1; done ;;
-    stacks) app="$(program stacks Stacks)"; file="$(FILL=1 TICKS="$ticks" "$here/Stacks/run.sh")"; run "$app" "$file" $((100000 / ${SLOWER:-1})) || code=1; run "$app" "$file" $((300000 / ${SLOWER:-1})) time ;;
+    stacks) app="$(program stacks Stacks)"; file="$(FILL=1 TICKS="$ticks" "$here/Stacks/run.sh")"; run "$app" "$file" $((100000 / ${SLOWER:-1})) || code=1; run "$app" "$file" $((300000 / ${SLOWER:-1})) time
+      [[ "$ticks" = *WASM_NO_GC* || "$ticks" = *WASM_NO_EXCEPTIONS* ]] || run "$app" official "$(FILL=1 "$here/Stacks/proposal.sh" 2> /dev/null)" || code=1 ;;
     use) app="$(program use Use)"; run "$app" "$(FILL=1 "$here/Use/run.sh")" || code=1 ;;
     components | programs | http | more) ticks="$ticks;WASM_COMPONENTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks" ;;&
     components) tests="$(python3 "$here/Components/prepare.py")"; app="$(program components Components)"

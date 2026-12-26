@@ -35,8 +35,8 @@ tools/scripts/docs/building-blocks.md | host.Tell("levelWon", level); | samples/
 tools/scripts/docs/building-blocks.md | export interface Facts { | a part of game.d.ts
 tools/scripts/docs/building-blocks.md | export function openScreen( | the same
 tools/scripts/docs/building-blocks.md | export interface Fact { | the same
-tools/scripts/docs/building-blocks.md | export function remind( | a shape that nobody has built
-tools/scripts/docs/building-blocks.md | export function put( | a shape that nobody has built
+tools/scripts/docs/building-blocks.md | export function remind( | a part of game.d.ts
+tools/scripts/docs/building-blocks.md | export function put( | a part of game.d.ts
 tools/lower/README.md | tools/lower/build.sh out | test/Lower/run.sh module runs both
 tools/lower/README.md | node out/lower.mjs -map | the same
 tools/lower/README.md | Imports imports = Lowered.AddTo | needs WASM_LOWERED; test/Lower/Program.cs does it

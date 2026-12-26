@@ -18,30 +18,28 @@ using Task = System.Threading.Tasks.Task;
 
 namespace EventSample
 {
-    // Stands for the one of samples/scripts/host, which its own tests compile and play.
+    // Stands for the one of samples/scripts/host, which test/AttackWay plays with this script. The rest of that folder is the real one.
     public class DemoGame : MonoBehaviour
     {
         public static readonly List<string> Begun = new List<string>();
 
-        public void Begin(Module wasm, string json)
+        public void Begin(Module wasm, About about)
         {
-            Begun.Add(wasm.ExportNames.Length + " " + JsonUtility.FromJson<About>(json).name);
+            Begun.Add(wasm.ExportNames.Length + " " + about.name);
         }
-    }
 
-    [Serializable]
-    public class About
-    {
-        public string name = "";
-        public int version;
-        public ModuleFile module = new ModuleFile();
-    }
+        public Coroutine Download(string address, int most, Action<byte[]> answer)
+        {
+            UnityWebRequest.Asked++;
+            answer(UnityWebRequest.Server.TryGetValue(address, out byte[] file) && file.Length <= most ? file : null);
+            return null;
+        }
 
-    [Serializable]
-    public class ModuleFile
-    {
-        public string file = "",
-            sha256 = "";
+        public About Follow(string name, byte[] json)
+        {
+            var about = JsonUtility.FromJson<About>(Encoding.UTF8.GetString(json));
+            return about.name == name ? about : null;
+        }
     }
 }
 
@@ -162,7 +160,7 @@ static class Pages
             return 0;
         });
         byte[] file = Bytes("stacks.wasm");
-        //@ docs/stacks.md: var stacks = new Stacks();
+        //@ docs/stacks.md: var store = new Store();
         Is("stacks.md, two tasks", said + run.Result, "10 20 11 21 12 22 4");
     }
 
@@ -285,7 +283,7 @@ static class Pages
         {
             shown.Add(name + " " + price);
         }
-        //@ docs/components.md: .Add("game:shop/host@1.0.0", "price"
+        //@ docs/components.md: c => { Debug.Log((string)c[0]); return null; }
         Is(
             "a component",
             gold + " " + shown.Count,

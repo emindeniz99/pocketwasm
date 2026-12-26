@@ -122,4 +122,32 @@ declare module "game" {
   /** Into the statistics of the game, with the name of the event.
    * @since 2 */
   export function track(name: string, facts: Fact[]): void
+
+  // ---- outside of the game
+  /** A message on the phone later, in the place of the one with the same id. seconds: from 60 on, and 30 days at most. "" as text takes it back. False: the player allows no messages. Three at a time.
+   * @since 3 */
+  export function remind(id: string, text: string, seconds: number): boolean
+  /** An ad to its end. It opens only after a touch on something of the event, once for each touch. "none": there is no ad now, or nobody touched anything. What the player gets for it, give with giveReward.
+   * @since 3 */
+  export function showAd(place: string): Promise<"watched" | "closed" | "none">
+  /** Opens the phone's own window for sharing, after a touch. picture: one that loadPicture has brought, or null. False: not shared.
+   * @since 3 */
+  export function share(text: string, picture: string | null): Promise<boolean>
+  /** Says that this is a good moment, such as after a win. The game decides whether it asks. Not for a button: the phone may show nothing.
+   * @since 3 */
+  export function askForRating(): void
+  /** @since 3 */
+  export function vibrate(strength: "light" | "strong"): void
+
+  // ---- things in the scene. Assets, places and animations are names of the game. The script hears of a touch on one through used(id, "").
+  /** Puts a thing to a place. False: the game has no such asset or place. Ten at a time, and all go at the end of the event.
+   * @since 3 */
+  export function put(id: string, asset: string, place: string): Promise<boolean>
+  /** Moves it to another place in so many seconds, 60 at most.
+   * @since 3 */
+  export function move(id: string, place: string, seconds: number): void
+  /** @since 3 */
+  export function play(id: string, animation: string): void
+  /** @since 3 */
+  export function takeAway(id: string): void
 }

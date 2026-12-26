@@ -195,19 +195,31 @@ namespace WasmCore
 #endif
             if (nesting > 1)
                 return true;
-            Spend(depth);
-            for (int i = 0; i < depth; i++)
-                if (Functions[frames[i * 3]].Home == one.Made)
-                    return true;
+            if (Among(one, frames, depth * 3))
+                return true;
 #if !WASM_NO_PAUSE
             for (int i = 0; i < apartCount; i++)
-            {
-                Spend(apart[i].Calls);
-                for (int k = 0; k < apart[i].Calls; k += 3)
-                    if (Functions[apart[i].Frames[k]].Home == one.Made)
-                        return true;
-            }
+                if (Among(one, apart[i].Frames, apart[i].Calls))
+                    return true;
 #endif
+#if !WASM_NO_STACKS
+            for (int i = 0; i < stackCount; i++)
+                if (
+                    stacks[i].First != null
+                        ? stacks[i].First.Home == one.Made
+                        : Among(one, stacks[i].Frames, stacks[i].Calls)
+                )
+                    return true;
+#endif
+            return false;
+        }
+
+        bool Among(Joined one, int[] calls, int count)
+        {
+            Spend(count);
+            for (int i = 0; i < count; i += 3)
+                if (Functions[calls[i]].Home == one.Made)
+                    return true;
             return false;
         }
 

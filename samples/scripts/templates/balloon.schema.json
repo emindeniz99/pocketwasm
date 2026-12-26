@@ -1,0 +1,132 @@
+{
+  "title": "Balloon",
+  "description": "Once a day a balloon flies over the scene. Who touches it gets a reward, and the same again for an ad. It needs version 3 of the game; on an older one it does not appear.",
+  "type": "object",
+  "properties": {
+    "thing": {
+      "type": "string",
+      "title": "Thing in the scene",
+      "description": "A name that the game knows, such as a prefab.",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "balloon",
+      "pattern": "^[a-z0-9_-]*$",
+      "says": "only small letters from a to z, digits, - and _"
+    },
+    "from": {
+      "type": "string",
+      "title": "Place where it begins",
+      "description": "The game's team gives you the names of the places.",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "sky-left",
+      "pattern": "^[a-z0-9_-]*$",
+      "says": "only small letters from a to z, digits, - and _"
+    },
+    "to": {
+      "type": "string",
+      "title": "Place to which it flies",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "sky-right",
+      "pattern": "^[a-z0-9_-]*$",
+      "says": "only small letters from a to z, digits, - and _"
+    },
+    "seconds": {
+      "type": "integer",
+      "title": "Seconds on the way",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 40
+    },
+    "items": {
+      "type": "array",
+      "title": "What the player gets",
+      "limits": "MostOfKind",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "title": "Thing",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "What",
+            "enum": [
+              "gem",
+              "gold",
+              "skin"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "title": "How many",
+            "minimum": 1
+          }
+        }
+      },
+      "default": [
+        {
+          "kind": "gold",
+          "count": 50
+        }
+      ]
+    },
+    "title": {
+      "type": "string",
+      "title": "Title",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "You caught it!"
+    },
+    "text": {
+      "type": "string",
+      "title": "Text",
+      "description": "{things} stands for what the player gets.",
+      "minLength": 1,
+      "maxLength": 300,
+      "default": "The balloon had {things} on board."
+    },
+    "close": {
+      "type": "string",
+      "title": "Button that closes",
+      "minLength": 1,
+      "maxLength": 20,
+      "default": "Great"
+    },
+    "more": {
+      "type": "string",
+      "title": "Button for the ad",
+      "description": "Empty, or a game without ads: no such button.",
+      "minLength": 0,
+      "maxLength": 20,
+      "default": "Again, for an ad"
+    },
+    "twice": {
+      "type": "string",
+      "title": "Text after the ad",
+      "description": "{things} stands for what the player gets.",
+      "minLength": 1,
+      "maxLength": 300,
+      "default": "{things} more for you!"
+    },
+    "sound": {
+      "type": "string",
+      "title": "Sound for the reward",
+      "description": "Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "coins",
+      "pattern": "^[a-z0-9_-]*$",
+      "says": "only small letters from a to z, digits, - and _"
+    },
+    "remind": {
+      "type": "string",
+      "title": "Message on the phone a day later",
+      "description": "Empty: none. The player gets it only when they allow messages.",
+      "minLength": 0,
+      "maxLength": 120,
+      "default": "A balloon is over your town again."
+    }
+  }
+}

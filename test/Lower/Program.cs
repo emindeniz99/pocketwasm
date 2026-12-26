@@ -262,9 +262,17 @@ static class Program
                     Is("a value in a variable of a paused call", Number(x, one.Result), -1);
                 }
         Is("a value in a global", Number(y, ((Global)y.Export("g")).Value), -2);
+#if !WASM_NO_STACKS
+        // One that only a stack has, which waits meanwhile.
+        x = new Instance(new Module(Convert.FromBase64String(Waiting)), new Stacks(store).AddTo(imports), store);
+        Is("a value in a variable of a stack", Number(x, x.Call("go", 300000)), -3);
+#endif
         Is("the others are gone", Few() ? 1 : 0, 1);
         store.Reference(new Text(0));
     }
+
+    const string Waiting =
+        "AGFzbQEAAAABGAVgAX8AYAJ/fwF/YAF/AX9gAABgAX8BbwI+BAhzdGFja3MtMQNuZXcAAQhzdGFja3MtMQZyZXN1bWUAAghzdGFja3MtMQdzdXNwZW5kAAMBZwRtYWtlAAQDAwIABAQFAXABAQEGBgFvAdBvCwcKAgF0AQACZ28ABQkJAQIAQQALAAEECjwCEAEBb0F9EAMhARACIAEkAAspAQF/QQBBABAAIQEgARABGgNAIAAQAxogAEEBayIADQALIAEQARojAAsANgRuYW1lASMFAANuZXcBBnJlc3VtZQIHc3VzcGVuZAMEbWFrZQQEdGFzawQEAQABZgcEAQABZw==";
 #endif
 
     const string Plain =
