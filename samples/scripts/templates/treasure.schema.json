@@ -1,0 +1,115 @@
+{
+  "title": "Treasure",
+  "description": "A window with a picture, a sound and an effect, and a reward that each player gets once.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "title": "Name of the reward",
+      "description": "A player gets a reward with this name once.",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "treasure-1",
+      "pattern": "^[a-z0-9_-]*$"
+    },
+    "title": {
+      "type": "string",
+      "title": "Title",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "A treasure!"
+    },
+    "text": {
+      "type": "string",
+      "title": "Text",
+      "minLength": 1,
+      "maxLength": 500,
+      "default": "You found an old chest. Open it?"
+    },
+    "take": {
+      "type": "string",
+      "title": "Button",
+      "minLength": 1,
+      "maxLength": 20,
+      "default": "Open"
+    },
+    "picture": {
+      "type": "string",
+      "title": "Picture",
+      "description": "A name that the game or its server knows. Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "chest",
+      "pattern": "^[a-z0-9_-]*$"
+    },
+    "sound": {
+      "type": "string",
+      "title": "Sound when it opens",
+      "description": "Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "coins",
+      "pattern": "^[a-z0-9_-]*$"
+    },
+    "effect": {
+      "type": "string",
+      "title": "Effect when it opens",
+      "description": "Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "sparkle",
+      "pattern": "^[a-z0-9_-]*$"
+    },
+    "items": {
+      "type": "array",
+      "title": "What is in it",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "title": "Thing",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "What",
+            "enum": [
+              "gem",
+              "gold",
+              "skin"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "title": "How many",
+            "minimum": 1,
+            "maximum": 100000
+          }
+        }
+      },
+      "default": [
+        {
+          "kind": "gold",
+          "count": 100
+        },
+        {
+          "kind": "gem",
+          "count": 10
+        }
+      ]
+    },
+    "doubleWhen": {
+      "type": "string",
+      "title": "Double it with this setting",
+      "description": "A setting of the server: when it says on, the player gets twice as much. Empty: never.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "double-weekend",
+      "pattern": "^[a-z0-9_-]*$"
+    },
+    "tellServer": {
+      "type": "boolean",
+      "title": "Tell the server who took it",
+      "default": true
+    }
+  }
+}

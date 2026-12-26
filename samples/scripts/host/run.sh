@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# run.sh: makes the modules of the templates, and tests the limits of EventHost and each template with it. UNITY=FOLDER: Editor/Data of Unity, to compile the parts for Unity too; bench/unity.sh brings one.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; project="$here/../../.."; tools="$project/tools/scripts"; export NODE_NO_WARNINGS=1
+[ -d "$tools/node_modules/jz" ] || npm ci --prefix "$tools" --ignore-scripts --no-audit --no-fund >&2
+cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/host.XXXX")"; all=()
+for f in "$here/wants.ts" "$here"/../templates/*.ts; do node "$tools/build.mjs" "$f" -o "$out/$(basename "$f" .ts).wasm" > /dev/null & all+=($!); done
+for one in "${all[@]}"; do wait "$one"; done
+cp "$here"/../templates/*.schema.json "$out/"
+dotnet build "$here" -c Release -v q -nologo -clp:NoSummary -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
+dotnet "$out/program/host.dll" "$out"
+if [ -n "${UNITY:-}" ]; then
+  refs=("-r:$UNITY/NetStandard/ref/2.1.0/netstandard.dll"); while read -r dll; do refs+=("-r:$dll"); done < <(find -L "$UNITY/NetStandard/compat/2.1.0/shims" "$UNITY/Managed/UnityEngine" -name '*.dll' ! -name 'UnityEditor*')
+  csc() { DOTNET_ROLL_FORWARD=LatestMajor dotnet "$UNITY/DotNetSdkRoslyn/csc.dll" -nologo -noconfig -nostdlib -target:library -langversion:9.0 -warnaserror+ -nowarn:1701,1702 "${refs[@]}" -define:UNITY_5_3_OR_NEWER "$@"; }
+  # The package, and beside it what idea-to-phone.md copies into a project: that sees only what is public.
+  csc -out:"$out/package.dll" "$project"/src/WasmCore/*.cs "$project/unity/Components/WasmFile.cs"
+  csc -out:"$out/game.dll" -r:"$out/package.dll" "$tools"/csharp/{Script,JzScript,Utf8}.cs "$here"/{EventHost,UnityGame,DemoGame}.cs
+  echo "the parts for Unity compile with Unity's own compiler and assemblies"
+fi
