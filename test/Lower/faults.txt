@@ -249,3 +249,43 @@ only the first paused call beside the stack holds something
 Lowered.cs
 < if (k < apartCount)
 > if (k < apartCount && k < 1)
+
+values of the game in variables go
+Lowered.cs
+< Keep((int)Stack[i], kept);
+> Keep(0, kept);
+
+values of the game in globals go
+Lowered.cs
+< Keep((int)Globals[i], kept);
+> Keep(0, kept);
+
+values of the game in tables go
+Lowered.cs
+< Keep(one, kept);
+> Keep(0, kept);
+
+values of the game in paused calls go
+Lowered.cs
+< Keep((int)apart[i].Registers[k], kept);
+> Keep(0, kept);
+
+values of the game stay for ever
+Lowered.cs
+< untilSweep--;
+> ;
+
+values that C# passes on stay when the module never calls C#
+Store.cs
+< if (untilSweep < 0 && nesting == 0)
+> if (untilSweep < -int.MaxValue)
+
+a saved state has values of the game
+Snapshot.cs
+<                     && Store.Object(reference) == null
+>                     || reference == 0
+
+values of the game in stacks that stand still go
+Lowered.cs
+< Keep((int)one.Registers[k], kept);
+> Keep(0, kept);

@@ -5,31 +5,32 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 182.1 | 177.3 |
-| **Tiny**, for modules from a server | 116.9 | 106.4 |
-| Validator | 8.9 | 9.9 |
-| SIMD | 9.5 | 9.7 |
-| Relaxed SIMD | 0.2 | 0.1 |
-| Exceptions | 4.3 | 5.7 |
-| Tail calls | 0.1 | 0.1 |
-| Typed references | 23.3 | 24.6 |
-| Objects | 15.4 | 17.2 |
-| Other memories | 1.9 | 1.6 |
-| Memory in pieces | 1.7 | 1.7 |
-| WASI | 4.7 | 5.4 |
-| Saved states | 5.0 | 6.8 |
-| Saved starts | 1.9 | 2.3 |
-| Pausing | 6.1 | 8.0 |
-| Stacks | 6.5 | 7.3 |
-| Joining | 3.7 | 6.3 |
-| Services | 7.6 | 8.8 |
-| Calls of a trap | 4.6 | 3.6 |
-| Modules from a server | 2.8 | 4.2 |
-| Kept modules | 4.2 | 3.3 |
-| Programs for threads | 6.1 | 3.7 |
-| Signed modules | 10.9 | 13.2 |
-| Component Model | 99.9 | 94.3 |
-| Async in components | 23.2 | 19.4 |
+| **Full**, which a new project has | 184.1 | 178.3 |
+| **Tiny**, for modules from a server | 116.6 | 107.0 |
+| Validator | 10.3 | 10.4 |
+| SIMD | 10.0 | 9.6 |
+| Relaxed SIMD | 2.2 | 0.9 |
+| Exceptions | 5.8 | 5.7 |
+| Tail calls | 1.5 | 1.1 |
+| Typed references | 24.8 | 24.5 |
+| Objects | 16.9 | 17.7 |
+| Other memories | 3.7 | 2.7 |
+| Memory in pieces | 2.0 | 1.7 |
+| WASI | 6.0 | 6.1 |
+| Saved states | 6.6 | 7.4 |
+| Saved starts | 3.7 | 2.0 |
+| Pausing | 7.3 | 6.7 |
+| Stacks | 7.9 | 7.2 |
+| Joining | 6.6 | 6.6 |
+| Services | 8.7 | 9.2 |
+| Calls of a trap | 5.4 | 4.5 |
+| Unity components | 14.4 | 20.8 |
+| Modules from a server | 4.2 | 4.9 |
+| Kept modules | 5.2 | 3.8 |
+| Programs for threads | 5.3 | 3.5 |
+| Signed modules | 9.7 | 12.3 |
+| Component Model | 98.0 | 93.2 |
+| Async in components | 22.2 | 18.5 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
 
 Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for the parts that are not in Full what it pays for them.

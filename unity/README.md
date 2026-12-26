@@ -237,7 +237,7 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 
 ### The smallest app
 
-Take *Tiny*. It adds 106 KB to a game at the stripping level High and 117 KB at Minimal, zipped, where *Full* adds 177 and 182 ([measured](Size/README.md)). For a source *Url* add the tick *Modules from a server*.
+Take *Tiny*. It adds 107 KB to a game at the stripping level High and 117 KB at Minimal, zipped, where *Full* adds 178 and 184 ([measured](Size/README.md)). A game that makes its modules in C# can take the tick *Unity components* away too: Tiny is then 92 and 103 KB. For a source *Url* add the tick *Modules from a server*.
 
 **What your app does not have on the day it goes to the store, no download brings later.** So look at the last two rows of this table before you choose:
 
@@ -263,11 +263,11 @@ A module that needs a part that is not there ends in an error with the name of t
 with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. For an address with `http://` Unity has a setting of its own, *Allow downloads over HTTP*. If your modules are all assets, take it away.
 
 A module that needs a part that is off gets an error with the symbol of that part, when its file is imported. A finished game says only what failed, so look in the editor. **Apply** writes all changes at once, as scripting define symbols
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, and `WASM_ATOMICS` for programs for threads.
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_URL`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, and `WASM_ATOMICS` for programs for threads.
 
 A module that comes with the game can run as C# of its own, for scripts five to six times as fast: `tools/to-csharp` of the repository writes that file. It needs the symbol `WASM_COMPILED`, which has no tick on the page (nor have `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md)), and a folder with an Assembly Definition Reference to `WasmCore`.
 
-A game with *Small* can run plugins in Kotlin or C++ that `tools/lower` of the repository translated before. Those with objects need the symbol `WASM_LOWERED`, which has no tick either, and *Memory in pieces*.
+A game with *Tiny* can run plugins in Kotlin, Java, Dart, OCaml, MoonBit or C++ that `tools/lower` of the repository translated before. Those with objects need the symbol `WASM_LOWERED`, which has no tick either, and *Memory in pieces*. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
 
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 
@@ -318,7 +318,7 @@ while (!call.RunFor(2)) yield return null; // two milliseconds in each frame
 Debug.Log(call.Result);
 ```
 
-Several calls can be paused at the same time, and they do not wait for each other. A *Frame Function* that is in the middle of its work goes on beside `solve`.
+Several calls can be paused at the same time, and they do not wait for each other. **But a module in C, C++ or Rust has one heap and one stack in its memory, and a slice can end in the middle of `malloc`.** Then run `solve` in an instance of its own, or in a second component, and not beside a *Frame Function* that can take more than one frame. While a call waits for a C# function (`call.IsWaiting`), you may call the instance; let that call end before the other goes on.
 
 A C# function may give its result later, such as after a download. It says so with `Pending later = c.Wait();`, and `later.Done(result)` lets the module go on in the next frame. The module sees a plain call.
 

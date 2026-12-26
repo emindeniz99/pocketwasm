@@ -1,4 +1,4 @@
-// Five ready programs from npm and what a game would do with them, and one call for each of three more: ready.dll ZSTD MARKDOWN HARFBUZZ FONT RAPIER YOGA ONIGURUMA BOX2D WEBP. What they have to give came from their own JavaScript in Node (expected.mjs). Ends with 1 when something is wrong.
+// Six ready programs from npm and what a game would do with them, and one call for each of three more: ready.dll ZSTD MARKDOWN HARFBUZZ FONT RAPIER YOGA ONIGURUMA BOX2D WEBP RECAST. What they have to give came from their own JavaScript in Node (expected.mjs). Ends with 1 when something is wrong.
 using System;
 using System.Diagnostics;
 using System.Globalization;
@@ -49,8 +49,9 @@ static class Program
             Find,
             Box,
             Picture,
+            Walk,
         };
-        string[] files = { a[0], a[1], a[2], a[4], a[5], a[6], a[7], a[8] };
+        string[] files = { a[0], a[1], a[2], a[4], a[5], a[6], a[7], a[8], a[9] };
         for (int i = 0; i < works.Length; i++)
         {
             byte[] bytes = File.ReadAllBytes(files[i]);
@@ -148,6 +149,44 @@ static class Program
                 b.Append(((uint)Bits.Of(f)).ToString("x8")).Append(' ');
         }
         Is("the places after 5 seconds", b.ToString().TrimEnd(), Expected.Places);
+    }
+
+    // A floor with three walls between the two places, and one place that is too high.
+    static void Walk(Module module)
+    {
+        var watch = Stopwatch.StartNew();
+        var ways = new Ways(module, Expected.Level, Expected.Triangles);
+        double mesh = watch.Elapsed.TotalMilliseconds;
+        float[][] all =
+        {
+            new float[] { 2, 0, 2, 38, 0, 2 },
+            new float[] { 2, 0, 2, 36, 3, 36 },
+            new float[] { 5, 0, 5, 100, 0, 100 },
+            new float[] { 2, 0, 2, 2, 0, 2 },
+        };
+        for (int i = 0; i < all.Length; i++)
+        {
+            float[] p = all[i];
+            var b = new StringBuilder();
+            foreach (float f in ways.Find(p[0], p[1], p[2], p[3], p[4], p[5]))
+                b.Append(((uint)Bits.Of(f)).ToString("x8")).Append(' ');
+            Is("way " + i, b.ToString().TrimEnd(), Expected.Ways[i]);
+        }
+        watch.Restart();
+        for (int i = 0; i < 1000; i++)
+            ways.Find(2, 0, 2, 38, 0, 2);
+        Console.WriteLine(
+            "a mesh of 40 x 40 in "
+                + mesh.ToString("0")
+                + " ms, a way around three walls in "
+                + (watch.Elapsed.TotalMilliseconds / 1000).ToString("0.000")
+                + " ms"
+        );
+        Is(
+            "a level without a place to walk",
+            End(() => new Ways(module, new float[] { 0, 0, 0, 0, 1, 0, 1, 0, 0 }, new[] { 0, 1, 2 })),
+            "InvalidOperationException"
+        );
     }
 
     // A window with a title, a list that takes what is left, and two buttons at the right.

@@ -1,5 +1,5 @@
 // Calls each function of plugins/languages from a module that has it with another type than its own and gives it anything: numbers at the edges, texts, other objects, null. Each call has to give a result or end in a WasmTrap.
-#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || WASM_LOWERED
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -177,6 +177,21 @@ static class Hostile
             }
         )
             b.Export(one, 0, 6);
+#if WASM_LOWERED
+        // What tools/lower puts into a module, here as any function. In the memory an array at 0 with four elements, one at 24 with almost all numbers that there are, and one at 100 with fewer than none.
+        foreach (string one in new[] { "lower.array", "lower.hold", "lower.release" })
+            if (random.Next(4) > 0)
+                b.Export(one, 0, random.Next(2, 7));
+        foreach (
+            var one in new[]
+            {
+                (5, new byte[] { 4, 0, 0, 0 }),
+                (29, new byte[] { 255, 255, 255, 127 }),
+                (105, new byte[] { 0, 0, 0, 128 }),
+            }
+        )
+            b.Add(11, 0, 0x41, Build.S(one.Item1), 0x0B, Build.U(4), one.Item2);
+#endif
         var module = new Module(b.Export("__indirect_function_table", 1, 0).Export("memory", 2, 0).Bytes());
         var limits = new Limits { Fuel = 10000000, Bytes = 1 << 24 };
         var store = new Store(limits);
@@ -196,7 +211,8 @@ static class Hostile
             for (int i = 0; i < arguments.Length; i++)
                 arguments[i] =
                     takes[i] == 'd' ? Bits.Of(Fractions[random.Next(Fractions.Length)])
-                    : takes[i] != 'e' ? Numbers[random.Next(Numbers.Length)]
+                    : takes[i] == 'i' ? (int)Numbers[random.Next(Numbers.Length)]
+                    : takes[i] == 'l' ? Numbers[random.Next(Numbers.Length)]
                     : store.Reference(Thing(random));
             try
             {
