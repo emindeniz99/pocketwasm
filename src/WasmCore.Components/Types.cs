@@ -141,7 +141,7 @@ namespace WasmCore
 		// Whether a handle, a stream, a future or an error context is in it.
 		public bool HasHandle;
 
-		// Whether a string or a list is in it, so that memory is needed for each value.
+		// Whether a string or a list crosses with it, so that memory is needed for each value.
 		public bool HasPlace;
 
 		// How many types are in it when each is counted where it stands. Who goes through all of them pays for them.
@@ -195,7 +195,8 @@ namespace WasmCore
 			HasResource |= one.HasResource;
 			HasBorrow |= one.HasBorrow;
 			HasHandle |= one.HasHandle;
-			HasPlace |= one.HasPlace;
+			// The values of a stream cross later, with options of their own.
+			HasPlace |= one.HasPlace && Kind != Kind.Stream && Kind != Kind.Future;
 			IsRigid |= one.IsRigid;
 			if ((Weight += one.Weight) > MostWeight)
 				Fail.Limit("a type of a component is too large");

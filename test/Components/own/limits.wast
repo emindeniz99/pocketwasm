@@ -125,3 +125,8 @@
   (core instance $m (instantiate $M (with "" (instance (export "f" (func $f))))))
   (func (export "run") (result u32) (canon lift (core func $m "run"))))
 (assert_trap (invoke "run") "exception")
+
+;; a text in a future needs no memory where only the future crosses
+(component definition
+  (import "f" (func $f (param "s" (stream string)) (result (future (result (error string))))))
+  (core func (canon lower (func $f))))
