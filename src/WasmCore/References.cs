@@ -33,6 +33,8 @@ namespace WasmCore
 	sealed partial class TypeList
 	{
 		public FuncType[] All = new FuncType[8];
+		// Whose limit the types count against. Null for the list of a module, which has a limit of its own.
+		public Store Store;
 		int count;
 		readonly Dictionary<string, FuncType> groups = new Dictionary<string, FuncType>(NameHash.Compare);
 
@@ -41,10 +43,12 @@ namespace WasmCore
 		{
 			if (start == end) return;
 			var key = new StringBuilder();
+			long bytes = (end - start) * 300L;
 			for (int i = start; i < end; i++)
 			{
 				FuncType t = from[i];
 #if !WASM_NO_GC
+				if (t.Line != null) bytes += t.Line.Length * 8;
 				Describe(key, t, from, start, end, numbers);
 #endif
 				foreach (int p in t.Params) Describe(key, p, start, end, numbers);
@@ -54,6 +58,7 @@ namespace WasmCore
 			}
 			string text = key.ToString();
 			if (groups.TryGetValue(text, out FuncType first)) { for (int i = start; i < end; i++) numbers[i] = first.Id + i - start; return; }
+			if (Store != null) Store.Take(bytes + text.Length * 8L, "types");
 			int at = count;
 			if ((count += end - start) > Reader.Most) Fail.Limit("too many types");
 			if (count > All.Length) Array.Resize(ref All, Math.Max(count, All.Length * 2));

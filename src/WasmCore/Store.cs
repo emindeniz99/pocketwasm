@@ -43,6 +43,9 @@ namespace WasmCore
 			Stack = new long[limits.Registers];
 			frames = new int[limits.Depth * 3 + 3];
 			NoMemory = new Memory(this, 0L, 0L);
+#if !WASM_NO_FUNCTION_REFERENCES
+			List.Store = this;
+#endif
 		}
 
 		/// <summary>The steps that are left. Each call from outside starts with <see cref="Limits.Fuel"/>; a function of C# may add or take some.</summary>
@@ -86,6 +89,7 @@ namespace WasmCore
 		{
 			if (!types.TryGetValue(type.Key, out FuncType known))
 			{
+				Take(300 + type.Key.Length * 8L, "types");
 				known = new FuncType(type.Params, type.Results) { Id = types.Count };
 				types.Add(type.Key, known);
 			}

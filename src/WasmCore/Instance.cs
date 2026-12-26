@@ -29,6 +29,10 @@ namespace WasmCore
 			store.Refuel();
 			try
 			{
+				// The lists of this instance, and about 500 bytes for itself. What they name counts where it is made.
+				long lists = 500 + module.Types.Length * 20L + module.Data.Length * 4L + module.Elements.Length * 32L;
+				foreach (Item[] one in module.Items) lists += one.Length * 8L;
+				store.Take(lists, "an instance");
 				Types = new FuncType[module.Types.Length];
 #if !WASM_NO_FUNCTION_REFERENCES
 				Link();
