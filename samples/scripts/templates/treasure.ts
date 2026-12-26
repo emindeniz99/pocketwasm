@@ -9,10 +9,11 @@ export async function start(settings: Settings): Promise<void> {
   const picture = settings.picture !== "" && await loadPicture(settings.picture) ? settings.picture : null
   const answer = await showWindow({ title: settings.title, text: settings.text, picture, buttons: [settings.take] })
   if (answer !== 0) return
-  // The team can double the reward on its server, without a new event.
-  const double = settings.doubleWhen !== "" && remote(settings.doubleWhen) === "on"
   // False: this player had it before.
-  if (!giveReward(settings.id, settings.items.map(i => ({ kind: i.kind, count: double ? i.count * 2 : i.count })))) return
+  if (!giveReward(settings.id, settings.items)) return
+  // The team can double the reward on its server, without a new event. It comes as a second one, so what the game gives at a time is the limit of each.
+  const double = settings.doubleWhen !== "" && remote(settings.doubleWhen) === "on"
+  if (double) giveReward(settings.id + "-double", settings.items)
   if (settings.sound !== "") playSound(settings.sound)
   if (settings.effect !== "") playEffect(settings.effect)
   if (!settings.tellServer) return

@@ -16,7 +16,7 @@
       "steps": [
         {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "chest", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": true}]},
         {"answer": false, "game": [["showWindow", {"title": "A treasure!", "text": "You found an old chest. Open it?", "picture": null, "buttons": ["Open"]}]]},
-        {"answer": 0, "game": [["giveReward", "treasure-1", [{"kind": "gold", "count": 200}, {"kind": "gem", "count": 20}]], ["request", "/events/taken", "{\"id\":\"treasure-1\",\"double\":true}"]]},
+        {"answer": 0, "game": [["giveReward", "treasure-1", [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}]], ["giveReward", "treasure-1-double", [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}]], ["request", "/events/taken", "{\"id\":\"treasure-1\",\"double\":true}"]]},
         {"answer": {"status": 0, "text": ""}}
       ]
     },

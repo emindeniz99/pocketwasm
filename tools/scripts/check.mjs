@@ -38,9 +38,10 @@ export function player() {
 }
 
 /** Plays the tests everywhere. { differences, digits, wrong, times, missing, first }
+ * limits: { steps, megabytes } of the game, for JZ on WasmCore. Without them it has those of JzScript.
  * node: whether the text runs in Node too. Node keeps nobody in: false for scripts of somebody whom you would not give this computer. Then the text runs only on our JavaScript engine, which does. */
-export async function check(got, wasm, tests, { node = true } = {}) {
-  const p = plan(tests, got.functions)
+export async function check(got, wasm, tests, { node = true, limits } = {}) {
+  const p = { ...plan(tests, got.functions), limits }
   if (p.wrong.length) return { differences: [], digits: [], wrong: p.wrong, times: {}, missing: [] }
   fs.mkdirSync(cache, { recursive: true })
   const folder = fs.mkdtempSync(path.join(cache, 'run.')), file = (n) => path.join(folder, n), { dll, missing } = player(), times = {}

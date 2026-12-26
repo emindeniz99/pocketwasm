@@ -7,6 +7,7 @@ cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$
 for f in "$here/wants.ts" "$here"/../templates/*.ts; do node "$tools/build.mjs" "$f" -o "$out/$(basename "$f" .ts).wasm" > /dev/null & all+=($!); done
 for one in "${all[@]}"; do wait "$one"; done
 cp "$here"/../templates/*.schema.json "$out/"
+node -e 'import(process.argv[1] + "/rules.mjs").then(async r => (await import("node:fs")).writeFileSync(process.argv[2], JSON.stringify(r.read((await import("node:fs")).readFileSync(process.argv[1] + "/" + r.from, "utf8")))))' "$(realpath "$here/..")" "$out/rules.json"
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 dotnet "$out/program/host.dll" "$out"
 if [ -n "${UNITY:-}" ]; then

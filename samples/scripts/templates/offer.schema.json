@@ -37,6 +37,7 @@
     "items": {
       "type": "array",
       "title": "What the player gets",
+      "limits": "MostOfKind",
       "minItems": 1,
       "maxItems": 10,
       "items": {
@@ -55,8 +56,7 @@
           "count": {
             "type": "integer",
             "title": "How many",
-            "minimum": 1,
-            "maximum": 100000
+            "minimum": 1
           }
         }
       },

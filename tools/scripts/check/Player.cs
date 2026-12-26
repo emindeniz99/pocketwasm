@@ -139,10 +139,12 @@ sealed class Player
         Write("test", (string)test["name"]);
         Try(() =>
         {
-            script = start(game);
-            script.Log = (level, line) => Write("log", level, line);
-            script.Unhandled = e => Write("unhandled", e.Name, e.Message);
-            script.Clock = () => clock + script.Time;
+            Script one = start(game);
+            one.Log = (level, line) => Write("log", level, line);
+            one.Unhandled = e => Write("unhandled", e.Name, e.Message);
+            one.Clock = () => clock + one.Time;
+            one.Start();
+            script = one;
             return null;
         });
         foreach (JsonNode step in test["steps"].AsArray())

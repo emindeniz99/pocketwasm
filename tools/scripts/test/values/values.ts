@@ -28,3 +28,5 @@ export function clears(n: number): void { for (let i = 0; i < n; i++) clearTimeo
 export function garbage(n: number): number { const all: Thing[] = []; for (let i = 0; i < n; i++) all.push({ name: "thing " + i, list: [i], inner: { on: null } }); kept = [String(all.length)]; return all.length }
 export function endless(): number { let n = 0; for (;;) n++ }
 export function prints(): void { console.log("a", 1, true, null, { b: [2] }); console.warn("w") }
+// JZ asks its host about a number whose bits look like those of an object of a browser: 43, or 21.5.
+export function counts(): void { for (let i = 0; i < 100; i++) console.log(i / 2) }

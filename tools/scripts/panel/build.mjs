@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// build.mjs [-o FOLDER] [--game FOLDER] [--aot]: makes the panel, a folder of plain files for any web server. FOLDER of --game has game.d.ts, preview.mjs, offer.ts with its tests as the first example, templates/, and languages/ for the texts of its templates.
+// build.mjs [-o FOLDER] [--game FOLDER] [--aot]: makes the panel, a folder of plain files for any web server. FOLDER of --game has game.d.ts, preview.mjs, rules.mjs, offer.ts with its tests as the first example, templates/, and languages/ for the texts of its templates.
 // Needs `npm ci --ignore-scripts` here and in the folder above, and the SDK of .NET 10. --aot: the engine runs eight to nine times as fast and has 0.9 MB more; needs `dotnet workload install wasm-tools`.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { build as esbuild } from 'esbuild'
 import { build } from '../compile.mjs'
 import { bundle, show } from '../disk.mjs'
 import { check, player } from '../check.mjs'
-import { defaults, mistakes } from '../settings.mjs'
+import { defaults, limited, mistakes } from '../settings.mjs'
 import { languages, untranslated } from './languages.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/panel') }, game: { type: 'string', default: path.join(here, '../../../samples/scripts') }, aot: { type: 'boolean' } } })
@@ -20,28 +20,30 @@ fs.mkdirSync(path.join(out, 'templates'), { recursive: true })
 
 // The templates come tested: a designer changes only the settings.
 player()
+const { from: table, read, over } = await import(pathToFileURL(path.join(from, 'rules.mjs')).href), rules = read(text(from, table))
 const templates = {}
 await Promise.all(fs.readdirSync(path.join(from, 'templates')).filter(f => f.endsWith('.ts')).map(async f => {
-  const name = f.slice(0, -3), schema = JSON.parse(text(from, 'templates', name + '.schema.json')), got = bundle(path.join(from, 'templates', f), path.join(from, 'game.d.ts'))
+  const name = f.slice(0, -3), schema = limited(JSON.parse(text(from, 'templates', name + '.schema.json')), rules), tests = JSON.parse(text(from, 'templates', name + '.test.json')), got = bundle(path.join(from, 'templates', f), path.join(from, 'game.d.ts'))
   show(got.messages)
   const made = got.modules && build(got), wrong = mistakes(schema, defaults(schema))
   if (wrong.length) stop(`${name}: the settings that it begins with: ${wrong.join('; ')}`)
   if (!made?.wasm || made.messages.some(m => m.level === 'error')) stop(`${name} does not compile`)
-  const r = await check(got, made.wasm, JSON.parse(text(from, 'templates', name + '.test.json')))
-  if (r.wrong.length || r.differences.length) stop(`${name} does not pass its tests: node check.mjs says more`)
+  const r = await check(got, made.wasm, tests)
+  r.wrong.push(...over(tests, r.all?.['JZ on WasmCore'] ?? [], rules))
+  if (r.wrong.length || r.differences.length) stop(`${name} does not pass its tests, and node check.mjs says more: ${r.wrong.join('; ')}`)
   fs.writeFileSync(path.join(out, 'templates', name + '.wasm'), made.wasm)
   templates[name] = { schema, functions: got.functions }
 }))
 const compiler = 'jz ' + JSON.parse(text(here, '../node_modules/jz/package.json')).version
 const example = { script: text(from, 'offer.ts'), tests: text(from, 'offer.test.json'), settings: '{ "minutes": 60, "discount": 25, "minimumLevel": 5 }' }
-fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ game: text(from, 'game.d.ts'), example, compiler, languages: languages(from), templates: Object.fromEntries(Object.entries(templates).sort(([a], [b]) => a < b ? -1 : 1)) }))
+fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ game: text(from, 'game.d.ts'), example, compiler, rules, languages: languages(from), templates: Object.fromEntries(Object.entries(templates).sort(([a], [b]) => a < b ? -1 : 1)) }))
 
 for (const [name, texts] of Object.entries(untranslated(from))) if (texts.length) console.error(`languages/${name}.json has nothing for: ${texts.map(t => JSON.stringify(t)).join(', ')}`)
 
 const types = path.join(here, '../node_modules/typescript/lib')
 await esbuild({
   entryPoints: ['tools.js', 'engine.js', 'browser.js', 'page.js'].map(f => path.join(here, 'page', f)), outdir: out, bundle: true, minify: true, format: 'esm', target: 'es2024', legalComments: 'none', logLevel: 'warning',
-  alias: { typescript: path.join(types, 'typescript.js'), preview: path.join(from, 'preview.mjs'), jz: path.join(here, '../node_modules/jz/index.js'), 'jz/interop': path.join(here, '../node_modules/jz/instantiate.js') },
+  alias: { typescript: path.join(types, 'typescript.js'), preview: path.join(from, 'preview.mjs'), rules: path.join(from, 'rules.mjs'), jz: path.join(here, '../node_modules/jz/index.js'), 'jz/interop': path.join(here, '../node_modules/jz/instantiate.js') },
   loader: { '.d.ts': 'text' },
   plugins: [{ name: 'text of types', setup(b) {
     b.onLoad({ filter: /globals\.d\.ts$/ }, () => ({ contents: text(here, '../globals.d.ts'), loader: 'text' }))

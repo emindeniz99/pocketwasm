@@ -1,5 +1,5 @@
 // Template: an offer in the shop for some time. It asks before it takes coins, and one player can buy it once.
-import { askNow, bought, coins, giveItems, hideOffer, level, pay, showOffer, type Item, type Offer } from "game"
+import { askNow, bought, coins, giveReward, hideOffer, level, pay, save, saved, showOffer, type Item, type Offer } from "game"
 
 interface Settings { id: string; title: string; price: number; laterPrice: number; items: Item[]; minutes: number; minimumLevel: number; question: string; buy: string; later: string; tooFew: string }
 
@@ -20,7 +20,12 @@ function end(): void {
 /** The game calls it when the event begins. False: this player gets no offer. */
 export function start(from: Settings): boolean {
   settings = from
-  if (level() < from.minimumLevel || bought().includes(from.id)) return false
+  if (bought().includes(from.id)) {
+    // The game ended, or refused, between the payment and the things. It knows which it gave.
+    if (saved() === "pays " + from.id) giveReward(from.id, from.items)
+    return false
+  }
+  if (level() < from.minimumLevel) return false
   offer = { id: from.id, title: from.title, price: from.price, items: from.items }
   const half = secondsLeft = from.minutes * 60
   showOffer(offer, secondsLeft)
@@ -44,8 +49,9 @@ export function touched(): void {
   if (askNow(fill(settings.question, price), [settings.buy, settings.later]) === 0 && offer !== null) {
     if (coins() < price) askNow(fill(settings.tooFew, price - coins()), ["OK"])
     else {
+      save("pays " + offer.id)
       pay(price)
-      giveItems(items)
+      giveReward(offer.id, items)
       end()
     }
   }

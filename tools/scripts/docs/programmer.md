@@ -10,20 +10,21 @@ You write an event in TypeScript, and it reaches players without a new version o
 6. Press **Save**. You get `NAME.wasm` and `NAME.json`. Somebody of the team puts both where the game looks.
 
 ```ts
-import { askNow, giveItems, save, saved } from "game"
+import { askNow, giveReward, save, saved } from "game"
 
 export function start(): void {
   if (saved() !== null) return
   // The script stands still here until the player answers. Frames and timers go on.
   if (askNow("A gift for you", ["Take"]) !== 0) return
+  giveReward("gift", [{ kind: "gem", count: 5 }])
   save("taken")
-  giveItems([{ kind: "gem", count: 5 }])
 }
 ```
 
 **What to know**
 
 - `Date.now()` is the time that the game gives, so use a server's time there. `Date.parse` loses the time of day: use `Date.UTC`.
-- Keep first with `save`, then give. When the game closes in between, a player loses a gift and does not get two.
+- Give first, with `giveReward` and a name, and `save` then. The game gives each name once, also when it closes in between. When it refuses the gift, nothing is saved, and the player gets it the next time.
+- The check begins the event once more with the settings that you save, so a wrong name in them does not pass.
 - The price in steps is the same on each device. A call that takes more than the game allows ends the event.
 - `check.mjs` also runs your text in Node, and Node keeps nobody in. Use it for scripts of people whom you trust; the panel and the MCP server do not run a text there.
