@@ -7,7 +7,7 @@ objects: with typed references to functions and garbage collection in the build,
 Without "random": the faults of faults.txt, all of which the tests together have to notice; ends with 1 when one gets through.
 random COUNT: so many small changes at places chosen by SEED: another comparison, sign, number or a statement less. It prints those that nobody noticed: some change nothing that can be seen, the others show
 what no test covers.
-A fault is noticed when the official tests, with those of test/Spec/own, the random modules (test/Random, made once) or the tests of test/Safety (without attacks and damage), test/Use, test/Wasi and test/Attack (misbehave; repairs and lines when nobody else noticed it) fail or do not end.
+A fault is noticed when the official tests, with those of test/Spec/own, the random modules (test/Random, made once) or the tests of test/Safety (without attacks and damage), test/Use, test/Wasi and test/Attack (misbehave; repairs, lines and new when nobody else noticed it) fail or do not end.
 -only PART: only faults in that file, such as Compiler. Needs what those tests need. Uses all cores.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -126,7 +126,7 @@ def judge(name, file, old, new, place=None):
             if not every and file:
                 break
     # These take longer, and some of them measure time.
-    if not noticed and not all(run(folder / "attack.dll", *command, project / "test/Attack/known.txt") for command in (("repairs",), ("lines", texts))):
+    if not noticed and not all(run(folder / "attack.dll", *command, project / "test/Attack/known.txt") for command in (("repairs",), ("lines", texts), ("new",))):
         noticed.add("attack")
     return noticed
 

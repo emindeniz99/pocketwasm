@@ -134,7 +134,7 @@ namespace WasmCore
 				Extern[] all = Items[0];
 				int last = all.Length - 1, i = last < 0 ? -1 : last - (all[last].Address - reference);
 				if (i >= Module.Imported[0] && i <= last) return i + 1;
-				for (i = 0; i < Module.Imported[0]; i++) if (all[i].Address == reference) return i + 1;
+				for (i = 0; i < Module.Imported[0]; i++) if (all[i].Address == reference || mine[i] == reference) return i + 1;
 			}
 			throw new InvalidOperationException("a table or global refers to something outside of the module");
 		}
@@ -154,7 +154,8 @@ namespace WasmCore
 			if (number == 0 || type == Type.Extern) return number;
 #endif
 			if (type != Type.Func || (uint)(number - 1) >= (uint)Items[0].Length) Fail.Malformed("the state is damaged");
-			int address = Items[0][number - 1].Address;
+			// An imported function that was missing keeps its own number, so that a later link reaches it here too.
+			int address = number <= mine.Length && mine[number - 1] != 0 ? mine[number - 1] : Items[0][number - 1].Address;
 #if !WASM_NO_FUNCTION_REFERENCES
 			Store.Admit(address, wanted);
 #endif

@@ -496,5 +496,20 @@ static class Program
 		Check(End(() => one.Call("go")).StartsWith("Trap", StringComparison.Ordinal), "a link that failed changes nothing");
 		one.Link("m", new Instance(good, null, one.Store));
 		Same(one.Call("go"), 21, "after the link"); Same(one.Call("table"), 20, "through a table that had the function before"); Same(one.Call("again"), 20, "an import that is exported");
+		// A state knows the function in the table, which has the number of the missing one.
+		byte[] state = one.Save(); one.Restore(state); Same(one.Call("table"), 20, "a state after the link");
+		// Another link over the first one: code that was made before, the table and the export have the new one, and what counts stays the same.
+		Module late = new Module(new Build().Type("", "i").Type("i", "i").Function(0, null, 0x41, 30).Function(1, null, 0x20, 0, 0x41, 2, 0x6A).Export("one", 0, 0).Export("two", 0, 1).Bytes());
+		Instance second = new Instance(late, null, one.Store), first = new Instance(good, null, one.Store);
+		one.Link("m", second); Same(one.Call("go"), 32, "a second link"); Same(one.Call("table"), 30, "and through the table"); Same(one.Call("again"), 30, "and the export");
+		one.Link("m", first); Same(one.Call("go"), 21, "a third"); long used = one.Store.BytesUsed;
+		for (int i = 0; i < 100; i++) { one.Link("m", second); one.Call("go"); one.Link("m", first); one.Call("go"); }
+		Same(one.Store.BytesUsed, used, "what counts after 200 links"); Check(one.Prepare(), "Prepare after a link");
+		// One that imports the missing function from this one gets what this one gets. When it links itself, it changes nobody else.
+		Module far = new Module(new Build().Type("", "i").Add(2, "a", "again", 0, 0).Function(0, null, 0x10, 0).Export("ask", 0, 1).Export("again", 0, 0).Bytes());
+		var near = new Instance(user, new Imports { MissingFunctionsTrap = true }); var asks = new Instance(far, new Imports().Add("a", near), near.Store);
+		Check(End(() => asks.Call("ask")).StartsWith("Trap", StringComparison.Ordinal), "missing for both"); near.Link("m", new Instance(good, null, near.Store)); Same(asks.Call("ask"), 20, "there for both");
+		asks.Link("a", new Instance(new Module(new Build().Type("", "i").Function(0, null, 0x41, 9).Export("again", 0, 0).Bytes()), null, near.Store));
+		Same(asks.Call("ask"), 9, "its own link"); Same(asks.Call("again"), 9, "and its export"); Same(near.Call("go"), 21, "the other one calls what it did"); Same(near.Call("again"), 20, "and exports it");
 	}
 }

@@ -151,10 +151,7 @@ namespace WasmCore
 			for (int i = 0; i < one.Count; i++)
 			{
 				Function f = Functions[one.Functions[i]];
-				if (f.Code != null) one.Bytes += f.Code.Length * 16L;
-#if !WASM_NO_EXCEPTIONS
-				if (f.Code != null) one.Bytes += f.Regions.Length * (long)Region.Bytes;
-#endif
+				one.Bytes += Drop(f);
 				var gone = new Function(f) { Next = one.Caller.Free(f.TypeId) };
 				one.Caller.Free(f.TypeId) = f.Address;
 				Functions[f.Address] = gone;

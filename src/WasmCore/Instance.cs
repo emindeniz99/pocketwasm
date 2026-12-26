@@ -15,6 +15,8 @@ namespace WasmCore
 		// Segments for memory.init and table.init. Length 0 after they were dropped.
 		internal readonly int[] DataLengths;
 		internal readonly int[][] Elements;
+		// For each function that it imports: the number in the store that was made for this instance alone, or 0. See Link.
+		readonly int[] mine;
 
 		/// <summary>Links a module and runs its start function.</summary>
 		/// <param name="store">Where it lives. Modules that import from each other share one; without it the instance gets its own.</param>
@@ -35,7 +37,7 @@ namespace WasmCore
 				// The lists of this instance, and about 500 bytes for itself. What they name counts where it is made.
 				long lists = 500 + module.Types.Length * 20L + module.Data.Length * 4L + module.Elements.Length * 32L;
 				foreach (Item[] one in module.Items) lists += one.Length * 8L;
-				lists += (module.Items[2].Length - module.Imported[2]) * 128L;
+				lists += (module.Items[2].Length - module.Imported[2]) * 128L + module.Imported[0] * 4L;
 				store.Take(lists, "an instance");
 #if !WASM_NO_JOIN
 				store.Making(lists);
@@ -48,11 +50,18 @@ namespace WasmCore
 #endif
 				for (int kind = 0; kind < 5; kind++) Items[kind] = new Extern[module.Items[kind].Length];
 				var here = new int[5];
+				mine = new int[module.Imported[0]];
+				foreach (Item one in module.Imports)
+				{
+					int kind = (int)one.Kind, i = here[kind]++;
 #if !WASM_NO_FUNCTION_REFERENCES
-				foreach (Item one in module.Imports) { int kind = (int)one.Kind; Items[kind][here[kind]++] = (imports ?? new Imports()).Find(store, Here(one)); }
+					Extern found = (imports ?? new Imports()).Find(store, Here(one), out bool made);
 #else
-				foreach (Item one in module.Imports) { int kind = (int)one.Kind; Items[kind][here[kind]++] = (imports ?? new Imports()).Find(store, one); }
+					Extern found = (imports ?? new Imports()).Find(store, one, out bool made);
 #endif
+					Items[kind][i] = found;
+					if (made) mine[i] = found.Address;
+				}
 				var r = new Reader(module.Bytes, 0, module.Bytes.Length);
 #if !WASM_NO_FUNCTION_REFERENCES
 				r.Known = store.List; r.Numbers = Numbers;
@@ -240,13 +249,14 @@ namespace WasmCore
 
 		/// <summary>
 		/// Gives this instance functions of another one that was made after it, such as one that needs the memory of this one. It takes the place of each function that this instance imports from the module of that name.
-		/// Make this instance with <see cref="Imports.MissingFunctionsTrap"/>, so that they may be missing until then. Both are in the same store.
+		/// Make this instance with <see cref="Imports.MissingFunctionsTrap"/>, so that they may be missing until then. Both are in the same store. Other instances that import the same functions keep the old ones.
 		/// </summary>
 		/// <exception cref="WasmTrap">The other one does not export a function that is needed, or one of another type.</exception>
 		public void Link(string module, Instance other)
 		{
 			Store.Idle();
 			if (other.Store != Store) Fail.Unlinkable("the import is of another store: " + module);
+			bool again = false;
 			for (int pass = 0; pass < 2; pass++)
 			{
 				int i = 0;
@@ -259,10 +269,18 @@ namespace WasmCore
 					var here = (Function)Items[0][at];
 					if (f == null) Fail.Unlinkable("unknown import: " + module + "." + one.Name);
 					if (!f.Fits(new Item { Function = here.Type })) Fail.Unlinkable("incompatible import type: " + module + "." + one.Name);
-					// Nothing changes unless all of them fit. References that somebody has to the old one lead to the new one.
-					if (pass == 1) { if (here.Host != null && here.Home == null) Store.Functions[here.Address] = f; Items[0][at] = f; }
+					// Nothing changes unless all of them fit. References that somebody has to a function which was made for this instance lead to the new one. A function that others use too stays, and they go on calling it.
+					if (pass == 0) continue;
+					if (mine[at] != 0) Store.Functions[mine[at]] = f;
+					again |= here.Address != mine[at];
+					Items[0][at] = f;
 				}
 			}
+			// Code that was made before has the numbers of the old ones.
+			if (again) { prepared = 0; for (int i = Module.Imported[0]; i < Items[0].Length; i++) Store.Take(-Store.Drop((Function)Items[0][i])); }
+#if WASM_COMPILED
+			if (Module.Native != null) Module.Native(this);
+#endif
 		}
 
 		/// <summary>The memory of the module, or null. When it has several, the first one; <see cref="Export"/> gives those that have a name.</summary>

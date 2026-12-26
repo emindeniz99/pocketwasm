@@ -76,6 +76,19 @@ namespace WasmCore
 		// For a list that grows and is counted when it is done.
 		internal void Room(long bytes) { if (taken + bytes > limits.Bytes) Fail.Limit("too much memory: code"); }
 
+		// Lets the code of a function go, and says what it counted. It is made again at the next call.
+		internal static long Drop(Function f)
+		{
+			if (f.Code == null) return 0;
+			long bytes = f.Code.Length * 16L;
+#if !WASM_NO_EXCEPTIONS
+			bytes += f.Regions.Length * (long)Region.Bytes;
+			f.Regions = null;
+#endif
+			f.Code = null;
+			return bytes;
+		}
+
 		internal void Idle()
 		{
 			if (nesting > 0) throw new InvalidOperationException("a module of the store is running");

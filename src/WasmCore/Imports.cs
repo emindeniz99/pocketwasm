@@ -117,8 +117,10 @@ namespace WasmCore
 
 		internal bool Has(string module, string name) { return items.ContainsKey(Key(module, name)); }
 
-		internal Extern Find(Store store, Item wanted)
+		// made: whether it is a new function for this instance alone.
+		internal Extern Find(Store store, Item wanted, out bool made)
 		{
+			made = true;
 			string name = wanted.Module + "." + wanted.Name;
 			items.TryGetValue(Key(wanted.Module, wanted.Name), out object found);
 			if (found is Host host)
@@ -128,6 +130,7 @@ namespace WasmCore
 			else if (found is Extern item)
 			{
 				if (item.Store != store) Fail.Unlinkable("the import is of another store: " + name);
+				made = false;
 				if (item.Kind == wanted.Kind && item.Fits(wanted)) return item;
 			}
 			else if (MissingFunctionsTrap && wanted.Kind == ExternKind.Function)
