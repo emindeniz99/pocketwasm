@@ -240,6 +240,12 @@ namespace WasmCore
                     Spend(apartCount);
                 for (int i = 0; i < apartCount; i++)
                     first = Sooner(first, apart[i].Waits, memory, at);
+#if !WASM_NO_STACKS
+                if (nesting > 0)
+                    Spend(stackCount);
+                for (int i = 0; i < stackCount; i++)
+                    first = Sooner(first, stacks[i].Waits, memory, at);
+#endif
                 if (first == null)
                     break;
                 first.Results = new long[] { 0 };

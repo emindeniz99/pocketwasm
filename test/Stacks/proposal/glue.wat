@@ -1,0 +1,107 @@
+;; What modules share whose instructions for stack switching became calls of stacks-1: see main.rs.
+;; A continuation is an object with its stack, or without one when it is consumed, and with the values that it got too early. Values go from one stack to another in a list, a tag with its values as an exception.
+(module $glue
+  (import "stacks-1" "new" (func $new (param i32 i32) (result i32)))
+  (import "stacks-1" "resume" (func $resume (param i32) (result i32)))
+  (import "stacks-1" "suspend" (func $suspend))
+  (import "stacks-1" "own" (func $own (param i32 externref)))
+  (type $body (func))
+  (type $node (struct (field $value anyref) (field $next (mut (ref null $node)))))
+  (type $stack (struct (field $number (mut i32)) (field $body (ref $body)) (field $f funcref)))
+  (type $cont (struct (field $stack (mut (ref null $stack))) (field $head (ref null $node)) (field $tail (ref null $node))))
+  (type $i32 (struct (field i32))) (type $i64 (struct (field i64))) (type $f32 (struct (field f32))) (type $f64 (struct (field f64)))
+  (type $v128 (struct (field v128))) (type $func (struct (field funcref))) (type $extern (struct (field externref))) (type $exn (struct (field exnref)))
+  (table 1 funcref) (elem (i32.const 0) $start)
+
+  ;; The values under way.
+  (global $head (mut (ref null $node)) (ref.null none)) (global $tail (mut (ref null $node)) (ref.null none))
+  ;; What the last stack did: 0 it ended, 1 suspend, 2 an exception left it, 3 switch. The tag or the exception, and where a switch goes.
+  (global $kind (mut i32) (i32.const 0)) (global $exn (mut exnref) (ref.null exn)) (global $to (mut structref) (ref.null none))
+  ;; What a stack throws as soon as it goes on. The stack that runs.
+  (global $throw (mut exnref) (ref.null exn)) (global $at (mut (ref null $stack)) (ref.null none))
+
+  (func $put (export "put any") (param $v anyref) (local $n (ref $node))
+    (local.set $n (struct.new $node (local.get $v) (ref.null none)))
+    (if (ref.is_null (global.get $head)) (then (global.set $head (local.get $n)))
+      (else (struct.set $node $next (global.get $tail) (local.get $n))))
+    (global.set $tail (local.get $n)))
+  (func $get (export "get any") (result anyref)
+    (struct.get $node $value (global.get $head))
+    (global.set $head (struct.get $node $next (global.get $head)))
+    (if (ref.is_null (global.get $head)) (then (global.set $tail (ref.null none)))))
+  (func (export "put i32") (param i32) (call $put (struct.new $i32 (local.get 0))))
+  (func (export "put i64") (param i64) (call $put (struct.new $i64 (local.get 0))))
+  (func (export "put f32") (param f32) (call $put (struct.new $f32 (local.get 0))))
+  (func (export "put f64") (param f64) (call $put (struct.new $f64 (local.get 0))))
+  (func (export "put v128") (param v128) (call $put (struct.new $v128 (local.get 0))))
+  (func (export "put func") (param funcref) (call $put (struct.new $func (local.get 0))))
+  (func (export "put extern") (param externref) (call $put (struct.new $extern (local.get 0))))
+  (func (export "put exn") (param exnref) (call $put (struct.new $exn (local.get 0))))
+  (func (export "get i32") (result i32) (struct.get $i32 0 (ref.cast (ref $i32) (call $get))))
+  (func (export "get i64") (result i64) (struct.get $i64 0 (ref.cast (ref $i64) (call $get))))
+  (func (export "get f32") (result f32) (struct.get $f32 0 (ref.cast (ref $f32) (call $get))))
+  (func (export "get f64") (result f64) (struct.get $f64 0 (ref.cast (ref $f64) (call $get))))
+  (func (export "get v128") (result v128) (struct.get $v128 0 (ref.cast (ref $v128) (call $get))))
+  (func (export "get func") (result funcref) (struct.get $func 0 (ref.cast (ref $func) (call $get))))
+  (func (export "get extern") (result externref) (struct.get $extern 0 (ref.cast (ref $extern) (call $get))))
+  (func (export "get exn") (result exnref) (struct.get $exn 0 (ref.cast (ref $exn) (call $get))))
+
+  ;; cont.new. $body calls $f with values of the list and puts its results there.
+  (func (export "new") (param $body funcref) (param $f funcref) (result (ref struct)) (local $s (ref $stack))
+    (local.set $s (struct.new $stack (i32.const 0) (ref.cast (ref $body) (local.get $body)) (ref.as_non_null (local.get $f))))
+    (struct.set $stack $number (local.get $s) (call $new (i32.const 0) (i32.const 0)))
+    (call $own (struct.get $stack $number (local.get $s)) (extern.convert_any (local.get $s)))
+    (struct.new $cont (local.get $s) (ref.null none) (ref.null none)))
+  ;; Consumes a continuation: its values come before those under way.
+  (func $take (param $c structref) (result (ref $stack)) (local $k (ref $cont)) (local $s (ref null $stack))
+    ;; A trap leaves no values for the next call.
+    (if (ref.is_null (local.get $c)) (then (call $clear) (unreachable)))
+    (local.set $k (ref.cast (ref $cont) (local.get $c)))
+    (local.set $s (struct.get $cont $stack (local.get $k)))
+    (if (ref.is_null (local.get $s)) (then (call $clear) (unreachable)))
+    (struct.set $cont $stack (local.get $k) (ref.null none))
+    (if (i32.eqz (ref.is_null (struct.get $cont $head (local.get $k)))) (then
+      (struct.set $node $next (struct.get $cont $tail (local.get $k)) (global.get $head))
+      (if (ref.is_null (global.get $head)) (then (global.set $tail (struct.get $cont $tail (local.get $k)))))
+      (global.set $head (struct.get $cont $head (local.get $k)))))
+    (ref.as_non_null (local.get $s)))
+  (func $clear (global.set $head (ref.null none)) (global.set $tail (ref.null none)))
+  (func (export "bind") (param $c structref) (result (ref struct)) (local $s (ref $stack))
+    (local.set $s (call $take (local.get $c)))
+    (struct.new $cont (local.get $s) (global.get $head) (global.get $tail))
+    (call $clear))
+  (func (export "resume") (param structref) (result structref) (call $take (local.get 0)))
+  (func (export "resume throw") (param structref exnref) (result structref)
+    (call $take (local.get 0)) (call $clear) (global.set $throw (ref.as_non_null (local.get 1))))
+
+  ;; Runs a stack and gives the kind of its end.
+  (func (export "go") (param $s structref) (result i32) (local $k (ref $stack))
+    (local.set $k (ref.cast (ref $stack) (local.get $s)))
+    (global.set $at (local.get $k))
+    (drop (call $resume (struct.get $stack $number (local.get $k))))
+    (global.set $at (local.get $k))
+    (global.get $kind))
+  (func $start (param i32) (local $s (ref null $stack))
+    (local.set $s (global.get $at))
+    (block $h (result exnref)
+      (try_table (catch_all_ref $h) (call $arrive) (call_ref $body (struct.get $stack $body (local.get $s))))
+      (global.set $kind (i32.const 0)) (return))
+    (global.set $exn) (global.set $kind (i32.const 2)))
+  (func (export "f") (result funcref) (struct.get $stack $f (global.get $at)))
+  (func (export "exn") (result exnref) (global.get $exn))
+  ;; What a handler gets for the stack that stands still.
+  (func $cont (export "cont") (result (ref struct)) (struct.new $cont (global.get $at) (ref.null none) (ref.null none)))
+  ;; The handler of a switch: the other stack goes on, and gets this one behind its values.
+  (func (export "switched") (result structref) (local $c (ref struct)) (local $s (ref $stack))
+    (local.set $c (call $cont)) (local.set $s (call $take (global.get $to)))
+    (global.set $to (ref.null none)) (call $put (local.get $c)) (local.get $s))
+
+  (func $arrive (local $x exnref)
+    (if (i32.eqz (ref.is_null (global.get $throw))) (then
+      (local.set $x (global.get $throw)) (global.set $throw (ref.null exn)) (throw_ref (local.get $x)))))
+  (func $stand (export "suspend") (param $tag exnref)
+    (global.set $kind (i32.const 1)) (global.set $exn (local.get $tag)) (call $suspend) (call $arrive))
+  (func (export "switch") (param $c structref) (param $tag exnref)
+    (global.set $to (local.get $c)) (global.set $kind (i32.const 3)) (global.set $exn (local.get $tag)) (call $suspend) (call $arrive))
+  ;; No handler here: further up. Whoever resumes this stack means the one that it runs.
+  (func (export "forward") (call $suspend)))

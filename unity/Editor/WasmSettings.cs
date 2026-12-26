@@ -139,9 +139,8 @@ namespace WasmCore.Editor
             {
                 Name = "Stacks",
                 Symbol = "WASM_NO_STACKS",
-                Needs = "WASM_NO_PAUSE",
                 Text =
-                    "the class Stacks, with which a plugin keeps many calls that go on by turns, for tasks and async. With the stripping level High it is only in a game that uses it",
+                    "the class Stacks, with which a plugin keeps many calls that go on by turns, for tasks and async",
                 Without = "C# that uses it does not compile",
                 InTiny = true,
             },
