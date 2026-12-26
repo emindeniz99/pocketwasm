@@ -4,33 +4,3 @@ loader the array of a download is used again | Module.cs:119: the module keeps t
 states a state with less than the smallest table | Snapshot.cs:88 and :95: Restore makes a table or a memory smaller than the module declares it, which no module can do. A damaged state that says so is taken, also for a table that another module shares: that one can then be linked to nobody, and its calls trap. Rare, as damage has to hit that number
 states back after a call without fuel, when the heap has to grow | Snapshot.cs:69: Restore does not call Refuel, as Call and the constructor do. Elements that are objects are made anew there and pay from the fuel that the last call left: none after an endless one. Bad for a game that restores a state after a script took too long: the way back fails too. Only modules with objects in segments
 states a segment with objects 300,000 times back | Snapshot.cs:92: the objects that Restore makes never start a collection, so the heap only grows until Limits.Bytes ends it. Small: 254,000 times with two objects and 4 MB
-scripts a timer that is cancelled costs what it takes | tools/scripts/csharp/Script.cs:97, $cancel: goes through all timers and takes one step for it. With 9,999 timers a million steps take 3 s in place of 10 ms, so the usual 100 million steps are five minutes. Bad: a script from outside stops the game in one frame, and no limit helps
-scripts one Advance has a limit of time | Script.cs:66: each of the 1000 timers of an Advance gets the fuel of a whole call: with the usual limits 1000 times 100 million steps in one frame. Bad: a setInterval of 1 ms that is slow by mistake stops the game for minutes, no malice needed
-scripts the game calls another module, which reaches its limit | Script.cs:107: Host lets each WasmTrap through, also that of another module which a function of the game called. The script that asked is broken for good, though README says that an exception in C# is an Error that it can catch. Bad with several plugins: a broken one takes the good ones with it
-scripts a function of the game with the name answer | tools/scripts/glue.mjs:129: "game:start" exports a function with the name answer, and JZ puts the one of the game in game.d.ts and this one together. The game's function is never called, and nobody says so: neither build.mjs nor the C# class. V8 shows the same module do the same. Middle: a team that calls its function so looks for it for long
-scripts an answer for the script before this one | glue.mjs:122 and Script.cs:60: each script counts its questions from 1. A dialog that was open when the event started anew answers the first question of the new script. README's own example does it, for it asks the variable script at the time of the answer. Middle: a purchase that the player never confirmed
-scripts an error in a timer goes to Unhandled | Script.cs:54: an error in setTimeout ends in undefined, as that of a call does, so Advance throws it though Unhandled is there for "errors that no caller sees". Small to middle: one that leaves Update
-scripts an error in a timer takes no time from the others | Script.cs:73-75: the exception leaves Advance before Time = end. The rest of the milliseconds is lost, and all timers run late from then on. Small to middle: a game that logs the error and goes on, as the sample Event does, has a slower clock than its server
-scripts the game gives what is no value of a script | JzScript.cs:99 and Script.cs:120: the result of a function of the game is converted outside of the try in Host: a uint, short, decimal or enum is an ArgumentException that goes through the whole script to the caller, not an Error in the script. Small: found at the first try
-scripts a long that is changed on its way | Script.cs:119: a long above 2^53 goes to the nearest double without a word. Small to middle: the number of a player or of a purchase is another one
-scripts evil-allocation-with-two-arguments | JzScript.cs:188 and :50: the module chooses the types of what it exports, and Function.Call throws an ArgumentException when the number of arguments is another one. For the evil-* and scriptc lines: README and the class promise a WasmTrap, a game that catches ScriptException and WasmTrap, as the sample Event does, gets another exception in Awake or Update. Middle for modules of strangers; JZ makes none of these
-scripts evil-start-with-arguments | the same, JzScript.cs:50, _initialize
-scripts evil-vector | the same, JzScript.cs:75: a parameter of 128 bits takes two numbers
-scripts evil-cancel-of-true | Script.cs:97: casts (double)a[0] outside of the try
-scripts evil-timer-that-is-true | Script.cs:94, the same
-scripts evil-timer-without-arguments | Script.cs:94: a[1] with $after$0, which has no arguments
-scripts evil-log-of-a-number | Script.cs:103: casts (string)a[0]
-scripts evil-error-of-a-number | Script.cs:101, the same
-scripts evil-import-without-count | JzScript.cs:39: int.Parse of whatever stands behind the last $
-scripts evil-import-with-letters | the same
-scripts evil-import-with-less-than-none | JzScript.cs:39 and :95: new object[-1]
-scripts evil-import-with-two-billion-arguments | JzScript.cs:42: new string('l', 2000000000). With half as many it takes 2 GB of the device before anybody refuses the module: the system ends the game
-scripts evil-import-without-name | Script.cs:84: function[0] of an empty name
-scripts evil-text-without-memory | JzScript.cs:175 and :191: wasm.Memory is null for a module without one
-scripts scriptc: half a character | ScriptcScript.cs:56 and :70: texts go through UTF-8, which has no half characters: U+FFFD stands there without a word. Small: a text that was cut in the middle of an emoji
-scripts scriptc says letters | ScriptcScript.cs:137: double.Parse of what the module says: FormatException
-scripts scriptc says high | (only Mono) ScriptcScript.cs:137: 1e999 is an OverflowException there, Infinity in .NET 10
-scripts scriptc says none | ScriptcScript.cs:53: a function without parameters has -1 arguments
-scripts scriptc-import-without-count | ScriptcScript.cs:35, as in JzScript.cs
-quick quick text with half a character | samples/two-engines/QuickJs.cs:121: the module gives the half as three bytes, and UTF-8 of .NET makes three U+FFFD of them. Small
-quick quick text with half a character from C# | QuickJs.cs:102: UTF-8 again, in the other direction. Small

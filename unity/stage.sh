@@ -17,6 +17,6 @@ mkdir "$out/Samples~/Event/Script"; cp "$project/tools/scripts/csharp/Script.cs"
 for file in offer.ts game.d.ts; do cp "$project/samples/scripts/$file" "$out/Samples~/Event/$file.txt"; done
 cp "$project/samples/wasi/WasiPlugin.cs" "$out/Samples~/Wasi/"; cp "$project/samples/wasi/wasi.c" "$out/Samples~/Wasi/wasi.c.txt"
 # What C# has to know of QuickJS.
-cp "$project/samples/two-engines/QuickJs.cs" "$project/samples/two-engines/IScripts.cs" "$out/Samples~/JavaScript/"
+cp "$project/tools/scripts/csharp/Utf8.cs" "$project/samples/two-engines/QuickJs.cs" "$project/samples/two-engines/IScripts.cs" "$out/Samples~/JavaScript/"
 python3 -I "$here/meta.py" "$out" "$name" "${2:-}"
 echo "$out: $(find "$out" -name '*.cs' | wc -l | tr -d ' ') source files"

@@ -5,7 +5,7 @@ The tests are in [test/AttackAround](../../test/AttackAround). `known.txt` there
 
 All runs were on Linux with .NET 10; states, scripts and QuickJS also ran on Mono. Unity's part ran on the stand-in of `unity/Check`.
 
-**Repaired since then:** items 2, 3, 4, 5 and 8, the prices below zero of item 9, the last words and the windows of the sample in item 10, and a timeout and a largest size for downloads. `known.txt` has what still stands.
+**Repaired since then:** items 1 to 9, the last words, the windows of the sample, errors in timers and half characters of item 10, and a timeout and a largest size for downloads. `known.txt` has what still stands.
 
 ## What broke, worst first
 

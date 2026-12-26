@@ -1,7 +1,7 @@
 // The same list for QuickJS, which comes as a .wasm file: quickjs.wasm of the npm package quickjs-wasi. All that C# knows of QuickJS is in this file; another engine needs another one like it.
 using System;
 using System.Collections.Generic;
-using System.Text;
+using WasmCore.Scripts;
 
 namespace WasmCore.Samples
 {
@@ -121,7 +121,7 @@ namespace WasmCore.Samples
 		// Text with a 0 behind it, in memory that QuickJS manages.
 		long Put(string s, out int length)
 		{
-			byte[] b = Encoding.UTF8.GetBytes(s + "\0");
+			byte[] b = Utf8.Bytes(s + "\0");
 			length = b.Length - 1;
 			long at = take.Call(b.Length);
 			wasm.Memory.Write((int)at, b);
@@ -138,7 +138,7 @@ namespace WasmCore.Samples
 		string Text(long value, bool mine = true)
 		{
 			long room = take.Call(4), at = text.Call(value, room);
-			string r = wasm.Memory.Text((int)at, wasm.Memory.ReadInt((int)room));
+			string r = Utf8.Text(wasm.Memory.Read((int)at, wasm.Memory.ReadInt((int)room)));
 			wasm.Call("qjs_free_cstring", at);
 			give.Call(room);
 			if (mine) free.Call(value);
