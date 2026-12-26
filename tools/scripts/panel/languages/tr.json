@@ -133,5 +133,12 @@
   "Value": "Değer",
   "It happens": "Olsun",
   "Window of the event": "Etkinliğin penceresi",
-  "The player has just closed a window. This one comes after {n} seconds, or at a touch.": "Oyuncu az önce bir pencereyi kapattı. Bu pencere {n} saniye sonra ya da bir dokunuşla gelir."
+  "The player has just closed a window. This one comes after {n} seconds, or at a touch.": "Oyuncu az önce bir pencereyi kapattı. Bu pencere {n} saniye sonra ya da bir dokunuşla gelir.",
+  "Limits, and for whom": "Sınırlar ve kimin için olduğu",
+  "Most gifts at a time": "Bir seferde en çok hediye",
+  "Gifts in a day": "Günde kaç hediye",
+  "Channel": "Kanal",
+  "Empty: as much as the table of the game allows. Only a build of the game for this channel takes a signed event, so an event for the test server does not reach players.": "Boş: oyunun tablosu ne kadar izin veriyorsa. İmzalı bir etkinliği yalnız oyunun bu kanal için yapılan sürümü alır; böylece test sunucusunun etkinliği oyunculara ulaşmaz.",
+  "a channel has small letters, digits and .-_": "kanal adında küçük harf, rakam ve .-_ olur",
+  "a signed event says for which game it is: write \"game\" into apps.json beside game.d.ts, and make this panel again": "imzalı bir etkinlik hangi oyun için olduğunu söyler: game.d.ts yanındaki apps.json dosyasına \"game\" yazın ve bu paneli yeniden yapın"
 }
