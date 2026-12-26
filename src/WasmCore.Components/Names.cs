@@ -24,8 +24,8 @@ namespace WasmCore
             exportNames = new Names();
 
         // The types that got a name for others by an import, and by an export.
-        readonly Dictionary<object, object> imported = new Dictionary<object, object>(),
-            exported = new Dictionary<object, object>();
+        readonly Map imported = new Map(),
+            exported = new Map();
 
         // An import or export: its name, whether others can name the types in it, and the new types that it makes.
         void Take(string name, string[] extra, ref Thing one, bool import)
@@ -35,16 +35,11 @@ namespace WasmCore
             {
                 budget.Pay(type.Weight * 4);
                 if (import && one.Own != null)
-                    foreach (Resource its in one.Own)
-                        imported[its] = its;
+                    for (int i = 0; i < one.Own.Count; i++)
+                        imported[one.Own[i]] = one;
                 if (one.Sort == Sort.Type)
                 {
-                    one = new Thing
-                    {
-                        Sort = Sort.Type,
-                        Type = new Copy(null, null).New(type),
-                        Own = one.Own,
-                    };
+                    one = new Thing(Sort.Type, new Copy(null, null).New(type)) { Own = one.Own };
                     if (!isInstance && !IsVisibleInside(one.Type, import))
                         Fail.Invalid("type not valid to be used as " + (import ? "import" : "export"));
                     (import ? imported : exported)[one.Type] = one.Type;
@@ -80,8 +75,8 @@ namespace WasmCore
                 type == null
                 || !type.IsRigid
                 || type.Kind == Kind.Component
-                || imported.ContainsKey(type)
-                || !import && exported.ContainsKey(type)
+                || imported.Has(type)
+                || !import && exported.Has(type)
             )
                 return true;
             if (
@@ -102,9 +97,9 @@ namespace WasmCore
             if (type.Kind == Kind.Instance)
             {
                 // What it exports as a type has a name for what comes behind it.
-                foreach (string name in type.Exports.Names)
+                for (int i = 0; i < type.Exports.Count; i++)
                 {
-                    Thing one = type.Exports.Items[name];
+                    Thing one = type.Exports[i];
                     if (one.Type == null)
                         continue;
                     if (one.Sort != Sort.Type)
@@ -120,7 +115,7 @@ namespace WasmCore
                 return true;
             }
             // An import that is the same resource as another one: that one has to come in too.
-            if (import && type.Kind == Kind.Resource && !imported.ContainsKey(type.Resource))
+            if (import && type.Kind == Kind.Resource && !imported.Has(type.Resource))
                 return false;
             foreach (CType one in type.Of)
                 if (!IsVisible(one, import))
@@ -163,23 +158,46 @@ namespace WasmCore
         // Two names that a language may not tell apart are the same.
         public void Add(string name, string what)
         {
-            string plain = name.Replace("-", "").ToLowerInvariant();
-            if (
-                plain.StartsWith("[method]", System.StringComparison.Ordinal)
-                || plain.StartsWith("[static]", System.StringComparison.Ordinal)
-            )
+            var plain = new char[name.Length];
+            int n = 0,
+                dot = -1,
+                from = Part(name);
+            for (int i = from; i < name.Length; i++)
             {
-                plain = plain.Substring(8);
-                int dot = plain.IndexOf('.');
-                if (
-                    dot >= 0
-                    && string.CompareOrdinal(plain, 0, plain, dot + 1, System.Math.Max(dot, plain.Length - dot - 1))
-                        == 0
-                )
-                    plain = plain.Substring(0, dot);
+                char c = name[i];
+                if (c == '-')
+                    continue;
+                if (c == '.' && dot < 0 && from > 0)
+                    dot = n;
+                plain[n++] = (char)(c >= 'A' && c <= 'Z' ? c + 32 : c);
             }
-            if (!used.TryAdd(plain, name))
-                Fail.Invalid(what + " name `" + name + "` conflicts with previous name `" + used[plain] + "`");
+            // A method with the name of its resource looks like a constructor.
+            if (dot > 0 && n == dot * 2 + 1)
+            {
+                int k = 0;
+                while (k < dot && plain[k] == plain[dot + 1 + k])
+                    k++;
+                if (k == dot)
+                    n = dot;
+            }
+            string key = new string(plain, 0, n);
+            if (used.TryGetValue(key, out object before))
+                Fail.Invalid(what + " name `" + name + "` conflicts with previous name `" + before + "`");
+            used.Add(key, name);
+        }
+
+        // Where the name of a resource begins in [method]a.b and [static]a.b. 0 for any other name.
+        static int Part(string name)
+        {
+            return Starts(name, "[method]") || Starts(name, "[static]") ? 8 : 0;
+        }
+
+        static bool Starts(string name, string with)
+        {
+            int i = 0;
+            while (i < with.Length && i < name.Length && name[i] == with[i])
+                i++;
+            return i == with.Length;
         }
 
         // The name itself, and what a function has to look like that belongs to a resource.
@@ -188,38 +206,26 @@ namespace WasmCore
             string implements = extra[0],
                 version = extra[1];
             bool isInterface = name.IndexOf(':') >= 0;
-            if (implements != null && one.Sort != Sort.Instance)
-                Fail.Invalid("only instances can have an `implements`");
-            if (version != null && one.Sort != Sort.Instance)
-                Fail.Invalid("only instances can have a `version-suffix`");
-            if (version != null && version.Length == 0)
-                Fail.Invalid("version suffix cannot be empty");
-            if (version != null && implements == null && !isInterface)
-                Fail.Invalid("`version-suffix` requires an interface name or `implements`");
-            if (implements != null)
+            if (one.Sort != Sort.Instance && (implements != null || version != null))
+                Fail.Invalid("only instances can have an `implements` or a `version-suffix`");
+            if (version != null)
             {
-                if (isInterface)
-                    Fail.Invalid("name `" + name + "` is not valid with `implements`");
-                Interface(implements, version);
+                if (version.Length == 0)
+                    Fail.Invalid("version suffix cannot be empty");
+                if (implements == null && !isInterface)
+                    Fail.Invalid("`version-suffix` requires an interface name or `implements`");
             }
+            if (isInterface && implements != null)
+                Fail.Invalid("name `" + name + "` is not valid with `implements`");
+            if (isInterface || implements != null)
+                Interface(implements ?? name, version);
             if (isInterface)
-            {
-                Interface(name, version);
                 return;
-            }
-            int at =
-                name.StartsWith("[constructor]", System.StringComparison.Ordinal) ? 13
-                : name.StartsWith("[method]", System.StringComparison.Ordinal)
-                || name.StartsWith("[static]", System.StringComparison.Ordinal)
-                    ? 8
-                : 0;
-            if (at != 8)
-            {
-                if (!IsLabel(name, at, name.Length))
-                    Fail.Invalid("`" + name + "` is not in kebab case, so it is not a valid extern name");
-                if (at == 0)
-                    return;
-            }
+            int at = Starts(name, "[constructor]") ? 13 : Part(name);
+            if (at != 8 && !IsLabel(name, at, name.Length))
+                Fail.Invalid("`" + name + "` is not in kebab case, so it is not a valid extern name");
+            if (at == 0)
+                return;
             int dot = at == 8 ? name.IndexOf('.') : name.Length;
             if (dot < 0)
                 Fail.Invalid("failed to find `.` character in `" + name + "`");

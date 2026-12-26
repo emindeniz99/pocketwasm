@@ -1,4 +1,4 @@
-#if WASM_COMPONENTS
+#if WASM_COMPONENTS && !WASM_NO_ASYNC
 using System;
 using System.Collections.Generic;
 
@@ -12,6 +12,10 @@ namespace WasmCore
             Index;
         public WaitableSet Set;
 
+        // Those of the set that have an event, in a row.
+        public Waitable Next,
+            Previous;
+
         // Whether a thread waits for it alone.
         public bool HasWaiter;
         bool hasEvent;
@@ -24,14 +28,14 @@ namespace WasmCore
         protected void Tell()
         {
             if (!hasEvent && Set != null)
-                Set.Ready++;
+                Set.Put(this);
             hasEvent = true;
         }
 
         public int TakeEvent()
         {
             if (hasEvent && Set != null)
-                Set.Ready--;
+                Set.Take(this);
             hasEvent = false;
             return Event();
         }
@@ -43,116 +47,63 @@ namespace WasmCore
         {
             if (Set != null)
             {
-                Set.Items.Remove(this);
+                Set.Count--;
                 if (hasEvent)
-                    Set.Ready--;
+                    Set.Take(this);
             }
             Set = set;
             if (set != null)
             {
-                set.Items.Add(this);
+                set.Count++;
                 if (hasEvent)
-                    set.Ready++;
+                    set.Put(this);
             }
         }
     }
 
+    // What waits together. Those with an event stand in a row, and the first one goes first: nobody looks through the others, for a component can have a hundred thousand of them.
     sealed class WaitableSet
     {
-        public readonly List<Waitable> Items = new List<Waitable>();
-
-        // How many threads wait for it, and how many of the items have an event.
-        public int Waiting,
-            Ready;
+        // How many are in it, and how many threads wait for it.
+        public int Count,
+            Waiting;
+        public Waitable First;
+        Waitable last;
 
         public bool IsReady
         {
-            get { return Ready > 0; }
+            get { return First != null; }
         }
 
-        // The next one with an event. It goes to the end, so that each has its turn.
-        public Waitable Take()
+        public void Put(Waitable one)
         {
-            for (int i = 0; i < Items.Count; i++)
-            {
-                Waitable one = Items[i];
-                if (!one.HasEvent)
-                    continue;
-                Items.RemoveAt(i);
-                Items.Add(one);
-                return one;
-            }
-            return null;
+            one.Previous = last;
+            if (last == null)
+                First = one;
+            else
+                last.Next = one;
+            last = one;
         }
 
-        public static WaitableSet Wrong(int i)
+        public void Take(Waitable one)
         {
-            Slots.Wrong(i);
-            return null;
-        }
-    }
-
-    enum SubtaskState
-    {
-        Starting,
-        Started,
-        Returned,
-        CancelledBeforeStarted,
-        CancelledBeforeReturned,
-    }
-
-    // A call, as the one sees it who made it.
-    sealed class Subtask : Waitable
-    {
-        public SubtaskState State;
-
-        // The other side: a component, or a function of C# whose result comes later.
-        public Task Task;
-        public HostCall Host;
-        public bool IsCancelling;
-        public long[] Flat = nothing;
-        static readonly long[] nothing = new long[0];
-        List<Handle> lent;
-        public bool IsDelivered;
-
-        public Subtask()
-        {
-            Code = 1;
+            if (one.Previous == null)
+                First = one.Next;
+            else
+                one.Previous.Next = one.Next;
+            if (one.Next == null)
+                last = one.Previous;
+            else
+                one.Next.Previous = one.Previous;
+            one.Next = one.Previous = null;
         }
 
-        public bool IsResolved
+        public static WaitableSet At(Inst inst, int k)
         {
-            get { return State >= SubtaskState.Returned; }
-        }
-
-        // A handle that the call only borrows cannot go away before it ends.
-        public void Lend(Handle one)
-        {
-            (lent = lent ?? new List<Handle>()).Add(one);
-            one.Lends++;
-        }
-
-        public void Change(SubtaskState state)
-        {
-            State = state;
-            if (Index > 0)
-                Tell();
-        }
-
-        public void Deliver()
-        {
-            if (lent != null)
-                foreach (Handle one in lent)
-                    one.Lends--;
-            lent = null;
-            IsDelivered = true;
-        }
-
-        protected override int Event()
-        {
-            if (IsResolved && !IsDelivered)
-                Deliver();
-            return (int)State;
+            var one = inst.Handles.Get(k) as WaitableSet;
+            if (one == null)
+                Slots.Wrong(k);
+            return one;
         }
     }
 
@@ -194,11 +145,17 @@ namespace WasmCore
             if (Abi == null)
             {
                 if (Type != null)
-                    Values = Values == null ? values : Joined((Array)Values, (Array)values);
+                    Join((Array)values, n);
             }
             else if (Type != null)
                 Abi.LowerMany(Type, values, Place + Done * Type.Size(Abi.IsWide));
             Done += n;
+        }
+
+        // The first so many of what it got. The list has room for more.
+        public Array Got()
+        {
+            return Slice((Array)Values, 0, Done);
         }
 
         static Array Slice(Array all, int from, int n)
@@ -210,12 +167,22 @@ namespace WasmCore
             return r;
         }
 
-        static Array Joined(Array a, Array b)
+        // The list grows to twice its size, or bytes that come one by one would be copied anew each time.
+        void Join(Array more, int n)
         {
-            Array r = Like(a, a.Length + b.Length);
-            Array.Copy(a, r, a.Length);
-            Array.Copy(b, 0, r, a.Length, b.Length);
-            return r;
+            var all = (Array)Values;
+            if (all == null)
+            {
+                Values = more;
+                return;
+            }
+            if (Done + n > all.Length)
+            {
+                Array r = Like(all, (int)Math.Min(Count, (Done + n) * 2L));
+                Array.Copy(all, r, Done);
+                Values = all = r;
+            }
+            Array.Copy(more, 0, all, Done, n);
         }
 
         static Array Like(Array all, int n)
@@ -275,7 +242,7 @@ namespace WasmCore
             return reader;
         }
 
-        string What
+        public string What
         {
             get { return IsFuture ? "future" : "stream"; }
         }

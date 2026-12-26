@@ -11,11 +11,13 @@ namespace WasmCore
 
         // False while something runs for a value that crosses, such as the function that gives memory: then nothing may be called.
         public bool MayLeave = true;
+#if !WASM_NO_ASYNC
         public int Backpressure,
             WaitingToEnter;
 
         // The one that runs, when functions of this kind may only run one after the other.
         public Thread Exclusive;
+#endif
         public readonly Slots Handles,
             Threads;
 
@@ -121,10 +123,11 @@ namespace WasmCore
 
         // Who gets control when this one stops.
         public Thread Resumer;
+#if !WASM_NO_ASYNC
         public bool CanCancel,
-            IsDone,
             IsSuspended;
         public long Storage;
+#endif
 
         // Its registers and open calls while another one runs.
         public long[] Registers,
@@ -163,6 +166,9 @@ namespace WasmCore
         public readonly Store Store;
         public Thread Current;
         readonly List<Thread> waiting = new List<Thread>();
+
+        // How many of them were looked at. Each is a step for the one who looks.
+        long looked;
 
         // After an error of a component nothing in the store runs any more: nobody knows in which state it stopped.
         public bool IsDead;
@@ -223,6 +229,7 @@ namespace WasmCore
             Current = other;
         }
 
+#if !WASM_NO_ASYNC
         // Lets another one run in its place.
         public void Switch(Thread other, Func<bool> ready, Action then)
         {
@@ -232,12 +239,15 @@ namespace WasmCore
             Wake(other);
             Current = other;
         }
+#endif
 
         void Wait(Thread one, Func<bool> ready, bool outside)
         {
             one.Ready = ready;
             one.IsOutside = outside;
+#if !WASM_NO_ASYNC
             one.IsSuspended = ready == null;
+#endif
             if (ready != null)
                 waiting.Add(one);
         }
@@ -245,17 +255,20 @@ namespace WasmCore
         // One that was told to go on later.
         public void Later(Thread one, Func<bool> ready = null)
         {
-            Wait(one, ready ?? always, ready != null);
+            Wait(one, ready ?? Fixed.Always, ready != null);
         }
-
-        static readonly Func<bool> always = () => true;
 
         void Wake(Thread one)
         {
             if (one.Ready != null)
+            {
+                looked += waiting.Count;
                 waiting.Remove(one);
+            }
             one.Ready = null;
+#if !WASM_NO_ASYNC
             one.IsSuspended = false;
+#endif
         }
 
         // Runs a function of a module in the thread that has control.
@@ -269,7 +282,6 @@ namespace WasmCore
         public void End()
         {
             Thread me = Current;
-            me.IsDone = true;
             Current = me.Resumer;
             me.Resumer = null;
             Store.Take(-ThreadBytes);
@@ -298,11 +310,11 @@ namespace WasmCore
 
         // ---- calls between components
 
-        // The thread that has control calls f. gives: its arguments, when it wants them; takes: its result, or null when it was cancelled. then: when it is done, or waits; one that is not async has its result then.
+        // The thread that has control calls f. gives: its arguments, when it wants them; takes: its result, or Fixed.Cancelled. then: when it is done, or waits; one that is not async has its result then.
         public void Call(
             ComponentFunction f,
             Func<object[]> gives,
-            Action<object, bool> takes,
+            Action<object> takes,
             Action<Task> then,
             bool isForHost = false
         )
@@ -316,7 +328,11 @@ namespace WasmCore
 
         void Settle(Task task, Action<Task> then)
         {
+#if WASM_NO_ASYNC
+            if (task.IsResolved)
+#else
             if (task.F.Type.IsAsync || task.IsResolved)
+#endif
             {
                 then(task);
                 return;
@@ -335,7 +351,10 @@ namespace WasmCore
         // A thread of the task's instance that can go on, or one that waits for a function of C#.
         Thread Helper(Task task, bool isReady)
         {
-            foreach (Thread one in waiting)
+            looked += waiting.Count;
+            for (int i = 0; i < waiting.Count; i++)
+            {
+                Thread one = waiting[i];
                 if (
                     one.Inst == task.F.Inst
                     && one.Index > 0
@@ -343,6 +362,7 @@ namespace WasmCore
                     && (isReady ? one.Ready() : one.IsOutside)
                 )
                     return one;
+            }
             return null;
         }
 
@@ -362,19 +382,16 @@ namespace WasmCore
                 Call(
                     new ComponentFunction
                     {
-                        Type = drops,
+                        Type = Fixed.Drops,
                         Callee = type.Drop,
-                        Options = plain,
+                        Options = Fixed.Options,
                         Inst = type.Home,
                     },
                     () => new[] { (object)(uint)(int)rep },
-                    (r, cancelled) => { },
+                    Fixed.Nothing,
                     task => then()
                 );
         }
-
-        static readonly CType drops = new CType(Kind.Func, new[] { new CType(Kind.U32) }, new[] { "rep" });
-        static readonly Options plain = new Options();
 
         // Functions of C# for modules look for their memory at the instance that calls. Here this is one with nothing but the memory.
         public Instance Around(Memory memory)
@@ -397,6 +414,7 @@ namespace WasmCore
         // Whether code of the game runs, whose errors pass as they are.
         public bool InGame;
 
+#if !WASM_NO_ASYNC
         // Asks a task to end early.
         public void Cancel(Task task, Action then)
         {
@@ -407,6 +425,7 @@ namespace WasmCore
             else
                 then();
         }
+#endif
 
         // ---- the loop
 
@@ -416,50 +435,59 @@ namespace WasmCore
             long reserve = sliced ? Store.MostSteps : 0;
             isSliced = sliced;
             steps = Math.Min(steps, Store.MostSteps);
+            // What catches and throws again keeps the stack of each turn between C# and components until the last one is through. So an error is caught where it becomes another one, and nowhere else.
+            bool ended = false;
             try
             {
                 while (!done())
                 {
                     if (Current == null)
                     {
-                        steps -= waiting.Count;
                         Current = Pick(out bool outside);
                         if (Current == null)
                         {
                             if (outside)
+                            {
+                                ended = true;
                                 return false;
+                            }
                             Fail.Trap("deadlock detected: event loop cannot make further progress");
                         }
                         Wake(Current);
                     }
+                    steps -= looked;
+                    looked = 0;
                     if (steps <= 0)
                     {
                         if (sliced)
+                        {
+                            ended = true;
                             return false;
+                        }
                         Fail.Limit("out of fuel");
                     }
                     Step(ref steps, reserve);
                 }
-                return true;
+                return ended = true;
             }
-            catch (WasmTrap e)
+            // An exception of a module ends at the edge of its component.
+            catch (WasmTrap e) when (e.Kind == TrapKind.Exception)
             {
-                Stop();
-                // An exception of a module ends at the edge of its component.
-                if (e.Kind == TrapKind.Exception)
-                    throw new WasmTrap(TrapKind.Trap, e.Message, e);
-                throw;
+                var trap = new WasmTrap(TrapKind.Trap, e.Message, e);
+#if !WASM_NO_TRACES
+                trap.Way = e.Way;
+#endif
+                throw trap;
             }
-            catch (Exception e)
+            // A wrong argument is a mistake of the game too.
+            catch (Exception e) when (!InGame && !(e is WasmTrap) && !(e is ArgumentException))
             {
-                Stop();
-                // A wrong argument is a mistake of the game too.
-                if (InGame || e is ArgumentException)
-                {
-                    InGame = false;
-                    throw;
-                }
                 throw Store.Converted(e);
+            }
+            finally
+            {
+                if (!ended)
+                    Stop();
             }
         }
 
@@ -480,6 +508,7 @@ namespace WasmCore
         Thread Pick(out bool outside)
         {
             outside = false;
+            looked += waiting.Count;
             for (int i = 0; i < waiting.Count; i++)
             {
                 Thread one = waiting[i];
@@ -528,11 +557,19 @@ namespace WasmCore
                 Block(() => !me.Run.IsWaiting, null, true);
         }
 
+        // What a turn from C# into a component and back takes of the thread's stack, in the 512 bytes that Limits.Nesting counts: 1.7 KB as IL2CPP code, 1 KB on .NET, 3.2 KB on Mono. The core counts one more itself. And how many of them are taken.
+        const int Turn = 3;
+        int deep;
+
         // The same inside of a function of C# that a module called.
         public void Inside(Func<bool> done)
         {
-            if (level >= Store.MostNested)
+            int before = deep;
+            if ((deep += Turn + Store.Nested) > Store.MostNested)
+            {
+                deep = before;
                 Fail.Limit("C# and components call each other too deep");
+            }
             var was = Store.EnterInside(isSliced, out long steps);
             level++;
             bool wasSliced = isSliced;
@@ -544,6 +581,7 @@ namespace WasmCore
             finally
             {
                 level--;
+                deep = before;
                 isSliced = wasSliced;
                 Store.LeaveInside(was, steps);
             }
@@ -564,7 +602,7 @@ namespace WasmCore
     {
         public readonly ComponentFunction F;
         readonly Func<object[]> gives;
-        readonly Action<object, bool> takes;
+        readonly Action<object> takes;
         public TaskState State;
 
         // Whether C# calls.
@@ -572,9 +610,12 @@ namespace WasmCore
 
         // How many handles it was lent and has not given back.
         public int Borrows;
+
+        // What C# lent it.
+        public Loan Lent;
         public Thread Implicit;
 
-        public Task(ComponentFunction f, Func<object[]> gives, Action<object, bool> takes)
+        public Task(ComponentFunction f, Func<object[]> gives, Action<object> takes)
         {
             F = f;
             this.gives = gives;
@@ -590,6 +631,7 @@ namespace WasmCore
         {
             get { return F.Inst.Tasks; }
         }
+#if !WASM_NO_ASYNC
         bool IsAlone
         {
             get { return F.Type.IsAsync && (!F.Options.IsAsync || F.Options.Callback != null); }
@@ -598,9 +640,11 @@ namespace WasmCore
         {
             get { return F.Inst.Backpressure > 0 || IsAlone && F.Inst.Exclusive != null; }
         }
+#endif
 
         public void Enter()
         {
+#if !WASM_NO_ASYNC
             Inst inst = F.Inst;
             if (!F.Type.IsAsync || !HasBackpressure && inst.WaitingToEnter == 0)
             {
@@ -622,12 +666,17 @@ namespace WasmCore
                         Begin();
                 }
             );
+#else
+            Begin();
+#endif
         }
 
         void Begin()
         {
+#if !WASM_NO_ASYNC
             if (IsAlone)
                 F.Inst.Exclusive = Implicit;
+#endif
             Implicit.Index = F.Inst.Threads.Add(Implicit);
             State = TaskState.Started;
             long[] flat = new Abi(F.Options, F.Inst) { Task = this, IsForHost = IsForHost }.Lower(
@@ -635,12 +684,20 @@ namespace WasmCore
                 gives(),
                 CType.MostFlat
             );
-            if (!F.Options.IsAsync)
-                Tasks.Run(F.Callee, flat, Done);
-            else if (F.Options.Callback == null)
-                Tasks.Run(F.Callee, flat, r => Leave());
-            else
-                Tasks.Run(F.Callee, flat, r => Next((int)r[0]));
+#if !WASM_NO_ASYNC
+            if (F.Options.IsAsync)
+            {
+                Tasks.Run(F.Callee, flat, r =>
+                {
+                    if (F.Options.Callback == null)
+                        Leave();
+                    else
+                        Next((int)r[0]);
+                });
+                return;
+            }
+#endif
+            Tasks.Run(F.Callee, flat, Done);
         }
 
         void Done(long[] flat)
@@ -665,11 +722,14 @@ namespace WasmCore
         void Leave()
         {
             F.Inst.Threads.Remove(Implicit.Index);
+#if !WASM_NO_ASYNC
             if (IsAlone)
                 F.Inst.Exclusive = null;
+#endif
             Tasks.End();
         }
 
+#if !WASM_NO_ASYNC
         // What the function or its callback said: done, let others run, or wait for a set.
         void Next(int packed)
         {
@@ -689,9 +749,7 @@ namespace WasmCore
             }
             WaitableSet set = null;
             if (code == 2)
-                set =
-                    inst.Handles.Get((int)((uint)packed >> 4)) as WaitableSet
-                    ?? WaitableSet.Wrong((int)((uint)packed >> 4));
+                set = WaitableSet.At(inst, (int)((uint)packed >> 4));
             inst.Exclusive = null;
             Implicit.CanCancel = true;
             if (set != null)
@@ -710,7 +768,7 @@ namespace WasmCore
                         Callback(0, 0, 0);
                     else
                     {
-                        Waitable one = set.Take();
+                        Waitable one = set.First;
                         int payload = one.TakeEvent();
                         Callback(one.Code, one.Index, payload);
                     }
@@ -731,17 +789,22 @@ namespace WasmCore
             State = TaskState.CancelDelivered;
             return true;
         }
+#endif
 
         public void Return(object result)
         {
+#if !WASM_NO_ASYNC
             if (IsResolved)
                 Fail.Trap("`task.return` or `task.cancel` called more than once for current task");
+#endif
             if (Borrows > 0)
                 Fail.Trap("borrow handles still remain at the end of the call");
             State = TaskState.Resolved;
-            takes(result, false);
+            Loan.End(ref Lent);
+            takes(result);
         }
 
+#if !WASM_NO_ASYNC
         public void Cancel()
         {
             if (State != TaskState.CancelDelivered)
@@ -749,8 +812,10 @@ namespace WasmCore
             if (Borrows > 0)
                 Fail.Trap("borrow handles still remain at the end of the call");
             State = TaskState.Resolved;
-            takes(null, true);
+            Loan.End(ref Lent);
+            takes(Fixed.Cancelled);
         }
+#endif
     }
 
     // A function that a component gives, or one of C#.
@@ -818,6 +883,12 @@ namespace WasmCore
         {
             get { return Math.Min(limits.Fuel, MostFuel / 2); }
         }
+
+        // How deep C# and modules without a component call each other now.
+        internal int Nested
+        {
+            get { return nesting; }
+        }
         internal int MostNested
         {
             get { return limits.Nesting; }
@@ -859,7 +930,10 @@ namespace WasmCore
             if (heap.Length > 0 || outside.Length > 0)
             {
                 // Its objects stay alive: the collector looks into tables.
-                one.Roots = free.Count > 0 ? free.Pop() : new Table(this, Type.Extern, 0L, long.MaxValue);
+                if (free.Count == 0)
+                    free.Add(new Table(this, Type.Extern, 0L, long.MaxValue));
+                one.Roots = free[free.Count - 1];
+                free.RemoveAt(free.Count - 1);
                 var roots = new int[size];
                 for (int i = 0; i < size; i++)
                     roots[i] = (int)one.Registers[i];
@@ -872,7 +946,7 @@ namespace WasmCore
         }
 
 #if !WASM_NO_GC
-        readonly Stack<Table> free = new Stack<Table>();
+        readonly List<Table> free = new List<Table>();
 #endif
 
         void BringBack(Thread one)
@@ -899,7 +973,7 @@ namespace WasmCore
             if (one.Roots != null)
             {
                 one.Roots.Items = new int[0];
-                free.Push(one.Roots);
+                free.Add(one.Roots);
                 one.Roots = null;
             }
 #endif
@@ -919,8 +993,8 @@ namespace WasmCore
             placed = null;
         }
 
-        // A call that cannot stop, on the fuel that is there.
-        internal long CallInside(Function f, params long[] arguments)
+        // What stands inside of a call for the core, and so has only the fuel that is there. Gives how it was.
+        int EnterCall()
         {
             int was = nesting;
             if (was == 0)
@@ -930,9 +1004,30 @@ namespace WasmCore
                 room = Room();
 #endif
             }
+            return was;
+        }
+
+        // A call that cannot stop.
+        internal long CallInside(Function f, params long[] arguments)
+        {
+            int was = EnterCall();
             try
             {
                 return Call(f, arguments, null);
+            }
+            finally
+            {
+                nesting = was;
+            }
+        }
+
+        // An instance of a module of a component. All of them share the steps of one call.
+        internal Instance Start(Module module, Imports imports)
+        {
+            int was = EnterCall();
+            try
+            {
+                return new Instance(module, imports, this);
             }
             finally
             {
