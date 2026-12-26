@@ -247,6 +247,8 @@ sealed class Writer
 			Piece(true);
 			All();
 			Pay();
+			// Its variables start with 0, and cost what the interpreter takes for that.
+			starts[0] += locals.Count >> 3;
 
 			// What clang takes on x64: bench/stack.py compares.
 			int frame = WasmCore.Store.Least + 12 * (locals.Count + slots.Count);

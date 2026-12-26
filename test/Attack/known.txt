@@ -1,2 +1,1 @@
 # Faults that stand. A line has: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.
-compiled steps of a function with many variables | (only .NET) branch feat/csharp-wasm-core 0b53f73, Writer.cs:252: a compiled function pays nothing for its variables, which .NET sets to 0 at each call: with 4,000 of them a step takes 80 ns, with 20,000 530 ns. Not looked at with il2cpp, because clang needs more than four minutes for the function

@@ -48,6 +48,7 @@ FAULTS = [
     ("an exception gives steps back", C, "if (!ended) Fuel -= Longest;", ""),
     ("a constant NaN goes through a variable of .NET", W, "(char.IsDigit(x[4]) || x[4] == '-')", "false"),
     ("a reference from outside cannot make the memory grow", W, "|| shared && (s.Indirect || s.Refused != null)", ""),
+    ("variables cost nothing", W, "starts[0] += locals.Count >> 3;", ";"),
     ("another file is taken for the same", C, "|| Sum(module.Bytes) != sum", ""),
 ]
 if len(sys.argv) > 1:
