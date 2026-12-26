@@ -35,6 +35,8 @@ namespace WasmCore.Editor
 				Without = "Unlinkable: unknown import: wasi_snapshot_preview1.fd_write" },
 			new Part { Name = "Saved states", Symbol = "WASM_NO_SNAPSHOTS", Text = "Instance.Save, Restore and Continue. With the stripping level High they are only in a game that uses them",
 				Without = "C# that uses them does not compile" },
+			new Part { Name = "Pausing", Symbol = "WASM_NO_PAUSE", Text = "calls that go on in the next frame, and C# functions whose result comes later",
+				Without = "a function of a frame that takes too many steps ends in an error" },
 			new Part { Name = "Modules from a server", Symbol = "WASM_NO_URL", Text = "the source Url of the component. If the game has no other use of UnityWebRequest, that comes on top",
 				Without = "modules from a server are not in this game" },
 			new Part { Name = "Kept modules", Symbol = "WASM_NO_LOADER", InSmall = true, Text = "the class Loader, which keeps downloaded modules on the device", Without = "C# that uses it does not compile" },

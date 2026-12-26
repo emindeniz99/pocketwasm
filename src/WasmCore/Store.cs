@@ -70,7 +70,13 @@ namespace WasmCore
 		// For a list that grows and is counted when it is done.
 		internal void Room(long bytes) { if (taken + bytes > limits.Bytes) Fail.Limit("too much memory: code"); }
 
-		internal void Idle() { if (nesting > 0) throw new InvalidOperationException("a module of the store is running"); }
+		internal void Idle()
+		{
+			if (nesting > 0) throw new InvalidOperationException("a module of the store is running");
+#if !WASM_NO_PAUSE
+			if (paused != null) throw new InvalidOperationException("a call into the store is paused");
+#endif
+		}
 
 #if WASM_NO_FUNCTION_REFERENCES
 		internal FuncType Intern(FuncType type)
@@ -121,12 +127,41 @@ namespace WasmCore
 
 		internal long Call(Function f, long[] arguments, long[] results)
 		{
-			ValType[] parameters = f.Type.Params, gives = f.Type.Results;
 			int at = top, was = depth;
 			bool host = inHost;
 			Refuel();
 			if (nesting > limits.Nesting) Fail.Limit("C# and the module call each other too deep");
-			if (at + Math.Max(parameters.Length, gives.Length) >= Stack.Length) Fail.Limit("call stack exhausted");
+#if !WASM_NO_PAUSE
+			if (depth > limits.Depth) Fail.Limit("call stack exhausted");
+#endif
+			Arguments(f, arguments, at);
+#if !WASM_NO_PAUSE
+			// What cannot stop does not end where the steps of a frame do.
+			long slice = Fuel, all = 0;
+			bool inside = CanStop;
+			if (inside) { all = Fuel = Math.Min(Fuel + reserve, MostFuel); reserve = 0; }
+#endif
+			nesting++; inHost = false;
+			bool ended = false;
+			try { if (f.Host != null) CallHost(f, at, null); else Run(f, at); ended = true; }
+			catch (Exception e) when (!inHost && !(e is WasmTrap)) { throw Converted(e); }
+			finally
+			{
+				// Where it stopped, Fuel may have up to one function too much: see Run.
+				if (!ended) Fuel -= Longest;
+				nesting--; inHost = host; top = at; depth = was;
+#if !WASM_NO_PAUSE
+				if (inside && Fuel > 0) { long left = Math.Min(Fuel, Math.Max(0, slice - (all - Fuel))); reserve = Fuel - left; Fuel = left; }
+#endif
+			}
+			return Results(f, at, results);
+		}
+
+		// Puts the arguments into the registers from at on.
+		void Arguments(Function f, long[] arguments, int at)
+		{
+			ValType[] parameters = f.Type.Params;
+			if (at + Math.Max(parameters.Length, f.Type.Results.Length) >= Stack.Length) Fail.Limit("call stack exhausted");
 			int n = 0;
 			for (int i = 0; i < parameters.Length; i++)
 			{
@@ -144,19 +179,15 @@ namespace WasmCore
 			// C# may have given out many references since the last call. Only now those that it passes on have a place where the collector sees them.
 			if (crowded && nesting == 0) Collect(at + n);
 #endif
-			nesting++; inHost = false;
-			bool ended = false;
-			try { if (f.Host != null) CallHost(f, at, null); else Run(f, at); ended = true; }
-			catch (Exception e) when (!inHost && !(e is WasmTrap)) { throw Converted(e); }
-			finally
-			{
-				// Where it stopped, Fuel may have up to one function too much: see Run.
-				if (!ended) Fuel -= Longest;
-				nesting--; inHost = host; top = at; depth = was;
-			}
+		}
+
+		// Gives the first result, and all of them in a list that may be null.
+		long Results(Function f, int at, long[] results)
+		{
+			ValType[] gives = f.Type.Results;
 			if (results != null)
 			{
-				n = 0;
+				int n = 0;
 				for (int i = 0; i < gives.Length; i++)
 				{
 					results[n++] = Bits.Clean(Stack[at + i], gives[i]);
@@ -182,10 +213,55 @@ namespace WasmCore
 			// It may have caught that a call inside ran out of fuel. Without new fuel this call ends too.
 			if (Fuel < 0) Spend(0);
 			Fuel = Math.Min(Fuel, MostFuel);
-			ValType[] gives = f.Type.Results;
-			if (gives.Length > 0) Stack[at] = r;
+#if !WASM_NO_PAUSE
+			if (Waits) return;
+#endif
+			if (f.Type.Results.Length > 0) Stack[at] = r;
 #if !WASM_NO_FUNCTION_REFERENCES
-			for (int i = 0; i < gives.Length; i++) if (Type.IsReference(gives[i])) Admit(Stack[at + i], gives[i]);
+			Admit(f.Type, at);
+#endif
+		}
+
+#if !WASM_NO_FUNCTION_REFERENCES
+		// The references among the results of a C# function.
+		void Admit(FuncType type, int at) { for (int i = 0; i < type.Results.Length; i++) if (Type.IsReference(type.Results[i])) Admit(Stack[at + i], type.Results[i]); }
+#endif
+
+		// Calls a C# function for function f, which is at pc. False when f does not just go on: a block of the waiting functions caught an exception that came through C#, or the result comes later.
+		bool Called(Function to, int at, Function f, int pc, int fp, int bottom)
+		{
+			Fuel -= pc;
+#if WASM_NO_EXCEPTIONS
+			CallHost(to, at, f.Home);
+#else
+			Thrown x;
+			// When a module that C# called throws an exception, and C# lets it through, one of the waiting functions here may catch it.
+			try { CallHost(to, at, f.Home); goto Good; }
+			catch (WasmTrap e) when (e.Thrown != null && e.Thrown.Tag.Store == this)
+			{
+				x = e.Thrown;
+#if !WASM_NO_GC
+				// Without this, many exceptions would fill the store until .NET's collector comes. A module catches one with objects in it once, whatever C# does with it later.
+				if (e.Held != null) { Forget(e.Held); e.Held = null; e.Thrown = null; }
+#endif
+			}
+			inHost = false;
+#if !WASM_NO_PAUSE
+			if (CanStop) running.Waits = null;
+#endif
+			if (Fuel < 0) Spend(0);
+			Fuel = Math.Min(Fuel, MostFuel) + pc;
+			int r = depth * 3;
+			frames[r] = f.Address; frames[r + 1] = pc; frames[r + 2] = fp;
+			Unwind(x, bottom);
+			return false;
+		Good:
+#endif
+			Fuel += pc;
+#if !WASM_NO_PAUSE
+			return !Waits;
+#else
+			return true;
 #endif
 		}
 

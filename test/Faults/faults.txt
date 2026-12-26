@@ -525,17 +525,87 @@ Interpreter.cs
 < if (!Called(to, at, f, 0, fp, bottom))
 > if (!Called(to, at, f, pc, fp, bottom))
 
-exceptions of a module do not cross C#
-Exceptions.cs
-< e.Thrown = x;\n#else
-> \n#else
-
 an exception of another store
-Exceptions.cs
+Store.cs
 < when (e.Thrown != null && e.Thrown.Tag.Store == this)
 > when (e.Thrown != null)
 
 globals after an exception that crossed C#
 Interpreter.cs
-< { globals = Globals; goto Resume; }
+< globals = Globals;\n\t\t\t\t\t\t\t\tgoto Resume;
 > goto Resume;
+
+a paused function goes on one instruction too far
+Pause.cs
+< frames[r + 1] = pc;
+> frames[r + 1] = pc + 1;
+
+registers of a paused function are free for others
+Pause.cs
+< top = fp + f.Frame;
+> top = fp;
+
+the frame of a paused function is free for others
+Pause.cs
+< int r = depth++ * 3;
+> int r = depth * 3;
+
+an older paused call may go on
+Pause.cs
+< if (x.At >= 0 && x != paused)
+> if (x.At >= 0 && paused == null)
+
+a stopped call keeps its registers
+Pause.cs
+< paused = x.Below; top = x.At;
+> paused = x.Below;
+
+a stopped call keeps its place among the open calls
+Pause.cs
+< depth = x.Bottom; x.Waits
+> x.Waits
+
+the newer ones stay when an older call stops
+Pause.cs
+< while (paused != x) Leave(paused);
+> while (paused != x) paused = paused.Below;
+
+waiting where nobody can go on
+Pause.cs
+< if (!CanStop) Fail
+> if (running == null) Fail
+
+a call back has only the steps of the run
+Store.cs
+< { all = Fuel = Math.Min(Fuel + reserve, MostFuel); reserve = 0; }
+> { all = Fuel; }
+
+a call back gets new fuel each time
+Store.cs
+< reserve = Fuel - left; Fuel = left;
+> reserve = limits.Fuel; Fuel = left;
+
+a run inside of a C# function
+Pause.cs
+< if (nesting > 0) throw new InvalidOperationException("a C# function
+> if (nesting > 1) throw new InvalidOperationException("a C# function
+
+a deep call above a paused one
+Store.cs
+< if (depth > limits.Depth) Fail
+> if (depth > limits.Depth + 5) Fail
+
+what an instruction takes more than a run has ends the call
+Interpreter.cs
+< if (CanStop && (reserve += Fuel) >= 0)
+> if (CanStop && reserve < 0)
+
+a state is saved while a call is paused
+Store.cs
+< if (paused != null) throw
+> if (false) throw
+
+a deep call that can pause above a paused one
+Pause.cs
+< if (depth > limits.Depth) Fail
+> if (depth > limits.Depth + 5) Fail

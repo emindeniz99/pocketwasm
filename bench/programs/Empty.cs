@@ -22,6 +22,7 @@ namespace WasmCore
 	public sealed class Limits { public long Fuel; }
 	public sealed class Store { public Limits Limits; public Store(Limits limits) { Limits = limits; } }
 	public sealed class Memory { public int Pages; }
+	public sealed class Execution { public long Result; public bool IsWaiting { get { return Result > 1; } } public bool RunFor(double milliseconds) { return milliseconds > Result; } }
 	public sealed class Instance
 	{
 		public Imports Imports; public Memory Memory = new Memory();
@@ -29,6 +30,7 @@ namespace WasmCore
 		public Instance(Module module, Imports imports, Store store = null) { Imports = imports; }
 		public static Instance Continue(byte[] state, Module module, Imports imports, Store store) { return new Instance(module, imports, store) { State = state }; }
 		public byte[] Save() { return State; }
+		public Execution Begin(string name, params long[] arguments) { return new Execution { Result = arguments.Length }; }
 		public long Call(string name, params long[] arguments) { return Imports.Function(new Call()) + arguments.Length; }
 	}
 }

@@ -349,3 +349,38 @@ a number that the core uses inside is an operation of a file
 Simd.cs
 < else if (own.IndexOf((char)op) >= 0) Fail.Malformed("illegal opcode");
 > 
+
+exceptions of a module do not cross C#
+Exceptions.cs
+< e.Thrown = x;\n#else
+> \n#else
+
+the result of a C# function that waits is what it returned
+Store.cs
+< if (Waits) return;
+> ;
+
+an exception that C# keeps does not keep its objects
+Exceptions.cs
+< { e.Held = Hold(Reference(x, frames[frame + 2])); break; }
+> break;
+
+exceptions that a module caught stay until .NET collects
+Store.cs
+< { Forget(e.Held); e.Held = null; e.Thrown = null; }
+> ;
+
+arguments of another type
+Store.cs
+< if (n < arguments.Length && Type.IsReference(parameters[i])) Admit(arguments[n], parameters[i]);
+> 
+
+a result of C# of another type
+Store.cs
+< if (Type.IsReference(type.Results[i])) Admit(
+> if (false) Admit(
+
+references to C# objects are not collected at a call
+Store.cs
+< if (crowded && nesting == 0) Collect(at + n);
+> 

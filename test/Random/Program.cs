@@ -123,7 +123,7 @@ static class Program
 				if (got != want) Differs("operation " + line, want, got);
 			}
 		}
-		Console.WriteLine(modules + " modules, " + calls + " calls, " + wrong + " differ" + (others > 0 ? "; " + others + " that V8 takes use something that is not in this build" : ""));
+		Console.WriteLine(modules + " modules, " + calls + " calls, " + wrong + " differ" + Slices.Shown + (others > 0 ? "; " + others + " that V8 takes use something that is not in this build" : ""));
 		return wrong > 0 || calls == 0 ? 1 : 0;
 	}
 
@@ -168,7 +168,7 @@ static class Program
 		{
 			string types = f.Signature.Substring(f.Signature.IndexOf(':') + 1);
 			var results = new long[types.Length];
-			f.Call(Numbers(arguments), results);
+			Slices.Call(f, Numbers(arguments), results, 100000000);
 			var shown = new StringBuilder();
 			for (int i = 0; i < results.Length; i++) shown.Append(i == 0 ? "" : " ").Append(Show(TypeOf(types[i]), results[i]));
 			return shown.ToString();

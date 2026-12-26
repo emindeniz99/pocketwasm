@@ -29,6 +29,27 @@ long sum = instance.Call("add", 2, 3);
 - **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)` and `Memory.Slice` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
 - **States.** `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
 
+**A call can take many frames.** `Begin` makes it, and nothing runs before `RunFor` or `Run`:
+
+```csharp
+Execution call = instance.Begin("eval", script);
+while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame; Run(100000) counts steps instead
+long result = call.Result;
+```
+
+A C# function can say that its result comes later. The module sees a plain call, so a script writes `let page = load(url)` and needs no promise:
+
+```csharp
+imports.Add("game", "load", "ii:i", c => { Pending later = c.Wait(); StartDownload(c.Text(0), page => later.Done(page)); return 0; });
+```
+
+It works without a thread, so also in a browser. While a call is paused:
+
+- You may call the same instance; `Done` often needs that, to make a text in the module's memory. A second call that is paused too has to end before the first goes on.
+- `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance.
+- A state cannot be saved.
+- A call that the module makes through C# cannot stop in the middle, because the C# function would have to stop too. It runs to its end on the fuel of `Limits`, and `c.Wait()` in it is a trap.
+
 The loader keeps downloaded modules in a folder. The game says which files it takes; the last good one stays until the next is written whole:
 
 ```csharp

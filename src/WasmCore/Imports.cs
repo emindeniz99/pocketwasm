@@ -47,6 +47,14 @@ namespace WasmCore
 			return Encoding.UTF8.GetString(bytes);
 		}
 
+#if !WASM_NO_PAUSE
+		/// <summary>
+		/// Says that the result comes later: what the function returns does not count then, the module stops, and <see cref="Execution.Run"/> returns. Keep what this gives, and give it the result with <see cref="Pending.Done"/>.
+		/// Read the arguments before, because a <see cref="Call"/> ends with the function. Only for calls that began with <see cref="Function.Begin"/>.
+		/// </summary>
+		public Pending Wait() { return store.Wait(type, at); }
+#endif
+
 		/// <summary>Gives a second or later result. Read the arguments before.</summary>
 		public void Result(int i, long value) { store.Stack[at + i] = value; }
 	}

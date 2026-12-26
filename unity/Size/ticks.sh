@@ -8,8 +8,9 @@ player="$UNITY/PlaybackEngines/LinuxStandaloneSupport/Variations/il2cpp/Managed"
 work="$(mktemp -d "$BENCH/build/ticks.XXXX")"; "$here/../stage.sh" "$work/package" > /dev/null
 mapfile -t parts < <(sed -n 's/.*Symbol = "\([A-Z_]*\)".*/\1/p' "$here/../Editor/WasmSettings.cs")
 small="$(sed -n '/InSmall = true/d; s/.*Symbol = "\(WASM_NO_[A-Z_]*\)".*/\1/p' "$here/../Editor/WasmSettings.cs" | paste -sd ';')"
+needs() { sed -n 's/.*Symbol = "\(WASM_NO_[A-Z_]*\)", Needs = "'"$1"'".*/;\1/p' "$here/../Editor/WasmSettings.cs" | tr -d '\n'; } # the parts that go with this one, as on the page
 bytes() { # NONE, NO_WEB (the game without a use of the network), FULL, SMALL or a symbol, and the level: the download
-  local dll="$work/$1" ticks="$1"; case "$1" in FULL) ticks=NONE;; SMALL) ticks="$small";; esac
+  local dll="$work/$1" ticks="$1"; case "$1" in FULL) ticks=NONE;; SMALL) ticks="$small";; WASM_NO_*) ticks="$1$(needs "$1")";; esac
   if [ ! -d "$dll" ]; then
     mkdir -p "$dll/engine"; cp "$player"/UnityEngine*.dll "$dll/engine/"
     if [[ "$1" != NO* ]]; then TICKS="$ticks" KINDS=player "$here/../unity-csc.sh" "$UNITY" "$work/package" "$work/csc-$1" > /dev/null; cp "$work/csc-$1"/player/WasmCore*.dll "$dll/"; fi
@@ -26,7 +27,7 @@ for one in "$@"; do
   done
   echo "$one: High ${n[0]}, Minimal ${n[1]}"
   line="				case \"$one\": return isHigh ? ${n[0]} : ${n[1]};"
-  if grep -q "case \"$one\"" "$list"; then sed -i "s|.*case \"$one\".*|$line|" "$list"; else sed -i "s|^				default: return 0;|$line\n&|" "$list"; fi
+  if grep -q "case \"$one\"" "$list"; then sed -i "s|.*case \"$one\".*|$line|" "$list"; else sed -i "s|^				default: return -1;|$line\n&|" "$list"; fi
 done
 python3 -I - "$list" "$here/../Editor/WasmSettings.cs" "$page" <<'P'
 import re, sys

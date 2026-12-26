@@ -9,7 +9,25 @@ namespace WasmCore
 	{
 		Compiler compiler;
 
-		internal void Spend(long steps) { if ((Fuel -= steps) < 0) Fail.Limit("out of fuel"); }
+		internal void Spend(long steps) { if ((Fuel -= steps) < 0) Empty(); }
+
+		void Empty()
+		{
+#if !WASM_NO_PAUSE
+			// It may be in the middle of something, and stops at the next loop or call.
+			if (CanStop && (reserve += Fuel) >= 0) { Fuel = 0; return; }
+#endif
+			Fail.Limit("out of fuel");
+		}
+
+		// At a loop or a call without fuel. Run returns behind it, and does not ask whether it has to: a call here from which the loop goes on would cost each instruction a sixth of its speed.
+		void Stop(Function f, int pc, int fp)
+		{
+#if !WASM_NO_PAUSE
+			if (CanStop) { Pause(f, pc, fp); return; }
+#endif
+			Fail.Limit("out of fuel");
+		}
 
 		// The type and the table of an indirect call in one number.
 		internal int Target(FuncType type, Table table)
@@ -107,19 +125,31 @@ namespace WasmCore
 			Function f;
 			Ins[] c;
 			int[] m;
+#if !WASM_NO_PAUSE
+			if (to == null)
+			{
+				// A call that was paused goes on.
+				int r = depth * 3;
+				bottom = at; f = Functions[frames[r]]; pc = frames[r + 1]; fp = frames[r + 2]; Fuel += pc; c = f.Code; m = f.Home.Main.Words;
+				goto Loop;
+			}
+#endif
 
 		Enter:
 			f = to; fp = at; Fuel -= pc; pc = 0;
 			if (f.Code == null) Compile(f);
 			c = f.Code;
 			if (fp + f.Frame > s.Length) Fail.Limit("call stack exhausted");
-			if ((Fuel -= f.Cost) < 0) Spend(0);
 			for (int k = f.Type.Params.Length; k < f.Locals; k++) s[fp + k] = 0;
 #if !WASM_NO_SIMD
 			if (f.Wide) Array.Clear(High(), fp + f.Type.Params.Length, f.Locals - f.Type.Params.Length);
 #endif
 			m = f.Home.Main.Words;
+			if ((Fuel -= f.Cost) < 0) { Stop(f, 0, fp); return; }
 
+#if !WASM_NO_PAUSE
+		Loop:
+#endif
 			for (; ; )
 			{
 				ref Ins i = ref c[pc++];
@@ -138,7 +168,7 @@ namespace WasmCore
 					case Op.ElementGet + 3: { int[] h = heap; int k = (int)s[fp + i.B]; s[fp + i.D] = (ushort)(h[Array_(s[fp + i.A], k, h) + 2 + (k >> 1)] >> (k << 4)); } break;
 					case Op.ElementGet + 4: { int[] h = heap; int k = (int)s[fp + i.B]; s[fp + i.D] = h[Array_(s[fp + i.A], k, h) + 2 + k]; } break;
 #endif
-					case Op.Loop: if (Fuel < pc) Fail.Limit("out of fuel"); break;
+					case Op.Loop: if (Fuel < pc) { Stop(f, pc, fp); return; } break;
 					case Op.Br: Fuel += i.D - pc; pc = i.D; break;
 					case Op.BrIf: if ((int)s[fp + i.A] != 0) { Fuel += i.D - pc; pc = i.D; } break;
 					case Op.BrIfNot: if ((int)s[fp + i.A] == 0) { Fuel += i.D - pc; pc = i.D; } break;
@@ -162,11 +192,14 @@ namespace WasmCore
 						at = fp + i.A;
 						if (to.Host != null)
 						{
-#if !WASM_NO_EXCEPTIONS
-							if (!Called(to, at, f, pc, fp, bottom)) { globals = Globals; goto Resume; }
-#else
-							Fuel -= pc; CallHost(to, at, f.Home); Fuel += pc;
+							if (!Called(to, at, f, pc, fp, bottom))
+							{
+#if !WASM_NO_PAUSE
+								if (Waits) { Pause(f, pc, fp); return; }
 #endif
+								globals = Globals;
+								goto Resume;
+							}
 							// It may have called a module that made its memory grow, or made another instance.
 							globals = Globals; m = f.Home.Main.Words;
 							break;
@@ -193,12 +226,15 @@ namespace WasmCore
 						at = fp;
 						if (to.Host == null) goto Enter;
 						Fuel -= pc;
-#if !WASM_NO_EXCEPTIONS
-						// This function is over, so none of its blocks catches.
-						if (!Called(to, at, f, 0, fp, bottom)) { Fuel += pc; globals = Globals; goto Resume; }
-#else
-						CallHost(to, at, f.Home);
+						// This function is over, so none of its blocks catches, and when the result comes later, its caller goes on.
+						if (!Called(to, at, f, 0, fp, bottom))
+						{
+#if !WASM_NO_PAUSE
+							if (Waits) return;
 #endif
+							Fuel += pc; globals = Globals;
+							goto Resume;
+						}
 						globals = Globals;
 						if (depth == bottom) return;
 						Fuel += pc;

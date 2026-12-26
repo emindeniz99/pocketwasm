@@ -431,8 +431,76 @@ static class Program
 		double first = Eval(two, "f(12) + ++counter + words.length");
 		double call = w.Elapsed.TotalMilliseconds;
 		Same(first + " " + Eval(one, "++counter") + " " + Eval(two, "++counter"), "187 41 42", "QuickJS from a snapshot");
+#if !WASM_NO_PAUSE
+		Frames(module, state);
+#endif
 		Console.WriteLine("read " + read.ToString("F1") + " ms (without validator " + fast.ToString("F1") + "), start " + start.ToString("F1") + ", save " + save.ToString("F1") + " (" + state.Length + " bytes), start from it " + again.ToString("F1") + ", first script " + call.ToString("F1") + " ms");
 	}
+
+#if !WASM_NO_PAUSE
+	// Scripts that take many frames, and C# functions whose result comes in a later one. For the script both are plain calls.
+	static void Frames(Module module, byte[] state)
+	{
+		Pending later = null; double asked = 0;
+		Instance js = null;
+		var imports = new Imports { MissingFunctionsTrap = true }.Add("env", "host_call", null, c =>
+		{
+			asked = Bits.Double(js.Call("qjs_get_float64", BitConverter.ToInt32(c.Memory.Slice(c.Int(4), 4))));
+			later = c.Wait();
+			return 0;
+		});
+		new Wasi().AddTo(imports, module);
+		js = Instance.Continue(state, module, imports, null);
+		Func<string, int> put = s => { byte[] u = Encoding.UTF8.GetBytes(s + "\0"); int at = (int)js.Call("wasm_malloc", u.Length); u.CopyTo(js.Memory.Slice(at, u.Length)); return at; };
+		int name = put("ask");
+		js.Call("qjs_set_prop_string", js.Call("qjs_get_global"), name, js.Call("qjs_new_host_function", name, 3, 0));
+		Func<string, Execution> begin = s => js.Begin("qjs_eval", put(s), s.Length, put("a.js"), 0);
+		Func<Execution, double> number = e => Bits.Double(js.Call("qjs_get_float64", e.Result));
+
+		// The same script in one go and in frames, with another script between two of them.
+		const string work = "var l = []; for (let i = 0; i < 20000; i++) l.push((i * 7919) % 10007); l.sort((a, b) => a - b); l.map(x => x * 2).filter(x => x % 3 == 0).reduce((a, b) => a + b, 0) + JSON.stringify(l).length";
+		double want = number(Done(begin(work), 1000000000));
+		Execution x = begin("{" + work.Replace("var l", "let l") + "}");
+		int frames = 0;
+		double longest = 0, others = 0;
+		for (; ; )
+		{
+			var w = Stopwatch.StartNew();
+			bool done = x.RunFor(2);
+			longest = Math.Max(longest, w.Elapsed.TotalMilliseconds);
+			if (done) break;
+			frames++;
+			others += Eval(js, "counter + " + frames);
+		}
+		Check(number(x) == want && want > 0 && frames > 2 && others == frames * 40.0 + frames * (frames + 1.0) / 2, "a script in " + frames + " frames: " + number(x) + ", want " + want + ", others " + others);
+		// Small steps stop in many more places.
+		x = begin("{" + work.Replace("var l", "let l").Replace("20000", "300") + "}");
+		int stops = 1;
+		while (!x.Run(50)) stops++;
+		Same(number(x) + " " + (stops > 1000), number(Done(begin("{" + work.Replace("var l", "let l").Replace("20000", "300") + "}"), 1000000000)) + " True", "a script in " + stops + " runs");
+
+		x = begin("function twice(n) { try { return ask(n) + ask(n + 1) } catch (e) { return -1 } } [10, 20].map(twice).join(' ') == '42 82' ? counter : 0");
+		int asks = 0;
+		while (!x.Run(1000))
+		{
+			if (!x.IsWaiting) continue;
+			asks++;
+			// While the script waits, the game can run others and make the result with functions of the same instance.
+			Check(Eval(js, "counter") == 40, "a script while another one waits");
+			later.Done(js.Call("qjs_new_number", Bits.Of(asked * 2)));
+		}
+		Check(asks == 4 && number(x) == 40, "a script that asked " + asks + " times: " + number(x));
+		x = begin("for (;;) ;");
+		for (int i = 0; i < 100; i++) x.Run(10000);
+		Check(!x.IsDone && Eval(js, "counter") == 40, "a script without end");
+		x.Stop();
+		js.Restore(state);
+		Check(Eval(js, "counter") == 40, "after it was given up");
+		Console.WriteLine("a script in " + frames + " frames of 2 ms, the longest took " + longest.ToString("F1"));
+	}
+
+	static Execution Done(Execution x, long steps) { while (!x.Run(steps)) { } return x; }
+#endif
 
 	// ---- Lua
 
