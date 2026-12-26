@@ -33,7 +33,7 @@ one() { # NAME: one kind of test
     use) app="$(program use Use)"; run "$app" "$(FILL=1 "$here/Use/run.sh")" || code=1 ;;
     components | programs) ticks="$ticks;WASM_COMPONENTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks" ;;&
     components) tests="$(python3 "$here/Components/prepare.py")"; app="$(program components Components)"
-      run "$app" bombs | grep -E "WRONG|did harm" || code=1; run "$app" host "$tests-own/host.wasm" || code=1; run "$app" "$tests-own" || code=1
+      run "$app" bombs | grep -E "WRONG|did harm" || code=1; run "$app" host "$tests-own/host.wasm" || code=1; run "$app" "$tests-own" -words || code=1
       for steps in "" 7; do SLICES=$steps run "$app" "$tests" -known "$here/Components/known.txt" || code=1; done ;;
     programs) app="$(program programs ComponentPrograms)"; read -ra arguments <<< "$(FILL=1 "$here/ComponentPrograms/run.sh")"; run "$app" "${arguments[@]}" || code=1 ;;
     wasi) app="$(program wasi Wasi)"; read -ra arguments <<< "$(FILL=1 "$here/Wasi/run.sh")"; run "$app" "${arguments[@]}" || code=1 ;;

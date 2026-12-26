@@ -116,6 +116,7 @@ test/check.sh            # all tests on .NET, five minutes; the first time it do
 test/il2cpp.sh           # the same as programs of Unity's il2cpp
 test/mono.sh             # the same on Mono, as in the editor
 python3 test/Faults/plant.py   # do the tests notice faults? Ten minutes
+python3 test/Faults/components.py   # the same for components, a minute
 bench/size.sh            # what the core adds to a Unity game
 bench/speed.sh           # and how fast it is, beside WaaS and WACS
 ```
