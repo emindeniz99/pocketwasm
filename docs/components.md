@@ -190,7 +190,7 @@ A program that ends itself early throws a `WasmTrap` with `Kind == TrapKind.Exit
 
 ## Ask a server
 
-Libraries such as `wstd` for Rust, and `fetch` in a component that ComponentizeJS made, ask servers through `wasi:http`. Your game says which servers, and sends the requests itself. Copy [WasiHttp.cs](../plugins/components/host/WasiHttp.cs) into the game, and for Unity [UnityHttp.cs](../plugins/components/host/UnityHttp.cs).
+Libraries such as `wstd` for Rust, and `fetch` in a component that ComponentizeJS made, ask servers through `wasi:http`. Your game says which servers, and sends the requests itself. Copy [WasiHttp.cs](../plugins/components/host/WasiHttp.cs) into the game, and for Unity [UnityHttp.cs](../plugins/components/host/UnityHttp.cs) and [Checks.cs](../src/WasmCore/Checks.cs).
 
 ```csharp
 UnityHttp net = UnityHttp.Make(gameObject, new HttpRules { Hosts = new[] { "api.example.com" } });
