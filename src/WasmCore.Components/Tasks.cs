@@ -11,11 +11,13 @@ namespace WasmCore
 
         // False while something runs for a value that crosses, such as the function that gives memory: then nothing may be called.
         public bool MayLeave = true;
+#if !WASM_NO_ASYNC
         public int Backpressure,
             WaitingToEnter;
 
         // The one that runs, when functions of this kind may only run one after the other.
         public Thread Exclusive;
+#endif
         public readonly Slots Handles,
             Threads;
 
@@ -121,10 +123,11 @@ namespace WasmCore
 
         // Who gets control when this one stops.
         public Thread Resumer;
+#if !WASM_NO_ASYNC
         public bool CanCancel,
-            IsDone,
             IsSuspended;
         public long Storage;
+#endif
 
         // Its registers and open calls while another one runs.
         public long[] Registers,
@@ -223,6 +226,7 @@ namespace WasmCore
             Current = other;
         }
 
+#if !WASM_NO_ASYNC
         // Lets another one run in its place.
         public void Switch(Thread other, Func<bool> ready, Action then)
         {
@@ -232,12 +236,15 @@ namespace WasmCore
             Wake(other);
             Current = other;
         }
+#endif
 
         void Wait(Thread one, Func<bool> ready, bool outside)
         {
             one.Ready = ready;
             one.IsOutside = outside;
+#if !WASM_NO_ASYNC
             one.IsSuspended = ready == null;
+#endif
             if (ready != null)
                 waiting.Add(one);
         }
@@ -255,7 +262,9 @@ namespace WasmCore
             if (one.Ready != null)
                 waiting.Remove(one);
             one.Ready = null;
+#if !WASM_NO_ASYNC
             one.IsSuspended = false;
+#endif
         }
 
         // Runs a function of a module in the thread that has control.
@@ -269,7 +278,6 @@ namespace WasmCore
         public void End()
         {
             Thread me = Current;
-            me.IsDone = true;
             Current = me.Resumer;
             me.Resumer = null;
             Store.Take(-ThreadBytes);
@@ -316,7 +324,11 @@ namespace WasmCore
 
         void Settle(Task task, Action<Task> then)
         {
+#if WASM_NO_ASYNC
+            if (task.IsResolved)
+#else
             if (task.F.Type.IsAsync || task.IsResolved)
+#endif
             {
                 then(task);
                 return;
@@ -397,6 +409,7 @@ namespace WasmCore
         // Whether code of the game runs, whose errors pass as they are.
         public bool InGame;
 
+#if !WASM_NO_ASYNC
         // Asks a task to end early.
         public void Cancel(Task task, Action then)
         {
@@ -407,6 +420,7 @@ namespace WasmCore
             else
                 then();
         }
+#endif
 
         // ---- the loop
 
@@ -590,6 +604,7 @@ namespace WasmCore
         {
             get { return F.Inst.Tasks; }
         }
+#if !WASM_NO_ASYNC
         bool IsAlone
         {
             get { return F.Type.IsAsync && (!F.Options.IsAsync || F.Options.Callback != null); }
@@ -598,9 +613,11 @@ namespace WasmCore
         {
             get { return F.Inst.Backpressure > 0 || IsAlone && F.Inst.Exclusive != null; }
         }
+#endif
 
         public void Enter()
         {
+#if !WASM_NO_ASYNC
             Inst inst = F.Inst;
             if (!F.Type.IsAsync || !HasBackpressure && inst.WaitingToEnter == 0)
             {
@@ -622,12 +639,17 @@ namespace WasmCore
                         Begin();
                 }
             );
+#else
+            Begin();
+#endif
         }
 
         void Begin()
         {
+#if !WASM_NO_ASYNC
             if (IsAlone)
                 F.Inst.Exclusive = Implicit;
+#endif
             Implicit.Index = F.Inst.Threads.Add(Implicit);
             State = TaskState.Started;
             long[] flat = new Abi(F.Options, F.Inst) { Task = this, IsForHost = IsForHost }.Lower(
@@ -635,12 +657,20 @@ namespace WasmCore
                 gives(),
                 CType.MostFlat
             );
-            if (!F.Options.IsAsync)
-                Tasks.Run(F.Callee, flat, Done);
-            else if (F.Options.Callback == null)
-                Tasks.Run(F.Callee, flat, r => Leave());
-            else
-                Tasks.Run(F.Callee, flat, r => Next((int)r[0]));
+#if !WASM_NO_ASYNC
+            if (F.Options.IsAsync)
+            {
+                Tasks.Run(F.Callee, flat, r =>
+                {
+                    if (F.Options.Callback == null)
+                        Leave();
+                    else
+                        Next((int)r[0]);
+                });
+                return;
+            }
+#endif
+            Tasks.Run(F.Callee, flat, Done);
         }
 
         void Done(long[] flat)
@@ -665,11 +695,14 @@ namespace WasmCore
         void Leave()
         {
             F.Inst.Threads.Remove(Implicit.Index);
+#if !WASM_NO_ASYNC
             if (IsAlone)
                 F.Inst.Exclusive = null;
+#endif
             Tasks.End();
         }
 
+#if !WASM_NO_ASYNC
         // What the function or its callback said: done, let others run, or wait for a set.
         void Next(int packed)
         {
@@ -729,17 +762,21 @@ namespace WasmCore
             State = TaskState.CancelDelivered;
             return true;
         }
+#endif
 
         public void Return(object result)
         {
+#if !WASM_NO_ASYNC
             if (IsResolved)
                 Fail.Trap("`task.return` or `task.cancel` called more than once for current task");
+#endif
             if (Borrows > 0)
                 Fail.Trap("borrow handles still remain at the end of the call");
             State = TaskState.Resolved;
             takes(result, false);
         }
 
+#if !WASM_NO_ASYNC
         public void Cancel()
         {
             if (State != TaskState.CancelDelivered)
@@ -749,6 +786,7 @@ namespace WasmCore
             State = TaskState.Resolved;
             takes(null, true);
         }
+#endif
     }
 
     // A function that a component gives, or one of C#.

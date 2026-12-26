@@ -1,4 +1,4 @@
-#if WASM_COMPONENTS
+#if WASM_COMPONENTS && !WASM_NO_ASYNC
 using System;
 using System.Collections.Generic;
 
@@ -91,70 +91,6 @@ namespace WasmCore
             if (one == null)
                 Slots.Wrong(k);
             return one;
-        }
-    }
-
-    enum SubtaskState
-    {
-        Starting,
-        Started,
-        Returned,
-        CancelledBeforeStarted,
-        CancelledBeforeReturned,
-    }
-
-    // A call, as the one sees it who made it.
-    sealed class Subtask : Waitable
-    {
-        public SubtaskState State;
-
-        // The other side: a component, or a function of C# whose result comes later.
-        public Task Task;
-        public HostCall Host;
-        public bool IsCancelling;
-        public long[] Flat = nothing;
-        static readonly long[] nothing = new long[0];
-        List<Handle> lent;
-        public bool IsDelivered;
-
-        public Subtask()
-        {
-            Code = 1;
-        }
-
-        public bool IsResolved
-        {
-            get { return State >= SubtaskState.Returned; }
-        }
-
-        // A handle that the call only borrows cannot go away before it ends.
-        public void Lend(Handle one)
-        {
-            (lent = lent ?? new List<Handle>()).Add(one);
-            one.Lends++;
-        }
-
-        public void Change(SubtaskState state)
-        {
-            State = state;
-            if (Index > 0)
-                Tell();
-        }
-
-        public void Deliver()
-        {
-            if (lent != null)
-                foreach (Handle one in lent)
-                    one.Lends--;
-            lent = null;
-            IsDelivered = true;
-        }
-
-        protected override int Event()
-        {
-            if (IsResolved && !IsDelivered)
-                Deliver();
-            return (int)State;
         }
     }
 

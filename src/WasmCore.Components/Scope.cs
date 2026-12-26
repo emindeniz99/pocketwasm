@@ -686,6 +686,7 @@ namespace WasmCore
                     return plain[(int)(-x) - 1];
                 if (x != -28)
                     Fail.Malformed("invalid leading byte for component value type");
+                Without(true);
                 return plain[(int)Kind.ErrorContext];
             }
             if (x > int.MaxValue)
@@ -704,6 +705,15 @@ namespace WasmCore
             return there == 0 ? null : Value();
         }
 
+        // For what only a build with async can do.
+        static void Without(bool isAsync)
+        {
+#if WASM_NO_ASYNC
+            if (isAsync)
+                Reader.Without("WASM_NO_ASYNC");
+#endif
+        }
+
         static void Zero(int b)
         {
             if (b != 0)
@@ -718,6 +728,7 @@ namespace WasmCore
             switch (form)
             {
                 case 0x64:
+                    Without(true);
                     return plain[(int)Kind.ErrorContext];
                 case 0x72:
                 case 0x71:
@@ -754,6 +765,7 @@ namespace WasmCore
                 case 0x66:
                 case 0x65:
                 {
+                    Without(true);
                     CType one = Maybe();
                     if (one != null && one.HasBorrow)
                         Fail.Invalid("a stream or future cannot contain a `borrow` type");
@@ -833,6 +845,7 @@ namespace WasmCore
 
         CType Function(bool async)
         {
+            Without(async);
             int count = r.Count();
             budget.Take(count * 40L);
             var names = new string[count];

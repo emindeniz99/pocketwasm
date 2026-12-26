@@ -25,8 +25,10 @@ namespace WasmCore
             get { return Arguments[i]; }
         }
 
+#if !WASM_NO_ASYNC
         /// <summary>Whether the component does not want the result any more.</summary>
         public bool IsCancelled { get; internal set; }
+#endif
 
         internal HostCall(Tasks tasks, CType type, object[] arguments)
         {
@@ -72,12 +74,14 @@ namespace WasmCore
             tasks.Store.Spend(steps);
         }
 
+#if !WASM_NO_ASYNC
         /// <summary>The two ends of a new stream or future for the result of this function: the component gets what this gives, and the game writes into <paramref name="writer"/>.</summary>
         /// <param name="at">Where its type stands when the result is a tuple, or -1 when it is the result itself.</param>
         public ComponentStream Stream(int at, out ComponentStream writer)
         {
             return ComponentStream.Pair(tasks, at < 0 ? type.Result : type.Result.Of[at], out writer);
         }
+#endif
     }
 
     /// <summary>What a component may use: functions of C#, and what other components give.</summary>
@@ -380,6 +384,7 @@ namespace WasmCore
             return new ComponentCall(tasks, f, arguments);
         }
 
+#if !WASM_NO_ASYNC
         /// <summary>The two ends of a new stream or future for a parameter of a function: call it with what this gives, and write into <paramref name="writer"/>.</summary>
         /// <param name="parameter">Which one, from 0 on.</param>
         public ComponentStream Stream(string name, int parameter, out ComponentStream writer)
@@ -389,6 +394,7 @@ namespace WasmCore
                 Fail.Unlinkable("the component exports no function " + name);
             return ComponentStream.Pair(tasks, f.Type.Of[parameter], out writer);
         }
+#endif
 
         /// <summary>Goes on for about so many steps with what calls left behind that are done already, such as a task that still writes. Says whether nothing is left that could go on now. A call does this too while it runs.</summary>
         public bool Run(long steps)

@@ -96,10 +96,12 @@ namespace WasmCore
         public long Units;
     }
 
+#if !WASM_NO_ASYNC
     sealed class ErrorContext
     {
         public string Message;
     }
+#endif
 
     // Takes values out of the memory and the registers of a module, and puts them there: the canonical ABI. The same code reads both: at is a place in memory, or i the next register.
     sealed class Abi
@@ -383,6 +385,7 @@ namespace WasmCore
                             i = (int)start + type.Flat(wide).Length;
                     }
                     break;
+#if !WASM_NO_ASYNC
                 case Kind.Own:
                 case Kind.Borrow:
                     r = LiftHandle((int)Next(4), type);
@@ -405,6 +408,11 @@ namespace WasmCore
                             r = new ComponentStream(inst.Tasks, (End)r);
                     }
                     break;
+#else
+                default:
+                    r = LiftHandle((int)Next(4), type);
+                    break;
+#endif
             }
             if (inMemory)
                 at = start + type.Size(wide);
@@ -831,6 +839,7 @@ namespace WasmCore
                             i = (int)start + type.Flat(wide).Length;
                     }
                     break;
+#if !WASM_NO_ASYNC
                 case Kind.Own:
                 case Kind.Borrow:
                     LowerHandle(v, type);
@@ -841,6 +850,11 @@ namespace WasmCore
                 default:
                     Put(4, End.Lower(inst, v is ComponentStream s ? s.Give(type) : Is<End>(v, type)));
                     break;
+#else
+                default:
+                    LowerHandle(v, type);
+                    break;
+#endif
             }
             if (inMemory)
                 at = start + type.Size(wide);

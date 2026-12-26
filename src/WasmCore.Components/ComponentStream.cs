@@ -1,4 +1,4 @@
-#if WASM_COMPONENTS
+#if WASM_COMPONENTS && !WASM_NO_ASYNC
 using System;
 
 namespace WasmCore

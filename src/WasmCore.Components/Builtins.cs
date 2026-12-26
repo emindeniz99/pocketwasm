@@ -1,5 +1,6 @@
 #if WASM_COMPONENTS
 using System;
+using System.Collections.Generic;
 
 namespace WasmCore
 {
@@ -30,6 +31,7 @@ namespace WasmCore
                     one.Resource = Expect(At(Sort.Type, r.U()), Kind.Resource).Resource;
                     signature = "i:";
                     break;
+#if !WASM_NO_ASYNC
                 case 0x24:
                 case 0x25:
                 case 5:
@@ -140,7 +142,9 @@ namespace WasmCore
                 case 0x2D:
                     Zero(r.Byte());
                     break;
+#endif
                 default:
+                    Without(what <= 0x2F);
                     Fail.Malformed("invalid leading byte for canonical function");
                     break;
             }
@@ -163,6 +167,7 @@ namespace WasmCore
 
         // ---- what stands behind the number of a function in the file
 
+#if !WASM_NO_ASYNC
         bool Async()
         {
             int b = r.Byte();
@@ -181,6 +186,7 @@ namespace WasmCore
             if (r.U() != 0)
                 Fail.Invalid("immediate must be zero: there is one context");
         }
+#endif
 
         Resource Mine()
         {
@@ -190,6 +196,7 @@ namespace WasmCore
             return one;
         }
 
+#if !WASM_NO_ASYNC
         void OfStream(Builtin one, bool isFuture)
         {
             one.Type = At(Sort.Type, r.U()).Type;
@@ -202,6 +209,7 @@ namespace WasmCore
             Thing one = At(Sort.Memory, i);
             return new Options { Memory = (Memory)one.Real, MemoryType = one.Core };
         }
+#endif
 
         Options ReadOptions()
         {
@@ -221,7 +229,10 @@ namespace WasmCore
                 if (what < 3)
                     o.Encoding = what;
                 else if (what == 6)
+                {
+                    Without(true);
                     o.IsAsync = true;
+                }
                 else if (what == 3)
                 {
                     Thing one = At(Sort.Memory, r.U());
@@ -369,7 +380,9 @@ namespace WasmCore
                 Inst = inst,
                 Type = type,
                 Options = o,
+#if !WASM_NO_ASYNC
                 IsAsync = async,
+#endif
                 Callee = f,
             };
             if (IsReal && f.Raw != null && !async)
@@ -380,6 +393,7 @@ namespace WasmCore
             return Core(signature, one);
         }
 
+#if !WASM_NO_ASYNC
         string TaskReturn(Builtin one)
         {
             int results = r.Byte();
@@ -419,6 +433,7 @@ namespace WasmCore
                 Fail.Invalid("the table of start functions is not a table of funcref");
             one.Table = (Table)table.Real;
         }
+#endif
     }
 
     // A function that the standard gives to modules, or one that they call outside of their component. What it is says the number that it has in the file; 1 calls a function, 0 one of C# that takes places in memory. One class for all, because each class costs a game as much as some of these functions.
@@ -426,18 +441,19 @@ namespace WasmCore
     {
         public int What,
             Count;
+#if !WASM_NO_ASYNC
+        public Table Table;
+        public bool IsAsync,
+            IsReader;
+        static readonly Func<bool> always = () => true;
+        static readonly CType[] texts = { new CType(Kind.String) };
+#endif
         public Inst Inst;
         public Resource Resource;
         public CType Type;
         public Options Options;
         public ComponentFunction Callee;
         public Instance Around;
-        public Table Table;
-        public bool IsAsync,
-            IsReader;
-
-        static readonly Func<bool> always = () => true;
-        static readonly CType[] texts = { new CType(Kind.String) };
 
         Tasks Tasks
         {
@@ -451,6 +467,7 @@ namespace WasmCore
             {
                 case 4:
                     return (int)Handled(c.Int(0), Resource).Rep;
+#if !WASM_NO_ASYNC
                 case 0x24:
                     if (++Inst.Backpressure == 1 << 16)
                         Fail.Trap("backpressure counter overflow");
@@ -464,6 +481,7 @@ namespace WasmCore
                 case 0x0B:
                     Tasks.Current.Storage = c.Int(0);
                     return 0;
+#endif
             }
             Inst.MustLeave();
             Slots handles = Inst.Handles;
@@ -483,6 +501,10 @@ namespace WasmCore
                             IsOwned = true,
                         }
                     );
+#if WASM_NO_ASYNC
+                default:
+                    return Drop(c, k);
+#else
                 case 3:
                     return Drop(c, k);
                 case 9:
@@ -612,9 +634,11 @@ namespace WasmCore
                         Fail.Trap("cannot resume thread which is not suspended");
                     return Rest(c, other.IsReady ? other : null);
                 }
+#endif
             }
         }
 
+#if !WASM_NO_ASYNC
         // An argument that is a place or a length in the memory of the options.
         long Place(Call c, int i)
         {
@@ -646,6 +670,7 @@ namespace WasmCore
                     )[0]
             );
         }
+#endif
 
         long[] All(Call c)
         {
@@ -658,120 +683,79 @@ namespace WasmCore
         long CallOut(Call c)
         {
             ComponentFunction f = Callee;
-            Options o = Options;
-            CType type = Type;
-            Inst inst = Inst;
             Tasks tasks = Tasks;
-            Thread me = tasks.Current;
-            long[] flat = All(c);
-            bool async = IsAsync;
-            var sub = new Subtask();
-            Func<object[]> gives = () =>
-            {
-                sub.Change(SubtaskState.Started);
-                return new Abi(o, inst) { Subtask = sub, IsForHost = f.Host != null }.Lift(
-                    type.Of,
-                    flat,
-                    async ? 4 : CType.MostFlat
-                );
-            };
-            Action<object, bool> takes = (result, cancelled) =>
-            {
-                if (sub.IsResolved)
-                    return;
-                if (cancelled)
-                {
-                    sub.Change(
-                        sub.State == SubtaskState.Starting
-                            ? SubtaskState.CancelledBeforeStarted
-                            : SubtaskState.CancelledBeforeReturned
-                    );
-                    return;
-                }
-                if (type.Result != null)
-                {
-                    bool inMemory = type.Result.Flat(o.IsWide).Length > (async ? 0 : 1);
-                    long place = inMemory
-                        ? o.IsWide
-                            ? flat[Count - 1]
-                            : (uint)flat[Count - 1]
-                        : -1;
-                    long[] all = new Abi(o, inst) { IsForHost = f.Inst == null }.Lower(
-                        new[] { type.Result },
-                        new[] { result },
-                        async ? 0 : 1,
-                        place
-                    );
-                    if (!inMemory)
-                        sub.Flat = all;
-                }
-                sub.Change(SubtaskState.Returned);
-            };
-            // When the other side stopped or is done.
-            Action goOn = () =>
-            {
-                if (async && !sub.IsResolved)
-                {
-                    sub.Index = inst.Handles.Add(sub);
-                    me.Give((int)sub.State | sub.Index << 4);
-                    return;
-                }
-                Action done = () =>
-                {
-                    sub.Deliver();
-                    if (async)
-                        me.Give((int)SubtaskState.Returned);
-                    else
-                        me.Give(sub.Flat);
-                };
-                if (sub.IsResolved)
-                    done();
-                else
-                    tasks.Block(() => sub.IsResolved, done);
-            };
+            var sub = new Subtask(this, tasks.Current, All(c));
             if (f.Inst != null)
-                return tasks.Pause(c, () =>
-                    tasks.Call(f, gives, takes, task =>
-                    {
-                        sub.Task = task;
-                        goOn();
-                    })
-                );
+                return tasks.Pause(c, () => tasks.Call(f, sub.Gives, sub.Takes, sub.Begun));
             // A function of C#.
+#if !WASM_NO_ASYNC
             if (f.Raw != null)
-                return tasks.Pause(c, () => CallAside(f, gives, takes, goOn));
-            var host = new HostCall(tasks, type, gives());
+                return tasks.Pause(c, () => CallAside(f, sub));
+#endif
+            var host = new HostCall(tasks, Type, sub.Gives());
             object now = host.Run(f.Host);
             if (!host.IsLater)
             {
-                takes(now, false);
+                sub.Takes(now, false);
                 sub.Deliver();
-                return async ? (int)SubtaskState.Returned
-                    : sub.Flat.Length > 0 ? sub.Flat[0]
-                    : 0;
+#if !WASM_NO_ASYNC
+                if (IsAsync)
+                    return (int)SubtaskState.Returned;
+#endif
+                return sub.Flat.Length > 0 ? sub.Flat[0] : 0;
             }
+#if !WASM_NO_ASYNC
             sub.Host = host;
-            Action end = () => takes(host.Result, false);
-            if (!async)
-                return tasks.Pause(c, () =>
-                    tasks.Block(
-                        () => host.IsDone,
-                        () =>
-                        {
-                            end();
-                            goOn();
-                        },
-                        true
-                    )
-                );
-            Thread waits = tasks.New(null, inst);
-            waits.Then = end;
-            tasks.Later(waits, () => host.IsDone || sub.IsResolved);
-            return tasks.Pause(c, goOn);
+            if (IsAsync)
+            {
+                Thread waits = tasks.New(null, Inst);
+                waits.Then = () => sub.Takes(host.Result, false);
+                tasks.Later(waits, () => host.IsDone || sub.IsResolved);
+                return tasks.Pause(c, () => sub.Begun(null));
+            }
+#endif
+            return tasks.Pause(c, () =>
+                tasks.Block(
+                    () => host.IsDone,
+                    () =>
+                    {
+                        sub.Takes(host.Result, false);
+                        sub.Begun(null);
+                    },
+                    true
+                )
+            );
         }
 
+        // Of the module that runs: a handle that stands for a resource.
+        Handle Handled(int k, Resource type)
+        {
+            var one = Inst.Handles.Get(k) as Handle;
+            if (one == null || one.Type != type)
+                Slots.Wrong(k);
+            return one;
+        }
+
+        long Drop(Call c, int k)
+        {
+            Resource type = Resource;
+            Handle one = Handled(k, type);
+            if (one.Lends > 0)
+                Fail.Trap("cannot remove owned resource while borrowed");
+            Inst.Handles.Remove(k);
+            if (!one.IsOwned)
+            {
+                one.Scope.Borrows--;
+                return 0;
+            }
+            return type.Drop == null && type.Dropped == null
+                ? 0
+                : Tasks.Pause(c, () => Tasks.Drop(type, one.Rep, () => Tasks.Current.Give()));
+        }
+
+#if !WASM_NO_ASYNC
         // A function of C# for modules that a component does not want to wait for: it gets a thread of its own.
-        void CallAside(ComponentFunction f, Func<object[]> gives, Action<object, bool> takes, Action goOn)
+        void CallAside(ComponentFunction f, Subtask sub)
         {
             Tasks tasks = Tasks;
             Inst inst = Inst;
@@ -781,12 +765,12 @@ namespace WasmCore
                 var plain = new Options();
                 if (Scope.AnyPlace(f.Type.Of) || f.Type.Result != null && f.Type.Result.HasPlace)
                     Fail.Trap("a C# function for modules cannot take texts or lists when it is called with `async`");
-                long[] flat = new Abi(plain, inst).Lower(f.Type.Of, gives(), CType.MostFlat);
+                long[] flat = new Abi(plain, inst).Lower(f.Type.Of, sub.Gives(), CType.MostFlat);
                 tasks.Run(f.Raw, flat, r =>
-                    takes(r.Length > 0 ? new Abi(plain, inst).Lift(new[] { f.Type.Result }, r, 1)[0] : null, false)
+                    sub.Takes(r.Length > 0 ? new Abi(plain, inst).Lift(new[] { f.Type.Result }, r, 1)[0] : null, false)
                 );
             };
-            tasks.Resume(one, goOn);
+            tasks.Resume(one, () => sub.Begun(null));
         }
 
         // The task that runs, which has to be one that says itself when it is done.
@@ -843,33 +827,6 @@ namespace WasmCore
         static void Waits()
         {
             Fail.Trap("waitable cannot be used synchronously while added to a waitable set");
-        }
-
-        // ---- resources
-
-        Handle Handled(int k, Resource type)
-        {
-            var one = Inst.Handles.Get(k) as Handle;
-            if (one == null || one.Type != type)
-                Slots.Wrong(k);
-            return one;
-        }
-
-        long Drop(Call c, int k)
-        {
-            Resource type = Resource;
-            Handle one = Handled(k, type);
-            if (one.Lends > 0)
-                Fail.Trap("cannot remove owned resource while borrowed");
-            Inst.Handles.Remove(k);
-            if (!one.IsOwned)
-            {
-                one.Scope.Borrows--;
-                return 0;
-            }
-            return type.Drop == null && type.Dropped == null
-                ? 0
-                : Tasks.Pause(c, () => Tasks.Drop(type, one.Rep, () => Tasks.Current.Give()));
         }
 
         // ---- streams and futures
@@ -1031,6 +988,180 @@ namespace WasmCore
                 });
             return one.Index;
         }
+#endif
+    }
+
+    enum SubtaskState
+    {
+        Starting,
+        Started,
+        Returned,
+        CancelledBeforeStarted,
+        CancelledBeforeReturned,
+    }
+
+    // A call, as the one sees it who made it.
+    sealed class Subtask
+#if !WASM_NO_ASYNC
+        : Waitable
+#endif
+    {
+        readonly Builtin by;
+        readonly Thread caller;
+        readonly long[] arguments;
+        public long[] Flat = nothing;
+        static readonly long[] nothing = new long[0];
+        List<Handle> lent;
+        public SubtaskState State;
+
+#if !WASM_NO_ASYNC
+        // The other side: a component, or a function of C# whose result comes later.
+        public Task Task;
+        public HostCall Host;
+        public bool IsCancelling,
+            IsDelivered;
+#endif
+
+        public Subtask(Builtin by, Thread caller, long[] arguments)
+        {
+            this.by = by;
+            this.caller = caller;
+            this.arguments = arguments;
+#if !WASM_NO_ASYNC
+            Code = 1;
+#endif
+        }
+
+        public bool IsResolved
+        {
+            get { return State >= SubtaskState.Returned; }
+        }
+
+        // How many registers a caller has for this.
+        int Most(int usual, int async)
+        {
+#if !WASM_NO_ASYNC
+            if (by.IsAsync)
+                return async;
+#endif
+            return usual;
+        }
+
+        // The arguments, when the other side wants them.
+        public object[] Gives()
+        {
+            Change(SubtaskState.Started);
+            return new Abi(by.Options, by.Inst) { Subtask = this, IsForHost = by.Callee.Host != null }.Lift(
+                by.Type.Of,
+                arguments,
+                Most(CType.MostFlat, 4)
+            );
+        }
+
+        // The result.
+        public void Takes(object result, bool cancelled)
+        {
+            if (IsResolved)
+                return;
+            if (cancelled)
+            {
+                Change(
+                    State == SubtaskState.Starting
+                        ? SubtaskState.CancelledBeforeStarted
+                        : SubtaskState.CancelledBeforeReturned
+                );
+                return;
+            }
+            CType type = by.Type.Result;
+            if (type != null)
+            {
+                bool inMemory = type.Flat(by.Options.IsWide).Length > Most(1, 0);
+                long place = inMemory ? arguments[arguments.Length - 1] : -1;
+                long[] all = new Abi(by.Options, by.Inst) { IsForHost = by.Callee.Inst == null }.Lower(
+                    new[] { type },
+                    new[] { result },
+                    Most(1, 0),
+                    by.Options.IsWide || !inMemory ? place : (uint)place
+                );
+                if (!inMemory)
+                    Flat = all;
+            }
+            Change(SubtaskState.Returned);
+        }
+
+        // When the other side stopped or is done.
+        public void Begun(Task task)
+        {
+#if !WASM_NO_ASYNC
+            Task = task;
+            if (by.IsAsync)
+            {
+                if (IsResolved)
+                    Done();
+                else
+                {
+                    Index = by.Inst.Handles.Add(this);
+                    caller.Give((int)State | Index << 4);
+                }
+                return;
+            }
+            if (!IsResolved)
+            {
+                by.Inst.Tasks.Block(() => IsResolved, Done);
+                return;
+            }
+#endif
+            Done();
+        }
+
+        void Done()
+        {
+            Deliver();
+#if !WASM_NO_ASYNC
+            if (by.IsAsync)
+            {
+                caller.Give((int)SubtaskState.Returned);
+                return;
+            }
+#endif
+            caller.Give(Flat);
+        }
+
+        // A handle that the call only borrows cannot go away before it ends.
+        public void Lend(Handle one)
+        {
+            (lent = lent ?? new List<Handle>()).Add(one);
+            one.Lends++;
+        }
+
+        public void Change(SubtaskState state)
+        {
+            State = state;
+#if !WASM_NO_ASYNC
+            if (Index > 0)
+                Tell();
+#endif
+        }
+
+        public void Deliver()
+        {
+            if (lent != null)
+                foreach (Handle one in lent)
+                    one.Lends--;
+            lent = null;
+#if !WASM_NO_ASYNC
+            IsDelivered = true;
+#endif
+        }
+
+#if !WASM_NO_ASYNC
+        protected override int Event()
+        {
+            if (IsResolved && !IsDelivered)
+                Deliver();
+            return (int)State;
+        }
+#endif
     }
 }
 #endif
