@@ -12,7 +12,7 @@ This core runs one small program that 22 tools compiled from 19 languages. Each 
 | Known scripts in JavaScript, fast | **[JZ](../tools/scripts/README.md)** | it compiles the script itself: 42 KB, and the fastest of all here |
 | A language like TypeScript, small files | **AssemblyScript** | 13 KB. Looks like TypeScript and is another language: no closures, for example |
 | Small files and garbage collection | **MoonBit** (12 to 15 KB), **OCaml** (105 KB) | OCaml is quick here, MoonBit is a young language |
-| Code that you share with an app | **Dart** (41 KB), **Kotlin** (195 KB), **Java** by TeaVM (29 KB), **Swift** embedded (247 KB) | they use the garbage collector of the core, and Kotlin goes [without it](../tools/lower/README.md) for a small app. Dart and Java need a file of C# from [plugins/languages](../plugins/languages/README.md) |
+| Code that you share with an app | **Dart** (41 KB), **Kotlin** (195 KB), **Java** by TeaVM (29 KB), **Swift** embedded (247 KB) | they use the garbage collector of the core. Kotlin, Dart and Java go [without it](../tools/lower/README.md) for a small app. Dart and Java need a file of C# from [plugins/languages](../plugins/languages/README.md) |
 | Go | **TinyGo** (330 KB) | Go itself makes 2.5 MB and takes 27 ms to read |
 | Plugins that also run in other programs | **[Extism](../plugins/extism/README.md)** in Rust | one kind of plugin for many hosts |
 
@@ -57,6 +57,8 @@ The program counts 20,000 words in a map, sorts them, throws and catches an erro
 - **WASI** is the class `Wasi` of the core for programs that print and read the clock, and [plugins/wasi](../plugins/wasi/README.md) for programs with files.
 - **C is slower than C++** in this table because its program formats each word with `snprintf`. Compare languages by an order of magnitude and not by a factor of two: each library does the work in its own way.
 - **Scala.js** works in the test only. Its compiler writes JavaScript beside each module, so there is no one file of C# for all programs.
+- **A small app without a garbage collector** runs Kotlin, OCaml, Dart, Java and MoonBit when you [translate the file once](../tools/lower/README.md) before you publish it. They take 1.2 to 1.7 times as long there. Scala.js cannot, for the reason above.
+- **Dart 3.14.5 loses the arguments of `main`** with every optimization but `-O0`: the compiled file no longer reads them. Give your program what it needs through a function of the game.
 - **J2CL** was not tried, because it needs the build system Bazel. **js2** 0.71 made a module for this program that no engine accepts.
 
 `test/Languages/run.sh` builds and runs all of them; its first lines say how.

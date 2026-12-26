@@ -14,7 +14,7 @@ project = here.parent.parent
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
 os.environ["PATH"] += ":%s" % (Path.home() / ".cache/tools/cargo/bin")
 work = Path(tempfile.mkdtemp(prefix="faults.", dir=cache / "lower"))
-TICKS = "WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
+TICKS = "WASM_LOWERED;WASM_LOWERED_VALUES;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
 # Of the official tests those that are about something that is translated.
 FILES = "br_on_null call_indirect call_ref data elem exceptions_throw exceptions_throw_ref exceptions_try_table gc_array gc_array_copy gc_array_fill gc_array_init_data gc_array_init_elem gc_array_new_data gc_array_new_elem gc_br_on_cast gc_br_on_cast_fail gc_extern gc_i31 gc_ref_cast gc_ref_eq gc_ref_test gc_struct gc_type-subtyping memory64_memory64 memory64_memory_grow64 multi-memory_load0 multi-memory_memory_copy0 multi-memory_memory_grow multi-memory_store1 multi-memory_memory-multi ref_null return_call return_call_indirect return_call_ref simd_simd_address simd_simd_i8x16_arith simd_simd_i16x8_arith simd_simd_memory-multi simd_simd_store table table_grow".split()
 
@@ -41,6 +41,8 @@ def noticed(lower, folder, programs):
             return 9
     if run(lower, work / "objects.wasm", folder / "objects.wasm").returncode or ends("dotnet", programs / "lower/lower.dll", folder / "objects.wasm"):
         return "objects"
+    if b"for its host" not in (folder / "objects.wasm").read_bytes():
+        return "module"
     if run(lower, work / "threads.wasm", folder / "x.wasm").returncode != 1:
         return "module"
     for k, file in enumerate(random):

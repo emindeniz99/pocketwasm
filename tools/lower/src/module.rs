@@ -268,6 +268,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     let (mut imports, mut defined, mut tables, mut memories, mut globals, mut exports, mut start, mut elements, mut data) = (vec![], vec![], vec![], vec![], vec![], vec![], None, vec![], vec![]);
     let mut tags: Vec<u32> = vec![];
     let mut old_names: Vec<(u32, &str)> = vec![];
+    let mut customs = vec![];
     let mut allocations = wasmparser::FuncValidatorAllocations::default();
     let mut end = None;
     for p in Parser::new(0).parse_all(wasm) {
@@ -293,6 +294,8 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
             Payload::StartSection { func, .. } => start = Some(func),
             Payload::ElementSection(r) => for t in r { elements.push(t.unwrap()) },
             Payload::DataSection(r) => for t in r { data.push(t.unwrap()) },
+            // What a language keeps for its host goes along. What speaks of places in the file, of parts that it needs, or signs it is not true any more.
+            Payload::CustomSection(c) if !["name", "target_features", "sourceMappingURL", "external_debug_info", "linking", "dylink"].contains(&c.name()) && ![".debug_", "reloc.", "signature", "dylink."].iter().any(|x| c.name().starts_with(x)) => customs.push((c.name(), c.data())),
             // Names may be damaged, and then there are none.
             Payload::CustomSection(c) => if let wasmparser::KnownCustom::Name(r) = c.as_known() { for n in r { if let Ok(wasmparser::Name::Function(n)) = n { old_names.extend(n.into_iter().filter_map(|n| n.ok()).map(|n| (n.index, n.name))) } } }
             _ => {}
@@ -816,7 +819,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     }
 
     // The game can make an array for a function that takes one.
-    if objects && exports.iter().any(|e| e.kind == ExternalKind::Func && matches!(&types[types.core_type_at_in_module(m.plan.signatures[e.index as usize])].composite_type.inner, CompositeInnerType::Func(f) if f.params().iter().any(|t| matches!(t, ValType::Ref(r) if m.plan.kind(r.heap_type()) == Kind::Object)))) { export_section.export("lower.array", ExportKind::Func, m.names["game_array"]); }
+    if objects && exports.iter().any(|e| e.kind == ExternalKind::Func && matches!(&types[types.core_type_at_in_module(m.plan.signatures[e.index as usize])].composite_type.inner, CompositeInnerType::Func(f) if f.params().iter().any(|t| matches!(t, ValType::Ref(r) if m.plan.kind(r.heap_type()) == Kind::Object)))) { export_section.export("lower.array", ExportKind::Func, m.names["game_array"]); export_section.export("lower.in", ExportKind::Func, m.names["in"]); }
 
     let game = m.plan.slot_list.clone();
     let game: Option<Vec<u32>> = m.table_names.contains_key("shown").then(|| game.iter().map(|&f| wrap(&mut m, f, true)).collect());
@@ -911,6 +914,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         section.functions(&map);
         out.section(&section);
     }
+    for (name, data) in customs { out.section(&wasm_encoder::CustomSection { name: name.into(), data: data.into() }); }
     let wasm = out.finish();
     let mut places = vec![];
     let mut f = m.functions_before_code();

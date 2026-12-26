@@ -227,7 +227,7 @@ for all platforms, and Unity compiles once. A build script can set them too: `WA
 
 A module that comes with the game can run as C# of its own, for scripts five to six times as fast: `tools/to-csharp` of the repository writes that file. It needs the symbol `WASM_COMPILED`, which has no tick on the page, and a folder with an Assembly Definition Reference to `WasmCore`.
 
-A game with *Small* can run plugins in Kotlin or C++ that `tools/lower` of the repository translated before. Those with objects need the symbol `WASM_LOWERED`, which has no tick either, and *Memory in pieces*.
+A game with *Small* can run plugins in Kotlin or C++ that `tools/lower` of the repository translated before. Those with objects need the symbol `WASM_LOWERED`, which has no tick either, and *Memory in pieces*. Dart and Java also need `WASM_LOWERED_VALUES`.
 
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 

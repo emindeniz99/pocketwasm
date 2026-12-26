@@ -28,10 +28,10 @@ without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_LOWERED WASM_NO_SAVED_ST
   for one in WASM_NO_VALIDATOR $none; do more=" $none WASM_NO_VALIDATOR "; more="${more/ $one / }"; case $one in WASM_NO_RELAXED_SIMD) more="${more/ WASM_NO_SIMD / }" ;; WASM_NO_GC) more="${more/ WASM_NO_FUNCTION_REFERENCES / }" ;; esac; more="${more# }"; more="${more% }"
     dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_ATOMICS;WASM_COMPILED;WASM_PROFILE;WASM_NO_VALIDATOR;${none// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
-  more="${none/WASM_NO_PIECES /}"; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_LOWERED;WASM_NO_VALIDATOR;${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
+  more="${none/WASM_NO_PIECES /}"; for one in WASM_LOWERED "WASM_LOWERED;WASM_LOWERED_VALUES"; do dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one;WASM_NO_VALIDATOR;${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # The Component Model beside each part. It needs pausing.
   for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR ${none/WASM_NO_PAUSE /}; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore.Components" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
-  echo "61 builds, each part taken out alone and left in alone"; }
+  echo "62 builds, each part taken out alone and left in alone"; }
 if part core; then
   start format "$here/../tools/format.sh" -check; wait_for format
   start without without; wait_for without

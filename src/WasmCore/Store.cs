@@ -320,7 +320,7 @@ namespace WasmCore
             }
             if (n != arguments.Length)
                 throw new ArgumentException("the function takes " + n + " arguments and got " + arguments.Length);
-#if !WASM_NO_GC
+#if !WASM_NO_GC || WASM_LOWERED_VALUES
             // C# may have given out many references since the last call. Only now those that it passes on have a place where the collector sees them.
             if (crowded && nesting == 0)
                 Collect(at + n);
@@ -374,6 +374,10 @@ namespace WasmCore
 #endif
             top = end;
             inHost = true;
+#if WASM_NO_GC && WASM_LOWERED_VALUES
+            if (crowded || stuck)
+                Collect(end, caller);
+#endif
             long r = f.Host(new Call(this, caller, f.Type, at));
             inHost = false;
             // It may have caught that a call inside ran out of fuel. Without new fuel this call ends too.

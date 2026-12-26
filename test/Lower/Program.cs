@@ -194,27 +194,81 @@ static class Program
         Is("the second instance", (int)y.Call("sum"), b);
     }
 
-#if WASM_NO_GC
+    // A value of the game that says how many of its kind are alive.
+    sealed class Text
+    {
+        public static int Alive;
+        public readonly int Number;
+
+        public Text(int number)
+        {
+            Number = number;
+            System.Threading.Interlocked.Increment(ref Alive);
+        }
+
+        ~Text()
+        {
+            System.Threading.Interlocked.Decrement(ref Alive);
+        }
+    }
+
+#if WASM_NO_GC && !WASM_LOWERED_VALUES
+    // Then a value of the game is a number.
     static long Value(Instance x, int i)
     {
         return i;
     }
 
-    static long Number(Instance x, long value)
+    static int Number(Instance x, long value)
     {
-        return value;
+        return (int)value;
     }
 #else
     static long Value(Instance x, int i)
     {
-        return x.Store.Reference(i);
+        return x.Store.Reference(new Text(i));
     }
 
-    static long Number(Instance x, long value)
+    static int Number(Instance x, long value)
     {
-        return (int)x.Store.Object(value);
+        return x.Store.Object(value) is Text one ? one.Number : 0;
+    }
+
+    static bool Few()
+    {
+        for (int i = 0; i < 10 && Text.Alive > 100000; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        return Text.Alive <= 100000;
+    }
+
+    // A module that nobody translated, with values of the game in a variable, a global and a table, while C# makes many others.
+    static void Values()
+    {
+        var store = new Store(new Limits());
+        var module = new Module(Convert.FromBase64String(Plain));
+        Imports imports = new Imports().Add("g", "make", "i:e", c => store.Reference(new Text(c.Int(0))));
+        Instance x = new Instance(module, imports, store),
+            y = new Instance(module, imports, store);
+        Is("a value in a variable", Number(x, x.Call("go", 300000)), -1);
+        var turns = new[] { x.Function("go").Begin(100000), y.Function("go").Begin(100000) };
+        for (int left = 2; left > 0; )
+            foreach (Execution one in turns)
+                if (!one.IsDone && one.Run(3000))
+                {
+                    left--;
+                    Is("a value in a variable of a paused call", Number(x, one.Result), -1);
+                }
+        Is("a value in a global", Number(y, ((Global)y.Export("g")).Value), -2);
+        Is("the others are gone", Few() ? 1 : 0, 1);
+        store.Reference(new Text(0));
     }
 #endif
+
+    const string Plain =
+        "AGFzbQEAAAABBgFgAX8BbwIKAQFnBG1ha2UAAAMCAQAEBAFvAAoGBgFvAdBvCwcOAwF0AQABZwMAAmdvAAEKLQErAQFvQX8QACEBQX4QACQAQQNBfRAAJgADQCAAEAAaIABBAWsiAA0ACyABCwAqBG5hbWUBBAEAAW0CCQEBAgABbgEBYQMGAQEBAAFsBQQBAAF0BwQBAAFn";
 
     static void Rest()
     {
@@ -240,6 +294,9 @@ static class Program
         for (int i = 0; i < 1000; i++)
             Is("a value of the game", Number(x, x.Call("text_at", i)), 199000 + i + 1);
         Is("few places for them", x.Store.BytesUsed < 100 << 20 ? 1 : 0, 1);
+#if WASM_NO_GC && WASM_LOWERED_VALUES
+        Is("the others are gone from C#", Few() ? 1 : 0, 1);
+#endif
 
         // A memory that is full: each call ends, and when there is room again the module goes on.
         var limits = new Limits { Bytes = 40 << 20 };
@@ -316,7 +373,12 @@ static class Program
                 right++;
             }
         }
-        Is("the same number comes back", x.Call("unbox", x.Call("box", 23)), 23);
+        Is("the same number comes back", x.Call("unbox", x.Call("box", int.MinValue + 23)), int.MinValue + 23);
+#if WASM_NO_GC && WASM_LOWERED_VALUES
+        long secret = store.Reference("another's");
+        Is("no number becomes an object of C#", store.Object(x.Call("box", secret)) == null ? 1 : 0, 1);
+        Is("or a function", x.Call("box", 2) < 0 ? 1 : 0, 1);
+#endif
 #if !WASM_NO_GC
         Is("another value is none", x.Call("unbox", store.Reference("text")), 0);
 #endif
@@ -340,6 +402,9 @@ static class Program
         Hold();
         Paused();
         Rest();
+#if !WASM_NO_GC || WASM_LOWERED_VALUES
+        Values();
+#endif
         Hostile();
         for (int i = 2; i + 1 < a.Length; i += 2)
             Device(File.ReadAllBytes(a[1]), File.ReadAllBytes(a[i]), File.ReadAllBytes(a[i + 1]));

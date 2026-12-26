@@ -29,7 +29,7 @@ static class Program
                 }
             return refused == 0 ? 0 : 1;
         }
-#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || WASM_LOWERED_VALUES
         if (a[0] == "hostile")
             return Hostile.Run(int.Parse(a[1]));
 #endif
@@ -166,8 +166,16 @@ static class Program
             else
             {
                 new Wasi { Arguments = arguments, Write = Say }.AddTo(imports, module);
-                Action<Instance> begin = Glue(kind, file, module, bytes, imports, ref store, limits, text =>
-                    Say(1, Encoding.UTF8.GetBytes(text + "\n"))
+                Action<Instance> begin = Glue(
+                    kind,
+                    file,
+                    module,
+                    bytes,
+                    imports,
+                    ref store,
+                    limits,
+                    arguments.AsSpan(1).ToArray(),
+                    text => Say(1, Encoding.UTF8.GetBytes(text + "\n"))
                 );
                 var program = new Instance(module, imports, store);
                 start = Lap();
@@ -223,26 +231,29 @@ static class Program
         Imports imports,
         ref Store store,
         Limits limits,
+        string[] arguments,
         Action<string> print
     )
     {
         switch (kind)
         {
-#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || WASM_LOWERED_VALUES
             case "dart":
                 var dart = new Dart(limits) { Print = print };
                 store = dart.Store;
                 dart.AddTo(imports, module);
                 return program =>
                 {
-                    dart.Run(program);
+                    dart.Run(program, arguments);
                     while (dart.IsWaiting)
                         dart.Update();
                 };
             case "teavm":
                 var java = new TeaVm(store) { Print = (text, error) => print(text) };
                 java.AddTo(imports, module, file);
-                return program => java.Run(program);
+                return program => java.Run(program, arguments);
+#endif
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS
             case "scala":
                 ScalaJs.AddTo(imports, module, store, Path.ChangeExtension(path, ".js"), print);
                 return program => { };

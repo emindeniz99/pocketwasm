@@ -286,7 +286,7 @@
   (func $in (export "in") (param $x externref) (result i32) (local $a i32)
     (if (ref.is_null (local.get $x)) (then (return (i32.const -1))))
     ;; An object of the module that comes back. A module that never gives one out does not ask.
-    (if (i32.lt_u (local.tee $a (i32.xor (call $unbox (local.get $x)) (i32.const 0x80000000))) (call $places (i32.load offset=176 (global.get $base)))) (then
+    (if (i32.lt_u (local.tee $a (i32.xor (i32.rotr (call $unbox (local.get $x)) (i32.const 1)) (i32.const 0xc0000000))) (call $places (i32.load offset=176 (global.get $base)))) (then
       (if (i32.ne (local.tee $a (i32.load offset=9 (i32.add (i32.load offset=176 (global.get $base)) (i32.shl (local.get $a) (i32.const 2))))) (i32.const -1)) (then (return (local.get $a))))))
     (if (i32.eqz (i32.load offset=156 (global.get $base))) (then (drop (call $whole (i32.const 2) (i32.const 0)))))
     (local.set $a (i32.load offset=156 (global.get $base)))
@@ -295,21 +295,23 @@
     (table.set $handles (i32.load offset=4 (local.get $a)) (local.get $x))
     (i32.sub (local.get $a) (i32.const 1)))
 
-  ;; One more free place, or a collection that found some.
-  (func $place (local $a i32) (local $i i32)
+  ;; Some more free places, or a collection that found some.
+  (func $place (local $a i32) (local $i i32) (local $n i32)
+    (loop $next
       (local.set $a (call $new (i32.add (global.get $base) (i32.const 4))))
       (local.set $i (i32.load offset=160 (global.get $base)))
       (if (i32.eq (local.get $i) (table.size $handles)) (then (if (i32.eq (table.grow $handles (ref.null extern) (i32.add (local.get $i) (i32.const 16))) (i32.const -1)) (then (unreachable)))))
       (i32.store offset=160 (global.get $base) (i32.add (local.get $i) (i32.const 1)))
       (i32.store offset=5 (local.get $a) (local.get $i))
       (i32.store offset=1 (local.get $a) (i32.const 4))
-      (call $drop (i32.add (local.get $a) (i32.const 1))))
+      (call $drop (i32.add (local.get $a) (i32.const 1)))
+      (br_if $next (i32.lt_u (local.tee $n (i32.add (local.get $n) (i32.const 1))) (i32.const 32)))))
 
-  ;; A value of the game, or an object of the module that it can only give back: the lowest numbers of all are for them.
+  ;; A value of the game, or an object of the module that it can only give back as a number below 0. It is odd, for the core has even ones for objects of C#.
   (func $out (export "out") (param $p i32) (result externref)
     (if (i32.eq (local.get $p) (i32.const -1)) (then (return (ref.null extern))))
     (if (if (result i32) (i32.and (local.get $p) (i32.const 1)) (then (i32.ne (i32.load offset=1 (local.get $p)) (i32.const 1))) (else (i32.const 1)))
-      (then (return (call $box (i32.xor (call $whole (i32.const 6) (local.get $p)) (i32.const 0x80000000))))))
+      (then (return (call $box (i32.or (i32.shl (call $whole (i32.const 6) (local.get $p)) (i32.const 1)) (i32.const 0x80000001))))))
     (table.get $handles (i32.load offset=5 (local.get $p))))
 
   ;; What the game remembers between two calls it gives to "lower.hold", and later the number that it got to "lower.release".

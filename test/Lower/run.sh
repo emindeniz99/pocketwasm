@@ -7,7 +7,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; "$here/../needs.sh" cargo; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/lower"; count="${COUNT:-500}"; seed="${SEED:-1}"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 cargo build -q --release --locked --target-dir "$cache/lower/tool" --manifest-path "$here/../../tools/lower/Cargo.toml"; lower="$cache/lower/tool/release/lower"
-out="$(mktemp -d "$cache/lower/run.XXXX")"; ticks="WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
+out="$(mktemp -d "$cache/lower/run.XXXX")"; ticks="WASM_LOWERED;WASM_LOWERED_VALUES;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
 # APPS: a folder with the programs, made in another way: test/il2cpp.sh and test/mono.sh.
 play() { if [ -n "${APPS:-}" ]; then "$APPS/$1/app" "${@:2}"; else dotnet "$out/$1/${1,,}.dll" "${@:2}"; fi; }
 program() { [ -z "${APPS:-}" ] || return 0; dotnet build "$here/../$1" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$ticks\"" -o "$out/$1" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }; }
@@ -33,6 +33,8 @@ objects() {
   program Lower
   wasm-tools parse "$here/objects.wat" -o "$out/objects.wasm"; "$lower" "$out/objects.wasm" "$out/objects-lowered.wasm"
   play Lower "$out/objects-lowered.wasm" || code=1
+  # The same without values of the game that are objects of C#, which Dart and Java want.
+  ticks="${ticks/WASM_LOWERED_VALUES;/}" program Lower; play Lower "$out/objects-lowered.wasm" || code=1
   # The same on a core that has objects of its own.
   ticks=WASM_LOWERED program Lower; play Lower "$out/objects-lowered.wasm" || code=1
 }
@@ -55,11 +57,17 @@ where() { node "$here/where.mjs" "$lower" || code=1; }
 programs() {
   local from="$cache/languages/out"
   program Languages
-  for one in wasi:kotlin wasi:ocaml wasi:cpp wasi:c wasi:jz moonbit:moonbit-gc; do
+  for one in wasi:kotlin wasi:ocaml wasi:cpp wasi:c wasi:jz moonbit:moonbit-gc dart:dart teavm:teavm; do
     kind="${one%:*}"; one="${one#*:}"
     [ -f "$from/$one.wasm" ] || { echo "NOT TRIED: $one: test/Languages/run.sh $one builds it"; continue; }
     "$lower" "$from/$one.wasm" "$out/$one.wasm"; play Languages run $kind "$out/$one.wasm" "$here/../Languages/programs/words.txt" || code=1
   done
+  # Futures and timers of Dart, its arguments, and all functions of the languages with values that they do not expect.
+  for one in later arguments; do
+    [ -f "$from/dart-$one.wasm" ] || { echo "NOT TRIED: dart-$one: test/Languages/run.sh dart builds it"; continue; }
+    "$lower" "$from/dart-$one.wasm" "$out/dart-$one.wasm"; play Languages run dart "$out/dart-$one.wasm" "$cache/languages/work/$one.txt" one "zwölf 🎮" || code=1
+  done
+  play Languages hostile 100 || code=1
 }
 [ $# -gt 0 ] || set -- official random objects damaged module where programs
 for part in "$@"; do "$part"; done

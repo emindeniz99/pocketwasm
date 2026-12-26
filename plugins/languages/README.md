@@ -25,6 +25,7 @@ if (dart.IsWaiting) dart.Update();   // in each frame: timers and futures
 - `Dart.cs` has no `RegExp`, `Expando`, `WeakReference`, `Finalizer` or time zones. A call of one ends in a `WasmTrap` that names it.
 - **Texts of numbers** are those of JavaScript, digit by digit, also where Unity's own are not. `double.Parse` of Unity is wrong in the last bit for one of 700 long texts, and `Dart.cs` uses it, so such a number can be read or written with another last digit in a game than on .NET.
 - `bridge.wat` is a module of 300 bytes that reads the arrays of other modules for C#; `build.sh` puts it into `Bridge.cs`.
+- **In an app without a garbage collector** `Dart.cs` and `TeaVm.cs` serve modules that [tools/lower](../../tools/lower/README.md) translated, with the defines `WASM_LOWERED` and `WASM_LOWERED_VALUES`. They weigh the same there.
 
 What each adds to a game that already runs WASI modules, zipped, ARM64, `-Os` (`bench/glue.sh`), with the files that it needs:
 

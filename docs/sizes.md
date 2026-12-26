@@ -3,7 +3,7 @@
 `bench/size.sh` printed this: what the core adds to an IL2CPP program for Linux, less the same program with empty classes, in bytes. Program and metadata are zipped, each alone, as an app store sends them. Each line from the third on is the core with the validator and that part.
 ARM64 with `-Os` is a small Android build. Minimal is Unity's default stripping level for IL2CPP, High removes more. A game that already uses files, cryptography or the like of .NET pays less for the parts that need it.
 [features.md](features.md) has the parts by feature.
-The lines "and atomics" and "and modules of tools/lower" came later, on 2026-12-26: what each adds to pausing or to memory in pieces in a run of its own, put on top of the line above it.
+The lines "and atomics" and those with "tools/lower" came later, on 2026-12-26: what each adds to pausing or to memory in pieces in a run of its own, put on top of the line above it.
 
 | arm64, -Os, stripping High | adds, zipped | of it metadata | machine code |
 |---|---:|---:|---:|
@@ -20,7 +20,8 @@ The lines "and atomics" and "and modules of tools/lower" came later, on 2026-12-
 | and objects and proposals | 77663 | 11188 | 111668 |
 | and services | 78041 | 12806 | 111260 |
 | and memory in pieces | 53682 | 8419 | 77404 |
-| and modules of tools/lower | 55495 | 8658 | 79188 |
+| and modules of tools/lower | 54611 | 8676 | 79292 |
+| and modules of tools/lower with values | 55283 | 8854 | 80644 |
 | and other memories | 54175 | 8632 | 78360 |
 | and pausing | 57852 | 10198 | 79672 |
 | and atomics | 61011 | 10644 | 84756 |
@@ -45,7 +46,8 @@ The lines "and atomics" and "and modules of tools/lower" came later, on 2026-12-
 | and objects and proposals | 90393 | 13667 | 123580 |
 | and services | 88261 | 14073 | 118468 |
 | and memory in pieces | 63527 | 10114 | 86536 |
-| and modules of tools/lower | 65401 | 10402 | 88284 |
+| and modules of tools/lower | 65158 | 10425 | 88372 |
+| and modules of tools/lower with values | 68226 | 10699 | 90548 |
 | and other memories | 64338 | 10173 | 87320 |
 | and pausing | 67890 | 10933 | 88872 |
 | and atomics | 70609 | 11498 | 94112 |

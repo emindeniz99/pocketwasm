@@ -29,7 +29,7 @@ done
 [[ "$ticks" != *WASM_ATOMICS* ]] || { node --experimental-wasm-exnref "$here/Random/make.js" 8003 2000 "simd tail exceptions memories atomics" > "$out/3.txt"; mono "$app" "$out/3.txt" || code=1; }
 node --experimental-wasm-exnref "$here/Random/objects.js" 8000 1000 "where simd exceptions" > "$out/objects.txt"; mono "$app" "$out/objects.txt" "" -where || code=1
 # Modules that tools/lower has translated, on a core without the parts of 3.0.
-ticks="WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
+ticks="WASM_LOWERED;WASM_LOWERED_VALUES;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
 for name in Spec Random Lower; do app="$(program $name)"; mkdir -p "$out/apps/$name"; printf '#!/bin/sh\nexec mono "%s" "$@"\n' "$app" > "$out/apps/$name/app"; chmod +x "$out/apps/$name/app"; done
 APPS="$out/apps" "$here/Lower/run.sh" official random objects module || code=1
 exit $code

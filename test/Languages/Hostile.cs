@@ -1,5 +1,5 @@
 // Calls each function of plugins/languages from a module that has it with another type than its own and gives it anything: numbers at the edges, texts, other objects, null. Each call has to give a result or end in a WasmTrap.
-#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || WASM_LOWERED_VALUES
 using System;
 using System.Collections;
 using System.Collections.Generic;

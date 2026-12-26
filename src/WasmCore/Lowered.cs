@@ -17,6 +17,17 @@ namespace WasmCore
                 .Add("lower", "unbox", "e:i", all);
         }
 
+#if WASM_LOWERED_VALUES
+        /// <summary>The memory that a module imports, as large as it wants it: its objects stand in there too.</summary>
+        public static Memory MemoryFor(Store store, Module module)
+        {
+            foreach (Item one in module.Imports)
+                if (one.Kind == ExternKind.Memory)
+                    return new Memory(store, one.Min, one.Max);
+            return null;
+        }
+#endif
+
         // One function for the four, for each more costs a game some 150 bytes. How many arguments there are says which it is.
         static long Do(Call c)
         {
@@ -33,7 +44,8 @@ namespace WasmCore
             }
             // The place of an object in a list of the module, as a value of the game and back.
 #if WASM_NO_GC
-            return c.Int(0);
+            // Only numbers that are no object of C# and no function go out.
+            return c.IsReference ? c.Int(0) : c.Int(0) | int.MinValue | 1;
 #else
             return c.Box();
 #endif
@@ -45,6 +57,11 @@ namespace WasmCore
         internal int Count
         {
             get { return type.Params.Length; }
+        }
+
+        internal bool IsReference
+        {
+            get { return type.Key[0] == Type.Extern; }
         }
 
         internal bool HasTypeOf(Function f)
@@ -66,7 +83,7 @@ namespace WasmCore
         internal long Box()
         {
             // A value of the game that is none of these is place 0, which no list has.
-            return type.Key[0] == Type.I32 ? store.Reference(new Boxed { Place = Int(0) })
+            return !IsReference ? store.Reference(new Boxed { Place = Int(0) })
                 : store.Object(Long(0)) is Boxed one ? one.Place
                 : 0;
         }

@@ -249,3 +249,43 @@ only the first paused call beside the stack holds something
 Lowered.cs
 < if (k < apartCount)
 > if (k < apartCount && k < 1)
+
+a value of the game in a paused call is gone
+Outside.cs
+< for (int i = 0; i < apartCount; i++)
+> for (int i = 0; i < 0; i++)
+
+a value of the game in a table is gone
+Outside.cs
+< for (int i = 0; i < tableCount; i++)
+> for (int i = 1; i < tableCount; i++)
+
+a value of the game in a global is gone
+Outside.cs
+< Numbers(Globals, globalCount)
+> Numbers(Globals, 0)
+
+a value of the game in a variable is gone
+Outside.cs
+< Numbers(Stack, used)
+> Numbers(Stack, 0)
+
+values that a module forgot stay in C#
+Outside.cs
+<                 f.Call();
+>                 f.GetHashCode();
+
+values stay when no call of C# comes at the right time
+Outside.cs
+< stuck = caller == null && chance == int.MaxValue;
+> stuck = false;
+
+a module of strangers makes a reference of a number
+Lowered.cs
+< c.Int(0) | int.MinValue | 1
+> c.Int(0)
+
+a language does not find what it keeps for its host
+module.rs
+< Payload::CustomSection(c) if !["name"
+> Payload::CustomSection(c) if false && !["name"

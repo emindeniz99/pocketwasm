@@ -40,6 +40,9 @@ static class Program
 #else
 		var module = new Module(File.ReadAllBytes(a[0]));
 		var imports = new Imports();
+#if WASM_LOWERED
+		Lowered.AddTo(imports);
+#endif
 		var store = new Store();
 		new Wasi { Write = (stream, bytes) => Console.WriteLine(bytes.Length) }.AddTo(imports, module);
 #if DART

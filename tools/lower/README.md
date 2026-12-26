@@ -17,11 +17,13 @@ Each language ran the same program, which counts and sorts words. The numbers ar
 
 Not for these: Rust, Go, TinyGo, Zig, AssemblyScript, QuickJS, and C or C++ without exceptions, `setjmp` and `-msimd128`. Their modules run on the smallest core as they are. Ask the tool when you are not sure: it says `needs nothing` and copies the file.
 
-You need it for Kotlin, OCaml, MoonBit with `wasm-gc`, C++ with exceptions, C with `setjmp`, and files that somebody else built with SIMD, several memories or addresses of 64 bits. It takes [old exceptions](../../docs/languages.md#old-exceptions) too.
+You need it for Kotlin, OCaml, Dart, Java by TeaVM, MoonBit with `wasm-gc`, C++ with exceptions, C with `setjmp`, and files that somebody else built with SIMD, several memories or addresses of 64 bits. It takes [old exceptions](../../docs/languages.md#old-exceptions) too.
 
 An app that has these parts anyway runs such a module faster without the tool.
 
-**Dart and Java do not run in a small app yet.** The tool translates their modules, but `Dart.cs` and `TeaVm.cs` hold objects of C# in the core's own collector.
+**Dart and Java** need it too, and their files of C# as always: [plugins/languages](../../plugins/languages/README.md). Those files keep texts of C# for the module, so the game sets `WASM_LOWERED_VALUES` beside `WASM_LOWERED`.
+
+**Scala.js stays out.** Its compiler writes functions in JavaScript for each program, and somebody would have to write them again in C#, for an app with or without a collector.
 
 ## Translate
 
@@ -43,7 +45,7 @@ It takes a quarter of a second for Kotlin's 195 KB, and the same file comes out 
 
 ## In the game
 
-Kotlin and the others with objects want one line. It needs the define `WASM_LOWERED`, 2 KB of a download (ARM64, `-Os`), and memory in pieces, which `WASM_NO_PIECES` takes out:
+Kotlin and the others with objects want one line. It needs the define `WASM_LOWERED`, 1.6 KB of a download (ARM64, `-Os`, Minimal), and memory in pieces, which `WASM_NO_PIECES` takes out. `WASM_LOWERED_VALUES` for Dart and Java is 3.1 KB more:
 
 ```csharp
 Imports imports = Lowered.AddTo(new Imports());
@@ -60,7 +62,7 @@ plugin.Call("rename", hero);
 plugin.Call("lower.release", held);
 ```
 
-An object that a module turned into an `externref` lives as long as its instance. Objects of your game are not touched by this: a class with `[Guest]` gives the module numbers, which are no references.
+An object that a module turned into an `externref` lives as long as its instance. Objects of your game are not touched by this: a class with `[Guest]` gives the module numbers, which are no references. With `WASM_LOWERED_VALUES` a game can also give a module its own objects, as the core with a collector does: `store.Reference(x)` makes an `externref`, and `store.Object(reference)` gives the object back. It is good until the next call into a module, and as long as a module has it.
 
 **Give a module of strangers a store of its own**, as always. The collector reads the registers of all calls in a store, so it would see numbers of its neighbours.
 
