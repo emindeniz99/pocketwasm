@@ -10,6 +10,7 @@ using System.Text;
 using System.Diagnostics;
 #endif
 
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 // Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]

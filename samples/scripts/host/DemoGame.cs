@@ -1,3 +1,4 @@
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 // A whole small game for one event: put it on an object, give it NAME.VERSION.wasm and NAME.json as the panel saved them. Windows and buttons are those of OnGUI, for a first try on a phone.
 using System;
