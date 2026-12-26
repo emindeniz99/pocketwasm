@@ -5,25 +5,26 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 152.0 | 136.9 |
-| **Small** | 81.5 | 69.2 |
-| Validator | 11.9 | 9.3 |
-| SIMD | 10.3 | 6.5 |
-| Relaxed SIMD | 0.6 | 0.5 |
-| Exceptions | 4.8 | 2.4 |
-| Tail calls | 1.1 | 0.1 |
-| Typed references | 24.8 | 21.6 |
-| Objects | 17.6 | 14.3 |
-| Other memories | 3.5 | 2.4 |
-| Memory in pieces | 2.7 | 0.0 |
-| WASI | 6.9 | 3.3 |
-| Saved states | 7.8 | 4.4 |
-| Pausing | 5.5 | 4.3 |
-| Joining | 6.9 | 0.4 |
-| Modules from a server | 4.1 | 3.1 |
-| Kept modules | 4.7 | 1.2 |
-| Signed modules | 7.5 | 13.4 |
-| `UnityWebRequest`, for a game that does not use it yet | 37.8 | 44.9 |
+| **Full**, which a new project has | 159.9 | 123.8 |
+| **Small** | 73.3 | 62.8 |
+| Validator | 13.0 | 12.3 |
+| SIMD | 12.8 | 13.7 |
+| Relaxed SIMD | 1.6 | 1.1 |
+| Exceptions | 4.7 | 6.0 |
+| Tail calls | 1.1 | 1.5 |
+| Typed references | 26.5 | 25.1 |
+| Objects | 18.6 | 19.3 |
+| Other memories | 4.0 | 4.1 |
+| Memory in pieces | 3.6 | 3.8 |
+| WASI | 4.4 | 6.3 |
+| Saved states | 4.7 | 6.3 |
+| Pausing | 4.9 | 5.0 |
+| Joining | 5.4 | 2.1 |
+| Services | 23.6 | 0.0 |
+| Modules from a server | 1.8 | 1.4 |
+| Kept modules | 2.9 | 0.0 |
+| Signed modules | 11.0 | 19.4 |
+| `UnityWebRequest`, for a game that does not use it yet | 38.0 | 44.7 |
 
 Full and Small are what the package adds, the component included. A line of a part is what a game saves without it, and for signed modules what it pays for them. The game uses
 `UnityWebRequest` by itself, as most games do. One that does not also pays the last line for modules from a server, and Unity's C++ behind it: on a phone 620 KB together.
