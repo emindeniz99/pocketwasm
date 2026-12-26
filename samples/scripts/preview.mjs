@@ -27,13 +27,14 @@ export function game(player, show, answer) {
         if (!(price >= 0)) throw new Error('no price: ' + price)
         if (price > player.coins) throw new Error('not enough coins')
         player.coins -= price
-        if (offer !== null) player.bought.push(offer)
+        // Who pays the price of the offer that is there has bought it, once.
+        if (offer !== null && price === offer.price && !player.bought.includes(offer.id)) player.bought.push(offer.id)
         seen()
       },
       giveItems: add,
       giveReward: (id, items) => { if (player.rewards.includes(id)) return false; player.rewards.push(id); add(items); return true },
-      showOffer: (o, secondsLeft) => { offer = o.id; show('shop', { ...o, secondsLeft }) },
-      hideOffer: () => { offer = null; show('shop', null) },
+      showOffer: (o, secondsLeft) => { offer = o; show('shop', { ...o, secondsLeft }) },
+      hideOffer: (id) => { if (offer?.id === id) { offer = null; show('shop', null) } },
       ask, askNow: ask, askThen: ask,
       showWindow: (content, id) => open(content, id),
       showBadge: (text, secondsLeft) => { show('badge', { text, secondsLeft }) },

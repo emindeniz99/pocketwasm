@@ -89,9 +89,9 @@ namespace EventSample
 		readonly Queue<Answer> answers = new Queue<Answer>();
 		readonly List<string> pictures = new List<string>();
 		JzScript script;
-		// The offer that is there: what is paid now is for it.
-		string shown;
-		bool window, buying;
+		// The offer that is there, and whether it was sold since it was shown.
+		Offer offer;
+		bool sold, window, buying;
 		int requests, asked, sounds, effects, picturesWanted;
 		double minute, second;
 
@@ -105,11 +105,11 @@ namespace EventSample
 			{
 				["playerName"] = a => game.PlayerName, ["level"] = a => game.Level, ["coins"] = a => game.Coins,
 				["bought"] = a => List(new Texts { list = game.Bought }),
-				["pay"] = a => { game.Pay(Price((double)a[0])); if (shown != null) game.Sold(shown); return null; },
+				["pay"] = a => { Pay(Price((double)a[0])); return null; },
 				["giveItems"] = a => { Item[] items = Read<Items>(a[0]).list; Check(items); Give(Kept(), items); return null; },
 				["giveReward"] = a => Reward(Name((string)a[0]), Read<Items>(a[1]).list),
 				["showOffer"] = a => { ShowOffer(game.Read<Offer>((string)a[0]), (double)a[1]); return null; },
-				["hideOffer"] = a => { shown = null; game.HideOffer(Name((string)a[0])); return null; },
+				["hideOffer"] = a => { string id = Name((string)a[0]); if (offer?.id == id) { offer = null; game.HideOffer(id); } return null; },
 				["showBadge"] = a => { game.ShowBadge(Text(a[0]), a[1] == null ? -1 : Math.Max(0, (double)a[1])); return null; },
 				["hideBadge"] = a => { game.HideBadge(); return null; },
 				["ask"] = Ask, ["askThen"] = Ask,
@@ -175,7 +175,16 @@ namespace EventSample
 		{
 			Name(offer.id); Text(offer.title); Price(offer.price, false); Check(offer.items);
 			game.ShowOffer(offer, Math.Max(0, secondsLeft));
-			shown = offer.id;
+			this.offer = offer; sold = false;
+		}
+
+		// Who pays the price of the offer that is there has bought it, once.
+		void Pay(int price)
+		{
+			game.Pay(price);
+			if (offer == null || sold || price != offer.price || Array.IndexOf(game.Bought, offer.id) >= 0) return;
+			sold = true;
+			game.Sold(offer.id);
 		}
 
 		object Reward(string id, Item[] items)

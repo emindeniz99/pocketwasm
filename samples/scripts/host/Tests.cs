@@ -69,6 +69,9 @@ static class Tests
 		e = new Event("wants"); Same("the store", e.Try("buy gems.small"), "ok"); Same("twice", e.Try("buy gems.small"), "the store is open already"); e.Game.Store("bought"); e.Host.Advance(0); Same("the store's answer", e.Script.Call("said"), "bought"); Same("the script gave nothing for it", string.Join(",", e.Game.Bag), "");
 		Same("products", e.Try("products a.b"), "ok"); e.Host.Advance(0); Same("their price", e.Script.Call("said"), "Product a.b ₺49,99");
 
+		e = new Event("wants"); e.Try("offer 400 chest"); e.Try("pay 0"); Same("another price buys no offer", e.Game.Bought.Length, 0); e.Try("hide other"); Same("another name hides nothing", e.Game.Shown?.id, "chest");
+		e.Try("pay 400"); e.Try("pay 400"); Same("its price does, once", string.Join(",", e.Game.Bought), "chest"); e.Try("hide chest"); Same("hidden", e.Game.Shown, null); e.Try("offer 100 bag"); e.Try("hide bag"); e.Try("pay 100"); Same("one that is hidden is not sold", e.Game.Bought.Length, 1);
+
 		var game = new TestGame(); int given = 0;
 		for (int i = 0; i < 30; i++) if (new Event("wants", game).Try(i % 2 == 0 ? "reward r" + i : "give 1 gem") != "an event gives 10 times a day at most") given++;
 		Same("ten times a day, whatever starts anew", given, 10); Same("the next day", new Event("wants", game, null, 20001).Try("give 1 gem"), "ok"); Same("another event has its own", new Event("wants", game, null, 20000, "other").Try("reward r0"), "true");

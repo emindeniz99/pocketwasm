@@ -1,5 +1,5 @@
 // A script that wants what it may not have. Tests.cs calls tries("pay -1") and looks at the answer.
-import { askNow, buy, coins, giveItems, giveReward, loadPicture, pay, playEffect, playSound, products, remote, request, save, saved, showOffer, showWindow, type Item } from "game"
+import { askNow, buy, coins, giveItems, giveReward, hideOffer, loadPicture, pay, playEffect, playSound, products, remote, request, save, saved, showOffer, showWindow, type Item } from "game"
 
 let got = "", bad = ""
 // A function with a Promise tells its mistake through it.
@@ -18,7 +18,8 @@ function does(what: string, first: string, second: string, all: string[]): strin
   else if (what === "request") request(second === "" ? first : first + " " + second, null).then(r => { got = r.status + " " + r.text }).catch(no)
   else if (what === "window") showWindow({ title: "", text: first === "long" ? "x".repeat(1001) : "a", picture: first === "none" ? "none" : null, buttons: first === "buttons" ? ["1", "2", "3", "4", "5"] : ["OK"] }).then(n => { got = "window " + n }).catch(no)
   else if (what === "now") askNow("a", ["b"])
-  else if (what === "offer") showOffer({ id: "a", title: "b", price: Number(first), items: [] }, 5)
+  else if (what === "offer") showOffer({ id: all[1] ?? "a", title: "b", price: Number(first), items: [] }, Number(all[2] ?? 5))
+  else if (what === "hide") hideOffer(first)
   else if (what === "picture") loadPicture(first).catch(no)
   else if (what === "sound") playSound(first)
   else if (what === "effect") playEffect(first)
