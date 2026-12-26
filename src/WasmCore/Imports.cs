@@ -73,7 +73,7 @@ namespace WasmCore
 	{
 		sealed class Host { public FuncType Type; public HostFunction Function; }
 
-		readonly Dictionary<string, object> items = new Dictionary<string, object>();
+		readonly Dictionary<string, object> items = new Dictionary<string, object>(NameHash.Compare);
 
 		/// <summary>With this a function that nobody gives is no error until the module calls it.</summary>
 		public bool MissingFunctionsTrap;
