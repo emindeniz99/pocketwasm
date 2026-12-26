@@ -377,7 +377,11 @@ namespace WasmCore
                     if (!arguments.Add(name, one))
                         Fail.Invalid("instantiation argument `" + name + "` conflicts with previous argument");
                 }
-                return IsReal ? Start(component, arguments) : Result(component.Type, arguments);
+                if (!IsReal)
+                    return Result(component.Type, arguments);
+                Thing made = Start(component, arguments);
+                // One that came from outside, or whose type is told.
+                return component.Type == null ? made : Seen(made, component);
             }
             var all = new Bag();
             CType type = CType.Giving(all);
@@ -521,7 +525,7 @@ namespace WasmCore
                     Fail.Unlinkable("unknown import: " + name);
                 if (have.Sort != one.Sort)
                     Fail.Unlinkable("incompatible import type: " + name);
-                one = have;
+                one = Seen(have, one);
             }
             Add(one);
             if (!Imports.Add(name, one))
@@ -547,12 +551,34 @@ namespace WasmCore
                     want.Real = one.Real;
                     one = want;
                 }
+                else
+                    one = Seen(one, want);
             }
             if (!IsReal)
                 Take(name, extra, ref one, false);
             Add(one);
             if (!Exports.Add(name, one))
                 Fail.Invalid("export name `" + name + "` conflicts with previous name");
+        }
+
+        // What others see of a thing whose type is told: nothing that the type leaves out.
+        static Thing Seen(Thing one, Thing type)
+        {
+            if (one.Sort == Sort.Module || one.Sort == Sort.Component)
+                return new Thing(one.Sort, type.Type, one.Real);
+            if (one.Sort != Sort.Instance)
+                return one;
+            var all = new Bag();
+            Bag wanted = type.Type.Exports;
+            for (int i = 0; i < wanted.Count; i++)
+            {
+                string name = wanted.Name(i);
+                Thing its = one.Type.Exports.Find(name);
+                if (its == null || its.Sort != wanted[i].Sort)
+                    Fail.Unlinkable("an instance gives nothing with the name " + name);
+                all.Add(name, Seen(its, wanted[i]));
+            }
+            return new Thing(Sort.Instance, CType.Giving(all));
         }
 
         // What a type says of an import or export, with resources of its own.
