@@ -46,7 +46,7 @@ The plugins are downloads: `wasi2http.wasm` has 82 KB (23 KB with gzip) where `w
 | `config`, `keyvalue`, `logging` | two Rust programs, 2,005 checks. The expected text was checked by hand against the drafts: wasmtime 52 has an older one of `keyvalue` |
 | Planted faults | 23 in the C# and the C, all noticed |
 
-All of it runs on .NET, Mono and IL2CPP for x64. The real server and JavaScript ran on .NET only. On IL2CPP the longest frame of a program that asked a dozen times was 3 ms, with 200,000 steps in each.
+All of it runs on .NET, Mono and IL2CPP for x64, also with the core that knows the calls of a trap (`5d00c35fa`). The real server and JavaScript ran on .NET only. On IL2CPP the longest frame of a program that asked a dozen times was 3 ms, with 200,000 steps in each.
 
 `reqwest`, the best known crate, has no support for WASI at this time (0.13.5).
 
