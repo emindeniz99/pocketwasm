@@ -100,7 +100,7 @@ wasm-tools component new shop/target/wasm32-unknown-unknown/release/shop.wasm -o
 
 With this target the plugin needs only what your game gives it. `--target wasm32-wasip2` makes a component in one step, but Rust's library then asks for WASI, so you have to give it that too (below).
 
-In JavaScript: `npm install @bytecodealliance/jco @bytecodealliance/componentize-js`, then `npx jco componentize shop.js --wit wit -n plugin --disable all -o shop.component.wasm`. The package that is called only `jco` is another one. The file is 11 MB (3.8 MB with gzip), because a JavaScript engine is in it. QuickJS as an ordinary module, 551 KB zipped, is far smaller when you write the glue yourself: [QuickJs.cs](../samples/two-engines/QuickJs.cs).
+In JavaScript: `npm install @bytecodealliance/jco @bytecodealliance/componentize-js`, then `npx jco componentize shop.js --wit wit -n plugin --disable all -o shop.component.wasm`. The package that is called only `jco` is another one. The file is 11 MB (3.8 MB with gzip), because a JavaScript engine is in it. [QuickJS as an ordinary module](scripts.md), 303 KB zipped, is far smaller.
 
 ## Call it from C#
 
