@@ -27,8 +27,11 @@ os.chdir(here)
 if subprocess.run(["git", "status", "--porcelain", "--", "."], check=True, capture_output=True).stdout:
     sys.exit("there are changes that are not committed")
 for f in subprocess.run(["git", "ls-files", "-z"], check=True, capture_output=True, text=True).stdout.split("\0")[:-1]:
-    with open(f, encoding="utf-8") as g:
-        old = g.read()
+    try:
+        with open(f, encoding="utf-8") as g:
+            old = g.read()
+    except UnicodeDecodeError:
+        old = ""  # a picture or a module: only its name can change
     if renamed(old) != old:
         with open(f, "w", encoding="utf-8") as g:
             g.write(renamed(old))
