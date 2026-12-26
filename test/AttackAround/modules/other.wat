@@ -1,0 +1,16 @@
+;; The neighbour: it shares a table and a variable, and has things of its own that nobody else may touch.
+(module
+  (type $unary (func (param i32) (result i32)))
+  (type $box (struct (field (mut i32))))
+  (memory 1)
+  (table (export "shared") 2 6 funcref)
+  (table $own 2 funcref)
+  (global (export "common") (mut i32) (i32.const 0))
+  (global $mine (mut i32) (i32.const 1234))
+  (global $object (mut (ref null $box)) (ref.null $box))
+  (data (i32.const 100) "secret")
+  (elem (table $own) (i32.const 0) func $one $one)
+  (func $one (type $unary) (i32.const 1))
+  (func (export "begin") (global.set $object (struct.new $box (i32.const 4242))))
+  (func (export "mine") (result i32)
+    (i32.add (i32.add (global.get $mine) (i32.load (i32.const 100))) (i32.add (struct.get $box 0 (global.get $object)) (call_indirect $own (type $unary) (i32.const 0) (i32.const 1))))))
