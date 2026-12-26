@@ -59,12 +59,12 @@ The same day, 05:15 UTC, by the same session. It ran on db3e181 of `feat/csharp-
 5. **Two ways around the limit for the Console.** Lines of 10,000 letters give 1 MB in each frame. The sample Event has no limit: 105,000 lines in a frame.
 6. **A new file of a program has the content of another one** after a game ended inside `WriteFile`, or after the index was lost. (`Files.cs:155`)
 7. **A change that failed happens later.** When the index cannot be written, the program hears an error, and the next index has the change all the same. (`Services.cs:439-445`)
-8. **A path of `x/../x/..` 1,000 times** looks through all names for each part and pays once. (`Services.cs:289`)
+8. **A path of `x/../`, 800 times,** looks through all names for each part and pays once. (`Services.cs:289`)
 9. **Small ones:** an index that is locked once leaves the program without files; `Services` without a folder and programs without a memory give exceptions of .NET; two ends in a row lose the player of the sample Event; `Find` can miss a file while another process writes.
 
 ## What held
 
-- Three processes that keep at once lost nothing in 1.2 million rounds. Before, one round in fifty did.
+- Three processes that keep at once lost nothing. Of 1.2 million tries some 3,700 wrote, and the others got the IOException that the folder is taken. Before, one round in fifty lost the file.
 - Pausing in the component: a slow function of a frame, a call of the game meanwhile, an answer from another thread, twice, never, or after the object was removed; a call back out of a paused function; a module that breaks in a later frame.
 - Saved states between four builds with other parts, each with each: right, or refused.
 - The files of a program when the game ends while a change is written, in 25 states of the index; the limit for bytes with sizes up to 2^63.
