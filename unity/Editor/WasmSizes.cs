@@ -8,8 +8,8 @@ namespace WasmCore.Editor
         {
             switch (symbol)
             {
-                case "FULL": return isHigh ? 145890 : 184007;
-                case "SMALL": return isHigh ? 67196 : 81920;
+                case "FULL": return isHigh ? 147605 : 189697;
+                case "TINY": return isHigh ? 75075 : 121610;
                 case "WASM_NO_VALIDATOR": return isHigh ? 8495 : 10123;
                 case "WASM_NO_SIMD": return isHigh ? 9932 : 10396;
                 case "WASM_NO_RELAXED_SIMD": return isHigh ? 75 : 1251;
@@ -21,7 +21,7 @@ namespace WasmCore.Editor
                 case "WASM_NO_PIECES": return isHigh ? 2864 : 1240;
                 case "WASM_NO_WASI": return isHigh ? 6401 : 4217;
                 case "WASM_NO_SNAPSHOTS": return isHigh ? 8043 : 7492;
-                case "WASM_NO_PAUSE": return isHigh ? 4338 : 3117;
+                case "WASM_NO_PAUSE": return isHigh ? 7279 : 11325;
                 case "WASM_NO_JOIN": return isHigh ? 1759 : 3669;
                 case "WASM_NO_SERVICES": return isHigh ? 0 : 22631;
                 case "WASM_NO_URL": return isHigh ? 5917 : 2034;
@@ -33,6 +33,7 @@ namespace WasmCore.Editor
                 case "WASM_NO_ASYNC": return isHigh ? 331 : 21333;
                 case "WASM_ATOMICS": return isHigh ? 3291 : 4420;
                 case "WASM_NO_SAVED_START": return isHigh ? 2548 : 2145;
+                case "WASM_NO_STACKS": return isHigh ? 0 : 3141;
                 default: return -1;
             }
         }
