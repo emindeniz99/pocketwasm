@@ -1,0 +1,138 @@
+#if WASM_COMPONENTS
+using System;
+
+namespace WasmCore
+{
+    /// <summary>
+    /// C#'s end of a stream or a future of a component: one reads, or one writes. Nothing here waits. Ask again in the next frame, after the component had time to run.
+    /// </summary>
+    public sealed class ComponentStream
+    {
+        readonly Tasks tasks;
+        End end;
+        Part part;
+
+        internal ComponentStream(Tasks tasks, End end)
+        {
+            this.tasks = tasks;
+            this.end = end;
+        }
+
+        // The end that reads, and the other one.
+        internal static ComponentStream Pair(Tasks tasks, CType type, out ComponentStream writer)
+        {
+            if (type.Kind != Kind.Stream && type.Kind != Kind.Future)
+                throw new ArgumentException("the type there is no stream and no future");
+            End reader = End.Pair(type, null);
+            writer = new ComponentStream(tasks, reader.Other);
+            return new ComponentStream(tasks, reader);
+        }
+
+        /// <summary>Whether the other end is gone, or a future has its value. Nothing more comes or can be written.</summary>
+        public bool IsClosed { get; private set; }
+
+        /// <summary>Whether what was written last has not been taken yet.</summary>
+        public bool IsBusy
+        {
+            get
+            {
+                Look();
+                return part != null;
+            }
+        }
+
+        // What happened since the last time. Gives the part that is done, or null.
+        Part Look()
+        {
+            Part was = null;
+            while (end != null && end.HasEvent)
+            {
+                end.TakeEvent();
+                was = part;
+                part = null;
+                if (end.State == EndState.Done)
+                    IsClosed = true;
+                else if (!end.IsReader && was != null && was.Rest > 0)
+                    // The component took only some of the values, and gets the others when it reads again.
+                    end.Copy(part = was);
+            }
+            return was;
+        }
+
+        void Need(bool reads)
+        {
+            if (end == null)
+                throw new InvalidOperationException("the stream was closed or given away");
+            if (end.IsReader != reads)
+                throw new InvalidOperationException(reads ? "this end writes" : "this end reads");
+            tasks.MustLive();
+            if (!tasks.Store.IsBusy)
+                tasks.Store.Fuel = tasks.Store.MostSteps;
+        }
+
+        /// <summary>What has come: a list of at most so many values, as byte[] for bytes, or of a future a list with its one value. Null when nothing is there yet.</summary>
+        public Array Read(int most)
+        {
+            Need(true);
+            Part done = Look();
+            if (done == null && part == null && !IsClosed)
+            {
+                part = new Part { Type = end.Type, Count = end.IsFuture ? 1 : most };
+                end.Copy(part);
+                done = Look();
+            }
+            if (done == null || done.Done == 0)
+                return null;
+            return (Array)done.Values ?? new object[done.Done];
+        }
+
+        /// <summary>Writes a list of values, or for a future a list with its one value. Not while <see cref="IsBusy"/>: the component takes them when it wants to. False when nobody reads any more.</summary>
+        public bool Write(Array values)
+        {
+            Need(false);
+            if (IsBusy)
+                throw new InvalidOperationException("the component has not taken the last values yet");
+            if (IsClosed)
+                return false;
+            if (end.IsFuture && values.Length != 1)
+                throw new ArgumentException("a future has one value");
+            part = new Part
+            {
+                Type = end.Type,
+                Count = values.Length,
+                Values = values,
+            };
+            end.Copy(part);
+            Look();
+            return !IsClosed;
+        }
+
+        /// <summary>Says that nothing more is read or written. A future has to be written before.</summary>
+        public void Close()
+        {
+            if (end == null)
+                return;
+            if (end.IsBusy)
+            {
+                end.Cancel();
+                Look();
+            }
+            if (end.IsFuture && !end.IsReader && end.State != EndState.Done)
+                throw new InvalidOperationException("a future needs its value before it is closed");
+            end.Drop();
+            end = null;
+            IsClosed = true;
+        }
+
+        // To a component.
+        internal End Give(CType type)
+        {
+            if (end == null || !end.Is(type, true) || end.State != EndState.Idle)
+                throw new ArgumentException("not a stream or future of the type that the component wants, or not free");
+            End r = end;
+            end = null;
+            return r;
+        }
+    }
+}
+#endif

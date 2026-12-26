@@ -2,6 +2,7 @@
 # check.sh: all tests on .NET, side by side. Ends with 1 when one fails. Not here: test/il2cpp.sh and test/Faults/plant.py, which take longer.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; out="$(mktemp -d "${TMPDIR:-/tmp}/check.XXXX")"
+command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 declare -A pids; all=()
 start() { local name="$1"; shift; "$@" > "$out/$name" 2>&1 & pids[$name]=$!; all+=("$name"); }
 # The builds share folders, so each kind of test builds once before the next starts.
@@ -14,7 +15,9 @@ without() { for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDAT
   for one in WASM_NO_VALIDATOR $none; do more=" $none WASM_NO_VALIDATOR "; more="${more/ $one / }"; case $one in WASM_NO_RELAXED_SIMD) more="${more/ WASM_NO_SIMD / }" ;; WASM_NO_GC) more="${more/ WASM_NO_FUNCTION_REFERENCES / }" ;; esac; more="${more# }"; more="${more% }"
     dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_COMPILED;WASM_PROFILE;WASM_NO_VALIDATOR;${none// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
-  echo "34 builds, each part taken out alone and left in alone"; }
+  # The Component Model beside each part. It needs pausing.
+  for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR ${none/WASM_NO_PAUSE /}; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore.Components" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
+  echo "51 builds, each part taken out alone and left in alone"; }
 start format "$here/../tools/format.sh" -check; wait_for format
 start without without; wait_for without
 start spec-2.0 "$here/Spec/run.sh" 2.0; wait_for spec-2.0
@@ -25,6 +28,8 @@ start wasi "$here/Wasi/run.sh"; wait_for wasi
 start signatures "$here/Signatures/run.sh"; wait_for signatures
 # Programs of 14 languages. The first time downloads their tools, 900 MB.
 start languages "$here/Languages/run.sh"; wait_for languages; for one in known hostile libraries; do start languages-$one "$here/Languages/run.sh" $one; wait_for languages-$one; done
+start components "$here/Components/run.sh"; wait_for components; start programs "$here/ComponentPrograms/run.sh"; wait_for programs
+start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"; wait_for components-core
 start use "$here/Use/run.sh"; start random "$here/Random/run.sh" 1000; start spec-3.0 "$here/Spec/run.sh" 3.0; wait_for use; wait_for random; wait_for spec-3.0
 # The same in short runs with pauses between.
 start spec-slices env SLICES=1 "$here/Spec/run.sh" 3.0; start random-slices env SLICES=1 "$here/Random/run.sh" 300 7; wait_for spec-slices; wait_for random-slices
