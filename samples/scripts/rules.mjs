@@ -3,11 +3,11 @@ export const from = 'host/EventHost.cs'
 
 /** { MostOfKind: { gem: 100, .. }, Steps: 20000000, .. } */
 export function read(text) {
-  const body = text.match(/class EventRules\s*\{([^]*?)\n\t\}/)?.[1]
+  const body = text.match(/^([ \t]*)[\w ]*class EventRules\s*\{([^]*?)\n\1\}/m)?.[2] // whatever the form of the file: a game has its own
   if (!body) throw new Error(`${from} has no class EventRules`)
   const rules = {}
-  for (const [, list] of body.matchAll(/^\s*public int (.*?);/gm)) for (const one of list.split(',')) { const m = one.match(/^\s*(\w+) = (\d+)\s*$/); if (!m) throw new Error(`EventRules: write a plain number in ${one.trim()}`); rules[m[1]] = +m[2] }
-  for (const [, name, list] of body.matchAll(/public Dictionary<string, int> (\w+) = new Dictionary<string, int> \{(.*?)\};/g)) rules[name] = Object.fromEntries([...list.matchAll(/\["(.*?)"\] = (\d+)/g)].map(m => [m[1], +m[2]]))
+  for (const [, list] of body.matchAll(/^\s*public int ([^;]*);/gm)) for (const one of list.split(',')) { const m = one.match(/^\s*(\w+) = (\d+)\s*$/); if (!m) throw new Error(`EventRules: write a plain number in ${one.trim()}`); rules[m[1]] = +m[2] }
+  for (const [, name, list] of body.matchAll(/public Dictionary<string, int> (\w+)\s*=\s*new Dictionary<string, int>\s*\{([^]*?)\};/g)) rules[name] = Object.fromEntries([...list.matchAll(/\["(.*?)"\]\s*=\s*(\d+)/g)].map(m => [m[1], +m[2]]))
   if (!Object.keys(rules.MostOfKind ?? {}).length || !rules.Steps) throw new Error('EventRules: MostOfKind or Steps cannot be read')
   return rules
 }
