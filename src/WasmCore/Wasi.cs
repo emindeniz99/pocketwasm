@@ -32,12 +32,14 @@ namespace WasmCore
         const int Success = 0,
             BadFile = 8,
             Invalid = 28,
-            NotSupported = 58;
+            NotSupported = 58,
+            NoPlaces = 70;
 
         // With their types: a module that says another one is not linked. Answer has the numbers of the places here.
         static readonly string[] Names = (
             "args_sizes_get ii:i args_get ii:i environ_sizes_get ii:i environ_get ii:i clock_res_get ii:i clock_time_get ili:i random_get ii:i proc_exit i: sched_yield :i "
-            + "fd_write iiii:i fd_read iiii:i fd_fdstat_get ii:i fd_close i:i fd_prestat_get ii:i fd_prestat_dir_name iii:i"
+            + "fd_write iiii:i fd_read iiii:i fd_fdstat_get ii:i fd_close i:i fd_prestat_get ii:i fd_prestat_dir_name iii:i "
+            + "fd_seek ilii:i fd_tell ii:i fd_pread iiili:i fd_pwrite iiili:i"
         ).Split(' ');
 
         /// <summary>Gives a module what it imports of WASI. A function of WASI that you gave before stays.</summary>
@@ -83,7 +85,9 @@ namespace WasmCore
                 case 6:
                 {
                     c.Spend(c.Int(1));
-                    c.Memory.Write(c.Int(0), Bytes(c.Bytes(0).Length));
+                    c.Memory.Check(c.Int(0), c.Int(1));
+                    c.Memory.Store.Fits((uint)c.Int(1));
+                    c.Memory.Write(c.Int(0), Bytes(c.Int(1)));
                     return Success;
                 }
                 case 7:
@@ -106,6 +110,11 @@ namespace WasmCore
                 case 13:
                 case 14:
                     return BadFile;
+                case 15:
+                case 16:
+                case 17:
+                case 18:
+                    return (uint)c.Int(0) > 2 ? BadFile : NoPlaces;
                 default:
                     return NotSupported;
             }

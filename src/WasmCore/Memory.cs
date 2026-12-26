@@ -442,6 +442,7 @@ namespace WasmCore
             Span<byte> part = Part(e, length, false);
             if (part.Length == length)
                 return part;
+            Store.Fits(length);
             var r = new byte[length];
             for (int i = 0; i < length; )
             {
