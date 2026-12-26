@@ -357,8 +357,6 @@ namespace WasmCore
         public void Remember()
         {
             Ready();
-            if (depth > 0)
-                throw new InvalidOperationException("Remember is for when no script runs");
             state = engine.Save();
             objects = Copied();
             waitingThen = Tasks;

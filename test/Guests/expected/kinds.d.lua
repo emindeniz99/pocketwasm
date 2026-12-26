@@ -1,4 +1,5 @@
 ---@meta
+---@diagnostic disable: duplicate-doc-field, duplicate-set-field, duplicate-doc-alias
 -- Made from Kinds in C#. Change it there.
 
 ---How rare a thing is.

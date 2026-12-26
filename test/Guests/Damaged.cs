@@ -213,6 +213,26 @@ namespace Tests
                 Traps(TrapKind.Trap, "out of bounds", () => engine.Call("answer", place), "an answer to " + place);
             }
             Traps(TrapKind.Limit, "bytes", () => engine.Call("send", 1, 0, 0, -1, 100), "a call with too much");
+
+            // The game catches that a script inside of a script was stopped. The outer one cannot go on either, although its engine would give an answer.
+            kinds = new Kinds();
+            var twice = new ScriptHost().Give(kinds);
+            engine = new Instance(engine.Module, twice.AddTo(new Imports()));
+            twice.First(engine);
+            engine.Memory.Write(2048, new byte[] { 3, 1, 0, 0, 0, 8, 0, 0, 0, 0 });
+            engine.Memory.Write(4096, new byte[] { 2, 0, 0, 0, 0, 0 });
+            engine.Call("set", 4096, 8192);
+            engine.Call("use", Array.IndexOf(((IGuest)kinds).Type.Text.Split('\n'), "m back2") - 1);
+            kinds.Back = n =>
+            {
+                Is(Fails(() => twice.Call("f")) is WasmTrap, "a trap inside of a script");
+                return "went on";
+            };
+            Is(
+                Fails(() => twice.Run("")) is ScriptError stopped && stopped.Message.Contains("unreachable"),
+                "a script goes on behind a trap"
+            );
+            Is(Fails(() => twice.Run("")) is InvalidOperationException, "a script after that");
             // What scripts begin with cannot be dropped, and dropping nobody does nothing.
             foreach (int number in new[] { 1, 0, -1, 99, int.MaxValue })
                 engine.Call("drop", number, 1);

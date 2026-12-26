@@ -201,7 +201,8 @@ static class Plug
             wrong == "" && good > 1000 && traps > 1000 && most < 8 << 20,
             good + " good, " + traps + " traps, at most " + most + " bytes, " + wrong
         );
-        tests.Same("objects then", host.Objects, 1);
+        // The guest can have given its hero away in a record.
+        tests.Check("objects then", host.Objects <= 1);
 
         Later(tests, module);
         return tests.Done();
