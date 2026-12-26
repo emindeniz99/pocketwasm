@@ -36,16 +36,16 @@ Each folder of attacks has a `known.txt` with the faults that stand. A test fail
 
 ## What `Limits.Bytes` does not count
 
-- **Reading a file** comes before there is a store. It takes up to 44 times the size of the file, and 256 MB at most: `new Module(file, true, 16 << 20)` allows less.
+- **Reading a file** comes before there is a store. It took up to 44 times the size of the file in what we tried, and its lists take 256 MB at most: `new Module(file, true, 16 << 20)` allows less.
 - **The registers of a store** are 1 MB. `Limits.Registers = 1 << 14` makes it 128 KB, and a plugin that needs more ends in a `WasmTrap`.
 - **What your own functions keep.**
 
 ## Your day
 
-1. **Run it,** an hour with the downloads: `test/check.sh safety`. Then change something in `src` that matters to you, a check of a bound for example, and see whether a test fails.
+1. **Run it,** some ten minutes and the downloads: `test/check.sh safety`. Then change something in `src` that matters to you, a check of a bound for example, and see whether a test fails.
 2. **Read [what nobody checks again](how-it-works.md#what-nobody-checks-again)** and [where the limits are counted](how-it-works.md#where-the-limits-are-counted). These two lists are where a hole would be.
 3. **Read your own functions, all of them.** What a module can do is what you give it with `Imports.Add`. A number from a module is a stranger's number: check it before it is an index, a price or a path, and call `c.Spend` for work whose size it chooses.
-4. **Try your own files:** [the program of this page](research/2026-12-26-a-stranger-follows-the-guides/day.cs) changes bytes in your modules and looks how each one ends.
+4. **Try your own files:** in the folder of [this program](research/2026-12-26-a-stranger-follows-the-guides/day.cs), `dotnet run -c Release day.cs -- plugin.wasm` changes bytes in your module for 40 seconds and looks how each file ends.
 5. **Decide by who writes the plugins:**
 
 | Who writes them | |
