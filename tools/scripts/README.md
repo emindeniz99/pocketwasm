@@ -72,6 +72,9 @@ script.Advance(Time.deltaTime * 1000);      // in Update
 ```
 
 - **`ask` gets one argument more than `game.d.ts` says**, the last one: give it to `Answer`. In the place of a callback stands the same.
+- **A script can also stand still in the middle of a plain call.** Set `script.MayWait = true`, and let a function that `game.d.ts` shows as `ask(..): number` do this: `object one = script.Wait(); dialog.Show(text, button => script.Answer(one, button)); return one;`
+  The call that brought the script there gives `null`, frames and timers go on, and one question waits at a time. `JzScript` only.
+- **`script.Steps`** says what an event costs: about one step for each instruction, the same number on each device.
 - **An answer fits only the script that asked.** One for the script before it, whose dialog is still open, does nothing.
 - **`ScriptException`:** the script threw. It can go on. An error after an `await` or in a timer goes to `Unhandled`.
 - **`WasmTrap`:** the script reached a limit or broke, or the module is none of these compilers. Take a new one.
@@ -97,6 +100,6 @@ node check.mjs gift.ts --module gift.wasm
 
 ## Work on it
 
-`test/run.sh` runs the tests; `IL2CPP=1` runs those of C# as a Unity program too. `conformance/run.mjs` runs JZ's own tests and its part of test262 on WasmCore. Reports are in [docs/research](docs/research).
+`test/run.sh` runs the tests; `IL2CPP=1` runs those of C# as a Unity program too. `conformance/run.mjs` runs JZ's own tests and its part of test262 on WasmCore. `bundle.mjs`, `compile.mjs`, `compare.mjs` and `check/steps.mjs` ask it for nothing and run in a browser too. Reports are in [docs/research](docs/research).
 
 An exception that starts in C# cannot be caught by a module on this core, so the glue gives errors back as a value and throws them itself. When the core learns it, `check` in `glue.mjs` can go.

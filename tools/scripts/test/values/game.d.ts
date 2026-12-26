@@ -10,4 +10,5 @@ declare module "game" {
   export function list(x: string[]): string[]
   export function later(text: string, answer: (thing: Thing | null) => void): void
   export function nothing(): void
+  export function now(text: string): string
 }

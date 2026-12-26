@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""plant.py FILES...: plants one fault after another in a copy of csharp/ and looks whether test/values notices. FILES are its arguments: values.wasm evil.wasm [scriptc.wasm]. Ends with 1 when a fault stays unseen."""
+"""plant.py FILES...: plants one fault after another in a copy of csharp/ and looks whether test/values notices. FILES are its arguments: values.wasm evil.wasm waits.wasm [scriptc.wasm]. Ends with 1 when a fault stays unseen."""
 import os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 here = os.path.dirname(os.path.abspath(__file__)); scripts = os.path.dirname(here); core = os.path.abspath(os.path.join(scripts, '../../src/WasmCore'))
@@ -10,7 +10,9 @@ faults = [
     ('Script.cs', 'one.Due < next.Due', 'one.Due > next.Due'),
     ('Script.cs', 'one.Due <= end', 'one.Due < end'),
     ('Script.cs', '{ timers.RemoveAt(i); break; }', '{ break; }'),
-    ('Script.cs', 'error = e.Message; return Undefined;', 'error = e.Message; return null;'),
+    ('Script.cs', '''error = e.Message;
+				return Undefined;''', '''error = e.Message;
+				return null;'''),
     ('Script.cs', 'else if (!game.ContainsKey(function))', 'else if (false)'),
     ('Script.cs', 'else thrown = thrown ?? e;', 'else throw e;'),
     ('Script.cs', 'if (Unhandled != null) Unhandled(e); else thrown', 'thrown'),
@@ -32,6 +34,18 @@ faults = [
     ('JzScript.cs', 'IsBroken |= !ended;', ''),
     ('JzScript.cs', 'catch (Exception e) when (!(e is WasmTrap)) { ended = true; throw; }', ''),
     ('JzScript.cs', 'if (arguments.Length > count) throw', 'if (false) throw'),
+    ('Script.cs', 'if (one != Asked) return;', ''),
+    ('Script.cs', 'if (failed != null) Settled(', 'if (false) Settled('),
+    ('JzScript.cs', 'if (depth == 1 && stands != null) return;', ''),
+    ('JzScript.cs', 'x = drain.Begin(); promises = true;', 'return r;'),
+    ('JzScript.cs', 'x.Stop(); throw new WasmTrap(TrapKind.Limit,', 'return r; throw new WasmTrap(TrapKind.Limit,'),
+    ('JzScript.cs', 'MayWait && depth == 1 && begun', 'MayWait && begun'),
+    ('JzScript.cs', 'MayWait && depth == 1 && begun', 'MayWait && depth == 1'),
+    ('Script.cs', 'if (r == Asked) return r; Asked = asked;', 'if (r == Asked) return r;'),
+    ('Script.cs', '''				Asked = asked;
+#endif
+				error''', '''#endif
+				error'''),
     ('ScriptcScript.cs', 'r * 65536', 'r * 65535'),
     ('ScriptcScript.cs', 'if (r == Undefined) return -1;', 'if (r == Undefined) return 0;'),
     ('ScriptcScript.cs', "case 'T': return true;", "case 'T': return false;"),
