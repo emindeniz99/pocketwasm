@@ -14,3 +14,4 @@ There is no release yet. The first one will have:
 - A Unity package with a component, an importer, a page of settings that says what each part weighs, and five samples.
 - C# for ready programs from npm: SQLite, HarfBuzz, Yoga, Rapier, zstd, Markdown. `Memory.Grow` gives a module more memory, which programs of Emscripten ask their host for.
 - Tools beside the core: events in TypeScript with a panel for designers, modules as C#, files for the languages that need something of their host, plugins of Extism.
+- For WebGL games a tick that lets the browser's own engine run a module, some 19 times as fast as the interpreter, within the same limits.
