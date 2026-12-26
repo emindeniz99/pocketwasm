@@ -1,0 +1,26 @@
+# In the order of worth. NAME | APP | HOW | ARGUMENTS | MOST MINUTES | WHAT IT ANSWERS
+whole | whole | trial | | 45 | the newest core: all parts, cookies, 0.3 from a server, the converter with async
+promises-1 | promises | pro | | 30 | SQLite, HarfBuzz, Yoga, Rapier, Kotlin with both collectors, a started QuickJS
+speed-now-1 | now | trial | speed ready-code frames | 10 | the speed of the forms, by turns
+speed-joined-1 | joined | trial | speed ready-code frames | 10 | cells and joined operations
+speed-s8-1 | joined-s8 | trial | speed ready-code frames | 10 | a switch behind 8 cells
+speed-labels-1 | joined-labels | trial | speed ready-code frames | 10 | labels
+speed-labels-2 | joined-labels | trial | speed ready-code frames | 10 | the second round, the other way round
+speed-s8-2 | joined-s8 | trial | speed ready-code frames | 10 |
+speed-joined-2 | joined | trial | speed ready-code frames | 10 |
+speed-now-2 | now | trial | speed ready-code frames | 10 |
+labels-right | joined-labels | trial | spec spec-slices spec-compiled components | 20 | the official tests with labels, by Apple's clang
+s8-right | joined-s8 | trial | spec spec-slices spec-compiled components | 20 | the same with the switch behind 8 cells
+promises-2 | promises | pro | | 30 | the second round
+web-checks-components | web | web | trial5-checks m components | 6 | WebKit: what did not run yet
+web-checks-compiled | web | web | trial5-checks c spec-compiled | 6 |
+web-checks-calls | web | web | trial5-checks e stack-calls-main | 4 |
+web-checks-stack | web | web | trial5-checks f stack-compiled-main | 4 |
+web-full-all | web | web | trial5-full a spec spec-slices wasi-0.1 wasi-0.2-and-0.3 http-rules config-values-log use first-start second-start events frames speed | 6 | the setting Full
+web-full-components | web | web | trial5-full m components | 6 |
+web-full-compiled | web | web | trial5-full c spec-compiled | 6 |
+web-full-calls | web | web | trial5-full e stack-calls-main | 4 |
+web-full-stack | web | web | trial5-full f stack-compiled-main | 4 |
+web-orbit | web | web | samples 1 orbit | 3 | the two samples
+web-event | web | web | samples 2 event | 3 |
+debug | debug | trial | spec use turns stack-calls-main stack-calls-thread stack-compiled-main stack-compiled-thread | 60 | a development build, with how deep calls may go
