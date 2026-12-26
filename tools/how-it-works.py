@@ -6,7 +6,7 @@ import sys
 
 project = Path(__file__).resolve().parent.parent
 source, page = project / "src/WasmCore", project / "docs/how-it-works.md"
-HOUR = 400  # lines that somebody reads in an hour, with care
+HOUR = 680  # lines that somebody reads in an hour, with care: as much code as 400 lines before the formatter
 # What to read together, in this order, and what to look for.
 ORDER = [
     ("Limits WasmTrap Operations Externs Imports", "the words that all others use: `Ins`, `Function`, `Call`"),
