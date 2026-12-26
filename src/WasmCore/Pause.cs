@@ -48,11 +48,7 @@ namespace WasmCore
         /// <summary>Whether a C# function has not given its result yet. <see cref="Run"/> does nothing then.</summary>
         public bool IsWaiting
         {
-            get {
-#if WASM_ATOMICS
-                Function.Store.Look(Waits);
-#endif
-                return Waits != null && Waits.Results == null; }
+            get { return Waits != null && !Waits.IsHere(Function.Store); }
         }
 
         /// <summary>All results, when the function came to its end. Null before, and after an exception.</summary>
@@ -112,6 +108,11 @@ namespace WasmCore
             Turn;
 #endif
 
+#if !WASM_NO_STACKS
+        // Of the function "wait" of stacks: it waits for the result of any of them.
+        internal Stacks Group;
+#endif
+
         // Another thread may give them.
         internal volatile long[] Results;
 
@@ -119,6 +120,18 @@ namespace WasmCore
         {
             Type = type;
             At = at;
+        }
+
+        internal bool IsHere(Store store)
+        {
+#if WASM_ATOMICS
+            store.Look(this);
+#endif
+#if !WASM_NO_STACKS
+            if (Group != null && Results == null && Group.Came() != 1)
+                Results = new long[0];
+#endif
+            return Results != null;
         }
 
         /// <summary>Gives the results, one for each that the signature names. The module goes on in the next <see cref="Execution.Run"/>, not here. May come from another thread.</summary>
@@ -341,14 +354,8 @@ namespace WasmCore
                             return false;
                         }
                         Pending p = x.Waits;
-                        int at = x.At + p.At;
-                        Array.Copy(p.Results, 0, Stack, at, p.Results.Length);
                         x.Waits = null;
-                        if (p.Loose)
-                            Strict(p.Type, at);
-#if !WASM_NO_FUNCTION_REFERENCES
-                        Admit(p.Type, at);
-#endif
+                        Give(p, x.At);
                     }
                     if (begins)
                     {
@@ -404,6 +411,18 @@ namespace WasmCore
                 if (!stays)
                     Leave(x);
             }
+        }
+
+        // Puts the results where the function that waits wants them. at: the first register of what waited.
+        void Give(Pending p, int at)
+        {
+            at += p.At;
+            Array.Copy(p.Results, 0, Stack, at, p.Results.Length);
+            if (p.Loose)
+                Strict(p.Type, at);
+#if !WASM_NO_FUNCTION_REFERENCES
+            Admit(p.Type, at);
+#endif
         }
 
         void Leave(Execution x)

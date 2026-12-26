@@ -162,7 +162,7 @@ static class Pages
             return 0;
         });
         byte[] file = Bytes("stacks.wasm");
-        //@ docs/stacks.md: var stacks = new Stacks();
+        //@ docs/stacks.md: var store = new Store();
         Is("stacks.md, two tasks", said + run.Result, "10 20 11 21 12 22 4");
     }
 

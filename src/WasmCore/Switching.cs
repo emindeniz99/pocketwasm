@@ -389,7 +389,7 @@ namespace WasmCore
             var c = new Suspended { To = to - frames[d * 3 + 5] };
             if (!Has((end + depth) * 16L))
                 Collect(end);
-            Cut(c, d, end);
+            Cut(c, d, frames[d * 3 + 5], end);
             return Reference(c, end);
         }
 

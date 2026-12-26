@@ -129,6 +129,10 @@ static class Program
             File.ReadAllBytes(Path.Combine(folder, "groups.wasm")),
             File.ReadAllBytes(Path.Combine(folder, "relay.wasm"))
         );
+        Asks(new Module(File.ReadAllBytes(Path.Combine(folder, "asks.wasm"))));
+#if WASM_ATOMICS
+        Sleeps(new Module(File.ReadAllBytes(Path.Combine(folder, "sleeps.wasm"))));
+#endif
 #if !WASM_NO_GC
         Owned(new Module(File.ReadAllBytes(Path.Combine(folder, "owned.wasm"))));
 #endif
@@ -226,6 +230,183 @@ static class Program
                 Check(good > 300 && full > 300, "room for " + good + ", none for " + full);
             }
         }
+    }
+
+    static int Answer(int asked)
+    {
+        return asked * 7919 ^ asked >> 3;
+    }
+
+    static int Sum(int id)
+    {
+        int sum = 0;
+        for (int k = 0; k < 4; k++)
+        {
+            int below = Answer(id * 16 + 9);
+            for (int n = 1; n <= id % 5; n++)
+                below += n;
+            sum = sum * 31 + Answer(id * 16 + k) + below;
+#if !WASM_NO_TAIL_CALLS
+            sum ^= Answer(id);
+#endif
+        }
+        return sum;
+    }
+
+#if WASM_ATOMICS
+    static void Sleeps(Module module)
+    {
+        long now = 0;
+        var store = new Store { Now = () => now };
+        var one = new Instance(module, new Stacks(store).AddTo(new Imports()), store);
+        Execution call = one.Begin("f");
+        Check(!call.Run(100000) && call.IsWaiting, "three sleep");
+        now = 4999;
+        Check(!call.Run(100000) && call.IsWaiting, "the time is not over");
+        now = 5000;
+        Check(!call.IsWaiting && call.Run(100000), "the time is over");
+        string got = call.Result + "";
+        for (int i = 0; i < 5; i++)
+            got += " " + one.Memory.ReadInt(16 + i * 4);
+        Check(got == "2222111 10 10 12 0 1", "who wakes up, and why: " + got);
+    }
+#endif
+
+    static void Asks(Module module)
+    {
+        var random = new Random(3);
+        foreach (long slice in new[] { long.MaxValue / 4, 500, 7, 1 })
+            for (int how = 0; how < 4; how++)
+            {
+                var store = new Store(new Limits { Fuel = 1 << 24, Bytes = 8 << 20 });
+                var stacks = new Stacks(store);
+                var asked = new System.Collections.Generic.List<(Pending Later, int What)>();
+                int calls = 0;
+                HostFunction thing = c => 5;
+                var imports = stacks
+                    .AddTo(new Imports())
+                    .Add("game", "thing", null, c => thing(c))
+                    .Add("game", "ask", "i:i", c =>
+                    {
+                        calls++;
+                        int what = c.Int(0);
+                        // Some answers come at once, and some while the function still runs.
+                        if (how == 1 && what % 4 == 0)
+                            return Answer(what);
+                        Pending later = c.Wait();
+                        if (how == 2 && what % 3 == 0)
+                            later.Done(Answer(what));
+                        else
+                            asked.Add((later, what));
+                        return 0;
+                    });
+                var one = new Instance(module, imports, store);
+                int n = slice < 100 ? 40 : 300,
+                    frames = 0;
+                Execution call = one.Begin("serve", n);
+                while (!call.Run(slice))
+                {
+                    frames++;
+                    if (call.IsWaiting)
+                        Check(asked.Count > 0, "somebody waits for an answer");
+                    // The oldest question gets its answer last, so the others must not wait for it.
+                    for (
+                        int k = random.Next(how == 3 ? 40 : 4);
+                        k > 0 && asked.Count > 0 && (call.IsWaiting || slice > 100 || frames % 50 == 0);
+                        k--
+                    )
+                    {
+                        int i = asked.Count == 1 ? 0 : random.Next(1, asked.Count);
+                        (Pending later, int what) = asked[i];
+                        asked.RemoveAt(i);
+                        later.Done(Answer(what));
+                        Check(!call.IsWaiting, "an answer wakes the call");
+                    }
+                }
+                bool good = true;
+                for (int i = 0; i < n; i++)
+                    good &= one.Memory.ReadInt(1024 + i * 4) == (i % 3 == 0 ? 50 : Sum(i));
+                Check(
+                    good && (call.Result > 0 || slice < long.MaxValue / 4 || how == 3),
+                    "answers in any order, way " + how + ", slices of " + slice
+                );
+                Check(asked.Count == 0 && one.Save().Length > 0, "nothing is left");
+
+                string ends(string name, params long[] x)
+                {
+                    return End(() =>
+                    {
+                        Execution e = one.Begin(name, x);
+                        for (int i = 0; i < 3000; i++)
+                            if (e.Run(Math.Min(slice, 5000)))
+                                return e.Result;
+                        string r = e.IsWaiting ? "waits" : "no end";
+                        e.Stop();
+                        return r;
+                    });
+                }
+                Check(ends("nobody") == "Trap: no stack waits for the game", "a wait for nothing: " + ends("nobody"));
+                Check(
+                    ends("one", 3) == "Trap: no stack waits for the game",
+                    "one that waits for itself: " + ends("one", 3)
+                );
+                how = -1 - how;
+                // The first call of a function compiles it, which counts.
+                foreach (string name in new[] { "until", "circle", "give up" })
+                    ends(name);
+                stacks.Stop();
+                asked.Clear();
+                long used = store.BytesUsed;
+                Check(ends("until") == "waits", "a call that waits: " + ends("until"));
+                Check(ends("circle") == "no end", "one that asks in a circle: " + ends("circle"));
+                Check(ends("give up") == "0", "a stack that ends while it waits: " + ends("give up"));
+                stacks.Stop();
+                Check(store.BytesUsed == used, "what stays of them");
+                foreach (var late in asked)
+                    late.Later.Done(1);
+                asked.Clear();
+                // What goes over all stacks costs a step for each.
+                long steps(string name)
+                {
+                    Execution e = one.Begin(name);
+                    e.Run(100000);
+                    e.Stop();
+                    stacks.Stop();
+                    return e.Steps;
+                }
+                Check(steps("until") > 140 + n && steps("give up") >= 160, "steps for a wait and for an end");
+                asked.Clear();
+                // What the stack waits for goes on when the call that asked is long over.
+                Check(ends("one", 0) == "2", "a question that outlives its call");
+                Check(ends("go on", 1) == "2", "no answer yet");
+                asked[0].Later.Done(1);
+                asked.Clear();
+                Check(ends("go on", 1) == "2" && asked.Count == 1, "the next question");
+                stacks.Stop();
+                Check(ends("go on", 1) == "Trap: no such stack", "and the end");
+                Check(
+                    End(() => one.Call("one", 0))
+                        .StartsWith("Trap: a C# function can only wait in a call that Begin made"),
+                    "a question in a plain call"
+                );
+                // An answer of the wrong kind is a trap in the stack that asked.
+                Pending bad = null;
+                thing = c =>
+                {
+                    bad = c.Wait();
+                    return 0;
+                };
+                Check(ends("one", 2) == "2", "it asks for an object");
+                bad.Done(5);
+#if !WASM_NO_GC
+                Check(
+                    ends("go on", 1).StartsWith("Trap: a C# function without a signature gave a number"),
+                    "and gets a number"
+                );
+                Check(ends("go on", 1) == "Trap: no such stack", "which ends it");
+#endif
+                how = -1 - how;
+            }
     }
 
     static void Mistakes(Module module)

@@ -4,6 +4,9 @@
 #if WASM_NO_FUNCTION_REFERENCES && !WASM_NO_GC
 #error WASM_NO_FUNCTION_REFERENCES needs WASM_NO_GC too
 #endif
+#if WASM_SWITCHING && (WASM_NO_GC || WASM_NO_EXCEPTIONS || WASM_NO_STACKS)
+#error WASM_SWITCHING needs garbage collection, exceptions and stacks
+#endif
 #if WASM_SIGNATURES && WASM_NO_LOADER
 #error WASM_SIGNATURES has no use with WASM_NO_LOADER
 #endif

@@ -6,9 +6,9 @@ namespace WasmCore
 {
     /// <summary>
     /// Lets a module keep many calls of its own functions that stand still in the middle, and go on with them in any order: what a scheduler for tasks needs that comes as a plugin.
-    /// <para>It gives five functions of the module "stacks-1". A converter can make the instructions of the stack switching proposal of them: docs/stacks.md.
+    /// <para>It gives six functions of the module "stacks-1". A converter can make the instructions of the stack switching proposal of them: docs/stacks.md.
     /// <c>new(f, argument) : stack</c> makes a call of the function at place f of the caller's first table, which takes one i32 and gives nothing. Nothing of it runs yet.
-    /// <c>resume(stack) : ended</c> runs it until it suspends itself (0) or comes to its end (1). <c>suspend()</c> goes back to whoever resumed this one. <c>end(stack)</c> gives one up that is not running. <c>own(stack, owner)</c> lets it end when nobody can reach the object owner any more.</para>
+    /// <c>resume(stack) : ended</c> runs it until it suspends itself (0), comes to its end (1) or waits for a result of the game (2, see <see cref="Call.Wait"/>). <c>suspend()</c> goes back to whoever resumed this one. <c>end(stack)</c> gives one up that is not running. <c>own(stack, owner)</c> lets it end when nobody can reach the object owner any more. <c>wait()</c> gives the turn back to the game until there is a result that a stack waits for.</para>
     /// <para>All stacks share the steps of the call that resumes them, and count against the same <see cref="Limits"/>. A trap or an exception that leaves the call ends those that were running. The others stay for later calls, until <see cref="Stop"/>.</para>
     /// </summary>
     public sealed class Stacks
@@ -21,6 +21,12 @@ namespace WasmCore
             // What begins. Null when it did.
             public Function First;
             public int Argument;
+
+#if !WASM_NO_PAUSE
+
+            // The result of the game that it waits for.
+            public Pending Waits;
+#endif
 
             // Whether somebody resumed it. Then its registers and functions are those of the store.
             public bool IsOpen;
@@ -117,7 +123,7 @@ namespace WasmCore
             var home = new Instance(module, null, store) { Group = this };
             Resume = (Function)home.Export("resume");
             Suspend = (Function)home.Export("suspend");
-            // The stack begins behind the variable with its number, and comes back to 1. Who suspends goes on with 3, an exception with 5.
+            // The stack begins behind the variable with its number, and comes back to 1. Who suspends goes on with 3, an exception with 5, who waits for the game with 7.
             Resume.Set(
                 3,
                 new Ins { Op = Op.StackResume },
@@ -126,7 +132,9 @@ namespace WasmCore
                 new Ins { Op = Op.Const },
                 new Ins { Op = Op.Return },
                 new Ins { Op = Op.StackEnd },
-                new Ins { Op = Op.ThrowRef, A = 1 }
+                new Ins { Op = Op.ThrowRef, A = 1 },
+                new Ins { Op = Op.Const, A = 2 },
+                new Ins { Op = Op.Return }
             );
             Suspend.Set(1, new Ins { Op = Op.StackSuspend }, new Ins { Op = Op.Return });
 #if !WASM_NO_EXCEPTIONS
@@ -143,7 +151,7 @@ namespace WasmCore
 #endif
         }
 
-        /// <summary>Gives a module the five functions.</summary>
+        /// <summary>Gives a module the six functions.</summary>
         public Imports AddTo(Imports imports)
         {
             return imports
@@ -151,7 +159,8 @@ namespace WasmCore
                 .Add(Name, "resume", Resume)
                 .Add(Name, "suspend", Suspend)
                 .Add(Name, "end", "i:", End)
-                .Add(Name, "own", "ie:", Own);
+                .Add(Name, "own", "ie:", Own)
+                .Add(Name, "wait", ":", Wait);
         }
 
         internal One Find(int number)
@@ -176,9 +185,41 @@ namespace WasmCore
             One one = Find(c.Int(0));
             if (one.IsOpen)
                 Fail.Trap("the stack runs");
+            c.Spend(20);
             Remove(one);
             return 0;
         }
+
+        long Wait(Call c)
+        {
+#if !WASM_NO_PAUSE
+            c.Spend(all.Length);
+            int came = Came();
+            if (came == 0)
+                Fail.Trap("no stack waits for the game");
+            if (came == 1)
+                c.Wait().Group = this;
+#else
+            Fail.Trap("no stack waits for the game");
+#endif
+            return 0;
+        }
+#if !WASM_NO_PAUSE
+
+        // 0: no stack waits for the game, 1: some wait, 2: there is a result for one of them.
+        internal int Came()
+        {
+            int came = 0;
+            foreach (One one in all)
+                if (one != null && one.Waits != null && one.Waits.Group == null)
+                {
+                    if (one.Waits.IsHere(store))
+                        return 2;
+                    came = 1;
+                }
+            return came;
+        }
+#endif
 
         long New(Call c)
         {
@@ -337,6 +378,15 @@ namespace WasmCore
                 one = group.Find((int)Stack[fp]);
                 if (one.IsOpen)
                     Fail.Trap("the stack runs already");
+#if !WASM_NO_PAUSE
+                Pending p = one.Waits;
+                if (p != null && !p.IsHere(this))
+                {
+                    frames[d * 3 + 1] = 7;
+                    return null;
+                }
+                one.Waits = null;
+#endif
                 Function first = one.First;
                 if (first == null)
                     GoOn(one, fp + 1);
@@ -351,24 +401,63 @@ namespace WasmCore
                     one.First = null;
                 }
                 one.IsOpen = true;
+#if !WASM_NO_PAUSE
+                if (p != null)
+                    Give(p, fp + 1);
+#endif
                 return first;
             }
-            do if (--d < bottom)
+            for (d--; d >= bottom && Functions[frames[d * 3]] != group.Resume; d--) { }
+            if (d < bottom)
                 Fail.Trap("nobody resumed this one");
-            while (Functions[frames[d * 3]] != group.Resume);
-            Spend(depth - d);
-            one = group.Find((int)Stack[frames[d * 3 + 2]]);
-            Cut(one, d, fp + f.Frame);
-            one.IsOpen = false;
-            frames[d * 3 + 1] = 3;
-            depth = d;
+            Stands(d, fp + f.Frame, 3);
             return null;
         }
 
-        // Copies what runs above the frame d, up to the register end.
-        void Cut(Continuation c, int d, int end)
+        // The stack that the "resume" of the frame d runs stands still, with registers up to end. That one goes on at pc.
+        Stacks.One Stands(int d, int end, int pc)
         {
-            int at = frames[d * 3 + 5];
+            Spend(depth - d);
+            int at = frames[d * 3 + 2];
+            Stacks.One one = Functions[frames[d * 3]].Home.Group.Find((int)Stack[at]);
+            Cut(one, d, at + 1, end);
+            one.IsOpen = false;
+            frames[d * 3 + 1] = pc;
+            depth = d;
+            return one;
+        }
+#if !WASM_NO_PAUSE
+
+        // A function of C# that f called at pc said that its result comes later. The stack where that was stands still, and the others can go on. Nothing when it was in none.
+        void Parked(Function f, int pc, int fp, int bottom)
+        {
+            int d = depth - 1;
+            for (; d >= bottom; d--)
+            {
+                Function g = Functions[frames[d * 3]];
+                if (g.Home.Group != null && g == g.Home.Group.Resume)
+                    break;
+            }
+            if (d < bottom)
+                return;
+            // Behind a tail call the function is over, and its caller gets the result.
+            if (pc == 0)
+            {
+                f = Functions[frames[--depth * 3]];
+                fp = frames[depth * 3 + 2];
+            }
+            else
+                Stay(f, pc, fp);
+            Pending p = running.Waits;
+            running.Waits = null;
+            p.At += running.At - frames[d * 3 + 2] - 1;
+            Stands(d, depth == d ? fp + 1 : fp + f.Frame, 7).Waits = p;
+        }
+#endif
+
+        // Copies what runs above the frame d, from the register at up to end.
+        void Cut(Continuation c, int d, int at, int end)
+        {
             c.Size = end - at;
             c.Calls = (depth - d) * 3;
             Spend(c.Size >> 3);

@@ -502,7 +502,12 @@ namespace WasmCore
 #endif
             Fuel += pc;
 #if !WASM_NO_PAUSE
-            return !Waits;
+            if (!Waits)
+                return true;
+#if !WASM_NO_STACKS
+            Parked(f, pc, fp, bottom);
+#endif
+            return false;
 #else
             return true;
 #endif
