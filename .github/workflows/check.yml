@@ -53,7 +53,7 @@ jobs:
       - name: Check
         env:
           PARTS: ${{ matrix.parts }}
-        run: test/check.sh $PARTS # shellcheck disable=SC2086
+        run: test/check.sh $PARTS
 
   workflows:
     name: workflows

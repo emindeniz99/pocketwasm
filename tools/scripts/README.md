@@ -4,8 +4,9 @@ A game's team writes an event in TypeScript or JavaScript. One command makes a m
 
 ```sh
 npm ci --ignore-scripts                          # once, in this folder
-node build.mjs offer.ts -o offer.wasm            # the module
-node check.mjs offer.ts                          # may it go to players?
+event=../../samples/scripts/offer.ts             # or yours
+node build.mjs $event -o offer.wasm              # the module
+node check.mjs $event                            # may it go to players?
 ```
 
 [samples/scripts](../../samples/scripts) is a whole event: the types of the game's functions, an offer with a timer and a dialog, its tests, and the C# program that runs it. `samples/scripts/run.sh` does everything.
