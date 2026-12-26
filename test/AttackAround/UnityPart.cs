@@ -179,6 +179,11 @@ static class UnityPart
             Directory.CreateDirectory(Path.ChangeExtension(keptFile, "." + place));
         b = Signed();
         Frames(3);
+        t.Same(
+            "nothing could be kept",
+            Directory.GetFiles("persistent", Path.GetFileNameWithoutExtension(keptFile) + ".*").Length,
+            0
+        );
         t.Check("a module that cannot be kept runs", b.Instance != null, b.Error);
     }
 
