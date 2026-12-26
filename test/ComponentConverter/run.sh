@@ -68,7 +68,7 @@ converter values "$out/join.wasm" "$out/values" || code=1
 build official "WASM_CONVERTED WASM_PROPOSALS" "$core/test/Components/Program.cs" "$joined" "$converter"
 for slices in "" 7; do
   CONVERTER="$out/join.wasm" SLICES=$slices bash "$out/official" "$(python3 "$core/test/Components/prepare.py")" > "$out/official.txt" || code=1; tail -3 "$out/official.txt" | cut -c1-300
-  grep -qE ": 891 passed, .* 0 failed, .* 689 left out, 296 wrong ones taken" "$out/official.txt" || { echo "WRONG official tests: not 891, 689 and 296"; code=1; }
+  grep -qE ": 894 passed, .* 0 failed, .* 686 left out, 296 wrong ones taken" "$out/official.txt" || { echo "WRONG official tests: not 894, 686 and 296"; code=1; }
 done
 
 # ---- a shop, with the loader and without it, on the smallest build of the core that each one needs

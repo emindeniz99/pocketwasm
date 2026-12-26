@@ -6,8 +6,8 @@
 
 | | Without the door | With it |
 |---|---:|---:|
-| official commands that pass, of 1,876 | 891 | 1,575 |
-| left out | 689, async | 5: garbage-collected types, memories with 64-bit places |
+| official commands that pass, of 1,876 | 894 | 1,575 |
+| left out | 686, async | 5: garbage-collected types, memories with 64-bit places |
 | fail | 0 | 0 |
 | wrong components that are taken | 296 | 296 |
 | programs for WASI 0.2 and 0.3 that pass, of 104 | 62 | 84, as with the loader |
