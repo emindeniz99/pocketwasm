@@ -2307,7 +2307,7 @@ static class Program
         Execution y = one.Begin("sum", 2000),
             z = one.Begin("sum", 10);
         Check(
-            !y.Run(100) && !x.Run(100000) && !x.RunFor(100000) && !x.IsDone && !x.IsWaiting,
+            !y.Run(100) && !x.Run(100000) && !x.RunFor(1000000) && !x.IsDone && !x.IsWaiting,
             "the older of two waits for the younger one"
         );
         Check(z.Run(1000) && z.Result == 55, "a third one that ends");
