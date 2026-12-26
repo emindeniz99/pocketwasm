@@ -71,12 +71,22 @@ static class Bombs
 
     static int wrong;
 
+    // il2cpp stops the program at the function that counts everything, so there this is only what is there now.
+    static long Taken()
+    {
+#if NET
+        return GC.GetAllocatedBytesForCurrentThread();
+#else
+        return GC.GetTotalMemory(false);
+#endif
+    }
+
     static void Try(string name, byte[] bytes, bool mayWork = false)
     {
         for (int check = 1; check >= 0; check--)
         {
             var watch = Stopwatch.StartNew();
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            long before = Taken();
             string how;
             try
             {
@@ -96,7 +106,7 @@ static class Bombs
                 wrong++;
             }
             double seconds = watch.Elapsed.TotalSeconds;
-            long took = GC.GetAllocatedBytesForCurrentThread() - before >> 20;
+            long took = Taken() - before >> 20;
             if (seconds > 4 || took > 1000)
             {
                 how = "WRONG, too much: " + how;

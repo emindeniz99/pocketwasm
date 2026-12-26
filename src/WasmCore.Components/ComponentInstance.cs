@@ -76,12 +76,7 @@ namespace WasmCore
         /// <param name="at">Where its type stands when the result is a tuple, or -1 when it is the result itself.</param>
         public ComponentStream Stream(int at, out ComponentStream writer)
         {
-            CType its = at < 0 ? type.Result : type.Result.Of[at];
-            if (its.Kind != Kind.Stream && its.Kind != Kind.Future)
-                throw new ArgumentException("the result there is no stream and no future");
-            End reader = End.Pair(its, null);
-            writer = new ComponentStream(tasks, reader.Other);
-            return new ComponentStream(tasks, reader);
+            return ComponentStream.Pair(tasks, at < 0 ? type.Result : type.Result.Of[at], out writer);
         }
     }
 
@@ -384,6 +379,16 @@ namespace WasmCore
                 Fail.Unlinkable("the component exports no function " + name);
             tasks.MustLive();
             return new ComponentCall(tasks, f, arguments);
+        }
+
+        /// <summary>The two ends of a new stream or future for a parameter of a function: call it with what this gives, and write into <paramref name="writer"/>.</summary>
+        /// <param name="parameter">Which one, from 0 on.</param>
+        public ComponentStream Stream(string name, int parameter, out ComponentStream writer)
+        {
+            ComponentFunction f = Find(name);
+            if (f == null)
+                Fail.Unlinkable("the component exports no function " + name);
+            return ComponentStream.Pair(tasks, f.Type.Of[parameter], out writer);
         }
 
         /// <summary>Goes on for about so many steps with what calls left behind that are done already, such as a task that still writes. Says whether nothing is left that could go on now. A call does this too while it runs.</summary>

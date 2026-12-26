@@ -23,6 +23,8 @@ static class Program
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         if (a[0] == "damage")
             return Damage.Run(a);
+        if (a[0] == "host")
+            return Host.Run(File.ReadAllBytes(a[1]));
         if (a[0] == "bombs")
             return Bombs.Run();
         string folder = a[0];

@@ -18,6 +18,16 @@ namespace WasmCore
             this.end = end;
         }
 
+        // The end that reads, and the other one.
+        internal static ComponentStream Pair(Tasks tasks, CType type, out ComponentStream writer)
+        {
+            if (type.Kind != Kind.Stream && type.Kind != Kind.Future)
+                throw new ArgumentException("the type there is no stream and no future");
+            End reader = End.Pair(type, null);
+            writer = new ComponentStream(tasks, reader.Other);
+            return new ComponentStream(tasks, reader);
+        }
+
         /// <summary>Whether the other end is gone, or a future has its value. Nothing more comes or can be written.</summary>
         public bool IsClosed { get; private set; }
 
@@ -34,13 +44,18 @@ namespace WasmCore
         // What happened since the last time. Gives the part that is done, or null.
         Part Look()
         {
-            if (end == null || !end.HasEvent)
-                return null;
-            end.TakeEvent();
-            Part was = part;
-            part = null;
-            if (end.State == EndState.Done)
-                IsClosed = true;
+            Part was = null;
+            while (end != null && end.HasEvent)
+            {
+                end.TakeEvent();
+                was = part;
+                part = null;
+                if (end.State == EndState.Done)
+                    IsClosed = true;
+                else if (!end.IsReader && was != null && was.Rest > 0)
+                    // The component took only some of the values, and gets the others when it reads again.
+                    end.Copy(part = was);
+            }
             return was;
         }
 
