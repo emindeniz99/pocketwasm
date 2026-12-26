@@ -493,7 +493,7 @@ static class Program
 		Check(End(() => one.Link("m", new Instance(lacks, null, one.Store))).StartsWith("Unlinkable: unknown import", StringComparison.Ordinal), "a function is missing");
 		Check(End(() => one.Link("m", new Instance(other, null, one.Store))).StartsWith("Unlinkable: incompatible import type", StringComparison.Ordinal), "another type");
 		Check(End(() => one.Link("m", new Instance(good))).StartsWith("Unlinkable", StringComparison.Ordinal), "another store");
-		Check(End(() => one.Call("go")).StartsWith("Trap", StringComparison.Ordinal), "a link that failed changes nothing");
+		Check(End(() => one.Call("go")).StartsWith("Trap", StringComparison.Ordinal) && End(() => one.Call("again")).StartsWith("Trap", StringComparison.Ordinal), "a link that failed changes nothing, also not the functions that fit");
 		one.Link("m", new Instance(good, null, one.Store));
 		Same(one.Call("go"), 21, "after the link"); Same(one.Call("table"), 20, "through a table that had the function before"); Same(one.Call("again"), 20, "an import that is exported");
 		// A state knows the function in the table, which has the number of the missing one.
