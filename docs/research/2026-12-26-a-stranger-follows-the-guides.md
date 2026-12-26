@@ -1,12 +1,16 @@
 # A stranger follows the guides
 
-Five readers began at the [README](../../README.md) on 2026-12-26, in a fresh clone and an empty home folder, and did what the pages say. Then the pages and the texts of errors were repaired. This report has what is left first, the worst at the top, then the walks and the errors.
+Five readers, and later six more, began at the [README](../../README.md) on 2026-12-26, in a fresh clone and an empty home folder, and did what the pages say. Then the pages and the texts of errors were repaired. This report has what is left first, the worst at the top, then the walks and the errors.
 
-**One AI agent played all five.** It had not seen the project before and opened no source until a page sent it there or left it standing. Its minutes are those of an agent on a Linux machine with 4 cores and a fast network. No person, no Unity editor and no phone took part.
+**One AI agent played all of them.** It had not seen the project before and opened no source until a page sent it there or left it standing. Its minutes are those of an agent on a Linux machine with 4 cores and a fast network. No person, no Unity editor and no phone took part.
 
 ## What is left, worst first
 
-What the first walk found first is repaired: the sizes are measured by one command, `unity/check.sh` tries Tiny, *Use* and the Unity page are split, and four more errors name their limit. The rest goes on here, with what the second walk added.
+What the first walk found first is repaired: the sizes are measured by one command, `unity/check.sh` tries Tiny, *Use* and the Unity page are split, and four more errors name their limit. The rest goes on here, with what the second and third walk added. The points keep their numbers.
+
+### New: a component of a stranger can hold the game for ever
+
+`SECURITY.md` said that all faults which the attacks showed are repaired. `test/AttackTasks/known.txt` has 33 lines that stand, and the test runs in each check and says "wrong, as known". By the page's own list these are holes: a process that ends, a call without end, gigabytes that no limit counts. They are in the C# of the converter, `ComponentTasks.cs` and `ConvertedComponent.cs`. [The report of the attack](../../test/AttackTasks/2026-12-26-report.md) says how to repair each. The pages say now that the converter is not for strangers. They told people to call `Stop` on a component's call, and no class has it: a repair would add it.
 
 ### 1. Classes of the game for scripts, and Lua with functions of the game
 
@@ -22,15 +26,15 @@ All nine templates make modules with exceptions. Tiny has none, so a game that s
 
 ### 4. A whole number for a float gives a wrong answer and no error
 
-`Call("half", 3)`, where the function takes a float, gives 2: the 3 was read as the bits of a float, and `Bits.Of(3f)` is right. A `long` cannot show the mistake. A form of `Call` that takes `object` or `double` would, for some bytes. The other half of this point, a number that is too large for 32 bits, is an `ArgumentException` since the same evening.
+`Call("half", 3)`, where the function takes a float, gives 2: the 3 was read as the bits of a float, and `Bits.Of(3f)` is right. A `long` cannot show the mistake. **An overload does not see it either.** Tried with C# 14: beside `Call(string, params long[])` a second form with `params double[]` or `params object[]` gets `3f` and `1, 2.5f`, and a plain `3` still goes to `long`, which is the case that fails. `Call("update")` without a number then fits both and does not compile (CS0121). A look at the value would refuse floats that are right. So `Call` stays, and *Use* names the mistake among its errors. The other half of this point, a number that is too large for 32 bits, is an `ArgumentException` since the same evening.
 
 ### 5. A script in QuickJS cannot wait
 
-`QuickJs.cs` calls the engine with `Call`, so a script runs to its end in one frame, and a function of the game that wants to give its result later is a trap. The engine can do both with `Begin`. A `RunFor` in that class, and a function that takes values and builds no text, would bring what coroutines of xLua users do. Generators work today, over many frames.
+`QuickJs.cs` calls the engine with `Call`, so a script runs to its end in one frame, and a function of the game that wants to give its result later is a trap. It does not run the jobs of QuickJS either, so what stands behind an `await` never comes, without an error. `qjs_execute_pending_job` of the module runs one. The engine can do both with `Begin`. A `RunFor` in that class, and a function that takes values and builds no text, would bring what coroutines of xLua users do. Generators work today, over many frames.
 
 ### 6. A phone was not at hand
 
-The section [on the phone](../../unity/first-plugin.md#it-runs-in-the-editor-and-fails-on-the-phone) comes from the texts of the package and from the trial on two devices. Open: what the component says for an address with `http://` in a build. Unity refuses that when the request begins, and `Download` of `WasmBehaviour` does not catch what is thrown there, so `Error` may stay empty.
+The section [on the phone](../../unity/first-plugin.md#it-runs-in-the-editor-and-fails-on-the-phone) comes from the texts of the package and from the trial on two devices. An address with `http://` ended without a word in a build, because Unity throws when the request begins and nobody caught it. `Error` says it now: `could not load it: Insecure connection not allowed: http://...`. The stand-in for Unity plays that. No build here has shown the words of Unity itself.
 
 ### 7. The address in the README is not there yet
 
@@ -38,10 +42,8 @@ The section [on the phone](../../unity/first-plugin.md#it-runs-in-the-editor-and
 
 ### 8. Smaller things
 
-- **Files to copy bring some 20 warnings** into a new project of .NET, which checks for null: `QuickJs.cs`, `Utf8.cs` and those of `plugins`. A line `#nullable disable` at their top would end that. The page switches the check off for the whole project.
-- **`QuickJs.cs` does not say** that its module wants `MissingFunctionsTrap`. Only the page of `tools/started` did.
-- **Two words for one thing:** a tick and a define. `docs/net.md` explains it.
-- **"No event ran in Unity yet"** in [five events](../../tools/scripts/docs/five-events.md), and "the sample Event ran in the editors" in the Unity page. Both are true, of two different events, and read like a contradiction.
+Four of these are gone: the files that a game copies have `#nullable disable`, and `tools/checks.py` asks for it; `QuickJs.cs` gives all functions that its module names; the pages say *define* for a name such as `WASM_NO_SIMD` and *tick* for the box in Unity; and the two sentences about events say which events they mean.
+
 - **The panel opens with an editor for code.** A designer has to know that the field *Begin with* makes it go away.
 
 ## The walks
@@ -77,6 +79,24 @@ The first try with QuickJS ended in `unknown import: env.host_module_normalize. 
 - **Install** in Unity began with a zip that nobody can download.
 - **A choice *Small*** that is called *Tiny*.
 - **Words before they are explained:** module, plugin, `"ii:"`, WASI, WIT, *Ready*. Each has a sentence now where it comes first, but for WIT, which the page about components shows by a file.
+
+### The third walk
+
+Three others, after the second.
+
+| Who | What stood in the way | Now |
+|---|---|---|
+| a server programmer who runs plugins of customers | [the page's server](../net.md#a-server-with-plugins-of-customers) let two calls run at a time, for all customers together. Eight endless ones of one customer held a short one of another for 0.86 s, and more of them would hold it for as long as they come. No page said what a plugin costs, how to switch one off, how it writes to the log, or that a request which nobody waits for goes on | a turn for each customer: the same short call takes 2 to 7 ms. A log with an end, a largest size, 429, and an end when the client goes |
+| somebody from security with one day | `SECURITY.md` in 300 words, and twenty reports behind it. What is open stood in seven files called `known.txt`, which no page named. One sentence was wrong, see the first point above | [a page](../security-check.md) with what is shown, what is not, what is open, and a plan for the day |
+| the author of a plugin in Rust who never saw the game | nothing. The first plugin in Rust came with the C# of a game, and no page had Cargo, a test, or what a panic looks like | [a page](../rust-plugin.md): 6 commands to a tested plugin and a game of 20 lines that plays it |
+
+**A store holds 1.1 MB before a module does anything.** `Limits.Registers` is 2^17 numbers of 8 bytes, stood on no page, and is not in `Limits.Bytes`. With 2^14 the server made 9,300 calls in a second in place of 3,900, and each held 516 KB in place of 1,412. A game with ten components in a scene pays 10 MB for it. A smaller usual value, or a stack that grows, is worth a look by whoever works on the core.
+
+**Reading a file** took up to 44 bytes for each byte of it, for a file of 300,000 memories. `new Module(file, true, maxBytes)` has a limit, 256 MB, which stood on no page either.
+
+**What held:** 94,000 changed files of two modules ended in a result or a `WasmTrap`. The mistakes of the plugin author each had a text that names the place: a wrong name, a wrong type, no `#[no_mangle]`, no end, too deep, too much memory. Only a panic said nothing but `unreachable`. One line in the plugin gives its words to the game's log.
+
+[day.cs](2026-12-26-a-stranger-follows-the-guides/day.cs) changes the files and measures the reading, [cost.cs](2026-12-26-a-stranger-follows-the-guides/cost.cs) the stores. .NET 10, Linux x64, 4 cores.
 
 ## The errors, as a beginner meets them
 
