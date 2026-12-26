@@ -25,7 +25,17 @@ namespace WasmCore.Editor
             file.bytes = File.ReadAllBytes(ctx.assetPath);
             try
             {
-                new Module(file.bytes);
+                var module = new Module(file.bytes);
+#if !WASM_LOWERED
+                // It would only say so when the game starts it.
+                string[] names = module.ImportNames;
+                for (int i = 0; i < names.Length; i += 2)
+                    if (names[i] == "lower")
+                        throw new WasmTrap(
+                            TrapKind.Unlinkable,
+                            "the module was translated by tools/lower and needs WASM_LOWERED"
+                        );
+#endif
 #if !WASM_NO_VALIDATOR
                 file.isChecked = true;
 #endif

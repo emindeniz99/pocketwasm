@@ -10,7 +10,7 @@ mapfile -t parts < <(python3 "$here/../parts.py" all)
 tiny="$(python3 "$here/../parts.py" tiny)"
 needs() { python3 "$here/../parts.py" needs "$1"; } # the parts that go with this one, as on the page
 bytes() { # NONE, NO_WEB (the game without a use of the network), FULL, TINY or a symbol, and the level: the download
-  local dll="$work/$1" ticks="$1"; case "$1" in FULL) ticks=NONE;; TINY) ticks="$tiny";; WASM_NO_ASYNC) ticks="WASM_COMPONENTS;$1";; WASM_NO_*) ticks="$1$(needs "$1")";; esac
+  local dll="$work/$1" ticks="$1"; case "$1" in FULL) ticks=NONE;; TINY) ticks="$tiny";; WASM_NO_ASYNC) ticks="WASM_COMPONENTS;$1";; WASM_LOWERED) ticks="$tiny;$1";; WASM_LOWERED_VALUES) ticks="$tiny;WASM_LOWERED;$1";; WASM_NO_*) ticks="$1$(needs "$1")";; esac
   if [ ! -d "$dll" ]; then
     mkdir -p "$dll/engine"; cp "$player"/UnityEngine*.dll "$dll/engine/"
     if [[ "$1" != NO* ]]; then TICKS="$ticks" KINDS=player "$here/../unity-csc.sh" "$UNITY" "$work/package" "$work/csc-$1" > /dev/null; cp "$work/csc-$1"/player/WasmCore*.dll "$dll/"; fi
@@ -23,7 +23,7 @@ declare -A none full; for level in Experimental Minimal; do none[$level]="$(byte
 for one in "$@"; do
   n=(); for level in Experimental Minimal; do
     [ "$one" != WEB ] || { n+=($((${none[$level]} - $(bytes NO_WEB $level)))); continue; }
-    with=$(bytes "$one" $level); case "$one" in FULL | TINY) n+=($((with - ${none[$level]})));; WASM_NO_ASYNC) n+=($(($(bytes WASM_COMPONENTS $level) - with)));; *) n+=($((with > ${full[$level]} ? with - ${full[$level]} : ${full[$level]} - with)));; esac
+    with=$(bytes "$one" $level); case "$one" in FULL | TINY) n+=($((with - ${none[$level]})));; WASM_NO_ASYNC) n+=($(($(bytes WASM_COMPONENTS $level) - with)));; WASM_LOWERED) n+=($((with - $(bytes TINY $level))));; WASM_LOWERED_VALUES) n+=($((with - $(bytes WASM_LOWERED $level))));; *) n+=($((with > ${full[$level]} ? with - ${full[$level]} : ${full[$level]} - with)));; esac
   done
   echo "$one: High ${n[0]}, Minimal ${n[1]}"
   line="                case \"$one\": return isHigh ? ${n[0]} : ${n[1]};"
