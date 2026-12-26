@@ -50,6 +50,7 @@ export function rules(file, checker) {
     if (ts.isIdentifier(node) && !ts.isPropertyAccessExpression(node.parent) && Object.hasOwn(missing, node.text) && built(node)) say('error', node, missing[node.text])
     if (ts.isPropertyAccessExpression(node)) {
       const name = node.name.text, from = built(node.expression)
+      if (name === 'raw' && (from === 'String' || typeName(node.expression) === 'TemplateStringsArray')) say('error', node.name, 'raw does not exist here: a template has only its finished texts')
       if (Object.hasOwn(missing, from ?? '')) say('error', node, missing[from])
       const rule = from && Object.hasOwn(members, from) ? members[from][name] : null
       if (rule) say(...(Array.isArray(rule) ? [rule[0], node, `${from}.${name} ${rule[1]}`] : ['warning', node, `${from}.${name} ${rule}`]))

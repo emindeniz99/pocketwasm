@@ -8,7 +8,7 @@ const error = (name) => { const C = { [name]: function (message) { const e = Ref
 const CompileError = error('CompileError'), LinkError = error('LinkError'), RuntimeError = error('RuntimeError')
 
 const secret = Symbol('native'), forget = new FinalizationRegistry(id => native.free(id))
-const own = (o, id) => { o[secret] = id; forget.register(o, id); return o }
+const own = (o, id) => { Object.defineProperty(o, secret, { value: id }); forget.register(o, id); return o }
 const slots = new BigInt64Array(native.start(id => functions.get(id)()))
 const doubles = new Float64Array(slots.buffer), floats = new Float32Array(slots.buffer)
 
@@ -103,6 +103,7 @@ class Module {
 }
 class Memory {
   constructor(d) {
+    for (const k of ['shown', 'size', 'known']) Object.defineProperty(this, k, { value: null, writable: true })
     if (d === secret) return
     if (typeof d !== 'object' || d === null) throw new TypeError('WebAssembly.Memory(): Argument 0 must be a memory descriptor')
     if (d.shared) throw new Error('WasmCore: there is no shared memory')
@@ -118,7 +119,6 @@ class Memory {
   }
   grow(by) { const was = native.pages(this[secret]); if (guard(() => native.grow(this[secret], by)) < 0) throw new RangeError('WebAssembly.Memory.grow(): Maximum memory size exceeded'); fresh(); return was }
 }
-for (const k of ['shown', 'size', 'known']) Object.defineProperty(Memory.prototype, k, { value: null, writable: true, enumerable: false })
 const letter = { i32: 'i', i64: 'l', f32: 'f', f64: 'd', externref: 'e', anyfunc: 'r', funcref: 'r' }
 class Global {
   constructor(d, v) {
