@@ -8,21 +8,24 @@ namespace WasmCore.Editor
 		{
 			switch (symbol)
 			{
-				case "FULL": return isHigh ? 127133 : 133180;
-				case "SMALL": return isHigh ? 61816 : 71999;
-				case "WASM_NO_VALIDATOR": return isHigh ? 11919 : 10482;
-				case "WASM_NO_SIMD": return isHigh ? 9805 : 11158;
-				case "WASM_NO_RELAXED_SIMD": return isHigh ? 1264 : 2188;
-				case "WASM_NO_EXCEPTIONS": return isHigh ? 6594 : 3652;
-				case "WASM_NO_TAIL_CALLS": return isHigh ? 1811 : 1113;
-				case "WASM_NO_FUNCTION_REFERENCES": return isHigh ? 24102 : 23706;
-				case "WASM_NO_GC": return isHigh ? 18153 : 17448;
-				case "WASM_NO_WASI": return isHigh ? 7835 : 7242;
-				case "WASM_NO_SNAPSHOTS": return isHigh ? 7535 : 6973;
-				case "WASM_NO_PAUSE": return isHigh ? 4797 : 5107;
-				case "WASM_NO_URL": return isHigh ? 6325 : 3881;
-				case "WASM_NO_LOADER": return isHigh ? 3103 : 3297;
-				case "WASM_SIGNATURES": return isHigh ? 8071 : 7748;
+				case "FULL": return isHigh ? 136889 : 151986;
+				case "SMALL": return isHigh ? 69179 : 81517;
+				case "WASM_NO_VALIDATOR": return isHigh ? 9319 : 11854;
+				case "WASM_NO_SIMD": return isHigh ? 6540 : 10312;
+				case "WASM_NO_RELAXED_SIMD": return isHigh ? 535 : 586;
+				case "WASM_NO_EXCEPTIONS": return isHigh ? 2376 : 4832;
+				case "WASM_NO_TAIL_CALLS": return isHigh ? 116 : 1058;
+				case "WASM_NO_FUNCTION_REFERENCES": return isHigh ? 21585 : 24786;
+				case "WASM_NO_GC": return isHigh ? 14309 : 17591;
+				case "WASM_NO_MEMORIES": return isHigh ? 2391 : 3507;
+				case "WASM_NO_PIECES": return isHigh ? 10 : 2682;
+				case "WASM_NO_WASI": return isHigh ? 3315 : 6915;
+				case "WASM_NO_SNAPSHOTS": return isHigh ? 4374 : 7822;
+				case "WASM_NO_PAUSE": return isHigh ? 4325 : 5460;
+				case "WASM_NO_JOIN": return isHigh ? 420 : 6906;
+				case "WASM_NO_URL": return isHigh ? 3150 : 4101;
+				case "WASM_NO_LOADER": return isHigh ? 1155 : 4699;
+				case "WASM_SIGNATURES": return isHigh ? 13443 : 7507;
 				case "WEB": return isHigh ? 44918 : 37787;
 				default: return -1;
 			}
