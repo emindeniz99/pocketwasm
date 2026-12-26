@@ -502,9 +502,15 @@ namespace WasmCore
                 bool inGame = tasks.InGame;
                 tasks.Current = null;
                 tasks.InGame = false;
-                tasks.Inside(() => IsDone);
-                tasks.Current = was;
-                tasks.InGame = inGame;
+                try
+                {
+                    tasks.Inside(() => IsDone);
+                }
+                finally
+                {
+                    tasks.Current = was;
+                    tasks.InGame = inGame;
+                }
                 return;
             }
             long steps = long.MaxValue;

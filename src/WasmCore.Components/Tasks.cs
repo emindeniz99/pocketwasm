@@ -428,6 +428,8 @@ namespace WasmCore
             long reserve = sliced ? Store.MostSteps : 0;
             isSliced = sliced;
             steps = Math.Min(steps, Store.MostSteps);
+            // What catches and throws again keeps the stack of each turn between C# and components until the last one is through. So an error is caught where it becomes another one, and nowhere else.
+            bool ended = false;
             try
             {
                 while (!done())
@@ -439,7 +441,10 @@ namespace WasmCore
                         if (Current == null)
                         {
                             if (outside)
+                            {
+                                ended = true;
                                 return false;
+                            }
                             Fail.Trap("deadlock detected: event loop cannot make further progress");
                         }
                         Wake(Current);
@@ -447,31 +452,30 @@ namespace WasmCore
                     if (steps <= 0)
                     {
                         if (sliced)
+                        {
+                            ended = true;
                             return false;
+                        }
                         Fail.Limit("out of fuel");
                     }
                     Step(ref steps, reserve);
                 }
-                return true;
+                return ended = true;
             }
-            catch (WasmTrap e)
+            // An exception of a module ends at the edge of its component.
+            catch (WasmTrap e) when (e.Kind == TrapKind.Exception)
             {
-                Stop();
-                // An exception of a module ends at the edge of its component.
-                if (e.Kind == TrapKind.Exception)
-                    throw new WasmTrap(TrapKind.Trap, e.Message, e);
-                throw;
+                throw new WasmTrap(TrapKind.Trap, e.Message, e);
             }
-            catch (Exception e)
+            // A wrong argument is a mistake of the game too.
+            catch (Exception e) when (!InGame && !(e is WasmTrap) && !(e is ArgumentException))
             {
-                Stop();
-                // A wrong argument is a mistake of the game too.
-                if (InGame || e is ArgumentException)
-                {
-                    InGame = false;
-                    throw;
-                }
                 throw Store.Converted(e);
+            }
+            finally
+            {
+                if (!ended)
+                    Stop();
             }
         }
 
@@ -540,11 +544,19 @@ namespace WasmCore
                 Block(() => !me.Run.IsWaiting, null, true);
         }
 
+        // What a turn from C# into a component and back takes of the thread's stack, in the 512 bytes that Limits.Nesting counts: 1.7 KB as IL2CPP code, 1 KB on .NET, 3.2 KB on Mono. The core counts one more itself. And how many of them are taken.
+        const int Turn = 3;
+        int deep;
+
         // The same inside of a function of C# that a module called.
         public void Inside(Func<bool> done)
         {
-            if (level >= Store.MostNested)
+            int before = deep;
+            if ((deep += Turn + Store.Nested) > Store.MostNested)
+            {
+                deep = before;
                 Fail.Limit("C# and components call each other too deep");
+            }
             var was = Store.EnterInside(isSliced, out long steps);
             level++;
             bool wasSliced = isSliced;
@@ -556,6 +568,7 @@ namespace WasmCore
             finally
             {
                 level--;
+                deep = before;
                 isSliced = wasSliced;
                 Store.LeaveInside(was, steps);
             }
@@ -851,6 +864,12 @@ namespace WasmCore
         internal long MostSteps
         {
             get { return Math.Min(limits.Fuel, MostFuel / 2); }
+        }
+
+        // How deep C# and modules without a component call each other now.
+        internal int Nested
+        {
+            get { return nesting; }
         }
         internal int MostNested
         {

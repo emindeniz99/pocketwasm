@@ -26,6 +26,13 @@ static class Program
             return Damage.Run(a);
         if (a[0] == "host")
             return Host.Run(File.ReadAllBytes(a[1]));
+        if (a[0] == "turns")
+        {
+            Console.WriteLine(
+                Host.Deep(File.ReadAllBytes(a[1]), int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4]), a.Length > 5)
+            );
+            return 0;
+        }
         if (a[0] == "bombs")
             return Bombs.Run();
         string folder = a[0];

@@ -315,6 +315,40 @@ static class Host
         add = c => (uint)c[0] + (uint)c[1];
     }
 
+    // turns FILE COUNT KILOBYTES NESTING [breaks]: C# and a component call each other so often on a thread with so much stack. For the number in Tasks that says what a turn takes: too little stack ends the process. IL2CPP does not listen to the size, there ulimit -s says it.
+    public static string Deep(byte[] file, int count, int kilobytes, int nesting, bool breaks)
+    {
+        ComponentInstance one = null;
+        string end = null;
+        var was = add;
+        add = c =>
+        {
+            uint left = (uint)c[0];
+            if (left == 0 && breaks)
+                throw new FormatException("mine");
+            return left == 0 ? 0u : one.Call("add", left - 1, 0u);
+        };
+        one = Make(new ComponentFile(file), new Limits { Nesting = nesting });
+        var thread = new System.Threading.Thread(
+            () =>
+            {
+                try
+                {
+                    end = Show(one.Call("add", (uint)count, 0u));
+                }
+                catch (Exception e)
+                {
+                    end = (e as WasmTrap)?.Kind + " " + e.Message;
+                }
+            },
+            kilobytes << 10
+        );
+        thread.Start();
+        thread.Join();
+        add = was;
+        return end;
+    }
+
     public static int Run(byte[] file)
     {
         var component = new ComponentFile(file);
@@ -333,6 +367,10 @@ static class Host
         Streams(one);
         Resources(one);
         Mistakes(component);
+        // With the limits that every store has, C# and a component that call each other for ever end in a trap before the smallest stack of a phone is full, and C# hears of an error at the bottom.
+        Same(Deep(file, 100000, 512, 250, false), "Limit C# and components call each other too deep", "too many turns");
+        Same(Deep(file, 60, 512, 250, false), "UInt32 0", "as many turns as fit");
+        Same(Deep(file, 60, 512, 250, true), " mine", "an error at the bottom of many turns");
         Console.WriteLine("the side of C#: " + tests + " tests, " + wrong + " wrong");
         return wrong == 0 ? 0 : 1;
     }
