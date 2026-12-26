@@ -33,7 +33,8 @@ namespace WasmCore.Scripts
             drain,
             compact,
             mark,
-            top;
+            top,
+            where;
         readonly Global heap,
             cost;
         long bottom;
@@ -72,6 +73,7 @@ namespace WasmCore.Scripts
             heap = wasm.Export("__jz_heap") as Global;
             cost = wasm.Export("__jz_g_cost") as Global;
             top = Own("_initialize", 0);
+            where = Own("$where", 0);
         }
 
         // The code at the top of the script.
@@ -127,6 +129,24 @@ namespace WasmCore.Scripts
         long Top()
         {
             return heap == null ? 0 : (uint)heap.Value;
+        }
+
+        public override string Place
+        {
+            get
+            {
+                if (!IsBroken || where == null)
+                    return null;
+                // It has all its steps again, and touches nothing but a number.
+                try
+                {
+                    return PlaceOf(Bits.Double(where.Call()));
+                }
+                catch (WasmTrap)
+                {
+                    return null;
+                }
+            }
         }
 
         public override bool Has(string name)

@@ -1,3 +1,5 @@
+import { most } from '../lines.mjs'
+
 // Plays the tests of a script with an engine for JavaScript: Node, or a browser. It gives the same lines as Player.cs, and does what csharp/Script.cs does for timers, errors and answers.
 const wire = (v) => typeof v === 'number' && (!Number.isFinite(v) || Object.is(v, -0)) ? { number: Object.is(v, -0) ? '-0' : String(v) } : v instanceof Uint8Array || Object.prototype.toString.call(v) === '[object Uint8Array]' ? { bytes: btoa(Array.from(v, c => String.fromCharCode(c)).join('')) } : v ?? null
 const plain = (v) => v === null || typeof v !== 'object' ? v : v.bytes !== undefined ? Uint8Array.from(atob(v.bytes), c => c.charCodeAt(0)) : Number(v.number)
@@ -6,6 +8,7 @@ const plain = (v) => v === null || typeof v !== 'object' ? v : v.bytes !== undef
 export async function play(plan, load, settled, place) {
   const lines = []
   const write = (...all) => { lines.push(JSON.stringify(all.map(wire))) }
+  const where = (note) => { if (note % most) write('where', (note >= most ? Math.floor(note / most) + ':' : '') + note % most) }
   for (const test of plan.tests) {
     const timers = [], asked = [], counts = {}
     let time = 0, error, failed, script
@@ -15,7 +18,8 @@ export async function play(plan, load, settled, place) {
         case '$cancel': { const i = timers.findIndex(t => t.id === a[0]); if (i >= 0) timers.splice(i, 1); return null }
         case '$error': return error
         case '$first': return 1
-        case '$fail': failed ??= a; return null
+        // The line is no part of what engines have to do alike.
+        case '$fail': failed ??= { e: a.slice(0, 2), note: a[2] }; return null
         case '$log': write('log', ...a); return null
       }
       const answers = test.game[name], id = plan.later[name]
@@ -33,11 +37,11 @@ export async function play(plan, load, settled, place) {
       const e = failed; failed = undefined
       if (!e) return r
       if (r === undefined) throw e
-      write('unhandled', ...e); return r
+      write('unhandled', ...e.e); where(e.note); return r
     }
     const attempt = async (act) => {
       try { write('gives', await act()) }
-      catch (e) { if (Array.isArray(e)) write('throws', ...e); else { write('breaks', e?.name ?? 'Error', String(e?.message ?? e)); if (!script) return } }
+      catch (e) { if (Array.isArray(e?.e)) { write('throws', ...e.e); where(e.note) } else { write('breaks', e?.name ?? 'Error', String(e?.message ?? e)); if (!script) return } }
     }
     write('test', test.name)
     await attempt(async () => { script = await load(host, () => plan.clock + time); await settled(); return null })

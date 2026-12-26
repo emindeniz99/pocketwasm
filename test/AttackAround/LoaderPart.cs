@@ -119,6 +119,9 @@ static class LoaderPart
 
     static void Other(Tests t)
     {
+#if IL2CPP
+        t.Note("NOT TRIED: a second process, which a program of IL2CPP cannot start");
+#else
         string f = New(),
             end = "";
         new Loader(f, null).Keep("plugin", 1, File_(5));
@@ -154,6 +157,7 @@ static class LoaderPart
             none == 0,
             none + " of " + rounds + " times nothing, and there was a good file all the time"
         );
+#endif
     }
 
     public static int KeepOnce(string folder)
@@ -288,12 +292,21 @@ static class LoaderPart
         t.Same("a file that the game refuses is written over first", Find(f, "plugin", 0, check), "2");
     }
 
+#if IL2CPP
+    [System.Runtime.InteropServices.DllImport("libc")]
+    static extern int symlink(string to, string link);
+#endif
+
     static void Device(Tests t)
     {
         // A disk that is full: a folder in memory with a limit cannot be made without rights, so a link leads to the device that is always full.
         string f = New();
         new Loader(f, null).Keep("plugin", 1, File_(1));
+#if IL2CPP
+        symlink("/dev/full", Place(f, 1));
+#else
         File.CreateSymbolicLink(Place(f, 1), "/dev/full");
+#endif
         // Find would read that device for ever, so only the write is tried, and then the link goes.
         string end = null;
         var write = new Thread(() => end = Tests.End(() => File.WriteAllBytes(Place(f, 1), File_(2))))

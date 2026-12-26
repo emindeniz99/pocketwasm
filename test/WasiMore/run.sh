@@ -6,7 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-
 # The drafts, each by its commit.
 draft() { # NAME COMMIT
   local wit="$cache/wasi-$1-$2" new
-  [ -d "$wit" ] || { new="$(mktemp -d "$cache/wit.XXXX")"; git init -q "$new"; git -C "$new" fetch -q --depth 1 "https://github.com/WebAssembly/wasi-$1.git" "$2"; git -C "$new" checkout -q FETCH_HEAD; mv -T "$new" "$wit" 2> /dev/null || [ -d "$wit" ]; }
+  [ -d "$wit" ] || { new="$(mktemp -d "$cache/wit.XXXX")"; git init -q "$new"; git -C "$new" fetch -q --depth 1 "https://github.com/WebAssembly/wasi-$1.git" "$2"; git -C "$new" checkout -q FETCH_HEAD; python3 -I -c 'import os, sys; os.rename(*sys.argv[1:])' "$new" "$wit" 2> /dev/null || [ -d "$wit" ]; }
   mkdir -p "$out/rust/wit/$1"; cp "$wit"/wit/*.wit "$out/rust/wit/$1/"
 }
 cp -r "$here/rust" "$out/"

@@ -32,7 +32,7 @@ await Promise.all(fs.readdirSync(path.join(from, 'templates')).filter(f => f.end
   r.wrong.push(...over(tests, r.all?.['JZ on WasmCore'] ?? [], rules))
   if (r.wrong.length || r.differences.length) stop(`${name} does not pass its tests, and node check.mjs says more: ${r.wrong.join('; ')}`)
   fs.writeFileSync(path.join(out, 'templates', name + '.wasm'), made.wasm)
-  templates[name] = { schema, functions: got.functions }
+  templates[name] = { schema, functions: got.functions, text: text(from, 'templates', f) }
 }))
 const compiler = 'jz ' + JSON.parse(text(here, '../node_modules/jz/package.json')).version
 const example = { script: text(from, 'offer.ts'), tests: text(from, 'offer.test.json'), settings: '{ "minutes": 60, "discount": 25, "minimumLevel": 5 }' }

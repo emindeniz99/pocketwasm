@@ -11,7 +11,7 @@ The whole way in seven pictures: [English](pictures/panel-en.gif), [Turkish](pic
    What goes wrong stands in red below the phone.
 4. Try a player who should not get it: change the level or the coins, then **New player**.
 5. Press **Check**, choose a name, a version and when it begins and ends, then **Save**. After any change, check again: only what was checked can be saved.
-6. Give the two files to the person who puts them where the game looks. Next time, use a higher version.
+6. Give `NAME.wasm` and `NAME.json` to the person who puts them where the game looks, and keep the third file, the source. Next time, use a higher version.
 
 All times are UTC. A preview is no phone: look at long texts once in the real game.
 

@@ -6,7 +6,7 @@ const { dotnet } = await import(new URL('./_framework/dotnet.js', import.meta.ur
 let game, kinds, asked = {}, answers = [], time = 0
 // time: that of the script when it happened. The page hears of it later, when more time has passed already.
 const tell = (show, value) => postMessage({ show, value, time })
-globalThis.log = (level, line, now) => { time = now; tell('log', { level, line }) }
+globalThis.log = (level, line, now, place) => { time = now; tell('log', { level, line, place }) }
 globalThis.game = (name, text, now) => {
   time = now
   const f = kinds[name], a = JSON.parse(text).map((v, i) => f.parameters[i]?.is === 'json' && v !== null ? JSON.parse(v) : v)

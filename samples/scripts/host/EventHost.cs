@@ -1,6 +1,7 @@
 // What a script can call, with a limit for each thing. Copy this folder into your game and change the rules, not the checks. game.d.ts tells the authors of events the same list.
 using System;
 using System.Collections.Generic;
+using WasmCore;
 using WasmCore.Scripts;
 
 namespace EventSample
@@ -63,6 +64,15 @@ namespace EventSample
     public sealed class Products
     {
         public Product[] list = new Product[0];
+    }
+
+    /// <summary>What the server gets when an event failed. Nothing in it says who plays.</summary>
+    [Serializable]
+    public sealed class Failure
+    {
+        public string name = "",
+            report = "";
+        public int version;
     }
 
     /// <summary>What a draw can give. shares: how many of all shares are its own, so 3 of 10 is a chance of 30 %.</summary>
@@ -229,6 +239,9 @@ namespace EventSample
 
         public readonly Dictionary<string, Func<object[], object>> Functions;
 
+        /// <summary>That of NAME.json, for the report of a failure.</summary>
+        public int Version;
+
         /// <summary>Draws a number from 0 to one less than it gets, each as likely as the others. When what is drawn is worth something, let your server draw.</summary>
         public Func<int, int> Draw = below =>
         {
@@ -386,6 +399,38 @@ namespace EventSample
             Given kept = Kept();
             if (kept.open.Length > 0)
                 Finish(kept);
+        }
+
+        /// <summary>Tells the game's server that the event failed, where, and with what: at most once a day for each version. Call it with what a call of the script threw, and from <see cref="Script.Unhandled"/>, before <see cref="End"/>.
+        /// It sends the class of the error, the line, and which function of the game refused. It does not send the message, for a script can write the name of a player into it, and nothing of the player or the device.</summary>
+        public void Failed(Exception e)
+        {
+            if (script == null || !(e is ScriptException || e is WasmTrap))
+                return;
+            string key = name + "/failed",
+                now = Today() + " " + Version;
+            // What goes wrong here is no second failure of the event.
+            try
+            {
+                if (game.Load(key) == now)
+                    return;
+                game.Save(key, now);
+                var failure = new Failure
+                {
+                    name = name,
+                    version = Version,
+                    report = script.Report(e),
+                };
+                game.Request(rules.Paths + "failed", game.Write(failure), rules.BytesReceived, (status, text) => { });
+            }
+            catch (Exception) { }
+        }
+
+        double Today()
+        {
+            double now =
+                script?.Clock != null ? script.Clock() : (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
+            return Math.Floor(now / 86400000);
         }
 
         /// <summary>Gives the answers that came since the last frame, and lets time pass.</summary>
@@ -581,13 +626,7 @@ namespace EventSample
         {
             if (kept.open.Length > 0)
                 Finish(kept);
-            double day = Math.Floor(
-                (
-                    script?.Clock != null
-                        ? script.Clock()
-                        : (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds
-                ) / 86400000
-            );
+            double day = Today();
             if (kept.day != day)
             {
                 kept.day = day;
