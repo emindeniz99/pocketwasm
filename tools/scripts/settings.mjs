@@ -1,22 +1,37 @@
 // The settings of a template: a small part of JSON Schema, which is enough for a form. It asks for nothing of Node, so it runs in a browser too.
 // Known: object, array, string, integer, number, boolean, enum, minimum, maximum, minLength, maxLength, minItems, maxItems, pattern, format date-time, default.
+// And one of our own, limits: what a thing { kind, count }, or a list of them together, may have of each kind. The schema names a table of the game there, and limited puts the table in its place.
 
 /** Puts values into a text: say('{n} left', { n: 3 }). */
 export const say = (text, values = {}) => text.replace(/\{(\w+)\}/g, (all, k) => Object.hasOwn(values, k) ? values[k] : all)
 
+/** The schema with the limits of the game in it. rules: { TABLE: { gem: 100 } } */
+export function limited(schema, rules) {
+  if (Array.isArray(schema) || typeof schema !== 'object' || schema === null) return schema
+  const r = Object.fromEntries(Object.entries(schema).map(([k, v]) => [k, k === 'default' ? v : limited(v, rules)]))
+  if (typeof r.limits === 'string') { if (typeof rules[r.limits] !== 'object') throw new Error(`the game has no table ${r.limits}`); r.limits = rules[r.limits] }
+  return r
+}
+
 /** What is wrong with a value, as lines that say where. An empty list: nothing. t: say, or one that translates first. */
 export function mistakes(schema, value, where = '', t = say) {
   const at = where || t('settings'), bad = (text, values) => [`${at}: ${t(text, values)}`], { type } = schema
+  // More of a kind than the game gives at a time.
+  const over = (things) => {
+    const all = {}
+    if (schema.limits) for (const one of things) if (typeof one?.count === 'number' && Object.hasOwn(schema.limits, one.kind)) all[one.kind] = (all[one.kind] ?? 0) + one.count
+    return Object.entries(all).filter(([k, n]) => n > schema.limits[k]).flatMap(([k, n]) => bad('the game gives {n} {kind} at a time, and this is {all}', { n: schema.limits[k], kind: t(k), all: n }))
+  }
   if (type === 'object') {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return bad('has to be an object')
     const extra = Object.keys(value).filter(k => !Object.hasOwn(schema.properties, k)).map(k => `${at}: ${t('there is no setting {k}', { k: JSON.stringify(k.slice(0, 40)) })}`)
-    return [...Object.entries(schema.properties).flatMap(([k, s]) => Object.hasOwn(value, k) ? mistakes(s, value[k], (where ? where + '.' : '') + k, t) : [`${where ? where + '.' : ''}${k}: ${t('is missing')}`]), ...extra]
+    return [...Object.entries(schema.properties).flatMap(([k, s]) => Object.hasOwn(value, k) ? mistakes(s, value[k], (where ? where + '.' : '') + k, t) : [`${where ? where + '.' : ''}${k}: ${t('is missing')}`]), ...over([value]), ...extra]
   }
   if (type === 'array') {
     if (!Array.isArray(value)) return bad('has to be a list')
     if (value.length < (schema.minItems ?? 0)) return bad('needs {n} or more', { n: schema.minItems })
     if (value.length > (schema.maxItems ?? Infinity)) return bad('takes {n} at most', { n: schema.maxItems })
-    return value.flatMap((v, i) => mistakes(schema.items, v, `${at}, ${t('number {n}', { n: i + 1 })}`, t))
+    return value.flatMap((v, i) => mistakes(schema.items, v, `${at}, ${t('number {n}', { n: i + 1 })}`, t)).concat(over(value))
   }
   if (type === 'boolean') return typeof value === 'boolean' ? [] : bad('has to be true or false')
   if (type === 'integer' || type === 'number') {

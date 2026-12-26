@@ -2,6 +2,7 @@
 // A draft has event.ts with event.test.json and settings.json, or template.json with { template, settings }.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,15 +10,16 @@ import { check } from '../check.mjs'
 import { lines } from '../compare.mjs'
 import { build } from '../compile.mjs'
 import { bundle } from '../disk.mjs'
-import { mistakes } from '../settings.mjs'
+import { limited, mistakes } from '../settings.mjs'
 
 const most = 200000
 const compiler = 'jz ' + JSON.parse(fs.readFileSync(fileURLToPath(new URL('../node_modules/jz/package.json', import.meta.url)), 'utf8')).version
 const read = (file) => fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
 
-/** root: the folder with drafts and live. game: that with game.d.ts and templates. */
+/** root: the folder with drafts and live. game: that with game.d.ts, rules.mjs and templates. */
 export function events(root, game) {
-  const templates = Object.fromEntries(fs.readdirSync(path.join(game, 'templates')).filter(f => f.endsWith('.schema.json')).map(f => [f.slice(0, -12), JSON.parse(read(path.join(game, 'templates', f)))]))
+  const { from: table, read: readRules, over } = createRequire(import.meta.url)(path.join(game, 'rules.mjs')), rules = readRules(read(path.join(game, table)))
+  const templates = Object.fromEntries(fs.readdirSync(path.join(game, 'templates')).filter(f => f.endsWith('.schema.json')).map(f => [f.slice(0, -12), limited(JSON.parse(read(path.join(game, 'templates', f))), rules)]))
   // A name is never a way to another folder.
   const place = (name) => { if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(name)) throw new Error('a name has small letters, digits and -, and 40 at most'); return path.join(root, 'drafts', name) }
   const folders = (where) => fs.existsSync(where) ? fs.readdirSync(where).filter(n => /^[a-z0-9-]+$/.test(n)) : []
@@ -68,6 +70,7 @@ export function events(root, game) {
         if (!Array.isArray(tests?.tests) || !tests.tests.length || !tests.tests.every(t => Array.isArray(t?.steps))) return { good: false, lines: [...said, 'there is no test: write calls, answers and waiting times with what has to come back'] }
         // Not in Node: the text may come from anybody.
         const r = await check(got, made.wasm, tests, { node: false })
+        r.wrong.push(...over(tests, r.all?.['JZ on WasmCore'] ?? [], rules))
         said.push(...lines(r, r.first ?? 'text'))
         const good = !r.wrong.length && !r.differences.length
         if (good) said.push(`${tests.tests.length} tests give what they should on ${Object.keys(r.all).join(', ')}.`)

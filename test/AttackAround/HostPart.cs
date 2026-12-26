@@ -203,15 +203,19 @@ static class HostPart
 			string name = Path.GetFileName(file).Replace(".schema.json", ""), refused = "";
 			using JsonDocument schema = JsonDocument.Parse(File.ReadAllText(file));
 			var game = new Game(); var host = new EventHost("a", game);
-			void Look(string where, JsonElement s)
+			void Look(string where, JsonElement s, string around = null)
 			{
 				string type = s.GetProperty("type").GetString();
-				if (type == "array") { Look(where, s.GetProperty("items")); return; }
+				if (type == "array") { Look(where, s.GetProperty("items"), s.TryGetProperty("limits", out JsonElement all) ? all.GetString() : null); return; }
 				if (type != "object") return;
 				JsonElement of = s.GetProperty("properties");
 				if (of.TryGetProperty("kind", out JsonElement kind) && of.TryGetProperty("count", out JsonElement count))
 					foreach (JsonElement k in kind.GetProperty("enum").EnumerateArray())
-						try { new EventHost("a", new Game()).Functions["giveItems"](new object[] { "[{\"kind\":\"" + k.GetString() + "\",\"count\":" + count.GetProperty("maximum").GetRawText() + "}]" }); } catch (ArgumentException e) { refused += e.Message.Replace("an event cannot give ", "") + ", "; }
+					{
+						// The largest number that the form takes: a limit of its own, or the table of the game that the schema names, here or for the whole list.
+						string most = count.TryGetProperty("maximum", out JsonElement own) ? own.GetRawText() : ((Dictionary<string, int>)typeof(EventRules).GetField(s.TryGetProperty("limits", out JsonElement table) ? table.GetString() : around).GetValue(new EventRules()))[k.GetString()] + "";
+						try { new EventHost("a", new Game()).Functions["giveItems"](new object[] { "[{\"kind\":\"" + k.GetString() + "\",\"count\":" + most + "}]" }); } catch (ArgumentException e) { refused += e.Message.Replace("an event cannot give ", "") + ", "; }
+					}
 				foreach (JsonProperty p in of.EnumerateObject()) Look(where + "." + p.Name, p.Value);
 			}
 			Look("", schema.RootElement);

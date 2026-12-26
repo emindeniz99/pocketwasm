@@ -103,7 +103,7 @@ static class Tests
 		var e = new Event("treasure"); Same("treasure", e.Start("treasure"), "loads chest"); Same("the window", e.Go(() => e.Game.Picture(true)), "window A treasure!|You found an old chest. Open it?|chest|Open");
 		Same("opened", e.Go(() => e.Game.Window(0)), "gets 100 gold; gets 10 gem; sound coins; effect sparkle; asks /events/taken {\"id\":\"treasure-1\",\"double\":false}");
 		var again = new Event("treasure", e.Game); again.Start("treasure"); again.Go(() => again.Game.Picture(false)); Same("not twice", again.Go(() => again.Game.Window(0)), "");
-		var two = new Event("treasure"); two.Game.Settings["double-weekend"] = "on"; two.Start("treasure"); two.Go(() => two.Game.Picture(false)); Same("double", two.Go(() => two.Game.Window(0)).StartsWith("gets 200 gold; gets 20 gem"), true);
+		var two = new Event("treasure"); two.Game.Settings["double-weekend"] = "on"; two.Start("treasure"); two.Go(() => two.Game.Picture(false)); Same("double", two.Go(() => two.Game.Window(0)).StartsWith("gets 100 gold; gets 10 gem; gets 100 gold; gets 10 gem"), true);
 
 		e = new Event("offer"); Same("offer", e.Start("offer"), "offer weekend-chest for 400, 3600 s"); Same("asks", e.Go(() => e.Script.Call("touched")), "window |Buy Weekend chest for 400 coins?||Buy,Later"); Same("stands still", e.Script.IsWaiting, true);
 		Same("bought", e.Go(() => e.Game.Window(0)), "pays 400; gets 50 gem; gets 1 skin; no offer"); Same("the game knows it", new Event("offer", e.Game).Start("offer"), "");
@@ -115,9 +115,20 @@ static class Tests
 		e = new Event("countdown", null, null, 20819); Same("countdown", e.Start("countdown"), "badge Tournament begins in 21600"); for (int i = 0; i < 21600; i++) e.Host.Advance(1000); Same("begins", e.Game.Look(), "badge Tournament is on! -1");
 	}
 
+	// The forms, the preview and the check read the table of limits as text: rules.mjs. They have to read what C# has.
+	static void Table()
+	{
+		using var read = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "rules.json")));
+		var own = new EventRules(); int count = 0;
+		foreach (var field in typeof(EventRules).GetFields())
+			if (field.FieldType == typeof(int)) { count++; Same("the table has " + field.Name, read.RootElement.GetProperty(field.Name).GetInt32(), field.GetValue(own)); }
+			else if (field.FieldType == typeof(Dictionary<string, int>)) { count++; Same("the table has " + field.Name, read.RootElement.GetProperty(field.Name).GetRawText(), JsonSerializer.Serialize(field.GetValue(own))); }
+		Same("and nothing else", read.RootElement.EnumerateObject().Count(), count);
+	}
+
 	static int Main(string[] a)
 	{
-		folder = a[0]; Limits(); Templates();
+		folder = a[0]; Table(); Limits(); Templates();
 		Console.WriteLine("host: " + right + " right, " + wrong + " wrong"); return wrong == 0 ? 0 : 1;
 	}
 }

@@ -1,6 +1,7 @@
 // The page: what a person writes or fills in, the preview, the check, and the files to save. The compilers and the engine are in workers.
 import { compare, expectations, lines, parse } from '../../compare.mjs'
 import { defaults, mistakes, say } from '../../settings.mjs'
+import { over } from 'rules'
 import { editor } from './editor.js'
 import { sign } from './sign.js'
 
@@ -80,7 +81,7 @@ async function start() {
   now = current; time = 0; last = 0; begun = Date.now(); at('log').replaceChildren(); at('trouble').textContent = ''
   if (!player) fresh()
   player.settings = remote() ?? {}
-  const r = await engine.ask({ do: 'open', wasm: current.wasm, functions: current.functions, player, now: begun, ...limits() })
+  const r = await engine.ask({ do: 'open', wasm: current.wasm, functions: current.functions, player, rules: kit.rules, now: begun, ...limits() })
   says(r, t('the beginning'))
   if (!r.error) await call('start', current.functions.ours.find(f => f.name === 'start')?.parameters.length ? [with_] : [])
 }
@@ -207,7 +208,7 @@ async function check() {
     if (chosen) {
       // The script of a template was tested when this panel was built. Here the settings are what is new: a player who fits begins the event.
       const { wasm, functions } = chosen, p = { name: 'Test', level: 1000, coins: 1000000, bought: [], things: [], saved: null, rewards: [], settings: {} }
-      let r = await checker.ask({ do: 'open', wasm, functions, player: p, now: Date.now(), ...limits() })
+      let r = await checker.ask({ do: 'open', wasm, functions, player: p, rules: kit.rules, now: Date.now(), ...limits() })
       if (!r.error) r = await checker.ask({ do: 'call', name: 'start', with: [value], functions })
       if (r.error) return tell([r.error], 'error')
       if (mine !== turn) return
@@ -217,7 +218,7 @@ async function check() {
     const mademe = made, job = { plan: mademe.plan, modules: mademe.modules, imports: mademe.imports, wasm: mademe.wasm }
     const stop = new AbortController(), beside = inBrowser(job, stop.signal), r = await checker.ask({ do: 'play', plan: mademe.plan, wasm: mademe.wasm, ...limits() })
     if (r.error || r.lines.startsWith('!')) { stop.abort(); return tell([r.error ?? r.lines.slice(1)], 'error') }
-    const own = parse(r.lines), tests = JSON.parse(at('tests').value), wrong = expectations(tests, own)
+    const own = parse(r.lines), tests = JSON.parse(at('tests').value), wrong = [...expectations(tests, own), ...over(tests, own, kit.rules)]
     // Here it may run without end.
     if (own.flat().some(step => step.some(e => e[0] === 'breaks'))) stop.abort()
     const other = await beside
@@ -254,6 +255,7 @@ at('save').onclick = async () => {
 // ---- the beginning
 
 write.text = kit.example.script; at('tests').value = kit.example.tests; at('settings').value = kit.example.settings; at('game').value = kit.game
+at('fuel').value = kit.rules.Steps / 1e6; at('megabytes').value = kit.rules.Megabytes
 fresh(); sees.player(player)
 try { await Promise.all([tools.ready, engine.ready, checker.ready]); await compile(); document.documentElement.dataset.ready = 'yes' }
 catch (e) { at('state').textContent = e.message }
