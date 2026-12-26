@@ -76,6 +76,9 @@ namespace WasmCore
 			Store.Refuel();
 			try
 			{
+#if !WASM_NO_GC
+				Store.Tidy();
+#endif
 				var r = new Reader(state, 0, state.Length);
 				if ((int)r.Fixed(4) != Magic || (int)r.Fixed(4) != Reader.Sum(Module.Bytes, Module.Bytes.Length)) Fail.Malformed("the state is not one of this module");
 				foreach (Extern one in Items[3])

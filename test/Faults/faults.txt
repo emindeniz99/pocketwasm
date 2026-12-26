@@ -1269,3 +1269,13 @@ a restored state gives the function that a link brought
 Snapshot.cs
 < mine[number - 1] != 0 ? mine[number - 1] : Items
 > false ? 0 : Items
+
+a state with less than the smallest table
+Snapshot.cs
+< if (length < t.Least) Fail.Malformed("the state is damaged");
+> 
+
+a state with less than the smallest memory
+Snapshot.cs
+< if (size < memory.Least) Fail.Malformed("the state is damaged");
+> if (size < 0) Fail.Malformed("the state is damaged");

@@ -49,6 +49,9 @@ namespace WasmCore
 			c.Spend(1000 + bytes.Length * 10L);
 			var one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };
 			store.Take(one.Bytes, "a joined module");
+#if !WASM_NO_GC
+			store.Tidy();
+#endif
 			try
 			{
 				// The fuel above pays for some work of the validator with each byte, and not for the many types that a file of some KB can make it compare.
