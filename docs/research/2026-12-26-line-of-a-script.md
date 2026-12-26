@@ -42,7 +42,7 @@ The notes stand in the text itself, so csharp-js-engine and Node say the same li
 
 - The line is that of a statement, or of a short function. A statement over five lines gives its first one.
 - After a function has thrown and the script caught it, the number is the one of that function until the next statement.
-- No phone has run it, and no real server has got a report. `unity/Trial/check.sh` did not get as far as the events here: the module `asks2.wasm` that it wants was empty in this container.
+- No phone has run it, and no real server has got a report. The dry run of the app for phones, `unity/Trial/check.sh`, passes with it as code of Unity's il2cpp for Linux.
 
 ## What it found
 

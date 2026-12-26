@@ -20,7 +20,8 @@ namespace EventSample
             startIs = "";
         public int version;
         public ModuleFile module = new ModuleFile();
-        public string[] functions = new string[0];
+        public string[] functions = new string[0],
+            optional = new string[0];
 
         public object[] Start()
         {
@@ -53,7 +54,7 @@ namespace EventSample
             given = new string[0];
     }
 
-    public sealed class DemoGame : UnityGame
+    public sealed class DemoGame : UnityGame, IEventViews, IEventHappenings, IEventScreens, IEventStatistics
     {
         public WasmFile module;
         public TextAsset about;
@@ -197,6 +198,103 @@ namespace EventSample
             this.answer = answer;
         }
 
+        // ---- version 2: building-blocks.md
+
+        Part view;
+        Action<string, string> used;
+        double viewAt;
+        readonly Dictionary<string, Vector2> scrolled = new Dictionary<string, Vector2>();
+
+        public void ShowView(Part view, Action<string, string> used)
+        {
+            this.view = view;
+            this.used = used;
+            viewAt = Time.realtimeSinceStartup;
+        }
+
+        public string[] Happenings
+        {
+            get { return new[] { "levelWon", "levelLost", "coinsSpent" }; }
+        }
+
+        // A real game goes there.
+        public bool OpenScreen(string name, string data)
+        {
+            wrong = "goes to " + name + " " + data;
+            return true;
+        }
+
+        public void Track(string eventName, int version, string name, Fact[] facts)
+        {
+            Debug.Log("counts " + eventName + " " + version + " " + name + " " + Write(new FactList { list = facts }));
+        }
+
+        // The plainest form of each part. The moves are left out here.
+        void Draw(Part p)
+        {
+            switch (p.kind)
+            {
+                case "column":
+                    GUILayout.BeginVertical();
+                    p.Parts.ForEach(Draw);
+                    GUILayout.EndVertical();
+                    break;
+                case "row":
+                    double all = 0;
+                    foreach (Part one in p.Parts)
+                        all += one.share;
+                    GUILayout.BeginHorizontal();
+                    foreach (Part one in p.Parts)
+                    {
+                        GUILayout.BeginVertical(GUILayout.MaxWidth((float)(one.share / all * width)));
+                        Draw(one);
+                        GUILayout.EndVertical();
+                    }
+                    GUILayout.EndHorizontal();
+                    break;
+                case "scroll":
+                    scrolled.TryGetValue(p.id ?? "", out Vector2 at);
+                    scrolled[p.id ?? ""] = GUILayout.BeginScrollView(at, GUILayout.MaxHeight(250));
+                    p.Parts.ForEach(Draw);
+                    GUILayout.EndScrollView();
+                    break;
+                case "tabs":
+                    int open = Math.Max(0, Math.Min((int)p.value, p.Parts.Count - 1)),
+                        next = GUILayout.Toolbar(open, p.Parts.ConvertAll(one => one.text ?? "").ToArray());
+                    if (next != open && !string.IsNullOrEmpty(p.id))
+                        used(p.id, next + "");
+                    if (open < p.Parts.Count)
+                        Draw(p.Parts[open]);
+                    break;
+                case "text":
+                    GUILayout.Label(p.text);
+                    break;
+                case "picture":
+                    if (Pictures.TryGetValue(p.picture ?? "", out Texture2D picture))
+                        GUILayout.Label(picture, GUILayout.MaxHeight(200));
+                    break;
+                case "button":
+                    if (GUILayout.Button(p.text, GUILayout.MinHeight(40)))
+                        used(p.id, "");
+                    break;
+                case "bar":
+                    Rect r = GUILayoutUtility.GetRect(10, 18);
+                    GUI.Box(r, "");
+                    GUI.Box(new Rect(r.x, r.y, r.width * (float)p.value, r.height), "");
+                    break;
+                case "field":
+                    string now = GUILayout.TextField(p.text ?? "", 200);
+                    if (now != (p.text ?? ""))
+                        used(p.id, now);
+                    break;
+                case "clock":
+                    GUILayout.Label(Clock(p.value - (Time.realtimeSinceStartup - viewAt)));
+                    break;
+            }
+        }
+
+        float width;
+
         void Start()
         {
             Try(() =>
@@ -230,7 +328,7 @@ namespace EventSample
                     wrong = notNow;
                     return;
                 }
-                var rules = new EventRules { May = what.functions };
+                var rules = new EventRules { May = what.functions, Optional = what.optional };
                 host = new EventHost(what.name, this, rules) { Version = what.version };
                 script = new JzScript(
                     wasm,
@@ -309,6 +407,7 @@ namespace EventSample
                 offer = null;
                 badge = null;
                 window = null;
+                view = null;
                 if (script != null)
                     Debug.LogWarning(script.Report(e));
                 Debug.LogWarning(e.Message);
@@ -337,7 +436,18 @@ namespace EventSample
                 else if (GUILayout.Button(text))
                     Try(() => script.Call("touched"));
             }
-            if (window != null)
+            // For a try: what the game itself tells.
+            if (host != null && script != null && script.Has("happened") && GUILayout.Button("Win a level"))
+                Try(() => host.Tell("levelWon", level));
+            if (window == null && view != null)
+            {
+                width = Screen.width / scale - 20;
+                Action<string, string> now = used;
+                Draw(view);
+                if (GUILayout.Button(closeWord))
+                    now("close", "");
+            }
+            else if (window != null)
             {
                 WindowContent now = window;
                 if (!string.IsNullOrEmpty(now.picture) && Pictures.TryGetValue(now.picture, out Texture2D picture))

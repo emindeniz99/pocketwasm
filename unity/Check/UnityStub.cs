@@ -401,6 +401,11 @@ namespace UnityEngine
     [AttributeUsage(AttributeTargets.Field)]
     public class HideInInspector : Attribute { }
 
+    public class HeaderAttribute : Attribute
+    {
+        public HeaderAttribute(string header) { }
+    }
+
     [AttributeUsage(AttributeTargets.Field)]
     public class HeaderAttribute : Attribute
     {
