@@ -1,15 +1,4 @@
 ;; What the converter refuses, with a word of what it says. run.sh cuts this into files at each line that starts with ;;;.
-;;; async: async
-(component
-  (core module $m (func (export "f") (result i32) i32.const 0) (func (export "g") (param i32 i32 i32) (result i32) i32.const 0))
-  (core instance $i (instantiate $m))
-  (func (export "f") async (canon lift (core func $i "f") async (callback (core func $i "g")))))
-;;; stream: async
-(component
-  (core module $m (func (export "f") (result i32) i32.const 0))
-  (core instance $a (instantiate $m))
-  (type $s (stream u8))
-  (func (export "a") (result $s) (canon lift (core func $a "f"))))
 ;;; objects: garbage collection
 (component
   (core module $m (type (struct)) (func (export "f")))

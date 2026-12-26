@@ -232,12 +232,20 @@ runtime.wat
 
 a module of strangers reads registers that are not there
 Lowered.cs
-<             if (i < 0)
-<                 i = at;
->             if (i < -1)
->                 i = at;
+<             while (i >= 0)
+>             while (i >= -1)
 
 another function of the module does the slow steps
 Lowered.cs
 < if (!c.HasTypeOf(f))
 > if (!c.HasTypeOf(f) && n > 2)
+
+paused calls beside the stack hold nothing
+Lowered.cs
+< if (k < apartCount)
+> if (k > apartCount)
+
+only the first paused call beside the stack holds something
+Lowered.cs
+< if (k < apartCount)
+> if (k < apartCount && k < 1)

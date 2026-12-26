@@ -1,6 +1,7 @@
 // threads PROGRAM: a program of Rust for threads (program.rs), in a store that runs one thing at a time.
-// First as a game gets it: no thread starts, and the program hears an error. Then with a host that runs a thread while the main call waits for it: Threads.cs, the sample of docs/atomics.md.
+// First as a game gets it: no thread starts, and the program hears an error. Then with a host that runs a thread while the main call waits for it; Host has all that is needed for that.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -37,24 +38,36 @@ static class Program
         Check("a thread", start + joined + "end|", new Host(file, true).Run(""));
         // 1003 and four times 1000, 499500 and 1000 * (1 + 2 + 3 + 4), the squares, the sum.
         Check("four threads", start + joined + "5003 509500 30 10|end|", new Host(file, true).Run("join"));
-        // Both wait for each other by turns. The later call would have to end first, so nobody goes on.
-        Check("questions and answers", start + joined + "everything waits", new Host(file, true).Run("ask"));
+        // Both wait for each other by turns.
+        Check("questions and answers", start + joined + "43|end|", new Host(file, true).Run("ask"));
         Console.WriteLine(bad == 0 ? "6 runs of a program for threads, none wrong" : bad + " wrong");
         return bad;
     }
 
     sealed class Host
     {
-        readonly byte[] file;
-        readonly bool starts;
+        readonly Store store = new Store();
+        readonly Module module;
+        readonly Imports imports = new Imports();
         readonly Wasi wasi = new Wasi();
         readonly StringBuilder said = new StringBuilder();
 
+        // Threads that did not begin yet: what the program gives for each.
+        readonly Queue<long> threads = new Queue<long>();
+        int count;
+
         public Host(byte[] file, bool starts)
         {
-            this.file = file;
-            this.starts = starts;
+            module = new Module(file);
             wasi.Write = (stream, bytes) => said.Append(Encoding.UTF8.GetString(bytes));
+            imports.Add("env", "memory", store.MemoryFor(module));
+            if (starts)
+                imports.Add("wasi", "thread-spawn", "i:i", c =>
+                {
+                    threads.Enqueue(c.Int(0));
+                    return ++count;
+                });
+            wasi.AddTo(imports, module);
         }
 
         string Said
@@ -65,16 +78,7 @@ static class Program
         public string Run(string argument)
         {
             wasi.Arguments = new[] { "main", argument };
-            Func<double, bool> update;
-            if (starts)
-                update = new Threads(file, wasi).Update;
-            else
-                update = One().Begin("_start").RunFor;
-            // A wait with a time ends by itself. A game would come back in the next frame.
-            for (var from = DateTime.UtcNow; !update(2); Thread.Sleep(1))
-                if ((DateTime.UtcNow - from).TotalSeconds > 2)
-                    return Said + "everything waits";
-            return Said;
+            return Ends(new Instance(module, imports, store).Begin("_start")) ? Said : Said + "everything waits";
         }
 
         public string Plain(string argument)
@@ -82,7 +86,7 @@ static class Program
             wasi.Arguments = new[] { "main", argument };
             try
             {
-                Wasi.Run(One());
+                Wasi.Run(new Instance(module, imports, store));
                 return Said;
             }
             catch (WasmTrap e)
@@ -91,16 +95,39 @@ static class Program
             }
         }
 
-        // As a game has it that starts no thread.
-        Instance One()
+        // A thread is another instance with the same memory. All of them take turns until the first call is done.
+        bool Ends(Execution first)
         {
-            var store = new Store();
-            var module = new Module(file);
-            return new Instance(
-                module,
-                wasi.AddTo(new Imports().Add("env", "memory", store.MemoryFor(module)), module),
-                store
-            );
+            var open = new List<Execution> { first };
+            var from = DateTime.UtcNow;
+            while (!first.IsDone)
+            {
+                while (threads.Count > 0)
+                    open.Add(
+                        new Instance(module, imports, store).Begin(
+                            "wasi_thread_start",
+                            count - threads.Count + 1,
+                            threads.Dequeue()
+                        )
+                    );
+                bool stands = true;
+                foreach (Execution x in open)
+                    if (!x.IsDone && !x.IsWaiting)
+                    {
+                        x.Run(100000);
+                        stands = false;
+                    }
+                if (!stands)
+                    from = DateTime.UtcNow;
+                // A wait with a time ends by itself. A game would come back in the next frame.
+                else if ((DateTime.UtcNow - from).TotalSeconds > 2)
+                    break;
+                else
+                    Thread.Sleep(1);
+            }
+            foreach (Execution x in open)
+                x.Stop();
+            return first.Results != null;
         }
     }
 }

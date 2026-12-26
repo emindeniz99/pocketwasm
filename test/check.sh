@@ -21,7 +21,7 @@ start() { local name="$1"; shift; "$@" > "$out/$name" 2>&1 & pids[$name]=$!; all
 # The builds share folders, so each kind of test builds once before the next starts.
 wait_for() { local name="$1"; if wait "${pids[$name]}"; then echo "ok     $name: $(grep -v "^/" "$out/$name" | tail -1)"; else echo "FAILED $name:"; grep -m 5 "WRONG" "$out/$name"; tail -5 "$out/$name"; code=1; fi; }
 code=0
-none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS"
+none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS WASM_NO_STACKS"
 # Every part that is on or off alone compiles.
 without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_LOWERED WASM_NO_SAVED_START WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # And each alone, with what it needs.
@@ -35,6 +35,7 @@ without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_LOWERED WASM_NO_SAVED_ST
 if part core; then
   start format "$here/../tools/format.sh" -check; wait_for format
   start without without; wait_for without
+  start grows "$here/grows.sh"; wait_for grows
   start links python3 "$here/../tools/links.py"; wait_for links
   start where node "$here/Where/where.mjs"; wait_for where
   start wasi "$here/Wasi/run.sh"; wait_for wasi
@@ -45,6 +46,7 @@ if part core; then
   # Languages on top of each other: each floor reaches the game.
   start tower "$here/Tower/run.sh"; wait_for tower
   start use "$here/Use/run.sh"; start random "$here/Random/run.sh" 1000; wait_for use; wait_for random
+  start stacks "$here/Stacks/run.sh"; wait_for stacks
   start random-slices env SLICES=1 "$here/Random/run.sh" 300 7; wait_for random-slices
 fi
 if part spec; then

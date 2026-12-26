@@ -777,8 +777,8 @@ static class Program
             page.guiHandler("");
             look();
         };
-        const string small =
-            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_PIECES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_TRACES WASM_NO_URL";
+        const string tiny =
+            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
             "a new project has all but the three extras",
@@ -799,11 +799,11 @@ static class Program
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");
         apply();
         Is(
-            "Small on all platforms",
+            "Tiny on all platforms",
             on("Android") + "," + on("iPhone") + "," + on("WebGL"),
-            "MINE " + small + "," + small + "," + small
+            "MINE " + tiny + "," + tiny + "," + tiny
         );
-        Is("Small stays chosen", shows("WebAssembly in the game: Small ("), true);
+        Is("Tiny stays chosen", shows("WebAssembly in the game: Tiny ("), true);
         choose(2);
         Is("Custom opens the ticks", shows("[x] Validator (") + " " + shows("[ ] SIMD ("), "True True");
         tick("SIMD");
@@ -811,7 +811,7 @@ static class Program
         tick("WASI");
         tick("Signed modules");
         apply();
-        Is("Custom", on("iPhone"), small.Replace("WASM_NO_SIMD ", "") + " WASM_SIGNATURES");
+        Is("Custom", on("iPhone"), tiny.Replace("WASM_NO_SIMD ", "") + " WASM_SIGNATURES");
         tick("Relaxed SIMD");
         tick("Objects");
         tick("SIMD");
@@ -822,7 +822,7 @@ static class Program
                 .Split(' ')
                 .OrderBy(x => x)
                 .SequenceEqual(
-                    (small.Replace("WASM_NO_FUNCTION_REFERENCES WASM_NO_GC ", "") + " WASM_SIGNATURES")
+                    (tiny.Replace("WASM_NO_FUNCTION_REFERENCES WASM_NO_GC ", "") + " WASM_SIGNATURES")
                         .Split(' ')
                         .OrderBy(x => x)
                 )
@@ -859,15 +859,15 @@ static class Program
         tick("Signed modules");
         apply();
         Is("Full again", on("Android") + "," + on("iPhone"), "MINE,THEIRS");
-        foreach (string symbol in WasmSettings.Parts.Select(p => p.Symbol).Append("FULL").Append("SMALL").Append("WEB"))
+        foreach (string symbol in WasmSettings.Parts.Select(p => p.Symbol).Append("FULL").Append("TINY").Append("WEB"))
             Is(symbol + " is measured", WasmSizes.Of(symbol, true) >= 0 && WasmSizes.Of(symbol, false) >= 0, true);
         PlayerSettings.Stripping = ManagedStrippingLevel.High;
         look();
         Is(
-            "what Small saves, for this project's level",
+            "what Tiny saves, for this project's level",
             shows(
-                "Small saves "
-                    + ((WasmSizes.Of("FULL", true) - WasmSizes.Of("SMALL", true)) / 1000.0).ToString("0.0")
+                "Tiny saves "
+                    + ((WasmSizes.Of("FULL", true) - WasmSizes.Of("TINY", true)) / 1000.0).ToString("0.0")
                     + " KB of download. It leaves out SIMD, Relaxed SIMD, "
             ),
             true

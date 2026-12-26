@@ -175,6 +175,21 @@ static class Program
             }
             Is("a call in slices of " + steps, (int)one.Results[0], 2 * 60 * 61);
         }
+        // Calls that go on by turns, so that each time most of them lie beside the stack.
+        for (int steps = 200; steps < 20000; steps *= 3)
+        {
+            var turns = new Execution[6];
+            for (int i = 0; i < turns.Length; i++)
+                turns[i] = (i % 2 == 0 ? x : y).Function("variables").Begin(20 + i);
+            for (bool done = false; !done; )
+            {
+                done = true;
+                foreach (Execution one in turns)
+                    done &= one.IsDone || one.Run(steps);
+            }
+            for (int i = 0; i < turns.Length; i++)
+                Is("a call by turns", (int)turns[i].Results[0], 2 * (20 + i) * (21 + i));
+        }
         Is("the first instance", (int)x.Call("sum"), a);
         Is("the second instance", (int)y.Call("sum"), b);
     }

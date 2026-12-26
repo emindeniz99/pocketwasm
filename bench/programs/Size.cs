@@ -46,6 +46,13 @@ static class Program
 		while (!call.RunFor(2)) Console.WriteLine(call.IsWaiting);
 		Console.WriteLine(call.Result);
 #endif
+#if !WASM_NO_PAUSE && !WASM_NO_STACKS
+		var stacks = new Stacks();
+		instance = new Instance(module, stacks.AddTo(imports), new Store(new Limits { Fuel = 1000000 }));
+		Execution scheduler = instance.Begin("run", 42);
+		while (!stacks.Run(scheduler, 1000)) Console.WriteLine(scheduler.IsWaiting);
+		stacks.Stop();
+#endif
 #if WASM_COMPONENTS
 		ComponentImports functions = new ComponentImports().Add("game:host/log", "say", c => { Console.WriteLine((string)c[0]); return null; });
 #if !WASM_NO_SERVICES

@@ -33,7 +33,9 @@ The tests are the official ones, without those about the text format.
 | Saved states | -0.1 | 3.4 |  |
 | Functions as C#, only the place for them (`WASM_COMPILED`) | 9.5 | 1.4 | [tools/to-csharp](../tools/to-csharp/README.md) |
 | Pausing | 6.6 | 5.6 | 2% of time |
+| Stacks for a plugin | ? | ? | many calls of one module by turns: [docs/stacks.md](stacks.md) |
 | Joining | 6.5 | 8.2 |  |
+| The calls of a trap | ? | ? | which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line |
 | Files and the rest for plugins (Services) | 26.9 | 25.8 |  |
 | WASI without files | 7.8 | 7.5 |  |
 | Loader | 5.4 | 2.7 | programs that already use files get it for almost nothing |
@@ -44,7 +46,7 @@ The tests are the official ones, without those about the text format.
 
 | Proposal | Phase | |
 |---|---|---|
-| [stack-switching](https://github.com/WebAssembly/stack-switching) | 3 | late: pausing (`Begin`, `Wait`) covers what a game needs of it |
+| [stack-switching](https://github.com/WebAssembly/stack-switching) | 3 | late: no compiler makes it yet. [Four functions](stacks.md) give a plugin the same without types and tags |
 | [custom-descriptors](https://github.com/WebAssembly/custom-descriptors) | 3 | late, with garbage collection |
 | [extended-name-section](https://github.com/WebAssembly/extended-name-section) | 3 | nothing to do: names of parts are for debuggers, and the core skips that section |
 | [relaxed-dead-code-validation](https://github.com/WebAssembly/relaxed-dead-code-validation) | 2 | waits: it would replace a few lines, and wrong modules of 3.0 would pass. Only when it is in the standard |

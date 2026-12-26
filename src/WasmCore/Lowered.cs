@@ -52,31 +52,9 @@ namespace WasmCore
             return f.Type.Key == type.Key;
         }
 
-        // What the running functions hold. A module cannot tell in WebAssembly, and here all variables of all calls of a store stand in one array, also of those that are paused. So a module sees numbers of the others in its store when they look like places in its own memory: modules of strangers get a store each, as always.
-        // The places from..to of the heap, where the numbers go that may be references to there, room for how many with the 0 behind them, and which register is next. Gives the next one, or 0 after the last.
         internal long Roots()
         {
-            uint from = (uint)Int(0),
-                size = (uint)Int(1) - from;
-            int to = Int(2),
-                end = to + 4 * Int(3) - 4,
-                i = Int(4);
-            Memory memory = Memory;
-            // A module of strangers may ask for anything.
-            if (i < 0)
-                i = at;
-            Spend(Math.Max(0, at - i) >> 3);
-            for (; i < at && to < end; i++)
-            {
-                int x = (int)store.Stack[i];
-                if ((uint)x - from < size && (x & 7) == 7)
-                {
-                    memory.WriteInt(to, x);
-                    to += 4;
-                }
-            }
-            memory.WriteInt(to, 0);
-            return i < at ? i : 0;
+            return store.Roots(Memory, Int(0), Int(1), Int(2), Int(3), Int(4), at);
         }
 
 #if !WASM_NO_GC
@@ -93,6 +71,50 @@ namespace WasmCore
                 : 0;
         }
 #endif
+    }
+
+    partial class Store
+    {
+        // What the running functions hold. A module cannot tell in WebAssembly, and here all variables of all calls of a store stand in one array, or in one for each paused call whose place another one took. So a module sees numbers of the others in its store when they look like places in its own memory: modules of strangers get a store each, as always.
+        // from..to of the heap; where the numbers go that may be references to there, room for how many with the 0 behind them, and which register is next. Gives the next one, or 0 after the last.
+        internal long Roots(Memory memory, int from, int to, int place, int room, int i, int size)
+        {
+            long[] registers = Stack;
+            int begins = 0,
+                end = place + 4 * room - 4;
+#if !WASM_NO_PAUSE
+            int k = 0;
+#endif
+            // A module of strangers may ask for anything.
+            while (i >= 0)
+            {
+                Spend(Math.Max(0, size - i + begins) >> 3);
+                for (; i - begins < size && place < end; i++)
+                {
+                    int x = (int)registers[i - begins];
+                    if ((uint)(x - from) < (uint)(to - from) && (x & 7) == 7)
+                    {
+                        memory.WriteInt(place, x);
+                        place += 4;
+                    }
+                }
+                if (i - begins < size)
+                    break;
+                begins += size;
+#if !WASM_NO_PAUSE
+                if (k < apartCount)
+                {
+                    registers = apart[k].Registers;
+                    size = apart[k++].Size;
+                    continue;
+                }
+#endif
+                i = 0;
+                break;
+            }
+            memory.WriteInt(place, 0);
+            return i;
+        }
     }
 }
 #endif

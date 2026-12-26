@@ -624,6 +624,15 @@ namespace WasmCore
             Array.Clear(spare, 0, spare.Length);
             for (int i = 0; i < used; i++)
                 Mark((int)Stack[i], ref n);
+#if !WASM_NO_PAUSE
+            for (int i = 0; i < apartCount; i++)
+            {
+                Execution x = apart[i];
+                all += x.Size;
+                for (int k = 0; k < x.Size; k++)
+                    Mark((int)x.Registers[k], ref n);
+            }
+#endif
             for (int i = 0; i < globalCount; i++)
                 Mark((int)Globals[i], ref n);
             for (int i = 0; i < tableCount; i++)

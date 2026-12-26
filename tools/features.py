@@ -37,13 +37,13 @@ FEATURES = [
     ("Atomic instructions and shared memories, for one agent", "`WASM_ATOMICS`", "and atomics", "and pausing", "/threads", "[docs/atomics.md](atomics.md). No thread starts: that is for the game. The other 13 tests expect that a module has one memory at most, which 3.0 dropped"),
     ("JIT interface: func.new", "`WASM_PROPOSALS`", None, None, "/jit-interface", "no official tests yet; `test/Safety`"),
 ]
-PARTS = [("Memory in pieces", "and memory in pieces", CHECK, "memory takes room where it was written; some 2% of time ([docs/memory.md](memory.md))"), ("Modules that a tool made simple, with objects (`WASM_LOWERED`)", "and modules of tools/lower", "and memory in pieces", "in the place of garbage collection, exceptions and SIMD: [tools/lower](../tools/lower/README.md)"), ("Saved states", "and saving a state", CHECK, ""), ("Functions as C#, only the place for them (`WASM_COMPILED`)", "and functions as C#", CHECK, "[tools/to-csharp](../tools/to-csharp/README.md)"), ("Pausing", "and pausing", CHECK, "2% of time"),
+PARTS = [("Memory in pieces", "and memory in pieces", CHECK, "memory takes room where it was written; some 2% of time ([docs/memory.md](memory.md))"), ("Modules that a tool made simple, with objects (`WASM_LOWERED`)", "and modules of tools/lower", "and memory in pieces", "in the place of garbage collection, exceptions and SIMD: [tools/lower](../tools/lower/README.md)"), ("Saved states", "and saving a state", CHECK, ""), ("Functions as C#, only the place for them (`WASM_COMPILED`)", "and functions as C#", CHECK, "[tools/to-csharp](../tools/to-csharp/README.md)"), ("Pausing", "and pausing", CHECK, "2% of time"), ("Stacks for a plugin", "and stacks", "and pausing", "many calls of one module by turns: [docs/stacks.md](stacks.md)"),
          ("Joining", "and joining", CHECK, ""), ("The calls of a trap", "and the calls of a trap", CHECK, "which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line"), ("Files and the rest for plugins (Services)", "and services", CHECK, ""), ("WASI without files", "and WASI", CHECK, ""), ("Loader", "and the loader", CHECK, "programs that already use files get it for almost nothing"),
          ("Loader with Ed25519", "and the loader with signatures", CHECK, "no expert has checked it"), ("**Everything**", "everything", None, "")]
 # What is not there, and why.
 LATER = {
     "threads": None,
-    "stack-switching": "late: pausing (`Begin`, `Wait`) covers what a game needs of it",
+    "stack-switching": "late: no compiler makes it yet. [Four functions](stacks.md) give a plugin the same without types and tags",
     "custom-descriptors": "late, with garbage collection",
     "extended-name-section": "nothing to do: names of parts are for debuggers, and the core skips that section",
     "relaxed-dead-code-validation": "waits: it would replace a few lines, and wrong modules of 3.0 would pass. Only when it is in the standard",

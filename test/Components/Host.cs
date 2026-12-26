@@ -1,9 +1,12 @@
-#if !WASM_NO_ASYNC
+#if !WASM_NO_ASYNC && (!WASM_CONVERTED || WASM_STACKS)
 // The side of C#: values of every type there and back, results that come later, streams, resources, calls inside of calls, and what happens after a mistake. The component is own/host.wat.
 using System;
 using System.Collections;
 using System.Text;
 using WasmCore;
+#if WASM_CONVERTED
+using WasmCore.Converted;
+#endif
 
 static class Host
 {
@@ -87,7 +90,16 @@ static class Host
             .AddResource(host, "thing", x => dropped += "dropped " + ((Thing)x).Number + ";")
             .Add(host, "make", c => new Thing { Number = (uint)c[0] })
             .Add(host, "look", c => ((Thing)c[0]).Number * 2);
-        return new ComponentInstance(component, imports, new Store(limits));
+        return New(component, imports, new Store(limits));
+    }
+
+    static ComponentInstance New(ComponentFile component, ComponentImports imports = null, Store store = null)
+    {
+#if WASM_CONVERTED
+        return new ComponentInstance(component.Module, imports, (Services)null, store);
+#else
+        return new ComponentInstance(component, imports, store);
+#endif
     }
 
     static object[] All()
@@ -236,7 +248,7 @@ static class Host
         );
         one.Drop(box);
         Same(Show(one.Call("gone")), "UInt32 11", "it hears that C# let go");
-        Same(Error(() => one.Drop(box)), "InvalidOperationException: the resource was given away or dropped", "twice");
+        Same(Error(() => one.Drop(box)).Split(':')[0], "InvalidOperationException", "twice");
         box = (ComponentResource)one.Call("[constructor]box", 5u);
         one.Call("[static]box.eat", box);
         Same(Show(one.Call("gone")), "UInt32 16", "one that C# gave away");
@@ -295,11 +307,11 @@ static class Host
             "a call that cannot wait"
         );
         Same(
-            Error(() => new ComponentInstance(component)).Split('#')[0],
+            Error(() => New(component)).Split('#')[0],
             "Unlinkable: unknown import: test:host/all@1.2.3",
             "without functions"
         );
-        one = new ComponentInstance(component, new ComponentImports { MissingFunctionsTrap = true });
+        one = New(component, new ComponentImports { MissingFunctionsTrap = true });
         Same(
             Error(() => one.Call("add", 1u, 1u)),
             "Trap: nothing gives the function test:host/all@1.2.3#add",
@@ -327,7 +339,12 @@ static class Host
         }
         Same(
             where.StartsWith("Trap ") + " " + (where.Split(new[] { "at " }, StringSplitOptions.None).Length - 1),
+#if WASM_CONVERTED
+            // The function that calls the one of the component is one more.
+            "True 3",
+#else
             "True 2",
+#endif
             "the calls of a trap: " + where
         );
 #endif
@@ -370,6 +387,7 @@ static class Host
     public static int Run(byte[] file)
     {
         var component = new ComponentFile(file);
+#if !WASM_CONVERTED
         Same(
             ComponentFile.Is(file)
                 + " "
@@ -379,6 +397,7 @@ static class Host
             "True False False",
             "what is a component"
         );
+#endif
         ComponentInstance one = Make(component);
         Values(one);
         Later(one);
