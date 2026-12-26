@@ -1,4 +1,4 @@
-#if !WASM_NO_GC
+#if !WASM_NO_GC || WASM_LOWERED
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -45,7 +45,14 @@ namespace WasmCore.Languages
             int pages = Number(end, "\"min\":"),
                 data = Number(end, "\"dataSize\":");
             JsStrings.AddTo(imports, module, store, bridge, "teavm");
+#if !WASM_NO_GC
             imports.Add("env", "memory", new Memory(store, pages, 32768));
+#else
+            // tools/lower put the objects behind it, so it is larger than TeaVM says.
+            Memory memory = store.MemoryFor(module);
+            if (memory != null)
+                imports.Add("env", "memory", memory);
+#endif
             imports.Add("teavmMemory", "heapOffset", new Global(store, 'i', data + 7 & ~7));
             imports.Add("teavmMemory", "maxSize", new Global(store, 'i', int.MaxValue));
             imports.Add("teavmMemory", "notifyHeapResized", null, c => 0);

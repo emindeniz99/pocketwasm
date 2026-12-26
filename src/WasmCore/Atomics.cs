@@ -145,19 +145,6 @@ namespace WasmCore
             return Now != null ? Now() : (long)(Stopwatch.GetTimestamp() * (1e9 / Stopwatch.Frequency));
         }
 
-        /// <summary>A new memory as large as the first one that a module imports, or null when it imports none. A program for threads never brings its own: give it this one, under the names that <see cref="Module.ImportNames"/> has.</summary>
-        public Memory MemoryFor(Module module)
-        {
-            foreach (Item one in module.Imports)
-                if (one.Kind == ExternKind.Memory)
-#if !WASM_NO_MEMORIES
-                    return new Memory(this, one.Min, one.Max, one.Wide, one.PageLog) { Shared = one.Shared };
-#else
-                    return new Memory(this, one.Min, one.Max) { Shared = one.Shared };
-#endif
-            return null;
-        }
-
         static void Whole(long at, int bytes)
         {
             if ((at & bytes - 1) != 0)
