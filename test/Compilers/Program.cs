@@ -1,4 +1,4 @@
-// Runs what other compilers made: compilers call FILE.wasm NAME [NUMBERS...], compilers info FILE.wasm, compilers compare FOLDER: what compile.mts wrote, against V8. dart FILE.wasm: a program of dart2wasm.
+// Runs what other compilers made: compilers call FILE.wasm NAME [NUMBERS...], compilers info FILE.wasm, compilers compare FOLDER: what compile.mts wrote, against V8. jz FILE.wasm SCRIPTS: the compiler JZ. dart FILE.wasm: a program of dart2wasm.
 // Ends with 1 when something differs.
 using System;
 using System.Diagnostics;
@@ -43,6 +43,62 @@ static class Program
 		return differ > 0 || same == 0 ? 1 : 0;
 	}
 
+	// The compiler JZ as a module of 41 MB compiles scripts; what it makes has to be, byte for byte, what it makes in V8. Then: where the memory is.
+	static int Jz(string file, string[] scripts)
+	{
+		const long undefined = 0x7FF8000200000000, text = 0x7FF8000000000000 | 4L << 47;
+		long Held() { return GC.GetTotalMemory(true); }
+		var limits = new Limits { Fuel = long.MaxValue / 4, Bytes = 3L << 30, Registers = 1 << 20, Depth = 1 << 16 };
+		int wrong = 0;
+		long before = Held();
+		var w = Stopwatch.StartNew();
+		var module = new Module(File.ReadAllBytes(file));
+		double read = w.Elapsed.TotalMilliseconds;
+		long withFile = Held();
+		w.Restart();
+		var one = new Instance(module, new Imports { MissingFunctionsTrap = true }, new Store(limits));
+		Console.WriteLine("read and checked in " + read.ToString("F0") + " ms, started in " + w.Elapsed.TotalMilliseconds.ToString("F0") + " ms");
+		int Number(int at) { return BitConverter.ToInt32(one.Memory.Read(at, 4)); }
+		foreach (string script in scripts)
+		{
+			string source = File.ReadAllText(script);
+			w.Restart();
+			int at = (int)one.Call("__jz_alloc", 4 + source.Length * 2);
+			one.Memory.Write(at, BitConverter.GetBytes(source.Length)); one.Memory.Write(at + 4, Encoding.Unicode.GetBytes(source));
+			long wasi = 0;
+			for (int k = 0; k < 4; k++) wasi |= (long)"wasi"[k] << (k * 7);
+			wasi |= 4L << 42;
+			long r = one.Call("compileSelf", text | (uint)(at + 4), undefined, undefined, undefined, text | (wasi >> 32 | 0x4000) << 32 | (uint)wasi, undefined, undefined);
+			int from = (int)r, length = Number(from - 8);
+			if (Number(from) != 0x6D736100) { length = Number(from); from = Number(from + 4); }
+			byte[] made = one.Memory.Read(from, length).ToArray();
+			double time = w.Elapsed.TotalMilliseconds;
+			one.Call("__jz_clear");
+			bool same = made.AsSpan().SequenceEqual(File.ReadAllBytes(script + ".v8.wasm"));
+			if (!same) wrong++;
+			Console.WriteLine((same ? "ok     " : "FAILED ") + Path.GetFileName(script) + ": " + made.Length + " bytes in " + time.ToString("F0") + " ms" + (same ? ", as in V8" : ", not as in V8"));
+		}
+		long all = Held();
+		// Not for games: a look at the inside.
+		var inside = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+		long instructions = 0, functions = 0, translated = 0, code = 0, whole = 0, room = 0;
+		var end = typeof(Function).GetField("End", inside); var start = typeof(Function).GetField("Start", inside); var list = typeof(Function).GetField("Code", inside);
+		foreach (object f in (Array)typeof(Store).GetField("Functions", inside).GetValue(one.Store))
+		{
+			if (f == null) continue;
+			functions++;
+			int size = (int)end.GetValue(f) - (int)start.GetValue(f);
+			whole += size;
+			if (!(list.GetValue(f) is Array made)) continue;
+			translated++; instructions += made.Length; code += size;
+		}
+		foreach (object piece in (Array)typeof(Memory).GetField("Words", inside).GetValue(one.Memory)) if (piece is int[] words) room += words.Length * 4L;
+		string Mb(long x) { return (x / 1048576.0).ToString("F1") + " MB"; }
+		Console.WriteLine("held: " + Mb(all - before) + ": the file and its tables " + Mb(withFile - before) + ", the module's memory " + Mb(room) + " of " + one.Memory.Pages / 16 + " MB, translated code " + Mb(instructions * 16) + ", the rest " + Mb(all - withFile - room - instructions * 16));
+		Console.WriteLine("translated: " + translated + " of " + functions + " functions, " + Mb(code) + " of their " + Mb(whole) + ": " + instructions + " instructions of 16 bytes, " + ((double)instructions * 16 / code).ToString("F1") + " bytes for each byte of the module");
+		return wrong;
+	}
+
 	// Dart's compiler expects a JavaScript engine: its texts are texts of the host. Here each is a string of C#, which the module refers to and which C# frees when the module forgets it.
 	// The functions of "dart2wasm" have letters for names; these are the ones that Dart 3.14.5 gives for a.dart, of the 16 those that it calls.
 	static void Dart(Module module)
@@ -73,6 +129,7 @@ static class Program
 	{
 		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 		if (a[0] == "compare") return Compare(a[1]);
+		if (a[0] == "jz") return Jz(a[1], a[2..]);
 		if (a[0] == "dart") { Dart(new Module(File.ReadAllBytes(a[1]))); return 0; }
 		var module = new Module(File.ReadAllBytes(a[1]));
 		if (a[0] == "info")

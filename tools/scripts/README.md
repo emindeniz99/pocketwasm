@@ -22,11 +22,20 @@ node panel/build.mjs -o events                   # needs the SDK of .NET 10
 python3 -m http.server 8080 --bind 127.0.0.1 --directory events
 ```
 
-- **Your game:** `--game FOLDER` names a folder with `game.d.ts`, `preview.mjs` (what those functions do in the preview), `offer.ts` with its tests as the first example, and `templates/`. [samples/scripts](../../samples/scripts) is one.
+- **Your game:** `--game FOLDER` names a folder with `game.d.ts`, `preview.mjs` (what those functions do in the preview), `offer.ts` with its tests as the first example, `templates/` and `languages/`. [samples/scripts](../../samples/scripts) is one.
 - **The editor** proposes the functions of `game.d.ts`, brings their import, says what a word is, and marks mistakes where they are. It is CodeMirror, with TypeScript itself behind it.
 - **A template** has `NAME.ts`, `NAME.test.json` and `NAME.schema.json`, from which the panel makes the form. `panel/build.mjs` stops when a test fails.
+- **Languages:** `panel/languages/tr.json` is Turkish, and `samples/scripts/languages/tr.json` has the texts of the templates. Copy both under another name for the next language: the English text is the key, and `panel/build.mjs` says what is missing. What the compilers say stays English.
 - **The browser's own engine** runs the script only to compare, in a frame without network, storage or the rights of the page.
-- Measured in Chromium on x64: 1.6 MB for the engine with Brotli, 3.5 to 4.3 seconds until all is ready, most of it for the compilers (8.3 MB, 1.8 MB with Brotli).
+- **Compiled ahead:** `--aot` is worth it for a panel that a team uses each day. It needs `dotnet workload install wasm-tools` once and takes a minute to build. `panel/speed.mjs` measures both; here in Chromium on x64, the best of three:
+
+  | | usual | `--aot` |
+  |---|---:|---:|
+  | the engine, with Brotli | 1.05 MB; 1.55 MB without that workload | 1.94 MB |
+  | until all is ready, most of it for the compilers (1.8 MB) | 4.0 s | 3.7 s |
+  | the check of the sample offer | 225 ms | 122 ms |
+  | 10 million rounds with numbers | 4,051 ms | 443 ms |
+  | 20,000 objects with texts | 853 ms | 108 ms |
 
 `mcp/` has the same steps for an AI: see [its page](docs/ai.md).
 

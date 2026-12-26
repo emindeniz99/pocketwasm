@@ -26,7 +26,7 @@ static class Program
 		var plugin = new Module(File.ReadAllBytes(a[1]));
 		Official(a[0], plugin, a.Length > 4 ? a[4] : null);
 		Console.WriteLine("official: " + tests + " tests, " + wrong + " wrong");
-		Paths(); Files(); Ends(); Room(); Streams(plugin); Linking();
+		Paths(); Files(); Ends(); Fails(plugin); Damaged(); Room(); Costs(); Streams(plugin); Linking();
 		Console.WriteLine(tests + " tests, " + wrong + " wrong");
 		return wrong == 0 ? 0 : 1;
 	}
@@ -253,6 +253,135 @@ static class Program
 		File.Delete(Path.Combine(root, "4")); Check(Has(root) == "d/e/f= d/more=m save=content ", "a file is missing: " + Has(root));
 		Check(EndOf(() => next.WriteFile("save/x", old)) == "ArgumentException" && EndOf(() => next.WriteFile("d", old)) == "ArgumentException" && next.ReadFile("d") == null && next.ReadFile("none") == null, "a file as a folder, and the other way round");
 		next.Close();
+	}
+
+	// What does not work did not happen: what a program or the game hears is so, now and after the next start.
+	static void Fails(Module plugin)
+	{
+		byte[] Text(string x) { return Encoding.UTF8.GetBytes(x); }
+		string Has(Services x) { string r = ""; foreach (string n in x.FileNames()) r += n + "=" + Encoding.UTF8.GetString(x.ReadFile(n)) + " "; return r; }
+		var tries = new (string Name, Func<App, long> Do, string Then)[]
+		{
+			("make a file", a => a.Open("new", Create | Writes), "d/x=in new= other=2 save=1 "), ("make a folder", a => a.Change(1, "sub"), "d/x=in other=2 save=1 "), ("remove", a => a.Change(0, "save"), "d/x=in other=2 "),
+			("another name", a => a.Change(3, "save", "d/y"), "d/x=in d/y=1 other=2 "), ("over another", a => a.Change(3, "other", "save"), "d/x=in save=2 "), ("a folder's name", a => a.Change(3, "d", "e"), "e/x=in other=2 save=1 "),
+			("times", a => a["times", 3, 0, a.Text(0, "save"), 77, 78], "d/x=in other=2 save=1 "),
+			("a new file of the game", a => EndOf(() => a.Services.WriteFile("new", Text("3"))) == "" ? 0 : -1, "d/x=in new=3 other=2 save=1 "), ("a file of the game over another", a => EndOf(() => a.Services.WriteFile("save", Text("3"))) == "" ? 0 : -1, "d/x=in other=2 save=3 "),
+			("a file of the game in new folders", a => EndOf(() => a.Services.WriteFile("f/g/h", Text("3"))) == "" ? 0 : -1, "d/x=in f/g/h=3 other=2 save=1 "),
+		};
+		const string was = "d/x=in other=2 save=1 ";
+		foreach (var x in tries)
+			// Fuel: the steps for a write to the disk are not there, so it does not begin.
+			foreach (string why in new[] { "no room for the index", "no room for a file", "no fuel" })
+			{
+				bool ofGame = x.Name.Contains("game"), file = x.Name == "make a file" || ofGame;
+				if (why == "no fuel" && ofGame || why == "no room for a file" && !file) continue;
+				string root = New(), what = x.Name + ", " + why;
+				var limits = new Limits();
+				var app = new App(new Services { Folder = root }, limits);
+				app.Services.WriteFile("save", Text("1")); app.Services.WriteFile("other", Text("2")); app.Services.WriteFile("d/x", Text("in"));
+				app.Info("save"); long read = app.Instance.Memory.ReadInt(30040);
+				// A folder in the place of the file that would be written. The numbers of the files so far are 1 to 4.
+				string free = Path.Combine(root, why == "no room for a file" ? x.Name.Contains("folders") ? "7" : "5" : File.Exists(Path.Combine(root, "index.0")) ? "index.1" : "index.0");
+				if (why == "no fuel") limits.Fuel = 100000; else Directory.CreateDirectory(free);
+				string end = End(() => { if (x.Do(app) >= 0) throw new WasmTrap(TrapKind.Exit, "worked"); });
+				Check(end.StartsWith(why == "no fuel" ? "Limit" : "", StringComparison.Ordinal) && !end.StartsWith("Exit", StringComparison.Ordinal), what + " is no success: " + end);
+				limits.Fuel = 100000000; if (why != "no fuel") Directory.Delete(free);
+				Check(Has(app.Services) == was, what + ", now: " + Has(app.Services)); app.Info("save"); Same(app.Instance.Memory.ReadInt(30040), read, what + ", the time");
+				// The next index has only what happened.
+				app.Services.WriteFile("later", Text("4")); app.Services.Close();
+				Check(Has(app.Services).Replace("later=4 ", "") == was, what + ", after the next start: " + Has(app.Services)); Same(app.Change(0, "later"), 0, "remove one");
+				Check(x.Do(app) >= 0 && Has(app.Services) == x.Then, what + ", when there is room again: " + Has(app.Services));
+				app.Services.Close(); int files = app.Services.FileNames().Length;
+				Same(Directory.GetFiles(root).Length, files + 1, what + ", files on the disk"); app.Services.Close();
+			}
+
+		// The number of a new file may belong to one that no index names.
+		string left = New(); File.WriteAllText(Path.Combine(left, "1"), "of another"); File.WriteAllText(Path.Combine(left, "2"), "of another");
+		var first = new App(new Services { Folder = left });
+		Check(first.Read(first.Open("a", Create | Reads), 99) == "" && first.Read(first.Open("b", Create | Reads), 99) == "", "a new file is empty"); first.Services.Close();
+		File.WriteAllText(Path.Combine(left, "3"), "of another"); first.Services.FileNames(); Check(Disk(left) == "1 2 index", "one that the index does not name goes: " + Disk(left)); first.Services.Close();
+
+		// Bytes that found no place do not come later. run.sh sets a limit of 1 GB for a file; without one the system takes everything here.
+		const long over = 1L << 31; bool limited = false; string probe = Path.Combine(New(), "probe");
+		using (var s = new FileStream(probe, FileMode.Create, FileAccess.Write, FileShare.None, 1)) try { s.Position = over; s.WriteByte(1); } catch (Exception e) when (e is IOException || e is ArgumentException) { limited = true; }
+		File.Delete(probe);
+		var far = new App(new Services { Folder = New(), MostBytes = long.MaxValue }); long f = far.Open("a", Create | Reads | Writes);
+		if (limited)
+		{
+			Same(far.Write(f, "lost", over), -29, "a write that finds no room"); Same(far["size", f, over], -29, "a size that finds no room"); Same(far.Write(f, "kept", 0), 4, "the next one"); Check(far.Read(f, 99, 0) == "kept" && far["size", f, -1] == 4, "and only that is there");
+			Same(far.Write(f, "half", (1L << 30) - 2), 2 - 31, "a write that half fits"); Same(far["size", f, -1], 1L << 30, "the size is what is there");
+		}
+		else Console.WriteLine("NOT TRIED: a write that finds no room, for this process may write files of any size");
+		far.Services.Close();
+
+		// What a program from outside may lack ends in a trap.
+		foreach (var (program, what) in new[] { (new Build().Type().Function(0, null).Export("_start", 0, 0), "a program without a memory"), (new Build().Type("i").Function(0, null).Export("_start", 0, 0).Add(5, 0, 1).Export("memory", 2, 0), "_start with arguments"), (new Build().Add(5, 0, 1).Export("memory", 2, 0), "no _start"), (new Build().Type().Function(0, null).Export("_start", 0, 0).Export("memory", 0, 0), "a function as the memory") })
+			Check(End(() => Services.Run(new Services().Start(new Module(program.Bytes()), plugin))).StartsWith("Unlinkable", StringComparison.Ordinal), what);
+
+		// Another program has the index at the start.
+		string held = New(); var game = new Services { Folder = held }; game.WriteFile("save", Text("1")); game.Close(); var late = new App(game);
+		using (new FileStream(Path.Combine(held, File.Exists(Path.Combine(held, "index.0")) ? "index.0" : "index.1"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+		{
+			Check(late.Open("save", Reads) < 0 && late["kind", 3] < 0, "an index that nobody can read"); Check(EndOf(() => game.FileNames()) != "", "the game hears of it");
+		}
+		Check(Has(game) == "save=1 " && late.Open("save", Reads) > 0, "and it is read when it is free"); game.Close();
+
+		// Without a folder.
+		var none = new Services(); Check(none.FileNames().Length == 0 && none.ReadFile("a") == null && EndOf(() => none.WriteFile("a", new byte[1])) == "InvalidOperationException", "the game without a folder"); none.Close();
+
+		// Close closes all, also when the disk takes no index any more.
+		string end_ = New(); var last = new App(new Services { Folder = end_ }); last.Write(last.Open("a", Create | Writes), "x"); last.Write(last.Open("b", Create | Writes), "y");
+		string place = Path.Combine(end_, File.Exists(Path.Combine(end_, "index.0")) ? "index.1" : "index.0"); Directory.CreateDirectory(place);
+		Check(EndOf(() => last.Services.Close()) == "IOException", "Close says it"); Check(EndOf(() => { new FileStream(Path.Combine(end_, "1"), FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(); new FileStream(Path.Combine(end_, "2"), FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(); }) == "", "and all are closed");
+		Directory.Delete(place); Check(Has(last.Services) == "a=x b=y ", "nothing is lost: " + Has(last.Services)); last.Services.Close();
+	}
+
+	// An index that somebody changed and whose sum is right counts as damaged: no names, and no exception.
+	static void Damaged()
+	{
+		string root = New(); var services = new Services { Folder = root }; services.WriteFile("d/e/f", new byte[1]); services.WriteFile("s", new byte[2]); services.Close();
+		string path = Path.Combine(root, File.Exists(Path.Combine(root, "index.0")) ? "index.0" : "index.1"); byte[] good = File.ReadAllBytes(path);
+		// The order is d, e, f, s with names of one letter, so each takes 33 bytes: number at 0, parent at 4, what at 24, length at 28.
+		int At(int i, int field) { return 4 + i * 33 + field; }
+		foreach (var (at, value, what) in new[] {
+			(0, -1, "a count below 0"), (0, 5, "one name too many"), (0, int.MaxValue, "a huge count"), (At(1, 28), -1, "a length below 0"), (At(3, 28), 2, "a name over the end"), (At(0, 28), int.MaxValue, "a huge length"),
+			(At(2, 4), 4, "a parent that is not there"), (At(2, 4), int.MaxValue, "a huge parent"), (At(2, 4), 3, "a file as a parent"), (At(0, 4), 1, "folders in each other"), (At(1, 4), 1, "a folder in itself"), (At(0, 24), 3, "a parent that is gone"),
+			(At(3, 0), int.MaxValue, "the last number"), (At(3, 0), -5, "a number below 1") })
+		{
+			byte[] b = (byte[])good.Clone(); BitConverter.GetBytes(value).CopyTo(b, at);
+			string here = New(); int sum = b.Length - 4; unchecked { for (int i = 0; i < b.Length - 4; i++) sum = (sum ^ b[i]) * 0x01000193; } BitConverter.GetBytes(sum).CopyTo(b, b.Length - 4); File.WriteAllBytes(Path.Combine(here, Path.GetFileName(path)), b);
+			var x = new Services { Folder = here }; string end = EndOf(() => { if (x.FileNames().Length != 0) throw new InvalidDataException(); x.WriteFile("new", new byte[3]); x.Close(); if (x.FileNames().Length != 1 || x.ReadFile("new").Length != 3) throw new InvalidDataException(); x.Close(); });
+			Check(end == "", "an index with " + what + ": " + end);
+		}
+	}
+
+	// What takes time costs steps. A write to the disk takes some milliseconds, and a step some nanoseconds.
+	static void Costs()
+	{
+		var limits = new Limits();
+		var app = new App(new Services { Folder = New() }, limits);
+		// The fewest steps with which it gets through, to a few hundred.
+		long Cost(Func<long> run) { long lo = 0, hi = 1 << 30; while (hi - lo > 300) { limits.Fuel = (lo + hi) / 2; if (End(() => { if (run() < 0) throw new WasmTrap(TrapKind.Exit, "failed"); }).StartsWith("Limit", StringComparison.Ordinal)) lo = (lo + hi) / 2; else hi = (lo + hi) / 2; } limits.Fuel = 1 << 30; return hi; }
+		void Costs_(string what, long least, long most, Func<long> run) { long got = Cost(run); Check(got >= least && got <= most, what + " costs " + got + " steps"); }
+		int n = 0;
+		Costs_("a folder", 200000, 230000, () => app.Change(1, "folder" + n++)); Costs_("times", 200000, 230000, () => app["times", 3, 0, app.Text(0, "folder1"), 1, 1]);
+		Costs_("a file", 200000, 230000, () => app.Open("file" + n++, Create | Writes)); app.Services.Close();
+		long f = app.Open("a", Create | Writes); Costs_("all on the disk", 200000, 230000, () => app["size", f, -2]); app.Write(f, "x"); Same(app["size", f, -2], 1, "and it gives the size"); Costs_("a write", 5000, 6000, () => app.Write(f, "x", 0));
+		Costs_("a file that did not change", 5000, 12000, () => { long g = app.Open("a", Reads); return g < 0 ? g : app["close", g, -1]; });
+		// Closed by itself, and by the number that another one takes.
+		app.Services.Close();
+		foreach (bool other in new[] { false, true })
+		{
+			limits.Fuel = 1 << 30; long g = app.Open("a", Writes), r = app.Open("folder1", 0); app.Write(g, "y"); limits.Fuel = 300000;
+			Check(End(() => app["close", other ? r : g, other ? g : -1].ToString()).StartsWith("Limit", StringComparison.Ordinal), "a changed file that is closed " + (other ? "by another" : "") + " costs two writes to the disk"); limits.Fuel = 1 << 30; app.Services.Close();
+		}
+		Costs_("random bytes", 40000, 41000, () => { app["random", 0, 10000].ToString(); return 0; });
+		// 300 names of 200 letters: a byte for a step, and all names for each part of a path.
+		string wide = new string('w', 200); for (int i = 0; i < 300; i++) app.Change(1, i + wide);
+		Costs_("a change with many names", 260000, 500000, () => app["times", 3, 0, app.Text(0, "folder1"), 1, 1]);
+		string turns = ""; for (int i = 0; i < 350; i++) turns += "folder1/../"; turns += "folder1";
+		Costs_("a path with 700 parts", 700 * 300, 700 * 300 * 6, () => app.Info(turns));
+		app.Services.Close();
 	}
 
 	// What a program can fill, whatever it tries.

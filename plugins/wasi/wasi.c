@@ -84,8 +84,8 @@ WASI(fd_close)(int fd) { return fault(close_(fd, -1)); }
 WASI(fd_renumber)(int fd, int to) { return to < 0 ? BADF : fault(close_(fd, to)); }
 
 static int isFile(int fd) { int k = kind(fd); return k < 0 ? -k : (k & 7) == FILE_ ? SUCCESS : (k & 7) == FOLDER ? BADF : SPIPE; }
-WASI(fd_sync)(int fd) { int k = kind(fd); return k < 0 ? -k : SUCCESS; }
-WASI(fd_datasync)(int fd) { return isFile(fd); }
+WASI(fd_sync)(int fd) { int k = kind(fd); return k < 0 ? -k : (k & 7) == FILE_ ? fault(size(fd, -2)) : SUCCESS; }
+WASI(fd_datasync)(int fd) { int e = isFile(fd); return e ? e : fault(size(fd, -2)); }
 WASI(fd_advise)(int fd, i64 offset, i64 length, u32 advice) { return advice > 5 || offset < 0 || length < 0 ? INVAL : isFile(fd); }
 WASI(fd_allocate)(int fd, i64 offset, i64 length) {
 	int e = isFile(fd);

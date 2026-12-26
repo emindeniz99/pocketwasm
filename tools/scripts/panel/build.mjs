@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// build.mjs [-o FOLDER] [--game FOLDER] [--aot]: makes the panel, a folder of plain files for any web server. FOLDER of --game has game.d.ts, preview.mjs, offer.ts with its tests as the first example, and templates/.
-// Needs `npm ci --ignore-scripts` here and in the folder above, and the SDK of .NET 10. --aot: the engine runs some nine times as fast and is larger; needs `dotnet workload install wasm-tools`.
+// build.mjs [-o FOLDER] [--game FOLDER] [--aot]: makes the panel, a folder of plain files for any web server. FOLDER of --game has game.d.ts, preview.mjs, offer.ts with its tests as the first example, templates/, and languages/ for the texts of its templates.
+// Needs `npm ci --ignore-scripts` here and in the folder above, and the SDK of .NET 10. --aot: the engine runs eight to nine times as fast and has 0.9 MB more; needs `dotnet workload install wasm-tools`.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -11,6 +11,7 @@ import { build } from '../compile.mjs'
 import { bundle, show } from '../disk.mjs'
 import { check, player } from '../check.mjs'
 import { defaults, mistakes } from '../settings.mjs'
+import { languages, untranslated } from './languages.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/panel') }, game: { type: 'string', default: path.join(here, '../../../samples/scripts') }, aot: { type: 'boolean' } } })
 const out = path.resolve(values.output), from = path.resolve(values.game), text = (...p) => fs.readFileSync(path.join(...p), 'utf8'), stop = (why) => { console.error(why); process.exit(1) }
@@ -33,7 +34,9 @@ await Promise.all(fs.readdirSync(path.join(from, 'templates')).filter(f => f.end
 }))
 const compiler = 'jz ' + JSON.parse(text(here, '../node_modules/jz/package.json')).version
 const example = { script: text(from, 'offer.ts'), tests: text(from, 'offer.test.json'), settings: '{ "minutes": 60, "discount": 25, "minimumLevel": 5 }' }
-fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ game: text(from, 'game.d.ts'), example, compiler, templates: Object.fromEntries(Object.entries(templates).sort(([a], [b]) => a < b ? -1 : 1)) }))
+fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ game: text(from, 'game.d.ts'), example, compiler, languages: languages(from), templates: Object.fromEntries(Object.entries(templates).sort(([a], [b]) => a < b ? -1 : 1)) }))
+
+for (const [name, texts] of Object.entries(untranslated(from))) if (texts.length) console.error(`languages/${name}.json has nothing for: ${texts.map(t => JSON.stringify(t)).join(', ')}`)
 
 const types = path.join(here, '../node_modules/typescript/lib')
 await esbuild({
@@ -51,9 +54,10 @@ await esbuild({
   } }],
 })
 for (const f of ['index.html', 'frame.html']) fs.copyFileSync(path.join(here, 'page', f), path.join(out, f))
+// A folder of its own for each build: one that compiles ahead takes the code out of the files that the next one would find.
 const made = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR ?? '/tmp'), 'panel-'))
-try { execFileSync('dotnet', ['publish', path.join(here, 'engine'), '-c', 'Release', '-v', 'q', '-nologo', '-clp:NoSummary', `-p:Aot=${!!values.aot}`, '-o', made], { encoding: 'utf8', stdio: 'pipe' }) }
+try { execFileSync('dotnet', ['publish', path.join(here, 'engine'), '-c', 'Release', '-v', 'q', '-nologo', '-clp:NoSummary', `-p:Aot=${!!values.aot}`, '--artifacts-path', path.join(made, 'work'), '-o', path.join(made, 'out')], { encoding: 'utf8', stdio: 'pipe' }) }
 catch (e) { stop('the engine does not build:\n' + [...new Set((e.stdout ?? e.message).split('\n').filter(l => /error/.test(l)))].slice(0, 5).join('\n')) }
-fs.cpSync(path.join(made, 'wwwroot/_framework'), path.join(out, '_framework'), { recursive: true })
+fs.cpSync(path.join(made, 'out/wwwroot/_framework'), path.join(out, '_framework'), { recursive: true })
 fs.rmSync(made, { recursive: true })
 console.log(out)
