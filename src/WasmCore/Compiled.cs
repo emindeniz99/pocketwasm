@@ -233,7 +233,7 @@ namespace WasmCore
             if (f.Host != null)
                 CallHost(f, at, home);
             else
-                Run(f, at);
+                Turns(f, at);
             top = at;
         }
 

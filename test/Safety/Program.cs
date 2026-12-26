@@ -711,9 +711,89 @@ static class Program
         }
     }
 
+    // From the fifth turn on the main loop leaves the thread's stack before it calls C#. What a module does and what it costs must not depend on that.
+    static void Turns()
+    {
+        var b = new Build()
+            .Type("i", "i")
+            .Type("i", "")
+            .Add(2, "e", "h", 0, 0)
+            .Add(2, "e", "down", 0, 0)
+            .Function(0, null, 0x20, 0, 0x10, 0, 0x20, 0, 0x10, 0, 0x6A)
+            .Function(0, null, 0x20, 0, 0x10, 1)
+            .Export("twice", 0, 2)
+            .Export("down", 0, 3);
+        var names = new List<string> { "twice" };
+#if !WASM_NO_TAIL_CALLS
+        b.Function(0, null, 0x20, 0, 0x12, 0)
+            .Function(0, null, 0x20, 0, 0x10, 4, 0x20, 0, 0x6A)
+            .Export("tail", 0, 4)
+            .Export("inside", 0, 5);
+        names.AddRange(new[] { "tail", "inside" });
+#if !WASM_NO_EXCEPTIONS
+        // throw; catches what C# lets through; does not, and its caller does.
+        b.Add(13, 0, 1)
+            .Function(0, null, 0x20, 0, 0x08, 0)
+            .Function(0, null, 0x02, I32, 0x1F, I32, 1, 0, 0, 0, 0x20, 0, 0x10, 0, 0x0B, 0x0B, 0x20, 0, 0x6A)
+            .Function(0, null, 0x02, I32, 0x1F, I32, 1, 0, 0, 0, 0x20, 0, 0x10, 2, 0x0B, 0x0B, 0x20, 0, 0x6A)
+            .Function(0, null, 0x02, I32, 0x1F, I32, 1, 0, 0, 0, 0x20, 0, 0x10, 5, 0x0B, 0x0B, 0x20, 0, 0x6A)
+            .Export("throw", 0, 6)
+            .Export("try", 0, 7)
+            .Export("caller", 0, 8)
+            .Export("tried", 0, 9);
+        names.AddRange(new[] { "try", "caller", "tried" });
+#endif
+#endif
+        var module = new Module(b.Bytes());
+        foreach (string inner in new[] { "nothing", "trap", "twice", "throw" })
+        foreach (string name in names)
+        {
+            string near = null;
+            foreach (int turns in new[] { 1, 4, 5, 9 })
+            {
+                Instance one = null;
+                int depth = 0,
+                    calls = 0;
+                var said = new System.Text.StringBuilder();
+                one = new Instance(
+                    module,
+                    new Imports()
+                        .Add("e", "h", "i:i", c =>
+                        {
+                            if (++calls % 2 == 0 || inner == "nothing" || inner == "throw" && !names.Contains("try"))
+                                return c.Int(0) * 3;
+                            if (inner == "trap")
+                                throw new InvalidOperationException("mine");
+                            return one.Call(inner, 7);
+                        })
+                        .Add("e", "down", "i:i", c =>
+                        {
+                            if (++depth < turns)
+                                return one.Call("down", 0);
+                            // With each amount of steps, so that it ends in each place.
+                            for (long steps = 0; steps < 200; steps++)
+                            {
+                                calls = 0;
+                                one.Store.Fuel = steps;
+                                long r = 0;
+                                string end = End(() => r = one.Call(name, 5));
+                                said.Append(end + " " + r + " " + one.Store.Fuel + ", ");
+                            }
+                            one.Store.Fuel = 1000000;
+                            return 0;
+                        })
+                );
+                string all = End(() => one.Call("down", 0)) + ": " + said;
+                near = near ?? all;
+                Check(all == near && all.Length > 1000, name + " with " + inner + " after " + turns + " turns");
+            }
+        }
+    }
+
     static void Callbacks()
     {
         States();
+        Turns();
         // A module with the import h and the functions: call(i) = h(i) + 1; loop() for ever; bad() has an unreachable; grow() grows the memory; get(at) reads a byte; deep(n) calls itself n times, then h.
         byte[] b = new Build()
             .Type("i", "i")

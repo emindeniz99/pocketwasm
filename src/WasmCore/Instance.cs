@@ -15,6 +15,9 @@ namespace WasmCore
         // The memory that instructions mean. Without one, an empty one, so that nobody has to ask.
         internal readonly Memory Main;
 
+        // Lets functions that wait go on.
+        internal Function On;
+
         // Segments for memory.init and table.init. Length 0 after they were dropped.
         internal readonly int[] DataLengths;
         internal readonly int[][] Elements;

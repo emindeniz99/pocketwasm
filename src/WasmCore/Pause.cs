@@ -27,9 +27,6 @@ namespace WasmCore
             Given;
 #endif
 
-        // Lets its paused functions go on.
-        internal Function On;
-
         internal Execution(Function function, long[] arguments)
         {
             Function = function;
@@ -249,7 +246,7 @@ namespace WasmCore
                     {
                         depth--;
                         Fuel++;
-                        Run(x.On = x.On ?? new Function(this, f.Home, f.Type), x.At);
+                        GoOn(f, x.At, x.Bottom);
                     }
                     if (x.Waits != null)
                         continue;

@@ -243,7 +243,7 @@ namespace WasmCore
                 if (f.Host != null)
                     CallHost(f, at, null);
                 else
-                    Run(f, at);
+                    Turns(f, at);
                 ended = true;
             }
 #if !WASM_NO_TRACES

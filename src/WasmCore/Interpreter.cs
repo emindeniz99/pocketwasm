@@ -244,6 +244,65 @@ namespace WasmCore
         }
 #endif
 
+        // So many times a module and C# may call each other before the main loop leaves the thread's stack for a function of C#. In a debug build its variables take 19 KB there, and entering it again costs time.
+        const int Near = 4;
+
+        // What the main loop left for Turns: a function of C#, and where its arguments are.
+        Function handed;
+        int handedAt;
+
+        // The first waiting function of a loop that goes on.
+        int floor;
+
+        // pc: 0 for a tail call, whose function is over.
+        void Hand(Function to, int at, Function f, int pc, int fp)
+        {
+            handed = to;
+            handedAt = at;
+            Stay(f, pc, fp);
+        }
+
+        void Stay(Function f, int pc, int fp)
+        {
+            int r = depth * 3;
+            frames[r] = f.Address;
+            frames[r + 1] = pc;
+            frames[r + 2] = fp;
+        }
+
+        // Runs a function, and calls those of C# that the main loop leaves.
+        void Turns(Function f, int at)
+        {
+            int bottom = depth;
+            Run(f, at);
+            while (handed != null)
+            {
+                Function to = handed;
+                handed = null;
+                int pc = frames[depth * 3 + 1],
+                    fp = frames[depth * 3 + 2];
+                f = Functions[frames[depth * 3]];
+                if (Called(to, handedAt, f, pc, fp, bottom))
+                {
+                    if (pc > 0)
+                        Stay(f, pc, fp);
+                    else if (depth == bottom)
+                        return;
+                    else
+                        depth--;
+                }
+                Fuel += 1 - pc;
+                GoOn(f, at, bottom);
+            }
+        }
+
+        // f: any function of a module.
+        void GoOn(Function f, int at, int bottom)
+        {
+            floor = bottom;
+            Run(f.Home.On = f.Home.On ?? new Function(this, f.Home, f.Type), at);
+        }
+
         void Run(Function to, int at)
         {
             int bottom = depth,
@@ -356,11 +415,9 @@ namespace WasmCore
 #endif
                         }
                         break;
-#if !WASM_NO_PAUSE
                     case Op.GoOn:
-                        bottom = running.Bottom;
+                        bottom = floor;
                         goto Resume;
-#endif
                     case Op.CallIndirect:
                         to = Indirect(i.D, s[fp + i.B], f, pc);
                         goto Call;
@@ -370,6 +427,11 @@ namespace WasmCore
                         at = fp + i.A;
                         if (to.Host != null)
                         {
+                            if (nesting > Near)
+                            {
+                                Hand(to, at, f, pc, fp);
+                                return;
+                            }
                             if (!Called(to, at, f, pc, fp, bottom))
                             {
 #if !WASM_NO_PAUSE
@@ -420,6 +482,11 @@ namespace WasmCore
                         if (to.Host == null)
                             goto Enter;
                         Fuel -= pc;
+                        if (nesting > Near)
+                        {
+                            Hand(to, at, f, 0, fp);
+                            return;
+                        }
                         // This function is over, so none of its blocks catches, and when the result comes later, its caller goes on.
                         if (!Called(to, at, f, 0, fp, bottom))
                         {
