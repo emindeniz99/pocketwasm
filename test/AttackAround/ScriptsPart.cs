@@ -525,7 +525,9 @@ static class ScriptsPart
             }
         )
             t.Same("scriptc " + Show(o), Gives(() => make().Call("echo", o)), Show(o));
-        t.Same("scriptc: half a character", Gives(() => make().Call("echo", "a\uD83D")), "\"a\\ud83d\"");
+        // Not as a literal: IL2CPP keeps those as UTF-8, where half a character has no place.
+        string half = new string(new[] { 'a', '\uD83D' });
+        t.Same("scriptc: half a character", Gives(() => make().Call("echo", half)), "\"a\\ud83d\"");
         foreach (string name in new[] { "letters", "high", "none" })
         {
             string end = Gives(() => make().Call(name));
