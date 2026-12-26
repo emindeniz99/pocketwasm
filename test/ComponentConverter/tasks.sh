@@ -13,10 +13,11 @@ build() { # NAME TICKS SOURCE...
     for one in "$source/*.cs" "$core/plugins/components/host/ConvertedComponent.cs" "$core/plugins/components/host/ComponentConverter.cs" "$@"; do echo "<Compile Include=\"$one\" />"; done; echo "</ItemGroup></Project>"; } > "$out/$name/$name.csproj"
   dotnet build "$out/$name" -c Release -v q -nologo -clp:NoSummary -o "$out/$name/bin" > "$out/$name.txt" || { grep -m 10 error "$out/$name.txt" | sort -u; exit 1; }; }
 
-build official "WASM_CONVERTED;WASM_PROPOSALS" "$core/test/Components/Program.cs"
+build official "WASM_CONVERTED;WASM_PROPOSALS" "$core/test/Components/Program.cs" "$core/test/Components/Host.cs"
+wasm-tools parse "$core/test/Components/own/host.wat" -o "$out/host.wasm"; CONVERTER="$out/join.wasm" dotnet "$out/official/bin/official.dll" host "$out/host.wasm" || code=1
 for slices in "" 7; do
   CONVERTER="$out/join.wasm" SLICES=$slices dotnet "$out/official/bin/official.dll" "$(python3 "$core/test/Components/prepare.py")" > "$out/official.txt" || code=1; tail -1 "$out/official.txt"
-  grep -qE ": 1512 passed, .* 0 failed, .* 68 left out, 296 wrong ones taken" "$out/official.txt" || { echo "WRONG official tests: not 1512, 68 and 296"; code=1; }
+  grep -qE ": 1575 passed, .* 0 failed, .* 5 left out, 296 wrong ones taken" "$out/official.txt" || { echo "WRONG official tests: not 1575, 5 and 296"; code=1; }
 done
 build programs "" "$here/Program.cs" "$here/Values.cs" "$here/Programs.cs"
 dotnet "$out/programs/bin/programs.dll" programs "$out/join.wasm" "$out/wasi2.wasm" "$(python3 "$core/test/ComponentPrograms/prepare.py")" "$out/files" "$core/test/ComponentPrograms/known.txt" "$out/wasi3.wasm" "$out/tests.wasm" || code=1

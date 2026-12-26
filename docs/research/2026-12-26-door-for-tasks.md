@@ -6,13 +6,13 @@
 
 | | Without the door | With it |
 |---|---:|---:|
-| official commands that pass, of 1,876 | 891 | 1,512 |
-| need async or a stream to the game, left out | 689 | 68 |
+| official commands that pass, of 1,876 | 891 | 1,575 |
+| left out | 689, async | 5: garbage-collected types, memories with 64-bit places |
 | fail | 0 | 0 |
 | wrong components that are taken | 296 | 296 |
 | programs for WASI 0.2 and 0.3 that pass, of 104 | 62 | 84, as with the loader |
 
-The same in slices of 7 steps and of 1. The rest of the 68 need a stream between the game and the component, which comes next. Tasks, sets, streams and futures are in [tasks.c](../../plugins/components/join/tasks.c).
+The same in slices of 7 steps and of 1. The loader's test of the C# side passes too: results that come later, streams and futures between the game and a component, calls inside of calls. Tasks, sets, streams and futures are in [tasks.c](../../plugins/components/join/tasks.c).
 
 **One change of the door:** a stack that waits for a function of the game has to give control back, or everything else stands still until the game answers. So `stack.resume` gives a third answer, 2, and the scheduler asks again later. That is eight lines: [door-that-waits.patch](scripts/door-that-waits.patch). My list below did not have it.
 

@@ -68,12 +68,36 @@ namespace WasmCore.Converted
     {
         /// <summary>The arguments: bool, byte to ulong, float, double, a char as int, string, byte[] and other arrays of numbers, object[] for any other list, for a record and a tuple, <see cref="Case"/>, null or the value for an option, uint for flags, <see cref="ComponentResource"/> or your own object for a resource.</summary>
         public object[] Arguments { get; internal set; }
+        internal Store Store;
+
+        /// <summary>Takes fuel for work whose size the component chose.</summary>
+        public void Spend(long steps)
+        {
+            if (steps < 0 || (Store.Fuel -= steps) < 0)
+                throw new WasmTrap(TrapKind.Limit, "out of fuel");
+        }
+
 #if !WASM_NO_PAUSE
         internal bool IsLater;
         internal volatile bool IsDone;
         internal object Result;
         internal Action Goes;
+
+        /// <summary>Whether the component does not want the result any more.</summary>
+        public bool IsCancelled { get; internal set; }
         internal HostCall Next;
+#endif
+#if WASM_STACKS
+        internal ComponentInstance One;
+        internal Type Gives;
+        internal int Task;
+
+        /// <summary>The two ends of a new stream or future for the result of this function: the component gets what this gives, and the game writes into <paramref name="writer"/>.</summary>
+        /// <param name="at">Where its type stands when the result is a tuple, or -1 when it is the result itself.</param>
+        public ComponentStream Stream(int at, out ComponentStream writer)
+        {
+            return ComponentStream.Pair(One, at < 0 ? Gives : Gives.Of[at], out writer);
+        }
 #endif
 
         public object this[int i]
@@ -213,6 +237,9 @@ namespace WasmCore.Converted
                                 : Kind == Values.Variant ? Of.Length == Names.Length && Of.Length > 0
                                 : Of.Length == 2 && (Kind == Values.Result || Of[1] != null)
                             );
+                    case Values.Stream:
+                    case Values.Future:
+                        return Registers == 1 && Of.Length == 1;
                     case Values.Own:
                     case Values.Borrow:
                         return Registers == 1;
@@ -269,6 +296,9 @@ namespace WasmCore.Converted
         /// <summary>The module itself.</summary>
         public readonly Module Module;
         internal readonly Told[] Functions;
+
+        // Which memory streams to C# have their values in.
+        internal int RuntimeMemory;
         internal readonly Resource[] Resources;
         readonly byte[] b;
         int at;
@@ -347,8 +377,13 @@ namespace WasmCore.Converted
                 Text();
             }
             foreach (Type t in types)
-                if (t != null && t.Kind >= Values.Own && (t.ValueAt <= 0 || t.ValueAt >= resources.Length))
+                if (
+                    t != null
+                    && (t.Kind == Values.Own || t.Kind == Values.Borrow)
+                    && (t.ValueAt <= 0 || t.ValueAt >= resources.Length)
+                )
                     throw Damaged();
+            RuntimeMemory = Number();
             functions = new Told[Count()];
             for (int i = 0; i < functions.Length; i++)
             {
@@ -417,6 +452,7 @@ namespace WasmCore.Converted
         public readonly Instance Instance;
         readonly Told[] functions;
         internal readonly Resource[] Resources;
+        internal readonly int RuntimeMemory;
 
         // The objects of the game that components hold as a resource, by their number. A free place has the number of the next one.
         object[] things = new object[8];
@@ -457,6 +493,7 @@ namespace WasmCore.Converted
         Execution tasks;
         Pending idle;
         bool isOver,
+            isRunning,
             stands;
         ComponentCall open,
             last;
@@ -489,28 +526,50 @@ namespace WasmCore.Converted
             idle = c.Wait();
             stands = c.Int(0) != 2;
             // What a function calls after its result was read is over too.
-            if (!stands)
+            if (!stands && last != null)
                 last.IsDone = true;
             return 0;
+        }
+
+        // A stream was used, so somebody may be able to go on.
+        internal void Touch()
+        {
+            MustLive();
+            stands = false;
+        }
+
+        /// <summary>The two ends of a new stream or future for a parameter of a function: call it with what this gives, and write into <paramref name="writer"/>.</summary>
+        /// <param name="parameter">Which one, from 0 on.</param>
+        public ComponentStream Stream(string name, int parameter, out ComponentStream writer)
+        {
+            return ComponentStream.Pair(this, (Find(name) ?? throw Missing(name)).Takes.Of[parameter], out writer);
         }
 
         internal void Go(long steps)
         {
             MustLive();
-            isOver = true;
+            isOver = isRunning = true;
             Answer();
             tasks = tasks ?? Instance.Function("tasks").Begin();
             Pending was = idle;
             idle = null;
             was?.Done();
-            stacks.Run(tasks, steps);
-            isOver = false;
+            try
+            {
+                stacks.Run(tasks, steps);
+            }
+            catch (Exception)
+            {
+                isRunning = false;
+                throw;
+            }
+            isOver = isRunning = false;
         }
 
         void MustLive()
         {
-            if (isOver)
-                throw Values.Trap("cannot enter component instance: an error stopped it");
+            if (isOver && !isRunning)
+                throw Values.Trap("cannot enter component instance: an error stopped the components of this store");
         }
 #endif
 
@@ -518,7 +577,7 @@ namespace WasmCore.Converted
         /// <param name="services">What the plugins for WASI need, or null.</param>
         public ComponentInstance(
             ComponentModule component,
-            ComponentImports imports,
+            ComponentImports imports = null,
             Services services = null,
             Store store = null
         )
@@ -530,6 +589,7 @@ namespace WasmCore.Converted
             raw = raw ?? new Imports();
             imports = imports ?? new ComponentImports();
             Resources = component.Resources;
+            RuntimeMemory = component.RuntimeMemory;
             functions = component.Functions;
             Instance one = null;
 #if WASM_STACKS
@@ -539,6 +599,12 @@ namespace WasmCore.Converted
                 stacks.AddTo(raw);
                 raw.Add("component", "returned", "iii:", Returned);
                 raw.Add("component", "idle", "i:", Idle);
+                raw.Add("component", "cancelled", "i:", c =>
+                {
+                    for (HostCall wait = Waits; wait != null; wait = wait.Next)
+                        wait.IsCancelled |= wait.Task == c.Int(0);
+                    return 0;
+                });
             }
 #else
             if (Array.IndexOf(component.Module.ExportNames, "tasks") >= 0)
@@ -568,7 +634,7 @@ namespace WasmCore.Converted
                     raw.Add(told.Interface, told.Core, null, c => FromComponent(told, f, c));
                 else if (imports.MissingFunctionsTrap)
                     raw.Add(told.Interface, told.Core, null, c =>
-                        throw Values.Trap("nothing gives the function " + told.Name)
+                        throw Values.Trap("nothing gives the function " + told.Interface + "#" + told.Name)
                     );
                 else
                     throw new WasmTrap(TrapKind.Unlinkable, "unknown import: " + told.Interface + "#" + told.Name);
@@ -582,6 +648,8 @@ namespace WasmCore.Converted
             return new Values(this, told, Instance ?? caller);
         }
 
+        int deep;
+
         long FromComponent(Told told, Func<HostCall, object> f, Call c)
         {
             Values v = Of(told, c.Caller);
@@ -590,8 +658,26 @@ namespace WasmCore.Converted
             for (int i = 0; i < count; i++)
                 registers[i] = c.Long(i);
             int to = told.HasPlace ? c.Int(count) : 0;
-            var call = new HostCall { Arguments = v.LiftAll(registers) };
-            object result = f(call);
+            var call = new HostCall { Arguments = v.LiftAll(registers), Store = c.Caller.Store };
+#if WASM_STACKS
+            call.One = this;
+            call.Gives = told.Gives;
+            if (told.IsAsync)
+                call.Task = (int)c.Caller.Function("task which").Call();
+#endif
+            // A turn from C# into the component and back takes 1 to 3 KB of the thread's stack, more than Limits.Nesting counts for it.
+            if (deep == 62)
+                throw new WasmTrap(TrapKind.Limit, "C# and components call each other too deep");
+            deep++;
+            object result;
+            try
+            {
+                result = f(call);
+            }
+            finally
+            {
+                deep--;
+            }
 #if !WASM_NO_PAUSE
             if (call.IsLater)
             {
@@ -600,7 +686,8 @@ namespace WasmCore.Converted
                 call.Goes = () =>
                 {
                     v.End();
-                    long r = v.Give(call.Result, to);
+                    // Nobody looks at the place of a result that nobody wants.
+                    long r = call.IsCancelled ? 0 : v.Give(call.Result, to);
                     if (told.Gives == null || told.HasPlace)
                         pending.Done();
                     else
@@ -639,13 +726,12 @@ namespace WasmCore.Converted
 #if WASM_STACKS
             if (stacks != null)
             {
-                ComponentCall one = Begin(name, arguments);
-                if (one.Run(Instance.Store.Fuel))
+                ComponentCall one = Begin(name, arguments, isRunning);
+                if (one.IsDone || isRunning || one.Run(Instance.Store.Fuel))
                     return one.Result;
-                throw new WasmTrap(
-                    IsIdle ? TrapKind.Trap : TrapKind.Limit,
-                    IsIdle ? "the component waits for a function of C#: call it with Begin" : "out of fuel"
-                );
+                throw IsIdle
+                    ? new InvalidOperationException("the component waits for a function of C#: call it with Begin")
+                    : (Exception)new WasmTrap(TrapKind.Limit, "out of fuel");
             }
 #endif
             Values v = Start(name, out Function f);
@@ -657,12 +743,20 @@ namespace WasmCore.Converted
         public ComponentCall Begin(string name, params object[] arguments)
         {
 #if WASM_STACKS
+            return Begin(name, arguments, false);
+        }
+
+        // isHere: C# calls it in the middle of another call, so it runs now and to its end.
+        ComponentCall Begin(string name, object[] arguments, bool isHere)
+        {
             if (stacks != null)
             {
                 MustLive();
                 Told told = Find(name) ?? throw Missing(name);
                 Values its = Of(told, Instance);
-                return open = new ComponentCall(this, its, its.Begin(arguments)) { Next = open };
+                var call = open = new ComponentCall(this, its, its.New()) { Next = open };
+                its.Begin(call.Task, arguments, isHere);
+                return call;
             }
 #endif
             Values v = Start(name, out Function f);
@@ -685,6 +779,16 @@ namespace WasmCore.Converted
                 throw new WasmTrap(TrapKind.Malformed, "the types in this module are damaged");
             return Of(told, Instance);
         }
+
+#if WASM_STACKS
+        /// <summary>Goes on for about so many steps with what calls left behind that are done already, such as a task that still writes. Says whether nothing is left that could go on now. A call does this too while it runs.</summary>
+        public bool Run(long steps)
+        {
+            if (stacks != null)
+                Go(steps);
+            return stacks == null || IsIdle;
+        }
+#endif
 
         /// <summary>Runs a program for WASI 0.2 or 0.3: the function run of the interface wasi:cli/run. Gives the number that it ends with. A program runs once.</summary>
         public int RunProgram()
@@ -851,6 +955,167 @@ namespace WasmCore.Converted
     }
 #endif
 
+#if WASM_STACKS
+    /// <summary>
+    /// C#'s end of a stream or a future of a component: one reads, or one writes. Nothing here waits. Ask again in the next frame, after the component had time to run.
+    /// </summary>
+    public sealed class ComponentStream
+    {
+        readonly ComponentInstance one;
+        readonly Type type;
+        readonly Values values;
+        readonly bool reads;
+
+        // The end in the module, or 0 when it was closed or given away.
+        int end;
+
+        // What the other side has not taken or brought yet.
+        bool isBusy;
+        int place,
+            count;
+
+        internal ComponentStream(ComponentInstance one, Type type, int end, bool reads)
+        {
+            this.one = one;
+            this.type = type;
+            this.end = end;
+            this.reads = reads;
+            values = new Values(one, new Told { Memory = one.RuntimeMemory, Realloc = -1 }, one.Instance);
+        }
+
+        internal static ComponentStream Pair(ComponentInstance one, Type type, out ComponentStream writer)
+        {
+            if (type == null || type.Kind != Values.Stream && type.Kind != Values.Future)
+                throw new ArgumentException("the type there is no stream and no future");
+            long both = one
+                .Instance.Function("stream pair")
+                .Call(type.ValueAt, type.Selector, type.Kind == Values.Future ? 1 : 0);
+            writer = new ComponentStream(one, type, (int)(both >> 32), false);
+            return new ComponentStream(one, type, (int)both, true);
+        }
+
+        /// <summary>Whether the other end is gone, or a future has its value. Nothing more comes or can be written.</summary>
+        public bool IsClosed { get; private set; }
+
+        /// <summary>Whether what was written last has not been taken yet.</summary>
+        public bool IsBusy
+        {
+            get
+            {
+                if (isBusy)
+                    Hear("stream event", end);
+                return isBusy;
+            }
+        }
+
+        bool IsFuture
+        {
+            get { return type.Kind == Values.Future; }
+        }
+
+        // What came of it, now or later. Gives how many values went over.
+        int Hear(string name, params long[] arguments)
+        {
+            int all = 0;
+            while (true)
+            {
+                int what = (int)one.Instance.Function(name).Call(arguments);
+                isBusy = what == -1;
+                if (isBusy)
+                    return all;
+                int n = IsFuture
+                    ? what == 0
+                        ? 1
+                        : 0
+                    : what >> 4;
+                all += n;
+                IsClosed = IsFuture ? what < 2 : (what & 15) == 1;
+                count -= n;
+                // The component took some of what was written: the rest waits again.
+                if (reads || IsClosed || count == 0)
+                    return all;
+                place += n * Size;
+                name = "stream flow";
+                arguments = new long[] { end, place, count };
+            }
+        }
+
+        int Size
+        {
+            get { return type.Of[0] == null ? 0 : type.Of[0].Size; }
+        }
+
+        void Need(bool toRead)
+        {
+            if (end == 0)
+                throw new InvalidOperationException("the stream was closed or given away");
+            if (reads != toRead)
+                throw new InvalidOperationException(toRead ? "this end writes" : "this end reads");
+            one.Touch();
+        }
+
+        /// <summary>What has come: a list of at most so many values, as byte[] for bytes, or of a future a list with its one value. Null when nothing is there yet.</summary>
+        public Array Read(int most)
+        {
+            Need(true);
+            int came = 0;
+            if (isBusy)
+                came = Hear("stream event", end);
+            if (came == 0 && !isBusy && !IsClosed)
+            {
+                count = IsFuture ? 1 : most;
+                place = type.Of[0] == null ? 0 : values.Room(type.Of[0], count);
+                came = Hear("stream flow", end, place, count);
+            }
+            return came == 0 ? null
+                : type.Of[0] == null ? new object[came]
+                : values.LiftSome(type.Of[0], place, came);
+        }
+
+        /// <summary>Writes a list of values, or for a future a list with its one value. Not while <see cref="IsBusy"/>: the component takes them when it wants to. False when nobody reads any more.</summary>
+        public bool Write(Array list)
+        {
+            Need(false);
+            if (IsBusy)
+                throw new InvalidOperationException("the component has not taken the last values yet");
+            if (IsClosed)
+                return false;
+            if (IsFuture && list.Length != 1)
+                throw new ArgumentException("a future has one value");
+            count = list.Length;
+            place = type.Of[0] == null ? 0 : values.LowerSome(type.Of[0], list);
+            Hear("stream flow", end, place, count);
+            return !IsClosed;
+        }
+
+        /// <summary>Says that nothing more is read or written. A future has to be written before.</summary>
+        public void Close()
+        {
+            if (end == 0)
+                return;
+            one.Touch();
+            if (one.Instance.Function("stream end").Call(end) == 0)
+                throw new InvalidOperationException("a future needs its value before it is closed");
+            end = 0;
+            IsClosed = true;
+        }
+
+        internal long Give(ComponentInstance to, int inst, Type wanted)
+        {
+            long k =
+                to != one || end == 0 || isBusy
+                    ? 0
+                    : one
+                        .Instance.Function("stream give")
+                        .Call(inst, end, wanted.Selector, wanted.Kind == Values.Future ? 1 : 0);
+            if (k == 0)
+                throw new ArgumentException("not a stream or future of the type that the component wants, or not free");
+            end = 0;
+            return k;
+        }
+    }
+#endif
+
     // An object of the game that a component has for one call.
     sealed class Loan
     {
@@ -888,7 +1153,9 @@ namespace WasmCore.Converted
             Option = 22,
             Result = 23,
             Own = 24,
-            Borrow = 25;
+            Borrow = 25,
+            Stream = 26,
+            Future = 27;
 
         // What the values of one call may take, for the module says how long they are.
         const long Most = 64 << 20;
@@ -980,13 +1247,18 @@ namespace WasmCore.Converted
 #if WASM_STACKS
 
         // A task: its registers stand in memory, at a place that does not depend on the component.
-        public int Begin(object[] arguments)
+        public int New()
+        {
+            return (int)instance.Function("task new").Call(told.Words);
+        }
+
+        public void Begin(int task, object[] arguments, bool isHere)
         {
             long[] registers = LowerAll(arguments);
-            int at = (int)instance.Function("task room").Call(told.Words);
+            int at = (int)instance.Function("task room").Call(task);
             for (int i = 0; i < registers.Length * 2; i++)
                 memory.WriteInt(at + i * 4, (int)(registers[i / 2] >> (i & 1) * 32));
-            return (int)instance.Function("task start").Call(at);
+            instance.Function("task start").Call(task, isHere ? 1 : 0);
         }
 
         public object TakeAt(int at)
@@ -1050,7 +1322,11 @@ namespace WasmCore.Converted
                 throw new ArgumentException("a value of more than 256 MB");
             int at = (int)
                 instance
-                    .Function(told.Realloc == 0 ? "cabi_realloc" : "realloc " + told.Realloc)
+                    .Function(
+                        told.Realloc == 0 ? "cabi_realloc"
+                        : told.Realloc < 0 ? "stream room"
+                        : "realloc " + told.Realloc
+                    )
                     .Call(0, 0, align, bytes);
             Within(at, bytes, align);
             return at;
@@ -1081,6 +1357,29 @@ namespace WasmCore.Converted
             if (bytes == 8)
                 memory.WriteInt(Base + at + 4, (int)(x >> 32));
         }
+
+#if WASM_STACKS
+
+        // The values of a stream, in the memory of the module that keeps them.
+        public int Room(Type t, int count)
+        {
+            taken = 0;
+            Hold((long)count * t.Size);
+            return Allocate(t.Align, (long)count * t.Size);
+        }
+
+        public Array LiftSome(Type t, int at, int count)
+        {
+            return (Array)LiftList(t, at, count);
+        }
+
+        public int LowerSome(Type t, Array list)
+        {
+            int at = Room(t, list.Length);
+            LowerMany(t, list, null, at);
+            return at;
+        }
+#endif
 
         // ---- out of the module
 
@@ -1195,6 +1494,19 @@ namespace WasmCore.Converted
                 case Own:
                 case Borrow:
                     return LiftHandle(t, (int)Get(r, at, 4));
+#if WASM_STACKS
+                case Stream:
+                case Future:
+                    return new ComponentStream(
+                        one,
+                        t,
+                        (int)
+                            instance
+                                .Function("stream take")
+                                .Call(told.Inst, (int)Get(r, at, 4), t.Selector, t.Kind == Future ? 1 : 0),
+                        true
+                    );
+#endif
                 default:
                 {
                     uint which = (uint)Get(r, at, t.Selector);
@@ -1422,6 +1734,12 @@ namespace WasmCore.Converted
                 case Borrow:
                     Put(r, at, 4, LowerHandle(t, v));
                     break;
+#if WASM_STACKS
+                case Stream:
+                case Future:
+                    Put(r, at, 4, (v as ComponentStream ?? throw Not("a ComponentStream", v)).Give(one, told.Inst, t));
+                    break;
+#endif
                 default:
                 {
                     Case c =

@@ -15,6 +15,9 @@ GAME("returned") void returned(u32 task, u32 registers, u32 is);
 // Nobody can go on: 0, or 1 when somebody waits for the game. 2: a call of the game is done, and it may not want more now.
 GAME("idle") void idle(u32 why);
 
+// A component does not want the result of this call any more.
+GAME("cancelled") void cancelled(u32 task);
+
 typedef struct Thread Thread; typedef struct Task Task; typedef struct Set Set; typedef struct Waitable Waitable; typedef struct End End;
 
 // Things in the table of handles that are no resources: the numbers stand where a resource has its own.
@@ -227,14 +230,21 @@ static __attribute__((noinline)) Task *newTask(const Call *c) {
 	*t = (Task){.w.code = 1, .f.call = c, .holds = 2};
 	return t;
 }
-static Thread outer;
 EXPORT(ask) u64 *ask(const Call *c) { mayLeave(c->from.inst); return newTask(c)->f.slots; }
+// Runs a task where it is called, for a caller that cannot stand still: a start function, a destructor, or C# in the middle of a call. When it wants to wait it traps.
+static void runHere(Task *t) {
+	Thread *me = current; u32 kept = contextNow;
+	current = t->implicit = newThread(t, t->f.call->to.inst);
+	current->inside = 1; contextNow = 0;
+	runTask(t);
+	drop_(current, sizeof *current);
+	current = me; contextNow = kept;
+	if (!resolved(t)) trap();
+}
 // The glue put the registers there. Gives what an async caller sees, and else puts the result into the first slot.
 EXPORT(call) u32 call(u64 *slots) {
 	Task *t = taskOf(slots); const Call *c = t->f.call;
-	// A start function runs before there are any stacks.
-	if (!current) { if (c->flags) trap(); outer = (Thread){.inside = 1, .task = t}; current = &outer; runTask(t); current = 0; deliver(t); slots[0] = t->result; let(t); return 0; }
-	go(t->implicit = newThread(t, c->to.inst));
+	if (!current || current->inside) runHere(t); else go(t->implicit = newThread(t, c->to.inst));
 	// The others of its instance may help it to its end. A function of the game that takes its time holds up only the time.
 	if (!(c->flags & ASYNC_TYPE)) while (!resolved(t)) {
 		Thread *one = helper(t, 1);
@@ -270,7 +280,7 @@ EXPORT(cancelCall) u32 cancelCall(u32 i, u32 isAsync, u32 k) {
 	if (resolved(t)) return takeEvent(&t->w);
 	t->isCancelling = 1;
 	// What the game still gives does not count.
-	if (t->f.call->flags & TO_GAME) { change(t, CANCELLED_AFTER); return takeEvent(&t->w); }
+	if (t->f.call->flags & TO_GAME) { cancelled((u32)t); change(t, CANCELLED_AFTER); return takeEvent(&t->w); }
 	t->w.hasWaiter = 1;
 	int begins = t->state == INITIAL; Thread *one = t->implicit;
 	t->state = CANCELS;
@@ -288,6 +298,8 @@ EXPORT(dropCall) void dropCall(u32 i, u32 k) {
 	t->w.index = 0;
 	let(t);
 }
+// Which call of a function of the game runs, for cancelled.
+EXPORT(which) Task *which(void) { return current ? current->task : 0; }
 EXPORT(press) void press(u32 i, u32 more) { Inst *its = inst(i); its->pressure += more; if (its->pressure >> 16) trap(); }
 
 // ---- sets
@@ -340,15 +352,19 @@ EXPORT(rest) u32 rest(u32 i, u32 comesBack, u32 other, u32 k) {
 enum { IDLE, COPIES, STOPS, OVER };
 typedef struct { Side side; u32 id; const Type *type; u32 isFuture, isReader, isAsync; } Flow; // what a function for streams is about
 typedef struct { const Side *side; u32 place, count, done; } Part;
-struct End { Waitable w; End *other; const Type *type; u32 id, owner, progress; Part part; u8 state, isFuture, isReader, hasPart; }; // owner: the instance and 1, or 0 on the way
+struct End { Waitable w; End *other; const Type *type; u32 id, owner, progress; Part part; struct Block *blocks; u8 state, isFuture, isReader, hasPart; }; // owner: the instance and 1, or 0 on the way and for the game
 
 static End *ended(const Flow *f, u32 k) { End *e = held(f->side.inst, k, END); if (e->id != f->id || e->isFuture != f->isFuture || e->isReader != f->isReader) trap(); return e; }
+static End *newEnds(const Type *type, u32 id, u32 isFuture, u32 owner) {
+	End *r = make(sizeof *r), *w = make(sizeof *w);
+	*r = (End){.type = type, .id = id, .owner = owner, .isFuture = isFuture, .isReader = 1, .other = w, .w.code = isFuture ? 4 : 2};
+	*w = *r; w->isReader = 0; w->other = r; w->w.code++;
+	return r;
+}
 EXPORT(pair) u64 pair(const Flow *f) {
 	mayLeave(f->side.inst);
 	u32 i = f->side.inst;
-	End *r = make(sizeof *r), *w = make(sizeof *w);
-	*r = (End){.type = f->type, .id = f->id, .owner = i + 1, .isFuture = f->isFuture, .isReader = 1, .other = w, .w.code = f->isFuture ? 4 : 2};
-	*w = *r; w->isReader = 0; w->other = r; w->w.code++;
+	End *r = newEnds(f->type, f->id, f->isFuture, i + 1), *w = r->other;
 	r->w.index = hold(i, END, r); w->w.index = hold(i, END, w);
 	return r->w.index | (u64)w->w.index << 32;
 }
@@ -365,6 +381,20 @@ static u32 endEvent(End *e) {
 	return how | e->progress << 4;
 }
 static Place placeOf(End *e) { u32 size = e->type ? e->type->size : 0; return (Place){e->part.side, e->part.place + e->part.done * size, 0}; }
+// ---- the game's end of a stream has no instance. Its values stand here, in blocks that end when the game wants the next ones.
+
+typedef struct Block { struct Block *next; u32 bytes; } Block;
+static Block *blocks;
+EXPORT(gamesRoom) u32 gamesRoom(u32 old, u32 had, u32 align, u32 bytes) {
+	Block *b = make(bytes + sizeof *b);
+	b->next = blocks; b->bytes = bytes; blocks = b;
+	if (old) __builtin_memcpy(b + 1, (void *)old, had < bytes ? had : bytes);
+	return (u32)(b + 1);
+}
+static void dropBlocks(End *e) { while (e->blocks) { Block *b = e->blocks; e->blocks = b->next; drop_(b, b->bytes + sizeof *b); } }
+// Texts and lists that were made while values went to the game.
+static void keepBlocks(End *e) { while (blocks) { Block *b = blocks; blocks = b->next; b->next = e->blocks; e->blocks = b; } }
+
 // One end wants what stands in its part.
 static __attribute__((noinline)) void flow(End *e) {
 	End *o = e->other;
@@ -376,6 +406,7 @@ static __attribute__((noinline)) void flow(End *e) {
 	if (rest && itsRest) {
 		u32 n = rest < itsRest ? rest : itsRest;
 		if (e->type) copyMany(e->type, placeOf(e->isReader ? o : e), placeOf(e->isReader ? e : o), n, 0);
+		keepBlocks(e->isReader ? e : o);
 		e->part.done += n; its->done += n;
 		notify(e, e->part.done); notify(o, its->done);
 		if (its->done == its->count) o->hasPart = 0;
@@ -412,6 +443,7 @@ static void dropEnd(End *e) {
 	End *o = e->other;
 	if (o) { o->other = 0; if (o->state != OVER && !o->w.hasEvent) notify(o, 0); }
 	joinSet(&e->w, 0);
+	dropBlocks(e);
 	drop_(e, sizeof *e);
 }
 EXPORT(dropFlow) void dropFlow(const Flow *f, u32 k) {
@@ -444,6 +476,38 @@ static void copyEnd(const Type *t, Place a, Place b) {
 	store(&b, 4, e->w.index = hold(to, END, e));
 }
 
+// Both ends of a new one: the one that reads, then the one that writes.
+EXPORT(gamesPair) u64 gamesPair(const Type *type, u32 id, u32 isFuture) { End *r = newEnds(type, id, isFuture, 0); return (u32)r | (u64)(u32)r->other << 32; }
+EXPORT(gamesEvent) u32 gamesEvent(End *e) { return e->w.hasEvent ? takeEvent(&e->w) : ~0u; }
+// new blocks: other values than before.
+EXPORT(gamesFlow) u32 gamesFlow(End *e, u32 place, u32 n) {
+	static Side its;
+	its = (Side){world()->memory, world()->room, 0, 0};
+	if (blocks) { dropBlocks(e); keepBlocks(e); }
+	e->part.side = &its; e->part.place = place; e->part.count = n; e->part.done = 0;
+	flow(e);
+	return gamesEvent(e);
+}
+// Gives it up. Not without a value for a future that nobody wrote.
+EXPORT(gamesEnd) u32 gamesEnd(End *e) {
+	if (e->state == COPIES) { e->state = STOPS; if (!e->w.hasEvent) notify(e, 0); takeEvent(&e->w); }
+	if (e->isFuture && !e->isReader && e->state != OVER) return 0;
+	dropEnd(e);
+	return 1;
+}
+EXPORT(gamesTake) End *gamesTake(u32 i, u32 k, u32 id, u32 isFuture) {
+	End *e = held(i, k, END);
+	if (!e->isReader || e->isFuture != isFuture || e->id != id) trap();
+	return takeAway(i, k, e);
+}
+// 0: it is of another type, or not free.
+EXPORT(gamesGive) u32 gamesGive(u32 i, End *e, u32 id, u32 isFuture) {
+	if (!e->isReader || e->isFuture != isFuture || e->id != id || e->state != IDLE || e->w.hasEvent) return 0;
+	dropBlocks(e);
+	e->owner = i + 1;
+	return e->w.index = hold(i, END, e);
+}
+
 // ---- error contexts. The standard allows an engine to forget what they say.
 
 EXPORT(newFault) u32 newFault(const Side *of, u32 at, u32 n) { mayLeave(of->inst); within(of->memory, at, n, 1); return hold(of->inst, FAULT, 0); }
@@ -453,14 +517,10 @@ static void copyFault(Place a, Place b) { held(a.side->inst, load(&a, 4), FAULT)
 
 // ---- for the game
 
-// Room for the arguments of a call, as the function wants them, and where that is in the one memory.
-EXPORT(room) u32 roomFor(const Call *c) { return base(world()->memory) + (u32)newTask(c)->f.slots; }
-EXPORT(start) u32 start(u32 slots) {
-	Task *t = taskOf((u64 *)(slots - base(world()->memory)));
-	t->holds = 1;
-	wait_(t->implicit = newThread(t, t->f.call->to.inst), ALWAYS, 0);
-	return (u32)t;
-}
+// A new call. Then room says where in the one memory its registers go, and start lets it run: here and to its end, or when its turn comes.
+EXPORT(ofGame) Task *ofGame(const Call *c) { Task *t = newTask(c); t->holds = 1; return t; }
+EXPORT(room) u32 roomFor(Task *t) { return base(world()->memory) + (u32)t->f.slots; }
+EXPORT(start) void start(Task *t, u32 isHere) { if (isHere) runHere(t); else wait_(t->implicit = newThread(t, t->f.call->to.inst), ALWAYS, 0); }
 // The first stack, which never ends. Who waits for the game is asked now and then, and before all stand still.
 EXPORT(tasks) void tasks(void) {
 	for (u32 turns = 1;; turns++) {
