@@ -10,7 +10,7 @@ int code = Services.Run(program);
 services.Close();
 ```
 
-`./build.sh wasi.wasm` makes the module with clang and lld. [samples/files](../../samples/files) runs a Rust program that keeps high scores in a file.
+`./build.sh wasi.wasm` makes the module with clang and lld. Your own program in Rust is made with `rustc -O --target wasm32-wasip1 scores.rs`, after `rustup target add wasm32-wasip1`. The folder has to be there before the program starts, and `services.Start(.., limits: new Limits { .. })` limits it as any other. [samples/files](../../samples/files) runs a Rust program that keeps high scores in a file.
 
 ## What a program can reach
 

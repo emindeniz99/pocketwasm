@@ -4,7 +4,7 @@
     {
       "name": "sees the chances, and the game draws",
       "steps": [
-        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 0}]},
+        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "line": "{things}: {chance} %", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 0}]},
         {"answer": true, "game": [["showWindow", {"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n50 gold: 40 %\n100 gold: 30 %\n5 gems: 20 %\n25 gems: 9 %\n1 skin: 1 %", "picture": "wheel", "buttons": ["Turn"]}]]},
         {"answer": 0, "game": [["giveDrawn", "day-20819", [{"items": [{"kind": "gold", "count": 50}], "shares": 40}, {"items": [{"kind": "gold", "count": 100}], "shares": 30}, {"items": [{"kind": "gem", "count": 5}], "shares": 20}, {"items": [{"kind": "gem", "count": 25}], "shares": 9}, {"items": [{"kind": "skin", "count": 1}], "shares": 1}]], ["save", "20819"], ["playSound", "coins"], ["playEffect", "sparkle"], ["showWindow", {"title": "Wheel of fortune", "text": "You get 25 gems!", "picture": "wheel", "buttons": ["Great"]}]]},
         {"answer": 0}
@@ -14,14 +14,14 @@
       "name": "one turn a day",
       "game": {"saved": "20819"},
       "steps": [
-        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 0}]}
+        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "line": "{things}: {chance} %", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 0}]}
       ]
     },
     {
       "name": "the next day",
       "game": {"saved": "20818"},
       "steps": [
-        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 0}]},
+        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "line": "{things}: {chance} %", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 0}]},
         {"answer": true, "game": [["showWindow"]]}
       ]
     },
@@ -29,7 +29,7 @@
       "name": "drawn before the game ended",
       "game": {"giveDrawn": null},
       "steps": [
-        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 0}]},
+        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "line": "{things}: {chance} %", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 0}]},
         {"answer": true},
         {"answer": 0, "game": [["giveDrawn"], ["save", "20819"]]}
       ]
@@ -37,7 +37,7 @@
     {
       "name": "closes it and can come again",
       "steps": [
-        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 0}]},
+        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "line": "{things}: {chance} %", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 0}]},
         {"answer": true},
         {"answer": null}
       ]
@@ -46,14 +46,14 @@
       "name": "a chance below 0.1 %",
       "game": {"nameOf": {"each": ["1 gold", "1 skin"]}},
       "steps": [
-        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 1, "shares": 999999}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 0}], "game": [["showWindow", {"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n1 gold: 100 %\n1 skin: 0.1 %", "picture": null, "buttons": ["Turn"]}]]}
+        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "line": "{things}: {chance} %", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 1, "shares": 999999}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 0}], "game": [["showWindow", {"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n1 gold: 100 %\n1 skin: 0.1 %", "picture": null, "buttons": ["Turn"]}]]}
       ]
     },
     {
       "name": "too young",
       "game": {"level": 4},
       "steps": [
-        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 5}]}
+        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "line": "{things}: {chance} %", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 5}]}
       ]
     }
   ]

@@ -4,9 +4,8 @@ A game's team writes an event in TypeScript or JavaScript. One command makes a m
 
 ```sh
 npm ci --ignore-scripts                          # once, in this folder
-event=../../samples/scripts/offer.ts             # or yours
-node build.mjs $event -o offer.wasm              # the module
-node check.mjs $event                            # may it go to players?
+node build.mjs ../../samples/scripts/offer.ts -o offer.wasm    # the module
+node check.mjs ../../samples/scripts/offer.ts                  # may it go to players?
 ```
 
 [samples/scripts](../../samples/scripts) is a whole event: the types of the game's functions, an offer with a timer and a dialog, its tests, and the C# program that runs it. `samples/scripts/run.sh` does everything.
@@ -18,6 +17,7 @@ Who writes events? [A programmer](docs/programmer.md), [a designer without code]
 A page to write, play, check and save events, on WasmCore itself. It is a folder of plain files for any web server; nothing leaves the browser.
 
 ```sh
+npm ci --ignore-scripts                          # once, in this folder
 npm ci --ignore-scripts --prefix panel           # once
 node panel/build.mjs -o events                   # needs the SDK of .NET 10
 python3 -m http.server 8080 --bind 127.0.0.1 --directory events

@@ -10,6 +10,15 @@ A small WebAssembly engine in safe C#, for Unity and .NET. A game ships this cor
 | **Slow** | it interprets. A program in C takes about twice as long as on [wasm3](https://github.com/wasm3/wasm3), a fast interpreter in C. [Numbers](docs/research/2026-12-26-speed.md) |
 | **New** | begun on 2026-12-25. No finished game uses it, a first version ran on one Android phone, one iPad and in a browser, and names can still change |
 
+## Begin here
+
+| You are | Read |
+|---|---|
+| a Unity programmer who wants one plugin in a game | [WebAssembly in Unity](unity/README.md) |
+| a .NET programmer, with a server perhaps | [In a .NET program or server](docs/net.md) |
+| a designer, or a programmer beside one: offers, a wheel of fortune, a treasure hunt in a finished game | [From an idea to a phone](tools/scripts/docs/idea-to-phone.md) |
+| looking for the right language for plugins | [Which language](docs/languages.md) |
+
 ## Why
 
 - **The download.** Script engines in C# add 0.7 MB and more to a game. With this core a script engine comes as a file, when the game needs it.
@@ -26,36 +35,44 @@ There is no package to download yet. You need the [.NET SDK 10](https://dotnet.m
 
 ```sh
 git clone https://github.com/emindeniz99/csharp-wasm-core
+```
+
+```sh run
 dotnet new console -o hello
 dotnet add hello reference csharp-wasm-core/src/WasmCore
 ```
 
 Put this into `hello/Program.cs`:
 
-```csharp
+```csharp hello/Program.cs
 using System;
 using WasmCore;
 
 // A plugin of 109 bytes. Yours is File.ReadAllBytes("plugin.wasm").
 byte[] file = Convert.FromBase64String("AGFzbQEAAAABDAJgAn9/AGACf38BfwIMAQRnYW1lA3NheQAAAwIBAQUDAQABBxACBm1lbW9yeQIAA2FkZAABCg8BDQBBCEEVEAAgACABagsLGwEAQQgLFUhlbGxvIGZyb20gdGhlIHBsdWdpbg==");
 var imports = new Imports().Add("game", "say", "ii:", c => { Console.WriteLine(c.Text(0)); return 0; });
-var instance = new Instance(new Module(file), imports);
+var store = new Store(new Limits { Fuel = 5_000_000, Bytes = 4 << 20 });   // steps for each call, and bytes in all
+var instance = new Instance(new Module(file), imports, store);
 Console.WriteLine(instance.Call("add", 2, 3));
 ```
 
-`dotnet run --project hello` prints:
+```sh run
+dotnet run --project hello
+```
 
 ```text
 Hello from the plugin
 5
 ```
 
+[The same plugin in Rust](docs/net.md#a-first-plugin). A step is about one instruction. Without limits an endless loop runs for ten billion steps, about half a minute.
+
 **In Unity**, 2022.3 or 6000.0 and later: close Unity and run `csharp-wasm-core/unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core`. It needs Python 3 on Linux or macOS. [unity/README.md](unity/README.md) goes on from there, with five samples.
 
 ## Use
 
-- **A wrong or hostile module ends in a `WasmTrap`**; its `Kind` says why (`Engine` is a fault of this library: please report it), and `Calls` says where: `at buy (shop 3:wasm-function[12]:0x1a2)`, as a browser prints it. `Report()` is a short text to log or send home, and `tools/where.mjs` finds [the line of the source](docs/research/2026-12-26-where-a-trap-was.md). `new Store(new Limits { Fuel = ..., Bytes = ... })` says how much it may use. An exception of your own function passes through the module unchanged.
-- **`"ii:"` is the type of a function**: two whole numbers of 32 bits, no result. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
+- **A wrong or hostile module ends in a `WasmTrap`**. A function that is not there, or takes other numbers than you give, is an `ArgumentException`, and `Memory` is null in a module that exports none. A trap's `Kind` says why (`Engine` is a fault of this library: please report it), and `Calls` says where: `at buy (shop 3:wasm-function[12]:0x1a2)`, as a browser prints it. `Report()` is a short text to log or send home. The line of the source comes from `tools/where.mjs` [with a source map](docs/research/2026-12-26-where-a-trap-was.md), and from `wasm-tools addr2line` for Rust and C. An exception of your own function passes through the module unchanged.
+- **`"ii:"` is the type of a function**: two whole numbers of 32 bits, no result. A text takes two of them, its place and its length: `c.Text(0)` reads both. The next number is then `c.Int(2)`, `c.Float(2)` or `c.Double(2)`. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
 - **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)`, `Memory.Read` and `Memory.Write` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
 - **Memory exists where somebody wrote to it**, in pieces of 64 KB. QuickJS holds 384 KB of its 1,344 KB after the start. A large event takes more, and `instance.Restore(state)` gives it back. [How it works and what it costs](docs/memory.md).
 - **States.** `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
@@ -70,24 +87,31 @@ while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame; 
 long result = call.Result;
 ```
 
+**`Limits.Fuel` does not end a call in slices**, because each slice has its own steps. For code that you do not trust, count the slices and call `call.Stop()`, as [the server](docs/net.md#a-server-with-plugins-of-customers) does.
+
 A C# function can say that its result comes later. The module sees a plain call, so a script writes `let page = load(url)` and needs no promise:
 
 ```csharp
 imports.Add("game", "load", "ii:i", c => { Pending later = c.Wait(); StartDownload(c.Text(0), page => later.Done(page)); return 0; });
 ```
 
+`page` is a number here, as every result: the place where your function wrote the text into the module's memory.
+
 It works without a thread, so also in a browser. While a call is paused:
 
 - You may call the same instance; `Done` often needs that, to make a text in the module's memory. A second call that is paused too has to end before the first goes on.
 - `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance.
 - A state cannot be saved.
+- **Threads:** a `Module` can serve many at the same time; a `Store` with its instances belongs to one at a time.
 - A call that the module makes through C# cannot stop in the middle, because the C# function would have to stop too. It runs to its end on the fuel of `Limits`, and `c.Wait()` in it is a trap.
 
 **A plugin can write code for itself.** With `new Joiner().AddTo(imports)` a module can hand over the bytes of a new module, which is checked like any other and shares the memory and the table of its maker. So a language that comes
 as a plugin can translate its programs instead of walking through them. [samples/joins](samples/joins) has such a language in 300 lines of C: its programs run some 35 times as fast that way. The new code counts against the same
 limits, it can only import what its maker exports, and the maker can let go of it.
 
-The loader keeps downloaded modules in a folder. The game says which files it takes; the last good one stays until the next is written whole:
+### Modules from a server
+
+The loader keeps downloaded modules in a folder, which has to be there. The game says which files it takes; the last good one stays until the next is written whole. `Find` gives null when there is none that the game takes, and `Keep` throws a `WasmTrap` for a file that it does not take:
 
 ```csharp
 var loader = new Loader(Application.persistentDataPath, (name, version, file) => Hash(file) == hashFromMyConfiguration);
@@ -118,9 +142,11 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 [samples/two-engines](samples/two-engines) gives one list of C# functions to two engines, a JavaScript engine in C# that is not public yet and QuickJS on this core, and runs the same script on both. You can read it, and not run it. `test/Use` runs Lua 5.4 and a plugin in Rust.
 
+**A finished program runs unchanged.** `test/Verifier` takes `aprv.wasm` of [apple-purchase-receipt-verifier](https://github.com/emindeniz99/apple-purchase-receipt-verifier): 3 MB of Rust and OpenSSL that verify purchases of Apple's stores. All 764 calls of its tests give the answers of V8, byte for byte, also on a core without any optional part. Its functions stand in the layout of WIT, and the C# class that talks to it has some 50 lines.
+
 ## What it runs, and what each part adds
 
-WebAssembly 3.0 without its text format, and two proposals: pages of 1 byte and `memory.discard`. No threads. With the define `WASM_PROPOSALS` it also has the compact import section, wide arithmetic and `func.new` of the JIT interface, which can still change. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
+WebAssembly 3.0 without its text format, and two proposals: pages of 1 byte and `memory.discard`. No threads; `WASM_ATOMICS` adds the instructions that programs for threads need to [run on one](docs/atomics.md). With the define `WASM_PROPOSALS` it also has the compact import section, wide arithmetic and `func.new` of the JIT interface, which can still change. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
 
 What it adds to the download of a game, in KB, zipped, less the same game with empty classes:
 

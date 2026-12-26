@@ -24,6 +24,7 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | Calls of a trap | 7.2 | 6.0 |
 | Modules from a server | 2.0 | 5.9 |
 | Kept modules | 2.5 | 4.8 |
+| Programs for threads | 4.4 | 3.3 |
 | Signed modules | 8.5 | 13.4 |
 | Component Model | 95.9 | 5.8 |
 | Async in components | 21.3 | 0.3 |

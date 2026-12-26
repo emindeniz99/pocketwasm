@@ -855,6 +855,13 @@ namespace WasmCore
 #endif
                     break;
                 default:
+#if WASM_ATOMICS
+                    if (op >= Op.Atomic && op < Op.AtomicEnd)
+                    {
+                        Atomic(op);
+                        break;
+                    }
+#endif
 #if !WASM_NO_SIMD
                     if (op >= Op.FirstSimd)
                     {

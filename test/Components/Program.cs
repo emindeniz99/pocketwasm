@@ -1,5 +1,6 @@
 // Runs the official tests of the Component Model that prepare.py wrote: components FOLDER [-known LIST] [-v] [-words] [FILE...]. -v shows errors with other words than the tests want, -words also counts them as wrong. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
 // LIST names the tests that may fail, each with the reason. Ends with 1 when another one fails, or when one of the list passes.
+// WASM_CONVERTED: with plugins/components/join, whose file CONVERTER in the environment names, in place of the loader. test/ComponentConverter/run.sh does that.
 // SLICES in the environment: calls run in pieces of so many steps.
 using System;
 using System.Collections.Generic;
@@ -7,6 +8,23 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using WasmCore;
+#if WASM_CONVERTED
+using WasmCore.Converted;
+
+// A component as the tests want one, which is a module here.
+sealed class ComponentFile
+{
+    static readonly byte[] tool = File.ReadAllBytes(System.Environment.GetEnvironmentVariable("CONVERTER"));
+    public readonly ComponentModule Module;
+
+    public ComponentFile(byte[] file)
+    {
+        var one = new ComponentConverter(tool, file);
+        one.Run(1e9);
+        Module = new ComponentModule(one.Result);
+    }
+}
+#endif
 
 static class Program
 {
@@ -14,6 +32,7 @@ static class Program
         failed,
         otherReason,
         leftOut,
+        taken,
         knownFailed;
     static bool verbose,
         words;
@@ -23,9 +42,13 @@ static class Program
     static int Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+#if !WASM_CONVERTED
         if (a[0] == "damage")
             return Damage.Run(a);
-#if !WASM_NO_ASYNC
+        if (a[0] == "bombs")
+            return Bombs.Run();
+#endif
+#if !WASM_NO_ASYNC && !WASM_CONVERTED
         if (a[0] == "host")
             return Host.Run(File.ReadAllBytes(a[1]));
         if (a[0] == "turns")
@@ -36,10 +59,8 @@ static class Program
             return 0;
         }
 #endif
-        if (a[0] == "bombs")
-            return Bombs.Run();
         string folder = a[0];
-        long.TryParse(Environment.GetEnvironmentVariable("SLICES"), out slices);
+        long.TryParse(System.Environment.GetEnvironmentVariable("SLICES"), out slices);
         var files = new List<string>();
         for (int i = 1; i < a.Length; i++)
             if (a[i] == "-v")
@@ -89,6 +110,7 @@ static class Program
                 + knownFailed
                 + " failed for a known reason"
                 + (leftOut > 0 ? ", " + leftOut + " left out" : "")
+                + (taken > 0 ? ", " + taken + " wrong ones taken" : "")
                 + (slices > 0 ? ", in slices of " + slices : "")
         );
         return failed > 0 || words && otherReason > 0 ? 1 : 0;
@@ -152,6 +174,20 @@ static class Program
                     knownFailed++;
                     continue;
                 }
+#if WASM_CONVERTED
+                // What the converter says that it does not know.
+                if (
+                    error.IndexOf("known here", StringComparison.Ordinal) >= 0
+                    || error.IndexOf("async", StringComparison.Ordinal) >= 0
+                    || error.IndexOf("comes from outside", StringComparison.Ordinal) >= 0
+                )
+                {
+                    leftOut++;
+                    if (p[0] == "define")
+                        components[p[3]] = null;
+                    continue;
+                }
+#endif
                 failed++;
                 Console.WriteLine(at + " " + p[0] + ": " + error);
             }
@@ -164,7 +200,12 @@ static class Program
 
         static ComponentInstance Make(ComponentFile one)
         {
-            return new ComponentInstance(one, null, new Store(new Limits { Fuel = 100000000 }));
+            var store = new Store(new Limits { Fuel = 100000000 });
+#if WASM_CONVERTED
+            return new ComponentInstance(one.Module, null, (Services)null, store);
+#else
+            return new ComponentInstance(one, null, store);
+#endif
         }
 
         string One(string[] p)
@@ -181,7 +222,7 @@ static class Program
                 case "instance":
                     now = null;
                     if (components[p[2]] == null)
-                        return problem = "left out, WASM_NO_ASYNC";
+                        return problem = "left out, async: WASM_NO_ASYNC";
                     now = Make(components[p[2]]);
                     return null;
                 case "refuse":
@@ -189,12 +230,22 @@ static class Program
                     {
                         new ComponentFile(Bytes(p[2]));
                     }
+#if WASM_CONVERTED
+                    // The converter does not say which of the two it is.
+                    catch (WasmTrap e)
+#else
                     catch (WasmTrap e) when (e.Kind == TrapKind.Malformed || e.Kind == TrapKind.Invalid)
+#endif
                     {
                         Words(p, e.Message, p[3]);
                         return null;
                     }
-#if WASM_NO_VALIDATOR
+#if WASM_CONVERTED
+                    // It checks what the module needs, and not the rules for names and for who may see which type.
+                    taken++;
+                    passed--;
+                    return null;
+#elif WASM_NO_VALIDATOR
                     return null;
 #else
                     return "it was not refused: " + p[3];

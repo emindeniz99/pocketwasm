@@ -3,6 +3,7 @@
 `bench/size.sh` printed this: what the core adds to an IL2CPP program for Linux, less the same program with empty classes, in bytes. Program and metadata are zipped, each alone, as an app store sends them. Each line from the third on is the core with the validator and that part.
 ARM64 with `-Os` is a small Android build. Minimal is Unity's default stripping level for IL2CPP, High removes more. A game that already uses files, cryptography or the like of .NET pays less for the parts that need it.
 [features.md](features.md) has the parts by feature.
+The line "and atomics" came later, on 2026-12-26: what atomics add to pausing in a run of their own, put on top of the line above it.
 
 | arm64, -Os, stripping High | adds, zipped | of it metadata | machine code |
 |---|---:|---:|---:|
@@ -21,6 +22,7 @@ ARM64 with `-Os` is a small Android build. Minimal is Unity's default stripping 
 | and memory in pieces | 53682 | 8419 | 77404 |
 | and other memories | 54175 | 8632 | 78360 |
 | and pausing | 57852 | 10198 | 79672 |
+| and atomics | 61011 | 10644 | 84756 |
 | and joining | 60527 | 9392 | 88756 |
 | and the loader | 54944 | 8784 | 78668 |
 | and functions as C# | 53726 | 8578 | 75940 |
@@ -44,6 +46,7 @@ ARM64 with `-Os` is a small Android build. Minimal is Unity's default stripping 
 | and memory in pieces | 63527 | 10114 | 86536 |
 | and other memories | 64338 | 10173 | 87320 |
 | and pausing | 67890 | 10933 | 88872 |
+| and atomics | 70609 | 11498 | 94112 |
 | and joining | 67796 | 10664 | 91228 |
 | and the loader | 66767 | 10642 | 87608 |
 | and functions as C# | 70795 | 12170 | 90584 |

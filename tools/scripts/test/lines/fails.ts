@@ -11,6 +11,8 @@ class Own extends Error {
     super("own")
   }
 }
+const same = (n: number): number =>
+  n
 export function start(how: number): number {
   if (how === 1) return list[3]!.a.length
   if (how === 2)
@@ -25,5 +27,6 @@ export function start(how: number): number {
   if (how === 9)
     return [1, 2].map(x =>
       list[x]!.a.length)[0]!
+  if (how === 10) pay(same(coins()))
   return 0
 }

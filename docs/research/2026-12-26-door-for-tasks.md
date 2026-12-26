@@ -8,7 +8,7 @@ The main loop needs no new instruction and no new check. The rest below is a sma
 
 ## Why the plugin needs it
 
-`tools/join-component` makes one module of a program, its plugins and a runtime. The runtime keeps the lists of the standard: tasks, waitable sets, streams, futures. All of that is numbers in memory, so it can be WebAssembly.
+[plugins/components/join](../../plugins/components/join/README.md) makes one module of a program, its plugins and a runtime. The runtime keeps the lists of the standard: tasks, waitable sets, streams, futures. All of that is numbers in memory, so it can be WebAssembly.
 
 One thing cannot: a call that stands still in the middle while others run. The standard has three places for it.
 
