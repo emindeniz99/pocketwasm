@@ -379,3 +379,63 @@ casts are checked
 src/WasmCore.Guests/Generator/Writer.cs
 - Line("unchecked");
 + Line("");
+
+Python lets go of an object more often than it got it
+plugins/guests/python/python.c
+- guest_drop(o->number, o->times);
++ guest_drop(o->number, 1000);
+
+Python does not count an object that comes again
+plugins/guests/python/python.c
+- live[number]->times++;
++ live[number]->times;
+
+Python takes an object from before a saved state for a new one
+plugins/guests/python/python.c
+-     turn++;
++     
+
+Python lets go of its answer before C# has it
+plugins/guests/python/python.c
+- Py_XSETREF(given, r);
++ Py_XDECREF(r);
+
+Python does not look whose member it is
+plugins/guests/python/python.c
+- if (!o || o->type != g_members[m].type)
++ if (!o)
+
+tasks of Python inside of each other
+plugins/guests/python/python.c
+-     if (is_going) return;
++     
+
+Python gives the last value of the script before
+plugins/guests/python/python.c
+- PyDict_Pop(scripts, last, NULL) < 0 ||
++ 
+
+Python says an error twice
+plugins/guests/python/python.c
+-  && !a->is_seen
++ 
+
+Python makes a whole number shorter
+plugins/guests/python/python.c
+- if (large) return
++ if (0) return
+
+a script of Python changes the class of all
+plugins/guests/python/python.c
+- return PyType_Freeze(classes[type]) == 0;
++ return 1;
+
+Python waits for whatever a script gives
+plugins/guests/python/python.c
+- Py_TYPE(r) == answer_type && !a->value && a->people
++ 1
+
+chance is the same for all players
+plugins/guests/python/python.c
+- return python_begin() && seed();
++ return python_begin();

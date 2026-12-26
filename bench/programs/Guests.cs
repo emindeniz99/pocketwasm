@@ -428,6 +428,27 @@ static class Program
         function property(n) local u, s = b.unit for i = 1, n do s = u.hp end end
         function write(n) local u = b.unit for i = 1, n do u.hp = i end end
         function called(x) return x end",
+        Python =
+            @"
+line, ten = 'hello world', b.rows()
+def empty(n):
+    for i in range(n): pass
+def number(n):
+    for i in range(n): b.add(i, 2)
+def text(n):
+    for i in range(n): b.say(line)
+def rows(n):
+    for i in range(n): b.rows()
+def pass_(n):
+    for i in range(n): b.count(ten)
+def property(n):
+    u = b.unit
+    for i in range(n): u.hp
+def write(n):
+    u = b.unit
+    for i in range(n): u.hp = i
+def called(x): return x
+globals()['pass'] = pass_",
         WithHandles =
             @"
         var line = 'hello world', ten = rows();
@@ -450,16 +471,21 @@ static class Program
             var none = new long[0];
             Measure("plugin." + name, count => { n[0] = count; f.Call(n, none); });
         }
-        foreach (string engine in new[] { "quickjs", "lua" })
+        foreach (string engine in new[] { "quickjs", "lua", "python" })
         {
-            var module = new Module(File.ReadAllBytes(a[engine == "lua" ? 2 : 1]));
+            // It is there when somebody has built it: test/Guests/python.sh.
+            string file = engine == "python" ? Path.Combine(Path.GetDirectoryName(a[2]), "python.wasm") : a[engine == "lua" ? 2 : 1];
+            if (!File.Exists(file))
+                continue;
+            var module = new Module(File.ReadAllBytes(file));
             var scripts = new ScriptHost().Give(border);
             var instance = new Instance(module, new Wasi().AddTo(scripts.AddTo(new Imports()), module));
-            instance.Call("_initialize");
+            if (instance.Export("_initialize") != null)
+                instance.Call("_initialize");
             scripts.First(instance);
-            scripts.Run(engine == "lua" ? Lua : JavaScript);
+            scripts.Run(engine == "lua" ? Lua : engine == "python" ? Python : JavaScript);
             foreach (string name in new[] { "empty", "number", "text", "rows", "pass", "property", "write", "json_number", "json_text", "json_rows", "json_pass" })
-                if (engine != "lua" || !name.StartsWith("json"))
+                if (engine == "quickjs" || !name.StartsWith("json"))
                     Measure(engine + "." + name, count => scripts.Call(name, count));
             var one = new object[] { 5 };
             Measure(engine + ".called", count => { for (int i = 0; i < count; i++) scripts.Call("called", one); });

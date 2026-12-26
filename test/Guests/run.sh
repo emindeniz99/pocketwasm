@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh: one class of C# for every guest: plugins in Rust and C with what wit-bindgen makes of the generated .wit, a guest that lies, and scripts. UPDATE=1 writes the folder expected anew.
+# run.sh: one class of C# for every guest: plugins in Rust and C with what wit-bindgen makes of the generated .wit, a guest that lies, and scripts in JavaScript, Lua and Python (python.sh). UPDATE=1 writes the folder expected anew.
 # FILL=1: only fills the folder that the program reads, and prints it. Needs cargo with the target wasm32-unknown-unknown; brings wasi-sdk, wasm-tools and wit-bindgen, each by its hash.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/guests.XXXX")"
@@ -24,6 +24,6 @@ cp "$cache/guests-rust/wasm32-unknown-unknown/release/guest.wasm" "$out/rust.was
 "$WIT_BINDGEN" c "$wit" -w guest --out-dir "$out/c" > "$out/c.txt" 2>&1 || { cat "$out/c.txt"; exit 1; }
 "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -I "$out/c" "$here/c/plugin.c" "$out/c/guest.c" "$out/c/guest_component_type.o" -o "$out/c.wasm"
 for one in lies liar; do "$WASM_TOOLS" parse "$here/$one.wat" -o "$out/$one.wasm"; done
-"$here/../../plugins/guests/build.sh" quickjs "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2; cp "$here"/script.* "$out/"
+"$here/../../plugins/guests/build.sh" quickjs "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2; "$here/python.sh" "$out"; cp "$here"/script.* "$out/"
 [ -z "${FILL:-}" ] || { echo "$out"; exit 0; }
 dotnet "$out/program/guests.dll" "$out"

@@ -1,4 +1,4 @@
-// The class Kinds for scripts: script.js in QuickJS and script.lua in Lua, through the same C#.
+// The class Kinds for scripts: script.js in QuickJS, script.lua in Lua and script.py in CPython, through the same C#.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,14 +11,17 @@ namespace Tests
     sealed class Language
     {
         public string Name;
-        public Module Module;
+        public Module Module,
+            Bare;
         public string Script; // the file
         public string Text;
 
-        // The same in JavaScript or in Lua.
-        public string Of(string js, string lua)
+        // The same in JavaScript, Lua or Python.
+        public string Of(string js, string lua, string python)
         {
-            return Name == "Lua" ? lua : js;
+            return Name == "Lua" ? lua
+                : Name == "Python" ? python
+                : js;
         }
     }
 
@@ -109,27 +112,37 @@ namespace Tests
             Same(play.Kinds.Log[play.Kinds.Log.Count - 1], "from script", l.Name + ", what it said");
             Same(
                 play.Printed.LastOrDefault(),
-                l.Of("printed 1 true", "printed\t1\ttrue"),
+                l.Of("printed 1 true", "printed\t1\ttrue", "printed 1 True"),
                 l.Name + ", what it printed"
             );
             Same(play.Failed.Count, 0, l.Name + ", errors that nobody waits for");
 
             // What scripts give to C#, and what they get.
             foreach (
-                (string js, string lua, string shown) in new[]
+                (string js, string lua, string python, string shown) in new[]
                 {
-                    ("1 + 1", "return 1 + 1", "2"),
-                    ("'a' + 'ü'", "return 'a' .. 'ü'", "'aü'"),
-                    ("null", "return nil", "null"),
-                    ("undefined", "", "null"),
-                    ("[1, [true, null]]", "return {1, {true, false}}", l.Of("[1,[True,null]]", "[1,[True,False]]")),
-                    ("({b: 1, a: {c: 'x'}})", "return {b = 1, a = {c = 'x'}}", "{a={c='x'},b=1}"),
-                    ("2n ** 62n", "return 1 << 62", "4611686018427387904"),
-                    ("kinds.find('Ada')", "return kinds.find('Ada')", "Tests.Hero"),
-                    ("let q = 5; q * 2", "local q = 5 return q * 2", "10"),
+                    ("1 + 1", "return 1 + 1", "1 + 1", "2"),
+                    ("'a' + 'ü'", "return 'a' .. 'ü'", "'a' + 'ü'", "'aü'"),
+                    ("null", "return nil", "None", "null"),
+                    ("undefined", "", "x = 1", "null"),
+                    (
+                        "[1, [true, null]]",
+                        "return {1, {true, false}}",
+                        "[1, (True, None)]",
+                        l.Of("[1,[True,null]]", "[1,[True,False]]", "[1,[True,null]]")
+                    ),
+                    (
+                        "({b: 1, a: {c: 'x'}})",
+                        "return {b = 1, a = {c = 'x'}}",
+                        "{'b': 1, 'a': {'c': 'x'}}",
+                        "{a={c='x'},b=1}"
+                    ),
+                    ("2n ** 62n", "return 1 << 62", "1 << 62", "4611686018427387904"),
+                    ("kinds.find('Ada')", "return kinds.find('Ada')", "kinds.find('Ada')", "Tests.Hero"),
+                    ("let q = 5; q * 2", "local q = 5 return q * 2", "q = 5\nq * 2", "10"),
                 }
             )
-                Same(Show(s.Run(l.Of(js, lua))), shown, l.Name + ", a value for C#, " + js);
+                Same(Show(s.Run(l.Of(js, lua, python))), shown, l.Name + ", a value for C#, " + js);
             Same(Show(s.Call("add", 2, 3.5)), "5.5", l.Name + ", a call");
             foreach (
                 object one in new object[]
@@ -158,7 +171,10 @@ namespace Tests
             );
             // Lua has texts for bytes, so what is no text of UTF-8 comes through as bytes only where the game asks for them.
             Is(
-                l.Name == "Lua" || s.Run("new Uint8Array([1, 0, 255])") is byte[] b && b.Length == 3 && b[2] == 255,
+                l.Name == "Lua"
+                    || s.Run(l.Of("new Uint8Array([1, 0, 255])", "", "bytes([1, 0, 255])")) is byte[] b
+                        && b.Length == 3
+                        && b[2] == 255,
                 l.Name + ", bytes"
             );
             Same(Show(s.Call("shop.open", "it")), "'it is open'", l.Name + ", a function with a dot");
@@ -173,7 +189,8 @@ namespace Tests
             s.Run(
                 l.Of(
                     "function bad(x) {\n  kinds.pay(x);\n}\nfunction mine() { throw new RangeError('mine') }",
-                    "function bad(x)\n  kinds.pay(x)\nend\nfunction mine() error('mine') end"
+                    "function bad(x)\n  kinds.pay(x)\nend\nfunction mine() error('mine') end",
+                    "def bad(x):\n  kinds.pay(x)\ndef mine(): raise ValueError('mine')"
                 ),
                 "shop"
             );
@@ -186,30 +203,31 @@ namespace Tests
                 e != null && e.Message.Contains("mine") && e.InnerException == null,
                 l.Name + ", an error of the script: " + e
             );
-            e = Error(() => s.Run(l.Of("let = 5 5", "local = 5"), "typo"));
+            e = Error(() => s.Run(l.Of("let = 5 5", "local = 5", "x = 5 5"), "typo"));
             Is(
                 e != null && (e.Message + e.Calls).Contains("typo:1"),
                 l.Name + ", a typo: " + e?.Message + "|" + e?.Calls
             );
             e = Error(() => s.Call("nobody"));
             Is(e != null && e.Message.Contains("no function nobody"), l.Name + ", no such function: " + e);
-            e = Error(() => s.Run(l.Of("throw null", "error()")));
+            e = Error(() => s.Run(l.Of("throw null", "error()", "raise ValueError")));
             Is(e != null, l.Name + ", an error without a text");
             Same(
-                s.Run(l.Of("var f = 1; f = () => f", "f = 1 f = function() return f end")),
+                s.Run(l.Of("var f = 1; f = () => f", "f = 1 f = function() return f end", "f = lambda: f\nf")),
                 null,
                 l.Name + ", a script that ends with a function"
             );
             e = Error(() => s.Call("f"));
             Is(e != null && e.Message.Contains("function cannot"), l.Name + ", a function for C#: " + e);
-            Same(Show(s.Run(l.Of("kinds.gold", "return kinds.gold"))), "100", l.Name + ", after errors");
+            Same(Show(s.Run(l.Of("kinds.gold", "return kinds.gold", "kinds.gold"))), "100", l.Name + ", after errors");
 
             // C# calls a script, which calls C#, and so on, with values under way on each level.
             play.Kinds.Back = n => n == 0 ? "end" : (string)s.Call("down", n, new string('x', 3000 * n));
             s.Run(
                 l.Of(
                     "function down(n, x) { const r = kinds.back2(n - 1, [x]); return n + r + x.length; }",
-                    "function down(n, x) local r = kinds.back2(n - 1 | 0, {x}) return (n | 0) .. r .. #x end"
+                    "function down(n, x) local r = kinds.back2(n - 1 | 0, {x}) return (n | 0) .. r .. #x end",
+                    "def down(n, x):\n  r = kinds.back2(n - 1, [x])\n  return f'{n}{r}{len(x)}'"
                 )
             );
             Same(play.Kinds.Back(3), "321end300060009000", l.Name + ", calls inside of calls");
@@ -231,7 +249,7 @@ namespace Tests
             Same(k.Log[k.Log.Count - 1], "answer 2", l.Name + ", the second one first");
             k.Asked[0].SetResult(null);
             s.Update();
-            Same(k.Log[k.Log.Count - 1], l.Of("answer null", "answer nil"), l.Name + ", the first one");
+            Same(k.Log[k.Log.Count - 1], l.Of("answer null", "answer nil", "answer None"), l.Name + ", the first one");
             Is(!s.IsWaiting, l.Name + ", nothing left");
 
             s.Call("later", "three");
@@ -255,7 +273,8 @@ namespace Tests
             s.Run(
                 l.Of(
                     "kinds.say(await kinds.load('now')); try { await kinds.load('bad') } catch (e) { kinds.say(e.message) } await kinds.later(); kinds.say(await kinds.load('x'));",
-                    "kinds.say(kinds.load('now')) local good, e = pcall(kinds.load, 'bad') kinds.say(e) kinds.later() kinds.say(kinds.load('x'))"
+                    "kinds.say(kinds.load('now')) local good, e = pcall(kinds.load, 'bad') kinds.say(e) kinds.later() kinds.say(kinds.load('x'))",
+                    "kinds.say(await kinds.load('now'))\ntry: await kinds.load('bad')\nexcept GameError as e: kinds.say(str(e))\nawait kinds.later()\nkinds.say(await kinds.load('x'))"
                 )
             );
             Same(string.Join("|", k.Log), "page now|no such page", l.Name + ", answers that are there at once");
@@ -284,6 +303,46 @@ namespace Tests
                 Is(e != null && e.Message.Contains("nothing can wait here"), "Lua, waiting where nothing can: " + e);
                 k.Asked[6].SetResult(1);
                 s.Update();
+            }
+            else if (l.Name == "Python")
+            {
+                // Two at a time, one that waits for the other, and two that wait for the same answer.
+                k.Log.Clear();
+                s.Run(
+                    "async def one(name):\n  r = await kinds.ask(name, [])\n  kinds.say(f'{name} {r}')\n  return r\n"
+                        + "async def two():\n  a, b = create_task(one('a')), create_task(one('b'))\n  c = create_task(sum_of(a, b))\n  kinds.say(f'both {await b} {await a} {await c}')\n"
+                        + "async def sum_of(a, b): return await a + await b\ntwo()"
+                );
+                k.Asked[4].SetResult(5);
+                s.Update();
+                k.Asked[5].SetResult(6);
+                s.Update();
+                Same(string.Join("|", k.Log), "a: |b: |a 5|b 6|both 6 5 11", "Python, tasks");
+                Same(Show(s.Run("async def five(): return 5\nfive()")), "5", "Python, a coroutine that is ready");
+                Same(Show(s.Run("await five()")), "5", "Python, await outside of a function");
+                s.Run("await kinds.ask('last', [])");
+                k.Asked[6].SetResult(7);
+                s.Update();
+                Same(Show(s.Run("x = 1")), "null", "Python, nothing left of a script that waited");
+                Is(
+                    Error(() => s.Run("async def early(): raise ValueError('early')\nearly()"))
+                        ?.Message.Contains("early") == true,
+                    "Python, a coroutine that failed"
+                );
+                int before = play.Failed.Count;
+                s.Run("create_task(early())\nNone");
+                Is(
+                    play.Failed.Count == before + 1 && play.Failed.Last().Message.Contains("early"),
+                    "Python, a task that nobody looks at"
+                );
+                s.Run("try: await create_task(early())\nexcept ValueError as e: kinds.say(str(e))");
+                Same(k.Log.Last(), "early", "Python, the error of a task");
+                Same(play.Failed.Count, before + 1, "Python, an error that somebody took");
+                Is(
+                    Error(() => s.Run("class Odd:\n  def __await__(self): yield 1\nawait Odd()"))
+                        ?.Message.Contains("can only wait for") == true,
+                    "Python, waiting for something else"
+                );
             }
             else
             {
@@ -318,7 +377,8 @@ namespace Tests
             s.Run(
                 l.Of(
                     "for (let i = 0; i < 5000; i++) kinds.make('x').hp",
-                    "for i = 1, 5000 do local x = kinds.make('x').hp end"
+                    "for i = 1, 5000 do local x = kinds.make('x').hp end",
+                    "for i in range(5000): kinds.make('x').hp"
                 )
             );
             Same(play.Kinds.Count, 5000, l.Name + ", objects made");
@@ -327,7 +387,8 @@ namespace Tests
             s.Run(
                 l.Of(
                     "for (let i = 0; i < 1000; i++) { const a = { x: kinds.make('x') }; a.a = a }",
-                    "for i = 1, 1000 do local a = {x = kinds.make('x')} a.a = a end"
+                    "for i = 1, 1000 do local a = {x = kinds.make('x')} a.a = a end",
+                    "for i in range(1000):\n  a = [kinds.make('x')]\n  a.append(a)"
                 )
             );
             Is(s.Objects <= 100, l.Name + ", objects in circles: " + s.Objects);
@@ -335,15 +396,16 @@ namespace Tests
                 s.Run(
                     l.Of(
                         "var all = []; for (;;) all.push(kinds.make('x'))",
-                        "all = {} while true do all[#all + 1] = kinds.make('x') end"
+                        "all = {} while true do all[#all + 1] = kinds.make('x') end",
+                        "many = []\nwhile True: many.append(kinds.make('x'))"
                     )
                 )
             );
             Is(e != null && e.Message.Contains("hold 100 objects"), l.Name + ", a script that keeps all: " + e);
             Same(s.Objects, 100, l.Name + ", all of them");
-            s.Run(l.Of("all = null", "all = nil"));
+            s.Run(l.Of("all = null", "all = nil", "many = a = None"));
             Same(
-                Show(s.Run(l.Of("kinds.make('y').name", "return kinds.make('y').name"))),
+                Show(s.Run(l.Of("kinds.make('y').name", "return kinds.make('y').name", "kinds.make('y').name"))),
                 "'y'",
                 l.Name + ", and on it goes"
             );
@@ -352,7 +414,8 @@ namespace Tests
             for (int i = 0; i < 150; i++)
                 play.Kinds.Heroes["many" + i] = new Hero();
             Is(
-                Error(() => s.Run(l.Of("kinds.all()", "kinds.all()")))?.Message.Contains("hold 100 objects") == true,
+                Error(() => s.Run(l.Of("kinds.all()", "kinds.all()", "kinds.all()")))
+                    ?.Message.Contains("hold 100 objects") == true,
                 l.Name + ", a list that is too long"
             );
             Is(s.Objects < 10, l.Name + ", objects of an answer that never came: " + s.Objects);
@@ -362,13 +425,30 @@ namespace Tests
             s.Run(
                 l.Of(
                     "{ const a = kinds.all(), b = kinds.all(); if (a[5] !== b[5]) throw 1 }",
-                    "local a, b = kinds.all(), kinds.all() assert(a[5] == b[5])"
+                    "local a, b = kinds.all(), kinds.all() assert(a[5] == b[5])",
+                    "def twice():\n  a, b = kinds.all(), kinds.all()\n  assert a[5] is b[5]\ntwice()"
                 )
             );
             play.Engine.Call("guest_collect");
             Same(s.Objects, 1, l.Name + ", objects that were given twice");
             play.Kinds.Heroes.Clear();
             play.Kinds.Heroes["Ada"] = new Hero { Name = "Ada" };
+            if (l.Name == "Python")
+            {
+                // Ada is on her way to Python in a list, and the table is full before its end. Python then lets go of her in a circle.
+                for (int i = 0; i < 80; i++)
+                    play.Kinds.Heroes["h" + i] = new Hero { Name = "h" + i };
+                Same(
+                    Show(
+                        s.Run(
+                            "def often():\n  for i in range(20):\n    for j in range(95): a = [kinds.make('x')]; a.append(a)\n    a = [kinds.find('Ada')]; a.append(a); a = None\n"
+                                + "    if [h.name for h in kinds.all()] != ['Ada'] + [f'h{n}' for n in range(80)]: return i\n  return 'good'\noften()"
+                        )
+                    ),
+                    "'good'",
+                    "Python, an object that is let go and given again"
+                );
+            }
             if (l.Name == "Lua")
             {
                 // A function that runs while the engine collects, and calls the game.
@@ -432,49 +512,68 @@ namespace Tests
             var play = new Play(l, 50000000);
             ScriptHost s = play.Scripts;
             s.Run(
-                l.Of("var x = 1; function gold() { return kinds.gold }", "x = 1 function gold() return kinds.gold end")
+                l.Of(
+                    "var x = 1; function gold() { return kinds.gold }",
+                    "x = 1 function gold() return kinds.gold end",
+                    "x = 1\ndef gold(): return kinds.gold"
+                )
             );
-            object ada = s.Run(l.Of("var ada = kinds.find('Ada'); ada", "ada = kinds.find('Ada') return ada"));
+            object ada = s.Run(
+                l.Of(
+                    "var ada = kinds.find('Ada'); ada",
+                    "ada = kinds.find('Ada') return ada",
+                    "ada = kinds.find('Ada')\nada"
+                )
+            );
             s.Remember();
             int held = s.Objects;
             foreach (
-                (string js, string lua, string what) in new[]
+                (string js, string lua, string python, string what) in new[]
                 {
-                    ("for (;;);", "while true do end", "an endless loop"),
+                    ("for (;;);", "while true do end", "while True: pass", "an endless loop"),
                     (
                         "for (;;) try { kinds.pay(1e9) } catch {}",
                         "while true do pcall(kinds.pay, 1e9) end",
+                        "while True:\n  try: kinds.pay(10 ** 9)\n  except: pass",
                         "an endless loop that catches"
                     ),
                     (
                         "x = 2; const a = []; for (;;) a.push('y'.repeat(1e6) + a.length)",
                         "x = 2 local a = {} while true do a[#a + 1] = ('y'):rep(1000000) .. #a end",
+                        "x = 2\nb = []\nwhile True: b.append('y' * 1000000)",
                         "all of the memory"
                     ),
                     (
                         "x = 3; kinds.text('y'.repeat(6e6).repeat(4))",
                         "x = 3 kinds.text(('y'):rep(24000000))",
+                        "x = 3\nkinds.text('y' * 24000000)",
                         "a text that is too long"
                     ),
                     (
                         "x = 4; const make = () => { const h = kinds.make('x'); for (;;); }; make()",
                         "x = 4 local h = kinds.make('x') while true do end",
+                        "x = 4\nh = kinds.make('x')\nwhile True: pass",
                         "stopped with an object in its hands"
                     ),
                 }
             )
             {
-                ScriptError e = Error(() => s.Run(l.Of(js, lua)));
+                ScriptError e = Error(() => s.Run(l.Of(js, lua, python)));
                 Is(e != null, l.Name + ", " + what + ": no error");
-                Same(Show(s.Run(l.Of("x", "return x"))), "1", l.Name + ", afterwards it is as it was, " + what);
+                // Python gives a script an error when the memory ends, and stays well.
+                if (l.Name == "Python" && e != null && e.Message.EndsWith("MemoryError"))
+                    s.Run("x, b = 1, None");
+                Same(Show(s.Run(l.Of("x", "return x", "x"))), "1", l.Name + ", afterwards it is as it was, " + what);
                 Same(s.Objects, held, l.Name + ", its objects, " + what);
                 Same(
-                    Show(s.Run(l.Of("ada.name", "return ada.name"))),
+                    Show(s.Run(l.Of("ada.name", "return ada.name", "ada.name"))),
                     "'Ada'",
                     l.Name + ", an object from before, " + what
                 );
                 Same(
-                    s.Run(l.Of("kinds.find('Ada') === ada", "return kinds.find('Ada') == ada")),
+                    s.Run(
+                        l.Of("kinds.find('Ada') === ada", "return kinds.find('Ada') == ada", "kinds.find('Ada') is ada")
+                    ),
                     true,
                     l.Name + ", the same object, " + what
                 );
@@ -499,7 +598,9 @@ namespace Tests
             // Without a state to go back to, it ends.
             play = new Play(l, 50000000);
             Is(
-                Error(() => play.Scripts.Run(l.Of("for (;;);", "while true do end")))?.InnerException is WasmTrap,
+                Error(() =>
+                    play.Scripts.Run(l.Of("for (;;);", "while true do end", "while True: pass"))
+                )?.InnerException is WasmTrap,
                 l.Name + ", stopped"
             );
             Is(Fails(() => play.Scripts.Run("")) is InvalidOperationException, l.Name + ", no script after that");
@@ -510,7 +611,8 @@ namespace Tests
             play.Scripts.Run(
                 l.Of(
                     "function down(n) { return kinds.back2(n, []) }",
-                    "function down(n) return kinds.back2(n | 0, {}) end"
+                    "function down(n) return kinds.back2(n | 0, {}) end",
+                    "def down(n): return kinds.back2(n, [])"
                 )
             );
             Is(Error(() => play.Kinds.Back(1)) != null, l.Name + ", C# and scripts by turns without end");
@@ -518,18 +620,43 @@ namespace Tests
 
         static void States(Language l)
         {
+            // Everybody has the same module that started before, and the same saved state.
+            string chance = "import random\nstr(random.random())";
+            if (l.Bare != null)
+            {
+                Play one = new Play(l),
+                    two = new Play(l);
+                Is(!Equals(one.Scripts.Run(chance), two.Scripts.Run(chance)), l.Name + ", chance after the start");
+                byte[] saved = one.Engine.Save();
+                one = new Play(l, 2000000000, saved);
+                two = new Play(l, 2000000000, saved);
+                Is(!Equals(one.Scripts.Run(chance), two.Scripts.Run(chance)), l.Name + ", chance after a saved state");
+            }
+            // The module of a language that comes started, before that.
+            if (l.Bare != null)
+                Same(
+                    Show(
+                        new Play(new Language { Name = l.Name, Module = l.Bare }).Scripts.Run(
+                            "import json\njson.dumps([kinds.gold, 1])"
+                        )
+                    ),
+                    "'[100.0, 1]'",
+                    l.Name + ", not started before"
+                );
             var play = new Play(l);
             play.Scripts.Run(
                 l.Of(
                     "var x = 7, ada = kinds.find('Ada'), lib = () => kinds.gold + x;",
-                    "x = 7 ada = kinds.find('Ada') function lib() return kinds.gold + x end"
+                    "x = 7 ada = kinds.find('Ada') function lib() return kinds.gold + x end",
+                    "x = 7\nada = kinds.find('Ada')\nlib = lambda: kinds.gold + x"
                 )
             );
             byte[] state = play.Engine.Save();
             play = new Play(l, 2000000000, state);
             Same(Show(play.Scripts.Call("lib")), "107", l.Name + ", a library from a saved state");
             Is(
-                Error(() => play.Scripts.Run(l.Of("ada.name", "return ada.name")))?.Message.Contains("let go") == true,
+                Error(() => play.Scripts.Run(l.Of("ada.name", "return ada.name", "ada.name")))
+                    ?.Message.Contains("let go") == true,
                 l.Name + ", an object from before"
             );
             // Its number belongs to another object now.
@@ -538,7 +665,8 @@ namespace Tests
                     play.Scripts.Run(
                         l.Of(
                             "var both = [kinds.sword, kinds.find('Ada')]; both.map(x => x.name)",
-                            "both = {kinds.sword, kinds.find('Ada')} return {both[1].name, both[2].name}"
+                            "both = {kinds.sword, kinds.find('Ada')} return {both[1].name, both[2].name}",
+                            "both = [kinds.sword, kinds.find('Ada')]\n[x.name for x in both]"
                         )
                     )
                 ),
@@ -546,7 +674,8 @@ namespace Tests
                 l.Name + ", new objects"
             );
             Is(
-                Error(() => play.Scripts.Run(l.Of("ada.name", "return ada.name")))?.Message.Contains("let go") == true,
+                Error(() => play.Scripts.Run(l.Of("ada.name", "return ada.name", "ada.name")))
+                    ?.Message.Contains("let go") == true,
                 l.Name + ", an object from before stands for a new one"
             );
         }
