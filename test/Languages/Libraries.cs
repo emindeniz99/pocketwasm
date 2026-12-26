@@ -38,6 +38,7 @@ static class Libraries
         Instance program = Start(a[1]);
         var sides = new SideModules(program);
         byte[] side = File.ReadAllBytes(a[2]);
+        program.Call("litter", 100000);
         Instance one = sides.Load(side),
             two = sides.Load(side);
         int first = sides.Place(one.Function("rule")),
@@ -50,6 +51,29 @@ static class Libraries
             "True",
             "one pointer for a function"
         );
+
+        // What a loader owes to a library by the convention, and clang does again by itself: a place in line, and nothing in it. This one wants 60,000 bytes at a multiple of 4,096.
+        byte[] plain = new Build()
+            .Type("", "i")
+            .Type("i", "i")
+            .Add(2, "env", "memory", 2, 0, 1)
+            .Add(2, "env", "__memory_base", 3, 0x7F, 0)
+            .Function(0, null, 0x23, 0)
+            .Function(1, null, 0x23, 0, 0x20, 0, 0x6A, 0x2D, 0, 0)
+            .Export("base", 0, 0)
+            .Export("peek", 0, 1)
+            .Bytes();
+        byte[] head = { 0, 16, 8, 100, 121, 108, 105, 110, 107, 46, 48, 1, 6, 0xE0, 0xD4, 3, 12, 0, 0 };
+        head[1] = (byte)(head.Length - 2);
+        var bare = new byte[plain.Length + head.Length];
+        Array.Copy(plain, bare, 8);
+        head.CopyTo(bare, 8);
+        Array.Copy(plain, 8, bare, 8 + head.Length, plain.Length - 8);
+        Instance empty = sides.Load(bare);
+        long left = empty.Call("base") % 4096;
+        for (int i = 0; i < 60000; i += 50)
+            left += empty.Call("peek", i);
+        Same(left.ToString(), "0", "the memory of a library is empty and in line");
 
         // The program changes its variable, the library sees it.
         program.Memory.WriteInt((int)((Global)program.Export("score")).Value, 50);

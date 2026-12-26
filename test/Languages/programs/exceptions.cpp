@@ -11,4 +11,5 @@ int main() {
   try { try { throw 5; } catch (int i) { D d{"x"}; throw std::string("two") + std::to_string(i); } } catch (std::string &s) { puts(s.c_str()); }
   std::exception_ptr p; try { throw 7.5; } catch (...) { p = std::current_exception(); } try { std::rethrow_exception(p); } catch (double d) { printf("%g\n", d); }
   int n = 0; for (int i = 0; i < 1000; i++) try { if (i % 2) throw i; n++; } catch (int k) { n += k; } printf("%d\n", n);
+  try { throw 1; } catch (int) { try { throw 2; } catch (int) {} try { throw; } catch (int i) { printf("the first %d\n", i); } }
 }

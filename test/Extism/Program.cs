@@ -145,6 +145,7 @@ static class Program
             );
         }
         Network(kernel, new Module(File.ReadAllBytes(a[1])));
+        Small(kernel);
         Hostile(kernel);
         Console.WriteLine(tests + " tests, " + wrong + " wrong");
         return wrong == 0 ? 0 : 1;
@@ -178,6 +179,21 @@ static class Program
             if (++frame == 3)
                 answer(200, Encoding.UTF8.GetBytes("later"));
         Same(Encoding.UTF8.GetString(plugin.Answer(call.Result)), "later", "a request that takes frames");
+    }
+
+    // What the kits do not show: a code without a text, and the price of a text.
+    static void Small(Module kernel)
+    {
+        var plugin = new ExtismPlugin(
+            kernel,
+            new Module(new Build().Type("", "i").Function(0, null, 0x41, 3).Export("go", 0, 0).Bytes()),
+            new Limits { Fuel = 1000000 }
+        );
+        Same(Try(() => plugin.Call("go", "x")), "Exception 3: the plugin ended with 3", "a code without a text");
+        long handle = plugin.New(new byte[40000]),
+            before = plugin.Instance.Store.Fuel;
+        plugin.Bytes(handle);
+        Same((before - plugin.Instance.Store.Fuel >= 10000).ToString(), "True", "a text costs fuel");
     }
 
     // Modules that call the functions of the host with any number.
