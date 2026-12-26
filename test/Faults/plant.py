@@ -7,7 +7,7 @@ objects: with typed references to functions and garbage collection in the build,
 Without "random": the faults of faults.txt, all of which the tests together have to notice; ends with 1 when one gets through.
 random COUNT: so many small changes at places chosen by SEED: another comparison, sign, number or a statement less. It prints those that nobody noticed: some change nothing that can be seen, the others show
 what no test covers.
-A fault is noticed when the official tests, with those of test/Spec/own, the random modules (test/Random, made once) or the tests of test/Safety (without attacks and damage), test/Use, test/Wasi and test/Attack (misbehave) fail or do not end.
+A fault is noticed when the official tests, with those of test/Spec/own, the random modules (test/Random, made once) or the tests of test/Safety (without attacks and damage), test/Use, test/Wasi and test/Attack (misbehave; repairs, lines and new when nobody else noticed it) fail or do not end.
 -only PART: only faults in that file, such as Compiler. Needs what those tests need. Uses all cores.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import random
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -83,6 +84,9 @@ def programs():
     return [x for x in folder.iterdir() if x.suffix in (".dll", ".json") and x.name != "WasmCore.dll"]
 
 
+# As in test/Wasi/run.sh: a file of more than 1 GB is one that finds no room, and the signal for it means nothing.
+resource.setrlimit(resource.RLIMIT_FSIZE, (1 << 30, resource.getrlimit(resource.RLIMIT_FSIZE)[1]))
+
 # A fault can make a program take all memory of the machine.
 LIMITED = {**os.environ, "DOTNET_GCHeapHardLimit": "0x30000000"}
 
@@ -90,7 +94,7 @@ LIMITED = {**os.environ, "DOTNET_GCHeapHardLimit": "0x30000000"}
 def run(*command):
     """True when the test passes."""
     try:
-        return subprocess.run(["dotnet", *map(str, command)], capture_output=True, timeout=60, env=LIMITED).returncode == 0
+        return subprocess.run(["dotnet", *map(str, command)], capture_output=True, timeout=60, env=LIMITED, restore_signals=False).returncode == 0
     except subprocess.TimeoutExpired:
         return False
 
@@ -121,6 +125,9 @@ def judge(name, file, old, new, place=None):
             noticed.add(kind)
             if not every and file:
                 break
+    # These take longer, and some of them measure time.
+    if not noticed and not all(run(folder / "attack.dll", *command, project / "test/Attack/known.txt") for command in (("repairs",), ("lines", texts), ("new",))):
+        noticed.add("attack")
     return noticed
 
 
@@ -130,6 +137,7 @@ def listed():
         lines = [x for x in block.split("\n") if x and not x.startswith("#")]
         if lines:
             assert len(lines) == 4, block
+            assert lines[2][2:].replace("\\n", "\n").replace("\\t", "\t") in CORE[lines[1]], "the core has changed there: " + block
             r.append((lines[0], lines[1], *(x[2:].replace("\\n", "\n").replace("\\t", "\t") for x in lines[2:])))
     gone = [name for name, file, old, _ in r if old not in CORE[file]]
     if gone:
@@ -167,6 +175,9 @@ only = arguments[arguments.index("-only") + 1] if "-only" in arguments else None
 named = arguments[arguments.index("-name") + 1] if "-name" in arguments else ""
 modules = expectations()
 made = programs()
+texts = Path(tempfile.mkdtemp(prefix="texts.", dir=cache))
+for f in (project / "test/Attack/programs/objects").glob("*.wat"):
+    subprocess.run(["wasm-tools", "parse", f, "-o", texts / (f.stem + ".wasm")], check=True)
 every = "-every" in arguments  # else one kind of test that notices is enough
 wasi = subprocess.run([project / "test/Wasi/run.sh"], check=True, capture_output=True, text=True, env={**os.environ, "FILL": "1"}).stdout.split()
 files = subprocess.run([project / "test/Use/run.sh"], check=True, capture_output=True, text=True, env={**os.environ, "FILL": "1"}).stdout.strip()

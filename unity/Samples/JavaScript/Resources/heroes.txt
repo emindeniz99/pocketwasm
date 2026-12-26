@@ -1,0 +1,13 @@
+// The library of the game. The first start runs it, and the state on the device has it from then on.
+// The state has the seed of Math.random too. Without this line each start would throw the same dice.
+Math.random = chance;
+class Hero {
+	constructor(name, level) { this.name = name; this.level = level; }
+	get price() { return 50 + 10 * this.level ** 2; }
+	toString() { return `${this.name}, level ${this.level}`; }
+}
+const heroes = ["Ada", "Alan", "Grace"].map((name, i) => new Hero(name, i + 1));
+function hire(hero) {
+	try { pay(hero.price); log(`${hero} joins you for ${hero.price} gold`); }
+	catch (e) { log(`${hero} stays at home: ${e.message}`); }
+}

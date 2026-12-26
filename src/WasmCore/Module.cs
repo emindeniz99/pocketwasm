@@ -49,10 +49,14 @@ namespace WasmCore
 			for (int i = 0; i < results.Length; i++) if (results[i] > 0x1FF) key[parameters.Length + 1 + i] = (char)(results[i] & 0x1FF | 0x200);
 #endif
 			Key = new string(key);
+#if !WASM_NO_SIMD
+			Wide = Key.IndexOf((char)Type.V128) >= 0;
+#endif
 		}
 
 #if !WASM_NO_SIMD
-		public bool Wide { get { return Key.IndexOf((char)Type.V128) >= 0; } }
+		// Whether a vector is in it. The compiler asks at each operation on a structure, which can have 10,000 fields.
+		public readonly bool Wide;
 #endif
 	}
 
@@ -119,10 +123,14 @@ namespace WasmCore
 #endif
 
 		/// <summary>Reads a module.</summary>
+		/// <param name="bytes">The file. The module keeps this array and reads each function out of it at its first call, long after the check. So do not change it: when the next download goes into the same array, give a copy.</param>
 		/// <param name="maxBytes">What the lists that it makes may take, about 100 bytes for each function, import, export and so on. A file of a stranger can have millions of them.</param>
 		/// <param name="check">Whether to check it as the standard asks. Without it a wrong module can disturb other modules of its store, though never C#:
 		/// for modules that were checked on the machine that built them and are signed.</param>
-		public Module(byte[] bytes, bool check = true, long maxBytes = 256 << 20)
+		public Module(byte[] bytes, bool check = true, long maxBytes = 256 << 20) : this(bytes, check, maxBytes, 1L << 28) { }
+
+		// work: how much the validator may do besides what the length of the file allows.
+		internal Module(byte[] bytes, bool check, long maxBytes, long work)
 		{
 			Bytes = bytes ?? throw new ArgumentNullException(nameof(bytes));
 			left = maxBytes;
@@ -131,7 +139,7 @@ namespace WasmCore
 				Read(new Reader(bytes, 0, bytes.Length));
 				Lists = maxBytes - left;
 #if !WASM_NO_VALIDATOR
-				if (check) new Validator(this).Check();
+				if (check) new Validator(this, work).Check();
 #endif
 			}
 			catch (Exception e) when (!(e is WasmTrap)) { throw Store.Converted(e); }
@@ -161,7 +169,8 @@ namespace WasmCore
 				if (id > 13) Fail.Malformed("malformed section id");
 				if (rank <= before) Fail.Malformed("unexpected content after last section: a section twice or in the wrong order");
 				before = rank;
-				if (id == 8) Start = r.U();
+				// Below 0 means that there is none, so a number above 2^31 must not become one of those.
+				if (id == 8) { Start = r.U(); if (Start < 0) Fail.Invalid("unknown function"); }
 				else if (id == 12) { DataCount = r.U(); if (DataCount < 0) Fail.Malformed("data count and data section have inconsistent lengths"); }
 				else
 				{
@@ -240,9 +249,10 @@ namespace WasmCore
 			return Types[i];
 		}
 
-		Item ReadItem(Reader r, ExternKind kind)
+		// module: where an import comes from, or null.
+		Item ReadItem(Reader r, ExternKind kind, string module = null)
 		{
-			var item = new Item { Kind = kind };
+			var item = new Item { Kind = kind, Module = module };
 			if (kind == ExternKind.Function) item.Function = TypeAt(r.U());
 			else if (kind == ExternKind.Global)
 			{
@@ -305,7 +315,8 @@ namespace WasmCore
 			if (kind == 0x7F || kind == 0x7E) Reader.Proposal();
 #endif
 			if (kind > 4) Fail.Malformed("malformed import kind");
-			return ReadItem(r, (ExternKind)kind);
+			// The names come later.
+			return ReadItem(r, (ExternKind)kind, "");
 		}
 
 		void ReadImports(Reader r, int count)
@@ -322,7 +333,9 @@ namespace WasmCore
 					r.P++;
 					int type = r.P;
 					if (form == 0x7E) ReadImport(r);
-					for (int k = r.Count(); k > 0; k--)
+					int many = r.Count();
+					if ((left -= many * 100L) < 0) Fail.Limit("the module has too many parts");
+					for (int k = many; k > 0; k--)
 					{
 						string inner = r.Name();
 						int behind = r.P;

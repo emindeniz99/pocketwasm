@@ -9,11 +9,13 @@ It interprets, so it is for events, rules and small work in a frame, not for hea
 
 Unpack the zip into the folder `Packages` of your project, so that `Packages/com.emindeniz99.csharp-wasm-core/package.json` is there. In the repository `unity/stage.sh OUT ZIP` makes both.
 
-*Window > Package Manager > In Project > WebAssembly > Samples* has three samples. Import one, add its component to an empty object and press Play:
+*Window > Package Manager > In Project > WebAssembly > Samples* has five samples. Import one, add its component to an empty object and press Play:
 
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
-- **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which most projects have.
+- **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Needs *Exceptions* of the settings, so with *Small* the import of its module is an error.
+- **JavaScript**: scripts as text, without a build step. QuickJS runs them and comes from an address; the started engine stays on the device.
+- **Wasi**: a program that prints, with the WASI of the core or with a plugin of 4 KB in its place, which can come from a server and gives files too. It needs *Services* of the settings.
 
 ## Use
 
@@ -49,9 +51,13 @@ back. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, an
 | File | a path on the device; without a root it is below `Application.persistentDataPath`. The folder StreamingAssets of an Android game is no folder of files: use an asset |
 | Url | an address. *Modules from a server* of the settings has to be on, as it is in a new project |
 
+**A module of a server stays on the device** under the name in *Signed Name*, also without a key. The next start does not ask the server and works without a network. Raise *Lowest Version* to get a newer module. The validator checks a file when
+it comes and not at each start. When the device has no room, the module runs, and the Console says that it was not kept.
+
+A download ends in an error after *Timeout Seconds*, 60 at first, or above *Most Megabytes*, 16 at first.
+
 **Sign what comes from outside.** `node Tools~/sign.mjs new-key KEY.pem` makes a key and prints its public half for *Public Key*. `node Tools~/sign.mjs KEY.pem NAME VERSION in.wasm out.wasm` signs a module for a name and a version. With a public
-key the component takes only modules that this key signed, for *Signed Name* and at least *Lowest Version*, and keeps those of a server on the device: the next start does not ask the server. Raise *Lowest Version* to get a newer one. Needs
-the tick *Signed modules*; without it a public key is an error, and nothing runs.
+key the component takes only modules that this key signed for *Signed Name*, of *Lowest Version* or a newer one. Needs the tick *Signed modules*; without it a public key is an error, and nothing runs. If you trust your server and use HTTPS, you do not need it.
 
 ### Events for a live game
 
@@ -69,8 +75,9 @@ lists and objects between C# and the script. The sample trusts the device with c
 | Million Steps | the start, and each `Call` |
 | Million Steps Per Frame | the function of each frame |
 | Megabytes | the memory of the module, with what the engine keeps of it |
+| Lines Per Frame | what the module may print into the Console in a frame; one more line says how many were left out |
 
-A step is about one instruction. On a server's processor a million steps took 2 ms as IL2CPP code; no phone was measured. The core counts steps and not time, so the same call ends at the same place on each device. A
+A step is about one instruction. On a server's processor a million steps took 2 ms as IL2CPP code. `WasmBehaviour.Update` of the sample Orbit took 0.006 ms on an iPad and 0.035 ms on a Moto. The core counts steps and not time, so the same call ends at the same place on each device. A
 module that reaches a limit ends in an error, and the game goes on.
 
 ### When something is wrong
@@ -86,7 +93,10 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 - **Small**: the core with the validator. Without SIMD, exceptions, tail calls, typed references, objects, other memories, memory in pieces, WASI, saved states, pausing, joining and modules from a server.
 - **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
 
-**Signed modules** has a tick of its own and is in neither: it is no part of WebAssembly, and a game that checks its files itself does not need it.
+**Signed modules** has a tick of its own and is in neither, because it is no part of WebAssembly and no expert has checked its code.
+
+**Modules from a server can cost much more than the page says for them.** They use `UnityWebRequest`. If nothing else in the game does, a phone downloads some 620 KB more, about 400 of them Unity's own C++. The tick is on all the same: a game
+with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. If your modules are all assets, take it away.
 
 A module that needs a part that is off gets an error with the symbol of that part, when its file is imported. A finished game says only what failed, so look in the editor. **Apply** writes all changes at once, as scripting define symbols
 for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS`, `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_URL`, and `WASM_SIGNATURES` for signed modules.
@@ -96,6 +106,23 @@ A module that comes with the game can run as C# of its own, for scripts five to 
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 
 All stripping levels work, Minimal to High, and no `link.xml` is needed: nothing here is found by its name at run time but the messages of Unity.
+
+## Saved starts
+
+A script engine with a library of the game has much to do before the first script. Add the component *Scripts > WebAssembly Saved Start* beside the first one: the first start does it and saves the state on the device, and the next ones go on
+from there. On a server's processor QuickJS with a library of 52 KB was ready after 5 ms instead of 173. On a phone, a Moto, QuickJS without a library took 9 ms from a saved state and 47 without.
+
+```csharp
+var saved = gameObject.AddComponent<WasmSavedStart>();
+saved.Version = 3;
+saved.First = instance => { scripts.First(instance); scripts.Run(library); };
+```
+
+*Functions* of the component calls functions of the module without any C#. Raise *Version* when the library or the functions of the game change. A new module needs no new version, and a damaged file is written again.
+
+- What belongs to every start goes into `Started`. The state has the seed of random numbers too, so a script engine draws the same ones at each start: the sample JavaScript gives it `Random.value` of Unity.
+- The file is in `Application.temporaryCachePath`: the device may delete it, and then the next start is a first one.
+- A player who changes the file changes what the scripts do, as with every file on a device. Let a server decide what is worth money, and keep secrets out of the engine.
 
 ## Saved states, and pausing
 
@@ -114,9 +141,12 @@ while (!call.RunFor(2)) yield return null; // two milliseconds in each frame
 Debug.Log(call.Result);
 ```
 
+Of two calls that are paused at the same time, the one that began first waits until the other one is done. So a *Frame Function* that was in the middle of its work stands still until `solve` has its result.
+
 A C# function may give its result later, such as after a download. It says so with `Pending later = c.Wait();`, and `later.Done(result)` lets the module go on in the next frame. The module sees a plain call.
 
 ## What was tried
 
 `unity/check.sh` compiles the package with the compilers of Unity 2022.3 and 6000.0, with and without the ticks, and plays the component, the importer, the page and the samples on a stand-in for Unity. `unity/il2cpp.sh` does it with Unity's
-own linker and il2cpp at all four stripping levels. **Not tried: a real editor, a phone, WebGL.** [MAC.md](MAC.md) has the steps for that.
+own linker and il2cpp at all four stripping levels. The samples Orbit, Offer and Event of a first version ran in the editors 2022.3 and 6000.3, on an iPad, on an Android phone and as WebGL. **What came after that was not tried there**: the sample
+JavaScript, saved starts, the plugin for WASI and the repairs of Orbit and Event. [MAC.md](MAC.md) has the steps.

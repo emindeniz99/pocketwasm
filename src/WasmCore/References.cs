@@ -33,9 +33,9 @@ namespace WasmCore
 	sealed partial class TypeList
 	{
 		public FuncType[] All = new FuncType[8];
+		// Whose limit the types count against. Null for the list of a module, which has a limit of its own.
+		public Store Store;
 		int count;
-		// The bytes for them, about.
-		public long Weight;
 		readonly Dictionary<string, FuncType> groups = new Dictionary<string, FuncType>(NameHash.Compare);
 
 		// Takes a group from another list, whose types have the numbers here that numbers says; the group gets them too.
@@ -43,10 +43,12 @@ namespace WasmCore
 		{
 			if (start == end) return;
 			var key = new StringBuilder();
+			long bytes = (end - start) * 300L;
 			for (int i = start; i < end; i++)
 			{
 				FuncType t = from[i];
 #if !WASM_NO_GC
+				if (t.Line != null) bytes += t.Line.Length * 8;
 				Describe(key, t, from, start, end, numbers);
 #endif
 				foreach (int p in t.Params) Describe(key, p, start, end, numbers);
@@ -56,6 +58,7 @@ namespace WasmCore
 			}
 			string text = key.ToString();
 			if (groups.TryGetValue(text, out FuncType first)) { for (int i = start; i < end; i++) numbers[i] = first.Id + i - start; return; }
+			if (Store != null) Store.Take(bytes + text.Length * 8L, "types");
 			int at = count;
 			if ((count += end - start) > Reader.Most) Fail.Limit("too many types");
 			if (count > All.Length) Array.Resize(ref All, Math.Max(count, All.Length * 2));
@@ -67,7 +70,6 @@ namespace WasmCore
 				t.Take(from[i], this, numbers);
 #endif
 				All[t.Id] = t;
-				Weight += 200 + 12 * (t.Params.Length + t.Results.Length);
 			}
 			groups.Add(text, All[at]);
 		}
@@ -117,7 +119,11 @@ namespace WasmCore
 			bool good = r == 0 && (want & Type.NotNull) == 0;
 			if (r != 0 && Type.Family(want) == Type.Func) good = (uint)r < (uint)functionCount && (want > 0x1FF ? TypeList.Is(Functions[r].Type, List.All[(want >> 9) - 1]) : (want & 0xFF) == Type.Func);
 #if !WASM_NO_GC
-			else if (r != 0) good = Known(r) && Is(r, want);
+			else if (r != 0) good = Known(r) && Is(r, want)
+#if !WASM_NO_EXCEPTIONS
+				&& (Type.Family(want) != Type.Exn || r < 0 && outside[(r & int.MaxValue) >> 1] is Thrown)
+#endif
+				;
 #else
 			else if (r != 0) good = true;
 #endif
@@ -230,7 +236,6 @@ namespace WasmCore
 		{
 			FuncType[] own = Module.List.All;
 			places = new int[own.Length];
-			long was = Store.List.Weight;
 			for (int i = 0; i < own.Length && own[i] != null;)
 			{
 				int end = i + 1;
@@ -240,7 +245,6 @@ namespace WasmCore
 				Store.List.Add(own, i, end, places);
 				i = end;
 			}
-			Store.Take(Store.List.Weight - was, "types");
 			Store.Spend(own.Length * 100L);
 			Numbers = new int[Types.Length];
 			for (int i = 0; i < Types.Length; i++) Types[i] = Store.List.All[Numbers[i] = places[Module.Types[i].Id]];
@@ -328,6 +332,7 @@ namespace WasmCore
 					{
 						FuncType f = FunctionType(X);
 						Pop(f.Reference);
+						Work(f.Results.Length);
 						if (!Same(f.Results, controls[0].Out)) Mismatch();
 						Pop(f.Params); Dead();
 					}

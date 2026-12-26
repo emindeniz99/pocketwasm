@@ -1,0 +1,41 @@
+{
+  "game": {"level": 12, "coins": 1000, "bought": []},
+  "tests": [
+    {
+      "name": "too young",
+      "game": {"level": 4},
+      "steps": [
+        {"call": "start", "with": [{"id": "weekend-chest", "title": "Weekend chest", "price": 400, "laterPrice": 300, "items": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}], "minutes": 60, "minimumLevel": 5, "question": "Buy {title} for {price} coins?", "buy": "Buy", "later": "Later", "tooFew": "You need {price} more coins."}], "gives": false}
+      ]
+    },
+    {
+      "name": "bought before",
+      "game": {"bought": ["weekend-chest"]},
+      "steps": [
+        {"call": "start", "with": [{"id": "weekend-chest", "title": "Weekend chest", "price": 400, "laterPrice": 300, "items": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}], "minutes": 60, "minimumLevel": 5, "question": "Buy {title} for {price} coins?", "buy": "Buy", "later": "Later", "tooFew": "You need {price} more coins."}], "gives": false}
+      ]
+    },
+    {
+      "name": "buys",
+      "game": {"askNow": 0},
+      "steps": [
+        {"call": "start", "with": [{"id": "weekend-chest", "title": "Weekend chest", "price": 400, "laterPrice": 300, "items": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}], "minutes": 60, "minimumLevel": 5, "question": "Buy {title} for {price} coins?", "buy": "Buy", "later": "Later", "tooFew": "You need {price} more coins."}], "gives": true, "game": [["showOffer", {"id": "weekend-chest", "title": "Weekend chest", "price": 400, "items": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}]}, 3600]]},
+        {"call": "touched", "game": [["askNow", "Buy Weekend chest for 400 coins?", ["Buy", "Later"]], ["pay", 400], ["giveItems", [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}]], ["hideOffer", "weekend-chest"]]},
+        {"call": "touched"}
+      ]
+    },
+    {
+      "name": "later, cheaper, too few coins, over",
+      "game": {"coins": 250, "askNow": {"each": [1, null, 0, 0]}},
+      "steps": [
+        {"call": "start", "with": [{"id": "weekend-chest", "title": "Weekend chest", "price": 400, "laterPrice": 300, "items": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}], "minutes": 60, "minimumLevel": 5, "question": "Buy {title} for {price} coins?", "buy": "Buy", "later": "Later", "tooFew": "You need {price} more coins."}], "gives": true},
+        {"call": "touched"},
+        {"call": "touched"},
+        {"wait": 1800, "game": [["showOffer", {"id": "weekend-chest", "title": "Weekend chest", "price": 300, "items": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}]}, 1800]]},
+        {"call": "touched", "game": [["askNow", "Buy Weekend chest for 300 coins?"], ["askNow", "You need 50 more coins.", ["OK"]]]},
+        {"wait": 1800, "game": [["hideOffer", "weekend-chest"]]},
+        {"call": "touched"}
+      ]
+    }
+  ]
+}

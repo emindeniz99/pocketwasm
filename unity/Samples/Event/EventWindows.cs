@@ -1,3 +1,4 @@
+#if WASM_SAMPLE_UI
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -37,6 +38,8 @@ namespace WasmCore.Samples
 			var scaler = o.AddComponent<CanvasScaler>();
 			scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
 			scaler.referenceResolution = new Vector2(1000, 1000);
+			// The shorter side of the screen counts, so that texts fit into their boxes on a phone that is held sideways too.
+			scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 			o.AddComponent<GraphicRaycaster>();
 			if (EventSystem.current == null)
 			{
@@ -107,9 +110,13 @@ namespace WasmCore.Samples
 			question = null;
 		}
 
+		/// <summary>The player at the top too.</summary>
+		public void Destroy() { if (canvas != null) UnityEngine.Object.Destroy(canvas.gameObject); }
+
 		IEnumerator Count(RectTransform mine)
 		{
-			while (offer == mine)
+			// A destroyed window equals null, and so does the offer when there is none.
+			while (mine != null && offer == mine)
 			{
 				var left = TimeSpan.FromSeconds(Math.Max(0, Math.Ceiling(end - Time.realtimeSinceStartupAsDouble)));
 				string text = (int)left.TotalHours + left.ToString("':'mm':'ss");
@@ -124,7 +131,7 @@ namespace WasmCore.Samples
 			{
 				yield return request.SendWebRequest();
 				if (request.result != UnityWebRequest.Result.Success) { Debug.LogWarning("The picture did not load: " + request.error + ": " + address, owner); yield break; }
-				if (offer != mine) yield break; // the offer went while the picture came
+				if (mine == null || offer != mine) yield break; // the offer went while the picture came
 				Place(mine, "Picture", 0.3f, 0.42f, 0.7f, 0.8f).gameObject.AddComponent<RawImage>().texture = DownloadHandlerTexture.GetContent(request);
 			}
 		}
@@ -152,7 +159,9 @@ namespace WasmCore.Samples
 		{
 			var t = Place(parent, "Text", left, low, right, high).gameObject.AddComponent<Text>();
 			t.font = font;
-			t.fontSize = 32;
+			t.fontSize = t.resizeTextMaxSize = 32;
+			t.resizeTextMinSize = 10;
+			t.resizeTextForBestFit = true; // a long text gets smaller letters
 			t.alignment = TextAnchor.MiddleCenter;
 			t.color = new Color(1, 1, 1);
 			t.raycastTarget = false;
@@ -168,3 +177,4 @@ namespace WasmCore.Samples
 		}
 	}
 }
+#endif

@@ -47,16 +47,22 @@ namespace WasmCore
 			// To read and check a byte takes as long as some instructions.
 			ReadOnlySpan<byte> bytes = c.Bytes(0);
 			c.Spend(1000 + bytes.Length * 10L);
+#if !WASM_NO_GC
+			store.Tidy();
+#endif
 			var one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };
 			store.Take(one.Bytes, "a joined module");
 			try
 			{
-				var module = new Module(bytes.ToArray(), true, store.Rest);
+				// The fuel above pays for some work of the validator with each byte, and not for the many types that a file of some KB can make it compare.
+				var module = new Module(bytes.ToArray(), true, store.Rest, 1 << 14);
 				store.Take(module.Lists, "a joined module");
 				one.Bytes += module.Lists;
 				c.Spend(module.Lists);
 				if (lastCaller != caller)
 				{
+					// Two callers of one joiner can take turns.
+					c.Spend(caller.Module.Exports.Length * 100L);
 					known = new Imports(Imports).Add("env", caller);
 					if (caller.Memory != null) known.Add("env", "memory", caller.Memory);
 					if (caller.Items[1].Length > 0) known.Add("env", "table", caller.Items[1][0]);
@@ -90,14 +96,14 @@ namespace WasmCore
 			return 0;
 		}
 
-		// Lets go of those whose functions do not run.
+		// Lets go of those whose functions do not run. A joiner can have callers in several stores: those of another one wait for a call from there, because only it knows their numbers and what runs.
 		void Settle(Call c)
 		{
 			if (leaving == 0) return;
 			Store store = c.Caller.Store;
 			c.Spend(all.Length);
 			for (int i = 0; i < all.Length; i++)
-				if (all[i] != null && all[i].Leaves && !store.Runs(all[i])) { store.Part(all[i]); all[i] = null; leaving--; next = Math.Min(next, i); }
+				if (all[i] != null && all[i].Leaves && all[i].Caller.Store == store && !store.Runs(all[i])) { store.Part(all[i]); all[i] = null; leaving--; next = Math.Min(next, i); }
 		}
 	}
 
@@ -148,7 +154,7 @@ namespace WasmCore
 			for (int i = 0; i < one.Count; i++)
 			{
 				Function f = Functions[one.Functions[i]];
-				if (f.Code != null) one.Bytes += f.Code.Length * 16L;
+				one.Bytes += Drop(f);
 				var gone = new Function(f) { Next = one.Caller.Free(f.TypeId) };
 				one.Caller.Free(f.TypeId) = f.Address;
 				Functions[f.Address] = gone;

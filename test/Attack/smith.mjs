@@ -36,7 +36,7 @@ for (const line of fs.readFileSync(process.argv[2], "utf8").split("\n")) {
 			catch (e) { out.push(why(e)); }
 		}
 		for (const x of [...own, ...(one ? WebAssembly.Module.exports(module).filter(n => n.kind !== "function").map(n => one.exports[n.name]) : [])]) {
-			if (x instanceof WebAssembly.Memory) { let h = 17; for (const w of new Int32Array(x.buffer)) h = Math.imul(h ^ w, 0x01000193) + (h >>> 15) | 0; out.push("m" + x.buffer.byteLength / 65536 + ":" + h); }
+			if (x instanceof WebAssembly.Memory) { let h = 17; for (const w of new Int32Array(x.buffer, 0, x.buffer.byteLength >> 2)) h = Math.imul(h ^ w, 0x01000193) + (h >>> 15) | 0; out.push("m" + Math.floor(x.buffer.byteLength / 65536) + ":" + h); }
 			else if (x instanceof WebAssembly.Table) out.push("t" + x.length);
 			else if (x instanceof WebAssembly.Global) { let v; try { v = x.value; } catch { out.push("g-"); continue; } out.push("g" + (typeof v === "bigint" ? v : typeof v === "number" ? v !== v ? "nan" : Object.is(v, -0) ? "0" : Number.isInteger(v) && v >= -(2 ** 31) && v < 2 ** 31 ? v : "f" : v === null ? "null" : typeof v === "function" ? "function" : "other")); }
 		}

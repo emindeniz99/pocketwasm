@@ -72,8 +72,13 @@ namespace WasmCore
 		public void Restore(byte[] state)
 		{
 			Store.Idle();
+			// The last call may have left no fuel, such as an endless one, after which a game brings back a state.
+			Store.Refuel();
 			try
 			{
+#if !WASM_NO_GC
+				Store.Tidy();
+#endif
 				var r = new Reader(state, 0, state.Length);
 				if ((int)r.Fixed(4) != Magic || (int)r.Fixed(4) != Reader.Sum(Module.Bytes, Module.Bytes.Length)) Fail.Malformed("the state is not one of this module");
 				foreach (Extern one in Items[3])
@@ -90,6 +95,7 @@ namespace WasmCore
 					var t = (Table)one;
 					int length = (int)r.Fixed(4);
 					if ((uint)length > (uint)(state.Length - r.P) / 4) Fail.Malformed("the state is damaged");
+					if (length < t.Least) Fail.Malformed("the state is damaged");
 					if (length < t.Items.Length) { Store.Take((length - t.Items.Length) * 4L); t.Items = new int[length]; } else if (t.Grow(length - t.Items.Length, 0) < 0) Fail.Limit("table too large");
 					for (int i = 0; i < length; i++) t.Items[i] = Reference(t.Type, (int)r.Fixed(4));
 				}
@@ -99,7 +105,7 @@ namespace WasmCore
 				{
 					var memory = (Memory)item;
 					long size = r.Fixed(8);
-					if (size < 0) Fail.Malformed("the state is damaged");
+					if (size < memory.Least) Fail.Malformed("the state is damaged");
 					memory.Clear(size);
 					// A size that is no whole number of words has another word at its end.
 					size = size + 3 & ~3;
@@ -134,7 +140,7 @@ namespace WasmCore
 				Extern[] all = Items[0];
 				int last = all.Length - 1, i = last < 0 ? -1 : last - (all[last].Address - reference);
 				if (i >= Module.Imported[0] && i <= last) return i + 1;
-				for (i = 0; i < Module.Imported[0]; i++) if (all[i].Address == reference) return i + 1;
+				for (i = 0; i < Module.Imported[0]; i++) if (all[i].Address == reference || mine[i] == reference) return i + 1;
 			}
 			throw new InvalidOperationException("a table or global refers to something outside of the module");
 		}
@@ -147,12 +153,15 @@ namespace WasmCore
 			if (number == 0) Store.Admit(0, wanted);
 #endif
 #if !WASM_NO_GC
-			if (number == 0 || type != Type.Func && (number & 1) != 0) return number;
+			// A whole number is a reference too, but not where only a structure, an array or an exception can stand.
+			if (type != Type.Func && (number & 1) != 0) { Store.Admit(number, wanted); return number; }
+			if (number == 0) return number;
 #else
 			if (number == 0 || type == Type.Extern) return number;
 #endif
 			if (type != Type.Func || (uint)(number - 1) >= (uint)Items[0].Length) Fail.Malformed("the state is damaged");
-			int address = Items[0][number - 1].Address;
+			// An imported function that was missing keeps its own number, so that a later link reaches it here too.
+			int address = number <= mine.Length && mine[number - 1] != 0 ? mine[number - 1] : Items[0][number - 1].Address;
 #if !WASM_NO_FUNCTION_REFERENCES
 			Store.Admit(address, wanted);
 #endif
@@ -164,7 +173,14 @@ namespace WasmCore
 			byte[] b = new byte[1024];
 			int n;
 
-			void Room(int more) { if (n + more > b.Length) Array.Resize(ref b, Math.Max(b.Length * 2, n + more)); }
+			void Room(int more)
+			{
+				if (n + (long)more <= b.Length) return;
+				// The longest array of C#.
+				const int most = 0x7FFFFFC7;
+				if (n + (long)more > most) throw new InvalidOperationException("the state is larger than an array of C# can be");
+				Array.Resize(ref b, (int)Math.Min(Math.Max(b.Length * 2L, n + more), most));
+			}
 			public void Int(int x) { Room(4); b[n++] = (byte)x; b[n++] = (byte)(x >> 8); b[n++] = (byte)(x >> 16); b[n++] = (byte)(x >> 24); }
 			public byte[] Done() { Array.Resize(ref b, n); return b; }
 		}

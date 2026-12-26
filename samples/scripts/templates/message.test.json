@@ -1,0 +1,33 @@
+{
+  "game": {"level": 12, "saved": null},
+  "tests": [
+    {
+      "name": "takes the gift",
+      "game": {"askNow": 0},
+      "steps": [
+        {"call": "start", "with": [{"text": "Thank you for playing! Here is a gift.", "buttons": ["Take it"], "gift": [{"kind": "gem", "count": 5}], "once": true, "minimumLevel": 0}], "gives": 0, "game": [["askNow", "Thank you for playing! Here is a gift.", ["Take it"]], ["save", "seen"], ["giveItems", [{"kind": "gem", "count": 5}]]]}
+      ]
+    },
+    {
+      "name": "another button brings nothing",
+      "game": {"askNow": 1},
+      "steps": [
+        {"call": "start", "with": [{"text": "Thank you for playing! Here is a gift.", "buttons": ["Yes", "No"], "gift": [{"kind": "gem", "count": 5}], "once": true, "minimumLevel": 0}], "gives": 1}
+      ]
+    },
+    {
+      "name": "seen before",
+      "game": {"saved": "seen", "askNow": 0},
+      "steps": [
+        {"call": "start", "with": [{"text": "Thank you for playing! Here is a gift.", "buttons": ["Take it"], "gift": [{"kind": "gem", "count": 5}], "once": true, "minimumLevel": 0}], "gives": null},
+        {"call": "start", "with": [{"text": "Thank you for playing! Here is a gift.", "buttons": ["Take it"], "gift": [], "once": false, "minimumLevel": 0}], "gives": 0}
+      ]
+    },
+    {
+      "name": "too young",
+      "steps": [
+        {"call": "start", "with": [{"text": "Thank you for playing! Here is a gift.", "buttons": ["Take it"], "gift": [{"kind": "gem", "count": 5}], "once": true, "minimumLevel": 13}], "gives": null}
+      ]
+    }
+  ]
+}

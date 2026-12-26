@@ -9,7 +9,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);0649;0067</NoWarn>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <DefineConstants>$(DefineConstants);UNITY_2022_3_OR_NEWER;$(Ticks)</DefineConstants>
+    <DefineConstants>$(DefineConstants);UNITY_2022_3_OR_NEWER;WASM_SAMPLE_UI;$(Ticks)</DefineConstants>
     <DefineConstants Condition="'$(Editor)' == 'true'">$(DefineConstants);UNITY_EDITOR</DefineConstants>
   </PropertyGroup>
   <ItemGroup>

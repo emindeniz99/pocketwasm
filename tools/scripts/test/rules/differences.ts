@@ -27,8 +27,10 @@ export function all(s: string, n: number): void { const day = new Date(n);
   new Function("1") // ! Function
   new WeakMap() // ? alive
   new Date(2027, 0, 1) // ? UTC
-  new Date("2027-01-01T10:00") // ? Z
-  new Date("2027-01-01T10:00Z")
+  new Date("2027-01-01T10:00") // ? time in it is lost
+  Date.parse("2027-01-01T10:00Z") // ? time in it is lost
+  new Date(s) // ? time in it is lost
+  new Date("2027-01-01")
   new RegExp(s) // ! known when
   new RegExp("a")
   say(String(/a/d.test(s))) // ! flag d
@@ -39,6 +41,7 @@ export function all(s: string, n: number): void { const day = new Date(n);
   say(String([1, , 2])) // ? gap
   say(String([1][-1])) // ? below 0
   say(["1"].map(parseFloat).join()) // ! handed over
+  say(String.raw`a`) // ! raw
   try { throw new Own() } catch (e) {
     if (e instanceof Own) say("own") // ! your own class
     if (e instanceof Error) say(String(e.stack)) // ? only name

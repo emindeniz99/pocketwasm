@@ -3,6 +3,7 @@
 set -euo pipefail
 . "$(dirname "$0")/common.sh"; out="$(mktemp -d "$work/compiled.XXXX")"
 python3 "$here/programs/compiled/make.py" "$out"; for f in "$out"/*.wat; do wasm-tools parse "$f" -o "${f%.wat}.wasm"; done
+if [ "${HOW:-net}" != net ]; then rm "$out/variables.wasm"; fi
 # Of "throws" the function in the middle alone, as any other of it is interpreted anyway.
 app="$("$here/tocsharp.sh" "$out")"; if [ "${HOW:-net}" = net ]; then run=(dotnet "$app/attack.dll"); else run=("$app/app"); fi
 code=0; "${run[@]}" compiled "$out" "$here/known.txt" || code=1

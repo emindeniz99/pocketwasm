@@ -29,6 +29,23 @@ static class CompiledModules
 		Instance nan = Make(folder, "nan");
 		t.Same("bits of a constant NaN", nan.Call("f").ToString("x") + " " + nan.Call("g").ToString("x") + " " + nan.Call("h").ToString("x"), "7f95bd0b 7f95bd0b 7ff000000015bd0b");
 
+		Imports late = new Imports(); late.MissingFunctionsTrap = true;
+		var world = store();
+		Instance needs = Make(folder, "needs", world, late);
+		needs.Link("late", Make(folder, "late", world));
+		string got = "";
+		foreach (string one in new[] { "f", "through" }) try { got += one + " " + needs.Call(one) + ", "; } catch (WasmTrap e) { got += one + ": " + e.Message + ", "; }
+		t.Same("Link reaches compiled code", got, "f 7, through 7, ");
+
+		// Limits.Fuel is there to bound the time, so a step may not take much longer than others.
+		// Not with il2cpp: clang needs more than four minutes for this function.
+		if (File.Exists(Path.Combine(folder, "variables.wasm")))
+		{
+			var limits = new Limits { Fuel = fuel }; Instance variables = Make(folder, "variables", new Store(limits)); variables.Call("f", 10);
+			var watch = System.Diagnostics.Stopwatch.StartNew(); variables.Call("f", 20000); double time = watch.Elapsed.TotalMilliseconds * 1e6; long steps = fuel - variables.Store.Fuel;
+			t.Check("steps of a function with many variables", time / steps < 25, steps + " steps took " + (time / 1e6).ToString("F0") + " ms, " + (time / steps).ToString("F1") + " ns each");
+		}
+
 		var both = store();
 		Instance a = Make(folder, "keeps", both), b = Make(folder, "grows", both, new Imports().Add("a", a));
 		a.Call("set", b.Call("me"));

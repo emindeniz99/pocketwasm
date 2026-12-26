@@ -25,7 +25,7 @@ So these came in its place:
 | Helper | It saves at each start |
 |---|---|
 | `Loader.Find` does not check a module again that `Keep` checked | 8 ms |
-| `Loader.KeepState` and `FindState` keep a saved state on disk | 7 ms: QuickJS starts in 3 ms, not 10 |
+| `SavedStart` keeps a saved state on disk | 7 ms: QuickJS starts in 3 ms, not 10 |
 | `Instance.Prepare(milliseconds)` translates ahead, in slices | nothing in total, but no first call makes a frame late |
 
 `new Module(bytes)` touches no store, so a game can read and check a module on another thread. `Prepare` cannot run beside the game, because a store belongs to one thread at a time; in slices it also works in a browser.

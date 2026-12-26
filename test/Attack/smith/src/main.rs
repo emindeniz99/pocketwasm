@@ -1,4 +1,4 @@
-// smith SEED COUNT [plain|objects]: random valid modules of wasm-smith with all parts of WebAssembly that the core has, without the optional ones, or with garbage collection too. One line each: the module in base64, its imports, its exported functions.
+// smith SEED COUNT [plain|objects|memories]: random valid modules of wasm-smith with all parts of WebAssembly that the core has, without the optional ones, or with garbage collection too, or with that and all kinds of memories. One line each: the module in base64, its imports, its exported functions.
 // Imports, with ";" between: f:PARAMS:RESULTS, g:TYPE:MUTABLE, t:TYPE:MIN:MAX, m:MIN:MAX, x:PARAMS. Exports: PARAMS:RESULTS. The letters are those of the core: i l f d v r e x.
 use base64::Engine;
 use wasmparser::*;
@@ -28,6 +28,8 @@ fn describe(bytes: &[u8]) -> Option<(String, String)> {
                 imports.push(match i.ty {
                     TypeRef::Func(t) => { functions.push(t); format!("f:{}:{}", letters(types[t as usize].params()), letters(types[t as usize].results())) }
                     TypeRef::Global(g) => format!("g:{}:{}", letter(&g.content_type), g.mutable as u8),
+                    TypeRef::Table(t) if t.table64 => return None,
+                    TypeRef::Memory(m) if m.memory64 || m.page_size_log2.is_some() => return None,
                     TypeRef::Table(t) => format!("t:{}:{}:{}", letter(&ValType::Ref(t.element_type)), t.initial, t.maximum.map_or("".into(), |m| m.to_string())),
                     TypeRef::Memory(m) => format!("m:{}:{}", m.initial, m.maximum.map_or("".into(), |m| m.to_string())),
                     TypeRef::Tag(t) => format!("x:{}", letters(types[t.func_type_idx as usize].params())),
@@ -48,16 +50,17 @@ fn describe(bytes: &[u8]) -> Option<(String, String)> {
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let (seed, count, plain) = (a[1].parse::<u64>().unwrap(), a[2].parse::<usize>().unwrap(), a.get(3).map_or(false, |x| x == "plain"));
-    let objects = a.get(3).map_or(false, |x| x == "objects");
+    let memories = a.get(3).map_or(false, |x| x == "memories");
+    let objects = memories || a.get(3).map_or(false, |x| x == "objects");
     let mut random = Random(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1);
     let mut made = 0;
     while made < count {
         let size = 2000 + random.next() as usize % 20000;
         let bytes: Vec<u8> = (0..size).map(|_| random.next() as u8).collect();
         let c = wasm_smith::Config {
-            simd_enabled: !plain, exceptions_enabled: !plain, tail_call_enabled: !plain, relaxed_simd_enabled: false, threads_enabled: false, memory64_enabled: false, gc_enabled: objects, custom_page_sizes_enabled: false,
+            simd_enabled: !plain, exceptions_enabled: !plain, tail_call_enabled: !plain, relaxed_simd_enabled: false, threads_enabled: false, memory64_enabled: memories, gc_enabled: objects, custom_page_sizes_enabled: false,
             wide_arithmetic_enabled: false, shared_everything_threads_enabled: false, compact_imports_enabled: false, extended_const_enabled: true, reference_types_enabled: true, multi_value_enabled: true, bulk_memory_enabled: true,
-            sign_extension_ops_enabled: true, saturating_float_to_int_enabled: true, canonicalize_nans: true, max_memories: 1, max_memory32_bytes: 1 << 20, memory_max_size_required: true, max_table_elements: 200, table_max_size_required: true,
+            sign_extension_ops_enabled: true, saturating_float_to_int_enabled: true, canonicalize_nans: true, max_memories: if memories { 4 } else { 1 }, max_memory64_bytes: 1 << 20, max_memory32_bytes: 1 << 20, memory_max_size_required: true, max_table_elements: 200, table_max_size_required: true,
             max_imports: 8, min_funcs: 4, max_funcs: 16, max_instructions: 3000, export_everything: random.next() % 8 != 0, disallow_traps: random.next() % 2 == 0, ..Default::default()
         };
         let mut u = arbitrary::Unstructured::new(&bytes);

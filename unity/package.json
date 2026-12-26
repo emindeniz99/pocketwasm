@@ -26,6 +26,16 @@
       "displayName": "Event",
       "description": "A weekend offer in TypeScript, from a server or from the project, with windows, a clock and saved data. Needs Unity UI. Add EventSample to an empty object and press Play.",
       "path": "Samples~/Event"
+    },
+    {
+      "displayName": "JavaScript",
+      "description": "Runs JavaScript as text with QuickJS, which comes from an address, and saves the started engine on the device. Add JavaScriptSample to an empty object and press Play twice.",
+      "path": "Samples~/JavaScript"
+    },
+    {
+      "displayName": "Wasi",
+      "description": "A program that prints, with the WASI of the core or with a plugin in its place. Add WasiSample to an empty object and press Play.",
+      "path": "Samples~/Wasi"
     }
   ]
 }
