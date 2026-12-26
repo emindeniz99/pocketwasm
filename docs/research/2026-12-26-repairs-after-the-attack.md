@@ -121,7 +121,7 @@ A function that `tools/to-csharp` wrote pays nothing for its variables, which .N
 
 # The third round: what the independent review found
 
-[The review](2026-12-26-review.md) read the core without having written it. Its findings 1 to 6 are about the files of a program, and all are repaired. Finding 7, copies that a C# function makes of a module's memory, is not part of this.
+[The review](2026-12-26-review.md) read the core without having written it. Its findings 1 to 6 are about the files of a program, and all are repaired. Finding 7, copies that a C# function makes of a module's memory, is repaired too: such a copy has to fit beside what the store holds (`Store.Fits`).
 
 | Finding | Now |
 |---|---|
