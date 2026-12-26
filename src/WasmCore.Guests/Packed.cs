@@ -634,15 +634,12 @@ namespace WasmCore.Generated
                 foreach (object one in list)
                     GiveAny(one, deep + 1);
             }
-            else if (x is IDictionary fields)
+            else if (x is Dictionary<string, object> fields)
             {
                 Head(Record_, fields.Count);
-                foreach (DictionaryEntry one in fields)
+                foreach (KeyValuePair<string, object> one in fields)
                 {
-                    Give(
-                        one.Key as string
-                            ?? throw new ArgumentException("a dictionary for a script has a key that is no text")
-                    );
+                    Give(one.Key);
                     GiveAny(one.Value, deep + 1);
                 }
             }
@@ -656,7 +653,9 @@ namespace WasmCore.Generated
                 throw new ArgumentException(
                     x is Enum
                         ? "an enum for a script: give its name as a text, because C# does not know here how guests write it"
-                        : "scripts cannot have a " + x.GetType() + ": give a type with [Guest], a list or a dictionary"
+                        : "scripts cannot have a "
+                            + x.GetType()
+                            + ": give a type with [Guest], a list or a Dictionary<string, object>"
                 );
         }
 

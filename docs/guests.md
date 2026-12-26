@@ -9,7 +9,7 @@ You write a class of the game once and mark it with `[Guest]`. Plugins in Rust, 
 - **Unity:** tick *One class for all guests* in *Project Settings > WebAssembly*. The generator is in the package.
 - **.NET:** reference `src/WasmCore.Guests` in place of `src/WasmCore`, and the generator as `samples/one-game/one-game.csproj` does.
 
-Both set the define `WASM_GUESTS`. A game without it has nothing of this. With `WASM_NO_GUEST_PLUGINS` a game leaves out the half for compiled plugins, and with `WASM_NO_GUEST_SCRIPTS` the half for scripts. Plugins alone cost 14 KB zipped, scripts alone 32, both 43, and each further class with eight members about 1 KB.
+Both set the define `WASM_GUESTS`. A game without it has nothing of this. With `WASM_NO_GUEST_PLUGINS` a game leaves out the half for compiled plugins, and with `WASM_NO_GUEST_SCRIPTS` the half for scripts. Plugins alone cost 16 KB zipped, scripts alone 36, both 47, and each further class with eight members about 1 KB.
 
 ## Write the class
 
@@ -140,7 +140,7 @@ object answer = scripts.Call("onHit", hero, 5); // a global function of the scri
 scripts.Update(); // in each frame: answers that came
 ```
 
-`Run` gives the last value of the script, `Call` what the function returns. A name with a dot works too: `Call("shop.open")` calls it with `shop` as `this` in JavaScript. For an enum, give its name as a text.
+`Run` gives the last value of the script, `Call` what the function returns. A name with a dot works too: `Call("shop.open")` calls it with `shop` as `this` in JavaScript. For an enum, give its name as a text, and for a dictionary a `Dictionary<string, object>`.
 
 **Errors.** A script's error is a `ScriptError` with the place in the script. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
 

@@ -148,12 +148,12 @@ All five are done.
 
 | One call | Plugin in C | QuickJS | Lua |
 |---|---:|---:|---:|
-| a number there and back | 66 ns, 0 B | 3.8 µs, 0 B | 3.0 µs, 0 B |
-| a text there and back, "hello world" | 0.43 µs, 48 B | 7.5 µs, 48 B | 3.5 µs, 48 B |
-| a list of ten records from C# | 2.8 µs, 0 B | 141 µs, 0 B | 93 µs, 0 B |
-| a list of ten records to C# | 1.6 µs, 664 B | 108 µs, 664 B | 52 µs, 664 B |
-| read a property | 61 ns, 0 B | 3.2 µs, 0 B | 1.9 µs, 0 B |
-| C# calls a function of the script | | 3.2 µs, 24 B | 10 µs, 24 B |
+| a number there and back | 65 ns, 0 B | 3.9 µs, 0 B | 2.9 µs, 0 B |
+| a text there and back, "hello world" | 0.43 µs, 48 B | 8.1 µs, 48 B | 3.6 µs, 48 B |
+| a list of ten records from C# | 2.9 µs, 0 B | 143 µs, 0 B | 97 µs, 0 B |
+| a list of ten records to C# | 1.6 µs, 664 B | 114 µs, 664 B | 53 µs, 664 B |
+| read a property | 60 ns, 0 B | 3.1 µs, 0 B | 1.8 µs, 0 B |
+| C# calls a function of the script | | 3.2 µs, 24 B | 11 µs, 24 B |
 
 48 bytes are the text itself, 664 the array and its ten texts. Nothing comes on top.
 
@@ -161,10 +161,10 @@ All five are done.
 
 | | Packed bytes | JSON | Handles |
 |---|---:|---:|---:|
-| a number | 3.8 µs, 0 B | 73 µs, 176 B | 5.2 µs, 0 B |
-| a text | 7.5 µs, 48 B | 73 µs, 256 B | 8.2 µs, 48 B |
-| ten records from C# | 141 µs, 0 B | 569 µs, 2,712 B | 251 µs, 264 B |
-| ten records to C# | 108 µs, 664 B | 974 µs, 3,496 B | 67 µs, 664 B |
+| a number | 3.9 µs, 0 B | 76 µs, 176 B | 5.2 µs, 0 B |
+| a text | 8.1 µs, 48 B | 75 µs, 256 B | 8.1 µs, 48 B |
+| ten records from C# | 143 µs, 0 B | 593 µs, 2,712 B | 262 µs, 264 B |
+| ten records to C# | 114 µs, 664 B | 975 µs, 3,496 B | 68 µs, 664 B |
 
 The choice stands. Handles win one row: when C# reads a list of a script. They need a C# file for each engine, and packed bytes do not. JSON loses each row.
 
@@ -172,12 +172,12 @@ The choice stands. Handles win one row: when C# reads a list of a script. They n
 
 | | Call with numbers | Text | Where from |
 |---|---:|---:|---|
-| this, plugin in C | 66 ns | 430 ns | above |
+| this, plugin in C | 65 ns | 430 ns | above |
 | csharp-js-engine | 39 ns | 35 ns | its README, IL2CPP x64 |
 | MoonSharp | 104 ns | 87 ns | the same table |
 | xLua | 424 ns, three floats, from C# | | `xlua-ng` |
-| this, Lua | 3.0 µs | 3.5 µs | above |
-| this, QuickJS | 3.8 µs | 7.5 µs | above |
+| this, Lua | 2.9 µs | 3.6 µs | above |
+| this, QuickJS | 3.9 µs | 8.1 µs | above |
 
 A plugin calls the game as fast as MoonSharp does. A script engine inside of WebAssembly is interpreted twice, and calls the game 30 to 40 times as slowly as MoonSharp. That is enough for a few hundred calls in a frame. Take csharp-js-engine, which is not public yet, when scripts call the game in tight loops.
 
@@ -185,14 +185,14 @@ A plugin calls the game as fast as MoonSharp does. A script engine inside of Web
 
 | | High | each class more | Minimal | each class more |
 |---|---:|---:|---:|---:|
-| for plugins alone, `WASM_NO_GUEST_SCRIPTS` | 13,907 | 385 | 13,209 | 417 |
-| for scripts alone, `WASM_NO_GUEST_PLUGINS` | 32,499 | 742 | 30,672 | 737 |
-| for both | 42,510 | 1,098 | 39,706 | 1,059 |
+| for plugins alone, `WASM_NO_GUEST_SCRIPTS` | 15,515 | 325 | 16,171 | 158 |
+| for scripts alone, `WASM_NO_GUEST_PLUGINS` | 36,125 | 665 | 32,994 | 575 |
+| for both | 47,245 | 1,109 | 44,488 | 1,042 |
 | without the define `WASM_GUESTS` | 0 | 0 | 0 | 0 |
 
-The half for scripts has more to do: it reads values of any kind, says what is wrong with each argument, counts objects, and goes back after a stopped script.
+The half for scripts has more to do: it reads values of any kind, says what is wrong with each argument, counts objects, and goes back after a stopped script. Both halves have the repairs of [the attack](2026-12-26-attacks-on-the-guests.md) in them, which brought 1.6 KB for plugins and 3.6 for scripts at High. Taking any `IDictionary` from the game was another 1 KB, because .NET's enumerator comes with it. So a script takes a `Dictionary<string, object>` and no other one.
 
-**The engines** as files, zipped: QuickJS 277 KB, 303 as published on npm, because `join.mjs` leaves out what nobody calls. Our bridge in it has 18 KB, not zipped. Lua 107 KB, or 96 with `-Os`.
+**The engines** as files, zipped: QuickJS 279 KB, 303 as published on npm, because `join.mjs` leaves out what nobody calls. Our bridge in it has 19 KB, not zipped. Lua 107 KB, or 96 with `-Os`.
 
 ## What went wrong on the way
 
