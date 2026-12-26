@@ -83,6 +83,8 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 **Programs with files.** `new Services { Folder = ... }` gives a program one folder, with a limit for what it may fill. A [plugin of 4 KB](plugins/wasi/README.md) makes the interface WASI of it, which programs in Rust, C and Go expect; the game can download it too.
 [samples/files](samples/files) keeps high scores that way.
 
+**Components.** With the define `WASM_COMPONENTS` a plugin can take and give texts, lists and records, wait for a function of the game, and use WASI 0.2 or 0.3: [docs/components.md](docs/components.md). That adds some 120 KB to a game that has the define, and nothing to others.
+
 [samples/two-engines](samples/two-engines) gives one list of C# functions to two engines, [csharp-js-engine](../csharp-js-engine) and QuickJS on this core, and runs the same script on both. `test/Use` runs Lua 5.4 and a plugin in Rust.
 
 ## What it runs, and what each part adds
