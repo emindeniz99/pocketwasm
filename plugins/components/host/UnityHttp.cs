@@ -34,7 +34,8 @@ namespace WasmCore.Components
             Http?.Update();
         }
 
-        IEnumerator Ask(HttpRequest q, Action<HttpAnswer> answer)
+        // Not private, for unity/Trial.
+        internal IEnumerator Ask(HttpRequest q, Action<HttpAnswer> answer)
         {
             using (var ask = new UnityWebRequest(q.Url, q.Method))
             {
@@ -45,13 +46,22 @@ namespace WasmCore.Components
                 ask.redirectLimit = 0;
                 if (q.Body != null)
                     ask.uploadHandler = new UploadHandlerRaw(q.Body);
-                for (int i = 0; i < q.Headers.Length; i += 2)
-                    ask.SetRequestHeader(q.Headers[i], q.Headers[i + 1]);
-                Before?.Invoke(q, ask);
-                yield return ask.SendWebRequest();
+                UnityWebRequestAsyncOperation sent = Send(q, ask);
+                if (sent == null)
+                {
+                    answer(new HttpAnswer { Error = HttpError.ProtocolError });
+                    yield break;
+                }
+                yield return sent;
+                // Unity's documentation says of redirectLimit 0 that a redirect ends "with a system error". It does not say which result and
+                // responseCode that gives, and it was not tried on each platform. So a code of a redirect is an answer, whatever the result is.
+                int code = (int)ask.responseCode;
+                bool elsewhere = code == 301 || code == 302 || code == 303 || code == 307 || code == 308;
+                bool answered =
+                    ask.result == UnityWebRequest.Result.Success || ask.result == UnityWebRequest.Result.ProtocolError;
                 if (got.TooLong)
                     answer(new HttpAnswer { Error = HttpError.AnswerTooLong });
-                else if (ask.result == UnityWebRequest.Result.ConnectionError || ask.responseCode == 0)
+                else if (code <= 0 || !answered && !elsewhere)
                     answer(new HttpAnswer { Error = HttpError.Unavailable });
                 else
                 {
@@ -66,12 +76,36 @@ namespace WasmCore.Components
                     answer(
                         new HttpAnswer
                         {
-                            Status = (int)ask.responseCode,
+                            Status = code,
                             Headers = headers.ToArray(),
                             Body = got.Bytes,
                         }
                     );
                 }
+            }
+        }
+
+        // Null when Unity refuses it. It throws for headers that the standard allows, such as one without a value, and an exception in the
+        // coroutine would leave the program without an answer.
+        UnityWebRequestAsyncOperation Send(HttpRequest q, UnityWebRequest ask)
+        {
+            string at = "";
+            try
+            {
+                for (int i = 0; i < q.Headers.Length; i += 2)
+                {
+                    at = "the header " + q.Headers[i];
+                    ask.SetRequestHeader(q.Headers[i], q.Headers[i + 1]);
+                }
+                at = "Before";
+                Before?.Invoke(q, ask);
+                at = "the request";
+                return ask.SendWebRequest();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Unity does not send a request of a plugin, for " + at + ": " + e.Message);
+                return null;
             }
         }
 
