@@ -27,6 +27,9 @@ namespace WasmCore
 			Module = module ?? throw new ArgumentNullException(nameof(module));
 			Store = store = store ?? new Store();
 			store.Refuel();
+#if !WASM_NO_JOIN
+			store.Making(this);
+#endif
 			try
 			{
 				Types = new FuncType[module.Types.Length];
@@ -58,6 +61,9 @@ namespace WasmCore
 				for (int i = 0; i < Elements.Length; i++)
 				{
 					store.Take(module.Elements[i].Length * 4L, "elements");
+#if !WASM_NO_JOIN
+					store.Making(module.Elements[i].Length * 4L);
+#endif
 					Elements[i] = Segment(module.Elements[i]);
 				}
 				for (int i = 0; i < Elements.Length; i++)
@@ -86,6 +92,9 @@ namespace WasmCore
 			}
 			catch (Exception e) when (!(e is WasmTrap)) { throw Store.Converted(e); }
 			// Outside: an exception of a C# function passes as it is.
+#if !WASM_NO_JOIN
+			store.Starts();
+#endif
 			if (start != null) start.Call();
 		}
 

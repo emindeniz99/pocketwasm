@@ -34,6 +34,8 @@ namespace WasmCore
 	{
 		public FuncType[] All = new FuncType[8];
 		int count;
+		// The bytes for them, about.
+		public long Weight;
 		readonly Dictionary<string, FuncType> groups = new Dictionary<string, FuncType>(NameHash.Compare);
 
 		// Takes a group from another list, whose types have the numbers here that numbers says; the group gets them too.
@@ -65,6 +67,7 @@ namespace WasmCore
 				t.Take(from[i], this, numbers);
 #endif
 				All[t.Id] = t;
+				Weight += 200 + 12 * (t.Params.Length + t.Results.Length);
 			}
 			groups.Add(text, All[at]);
 		}
@@ -227,6 +230,7 @@ namespace WasmCore
 		{
 			FuncType[] own = Module.List.All;
 			places = new int[own.Length];
+			long was = Store.List.Weight;
 			for (int i = 0; i < own.Length && own[i] != null;)
 			{
 				int end = i + 1;
@@ -236,6 +240,8 @@ namespace WasmCore
 				Store.List.Add(own, i, end, places);
 				i = end;
 			}
+			Store.Take(Store.List.Weight - was, "types");
+			Store.Spend(own.Length * 100L);
 			Numbers = new int[Types.Length];
 			for (int i = 0; i < Types.Length; i++) Types[i] = Store.List.All[Numbers[i] = places[Module.Types[i].Id]];
 		}

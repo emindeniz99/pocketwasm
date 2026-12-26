@@ -120,6 +120,7 @@ namespace WasmCore
 			try
 			{
 				Read(new Reader(bytes, 0, bytes.Length));
+				Lists = maxBytes - left;
 #if !WASM_NO_VALIDATOR
 				if (check) new Validator(this).Check();
 #endif
@@ -128,6 +129,8 @@ namespace WasmCore
 		}
 
 		long left;
+		// What the lists take, as maxBytes counts it.
+		internal readonly long Lists;
 
 		void Read(Reader r)
 		{

@@ -92,8 +92,8 @@ Interpreter.cs
 
 a memory that grew is not looked at again
 Interpreter.cs
-< s[fp + i.D] = Grow(f.Home.Main, (uint)s[fp + i.A]); m = f.Home.Main.Words;
-> s[fp + i.D] = Grow(f.Home.Main, (uint)s[fp + i.A]);
+< f.Home.Main.Grow((uint)s[fp + i.A], true); m = f.Home.Main.Words; break;
+> f.Home.Main.Grow((uint)s[fp + i.A], true); break;
 
 an address with its offset wraps around at 32 bits
 Interpreter.cs
@@ -137,8 +137,8 @@ Interpreter.cs
 
 memory.grow says the new size
 Interpreter.cs
-< return memory.Grow(pages);
-> return memory.Grow(pages) + pages;
+< f.Home.Main.Grow((uint)s[fp + i.A], true); m
+> f.Home.Main.Grow((uint)s[fp + i.A], true) + s[fp + i.A]; m
 
 a dropped data segment can still be read
 Interpreter.cs
@@ -322,7 +322,7 @@ Interpreter.cs
 
 a loop does not look at the fuel
 Interpreter.cs
-< if (Fuel < pc) Fail.Limit("out of fuel"); break;
+< if (Fuel < pc) { Stop(f, pc, fp); return; } break;
 > break;
 
 a jump table charges the code that it leaves out
@@ -352,8 +352,8 @@ Store.cs
 
 an instance is saved while it runs
 Store.cs
-< internal void Idle() { if (nesting > 0)
-> internal void Idle() { if (nesting > 1)
+< if (nesting > 0) throw new InvalidOperationException("a module of the store is running");\n#if
+> if (nesting > 1) throw new InvalidOperationException("a module of the store is running");\n#if
 
 a call of C# leaves the stack higher
 Store.cs
@@ -397,7 +397,7 @@ Snapshot.cs
 
 the state of another module
 Snapshot.cs
-< || (int)r.Fixed(4) != Sum(Module.Bytes))
+< || (int)r.Fixed(4) != Reader.Sum(Module.Bytes, Module.Bytes.Length))
 > || (int)r.Fixed(4) == 7)
 
 a new instance from a state starts again
@@ -609,3 +609,58 @@ a deep call that can pause above a paused one
 Pause.cs
 < if (depth > limits.Depth) Fail
 > if (depth > limits.Depth + 5) Fail
+
+a joined module that is gone keeps the bytes of its code
+Joiner.cs
+< if (f.Code != null) one.Bytes += f.Code.Length * 16L;
+> 
+
+a joined module that is gone keeps its places
+Joiner.cs
+< if (free == 0) return false;
+> return false;
+
+a joined module goes while C# stands between its calls
+Joiner.cs
+< if (nesting > 1) return true;
+> 
+
+a joined module goes while it waits
+Joiner.cs
+< if (Functions[frames[i * 3]].Home == one.Made) return true;
+> ;
+
+a joined module of another caller
+Joiner.cs
+< all[id].Caller != c.Caller ||
+> 
+
+a joined module is let go twice
+Joiner.cs
+< || all[id].Leaves) Fail
+> ) Fail
+
+C# calls a function that is gone
+Store.cs
+< if (Functions[f.Address] != f) Fail
+> if (Functions[f.Address] == null) Fail
+
+a refused module stays
+Joiner.cs
+< error = e.Message;\n\t\t\t\tstore.Part(one);
+> error = e.Message;
+
+what a start function makes belongs to the joined module
+Joiner.cs
+< internal void Starts() { joining = null; }
+> internal void Starts() { }
+
+elements of a joined module stay
+Joiner.cs
+< if (joining != null) joining.Bytes += bytes;
+> 
+
+a joined module costs no fuel
+Joiner.cs
+< c.Spend(1000 + bytes.Length * 10L);
+> 

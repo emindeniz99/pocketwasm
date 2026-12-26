@@ -127,6 +127,9 @@ def listed():
         if lines:
             assert len(lines) == 4, block
             r.append((lines[0], lines[1], *(x[2:].replace("\\n", "\n").replace("\\t", "\t") for x in lines[2:])))
+    gone = [name for name, file, old, _ in r if old not in CORE[file]]
+    if gone:
+        sys.exit("the code has changed, and these faults have no place any more: " + "; ".join(gone))
     return r
 
 

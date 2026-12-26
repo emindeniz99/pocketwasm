@@ -7,18 +7,18 @@ References.cs
 
 types outside of a group are compared by their place in the file
 References.cs
-< (n < start ? numbers[n] + 1 << 1
-> (n < start ? n + 1 << 1
+< place = n < start ? numbers[n] :
+> place = n < start ? n :
 
 a type that names itself looks like one that names another
 References.cs
-< n - start + 1 << 1 | 1)
-> n - start + 1 << 1)
+< (n < start ? 1 : 2)
+> 1
 
 null and not null are the same type
 References.cs
-< << 9 | t & Type.NotNull | 1;
-> << 9 | 1;
+< kind = t & Type.NotNull | (n
+> kind = (n
 
 a reference that can be null stands where none may
 References.cs
@@ -383,4 +383,9 @@ Store.cs
 references to C# objects are not collected at a call
 Store.cs
 < if (crowded && nesting == 0) Collect(at + n);
+> 
+
+a type far behind has the key of another
+References.cs
+< .Append((char)(place >> 15 | 0x8000))
 > 

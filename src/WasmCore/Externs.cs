@@ -26,7 +26,7 @@ namespace WasmCore
 	}
 
 	/// <summary>A function of a module, or one of C# that modules can call.</summary>
-	public sealed class Function : Extern
+	public sealed partial class Function : Extern
 	{
 		public override ExternKind Kind { get { return ExternKind.Function; } }
 		internal readonly FuncType Type;

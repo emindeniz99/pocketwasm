@@ -275,6 +275,9 @@ static class Program
 #if !WASM_NO_PAUSE
 		Pauses();
 #endif
+#if !WASM_NO_JOIN
+		Joins();
+#endif
 
 		// Two stores do not see each other.
 		var alone = new Instance(module, imports, new Store());
@@ -357,6 +360,158 @@ static class Program
 		Check(End(() => one.Call("again", 1)) == "Limit", "exceptions through C# for ever");
 		for (int i = 0; i < 20; i++) End(() => one.Call("again", 1));
 		Check(one.Call("catch", 5) == 6 && store.BytesUsed < 8 << 20, "and after many");
+	}
+#endif
+
+#if !WASM_NO_JOIN
+	// A module whose function at place slot of the table adds n to its argument with the function add of the caller. start: a function to call first.
+	static byte[] Adds(int n, int slot, string from = "add", bool starts = false)
+	{
+		var b = new Build().Type("ii", "i").Type("i", "i").Type("", "").Add(2, "env", "memory", 2, 0, 1).Add(2, "env", "table", 1, 0x70, 0, 1).Add(2, "env", from, 0, 0)
+			.Function(1, null, 0x20, 0, 0x41, Build.S(n), 0x10, 0).Add(9, 0, 0x41, Build.S(slot), 0x0B, 1, 1);
+		if (starts) b.Function(2, null, 0x41, 60, 0x41, 60, 0x28, 2, 0, 0x41, 1, 0x6A, 0x36, 2, 0).Add(8);
+		byte[] r = b.Bytes();
+		return starts ? Starting(r, 2) : r;
+	}
+
+	// The module with a start function: a section without a number of parts, which Build does not make.
+	static byte[] Starting(byte[] module, int function)
+	{
+		var r = new List<byte>();
+		for (int i = 0; i < 8; i++) r.Add(module[i]);
+		for (int p = 8; p < module.Length;)
+		{
+			int from = p, id = module[p++], size = 0, shift = 0;
+			do size |= (module[p] & 127) << shift; while ((module[p++] & 128) != 0 && (shift += 7) > 0);
+			p += size;
+			if (id == 8) { r.Add(8); r.Add(1); r.Add((byte)function); }
+			else for (int i = from; i < p; i++) r.Add(module[i]);
+		}
+		return r.ToArray();
+	}
+
+	// Modules that a module makes while it runs.
+	static void Joins()
+	{
+		// join(at, length), leave(id), error(at, length), call(i, x) calls the table, add(a, b), leaves(x, id) lets go of it and gives x + 1000 * id, through(i, x) calls h, twice(at, length, i) joins, calls i and leaves, again and again.
+		byte[] b = new Build().Type("ii", "i").Type("i", "").Type("i", "i").Type("iii", "")
+			.Add(2, "wasm", "join", 0, 0).Add(2, "wasm", "leave", 0, 1).Add(2, "wasm", "error", 0, 0).Add(2, "e", "h", 0, 0).Add(4, 0x70, 0, 20).Add(5, 0, 2)
+			.Function(0, null, 0x20, 0, 0x20, 1, 0x10, 0).Function(1, null, 0x20, 0, 0x10, 1).Function(0, null, 0x20, 0, 0x20, 1, 0x10, 2)
+			.Function(0, null, 0x20, 1, 0x20, 0, 0x11, 2, 0).Function(0, null, 0x20, 0, 0x20, 1, 0x6A)
+			.Function(0, null, 0x20, 1, 0x10, 1, 0x20, 0, 0x20, 1, 0x41, 0xE8, 0x07, 0x6C, 0x6A).Function(0, null, 0x20, 0, 0x20, 1, 0x10, 3)
+			.Function(3, Join(1, 1, I32), 0x03, 0x40, 0x20, 0, 0x20, 1, 0x10, 0, 0x21, 3, 0x41, 1, 0x20, 2, 0x11, 2, 0, 0x1A, 0x20, 3, 0x10, 1, 0x0C, 0, 0x0B)
+			.Export("memory", 2, 0).Export("t", 1, 0).Export("join", 0, 4).Export("leave", 0, 5).Export("error", 0, 6).Export("call", 0, 7).Export("add", 0, 8).Export("leaves", 0, 9).Export("through", 0, 10).Export("twice", 0, 11).Bytes();
+		HostFunction now = null;
+		var module = new Module(b);
+		Func<Store, Instance> make = s => new Instance(module, new Joiner().AddTo(new Imports().Add("e", "h", "ii:i", c => now(c))), s);
+		var store = new Store(new Limits { Fuel = 20000000, Bytes = 8 << 20 });
+		Instance one = make(store);
+		Func<Instance, byte[], long> join = (to, m) => { m.CopyTo(to.Memory.Slice(1000, m.Length)); return to.Call("join", 1000, m.Length); };
+		Func<string> error = () => { int n = (int)one.Call("error", 100, 200); return one.Memory.Text(100, Math.Min(n, 200)); };
+
+		long id = join(one, Adds(5, 3));
+		Check(id == 1 && one.Call("call", 3, 10) == 15, "a joined module");
+		Check(join(one, Adds(7, 4)) == 2 && one.Call("call", 4, 10) == 17 && one.Call("call", 3, 10) == 15, "a second one");
+		one.Call("leave", 1);
+		Check(End(() => one.Call("call", 3, 10)) == "Trap" && one.Call("call", 4, 10) == 17, "one that is gone");
+		Check(End(() => one.Call("leave", 1)) == "Trap" && End(() => one.Call("leave", 0)) == "Trap" && End(() => one.Call("leave", 99)) == "Trap", "an id that is none");
+		Check(join(one, Adds(6, 5)) == 1 && one.Call("call", 5, 10) == 16, "a new one gets its place");
+		one.Call("leave", 1);
+		join(one, new Build().Type("i", "i").Add(2, "env", "table", 1, 0x70, 0, 1).Function(0, null, 0x20, 0).Add(9, 0, 0x41, 5, 0x0B, 1, 0).Bytes());
+		Function kept = ((Table)one.Export("t"))[5];
+		Check(kept.Call(3) == 3, "a function that C# calls");
+		one.Call("leave", 1);
+		Check(End(() => kept.Call(3)) == "Trap", "a function that C# kept");
+
+		one.Call("add", 1, 1);
+		long all = store.Fuel;
+		join(one, new byte[8]);
+		long small = all - store.Fuel;
+		join(one, Join(new byte[8], new byte[5000]));
+		Check(all - store.Fuel - small > 5000, "steps to read a module: " + (all - store.Fuel - small));
+
+		// Refused ones leave nothing behind.
+		Check(join(one, new byte[8]) == 0 && error() == "magic header not detected", "what is no module: " + error());
+		Check(join(one, Adds(5, 3, "sub")) == 0 && error() == "unknown import: env.sub", "an import that is not there: " + error());
+		Check(join(one, new Build().Type("", "i").Function(0, null, 0x42, 1).Bytes()) == 0 && error().StartsWith("type mismatch"), "a wrong module: " + error());
+		Check(End(() => join(one, Adds(5, 20))) == "Trap", "a place behind the table");
+		Check(End(() => one.Call("join", 131072, 10)) == "Trap" && End(() => one.Call("join", 131070, 10)) == "Trap" && End(() => one.Call("join", 0, -1)) == "Trap", "bytes outside of the memory");
+		long before = store.BytesUsed;
+		for (int i = 0; i < 1000; i++) { join(one, Adds(5, 3, "sub")); End(() => join(one, Adds(5, 20))); }
+		Check(store.BytesUsed - before < 500, "bytes that refused modules left: " + (store.BytesUsed - before));
+
+		// A start function; it runs once.
+		one.Memory.Bytes[60] = 0;
+		id = join(one, Adds(5, 3, "add", true));
+		Check(one.Memory.Bytes[60] == 1 && one.Call("call", 3, 1) == 6, "a start function");
+		one.Call("leave", id);
+
+		// An instance that C# makes while the start function runs does not go with the joined module.
+		Instance other = null;
+		now = c => { other = make(store); join(other, Adds(3, 2)); return 0; };
+		id = join(one, Starting(new Build().Type("ii", "i").Type().Add(2, "env", "through", 0, 0).Function(1, null, 0x41, 1, 0x41, 2, 0x10, 0, 0x1A).Add(8).Bytes(), 1));
+		one.Call("leave", id);
+		Check(id > 0 && other.Call("add", 2, 3) == 5 && other.Call("call", 2, 1) == 4, "an instance that C# made while a joined module started");
+
+		// Again and again.
+		before = store.BytesUsed;
+		for (int i = 0; i < 20000; i++)
+		{
+			id = join(one, Adds(i % 1000, i % 20));
+			if (one.Call("call", i % 20, 10) != 10 + i % 1000) Check(false, "one of many");
+			one.Call("leave", id);
+		}
+		Check(store.BytesUsed - before < 5000, "bytes that 20,000 modules left: " + (store.BytesUsed - before));
+		byte[] m1 = Adds(5, 7);
+		m1.CopyTo(one.Memory.Slice(1000, m1.Length));
+		var clock = System.Diagnostics.Stopwatch.StartNew();
+		Check(End(() => one.Call("twice", 1000, m1.Length, 7)) == "Limit", "a module that joins without end");
+		Check(clock.ElapsedMilliseconds < 3000, "and it takes no longer than its fuel: " + clock.ElapsedMilliseconds + " ms");
+		int most = 0;
+		while (End(() => join(one, Adds(5, 7))) == "returned" && most < 1000000) most++;
+		Check(most > 1000 && most < 100000, "memory ends after " + most + " modules");
+
+		// Functions that run while their module is let go.
+		store = new Store(new Limits { Fuel = 20000000, Bytes = 8 << 20 });
+		one = make(store);
+		id = join(one, Adds(1, 3, "leaves"));
+		Check(id == 1 && one.Call("call", 3, 10) == 1010, "a function whose module goes while it runs");
+		join(one, new byte[8]);
+		Check(End(() => one.Call("call", 3, 10)) == "Trap", "after its end it is gone, when the next one is joined or let go");
+		id = join(one, Adds(4, 3));
+		now = c => { one.Call("leave", id); Check(End(() => one.Call("leave", id)) == "Trap", "let go twice"); long r = one.Call("call", 3, 10); Check(join(one, Adds(5, 5)) == 2 && id == 1, "one that joins while another waits"); return r; };
+		Check(one.Call("through", 0, 0) == 14, "between two calls of C# it stays");
+		Check(one.Call("call", 3, 10) == 14 && join(one, new byte[8]) == 0 && End(() => one.Call("call", 3, 10)) == "Trap", "and goes when that is over");
+#if !WASM_NO_PAUSE
+		one = make(store);
+		Check(join(one, new Build().Type("ii", "i").Type("i", "i").Add(2, "env", "table", 1, 0x70, 0, 1).Add(2, "env", "through", 0, 0).Function(1, null, 0x20, 0, 0x20, 0, 0x10, 0, 0x41, 1, 0x6A).Add(9, 0, 0x41, 3, 0x0B, 1, 1).Bytes()) == 1, "one that waits: " + error());
+		Pending later = null;
+		now = c => { later = c.Wait(); return 0; };
+		Execution x = one.Begin("call", 3, 10);
+		x.Run(1000);
+		one.Call("leave", 1);
+		for (int i = 0; i < 100; i++) join(one, Adds(5, 7));
+		later.Done(41);
+		Check(x.Run(1000) && x.Result == 42, "a paused function whose module was let go");
+#endif
+
+		// Two callers in one store do not let go of each other's modules, and damaged modules end in a trap or in 0.
+		var joiner = new Joiner();
+		Func<Instance> both = () => new Instance(module, joiner.AddTo(new Imports().Add("e", "h", "ii:i", c => 0)), store);
+		Instance first = both(), second = both();
+		id = join(first, Adds(1, 1));
+		Check(End(() => second.Call("leave", id)) == "Trap" && first.Call("call", 1, 1) == 2, "the module of somebody else");
+		Check(End(() => second.Call("call", 1, 1)) == "Trap", "the table of somebody else");
+		var random = new Random(3);
+		foreach (byte[] good in new[] { Adds(5, 3), Adds(5, 3, "add", true), Adds(5, 3, "leaves") })
+			for (int i = 0; i < 3000; i++)
+			{
+				var damaged = (byte[])good.Clone();
+				for (int k = random.Next(1, 4); k > 0; k--) damaged[random.Next(damaged.Length)] = (byte)random.Next(256);
+				one = i % 100 == 0 ? make(new Store(new Limits { Fuel = 1000000, Bytes = 4 << 20 })) : one;
+				string end = End(() => { long n = join(one, damaged); End(() => one.Call("call", 3, 10)); if (n > 0) one.Call("leave", n); });
+				if (end != "returned" && end != "Trap" && end != "Limit") Check(false, "a damaged module ends in " + end);
+			}
 	}
 #endif
 
@@ -662,6 +817,16 @@ static class Program
 		Check(Start(One(none, 0x23, 0, 0x1A).Bytes()) == "Invalid", "a global that does not exist");
 		Check(Start(One(none, 0x41, 0, 0x28, 2, 0, 0x1A).Bytes()) == "Invalid", "a load without a memory");
 		Check(Start(One(none).Add(5, 0, 1).Add(5, 0, 1).Bytes()) == "Invalid", "two memories");
+#if !WASM_NO_FUNCTION_REFERENCES
+		// 40,000 types, each with the one before. The last two take a reference to number 5 and to number 5 + 32,768: a function that gives one for the other is wrong.
+		foreach (int other in new[] { 5, 5 + 32768 })
+		{
+			var many = new Build().Type();
+			for (int i = 1; i < 40000; i++) many.Add(1, 0x60, 1, 0x63, S(i - 1), 0);
+			many.Add(1, 0x60, 1, 0x63, S(5), 0).Add(1, 0x60, 1, 0x63, S(other), 0).Add(1, 0x60, 1, 0x63, S(40000), 1, 0x63, S(40001)).Function(40002, none, 0x20, 0);
+			Check(Start(many.Bytes()) == (other == 5 ? "returned" : "Invalid"), "types with the numbers 5 and " + other);
+		}
+#endif
 		Check(Start(One(none, 0xD0, Func, 0xD0, Func, 0x41, 0, 0x1B, 0x1A).Bytes()) == "Invalid", "a select of references that does not say so");
 		Check(Start(One(none, 0x00, 0xD0, Func, 0x41, 0, 0x1B, 0x1A).Bytes()) == "Invalid", "the same behind a jump, where one can be anything");
 		Check(Start(One(none, 0x0B).Bytes()) == "Malformed", "code after the end of a function");
