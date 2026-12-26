@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# each.sh FOLDER: runs what run.sh made with the program APP, on .NET, Mono or as one of il2cpp. REAL=real: also with a server.
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; o="$1"; code=0; two="$o/wasi2http.wasm" three="$o/wasi2.wasm $o/wasi3.wasm $o/http3.wasm"
+$APP rules || code=1
+for one in fields request response; do $APP run fake "$o/http-$one.wasm" "$o/nothing.txt" $three || code=1; done
+for how in fake ${REAL:-}; do
+  [ ! -f "$o/asks2.wasm" ] || { $APP run $how "$o/asks2.wasm" "$here/programs/rust/asks.txt" "$two" || code=1; $APP run $how "$o/asks3.wasm" "$here/programs/rust/asks.txt" $three || code=1; }
+  [ ! -f "$o/asks-js.wasm" ] || $APP run $how "$o/asks-js.wasm" "$here/programs/js/asks.txt" "$two" || code=1
+done
+[ ! -f "$o/asks2.wasm" ] || { $APP damage "${COUNT:-300}" 1 "$o/asks2.wasm" "$two" || code=1; $APP damage "${COUNT:-300}" 2 "$o/asks3.wasm" $three || code=1; }
+[ $code = 0 ] && echo "http: all right${NOT:+. NOT TRIED: $NOT}"
+exit $code

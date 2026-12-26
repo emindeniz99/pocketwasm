@@ -2,7 +2,9 @@
 
 Each of the two is a component that stands between a program and the class `Services` of the game. The program gets the interfaces of `wasi:cli`, `wasi:clocks`, `wasi:random` and `wasi:filesystem`, and with 0.2 `wasi:io`. A game can download them with the first program that needs them. [docs/components.md](../../docs/components.md) shows the C#.
 
-`./build.sh wasi2 wasi2.wasm` and `./build.sh wasi3 wasi3.wasm` make them. You need clang with lld and [wasm-tools](https://github.com/bytecodealliance/wasm-tools) 1.264. The script fetches the official interfaces from [WebAssembly/WASI](https://github.com/WebAssembly/WASI) at versions 0.2.12 and 0.3.3.
+`wasi2http.wasm` is `wasi2.wasm` with `wasi:http`, because a body there is a stream of the same `wasi:io`. `http3.wasm` stands beside `wasi3.wasm` and is for `wasi:http` 0.3. Both need [host/WasiHttp.cs](host/WasiHttp.cs) in the game.
+
+`./build.sh wasi2 wasi2.wasm` makes the first one; `wasi3`, `wasi2http` and `http3` are the other names. You need clang with lld and [wasm-tools](https://github.com/bytecodealliance/wasm-tools) 1.264. The script fetches the official interfaces from [WebAssembly/WASI](https://github.com/WebAssembly/WASI) at versions 0.2.12 and 0.3.3.
 
 | File | |
 |---|---|
@@ -11,6 +13,10 @@ Each of the two is a component that stands between a program and the class `Serv
 | `files.h` | the exports that 0.2 and 0.3 share |
 | `wasi2.c` | streams and pollables of 0.2 |
 | `wasi3.c` | streams, futures and timers of 0.3 |
+| `threads.h` | calls that wait and threads, for 0.3 |
+| `http.h` | headers and the parts of a request, for both versions |
+| `http2.c`, `http3.c` | `wasi:http` 0.2 and 0.3 |
+| `host/` | files of C# to copy into a game: the network with its rules, settings, values, lines for the log |
 
 ## How it differs from an operating system
 
@@ -23,6 +29,14 @@ Each of the two is a component that stands between a program and the class `Serv
 - A program may have 1,024 files, streams, timers and errors of 0.2 open together. One more stops it.
 
 A program opens a file for WASI in some 5,000 steps of fuel, as with preview 1.
+
+For `wasi:http`:
+
+- A program that never finishes the body of a request and waits for the answer gets `connection-write-timeout`.
+- Names of headers that belong to the connection, such as `host` and `transfer-encoding`, are `forbidden`. All headers together have at most 64 KB; more is `size-exceeded` in 0.3 and stops the program in 0.2, which has no word for it.
+- A name keeps the letters of its first time: `Foo` behind `foo` becomes `foo`.
+- `between-bytes-timeout` can be set and does nothing.
+- The functions for servers of 0.2 are there and stop the program.
 
 ## Tests
 
