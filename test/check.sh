@@ -9,11 +9,12 @@ wait_for() { local name="$1"; if wait "${pids[$name]}"; then echo "ok     $name:
 code=0
 none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES"
 # Every part that is on or off alone compiles.
-without() { for one in WASM_PROPOSALS WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
+without() { for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # And each alone, with what it needs.
   for one in WASM_NO_VALIDATOR $none; do more=" $none WASM_NO_VALIDATOR "; more="${more/ $one / }"; case $one in WASM_NO_RELAXED_SIMD) more="${more/ WASM_NO_SIMD / }" ;; WASM_NO_GC) more="${more/ WASM_NO_FUNCTION_REFERENCES / }" ;; esac; more="${more# }"; more="${more% }"
     dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
-  echo "29 builds, each part taken out alone and left in alone"; }
+  dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_COMPILED;WASM_PROFILE;WASM_NO_VALIDATOR;${none// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
+  echo "32 builds, each part taken out alone and left in alone"; }
 start without without; wait_for without
 start spec-2.0 "$here/Spec/run.sh" 2.0; wait_for spec-2.0
 start spec-own "$here/Spec/run.sh" own; wait_for spec-own; start spec-pages "$here/Spec/run.sh" custom-page-sizes; wait_for spec-pages
@@ -28,4 +29,9 @@ start safety "$here/Safety/run.sh" 5000; wait_for safety
 start safety-proposals env TICKS=WASM_PROPOSALS "$here/Safety/run.sh" 1000; wait_for safety-proposals
 start safety-core env TICKS="${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-core
 start attack attack; wait_for attack
+# The same modules as C#, which tools/to-csharp writes.
+compiled="$here/../tools/to-csharp/test/run.sh"
+start compiled-limits "$compiled" net limits; wait_for compiled-limits; start compiled-attack "$here/Attack/compiled.sh"; wait_for compiled-attack
+start compiled-spec "$compiled" net spec 3.0; start compiled-half env HALF=3 SLICES=1 "$compiled" net spec 3.0; wait_for compiled-spec; wait_for compiled-half
+start compiled-random env HALF=5 "$compiled" net random 5 400 "tail exceptions memories"; wait_for compiled-random
 exit $code

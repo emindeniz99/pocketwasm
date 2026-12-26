@@ -15,7 +15,7 @@ Unpack the zip into the folder `Packages` of your project, so that `Packages/com
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
 - **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Needs *Exceptions* of the settings, so with *Small* the import of its module is an error.
 - **JavaScript**: scripts as text, without a build step. QuickJS runs them and comes from an address; the started engine stays on the device.
-- **Wasi**: a program that prints, with the WASI of the core or with a plugin of 1 KB in its place. The plugin can come from a server. It saves no KB, because its C# weighs as much as the part of the core.
+- **Wasi**: a program that prints, with the WASI of the core or with a plugin of 4 KB in its place, which can come from a server and gives files too. It needs *Services* of the settings.
 
 ## Use
 
@@ -101,6 +101,8 @@ with advertising, scores or saved games on a server pays for `UnityWebRequest` a
 A module that needs a part that is off gets an error with the symbol of that part, when its file is imported. A finished game says only what failed, so look in the editor. **Apply** writes all changes at once, as scripting define symbols
 for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS`, `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_URL`, and `WASM_SIGNATURES` for signed modules.
 
+A module that comes with the game can run as C# of its own, for scripts five to six times as fast: `tools/to-csharp` of the repository writes that file. It needs the symbol `WASM_COMPILED`, which has no tick on the page, and a folder with an Assembly Definition Reference to `WasmCore`.
+
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 
 All stripping levels work, Minimal to High, and no `link.xml` is needed: nothing here is found by its name at run time but the messages of Unity.
@@ -138,6 +140,8 @@ Execution call = b.Instance.Begin("solve", 42);
 while (!call.RunFor(2)) yield return null; // two milliseconds in each frame
 Debug.Log(call.Result);
 ```
+
+Of two calls that are paused at the same time, the one that began first waits until the other one is done. So a *Frame Function* that was in the middle of its work stands still until `solve` has its result.
 
 A C# function may give its result later, such as after a download. It says so with `Pending later = c.Wait();`, and `later.Done(result)` lets the module go on in the next frame. The module sees a plain call.
 

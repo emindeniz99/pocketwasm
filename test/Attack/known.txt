@@ -1,5 +1,1 @@
-# Faults that stand. Those under "compiled" are in the branch feat/csharp-wasm-to-csharp. A line has: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.
-compiled steps in small pieces | branch feat/csharp-wasm-to-csharp, Writer.cs:256: a piece of up to 12 steps is free, so a round of a loop with 1000 ifs of 7 steps costs 1 or 2. Limits.Fuel says nothing about time any more
-compiled steps that an exception gives back | core.patch, Unwind and CallOutside: Fuel holds pc too while Run works, and an exception that leaves Run does not take it out. A function that jumps forwards and throws gives steps back each time, so a loop can run for ever
-compiled a memory that another module makes grow | Writer.cs:42: "nobody else has it" does not see functions that come as references from C#, through parameters, results or globals. The compiled function goes on with the old array: reads trap, and what it writes is lost
-compiled bits of a constant NaN | (only .NET) Writer.cs:439 writes N.F(2140519691), and the compiler of .NET 10 makes a quiet NaN of a constant signalling one. il2cpp keeps the bits, so games are not touched
+# Faults that stand. A line has: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.

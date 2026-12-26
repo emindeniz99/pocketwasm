@@ -34,7 +34,7 @@
     },
     {
       "displayName": "Wasi",
-      "description": "A program that prints, with the WASI of the core or with a plugin of 1 KB in its place. Add WasiSample to an empty object and press Play.",
+      "description": "A program that prints, with the WASI of the core or with a plugin in its place. Add WasiSample to an empty object and press Play.",
       "path": "Samples~/Wasi"
     }
   ]
