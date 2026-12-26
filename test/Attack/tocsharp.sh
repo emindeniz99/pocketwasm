@@ -4,7 +4,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/common.sh"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 modules="$(realpath "$1")"; CORE="$(cd "${CORE:-$here/../..}" && pwd)"; tool="$CORE/tools/to-csharp"; made="$(mktemp -d "$work/made.XXXX")"
-(flock 9; dotnet build "$tool" -c Release -v q -nologo -clp:NoSummary > "$made/tool.txt" || { grep -m 5 error "$made/tool.txt" >&2; exit 1; }) 9> "$work/tocsharp.lock"
+(flock 9; dotnet build "$tool" -c Release -v q -nologo -clp:NoSummary > "$made/tool.txt" 9>&- || { grep -m 5 error "$made/tool.txt" >&2; exit 1; }) 9> "$work/tocsharp.lock"
 mkdir "$made/src"; cp "$CORE"/src/WasmCore/*.cs "$made/src/"
 line=$'if (check) new Validator(this, work).Check();\n#endif'
 python3 "$CORE/tools/find_code.py" "$made/src/Module.cs" "$line" "$line"$'\nAttached.To(this);'

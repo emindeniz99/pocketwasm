@@ -11,7 +11,8 @@ how=$1 test=$2; shift 2
 cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; work="$(mktemp -d "$cache/to-csharp.XXXX")"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 ticks="WASM_COMPILED${TICKS:+;$TICKS}"
-(flock 9; dotnet build "$mine" -c Release -v q -nologo -clp:NoSummary > "$work/tool.txt" || { grep -m 5 error "$work/tool.txt"; exit 1; }) 9> "$cache/to-csharp.lock"
+# The compiler that dotnet leaves running must not keep the lock.
+(flock 9; dotnet build "$mine" -c Release -v q -nologo -clp:NoSummary > "$work/tool.txt" 9>&- || { grep -m 5 error "$work/tool.txt"; exit 1; }) 9> "$cache/to-csharp.lock"
 cp -r "$mine/bin/Release/net10.0" "$work/tool"
 
 write() { dotnet "$work/tool/to-csharp.dll" "$@"; }
