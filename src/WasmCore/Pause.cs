@@ -18,6 +18,8 @@ namespace WasmCore
 		// The paused one that began before it.
 		internal Execution Below;
 		internal Pending Waits;
+		// Lets its paused functions go on.
+		internal Function On;
 
 		internal Execution(Function function, long[] arguments) { Function = function; Arguments = arguments; }
 
@@ -88,7 +90,6 @@ namespace WasmCore
 			return running.Waits = running.Waits ?? new Pending(type, at);
 		}
 
-		// The place where a paused function goes on: its frame is the last one.
 		void Pause(Function f, int pc, int fp)
 		{
 			int r = depth++ * 3;
@@ -139,7 +140,7 @@ namespace WasmCore
 #endif
 					}
 					if (begins) { begins = false; if (f.Host != null) CallHost(f, x.At, null); else Run(f, x.At); }
-					else if (depth > x.Bottom) { depth--; Run(null, x.Bottom); }
+					else if (depth > x.Bottom) { depth--; Fuel++; Run(x.On = x.On ?? new Function(this, f.Home, f.Type), x.At); }
 					if (x.Waits != null) continue;
 					if (depth > x.Bottom) { stays = true; return false; }
 					int count = f.Type.Results.Length;

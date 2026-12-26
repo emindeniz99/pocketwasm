@@ -257,8 +257,8 @@ Instance.cs
 
 an active element segment stays readable
 Instance.cs
-< to, one.Length);\n\t\t\t\t\tElements[i] = new int[0];
-> to, one.Length);
+< (int)at, one.Length);\n\t\t\t\t\tElements[i] = new int[0];
+> (int)at, one.Length);
 
 limits of an import are not looked at
 Externs.cs
@@ -357,7 +357,7 @@ Snapshot.cs
 
 a state keeps what was in the memory
 Memory.cs
-< Words = None; Size = 0;
+< Words = NoWords.List; Size = 0;
 > Size = 0;
 
 a state keeps functions by their number in the store
@@ -504,11 +504,6 @@ an exception of another store
 Store.cs
 < when (e.Thrown != null && e.Thrown.Tag.Store == this)
 > when (e.Thrown != null)
-
-globals after an exception that crossed C#
-Interpreter.cs
-< globals = Globals;\n\t\t\t\t\t\t\t\tgoto Resume;
-> goto Resume;
 
 a paused function goes on one instruction too far
 Pause.cs
