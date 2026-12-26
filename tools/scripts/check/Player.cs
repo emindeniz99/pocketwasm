@@ -30,7 +30,7 @@ sealed class Player
 
 	void Write(string what, params object[] values)
 	{
-		var all = new JsonArray { JsonValue.Create(what) };
+		var all = new JsonArray { (JsonNode)what };
 		foreach (object v in values) all.Add(Wire(v));
 		lines.Add(all.ToJsonString());
 	}

@@ -50,6 +50,7 @@ Before that, `build.mjs` and `check.mjs` name what JZ does otherwise, with file,
 
 - `toUpperCase` changes only a to z; `localeCompare` compares character codes; there is no `Intl` and no `toLocaleString`.
 - `getHours` and its like mean UTC. There is no `setDate`.
+- `Date.parse` and `new Date(text)` read only the day and lose the time.
 - `Object.freeze` does nothing.
 - `Math.sin`, `Math.pow` and others can differ in the last digits.
 - A regular expression has to be known when the script is compiled.

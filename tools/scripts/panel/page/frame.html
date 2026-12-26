@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- A place for the script in the browser's own engine. page.js opens it in a sandbox without the rights of the page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: 'wasm-unsafe-eval'; worker-src blob:">
+<script>
+// Not a module: Chromium starts none from such an address in a sandbox.
+onmessage = ({ data: { code, job } }) => {
+  const worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
+  worker.onmessage = ({ data }) => { if (data.ready) worker.postMessage(job); else parent.postMessage(data, '*') }
+  worker.onerror = e => parent.postMessage({ error: e.message || 'the worker did not start' }, '*')
+}
+</script>
