@@ -885,9 +885,15 @@ static class Program
         });
 #endif
         // Which list has no room first depends on the parts of the build.
-        string full = Trap(() =>
-            new Instance(new Module(hungry), null, new Store(new Limits { Bytes = 1000 }))
-        ).Message;
+        string full = "";
+        try
+        {
+            new Instance(new Module(hungry), null, new Store(new Limits { Bytes = 1000 }));
+        }
+        catch (WasmTrap e)
+        {
+            full = e.Message;
+        }
         Check(
             full.StartsWith("too much memory: ") && full.EndsWith(", above Limits.Bytes"),
             "no room for the start: " + full
