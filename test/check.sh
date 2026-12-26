@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
-# check.sh: all tests on .NET, side by side. Ends with 1 when one fails. Not here: test/il2cpp.sh and test/Faults/plant.py, which take longer.
+# check.sh [PART...]: all tests on .NET, side by side, or some parts of them. Ends with 1 when one fails. Ten minutes with 4 cores.
+#   core        the form of the C#, the links of the pages, builds with each part taken out, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8
+#   spec        the official tests: 2.0, 3.0, proposals, in slices, the smallest build
+#   components  the Component Model, its programs and attacks, wasi:http and the like
+#   pages       what the pages show, as somebody who copies it
+#   languages   programs of 14 languages. The first time downloads their tools, 900 MB
+#   safety      damaged and hostile modules
+#   compiled    modules as C#, which tools/to-csharp writes
+# Not here: test/il2cpp.sh, test/mono.sh, test/AttackAround and test/Faults/plant.py, which take longer.
 set -uo pipefail
+case "${1:-}" in -*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
+for one in "$@"; do case $one in core | spec | components | pages | languages | safety | compiled) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
+"$(dirname "$0")/needs.sh" || exit 2
+parts=" ${*:-core spec components pages languages safety compiled} "; part() { [[ "$parts" = *" $1 "* ]]; }
 here="$(cd "$(dirname "$0")" && pwd)"; out="$(mktemp -d "${TMPDIR:-/tmp}/check.XXXX")"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 declare -A pids; all=()
@@ -10,55 +22,73 @@ wait_for() { local name="$1"; if wait "${pids[$name]}"; then echo "ok     $name:
 code=0
 none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS"
 # Every part that is on or off alone compiles.
-without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
+without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_NO_SAVED_START WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # And each alone, with what it needs.
   for one in WASM_NO_VALIDATOR $none; do more=" $none WASM_NO_VALIDATOR "; more="${more/ $one / }"; case $one in WASM_NO_RELAXED_SIMD) more="${more/ WASM_NO_SIMD / }" ;; WASM_NO_GC) more="${more/ WASM_NO_FUNCTION_REFERENCES / }" ;; esac; more="${more# }"; more="${more% }"
     dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_ATOMICS;WASM_COMPILED;WASM_PROFILE;WASM_NO_VALIDATOR;${none// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
   # The Component Model beside each part. It needs pausing.
   for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR ${none/WASM_NO_PAUSE /}; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore.Components" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
-  echo "52 builds, each part taken out alone and left in alone"; }
-start format "$here/../tools/format.sh" -check; wait_for format
-start without without; wait_for without
-start spec-2.0 "$here/Spec/run.sh" 2.0; wait_for spec-2.0
-start spec-own "$here/Spec/run.sh" own; wait_for spec-own; start spec-pages "$here/Spec/run.sh" custom-page-sizes; wait_for spec-pages
-for one in compact-import-section wide-arithmetic; do start spec-$one env TICKS=WASM_PROPOSALS "$here/Spec/run.sh" $one; wait_for spec-$one; done
-start spec-threads env TICKS=WASM_ATOMICS "$here/Spec/run.sh" threads; wait_for spec-threads; start spec-own-atomics env TICKS=WASM_ATOMICS "$here/Spec/run.sh" own; wait_for spec-own-atomics; start threads "$here/Threads/run.sh"; wait_for threads
-start where node "$here/Where/where.mjs"; wait_for where
-start wasi "$here/Wasi/run.sh"; wait_for wasi
-start signatures "$here/Signatures/run.sh"; wait_for signatures
-# A program of 3 MB that nobody made for this core, on all of it and on the smallest one.
-start verifier "$here/Verifier/run.sh"; wait_for verifier; start verifier-core env TICKS="$none" "$here/Verifier/run.sh"; wait_for verifier-core
-# Languages on top of each other: each floor reaches the game.
-start tower "$here/Tower/run.sh"; wait_for tower
-# Programs of 14 languages. The first time downloads their tools, 900 MB.
-start languages "$here/Languages/run.sh"; wait_for languages; for one in known hostile libraries; do start languages-$one "$here/Languages/run.sh" $one; wait_for languages-$one; done
-start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
-start components "$here/Components/run.sh"; wait_for components; start programs "$here/ComponentPrograms/run.sh"; wait_for programs
-start components-attack env ONLY=comp PARTS=comp "$here/AttackAround/run.sh"; wait_for components-attack
-start converter "$here/ComponentConverter/run.sh"; wait_for converter
-start http "$here/WasiHttp/run.sh"; wait_for http; start more "$here/WasiMore/run.sh"; wait_for more
-start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"; wait_for components-core
-start components-sync env TICKS=WASM_NO_ASYNC "$here/Components/run.sh"; wait_for components-sync; start programs-sync env TICKS=WASM_NO_ASYNC "$here/ComponentPrograms/run.sh"; wait_for programs-sync
-start components-least env TICKS="WASM_NO_ASYNC WASM_NO_VALIDATOR" "$here/Components/run.sh"; wait_for components-least
-start use "$here/Use/run.sh"; start random "$here/Random/run.sh" 1000; start spec-3.0 "$here/Spec/run.sh" 3.0; wait_for use; wait_for random; wait_for spec-3.0
-# The same in short runs with pauses between.
-start spec-slices env SLICES=1 "$here/Spec/run.sh" 3.0; start random-slices env SLICES=1 "$here/Random/run.sh" 300 7; wait_for spec-slices; wait_for random-slices
-start spec-2.0-core env TICKS="$none" "$here/Spec/run.sh" 2.0; wait_for spec-2.0-core
-# What the smallest build promises: Lime1, the features that compilers of C and Rust agree on.
-start lime1 env TICKS="$none" "$here/Spec/run.sh" lime1; wait_for lime1
-attack() { "$here/Attack/build.sh" && { "$here/Attack/misbehave.sh" && "$here/Attack/objects.sh"; } | grep -E "WRONG|REPAIRED|tests," ; test "${PIPESTATUS[0]}" = 0; }
-start safety "$here/Safety/run.sh" 5000; wait_for safety
-start safety-proposals env TICKS=WASM_PROPOSALS "$here/Safety/run.sh" 1000; wait_for safety-proposals
-start safety-atomics env TICKS="WASM_ATOMICS;${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-atomics
-start safety-core env TICKS="${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-core
-start attack attack; wait_for attack
-start review "$here/Review/run.sh"; wait_for review
-# What the pages show, as somebody who copies it.
-start pages python3 "$here/Pages/pages.py"; wait_for pages
-# The same modules as C#, which tools/to-csharp writes.
-compiled="$here/../tools/to-csharp/test/run.sh"
-start compiled-limits "$compiled" net limits; wait_for compiled-limits; start compiled-attack "$here/Attack/compiled.sh"; wait_for compiled-attack
-start compiled-spec "$compiled" net spec 3.0; start compiled-half env HALF=3 SLICES=1 "$compiled" net spec 3.0; wait_for compiled-spec; wait_for compiled-half
-start compiled-random env HALF=5 "$compiled" net random 5 400 "tail exceptions memories"; wait_for compiled-random
+  echo "53 builds, each part taken out alone and left in alone"; }
+if part core; then
+  start format "$here/../tools/format.sh" -check; wait_for format
+  start without without; wait_for without
+  start links python3 "$here/../tools/links.py"; wait_for links
+  start where node "$here/Where/where.mjs"; wait_for where
+  start wasi "$here/Wasi/run.sh"; wait_for wasi
+  start started "$here/../tools/started/test/run.sh"; wait_for started
+  start signatures "$here/Signatures/run.sh"; wait_for signatures
+  # A program of 3 MB that nobody made for this core, on all of it and on the smallest one.
+  start verifier "$here/Verifier/run.sh"; wait_for verifier; start verifier-core env TICKS="$none" "$here/Verifier/run.sh"; wait_for verifier-core
+  # Languages on top of each other: each floor reaches the game.
+  start tower "$here/Tower/run.sh"; wait_for tower
+  start use "$here/Use/run.sh"; start random "$here/Random/run.sh" 1000; wait_for use; wait_for random
+  start random-slices env SLICES=1 "$here/Random/run.sh" 300 7; wait_for random-slices
+fi
+if part spec; then
+  start spec-2.0 "$here/Spec/run.sh" 2.0; wait_for spec-2.0
+  start spec-own "$here/Spec/run.sh" own; wait_for spec-own; start spec-pages "$here/Spec/run.sh" custom-page-sizes; wait_for spec-pages
+  for one in compact-import-section wide-arithmetic; do start spec-$one env TICKS=WASM_PROPOSALS "$here/Spec/run.sh" $one; wait_for spec-$one; done
+  start spec-threads env TICKS=WASM_ATOMICS "$here/Spec/run.sh" threads; wait_for spec-threads; start spec-own-atomics env TICKS=WASM_ATOMICS "$here/Spec/run.sh" own; wait_for spec-own-atomics; start threads "$here/Threads/run.sh"; wait_for threads
+  start spec-3.0 "$here/Spec/run.sh" 3.0; wait_for spec-3.0
+  # The same in short runs with pauses between.
+  start spec-slices env SLICES=1 "$here/Spec/run.sh" 3.0; wait_for spec-slices
+  start spec-2.0-core env TICKS="$none" "$here/Spec/run.sh" 2.0; wait_for spec-2.0-core
+  # What the smallest build promises: Lime1, the features that compilers of C and Rust agree on.
+  start lime1 env TICKS="$none" "$here/Spec/run.sh" lime1; wait_for lime1
+fi
+if part components; then
+  start components "$here/Components/run.sh"; wait_for components; start programs "$here/ComponentPrograms/run.sh"; wait_for programs
+  start components-attack env ONLY=comp PARTS=comp "$here/AttackAround/run.sh"; wait_for components-attack
+  start converter "$here/ComponentConverter/run.sh"; wait_for converter
+  start http "$here/WasiHttp/run.sh"; wait_for http; start more "$here/WasiMore/run.sh"; wait_for more
+  start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"; wait_for components-core
+  start components-sync env TICKS=WASM_NO_ASYNC "$here/Components/run.sh"; wait_for components-sync; start programs-sync env TICKS=WASM_NO_ASYNC "$here/ComponentPrograms/run.sh"; wait_for programs-sync
+  start components-least env TICKS="WASM_NO_ASYNC WASM_NO_VALIDATOR" "$here/Components/run.sh"; wait_for components-least
+fi
+if part pages; then
+  # What the pages show, as somebody who copies it.
+  start pages python3 "$here/Pages/pages.py"; wait_for pages
+fi
+if part languages; then
+  # Programs of 14 languages. The first time downloads their tools, 900 MB.
+  start languages "$here/Languages/run.sh"; wait_for languages; for one in known hostile libraries; do start languages-$one "$here/Languages/run.sh" $one; wait_for languages-$one; done
+  start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
+fi
+if part safety; then
+  attack() { "$here/Attack/build.sh" && { "$here/Attack/misbehave.sh" && "$here/Attack/objects.sh"; } | grep -E "WRONG|REPAIRED|tests," ; test "${PIPESTATUS[0]}" = 0; }
+  start safety "$here/Safety/run.sh" 5000; wait_for safety
+  start safety-proposals env TICKS=WASM_PROPOSALS "$here/Safety/run.sh" 1000; wait_for safety-proposals
+  start safety-atomics env TICKS="WASM_ATOMICS;${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-atomics
+  start safety-core env TICKS="${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-core
+  start attack attack; wait_for attack
+  start review "$here/Review/run.sh"; wait_for review
+fi
+if part compiled; then
+  # The same modules as C#, which tools/to-csharp writes.
+  compiled="$here/../tools/to-csharp/test/run.sh"
+  start compiled-limits "$compiled" net limits; wait_for compiled-limits; start compiled-attack "$here/Attack/compiled.sh"; wait_for compiled-attack
+  start compiled-spec "$compiled" net spec 3.0; start compiled-half env HALF=3 SLICES=1 "$compiled" net spec 3.0; wait_for compiled-spec; wait_for compiled-half
+  start compiled-random env HALF=5 "$compiled" net random 5 400 "tail exceptions memories"; wait_for compiled-random
+fi
 exit $code

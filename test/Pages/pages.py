@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: net, components, unity or scripts. Two minutes.
+"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: readme, net, components, unity or scripts. Two minutes.
 
 How a page says what to do with a block:
   ```rust hello/plugin.rs   a file, written into the folder of the page
@@ -117,6 +117,11 @@ def place(name):
     return folder
 
 
+if only in "readme":
+    folder = place("readme")
+    # The clone that the page asks for is this project.
+    os.symlink(root, os.path.join(folder, re.search(r"git clone \S+/(\S+)", sample("README.md", "git clone"))[1]))
+    walk("README.md", folder)
 if only in "net":
     walk("docs/net.md", place("net"))
 if only in "components":

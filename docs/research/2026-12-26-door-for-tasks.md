@@ -1,6 +1,6 @@
 # What tasks as a plugin need from the core
 
-2026-12-26, for the session of the core. The aim: async, streams and futures of the Component Model come from a server as WebAssembly. The app has one small door for them, and `WASM_COMPONENTS` stays off.
+2026-12-26. The aim: async, streams and futures of the Component Model come from a server as WebAssembly. The app has one small door for them, and `WASM_COMPONENTS` stays off.
 
 **In one sentence:** `Execution.Run` has to go on with any paused call of a store, not only with the one that began last.
 

@@ -1,0 +1,74 @@
+"""links.py: do the documents name files that exist, and does nothing name what stays at home? Exit 1 with a list if not.
+
+1. Links of all .md files: the file, and the heading behind a #.
+2. What does not go into the public repository, by the list "exclude" in scripts/split-repo/split.config.json of the repository around this project: no file that goes may name one of those. Only where that file is.
+3. Links and names that lead out of the project, such as ../../AGENTS.md. Only PLAN.md may, which stays.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(root)
+files = [f for f in sorted(set(subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "."], capture_output=True, text=True, check=True).stdout.splitlines())) if os.path.isfile(f)]
+if not files:
+    sys.exit("git names no files")
+LIST = "../../scripts/split-repo/split.config.json"
+stays = []
+if os.path.exists(LIST):
+    with open(LIST, encoding="utf-8") as f:
+        stays = next((e["exclude"] for e in json.load(f)["exports"] if e["name"] == "csharp-wasm-core"), [])
+# A report is named by its file alone too.
+NAMED = re.compile(r"(?<![\w-])(%s)" % "|".join(re.escape(s.replace("docs/research/", "").rstrip("/")) for s in stays)) if stays else None
+OUT = re.compile(r"csharp-js-engine/docs|\bplayground\b|\bmonorepo\b|(?:feat|fix|test|review|docs)/csharp-wasm|\.claude/|scripts/split-repo")
+bad, links = [], 0
+
+
+def slugs(path):
+    """The names that GitHub gives the headings of a file."""
+    seen, fence = {}, False
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("```"):
+                fence = not fence
+            m = None if fence else re.match(r"#+\s+(.*)", line)
+            if m:
+                text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", m[1].strip()).lower()
+                slug = re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
+                n = seen.get(slug, -1) + 1
+                seen[slug] = n
+                yield slug if n == 0 else "%s-%d" % (slug, n)
+
+
+for f in files:
+    home = any(f == s or s.endswith("/") and f.startswith(s) for s in stays)
+    if f == "tools/links.py" or not re.search(r"\.(md|sh|py|mjs|js|ts|cs|csproj|c|h|txt|yml|json|editorconfig|wat|wit)$", f):
+        continue
+    with open(f, encoding="utf-8", errors="replace") as g:
+        lines = g.read().split("\n")
+    for number, line in enumerate(lines, 1):
+        at = "%s:%d: " % (f, number)
+        for what in (NAMED, OUT) if not home else ():
+            m = what and what.search(line)
+            if m:
+                bad.append(at + "a name of something that stays behind: " + m[0])
+        if not f.endswith(".md"):
+            continue
+        for target in re.findall(r"\]\(([^)\s]+)\)", re.sub(r"`[^`]*`", "", line)):
+            if re.match(r"[a-z]+:", target):
+                continue
+            links += 1
+            path, _, anchor = target.partition("#")
+            to = os.path.normpath(os.path.join(os.path.dirname(f), path)) if path else f
+            if to.startswith("..") and not home:
+                bad.append(at + "a link out of the project: " + target)
+            elif not os.path.exists(to):
+                bad.append(at + "a link to nothing: " + target)
+            elif anchor and to.endswith(".md") and anchor not in slugs(to):
+                bad.append(at + "no such heading: " + target)
+for b in bad:
+    print(b)
+print("%d links in %d files, %d wrong" % (links, len(files), len(bad)))
+sys.exit(1 if bad else 0)

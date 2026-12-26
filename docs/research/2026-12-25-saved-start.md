@@ -2,6 +2,8 @@
 
 2026-12-25. `SavedStart` does the start of a module and the game's own first part once, saves the state in a file, and goes on from it at the next starts. This note says what it saves, what it costs and what it cannot do.
 
+The day after we tried [a started module from a server](2026-12-26-started-by-a-tool.md), which needs nothing in the app and is as fast.
+
 ## Numbers
 
 QuickJS with a library of the game: classes with four methods each, and ten objects of each class. Milliseconds, the best of 30, as il2cpp code of Unity 6000.0 for x64 with `-O3`. No phone took part. The file system had the files in memory.

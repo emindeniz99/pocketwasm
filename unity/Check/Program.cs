@@ -609,7 +609,9 @@ static class Program
                         + name
                         + ".wasm: Malformed: the module needs a part that "
                         + symbol
-                        + " took out of this build. Project Settings > WebAssembly has a tick for each part"
+                        + " took out of this build. It is the tick \""
+                        + Array.Find(WasmSettings.Parts, p => p.Symbol == symbol).Name
+                        + "\" in Project Settings > WebAssembly"
                 );
 #endif
             if (call < 0)
@@ -707,6 +709,34 @@ static class Program
         );
         Is("a checked one is not checked again", Asset("test").isChecked, true);
 #endif
+        // A field that does nothing for this source is not there.
+        var b = new WasmBehaviour();
+        var shown = new WasmBehaviourInspector { target = b };
+        foreach (
+            var (source, hidden) in new[]
+            {
+                (WasmSource.Asset, "Place PublicKey SignedName LowestVersion TimeoutSeconds MostMegabytes"),
+                (WasmSource.File, "Asset TimeoutSeconds MostMegabytes"),
+                (WasmSource.Url, "Asset"),
+            }
+        )
+        {
+            b.Source = source;
+            shown.OnInspectorGUI();
+            Is(
+                "the Inspector of the component, " + source,
+                string.Join(
+                    " ",
+                    Array.ConvertAll(
+                        Array.FindAll(typeof(WasmBehaviour).GetFields(), f =>
+                            !UnityEditor.Editor.Drawn.Contains(f.Name)
+                        ),
+                        f => f.Name
+                    )
+                ),
+                hidden
+            );
+        }
         string text = WasmFileInspector.Describe(Asset("test"));
         Is(
             "the Inspector",
@@ -748,7 +778,7 @@ static class Program
             look();
         };
         const string small =
-            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_PIECES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_TRACES WASM_NO_URL";
+            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_PIECES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
             "a new project has all but the three extras",

@@ -391,14 +391,20 @@ namespace WasmTrial
             if (!writer.IsAlive)
                 throw new Exception("the writer ended");
             Say("AGAIN: the app ends itself now, in the middle of saves. Start it again");
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // ForceCrash hangs there: Unity's own handler of the signal does not end.
+            using (var system = new UnityEngine.AndroidJavaClass("android.os.Process"))
+                system.CallStatic("killProcess", system.CallStatic<int>("myPid"));
+#else
             Utils.ForceCrash(ForcedCrashCategory.Abort);
+#endif
             yield return new UnityEngine.WaitForSecondsRealtime(20);
             throw new Exception("the app did not end");
         }
 
         // ---- speed
 
-        // The first five lines are those of the table in csharp-js-engine's report of 2026-12-26 about this engine on both devices.
+        // The first lines are those of a first measurement on a phone and an iPad, which unity/MAC.md has.
         IEnumerator Speed()
         {
             Attached.On = false;

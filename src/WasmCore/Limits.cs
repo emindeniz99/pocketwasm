@@ -18,9 +18,7 @@ namespace WasmCore
         /// <summary>How often a C# function that a module called may call into a module again. Each time takes 512 bytes of the thread's own stack as IL2CPP code, and what the C# function takes; the smallest thread of iOS has 512 KB. Lua needs one for each pcall inside a pcall, and allows 200 itself.</summary>
         public int Nesting = 250;
 
-#if WASM_COMPILED
-        /// <summary>Bytes of the thread's own stack that functions may take which were compiled with the game.</summary>
+        /// <summary>Bytes of the thread's own stack that functions may take which were compiled with the game. Also there without WASM_COMPILED: Unity refuses a player whose fields are others than those of its editor.</summary>
         public int NativeStack = 1 << 19;
-#endif
     }
 }

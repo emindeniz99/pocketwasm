@@ -9,7 +9,7 @@ from pathlib import Path
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here.parent / "tools"))
 from find_code import replace  # noqa: E402
-folder = Path(tempfile.mkdtemp(prefix="wasm-core-profile."))
+folder = Path(tempfile.mkdtemp(prefix="profile."))
 for f in (here.parent / "src/WasmCore").glob("*.cs"):
     text = f.read_text()
     if f.name == "Interpreter.cs":

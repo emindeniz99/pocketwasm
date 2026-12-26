@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # js2.sh ENGINE FOLDER [NAME=CORE...]: five scripts in our JavaScript engine and as modules of js2 and JZ on this core, as Unity's IL2CPP builds them (programs/Race.cs).
-# ENGINE: a checkout of projects/csharp-js-engine. FOLDER: its docs/research/scripts/js-to-wasm/*.js and, from each, NAME-js2.wasm (js2wasm NAME.js --target standalone) and NAME-jz.wasm. CORE: this core from another checkout.
+# ENGINE: a checkout of that engine, which is not public yet. FOLDER: five scripts NAME.js, such as those of programs/jz, and, from each, NAME-js2.wasm (js2wasm NAME.js --target standalone) and NAME-jz.wasm. CORE: this core from another checkout.
 # OPT: -O3 or -Os. ONLY: one script. Nothing in $BENCH may be published.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
