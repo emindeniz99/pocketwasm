@@ -118,7 +118,7 @@ The core's own way to say this would be a `Call` with a chosen memory. Without i
 
 ## Not done
 
-- Sockets and http.
+- Sockets. Http came the same day: [WASI beyond files](2026-12-26-wasi-beyond-files.md).
 - Speed was not measured. Each call of a component costs a few objects of C#.
 - A generator for C# classes from an interface.
 - Real phones. il2cpp ran on Linux for x64.

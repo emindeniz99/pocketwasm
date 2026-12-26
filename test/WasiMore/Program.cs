@@ -1,0 +1,110 @@
+// wasi:config, wasi:keyvalue and wasi:logging with the files of plugins/components/host: wasimore WASI2.wasm KEEPS.wasm KEEPS.txt LIMITS.wasm LIMITS.txt. The programs are those of the folder rust. Ends with 1 when something is wrong.
+// Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using WasmCore;
+using WasmCore.Components;
+
+static class Program
+{
+    static int tests,
+        wrong;
+
+    static void Same(string got, string want, string what)
+    {
+        tests++;
+        if (got == want)
+            return;
+        wrong++;
+        Console.WriteLine("WRONG " + what + ": got\n" + got + "\nwant\n" + want);
+    }
+
+    static string Run(string plugin, string file, ComponentImports imports)
+    {
+        var said = new StringBuilder();
+        var services = new Services
+        {
+            Arguments = new[] { "more" },
+            Write = (stream, bytes) => said.Append(Encoding.UTF8.GetString(bytes)),
+        };
+        int code = ComponentInstance
+            .Start(
+                services,
+                new ComponentFile(File.ReadAllBytes(file)),
+                new[] { new ComponentFile(File.ReadAllBytes(plugin)) },
+                imports
+            )
+            .RunProgram();
+        services.Close();
+        return said + (code == 0 ? "" : "ends with " + code);
+    }
+
+    static int Main(string[] a)
+    {
+        // The texts were checked by hand against the drafts: wasmtime 52 has an older one of wasi:keyvalue.
+        var values = new WasiValues();
+        values.Set("score", Encoding.UTF8.GetBytes("340"));
+        string kept = values.Save();
+        var imports = new ComponentImports();
+        WasiConfig.AddTo(imports, new Dictionary<string, string> { ["speed"] = "1.5", ["title"] = "Grüße" });
+        WasiKeyValue.AddTo(imports, new Dictionary<string, WasiValues> { [""] = values });
+        Same(Run(a[0], a[1], imports), File.ReadAllText(a[2]), "settings and values");
+        Same(
+            Encoding.UTF8.GetString(values.Get("b")) + " " + values.Count + " " + values.HasChanged,
+            "6 3 True",
+            "what stays"
+        );
+
+        // Kept and loaded, and with each byte of it changed.
+        string text = values.Save();
+        var second = new WasiValues();
+        Same(
+            second.Load(text) + " " + (second.Save() == text) + " " + second.HasChanged + " " + (kept != text),
+            "True True False True",
+            "saved and loaded"
+        );
+        string small = second.Load("no") + " " + second.Count;
+        second.MostKeys = 2;
+        Same(small + " " + second.Load(text) + " " + second.Count, "False 3 False 3", "a wrong text changes nothing");
+        var random = new Random(1);
+        for (int i = 0; i < 2000; i++)
+        {
+            char[] damaged = text.ToCharArray();
+            damaged[random.Next(damaged.Length)] = (char)random.Next(300);
+            tests++;
+            try
+            {
+                new WasiValues().Load(new string(damaged));
+            }
+            catch (Exception e)
+            {
+                wrong++;
+                Console.WriteLine("WRONG a damaged text: " + e);
+            }
+        }
+
+        var log = new List<string>();
+        var logging = new WasiLogging((level, context, line) => log.Add(level + context + ":" + line))
+        {
+            LinesInMinute = 5,
+            LettersInLine = 8,
+        };
+        var fixedOne = new WasiValues();
+        fixedOne.Set("x", new byte[3]);
+        fixedOne.IsReadOnly = true;
+        imports = logging.AddTo(new ComponentImports());
+        WasiKeyValue.AddTo(
+            imports,
+            new Dictionary<string, WasiValues>
+            {
+                ["small"] = new WasiValues { MostKeys = 3, MostBytes = 1000 },
+                ["fixed"] = fixedOne,
+            }
+        );
+        Same(Run(a[0], a[3], imports) + string.Join("|", log), File.ReadAllText(a[4]), "limits");
+        Console.WriteLine("config, values and log: " + tests + " tests, " + wrong + " wrong");
+        return wrong == 0 ? 0 : 1;
+    }
+}

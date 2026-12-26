@@ -2,6 +2,11 @@
 #define OLD 1
 #include "files.h"
 APP(sleep) void sleep_(i64 nanoseconds);
+// http2.c has these when HTTP2 is there. Otherwise no node is a request.
+static int bodyRead(Node *file, u8 *to, u32 length, i64 at);
+static int bodyWrite(Node *file, const u8 *from, u32 length);
+static int hasCome(Node *n);
+static void mustGoOut(Node *n);
 
 #define IO "wasi:io/streams" V
 #define POLL "wasi:io/poll" V
@@ -19,25 +24,40 @@ EXPORT("wasi:clocks/monotonic-clock" V, "resolution") i64 resolution(void) { ret
 
 EXPORT("wasi:random/insecure-seed" V, "insecure-seed") void *seed(void) { return hashSeed(); }
 
-// ---- waiting. A pollable is ready at any time, or from a moment on.
+// ---- waiting. A pollable is ready at any time, from a moment on, or when an answer of http is there.
+
+#ifdef HTTP2
+__attribute__((import_module("app:services/http"), import_name("wait"))) extern void wait_(i64 nanoseconds);
+#else
+#define wait_ sleep_
+#endif
 
 static int pollable(i64 when) { Node *n = make(); n->at = when; return newPollable(n); }
 EXPORT("wasi:clocks/monotonic-clock" V, "subscribe-instant") int atInstant(u64 when) { return pollable(when > INT64_MAX ? INT64_MAX : (i64)when); }
 EXPORT("wasi:clocks/monotonic-clock" V, "subscribe-duration") int afterDuration(u64 length) { u64 when = time(1) + length; return pollable(when < length || when > INT64_MAX ? INT64_MAX : (i64)when); }
-EXPORT(POLL, "[dtor]pollable") void dropPollable(Node *n) { drop(n); }
+EXPORT(POLL, "[dtor]pollable") void dropPollable(Node *n) { if (n->kind) letGo(n->next); drop(n); }
 
-static i64 left(Node *n) { return n->at == 0 ? 0 : n->at - time(1); }
+static i64 left(Node *n) { return n->kind ? hasCome(n) ? 0 : INT64_MAX : n->at == 0 ? 0 : n->at - time(1); }
 // Sleeps once. A game that does not let programs sleep comes back at once, and then the moment counts as there.
 static void until(Node *n) { i64 t = left(n); if (t > 0) { sleep_(t); n->at = 0; } }
+// An answer of http ends each wait, so look again.
+static void untilAnswer(Node **all, u32 count) {
+	i64 t = INT64_MAX;
+	int clock = 0;
+	for (u32 i = 0; i < count; i++) { i64 l = left(all[i]); if (all[i]->kind == 0) clock = 1; if (l < t) t = l; }
+	if (!clock) for (u32 i = 0; i < count; i++) mustGoOut(all[i]);
+	wait_(t);
+}
 EXPORT(POLL, "[method]pollable.ready") int ready(Node *n) { return left(n) <= 0; }
-EXPORT(POLL, "[method]pollable.block") void block(Node *n) { until(n); }
+EXPORT(POLL, "[method]pollable.block") void block(Node *n) { if (n->kind) while (left(n) > 0) untilAnswer(&n, 1); else until(n); }
 EXPORT(POLL, "poll") void *poll(Node **all, u32 count) {
 	if (count == 0) __builtin_trap();
 	u32 *found = give(count * 4, 4), n = 0;
 	while (n == 0) {
 		Node *first = all[0];
-		for (u32 i = 0; i < count; i++) { if (left(all[i]) <= 0) found[n++] = i; else if (all[i]->at < first->at) first = all[i]; }
-		if (n == 0) until(first);
+		int http = 0;
+		for (u32 i = 0; i < count; i++) { http |= all[i]->kind; if (left(all[i]) <= 0) found[n++] = i; else if (all[i]->at < first->at) first = all[i]; }
+		if (n == 0) { if (http) untilAnswer(all, count); else until(first); }
 	}
 	R(0) = (u32)found; R(4) = n;
 	return result;
@@ -75,7 +95,7 @@ EXPORT(TYPES, "filesystem-error-code") void *codeOf(Node *n) { R8(0) = 1; R8(1) 
 enum { CHUNK = 1 << 16 };
 // How many bytes came, or an error below 0.
 static int readSome(Node *n, u8 *to, u32 length) {
-	int r = move(n->next->file, to, length, 0, n->at);
+	int r = n->next->kind ? bodyRead(n->next, to, length, n->at) : move(n->next->file, to, length, 0, n->at);
 	if (r > 0 && n->at >= 0) n->at += r;
 	return r;
 }
@@ -102,7 +122,7 @@ EXPORT(IO, "[method]input-stream.blocking-skip") void *blockingSkip(Node *n, u64
 static int writeAll(Node *n, const u8 *from, u32 length) {
 	while (length > 0) {
 		// -2: at the end of the file, wherever that is.
-		int r = move(n->next->file, from, length, 1, n->at);
+		int r = n->next->kind ? bodyWrite(n->next, from, length) : move(n->next->file, from, length, 1, n->at);
 		if (r < 0) return -r;
 		if (n->at >= 0) n->at += r;
 		from += r; length -= r;
@@ -171,3 +191,12 @@ EXPORT(TYPES, "[method]directory-entry-stream.read-directory-entry") void *readE
 	if (r >= 0) { n->at++; R8(8) = typeNames[b[20]] + OLD; R(12) = (u32)b + 24; R(16) = r - 24; }
 	return result;
 }
+
+#ifdef HTTP2
+#include "http2.c"
+#else
+static int bodyRead(Node *file, u8 *to, u32 length, i64 at) { __builtin_trap(); }
+static int bodyWrite(Node *file, const u8 *from, u32 length) { __builtin_trap(); }
+static int hasCome(Node *n) { return 1; }
+static void mustGoOut(Node *n) { }
+#endif

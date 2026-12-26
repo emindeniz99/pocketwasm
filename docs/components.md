@@ -141,7 +141,10 @@ services.Close();
 | `wasi:cli/command@0.2`, up to 0.2.12 | `wasi2.wasm`, 41 KB (11 KB with gzip) | cli, clocks, random, filesystem, io |
 | `wasi:cli/command@0.3`, up to 0.3.3 | `wasi3.wasm`, 34 KB (10 KB) | the same without io, with async and streams |
 | both in one program | both, in one array | a program for 0.3 with a library for 0.2 |
-| `wasi:sockets`, `wasi:http` | nothing yet | give their functions in C#, or set `MissingFunctionsTrap` for a program that names them and does not call them |
+| `wasi:http` 0.2, to ask | `wasi2http.wasm` in place of `wasi2.wasm`, 82 KB (23 KB) | [below](#ask-a-server) |
+| `wasi:http` 0.3, to ask | `http3.wasm` beside `wasi3.wasm`, 37 KB (11 KB) | [below](#ask-a-server) |
+| `wasi:config`, `wasi:keyvalue`, `wasi:logging` | a file of C# each | [below](#settings-values-and-lines-for-the-log) |
+| `wasi:sockets` | nothing. [What it would take](research/2026-12-26-wasi-beyond-files.md#sockets) | set `MissingFunctionsTrap` for a program that names them and does not call them |
 
 There are no links between files, no terminal and no time zone. [The page about files](../plugins/wasi/README.md) says what a program can reach.
 
@@ -153,6 +156,50 @@ ComponentCall run = program.Begin(program.RunName);
 ```
 
 A program that ends itself early throws a `WasmTrap` with `Kind == TrapKind.Exit` and the number in `Code`. `RunProgram` does that part for you.
+
+## Ask a server
+
+Libraries such as `wstd` for Rust, and `fetch` in a component that ComponentizeJS made, ask servers through `wasi:http`. Your game says which servers, and sends the requests itself. Copy [WasiHttp.cs](../plugins/components/host/WasiHttp.cs) into the game, and for Unity [UnityHttp.cs](../plugins/components/host/UnityHttp.cs).
+
+```csharp
+UnityHttp net = UnityHttp.Make(gameObject, new HttpRules { Hosts = new[] { "api.example.com" } });
+ComponentInstance program = net.Http.Start(services, new ComponentFile(file), new[] { new ComponentFile(wasi2http) });
+ComponentCall run = program.Begin(program.RunName);
+while (!run.RunFor(2)) yield return null;
+```
+
+- **`Hosts` is a list of whole names**, `"api.example.com"` or `"api.example.com:8443"`. `"http://"` in front allows a server without TLS. No name stands for others, and without a list nothing goes out. `Refused` gets a sentence for your log when a rule stops something.
+- **The other rules** are sizes, seconds, requests at once and in a minute, methods. A program that breaks one gets the matching error of `wasi:http`, such as `HTTP-request-denied`, and goes on.
+- **A redirect is an answer.** The program sees the 302 and asks again, and the rules look at the new server. Your own `send` must not follow redirects.
+- **Keys stay with you.** Add them to the request in `UnityHttp.Before` or in your `send`. The program sees what the server answers, so pick a server that does not repeat them.
+- **Use `Begin` and call `Update` in each frame.** `UnityHttp` does the second. `RunProgram` and `Call` cannot wait for an answer.
+- **Bodies are whole.** A request goes out when its body is finished, and the answer is there as a whole. A stream that goes on for minutes does not work, and trailers are dropped.
+- A component cannot be a server here.
+
+Outside of Unity, `new WasiHttp(rules, send)` takes your own function. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`.
+
+## Settings, values and lines for the log
+
+These three are drafts and can change, so their files name the version. A program built for another draft does not start, and the error names the interface.
+
+```csharp
+var values = new WasiValues { MostBytes = 64000 };
+values.Load(PlayerPrefs.GetString("shop-plugin", ""));
+var imports = new ComponentImports();
+WasiConfig.AddTo(imports, settings);                                                           // Dictionary<string, string>
+WasiKeyValue.AddTo(imports, new Dictionary<string, WasiValues> { [""] = values });             // by the name that the program opens
+new WasiLogging((level, context, line) => Debug.Log(context + ": " + line)).AddTo(imports);
+ComponentInstance program = ComponentInstance.Start(services, file, plugins, imports);
+if (values.HasChanged) PlayerPrefs.SetString("shop-plugin", values.Save());                    // now and then, not for each change
+```
+
+| File | Interface | Limits |
+|---|---|---|
+| [WasiConfig.cs](../plugins/components/host/WasiConfig.cs) | `wasi:config/store@0.2.0-rc.1` | the program only reads |
+| [WasiKeyValue.cs](../plugins/components/host/WasiKeyValue.cs) | `wasi:keyvalue` `store`, `atomics` and `batch` `@0.2.0-draft2` | keys, bytes, letters in a key; `IsReadOnly` |
+| [WasiLogging.cs](../plugins/components/host/WasiLogging.cs) | `wasi:logging/logging@0.1.0-draft` | the least level, lines in a minute, letters in a line. More is dropped without an error |
+
+A player can change what is on the device. Keep values that are worth something on your server.
 
 ## Strangers' components
 

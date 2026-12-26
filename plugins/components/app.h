@@ -83,7 +83,14 @@ static void drop(Node *n) { n->next = freeNodes; freeNodes = n; }
 
 // An open file. Streams keep it open too.
 static Node *keep(Node *file) { file->refs++; return file; }
-static void letGo(Node *file) { if (--file->refs == 0) { if (file->file > 3) close_(file->file, -1); drop(file); } }
+// A request of http2.c stands where a file does, for its streams.
+enum { EXCHANGE = 1 };
+#ifdef HTTP2
+static void endExchange(Node *n);
+#else
+#define endExchange(n) __builtin_trap()
+#endif
+static void letGo(Node *file) { if (--file->refs == 0) { if (file->kind) { endExchange(file); return; } if (file->file > 3) close_(file->file, -1); drop(file); } }
 
 // The root. The descriptor of each program for it is one node.
 static Node *root(void) { Node *n = make(); n->file = 3; n->refs = 1; n->flags = 1 | 32; return n; }
