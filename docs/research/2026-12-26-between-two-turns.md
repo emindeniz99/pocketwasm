@@ -6,7 +6,7 @@
 
 `Run(steps)` comes back at the next loop or call after so many steps. That can be in the middle of the `malloc` of a component, or of the converter's own code for streams. The C# side went into the module there: for the arguments of the next call, for values of a stream, for a late answer, for the end of a resource. A free block was given out twice, and one call got the text of another one.
 
-The loader never had this, because its tasks live in C# and it begins a call only when no other one runs.
+The loader was right with calls, because its tasks live in C# and it begins a call only when no other one runs. With streams it had the same fault in one place, see below.
 
 ## Three ways that were looked at
 
@@ -28,9 +28,13 @@ In the first version of the repair it found:
 - a place for arguments that was asked for before the arguments went in. They can make the memory of the component grow, and then everything behind it moves;
 - a stream that the game closed before the call with it began was refused.
 
-In the loader it found two that nobody had seen: a stream of texts gave the game an object of the loader's own, and a component that waited for a stream of the game ended as a deadlock. The converter had the second one too.
+In the loader it found three that nobody had seen, because the first attack only sent bytes through streams:
 
-The last version is right in all games: 6,600 as .NET, 3,000 as IL2CPP code, and 3,000 as IL2CPP code without il2cpp's checks of arrays, half of them with async functions. The loader played the same ones and gives the same results. [faults.py](../../test/AttackTasks/faults.py) takes 21 protections out, one at a time, and the tests notice each.
+- texts that the game wrote into a stream asked the component for memory at once, also when a slice had ended in its allocator. One of 4,800 games showed it; `parts/texts.wat`, whose allocator is slow, shows it in 37 of 40. Such a write waits for its turn now;
+- a stream of texts gave the game an object of the loader's own;
+- a component that waited for a stream of the game ended as a deadlock. The converter had this one too.
+
+The last version is right in all games: 9,600 as .NET, 3,000 as IL2CPP code, and 3,000 as IL2CPP code without il2cpp's checks of arrays, half of them with async functions. The loader played the same ones and gives the same results. [faults.py](../../test/AttackTasks/faults.py) takes 22 protections out, one at a time, and the tests notice each.
 
 ## What it costs
 

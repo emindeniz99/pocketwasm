@@ -67,9 +67,36 @@ namespace WasmCore
                 }
                 else if (!end.IsReader && was != null && was.Rest > 0)
                     // The component took only some of the values, and gets the others when it reads again.
-                    end.Copy(part = was);
+                    Copy(was);
             }
             return was;
+        }
+
+        // Texts and lists for a component that waits for them need memory of it. A slice can have ended in the middle of its allocator, so then they wait for a turn, as calls do.
+        void Copy(Part one)
+        {
+            part = one;
+            if (
+                end.IsReader
+                || end.Type == null
+                || CType.IsNumber(end.Type.Kind)
+                || end.Other?.Part?.Abi == null
+                || tasks.Current == null
+                || tasks.InGame
+                || tasks.Store.IsBusy
+            )
+            {
+                end.Copy(one);
+                return;
+            }
+            Thread turn = tasks.New(null, null);
+            turn.Then = () =>
+            {
+                // The game may have closed it, or given it up.
+                if (part == one && end != null)
+                    end.Copy(one);
+            };
+            tasks.Later(turn);
         }
 
         void Need(bool reads)
@@ -90,8 +117,7 @@ namespace WasmCore
             Part done = Look();
             if (done == null && part == null && !IsClosed)
             {
-                part = new Part { Type = end.Type, Count = end.IsFuture ? 1 : most };
-                end.Copy(part);
+                Copy(new Part { Type = end.Type, Count = end.IsFuture ? 1 : most });
                 done = Look();
             }
             if (done == null || done.Done == 0)
@@ -99,7 +125,7 @@ namespace WasmCore
             return done.Values == null ? new object[done.Done] : done.Got();
         }
 
-        /// <summary>Writes a list of values, or for a future a list with its one value. Not while <see cref="IsBusy"/>: the component takes them when it wants to. False when nobody reads any more.</summary>
+        /// <summary>Writes a list of values, or for a future a list with its one value. Not while <see cref="IsBusy"/>: the component takes them when it wants to, and the list must not change before. False when nobody reads any more.</summary>
         public bool Write(Array values)
         {
             Need(false);
@@ -109,13 +135,14 @@ namespace WasmCore
                 return false;
             if (end.IsFuture && values.Length != 1)
                 throw new ArgumentException("a future has one value");
-            part = new Part
-            {
-                Type = end.Type,
-                Count = values.Length,
-                Values = values,
-            };
-            end.Copy(part);
+            Copy(
+                new Part
+                {
+                    Type = end.Type,
+                    Count = values.Length,
+                    Values = values,
+                }
+            );
             Look();
             return !IsClosed;
         }

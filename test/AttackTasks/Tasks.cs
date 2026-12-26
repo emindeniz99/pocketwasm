@@ -475,6 +475,51 @@ static class Tasks_
         Same(name, lost + " of 40" + first, "0 of 40");
     }
 
+    // The game writes texts into a stream while another function of the component stands in its allocator.
+    static void Texts(byte[] file)
+    {
+        int lost = 0;
+        string first = "";
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var random = new Random(seed);
+            string end = End(() =>
+            {
+                ComponentInstance one = New(file, new ComponentImports(), new Store(new Limits { Fuel = 1L << 40 }));
+                ComponentCall reads = one.Begin("texts", one.Stream("texts", 0, out ComponentStream into)),
+                    works = one.Begin("work", 8u);
+                int written = 0;
+                for (int turn = 0; !reads.IsDone; turn++)
+                {
+                    if (turn == 1000000)
+                        return "no end";
+                    // Not at once, so that the component waits for the next ones by then.
+                    if (random.Next(20) == 0 && !into.IsClosed && !into.IsBusy)
+                    {
+                        if (written >= 60)
+                            into.Close();
+                        else
+                        {
+                            var some = new object[random.Next(1, 4)];
+                            for (int i = 0; i < some.Length; i++)
+                                some[i] = new string((char)(97 + written++ % 26), random.Next(1, 50));
+                            into.Write(some);
+                        }
+                    }
+                    if (works.IsDone)
+                        works = one.Begin("work", 8u);
+                    (random.Next(2) == 0 ? works : reads).Run(random.Next(1, 200));
+                }
+                return (uint)reads.Result == written ? "right" : reads.Result + " of " + written;
+            });
+            if (end == "right")
+                continue;
+            lost++;
+            first = first == "" ? ", the first one: " + end : first;
+        }
+        Same("texts of a stream while the component asks for memory", lost + " of 40" + first, "0 of 40");
+    }
+
     // ---- programs that sleep
 
 #if WASM_CONVERTED
@@ -998,6 +1043,8 @@ static class Tasks_
                 Slices(name + ", slices of 1 to 100", file(name), 1, 100);
                 Slices(name + ", slices to 2,000", file(name), 100, 2000);
             }
+        if (part == "" || part == "slices")
+            Texts(file("texts"));
         if (part == "" || part == "sleeps")
         {
 #if !WASM_CONVERTED

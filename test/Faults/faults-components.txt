@@ -55,21 +55,6 @@ Values.cs
 < held += bytes;
 > ;
 
-registers of a paused call are not put aside
-Tasks.cs
-< Array.Copy(Stack, x.At, one.Registers = new long[size], 0, size);
-> one.Registers = new long[size];
-
-the upper halves of vectors of a paused call are not put aside
-Tasks.cs
-< Array.Copy(high, x.At, one.High = new long[size], 0, size);
-> ;
-
-objects in registers of a paused call are not kept
-Tasks.cs
-< one.Roots.Items = roots;
-> ;
-
 versions that work together have different names
 ComponentInstance.cs
 < return name.Substring(0, dot);

@@ -66,6 +66,12 @@ src/WasmCore.Components/Tasks.cs
 < outside |= Open > 0;
 > ;
 
+the loader puts texts into a component wherever a slice ended
+slices
+src/WasmCore.Components/ComponentStream.cs
+< || tasks.Current == null
+> || true
+
 the loader gives its own texts of a stream to the game
 mix
 src/WasmCore.Components/Streams.cs
