@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# run.sh [START...]: programs for WASI 0.2 and 0.3 with the plugins of plugins/components. FILL=1: only makes the files, and prints the arguments of the program.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"
+tests="$(python3 "$here/prepare.py")"; out="$(mktemp -d "$cache/programs.XXXX")"; mkdir "$out/files"
+build="$here/../../plugins/components/build.sh"
+# The official tests of 0.3 want their folder to have this name.
+FLAGS='-DROOT="fs-tests.dir"' "$build" wasi3 "$out/tests.wasm" & "$build" wasi3 "$out/wasi3.wasm" & "$build" wasi2 "$out/wasi2.wasm"; wait
+arguments=("$tests" "$out/wasi2.wasm" "$out/wasi3.wasm" "$out/tests.wasm" "$out/files" -known "$here/known.txt" "$@")
+[ -z "${FILL:-}" ] || { echo "${arguments[*]}"; exit 0; }
+dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
+dotnet "$out/program/programs.dll" "${arguments[@]}"
+[ $# -gt 0 ] || dotnet "$out/program/programs.dll" "${arguments[@]:0:5}" damage 1000 1

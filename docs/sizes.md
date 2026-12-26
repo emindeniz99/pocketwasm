@@ -85,3 +85,16 @@ ARM64 with `-Os` is a small Android build. Minimal is Unity's default stripping 
 | the core | 52723 | 8991 | 68111 |
 | with the validator | 60258 | 9961 | 76040 |
 | everything | 155282 | 23270 | 198669 |
+
+## Components
+
+Measured apart from the tables above, on a newer core, for ARM64 with `-Os` and the stripping level High. [What is behind the numbers](research/2026-12-26-components.md).
+
+| With `WASM_COMPONENTS`, and without it | adds, zipped | of it metadata | machine code |
+|---|---:|---:|---:|
+| the core with the validator and pausing, without | 58425 | 10265 | 80976 |
+| the same, with | 177825 | 28009 | 247436 |
+| and services and other memories, for WASI, without | 88665 | 14142 | 126212 |
+| the same, with | 205957 | 31734 | 286228 |
+| everything, without | 157144 | 21175 | 223524 |
+| everything, with | 276185 | 39266 | 386912 |
