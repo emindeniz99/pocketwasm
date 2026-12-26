@@ -42,8 +42,8 @@ namespace WasmCore
             return folder + "/" + name;
         }
 
-        // The mark of a file that the validator of this format of the core took.
-        const int Checked = 1;
+        // The mark of a file that the validator of this format of the core took. Not 1, which files without a length at their start have: one that was cut off can say that of itself.
+        const int Checked = 2;
 
         /// <summary>Asks the game about a file and reads the module in it. The module reads its functions out of the array later, so do not change the array.</summary>
         /// <exception cref="WasmTrap">The game does not take it, or it is no module.</exception>

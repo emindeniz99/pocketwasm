@@ -30,7 +30,7 @@ static class FilesPart
             Instance = new Instance(app, Services.AddTo(new Imports()), new Store(limits));
         }
 
-        int Text(int at, string s)
+        public int Text(int at, string s)
         {
             byte[] b = Encoding.UTF8.GetBytes(s);
             Instance.Memory.Write(at, b);

@@ -63,19 +63,15 @@ namespace WasmCore
                 a = null;
             if (formatB != Format)
                 b = null;
-            place = 1;
-            if (b == null || a != null && versionA > version)
+            // The newer one, and the other one when that is no index: whole and wrong is as good as not there.
+            place = b == null || a != null && versionA > version ? 0 : 1;
+            if (!Load(place == 0 ? a : b))
             {
-                b = a;
+                place = 1 - place;
+                Load(place == 0 ? a : b);
+            }
+            if (place == 0)
                 version = versionA;
-                place = 0;
-            }
-            if (b != null && !Load(b))
-            {
-                all.Clear();
-                next = 0;
-                used = 0;
-            }
             if (isReadOnly)
                 return;
             // Those that were to be deleted when the game ended, and one that the index did not name yet.
@@ -119,14 +115,25 @@ namespace WasmCore
 
         // ---- the index: number, parent as its place in the list, times, what it is, the name
 
-        // False when somebody changed the index: it counts as damaged then, whatever its sum says.
+        // False when there is none, or when somebody changed it: it counts as damaged then, whatever its sum says, and nothing of it stays.
         bool Load(byte[] b)
+        {
+            if (b != null && Names(b))
+                return true;
+            all.Clear();
+            next = 0;
+            used = 0;
+            return false;
+        }
+
+        bool Names(byte[] b)
         {
             int count = b.Length < 4 ? -1 : BitConverter.ToInt32(b, 0);
             if (count < 0 || count > b.Length / 32)
                 return false;
             var parents = new int[count];
-            for (int i = 0, at = 4; i < count; i++)
+            int at = 4;
+            for (int i = 0; i < count; i++)
             {
                 if (at > b.Length - 32)
                     return false;
@@ -151,6 +158,8 @@ namespace WasmCore
                     one.Size = new FileInfo(Path(one)).Length;
                 used += 1024 + one.Size;
             }
+            if (at != b.Length)
+                return false;
             for (int i = 0; i < count; i++)
             {
                 int up = parents[i];

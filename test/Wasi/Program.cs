@@ -57,6 +57,7 @@ static class Program
         Ends();
         Fails(plugin);
         Damaged();
+        Torn();
         Room();
         Costs();
         Streams(plugin);
@@ -863,17 +864,18 @@ static class Program
         services.Close();
         string path = Path.Combine(root, File.Exists(Path.Combine(root, "index.0")) ? "index.0" : "index.1");
         byte[] good = File.ReadAllBytes(path);
-        // The order is d, e, f, s with names of one letter, so each takes 33 bytes: number at 0, parent at 4, what at 24, length at 28.
+        // Behind the sign and the length come the count and then d, e, f and s with names of one letter, so each takes 33 bytes: number at 0, parent at 4, what at 24, length at 28.
         int At(int i, int field)
         {
-            return 4 + i * 33 + field;
+            return 8 + 4 + i * 33 + field;
         }
         foreach (
             var (at, value, what) in new[]
             {
-                (0, -1, "a count below 0"),
-                (0, 5, "one name too many"),
-                (0, int.MaxValue, "a huge count"),
+                (8, -1, "a count below 0"),
+                (8, 5, "one name too many"),
+                (8, 3, "one name too few"),
+                (8, int.MaxValue, "a huge count"),
                 (At(1, 28), -1, "a length below 0"),
                 (At(3, 28), 2, "a name over the end"),
                 (At(0, 28), int.MaxValue, "a huge length"),
@@ -890,14 +892,9 @@ static class Program
         {
             byte[] b = (byte[])good.Clone();
             BitConverter.GetBytes(value).CopyTo(b, at);
+            BitConverter.GetBytes(int.MaxValue).CopyTo(b, b.Length - 12);
             string here = New();
-            int sum = b.Length - 4;
-            unchecked
-            {
-                for (int i = 0; i < b.Length - 4; i++)
-                    sum = (sum ^ b[i]) * 0x01000193;
-            }
-            BitConverter.GetBytes(sum).CopyTo(b, b.Length - 4);
+            BitConverter.GetBytes(Sum(b, b.Length - 4)).CopyTo(b, b.Length - 4);
             File.WriteAllBytes(Path.Combine(here, Path.GetFileName(path)), b);
             var x = new Services { Folder = here };
             string end = EndOf(() =>
@@ -911,7 +908,106 @@ static class Program
                 x.Close();
             });
             Check(end == "", "an index with " + what + ": " + end);
+            // The other index is good and older. Then it counts, whatever the version of the wrong one says, and the next one goes over the wrong one.
+            here = New();
+            File.WriteAllBytes(Path.Combine(here, "index.0"), b);
+            File.WriteAllBytes(Path.Combine(here, "index.1"), good);
+            x = new Services { Folder = here };
+            string names = string.Join(" ", x.FileNames());
+            x.WriteFile("new", new byte[3]);
+            x.Close();
+            Check(
+                names == "d/e/f s" && string.Join(" ", x.FileNames()) == "d/e/f new s",
+                "a good index beside one with " + what + ": " + names + ", " + string.Join(" ", x.FileNames())
+            );
+            x.Close();
         }
+    }
+
+    // As in KeptFile.
+    static int Sum(byte[] b, int length)
+    {
+        int sum = length;
+        unchecked
+        {
+            for (int i = 0; i < length; i++)
+                sum = (sum ^ b[i]) * 0x01000193;
+        }
+        return sum;
+    }
+
+    // The battery dies in the middle of an index, and the disk has its first blocks. The module chose the bytes of the index so that they end like a whole one there: a version that wins, the mark of an index and the right sum, in the times of a file.
+    static void Torn()
+    {
+        string root = New();
+        var app = new App(new Services { Folder = root });
+        // An entry has 32 bytes and its name. With a first name of 32 letters and others of 4, the times of number 112 are the 16 bytes before the end of the first block.
+        const int count = 300,
+            which = 112,
+            block = 4096;
+        Func<int, string> name = i => (i == 0 ? new string('n', 28) : "") + "f" + (100 + i);
+        for (int i = 0; i < count; i++)
+            app.Services.WriteFile(name(i), new byte[1]);
+        string path = File.Exists(Path.Combine(root, "index.0")) ? "index.0" : "index.1";
+        byte[] good = File.ReadAllBytes(Path.Combine(root, path));
+        // The first 4 bytes are free, until the sum is a time that the module may give.
+        byte[] torn = new byte[block];
+        long read = 0,
+            written = -1;
+        Array.Copy(good, torn, block);
+        for (uint free = 1; written < 0; free++)
+        {
+            read = (long)0x40000000 << 32 | free;
+            BitConverter.GetBytes(read).CopyTo(torn, block - 16);
+            BitConverter.GetBytes(1).CopyTo(torn, block - 8);
+            written = (long)Sum(torn, block - 4) << 32 | 1;
+        }
+        Same(app["times", 3, 0, app.Text(0, name(which)), read, written], 0, "the times that a module chose");
+        app.Services.Close();
+        path = File.Exists(Path.Combine(root, "index.0")) ? "index.0" : "index.1";
+        byte[] shaped = File.ReadAllBytes(Path.Combine(root, path));
+        Array.Copy(shaped, torn, block);
+        Check(
+            BitConverter.ToInt32(torn, block - 12) == 0x40000000
+                && BitConverter.ToInt32(torn, block - 4) == Sum(torn, block - 4),
+            "the first block ends like a whole file"
+        );
+        foreach (int length in new[] { block, block * 2, block - 1, block + 1, shaped.Length - 1, shaped.Length })
+            for (int place = 0; place < 2; place++)
+            {
+                string here = New();
+                File.WriteAllBytes(Path.Combine(here, "index." + place), good);
+                byte[] part = new byte[length];
+                Array.Copy(shaped, part, length);
+                File.WriteAllBytes(Path.Combine(here, "index." + (1 - place)), part);
+                var again = new Services { Folder = here };
+                int names = again.FileNames().Length;
+                again.WriteFile("new", new byte[1]);
+                again.Close();
+                Check(
+                    names == count && again.FileNames().Length == count + 1,
+                    "an index that ends after " + length + " bytes: " + names + " names of " + count
+                );
+                again.Close();
+            }
+        // The same bytes in a file of the form before, which had no length at its start.
+        string old = New();
+        byte[] before = new byte[good.Length - 8];
+        Array.Copy(good, 8, before, 0, before.Length);
+        BitConverter.GetBytes(Sum(before, before.Length - 4)).CopyTo(before, before.Length - 4);
+        File.WriteAllBytes(Path.Combine(old, "index.0"), before);
+        var x = new Services { Folder = old };
+        Same(x.FileNames().Length, count, "an index of the form before");
+        x.Close();
+        // The disk has all of the file but nothing in it: that has the right sum of the form before only by chance, and is no index.
+        before = new byte[good.Length];
+        BitConverter.GetBytes(int.MaxValue).CopyTo(before, before.Length - 12);
+        BitConverter.GetBytes(1).CopyTo(before, before.Length - 8);
+        BitConverter.GetBytes(Sum(before, before.Length - 4)).CopyTo(before, before.Length - 4);
+        File.WriteAllBytes(Path.Combine(old, "index.0"), good);
+        File.WriteAllBytes(Path.Combine(old, "index.1"), before);
+        Same(x.FileNames().Length, count, "an index of zeros beside a good one");
+        x.Close();
     }
 
     // What takes time costs steps. A write to the disk takes some milliseconds, and a step some nanoseconds.

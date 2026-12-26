@@ -917,8 +917,8 @@ Files.cs
 
 the older index counts
 Files.cs
-< if (b == null || a != null && versionA > version)
-> if (b == null || a != null && versionA < version)
+< place = b == null || a != null && versionA > version ? 0 : 1;
+> place = b == null || a != null && versionA < version ? 0 : 1;
 
 the index goes over the only good one
 Files.cs
@@ -1202,8 +1202,8 @@ Files.cs
 
 names of an index that was changed stay
 Files.cs
-< if (b != null && !Load(b)) { all.Clear(); next = 0; used = 0; }
-> if (b != null && !Load(b)) { }
+< all.Clear(); next = 0; used = 0; return false;
+> return false;
 
 a program without a memory
 Services.cs
@@ -1284,3 +1284,28 @@ an offset of 33 bits loses the highest
 Reader.cs
 < if (!wide) Fail.Invalid("offset out of range");
 > 
+
+an index that is no index hides the other one
+Files.cs
+< place = 1 - place; Load(place == 0 ? a : b);
+> 
+
+the first part of a kept file passes as a whole one
+KeptFile.cs
+< if (signed && BitConverter.ToInt32(b, 4) != b.Length) return null;
+> 
+
+an index with something behind its last name
+Files.cs
+< if (at != b.Length) return false;
+> 
+
+the mark of a file without a length counts
+Loader.cs
+< const int Checked = 2;
+> const int Checked = 1;
+
+a kept file of the form before is not read
+KeptFile.cs
+< if (signed && BitConverter.ToInt32(b, 4) != b.Length) return null;
+> if (!signed || BitConverter.ToInt32(b, 4) != b.Length) return null;
