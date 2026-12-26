@@ -15,6 +15,7 @@ namespace Tests
             Bare;
         public string Script; // the file
         public string Text;
+        public string Older; // what docs/lua.md gives scripts for older versions
 
         // The same in JavaScript, Lua or Python.
         public string Of(string js, string lua, string python)
@@ -116,6 +117,20 @@ namespace Tests
                 l.Name + ", what it printed"
             );
             Same(play.Failed.Count, 0, l.Name + ", errors that nobody waits for");
+
+            if (l.Older != null)
+            {
+                s.Run(l.Older);
+                Same(
+                    Show(
+                        s.Run(
+                            "local a, b = unpack({3, 4}) return {a, b, loadstring('return 5')(), math.pow(2, 3), bit32.band(6, 3), bit32.bor(6, 3), bit32.bxor(6, 3), bit32.lshift(1, 4), bit32.rshift(16, 2)}"
+                        )
+                    ),
+                    "[3,4,5,8,2,7,5,16,4]",
+                    "Lua, the lines for older scripts"
+                );
+            }
 
             // What scripts give to C#, and what they get.
             foreach (

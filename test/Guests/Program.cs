@@ -48,6 +48,7 @@ static class Program
                     Bare = name == "Python" ? new WasmCore.Module(file("python-bare.wasm")) : null,
                     Script = script,
                     Text = File.ReadAllText(Path.Combine(a[0], script)),
+                    Older = name == "Lua" ? File.ReadAllText(Path.Combine(a[0], "older.lua")) : null,
                 }
             );
         }

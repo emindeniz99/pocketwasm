@@ -153,8 +153,13 @@ scripts.Update(); // in each frame: answers that came
 | Needs | WASI | the part *Exceptions* | WASI |
 | Read, then started, on a PC | 7 and 6 ms | 4 and 2 ms | 41 and 14 ms |
 | Memory that it writes at its start | 0.4 MB | 0.1 MB | 6.3 MB |
-| Nine small games, middle of their times | 120 ms | 32 ms | 59 ms |
+| Nine small games, geometric mean of their times | 122 ms | 32 ms | 59 ms |
+| the same, its busy functions as C# by [tools/to-csharp](../tools/to-csharp/README.md) | 13 ms, 144 KB more in the app | 4.3 ms, 148 KB | 8.8 ms, 450 KB |
 | Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts | files, sockets, threads, `asyncio`, `ctypes`, `sqlite3`, `pip` |
+
+**You come from MoonSharp or xLua?** [lua.md](lua.md) compares them, says when to keep them, and what to change in your scripts.
+
+**As C#**, an engine runs seven to ten times as fast, and scripts stay text. One thing differs: a script that calls itself some hundred times deep is stopped, as at a limit, and gets no error that it can catch. So call `Remember`.
 
 **Python** is the CPython of python.org, so scripts have the whole language and 71 modules of its library, among them `json`, `re`, `dataclasses`, `enum`, `random`, `datetime` and `decimal`. [The report](research/2026-12-26-python.md) says why it is this one and what it costs. What to know:
 

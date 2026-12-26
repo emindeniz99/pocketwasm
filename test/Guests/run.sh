@@ -24,6 +24,6 @@ cp "$cache/guests-rust/wasm32-unknown-unknown/release/guest.wasm" "$out/rust.was
 "$WIT_BINDGEN" c "$wit" -w guest --out-dir "$out/c" > "$out/c.txt" 2>&1 || { cat "$out/c.txt"; exit 1; }
 "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -I "$out/c" "$here/c/plugin.c" "$out/c/guest.c" "$out/c/guest_component_type.o" -o "$out/c.wasm"
 for one in lies liar; do "$WASM_TOOLS" parse "$here/$one.wat" -o "$out/$one.wasm"; done
-"$here/../../plugins/guests/build.sh" quickjs "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2; "$here/python.sh" "$out"; cp "$here"/script.* "$out/"
+"$here/../../plugins/guests/build.sh" quickjs "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2; "$here/python.sh" "$out"; cp "$here"/script.* "$out/"; sed -n '/^```lua/,/^```/{/^```/!p}' "$here/../../docs/lua.md" > "$out/older.lua"
 [ -z "${FILL:-}" ] || { echo "$out"; exit 0; }
 dotnet "$out/program/guests.dll" "$out"

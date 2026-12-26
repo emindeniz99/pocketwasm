@@ -44,6 +44,11 @@ static class Engines
             script = File.ReadAllBytes(a[2]);
         watch.Start();
         var module = new Module(file);
+#if WASM_COMPILED
+        // compiled.sh makes this class.
+        if (!Made.Attach(module))
+            Console.WriteLine("  as C#: this is another file");
+#endif
         double read = watch.Elapsed.TotalMilliseconds;
         var limits = new Limits { Bytes = 1L << 30, Fuel = long.MaxValue / 4 };
         Store store;
@@ -131,6 +136,9 @@ static class Engines
                     Console.WriteLine(Encoding.UTF8.GetString(program.Memory.Read(said + 10, program.Memory.ReadInt(said + 6))));
             }
             held = program.Memory.BytesHeld;
+#if WASM_PROFILE
+            File.WriteAllText(a[1] + ".profile", program.Profile());
+#endif
         }
         double sum = 0;
         var all = new StringBuilder();

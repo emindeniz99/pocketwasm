@@ -52,3 +52,4 @@ docs/languages.md | moon build --release | the same
 docs/languages.md | node lower.mjs -room 4 | the same
 docs/languages.md | var store = new Store(new Limits { Fuel = 50000000 | test/Languages/Plugin.cs calls the five plugins this way
 docs/languages.md | // Java | the same
+docs/lua.md | unpack, loadstring | test/Guests/run.sh takes these lines from the page and runs them
