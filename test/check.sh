@@ -88,6 +88,8 @@ if part safety; then
   start safety-core env TICKS="${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-core
   start attack attack; wait_for attack
   start review "$here/Review/run.sh"; wait_for review
+  # From a server to the phone: the loader, the component and the sample.
+  start way "$here/AttackWay/run.sh"; wait_for way
 fi
 if part compiled; then
   # The same modules as C#, which tools/to-csharp writes.
