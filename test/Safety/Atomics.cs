@@ -72,6 +72,14 @@ static class Atomics
             "the memory that a module asks for"
         );
 
+        // The number behind the last instruction, with operands that would fit it.
+        byte[] none = new Build()
+            .Type()
+            .Add(5, 3, 1, 1)
+            .Function(0, null, Repeat(3, 0x41, 0), 0xFE, 0x4F, 2, 0, 0x1A)
+            .Bytes();
+        check(End(() => new Module(none), "illegal opcode") == "Malformed", "a number that no instruction has");
+
         // Who shares.
         check(
             End(() => new Instance(new Module(Bytes(3, "own")), imports, store)) == "Unlinkable"
