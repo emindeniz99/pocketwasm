@@ -1,6 +1,2 @@
 # Faults around the core that stand, found in the night to 2026-12-26 at 4bfefeb. Each line: the part of the program, the name of the test, " | ", file, line and cause, and how bad it is for a game.
 # A line whose test passes makes the program fail: take it out then.
-# The lines of "host" are for samples/scripts/host at 4046df0, which a game copies. cut.sh ends the same program for real.
-# The lines of "drafts" are for tools/scripts/mcp at 4046df0.
-# The lines of "panel" are for tools/scripts/panel at 1f144b7.
-examples example 1 of tools/scripts/README.md compiles | tools/scripts/README.md:112: script is used in its own beginning, CS0841 with var and CS0165 without. JzScript script = null; before it is enough. It is the first thing that a game's programmer copies
