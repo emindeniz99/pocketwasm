@@ -61,6 +61,6 @@ A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on t
 5. *Project Settings > WebAssembly*: is the page clear? Choose Tiny, Apply: one compile. The *event.wasm* of the sample Event is an import error then, because it needs exceptions, and so is a module with SIMD. Each names its tick, and with the tick it goes.
 6. A component without its functions: one red line that names the missing one, and a click on it selects the object.
 
-**In a browser.** WebGL: the cube flies.
+**In a browser.** WebGL: the cube flies. Leave *Enable Exceptions* as it is, for the official tests of the trial have to be right with it: 0 wrong. If not, the core got no checks of arrays ([why](../docs/research/2026-12-26-checks-in-webgl.md)).
 
 **From a server.** A signed module over https, then without the network, then with a changed byte: it runs, it runs, "the signature is wrong". `tools/sign.mjs` makes the key and signs.

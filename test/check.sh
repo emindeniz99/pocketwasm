@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # check.sh [PART...]: all tests on .NET, side by side, or some parts of them. Ends with 1 when one fails. Ten minutes with 4 cores.
-#   core        the form of the C#, the links of the pages, builds with each part taken out, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8
+#   core        the form of the C#, the checks of arrays that WebGL needs, the links of the pages, builds with each part taken out, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8
 #   spec        the official tests: 2.0, 3.0, proposals, in slices, the smallest build
 #   components  the Component Model, its programs and attacks, wasi:http and the like
 #   pages       what the pages show, as somebody who copies it
@@ -33,6 +33,7 @@ without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_NO_SAVED_START WASM_PROF
 if part core; then
   start format "$here/../tools/format.sh" -check; wait_for format
   start without without; wait_for without
+  start checks python3 "$here/../tools/checks.py"; wait_for checks
   start grows "$here/grows.sh"; wait_for grows
   start links python3 "$here/../tools/links.py"; wait_for links
   start where node "$here/Where/where.mjs"; wait_for where
@@ -62,7 +63,7 @@ fi
 if part components; then
   start components "$here/Components/run.sh"; wait_for components; start programs "$here/ComponentPrograms/run.sh"; wait_for programs
   start components-attack env ONLY=comp PARTS=comp "$here/AttackAround/run.sh"; wait_for components-attack
-  start converter "$here/ComponentConverter/run.sh"; wait_for converter
+  start converter "$here/ComponentConverter/run.sh"; wait_for converter; start converter-tasks "$here/ComponentConverter/tasks.sh"; wait_for converter-tasks
   start http "$here/WasiHttp/run.sh"; wait_for http; start more "$here/WasiMore/run.sh"; wait_for more
   start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"; wait_for components-core
   start components-sync env TICKS=WASM_NO_ASYNC "$here/Components/run.sh"; wait_for components-sync; start programs-sync env TICKS=WASM_NO_ASYNC "$here/ComponentPrograms/run.sh"; wait_for programs-sync

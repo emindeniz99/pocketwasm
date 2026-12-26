@@ -1,6 +1,12 @@
-// Runs the async functions of a module that plugins/components/join made of a component. ConvertedComponent.cs needs this file when the engine has stacks. A game that knows the few functions of a component, or runs programs for WASI 0.3, needs only this one.
-#if WASM_STACKS
+// Runs the async functions of a module that plugins/components/join made of a component. ConvertedComponent.cs needs this file too, or the define WASM_NO_ASYNC. A game that knows the few functions of a component, or runs programs for WASI 0.3, needs only this one.
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
 using System;
+
+#if UNITY_5_3_OR_NEWER
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+#endif
 
 namespace WasmCore.Converted
 {
@@ -10,12 +16,28 @@ namespace WasmCore.Converted
     /// </summary>
     public sealed class ComponentTasks
     {
-        readonly Stacks stacks = new Stacks();
-        Execution scheduler;
+        // A call that stands still in the middle. Stands: what its own call of resume or suspend waits for.
+        sealed class Stack
+        {
+            public Execution Run;
+            public Pending Stands;
+            public int Number;
+            public bool IsOpen;
+        }
+
+        // By their number less 1. Null where none is; no place below free is.
+        Stack[] stacks = new Stack[4];
+        int free;
+
+        // The scheduler, and then who resumed whom. asks: which one goes on next, or the scheduler when one suspends itself.
+        Stack[] open = new Stack[4];
+        int count;
+        Stack asks;
+        Function worker;
         Pending idle;
         bool isOver,
             stands;
-        TaskCall open,
+        TaskCall calls,
             last;
 
         /// <summary>The module that runs.</summary>
@@ -33,7 +55,8 @@ namespace WasmCore.Converted
         /// <summary>Adds the functions that the tasks need.</summary>
         public ComponentTasks(Imports imports)
         {
-            stacks.AddTo(imports);
+            imports.Add("component", "resume", "i:i", Resume);
+            imports.Add("component", "suspend", ":", c => Stand(c, open[0]));
             imports.Add("component", "returned", "iii:", Returned);
             imports.Add("component", "idle", "i:", Idle);
             imports.Add("component", "cancelled", "i:", c =>
@@ -41,6 +64,86 @@ namespace WasmCore.Converted
                 Cancelled?.Invoke(c.Int(0));
                 return 0;
             });
+        }
+
+        long Resume(Call c)
+        {
+            int i = c.Int(0) - 1;
+            if (i == -1)
+            {
+                worker = worker ?? Instance.Function("task stack");
+                for (i = free; i < stacks.Length && stacks[i] != null; i++) { }
+                c.Spend(100 + i - free);
+                if (i == stacks.Length)
+                    Array.Resize(ref stacks, i * 2);
+                stacks[i] = new Stack { Run = worker.Begin(), Number = i + 1 };
+                free = i + 1;
+            }
+            Stack one = (uint)i < (uint)stacks.Length ? stacks[i] : null;
+            if (one == null || one.IsOpen)
+                throw new WasmTrap(TrapKind.Trap, "no such stack, or it runs already");
+            return Stand(c, one);
+        }
+
+        // The call that runs stands still, and Turn goes on with another one.
+        long Stand(Call c, Stack next)
+        {
+            if (!IsRunning || next == open[0] && count == 1)
+                throw new WasmTrap(TrapKind.Trap, "nobody goes on with this stack");
+            open[count - 1].Stands = c.Wait();
+            asks = next;
+            return 0;
+        }
+
+        // Goes on for about so many steps with all stacks.
+        void Turn(long steps)
+        {
+            if (count == 0)
+                open[count++] = new Stack { Run = Instance.Function("task loop").Begin() };
+            while (steps > 0)
+            {
+                Stack one = open[count - 1];
+                long before = one.Run.Steps;
+                one.Run.Run(steps);
+                // To turn costs time too.
+                steps -= one.Run.Steps - before + 50;
+                Stack next = asks;
+                asks = null;
+                if (next != null && next != open[0])
+                {
+                    if (count == open.Length)
+                        Array.Resize(ref open, count * 2);
+                    open[count++] = next;
+                    next.IsOpen = true;
+                    next.Stands?.Done();
+                    next.Stands = null;
+                    continue;
+                }
+                int how =
+                    next != null ? 0
+                    : one.Run.IsDone ? 1
+                    : 2;
+                // Out of steps, or the scheduler waits for the game.
+                if (count == 1 || how == 2 && !one.Run.IsWaiting)
+                    return;
+                if (how == 1)
+                {
+                    stacks[one.Number - 1] = null;
+                    free = Math.Min(free, one.Number - 1);
+                }
+                one.IsOpen = false;
+                open[--count] = null;
+                open[count - 1].Stands.Done(one.Number * 4 + how);
+            }
+        }
+
+        // After an error nothing runs again, and the store gets their memory back.
+        void End()
+        {
+            open[0]?.Run.Stop();
+            foreach (Stack one in stacks)
+                one?.Run.Stop();
+            stacks = open = new Stack[1];
         }
 
         /// <summary>Whether everything stands still until a function of the game gives its result.</summary>
@@ -55,11 +158,11 @@ namespace WasmCore.Converted
         long Returned(Call c)
         {
             TaskCall before = null;
-            for (TaskCall one = open; one != null; before = one, one = one.Next)
+            for (TaskCall one = calls; one != null; before = one, one = one.Next)
                 if (one.Id == c.Int(0))
                 {
                     if (before == null)
-                        open = one.Next;
+                        calls = one.Next;
                     else
                         before.Next = one.Next;
                     int at = c.Int(1);
@@ -76,7 +179,7 @@ namespace WasmCore.Converted
 
         long Idle(Call c)
         {
-            if (c.Int(0) == 0 && open != null)
+            if (c.Int(0) == 0 && calls != null)
                 throw new WasmTrap(TrapKind.Trap, "deadlock detected: event loop cannot make further progress");
             idle = c.Wait();
             stands = c.Int(0) != 2;
@@ -117,7 +220,7 @@ namespace WasmCore.Converted
             var words = Instance.Export(name) as Global;
             if (words == null)
                 throw new WasmTrap(TrapKind.Unlinkable, "the component exports no function " + name);
-            return open = new TaskCall(this, (int)Instance.Function("task new").Call(words.Value)) { Next = open };
+            return calls = new TaskCall(this, (int)Instance.Function("task new").Call(words.Value)) { Next = calls };
         }
 
         // isHere: C# calls it in the middle of another call, so it runs now and to its end.
@@ -134,18 +237,19 @@ namespace WasmCore.Converted
         {
             MustLive();
             isOver = IsRunning = true;
-            scheduler = scheduler ?? Instance.Function("task loop").Begin();
             Pending was = idle;
             idle = null;
             was?.Done();
             try
             {
-                stacks.Run(scheduler, steps);
+                Turn(steps);
                 isOver = false;
             }
             finally
             {
                 IsRunning = false;
+                if (isOver)
+                    End();
             }
         }
     }

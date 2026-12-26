@@ -52,7 +52,7 @@ static class Programs
         {
             Func<long, bool> run;
             Func<int> gives;
-#if WASM_STACKS
+#if !WASM_NO_ASYNC
             // The official ones for 0.3 run without ConvertedComponent.cs.
             if (p[0].StartsWith("3-"))
             {
@@ -121,7 +121,7 @@ static class Programs
         foreach (string line in File.ReadAllLines(Path.Combine(from, "list.txt")))
         {
             string[] p = line.Split('\t');
-#if !WASM_STACKS
+#if WASM_NO_ASYNC
             // Those for 0.3 are async.
             if (!p[0].StartsWith("1-") && !p[0].StartsWith("rust-hello-2"))
                 continue;

@@ -1,4 +1,4 @@
-#if !WASM_NO_ASYNC && (!WASM_CONVERTED || WASM_STACKS)
+#if !WASM_NO_ASYNC
 // The side of C#: values of every type there and back, results that come later, streams, resources, calls inside of calls, and what happens after a mistake. The component is own/host.wat.
 using System;
 using System.Collections;

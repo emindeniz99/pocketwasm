@@ -17,7 +17,7 @@ project() { # NAME, the sources
     <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><InvariantGlobalization>true</InvariantGlobalization><DebugType>none</DebugType>
     <TieredCompilation>false</TieredCompilation><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>\$(NoWarn);0649;0067</NoWarn><DefineConstants>\$(DefineConstants);UNITY_2022_3_OR_NEWER;$ticks</DefineConstants>
   </PropertyGroup>
-  <ItemGroup><Compile Include="$2" /></ItemGroup>
+  <ItemGroup><Compile Include="$2" Exclude="$out/package/Components/Checks.cs;$out/package/Samples~/**/Checks.cs" /></ItemGroup>
 </Project>
 P
   dotnet build "$out/$1" -c Release -v q -nologo -clp:NoSummary -o "$out/$1/bin" > "$out/$1/log.txt" || { grep -m 10 error "$out/$1/log.txt" | sort -u >&2; return 1; }
