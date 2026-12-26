@@ -222,10 +222,20 @@ Module.cs
 
 a paused call does not see that its time is over
 Pause.cs
-< Function.Store.Look(Waits);
+< store.Look(this);
 > ;
 
 a call whose time is over takes a wake-up
 Atomics.cs
 < Look(p); bool sleeps
 > bool sleeps
+
+a stack that sleeps is not woken
+Atomics.cs
+< first = Sooner(first, stacks[i].Waits, memory, at);
+> ;
+
+a function with a loop keeps what stood in its registers for constants
+Interpreter.cs
+< for (int k = f.Given; k < f.Locals; k++)
+> for (int k = f.Given; k < (f.Constants == null ? f.Locals : f.Locals - Compiler.MostKept); k++)

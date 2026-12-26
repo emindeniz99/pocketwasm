@@ -65,6 +65,23 @@ static class Program
 
     static int Main(string[] a)
     {
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS
+        if (a[0] == "official")
+        {
+            int bad = 0;
+#if WASM_SWITCHING
+            foreach (bool native in new[] { false, true })
+#else
+            const bool native = false;
+#endif
+            {
+                foreach (long slice in new[] { long.MaxValue / 4, 7, 1 })
+                    bad += Official.Run(a[1], slice, a.Length > 2 && a[2] == "why", native);
+                bad += Official.Damage(a[1], a.Length > 2 && a[2] != "why" ? int.Parse(a[2]) : 200, native);
+            }
+            return bad > 0 ? 1 : 0;
+        }
+#endif
         var module = new Module(File.ReadAllBytes(a[0]));
         int count = int.Parse(a[1]);
         if (a.Length > 2)
@@ -78,7 +95,7 @@ static class Program
                 var one = Make(module, out Stacks stacks, new Limits { Fuel = 1L << 40, Bytes = 32 << 20 });
                 Execution call = one.Begin("tasks", seed, few);
                 long free = one.Store.BytesUsed;
-                while (!stacks.Run(call, slice))
+                while (!call.Run(slice))
                     // The game calls the module in between.
                     if (turns++ % 100 == 0)
                         Check(one.Call("sum", 100) == 5050, "a call between two slices");
@@ -96,12 +113,42 @@ static class Program
                     good && ended == call.Result && (few < 3000 || ended > few / 40),
                     "tasks " + seed + " in slices of " + slice
                 );
+                Check(
+                    End(() => one.Save()) == "InvalidOperationException: a module of the store has stacks",
+                    "no state is saved while stacks stand"
+                );
+                stacks.Stop();
                 long left = one.Store.BytesUsed - free;
                 Check(left < 8 << 20 && End(() => one.Save().Length > 0) == "True", "nothing is left open: " + left);
                 one.Memory.Write(0, new byte[512]);
                 Check(end(one, stacks, "tasks", 9, 100).StartsWith("0"), "the same object once more");
             }
         Mistakes(module);
+        string folder = Path.GetDirectoryName(a[0]);
+        Groups(
+            File.ReadAllBytes(Path.Combine(folder, "groups.wasm")),
+            File.ReadAllBytes(Path.Combine(folder, "relay.wasm"))
+        );
+        Asks(new Module(File.ReadAllBytes(Path.Combine(folder, "asks.wasm"))));
+#if WASM_ATOMICS
+        Sleeps(new Module(File.ReadAllBytes(Path.Combine(folder, "sleeps.wasm"))));
+#endif
+#if WASM_LOWERED
+        var store = new Store();
+        var roots = new Instance(
+            new Module(File.ReadAllBytes(Path.Combine(folder, "roots.wasm"))),
+            Lowered.AddTo(new Stacks(store).AddTo(new Imports())),
+            store
+        );
+        // 1007, 1015 and twice 1031: how many, and their sum. Then also 1047 and 1071 of the stacks that run.
+        long held = roots.Call("f");
+        Check(held == 4 * 10000 + 4084, "the objects that stacks hold: " + held);
+        held = roots.Call("in a stack");
+        Check(held == 6 * 10000 + 4084 + 2118, "and those of stacks that run: " + held);
+#endif
+#if !WASM_NO_GC
+        Owned(new Module(File.ReadAllBytes(Path.Combine(folder, "owned.wasm"))));
+#endif
         Console.WriteLine(
             all + " tasks came to their end, paused " + turns + " times; " + tests + " tests, " + wrong + " wrong"
         );
@@ -112,30 +159,296 @@ static class Program
             return End(() =>
             {
                 Execution call = one.Begin(name, x);
-                return stacks.Run(call, 1000000) ? "0 " + call.Result : "stays";
+                return call.Run(1000000) ? "0 " + call.Result : "stays";
             });
         }
     }
 
     static Instance Make(Module module, out Stacks stacks, Limits limits)
     {
-        stacks = new Stacks();
-        return new Instance(module, stacks.AddTo(new Imports()), new Store(limits));
+        var store = new Store(limits);
+        stacks = new Stacks(store);
+        return new Instance(module, stacks.AddTo(new Imports()), store);
+    }
+
+    static void Groups(byte[] file, byte[] relay)
+    {
+        foreach (long slice in new[] { long.MaxValue / 4, 3 })
+        {
+            Instance one = null;
+            Stacks all = null;
+            HostFunction back = c => one.Call("suspend");
+            Instance made(Limits limits)
+            {
+                var store = new Store(limits);
+                all = new Stacks(store);
+                var imports = all.AddTo(new Imports())
+                    .Add("two", new Instance(new Module(relay), new Stacks(store).AddTo(new Imports()), store))
+                    .Add("game", "nothing", "i:", c => 0)
+                    .Add("game", "back", ":", c => back(c));
+                return new Instance(new Module(file), imports, store);
+            }
+            string ends(string name, params long[] x)
+            {
+                return End(() =>
+                {
+                    Execution call = one.Begin(name, x);
+                    while (!call.Run(slice)) { }
+                    return call.Result;
+                });
+            }
+            one = made(new Limits { Fuel = 100000 });
+            Check(ends("through") == 0x12A34B5 + "", "a suspend past another object's resume: " + ends("through"));
+            ends("half");
+            long used = one.Store.BytesUsed;
+            Check(ends("half") == "0", "one ends with another inside");
+            Check(one.Store.BytesUsed == used, "which ends too: " + (one.Store.BytesUsed - used));
+            Check(
+                ends("csharp") == "Trap: a function that is C# cannot be a stack",
+                "a stack of C#: " + ends("csharp")
+            );
+            Check(ends("border") == "Trap: nobody resumed this one", "a suspend through C#: " + ends("border"));
+            back = c =>
+            {
+                all.Stop();
+                return 0;
+            };
+            Check(ends("border") == "0", "Stop while one runs: " + ends("border"));
+            Check(ends("itself") == "Trap: the stack runs", "one that ends itself: " + ends("itself"));
+#if !WASM_NO_EXCEPTIONS
+            Check(ends("thrown") == "300", "exceptions that leave 300 stacks: " + ends("thrown"));
+#endif
+            // Wherever a stack begins or goes on, there is room or it is a limit.
+            var limits = new[]
+            {
+                new Limits { Depth = 14, Fuel = 100000 },
+                new Limits { Registers = 50, Fuel = 100000 },
+            };
+            foreach (Limits limit in limits)
+            {
+                int good = 0,
+                    full = 0;
+                for (int i = 0; i < 4000; i++)
+                {
+                    if (i % 100 == 0)
+                        one = made(limit);
+                    string got = ends("deep", i / 200, i / 2 % 100 / 4, i % 2);
+                    if (got == "0" || got == "1")
+                        good++;
+                    else if (got == "Limit: call stack exhausted")
+                        full++;
+                    else
+                        Check(false, "at the end of the room: " + got);
+                }
+                Check(good > 300 && full > 300, "room for " + good + ", none for " + full);
+            }
+        }
+    }
+
+    static int Answer(int asked)
+    {
+        return asked * 7919 ^ asked >> 3;
+    }
+
+    static int Sum(int id)
+    {
+        int sum = 0;
+        for (int k = 0; k < 4; k++)
+        {
+            int below = Answer(id * 16 + 9);
+            for (int n = 1; n <= id % 5; n++)
+                below += n;
+            sum = sum * 31 + Answer(id * 16 + k) + below;
+#if !WASM_NO_TAIL_CALLS
+            sum ^= Answer(id);
+#endif
+        }
+        return sum;
+    }
+
+#if WASM_ATOMICS
+    static void Sleeps(Module module)
+    {
+        long now = 0;
+        var store = new Store { Now = () => now };
+        var one = new Instance(module, new Stacks(store).AddTo(new Imports()), store);
+        Execution call = one.Begin("f");
+        Check(!call.Run(100000) && call.IsWaiting, "three sleep");
+        now = 4999;
+        Check(!call.Run(100000) && call.IsWaiting, "the time is not over");
+        now = 5000;
+        Check(!call.IsWaiting && call.Run(100000), "the time is over");
+        string got = call.Result + "";
+        for (int i = 0; i < 5; i++)
+            got += " " + one.Memory.ReadInt(16 + i * 4);
+        Check(got == "2222111 10 10 12 0 1", "who wakes up, and why: " + got);
+    }
+#endif
+
+    static void Asks(Module module)
+    {
+        var random = new Random(3);
+        foreach (long slice in new[] { long.MaxValue / 4, 500, 7, 1 })
+            for (int how = 0; how < 4; how++)
+            {
+                var store = new Store(new Limits { Fuel = 1 << 24, Bytes = 8 << 20 });
+                var stacks = new Stacks(store);
+                var asked = new System.Collections.Generic.List<(Pending Later, int What)>();
+                int calls = 0;
+                HostFunction thing = c => 5;
+                var imports = stacks
+                    .AddTo(new Imports())
+                    .Add("game", "thing", null, c => thing(c))
+                    .Add("game", "ask", "i:i", c =>
+                    {
+                        calls++;
+                        int what = c.Int(0);
+                        // Some answers come at once, and some while the function still runs.
+                        if (how == 1 && what % 4 == 0)
+                            return Answer(what);
+                        Pending later = c.Wait();
+                        if (how == 2 && what % 3 == 0)
+                            later.Done(Answer(what));
+                        else
+                            asked.Add((later, what));
+                        return 0;
+                    });
+                var one = new Instance(module, imports, store);
+                int n = slice < 100 ? 40 : 300,
+                    frames = 0;
+                Execution call = one.Begin("serve", n);
+                while (!call.Run(slice))
+                {
+                    frames++;
+                    if (call.IsWaiting)
+                        Check(asked.Count > 0, "somebody waits for an answer");
+                    // The oldest question gets its answer last, so the others must not wait for it.
+                    for (
+                        int k = random.Next(how == 3 ? 40 : 4);
+                        k > 0 && asked.Count > 0 && (call.IsWaiting || slice > 100 || frames % 50 == 0);
+                        k--
+                    )
+                    {
+                        int i = asked.Count == 1 ? 0 : random.Next(1, asked.Count);
+                        (Pending later, int what) = asked[i];
+                        asked.RemoveAt(i);
+                        later.Done(Answer(what));
+                        Check(!call.IsWaiting, "an answer wakes the call");
+                    }
+                }
+                bool good = true;
+                for (int i = 0; i < n; i++)
+                    good &= one.Memory.ReadInt(1024 + i * 4) == (i % 3 == 0 ? 50 : Sum(i));
+                Check(
+                    good && (call.Result > 0 || slice < long.MaxValue / 4 || how == 3),
+                    "answers in any order, way " + how + ", slices of " + slice
+                );
+                Check(asked.Count == 0 && one.Save().Length > 0, "nothing is left");
+
+                string ends(string name, params long[] x)
+                {
+                    return End(() =>
+                    {
+                        Execution e = one.Begin(name, x);
+                        for (int i = 0; i < 3000; i++)
+                            if (e.Run(Math.Min(slice, 5000)))
+                                return e.Result;
+                        string r = e.IsWaiting ? "waits" : "no end";
+                        e.Stop();
+                        return r;
+                    });
+                }
+                Check(ends("nobody") == "Trap: no stack waits for the game", "a wait for nothing: " + ends("nobody"));
+                Check(
+                    ends("one", 3) == "Trap: no stack waits for the game",
+                    "one that waits for itself: " + ends("one", 3)
+                );
+                how = -1 - how;
+                // The first call of a function compiles it, which counts.
+                foreach (string name in new[] { "until", "circle", "give up" })
+                    ends(name);
+                stacks.Stop();
+                asked.Clear();
+                long used = store.BytesUsed;
+                Check(ends("until") == "waits", "a call that waits: " + ends("until"));
+                Check(ends("circle") == "no end", "one that asks in a circle: " + ends("circle"));
+                Check(ends("give up") == "0", "a stack that ends while it waits: " + ends("give up"));
+                stacks.Stop();
+                Check(store.BytesUsed == used, "what stays of them");
+                foreach (var late in asked)
+                    late.Later.Done(1);
+                asked.Clear();
+                // What goes over all stacks costs a step for each.
+                long steps(string name)
+                {
+                    Execution e = one.Begin(name);
+                    e.Run(100000);
+                    e.Stop();
+                    stacks.Stop();
+                    return e.Steps;
+                }
+                Check(steps("until") > 140 + n && steps("give up") >= 160, "steps for a wait and for an end");
+                asked.Clear();
+                // What the stack waits for goes on when the call that asked is long over.
+                Check(ends("one", 0) == "2", "a question that outlives its call");
+                Check(ends("go on", 1) == "2", "no answer yet");
+                asked[0].Later.Done(1);
+                asked.Clear();
+                Check(ends("go on", 1) == "2" && asked.Count == 1, "the next question");
+                stacks.Stop();
+                Check(ends("go on", 1) == "Trap: no such stack", "and the end");
+                Check(
+                    End(() => one.Call("one", 0))
+                        .StartsWith("Trap: a C# function can only wait in a call that Begin made"),
+                    "a question in a plain call"
+                );
+                // A trap in a plain call that C# makes for a stack goes through both, and says what it said first. Another stack stands beside.
+                Check(ends("one", 1) == "0", "a stack that stands beside");
+                thing = c => one.Call("suspends");
+                string said = ends("one", 2);
+                Check(said == "Trap: nobody resumed this one", "a trap through C#: " + said);
+                Check(store.BytesUsed > used && ends("go on", 1) == "0", "the other one goes on");
+                stacks.Stop();
+                // An answer of the wrong kind is a trap in the stack that asked.
+                Pending bad = null;
+                thing = c =>
+                {
+                    bad = c.Wait();
+                    return 0;
+                };
+                Check(ends("one", 2) == "2", "it asks for an object");
+                bad.Done(5);
+#if !WASM_NO_GC
+                Check(
+                    ends("go on", 1).StartsWith("Trap: a C# function without a signature gave a number"),
+                    "and gets a number"
+                );
+                Check(ends("go on", 1) == "Trap: no such stack", "which ends it");
+#endif
+                how = -1 - how;
+            }
     }
 
     static void Mistakes(Module module)
     {
         var limits = new Limits { Fuel = 1 << 24, Bytes = 8 << 20 };
         Instance one = Make(module, out Stacks stacks, limits);
+        Execution last = null;
         string Ends(string name, params long[] x)
+        {
+            string r = Goes(name, x);
+            last.Stop();
+            stacks.Stop();
+            return r;
+        }
+        string Goes(string name, params long[] x)
         {
             return End(() =>
             {
-                Execution call = one.Begin(name, x);
+                Execution call = last = one.Begin(name, x);
                 for (int i = 0; i < 1000; i++)
-                    if (stacks.Run(call, 100000))
+                    if (call.Run(100000))
                         return call.Result;
-                stacks.Stop();
                 return "no end";
             });
         }
@@ -156,51 +469,111 @@ static class Program
         Same(Ends("one", 5, 1000000), "Limit: call stack exhausted", "too deep");
         Same(Ends("one", 8, 0), "Trap: uninitialized element", "no such function");
         Same(Ends("one", 7, 0), "Trap: indirect call type mismatch", "a function of another type");
-        Same(Ends("one", 6, 1), "Trap: no such stack, or it runs already", "one that resumes itself");
-        Same(Ends("one", 9, 0), "Trap: undefined element", "beyond the table");
+        Same(Ends("one", 6, 1), "Trap: the stack runs already", "one that resumes itself");
+        Same(Ends("one", 10, 0), "Trap: undefined element", "beyond the table");
         Same(Ends("bomb", 4, 0).Split(':')[0], "Limit", "stacks without number");
-        Same(Ends("bomb", 5, 1000), "Limit: too much memory: a paused call", "deep stacks without number");
+        Same(Ends("bomb", 5, 1000), "Limit: too much memory: a stack", "deep stacks without number");
         Same(Ends("never"), "no end", "made and ended without end");
         Same(Ends("suspend"), "Trap: nobody resumed this one", "suspend outside");
-        Same(Ends("resume", 1), "Trap: no such stack, or it runs already", "no such stack");
-        Same(Ends("resume", -1), "Trap: no such stack, or it runs already", "no such stack");
-        Same(Ends("ended"), "Trap: no such stack, or it runs already", "a stack that ended");
+        Same(Ends("resume", 1), "Trap: no such stack", "no such stack");
+        Same(Ends("resume", -1), "Trap: no such stack", "no such stack");
+        Same(Ends("ended"), "Trap: no such stack", "a stack that ended");
+        Same(Ends("own", 5), "Trap: no such stack", "nothing that somebody could own");
+        // C# can make one too.
+        int made = stacks.New(one.Function("keep"), 5);
+        Same(Ends("resume", made), "1", "a stack that C# made");
+        Same(End(() => stacks.New(one.Function("sum"), 5)), "Trap: indirect call type mismatch", "of another type");
+        Same(End(() => stacks.New(null, 5)).Split(':')[0], "ArgumentNullException", "of nothing");
         Same(
-            End(() => one.Call("turns", 1)),
-            "Trap: a module can only use stacks in a call that Stacks.Run goes on with",
-            "a plain call"
+            End(() => stacks.New(Make(module, out _, limits).Function("keep"), 5)),
+            "ArgumentException: the function belongs to another store",
+            "of another store"
         );
-        Same(
-            End(() => one.Begin("turns", 1).Run(1000)),
-            "Trap: a module can only use stacks in a call that Stacks.Run goes on with",
-            "without the class"
-        );
+        // Stacks outlive the call that made them, and go on in a later one.
+        Same(Goes("keep", 3), "0", "two stacks that stay");
+        Same(Goes("one", 3, 0), "Trap: unreachable", "a trap beside them");
+        for (int i = 1; i < 4; i++)
+            Same(Goes("next"), i * 100 + 1 + "", "what they count in call " + i);
+        Same(Goes("next"), "0", "they come to their end");
+        Same(Goes("next"), "Trap: no such stack", "they are gone");
+        Same(Goes("keep", 1000), "0", "two that nobody ends");
+        long with = one.Store.BytesUsed;
+        stacks.Stop();
+        Check(one.Store.BytesUsed <= with - 600, "Stop ends them");
+        stacks.Stop();
+        Same(End(() => one.Call("turns", 1)), "7", "a plain call");
+        stacks.Stop();
+        // A call that is given up takes the stacks along that it runs, on the stack and beside it.
+        for (int i = 0; i < 2; i++)
+        {
+            long before = one.Store.BytesUsed;
+            Execution stopped = one.Begin("one", 2, 0);
+            Check(!stopped.Run(1000), "one that a stack runs in");
+            if (i > 0)
+                Check(one.Begin("sum", 3).Run(1000), "another in its place");
+            stopped.Stop();
+            Check(one.Store.BytesUsed == before, "what it leaves: " + (one.Store.BytesUsed - before));
+        }
+        Execution left = one.Begin("wide", 100),
+            right = one.Begin("wide", 200);
+        for (int i = 0; i < 1000 && !(left.IsDone && right.IsDone); i++)
+            (i % 2 == 0 ? left : right).Run(50);
+        Check(left.Result == 5050 * 4 && right.Result == 20100 * 4, "two calls with vectors by turns");
         // A call can come back at another place: inside of a C# function that a module called, as the components do it. Only the core can do that, so the test moves the end of the stack.
         Execution moves = one.Begin("down", 20);
         moves.Run(300);
         Check(one.Begin("sum", 3).Run(1000) && !moves.IsDone, "another one in its place");
         FieldInfo top = typeof(Store).GetField("top", BindingFlags.NonPublic | BindingFlags.Instance);
         int was = (int)top.GetValue(one.Store);
-        top.SetValue(one.Store, was + 77);
-        Check(moves.Run(100000) && moves.Result == 210 + 500500, "a call that goes on 77 registers higher");
+        // So that the core clears registers from a low place on.
+        one.Call("turns", 1);
+        stacks.Stop();
+        top.SetValue(one.Store, was + 200);
+        Check(moves.Run(100000) && moves.Result == 210 + 500500, "a call that goes on 200 registers higher");
         top.SetValue(one.Store, was);
         // What was made and is gone counts nothing.
         long used = one.Store.BytesUsed;
         for (int i = 0; i < 20; i++)
             Ends(i % 2 == 0 ? "turns" : "one", i % 2 == 0 ? new long[] { 5 } : new long[] { 5, 100 });
         Check(one.Store.BytesUsed == used, "bytes that stay: " + (one.Store.BytesUsed - used));
-        // Turns cost steps, or a module makes much work of few: 112 for each round.
+        // Turns cost steps, or a module makes much work of few: 60 for each round.
         var turned = (Global)one.Export("turned");
         turned.Value = 0;
         Execution call = one.Begin("turns", int.MaxValue);
         for (int i = 0; i < 100; i++)
-            stacks.Run(call, 10000);
-        Check(turned.Value > 8000 && turned.Value < 10000, "turns for a million steps: " + turned.Value);
-        stacks.Stop();
-        Check(call.IsDone, "stopped");
+            call.Run(10000);
+        Check(turned.Value > 15000 && turned.Value < 18000, "turns for a million steps: " + turned.Value);
+        call.Stop();
         while (!other.Run(100)) { }
         Check(other.Result == 500500, "the other call");
     }
+
+#if !WASM_NO_GC
+    static void Owned(Module module)
+    {
+        foreach (long slice in new[] { long.MaxValue / 4, 7 })
+        {
+            Instance one = Make(module, out Stacks stacks, new Limits { Bytes = 2 << 20, Fuel = 1L << 40 });
+            long result(string name, int n)
+            {
+                Execution call = one.Begin(name, n);
+                while (!call.Run(slice)) { }
+                return call.Result;
+            }
+            Check(result("many", 100000) == 100000, "stacks that live as long as an object");
+            Check(
+                ((Global)one.Export("highest")).Value < 200,
+                "stacks that nobody has: " + ((Global)one.Export("highest")).Value
+            );
+            Check(result("number", 0) == 9001, "one that belongs to a number");
+            Check(result("waits", 1000) == 77, "one that waits for another");
+            one.Store.Collect();
+            Check(result("many", 1000) == 1000, "after a collection between two calls");
+            stacks.Stop();
+            Check(one.Save().Length > 0, "all are gone");
+        }
+    }
+#endif
 
     static int Time(Module module, int count)
     {
@@ -209,7 +582,7 @@ static class Program
         {
             Execution call = one.Begin("turns", count);
             var w = Stopwatch.StartNew();
-            stacks.Run(call, long.MaxValue / 4);
+            call.Run(long.MaxValue / 4);
             Console.WriteLine(
                 "a resume and a suspend: "
                     + (w.Elapsed.TotalMilliseconds * 1000000 / count).ToString("0")

@@ -60,7 +60,7 @@ namespace WasmCore
         int[] copies = new int[64];
 
         // Behind the variables: registers for constants that a loop uses, which the function gets when it starts. How many there is room for this time, and how many there are.
-        const int MostKept = 8;
+        internal const int MostKept = 8;
         readonly long[] kept = new long[MostKept];
         int room,
             keptCount,
@@ -106,7 +106,7 @@ namespace WasmCore
             Array.Copy(code, made, cn);
             f.Given = f.Type.Params.Length;
             f.Main = home.Main;
-            f.Locals = L - room;
+            f.Locals = L;
             f.Constants = null;
             if (keptCount > 0)
                 Array.Copy(kept, f.Constants = new long[keptCount], keptCount);
@@ -491,6 +491,10 @@ namespace WasmCore
 #if !WASM_NO_SIMD
                         else if (op >= Op.FirstSimd)
                             Simd(op);
+#endif
+#if WASM_SWITCHING
+                        else if (op >= Op.ContNew && op <= Op.Switch)
+                            Switching(op);
 #endif
 #if !WASM_NO_GC
                         else if (op >= Op.StructNew)

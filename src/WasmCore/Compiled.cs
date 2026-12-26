@@ -152,7 +152,7 @@ namespace WasmCore
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal void Dry()
         {
-            Fail.Limit("out of fuel");
+            Fail.Limit(Fail.NoFuel);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

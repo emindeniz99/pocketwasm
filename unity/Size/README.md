@@ -1,38 +1,38 @@
 # What the package adds to a Unity game
 
-`ticks.sh` builds a game with and without each part and writes the difference into this table and into [`WasmSizes.cs`](../Editor/WasmSizes.cs), which the page *Project Settings > WebAssembly* shows. KB of 1,000 bytes: machine
+`tools/sizes.py` of the repository builds [the game of this folder](Program.cs) with and without each part and writes the difference into this table, into [`WasmSizes.cs`](../Editor/WasmSizes.cs), which the page *Project Settings > WebAssembly* shows, and into the [documents](../../docs/sizes.md). KB of 1,000 bytes: machine
 code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the il2cpp of Unity 6000.0. Unity's own C++ is not in the numbers.
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 189.7 | 147.6 |
-| **Tiny** | 121.6 | 75.1 |
-| Validator | 10.1 | 8.5 |
-| SIMD | 10.4 | 9.9 |
-| Relaxed SIMD | 1.3 | 0.1 |
-| Exceptions | 3.4 | 5.6 |
-| Tail calls | 1.1 | 0.0 |
-| Typed references | 22.4 | 24.0 |
-| Objects | 16.1 | 16.5 |
-| Other memories | 1.9 | 1.5 |
-| Memory in pieces | 1.2 | 2.9 |
-| WASI | 4.2 | 6.4 |
-| Saved states | 7.5 | 8.0 |
-| Saved starts | 2.1 | 2.5 |
-| Pausing | 11.3 | 7.3 |
-| Stacks | 3.1 | 0.0 |
-| Joining | 3.7 | 1.8 |
-| Services | 22.6 | 0.0 |
-| Calls of a trap | 7.2 | 6.0 |
-| Modules from a server | 2.0 | 5.9 |
-| Kept modules | 3.7 | 5.0 |
-| Programs for threads | 4.4 | 3.3 |
-| Signed modules | 8.5 | 13.4 |
-| Component Model | 95.9 | 5.8 |
-| Async in components | 21.3 | 0.3 |
-| `UnityWebRequest`, for a game that does not use it yet | 37.8 | 44.9 |
+| **Full**, which a new project has | 195.6 | 189.2 |
+| **Tiny**, for modules from a server | 126.5 | 117.7 |
+| Validator | 13.8 | 13.9 |
+| SIMD | 13.0 | 13.1 |
+| Relaxed SIMD | 1.5 | 0.7 |
+| Exceptions | 5.1 | 6.5 |
+| Tail calls | 1.0 | 0.3 |
+| Typed references | 24.6 | 24.0 |
+| Objects | 19.2 | 18.1 |
+| Other memories | 2.7 | 2.9 |
+| Memory in pieces | 2.5 | 2.4 |
+| WASI | 7.0 | 5.6 |
+| Saved states | 9.0 | 9.6 |
+| Saved starts | 3.5 | 3.3 |
+| Pausing | 12.0 | 10.9 |
+| Stacks | 4.1 | 5.7 |
+| Joining | 5.3 | 8.2 |
+| Services | 26.4 | 25.3 |
+| Calls of a trap | 6.6 | 6.5 |
+| Modules from a server | 4.2 | 5.1 |
+| Kept modules | 5.2 | 4.9 |
+| Programs for threads | 2.9 | 3.3 |
+| Signed modules | 5.9 | 8.6 |
+| Component Model | 94.6 | 91.9 |
+| Async in components | 22.3 | 22.5 |
+| `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
 
-Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for signed modules and components what it pays for them. A game that uses components pays 61 to 95 KB at High too: [docs/sizes.md](../../docs/sizes.md#components). The game uses
-`UnityWebRequest` by itself, as most games do. One that does not also pays the last line for modules from a server, and Unity's C++ behind it: on a phone 620 KB together.
+Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for the parts that are not in Full what it pays for them.
+The game uses each part that it has. With High a game that does not use a class of the package has nothing of it, so there the lines are the most that a part can weigh. It uses `UnityWebRequest` by itself, as most games do. One that does not also pays the last line for modules from a server, and Unity's C++ behind it: on a phone 620 KB together.
 
-Read a line as good to about 3 KB: zip packs the whole program again each time. In a trial with another game around it the exceptions weighed 4 KB and not 1.
+Read a line as good to about 3 KB: zip packs the whole program again each time.

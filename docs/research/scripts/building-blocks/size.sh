@@ -14,8 +14,8 @@ echo "| Stripping, optimization | version 2, no group used | all six groups |"; 
 for LEVEL in Minimal High; do level=$LEVEL; [ $LEVEL = Minimal ] || level=Experimental
   for OPT in -Os -O3; do export OPT
     read -r _ _ p0 m0 <<< "$(measure one "$before/EventHost.cs" "")"
-    read -r _ _ p1 m1 <<< "$(measure two "$host/EventHost.cs $host/EventBlocks.cs" "")"
-    read -r _ _ p2 m2 <<< "$(measure all "$host/EventHost.cs $host/EventBlocks.cs" ";ALL")"
+    read -r _ _ p1 m1 <<< "$(measure two "$host/EventHost.cs $host/EventBlocks.cs $host/EventOutside.cs $host/EventStage.cs" "")"
+    read -r _ _ p2 m2 <<< "$(measure all "$host/EventHost.cs $host/EventBlocks.cs $host/EventOutside.cs $host/EventStage.cs" ";ALL")"
     echo "| $LEVEL, \`$OPT\` | $(awk "BEGIN { printf \"%.1f\", ($p1 + $m1 - $p0 - $m0) / 1000 }") KB | $(awk "BEGIN { printf \"%.1f\", ($p2 + $m2 - $p0 - $m0) / 1000 }") KB |"
   done
 done

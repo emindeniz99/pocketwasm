@@ -1,0 +1,258 @@
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS
+using System;
+using System.Collections.Generic;
+using System.IO;
+using WasmCore;
+
+// The official tests of the stack switching proposal, after proposal/main.rs made calls of stacks-1 of its instructions: proposal.sh writes FOLDER/list.txt.
+static class Official
+{
+    static long Value(string s, Store store)
+    {
+        string[] f = s.Split(':');
+        return f[0] == "externref" ? store.Reference("object " + f[1]) : long.Parse(f[1]);
+    }
+
+    static bool Same(string s, long x, Store store)
+    {
+        string[] f = s.Split(':');
+        if (f[0] == "externref")
+            return "object " + f[1] == (string)store.Object(x);
+        if (f[0] == "f64")
+            return ulong.Parse(f[1]) == (ulong)x;
+        return f[0] == "i32" ? (int)long.Parse(f[1]) == (int)x : long.Parse(f[1]) == x;
+    }
+
+    // Changes some bytes of each module and calls all its functions. With the validator only a trap may come of it, never a fault of the core; without it a fault is a trap too, and nothing else may happen.
+    public static int Damage(string folder, int rounds, bool native)
+    {
+        var random = new Random(5);
+        int refused = 0,
+            returned = 0,
+            trapped = 0,
+            wrong = 0;
+        var files = new List<string>();
+        foreach (string file in Directory.GetFiles(folder, native ? "*.wasm" : "*.calls.wasm"))
+            if (native ? !file.EndsWith(".calls.wasm") && !file.EndsWith("glue.wasm") : true)
+                files.Add(file);
+        files.Sort(StringComparer.Ordinal);
+        byte[] glue = File.ReadAllBytes(Path.Combine(folder, "glue.wasm"));
+        for (int round = 0; round < rounds; round++)
+            foreach (string file in files)
+            {
+                byte[] bytes = File.ReadAllBytes(file);
+                for (int k = random.Next(3); k >= 0; k--)
+                {
+                    int at = random.Next(8, bytes.Length);
+                    // Often to an instruction or type of the proposal, or to a small number.
+                    int kind = random.Next(4);
+                    bytes[at] = (byte)(
+                        kind == 0 ? 0xE0 + random.Next(7)
+                        : kind == 1 ? random.Next(12)
+                        : kind == 2 ? bytes[at] + random.Next(3) - 1
+                        : random.Next(256)
+                    );
+                }
+                bool check = round % 2 == 0;
+                try
+                {
+                    var store = new Store(
+                        new Limits
+                        {
+                            Fuel = 20000,
+                            Bytes = 2 << 20,
+                            Depth = 200,
+                            Registers = 5000,
+                        }
+                    );
+                    var imports = new Stacks(store).AddTo(new Imports());
+                    if (!native)
+                        imports.Add("glue", new Instance(new Module(glue), imports, store));
+                    imports.MissingFunctionsTrap = true;
+                    var module = new Module(bytes, check);
+                    var one = new Instance(module, imports, store);
+                    for (int again = 0; again < 2; again++)
+                        foreach (string name in module.ExportNames)
+                            if (one.Export(name) is Function f)
+                            {
+                                try
+                                {
+                                    Execution call = f.Begin(
+                                        new long[
+                                            f.Signature.IndexOf(':') + f.Signature.Split(':')[0].Split('v').Length - 1
+                                        ]
+                                    );
+                                    for (int i = 0; i < 100 && !call.Run(200); i++) { }
+                                    call.Stop();
+                                    returned++;
+                                }
+                                catch (WasmTrap e) when (!check || e.Kind != TrapKind.Engine)
+                                {
+                                    trapped++;
+                                }
+                                if (again == 0)
+                                    store.Collect();
+                            }
+                }
+                catch (WasmTrap e) when (!check || e.Kind != TrapKind.Engine)
+                {
+                    refused++;
+                }
+                catch (Exception e)
+                {
+                    if (wrong++ < 5)
+                        Console.WriteLine(
+                            "WRONG "
+                                + Path.GetFileName(file)
+                                + " in round "
+                                + round
+                                + (check ? "" : ", not checked")
+                                + ": "
+                                + e
+                        );
+                }
+            }
+        Console.WriteLine(
+            files.Count * rounds
+                + " damaged modules: "
+                + refused
+                + " refused, "
+                + returned
+                + " calls returned, "
+                + trapped
+                + " trapped, "
+                + wrong
+                + " wrong"
+        );
+        return wrong;
+    }
+
+    // Gives how many went wrong.
+    public static int Run(string folder, long steps, bool reasons = false, bool native = false)
+    {
+        int good = 0,
+            wrong = 0;
+        foreach (string file in File.ReadAllLines(Path.Combine(folder, "list.txt")))
+        {
+            var store = new Store(new Limits { Bytes = 8 << 20 });
+            var stacks = new Stacks(store);
+            var imports = new Imports();
+            foreach (string t in new[] { "i32:i", "i64:l" })
+                imports.Add("spectest", "print_" + t.Split(':')[0], t.Split(':')[1] + ":", c => 0);
+            stacks.AddTo(imports);
+            if (!native)
+                imports.Add(
+                    "glue",
+                    new Instance(new Module(File.ReadAllBytes(Path.Combine(folder, "glue.wasm"))), imports, store)
+                );
+            var named = new Dictionary<string, Instance>();
+            foreach (string line in File.ReadAllLines(Path.Combine(folder, file)))
+            {
+                string[] f = line.Split('\t');
+                string got = "";
+                try
+                {
+                    if (f[0] == "module")
+                    {
+                        named[""] = named[f[2]] = new Instance(
+                            new Module(
+                                File.ReadAllBytes(Path.Combine(folder, native ? f[3].Replace(".calls", "") : f[3]))
+                            ),
+                            imports,
+                            store
+                        );
+                        good++;
+                        if (native && Array.IndexOf(named[""].Module.ExportNames, "takes") >= 0)
+                            try
+                            {
+                                store.Collect();
+                                long used = store.BytesUsed;
+                                named[""].Call("some", 1000);
+                                if (store.BytesUsed - used < 200000)
+                                {
+                                    wrong++;
+                                    Console.WriteLine("WRONG 1000 continuations count " + (store.BytesUsed - used));
+                                }
+                                named[""].Call("takes", 0);
+                                named[""].Call("takes", store.Reference("no continuation"));
+                                wrong++;
+                                Console.WriteLine("WRONG " + file + ":" + f[1] + " an object of C# is a continuation");
+                            }
+                            catch (WasmTrap e) when (e.Kind == TrapKind.Trap)
+                            {
+                                good++;
+                            }
+                        continue;
+                    }
+                    if (f[0] == "invalid")
+                    {
+                        if (!native)
+                            continue;
+                        try
+                        {
+                            new Module(File.ReadAllBytes(Path.Combine(folder, f[3])));
+                            got = "a module";
+                        }
+                        catch (WasmTrap e) when (e.Kind == TrapKind.Invalid)
+                        {
+                            got = f[0];
+                            if (reasons)
+                                Console.WriteLine(file + ":" + f[1] + " refused: " + e.Message);
+                        }
+                    }
+                    else if (f[0] == "register")
+                    {
+                        imports.Add(f[3], named[f[2]]);
+                        good++;
+                        continue;
+                    }
+                    else
+                    {
+                        string[] given = f[4] == "" ? new string[0] : f[4].Split(' '),
+                            expected = f[5] == "" ? new string[0] : f[5].Split(' ');
+                        var arguments = new long[given.Length];
+                        for (int i = 0; i < given.Length; i++)
+                            arguments[i] = Value(given[i], store);
+                        Execution call = named[f[2]].Begin(f[3], arguments);
+                        while (!call.Run(steps)) { }
+                        got = "return";
+                        if (call.Results.Length != expected.Length)
+                            got = call.Results.Length + " results";
+                        else
+                            for (int i = 0; i < expected.Length; i++)
+                                if (!Same(expected[i], call.Results[i], store))
+                                    got = "result " + i + ": " + call.Results[i];
+                    }
+                }
+                catch (WasmTrap e)
+                {
+                    got =
+                        e.Kind == TrapKind.Exception ? "exception"
+                        : e.Kind == TrapKind.Trap ? "trap"
+                        : "" + e.Kind;
+                    if (got != f[0] || reasons)
+                        Console.WriteLine(file + ":" + f[1] + ": " + e.Message);
+                }
+                if (got == f[0])
+                    good++;
+                else
+                {
+                    wrong++;
+                    Console.WriteLine("WRONG " + file + ":" + f[1] + " " + f[0] + ", but " + got);
+                }
+            }
+            stacks.Stop();
+        }
+        Console.WriteLine(
+            "official, "
+                + (steps > 1000000 ? "whole" : "slices of " + steps + " steps")
+                + ": "
+                + good
+                + " right, "
+                + wrong
+                + " wrong"
+        );
+        return wrong;
+    }
+}
+#endif

@@ -1,25 +1,39 @@
-#if !WASM_NO_PAUSE && !WASM_NO_STACKS
+#if !WASM_NO_STACKS
 using System;
+using System.Runtime.CompilerServices;
 
 namespace WasmCore
 {
     /// <summary>
     /// Lets a module keep many calls of its own functions that stand still in the middle, and go on with them in any order: what a scheduler for tasks needs that comes as a plugin.
-    /// <para>It gives four functions of the module "stacks-1", and they do what cont.new, resume and suspend of the stack switching proposal do without values.
+    /// <para>It gives six functions of the module "stacks-1". A converter can make the instructions of the stack switching proposal of them: docs/stacks.md.
     /// <c>new(f, argument) : stack</c> makes a call of the function at place f of the caller's first table, which takes one i32 and gives nothing. Nothing of it runs yet.
-    /// <c>resume(stack) : ended</c> runs it until it suspends itself (0) or comes to its end (1). <c>suspend()</c> goes back to whoever resumed this one. <c>end(stack)</c> gives one up that is not running.</para>
-    /// <para>One object for one call: make it with <see cref="Function.Begin"/> and go on with <see cref="Run"/> of this class. All stacks share the steps of that, and count against the same <see cref="Limits"/>. A trap in one of them ends them all.</para>
+    /// <c>resume(stack) : ended</c> runs it until it suspends itself (0), comes to its end (1) or waits for a result of the game (2, see <see cref="Call.Wait"/>). <c>suspend()</c> goes back to whoever resumed this one. <c>end(stack)</c> gives one up that is not running. <c>own(stack, owner)</c> lets it end when nobody can reach the object owner any more. <c>wait()</c> gives the turn back to the game until there is a result that a stack waits for.</para>
+    /// <para>All stacks share the steps of the call that resumes them, and count against the same <see cref="Limits"/>. A trap or an exception that leaves the call ends those that were running. The others stay for later calls, until <see cref="Stop"/>.</para>
     /// </summary>
     public sealed class Stacks
     {
-        sealed class One
+        internal sealed class One : Continuation
         {
-            public Execution Run;
+            public Stacks Group;
+            public int Number;
 
-            // What its call of resume or suspend waits for, always the same object, and the result.
-            public Pending Stands;
-            public readonly long[] Ended = new long[1];
+            // What begins. Null when it did.
+            public Function First;
+            public int Argument;
+
+#if !WASM_NO_PAUSE
+
+            // The result of the game that it waits for.
+            public Pending Waits;
+#endif
+
+            // Whether somebody resumed it. Then its registers and functions are those of the store.
             public bool IsOpen;
+
+            // The object that it lives as long as, or 0, and its place in the list of the store.
+            public int Owner,
+                Place;
         }
 
         // Files of later years ask for these names, so another meaning gets another number.
@@ -28,181 +42,545 @@ namespace WasmCore
         // What a stack counts beside its registers.
         const int Bytes = 300;
 
-        static readonly long[] Nothing = new long[0];
+        // Two functions, "resume" and "suspend", whose code is made below.
+        static readonly byte[] File =
+        {
+            0,
+            0x61,
+            0x73,
+            0x6D,
+            1,
+            0,
+            0,
+            0,
+            1,
+            9,
+            2,
+            0x60,
+            1,
+            0x7F,
+            1,
+            0x7F,
+            0x60,
+            0,
+            0,
+            3,
+            3,
+            2,
+            0,
+            1,
+            7,
+            20,
+            2,
+            6,
+            0x72,
+            0x65,
+            0x73,
+            0x75,
+            0x6D,
+            0x65,
+            0,
+            0,
+            7,
+            0x73,
+            0x75,
+            0x73,
+            0x70,
+            0x65,
+            0x6E,
+            0x64,
+            0,
+            1,
+            10,
+            9,
+            2,
+            3,
+            0,
+            0,
+            0x0B,
+            3,
+            0,
+            0,
+            0x0B,
+        };
+
+        readonly Store store;
+        internal readonly Function Resume,
+            Suspend;
 
         // By their number less 1. Null where none is; no place below next is free.
         One[] all = new One[4];
         int next;
 
-        // The first call, then who resumed whom.
-        One[] open = new One[4];
-        int count;
+        /// <summary>One object for each module that uses stacks, or for several that give them to each other.</summary>
+        public Stacks(Store store)
+        {
+            this.store = store ?? throw new ArgumentNullException(nameof(store));
+            var module = new Module(File);
+#if !WASM_NO_TRACES
+            module.Name = Name;
+#endif
+            var home = new Instance(module, null, store) { Group = this };
+            Resume = (Function)home.Export("resume");
+            Suspend = (Function)home.Export("suspend");
+            // The stack begins behind the variable with its number, and comes back to 1. Who suspends goes on with the cell 4, an exception with 6, who waits for the game with 9.
+            Resume.Set(
+                3,
+                Op.StackResume,
+                Op.Rare | Op.StackEnd << 8,
+                0,
+                Op.Return,
+                Op.Const,
+                Op.Return,
+                Op.Rare | Op.StackEnd << 8,
+                0,
+                Op.ThrowRef | 1 << 20,
+                Op.Const | 2L << 32,
+                Op.Return
+            );
+            Suspend.Set(1, Op.StackSuspend, Op.Return);
+#if !WASM_NO_EXCEPTIONS
+            Resume.Regions = new[]
+            {
+                new Region
+                {
+                    To = 1,
+                    Pc = 6,
+                    At = 1,
+                    Reference = true,
+                },
+            };
+#endif
+        }
 
-        // What the last one asked for before it stood still.
-        One wanted;
-        bool suspends;
-
-        /// <summary>Gives a module the four functions.</summary>
+        /// <summary>Gives a module the six functions.</summary>
         public Imports AddTo(Imports imports)
         {
             return imports
                 .Add(Name, "new", "ii:i", New)
-                .Add(Name, "resume", "i:i", c => Ask(c, 0))
-                .Add(Name, "suspend", ":", c => Ask(c, 1))
-                .Add(Name, "end", "i:", c => Ask(c, 2));
+                .Add(Name, "resume", Resume)
+                .Add(Name, "suspend", Suspend)
+                .Add(Name, "end", "i:", End)
+                .Add(Name, "own", "ie:", Own)
+                .Add(Name, "wait", ":", Wait);
         }
 
-        // Any other call has nobody who ends its stacks.
-        void Check()
+        internal One Find(int number)
         {
-            if (count == 0 || !open[count - 1].Run.Runs)
-                Fail.Trap("a module can only use stacks in a call that Stacks.Run goes on with");
+            One one = Look(number);
+            if (one == null)
+                Fail.Trap("no such stack");
+            return one;
         }
 
-        // 0: resume, 1: suspend, 2: end.
-        long Ask(Call c, int what)
+        internal One Look(int number)
         {
-            Check();
-            One one = null;
-            if (what != 1)
-            {
-                uint i = (uint)c.Int(0) - 1;
-                one = i < (uint)all.Length ? all[i] : null;
-                if (one == null || one.IsOpen)
-                    Fail.Trap("no such stack, or it runs already");
-            }
-            if (what == 2)
-            {
-                Remove(one);
-                return 0;
-            }
-            if (what == 1 && count == 1)
-                Fail.Trap("nobody resumed this one");
-            wanted = one;
-            one = open[count - 1];
-            one.Stands = c.Wait(one.Stands);
-            suspends = what == 1;
+            uint i = (uint)number - 1;
+            return i < (uint)all.Length ? all[i] : null;
+        }
+
+        long Own(Call c)
+        {
+            // Null and whole numbers live for ever.
+            int owner = c.Int(1);
+            Find(c.Int(0)).Owner = (owner & 1) == 0 ? owner : 0;
             return 0;
         }
 
+        long End(Call c)
+        {
+            One one = Find(c.Int(0));
+            if (one.IsOpen)
+                Fail.Trap("the stack runs");
+            c.Spend(20);
+            Remove(one);
+            return 0;
+        }
+
+        long Wait(Call c)
+        {
+#if !WASM_NO_PAUSE
+            c.Spend(all.Length);
+            int came = Came();
+            if (came == 0)
+                Fail.Trap("no stack waits for the game");
+            if (came == 1)
+                c.Wait().Group = this;
+#else
+            Fail.Trap("no stack waits for the game");
+#endif
+            return 0;
+        }
+#if !WASM_NO_PAUSE
+
+        // 0: no stack waits for the game, 1: some wait, 2: there is a result for one of them.
+        internal int Came()
+        {
+            int came = 0;
+            foreach (One one in all)
+                if (one != null && one.Waits != null && one.Waits.Group == null)
+                {
+                    if (one.Waits.IsHere(store))
+                        return 2;
+                    came = 1;
+                }
+            return came;
+        }
+#endif
+
         long New(Call c)
         {
-            Check();
             if (c.Caller == null || c.Caller.Items[1].Length == 0)
                 Fail.Trap("only a module with a table can make a stack");
-            Store store = c.Caller.Store;
             int[] table = ((Table)c.Caller.Items[1][0]).Items;
             if ((uint)c.Int(0) >= (uint)table.Length)
                 Fail.Trap("undefined element");
             Function f = store.Functions[table[c.Int(0)]];
             if (f == null)
                 Fail.Trap("uninitialized element");
+            return New(f, c.Int(1));
+        }
+
+        /// <summary>What <c>new</c> does, for C#: a stack of a function that takes an i32 and gives nothing. Gives its number.</summary>
+        public int New(Function f, int argument)
+        {
+            if (f == null)
+                throw new ArgumentNullException(nameof(f));
+            if (f.Store != store)
+                throw new ArgumentException("the function belongs to another store");
             if (f.Type.Params.Length != 1 || f.Type.Params[0] != Type.I32 || f.Type.Results.Length != 0)
                 Fail.Trap("indirect call type mismatch");
-            c.Spend(100);
+            if (f.Host != null)
+                Fail.Trap("a function that is C# cannot be a stack");
+            store.Spend(100);
+#if !WASM_NO_GC
+            store.CollectStacks(Bytes);
+#endif
             int i = next;
             while (i < all.Length && all[i] != null)
                 i++;
-            c.Spend(i - next);
+            store.Spend(i - next);
             store.Take(Bytes, "a stack");
             if (i == all.Length)
                 Array.Resize(ref all, i * 2);
-            all[i] = new One { Run = f.Begin(c.Int(1)) };
             next = i + 1;
+            store.Add(
+                all[i] = new One
+                {
+                    First = f,
+                    Argument = argument,
+                    Group = this,
+                    Number = next,
+                }
+            );
             return next;
         }
 
-        void Remove(One one)
+        internal void Remove(One one)
         {
-            int i = Array.IndexOf(all, one);
-            all[i] = null;
-            next = Math.Min(next, i);
-            one.Run.Stop();
-            one.Run.Function.Store.Take(-Bytes);
+            all[one.Number - 1] = null;
+            next = Math.Min(next, one.Number - 1);
+            store.Remove(one);
+            store.Take(-Bytes - one.Bytes);
+            // It may stand in the middle of the stack of another object of this class.
+            if (!one.IsOpen)
+                store.Lost(one.Frames, 0, one.Calls, one.Registers, 0);
         }
 
-        void Open(One one)
-        {
-            if (count == open.Length)
-                Array.Resize(ref open, count * 2);
-            open[count++] = one;
-            one.IsOpen = true;
-        }
-
-        void Answer(int ended)
-        {
-            One one = open[count - 1];
-            if (one.Stands == null)
-                return;
-            one.Ended[0] = ended;
-            one.Stands.Results = one.Stands.Type.Results.Length > 0 ? one.Ended : Nothing;
-        }
-
-        /// <summary>Goes on with a call and with the stacks that it made, for about so many steps in all, and says whether the call is done. Its stacks end with it.</summary>
-        public bool Run(Execution call, long steps)
-        {
-            if (count == 0)
-                Open(new One { Run = call });
-            if (open[0].Run != call)
-                throw new InvalidOperationException("these stacks belong to another call");
-            bool stays = false;
-            try
-            {
-                while (steps > 0)
-                {
-                    One one = open[count - 1];
-                    long before = one.Run.Steps;
-                    bool done = one.Run.Run(steps);
-                    // To turn costs time too.
-                    steps -= one.Run.Steps - before + 50;
-                    if (done && count == 1)
-                        return true;
-                    if (done || suspends)
-                    {
-                        suspends = false;
-                        one.IsOpen = false;
-                        open[--count] = null;
-                        if (done)
-                            Remove(one);
-                        Answer(done ? 1 : 0);
-                    }
-                    else if (wanted != null)
-                    {
-                        Open(wanted);
-                        wanted = null;
-                        Answer(0);
-                    }
-                    else
-                        break;
-                }
-                stays = true;
-                return false;
-            }
-            finally
-            {
-                if (!stays)
-                    End();
-            }
-        }
-
-        /// <summary>Gives the call up, and all its stacks.</summary>
+        /// <summary>Gives up all stacks but those that a call runs.</summary>
         public void Stop()
         {
-            End();
+            foreach (One one in all)
+                if (one != null && !one.IsOpen)
+                    Remove(one);
+        }
+    }
+
+    // What stands still: registers and waiting functions, as frames of the store with their first register from the start on. The arrays may be longer.
+    class Continuation
+    {
+        public long[] Registers,
+            High;
+        public int[] Frames;
+        public int Size,
+            Calls;
+
+        // What counts for them.
+        public long Bytes;
+#if WASM_SWITCHING
+
+        public object Clone()
+        {
+            return MemberwiseClone();
+        }
+#endif
+    }
+
+    static partial class Op
+    {
+        // Of the register code only.
+        public const int StackResume = 0xE5,
+            StackSuspend = 0xE6,
+            StackEnd = 0x13F;
+    }
+
+    partial class Instance
+    {
+        // Of the one that has the functions "resume" and "suspend".
+        internal Stacks Group;
+    }
+
+    partial class Function
+    {
+        internal void Set(int frame, params long[] code)
+        {
+            Code = code;
+            Frame = frame;
+            Locals = Given = Type.Params.Length;
+            Main = Home.Main;
+            Cost = 1;
+#if !WASM_NO_EXCEPTIONS
+            Regions = new Region[0];
+#endif
+        }
+    }
+
+    partial class Store
+    {
+        // Where a function begins that Turn gave.
+        int entry;
+
+        // All of them: a saved state knows nothing of them, and a collection has to go through them.
+        Stacks.One[] stacks = new Stacks.One[4];
+        int stackCount;
+
+        internal void Add(Stacks.One one)
+        {
+            if (stackCount == stacks.Length)
+                Array.Resize(ref stacks, stackCount * 2);
+            stacks[one.Place = stackCount++] = one;
         }
 
-        void End()
+        internal void Remove(Stacks.One one)
         {
-            if (count > 0)
-                open[0].Run.Stop();
-            foreach (One one in all)
-                if (one != null)
-                    Remove(one);
-            Array.Clear(open, 0, open.Length);
-            count = next = 0;
-            wanted = null;
-            suspends = false;
+            Stacks.One last = stacks[--stackCount];
+            stacks[last.Place = one.Place] = last;
+            stacks[stackCount] = null;
         }
+
+        // The stacks end whose "resume" waits among these functions, which are gone. at: the register that is the first in registers.
+        internal void Lost(int[] calls, int from, int to, long[] registers, int at)
+        {
+            for (int i = from; stackCount > 0 && i < to; i += 3)
+            {
+                Stacks group = Functions[calls[i]].Home.Group;
+                if (group == null || Functions[calls[i]] != group.Resume)
+                    continue;
+                // An error that came through a C# function in the middle was here before.
+                Stacks.One one = group.Look((int)registers[calls[i + 2] - at]);
+                if (one != null)
+                    group.Remove(one);
+            }
+        }
+
+        // The code of "resume" and "suspend". Gives the function that begins at entry, or null when the one at depth goes on.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        Function Turn(int op, Function f, int pc, int fp, int bottom)
+        {
+            Stacks group = f.Home.Group;
+            Stacks.One one;
+            int d = depth;
+            At(f, pc);
+            frames[d * 3] = f.Address;
+            frames[d * 3 + 1] = pc;
+            frames[d * 3 + 2] = fp;
+            Spend(20);
+            if (op == Op.StackResume)
+            {
+                one = group.Find((int)Stack[fp]);
+                if (one.IsOpen)
+                    Fail.Trap("the stack runs already");
+#if !WASM_NO_PAUSE
+                Pending p = one.Waits;
+                if (p != null && !p.IsHere(this))
+                {
+                    frames[d * 3 + 1] = 9;
+                    return null;
+                }
+                one.Waits = null;
+#endif
+                Function first = one.First;
+                if (first == null)
+                    GoOn(one, fp + 1);
+                else if (d == limits.Depth)
+                    Fail.Limit("call stack exhausted");
+                else
+                {
+                    depth++;
+                    Stack[entry = fp + 1] = one.Argument;
+                    // What stood there may not keep anything.
+                    clean = Math.Min(clean, entry);
+                    one.First = null;
+                }
+                one.IsOpen = true;
+#if !WASM_NO_PAUSE
+                if (p != null)
+                    Give(p, fp + 1);
+#endif
+                return first;
+            }
+            for (d--; d >= bottom && Functions[frames[d * 3]] != group.Resume; d--) { }
+            if (d < bottom)
+                Fail.Trap("nobody resumed this one");
+            Stands(d, fp + f.Frame, 4);
+            return null;
+        }
+
+        // The stack that the "resume" of the frame d runs stands still, with registers up to end. That one goes on at pc.
+        Stacks.One Stands(int d, int end, int pc)
+        {
+            Spend(depth - d);
+            int at = frames[d * 3 + 2];
+            Stacks.One one = Functions[frames[d * 3]].Home.Group.Find((int)Stack[at]);
+            Cut(one, d, at + 1, end);
+            one.IsOpen = false;
+            frames[d * 3 + 1] = pc;
+            depth = d;
+            return one;
+        }
+#if !WASM_NO_PAUSE
+
+        // A function of C# that f called at pc said that its result comes later. The stack where that was stands still, and the others can go on. Nothing when it was in none.
+        void Parked(Function f, int pc, int fp, int bottom)
+        {
+            int d = depth - 1;
+            for (; d >= bottom; d--)
+            {
+                Function g = Functions[frames[d * 3]];
+                if (g.Home.Group != null && g == g.Home.Group.Resume)
+                    break;
+            }
+            if (d < bottom)
+                return;
+            // Behind a tail call the function is over, and its caller gets the result.
+            if (pc == 0)
+            {
+                f = Functions[frames[--depth * 3]];
+                fp = frames[depth * 3 + 2];
+            }
+            else
+                Stay(f, pc, fp);
+            Pending p = running.Waits;
+            running.Waits = null;
+            p.At += running.At - frames[d * 3 + 2] - 1;
+            Stands(d, depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
+        }
+#endif
+
+        // Copies what runs above the frame d, from the register at up to end.
+        void Cut(Continuation c, int d, int at, int end)
+        {
+            c.Size = end - at;
+            c.Calls = (depth - d) * 3;
+            Spend(c.Size >> 3);
+            if (c.Registers == null || c.Registers.Length < c.Size || c.Frames.Length < c.Calls)
+            {
+                long bytes = c.Size * 8L + c.Calls * 4L;
+#if !WASM_NO_SIMD
+                if (high != null)
+                    bytes += c.Size * 8L;
+#endif
+                Take(bytes - c.Bytes, "a stack");
+                c.Bytes = bytes;
+                c.Registers = new long[c.Size];
+                c.Frames = new int[c.Calls];
+                c.High = null;
+            }
+            Array.Copy(Stack, at, c.Registers, 0, c.Size);
+#if !WASM_NO_SIMD
+            if (high != null)
+                Array.Copy(high, at, c.High = c.High ?? new long[c.Registers.Length], 0, c.Size);
+#endif
+            Array.Copy(frames, d * 3 + 3, c.Frames, 0, c.Calls);
+            for (int i = 2; i < c.Calls; i += 3)
+                c.Frames[i] -= at;
+        }
+
+        // Puts it back above the frame at depth, from the register at on. The last of its functions is the one at depth then.
+        void GoOn(Continuation c, int at)
+        {
+            // One that waits may have more registers than those up to the last one, and they show what others left there.
+            int end = at + c.Size,
+                most = end;
+            for (int i = 0; i < c.Calls; i += 3)
+                most = Math.Max(most, at + c.Frames[i + 2] + Functions[c.Frames[i]].Frame);
+            if (most > limits.Registers || depth + c.Calls / 3 > limits.Depth)
+                Fail.Limit("call stack exhausted");
+            Spend(c.Size >> 3);
+            Array.Copy(c.Registers, 0, Stack, at, c.Size);
+            Array.Clear(Stack, end, most - end);
+#if !WASM_NO_SIMD
+            if (c.High != null)
+                Array.Copy(c.High, 0, high, at, c.Size);
+#endif
+            Array.Copy(c.Frames, 0, frames, depth * 3 + 3, c.Calls);
+            depth += c.Calls / 3;
+            for (int i = depth * 3 + 2; i > depth * 3 + 2 - c.Calls; i -= 3)
+                frames[i] += at;
+            clean = most;
+        }
+#if !WASM_NO_GC
+
+        // How many there may be before a new one makes a collection.
+        int stackChance = 64;
+
+        internal void CollectStacks(long bytes)
+        {
+            if (stackCount >= stackChance || stackCount > 0 && !Has(bytes))
+                Collect();
+        }
+
+        bool Marked(int r)
+        {
+            if (r < 0)
+                return (r & int.MaxValue) >> 1 < spare.Length && spare[(r & int.MaxValue) >> 1] != null;
+            return r < heap.Length && (marks[r >> 6] & 1 << (r >> 1)) != 0;
+        }
+
+        // Goes through everything that can be reached. A stack with an owner is only reached when that is, and its registers may reach the owner of another. Gives how many are, and those stand in front.
+        int MarkStacks(ref int n, ref long all)
+        {
+            int kept = 0;
+            Follow(ref n, ref all);
+            for (int before = -1; before != kept; )
+            {
+                before = kept;
+                Spend(stackCount - kept);
+                for (int i = kept; i < stackCount; i++)
+                {
+                    Stacks.One one = stacks[i];
+                    if (one.Owner != 0 && !one.IsOpen && !Marked(one.Owner))
+                        continue;
+                    // What runs has its registers on the stack.
+                    for (int k = one.IsOpen ? 0 : one.Size; k > 0; k--)
+                        Mark((int)one.Registers[k - 1], ref n);
+                    all += one.Size;
+                    stacks[i] = stacks[kept];
+                    stacks[i].Place = i;
+                    stacks[one.Place = kept++] = one;
+                    Follow(ref n, ref all);
+                }
+            }
+            return kept;
+        }
+
+        void EndStacks(int kept)
+        {
+            while (stackCount > kept)
+                stacks[stackCount - 1].Group.Remove(stacks[stackCount - 1]);
+            stackChance = Math.Max(64, Math.Max(kept * 2, live >> 7));
+        }
+#endif
     }
 }
 #endif

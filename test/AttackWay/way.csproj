@@ -16,7 +16,7 @@
     <Compile Include="$(Core)/src/WasmCore/*.cs;$(Core)/test/AttackAround/Tests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(Part)' == 'way'">
-    <Compile Include="Way.cs;$(Generated)/*.cs;$(Core)/tools/scripts/csharp/*.cs;$(Core)/samples/scripts/host/EventHost.cs;$(Core)/samples/scripts/host/EventBlocks.cs;$(Core)/samples/scripts/host/UnityGame.cs;$(Core)/samples/scripts/host/DemoGame.cs;$(Core)/unity/Components/WasmFile.cs" />
+    <Compile Include="Way.cs;$(Generated)/*.cs;$(Core)/tools/scripts/csharp/*.cs;$(Core)/samples/scripts/host/Event*.cs;$(Core)/samples/scripts/host/UnityGame.cs;$(Core)/samples/scripts/host/DemoGame.cs;$(Core)/unity/Components/WasmFile.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(Part)' == 'unity'">
     <Compile Include="Unity.cs;$(Core)/unity/Components/*.cs;$(Core)/unity/Check/UnityStub.cs" />

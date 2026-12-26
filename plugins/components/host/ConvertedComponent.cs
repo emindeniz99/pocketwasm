@@ -1,4 +1,8 @@
 // The game's side of a component that ComponentConverter.cs or join.mjs made a module of. It has the names of the loader for components (WASM_COMPONENTS), in a namespace of its own: a game takes one of the two.
+#if WASM_NO_STACKS
+// The tasks of async functions are stacks.
+#define WASM_NO_ASYNC
+#endif
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -80,7 +84,7 @@ namespace WasmCore.Converted
         public void Spend(long steps)
         {
             if (steps < 0 || (Store.Fuel -= steps) < 0)
-                throw new WasmTrap(TrapKind.Limit, "out of fuel");
+                throw new WasmTrap(TrapKind.Limit, "out of fuel: more steps than Limits.Fuel. An endless loop?");
         }
 
 #if !WASM_NO_PAUSE
@@ -529,6 +533,7 @@ namespace WasmCore.Converted
         public ComponentInstance(ComponentModule component, ComponentImports imports, Imports raw, Store store = null)
         {
             raw = raw ?? new Imports();
+            store = store ?? new Store();
             imports = imports ?? new ComponentImports();
             Resources = component.Resources;
             RuntimeMemory = component.RuntimeMemory;
@@ -536,7 +541,7 @@ namespace WasmCore.Converted
             Instance one = null;
 #if !WASM_NO_PAUSE && !WASM_NO_ASYNC
             if (ComponentTasks.Has(component.Module))
-                tasks = new ComponentTasks(raw)
+                tasks = new ComponentTasks(raw, store)
                 {
                     Cancelled = task =>
                     {
@@ -674,7 +679,8 @@ namespace WasmCore.Converted
                     return one.Result;
                 throw tasks.IsIdle
                     ? new InvalidOperationException("the component waits for a function of C#: call it with Begin")
-                    : (Exception)new WasmTrap(TrapKind.Limit, "out of fuel");
+                    : (Exception)
+                        new WasmTrap(TrapKind.Limit, "out of fuel: more steps than Limits.Fuel. An endless loop?");
             }
 #endif
             Values v = Start(name, out Function f);

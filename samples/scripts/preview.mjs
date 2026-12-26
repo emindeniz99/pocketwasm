@@ -11,7 +11,11 @@ export function game(player, show, answer, rules) {
   let dialog = null, offer = null, view = null
   // As EventHost: the time that passed, how long the player has peace, what waits for the end of it, and what the player agreed to pay until when.
   let passed = 0, restUntil = 0, saidNo = false, agreed = null, taken = 0, screens = [], later = { view: null, dialog: null }
-  const isResting = () => passed < restUntil, rest = () => { restUntil = passed + rules.SecondsAfterClose * 1000 }, touch = () => { restUntil = passed; saidNo = false; settle() }
+  const isResting = () => passed < restUntil, rest = () => { restUntil = passed + rules.SecondsAfterClose * 1000 }, touch = () => { restUntil = passed; touchedUntil = passed + rules.SecondsToPay * 1000; saidNo = false; settle() }
+  // An ad and a window of the phone open for a touch, once.
+  let touchedUntil = -1, things = [], reminders = {}
+  const isTouched = () => { const r = passed <= touchedUntil; touchedUntil = -1; return r }
+  const there = (id) => { const one = things.find(t => t.id === id); if (!one) throw new Error(`there is no thing ${id}: wait for put`); return one }
   // What waited comes.
   const settle = () => { if (isResting()) return; for (const what of ['view', 'dialog']) { const go = later[what]; later[what] = null; go?.() } }
   const wait = () => show('log', { level: 'preview', line: 'The player has just closed a window. This one comes after {n} seconds, or at a touch.', values: { n: rules.SecondsAfterClose } })
@@ -84,7 +88,7 @@ export function game(player, show, answer, rules) {
     },
     // Version 2.
     has: (what) => { const [of, one] = what.split('.'); return one === undefined ? Object.hasOwn(functions, of) && (of !== 'giveItems' || !!rules.ServerClock) : of === 'showView' ? one === 'gone' || isKind(one, rules) : of === 'happened' && happenings.includes(one) },
-    hostVersion: () => 2,
+    hostVersion: () => 3,
     showView: (parts) => { may('showView', parts); draw(changed([], parts)) },
     changeView: (parts) => { may('changeView', parts); if (view === null) throw new Error('there is no view to change'); draw(changed(view, parts)) },
     hideView: () => { view = null; isDrawn = false; later.view = null; show('view', null) },
@@ -94,6 +98,28 @@ export function game(player, show, answer, rules) {
     // The page writes each call down, so these need nothing more.
     openScreen: (name, data) => { may('openScreen', name, data); screens = screens.filter(at => at > passed - 60000); return !isResting() && screens.length < rules.ScreensInMinute && screens.push(passed) > 0 },
     track: (name, facts) => may('track', name, facts),
+    // Version 3.
+    remind: (id, text, seconds) => {
+      may('remind', id, text, seconds)
+      reminders = Object.fromEntries(Object.entries(reminders).filter(([k, due]) => k !== id && due > passed))
+      if (text === '') return false
+      if (Object.keys(reminders).length >= rules.Reminders) throw new Error(`an event has ${rules.Reminders} reminders at most`)
+      reminders[id] = passed + seconds * 1000
+      return true
+    },
+    showAd: (place, id) => { may('showAd', place); if (!isTouched()) return void answer(id, 'none'); open({ title: 'An ad', text: 'Here the game shows one.', buttons: ['Watched to the end'] }, id, (n) => n === null ? 'closed' : 'watched') },
+    share: (text, picture, id) => { may('share', text, picture); if (picture !== null && !pictures.has(picture)) throw new Error('load the picture first: ' + picture); if (!isTouched()) return void answer(id, false); open({ title: 'The phone shares', text, picture, buttons: ['Share'] }, id, (n) => n !== null) },
+    askForRating: () => { },
+    vibrate: (strength) => may('vibrate', strength),
+    put: (id, asset, place, to) => {
+      may('put', id, asset, place)
+      things = things.filter(t => t.id !== id)
+      if (things.length >= rules.Things) throw new Error(`an event has ${rules.Things} things in the scene at most`)
+      things.push({ id, asset, place }); show('things', things); answer(to, true)
+    },
+    move: (id, place, seconds) => { may('move', id, place, seconds); there(id).place = place; show('things', things) },
+    play: (id, animation) => { may('play', id, animation); there(id).animation = animation; show('things', things) },
+    takeAway: (id) => { may('takeAway', id); things = things.filter(t => t.id !== id); show('things', things) },
   }
   const all = {
     // Those for which the script stands still. Like a function with a Promise they get an id at the end, and give nothing.
@@ -112,7 +138,8 @@ export function game(player, show, answer, rules) {
     touched: touch,
     advance(milliseconds) { passed += milliseconds; settle() },
     /** The player touched a part of the view. What the script hears of it: [id, text], or null. */
-    used(id, text) {
+    used(id, text, isThing) {
+      if (isThing) { if (!things.some(t => t.id === id)) return null; agreed = null; touch(); return [id, ''] }
       if (view === null) return null
       if (id === 'close') { view = null; isDrawn = false; show('view', null); rest(); return [id, text] }
       const one = view.find(p => p.id === id)

@@ -790,8 +790,91 @@ static class Program
         }
     }
 
+    // What somebody reads who begins: each text says what to do next. An official test compares only the beginning.
+    static void Texts()
+    {
+        void Says(string what, string text, Action a)
+        {
+            string said = "nothing";
+            try
+            {
+                a();
+            }
+            catch (Exception e) when (e is WasmTrap || e is ArgumentException)
+            {
+                said = e.Message;
+            }
+            Check(said == text, what + ": " + said);
+        }
+        HostFunction none = c => 0;
+        // say takes two numbers. loop() runs for ever.
+        byte[] file = new Build()
+            .Type("ii", "")
+            .Type("", "")
+            .Add(2, "game", "say", 0, 0)
+            .Function(1, null, 0x03, 0x40, 0x0C, 0, 0x0B)
+            .Export("loop", 0, 1)
+            .Bytes();
+        Instance With(Imports imports)
+        {
+            return new Instance(new Module(file), imports, new Store(new Limits { Fuel = 1000 }));
+        }
+        Says("a wrong name of an import", "unknown import: game.say. Imports.Add has to give it as \"ii:\"", () =>
+            With(new Imports().Add("game", "sey", "ii:", none))
+        );
+        Says(
+            "a wrong type of an import",
+            "incompatible import type: game.say. Imports.Add has to give it as \"ii:\"",
+            () => With(new Imports().Add("game", "say", "i:i", none))
+        );
+        Says(
+            "a memory in place of a function",
+            "incompatible import type: game.say. Imports.Add has to give it as \"ii:\"",
+            () =>
+            {
+                var store = new Store(new Limits());
+                new Instance(new Module(file), new Imports().Add("game", "say", new Memory(store, 1)), store);
+            }
+        );
+        Says(
+            "a program that wants WASI",
+            "unknown import: wasi_snapshot_preview1.fd_write. This is WASI: take the class Wasi or Services",
+            () =>
+                new Instance(
+                    new Module(
+                        new Build().Type("iiii", "i").Add(2, "wasi_snapshot_preview1", "fd_write", 0, 0).Bytes()
+                    ),
+                    new Imports()
+                )
+        );
+        Says("a signature without a colon", "a signature is like \"ii:i\": ii", () =>
+            new Imports().Add("game", "say", "ii", none)
+        );
+        Says("a type that is not there", "no type is called s. Take i, l, f or d", () =>
+            new Imports().Add("game", "say", "s:", none)
+        );
+        Instance good = With(new Imports().Add("game", "say", "ii:", none));
+        Says("a wrong name of an export", "the module exports no function lop. See Module.ExportNames", () =>
+            good.Call("lop")
+        );
+        Says("too many arguments", "the function takes 0 arguments and got 1", () => good.Call("loop", 1));
+        Says("a loop without end", "out of fuel: more steps than Limits.Fuel. An endless loop?", () =>
+            good.Call("loop")
+        );
+        const string noModule = "magic header not detected: no .wasm file. A web page, zipped, text?";
+        Says("a web page", noModule, () => new Module(System.Text.Encoding.ASCII.GetBytes("<!DOCTYPE html>")));
+        Says("an empty file", "unexpected end: the file is empty", () => new Module(new byte[0]));
+        Says("half a file", "unexpected end, length out of bounds: the file is cut off or damaged", () =>
+            new Module(file.AsSpan(0, file.Length / 2).ToArray())
+        );
+        Says("a component", "unknown binary version: a component, for ComponentFile and WASM_COMPONENTS", () =>
+            new Module(new byte[] { 0, 0x61, 0x73, 0x6D, 0x0D, 0, 1, 0 })
+        );
+    }
+
     static void Callbacks()
     {
+        Texts();
         States();
         Turns();
         // A module with the import h and the functions: call(i) = h(i) + 1; loop() for ever; bad() has an unreachable; grow() grows the memory; get(at) reads a byte; deep(n) calls itself n times, then h.
@@ -1428,8 +1511,10 @@ static class Program
         Is(Lines(end, file), "at event 3:wasm-function[4] c", "a loop without end");
         string report = end.Report();
         Check(
-            report.StartsWith("Limit: out of fuel\nmodule: event 3\nsteps: 100000\nbytes: ", StringComparison.Ordinal)
-                && report.EndsWith("\n" + end.Calls, StringComparison.Ordinal),
+            report.StartsWith(
+                "Limit: out of fuel: more steps than Limits.Fuel. An endless loop?\nmodule: event 3\nsteps: 100000\nbytes: ",
+                StringComparison.Ordinal
+            ) && report.EndsWith("\n" + end.Calls, StringComparison.Ordinal),
             "a report"
         );
         end = Trap(() => one.Call("deep"));
@@ -2017,9 +2102,13 @@ static class Program
         Check(all - store.Fuel - small > 5000, "steps to read a module: " + (all - store.Fuel - small));
 
         // Refused ones leave nothing behind.
-        Check(join(one, new byte[8]) == 0 && error() == "magic header not detected", "what is no module: " + error());
         Check(
-            join(one, Adds(5, 3, "sub")) == 0 && error() == "unknown import: env.sub",
+            join(one, new byte[8]) == 0 && error().StartsWith("magic header not detected: no .wasm file"),
+            "what is no module: " + error()
+        );
+        Check(
+            join(one, Adds(5, 3, "sub")) == 0
+                && error() == "unknown import: env.sub. Imports.Add has to give it as \"ii:i\"",
             "an import that is not there: " + error()
         );
         Check(
@@ -2190,6 +2279,43 @@ static class Program
             join(one, Adds(5, 7));
         later.Done(41);
         Check(x.Run(1000) && x.Result == 42, "a paused function whose module was let go");
+#endif
+#if !WASM_NO_STACKS
+
+        // A stack of one of its functions keeps a module, or many of them would stay that nobody counts.
+        one = make(store);
+        var stacks = new Stacks(store);
+        var maker = new Instance(
+            new Module(
+                new Build()
+                    .Type("ii", "i")
+                    .Type("i", "i")
+                    .Add(2, "env", "table", 1, 0x70, 0, 1)
+                    .Add(2, "stacks-1", "new", 0, 0)
+                    .Function(0, null, 0x20, 0, 0x20, 1, 0x10, 0)
+                    .Export("new", 0, 1)
+                    .Bytes()
+            ),
+            stacks.AddTo(new Imports()).Add("env", "table", one.Export("t")),
+            store
+        );
+        id = join(
+            one,
+            new Build()
+                .Type("i", "")
+                .Add(2, "env", "table", 1, 0x70, 0, 1)
+                .Function(0, null, Repeat(5000, 0x01))
+                .Add(9, 0, 0x41, 3, 0x0B, 1, 0)
+                .Bytes()
+        );
+        long stack = maker.Call("new", 3, 0);
+        one.Call("leave", id);
+        join(one, new byte[8]);
+        long with = store.BytesUsed;
+        Check(stack == 1 && stacks.AddTo(new Imports()) != null, "a stack of a joined module: " + stack);
+        stacks.Stop();
+        join(one, new byte[8]);
+        Check(store.BytesUsed < with - 5000, "the module goes with the stack: " + (with - store.BytesUsed));
 #endif
 
         // Two callers in one store do not let go of each other's modules, and damaged modules end in a trap or in 0.

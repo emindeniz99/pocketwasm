@@ -117,7 +117,7 @@ namespace EventSample
     public sealed partial class EventHost
     {
         /// <summary>What hostVersion() says: the highest @since of game.d.ts. Count it up when you add functions.</summary>
-        public const int Host = 2;
+        public const int Host = 3;
 
         // The parts of the view in their order. The game gets a tree of them.
         List<Part> view;
@@ -134,10 +134,19 @@ namespace EventSample
             tellings,
             touches,
             tracked,
-            screens,
-            counted;
-        double passed,
-            countedDay = -1;
+            screens;
+        double passed;
+
+        // What happens a few times in a day, whatever starts anew.
+        sealed class Count
+        {
+            public string Key;
+            public double Day = -1;
+            public int Of;
+        }
+
+        readonly Count counted = new Count { Key = "/tracked" },
+            shown = new Count { Key = "/ads" };
         string[] holds,
             shows;
 
@@ -189,7 +198,7 @@ namespace EventSample
                         if (!string.IsNullOrEmpty(one.text))
                             Name(one.text);
                     }
-                    if (tracked++ < rules.TracksInMinute && IsCounted())
+                    if (tracked++ < rules.TracksInMinute && IsCounted(counted, rules.TracksInDay, 10))
                         statistics.Track(name, Version, (string)a[0], list);
                     return null;
                 };
@@ -214,21 +223,20 @@ namespace EventSample
             return Array.IndexOf(holds, kind) >= 0 || Array.IndexOf(shows, kind) >= 0;
         }
 
-        // The count of a day is saved ten at a time: each save waits for the disk.
-        bool IsCounted()
+        // ahead: so many are saved at a time, because each save waits for the disk.
+        bool IsCounted(Count one, int most, int ahead)
         {
-            const int ahead = 10;
             double day = Today();
-            if (countedDay != day)
+            if (one.Day != day)
             {
-                countedDay = day;
-                string[] old = (game.Load(name + "/tracked") ?? "").Split(' ');
-                counted = old[0] == day + "" && old.Length > 1 && int.TryParse(old[1], out int n) ? n : 0;
+                one.Day = day;
+                string[] old = (game.Load(name + one.Key) ?? "").Split(' ');
+                one.Of = old[0] == day + "" && old.Length > 1 && int.TryParse(old[1], out int n) ? n : 0;
             }
-            if (counted >= rules.TracksInDay)
+            if (one.Of >= most)
                 return false;
-            if (counted++ % ahead == 0)
-                game.Save(name + "/tracked", day + " " + (counted + ahead - 1));
+            if (one.Of++ % ahead == 0)
+                game.Save(name + one.Key, day + " " + (one.Of + ahead - 1));
             return true;
         }
 

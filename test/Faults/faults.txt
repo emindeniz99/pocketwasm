@@ -337,8 +337,8 @@ Store.cs
 
 an instance is saved while it runs
 Store.cs
-< if (nesting > 0) throw new InvalidOperationException("a module of the store is running");\n#if !WASM_NO_PAUSE
-> if (nesting > 1) throw new InvalidOperationException("a module of the store is running");\n#if !WASM_NO_PAUSE
+< if (nesting > 0) throw new InvalidOperationException("a module of the store is running");\n#if !WASM_NO_STACKS
+> if (nesting > 1) throw new InvalidOperationException("a module of the store is running");\n#if !WASM_NO_STACKS
 
 a call of C# leaves the stack higher
 Store.cs
@@ -642,7 +642,7 @@ Joiner.cs
 
 a joined module goes while it waits
 Joiner.cs
-< if (Functions[frames[i * 3]].Home == one.Made) return true;
+< if (Among(one, frames, depth * 3)) return true;
 > ;
 
 a joined module of another caller
@@ -1567,13 +1567,13 @@ Compiler.cs
 
 the window does not fit behind the last register
 Store.cs
-< new long[limits.Registers + Cell.Window]
-> new long[limits.Registers + 16]
+< new long[clean + Cell.Window]
+> new long[clean + 16]
 
 the stack is as long as its array
-Interpreter.cs
-< if (fp + f.Frame > s.Length - Cell.Window)
-> if (fp + f.Frame > s.Length)
+Store.cs
+< if (end > limits.Registers)
+> if (end > Stack.Length)
 
 two constants that agree in 32 bits are one
 Compiler.cs
@@ -1667,68 +1667,18 @@ Pause.cs
 
 a stopped call stays in the list
 Pause.cs
-< if (x.Apart >= 0) Together(x);
-> ;
+< Together(x); } Forget(x);
+> } Forget(x);
 
 the code of a joined module goes while a call of it is paused whose place another one took
 Joiner.cs
-< if (Functions[apart[i].Frames[k]].Home == one.Made) return true;
+< if (Among(one, apart[i].Frames, apart[i].Calls)) return true;
 > ;
 
 the result of a wait goes to the wrong register
 Pause.cs
 < new Pending(type, at - running.At)
 > new Pending(type, 0)
-
-a stack runs in itself
-Stacks.cs
-< if (one == null || one.IsOpen)
-> if (one == null)
-
-the type of a function is not looked at
-Stacks.cs
-< Fail.Trap("indirect call type mismatch");
-> ;
-
-a stack counts nothing when it is made
-Stacks.cs
-< store.Take(Bytes, "a stack");
-> ;
-
-a turn costs nothing
-Stacks.cs
-< - before + 50;
-> - before;
-
-a trap leaves the stacks open
-Stacks.cs
-< if (!stays) End();
-> ;
-
-the first call suspends itself
-Stacks.cs
-< if (what == 1 && count == 1)
-> if (false)
-
-resume says 0 at the end too
-Stacks.cs
-< Answer(done ? 1 : 0);
-> Answer(0);
-
-a waiting stack goes on with its old result
-Pause.cs
-< again.Results = null;
-> ;
-
-the stacks of a call stay after its end
-Stacks.cs
-< if (one != null) Remove(one);
-> ;
-
-a call without Stacks.Run makes a stack
-Stacks.cs
-< if (count == 0 || !open[count - 1].Run.Runs)
-> if (false)
 
 a call that comes back at another place finds its functions at the old one
 Pause.cs
@@ -1765,6 +1715,151 @@ Files.cs
 < r += 400 + one.Name.Length * 6L;
 > r += 32 + one.Name.Length * 3L;
 
+a stack runs in itself
+Stacks.cs
+< Fail.Trap("the stack runs already");
+> ;
+
+a stack ends itself
+Stacks.cs
+< Fail.Trap("the stack runs");
+> ;
+
+the type of a function is not looked at
+Stacks.cs
+< Fail.Trap("indirect call type mismatch");
+> ;
+
+a stack counts nothing when it is made
+Stacks.cs
+< store.Take(Bytes, "a stack");
+> ;
+
+a turn costs nothing
+Stacks.cs
+< Spend(20);
+> ;
+
+a trap leaves the stacks open
+Trace.cs
+< Lost(frames, bottom * 3, depth * 3, Stack, 0);
+> ;
+
+a call that is given up leaves its stacks open
+Pause.cs
+< Lost(frames, x.Bottom * 3, depth * 3, Stack, 0);
+> ;
+
+a call that is given up beside the stack leaves its stacks open
+Pause.cs
+< Lost(x.Frames, 0, x.Calls, x.Registers, x.At);
+> ;
+
+suspend goes to the nearest resume of anybody
+Stacks.cs
+< for (d--; d >= bottom && Functions[frames[d * 3]] != group.Resume; d--) { }
+> for (d--; d >= bottom && Functions[frames[d * 3]].Home.Group == null; d--) { }
+
+suspend goes through a function of C#
+Stacks.cs
+< for (d--; d >= bottom && Functions[frames[d * 3]] != group.Resume; d--) { }
+> for (d--; Functions[frames[d * 3]] != group.Resume; d--) { }
+
+resume says 0 at the end too
+Interpreter.cs
+< s[fp] = 1;
+> s[fp] = 0;
+
+resume says 1 at a suspend
+Stacks.cs
+< Op.Return, Op.Const, Op.Return,
+> Op.Return, Op.Const | 1L << 32, Op.Return,
+
+a stack that ended stays
+Interpreter.cs
+< group.Remove(group.Find((int)s[fp]));
+> ;
+
+Stop leaves the stacks
+Stacks.cs
+< if (one != null && !one.IsOpen) Remove(one);
+> ;
+
+Stop ends the stacks that run
+Stacks.cs
+< if (one != null && !one.IsOpen) Remove(one);
+> if (one != null) Remove(one);
+
+a saved state forgets that there are stacks
+Store.cs
+< if (stackCount > 0)
+> if (false)
+
+the registers of a stack that stood still do not count
+Stacks.cs
+< Take(bytes - c.Bytes, "a stack");
+> ;
+
+a stack that ended still counts
+Stacks.cs
+< store.Take(-Bytes - one.Bytes);
+> store.Take(-Bytes);
+
+a stack that grew keeps the arrays that are too short
+Stacks.cs
+< if (c.Registers == null || c.Registers.Length < c.Size || c.Frames.Length < c.Calls)
+> if (c.Registers == null)
+
+the vectors of a stack do not come back
+Stacks.cs
+< Array.Copy(c.High, 0, high, at, c.Size);
+> ;
+
+the functions of a stack keep the place where they were
+Stacks.cs
+< c.Frames[i] -= at;
+> ;
+
+a stack comes back where there is no room
+Stacks.cs
+< if (most > limits.Registers || depth + c.Calls / 3 > limits.Depth) Fail.Limit("call stack exhausted");
+> ;
+
+the first stack at the deepest place
+Stacks.cs
+< else if (d == limits.Depth) Fail.Limit("call stack exhausted");
+> 
+
+what a paused call gets back is cleared
+Pause.cs
+< clean = top;
+> 
+
+an exception that leaves a stack leaves it open
+Stacks.cs
+< Resume.Regions = new[] { new Region { To = 1, Pc = 6, At = 1, Reference = true } };
+> 
+
+the code of a joined module goes while a stack of it stands
+Joiner.cs
+< if (stacks[i].First != null ? stacks[i].First.Home == one.Made : Among(one, stacks[i].Frames, stacks[i].Calls)) return true;
+> ;
+
+a stack of C#
+Stacks.cs
+< Fail.Trap("a function that is C# cannot be a stack");
+> ;
+
+the stacks in the middle of one that ends stay open
+Stacks.cs
+< if (!one.IsOpen) store.Lost(one.Frames, 0, one.Calls, one.Registers, 0);
+> ;
+
+a stack comes back where only its last function has room
+Stacks.cs
+< if (most > limits.Registers ||
+> if (end > limits.Registers ||
+
 C# makes a memory larger for a module and nobody pays
 Memory.cs
 < return Grow(pages, Store.IsRunning);
@@ -1784,3 +1879,83 @@ a game that wants one version gets a newer one
 Loader.cs
 < if (found < version || found > last) return false;
 > if (found < version) return false;
+
+a stack that waits for the game goes on without its answer
+Stacks.cs
+< if (p != null && !p.IsHere(this))
+> if (false)
+
+the answer of the game does not reach the stack
+Stacks.cs
+< Give(p, fp + 1);
+> ;
+
+an answer goes to another register of the stack
+Stacks.cs
+< p.At += running.At - frames[d * 3 + 2] - 1;
+> p.At += running.At - frames[d * 3 + 2];
+
+a stack that waits says that it suspended itself
+Stacks.cs
+< Stands(d, depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
+> Stands(d, depth == d ? fp + 1 : fp + f.Frame, 4).Waits = p;
+
+a wait of a stack holds up the whole call
+Stacks.cs
+< running.Waits = null;
+> ;
+
+after a tail call to the game the function goes on that is over
+Stacks.cs
+< f = Functions[frames[--depth * 3]];
+> f = Functions[frames[depth * 3]];
+
+a stack is cut one function too short when it waits
+Stacks.cs
+< Stay(f, pc, fp);
+> { }
+
+a wait does not see the answer
+Stacks.cs
+< return 2;
+> came = 1;
+
+a wait for nothing never ends
+Stacks.cs
+< if (came == 0)
+> if (false)
+
+a wait of a wait is an answer of the game
+Stacks.cs
+< if (one != null && one.Waits != null && one.Waits.Group == null)
+> if (one != null && one.Waits != null)
+
+a wait goes over all stacks for nothing
+Stacks.cs
+< c.Spend(all.Length);
+> ;
+
+the end of a stack costs nothing
+Stacks.cs
+< c.Spend(20);
+> ;
+
+an answer of a wrong kind goes to the stack
+Pause.cs
+< if (p.Loose)
+> if (false)
+
+a trap that comes through C# finds its stack gone
+Stacks.cs
+< Stacks.One one = group.Look((int)registers[calls[i + 2] - at]);
+> Stacks.One one = group.Find((int)registers[calls[i + 2] - at]);
+
+a missing import says that it has another type
+Imports.cs
+< (found == null ? "unknown import: " : "incompatible import type: ")
+> (found != null ? "unknown import: " : "incompatible import type: ")
+
+a component says no more than another version
+Module.cs
+< version == 0x1000D
+> version == 0x2000D

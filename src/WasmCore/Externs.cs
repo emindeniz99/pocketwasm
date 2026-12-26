@@ -68,7 +68,7 @@ namespace WasmCore
         // After the first call: the code, how many of its registers are variables, how many it needs, what a call costs.
         internal long[] Code;
 
-        // What the registers behind the variables hold from the start on, or null.
+        // What the last 8 registers of the variables hold from the start on, or null. Those that it has no constant for get 0 as a variable does, and not what an earlier call left there: a collector would take that for an object.
         internal long[] Constants;
         internal int Locals,
             Frame,
@@ -414,7 +414,7 @@ namespace WasmCore
         {
             int i = Names.IndexOf(c);
             if (i < 0)
-                throw new ArgumentException("no type is called " + c);
+                throw new ArgumentException("no type is called " + c + ". Take i, l, f or d");
             return (ValType)Types[i];
         }
 
@@ -422,6 +422,11 @@ namespace WasmCore
         {
 #if !WASM_NO_FUNCTION_REFERENCES
             type = Type.Family(type);
+#if WASM_SWITCHING
+            // C# can only hand it on.
+            if (type == Type.Cont)
+                type = Type.Any;
+#endif
 #endif
             return Names[Types.IndexOf((char)type)];
         }

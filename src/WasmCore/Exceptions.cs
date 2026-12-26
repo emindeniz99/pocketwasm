@@ -18,6 +18,11 @@ namespace WasmCore
 
         // Whether a reference to the exception comes after the values.
         public bool Reference;
+#if WASM_SWITCHING
+
+        // Of a resume that stands at From: 1 for a suspend, 2 for a switch.
+        public int Handler;
+#endif
     }
 
     sealed class Thrown
