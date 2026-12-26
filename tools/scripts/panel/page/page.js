@@ -101,12 +101,13 @@ for (const b of document.querySelectorAll('[data-time]')) b.onclick = async () =
 
 // ---- the script or the template
 
-let chosen = null, filled = null, passed = null
+// edits counts each change of the script, its tests, its settings and its limits: a check that began before one says nothing.
+let chosen = null, filled = null, passed = null, edits = 0
 const settings = () => {
   if (chosen) return filled
   try { return at('settings').value.trim() ? JSON.parse(at('settings').value) : null } catch (e) { log(t('the settings are no JSON: {why}', { why: e.message }), 'error') }
 }
-function changed() { passed = null; at('save').disabled = true; at('checked').textContent = ''; delete at('checked').dataset.passed; at('result').replaceChildren() }
+function changed() { edits++; passed = null; at('save').disabled = true; at('checked').textContent = ''; delete at('checked').dataset.passed; at('result').replaceChildren() }
 function messages(list) {
   write.mark(list.filter(m => m.line && m.file === 'event.ts'))
   at('messages').replaceChildren(...list.map(m => {
@@ -210,14 +211,14 @@ async function begins(wasm, functions, value) {
 }
 async function check() {
   changed(); at('check').disabled = true; at('checked').textContent = t('Checking')
-  const tell = (list, className) => at('result').append(...list.map(textContent => make('li', { className, textContent }))), mine = turn, value = structuredClone(settings()), late = setTimeout(() => checker.again(), 60000)
+  const tell = (list, className) => at('result').append(...list.map(textContent => make('li', { className, textContent }))), mine = edits, value = structuredClone(settings()), late = setTimeout(() => checker.again(), 60000)
   try {
     if (chosen) {
       // The script of a template was tested when this panel was built. Here the settings are what is new.
       const { wasm, functions } = chosen, r = await begins(wasm, functions, value)
       if (r.error) return tell([r.error], 'error')
-      if (mine !== turn) return
-      passed = { wasm, functions, settings: value }; tell([t('The event begins with these settings and takes {n} steps.', { n: number(r.steps) })], 'good')
+      if (mine !== edits) return
+      passed = { wasm, functions, settings: value, template: chosen.name }; tell([t('The event begins with these settings and takes {n} steps.', { n: number(r.steps) })], 'good')
       return
     }
     const mademe = made, job = { plan: mademe.plan, modules: mademe.modules, imports: mademe.imports, wasm: mademe.wasm }
@@ -228,20 +229,25 @@ async function check() {
     if (own.flat().some(step => step.some(e => e[0] === 'breaks'))) stop.abort()
     const other = await beside
     const all = other.error ? null : { 'this browser': parse(other.text), 'JZ on WasmCore': own, 'JZ on V8': parse(other.jz) }, found = all ? compare(mademe.plan, all, 'this browser') : { differences: [], digits: [] }
-    if (mine !== turn) return
+    if (mine !== edits) return
     const steps = Math.max(0, ...own.flat().map(s => s.steps ?? 0))
     tell(lines({ ...found, wrong, missing: other.error ? ['this browser: ' + other.error] : [] }, 'this browser'), wrong.length || found.differences.length ? 'error' : 'warn')
     if (!tests.tests.length) return tell([t('There is no test: the check says nothing about this script.')], 'error')
     if (wrong.length || found.differences.length) return
     // The tests bring settings of their own. Those that the game gets are tried too.
     const first = await begins(mademe.wasm, mademe.functions, value ?? null)
-    if (mine !== turn) return
+    if (mine !== edits) return
     if (first.error) return tell([t('The event does not begin with its settings: {why}', { why: first.error })], 'error')
     passed = { wasm: mademe.wasm, functions: mademe.functions, settings: value ?? undefined }
     tell([t(all ? '{n} tests give what they should, in our engine and in this browser.' : '{n} tests give what they should, in our engine.', { n: tests.tests.length }) + ' ' + t('The longest step took {n} steps of {most}.', { n: number(steps), most: number(limits().fuel) })], 'good')
   } catch (e) { tell([String(e?.message ?? e)], 'error') }
-  finally { clearTimeout(late); at('check').disabled = false; at('checked').textContent = t(passed ? 'Passed' : 'Not passed')
-    at('checked').dataset.passed = !!passed; at('save').disabled = !passed }
+  finally {
+    clearTimeout(late)
+    if (mine !== edits) { passed = null; at('result').replaceChildren(); tell([t('Something changed while the check ran. Check it again.')], 'error') }
+    // While somebody types, and with a mistake, both buttons stay shut.
+    at('check').disabled = at('start').disabled || !chosen && !made?.plan
+    at('checked').textContent = t(passed ? 'Passed' : 'Not passed'); at('checked').dataset.passed = !!passed; at('save').disabled = !passed
+  }
 }
 at('check').onclick = check
 
@@ -255,7 +261,7 @@ at('save').onclick = async () => {
   try {
     const key = at('key').files[0], wasm = key ? await sign(await key.text(), name, version, passed.wasm) : passed.wasm
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', wasm))].map(b => b.toString(16).padStart(2, '0')).join('')
-    const about = { name, version, begins, ends, module: { file: name + '.wasm', bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, functions: passed.functions.theirs.map(f => f.name), ...(chosen ? { template: chosen.name } : {}), ...given(passed.functions, passed.settings) }
+    const about = { name, version, begins, ends, module: { file: name + '.wasm', bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, functions: passed.functions.theirs.map(f => f.name), ...(passed.template ? { template: passed.template } : {}), ...given(passed.functions, passed.settings) }
     save(name + '.wasm', wasm, 'application/wasm'); save(name + '.json', JSON.stringify(about, null, 2) + '\n', 'application/json')
     at('checked').textContent = t('Saved {name}.wasm and {name}.json', { name })
   } catch (e) { at('checked').textContent = t('Not saved: {why}', { why: e?.message ?? e }) }
