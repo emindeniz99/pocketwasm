@@ -336,6 +336,40 @@ static class ValueTests
         Same((stopped > 3000).ToString(), "True", "damaged types that were noticed: " + stopped);
     }
 
+    // Who ends an object of the game: only the one who has it, and only once.
+    static void GamesResources(ComponentModule lone, ComponentModule lends)
+    {
+        var thing = new Thing { Number = 4 };
+        dropped = "";
+        ComponentInstance one = Make(lone);
+        Same(
+            Show(one.Call("sees", thing)) + Show(one.Call("sees", thing)),
+            "UInt32 8UInt32 8",
+            "a loan of the game, twice"
+        );
+        Same(dropped, "", "the end of a loan ends nothing");
+        Same(ReferenceEquals(one.Call("back", thing), thing).ToString() + dropped, "True", "an object there and back");
+        Same(
+            Error(() => one.Call("gives", thing)),
+            "Trap: no such resource of the game",
+            "a component gives away a loan"
+        );
+        Same(
+            Error(() => Make(lone).Call("twice", thing)),
+            "Trap: no such resource of the game",
+            "one that lets go twice"
+        );
+        Same(dropped, "dropped 4;", "the game hears of one end");
+
+        dropped = "";
+        one = Make(lends);
+        Same(Show(one.Call("through", 5u)), "UInt32 20", "a thing lent from one component to another, twice");
+        Same(dropped, "dropped 5;", "and its one end");
+        dropped = "";
+        Same(Show(one.Call("on", thing)) + dropped, "UInt32 8", "a loan of the game that is lent on");
+        Same(Error(() => one.Call("guess", 5u)), "Trap: unreachable", "a number of another component");
+    }
+
     static void Refused(byte[] tool, string folder)
     {
         foreach (string line in File.ReadAllLines(Path.Combine(folder, "refuse.txt")))
@@ -381,6 +415,7 @@ static class ValueTests
             "the context of two components"
         );
         Memories(Get("memories"));
+        GamesResources(Get("lone"), Get("lends"));
         Same(
             Error(() => new ComponentInstance(Get("twice"), new ComponentImports().Add("say", c => null))),
             "none",

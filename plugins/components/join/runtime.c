@@ -327,18 +327,28 @@ EXPORT(enter) void enter(void) {
 	contextNow = 0;
 }
 
+// It takes what the function gave, in the type that this has as a register.
+static void callAfter(u32 f, const Type *t, u64 given) {
+	while (t && t->registers == 1 && (t->kind == RECORD || t->kind == TUPLE || t->kind == FIXED)) t = t->of[0].type;
+	if (!t) ((void (*)(void))f)();
+	else if (t->registers > 1) ((void (*)(u32))f)(given);
+	else if (t->kind == S64 || t->kind == U64) ((void (*)(u64))f)(given);
+	else if (t->kind == F32) { union { u32 bits; float x; } as = {given}; ((void (*)(float))f)(as.x); }
+	else if (t->kind == F64) { union { u64 bits; double x; } as = {given}; ((void (*)(double))f)(as.x); }
+	else ((void (*)(u32))f)(given);
+}
+
 EXPORT(leave) void leave(void) {
 	Frame *f = now; const Call *c = f->call; const Type *t = c->result;
-	u32 raw = f->slots[0];
+	u64 given = f->slots[0]; u32 raw = given;
 	if (f->borrows) trap();
 	if (t) {
 		int isLong = t->registers > 1;
 		if (isLong) { within(c->to.memory, raw, t->size, t->align); within(c->from.memory, f->results, t->size, t->align); }
-		u64 given = f->slots[0];
 		copy(t, (Place){&c->to, raw, isLong ? 0 : &given}, (Place){&c->from, f->results, isLong ? 0 : f->slots}, f);
 	}
 	while (f->loans) { Loan *l = f->loans; l->inst->all[l->handle].lends--; f->loans = l->next; drop_(l, sizeof(Loan)); }
-	if (c->after) { Inst *i = inst(c->to.inst); i->cannotLeave = 1; if (t) ((void (*)(u32))c->after)(raw); else ((void (*)(void))c->after)(); i->cannotLeave = 0; }
+	if (c->after) { Inst *i = inst(c->to.inst); i->cannotLeave = 1; callAfter(c->after, t, given); i->cannotLeave = 0; }
 	contextNow = f->context;
 	now = f->up;
 	// Its registers are read once more, before anybody else can ask for a frame.

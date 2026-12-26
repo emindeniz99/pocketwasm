@@ -45,7 +45,25 @@ var offers = (object[])one.Call("game:shop/shop@1.0.0#offers", 3u);
 
 The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 27 KB to the download of a game, zipped, or 22 without pausing (`WASM_NO_PAUSE`).
 
-A game that knows the few functions of a plugin can go without it. The module has the names that tools for components give: an export `game:shop/shop@1.0.0#buy`, `cabi_realloc` for room, `cabi_post_...` to call after a result was read. Then nothing at all is added.
+### Without this class
+
+A game that knows the functions of a plugin when it is built can go without the class, and then nothing about components is in the app. The converted module looks like one from wit-bindgen that never was a component:
+
+| | Name in the module |
+|---|---|
+| a function of the game | module `game:shop/host@1.0.0`, function `price` |
+| the end of an object of the game | the same module, `[resource-drop]hero` |
+| a function of the plugin | `game:shop/shop@1.0.0#buy` |
+| room for what the game gives | `cabi_realloc` |
+| to call after a result was read | `cabi_post_game:shop/shop@1.0.0#buy` |
+
+Values lie as the canonical ABI says, and a handle for an object of the game is the number that the game gave. So a C# class with `[Guest]` gives the imports, and a generator writes the code for them; both are not in this version yet. `test/ComponentConverter/guests.sh` shows it: guests in Rust and C, made to components and converted, pass all 355 checks of it.
+
+Some components need the class after all. `Module.ExportNames` shows it: one name begins with `handle ` or `base `.
+
+- **Two parts of a component use the same resource of the game.** Each part gets handles of its own, because one lends its object to the other, which may let go only of the loan. A module like this exports `handle give` and others.
+- **A resource of the component comes to the game.** The game needs the same functions `handle ...` for it.
+- **Two parts with a memory each call the same function of the game.** The second one asks for `price 2`, and its places count from the global `base 1`.
 
 ## What it does not know
 
@@ -65,7 +83,8 @@ A component ends in a reason, in a module that the core refuses, or in a module 
 - Types that are more than 100 deep, which would use up the stack of the game's thread.
 - Functions for memory and for the time after a result whose types are not those of the standard.
 - A value of more than 64 MB, or many lists that lie in the same place.
-- A file that takes for ever: `MostSteps`.
+- A file that takes for ever: `MostSteps`, by its size.
+- An exception that leaves a component, data outside of its memory.
 - A module that no converter made, with a description of types that is damaged. `ComponentModule` checks it.
 
 Of the wrong components in the official tests 296 are still taken. They break these rules, and what they do to a game is nothing:
@@ -96,8 +115,10 @@ A second description, in a section with the name `component`, tells `ConvertedCo
 
 `test/ComponentConverter/run.sh`, some 90 seconds, on .NET or with `il2cpp`:
 
-- 77 checks of the side of C#: every type, resources of both sides, results that come later, mistakes, a module that lies, two components with a memory each, and 15,000 calls of modules whose description is damaged;
+- 87 checks of the side of C#: every type, resources of both sides, loans of the game's objects between two components, results that come later, mistakes, a module that lies, two components with a memory each, and 15,000 calls of modules whose description is damaged;
 - the official tests of the Component Model: 860 of 1,876 commands pass, 720 need async, 296 wrong components are taken;
 - a shop beside the same game with the loader, with the same output;
 - 62 of 73 programs for WASI 0.2, and one each in Go and C. The loader fails with the same 11;
 - 1,500 damaged components: a reason, or a module that is checked like any other.
+
+[test/AttackJoin](../../../test/AttackJoin/README.md) attacks it with odd, large and damaged components, and asks wasmtime who is right.
