@@ -62,7 +62,7 @@ for one in trial trial-small; do
 done
 ```
 
-- **Did both flags arrive?** With them `.rela.dyn` has the type `ANDROID_RELA` in place of `RELA`, and `.eh_frame` is smaller by about half. If one does not arrive, Unity's il2cpp takes the arguments in another form.
+- **Did both flags arrive?** With them `.rela.dyn` has the type `ANDROID_RELA` in place of `RELA`, and `.eh_frame` is smaller than without. If one does not arrive, Unity's il2cpp takes the arguments in another form.
 - **Does it run?** The report has to be the same as without, 0 wrong, with the same times in the parts `speed` and `start`.
 - **What does it save?** The last line of each, in bytes. The page says 7 %, from a small game that [Linux compiled](../docs/research/2026-12-26-what-tiny-weighs.md).
 - **Is it gone after the build?** `grep additionalIl2CppArgs ~/wasm-trial/project/ProjectSettings/ProjectSettings.asset` shows nothing behind the colon.
