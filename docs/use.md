@@ -21,7 +21,7 @@ var instance = new Instance(module, imports);
 long sum = instance.Call("add", 2, 3);                                                         // the game calls the plugin
 ```
 
-`"ii:"` is the type of a function: two whole numbers of 32 bits, no result. A text takes two of them, its place and its length: `c.Text(0)` reads both. The next number is then `c.Int(2)`, `c.Float(2)` or `c.Double(2)`. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
+`"ii:"` is the type of a function: two whole numbers of 32 bits, no result. A text takes two of them, its place and its length: `c.Text(0)` reads both. The next number is then `c.Int(2)`, `c.Float(2)` or `c.Double(2)`. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`. For a float that is 3 write `Bits.Of(3f)`: `Call` takes only `long`, cannot see that a plain 3 is a mistake, and the plugin reads next to 0.
 
 ## Errors
 
@@ -30,6 +30,7 @@ long sum = instance.Call("add", 2, 3);                                          
 | the file is damaged, the module wrong or hostile, a limit is reached, `Call` has a name that is not there | a `WasmTrap`. Its `Kind` says which of these |
 | too few or too many arguments | an `ArgumentException` |
 | your own C# function threw | your exception. It passes through the module unchanged |
+| `Call("half", 3)`, and `half` takes a float | a wrong result and no error. `Bits.Of(3f)` is a float, `Bits.Of(3.0)` a double |
 | the module exports no memory | `Memory` is null |
 
 `Kind` is `Engine` when this library made a mistake: please report it.
@@ -62,7 +63,7 @@ while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame; 
 long result = call.Result;
 ```
 
-**`Limits.Fuel` does not end a call in slices**, because each slice has its own steps. For code that you do not trust, count the slices and call `call.Stop()`, as [the server](net.md#a-server-with-plugins-of-customers) does.
+**`Limits.Fuel` does not end a call in slices**, because each slice has its own steps. For code that you do not trust, look at `call.Steps` after each and call `call.Stop()`, as [the server](net.md#a-server-with-plugins-of-customers) does.
 
 A C# function can say that its result comes later. The module sees a plain call, so a script writes `let page = load(url)` and needs no promise:
 

@@ -1,6 +1,8 @@
 # Security
 
-**The engine is made to keep a module in,** and it is new. Nobody from outside has attacked it. AI agents that did not write it did, for two days: they found dozens of faults, and all that they showed are repaired. [What they found](docs/research/2026-12-26-repairs-after-the-attack.md), and [an independent reading](docs/research/2026-12-26-review.md).
+**The engine is made to keep a module in,** and it is new. Nobody from outside has attacked it. AI agents that did not write it did: they found dozens of faults, and all that a module can use are repaired. [What still stands](docs/security-check.md#what-is-open). [What they found](docs/research/2026-12-26-repairs-after-the-attack.md), and [an independent reading](docs/research/2026-12-26-review.md).
+
+**You have to decide whether it may go into a product?** [What is shown, what is not, and a plan for a day](docs/security-check.md).
 
 **No expert in cryptography has read the Ed25519 code** in `src/WasmCore/Signature.cs`. It is off without the define `WASM_SIGNATURES`. Until somebody has, send your modules over HTTPS and compare a SHA-256 that comes with your configuration.
 
@@ -10,7 +12,7 @@ A module, a component or a saved file that does one of these has found a hole, w
 
 - it reads, writes or calls something that the game did not give it, or a file outside of its folder
 - it ends the process, or an exception that is no `WasmTrap` and not your own comes out
-- it runs on after its fuel, or holds much more memory than `Limits` allows
+- it runs on after its fuel, or holds much more memory than `Limits` allows and [what comes on top](docs/security-check.md#what-limitsbytes-does-not-count)
 - it leaves the engine or another module in a state that harms what runs later
 - a program asks a server that is not on the list of `HttpRules`
 

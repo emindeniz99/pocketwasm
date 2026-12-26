@@ -1,3 +1,4 @@
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 // The things of events in a scene of Unity. Put it on an object, name the places, and let your game hand the four calls of IEventStage on to it: tools/scripts/docs/building-blocks.md, group 8.
 using System;
