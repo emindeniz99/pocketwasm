@@ -56,6 +56,8 @@ The same [in Turkish](docs/pictures/panel-tr.gif). `node panel/film.mjs events d
 | Pictures, sounds, effects | `loadPicture`, `playSound`, `playEffect` | 8 pictures, which go at the end of the event; 5 sounds and 5 effects a second, more are dropped |
 | Purchases | `products`, `buy` | one at a time, and 10 questions for products a minute; after a no only for a touch; the store asks, and the game gives what it confirms, never the script |
 | Windows made of parts, what happens in the game, facts about the player, places in the game, counting | `showView`, `happened`, `facts`, `group`, `openScreen`, `track` | 60 parts, 20 changes in a frame, 10 screens and 30 countings a minute, 300 a day: [building blocks](docs/building-blocks.md) |
+| Outside of the game | `remind`, `showAd`, `share`, `askForRating`, `vibrate` | 3 reminders; an ad and a window for sharing only after a touch, 10 ads a day |
+| Things in the scene | `put`, `move`, `play`, `takeAway` | 10 things, 20 changes in a frame, and all go at the end of the event |
 | Which game is this | `has`, `hostVersion` | |
 
 - **What the game does not have on the day it goes to the store, no later event can use.** [Building blocks](docs/building-blocks.md) is the list to look through before that day.

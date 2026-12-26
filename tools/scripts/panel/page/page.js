@@ -117,6 +117,10 @@ const sees = {
     if (again) { again.focus(); if (from !== undefined && from !== null && again.setSelectionRange) again.setSelectionRange(from, from) }
     tick()
   },
+  things(all) {
+    at('things').hidden = !all?.length
+    at('things').replaceChildren(...(all ?? []).map(one => make('button', { type: 'button', title: one.asset, onclick: () => usePart(one.id, '', true) }, kit.pictures.includes(one.asset) ? make('img', { src: `pictures/${one.asset}.png`, alt: one.asset }) : make('span', { textContent: one.asset }), make('small', { textContent: one.place + (one.animation ? ', ' + one.animation : '') }))))
+  },
   dialog(v) {
     at('dialog').hidden = !v
     if (!v) return
@@ -132,7 +136,7 @@ function failed(error, note, when = time) {
   if (where) { const mark = { ...where, column: write.first(where.line), level: 'error', text: plainly(error, t) }; write.mark([mark]); write.show(mark) }
 }
 function says(r, what) {
-  at('nothing').hidden = !!r.error || ['shop', 'badge', 'dialog', 'view'].some(id => !at(id).hidden)
+  at('nothing').hidden = !!r.error || ['shop', 'badge', 'dialog', 'view', 'things'].some(id => !at(id).hidden)
   if (r.steps !== undefined) { at('price').textContent = t('This event took {all} steps so far, {what} {last}. A call may take {most}.', { all: number(r.steps), what, last: number(r.steps - last), most: number(limits().fuel) }); last = r.steps }
   if (r.error) failed(r.error, r.place)
   else if (r.gives !== undefined && r.gives !== null) log(t('{what} gives {value}', { what, value: JSON.stringify(r.gives) }))
@@ -140,7 +144,7 @@ function says(r, what) {
 // The clocks of the view, each from the moment at which the script gave it.
 let viewClocks = [], drawnIds = [], given_since = new Map(), typedInto = new Map()
 const clockSince = (p, when) => { const key = p.id ?? 'x' + (p.in ?? ''), old = given_since.get(key); if (old && old.value === p.value) return old.when; given_since.set(key, { value: p.value, when }); return when }
-const usePart = async (id, text) => says(await engine.ask({ do: 'used', id, text, functions: now.functions }), t('the answer'))
+const usePart = async (id, text, isThing = false) => says(await engine.ask({ do: 'used', id, text, isThing, functions: now.functions }), t('the answer'))
 at('tell').onclick = async () => { if (now) says(await engine.ask({ do: 'happen', name: at('what').value, value: at('value').valueAsNumber || 0, functions: now.functions }), 'happened') }
 let made = null, now = null
 async function start() {
