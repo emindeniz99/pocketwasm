@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # mono.sh: the tests on Mono, which Unity's editor uses in a version of its own. Needs mono-runtime and libmono-cil-dev of Ubuntu, and what test/check.sh needs: run that first, it downloads the tests. TICKS: the parts of the core.
 set -euo pipefail
+command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$(mktemp -d "$cache/mono.XXXX")"; ticks="${TICKS:-WASM_SIGNATURES}"; library=/usr/lib/mono/4.5
 sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -path '*/Roslyn/bincore/csc.dll' | sort -V | tail -1)"
 program() { # FOLDER

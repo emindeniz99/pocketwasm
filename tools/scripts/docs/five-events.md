@@ -10,13 +10,14 @@ Each one is a template of the panel, with its settings, its tests, its picture, 
 | **Questionnaire** (`questions`)<br>Up to ten questions with buttons, and a gift for the answers. Who closes it goes on with the same question the next time. | ![A window with a questionnaire: three short questions](pictures/event-questions-en.png) | ![The same in Turkish](pictures/event-questions-tr.png) |
 | **Treasure hunt** (`hunt`)<br>One clue a day. The right place brings a find, and the last one the treasure. A clock counts down to the next clue. | ![A window with a map: a clue and three places](pictures/event-hunt-en.png) | ![The same in Turkish](pictures/event-hunt-tr.png) |
 
-## And one for a game of version 2
+## And two for a game with more building blocks
 
 | Event | English | Turkish |
 |---|---|---|
 | **Level race** (`race`)<br>Win so many levels while the event runs. The bar moves with each level, and at the end there is a reward. Half of the players see another title, and your statistics say which one works. | ![A window with a chest, a bar at 2 of 5, a clock and a button to play](pictures/event-race-en.png) | ![The same in Turkish](pictures/event-race-tr.png) |
+| **Balloon** (`balloon`)<br>Once a day a balloon flies over the scene. Whoever touches it gets a reward, the same again for an ad, and a message on the phone a day later. | ![A balloon over the scene](pictures/event-balloon-en.png) | ![The same in Turkish](pictures/event-balloon-tr.png) |
 
-It needs a game with the [building blocks](building-blocks.md) of version 2. An older game does not show it.
+The race needs a game with version 2 of the [building blocks](building-blocks.md), and the balloon one with version 3. An older game does not show them.
 
 ## What each one needs from your game
 

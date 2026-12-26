@@ -65,7 +65,7 @@ The corners are those of the package's own JavaScript, bit by bit, also for a ta
 
 ## What is open
 
-- **A phone.** None ran this. A Moto G Play 2024 took five times as long as this machine for [other programs](2026-12-26-cells-on-a-phone.md), which makes 18 ms of the 3.5.
+- **A phone.** None ran this. A Moto G Play 2024 took [three to six times as long](2026-12-26-what-a-frame-holds.md) as this machine for the programs of `samples/ready`, and about twice that once in a frame, because its clock goes down between two frames. That makes 10 to 21 ms of the 3.5 in a loop, and more in a game.
 - **Joints, cars, characters, meshes as floors.** Only boxes were played.
 
 ## Again

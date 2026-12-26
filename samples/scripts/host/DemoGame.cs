@@ -25,7 +25,18 @@ namespace EventSample
             given = new string[0];
     }
 
-    public sealed class DemoGame : UnityGame, IEventViews, IEventHappenings, IEventScreens, IEventStatistics
+    public sealed class DemoGame
+        : UnityGame,
+            IEventViews,
+            IEventHappenings,
+            IEventScreens,
+            IEventStatistics,
+            IEventReminders,
+            IEventAds,
+            IEventSharing,
+            IEventRating,
+            IEventVibration,
+            IEventStage
     {
         public WasmFile module;
         public TextAsset about;
@@ -41,6 +52,8 @@ namespace EventSample
             coinsWord = "coins",
             closeWord = "Close",
             payWord = "Pay",
+            adWord = "Here is an ad",
+            watchedWord = "Watch to the end",
             noEvent = "No event",
             notNow = "not now";
         public string playerName = "Ayşe";
@@ -217,6 +230,89 @@ namespace EventSample
         public void Track(string eventName, int version, string name, Fact[] facts)
         {
             Debug.Log("counts " + eventName + " " + version + " " + name + " " + Write(new FactList { list = facts }));
+        }
+
+        // ---- version 3: building-blocks.md, groups 7 and 8. Each of these says on the screen what a real game does.
+
+        // Unity's package Mobile Notifications goes here.
+        public bool Remind(string eventName, string id, string text, double seconds)
+        {
+            wrong = "in " + Clock(seconds) + ": " + text;
+            return true;
+        }
+
+        public void Forget(string eventName, string id)
+        {
+            wrong = null;
+        }
+
+        // Your ad service. This one is a window.
+        public void ShowAd(string place, Action<string> answer)
+        {
+            if (window != null)
+            {
+                answer("none");
+                return;
+            }
+            var ad = new WindowContent { title = adWord, buttons = new[] { watchedWord } };
+            ShowWindow(ad, button => answer(button == 0 ? "watched" : "closed"));
+        }
+
+        // Unity has no window of the phone for this: a plugin has. The text goes to where a player can paste it.
+        public void Share(string text, string picture, Action<bool> answer)
+        {
+            GUIUtility.systemCopyBuffer = text;
+            wrong = text;
+            answer(true);
+        }
+
+        // On iOS UnityEngine.iOS.Device.RequestStoreReview, on Android Google's plugin.
+        public void AskForRating()
+        {
+            wrong = "*****";
+        }
+
+        // Handheld.Vibrate has one strength, and Unity then asks for the permission on Android.
+        public void Vibrate(bool isStrong)
+        {
+            Debug.Log(isStrong ? "vibrates" : "vibrates a little");
+        }
+
+        sealed class Thing
+        {
+            public string Asset,
+                Place;
+            public Action Touched;
+        }
+
+        // A real scene has UnityStage. Here a thing is a button with its picture and the name of its place.
+        readonly Dictionary<object, Thing> stage = new Dictionary<object, Thing>();
+
+        public void Put(object thing, string asset, string place, Action touched, Action<bool> answer)
+        {
+            stage[thing] = new Thing
+            {
+                Asset = asset,
+                Place = place,
+                Touched = touched,
+            };
+            answer(true);
+        }
+
+        public void Move(object thing, string place, double seconds)
+        {
+            if (stage.TryGetValue(thing, out Thing one))
+                one.Place = place;
+        }
+
+        public void Play(object thing, string animation)
+        {
+            Debug.Log("plays " + animation);
+        }
+
+        public void TakeAway(object thing)
+        {
+            stage.Remove(thing);
         }
 
         // The plainest form of each part. The moves are left out here.
@@ -436,6 +532,11 @@ namespace EventSample
             // For a try: what the game itself tells.
             if (host != null && script != null && script.Has("happened") && GUILayout.Button("Win a level"))
                 Try(() => host.Tell("levelWon", level));
+            Action touch = null;
+            foreach (Thing one in stage.Values)
+                if (GUILayout.Button(one.Asset + " (" + one.Place + ")", GUILayout.MinHeight(40)))
+                    touch = one.Touched;
+            touch?.Invoke();
             if (window == null && view != null)
             {
                 width = Screen.width / scale - 20;
