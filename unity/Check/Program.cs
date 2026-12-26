@@ -437,6 +437,7 @@ static class Program
         Frames(3);
         Is("gone while it loads", b.Instance == null, true);
         Is("a time for a download", UnityWebRequest.LastTimeout, 60);
+        Is("and no other server", UnityWebRequest.LastRedirects, 0);
         UnityWebRequest.Slow = true;
         UnityWebRequest.Server["https://example.com/large.wasm"] = new byte[50000000];
         b = From(WasmSource.Url, "https://example.com/large.wasm");
@@ -488,9 +489,14 @@ static class Program
             "3Error: WebAssembly: plugin.wasm: could not load it: Malformed: the signature is wrong"
         );
 #else
-        Is("a newer one is asked for", UnityWebRequest.Asked + Lines(), "2");
+        // Without a key too: the server still has the old file, so nothing runs and nothing is kept.
+        Is(
+            "a newer one is asked for",
+            UnityWebRequest.Asked + Lines(),
+            "2Error: WebAssembly: plugin.wasm: could not load it: it is version 5, and Lowest Version is 6"
+        );
 #endif
-        string kept = Directory.GetFiles("persistent", "wasm-plugin.*").Single();
+        string kept = Directory.GetFiles("persistent", "wasm-plugin-*").Single();
         byte[] whole = File.ReadAllBytes(kept);
         File.WriteAllBytes(kept, whole.Take(300).ToArray());
         UnityWebRequest.Asked = 0;
@@ -498,8 +504,9 @@ static class Program
         Frames(3);
         Is("one that is cut off comes again", (b.Call("frames") > 0) + " " + UnityWebRequest.Asked + Lines(), "True 1");
         // Nobody may write there: the module is good and came whole.
-        foreach (string place in new[] { "wasm-other.0", "wasm-other.1" })
-            Directory.CreateDirectory(Path.Combine("persistent", place));
+        foreach (string place in new[] { ".0", ".1" })
+            Directory.CreateDirectory(Path.ChangeExtension(kept, null).Replace("plugin", "other") + place);
+        UnityWebRequest.Server[url] = File.ReadAllBytes(Path.Combine(modules, "test.wasm"));
         b = From(WasmSource.Url, url, "", "other");
         Frames(3);
         string said = Lines();

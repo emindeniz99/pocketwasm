@@ -7,7 +7,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)
 cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/way.XXXX")"; mkdir "$out/server" "$out/generated"
 node "$here/make.mjs" "$core" "$out/server"
 # The script of the page, as it stands there, and once with the key that the page advises in place of the SHA-256.
-awk '/^```csharp LiveEvent.cs/ { on = 1; next } /^```/ { on = 0 } on' "$tools/docs/programmer.md" > "$out/server/LiveEvent.txt"; cp "$core/unity/Components/WasmBehaviour.cs" "$out/server/WasmBehaviour.txt"
+awk '/^```csharp LiveEvent.cs/ { on = 1; next } /^```/ { on = 0 } on' "$tools/docs/programmer.md" > "$out/server/LiveEvent.txt"
 sed 's/GetComponent<DemoGame>()/Way.Demo/' "$out/server/LiveEvent.txt" > "$out/generated/LiveEvent.cs"
 sed 's/class LiveEvent/class SignedEvent/; s/(name, version, file) => Hash(file) == about.module.sha256/Signature.Of(Way.Key)/' "$out/generated/LiveEvent.cs" > "$out/generated/SignedEvent.cs"; grep -q "Signature.Of" "$out/generated/SignedEvent.cs"
 # The stand-in for Unity gives no bytes to a plain download, which the page's script asks for.

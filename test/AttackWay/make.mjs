@@ -20,6 +20,7 @@ for (const version of [1, 2, 3]) { const s = Buffer.from(tool.sign(privateKey, '
 for (const [name, n] of [['one', 1], ['two', 2], ['evil', 666]]) {
   put(name + '.wat', `(module (memory (export "memory") 1) (func (export "who") (result i32) (i32.add (i32.const ${n}) (i32.load (i32.const 16)))))`)
   execFileSync('wasm-tools', ['parse', path.join(out, name + '.wat'), '-o', path.join(out, name + '.wasm')])
+  for (const version of [1, 2]) put(`${name}.${version}.wasm`, tool.about('plugin', String(version), fs.readFileSync(path.join(out, name + '.wasm'))))
   for (const version of [1, 2]) put(`${name}.${version}.signed.wasm`, tool.sign(privateKey, 'plugin', String(version), fs.readFileSync(path.join(out, name + '.wasm'))))
 }
 

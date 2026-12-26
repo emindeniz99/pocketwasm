@@ -45,7 +45,9 @@ namespace WasmCore
         )]
         public string SignedName = "";
 
-        [Tooltip("The lowest version to take. Raise it to get a newer module than the one on the device")]
+        [Tooltip(
+            "The lowest version to take. Raise it to get a newer module than the one on the device. Above 0 a file has to say its version, which tools/sign.mjs writes into it"
+        )]
         public int LowestVersion;
 
         [Tooltip("For Url: a download that takes longer is an error. 0: no limit")]
@@ -173,7 +175,17 @@ namespace WasmCore
         // A module from outside. A key without the part that checks it is an error: to take the module then would be worse than none.
         Module Read(byte[] file)
         {
-            Check(Version(file), file);
+            int version = Version(file);
+            Check(version, file);
+            // Without a key too: a server or a cache on the way may still have the file of before.
+            if (Math.Max(version, 0) < LowestVersion)
+                throw new InvalidOperationException(
+                    version < 0
+                        ? "Lowest Version is "
+                            + LowestVersion
+                            + ", and the file does not say its version: node tools/sign.mjs about NAME VERSION IN.wasm OUT.wasm"
+                        : "it is version " + version + ", and Lowest Version is " + LowestVersion
+                );
             return new Module(file, true, (long)Megabytes << 20);
         }
 
@@ -190,14 +202,17 @@ namespace WasmCore
 #endif
         }
 
-        // The version that a signed file has, or the lowest that the game takes: then the check says why it does not.
+        // The version that a file says it has, or -1. With a key it is at least the lowest that the game takes: then the check says why it does not take the file.
         int Version(byte[] file)
         {
-#if WASM_SIGNATURES
+            int version = Module.VersionOf(file, out string name);
             if (PublicKey.Length > 0)
-                return Math.Max(Signature.VersionOf(file), LowestVersion);
-#endif
-            return LowestVersion;
+                return Math.Max(version, LowestVersion);
+            if (name != null && SignedName.Length > 0 && name != SignedName)
+                throw new InvalidOperationException(
+                    "the file says that it is \"" + name + "\" and not \"" + SignedName + "\""
+                );
+            return version;
         }
 
 #if !WASM_NO_URL
@@ -210,6 +225,15 @@ namespace WasmCore
                 : new Loader(Application.persistentDataPath, (name, version, file) => Check(version, file));
         }
 #endif
+
+        // A kept file belongs to the server that it came from: a phone of the team may have had the build for the test server. The server is all before the third slash.
+        string KeptName()
+        {
+            uint sum = 2166136261;
+            for (int i = 0, slashes = 0; i < Place.Length && (slashes += Place[i] == '/' ? 1 : 0) < 3; i++)
+                sum = (sum ^ Place[i]) * 16777619;
+            return "wasm-" + SignedName + "-" + sum;
+        }
 
         UnityEngine.Networking.UnityWebRequest download;
         long MostBytes
@@ -224,7 +248,7 @@ namespace WasmCore
             Module kept;
             try
             {
-                kept = Kept()?.Find("wasm-" + SignedName, LowestVersion);
+                kept = Kept()?.Find(KeptName(), LowestVersion);
             }
             catch (Exception e)
             {
@@ -239,6 +263,8 @@ namespace WasmCore
 #endif
             var request = download = UnityEngine.Networking.UnityWebRequest.Get(Place);
             request.timeout = TimeoutSeconds;
+            // Another server is none that you chose.
+            request.redirectLimit = 0;
             request.SendWebRequest().completed += done =>
             {
                 using (request)
@@ -271,7 +297,7 @@ namespace WasmCore
                         // No room or no rights on the device: it runs, and the next start loads it again.
                         try
                         {
-                            Kept()?.Keep("wasm-" + SignedName, Version(file), file);
+                            Kept()?.Keep(KeptName(), Math.Max(Version(file), 0), file);
                         }
                         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                         {

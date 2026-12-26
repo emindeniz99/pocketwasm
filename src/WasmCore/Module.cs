@@ -152,6 +152,32 @@ namespace WasmCore
     public sealed partial class Module
     {
         internal readonly byte[] Bytes;
+
+        /// <summary>The version and the name that a file says it has, or -1 and null. <c>tools/sign.mjs</c> writes them, with a signature or without. Without one anybody can: see <c>Signature</c>.</summary>
+        public static int VersionOf(byte[] file, out string name)
+        {
+            name = null;
+            try
+            {
+                var r = new Reader(file, Math.Min(8, file.Length), file.Length);
+                while (r.P < file.Length)
+                {
+                    int id = r.Byte(),
+                        end = r.Count() + r.P;
+                    if (id == 0 && r.Name() == "about")
+                    {
+                        r.End = end;
+                        string says = r.Name();
+                        int version = r.U();
+                        name = says;
+                        return version;
+                    }
+                    r.P = end;
+                }
+            }
+            catch (WasmTrap) { }
+            return -1;
+        }
 #if !WASM_NO_TRACES
 
         /// <summary>What <see cref="WasmTrap.Calls"/> calls the module, such as "event 3". The game chooses it; <see cref="Loader"/> sets the name and the version.</summary>
