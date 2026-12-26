@@ -827,22 +827,22 @@ Services.cs
 
 writing takes no room
 Services.cs
-< if (!files.Room(from + n - one.Node.Size)) return -NoRoom;
+< if (!files.Fits(one.Node, from + n)) return -NoRoom;
 > 
 
 a longer size takes no room
 Services.cs
-< if (size > Farthest || !files.Room(size - one.Node.Size)) return -NoRoom;
+< if (size > Farthest || !files.Fits(one.Node, size)) return -NoRoom;
 > if (size > Farthest) return -NoRoom;
 
 a new file takes no room
 Services.cs
-< if (!files.Room(1024)) return -NoRoom;\n\t\t\t\t\tc.Spend(files.Cost);\n\t\t\t\t\tone.Node
+< if (!files.Fits(null, 0)) return -NoRoom;\n\t\t\t\t\tc.Spend(files.Cost);\n\t\t\t\t\tone.Node
 > c.Spend(files.Cost); one.Node
 
 a new folder takes no room
 Services.cs
-< if (!files.Room(1024)) return -NoRoom;\n\t\t\t\tc.Spend(files.Cost);\n\t\t\t\tfiles.AddFolder
+< if (!files.Fits(null, 0)) return -NoRoom;\n\t\t\t\tc.Spend(files.Cost);\n\t\t\t\tfiles.AddFolder
 > c.Spend(files.Cost); files.AddFolder
 
 any number of open files
@@ -932,7 +932,7 @@ Files.cs
 
 files that are there take no room
 Files.cs
-< used += 1024 + one.Size;
+< used += Weight(one.Size);
 > 
 
 the numbers begin again
@@ -1072,7 +1072,7 @@ Simd.cs
 
 a change that could not be written stays: a new file or folder
 Files.cs
-< if (isNew) { all.Remove(node); used -= 1024 + node.Size; }
+< if (isNew) { all.Remove(node); used -= Weight(node.Size); }
 > 
 
 a change that could not be written stays: another name
@@ -1309,3 +1309,13 @@ a kept file of the form before is not read
 KeptFile.cs
 < if (signed && BitConverter.ToInt32(b, 4) != b.Length) return null;
 > if (!signed || BitConverter.ToInt32(b, 4) != b.Length) return null;
+
+a file of one byte counts one
+Files.cs
+< return 2048 + (size + 4095 & ~4095L);
+> return 2048 + size;
+
+the names of a program's files take no room
+Files.cs
+< return 2048 + (size + 4095 & ~4095L);
+> return size + 4095 & ~4095L;

@@ -36,7 +36,7 @@ namespace WasmCore
         /// <summary>Whether the program may only read there.</summary>
         public bool IsReadOnly;
 
-        /// <summary>How many bytes the files in the folder may have together, with those that are there at the start. Each file and folder counts 1,024 more.</summary>
+        /// <summary>How many bytes the files in the folder may take together, with those that are there at the start. A device gives out blocks, so each file counts as a multiple of 4,096, and each file and folder 2,048 more for its name. A file of one byte counts 6,144.</summary>
         public long MostBytes = 64 << 20;
 
         /// <summary>How many files and folders the program may have open.</summary>
@@ -227,7 +227,7 @@ namespace WasmCore
                     return one.Node.Size;
                 if (!one.Writes)
                     return -Invalid;
-                if (size > Farthest || !files.Room(size - one.Node.Size))
+                if (size > Farthest || !files.Fits(one.Node, size))
                     return -NoRoom;
                 files.Resize(one.Node, size);
                 return size;
@@ -622,7 +622,7 @@ namespace WasmCore
                     return -ReadOnly;
                 if (node == null)
                 {
-                    if (!files.Room(1024))
+                    if (!files.Fits(null, 0))
                         return -NoRoom;
                     c.Spend(files.Cost);
                     one.Node = files.AddFile(parent, name);
@@ -679,7 +679,7 @@ namespace WasmCore
             {
                 if (n > 0)
                 {
-                    if (!files.Room(from + n - one.Node.Size))
+                    if (!files.Fits(one.Node, from + n))
                         return -NoRoom;
                     files.Write(one.Node, from, bytes);
                 }
@@ -713,7 +713,7 @@ namespace WasmCore
             {
                 if (node != null)
                     return -Exists;
-                if (!files.Room(1024))
+                if (!files.Fits(null, 0))
                     return -NoRoom;
                 c.Spend(files.Cost);
                 files.AddFolder(parent, name);

@@ -156,7 +156,7 @@ namespace WasmCore
                 next = Math.Max(next, one.Number);
                 if (!one.IsFolder && File.Exists(Path(one)))
                     one.Size = new FileInfo(Path(one)).Length;
-                used += 1024 + one.Size;
+                used += Weight(one.Size);
             }
             if (at != b.Length)
                 return false;
@@ -285,8 +285,16 @@ namespace WasmCore
 
         // ---- changes
 
-        public bool Room(long more)
+        // What a file or folder counts. A name has up to 765 bytes and 32 beside it, in an index that is there twice while it changes. The device gives out blocks, mostly of 4,096 bytes, so a file of one byte takes as much as one of 4,096.
+        static long Weight(long size)
         {
+            return 2048 + (size + 4095 & ~4095L);
+        }
+
+        /// <summary>Whether there is room for a file to have this size, or for a new file or folder: null.</summary>
+        public bool Fits(Node node, long size)
+        {
+            long more = Weight(size) - (node == null ? 0 : Weight(node.Size));
             return more <= 0 || used + more <= most;
         }
 
@@ -300,7 +308,7 @@ namespace WasmCore
             if (isNew)
             {
                 all.Add(node);
-                used += 1024 + node.Size;
+                used += Weight(node.Size);
             }
             if (node != null)
             {
@@ -321,7 +329,7 @@ namespace WasmCore
                 if (isNew)
                 {
                     all.Remove(node);
-                    used -= 1024 + node.Size;
+                    used -= Weight(node.Size);
                 }
                 if (node != null)
                 {
@@ -386,7 +394,7 @@ namespace WasmCore
             if (node.Users > 0 || !node.IsFolder && !Delete(Path(node)))
                 return;
             all.Remove(node);
-            used -= 1024 + node.Size;
+            used -= Weight(node.Size);
         }
 
         // ---- content
@@ -442,7 +450,7 @@ namespace WasmCore
         void Sized(Node node)
         {
             long size = node.Stream.Length;
-            used += size - node.Size;
+            used += Weight(size) - Weight(node.Size);
             node.Size = size;
         }
 

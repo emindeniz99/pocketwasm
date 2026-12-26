@@ -1108,7 +1108,7 @@ static class Program
         var services = new Services
         {
             Folder = root,
-            MostBytes = 50000,
+            MostBytes = 60000,
             MostOpen = 10,
         };
         services.WriteFile("old", new byte[10000]);
@@ -1148,13 +1148,40 @@ static class Program
             made++;
         Check(made > 0 && made < 50, "folders take room too: " + made);
         Same(app.Open("x", Create | Writes), -51, "and new files");
-        Check(Size(root) <= 52000, "what is on the disk: " + Size(root));
+        Check(Size(root) <= 62000, "what is on the disk: " + Size(root));
         // Open files.
         int open = 0;
         while (open < 1000 && app.Open("old", Reads) > 0)
             open++;
         Check(open > 0 && open < 10, "files open: " + open);
         Same(app.Open("old", Reads), -33, "too many");
+        app.Services.Close();
+        // Many small files: each takes a block of the disk, and counts one. The index may take two blocks more than what its names count.
+        string small = New();
+        const int most = 400000;
+        app = new App(new Services { Folder = small, MostBytes = most });
+        for (made = 0; made < 1000; made++)
+        {
+            long one = app.Open("s" + made, Create | Writes);
+            if (one < 0 || app.Write(one, "1") != 1)
+                break;
+            app["close", one, -1].ToString();
+        }
+        app.Services.Close();
+        long blocks = 0;
+        foreach (string file in Directory.GetFiles(small))
+            blocks += (new FileInfo(file).Length + 4095) / 4096 * 4096;
+        Check(made == most / 6144 && blocks <= most, made + " files of one byte take " + blocks + " bytes of the disk");
+        // At the edge of a block: the last byte of one costs nothing, and the first of the next one all of it.
+        app = new App(new Services { Folder = New(), MostBytes = 6144 });
+        f = app.Open("a", Create | Writes);
+        Check(
+            app["size", f, 4096] == 4096
+                && app["size", f, 4097] == -51
+                && app["size", f, 1] == 1
+                && app.Open("b", Create) == -51,
+            "a block and one byte"
+        );
         app.Services.Close();
         // Anything at random stays within the folder, the limit, and errors.
         var random = new Random(1);
