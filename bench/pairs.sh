@@ -20,13 +20,14 @@ namespace WasmCore
 	}
 }
 C
-python3 - "$copy/src/WasmCore/Interpreter.cs" "$copy/app/Loads.cs" <<'P'
+python3 "$project/tools/find_code.py" "$copy/src/WasmCore/Interpreter.cs" "ref Ins i = ref c[pc++];" "ref Ins i = ref c[pc++]; Pairs.Add(ref i);"
+PYTHONPATH="$project/tools" python3 - "$copy/app/Loads.cs" <<'P'
 import sys
-loop, loads = sys.argv[1:]
-s = open(loop).read(); a = "ref Ins i = ref c[pc++];"; assert s.count(a) == 1; open(loop, "w").write(s.replace(a, a + " Pairs.Add(ref i);"))
-s = open(loads).read(); a = "static int Main(string[] a)"; assert s.count(a) == 1
-s = s.replace("int rounds, Func<double> f)\n\t{", "int rounds, Func<double> f)\n\t{\n\t\trounds = 1;")
-s = s.replace(a, """static int Main(string[] a)
+from find_code import replace
+loads = sys.argv[1]
+s = open(loads).read()
+s = replace(s, "int rounds, Func<double> f) {", "int rounds, Func<double> f) {\n\t\trounds = 1;")
+s = replace(s, "static int Main(string[] a)", """static int Main(string[] a)
 	{
 		int code = Loads(a);
 		var all = WasmCore.Pairs.Count; double sum = 0; foreach (long n in all) sum += n;
