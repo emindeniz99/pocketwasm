@@ -19,6 +19,7 @@ namespace EventSample
             start = "",
             startIs = "";
         public int version;
+        public ModuleFile module = new ModuleFile();
         public string[] functions = new string[0];
 
         public object[] Start()
@@ -32,6 +33,14 @@ namespace EventSample
                     : (object)start,
                 };
         }
+    }
+
+    /// <summary>The module beside NAME.json. sha256: that of the file, in small letters.</summary>
+    [Serializable]
+    public sealed class ModuleFile
+    {
+        public string file = "",
+            sha256 = "";
     }
 
     /// <summary>What the player has. given: of each event, the last giving that is in here.</summary>
@@ -48,6 +57,9 @@ namespace EventSample
     {
         public WasmFile module;
         public TextAsset about;
+
+        [Tooltip("For a try: also before the event begins and after its end")]
+        public bool anyTime;
         public string playerName = "Ayşe";
         public int level = 12,
             coins = 1000;
@@ -163,11 +175,25 @@ namespace EventSample
                     owned = Read<Owned>(kept);
                 else
                     owned.coins = coins;
-                var what = JsonUtility.FromJson<About>(about.text);
+            });
+            // Without a file, another script calls Begin when it has one from the server.
+            if (module != null && about != null)
+                Try(() => Begin(new Module(module.Bytes), about.text));
+        }
+
+        /// <summary>Begins an event: NAME.wasm, and the text of NAME.json.</summary>
+        public void Begin(Module wasm, string json)
+        {
+            Try(() =>
+            {
+                var what = JsonUtility.FromJson<About>(json);
                 DateTime now = DateTime.UtcNow;
                 if (
-                    !string.IsNullOrEmpty(what.begins) && now < Moment(what.begins)
-                    || !string.IsNullOrEmpty(what.ends) && now >= Moment(what.ends)
+                    !anyTime
+                    && (
+                        !string.IsNullOrEmpty(what.begins) && now < Moment(what.begins)
+                        || !string.IsNullOrEmpty(what.ends) && now >= Moment(what.ends)
+                    )
                 )
                 {
                     wrong = "not now";
@@ -176,7 +202,7 @@ namespace EventSample
                 var rules = new EventRules { May = what.functions };
                 host = new EventHost(what.name, this, rules) { Version = what.version };
                 script = new JzScript(
-                    new Module(module.Bytes),
+                    wasm,
                     host.Functions,
                     new Limits { Fuel = rules.Steps, Bytes = rules.Megabytes << 20 }
                 );
