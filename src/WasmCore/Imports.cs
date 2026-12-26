@@ -126,6 +126,8 @@ namespace WasmCore
 
         public Imports() { }
 
+#if !WASM_NO_JOIN
+
         // What another one has.
         internal Imports(Imports other)
         {
@@ -135,6 +137,7 @@ namespace WasmCore
                 items.Add(one.Key, one.Value);
             MissingFunctionsTrap = other.MissingFunctionsTrap;
         }
+#endif
 
         // A zero byte cannot make two names one: each name comes with the length of the first.
         static string Key(string module, string name)
@@ -169,10 +172,12 @@ namespace WasmCore
             return this;
         }
 
+#if !WASM_NO_WASI
         internal bool Has(string module, string name)
         {
             return items.ContainsKey(Key(module, name));
         }
+#endif
 
         // made: whether it is a new function for this instance alone.
         internal Extern Find(Store store, Item wanted, out bool made)

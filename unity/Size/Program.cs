@@ -35,6 +35,14 @@ static class Program
             });
             Debug.Log(new Instance(new Module(new byte[8]), given, limits).Call("add", 2, 3));
 #elif WASM
+#if WASM_NO_BEHAVIOUR
+            Imports given = new Imports().Add("game", "say", "ii:", c =>
+            {
+                Debug.Log(c.Text(0));
+                return 0;
+            });
+            Debug.Log(new Instance(new Module(new byte[8]), given).Call("add", 2, 3));
+#else
             WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Resources.Load<WasmFile>("a"));
             b.FrameFunction = "update";
             b.Imports.Add("game", "say", "ii:", c =>
@@ -46,6 +54,7 @@ static class Program
 #if !WASM_NO_SNAPSHOTS
             b.Make = (module, imports, store) =>
                 Instance.Continue(new Instance(module, imports).Save(), module, imports, store);
+#endif
 #endif
             Use(new Module(new byte[8]), new Imports());
 #endif
