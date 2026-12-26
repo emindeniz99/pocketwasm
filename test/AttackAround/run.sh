@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run.sh [SEED] [COUNT]: all parts side by side, about two minutes. CORE: the project that is attacked, such as another checkout. COUNT: damaged states for each of four processes. PARTS: only these, such as "loader scripts".
 set -uo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; bin="$("$here/build.sh")" || exit 1; seed=${1:-1}; count=${2:-25000}; code=0; pids=(); names=(); parts="${PARTS:-loader states scripts quick files unity host}"
+here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; bin="$("$here/build.sh")" || exit 1; seed=${1:-1}; count=${2:-25000}; code=0; pids=(); names=(); parts="${PARTS:-loader states scripts quick files unity host drafts}"
 out="$(mktemp -d "$bin/run.XXXX")"; around=(dotnet "$bin/around/bin/around.dll")
 start() { names+=("$1"); shift; "$@" > "$out/${names[-1]}.txt" 2>&1 & pids+=($!); }
 for part in $parts; do case $part in
