@@ -104,6 +104,8 @@ namespace WasmCore
         {
             if ((uint)i >= (uint)type.Results.Length)
                 Fail.Trap("the module takes fewer results than a C# function gives");
+            if (!Bits.Fits(value, type.Results[i]))
+                Bits.TooLarge(value);
             store.Stack[at + i] = value;
         }
     }

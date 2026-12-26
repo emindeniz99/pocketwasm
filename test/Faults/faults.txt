@@ -1829,3 +1829,13 @@ a component says no more than another version
 Module.cs
 < version == 0x1000D
 > version == 0x2000D
+
+C# gives a number too large for 32 bits and it loses its upper half
+Externs.cs
+< return x == clean || x == (uint)clean;
+> return true;
+
+a number without sign does not fit into 32 bits
+Externs.cs
+< return x == clean || x == (uint)clean;
+> return x == clean;

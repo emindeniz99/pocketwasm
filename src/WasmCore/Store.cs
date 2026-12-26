@@ -334,7 +334,13 @@ namespace WasmCore
                     Admit(arguments[n], parameters[i]);
 #endif
                 if (n < arguments.Length)
+                {
+                    if (!Bits.Fits(arguments[n], parameters[i]))
+                        throw new ArgumentException(
+                            "argument " + n + " is " + arguments[n] + ", and the function takes 32 bits there"
+                        );
                     Stack[at + i] = arguments[n];
+                }
                 n++;
 #if !WASM_NO_SIMD
                 if (parameters[i] == Type.V128)
@@ -415,7 +421,11 @@ namespace WasmCore
             }
 #endif
             if (f.Type.Results.Length > 0)
+            {
+                if (!Bits.Fits(r, f.Type.Results[0]))
+                    Bits.TooLarge(r);
                 Stack[at] = r;
+            }
             if (f.Loose)
                 Strict(f.Type, at);
 #if !WASM_NO_FUNCTION_REFERENCES

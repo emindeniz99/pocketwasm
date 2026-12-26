@@ -141,6 +141,9 @@ namespace WasmCore
                 throw new ArgumentException(
                     "the function gives " + Type.Results.Length + " results and got " + results.Length
                 );
+            for (int i = 0; i < results.Length; i++)
+                if (!Bits.Fits(results[i], Type.Results[i]))
+                    throw new ArgumentException("result " + i + " is more than 32 bits: " + results[i]);
             if (Results != null)
                 throw new InvalidOperationException("the results are there already");
             Results = results;
