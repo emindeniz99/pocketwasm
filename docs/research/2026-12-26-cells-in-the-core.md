@@ -152,6 +152,14 @@ The core has a list of the places without a check (`tools/checks.py`, `bench/unc
 - **A function with more than about 4,080 registers takes a slower way.** None of the modules here has one. `test/Random` makes them now.
 - **`Limits.Registers` is the only length of the stack.** The array is 4,096 longer. A new comparison with the length of the array would let a function use 4,096 too many; the merges had five of those.
 
+## The fault that got through
+
+**The version that the Moto and the M2 ran (f204e607) had a fault in the compiler, and it is repaired.** After `x = 5`, a jump on `x == y` took the 5 into itself and removed the instruction that had written it, although that one had written a variable. `x` kept its old value. The programs on the devices gave the right results all the same.
+
+The official tests, 14 languages and thousands of random modules passed. One of the 500 modules that `test/Lower` translates showed it, a test that came with the newest core. The random modules had missed it because they hardly ever read a variable right after they wrote it, and programs do that all the time. `test/Random/make.js` writes conditions, sums and places in arrays as compilers do now, and finds the fault by itself. After the repair 3.7 million calls of 225,000 modules agree with V8.
+
+Whoever joins steps next: an instruction may only be taken back when its result is an operand that nobody else can read. The compiler does it in four places: `Condition` with `WithConstant`, `Sum`, `Binary` for `AddShifted`, and `Jump` for `AddBr`.
+
 ## Tests
 
 | | |
@@ -164,6 +172,6 @@ The core has a list of the places without a check (`tools/checks.py`, `bench/unc
 
 ## What I did not do
 
-- No device ran the version after the merge with the newest core. The Moto and the M2 had f204e607, whose cells are the same; the way into a function is new. The iPad waits. `before.sh` makes the app with the core before, to compare.
+- **No device ran the repaired version.** The Moto and the M2 had f204e607, whose cells are the same; the way into a function is new. The iPad waits. `before.sh` makes the app with the core before, to compare.
 - The second `switch` behind the most common cells, see above.
 - Cells of 4 bytes, and translating single blocks.
