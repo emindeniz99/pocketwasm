@@ -38,6 +38,12 @@ declare module "game" {
   // ---- rewards
   /** Gives things once for each id, for this player and this event, also after the game was closed. False: they were given before. */
   export function giveReward(id: string, items: Item[]): boolean
+  /** shares: 3 of 10 shares in all is a chance of 30 %. */
+  export interface Choice { items: Item[]; shares: number }
+  /** The game draws one of the choices by their shares, and gives it: a script cannot draw again. Once for each id, as giveReward. The place of what was drawn, or null: it was drawn before. */
+  export function giveDrawn(id: string, choices: Choice[]): number | null
+  /** Things in the language of the player, such as "50 gold, 1 skin". */
+  export function nameOf(items: Item[]): string
 
   // ---- the game's server
   /** A setting that the team can change on its server, or null. */

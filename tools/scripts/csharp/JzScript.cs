@@ -129,6 +129,11 @@ namespace WasmCore.Scripts
             return heap == null ? 0 : (uint)heap.Value;
         }
 
+        public override bool Has(string name)
+        {
+            return wasm.Export(name) is Function;
+        }
+
         protected override object Run(string name, object[] arguments)
         {
             if (IsBroken)

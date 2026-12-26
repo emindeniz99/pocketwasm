@@ -82,7 +82,7 @@ r0 is `$at`, r1 `$n`, r2 `$s`; r3 and up are operands. 3 variables, 6 registers 
 
 An object begins with the number of its type, an array has its length next, then come the fields.
 
-**Memory** is a list of pieces, `int[][]`, 64 KB each, and a piece exists after somebody wrote to it (`Memory.At`, `Memory.To`, `Memory.Make`). For memory 0 with pages of 64 KB **the bounds check of .NET is the check of the standard**: the list is exactly as long as the memory. `IndexOutOfRangeException` becomes a trap in `Store.Converted`. Values that are not aligned go through `Memory.Get` and `Memory.Set`, ranges through `Store.Within` and then `Memory.Copy`. More: [memory.md](memory.md), [objects.md](objects.md).
+**Memory** is a list of pieces, `int[][]`, 64 KB each, and a piece exists after somebody wrote to it (`Memory.At`, `Memory.To`, `Memory.Make`). For memory 0 with pages of 64 KB **the bounds check of .NET is the check of the standard**: the list is exactly as long as the memory. `IndexOutOfRangeException` becomes a trap in `Store.Converted`. Any other exception of .NET there gets the kind `Engine`, and so does each one while the core reads or translates a module: a checked module causes none, in all tests. Values that are not aligned go through `Memory.Get` and `Memory.Set`, ranges through `Store.Within` and then `Memory.Copy`. More: [memory.md](memory.md), [objects.md](objects.md).
 
 ## What nobody checks again
 
@@ -134,7 +134,7 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 |---|---|---|
 | Steps, `Limits.Fuel` | `Store.Run`: `pc++` pays for an instruction, and a jump changes `Fuel` by its length, so what it skips costs nothing. `Loop` and `Enter` look whether some are left | Work whose size a module chooses pays with `Store.Spend` before it begins: ranges, compiling, collecting, growing, catching. C# functions pay with `Call.Spend` |
 | Memory, `Limits.Bytes` | `Store.Take`, and `Store.Has` before something that can still fail | memories, tables, objects, code (16 bytes an instruction), functions, globals, types, segments, exceptions, joined modules. `Memory.Grow` counts what a module asked for, not what it touched |
-| Not in it | | the file, the lists of `Module` (`maxBytes`), the stack of the store, and what reading and compiling take for a moment |
+| Not in it | | copies for a C# function, which only have to fit beside the rest (`Store.Fits`), the file, the lists of `Module` (`maxBytes`), the stack of the store, and what reading and compiling take for a moment |
 | Registers and depth, `Limits.Registers`, `Limits.Depth` | `Store.Run` at `Enter` and `Call` | the stack of the thread does not grow with them |
 | C# and module by turns, `Limits.Nesting` | `Store.Call` | here the stack of the thread does grow |
 | Work of the validator | `Validator.Work` | in proportion to the file, with a fixed amount on top |
@@ -145,6 +145,7 @@ A count that is taken first and a check that throws after it was the most common
 ## What stays behind
 
 - **A trap** or an end at a limit is a `WasmTrap`. `Store.Call` puts `top`, `depth` and `nesting` back, so the store works on. The memory, globals and tables of the module stay as they were in the middle of its work. Go on with a saved state when that matters.
+- **Where a trap was** is known because the main loop calls `Store.At` before it does something that can trap, and `Store.Trap` where it finds one itself. `Store.Call`, `Store.Go` and `Store.Enter` give the calls to the trap in the filter of a `catch` (`Store.Note`). .NET runs all filters before the first `finally`, IL2CPP one after the other, so the filter puts `depth` back itself.
 - **An exception of the module** (`throw`) goes through waiting functions in `Store.Unwind`, and through C# functions between them as a `WasmTrap` with the exception in it (`Store.Called`). When nobody catches it, it reaches the game with the kind `Exception`.
 - **An exception of a C# function** passes the module unchanged. No module can catch it.
 - **A pause** leaves everything where it is: registers in `Store.Stack`, places in `Store.frames`. `Store.Pause` adds the last place, and `Store.Go` begins there. Other calls work above it. Until the call ends or `Execution.Stop` gives it up, `Instance.Save`, `Instance.Restore` and `Instance.Link` refuse (`Store.Idle`).
@@ -180,7 +181,7 @@ A count that is taken first and a check that throws after it was the most common
 | `WASM_NO_GC` | `Heap.cs` and `Objects.cs` go. Exceptions stand in a list of their own, and a reference of C# is any number |
 | `WASM_NO_PIECES` | memory is one `int[]` that grows by copying |
 | `WASM_NO_MEMORIES` | one memory, 32 bits, pages of 64 KB: `Memories.cs` goes |
-| `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_SERVICES`, `WASM_NO_WASI`, `WASM_NO_LOADER`, `WASM_NO_SNAPSHOTS` | their files, and a few lines in `Store.cs` and `Interpreter.cs` |
+| `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_SERVICES`, `WASM_NO_WASI`, `WASM_NO_LOADER`, `WASM_NO_SNAPSHOTS`, `WASM_NO_TRACES` | their files, and a few lines in `Store.cs` and `Interpreter.cs` |
 | `WASM_NO_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_RELAXED_SIMD` | their operations |
 | `WASM_PROPOSALS`, `WASM_ATOMICS`, `WASM_COMPILED`, `WASM_SIGNATURES`, `WASM_PROFILE` | add something: `NewCode.cs` and more, `Atomics.cs`, `Compiled.cs`, `Signature.cs`, `Profile.cs` |
 
@@ -191,20 +192,20 @@ The hours are an estimate: 400 lines an hour, which is slow reading with this pa
 <!-- made by tools/how-it-works.py -->
 | | Files | Lines | Hours | Look for |
 |---:|---|---:|---:|---|
-| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports` | 912 | 1.3 | the words that all others use: `Ins`, `Function`, `Call` |
-| 2 | `Reader`, `Module` | 1,309 | 1.9 | nothing is read beyond the end, no list is longer than the file |
+| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports` | 951 | 1.4 | the words that all others use: `Ins`, `Function`, `Call` |
+| 2 | `Reader`, `Module` | 1,318 | 1.9 | nothing is read beyond the end, no list is longer than the file |
 | 3 | `Validator`, `References`, `Objects` | 2,149 | 3.2 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
-| 4 | `Compiler` | 1,015 | 1.5 | the second table above. Take your time with `last`, `target`, `copies` and `clean` |
-| 5 | `Interpreter`, `Store`, `Numerics` | 1,859 | 2.7 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back |
-| 6 | `Memory`, `Memories` | 619 | 0.9 | sizes near 2^31 and 2^32, values across two pieces |
+| 4 | `Compiler` | 1,030 | 1.5 | the second table above. Take your time with `last`, `target`, `copies` and `clean` |
+| 5 | `Interpreter`, `Store`, `Numerics`, `Trace` | 2,238 | 3.3 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
+| 6 | `Memory`, `Memories` | 648 | 1.0 | sizes near 2^31 and 2^32, values across two pieces |
 | 7 | `Instance` | 371 | 0.5 | the order of what is made, and what a failure in the middle leaves |
-| 8 | `Heap`, `Exceptions` | 1,114 | 1.6 | what the collector sees, and when |
-| 9 | `Pause`, `Atomics`, `Joiner`, `NewCode` | 1,086 | 1.6 | what waits while something else runs or goes |
-| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,108 | 1.6 | files that somebody changed. The curve in `Signature` needs an expert |
-| 11 | `Services`, `Files`, `Wasi` | 1,492 | 2.2 | names and sizes that a program chooses |
+| 8 | `Heap`, `Exceptions` | 1,132 | 1.7 | what the collector sees, and when |
+| 9 | `Pause`, `Atomics`, `Joiner`, `NewCode` | 1,113 | 1.6 | what waits while something else runs or goes |
+| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,172 | 1.7 | files that somebody changed. The curve in `Signature` needs an expert |
+| 11 | `Services`, `Files`, `Wasi` | 1,573 | 2.3 | names and sizes that a program chooses |
 | 12 | `Simd` | 988 | 1.5 | much, and simple: one operation after the other |
-| 13 | `Compiled`, `Profile`, `Writer` | 2,051 | 3.0 | only when the game brings compiled modules |
-| | all | 16,073 | 24 | |
+| 13 | `Compiled`, `Profile`, `Writer` | 2,073 | 3.0 | only when the game brings compiled modules |
+| | all | 16,756 | 25 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.

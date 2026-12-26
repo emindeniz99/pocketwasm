@@ -133,6 +133,9 @@ namespace WasmCore
             bool skip = false;
             while (ln > 0)
             {
+#if !WASM_NO_TRACES
+                here = P;
+#endif
                 int op = Next(module);
                 if (skip && !(dead == 0 && (op == Op.End || op == Op.Else)))
                 {
@@ -463,6 +466,10 @@ namespace WasmCore
                         break;
                 }
             }
+#if !WASM_NO_TRACES
+            if (places != null)
+                return;
+#endif
             long bytes = cn * 16L;
 #if !WASM_NO_EXCEPTIONS
             bytes += regionCount * (long)Region.Bytes;
@@ -493,7 +500,15 @@ namespace WasmCore
             {
                 store.Room(cn * 32L);
                 Array.Resize(ref code, cn * 2);
+#if !WASM_NO_TRACES
+                if (places != null)
+                    Array.Resize(ref places, cn * 2);
+#endif
             }
+#if !WASM_NO_TRACES
+            if (places != null)
+                places[cn] = here;
+#endif
             ref Ins i = ref code[cn++];
             i.Op = op;
             i.D = d;

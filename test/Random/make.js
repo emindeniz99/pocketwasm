@@ -1,5 +1,6 @@
 // make.js SEED COUNT PARTS: makes random WebAssembly modules, runs them in V8 and prints the modules with what V8 did, for Program.cs. The same SEED gives the same modules.
 // PARTS: some of "simd tail exceptions memories atomics", or nothing. memories: three of them, the last one with addresses of 64 bits. atomics: instructions of the proposal for threads, and shared memories. And one of these for another kind of test:
+//   where: beside any of these: a trap also says which functions it ended, and where each was.
 //   operations: each plain operation with all pairs of edge values, each vector operation with COUNT vectors, each memory operation at the ends of the memory.
 //   damage: COUNT modules with random damage, and whether V8 takes them.
 //
@@ -12,6 +13,7 @@
 const fs = require("fs");
 let state = Number(process.argv[2]) || 1;
 const COUNT = Number(process.argv[3]) || 10, PARTS = (process.argv[4] || "").split(/[ ,]+/);
+const WHERE = PARTS.includes("where"); if (WHERE) Error.stackTraceLimit = Infinity;
 const SIMD = PARTS.includes("simd"), TAIL = PARTS.includes("tail"), EXCEPTIONS = PARTS.includes("exceptions"), MEMORIES = PARTS.includes("memories"), ATOMICS = PARTS.includes("atomics");
 
 function random() { // mulberry32
@@ -416,8 +418,11 @@ function make(other) {
 // ---- running
 const show = (t, x) => t === I32 ? String(x | 0) : t === I64 ? String(BigInt.asIntN(64, x)) : x !== x ? "nan" : t === F32 ? String(f32bits(x)) : String(f64bits(x));
 const give = (t, bits) => t === I32 ? bits : t === I64 ? bits : t === F32 ? f32of(bits) : f64of(bits);
+function reason(e) { const name = kind(e); return WHERE && name !== "stack" && name !== "exception" ? name + "@" + way(e) : name; }
+// The calls of a trap: the number of each function and the offset in its file, the innermost first. Of more than 64 the first 40 and the last 24, as Trace.cs keeps them.
+function way(e) { return [...String(e.stack).matchAll(/wasm-function\[(\d+)\]:0x([0-9a-f]+)/g)].map(m => m[1] + ":" + m[2]).flatMap((x, i, all) => all.length <= 64 || i < 40 || i >= all.length - 24 ? [x] : i === 40 ? ["..." + (all.length - 64)] : []).join(","); }
 // An address can be unaligned and out of bounds too: which of them an engine names is its choice, so both are "memory". The official tests look at the words.
-function reason(e) {
+function kind(e) {
 	if (typeof WebAssembly.Exception !== "undefined" && e instanceof WebAssembly.Exception) return "exception";
 	const m = String(e.message);
 	if (e instanceof RangeError) return "stack";

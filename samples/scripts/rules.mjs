@@ -20,6 +20,12 @@ export function over(tests, trace, rules) {
 
 /** Why the game refuses what a script asks for, in the words of EventHost, or null. args: lists and objects already read. */
 export function refused(name, args, rules) {
+  if (name === 'giveDrawn') {
+    if (!Array.isArray(args[1])) return null
+    if (args[1].length < 1 || args[1].length > rules.Choices) return `a draw has 1 to ${rules.Choices} choices`
+    if (args[1].some(c => !Number.isInteger(c.shares) || c.shares < 1 || c.shares > 1000000)) return 'a choice has 1 to 1000000 shares'
+    return args[1].map(c => refused('giveItems', [c.items], rules)).find(Boolean) ?? null
+  }
   const items = name === 'giveItems' ? args[0] : name === 'giveReward' ? args[1] : name === 'showOffer' ? args[0]?.items : undefined
   if (!Array.isArray(items)) return null
   if (items.length > 10) return 'ten things at most'

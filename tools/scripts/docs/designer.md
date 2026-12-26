@@ -4,7 +4,7 @@ You need no code. A template is an event that somebody has written and tested; y
 
 The whole way in seven pictures: [English](pictures/panel-en.gif), [Turkish](pictures/panel-tr.gif).
 
-1. Open the panel and choose under **Begin with**: an offer, a daily reward, a message or a countdown.
+1. Open the panel and choose under **Begin with**: an offer, seven days of rewards, a wheel of fortune, a questionnaire, a treasure hunt, a treasure, a message or a countdown. [Five of them in pictures](five-events.md).
 2. Fill in the form. What cannot be is named in red below it, also more than the game gives at a time.
    The language is at the top right.
 3. Press **Start** and play it as a player would. **+1 h** and **+1 day** let time pass; **New player** begins with an empty bag.

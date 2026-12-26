@@ -91,13 +91,16 @@ The line "and atomics" came later, on 2026-12-26: what atomics add to pausing in
 
 ## Components
 
-Measured apart from the tables above, on a newer core, for ARM64 with `-Os` and the stripping level High. [What is behind the numbers](research/2026-12-26-components.md).
+Measured apart from the tables above, at 122c0a37f, before the calls of a trap were there, for ARM64 with `-Os` and the stripping level High. [What is behind the numbers](research/2026-12-26-components.md).
 
 | With `WASM_COMPONENTS`, and without it | adds, zipped | of it metadata | machine code |
 |---|---:|---:|---:|
-| the core with the validator and pausing, without | 58425 | 10265 | 80976 |
-| the same, with | 177825 | 28009 | 247436 |
-| and services and other memories, for WASI, without | 88665 | 14142 | 126212 |
-| the same, with | 205957 | 31734 | 286228 |
-| everything, without | 157144 | 21175 | 223524 |
-| everything, with | 276185 | 39266 | 386912 |
+| the core with the validator and pausing, without | 58589 | 10274 | 81132 |
+| the same, with | 152156 | 26668 | 204068 |
+| and services and other memories, for WASI, without | 88798 | 14151 | 126260 |
+| the same, with | 184021 | 30789 | 249624 |
+| the same, with `WASM_NO_ASYNC` | 164748 | 26718 | 224816 |
+| that for WASI without the validator, without | 81800 | 13273 | 116720 |
+| the same, with `WASM_NO_ASYNC` | 142645 | 23455 | 196556 |
+| everything, without | 144963 | 19528 | 207856 |
+| everything, with | 240773 | 36896 | 331840 |

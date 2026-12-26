@@ -313,11 +313,11 @@ namespace WasmCore
             return List.All[number[0]];
         }
 
-        Function Referred(long reference)
+        Function Referred(long reference, Function caller, int pc)
         {
             Function f = Functions[(int)reference];
             if (f == null)
-                Fail.Trap("null function reference");
+                Trap(caller, pc, "null function reference");
             return f;
         }
     }

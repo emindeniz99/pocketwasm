@@ -59,7 +59,7 @@ namespace WasmCore
             get { return Caller != null ? Caller.Main : store.NoMemory; }
         }
 
-        /// <summary>Bytes in the memory of the caller: the arguments i and i + 1 are their place and how many they are. Use them before anything writes there. To write: <c>Memory.Write(Int(i), bytes)</c>. It costs some fuel for their length, because they may be a copy.</summary>
+        /// <summary>Bytes in the memory of the caller: the arguments i and i + 1 are their place and how many they are. Use them before anything writes there. To write: <c>Memory.Write(Int(i), bytes)</c>. They can be a copy, because the memory lies in pieces. So they cost some fuel for their length, and a copy that does not fit beside what the store holds is a <see cref="TrapKind.Limit"/>.</summary>
         public ReadOnlySpan<byte> Bytes(int i)
         {
             int at = Int(i),
@@ -78,11 +78,13 @@ namespace WasmCore
             store.Spend(steps);
         }
 
-        /// <summary>Text in the memory of the caller: the arguments i and i + 1 are its place and its length. It costs fuel for its length.</summary>
+        /// <summary>Text in the memory of the caller: the arguments i and i + 1 are its place and its length. It costs fuel for its length, and has to fit beside what the store holds.</summary>
         public string Text(int i)
         {
             ReadOnlySpan<byte> bytes = Bytes(i);
             store.Spend(bytes.Length >> 2);
+            // Two bytes for a letter, beside the copy.
+            store.Fits(bytes.Length * 3L);
             return Encoding.UTF8.GetString(bytes);
         }
 

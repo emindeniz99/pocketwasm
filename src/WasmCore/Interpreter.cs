@@ -46,6 +46,7 @@ namespace WasmCore
                 return;
             }
 #endif
+            At(f, pc);
             Fail.Limit("out of fuel");
         }
 
@@ -57,23 +58,23 @@ namespace WasmCore
             return table.Address << 20 | type.Id;
         }
 
-        Function Indirect(int target, long at)
+        Function Indirect(int target, long at, Function caller, int pc)
         {
             int[] items = tables[target >> 20].Items;
             if ((uint)at >= (uint)items.Length)
-                Fail.Trap("undefined element");
+                Trap(caller, pc, "undefined element");
             Function f = Functions[items[(int)at]];
             if (f == null)
             {
-                Fail.Trap("uninitialized element");
+                Trap(caller, pc, "uninitialized element");
                 return null;
             }
 #if !WASM_NO_GC
             if (f.TypeId != (target & 0xFFFFF) && !TypeList.Is(f.Type, List.All[target & 0xFFFFF]))
-                Fail.Trap("indirect call type mismatch");
+                Trap(caller, pc, "indirect call type mismatch");
 #else
             if (f.TypeId != (target & 0xFFFFF))
-                Fail.Trap("indirect call type mismatch");
+                Trap(caller, pc, "indirect call type mismatch");
 #endif
             return f;
         }
@@ -83,7 +84,14 @@ namespace WasmCore
             // One that needed much, or that failed, is not kept.
             Compiler c = compiler ?? new Compiler(this);
             compiler = null;
-            c.Compile(f);
+            try
+            {
+                c.Compile(f);
+            }
+            catch (Exception e) when (!(e is WasmTrap))
+            {
+                throw Converted(e);
+            }
             if (!c.IsLarge)
                 compiler = c;
         }
@@ -91,15 +99,8 @@ namespace WasmCore
         internal void Prepare(Function f)
         {
             Refuel();
-            try
-            {
-                if (f.Code == null && f.Host == null)
-                    Compile(f);
-            }
-            catch (Exception e) when (!(e is WasmTrap))
-            {
-                throw Converted(e);
-            }
+            if (f.Code == null && f.Host == null)
+                Compile(f);
         }
 
 #if WASM_PROPOSALS
@@ -260,13 +261,19 @@ namespace WasmCore
             Fuel -= pc;
             pc = 0;
             if (f.Code == null)
+            {
+                At(f, 0);
                 Compile(f);
+            }
 #if WASM_PROFILE
             Count(f, Fuel);
 #endif
             c = f.Code;
             if (fp + f.Frame > s.Length)
+            {
+                At(f, 0);
                 Fail.Limit("call stack exhausted");
+            }
             for (int k = f.Type.Params.Length; k < f.Locals; k++)
                 s[fp + k] = 0;
 #if !WASM_NO_SIMD
@@ -286,8 +293,8 @@ namespace WasmCore
                 switch (i.Op)
                 {
                     case Op.Unreachable:
-                        Fail.Trap("unreachable");
-                        break;
+                        Trap(f, pc, "unreachable");
+                        return;
                     case Op.Nop:
                         break;
                     case Op.Loop:
@@ -355,7 +362,7 @@ namespace WasmCore
                         goto Resume;
 #endif
                     case Op.CallIndirect:
-                        to = Indirect(i.D, s[fp + i.B]);
+                        to = Indirect(i.D, s[fp + i.B], f, pc);
                         goto Call;
                     case Op.Call:
                         to = Functions[i.D];
@@ -381,7 +388,10 @@ namespace WasmCore
 
                         {
                             if (depth == limits.Depth)
+                            {
+                                At(f, pc);
                                 Fail.Limit("call stack exhausted");
+                            }
                             int r = depth++ * 3;
                             frames[r] = f.Address;
                             frames[r + 1] = pc;
@@ -390,17 +400,17 @@ namespace WasmCore
                         goto Enter;
 #if !WASM_NO_FUNCTION_REFERENCES
                     case Op.CallRef:
-                        to = Referred(s[fp + i.B]);
+                        to = Referred(s[fp + i.B], f, pc);
                         goto Call;
 #if !WASM_NO_TAIL_CALLS
                     case Op.ReturnCallRef:
-                        to = Referred(s[fp + i.B]);
+                        to = Referred(s[fp + i.B], f, pc);
                         goto TailCall;
 #endif
 #endif
 #if !WASM_NO_TAIL_CALLS
                     case Op.ReturnCallIndirect:
-                        to = Indirect(i.D, s[fp + i.B]);
+                        to = Indirect(i.D, s[fp + i.B], f, pc);
                         goto TailCall;
                     case Op.ReturnCall:
                         to = Functions[i.D];
@@ -434,6 +444,7 @@ namespace WasmCore
                             frames[r] = f.Address;
                             frames[r + 1] = pc;
                             frames[r + 2] = fp;
+                            At(f, pc);
                             Unwind(
                                 i.Op == Op.Throw ? Throw((Tag)f.Home.Items[4][i.D], fp + i.A) : Again((int)s[fp + i.A]),
                                 bottom
@@ -463,12 +474,14 @@ namespace WasmCore
                         break;
                     case Op.TableGet:
                         {
+                            At(f, pc);
                             int[] items = tables[i.B].Items;
                             s[fp + i.D] = items[Element(s[fp + i.A], items)];
                         }
                         break;
                     case Op.TableSet:
                         {
+                            At(f, pc);
                             int[] items = tables[i.D].Items;
                             items[Element(s[fp + i.A], items)] = (int)s[fp + i.B];
                         }
@@ -480,23 +493,40 @@ namespace WasmCore
                     case 0x34:
                         {
                             long e = (uint)s[fp + i.A] + (long)(uint)i.B;
+                            if (Memory.IsOutside(m, e))
+                                goto Outside;
+                            if ((e & 3) != 0)
+                                At(f, pc);
                             s[fp + i.D] = (e & 3) == 0 ? Memory.At(m, e) : (int)Memory.Get(m, e, 4);
                         }
                         break;
                     case 0x35:
                         {
                             long e = (uint)s[fp + i.A] + (long)(uint)i.B;
+                            if (Memory.IsOutside(m, e))
+                                goto Outside;
+                            if ((e & 3) != 0)
+                                At(f, pc);
                             s[fp + i.D] = (uint)((e & 3) == 0 ? Memory.At(m, e) : (int)Memory.Get(m, e, 4));
                         }
                         break;
                     case 0x29:
                     case 0x2B:
-                        s[fp + i.D] = Memory.AtLong(m, (uint)s[fp + i.A] + (long)(uint)i.B);
+                        {
+                            long e = (uint)s[fp + i.A] + (long)(uint)i.B;
+                            if (Memory.IsOutside(m, e))
+                                goto Outside;
+                            if (Memory.IsSplit(e))
+                                At(f, pc);
+                            s[fp + i.D] = Memory.AtLong(m, e);
+                        }
                         break;
                     case 0x2C:
                     case 0x30:
                         {
                             long e = (uint)s[fp + i.A] + (long)(uint)i.B;
+                            if (Memory.IsOutside(m, e))
+                                goto Outside;
                             s[fp + i.D] = (sbyte)(Memory.At(m, e) >> ((int)e << 3));
                         }
                         break;
@@ -504,6 +534,8 @@ namespace WasmCore
                     case 0x31:
                         {
                             long e = (uint)s[fp + i.A] + (long)(uint)i.B;
+                            if (Memory.IsOutside(m, e))
+                                goto Outside;
                             s[fp + i.D] = (byte)(Memory.At(m, e) >> ((int)e << 3));
                         }
                         break;
@@ -511,6 +543,10 @@ namespace WasmCore
                     case 0x32:
                         {
                             long e = (uint)s[fp + i.A] + (long)(uint)i.B;
+                            if (Memory.IsOutside(m, e))
+                                goto Outside;
+                            if ((e & 3) == 3)
+                                At(f, pc);
                             s[fp + i.D] = (short)(
                                 (e & 3) == 3 ? (int)Memory.Get(m, e, 2) : Memory.At(m, e) >> ((int)e << 3)
                             );
@@ -520,6 +556,10 @@ namespace WasmCore
                     case 0x33:
                         {
                             long e = (uint)s[fp + i.A] + (long)(uint)i.B;
+                            if (Memory.IsOutside(m, e))
+                                goto Outside;
+                            if ((e & 3) == 3)
+                                At(f, pc);
                             s[fp + i.D] = (ushort)(
                                 (e & 3) == 3 ? (int)Memory.Get(m, e, 2) : Memory.At(m, e) >> ((int)e << 3)
                             );
@@ -530,21 +570,35 @@ namespace WasmCore
                     case 0x3E:
                         {
                             long e = (uint)s[fp + i.A] + (long)(uint)i.D;
+                            if (Memory.IsOutside(m, e))
+                                goto Outside;
                             int x = (int)s[fp + i.B];
                             if ((e & 3) == 0)
                                 Memory.To(m, e) = x;
                             else
+                            {
+                                At(f, pc);
                                 Memory.Set(m, e, 4, x);
+                            }
                         }
                         break;
                     case 0x37:
                     case 0x39:
-                        Memory.ToLong(m, (uint)s[fp + i.A] + (long)(uint)i.D, s[fp + i.B]);
+                        {
+                            long e = (uint)s[fp + i.A] + (long)(uint)i.D;
+                            if (Memory.IsOutside(m, e))
+                                goto Outside;
+                            if (Memory.IsSplit(e))
+                                At(f, pc);
+                            Memory.ToLong(m, e, s[fp + i.B]);
+                        }
                         break;
                     case 0x3A:
                     case 0x3C:
                         {
                             long e = (uint)s[fp + i.A] + (long)(uint)i.D;
+                            if (Memory.IsOutside(m, e))
+                                goto Outside;
                             int k = (int)e << 3 & 31;
                             ref int w = ref Memory.To(m, e);
                             w = w & ~(0xFF << k) | ((int)s[fp + i.B] & 0xFF) << k;
@@ -554,10 +608,13 @@ namespace WasmCore
                     case 0x3D:
                         {
                             long e = (uint)s[fp + i.A] + (long)(uint)i.D;
+                            if (Memory.IsOutside(m, e))
+                                goto Outside;
                             int k = (int)e << 3 & 31,
                                 x = (int)s[fp + i.B];
                             if (k == 24)
                             {
+                                At(f, pc);
                                 Memory.Set(m, e, 2, x);
                                 break;
                             }
@@ -578,6 +635,7 @@ namespace WasmCore
                         break;
 #endif
                     case Op.MemoryGrow:
+                        At(f, pc);
                         s[fp + i.D] = Grow(f.Home, i.B, s[fp + i.A]);
                         m = f.Home.Main.Words;
                         break;
@@ -735,6 +793,7 @@ namespace WasmCore
                     case 0x103:
                     case 0x106:
                     case 0x107:
+                        At(f, pc);
                         s[fp + i.D] = Numerics.Rare(i.Op, s[fp + i.A], s[fp + i.B]);
                         break;
                     case 0x6A:
@@ -902,6 +961,7 @@ namespace WasmCore
                     case Op.TableCopy:
                     case Op.TableGrow:
                     case Op.TableFill:
+                        At(f, pc);
                         Range(i.Op, i.D, fp + i.A, i.B, f.Home);
                         break;
 
@@ -1065,6 +1125,8 @@ namespace WasmCore
                         break;
                 }
             }
+            Outside:
+            Trap(f, pc, "out of bounds memory access");
         }
 
         // The operations of the parts, all behind one call: each further place in the loop that calls something, a register more there or the address of i costs each instruction of each module. Gives the next place.
@@ -1078,6 +1140,7 @@ namespace WasmCore
             Ins[] c = f.Code;
             ref Ins i = ref c[pc - 1];
             long[] s = Stack;
+            At(f, pc);
             switch (i.Op)
             {
 #if !WASM_NO_GC

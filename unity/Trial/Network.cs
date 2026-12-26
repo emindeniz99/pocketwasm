@@ -1,0 +1,307 @@
+#if WASM_TRIAL
+// UnityHttp.cs against a small server that is in this app too, at 127.0.0.1: so no other program, no dialog of a firewall and no permission for the network at home is in the way.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Networking;
+using WasmCore;
+using WasmCore.Components;
+
+namespace WasmTrial
+{
+    public sealed partial class Trial
+    {
+        // As much of HTTP/1.1 as this needs: one request for each connection, and a thread for each.
+        static TcpListener Serve()
+        {
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    for (; ; )
+                    {
+                        TcpClient one = listener.AcceptTcpClient();
+                        new System.Threading.Thread(() => Talk(one)) { IsBackground = true }.Start();
+                    }
+                }
+                // It was stopped.
+                catch (SocketException) { }
+                catch (ObjectDisposedException) { }
+            })
+            {
+                IsBackground = true,
+            }.Start();
+            return listener;
+        }
+
+        static void Talk(TcpClient client)
+        {
+            try
+            {
+                using (client)
+                using (NetworkStream s = client.GetStream())
+                {
+                    var head = new StringBuilder();
+                    while (!head.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal))
+                    {
+                        int b = s.ReadByte();
+                        if (b < 0)
+                            return;
+                        head.Append((char)b);
+                    }
+                    string[] lines = head.ToString().Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries),
+                        first = lines[0].Split(' ');
+                    var headers = new List<string>();
+                    int length = 0;
+                    for (int i = 1; i < lines.Length; i++)
+                    {
+                        int colon = lines[i].IndexOf(':');
+                        string name = lines[i].Substring(0, colon),
+                            value = lines[i].Substring(colon + 1).Trim();
+                        headers.Add(name);
+                        headers.Add(value);
+                        if (name.ToLowerInvariant() == "content-length")
+                            length = int.Parse(value);
+                    }
+                    var body = new byte[length];
+                    for (int at = 0, n; at < length; at += n)
+                        if ((n = s.Read(body, at, length - at)) <= 0)
+                            return;
+                    int milliseconds = 0;
+                    HttpAnswer r;
+                    // What came, line by line, so that the app sees what Unity made of a request.
+                    if (first[1] == "/seen")
+                        r = new HttpAnswer
+                        {
+                            Status = 200,
+                            Headers = new[] { "Set-Cookie", "from=server; Path=/" },
+                            Body = Encoding.UTF8.GetBytes(
+                                string.Join("\n", lines) + "\n\n" + Encoding.UTF8.GetString(body)
+                            ),
+                        };
+                    else if (first[1] == "/never")
+                        r = new HttpAnswer { Status = milliseconds = 60000 };
+                    else
+                        r = HttpTests.Program.Answer(first[0], first[1], headers.ToArray(), body, out milliseconds);
+                    System.Threading.Thread.Sleep(milliseconds);
+                    var said = new StringBuilder(
+                        "HTTP/1.1 " + r.Status + " X\r\nConnection: close\r\nContent-Length: " + r.Body.Length
+                    );
+                    for (int i = 0; i < r.Headers.Length; i += 2)
+                        said.Append("\r\n").Append(r.Headers[i]).Append(": ").Append(r.Headers[i + 1]);
+                    byte[] start = Encoding.UTF8.GetBytes(said.Append("\r\n\r\n").ToString());
+                    s.Write(start, 0, start.Length);
+                    s.Write(r.Body, 0, r.Body.Length);
+                }
+            }
+            // The app gave the request up.
+            catch (IOException) { }
+            catch (SocketException) { }
+        }
+
+        IEnumerator Network()
+        {
+            TcpListener server = Serve();
+            string home = "http://127.0.0.1:" + ((IPEndPoint)server.LocalEndpoint).Port;
+            // What nobody has written down: how Unity ends a request on this platform when it may not follow a redirect.
+            using (var ask = new UnityWebRequest(home + "/moved", "GET"))
+            {
+                ask.downloadHandler = new DownloadHandlerBuffer();
+                ask.redirectLimit = 0;
+                yield return ask.SendWebRequest();
+                Say(
+                    "a redirect with redirectLimit 0: result "
+                        + ask.result
+                        + ", responseCode "
+                        + ask.responseCode
+                        + ", error \""
+                        + ask.error
+                        + "\", Location "
+                        + (ask.GetResponseHeader("Location") ?? "none")
+                );
+            }
+
+            var o = new GameObject("Network");
+            UnityHttp net = UnityHttp.Make(o, new HttpRules { Hosts = new[] { home } });
+            string got = null;
+            HttpAnswer a = null;
+            IEnumerator Ask(
+                string method,
+                string path,
+                string[] headers = null,
+                byte[] body = null,
+                double seconds = 10
+            )
+            {
+                a = null;
+                yield return net.Ask(
+                    new HttpRequest
+                    {
+                        Method = method,
+                        Url = home + path,
+                        Headers = headers ?? new string[0],
+                        Body = body,
+                        MostBytes = 1000000,
+                        Seconds = seconds,
+                    },
+                    x => a = x
+                );
+                got =
+                    a == null ? "no answer"
+                    : a.Error != HttpError.None ? a.Error.ToString()
+                    : a.Status
+                        + " "
+                        + (a.Body.Length > 1000 ? a.Body.Length + " bytes" : Encoding.UTF8.GetString(a.Body));
+            }
+            yield return Ask("GET", "/scores?level=3");
+            Same("GET", got, "200 340 Grace");
+            yield return Ask(
+                "POST",
+                "/echo",
+                new[] { "x-key", "abc", "content-type", "text/plain" },
+                Encoding.UTF8.GetBytes("Grüße")
+            );
+            Same("POST", got, "200 POST content-type=text/plain x-key=abc Grüße");
+            yield return Ask("GET", "/moved");
+            Same("a redirect", got, "302 ");
+            Same("where to", a == null ? null : Value(a.Headers, "location"), "/scores");
+            yield return Ask("GET", "/nothing");
+            Same("not there", got, "404 ");
+            yield return Ask("GET", "/large/1000000");
+            Same("the longest answer", got, "200 1000000 bytes");
+            yield return Ask("GET", "/large/3000000");
+            Same("a longer one", got, "AnswerTooLong");
+            float began = Time.realtimeSinceStartup;
+            yield return Ask("GET", "/never", null, null, 2);
+            Same("one that never comes", got, "Unavailable");
+            Say("it took " + (Time.realtimeSinceStartup - began).ToString("F1") + " s of 2");
+            // Each answer is right here, but one there has to be.
+            yield return Ask("GET", "/seen", new[] { "x-empty", "" });
+            Say("a header without a value: " + First(got, "x-empty"));
+            if (a == null)
+                Wrong("no answer");
+            yield return Ask("GET", "/seen", new[] { "x-note", "a (b" });
+            Say("a parenthesis that does not close: " + First(got, "x-note"));
+            if (a == null)
+                Wrong("no answer");
+            yield return Ask("GET", "/seen", new[] { "x-name", "\u00C3\u00BC" });
+            Say("the bytes of a letter with dots: " + First(got, "x-name"));
+            if (a == null)
+                Wrong("no answer");
+            yield return Ask("GET", "/seen");
+            Say("the cookie of an answer before goes with the next request: " + First(got, "cookie"));
+            Say("what Unity sends of its own: " + got.Replace("\n", " | "));
+
+            // The same programs as in the part before, now over Unity.
+            yield return Asks(home, "0.2", "asks2.wasm", "wasi2http.wasm");
+            yield return Asks(home, "0.3", "asks3.wasm", "wasi2.wasm", "wasi3.wasm", "http3.wasm");
+            Destroy(o);
+            server.Stop();
+        }
+
+        static string Value(string[] headers, string name)
+        {
+            for (int i = 0; i < headers.Length; i += 2)
+                if (headers[i].ToLowerInvariant() == name)
+                    return headers[i + 1];
+            return null;
+        }
+
+        // The line of a header in what the server saw, or what came instead.
+        static string First(string got, string name)
+        {
+            foreach (string line in got.Split('\n'))
+                if (line.StartsWith(name, StringComparison.OrdinalIgnoreCase))
+                    return "sent, \"" + line + "\"";
+            return got.StartsWith("200", StringComparison.Ordinal) ? "not sent" : got;
+        }
+
+        // As test/WasiHttp/Program.cs does it, in frames.
+        IEnumerator Asks(string home, string what, string program, params string[] plugins)
+        {
+            var o = new GameObject("Program");
+            UnityHttp net = UnityHttp.Make(o, new HttpRules { Hosts = new[] { home }, BytesSent = 16000 });
+            var log = new List<string>();
+            net.Http.Refused = log.Add;
+            var said = new StringBuilder();
+            float wakes = 0;
+            Pending sleeps = null;
+            var services = new Services
+            {
+                Arguments = new[] { "asks", home, home.Replace("127.0.0.1", "localhost") },
+                Write = (stream, bytes) => said.Append(Encoding.UTF8.GetString(bytes)),
+                Sleep = (call, time) =>
+                {
+                    wakes = Time.realtimeSinceStartup + time / 1e9f;
+                    sleeps = call.Wait();
+                },
+            };
+            ComponentInstance one = net.Http.Start(
+                services,
+                new ComponentFile(File.ReadAllBytes(In("http/" + program))),
+                Array.ConvertAll(plugins, x => new ComponentFile(File.ReadAllBytes(In("plugins/" + x)))),
+                null,
+                new Limits { Fuel = 2000000000 }
+            );
+            ComponentCall run = one.Begin(one.RunName);
+            string end = "";
+            for (float stop = Time.realtimeSinceStartup + 30; ; )
+            {
+                if (sleeps != null && wakes <= Time.realtimeSinceStartup)
+                {
+                    Pending s = sleeps;
+                    sleeps = null;
+                    s.Done();
+                }
+                if (run.Run(200000))
+                    break;
+                if (Time.realtimeSinceStartup > stop)
+                {
+                    end = "it does not end\n";
+                    break;
+                }
+                yield return null;
+            }
+            services.Close();
+            Destroy(o);
+            foreach (string line in log)
+                said.Append("refused: ").Append(line).Append('\n');
+            string[] got = (
+                    said.ToString().Replace(home.Substring(7), "HOST").Replace(home.Substring(16), "") + end
+                ).Split('\n'),
+                want = File.ReadAllLines(In("http/asks.txt"));
+            int same = 0;
+            for (int i = 0; i < want.Length; i++)
+                if (i < got.Length && got[i] == want[i])
+                    same++;
+                else
+                    Wrong(what + " says \"" + (i < got.Length ? got[i] : "") + "\" and not \"" + want[i] + "\"");
+            Say(what + ": " + same + " of " + want.Length + " lines of the program are right");
+        }
+    }
+}
+
+namespace HttpTests
+{
+    static partial class Program
+    {
+        internal static HttpAnswer Answer(
+            string method,
+            string path,
+            string[] headers,
+            byte[] body,
+            out int milliseconds
+        )
+        {
+            return Server(method, path, headers, body, out milliseconds);
+        }
+    }
+}
+#endif

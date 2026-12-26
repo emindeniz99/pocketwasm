@@ -34,9 +34,11 @@ wasm_tools() { get wasm-tools $GH/bytecodealliance/wasm-tools/releases/download/
 # The exceptions of 3.0 and not the older ones, which clang still makes by itself.
 new=(-mllvm -wasm-use-legacy-eh=false)
 
+# core ARGUMENTS...: our program. What stands in the log around it tells a module that runs wrong from a tool that cannot build.
+core() { echo "runs"; dotnet "$C/bin/languages.dll" "$@"; echo "ran"; }
 # run KIND NAME [ARGUMENTS...]: runs out/NAME.wasm. files NAME FROM ARGUMENTS...: with the plugin for WASI and files.
-run() { dotnet "$C/bin/languages.dll" run "$1" "$O/$2.wasm" "$W/words.txt" "${@:3}"; }
-files() { local own; own="$(mktemp -d "$K/files.XXXX")"; dotnet "$C/bin/languages.dll" run "${KIND:-wasi}" "$O/$1.wasm" "$W/words.txt" -plugin "$C/wasi.wasm" "$own" -files "$2" "${@:3}"; }
+run() { core run "$1" "$O/$2.wasm" "$W/words.txt" "${@:3}"; }
+files() { local own; own="$(mktemp -d "$K/files.XXXX")"; core run "${KIND:-wasi}" "$O/$1.wasm" "$W/words.txt" -plugin "$C/wasi.wasm" "$own" -files "$2" "${@:3}"; }
 
 build_rust() { rustc -O --target wasm32-wasip1 -C strip=symbols -o "$O/rust.wasm" "$W/words.rs"; run wasi rust; }
 build_c() { wasi_sdk; "$WASI/bin/clang" --target=wasm32-wasip1 -O2 -s -mllvm -wasm-enable-sjlj "${new[@]}" -o "$O/c.wasm" "$W/words.c" -lsetjmp; run wasi c; }
@@ -79,7 +81,7 @@ build_dart() {
   get dart https://storage.googleapis.com/dart-archive/channels/stable/release/3.14.5/sdk/dartsdk-linux-x64-release.zip a3adc63537fd9b84a3cc53bd3efff002f9360afb73ca9da6c43e1295e1b1051c
   chmod +x "$T/dart/dart-sdk/bin/"* "$T/dart/dart-sdk/bin/utils/"*; "$T/dart/dart-sdk/bin/dart" compile wasm --standalone --no-source-maps "$W/words.dart" -o "$O/dart.wasm"; run dart dart
   # Futures, timers, numbers, JSON and texts, against Dart itself.
-  "$T/dart/dart-sdk/bin/dart" run "$W/later.dart" > "$K/later.txt"; "$T/dart/dart-sdk/bin/dart" compile wasm --standalone --no-source-maps "$W/later.dart" -o "$O/dart-later.wasm"; dotnet "$C/bin/languages.dll" run dart "$O/dart-later.wasm" "$K/later.txt"
+  "$T/dart/dart-sdk/bin/dart" run "$W/later.dart" > "$K/later.txt"; "$T/dart/dart-sdk/bin/dart" compile wasm --standalone --no-source-maps "$W/later.dart" -o "$O/dart-later.wasm"; core run dart "$O/dart-later.wasm" "$K/later.txt"
 }
 build_jz() { npm_get jz jz@1.0.4; cd "$T/jz"; { echo 'function main() {'; cat "$W/words.js"; printf '}\nmain();\n'; } > words.js; npx jz words.js -o "$O/jz.wasm" --host wasi; run wasi jz; }
 build_javy() { get javy $GH/bytecodealliance/javy/releases/download/v9.1.0/javy-x86_64-linux-v9.1.0.gz a68b122d48eb3dfc1b801d4e14c39271fde3638243d3272d206e376ac9189e39; "$T/javy/javy" build "$W/words.js" -o "$O/javy.wasm"; run wasi javy; }
@@ -98,7 +100,7 @@ build_emscripten() {
   # Without WebAssembly's exceptions: Emscripten.cs does it.
   emcc -O2 -sSTANDALONE_WASM -o "$O/emscripten-c-env.wasm" "$W/words.c"; run emscripten emscripten-c-env
   em++ -O2 -sSTANDALONE_WASM -fexceptions -o "$O/emscripten-cpp-env.wasm" "$W/words.cpp"; run emscripten emscripten-cpp-env
-  em++ -std=c++20 -O2 -sSTANDALONE_WASM -fexceptions -o "$O/exceptions-env.wasm" "$W/exceptions.cpp"; dotnet "$C/bin/languages.dll" run emscripten "$O/exceptions-env.wasm" "$W/exceptions.txt"
+  em++ -std=c++20 -O2 -sSTANDALONE_WASM -fexceptions -o "$O/exceptions-env.wasm" "$W/exceptions.cpp"; core run emscripten "$O/exceptions-env.wasm" "$W/exceptions.txt"
 }
 build_kotlin() {
   npm_get kotlin kotlin-compiler@2.5.0; get kotlin-library $CENTRAL/org/jetbrains/kotlin/kotlin-stdlib-wasm-wasi/2.5.0/kotlin-stdlib-wasm-wasi-2.5.0.klib f33fe2f825d61f403e4c7a004d84169ab8df7199249cb9ee660d3c5eab6cc63f
@@ -156,7 +158,7 @@ build_csharp() {
   get wasi-sdk-29 $GH/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/wasi-sdk-29.0-x86_64-linux.tar.gz 87d1d1a2879d139cdc624b968efad3d4a97b8078cdff95e63ac88ecafd1a0171; wasm_tools
   mkdir -p "$K/csharp"; cd "$K/csharp"; cp "$W/words.cs" .; cp "$W/csharp.xml" words.csproj; cp "$W/nuget.xml" nuget.config
   WASI_SDK_PATH="$T/wasi-sdk-29/wasi-sdk-29.0-x86_64-linux" dotnet publish -c Release -o out; "$WASM_TOOLS" component unbundle out/words.wasm --module-dir "$K/csharp/core" -o "$K/csharp/rest.wasm"
-  cp "$K/csharp/core/unbundled-module0.wasm" "$O/csharp.wasm"; dotnet "$C/bin/languages.dll" read "$O/csharp.wasm"
+  cp "$K/csharp/core/unbundled-module0.wasm" "$O/csharp.wasm"; core read "$O/csharp.wasm"
 }
 
 # Libraries for a running program: a small one with everything a loader has to do, and grammars of tree-sitter from npm for a tree-sitter that is compiled here.
@@ -223,5 +225,14 @@ for one in "$@"; do
   while [ "$(jobs -rp | wc -l)" -ge 4 ]; do sleep 0.1; done
   (set -e; "build_$one") > "$L/$one.txt" 2>&1 & pids[$one]=$!
 done
-for one in "$@"; do wait "${pids[$one]}" || { code=1; echo "FAILED $one:"; tail -5 "$L/$one.txt" | cut -c1-300; }; grep -P '^(ok|FAILED)\t|\tok$' "$L/$one.txt" || true; done
+good=(); not=()
+for one in "$@"; do
+  if wait "${pids[$one]}"; then good+=("$one"); what=""
+  elif [ "$(grep -xE 'runs|ran' "$L/$one.txt" | tail -1)" = runs ]; then code=1; what="FAILED $one:"
+  else not+=("$one"); what="NOT TRIED $one, because its tool did not build it:"; fi
+  [ -z "$what" ] || { echo "$what"; grep -vxE 'runs|ran' "$L/$one.txt" | tail -5 | cut -c1-300; }
+  grep -P '^(ok|FAILED)\t|\tok$' "$L/$one.txt" || true
+done
+echo "${#good[@]} of $# tools: their programs run${not[*]:+. NOT TRIED: ${not[*]}}"
+[ ${#good[@]} -gt 0 ] || code=1
 exit $code

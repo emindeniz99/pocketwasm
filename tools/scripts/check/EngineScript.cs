@@ -37,6 +37,11 @@ sealed class EngineScript : Script
         main = Guard(() => engine.Import("game:main"));
     }
 
+    public override bool Has(string name)
+    {
+        return main.Get(name).Type != JsType.Undefined;
+    }
+
     protected override object Run(string name, object[] arguments)
     {
         var a = new JsValue[arguments.Length];

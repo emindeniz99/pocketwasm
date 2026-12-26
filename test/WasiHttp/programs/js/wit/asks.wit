@@ -1,0 +1,5 @@
+package game:asks;
+
+world asks {
+    export check: func(home: string, other: string) -> string;
+}

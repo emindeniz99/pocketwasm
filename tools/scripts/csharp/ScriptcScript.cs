@@ -85,6 +85,11 @@ namespace WasmCore.Scripts
             get { return limits.Fuel; }
         }
 
+        public override bool Has(string name)
+        {
+            return wasm.Export(name) is Function;
+        }
+
         protected override object Run(string name, object[] arguments)
         {
             if (IsBroken)

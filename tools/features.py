@@ -38,7 +38,7 @@ FEATURES = [
     ("JIT interface: func.new", "`WASM_PROPOSALS`", None, None, "/jit-interface", "no official tests yet; `test/Safety`"),
 ]
 PARTS = [("Memory in pieces", "and memory in pieces", CHECK, "memory takes room where it was written; some 2% of time ([docs/memory.md](memory.md))"), ("Saved states", "and saving a state", CHECK, ""), ("Functions as C#, only the place for them (`WASM_COMPILED`)", "and functions as C#", CHECK, "[tools/to-csharp](../tools/to-csharp/README.md)"), ("Pausing", "and pausing", CHECK, "2% of time"),
-         ("Joining", "and joining", CHECK, ""), ("Files and the rest for plugins (Services)", "and services", CHECK, ""), ("WASI without files", "and WASI", CHECK, ""), ("Loader", "and the loader", CHECK, "programs that already use files get it for almost nothing"),
+         ("Joining", "and joining", CHECK, ""), ("The calls of a trap", "and the calls of a trap", CHECK, "which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line"), ("Files and the rest for plugins (Services)", "and services", CHECK, ""), ("WASI without files", "and WASI", CHECK, ""), ("Loader", "and the loader", CHECK, "programs that already use files get it for almost nothing"),
          ("Loader with Ed25519", "and the loader with signatures", CHECK, "no expert has checked it"), ("**Everything**", "everything", None, "")]
 # What is not there, and why.
 LATER = {

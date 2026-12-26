@@ -2,9 +2,8 @@
 # Not here, because only a clock would show it: the monotonic clock of the class Wasi does not ask Wasi.Now, so a program that reads it, as Go does at its start, cannot be replayed.
 # A module begins with a line ";; NAME = WHAT THE CORE SAYS", and the reason stands below it.
 
-;; old-exceptions = Malformed: illegal opcode
+;; old-exceptions = Malformed: illegal opcode: exceptions from before 3.0. wasm-opt --translate-to-exnref turns them into the new ones
 ;; The exceptions from before 3.0: try, catch, catch_all, rethrow, delegate. clang, wasi-sdk 35, Emscripten 7, and Rust with panic=unwind still make them by themselves; 22 of 213 published files have them.
-;; wasm-opt --translate-to-exnref turns them into the new ones. The core could do better in one way for a few bytes: say in the error that these are the old exceptions and name that tool.
 (module (tag $e) (func (export "_start") try throw $e catch_all end))
 
 ;; atomics-alone = Malformed: illegal opcode: atomic instructions need a build with WASM_ATOMICS
@@ -15,9 +14,3 @@
 ;; shared-memory = Malformed: malformed limits flags: a shared memory needs a build with WASM_ATOMICS
 ;; A memory for several threads: 28 of 213 published files, such as the ones with "threads" or "mt" in their names. Most packages have a second file for one thread, which the core takes. A build with WASM_ATOMICS takes these too.
 (module (memory 1 2 shared) (func (export "_start")))
-
-;; pwrite-to-a-stream = Exit 58
-;; The class Wasi answers fd_pwrite with 58, not supported. The plugin for WASI, wasmtime and others say 70: this is a stream, it has no places. Zig 0.17 asks for a place first and falls back to fd_write only after 70, so its programs print nothing with the class Wasi.
-;; fd_pread and fd_seek of a stream should say the same.
-(module (import "wasi_snapshot_preview1" "fd_pwrite" (func $w (param i32 i32 i32 i64 i32) (result i32))) (import "wasi_snapshot_preview1" "proc_exit" (func $exit (param i32))) (memory (export "memory") 1)
-  (func (export "_start") (call $exit (call $w (i32.const 1) (i32.const 0) (i32.const 0) (i64.const 0) (i32.const 16)))))
