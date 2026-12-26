@@ -16,7 +16,6 @@ using Module = WasmCore.Module;
 using System.Text.Json;
 #endif
 
-
 static class HostPart
 {
     static Tests t;
