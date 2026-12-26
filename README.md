@@ -146,7 +146,7 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 **Ready programs from npm.** SQLite, HarfBuzz, Yoga, Rapier, Box2D and others run as they were published, with 30 to 200 lines of C# each that you can copy: [docs/ready-programs.md](docs/ready-programs.md). [samples/sqlite](samples/sqlite/README.md) is a database that a game saves as one file.
 
-**Components.** With the define `WASM_COMPONENTS` a plugin can take and give texts, lists and records, wait for a function of the game, use WASI 0.2 or 0.3, and ask the servers that you allow: [docs/components.md](docs/components.md). That adds 59 to 95 KB to a game that has the define, and nothing to others.
+**Components.** With the define `WASM_COMPONENTS` a plugin can take and give texts, lists and records, wait for a function of the game, use WASI 0.2 or 0.3, and ask the servers that you allow: [docs/components.md](docs/components.md). That adds 59 to 94 KB to a game that has the define, and nothing to others.
 
 **One class for every guest.** Mark a class of the game with `[Guest("game")]`, and plugins in Rust, C, C++ and Go can use it, and scripts in JavaScript and Lua: [docs/guests.md](docs/guests.md). A source generator writes the code, a `.wit` file, and types for editors. That adds 16 KB for plugins, 36 for scripts or 47 for both to a game that has the define `WASM_GUESTS`, and nothing to others. [samples/one-game](samples/one-game) runs the same shop in all five languages.
 
