@@ -25,6 +25,20 @@ namespace WasmCore
         internal int[][] Words = NoWords.List;
 
         // The word around address e, and the place of it for one who writes.
+        // What the main loop looks at first, so that a trap knows its place. IL2CPP's own check of the list says the same and goes away.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool IsOutside(int[][] m, long e)
+        {
+            return (uint)(int)(e >> Log) >= (uint)m.Length;
+        }
+
+        // Whether AtLong and ToLong take the slower way.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool IsSplit(long e)
+        {
+            return (e & 7) != 0;
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int At(int[][] m, long e)
         {
@@ -70,6 +84,20 @@ namespace WasmCore
         }
 #else
         internal int[] Words = NoWords.List;
+
+        // What the main loop looks at first, so that a trap knows its place. IL2CPP's own check of the list says the same and goes away.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool IsOutside(int[] m, long e)
+        {
+            return (uint)(int)(e >> 2) >= (uint)m.Length;
+        }
+
+        // Whether AtLong and ToLong take the slower way.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool IsSplit(long e)
+        {
+            return (e & 3) != 0;
+        }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int At(int[] m, long e)

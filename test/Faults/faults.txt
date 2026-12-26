@@ -107,8 +107,8 @@ Interpreter.cs
 
 32 bits without sign in 64 are read with it
 Interpreter.cs
-< case 0x35: { long e = (uint)s[fp + i.A] + (long)(uint)i.B; s[fp + i.D] = (uint)(
-> case 0x35: { long e = (uint)s[fp + i.A] + (long)(uint)i.B; s[fp + i.D] = (int)(
+< s[fp + i.D] = (uint)((e & 3) == 0
+> s[fp + i.D] = (int)((e & 3) == 0
 
 a store of 8 bits clears its neighbours
 Interpreter.cs
@@ -117,7 +117,7 @@ Interpreter.cs
 
 a store of 16 bits at the end of a word
 Interpreter.cs
-< if (k == 24) { Memory.Set(m, e, 2, x); break; }
+< if (k == 24) { At(f, pc); Memory.Set(m, e, 2, x); break; }
 > ;
 
 a jump table beyond its end
@@ -1284,3 +1284,108 @@ an offset of 33 bits loses the highest
 Reader.cs
 < if (!wide) Fail.Invalid("offset out of range");
 > 
+
+a trap after a load says the place of the last call
+Interpreter.cs
+< Outside: Trap(f, pc, "out of bounds memory access");
+> Outside: Fail.Trap("out of bounds memory access");
+
+a load across two words does not say its place
+Interpreter.cs
+< if (Memory.IsSplit(e)) At(f, pc);
+> ;
+
+a store of two bytes across two words does not say its place
+Interpreter.cs
+< At(f, pc); Memory.Set(m, e, 2, x);
+> Memory.Set(m, e, 2, x);
+
+a division does not say its place
+Interpreter.cs
+< At(f, pc); s[fp + i.D] = Numerics.Rare(
+> s[fp + i.D] = Numerics.Rare(
+
+the rare operations do not say their place
+Interpreter.cs
+< long[] s = Stack; At(f, pc);
+> long[] s = Stack;
+
+a copy of memory does not say its place
+Interpreter.cs
+< At(f, pc); Range(
+> Range(
+
+a call through a table says the function that it calls
+Interpreter.cs
+< Trap(caller, pc, "undefined element");
+> Fail.Trap("undefined element");
+
+a call of C# is not in the calls
+Store.cs
+< where = pc == 0 ? 0 : f.Address;
+> ;
+
+the module below a C# function loses its place
+Trace.cs
+< where = hadWhere; place = hadPlace;
+> ;
+
+a place is one instruction late
+Trace.cs
+< offsets[places[k] - 1]
+> offsets[places[k]]
+
+the places of a function begin behind the operation
+Compiler.cs
+< places[cn] = here;
+> places[cn] = P;
+
+waiting functions are not in the calls
+Trace.cs
+< trace.Add(Functions[frames[d * 3]], frames[d * 3 + 1]);
+> ;
+
+calls through C# look like one module
+Trace.cs
+< if (count > 0) Add(null, 0);
+> ;
+
+to ask for the calls costs fuel
+Trace.cs
+< Fuel = fuel; taken = bytes;
+> taken = bytes;
+
+a full store has no offsets
+Trace.cs
+< Fuel = MostFuel; taken = 0;
+> taken = 0;
+
+a long way loses its other end
+Trace.cs
+< First + (count - First) % Last
+> First
+
+a name with a line break
+Trace.cs
+< if (char.IsControl(r[i])
+> if (r[i] == 0
+
+a long name is whole
+Trace.cs
+< Math.Min(length, 200)
+> length
+
+a name section that is wrong ends the question
+Trace.cs
+< catch (IndexOutOfRangeException) { }
+> 
+
+an exception through C# forgets the way before it
+Store.cs
+< x.Way = e.Way;
+> ;
+
+the steps of earlier slices are lost
+Pause.cs
+< x.Used += x.Given - reserve - Fuel;
+> ;

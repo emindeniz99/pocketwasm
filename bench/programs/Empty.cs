@@ -4,7 +4,7 @@ using System;
 namespace WasmCore
 {
 	public enum TrapKind { Trap }
-	public sealed class WasmTrap : Exception { public TrapKind Kind; }
+	public sealed class WasmTrap : Exception { public TrapKind Kind; public string Report() { return Message; } }
 	public struct Call { public string Text(int i) { return ""; } }
 	public delegate long HostFunction(Call call);
 	public sealed class Module { public byte[] Bytes; public Module(byte[] bytes) { Bytes = bytes; } }
