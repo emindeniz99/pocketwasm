@@ -36,9 +36,6 @@ namespace WasmCore
             Calls,
             Apart = -1;
 
-        // Lets its paused functions go on.
-        internal Function On;
-
         internal Execution(Function function, long[] arguments)
         {
             Function = function;
@@ -201,7 +198,7 @@ namespace WasmCore
             frames[r + 1] = pc;
             frames[r + 2] = fp;
             top = fp + f.Frame;
-            // As whoever leaves the main loop.
+            // While a function runs, Fuel has its place too much. Going on adds it again.
             Fuel -= pc;
         }
 
@@ -372,7 +369,7 @@ namespace WasmCore
                     {
                         depth--;
                         Fuel++;
-                        Run(x.On = x.On ?? new Function(this, f.Home, f.Type), x.At);
+                        GoOn(f, x.At, x.Bottom);
                     }
                     if (x.Waits != null)
                         continue;

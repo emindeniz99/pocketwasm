@@ -136,7 +136,7 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 | Memory, `Limits.Bytes` | `Store.Take`, and `Store.Has` before something that can still fail | memories, tables, objects, code (16 bytes an instruction), functions, globals, types, segments, exceptions, joined modules. `Memory.Grow` counts what a module asked for, not what it touched |
 | Not in it | | copies for a C# function, which only have to fit beside the rest (`Store.Fits`), the file, the lists of `Module` (`maxBytes`), the stack of the store, and what reading and compiling take for a moment |
 | Registers and depth, `Limits.Registers`, `Limits.Depth` | `Store.Run` at `Enter` and `Call` | the stack of the thread does not grow with them |
-| C# and module by turns, `Limits.Nesting` | `Store.Call` | here the stack of the thread does grow |
+| C# and module by turns, `Limits.Nesting` | `Store.Call` | here the stack of the thread does grow. From the fifth turn on the main loop hands the call to `Store.Turns` and is not on the stack while C# runs: in a build with -O0 it takes 19 KB there. Each store counts its own turns |
 | Work of the validator | `Validator.Work` | in proportion to the file, with a fixed amount on top |
 | Fixed sizes | `Module.ReadType`, `Validator.Body`, `Module.ReadGroup`, `Memory.Grow`, `Table.Grow`, `Store.NewArray` | 1,000 parameters, 50,000 variables, 10,000 fields, 4 GB, 2^28 elements, 1 GB for an array |
 
@@ -157,7 +157,7 @@ A count that is taken first and a check that throws after it was the most common
 `tools/to-csharp` writes functions of a known module as C# (`Writer`), and `Compiled.cs` is their place in the core, with `WASM_COMPILED`. The example becomes `L0: if ((s.Fuel -= 6) < 0) ...; j1 = N.L(m, a0, 0u); a2 = (a2 + j1); ... if (a1 != 0) goto L0;`. What is different:
 
 - **The promises are the writer's.** It reads a module that the validator took, and nobody checks its C#. `Compiled.Use` compares the length and a sum of the file: that stops mistakes, not attackers.
-- **Variables are variables of C#**, on the stack of the thread. Each function takes an estimate of its bytes off `o`, against `Limits.NativeStack`. The estimate was measured, not proven.
+- **Variables are variables of C#**, on the stack of the thread. Each function takes an estimate of its bytes off `o`, against `Limits.NativeStack`. The estimate covers all 2,234 functions of QuickJS and Lua on x64 and ARM64; `bench/stack.py` compares. In a build with -O0 it would not hold, so there `Compiled.Use` leaves them interpreted (`Frame`).
 - **Fuel is paid for whole pieces of code** at their start, small ones at the start of their loop. So a compiled function costs other numbers of steps than an interpreted one, and very short ones cost nothing.
 - **It cannot pause**, and a call through it cannot either (`Store.CanStop`).
 - **The collector does not see its variables.** So the writer leaves each function interpreted that touches references to objects, vectors, exceptions, tail calls or a second memory. Both kinds call each other through `Store.Enter` and `Store.Out`.

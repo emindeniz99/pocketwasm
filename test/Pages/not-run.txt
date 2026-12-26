@@ -8,6 +8,8 @@ docs/how-it-works.md |       Op        D  A  B | the same
 docs/languages.md | wasm-opt -all | needs Binaryen; test/Languages/run.sh translates files with it
 docs/net.md | export WASM= | the test sets it
 docs/net.md | <ProjectReference | nobody runs it: a person built a project with it on 2026-12-26
+plugins/components/join/README.md | using WasmCore; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
+plugins/components/join/README.md | var game = new ComponentImports() | test/ComponentConverter/run.sh talks to a shop that way
 tools/scripts/README.md | node build.mjs ../../samples | samples/scripts/run.sh runs both
 tools/scripts/README.md | node panel/build.mjs -o events | tools/scripts/test/run.sh builds the panel; the server is one of Python
 tools/scripts/README.md | declare module "game" | an example of a list, not a whole one

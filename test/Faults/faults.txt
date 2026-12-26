@@ -1117,7 +1117,7 @@ Services.cs
 
 the names of an index cost nothing
 Files.cs
-< foreach (Node one in all) r += 32 + one.Name.Length * 3L;
+< foreach (Node one in all) r += 400 + one.Name.Length * 6L;
 > 
 
 a new folder costs nothing
@@ -1500,7 +1500,7 @@ Services.cs
 < c.Spend(Math.Max(0, from - one.Node.Size));
 > 
 
-waiting gives the steps back
+waiting gives back the steps of the whole function
 Pause.cs
 < Fuel -= pc;
 > ;
@@ -1604,3 +1604,33 @@ a call that comes back at another place finds its functions at the old one
 Pause.cs
 < x.Frames[i + 2] - x.At + top;
 > x.Frames[i + 2];
+
+a call that is handed over costs nothing
+Interpreter.cs
+< Fuel += 1 - pc;
+> Fuel += 1;
+
+after a call that is handed over another function goes on
+Interpreter.cs
+< if (pc > 0) Stay(f, pc, fp);
+> if (pc > 0) { }
+
+a tail call that is handed over returns to its own function
+Interpreter.cs
+< else if (depth == bottom) return; else depth--;
+> else if (depth == bottom) return;
+
+a function that goes on has the first waiting function of another
+Interpreter.cs
+< floor = bottom;
+> 
+
+the nearest whole number of a signalling NaN is itself
+Numerics.cs
+< if (!(most < large)) return Quiet(x);
+> if (!(most < large)) return x;
+
+a change among many names costs as much as one among few
+Files.cs
+< r += 400 + one.Name.Length * 6L;
+> r += 32 + one.Name.Length * 3L;

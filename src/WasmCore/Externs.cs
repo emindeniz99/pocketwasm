@@ -113,8 +113,7 @@ namespace WasmCore
             return Store.Call(this, arguments, null);
         }
 
-#if !WASM_NO_PAUSE
-        // Lets paused functions go on: a function with that one instruction, so that the main loop has only one way in, for each further one costs every instruction there. Fuel++ pays for it. The store does not list it.
+        // Lets functions that wait go on: a function with that one instruction, so that the main loop has only one way in, for each further one costs every instruction there. Fuel++ pays for it. The store does not list it.
         internal Function(Store store, Instance home, FuncType type)
             : base(store)
         {
@@ -123,6 +122,7 @@ namespace WasmCore
             Code = new[] { new Ins { Op = Op.GoOn } };
         }
 
+#if !WASM_NO_PAUSE
         /// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
         public Execution Begin(params long[] arguments)
         {

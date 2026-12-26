@@ -70,10 +70,10 @@ il2cpp() {
 
 # run FOLDER ARGUMENTS: runs the program of a folder, with qemu when it is for ARM64.
 run() {
-  # BEFORE: a script that runs it.
+  # BEFORE: a script that runs it. STACK: KB for the stack of each thread. IL2CPP for Linux does not look at the size that new Thread gets.
   local app="$1/app" how=(${BEFORE:-}); shift
   [ "${ARCH:-x64}" = x64 ] || how+=("$BENCH/arm64/usr/bin/qemu-aarch64" -L "$BENCH/arm64/usr/aarch64-linux-gnu")
-  (cd "$(dirname "$app")" && "${how[@]}" "$app" "$@")
+  ([ -z "${STACK:-}" ] || ulimit -s "$STACK"; cd "$(dirname "$app")" && "${how[@]}" "$app" "$@")
 }
 
 size_of() { # the folder of il2cpp: machine code, metadata, and the compressed bytes of program and metadata, in one line
