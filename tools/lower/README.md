@@ -17,11 +17,11 @@ Each language ran the same program, which counts and sorts words. The numbers ar
 
 Not for these: Rust, Go, TinyGo, Zig, AssemblyScript, QuickJS, and C or C++ without exceptions, `setjmp` and `-msimd128`. Their modules run on the smallest core as they are. Ask the tool when you are not sure: it says `needs nothing` and copies the file.
 
-You need it for Kotlin, OCaml, MoonBit with `wasm-gc`, C++ with exceptions, C with `setjmp`, and files that somebody else built with SIMD, several memories or addresses of 64 bits. It takes [old exceptions](../../docs/languages.md#old-exceptions) too.
+You need it for Kotlin, Java, Dart, OCaml, MoonBit with `wasm-gc`, C++ with exceptions, C with `setjmp`, and files that somebody else built with SIMD, several memories or addresses of 64 bits. It takes [old exceptions](../../docs/languages.md#old-exceptions) too.
 
 An app that has these parts anyway runs such a module faster without the tool.
 
-**Dart and Java do not run in a small app yet.** The tool translates their modules, but `Dart.cs` and `TeaVm.cs` hold objects of C# in the core's own collector.
+[From the source to a call in the game](../../docs/languages.md#from-the-source-to-a-call-in-the-game) shows the whole way for Kotlin, Java, Dart, OCaml and MoonBit. A program in Dart takes no arguments in a small app: give them to it with a function of the game.
 
 ## Translate
 
@@ -59,6 +59,8 @@ long held = plugin.Call("lower.hold", hero);    // keep this number too
 plugin.Call("rename", hero);
 plugin.Call("lower.release", held);
 ```
+
+**An object of C# goes in and out as in a large app.** `store.Reference(sword)` gives the number for an `externref`, and `store.Object(number)` the object. It stays as long as the module has the number in a variable, a global or a table. `Save` refuses a state with such a number in it.
 
 An object that a module turned into an `externref` lives as long as its instance. Objects of your game are not touched by this: a class with `[Guest]` gives the module numbers, which are no references.
 
@@ -98,4 +100,4 @@ static byte[] Lower(byte[] tool, byte[] module)
 
 ## Tests
 
-`test/Lower/run.sh` runs the official tests on a core without any of these parts, after the tool translated them: 60,772 pass. 93 fail for a reason that stands in `known.txt`, most of them because two modules share a memory or a type, and 200 were left out because the tool refuses their module. It also compares random modules with V8, and damages modules. `test/Lower/faults.py` plants 50 faults in the tool, its collector and `Lowered.cs`, and a test notices each.
+`test/Lower/run.sh` runs the official tests on a core without any of these parts, after the tool translated them: 60,772 pass. 93 fail for a reason that stands in `known.txt`, most of them because two modules share a memory or a type, and 200 were left out because the tool refuses their module. It also compares random modules with V8, and damages modules. `test/Lower/faults.py` plants 58 faults in the tool, its collector and `Lowered.cs`, and a test notices each.

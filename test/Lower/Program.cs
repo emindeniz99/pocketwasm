@@ -1,4 +1,4 @@
-// lower OBJECTS.wasm [TOOL.wasm IN.wasm OUT.wasm...]: a module of tools/lower with objects (objects.wat), and all that can happen to its collector from the side of the game. Ends with 1 when something is wrong. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
+// lower OBJECTS.wasm VALUES.wasm [TOOL.wasm IN.wasm OUT.wasm...]: a module of tools/lower with objects (objects.wat) and one with values of the game (values.wat), and all that can happen to its collector from the side of the game. Ends with 1 when something is wrong. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -9,7 +9,8 @@ static class Program
 {
     static int right,
         wrong;
-    static byte[] file;
+    static byte[] file,
+        values;
 
     static void Is(string what, long got, long want)
     {
@@ -26,6 +27,13 @@ static class Program
     {
         store = store ?? new Store(limits ?? new Limits());
         return new Instance(new Module(file), Lowered.AddTo(new Imports()), store);
+    }
+
+    // A value of the game.
+    sealed class Made
+    {
+        public Instance Of;
+        public int Number;
     }
 
     static bool Traps(Action f, TrapKind kind = TrapKind.Limit)
@@ -256,6 +264,98 @@ static class Program
         Is("room again", (int)x.Call("wide_sum"), unchecked((int)(50000L * 49999 / 2)));
     }
 
+    static Instance MakeValues(Store store)
+    {
+        int made = 0;
+        Imports imports = new Imports()
+            .Add("game", "make", ":e", c => store.Reference(new Made { Of = c.Caller, Number = made++ }))
+            .Add("game", "check", "eee:i", c =>
+            {
+                Made x = store.Object(c.Long(0)) as Made,
+                    y = store.Object(c.Long(1)) as Made,
+                    z = store.Object(c.Long(2)) as Made;
+                return
+                    x != null
+                    && y != null
+                    && z != null
+                    && x.Of == c.Caller
+                    && y.Of == x.Of
+                    && z.Of == x.Of
+                    && x.Number + 1 == y.Number
+                    && y.Number + 1 == z.Number
+                    ? 1
+                    : 0;
+            });
+        return new Instance(new Module(values), new Stacks(store).AddTo(imports), store);
+    }
+
+    // Objects of C# that a module got: those that it has stay, and the others go.
+    static void Given()
+    {
+        var store = new Store(new Limits());
+        Instance x = MakeValues(store),
+            y = MakeValues(store);
+        Is("values in a variable, a global and a table", x.Call("values", 100000), 1);
+        Is("values of a stack that stands still", x.Call("in_stack", 100000), 1);
+        Is("values in variables", x.Call("in_variable", 100000), 1);
+        Is("few places for the others: " + store.BytesUsed, store.BytesUsed < 1 << 20 ? 1 : 0, 1);
+        // The same while calls stand still, of two instances, so that one of them lies beside the stack.
+        for (int steps = 300; steps < 30000; steps *= 3)
+        {
+            var turns = new[] { x.Function("in_variable").Begin(3000), y.Function("in_variable").Begin(4000) };
+            for (bool done = false; !done; )
+            {
+                done = true;
+                foreach (Execution one in turns)
+                    done &= one.IsDone || one.Run(steps);
+            }
+            foreach (Execution one in turns)
+                Is("values of a call by turns", one.Results[0], 1);
+        }
+        // C# passes on many, and the module never calls C#.
+        var first = new WeakReference(null);
+        Pass(x, first);
+        Is("few places for what C# passed on: " + store.BytesUsed, store.BytesUsed < 1 << 20 ? 1 : 0, 1);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Is("what nobody has goes from C# too", first.IsAlive ? 1 : 0, 0);
+        Is("null is null", store.Reference(null), 0);
+        Is(
+            "no object behind another number",
+            store.Object(12345) == null && store.Object(-1) == null && store.Object(0) == null ? 1 : 0,
+            1
+        );
+#if !WASM_NO_SNAPSHOTS
+        string said = "";
+        try
+        {
+            x.Save();
+        }
+        catch (InvalidOperationException e)
+        {
+            said = e.Message;
+        }
+        Is("a state with values of the game is refused: " + said, said.Contains("outside of the module") ? 1 : 0, 1);
+        x.Call("clear");
+        x.Restore(x.Save());
+#endif
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static void Pass(Instance x, WeakReference first)
+    {
+        for (int i = 0; i < 50000; i++)
+        {
+            var one = new Made { Of = x, Number = i };
+            if (i == 0)
+                first.Target = one;
+            x.Call("put", i, x.Store.Reference(one));
+        }
+        for (int i = 0; i < 1000; i++)
+            Is("a value that C# passed on", ((Made)x.Store.Object(x.Call("at", i))).Number, 49000 + i);
+    }
+
     // The tool as a module on this core, which needs no import and no part.
     static void Device(byte[] tool, byte[] module, byte[] want)
     {
@@ -336,13 +436,15 @@ static class Program
     static int Main(string[] a)
     {
         file = File.ReadAllBytes(a[0]);
+        values = File.ReadAllBytes(a[1]);
         Cut();
         Hold();
         Paused();
         Rest();
+        Given();
         Hostile();
-        for (int i = 2; i + 1 < a.Length; i += 2)
-            Device(File.ReadAllBytes(a[1]), File.ReadAllBytes(a[i]), File.ReadAllBytes(a[i + 1]));
+        for (int i = 3; i + 1 < a.Length; i += 2)
+            Device(File.ReadAllBytes(a[2]), File.ReadAllBytes(a[i]), File.ReadAllBytes(a[i + 1]));
         Console.WriteLine("a collector from the side of the game: " + right + " right, " + wrong + " wrong");
         return wrong == 0 ? 0 : 1;
     }
