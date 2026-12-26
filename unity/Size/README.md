@@ -5,20 +5,25 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 115.1 | 108.5 |
-| **Small** | 67.2 | 59.4 |
-| Validator | 9.8 | 11.1 |
-| SIMD | 8.9 | 9.4 |
-| Relaxed SIMD | 1.0 | 1.1 |
-| Exceptions | 2.2 | 6.2 |
-| Tail calls | 0.9 | 0.7 |
-| Typed references | 22.8 | 24.3 |
-| Objects | 16.0 | 18.4 |
-| WASI | 4.2 | 5.8 |
-| Saved states | 2.4 | 6.0 |
-| Modules from a server | 1.1 | 1.7 |
-| Kept modules | 1.7 | 0.0 |
-| Signed modules | 8.8 | 16.6 |
+| **Full**, which a new project has | 159.9 | 123.8 |
+| **Small** | 73.3 | 62.8 |
+| Validator | 13.0 | 12.3 |
+| SIMD | 12.8 | 13.7 |
+| Relaxed SIMD | 1.6 | 1.1 |
+| Exceptions | 4.7 | 6.0 |
+| Tail calls | 1.1 | 1.5 |
+| Typed references | 26.5 | 25.1 |
+| Objects | 18.6 | 19.3 |
+| Other memories | 4.0 | 4.1 |
+| Memory in pieces | 3.6 | 3.8 |
+| WASI | 4.4 | 6.3 |
+| Saved states | 4.7 | 6.3 |
+| Pausing | 4.9 | 5.0 |
+| Joining | 5.4 | 2.1 |
+| Services | 23.6 | 0.0 |
+| Modules from a server | 1.8 | 1.4 |
+| Kept modules | 2.9 | 0.0 |
+| Signed modules | 11.0 | 19.4 |
 | `UnityWebRequest`, for a game that does not use it yet | 38.0 | 44.7 |
 
 Full and Small are what the package adds, the component included. A line of a part is what a game saves without it, and for signed modules what it pays for them. The game uses saved states here; one that does not, and has the

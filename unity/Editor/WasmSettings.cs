@@ -40,10 +40,10 @@ namespace WasmCore.Editor
 			new Part { Name = "Pausing", Symbol = "WASM_NO_PAUSE", Text = "calls that go on in the next frame, and C# functions whose result comes later",
 				Without = "a function of a frame that takes too many steps ends in an error" },
 			new Part { Name = "Joining", Symbol = "WASM_NO_JOIN", Text = "the class Joiner, with which a module can write code for itself while it runs. The game decides who may", Without = "C# that uses it does not compile" },
-			new Part { Name = "Services", Symbol = "WASM_NO_SERVICES", Text = "the class Services: files in one folder, the time, random bytes, streams. A plugin makes WASI of them", Without = "C# that uses it does not compile" },
+			new Part { Name = "Services", Symbol = "WASM_NO_SERVICES", Text = "the class Services: files in one folder, the time, random bytes, streams. A plugin makes WASI of them. With the stripping level High it is only in a game that uses it", Without = "C# that uses it does not compile" },
 			new Part { Name = "Modules from a server", Symbol = "WASM_NO_URL", Text = "the source Url of the component. If the game has no other use of UnityWebRequest, that comes on top",
 				Without = "modules from a server are not in this game" },
-			new Part { Name = "Kept modules", Symbol = "WASM_NO_LOADER", InSmall = true, Text = "the class Loader, which keeps downloaded modules on the device", Without = "C# that uses it does not compile" },
+			new Part { Name = "Kept modules", Symbol = "WASM_NO_LOADER", InSmall = true, Text = "the class Loader, which keeps downloaded modules on the device. With the stripping level High it is only in a game that uses it", Without = "C# that uses it does not compile" },
 			new Part { Name = "Signed modules", Symbol = "WASM_SIGNATURES", Needs = "WASM_NO_LOADER", IsExtra = true, Text = "takes only modules that your key signed (Ed25519), for their name and version, and keeps them on the device. "
 				+ "No expert has checked this code. Not in Full, because it is no part of WebAssembly, and a game that checks its files itself does not need it", Without = "signatures are not in this game" },
 		};
