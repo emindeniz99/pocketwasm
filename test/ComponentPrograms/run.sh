@@ -10,3 +10,4 @@ arguments=("$tests" "$out/wasi2.wasm" "$out/wasi3.wasm" "$out/tests.wasm" "$out/
 [ -z "${FILL:-}" ] || { echo "${arguments[*]}"; exit 0; }
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 dotnet "$out/program/programs.dll" "${arguments[@]}"
+[ $# -gt 0 ] || dotnet "$out/program/programs.dll" "${arguments[@]:0:5}" damage 1000 1

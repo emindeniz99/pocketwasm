@@ -1,4 +1,4 @@
-// Runs components of programs for WASI with the plugins of plugins/components: programs FOLDER WASI2.wasm WASI3.wasm WASI3-FOR-TESTS.wasm EMPTY [-known LIST] [START...]. FOLDER is what prepare.py prints. The tests of 0.3 have a plugin of their own, whose folder has another name. EMPTY is a folder that this may fill. START: only programs whose names begin so.
+// Runs components of programs for WASI with the plugins of plugins/components: programs FOLDER WASI2.wasm WASI3.wasm WASI3-FOR-TESTS.wasm EMPTY [-known LIST] [START...] or [damage COUNT SEED]. FOLDER is what prepare.py prints. The tests of 0.3 have a plugin of their own, whose folder has another name. EMPTY is a folder that this may fill. START: only programs whose names begin so.
 // Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
 using System;
 using System.Collections.Generic;
@@ -26,6 +26,8 @@ static class Program
         var two = new Component(File.ReadAllBytes(a[1]));
         Component[] usual =  { two, new Component(File.ReadAllBytes(a[2])) },
             official =  { two, new Component(File.ReadAllBytes(a[3])) };
+        if (a.Length > 5 && a[5] == "damage")
+            return Damage(a, int.Parse(a[6]), int.Parse(a[7]));
         var known = new Dictionary<string, string>();
         var starts = new List<string>();
         for (int i = 5; i < a.Length; i++)
@@ -75,6 +77,84 @@ static class Program
             }
         Console.WriteLine(passed + " programs pass, " + failed + " fail, " + expected + " fail for a known reason");
         return failed == 0 ? 0 : 1;
+    }
+
+    // Our program for both versions, with some bytes changed in it or in the plugin. Whatever it does with the functions of the game, it ends in a WasmTrap, soon.
+    static int Damage(string[] a, int count, int seed)
+    {
+        var files = new List<byte[]>();
+        foreach (string line in File.ReadAllLines(Path.Combine(a[0], "list.txt")))
+            if (line.StartsWith("rust-", StringComparison.Ordinal))
+                files.Add(File.ReadAllBytes(Path.Combine(a[0], line.Split('\t')[0])));
+        byte[][] plugins = { File.ReadAllBytes(a[1]), File.ReadAllBytes(a[2]) };
+        var random = new Random(seed);
+        int wrong = 0,
+            ends = 0,
+            traps = 0,
+            refused = 0;
+        double slowest = 0;
+        for (int i = 0; i < count; i++)
+        {
+            int which = i % files.Count;
+            var program = (byte[])files[which].Clone();
+            var plugin = (byte[])plugins[which].Clone();
+            byte[] target = random.Next(3) == 0 ? plugin : program;
+            for (int k = random.Next(1, 4); k > 0; k--)
+                target[random.Next(8, target.Length)] = (byte)random.Next(256);
+            string folder = Path.Combine(a[4], "damage" + i);
+            Directory.CreateDirectory(folder);
+            var watch = Stopwatch.StartNew();
+            var services = new Services
+            {
+                Folder = folder,
+                Sleep = (call, time) => System.Threading.Thread.Sleep((int)Math.Min(40, time / 1000000 + 1)),
+                MostBytes = 1 << 20,
+            };
+            try
+            {
+                var limits = new Limits { Fuel = 20000000, Bytes = 32 << 20 };
+                bool check = random.Next(4) > 0;
+                ComponentInstance one = ComponentInstance.Start(
+                    services,
+                    new Component(program, check),
+                    new[] { new Component(plugin, check) },
+                    new ComponentImports { MissingFunctionsTrap = true },
+                    limits
+                );
+                one.RunProgram();
+                ends++;
+            }
+            catch (WasmTrap e)
+            {
+                if (e.Kind >= TrapKind.Trap)
+                    traps++;
+                else
+                    refused++;
+            }
+            catch (Exception e)
+            {
+                wrong++;
+                Console.WriteLine("WRONG " + i + ": " + e);
+            }
+            services.Close();
+            Directory.Delete(folder, true);
+            slowest = Math.Max(slowest, watch.Elapsed.TotalSeconds);
+        }
+        Console.WriteLine(
+            count
+                + " damaged: "
+                + refused
+                + " refused, "
+                + traps
+                + " stopped, "
+                + ends
+                + " ran to an end, "
+                + wrong
+                + " wrong, the slowest took "
+                + slowest.ToString("0.0")
+                + " s"
+        );
+        return wrong == 0 ? 0 : 1;
     }
 
     sealed class Sleeper
