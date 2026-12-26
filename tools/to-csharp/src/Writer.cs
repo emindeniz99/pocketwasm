@@ -161,7 +161,7 @@ sealed class Writer
 		if (m.Types.Length > 65000) Fail.Limit("too many types");
 		int most = m.Types.Length == 0 ? 0 : m.Types.Max(t => t.Results.Length);
 
-		all.Append("// Made by tools/to-csharp. Do not change it by hand.\n#pragma warning disable\nusing System;\nnamespace ").Append(space).Append("\n{\n");
+		all.Append("// Made by tools/to-csharp. Do not change it by hand.\n#if !WASM_COMPILED\n#error Add WASM_COMPILED to the scripting define symbols of the game: without it the core has no place for the functions of this file.\n#else\n#pragma warning disable\nusing System;\nnamespace ").Append(space).Append("\n{\n");
 		all.Append($"\t[Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]\n\tpublic sealed class {name} : Compiled\n\t{{\n");
 		all.Append($"\t\t/// <summary>Makes instances of the module use the functions here, if it is the file that they were made from: {m.Bytes.Length} bytes. Otherwise they are interpreted, and this returns false.</summary>\n");
 		all.Append($"\t\tpublic static bool Attach(Module module) {{ return Use(module, {m.Bytes.Length}, 0x{Compiled.Sum(m.Bytes):X}, i => new {name}(i)); }}\n\n");
@@ -181,7 +181,7 @@ sealed class Writer
 			string call = $"d{t}(o{string.Concat(f.Params.Select((p, i) => ", " + FromBits(Letter(p), $"r[at{(i == 0 ? "" : " + " + i)}]")))}, address)";
 			all.Append($"\t\t\t\tcase {t}: {(f.Results.Length == 0 ? call : "r[at] = " + ToBits(Letter(f.Results[0]), call))}; break;\n");
 		}
-		all.Append("\t\t\t}\n\t\t}\n\n").Append(body).Append("\t}\n}\n");
+		all.Append("\t\t\t}\n\t\t}\n\n").Append(body).Append("\t}\n}\n#endif\n");
 		return all.ToString();
 	}
 
