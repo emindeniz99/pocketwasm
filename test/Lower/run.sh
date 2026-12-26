@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run.sh [official|random|objects|damaged|module|where|programs]...: modules that tools/lower has translated, on a core that has none of the parts of 3.0. Without arguments all.
-#   official: the tests of 3.0 and of three proposals. known.txt says which may fail, and why. random: modules of test/Random, against V8. objects: what a game can do to the collector (Program.cs). damaged: the tool says no and does not crash.
+#   official: the tests of 3.0, of exceptions as they were before, and of three proposals. known.txt says which may fail, and why. random: modules of test/Random, against V8. objects: what a game can do to the collector (Program.cs). damaged: the tool says no and does not crash.
 #   module: the tool in Node and on the smallest core makes the same file. where: a trap leads back to the module before. programs: those of test/Languages that need objects, when they were built.
 # COUNT: how many random modules of each kind, SEED. Planted faults: faults.py.
 set -euo pipefail
@@ -12,7 +12,7 @@ program() { dotnet build "$here/../$1" -c Release -v q -nologo -clp:NoSummary "-
 code=0
 official() {
   program Spec
-  for version in 3.0 wide-arithmetic custom-page-sizes compact-import-section; do
+  for version in old legacy 3.0 wide-arithmetic custom-page-sizes compact-import-section; do
     python3 "$here/../Spec/prepare.py" "$version"
     python3 "$here/prepare.py" "$lower" "$cache/tests-$version" "$out/lowered-$version" > "$out/$version.txt" || { cat "$out/$version.txt"; code=1; }
     dotnet "$out/Spec/spec.dll" "$out/lowered-$version" -lowered -known "$here/known.txt" || code=1

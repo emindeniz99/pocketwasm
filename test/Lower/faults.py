@@ -50,6 +50,9 @@ def noticed(lower, folder, programs):
             return "random %d" % k
     if ends("python3", here / "prepare.py", lower, cache / "tests-3.0", folder / "lowered-3.0", *FILES) or ends("dotnet", programs / "spec/spec.dll", folder / "lowered-3.0", "-lowered", "-known", work / "known.txt", *FILES):
         return "official"
+    for old in ("legacy", "old"):
+        if ends("python3", here / "prepare.py", lower, cache / ("tests-" + old), folder / ("lowered-" + old)) or ends("dotnet", programs / "spec/spec.dll", folder / ("lowered-" + old), "-lowered", "-known", work / ("known-%s.txt" % old)):
+            return "old exceptions"
     return None
 
 
@@ -105,7 +108,9 @@ shutil.copy(work / "target0/release/lower", good)
 plain = work / "programs"
 assert programs(plain, project) is None
 # The test program wants each line of the list to fail.
-(work / "known.txt").write_text("".join(x + "\n" for x in (here / "known.txt").read_text().split("\n") if x.startswith("lowered-") and x.split(" ")[1].split(":")[0] in FILES))
+(work / "known.txt").write_text("".join(x + "\n" for x in (here / "known.txt").read_text().split("\n") if x.startswith("lowered-3.0") and x.split(" ")[1].split(":")[0] in FILES))
+(work / "known-legacy.txt").write_text("".join(x + "\n" for x in (here / "known.txt").read_text().split("\n") if x.startswith("lowered-legacy")))
+(work / "known-old.txt").touch()
 (work / "none").mkdir()
 first = noticed(good, work / "none", plain)
 assert first is None, "without a fault it fails: " + first

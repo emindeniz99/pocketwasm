@@ -206,3 +206,13 @@ a module that needs nothing is made anew
 module.rs
 < .validate_all(wasm).is_ok()
 > .validate_all(wasm).is_err()
+
+an old exception goes on to the wrong place
+body.rs
+< let from = self.frames.len() - relative_depth as usize;
+> let from = self.frames.len() - (relative_depth as usize).min(0);
+
+an exception that is thrown again is the newest one
+body.rs
+< self.frames[self.frames.len() - 1 - relative_depth as usize].caught.clone()
+> self.frames.iter().rev().find(|f| !f.caught.is_empty()).unwrap().caught.clone()

@@ -88,3 +88,7 @@ lowered-3.0 table:115 a global with a reference is another one for other modules
 lowered-3.0 table:116 a global with a reference is another one for other modules, and one that changes
 lowered-3.0 type-rec:149 types that are different look the same now
 lowered-3.0 type-rec:157 types that are different look the same now
+lowered-legacy no_standard_eh:89 an exception of another module does not come in
+lowered-legacy no_standard_eh:105 an exception of another module does not come in
+lowered-legacy try_catch:214 an exception of another module does not come in
+lowered-legacy try_catch:245 an exception of another module does not come in

@@ -604,10 +604,9 @@ impl<'m, 'a> Body<'m, 'a> {
                 let set = self.frames.last().unwrap().set;
                 self.forget(set);
                 let f = self.frames.last().unwrap();
-                let (label, dead, first, clause) = (f.label, f.dead, f.of == Of::Try, f.clause);
+                let (label, dead, first) = (f.label, f.dead, f.of == Of::Try);
                 if !dead { let l = self.to(label); self.i(I::Br(l)) }
                 self.close();
-                let t = self.m.tag();
                 if first {
                     let mut caught = vec![self.keep(V::I32)];
                     for t in self.m.plan.payload.clone() { caught.push(self.keep(t)) }
@@ -619,7 +618,6 @@ impl<'m, 'a> Body<'m, 'a> {
                     f.of = Of::Caught;
                     f.handler = None;
                 }
-                let _ = clause;
                 let caught = self.frames.last().unwrap().caught.clone();
                 self.open(I::Block(wasm_encoder::BlockType::Empty));
                 if let O::Catch { tag_index } = *op {
@@ -630,7 +628,6 @@ impl<'m, 'a> Body<'m, 'a> {
                     self.i(I::BrIf(0));
                     for s in self.m.plan.tag_slots[tag_index as usize].clone() { self.get(caught[1 + s]) }
                 }
-                let _ = t;
                 let f = self.frames.last_mut().unwrap();
                 f.clause = true;
                 f.dead = false;
