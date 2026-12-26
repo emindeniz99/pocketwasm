@@ -1,0 +1,28 @@
+// wasi:config for components: settings that the game or its server chose. The draft 0.2.0-rc.1, github.com/WebAssembly/wasi-config at f5bf419b, which can still change.
+#if WASM_COMPONENTS
+using System.Collections.Generic;
+
+namespace WasmCore.Components
+{
+    public static class WasiConfig
+    {
+        const string Name = "wasi:config/store@0.2.0-rc.1";
+
+        /// <summary>Gives a program these settings, to read. The game may change them while it runs.</summary>
+        public static ComponentImports AddTo(ComponentImports imports, Dictionary<string, string> settings)
+        {
+            return imports
+                .Add(Name, "get", c => Case.Ok(settings.TryGetValue((string)c[0], out string value) ? value : null))
+                .Add(Name, "get-all", c =>
+                {
+                    c.Spend(settings.Count * 20L);
+                    var r = new object[settings.Count];
+                    int i = 0;
+                    foreach (KeyValuePair<string, string> one in settings)
+                        r[i++] = new object[] { one.Key, one.Value };
+                    return Case.Ok(r);
+                });
+        }
+    }
+}
+#endif
