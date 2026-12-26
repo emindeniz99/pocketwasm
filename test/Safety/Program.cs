@@ -4105,16 +4105,14 @@ static class Program
             .Export("f", 0, 0)
             .Bytes();
         Check(endlessly(cast) == "Limit", "a loop without an end, by a cast");
-        // A loop has registers for constants. One call leaves an array of 400 KB in ten of its registers, and the next one, whose registers these are now, makes five others where there is room for one.
+        // A loop has registers for constants. One call leaves ten arrays of 160 KB in its registers, and the next one, whose registers these are now, makes five others of 400 KB where there is no room for all ten beside one of them.
+        var leaves = new byte[0];
+        for (int i = 0; i < 10; i++)
+            leaves = Join(leaves, 0x41, S(40000), 0xFB, 7, 0, 0x21, i);
         byte[] kept = new Build()
             .Add(1, 0x5E, I32, 1)
             .Type()
-            .Function(
-                1,
-                Join(1, 10, 0x63, 0),
-                Join(0x41, S(100000), 0xFB, 7, 0),
-                Join(0x22, 0, 0x22, 1, 0x22, 2, 0x22, 3, 0x22, 4, 0x22, 5, 0x22, 6, 0x22, 7, 0x22, 8, 0x21, 9)
-            )
+            .Function(1, Join(1, 10, 0x63, 0), leaves)
             .Function(
                 1,
                 Join(2, 1, I32, 1, I64),
@@ -4125,7 +4123,9 @@ static class Program
             .Export("leaves", 0, 0)
             .Export("loops", 0, 1)
             .Bytes();
-        var after = new Instance(new Module(kept), null, new Store(new Limits { Bytes = 1200000 }));
+        var after = new Instance(new Module(kept), null, new Store(new Limits { Bytes = 2050000 }));
+        // The first call of a function clears all of its registers anyway.
+        after.Call("loops");
         after.Call("leaves");
         Check(End(() => after.Call("loops")) == "returned", "what an earlier call left keeps no object");
 #endif
