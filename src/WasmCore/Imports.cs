@@ -8,7 +8,7 @@ namespace WasmCore
     public delegate long HostFunction(Call call);
 
     /// <summary>What a function of C# sees of the call. It is valid until the function returns.</summary>
-    public readonly struct Call
+    public readonly partial struct Call
     {
         readonly Store store;
         readonly FuncType type;
