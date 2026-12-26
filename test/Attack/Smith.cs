@@ -39,16 +39,16 @@ static class Smith
 	}
 
 	// An instance with everything that it imports, made anew. calls counts the calls of C# functions, whose results depend on it.
-	sealed class World
+	public sealed class World
 	{
-		public Store Store; public Module Module; public Instance One; public List<Extern> All = new List<Extern>(); public int Calls; public string Start;
+		public Store Store; public Module Module; public Instance One; public List<Extern> All = new List<Extern>(); public int Calls; public string Start; public Func<Function, Function> Swap; readonly long limit;
 		// The letters of smith/, which know more than Function.Signature: n is a reference that is never null.
 		readonly string[] exports;
 
 		public World(string[] p, Limits limits, Module module, byte[] state)
 		{
 			exports = p[2].Split(';');
-			Store = new Store(limits); Module = module;
+			Store = new Store(limits); Module = module; limit = limits.Fuel;
 			var imports = new Imports();
 			string[] names = module.ImportNames, wants = p[1] == "" ? new string[0] : p[1].Split(';');
 			for (int k = 0; k < wants.Length; k++)
@@ -56,7 +56,7 @@ static class Smith
 				string[] w = wants[k].Split(':');
 				string module_ = names[k * 2], name = names[k * 2 + 1];
 				Extern x = null;
-				if (w[0] == "f") { string gives = w[2]; imports.Add(module_, name, (w[1] + gives).IndexOfAny(new[] { 'a', 'k', 'n' }) >= 0 ? null : w[1] + ":" + gives, c => { Calls++; for (int j = 1; j < gives.Length; j++) c.Result(j, Value(gives[j], Calls + j)); return gives == "" ? 0 : Value(gives[0], Calls); }); continue; }
+				if (w[0] == "f") { string gives = w[2]; imports.Add(module_, name, (w[1] + gives).IndexOfAny(new[] { 'a', 'k', 'n' }) >= 0 ? null : w[1] + ":" + gives, c => { Calls++; var all = new long[gives.Length]; for (int j = 0; j < all.Length; j++) all[j] = Value(gives[j], Calls + j); return Paused.Give(c, all); }); continue; }
 				if (w[0] == "g") x = new Global(Store, w[1][0], Value(w[1][0], k), w[2] == "1");
 				else if (w[0] == "t") x = new Table(Store, w[1][0], int.Parse(w[2]), w[3] == "" ? int.MaxValue : int.Parse(w[3]));
 				else if (w[0] == "m") x = new Memory(Store, int.Parse(w[1]), w[2] == "" ? 65536 : int.Parse(w[2]));
@@ -81,12 +81,13 @@ static class Smith
 			foreach (string name in Module.ExportNames)
 			{
 				if (!(One.Export(name) is Function f)) continue;
-				k++;
+				k++; if (Swap != null) f = Swap(f);
 				string s = f.Signature; int colon = s.IndexOf(':');
 				if (s.IndexOf('v') >= 0 || s.IndexOf('x') >= 0 || exports[k - 1].Split(':')[0].IndexOf('n') >= 0) { o.Add("-"); continue; }
 				var takes = new long[colon]; var results = new long[s.Length - colon - 1];
 				for (int j = 0; j < colon; j++) takes[j] = Value(s[j], k + j);
-				try { f.Call(takes, results); var shown = new string[results.Length]; for (int j = 0; j < shown.Length; j++) shown[j] = Show(s[colon + 1 + j], results[j]); o.Add(string.Join(" ", shown)); }
+				Paused.Of(f, Store);
+				try { Paused.Call(f, takes, results, limit); var shown = new string[results.Length]; for (int j = 0; j < shown.Length; j++) shown[j] = Show(s[colon + 1 + j], results[j]); o.Add(string.Join(" ", shown)); }
 				catch (Exception e) { o.Add(Why(e)); }
 			}
 		}
@@ -94,7 +95,7 @@ static class Smith
 		public string State(List<string> o)
 		{
 			foreach (Extern x in All)
-				if (x is Memory m) { int h = 17; foreach (int w in MemoryMarshal.Cast<byte, int>(m.Read(0, (int)m.Size))) h = unchecked((h ^ w) * 0x01000193 + (int)((uint)h >> 15)); o.Add("m" + m.Pages + ":" + h); }
+				if (x is Memory m) { int h = 17; foreach (int w in MemoryMarshal.Cast<byte, int>(m.Read(0, (int)m.Size))) h = unchecked((h ^ w) * 0x01000193 + (int)((uint)h >> 15)); o.Add("m" + (m.Size >> 16) + ":" + h); }
 				else if (x is Table t) o.Add("t" + t.Length);
 				else if (x is Global g) o.Add(Global(g.TypeName, g.Value));
 			o.Add("c" + Calls);
@@ -126,7 +127,7 @@ static class Smith
 			string[] p = line.Split('\t');
 			modules++;
 			Module module;
-			try { module = new Module(Convert.FromBase64String(p[0])); } catch (WasmTrap) when (Environment.GetEnvironmentVariable("MISSING") != null) { continue; }
+			try { module = new Module(Convert.FromBase64String(p[0])); } catch (WasmTrap) when (System.Environment.GetEnvironmentVariable("MISSING") != null) { continue; }
 			var world = new World(p, Wide, module, null);
 			if (world.One == null) continue;
 			var first = new List<string>(); world.Call(first);
@@ -148,7 +149,9 @@ static class Smith
 			// The fuel of a call: all that it needs is no more than Wide allows.
 			for (int i = 0; i < 3; i++)
 			{
-				var small = new World(p, new Limits { Fuel = random.Next(1 << random.Next(4, 18)), Registers = 1 << 18 }, module, null);
+				World small = null;
+				// To make the instance costs fuel too.
+				try { small = new World(p, new Limits { Fuel = random.Next(1 << random.Next(4, 18)), Registers = 1 << 18 }, module, null); } catch (WasmTrap e) when (e.Kind == TrapKind.Limit) { stopped++; continue; }
 				if (small.One == null) { if (small.Start != "Limit out of fuel" && small.Start != "Limit too much memory: code") differs("start with little fuel", "starts", small.Start); else stopped++; continue; }
 				var o = new List<string>(); small.Call(o);
 				for (int k = 0; k < o.Count; k++) { if (o[k] == "Limit out of fuel") { stopped++; break; } if (o[k] != first[k]) { if ((o[k] + first[k]).IndexOf("stack") < 0) differs("a call with little fuel", first[k], o[k]); break; } }
@@ -178,7 +181,7 @@ static class Smith
 
 	public static int Main(string file)
 	{
-		int modules = 0, wrong = 0, calls = 0, deep = 0, other = 0, parts = 0; bool missing = Environment.GetEnvironmentVariable("MISSING") != null; var ends = new SortedDictionary<string, int>();
+		int modules = 0, wrong = 0, calls = 0, deep = 0, other = 0, parts = 0; bool missing = System.Environment.GetEnvironmentVariable("MISSING") != null; var ends = new SortedDictionary<string, int>();
 		foreach (string line in File.ReadLines(file))
 		{
 			string[] p = line.Split('\t');
@@ -195,7 +198,7 @@ static class Smith
 			if (want.IndexOf("LinkError") >= 0 && got.StartsWith("Unlinkable") || want.StartsWith("refused") && want.IndexOf("TypeError") >= 0 && !got.StartsWith("refused")) { other++; continue; }
 			if (++wrong <= 12) Console.WriteLine("DIFFERS module " + modules + "\n   V8   " + Cut(want) + "\n   core " + Cut(got));
 		}
-		Console.WriteLine(modules + " modules, " + calls + " things compared, " + wrong + " differ, " + deep + " end at a limit of an engine, " + other + " that JavaScript cannot link" + (missing ? ", " + parts + " use what is not in this build" : ""));
+		Console.WriteLine(modules + " modules, " + calls + " things compared, " + wrong + " differ, " + deep + " end at a limit of an engine, " + other + " that JavaScript cannot link" + (missing ? ", " + parts + " use what is not in this build" : "") + Paused.Shown);
 		string all = ""; foreach (var e in ends) all += e.Key + " " + e.Value + ", "; Console.WriteLine("  " + Cut(all));
 		return wrong > 0 || modules == 0 ? 1 : 0;
 	}
@@ -215,7 +218,7 @@ static class Smith
 			string bad = null;
 			watch.Restart();
 			// A loop that nothing stops would hang here, so say where.
-			var clock = new System.Threading.Timer(x => { Console.WriteLine("ENDLESS module " + x + ": " + p[0]); Environment.Exit(3); }, modules, 20000, -1);
+			var clock = new System.Threading.Timer(x => { Console.WriteLine("ENDLESS module " + x + ": " + p[0]); System.Environment.Exit(3); }, modules, 20000, -1);
 			try
 			{
 				Module module = null;
@@ -268,5 +271,5 @@ static class Smith
 		return wrong > 0 || modules == 0 ? 1 : 0;
 	}
 
-	static string Cut(string s) { return s.Length > 600 ? s.Substring(0, 600) + "..." : s; }
+	public static string Cut(string s) { return s.Length > 600 ? s.Substring(0, 600) + "..." : s; }
 }

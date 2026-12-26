@@ -5,6 +5,7 @@ Tests of the core by somebody who did not write it. The question of each: does a
 | Script | What it does |
 |---|---|
 | `misbehave.sh` | Hand-made modules, each against one promise: C# functions, WASI, limits, time, memory, snapshots, many instances; and ways around repaired faults |
+| `PAUSE=1` | Before `smith.sh` or `compare.sh`: each call in slices, with collections and other calls between, and results that come later |
 | `torture.sh c\|more\|cpp` | GCC's own tests that run, C and C++ with exceptions |
 | `csmith.sh COUNT SEED` | Random C programs |
 | `libraries.sh` | Lua and its tests, SQLite with its fuzz databases and speedtest1, zlib, PCRE2 and its tests |
@@ -14,6 +15,11 @@ Tests of the core by somebody who did not write it. The question of each: does a
 | `objects.sh` | Garbage collection and typed references by hand: objects that go from one module to another, the collector against a model in C# |
 | `objects.sh`, second part | What a reading of the source line by line put into question: `Lines.cs` |
 | `compiled.sh`, `bulk.sh` | Modules that `tools/to-csharp` writes as C#: by hand, and wasm-smith and programs against V8. `tocsharp.sh` builds such a program |
+| `casts.sh COUNT SEED` | Code full of casts and jumps that depend on types, against V8. With the cast of 2026-12-25 left out again it finds 34 differences in 4,500 modules |
+| `KIND=memories ./smith.sh` | With several memories and addresses of 64 bits |
+| `vectors.mjs FILE`, then `attack vectors FILE` | Each operation on vectors, on values at the edges, against V8 |
+| `plugins/wasi/build.sh FILE`, then `attack plugin FILE` | The plugin for WASI: 400,000 calls with numbers at random |
+| `attack inside FILE` | With `TICKS="WASM_SIGNATURES;WASM_PROPOSALS"`: `func.new` makes the functions of the modules of `smith.sh` anew; FILE is one of its `.v8` files |
 | `ticks.sh COUNT` | Builds with fewer parts |
 | `signatures.sh SEED COUNT` | Ed25519 against vectors of others, OpenSSL and a second checker; the loader's own section |
 

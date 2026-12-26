@@ -44,11 +44,7 @@ namespace WasmCore
 		}
 
 		/// <summary>Runs a program: its function _start. Gives the number that it ends with.</summary>
-		public static int Run(Instance instance)
-		{
-			try { instance.Call("_start"); return 0; }
-			catch (WasmTrap e) when (e.Kind == TrapKind.Exit) { return e.Code; }
-		}
+		public static int Run(Instance instance) { return instance.Run(); }
 
 		long Answer(int which, Call c)
 		{

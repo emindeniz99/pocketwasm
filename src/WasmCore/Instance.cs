@@ -205,6 +205,15 @@ namespace WasmCore
 		/// <summary>Calls an exported function, for example <c>Call("add", 2, 3)</c>.</summary>
 		public long Call(string name, params long[] arguments) { return Function(name).Call(arguments); }
 
+		// Runs a program of WASI. What it exports as _start is up to the program, so another function of this name is no error of the game.
+		internal int Run()
+		{
+			Function start = Function("_start");
+			if (start.Type.Params.Length != 0) Fail.Unlinkable("_start takes no arguments");
+			try { start.Call(); return 0; }
+			catch (WasmTrap e) when (e.Kind == TrapKind.Exit) { return e.Code; }
+		}
+
 #if !WASM_NO_PAUSE
 		/// <summary>A call of an exported function that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
 		public Execution Begin(string name, params long[] arguments) { return Function(name).Begin(arguments); }
