@@ -65,7 +65,7 @@ namespace EventSample
 	{
 		/// <summary>The functions of game.d.ts that this event may use. Null: all. A script that needs another one does not start.</summary>
 		public string[] May;
-		/// <summary>What can be given, and how much of it at a time. A kind that is not here is never given.</summary>
+		/// <summary>What can be given, and how much of it at a time, all lines of a list together. A kind that is not here is never given.</summary>
 		public Dictionary<string, int> MostOfKind = new Dictionary<string, int> { ["gem"] = 100, ["gold"] = 1000, ["skin"] = 1 };
 		public int RewardsInDay = 10;
 		public int LettersSaved = 4000;
@@ -209,8 +209,13 @@ namespace EventSample
 		void Check(Item[] items)
 		{
 			if (items == null || items.Length > 10) throw new ArgumentException("ten things at most");
+			var all = new Dictionary<string, long>();
 			foreach (Item one in items)
-				if (one == null || one.kind == null || !rules.MostOfKind.TryGetValue(one.kind, out int most) || one.count < 1 || one.count > most) throw new ArgumentException("an event cannot give " + (one == null ? "nothing" : one.count + " " + one.kind));
+			{
+				long count = one?.count ?? 0;
+				if (count > 0 && one.kind != null) { all.TryGetValue(one.kind, out long before); all[one.kind] = count += before; }
+				if (count < 1 || one.kind == null || !rules.MostOfKind.TryGetValue(one.kind, out int most) || count > most) throw new ArgumentException("an event cannot give " + (one == null ? "nothing" : count + " " + one.kind));
+			}
 		}
 
 		object Request(object[] a)

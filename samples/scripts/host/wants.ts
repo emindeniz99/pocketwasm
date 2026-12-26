@@ -7,9 +7,10 @@ const no = (e: unknown): void => { bad = (e as Error).message }
 export function mistake(): string { const r = bad; bad = ""; return r }
 export function said(): string { return got }
 
-function does(what: string, first: string, second: string): string {
+const pairs = (all: string[]): Item[] => { const r: Item[] = []; for (let i = 0; i < all.length; i += 2) r.push({ kind: all[i + 1] as Item["kind"], count: Number(all[i]) }); return r }
+function does(what: string, first: string, second: string, all: string[]): string {
   if (what === "pay") pay(first === "NaN" ? NaN : Number(first))
-  else if (what === "give") giveItems([{ kind: second as Item["kind"], count: Number(first) }])
+  else if (what === "give") giveItems(pairs(all))
   else if (what === "reward") return String(giveReward(first, [{ kind: "gem", count: 1 }]))
   else if (what === "save") save("x".repeat(Number(first)))
   else if (what === "saved") return String(saved())
@@ -27,6 +28,6 @@ function does(what: string, first: string, second: string): string {
   return "ok"
 }
 export function tries(text: string): string {
-  const [what, first, second] = text.split(" ")
-  try { return does(what!, first ?? "", second ?? "") } catch (e) { return (e as Error).message }
+  const [what, ...all] = text.split(" ")
+  try { return does(what!, all[0] ?? "", all[1] ?? "", all) } catch (e) { return (e as Error).message }
 }

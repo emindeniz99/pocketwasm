@@ -1,7 +1,6 @@
 # Faults around the core that stand, found in the night to 2026-12-26 at 4bfefeb. Each line: the part of the program, the name of the test, " | ", file, line and cause, and how bad it is for a game.
 # A line whose test passes makes the program fail: take it out then.
 # The lines of "host" are for samples/scripts/host at 4046df0, which a game copies. cut.sh ends the same program for real.
-host 100 gems at a time, and not ten times 100 in one list | EventHost.cs:185: the limit is for one line of the list, and a list has ten: 1,000 gems, 10,000 gold or 10 skins at a time, ten times a day. README says at most 100 gems at a time
 host an offer of 400 is not sold for 0 | EventHost.cs:102: pay takes any price, also 0, and says Sold for the offer that is shown, whatever that costs. bought then has an offer that nobody paid. Small to middle: a game that gives what stands in bought gives it for nothing
 host hiding another offer hides not this one | EventHost.cs:106: the name in hideOffer is not compared, so shown is null and a pay after it is not remembered as a sale: the player is asked to buy it again. Small
 host a button that is touched twice does not open the way for a second window | EventHost.cs:153: an answer that comes twice sets window to false again, though another window is open. Request has a guard for this, ShowWindow has none. Small, when the game's own buttons can be touched twice

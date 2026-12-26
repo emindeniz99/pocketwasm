@@ -48,14 +48,14 @@ static class Tests
 		foreach (var (what, says) in new[]
 		{
 			("pay -1", "no price: -1"), ("pay 0.5", "no price: 0.5"), ("pay NaN", "no price: NaN"), ("pay 1001", "not enough coins"), ("pay 10", "ok"),
-			("give 0 gem", "an event cannot give 0 gem"), ("give 101 gem", "an event cannot give 101 gem"), ("give -5 gold", "an event cannot give -5 gold"), ("give 1 house", "an event cannot give 1 house"), ("give 100 gem", "ok"),
+			("give 0 gem", "an event cannot give 0 gem"), ("give 101 gem", "an event cannot give 101 gem"), ("give -5 gold", "an event cannot give -5 gold"), ("give 1 house", "an event cannot give 1 house"), ("give 100 gem", "ok"), ("give 60 gem 41 gem", "an event cannot give 101 gem"), ("give 60 gem 1000 gold", "ok"),
 			("reward a", "true"), ("reward a", "false"), ("reward b", "true"), ("reward ../x", "a name has small letters, digits, - and _, and 60 at most"),
 			("save 4000", "ok"), ("save 4001", "an event keeps 4000 letters at most"), ("remote ../key", "a name has small letters, digits, - and _, and 60 at most"), ("remote none", "null"),
 			("request /events/../admin", "an event can ask for /events/ only"), ("request //evil.example/events/", "an event can ask for /events/ only"), ("request https://evil.example", "an event can ask for /events/ only"), ("request /events/a b", "an event can ask for /events/ only"), ("request /admin", "an event can ask for /events/ only"),
 			("window none", "load the picture first: none"), ("window long", "a text has 1000 letters at most"), ("window buttons", "a window has 1 to 4 buttons"),
 			("offer -5", "no price: -5"), ("buy a b", "a name has small letters, digits, - and _, and 60 at most"),
 		}) Same(what, e.Try(what), says);
-		Same("only what was right reached the game", e.Game.Look(), "pays 10; gets 100 gem; gets 1 gem; gets 1 gem");
+		Same("only what was right reached the game", e.Game.Look(), "pays 10; gets 100 gem; gets 60 gem; gets 1000 gold; gets 1 gem; gets 1 gem");
 
 		e = new Event("wants");
 		for (int i = 0; i < 20; i++) { e.Try("sound x"); e.Try("effect y"); }
