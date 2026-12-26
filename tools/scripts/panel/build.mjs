@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // build.mjs [-o FOLDER] [--game FOLDER] [--aot]: makes the panel, a folder of plain files for any web server. FOLDER of --game has game.d.ts, preview.mjs, offer.ts with its tests as the first example, templates/, and languages/ for the texts of its templates.
-// Needs `npm ci --ignore-scripts` here and in the folder above, and the SDK of .NET 10. --aot: the engine runs some nine times as fast and is larger; needs `dotnet workload install wasm-tools`.
+// Needs `npm ci --ignore-scripts` here and in the folder above, and the SDK of .NET 10. --aot: the engine runs eight to nine times as fast and has 0.9 MB more; needs `dotnet workload install wasm-tools`.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -54,9 +54,10 @@ await esbuild({
   } }],
 })
 for (const f of ['index.html', 'frame.html']) fs.copyFileSync(path.join(here, 'page', f), path.join(out, f))
+// A folder of its own for each build: one that compiles ahead takes the code out of the files that the next one would find.
 const made = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR ?? '/tmp'), 'panel-'))
-try { execFileSync('dotnet', ['publish', path.join(here, 'engine'), '-c', 'Release', '-v', 'q', '-nologo', '-clp:NoSummary', `-p:Aot=${!!values.aot}`, '-o', made], { encoding: 'utf8', stdio: 'pipe' }) }
+try { execFileSync('dotnet', ['publish', path.join(here, 'engine'), '-c', 'Release', '-v', 'q', '-nologo', '-clp:NoSummary', `-p:Aot=${!!values.aot}`, '--artifacts-path', path.join(made, 'work'), '-o', path.join(made, 'out')], { encoding: 'utf8', stdio: 'pipe' }) }
 catch (e) { stop('the engine does not build:\n' + [...new Set((e.stdout ?? e.message).split('\n').filter(l => /error/.test(l)))].slice(0, 5).join('\n')) }
-fs.cpSync(path.join(made, 'wwwroot/_framework'), path.join(out, '_framework'), { recursive: true })
+fs.cpSync(path.join(made, 'out/wwwroot/_framework'), path.join(out, '_framework'), { recursive: true })
 fs.rmSync(made, { recursive: true })
 console.log(out)

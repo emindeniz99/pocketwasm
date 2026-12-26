@@ -39,5 +39,9 @@ export function mistakes(schema, value, where = '', t = say) {
   return []
 }
 
-/** The settings that a template begins with. */
-export const defaults = (schema) => Object.fromEntries(Object.entries(schema.properties).map(([k, s]) => [k, structuredClone(s.default)]))
+// A text that a player reads, and no name, moment or choice.
+const isText = (s) => s.type === 'string' && !s.pattern && !s.format && !s.enum
+/** The texts for players that a template begins with. */
+export const examples = (schema) => Object.values(schema.properties).flatMap(s => isText(s) ? [s.default] : s.type === 'array' && isText(s.items) ? s.default : [])
+/** The settings that a template begins with. t translates the texts for players. */
+export const defaults = (schema, t = (x) => x) => Object.fromEntries(Object.entries(schema.properties).map(([k, s]) => [k, isText(s) ? t(s.default) : s.type === 'array' && isText(s.items) ? s.default.map(x => t(x)) : structuredClone(s.default)]))
