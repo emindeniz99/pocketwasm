@@ -1,0 +1,1796 @@
+diff --git a/projects/csharp-wasm-core/src/WasmCore/Cells.cs b/projects/csharp-wasm-core/src/WasmCore/Cells.cs
+new file mode 100644
+index 00000000..9b078a8c
+--- /dev/null
++++ b/projects/csharp-wasm-core/src/WasmCore/Cells.cs
+@@ -0,0 +1,312 @@
++using System;
++using System.Runtime.CompilerServices;
++
++namespace WasmCore
++{
++    // What the main loop runs: numbers of 64 bits. From the lowest bit: the operation (8), D (12), A (12), C (32). C is a constant, an offset, a function, a jump from the next cell on, or a third register B in its lowest 12 bits.
++    // The compiler makes instructions (Ins) with four whole numbers first, because it still changes them; Pack turns them into cells when the function is done.
++    // The main loop sees the registers of a function through a window of 4096. An index of 12 bits is always inside, so neither .NET nor IL2CPP's compiler has to compare anything. A function with more registers copies the others in and out.
++    static class Cell
++    {
++        public const int Window = 4096,
++            Most = Window - 1;
++
++        // Of a function with more registers than the window shows: these four are for copies, and those from FarEnd on are copied.
++        public const int Far = Window - 8,
++            FarEnd = Far + 4;
++
++        // Operations of one byte in the places that WebAssembly leaves free.
++        public const int Compare = 0xC5,
++            CompareConst = 0xCF,
++            AddConst = 0xD9,
++            ShlConst = 0xDA,
++            ShrSConst = 0xDB,
++            ShrUConst = 0xDC,
++            AndConst = 0xDD,
++            TableSize = 0xEE,
++            DataDrop = 0xEF,
++            ElemDrop = 0xFF,
++            UseMemory = 0xDE,
++            GoOn = 0xDF,
++            Saturate = 0xE0,
++            // The operation stands in the place of D, its D in C, its A and B in the next cell.
++            Range = 0xE8,
++            Rare = 0xE9,
++            // C is the upper half of a constant; the next cell is the constant.
++            ConstHigh = 0xEA,
++            ConstLong = 0xEB,
++            // Between the window and register C.
++            CopyIn = 0xEC,
++            CopyOut = 0xED;
++
++        // The instruction of the cell before pc and the one there, and what stands behind it for it.
++        public static Ins Read(ulong[] c, int pc)
++        {
++            ulong x = c[pc - 1],
++                y = c[pc];
++            return new Ins
++            {
++                Op = (int)(x >> 8) & Most,
++                D = (int)(x >> 32),
++                A = (int)y,
++                B = (int)(y >> 32),
++            };
++        }
++
++        public static Ins More(ulong[] c, int pc)
++        {
++            if (pc + 1 >= c.Length)
++                return default;
++            return new Ins
++            {
++                Op = (int)c[pc],
++                D = (int)(c[pc] >> 32),
++                A = (int)c[pc + 1],
++                B = (int)(c[pc + 1] >> 32),
++            };
++        }
++    }
++
++    partial class Compiler
++    {
++        ulong[] cells = new ulong[256];
++
++        // How many cells; where each instruction begins; the cells that jump, and to which instruction.
++        int pn,
++            jumps;
++        int[] at = new int[256],
++            jumping = new int[64],
++            target_ = new int[64];
++
++        // Whether the function has more registers than the window; the register for a constant that does not fit.
++        bool far;
++        int scratch;
++
++        void Put(ulong cell)
++        {
++            if (pn == cells.Length)
++            {
++                store.Room(pn * 16L);
++                Array.Resize(ref cells, pn * 2);
++            }
++            cells[pn++] = cell;
++        }
++
++        void Put(int op, int d, int a, int c)
++        {
++            Put((uint)(op | d << 8 | a << 20) | (ulong)(uint)c << 32);
++        }
++
++        void PutJump(int op, int d, int a, int c, int to)
++        {
++            if (jumps == jumping.Length)
++            {
++                Array.Resize(ref jumping, jumps * 2);
++                Array.Resize(ref target_, jumps * 2);
++            }
++            jumping[jumps] = pn;
++            target_[jumps++] = to;
++            Put(op, d, a, c);
++        }
++
++        // A register that an instruction reads.
++        int In(int register, int which)
++        {
++            if (!far || register < Cell.FarEnd)
++                return register;
++            Put(Cell.CopyIn, Cell.Far + which, 0, register);
++            return Cell.Far + which;
++        }
++
++        // An instruction that writes register d.
++        void PutTo(int op, int d, int a, int c)
++        {
++            if (!far || d < Cell.FarEnd)
++            {
++                Put(op, d, a, c);
++                return;
++            }
++            Put(op, Cell.Far, a, c);
++            Put(Cell.CopyOut, 0, Cell.Far, d);
++        }
++
++        void PutAll(int op, ref Ins i)
++        {
++            Put(op, i.Op, 0, i.D);
++            Put((uint)i.A | (ulong)(uint)i.B << 32);
++        }
++
++        // The first register of a row, which can be behind the window.
++        static int Row(int register)
++        {
++            if (register >= 1 << 24)
++                Fail.Limit("a function needs too many registers");
++            return register;
++        }
++
++        void Pack()
++        {
++            pn = jumps = 0;
++            if (at.Length <= cn)
++                at = new int[Math.Max(cn + 1, at.Length * 2)];
++            for (int k = 0; k < cn; k++)
++            {
++                at[k] = pn;
++                ref Ins i = ref code[k];
++                int op = i.Op;
++                if (op >= Op.FirstLoad && op < Op.FirstStore)
++                    PutTo(op, i.D, In(i.A, 0), i.B);
++                else if (op >= Op.FirstStore && op <= Op.LastStore)
++                    Put(op, In(i.B, 1), In(i.A, 0), i.D);
++                else if (op >= Op.I32Eqz && op <= Op.LastPlain)
++                    PutTo(op, i.D, In(i.A, 0), In(i.B, 1));
++                else if (op >= Op.BrIfCompare && op < Op.BrIfCompareConst)
++                    PutJump(op - Op.BrIfCompare + Cell.Compare, In(i.A, 0), In(i.B, 1), 0, i.D);
++                else if (op >= Op.BrIfCompareConst && op < Op.AddConst)
++                {
++                    // The distance is known only later. No instruction takes more than four cells.
++                    if ((short)i.B == i.B && (cn < 8000 || Math.Abs(i.D - k) < 8000))
++                        PutJump(op - Op.BrIfCompareConst + Cell.CompareConst, 0, In(i.A, 0), i.B & 0xFFFF, i.D);
++                    else
++                    {
++                        Put(Op.Const, scratch, 0, i.B);
++                        PutJump(op - Op.BrIfCompareConst + Cell.Compare, In(i.A, 0), scratch, 0, i.D);
++                    }
++                }
++                else if (op >= Op.AddConst && op <= Op.AndConst)
++                    PutTo(op - Op.AddConst + Cell.AddConst, i.D, In(i.A, 0), i.B);
++                else if (op >= Op.Saturate && op < Op.MemoryInit)
++                    PutTo(op - Op.Saturate + Cell.Saturate, i.D, In(i.A, 0), 0);
++                else if (
++                    op >= Op.MemoryInit
++                    && op <= Op.MemoryDiscard
++                    && op != Op.DataDrop
++                    && op != Op.ElemDrop
++                    && op != Op.TableSize
++                )
++                    PutAll(Cell.Range, ref i);
++                else
++                    switch (op)
++                    {
++                        case Op.Unreachable:
++                        case Op.Loop:
++                            Put(op, 0, 0, 0);
++                            break;
++                        case Op.Br:
++                            PutJump(op, 0, 0, 0, i.D);
++                            break;
++                        case Op.BrIf:
++                        case Op.BrIfNot:
++                            PutJump(op, 0, In(i.A, 0), 0, i.D);
++                            break;
++                        case Op.BrTable:
++                            Put(op, 0, In(i.A, 0), i.B);
++                            break;
++                        case Op.Return:
++                        case Op.ThrowRef:
++                            Put(op, 0, In(i.A, 0), 0);
++                            break;
++                        case Op.Call:
++                        case Op.ReturnCall:
++                        case Op.Throw:
++                            Put((uint)(op | Row(i.A) << 8) | (ulong)(uint)i.D << 32);
++                            break;
++                        case Op.CallIndirect:
++                        case Op.ReturnCallIndirect:
++                            Put(op, 0, In(i.B, 0), i.D);
++                            Put(Op.Nop, 0, 0, i.A);
++                            break;
++                        case Op.CallRef:
++                        case Op.ReturnCallRef:
++                            Put(op, 0, In(i.B, 0), i.A);
++                            break;
++                        case Op.Select:
++                            PutTo(op, i.D, In(i.A, 0), In(i.B, 1) | In(code[k + 1].A, 2) << 12);
++                            at[++k] = pn;
++                            break;
++                        case Op.Copy:
++                            PutTo(op, i.D, In(i.A, 0), 0);
++                            break;
++                        case Op.CopyRange:
++                            if ((i.A | i.D) < Cell.Window)
++                                Put(op, i.D, i.A, i.B);
++                            else
++                                PutAll(Cell.Rare, ref i);
++                            break;
++                        case Op.Const:
++                            if (i.B == i.A >> 31)
++                                PutTo(op, i.D, 0, i.A);
++                            else if (i.A == 0)
++                                PutTo(Cell.ConstHigh, i.D, 0, i.B);
++                            else
++                            {
++                                bool isFar = far && i.D >= Cell.FarEnd;
++                                Put(Cell.ConstLong, isFar ? Cell.Far : i.D, 0, 0);
++                                Put((uint)i.A | (ulong)(uint)i.B << 32);
++                                if (isFar)
++                                    Put(Cell.CopyOut, 0, Cell.Far, i.D);
++                            }
++                            break;
++                        case Op.GlobalGet:
++                        case Op.MemorySize:
++                        case Op.TableSize:
++                            PutTo(op == Op.TableSize ? Cell.TableSize : op, i.D, 0, i.A);
++                            break;
++                        case Op.GlobalSet:
++                            Put(op, 0, In(i.A, 0), i.D);
++                            break;
++                        case Op.TableGet:
++                        case Op.MemoryGrow:
++                            PutTo(op, i.D, In(i.A, 0), i.B);
++                            break;
++                        case Op.TableSet:
++                            Put(op, In(i.B, 1), In(i.A, 0), i.D);
++                            break;
++                        case Op.UseMemory:
++                        case Op.DataDrop:
++                        case Op.ElemDrop:
++                            Put(
++                                op == Op.UseMemory ? Cell.UseMemory
++                                    : op == Op.DataDrop ? Cell.DataDrop
++                                    : Cell.ElemDrop,
++                                0,
++                                0,
++                                i.D
++                            );
++                            break;
++                        default:
++                            {
++#if !WASM_NO_GC
++                                if (op == Op.BrOnCast || op == Op.BrOnCastFail)
++                                {
++                                    PutJump(Cell.Rare, op, 0, 0, i.D);
++                                    Put((uint)i.A | (ulong)(uint)i.B << 32);
++                                    break;
++                                }
++#endif
++                                PutAll(Cell.Rare, ref i);
++                                if ((op & Op.TwoInstructions) == 0 && (k + 1 == cn || code[k + 1].Op != Op.Nop))
++                                    break;
++                                at[++k] = pn;
++                                ref Ins more = ref code[k];
++                                Put((uint)more.Op | (ulong)(uint)more.D << 32);
++                                Put((uint)more.A | (ulong)(uint)more.B << 32);
++                            }
++                            break;
++                    }
++            }
++            at[cn] = pn;
++            for (int k = 0; k < jumps; k++)
++            {
++                int from = jumping[k],
++                    to = at[target_[k]];
++                ulong x = cells[from];
++                int op = (byte)x;
++                cells[from] =
++                    op == Cell.Rare ? (uint)x | (ulong)(uint)to << 32
++                    : op >= Cell.CompareConst && op < Cell.AddConst ? x | (ulong)(uint)(to - from - 1) << 48
++                    : x | (ulong)(uint)(to - from - 1) << 32;
++            }
++        }
++    }
++}
+diff --git a/projects/csharp-wasm-core/src/WasmCore/Compiler.cs b/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
+index 02298590..d7580f55 100644
+--- a/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
++++ b/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
+@@ -80,17 +80,41 @@ namespace WasmCore
+ #if !WASM_NO_EXCEPTIONS
+         public bool IsLarge
+         {
+-            get { return code.Length > 1 << 16 || labels.Length > 1 << 12 || regions.Length > 1 << 12; }
++            get
++            {
++                return code.Length > 1 << 16
++                    || cells.Length > 1 << 16
++                    || labels.Length > 1 << 12
++                    || regions.Length > 1 << 12;
++            }
+         }
+ #else
+         public bool IsLarge
+         {
+-            get { return code.Length > 1 << 16 || labels.Length > 1 << 12; }
++            get { return code.Length > 1 << 16 || cells.Length > 1 << 16 || labels.Length > 1 << 12; }
+         }
+ #endif
+ 
+         public void Compile(Function f)
+         {
++#if WASM_TRIAL_FAR
++            // For a test: each function as if it had too many registers.
++            Compile(f, true);
++#else
++            Compile(f, false);
++            if (L + max + 2 > Cell.Far)
++                Compile(f, true);
++#endif
++#if !WASM_NO_TRACES
++            if (places != null)
++                return;
++#endif
++            Finish(f);
++        }
++
++        // isFar: with more registers than the main loop can name.
++        void Compile(Function f, bool isFar)
++        {
+             home = f.Home;
+             module = home.Module;
+             b = module.Bytes;
+@@ -117,7 +141,9 @@ namespace WasmCore
+             }
+             if (all > 50000)
+                 Fail.Limit("more than 50,000 variables");
+-            L = (int)all;
++            int count = (int)all;
++            far = isFar;
++            L = far ? Math.Max(count + 4, Cell.FarEnd) : count;
+             store.Spend(L);
+             if (copies.Length < L)
+                 copies = new int[L];
+@@ -336,8 +362,10 @@ namespace WasmCore
+                     case Op.LocalGet:
+                     case Op.LocalSet:
+                     case Op.LocalTee:
+-                        if ((uint)X >= (uint)L)
++                        if ((uint)X >= (uint)count)
+                             Fail.Invalid("unknown local");
++                        if (far && X >= Cell.Far)
++                            X += 4;
+                         if (op == Op.LocalGet)
+                             Variable(X);
+                         else
+@@ -462,24 +490,32 @@ namespace WasmCore
+                         break;
+                 }
+             }
+-#if !WASM_NO_TRACES
+-            if (places != null)
+-                return;
+-#endif
+-            long bytes = cn * 16L;
++        }
++
++        void Finish(Function f)
++        {
++            scratch = far ? Cell.Far + 2 : Math.Max(L + max, f.Type.Results.Length) + 1;
++            Pack();
++            long bytes = pn * 8L;
+ #if !WASM_NO_EXCEPTIONS
+             bytes += regionCount * (long)Region.Bytes;
+ #endif
+             store.Take(bytes, "code");
+-            var made = new Ins[cn];
+-            Array.Copy(code, made, cn);
++            var made = new ulong[pn];
++            Array.Copy(cells, made, pn);
+             f.Locals = L;
+-            f.Frame = Math.Max(L + max, f.Type.Results.Length) + 1;
++            f.Frame = Math.Max(L + max, f.Type.Results.Length) + 2;
+             f.Cost = 1 + (L >> 3);
+-            store.Longest = Math.Max(store.Longest, cn);
++            store.Longest = Math.Max(store.Longest, pn);
+ #if !WASM_NO_EXCEPTIONS
+             f.Regions = new Region[regionCount];
+             Array.Copy(regions, f.Regions, regionCount);
++            foreach (Region one in f.Regions)
++            {
++                one.From = at[one.From];
++                one.To = at[one.To];
++                one.Pc = at[one.Pc];
++            }
+ #endif
+ #if !WASM_NO_SIMD
+             f.Wide = wide;
+diff --git a/projects/csharp-wasm-core/src/WasmCore/Externs.cs b/projects/csharp-wasm-core/src/WasmCore/Externs.cs
+index d13c4c75..7f5c17ec 100644
+--- a/projects/csharp-wasm-core/src/WasmCore/Externs.cs
++++ b/projects/csharp-wasm-core/src/WasmCore/Externs.cs
+@@ -66,7 +66,7 @@ namespace WasmCore
+             End;
+ 
+         // After the first call: the code, how many of its registers are variables, how many it needs, what a call costs.
+-        internal Ins[] Code;
++        internal ulong[] Code;
+         internal int Locals,
+             Frame,
+             Cost;
+@@ -120,7 +120,7 @@ namespace WasmCore
+         {
+             Type = type;
+             Home = home;
+-            Code = new[] { new Ins { Op = Op.GoOn } };
++            Code = new ulong[] { Cell.GoOn };
+         }
+ 
+         /// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
+diff --git a/projects/csharp-wasm-core/src/WasmCore/Heap.cs b/projects/csharp-wasm-core/src/WasmCore/Heap.cs
+index 8adf3781..4dcff654 100644
+--- a/projects/csharp-wasm-core/src/WasmCore/Heap.cs
++++ b/projects/csharp-wasm-core/src/WasmCore/Heap.cs
+@@ -328,10 +328,8 @@ namespace WasmCore
+ 
+         // Runs the instruction before pc and gives how many more belong to it.
+         [MethodImpl(MethodImplOptions.NoInlining)]
+-        int Objects(Ins[] c, int pc, int fp, Function f)
++        int Objects(ref Ins i, ref Ins more, int fp, Function f)
+         {
+-            ref Ins i = ref c[pc - 1],
+-                more = ref c[pc];
+             int used = fp + f.Frame;
+             Instance home = f.Home;
+             long[] s = Stack;
+diff --git a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
+index 1dbe0421..9b21bbb7 100644
+--- a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
++++ b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
+@@ -251,7 +251,8 @@ namespace WasmCore
+                 fp;
+             long[] s = Stack;
+             Function f;
+-            Ins[] c;
++            Span<ulong> c = default;
++            Span<long> r = default;
+             // The words of memory 0.
+             var m = NoWords.List;
+ 
+@@ -268,8 +269,8 @@ namespace WasmCore
+ #if WASM_PROFILE
+             Count(f, Fuel);
+ #endif
+-            c = f.Code;
+-            if (fp + f.Frame > s.Length)
++            c = new Span<ulong>(f.Code);
++            if (fp + f.Frame > s.Length - Cell.Window)
+             {
+                 At(f, 0);
+                 Fail.Limit("call stack exhausted");
+@@ -280,6 +281,7 @@ namespace WasmCore
+             if (f.Wide)
+                 Array.Clear(High(), fp + f.Type.Params.Length, f.Locals - f.Type.Params.Length);
+ #endif
++            r = new Span<long>(s, fp, Cell.Window);
+             m = f.Home.Main.Words;
+             if ((Fuel -= f.Cost) < 0)
+             {
+@@ -289,8 +291,8 @@ namespace WasmCore
+ 
+             for (; ; )
+             {
+-                ref Ins i = ref c[pc++];
+-                switch (i.Op)
++                ulong i = c[pc++];
++                switch ((byte)i)
+                 {
+                     case Op.Unreachable:
+                         Trap(f, pc, "unreachable");
+@@ -305,33 +307,34 @@ namespace WasmCore
+                         }
+                         break;
+                     case Op.Br:
+-                        Fuel += i.D - pc;
+-                        pc = i.D;
++                        Fuel += (int)(i >> 32);
++                        pc += (int)(i >> 32);
+                         break;
+                     case Op.BrIf:
+-                        if ((int)s[fp + i.A] != 0)
++                        if ((int)r[(int)(i >> 20) & Cell.Most] != 0)
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (int)(i >> 32);
++                            pc += (int)(i >> 32);
+                         }
+                         break;
+                     case Op.BrIfNot:
+-                        if ((int)s[fp + i.A] == 0)
++                        if ((int)r[(int)(i >> 20) & Cell.Most] == 0)
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (int)(i >> 32);
++                            pc += (int)(i >> 32);
+                         }
+                         break;
+                     case Op.BrTable:
+                         {
+-                            uint k = (uint)s[fp + i.A];
+-                            int go = c[pc + (int)(k < (uint)i.B ? k : (uint)i.B)].D;
+-                            Fuel += go - pc;
+-                            pc = go;
++                            uint k = (uint)r[(int)(i >> 20) & Cell.Most];
++                            int go = (int)(k < (uint)(i >> 32) ? k : (uint)(i >> 32));
++                            go += 1 + (int)(c[pc + go] >> 32);
++                            Fuel += go;
++                            pc += go;
+                         }
+                         break;
+                     case Op.Return:
+-                        s[fp] = s[fp + i.A];
++                        r[0] = r[(int)(i >> 20) & Cell.Most];
+                         if (depth == bottom)
+                         {
+                             Fuel -= pc;
+@@ -344,12 +347,13 @@ namespace WasmCore
+                         goto Resume;
+                         Resume:
+                         {
+-                            int r = depth * 3;
+-                            f = Functions[frames[r]];
+-                            Fuel += frames[r + 1] - pc;
+-                            pc = frames[r + 1];
+-                            fp = frames[r + 2];
+-                            c = f.Code;
++                            int k = depth * 3;
++                            f = Functions[frames[k]];
++                            Fuel += frames[k + 1] - pc;
++                            pc = frames[k + 1];
++                            fp = frames[k + 2];
++                            c = new Span<ulong>(f.Code);
++                            r = new Span<long>(s, fp, Cell.Window);
+                             m = f.Home.Main.Words;
+ #if WASM_PROFILE
+                             Count(f, Fuel - pc);
+@@ -357,17 +361,18 @@ namespace WasmCore
+                         }
+                         break;
+ #if !WASM_NO_PAUSE
+-                    case Op.GoOn:
++                    case Cell.GoOn:
+                         bottom = running.Bottom;
+                         goto Resume;
+ #endif
+                     case Op.CallIndirect:
+-                        to = Indirect(i.D, s[fp + i.B], f, pc);
++                        at = fp + (int)(c[pc++] >> 32);
++                        to = Indirect((int)(i >> 32), r[(int)(i >> 20) & Cell.Most], f, pc);
+                         goto Call;
+                     case Op.Call:
+-                        to = Functions[i.D];
++                        at = fp + (int)((uint)i >> 8);
++                        to = Functions[(int)(i >> 32)];
+                         Call:
+-                        at = fp + i.A;
+                         if (to.Host != null)
+                         {
+                             if (!Called(to, at, f, pc, fp, bottom))
+@@ -392,30 +397,34 @@ namespace WasmCore
+                                 At(f, pc);
+                                 Fail.Limit("call stack exhausted");
+                             }
+-                            int r = depth++ * 3;
+-                            frames[r] = f.Address;
+-                            frames[r + 1] = pc;
+-                            frames[r + 2] = fp;
++                            int k = depth++ * 3;
++                            frames[k] = f.Address;
++                            frames[k + 1] = pc;
++                            frames[k + 2] = fp;
+                         }
+                         goto Enter;
+ #if !WASM_NO_FUNCTION_REFERENCES
+                     case Op.CallRef:
+-                        to = Referred(s[fp + i.B], f, pc);
++                        at = fp + (int)(i >> 32);
++                        to = Referred(r[(int)(i >> 20) & Cell.Most], f, pc);
+                         goto Call;
+ #if !WASM_NO_TAIL_CALLS
+                     case Op.ReturnCallRef:
+-                        to = Referred(s[fp + i.B], f, pc);
++                        at = fp + (int)(i >> 32);
++                        to = Referred(r[(int)(i >> 20) & Cell.Most], f, pc);
+                         goto TailCall;
+ #endif
+ #endif
+ #if !WASM_NO_TAIL_CALLS
+                     case Op.ReturnCallIndirect:
+-                        to = Indirect(i.D, s[fp + i.B], f, pc);
++                        at = fp + (int)(c[pc++] >> 32);
++                        to = Indirect((int)(i >> 32), r[(int)(i >> 20) & Cell.Most], f, pc);
+                         goto TailCall;
+                     case Op.ReturnCall:
+-                        to = Functions[i.D];
++                        at = fp + (int)((uint)i >> 8);
++                        to = Functions[(int)(i >> 32)];
+                         TailCall:
+-                        MoveArguments(to.Type.Params.Length, fp + i.A, fp);
++                        MoveArguments(to.Type.Params.Length, at, fp);
+                         at = fp;
+                         if (to.Host == null)
+                             goto Enter;
+@@ -440,50 +449,72 @@ namespace WasmCore
+                     case Op.Throw:
+                     case Op.ThrowRef:
+                         {
+-                            int r = depth * 3;
+-                            frames[r] = f.Address;
+-                            frames[r + 1] = pc;
+-                            frames[r + 2] = fp;
++                            int k = depth * 3;
++                            frames[k] = f.Address;
++                            frames[k + 1] = pc;
++                            frames[k + 2] = fp;
+                             At(f, pc);
+                             Unwind(
+-                                i.Op == Op.Throw ? Throw((Tag)f.Home.Items[4][i.D], fp + i.A) : Again((int)s[fp + i.A]),
++                                (byte)i == Op.Throw
++                                    ? Throw((Tag)f.Home.Items[4][(int)(i >> 32)], fp + (int)((uint)i >> 8))
++                                    : Again((int)r[(int)(i >> 20) & Cell.Most]),
+                                 bottom
+                             );
+                         }
+                         goto Resume;
+ #endif
+                     case Op.Select:
+-                        s[fp + i.D] = (int)s[fp + c[pc].A] != 0 ? s[fp + i.A] : s[fp + i.B];
+-                        pc++;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (int)r[(int)(i >> 44) & Cell.Most] != 0
++                                ? r[(int)(i >> 20) & Cell.Most]
++                                : r[(int)(i >> 32) & Cell.Most];
+                         break;
+                     case Op.Copy:
+-                        s[fp + i.D] = s[fp + i.A];
++                        r[(int)(i >> 8) & Cell.Most] = r[(int)(i >> 20) & Cell.Most];
+                         break;
+                     case Op.CopyRange:
+-                        Array.Copy(s, fp + i.A, s, fp + i.D, i.B);
+-                        Fuel -= i.B >> 2;
++                        Array.Copy(
++                            s,
++                            fp + ((int)(i >> 20) & Cell.Most),
++                            s,
++                            fp + ((int)(i >> 8) & Cell.Most),
++                            (int)(i >> 32)
++                        );
++                        Fuel -= (int)(i >> 32) >> 2;
+                         break;
+                     case Op.Const:
+-                        s[fp + i.D] = (long)i.B << 32 | (uint)i.A;
++                        r[(int)(i >> 8) & Cell.Most] = (int)(i >> 32);
++                        break;
++                    case Cell.ConstHigh:
++                        r[(int)(i >> 8) & Cell.Most] = (long)(i >> 32 << 32);
++                        break;
++                    case Cell.ConstLong:
++                        r[(int)(i >> 8) & Cell.Most] = (long)c[pc++];
++                        break;
++                    case Cell.CopyIn:
++                        r[(int)(i >> 8) & Cell.Most] = s[fp + (int)(i >> 32)];
++                        break;
++                    case Cell.CopyOut:
++                        s[fp + (int)(i >> 32)] = r[(int)(i >> 20) & Cell.Most];
+                         break;
+                     case Op.GlobalGet:
+-                        s[fp + i.D] = Globals[i.A];
++                        r[(int)(i >> 8) & Cell.Most] = Globals[(int)(i >> 32)];
+                         break;
+                     case Op.GlobalSet:
+-                        Globals[i.D] = s[fp + i.A];
++                        Globals[(int)(i >> 32)] = r[(int)(i >> 20) & Cell.Most];
+                         break;
+                     case Op.TableGet:
+                         {
+                             At(f, pc);
+-                            int[] items = tables[i.B].Items;
+-                            s[fp + i.D] = items[Element(s[fp + i.A], items)];
++                            int[] items = tables[(int)(i >> 32)].Items;
++                            r[(int)(i >> 8) & Cell.Most] = items[Element(r[(int)(i >> 20) & Cell.Most], items)];
+                         }
+                         break;
+                     case Op.TableSet:
+                         {
+                             At(f, pc);
+-                            int[] items = tables[i.D].Items;
+-                            items[Element(s[fp + i.A], items)] = (int)s[fp + i.B];
++                            int[] items = tables[(int)(i >> 32)].Items;
++                            items[Element(r[(int)(i >> 20) & Cell.Most], items)] = (int)r[(int)(i >> 8) & Cell.Most];
+                         }
+                         break;
+ 
+@@ -492,62 +523,64 @@ namespace WasmCore
+                     case 0x2A:
+                     case 0x34:
+                         {
+-                            long e = (uint)s[fp + i.A] + (long)(uint)i.B;
++                            long e = (uint)r[(int)(i >> 20) & Cell.Most] + (long)(uint)(i >> 32);
+                             if (Memory.IsOutside(m, e))
+                                 goto Outside;
+                             if ((e & 3) != 0)
+                                 At(f, pc);
+-                            s[fp + i.D] = (e & 3) == 0 ? Memory.At(m, e) : (int)Memory.Get(m, e, 4);
++                            r[(int)(i >> 8) & Cell.Most] = (e & 3) == 0 ? Memory.At(m, e) : (int)Memory.Get(m, e, 4);
+                         }
+                         break;
+                     case 0x35:
+                         {
+-                            long e = (uint)s[fp + i.A] + (long)(uint)i.B;
++                            long e = (uint)r[(int)(i >> 20) & Cell.Most] + (long)(uint)(i >> 32);
+                             if (Memory.IsOutside(m, e))
+                                 goto Outside;
+                             if ((e & 3) != 0)
+                                 At(f, pc);
+-                            s[fp + i.D] = (uint)((e & 3) == 0 ? Memory.At(m, e) : (int)Memory.Get(m, e, 4));
++                            r[(int)(i >> 8) & Cell.Most] = (uint)(
++                                (e & 3) == 0 ? Memory.At(m, e) : (int)Memory.Get(m, e, 4)
++                            );
+                         }
+                         break;
+                     case 0x29:
+                     case 0x2B:
+                         {
+-                            long e = (uint)s[fp + i.A] + (long)(uint)i.B;
++                            long e = (uint)r[(int)(i >> 20) & Cell.Most] + (long)(uint)(i >> 32);
+                             if (Memory.IsOutside(m, e))
+                                 goto Outside;
+                             if (Memory.IsSplit(e))
+                                 At(f, pc);
+-                            s[fp + i.D] = Memory.AtLong(m, e);
++                            r[(int)(i >> 8) & Cell.Most] = Memory.AtLong(m, e);
+                         }
+                         break;
+                     case 0x2C:
+                     case 0x30:
+                         {
+-                            long e = (uint)s[fp + i.A] + (long)(uint)i.B;
++                            long e = (uint)r[(int)(i >> 20) & Cell.Most] + (long)(uint)(i >> 32);
+                             if (Memory.IsOutside(m, e))
+                                 goto Outside;
+-                            s[fp + i.D] = (sbyte)(Memory.At(m, e) >> ((int)e << 3));
++                            r[(int)(i >> 8) & Cell.Most] = (sbyte)(Memory.At(m, e) >> ((int)e << 3));
+                         }
+                         break;
+                     case 0x2D:
+                     case 0x31:
+                         {
+-                            long e = (uint)s[fp + i.A] + (long)(uint)i.B;
++                            long e = (uint)r[(int)(i >> 20) & Cell.Most] + (long)(uint)(i >> 32);
+                             if (Memory.IsOutside(m, e))
+                                 goto Outside;
+-                            s[fp + i.D] = (byte)(Memory.At(m, e) >> ((int)e << 3));
++                            r[(int)(i >> 8) & Cell.Most] = (byte)(Memory.At(m, e) >> ((int)e << 3));
+                         }
+                         break;
+                     case 0x2E:
+                     case 0x32:
+                         {
+-                            long e = (uint)s[fp + i.A] + (long)(uint)i.B;
++                            long e = (uint)r[(int)(i >> 20) & Cell.Most] + (long)(uint)(i >> 32);
+                             if (Memory.IsOutside(m, e))
+                                 goto Outside;
+                             if ((e & 3) == 3)
+                                 At(f, pc);
+-                            s[fp + i.D] = (short)(
++                            r[(int)(i >> 8) & Cell.Most] = (short)(
+                                 (e & 3) == 3 ? (int)Memory.Get(m, e, 2) : Memory.At(m, e) >> ((int)e << 3)
+                             );
+                         }
+@@ -555,12 +588,12 @@ namespace WasmCore
+                     case 0x2F:
+                     case 0x33:
+                         {
+-                            long e = (uint)s[fp + i.A] + (long)(uint)i.B;
++                            long e = (uint)r[(int)(i >> 20) & Cell.Most] + (long)(uint)(i >> 32);
+                             if (Memory.IsOutside(m, e))
+                                 goto Outside;
+                             if ((e & 3) == 3)
+                                 At(f, pc);
+-                            s[fp + i.D] = (ushort)(
++                            r[(int)(i >> 8) & Cell.Most] = (ushort)(
+                                 (e & 3) == 3 ? (int)Memory.Get(m, e, 2) : Memory.At(m, e) >> ((int)e << 3)
+                             );
+                         }
+@@ -569,10 +602,10 @@ namespace WasmCore
+                     case 0x38:
+                     case 0x3E:
+                         {
+-                            long e = (uint)s[fp + i.A] + (long)(uint)i.D;
++                            long e = (uint)r[(int)(i >> 20) & Cell.Most] + (long)(uint)(i >> 32);
+                             if (Memory.IsOutside(m, e))
+                                 goto Outside;
+-                            int x = (int)s[fp + i.B];
++                            int x = (int)r[(int)(i >> 8) & Cell.Most];
+                             if ((e & 3) == 0)
+                                 Memory.To(m, e) = x;
+                             else
+@@ -585,33 +618,33 @@ namespace WasmCore
+                     case 0x37:
+                     case 0x39:
+                         {
+-                            long e = (uint)s[fp + i.A] + (long)(uint)i.D;
++                            long e = (uint)r[(int)(i >> 20) & Cell.Most] + (long)(uint)(i >> 32);
+                             if (Memory.IsOutside(m, e))
+                                 goto Outside;
+                             if (Memory.IsSplit(e))
+                                 At(f, pc);
+-                            Memory.ToLong(m, e, s[fp + i.B]);
++                            Memory.ToLong(m, e, r[(int)(i >> 8) & Cell.Most]);
+                         }
+                         break;
+                     case 0x3A:
+                     case 0x3C:
+                         {
+-                            long e = (uint)s[fp + i.A] + (long)(uint)i.D;
++                            long e = (uint)r[(int)(i >> 20) & Cell.Most] + (long)(uint)(i >> 32);
+                             if (Memory.IsOutside(m, e))
+                                 goto Outside;
+                             int k = (int)e << 3 & 31;
+                             ref int w = ref Memory.To(m, e);
+-                            w = w & ~(0xFF << k) | ((int)s[fp + i.B] & 0xFF) << k;
++                            w = w & ~(0xFF << k) | ((int)r[(int)(i >> 8) & Cell.Most] & 0xFF) << k;
+                         }
+                         break;
+                     case 0x3B:
+                     case 0x3D:
+                         {
+-                            long e = (uint)s[fp + i.A] + (long)(uint)i.D;
++                            long e = (uint)r[(int)(i >> 20) & Cell.Most] + (long)(uint)(i >> 32);
+                             if (Memory.IsOutside(m, e))
+                                 goto Outside;
+                             int k = (int)e << 3 & 31,
+-                                x = (int)s[fp + i.B];
++                                x = (int)r[(int)(i >> 8) & Cell.Most];
+                             if (k == 24)
+                             {
+                                 At(f, pc);
+@@ -623,124 +656,180 @@ namespace WasmCore
+                         }
+                         break;
+ #if !WASM_NO_MEMORIES
+-                    case Op.UseMemory:
+-                        m = ((Memory)f.Home.Items[2][i.D]).Words;
++                    case Cell.UseMemory:
++                        m = ((Memory)f.Home.Items[2][(int)(i >> 32)]).Words;
+                         break;
+                     case Op.MemorySize:
+-                        s[fp + i.D] = ((Memory)f.Home.Items[2][i.A]).Pages;
++                        r[(int)(i >> 8) & Cell.Most] = ((Memory)f.Home.Items[2][(int)(i >> 32)]).Pages;
+                         break;
+ #else
+                     case Op.MemorySize:
+-                        s[fp + i.D] = f.Home.Main.Pages;
++                        r[(int)(i >> 8) & Cell.Most] = f.Home.Main.Pages;
+                         break;
+ #endif
+                     case Op.MemoryGrow:
+                         At(f, pc);
+-                        s[fp + i.D] = Grow(f.Home, i.B, s[fp + i.A]);
++                        r[(int)(i >> 8) & Cell.Most] = Grow(f.Home, (int)(i >> 32), r[(int)(i >> 20) & Cell.Most]);
+                         m = f.Home.Main.Words;
+                         break;
+ 
+                     case 0x45:
+-                        s[fp + i.D] = (int)s[fp + i.A] == 0 ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] = (int)r[(int)(i >> 20) & Cell.Most] == 0 ? 1 : 0;
+                         break;
+                     case 0x46:
+-                        s[fp + i.D] = (int)s[fp + i.A] == (int)s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (int)r[(int)(i >> 20) & Cell.Most] == (int)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x47:
+-                        s[fp + i.D] = (int)s[fp + i.A] != (int)s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (int)r[(int)(i >> 20) & Cell.Most] != (int)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x48:
+-                        s[fp + i.D] = (int)s[fp + i.A] < (int)s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (int)r[(int)(i >> 20) & Cell.Most] < (int)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x49:
+-                        s[fp + i.D] = (uint)s[fp + i.A] < (uint)s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (uint)r[(int)(i >> 20) & Cell.Most] < (uint)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x4A:
+-                        s[fp + i.D] = (int)s[fp + i.A] > (int)s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (int)r[(int)(i >> 20) & Cell.Most] > (int)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x4B:
+-                        s[fp + i.D] = (uint)s[fp + i.A] > (uint)s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (uint)r[(int)(i >> 20) & Cell.Most] > (uint)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x4C:
+-                        s[fp + i.D] = (int)s[fp + i.A] <= (int)s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (int)r[(int)(i >> 20) & Cell.Most] <= (int)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x4D:
+-                        s[fp + i.D] = (uint)s[fp + i.A] <= (uint)s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (uint)r[(int)(i >> 20) & Cell.Most] <= (uint)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x4E:
+-                        s[fp + i.D] = (int)s[fp + i.A] >= (int)s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (int)r[(int)(i >> 20) & Cell.Most] >= (int)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x4F:
+-                        s[fp + i.D] = (uint)s[fp + i.A] >= (uint)s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (uint)r[(int)(i >> 20) & Cell.Most] >= (uint)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x50:
+-                        s[fp + i.D] = s[fp + i.A] == 0 ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] = r[(int)(i >> 20) & Cell.Most] == 0 ? 1 : 0;
+                         break;
+                     case 0x51:
+-                        s[fp + i.D] = s[fp + i.A] == s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            r[(int)(i >> 20) & Cell.Most] == r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x52:
+-                        s[fp + i.D] = s[fp + i.A] != s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            r[(int)(i >> 20) & Cell.Most] != r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x53:
+-                        s[fp + i.D] = s[fp + i.A] < s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            r[(int)(i >> 20) & Cell.Most] < r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x54:
+-                        s[fp + i.D] = (ulong)s[fp + i.A] < (ulong)s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (ulong)r[(int)(i >> 20) & Cell.Most] < (ulong)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x55:
+-                        s[fp + i.D] = s[fp + i.A] > s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            r[(int)(i >> 20) & Cell.Most] > r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x56:
+-                        s[fp + i.D] = (ulong)s[fp + i.A] > (ulong)s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (ulong)r[(int)(i >> 20) & Cell.Most] > (ulong)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x57:
+-                        s[fp + i.D] = s[fp + i.A] <= s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            r[(int)(i >> 20) & Cell.Most] <= r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x58:
+-                        s[fp + i.D] = (ulong)s[fp + i.A] <= (ulong)s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (ulong)r[(int)(i >> 20) & Cell.Most] <= (ulong)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x59:
+-                        s[fp + i.D] = s[fp + i.A] >= s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            r[(int)(i >> 20) & Cell.Most] >= r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x5A:
+-                        s[fp + i.D] = (ulong)s[fp + i.A] >= (ulong)s[fp + i.B] ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (ulong)r[(int)(i >> 20) & Cell.Most] >= (ulong)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                         break;
+                     case 0x5B:
+-                        s[fp + i.D] = Bits.Float(s[fp + i.A]) == Bits.Float(s[fp + i.B]) ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            Bits.Float(r[(int)(i >> 20) & Cell.Most]) == Bits.Float(r[(int)(i >> 32) & Cell.Most])
++                                ? 1
++                                : 0;
+                         break;
+                     case 0x5C:
+-                        s[fp + i.D] = Bits.Float(s[fp + i.A]) != Bits.Float(s[fp + i.B]) ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            Bits.Float(r[(int)(i >> 20) & Cell.Most]) != Bits.Float(r[(int)(i >> 32) & Cell.Most])
++                                ? 1
++                                : 0;
+                         break;
+                     case 0x5D:
+-                        s[fp + i.D] = Bits.Float(s[fp + i.A]) < Bits.Float(s[fp + i.B]) ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            Bits.Float(r[(int)(i >> 20) & Cell.Most]) < Bits.Float(r[(int)(i >> 32) & Cell.Most])
++                                ? 1
++                                : 0;
+                         break;
+                     case 0x5E:
+-                        s[fp + i.D] = Bits.Float(s[fp + i.A]) > Bits.Float(s[fp + i.B]) ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            Bits.Float(r[(int)(i >> 20) & Cell.Most]) > Bits.Float(r[(int)(i >> 32) & Cell.Most])
++                                ? 1
++                                : 0;
+                         break;
+                     case 0x5F:
+-                        s[fp + i.D] = Bits.Float(s[fp + i.A]) <= Bits.Float(s[fp + i.B]) ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            Bits.Float(r[(int)(i >> 20) & Cell.Most]) <= Bits.Float(r[(int)(i >> 32) & Cell.Most])
++                                ? 1
++                                : 0;
+                         break;
+                     case 0x60:
+-                        s[fp + i.D] = Bits.Float(s[fp + i.A]) >= Bits.Float(s[fp + i.B]) ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            Bits.Float(r[(int)(i >> 20) & Cell.Most]) >= Bits.Float(r[(int)(i >> 32) & Cell.Most])
++                                ? 1
++                                : 0;
+                         break;
+                     case 0x61:
+-                        s[fp + i.D] = Bits.Double(s[fp + i.A]) == Bits.Double(s[fp + i.B]) ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            Bits.Double(r[(int)(i >> 20) & Cell.Most]) == Bits.Double(r[(int)(i >> 32) & Cell.Most])
++                                ? 1
++                                : 0;
+                         break;
+                     case 0x62:
+-                        s[fp + i.D] = Bits.Double(s[fp + i.A]) != Bits.Double(s[fp + i.B]) ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            Bits.Double(r[(int)(i >> 20) & Cell.Most]) != Bits.Double(r[(int)(i >> 32) & Cell.Most])
++                                ? 1
++                                : 0;
+                         break;
+                     case 0x63:
+-                        s[fp + i.D] = Bits.Double(s[fp + i.A]) < Bits.Double(s[fp + i.B]) ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            Bits.Double(r[(int)(i >> 20) & Cell.Most]) < Bits.Double(r[(int)(i >> 32) & Cell.Most])
++                                ? 1
++                                : 0;
+                         break;
+                     case 0x64:
+-                        s[fp + i.D] = Bits.Double(s[fp + i.A]) > Bits.Double(s[fp + i.B]) ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            Bits.Double(r[(int)(i >> 20) & Cell.Most]) > Bits.Double(r[(int)(i >> 32) & Cell.Most])
++                                ? 1
++                                : 0;
+                         break;
+                     case 0x65:
+-                        s[fp + i.D] = Bits.Double(s[fp + i.A]) <= Bits.Double(s[fp + i.B]) ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            Bits.Double(r[(int)(i >> 20) & Cell.Most]) <= Bits.Double(r[(int)(i >> 32) & Cell.Most])
++                                ? 1
++                                : 0;
+                         break;
+                     case 0x66:
+-                        s[fp + i.D] = Bits.Double(s[fp + i.A]) >= Bits.Double(s[fp + i.B]) ? 1 : 0;
++                        r[(int)(i >> 8) & Cell.Most] =
++                            Bits.Double(r[(int)(i >> 20) & Cell.Most]) >= Bits.Double(r[(int)(i >> 32) & Cell.Most])
++                                ? 1
++                                : 0;
+                         break;
+                     // Rare ones, together to save space.
+                     case 0x67:
+@@ -785,341 +874,409 @@ namespace WasmCore
+                     case 0xB5:
+                     case 0xB9:
+                     case 0xBA:
+-                    case 0x100:
+-                    case 0x101:
+-                    case 0x104:
+-                    case 0x105:
+-                    case 0x102:
+-                    case 0x103:
+-                    case 0x106:
+-                    case 0x107:
++                    case Cell.Saturate + 0:
++                    case Cell.Saturate + 1:
++                    case Cell.Saturate + 2:
++                    case Cell.Saturate + 3:
++                    case Cell.Saturate + 4:
++                    case Cell.Saturate + 5:
++                    case Cell.Saturate + 6:
++                    case Cell.Saturate + 7:
+                         At(f, pc);
+-                        s[fp + i.D] = Numerics.Rare(i.Op, s[fp + i.A], s[fp + i.B]);
++                        r[(int)(i >> 8) & Cell.Most] = Numerics.Rare(
++                            (byte)i < Cell.Saturate ? (byte)i : (byte)i - Cell.Saturate + Op.Saturate,
++                            r[(int)(i >> 20) & Cell.Most],
++                            r[(int)(i >> 32) & Cell.Most]
++                        );
+                         break;
+                     case 0x6A:
+-                        s[fp + i.D] = (int)s[fp + i.A] + (int)s[fp + i.B];
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (int)r[(int)(i >> 20) & Cell.Most] + (int)r[(int)(i >> 32) & Cell.Most];
+                         break;
+                     case 0x6B:
+-                        s[fp + i.D] = (int)s[fp + i.A] - (int)s[fp + i.B];
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (int)r[(int)(i >> 20) & Cell.Most] - (int)r[(int)(i >> 32) & Cell.Most];
+                         break;
+                     case 0x6C:
+-                        s[fp + i.D] = (int)s[fp + i.A] * (int)s[fp + i.B];
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (int)r[(int)(i >> 20) & Cell.Most] * (int)r[(int)(i >> 32) & Cell.Most];
+                         break;
+                     case 0x71:
+                     case 0x83:
+-                        s[fp + i.D] = s[fp + i.A] & s[fp + i.B];
++                        r[(int)(i >> 8) & Cell.Most] = r[(int)(i >> 20) & Cell.Most] & r[(int)(i >> 32) & Cell.Most];
+                         break;
+                     case 0x72:
+                     case 0x84:
+-                        s[fp + i.D] = s[fp + i.A] | s[fp + i.B];
++                        r[(int)(i >> 8) & Cell.Most] = r[(int)(i >> 20) & Cell.Most] | r[(int)(i >> 32) & Cell.Most];
+                         break;
+                     case 0x73:
+                     case 0x85:
+-                        s[fp + i.D] = s[fp + i.A] ^ s[fp + i.B];
++                        r[(int)(i >> 8) & Cell.Most] = r[(int)(i >> 20) & Cell.Most] ^ r[(int)(i >> 32) & Cell.Most];
+                         break;
+                     case 0x74:
+-                        s[fp + i.D] = (int)s[fp + i.A] << (int)s[fp + i.B];
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (int)r[(int)(i >> 20) & Cell.Most] << (int)r[(int)(i >> 32) & Cell.Most];
+                         break;
+                     case 0x75:
+-                        s[fp + i.D] = (int)s[fp + i.A] >> (int)s[fp + i.B];
++                        r[(int)(i >> 8) & Cell.Most] =
++                            (int)r[(int)(i >> 20) & Cell.Most] >> (int)r[(int)(i >> 32) & Cell.Most];
+                         break;
+                     case 0x76:
+-                        s[fp + i.D] = (int)((uint)s[fp + i.A] >> (int)s[fp + i.B]);
++                        r[(int)(i >> 8) & Cell.Most] = (int)(
++                            (uint)r[(int)(i >> 20) & Cell.Most] >> (int)r[(int)(i >> 32) & Cell.Most]
++                        );
+                         break;
+                     case 0x77:
+                         {
+-                            uint x = (uint)s[fp + i.A];
+-                            int k = (int)s[fp + i.B] & 31;
+-                            s[fp + i.D] = (int)(x << k | x >> (32 - k & 31));
++                            uint x = (uint)r[(int)(i >> 20) & Cell.Most];
++                            int k = (int)r[(int)(i >> 32) & Cell.Most] & 31;
++                            r[(int)(i >> 8) & Cell.Most] = (int)(x << k | x >> (32 - k & 31));
+                         }
+                         break;
+                     case 0x7C:
+-                        s[fp + i.D] = s[fp + i.A] + s[fp + i.B];
++                        r[(int)(i >> 8) & Cell.Most] = r[(int)(i >> 20) & Cell.Most] + r[(int)(i >> 32) & Cell.Most];
+                         break;
+                     case 0x7D:
+-                        s[fp + i.D] = s[fp + i.A] - s[fp + i.B];
++                        r[(int)(i >> 8) & Cell.Most] = r[(int)(i >> 20) & Cell.Most] - r[(int)(i >> 32) & Cell.Most];
+                         break;
+                     case 0x7E:
+-                        s[fp + i.D] = s[fp + i.A] * s[fp + i.B];
++                        r[(int)(i >> 8) & Cell.Most] = r[(int)(i >> 20) & Cell.Most] * r[(int)(i >> 32) & Cell.Most];
+                         break;
+                     case 0x86:
+-                        s[fp + i.D] = s[fp + i.A] << (int)s[fp + i.B];
++                        r[(int)(i >> 8) & Cell.Most] =
++                            r[(int)(i >> 20) & Cell.Most] << (int)r[(int)(i >> 32) & Cell.Most];
+                         break;
+                     case 0x87:
+-                        s[fp + i.D] = s[fp + i.A] >> (int)s[fp + i.B];
++                        r[(int)(i >> 8) & Cell.Most] =
++                            r[(int)(i >> 20) & Cell.Most] >> (int)r[(int)(i >> 32) & Cell.Most];
+                         break;
+                     case 0x88:
+-                        s[fp + i.D] = (long)((ulong)s[fp + i.A] >> (int)s[fp + i.B]);
++                        r[(int)(i >> 8) & Cell.Most] = (long)(
++                            (ulong)r[(int)(i >> 20) & Cell.Most] >> (int)r[(int)(i >> 32) & Cell.Most]
++                        );
+                         break;
+                     case 0x89:
+                         {
+-                            ulong x = (ulong)s[fp + i.A];
+-                            int k = (int)s[fp + i.B] & 63;
+-                            s[fp + i.D] = (long)(x << k | x >> (64 - k & 63));
++                            ulong x = (ulong)r[(int)(i >> 20) & Cell.Most];
++                            int k = (int)r[(int)(i >> 32) & Cell.Most] & 63;
++                            r[(int)(i >> 8) & Cell.Most] = (long)(x << k | x >> (64 - k & 63));
+                         }
+                         break;
+                     case 0x8B:
+-                        s[fp + i.D] = (int)s[fp + i.A] & 0x7FFFFFFF;
++                        r[(int)(i >> 8) & Cell.Most] = (int)r[(int)(i >> 20) & Cell.Most] & 0x7FFFFFFF;
+                         break;
+                     case 0x8C:
+-                        s[fp + i.D] = (int)s[fp + i.A] ^ int.MinValue;
++                        r[(int)(i >> 8) & Cell.Most] = (int)r[(int)(i >> 20) & Cell.Most] ^ int.MinValue;
+                         break;
+                     case 0x91:
+-                        s[fp + i.D] = Bits.Of((float)Math.Sqrt(Bits.Float(s[fp + i.A])));
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of(
++                            (float)Math.Sqrt(Bits.Float(r[(int)(i >> 20) & Cell.Most]))
++                        );
+                         break;
+                     case 0x92:
+-                        s[fp + i.D] = Bits.Of((float)(Bits.Float(s[fp + i.A]) + Bits.Float(s[fp + i.B])));
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of(
++                            (float)(
++                                Bits.Float(r[(int)(i >> 20) & Cell.Most]) + Bits.Float(r[(int)(i >> 32) & Cell.Most])
++                            )
++                        );
+                         break;
+                     case 0x93:
+-                        s[fp + i.D] = Bits.Of((float)(Bits.Float(s[fp + i.A]) - Bits.Float(s[fp + i.B])));
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of(
++                            (float)(
++                                Bits.Float(r[(int)(i >> 20) & Cell.Most]) - Bits.Float(r[(int)(i >> 32) & Cell.Most])
++                            )
++                        );
+                         break;
+                     case 0x94:
+-                        s[fp + i.D] = Bits.Of((float)(Bits.Float(s[fp + i.A]) * Bits.Float(s[fp + i.B])));
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of(
++                            (float)(
++                                Bits.Float(r[(int)(i >> 20) & Cell.Most]) * Bits.Float(r[(int)(i >> 32) & Cell.Most])
++                            )
++                        );
+                         break;
+                     case 0x95:
+-                        s[fp + i.D] = Bits.Of((float)(Bits.Float(s[fp + i.A]) / Bits.Float(s[fp + i.B])));
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of(
++                            (float)(
++                                Bits.Float(r[(int)(i >> 20) & Cell.Most]) / Bits.Float(r[(int)(i >> 32) & Cell.Most])
++                            )
++                        );
+                         break;
+                     case 0x99:
+-                        s[fp + i.D] = s[fp + i.A] & long.MaxValue;
++                        r[(int)(i >> 8) & Cell.Most] = r[(int)(i >> 20) & Cell.Most] & long.MaxValue;
+                         break;
+                     case 0x9A:
+-                        s[fp + i.D] = s[fp + i.A] ^ long.MinValue;
++                        r[(int)(i >> 8) & Cell.Most] = r[(int)(i >> 20) & Cell.Most] ^ long.MinValue;
+                         break;
+                     case 0x9F:
+-                        s[fp + i.D] = Bits.Of(Math.Sqrt(Bits.Double(s[fp + i.A])));
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of(Math.Sqrt(Bits.Double(r[(int)(i >> 20) & Cell.Most])));
+                         break;
+                     case 0xA0:
+-                        s[fp + i.D] = Bits.Of(Bits.Double(s[fp + i.A]) + Bits.Double(s[fp + i.B]));
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of(
++                            Bits.Double(r[(int)(i >> 20) & Cell.Most]) + Bits.Double(r[(int)(i >> 32) & Cell.Most])
++                        );
+                         break;
+                     case 0xA1:
+-                        s[fp + i.D] = Bits.Of(Bits.Double(s[fp + i.A]) - Bits.Double(s[fp + i.B]));
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of(
++                            Bits.Double(r[(int)(i >> 20) & Cell.Most]) - Bits.Double(r[(int)(i >> 32) & Cell.Most])
++                        );
+                         break;
+                     case 0xA2:
+-                        s[fp + i.D] = Bits.Of(Bits.Double(s[fp + i.A]) * Bits.Double(s[fp + i.B]));
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of(
++                            Bits.Double(r[(int)(i >> 20) & Cell.Most]) * Bits.Double(r[(int)(i >> 32) & Cell.Most])
++                        );
+                         break;
+                     case 0xA3:
+-                        s[fp + i.D] = Bits.Of(Bits.Double(s[fp + i.A]) / Bits.Double(s[fp + i.B]));
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of(
++                            Bits.Double(r[(int)(i >> 20) & Cell.Most]) / Bits.Double(r[(int)(i >> 32) & Cell.Most])
++                        );
+                         break;
+                     case 0xAC:
+                     case 0xC4:
+-                        s[fp + i.D] = (int)s[fp + i.A];
++                        r[(int)(i >> 8) & Cell.Most] = (int)r[(int)(i >> 20) & Cell.Most];
+                         break;
+                     case 0xAD:
+-                        s[fp + i.D] = (uint)s[fp + i.A];
++                        r[(int)(i >> 8) & Cell.Most] = (uint)r[(int)(i >> 20) & Cell.Most];
+                         break;
+                     case 0xB2:
+-                        s[fp + i.D] = Bits.Of((float)(int)s[fp + i.A]);
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of((float)(int)r[(int)(i >> 20) & Cell.Most]);
+                         break;
+                     case 0xB3:
+-                        s[fp + i.D] = Bits.Of((float)(long)(uint)s[fp + i.A]);
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of((float)(long)(uint)r[(int)(i >> 20) & Cell.Most]);
+                         break;
+                     case 0xB6:
+-                        s[fp + i.D] = Bits.Of((float)Bits.Double(s[fp + i.A]));
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of((float)Bits.Double(r[(int)(i >> 20) & Cell.Most]));
+                         break;
+                     case 0xB7:
+-                        s[fp + i.D] = Bits.Of((double)(int)s[fp + i.A]);
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of((double)(int)r[(int)(i >> 20) & Cell.Most]);
+                         break;
+                     case 0xB8:
+-                        s[fp + i.D] = Bits.Of((double)(uint)s[fp + i.A]);
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of((double)(uint)r[(int)(i >> 20) & Cell.Most]);
+                         break;
+                     case 0xBB:
+-                        s[fp + i.D] = Bits.Of((double)Bits.Float(s[fp + i.A]));
++                        r[(int)(i >> 8) & Cell.Most] = Bits.Of((double)Bits.Float(r[(int)(i >> 20) & Cell.Most]));
+                         break;
+                     case 0xC0:
+                     case 0xC2:
+-                        s[fp + i.D] = (sbyte)s[fp + i.A];
++                        r[(int)(i >> 8) & Cell.Most] = (sbyte)r[(int)(i >> 20) & Cell.Most];
+                         break;
+                     case 0xC1:
+                     case 0xC3:
+-                        s[fp + i.D] = (short)s[fp + i.A];
++                        r[(int)(i >> 8) & Cell.Most] = (short)r[(int)(i >> 20) & Cell.Most];
+                         break;
+ 
+-                    case Op.DataDrop:
+-                        f.Home.DataLengths[i.D] = 0;
++                    case Cell.DataDrop:
++                        f.Home.DataLengths[(int)(i >> 32)] = 0;
+                         break;
+-                    case Op.ElemDrop:
+-                        f.Home.Elements[i.D] = new int[0];
++                    case Cell.ElemDrop:
++                        f.Home.Elements[(int)(i >> 32)] = new int[0];
+                         break;
+-                    case Op.TableSize:
+-                        s[fp + i.D] = tables[i.A].Items.Length;
++                    case Cell.TableSize:
++                        r[(int)(i >> 8) & Cell.Most] = tables[(int)(i >> 32)].Items.Length;
+                         break;
+-#if WASM_PROPOSALS
+-                    case Op.Add128:
+-                    case Op.Sub128:
+-                    case Op.MulWideS:
+-                    case Op.MulWideU:
+-                        Wide(s, i.Op, fp + i.A);
+-                        break;
+-#endif
+-#if !WASM_NO_MEMORIES
+-                    case Op.MemoryDiscard:
+-#endif
+-                    case Op.MemoryInit:
+-                    case Op.MemoryCopy:
+-                    case Op.MemoryFill:
+-                    case Op.TableInit:
+-                    case Op.TableCopy:
+-                    case Op.TableGrow:
+-                    case Op.TableFill:
+-                        At(f, pc);
+-                        Range(i.Op, i.D, fp + i.A, i.B, f.Home);
++                    case Cell.Range:
++                        {
++                            ulong more = c[pc++];
++                            At(f, pc);
++                            Range((int)(i >> 8) & Cell.Most, (int)(i >> 32), fp + (int)more, (int)(more >> 32), f.Home);
++                        }
+                         break;
+ 
+-                    case Op.BrIfCompare + 0:
+-                        if ((int)s[fp + i.A] == (int)s[fp + i.B])
++                    case Cell.Compare + 0:
++                        if ((int)r[(int)(i >> 8) & Cell.Most] == (int)r[(int)(i >> 20) & Cell.Most])
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (int)(i >> 32);
++                            pc += (int)(i >> 32);
+                         }
+                         break;
+-                    case Op.BrIfCompare + 1:
+-                        if ((int)s[fp + i.A] != (int)s[fp + i.B])
++                    case Cell.Compare + 1:
++                        if ((int)r[(int)(i >> 8) & Cell.Most] != (int)r[(int)(i >> 20) & Cell.Most])
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (int)(i >> 32);
++                            pc += (int)(i >> 32);
+                         }
+                         break;
+-                    case Op.BrIfCompare + 2:
+-                        if ((int)s[fp + i.A] < (int)s[fp + i.B])
++                    case Cell.Compare + 2:
++                        if ((int)r[(int)(i >> 8) & Cell.Most] < (int)r[(int)(i >> 20) & Cell.Most])
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (int)(i >> 32);
++                            pc += (int)(i >> 32);
+                         }
+                         break;
+-                    case Op.BrIfCompare + 3:
+-                        if ((uint)s[fp + i.A] < (uint)s[fp + i.B])
++                    case Cell.Compare + 3:
++                        if ((uint)r[(int)(i >> 8) & Cell.Most] < (uint)r[(int)(i >> 20) & Cell.Most])
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (int)(i >> 32);
++                            pc += (int)(i >> 32);
+                         }
+                         break;
+-                    case Op.BrIfCompare + 4:
+-                        if ((int)s[fp + i.A] > (int)s[fp + i.B])
++                    case Cell.Compare + 4:
++                        if ((int)r[(int)(i >> 8) & Cell.Most] > (int)r[(int)(i >> 20) & Cell.Most])
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (int)(i >> 32);
++                            pc += (int)(i >> 32);
+                         }
+                         break;
+-                    case Op.BrIfCompare + 5:
+-                        if ((uint)s[fp + i.A] > (uint)s[fp + i.B])
++                    case Cell.Compare + 5:
++                        if ((uint)r[(int)(i >> 8) & Cell.Most] > (uint)r[(int)(i >> 20) & Cell.Most])
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (int)(i >> 32);
++                            pc += (int)(i >> 32);
+                         }
+                         break;
+-                    case Op.BrIfCompare + 6:
+-                        if ((int)s[fp + i.A] <= (int)s[fp + i.B])
++                    case Cell.Compare + 6:
++                        if ((int)r[(int)(i >> 8) & Cell.Most] <= (int)r[(int)(i >> 20) & Cell.Most])
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (int)(i >> 32);
++                            pc += (int)(i >> 32);
+                         }
+                         break;
+-                    case Op.BrIfCompare + 7:
+-                        if ((uint)s[fp + i.A] <= (uint)s[fp + i.B])
++                    case Cell.Compare + 7:
++                        if ((uint)r[(int)(i >> 8) & Cell.Most] <= (uint)r[(int)(i >> 20) & Cell.Most])
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (int)(i >> 32);
++                            pc += (int)(i >> 32);
+                         }
+                         break;
+-                    case Op.BrIfCompare + 8:
+-                        if ((int)s[fp + i.A] >= (int)s[fp + i.B])
++                    case Cell.Compare + 8:
++                        if ((int)r[(int)(i >> 8) & Cell.Most] >= (int)r[(int)(i >> 20) & Cell.Most])
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (int)(i >> 32);
++                            pc += (int)(i >> 32);
+                         }
+                         break;
+-                    case Op.BrIfCompare + 9:
+-                        if ((uint)s[fp + i.A] >= (uint)s[fp + i.B])
++                    case Cell.Compare + 9:
++                        if ((uint)r[(int)(i >> 8) & Cell.Most] >= (uint)r[(int)(i >> 20) & Cell.Most])
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (int)(i >> 32);
++                            pc += (int)(i >> 32);
+                         }
+                         break;
+-                    case Op.BrIfCompareConst + 0:
+-                        if ((int)s[fp + i.A] == i.B)
++                    case Cell.CompareConst + 0:
++                        if ((int)r[(int)(i >> 20) & Cell.Most] == (short)(i >> 32))
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (short)(i >> 48);
++                            pc += (short)(i >> 48);
+                         }
+                         break;
+-                    case Op.BrIfCompareConst + 1:
+-                        if ((int)s[fp + i.A] != i.B)
++                    case Cell.CompareConst + 1:
++                        if ((int)r[(int)(i >> 20) & Cell.Most] != (short)(i >> 32))
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (short)(i >> 48);
++                            pc += (short)(i >> 48);
+                         }
+                         break;
+-                    case Op.BrIfCompareConst + 2:
+-                        if ((int)s[fp + i.A] < i.B)
++                    case Cell.CompareConst + 2:
++                        if ((int)r[(int)(i >> 20) & Cell.Most] < (short)(i >> 32))
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (short)(i >> 48);
++                            pc += (short)(i >> 48);
+                         }
+                         break;
+-                    case Op.BrIfCompareConst + 3:
+-                        if ((uint)s[fp + i.A] < (uint)i.B)
++                    case Cell.CompareConst + 3:
++                        if ((uint)r[(int)(i >> 20) & Cell.Most] < (uint)(short)(i >> 32))
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (short)(i >> 48);
++                            pc += (short)(i >> 48);
+                         }
+                         break;
+-                    case Op.BrIfCompareConst + 4:
+-                        if ((int)s[fp + i.A] > i.B)
++                    case Cell.CompareConst + 4:
++                        if ((int)r[(int)(i >> 20) & Cell.Most] > (short)(i >> 32))
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (short)(i >> 48);
++                            pc += (short)(i >> 48);
+                         }
+                         break;
+-                    case Op.BrIfCompareConst + 5:
+-                        if ((uint)s[fp + i.A] > (uint)i.B)
++                    case Cell.CompareConst + 5:
++                        if ((uint)r[(int)(i >> 20) & Cell.Most] > (uint)(short)(i >> 32))
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (short)(i >> 48);
++                            pc += (short)(i >> 48);
+                         }
+                         break;
+-                    case Op.BrIfCompareConst + 6:
+-                        if ((int)s[fp + i.A] <= i.B)
++                    case Cell.CompareConst + 6:
++                        if ((int)r[(int)(i >> 20) & Cell.Most] <= (short)(i >> 32))
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (short)(i >> 48);
++                            pc += (short)(i >> 48);
+                         }
+                         break;
+-                    case Op.BrIfCompareConst + 7:
+-                        if ((uint)s[fp + i.A] <= (uint)i.B)
++                    case Cell.CompareConst + 7:
++                        if ((uint)r[(int)(i >> 20) & Cell.Most] <= (uint)(short)(i >> 32))
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (short)(i >> 48);
++                            pc += (short)(i >> 48);
+                         }
+                         break;
+-                    case Op.BrIfCompareConst + 8:
+-                        if ((int)s[fp + i.A] >= i.B)
++                    case Cell.CompareConst + 8:
++                        if ((int)r[(int)(i >> 20) & Cell.Most] >= (short)(i >> 32))
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (short)(i >> 48);
++                            pc += (short)(i >> 48);
+                         }
+                         break;
+-                    case Op.BrIfCompareConst + 9:
+-                        if ((uint)s[fp + i.A] >= (uint)i.B)
++                    case Cell.CompareConst + 9:
++                        if ((uint)r[(int)(i >> 20) & Cell.Most] >= (uint)(short)(i >> 32))
+                         {
+-                            Fuel += i.D - pc;
+-                            pc = i.D;
++                            Fuel += (short)(i >> 48);
++                            pc += (short)(i >> 48);
+                         }
+                         break;
+-                    case Op.AddConst:
+-                        s[fp + i.D] = (int)s[fp + i.A] + i.B;
+-                        break;
+-                    case Op.ShlConst:
+-                        s[fp + i.D] = (int)s[fp + i.A] << i.B;
+-                        break;
+-                    case Op.ShrSConst:
+-                        s[fp + i.D] = (int)s[fp + i.A] >> i.B;
+-                        break;
+-                    case Op.ShrUConst:
+-                        s[fp + i.D] = (int)((uint)s[fp + i.A] >> i.B);
+-                        break;
+-                    case Op.AndConst:
+-                        s[fp + i.D] = (int)s[fp + i.A] & i.B;
+-                        break;
++                    case Cell.AddConst:
++                        r[(int)(i >> 8) & Cell.Most] = (int)r[(int)(i >> 20) & Cell.Most] + (int)(i >> 32);
++                        break;
++                    case Cell.ShlConst:
++                        r[(int)(i >> 8) & Cell.Most] = (int)r[(int)(i >> 20) & Cell.Most] << (int)(i >> 32);
++                        break;
++                    case Cell.ShrSConst:
++                        r[(int)(i >> 8) & Cell.Most] = (int)r[(int)(i >> 20) & Cell.Most] >> (int)(i >> 32);
++                        break;
++                    case Cell.ShrUConst:
++                        r[(int)(i >> 8) & Cell.Most] = (int)((uint)r[(int)(i >> 20) & Cell.Most] >> (int)(i >> 32));
++                        break;
++                    case Cell.AndConst:
++                        r[(int)(i >> 8) & Cell.Most] = (int)r[(int)(i >> 20) & Cell.Most] & (int)(i >> 32);
++                        break;
++                    case Cell.Rare:
++                    case 0x02:
++                    case 0x04:
++                    case 0x06:
++                    case 0x07:
++                    case 0x09:
++                    case 0x0B:
++                    case 0x16:
++                    case 0x17:
++                    case 0x18:
++                    case 0x19:
++                    case 0x1A:
++                    case 0x1C:
++                    case 0x1D:
++                    case 0x1E:
++                    case 0x1F:
++                    case 0x22:
++                    case 0x27:
++                    case 0x42:
++                    case 0x43:
++                    case 0x44:
++                    case 0xA7:
++                    case 0xBC:
++                    case 0xBD:
++                    case 0xBE:
++                    case 0xBF:
++                    case 0xF1:
++                    case 0xF2:
++                    case 0xF3:
++                    case 0xF4:
++                    case 0xF5:
++                    case 0xF6:
++                    case 0xF7:
++                    case 0xF8:
++                    case 0xF9:
++                    case 0xFA:
++                    case 0xFB:
++                    case 0xFC:
++                    case 0xFD:
++                    case 0xFE:
++                    case 0xF0:
+                     default:
+                         pc = Rare(pc, fp, f, m);
+                         break;
+@@ -1137,12 +1294,25 @@ namespace WasmCore
+         int Rare(int pc, int fp, Function f, int[] m)
+ #endif
+         {
+-            Ins[] c = f.Code;
+-            ref Ins i = ref c[pc - 1];
++            Ins i = Cell.Read(f.Code, pc),
++                more = Cell.More(f.Code, pc + 1);
+             long[] s = Stack;
+-            At(f, pc);
++            At(f, pc++);
+             switch (i.Op)
+             {
++                case Op.CopyRange:
++                    Array.Copy(s, fp + i.A, s, fp + i.D, i.B);
++                    Fuel -= i.B >> 2;
++                    break;
++#if WASM_PROPOSALS
++                case Op.Add128:
++                case Op.Sub128:
++                case Op.MulWideS:
++                case Op.MulWideU:
++                    Wide(s, i.Op, fp + i.A);
++                    break;
++#endif
++
+ #if !WASM_NO_GC
+                 case Op.BrOnCast:
+                     if (Is((int)s[fp + i.A], i.B))
+@@ -1204,13 +1374,13 @@ namespace WasmCore
+                 default:
+ #if !WASM_NO_GC
+                     if (i.Op >= Op.StructNew && i.Op < Op.FirstSimd)
+-                        return pc + Objects(c, pc, fp, f);
++                        return pc + 2 * Objects(ref i, ref more, fp, f);
+ #endif
+ #if !WASM_NO_SIMD
+                     if (i.Op >= Op.FirstSimd)
+                     {
+-                        Simd(ref i, fp, m, ref c[pc]);
+-                        return i.Op >= Op.TwoInstructions ? pc + 1 : pc;
++                        Simd(ref i, fp, m, ref more);
++                        return i.Op >= Op.TwoInstructions ? pc + 2 : pc;
+                     }
+ #endif
+                     Fail.Invalid("an operation that is not known");
+diff --git a/projects/csharp-wasm-core/src/WasmCore/Store.cs b/projects/csharp-wasm-core/src/WasmCore/Store.cs
+index 8a1d9d81..6a383eec 100644
+--- a/projects/csharp-wasm-core/src/WasmCore/Store.cs
++++ b/projects/csharp-wasm-core/src/WasmCore/Store.cs
+@@ -48,7 +48,7 @@ namespace WasmCore
+         {
+             this.limits = limits = limits ?? new Limits();
+             Fuel = limits.Fuel;
+-            Stack = new long[limits.Registers];
++            Stack = new long[limits.Registers + Cell.Window];
+             frames = new int[limits.Depth * 3 + 3];
+             NoMemory = new Memory(this, 0L, 0L);
+ #if !WASM_NO_FUNCTION_REFERENCES
+@@ -114,7 +114,7 @@ namespace WasmCore
+         {
+             if (f.Code == null)
+                 return 0;
+-            long bytes = f.Code.Length * 16L;
++            long bytes = f.Code.Length * 8L;
+ #if !WASM_NO_EXCEPTIONS
+             bytes += f.Regions.Length * (long)Region.Bytes;
+             f.Regions = null;
+@@ -291,7 +291,7 @@ namespace WasmCore
+             if (Functions[f.Address] != f)
+                 Fail.Trap("the function belongs to a joined module that is gone");
+ #endif
+-            if (at + Math.Max(parameters.Length, f.Type.Results.Length) >= Stack.Length)
++            if (at + Math.Max(parameters.Length, f.Type.Results.Length) >= limits.Registers)
+                 Fail.Limit("call stack exhausted");
+             int n = 0;
+             for (int i = 0; i < parameters.Length; i++)
+@@ -351,7 +351,7 @@ namespace WasmCore
+             }
+ #endif
+             int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
+-            if (end >= Stack.Length)
++            if (end >= limits.Registers)
+                 Fail.Limit("call stack exhausted");
+ #if !WASM_NO_GC
+             if (crowded)
+diff --git a/projects/csharp-wasm-core/src/WasmCore/Trace.cs b/projects/csharp-wasm-core/src/WasmCore/Trace.cs
+index 5ab0eba2..6d3e1bde 100644
+--- a/projects/csharp-wasm-core/src/WasmCore/Trace.cs
++++ b/projects/csharp-wasm-core/src/WasmCore/Trace.cs
+@@ -116,9 +116,15 @@ namespace WasmCore
+         {
+             places = new int[code.Length];
+             Compile(f);
+-            if (cn != f.Code.Length)
++            scratch = far ? Cell.Far + 2 : Math.Max(L + max, f.Type.Results.Length) + 1;
++            Pack();
++            if (pn != f.Code.Length)
+                 return null;
+-            return places;
++            var all = new int[pn];
++            for (int k = 0; k < cn; k++)
++            for (int i = at[k]; i < at[k + 1]; i++)
++                all[i] = places[k];
++            return all;
+         }
+     }
+ 
