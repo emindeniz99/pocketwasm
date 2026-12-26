@@ -10,7 +10,7 @@
 | `test/Faults/faults-objects.txt` | 100 | 100 |
 | `tools/to-csharp/test/faults.py` | 34 | 34 |
 
-At 3f03a49d2, with 245 and 95 faults, one got through: `Instance.Link` that is half done. The test called both functions, so it trapped either way. The session of the core found the same meanwhile, and its line is the one that stands.
+At first, with 245 and 95 faults, one got through: `Instance.Link` that is half done. The test called both functions, so it trapped either way. Another agent found the same meanwhile, and its line is the one that stands.
 
 `plant.py` works in memory now. On the disk the tests of files waited half a minute with four runs at a time, close to the limit of 60 seconds, after which a fault counts as noticed. It names each test that runs into the limit; those were faults that make a program run for ever.
 

@@ -1,6 +1,6 @@
 # Attacks on the converters of components
 
-Done on 2026-12-26 at 1dd1a996a by the session that attacked the core before. `plugins/components/join` (`join.wasm`) shall make a module of a component on the phone. `tools/join-component` does it on the developer's computer and writes the C# as well. The attacker is whoever made the component. The judges are wasmtime 52 and the loader in C#. Tests: [test/AttackJoin](../../test/AttackJoin/README.md). Nothing in `src`, `plugins` or `tools` was changed.
+Done on 2026-12-26 by an AI agent that did not write them and had attacked the core before. `plugins/components/join` (`join.wasm`) shall make a module of a component on the phone. `tools/join-component` does it on the developer's computer and writes the C# as well. The attacker is whoever made the component. The judges are wasmtime 52 and the loader in C#. Tests: [test/AttackJoin](../../test/AttackJoin/README.md). Nothing in `src`, `plugins` or `tools` was changed.
 
 **In none of these tests did a component reach the game's memory or put a word of its own into the C#. The bad faults hit right components, which get wrong data or stop.** 89 tests with a name, 35 known faults with some 20 causes, all in [known.txt](../../test/AttackJoin/known.txt).
 
