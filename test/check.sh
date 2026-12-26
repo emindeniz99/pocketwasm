@@ -28,7 +28,7 @@ start signatures "$here/Signatures/run.sh"; wait_for signatures
 start languages "$here/Languages/run.sh"; wait_for languages; for one in known hostile libraries; do start languages-$one "$here/Languages/run.sh" $one; wait_for languages-$one; done
 start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
 start components "$here/Components/run.sh"; wait_for components; start programs "$here/ComponentPrograms/run.sh"; wait_for programs
-start http "$here/WasiHttp/run.sh"; wait_for http
+start http "$here/WasiHttp/run.sh"; wait_for http; start more "$here/WasiMore/run.sh"; wait_for more
 start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"; wait_for components-core
 start use "$here/Use/run.sh"; start random "$here/Random/run.sh" 1000; start spec-3.0 "$here/Spec/run.sh" 3.0; wait_for use; wait_for random; wait_for spec-3.0
 # The same in short runs with pauses between.
