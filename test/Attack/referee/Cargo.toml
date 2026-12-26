@@ -1,0 +1,9 @@
+[package]
+name = "referee"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+wasmtime = { version = "=52.0.1", default-features = false, features = ["cranelift", "runtime", "threads", "gc", "gc-drc", "std"] }
+base64 = "0.22"

@@ -1,0 +1,121 @@
+# A component becomes a module, on the device
+
+`join.wasm` makes one ordinary module of a component and the plugins that it needs. It is a plugin itself, 68 KB (23 with gzip), so a game downloads it with its first component. The game needs no define for components, and nothing about them is in the app unless you want [C# that reads their values](#talk-to-it).
+
+## Use it
+
+`./build.sh join.wasm` makes the converter with clang and lld. `../build.sh wasi2 wasi2.wasm` makes the plugin for WASI 0.2. Copy [host/ComponentConverter.cs](../host/ComponentConverter.cs) and [host/ConvertedComponent.cs](../host/ConvertedComponent.cs) into the game.
+
+```csharp
+using WasmCore;
+using WasmCore.Converted;
+
+string folder = Application.persistentDataPath;
+ComponentModule shop = ComponentConverter.Find(folder, "shop", join, component, wasi2);
+if (shop == null)
+{
+    var converter = new ComponentConverter(join, component, wasi2);
+    while (!converter.Run(4))
+        yield return null;
+    shop = converter.Keep(folder, "shop");
+}
+```
+
+`Run` stops after about so many milliseconds. `Keep` checks the module and puts it on the disk. `Find` gives it back at the next start, and gives null when the component, a plugin or the converter is another one than last time. Check the signature of a component before, for the module has none.
+
+On the way to the device Node does the same: `node join.mjs join.wasm shop.wasm wasi2.wasm shop.bytes`.
+
+| IL2CPP on x64 | shop in Rust, 77 KB | program in Go, 379 KB |
+|---|---:|---:|
+| convert | 20 ms | 90 ms |
+| check and keep | 4 ms | 9 ms |
+| find at the next start | 0.7 ms | 1.8 ms |
+
+A phone takes some three to four times as long. That is an estimate; no phone has run it yet.
+
+## Talk to it
+
+```csharp
+var game = new ComponentImports()
+    .Add("game:shop/host@1.0.0", "price", c => prices[(string)c[0]])
+    .Add("game:shop/host@1.0.0", "log", c => { Debug.Log((string)c[0]); return null; });
+var one = new ComponentInstance(shop, game, new Services { Folder = folder + "/shop" });
+var offers = (object[])one.Call("game:shop/shop@1.0.0#offers", 3u);
+```
+
+The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 27 KB to the download of a game, zipped, or 22 without pausing (`WASM_NO_PAUSE`).
+
+### Without this class
+
+A game that knows the functions of a plugin when it is built can go without the class, and then nothing about components is in the app. The converted module looks like one from wit-bindgen that never was a component:
+
+| | Name in the module |
+|---|---|
+| a function of the game | module `game:shop/host@1.0.0`, function `price` |
+| the end of an object of the game | the same module, `[resource-drop]hero` |
+| a function of the plugin | `game:shop/shop@1.0.0#buy` |
+| room for what the game gives | `cabi_realloc` |
+| to call after a result was read | `cabi_post_game:shop/shop@1.0.0#buy` |
+
+Values lie as the canonical ABI says, and a handle for an object of the game is the number that the game gave. So a C# class with `[Guest]` from the branch `feat/csharp-wasm-bindings` gives the imports, and the generator there writes the code for them. `test/ComponentConverter/guests.sh` shows it: guests in Rust and C, made to components and converted, pass all 355 checks of that branch.
+
+Some components need the class after all. `Module.ExportNames` shows it: one name begins with `handle ` or `base `.
+
+- **Two parts of a component use the same resource of the game.** Each part gets handles of its own, because one lends its object to the other, which may let go only of the loan. A module like this exports `handle give` and others.
+- **A resource of the component comes to the game.** The game needs the same functions `handle ...` for it.
+- **Two parts with a memory each call the same function of the game.** The second one asks for `price 2`, and its places count from the global `base 1`.
+
+## What it does not know
+
+It ends with a reason, and `Run` throws it as a `WasmTrap`.
+
+- **Async**: `async` functions with a callback, streams, futures, threads, WASI 0.3. A function whose type is async and that is called the plain way works, and the game can give its result later. [What is missing for the rest](../../../docs/research/2026-12-26-door-for-tasks.md).
+- Garbage collection, typed references, memories with 64 bits, shared memories.
+- Modules and components as imports from the game.
+- In a plugin: atomics, and data whose place is no constant.
+
+### Components from strangers
+
+A component ends in a reason, in a module that the core refuses, or in a module that harms nobody but itself. These are the ways to the game that the converter and the C# class close:
+
+- `resource.new` for a resource of the game, which would make a handle for an object that the component never got.
+- A function with the name `[resource-drop]...`, which would end an object of the game twice.
+- Types that are more than 100 deep, which would use up the stack of the game's thread.
+- Functions for memory and for the time after a result whose types are not those of the standard.
+- A value of more than 64 MB, or many lists that lie in the same place.
+- A file that takes for ever: `MostSteps`.
+- A module that no converter made, with a description of types that is damaged. `ComponentModule` checks it.
+
+Of the wrong components in the official tests 296 are still taken. They break these rules, and what they do to a game is nothing:
+
+| Rule | How many, about |
+|---|---:|
+| names: letters, versions, the same one twice | 150 |
+| a type or function whose type nobody outside can name | 90 |
+| two resources that should be the same one. Handles are checked when they are used, by the resource that made them | 25 |
+| tables, memories and types of modules with other limits than announced. The core checks the code itself | 15 |
+| maps with a handle or a number with a point as key, options that stand twice | 15 |
+
+## What is different from a component
+
+There is no wall between a program and its plugins. All parts share one memory, so a program with a fault can write into the memory of its WASI plugin. It cannot reach the game.
+
+## How it works
+
+`join.c` goes through the definitions one by one, as `src/WasmCore.Components/Scope.cs` does. It gets a list of the core modules that would run, and of the functions between them. Then it writes them as one module: one list of functions, one table after the other, one memory. Functions that nobody calls stay out.
+
+The memory of the program starts at 0, so nothing in its code changes and the game sees its places. The other memories stand behind it. Each access of a plugin adds where its memory begins, and it moves when the one in front grows.
+
+`runtime.c` copies values from one component to another and keeps the handles of resources. It reads a description of the types, which `join.c` puts behind its data. It is a part like the others, and only there when something uses it.
+
+A second description, in a section with the name `component`, tells `ConvertedComponent.cs` the types of all functions between the game and the component.
+
+## Test it
+
+`test/ComponentConverter/run.sh`, some 90 seconds, on .NET or with `il2cpp`:
+
+- 87 checks of the side of C#: every type, resources of both sides, loans of the game's objects between two components, results that come later, mistakes, a module that lies, two components with a memory each, and 15,000 calls of modules whose description is damaged;
+- the official tests of the Component Model: 860 of 1,876 commands pass, 720 need async, 296 wrong components are taken;
+- a shop beside the same game with the loader, with the same output;
+- 62 of 73 programs for WASI 0.2, and one each in Go and C. The loader fails with the same 11;
+- 1,500 damaged components: a reason, or a module that is checked like any other.

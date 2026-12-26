@@ -1,0 +1,37 @@
+;; Two components use the same resource of the game. The outer one lends its thing to the inner one, which lets go of the loan: the thing itself has to stay. And a number that the inner one makes up is no handle.
+(component
+  (import "test:host/all@1.5.0" (instance $h
+    (export "thing" (type $thing (sub resource)))
+    (export "make" (func (param "n" u32) (result (own $thing))))
+    (export "look" (func (param "it" (borrow $thing)) (result u32)))))
+  (alias export $h "thing" (type $thing))
+  (component $inner
+    (import "thing" (type $thing (sub resource)))
+    (import "look" (func $look (param "it" (borrow $thing)) (result u32)))
+    (core func $look (canon lower (func $look)))
+    (core func $drop (canon resource.drop $thing))
+    (core module $m
+      (import "" "look" (func $look (param i32) (result i32))) (import "" "drop" (func $drop (param i32)))
+      (func (export "sees") (param i32) (result i32) (call $look (local.get 0)) (call $drop (local.get 0)))
+      (func (export "guess") (param i32) (result i32) (call $look (local.get 0))))
+    (core instance $i (instantiate $m (with "" (instance (export "look" (func $look)) (export "drop" (func $drop))))))
+    (func (export "sees") (param "it" (borrow $thing)) (result u32) (canon lift (core func $i "sees")))
+    (func (export "guess") (param "n" u32) (result u32) (canon lift (core func $i "guess"))))
+  (instance $inner (instantiate $inner (with "thing" (type $thing)) (with "look" (func $h "look"))))
+  (core func $make (canon lower (func $h "make")))
+  (core func $sees (canon lower (func $inner "sees")))
+  (core func $guess (canon lower (func $inner "guess")))
+  (core func $drop (canon resource.drop $thing))
+  (core module $m
+    (import "" "make" (func $make (param i32) (result i32))) (import "" "sees" (func $sees (param i32) (result i32)))
+    (import "" "guess" (func $guess (param i32) (result i32))) (import "" "drop" (func $drop (param i32)))
+    (func (export "through") (param i32) (result i32) (local $h i32)
+      (local.set $h (call $make (local.get 0)))
+      (i32.add (call $sees (local.get $h)) (call $sees (local.get $h)))
+      (call $drop (local.get $h)))
+    (func (export "on") (param i32) (result i32) (call $sees (local.get 0)) (call $drop (local.get 0)))
+    (func (export "guess") (param i32) (result i32) (call $guess (call $make (local.get 0)))))
+  (core instance $i (instantiate $m (with "" (instance (export "make" (func $make)) (export "sees" (func $sees)) (export "guess" (func $guess)) (export "drop" (func $drop))))))
+  (func (export "through") (param "n" u32) (result u32) (canon lift (core func $i "through")))
+  (func (export "on") (param "it" (borrow $thing)) (result u32) (canon lift (core func $i "on")))
+  (func (export "guess") (param "n" u32) (result u32) (canon lift (core func $i "guess"))))
