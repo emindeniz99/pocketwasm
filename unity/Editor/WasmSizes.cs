@@ -29,6 +29,7 @@ namespace WasmCore.Editor
                 case "WASM_SIGNATURES": return isHigh ? 13353 : 8478;
                 case "WEB": return isHigh ? 44918 : 37787;
                 case "WASM_COMPONENTS": return isHigh ? 8330 : 109599;
+                case "WASM_ATOMICS": return isHigh ? 3291 : 4420;
                 default: return -1;
             }
         }

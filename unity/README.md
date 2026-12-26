@@ -93,13 +93,15 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 - **Small**: the core with the validator. Without SIMD, exceptions, tail calls, typed references, objects, other memories, memory in pieces, WASI, saved states, pausing, joining and modules from a server.
 - **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
 
+**Programs for threads** has a tick of its own too: atomic instructions and shared memories, so that a module that was built for threads runs on one ([how](../docs/atomics.md)).
+
 **Signed modules** has a tick of its own and is in neither, because it is no part of WebAssembly and no expert has checked its code.
 
 **Modules from a server can cost much more than the page says for them.** They use `UnityWebRequest`. If nothing else in the game does, a phone downloads some 620 KB more, about 400 of them Unity's own C++. The tick is on all the same: a game
 with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. If your modules are all assets, take it away.
 
 A module that needs a part that is off gets an error with the symbol of that part, when its file is imported. A finished game says only what failed, so look in the editor. **Apply** writes all changes at once, as scripting define symbols
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS`, `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_URL`, and `WASM_SIGNATURES` for signed modules.
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS`, `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, and `WASM_ATOMICS` for programs for threads.
 
 A module that comes with the game can run as C# of its own, for scripts five to six times as fast: `tools/to-csharp` of the repository writes that file. It needs the symbol `WASM_COMPILED`, which has no tick on the page, and a folder with an Assembly Definition Reference to `WasmCore`.
 

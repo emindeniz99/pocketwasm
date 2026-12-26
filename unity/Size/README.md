@@ -23,6 +23,7 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | Services | 22.6 | 0.0 |
 | Modules from a server | 2.0 | 5.9 |
 | Kept modules | 2.5 | 4.8 |
+| Programs for threads | 4.4 | 3.3 |
 | Signed modules | 8.5 | 13.4 |
 | Component Model | 109.6 | 8.3 |
 | `UnityWebRequest`, for a game that does not use it yet | 37.8 | 44.9 |
