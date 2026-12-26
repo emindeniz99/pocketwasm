@@ -384,3 +384,13 @@ references to C# objects are not collected at a call
 Store.cs
 < if (crowded && nesting == 0) Collect(at + n);
 > 
+
+a whole number in a state for a structure
+Snapshot.cs
+< { Store.Admit(number, wanted); return number; }
+> return number;
+
+the place of an exception is a reference to it
+References.cs
+< && (Type.Family(want) != Type.Exn || r < 0 && outside[(r & int.MaxValue) >> 1] is Thrown)
+> 

@@ -114,7 +114,11 @@ namespace WasmCore
 			bool good = r == 0 && (want & Type.NotNull) == 0;
 			if (r != 0 && Type.Family(want) == Type.Func) good = (uint)r < (uint)functionCount && (want > 0x1FF ? TypeList.Is(Functions[r].Type, List.All[(want >> 9) - 1]) : (want & 0xFF) == Type.Func);
 #if !WASM_NO_GC
-			else if (r != 0) good = Known(r) && Is(r, want);
+			else if (r != 0) good = Known(r) && Is(r, want)
+#if !WASM_NO_EXCEPTIONS
+				&& (Type.Family(want) != Type.Exn || r < 0 && outside[(r & int.MaxValue) >> 1] is Thrown)
+#endif
+				;
 #else
 			else if (r != 0) good = true;
 #endif

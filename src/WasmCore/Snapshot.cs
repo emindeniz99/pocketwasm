@@ -140,7 +140,9 @@ namespace WasmCore
 			if (number == 0) Store.Admit(0, wanted);
 #endif
 #if !WASM_NO_GC
-			if (number == 0 || type != Type.Func && (number & 1) != 0) return number;
+			// A whole number is a reference too, but not where only a structure, an array or an exception can stand.
+			if (type != Type.Func && (number & 1) != 0) { Store.Admit(number, wanted); return number; }
+			if (number == 0) return number;
 #else
 			if (number == 0 || type == Type.Extern) return number;
 #endif

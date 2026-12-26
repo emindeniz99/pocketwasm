@@ -378,6 +378,11 @@ static class Program
 		store.Collect(); store.Reference(new object());
 		now = c => throw kept;
 		Check(store.Object(one.Call("catchE", 0)) == mine, "an object in an exception that C# kept");
+		// The place of that exception, and an object of C#: neither is a reference to an exception.
+		var rethrow = new Instance(new Module(new Build().Type("x", "").Function(0, null, 0x20, 0, 0x0A).Export("f", 0, 0).Bytes()), null, store);
+		string ends = "";
+		for (int i = 1; i < 5000; i += 2) if (End(() => rethrow.Call("f", i)) != "Trap") ends = "the number " + i;
+		Check(ends == "" && End(() => rethrow.Call("f", store.Reference(mine))) == "Trap", "a number that is no exception: " + ends);
 		now = c => one.Call("throwE", c.Long(0));
 		for (int i = 0; i < 100000; i++) one.Call("catchE", store.Reference(mine));
 		Check(store.Object(one.Call("catchE", store.Reference(mine))) == mine, "many exceptions with objects");

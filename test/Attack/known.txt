@@ -1,6 +1,5 @@
 # Faults that stand. Those under "compiled" are in the branch feat/csharp-wasm-to-csharp. A line has: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.
 lines a heap that does not grow without fuel | Heap.cs:97-99, Enlarge: takes the bytes and then pays, as memory.grow did. Without fuel nothing grows and the bytes stay counted
-lines a state with a whole number for a structure | Snapshot.cs:141: each odd number passes as a reference, also where the variable is for structures or arrays only. struct.get then reads and struct.set writes in the middle of other objects, over the numbers of their types too
 lines work that is not counted: return_call_ref | References.cs:305: Same() without Work(), as return_call had it: 2 bytes for 1000 comparisons
 lines memory.fill of 1.3 GB | Numerics.cs:129: done * 2 goes over 2^31 when more than 2^30 bytes are filled. All bytes are written, and then the call ends in a trap. Only with Limits.Bytes above a gigabyte
 lines memory: types and segments of an instance | Instance.cs:31, :51-54 and References.cs:212-222: arrays with a place for each type and each segment, and the types in Store.List, count nowhere. A file of 4.5 MB makes 27 MB for each instance, and the store keeps them
