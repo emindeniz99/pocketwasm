@@ -1157,12 +1157,12 @@ Services.cs
 
 a write that half fits is not counted
 Files.cs
-< if (e is ArgumentException) throw TooLarge(e); throw; } finally { Changed(node); }
-> if (e is ArgumentException) throw TooLarge(e); throw; } Changed(node);
+< if (e is ArgumentException) throw KeptFile.TooLarge(e); throw; } finally { Changed(node); }
+> if (e is ArgumentException) throw KeptFile.TooLarge(e); throw; } Changed(node);
 
 a file that is too large ends in an exception of .NET
 Files.cs
-< if (e is ArgumentException) throw TooLarge(e);
+< if (e is ArgumentException) throw KeptFile.TooLarge(e);
 > 
 
 an index that could not be read once is never read
@@ -1339,3 +1339,13 @@ half a kept file stays when it finds no room
 KeptFile.cs
 < Delete(path);
 > 
+
+a kept file that is too long ends in another exception of .NET
+KeptFile.cs
+< if (e is ArgumentException) throw TooLarge(e);
+> 
+
+the room for an index that is too long ends in another exception
+Files.cs
+< when (KeptFile.IsOfFiles(e) || e is ArgumentException) { }
+> when (KeptFile.IsOfFiles(e)) { }

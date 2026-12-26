@@ -59,6 +59,7 @@ static class Program
         Damaged();
         Torn();
         Full();
+        Limited();
         Room();
         Costs();
         Streams(plugin);
@@ -1226,6 +1227,101 @@ static class Program
         );
         File.Delete(Directory.GetFiles(disk)[0]);
         Check(Room_(), "nothing is left of it");
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct Limit
+    {
+        public ulong Now,
+            Most;
+    }
+
+    [System.Runtime.InteropServices.DllImport("libc.so.6")]
+    static extern int getrlimit(int what, ref Limit limit);
+
+    [System.Runtime.InteropServices.DllImport("libc.so.6")]
+    static extern int setrlimit(int what, ref Limit limit);
+
+    // The system lets this process write files of so many bytes and no longer ones. .NET says so with another exception than for a full disk.
+    static void Limited()
+    {
+        const int size = 1,
+            most = 9000;
+        var was = new Limit();
+        string root = New();
+        try
+        {
+            if (getrlimit(size, ref was) != 0)
+                throw new EntryPointNotFoundException();
+        }
+        catch (Exception e) when (e is DllNotFoundException || e is EntryPointNotFoundException)
+        {
+            Console.WriteLine("NOT TRIED: files that may not be long, for this is no Linux");
+            return;
+        }
+        var app = new App(new Services { Folder = root });
+        long a = app.Open("a", Create | Writes),
+            b = app.Open("b", Create | Writes);
+        var module = new Module(
+            new Build()
+                .Type()
+                .Add(5, 0, 1)
+                .Function(0, null, 0x41, 0, 0x41, 1, 0x41, 0x80, 0x80, 1, 0xFC, 11, 0)
+                .Export("fill", 0, 0)
+                .Bytes()
+        );
+        var loader = new Loader(New(), null);
+        var less = new Limit { Now = most, Most = was.Most };
+        Same(setrlimit(size, ref less), 0, "a limit for files");
+        try
+        {
+            int made = 0;
+            long said;
+            while ((said = app.Change(1, "folder" + made)) == 0 && made < 1000)
+                made++;
+            Check(made > 50 && said < 0, "folders until the index is too long: " + made + ", " + said);
+            Check(
+                app.Open("new", Create | Writes) < 0
+                    && app["move", a, 0, most + 1, 1, 0] < 0
+                    && app["size", a, most + 1] < 0,
+                "a new file and a longer one"
+            );
+            Check(EndOf(() => app.Services.WriteFile("long", new byte[most + 1])) == "IOException", "WriteFile");
+            var start = new SavedStart(Path.Combine(New(), "state"), 1);
+            Check(
+                EndOf(() => start.Start(module, null, () => new Store(), one => one.Call("fill"))) == ""
+                    && start.NotSaved is IOException,
+                "a state that is too long"
+            );
+            Check(
+                EndOf(() => loader.Keep("plugin", 1, new Build().Add(11, 1, 0xA8, 0x46, new byte[most]).Bytes()))
+                    == "IOException",
+                "a plugin that is too long"
+            );
+            // Not even the index is written any more, and both files are closed all the same.
+            app["size", a, 5].ToString();
+            app["size", b, 5].ToString();
+            less.Now = 100;
+            setrlimit(size, ref less);
+            Check(EndOf(() => app.Services.Close()) == "IOException", "Close says so");
+        }
+        finally
+        {
+            setrlimit(size, ref was);
+        }
+        foreach (string one in new[] { "1", "2" })
+            Check(
+                EndOf(() =>
+                    new FileStream(
+                        Path.Combine(root, one),
+                        FileMode.Open,
+                        FileAccess.ReadWrite,
+                        FileShare.None
+                    ).Dispose()
+                ) == "",
+                "file " + one + " is closed"
+            );
+        app.Services.Close();
     }
 
     // What a program can fill, whatever it tries.

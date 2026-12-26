@@ -120,7 +120,7 @@ namespace WasmCore
                             to.SetLength(spare);
                     }
             }
-            catch (Exception e) when (KeptFile.IsOfFiles(e)) { }
+            catch (Exception e) when (KeptFile.IsOfFiles(e) || e is ArgumentException) { }
         }
 
         string Path(Node node)
@@ -519,7 +519,7 @@ namespace WasmCore
                 catch (Exception again) when (KeptFile.IsOfFiles(again)) { }
                 Stream(node, FileMode.Open);
                 if (e is ArgumentException)
-                    throw TooLarge(e);
+                    throw KeptFile.TooLarge(e);
                 throw;
             }
             finally
@@ -536,18 +536,12 @@ namespace WasmCore
             }
             catch (ArgumentException e)
             {
-                throw TooLarge(e);
+                throw KeptFile.TooLarge(e);
             }
             finally
             {
                 Changed(node);
             }
-        }
-
-        // .NET says so with an ArgumentOutOfRangeException. A card for a camera takes files of up to 4 GB.
-        static IOException TooLarge(Exception e)
-        {
-            return new IOException("the device takes no file of this size", e);
         }
 
         // ---- for the game

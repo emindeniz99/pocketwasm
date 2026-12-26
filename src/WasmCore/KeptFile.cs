@@ -71,11 +71,19 @@ namespace WasmCore
                     to.Flush(true);
                 }
             }
-            catch
+            catch (Exception e)
             {
                 Delete(path);
+                if (e is ArgumentException)
+                    throw TooLarge(e);
                 throw;
             }
+        }
+
+        /// <summary>.NET says so with an ArgumentOutOfRangeException. A card for a camera takes files of up to 4 GB, and a system can have a limit of its own.</summary>
+        public static IOException TooLarge(Exception e)
+        {
+            return new IOException("the device takes no file of this size", e);
         }
 
         /// <summary>Whether it is gone. Another program may have it, such as a virus scanner.</summary>
