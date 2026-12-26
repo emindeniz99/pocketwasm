@@ -12,7 +12,7 @@ This core runs one small program that 22 tools compiled from 19 languages. Each 
 | Known scripts in JavaScript, fast | **[JZ](../tools/scripts/README.md)** | it compiles the script itself: 42 KB, and the fastest of all here |
 | A language like TypeScript, small files | **AssemblyScript** | 13 KB. Looks like TypeScript and is another language: no closures, for example |
 | Small files and garbage collection | **MoonBit** (12 to 15 KB), **OCaml** (105 KB) | OCaml is quick here, MoonBit is a young language |
-| Code that you share with an app | **Dart** (41 KB), **Kotlin** (195 KB), **Java** by TeaVM (29 KB), **Swift** embedded (247 KB) | they use the garbage collector of the core. Dart and Java need a file of C# from [plugins/languages](../plugins/languages/README.md) |
+| Code that you share with an app | **Dart** (41 KB), **Kotlin** (195 KB), **Java** by TeaVM (29 KB), **Swift** embedded (247 KB) | they use the garbage collector of the core, and Kotlin goes [without it](../tools/lower/README.md) for a small app. Dart and Java need a file of C# from [plugins/languages](../plugins/languages/README.md) |
 | Go | **TinyGo** (330 KB) | Go itself makes 2.5 MB and takes 27 ms to read |
 | Plugins that also run in other programs | **[Extism](../plugins/extism/README.md)** in Rust | one kind of plugin for many hosts |
 
@@ -93,7 +93,9 @@ You have only the finished file? [Binaryen](https://github.com/WebAssembly/binar
 wasm-opt -all --disable-compact-imports --translate-to-exnref old.wasm -o new.wasm
 ```
 
-It did so for eight published files, among them MuPDF, Pyodide and DuckDB, in at most five seconds each, and the core reads all of the results. A program in C++ runs as fast as one that clang made in the new form.
+`node lower.mjs old.wasm new.wasm` of [tools/lower](../tools/lower/README.md) does it as well, and the new file then needs no exceptions in the core at all.
+
+Binaryen translated eight published files, among them MuPDF, Pyodide and DuckDB, in at most five seconds each, and the core reads all of the results. A program in C++ runs as fast as one that clang made in the new form.
 
 ## Files that other people published
 
