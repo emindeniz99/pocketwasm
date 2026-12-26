@@ -93,6 +93,9 @@
   ;; gives its argument back
   (func (export "pass") (param "s" (stream u8)) (result (stream u8)) (canon lift (core func $i "number")))
   (func (export "soon") (result (tuple u32 (future string))) (canon lift (core func $i "soon") (memory $m)))
+  (core module $Throws (tag $t) (func $deepest (throw $t)) (func (export "f") (call $deepest)))
+  (core instance $throws (instantiate $Throws))
+  (func (export "throws") (canon lift (core func $throws "f")))
   (func (export "use") (param "n" u32) (result u32) (canon lift (core func $i "use")))
   (func (export "take") (param "it" (own $thing)) (result u32) (canon lift (core func $i "take")))
   (core func $drop-box (canon resource.drop $own))

@@ -5,6 +5,8 @@
     <LangVersion>9.0</LangVersion>
     <AssemblyName>wasihttp</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- .NET compiles the main loop of the engine again while it runs, some 110 ms in the middle of a measured time. -->
+    <TieredCompilation>false</TieredCompilation>
     <DefineConstants>$(DefineConstants);WASM_COMPONENTS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>

@@ -794,6 +794,20 @@ static class Program
                 && on("iPhone").Contains("THEIRS"),
             true
         );
+        // What is inside of an extra shows with it, and its symbol leaves it out.
+        bool before = shows("[x] Async in components");
+        tick("Component Model");
+        bool then = shows("[x] Async in components");
+        tick("Async in components");
+        apply();
+        string all = on("Android");
+        Is(
+            "async in components",
+            before + " " + then + " " + all.Contains("WASM_COMPONENTS") + " " + all.Contains("WASM_NO_ASYNC"),
+            "False True True True"
+        );
+        tick("Async in components");
+        tick("Component Model");
         choose(0);
         tick("Signed modules");
         apply();

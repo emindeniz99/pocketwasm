@@ -1,5 +1,10 @@
 #if WASM_COMPONENTS
+#if WASM_NO_VALIDATOR
+// What only the check does stands behind a constant.
+#pragma warning disable 162
+#endif
 using System;
+using System.Collections.Generic;
 
 namespace WasmCore
 {
@@ -9,371 +14,194 @@ namespace WasmCore
         Thing Canon()
         {
             int what = r.Byte();
+            if (what < 2)
+            {
+                Zero();
+                int f = r.U();
+                Options o = ReadOptions();
+                return what == 1 ? Lowered(At(Sort.Func, f), o) : Lifted(At(Sort.CoreFunc, f), o, TypeOf(Kind.Func));
+            }
+            var one = new Builtin { What = what, Inst = inst };
+            string signature = "i:i";
             switch (what)
             {
-                case 0:
-                {
-                    Zero(r.Byte());
-                    int f = r.U();
-                    Options o = ReadOptions();
-                    return Lifted(At(Sort.CoreFunc, f), o, Expect(At(Sort.Type, r.U()), Kind.Func));
-                }
-                case 1:
-                {
-                    Zero(r.Byte());
-                    int f = r.U();
-                    return Lowered(At(Sort.Func, f), ReadOptions());
-                }
                 case 2:
-                {
-                    Resource type = Mine();
-                    return Core("i:i", c =>
-                    {
-                        inst.MustLeave();
-                        return inst.Handles.Add(
-                            new Handle
-                            {
-                                Type = type,
-                                Rep = c.Int(0),
-                                IsOwned = true,
-                            }
-                        );
-                    });
-                }
-                case 3:
-                {
-                    Resource type = Expect(At(Sort.Type, r.U()), Kind.Resource).Resource;
-                    return Core("i:", c => Drop(c, type));
-                }
                 case 4:
-                {
-                    Resource type = Mine();
-                    return Core("i:i", c => (int)Handled(c.Int(0), type).Rep);
-                }
+                    one.Resource = Mine();
+                    break;
+                case 3:
+                    one.Resource = TypeOf(Kind.Resource).Resource;
+                    signature = "i:";
+                    break;
+#if !WASM_NO_ASYNC
                 case 0x24:
-                    return Core(":", c =>
-                    {
-                        if (++inst.Backpressure == 1 << 16)
-                            Fail.Trap("backpressure counter overflow");
-                        return 0;
-                    });
                 case 0x25:
-                    return Core(":", c =>
-                    {
-                        if (--inst.Backpressure < 0)
-                            Fail.Trap("backpressure counter underflow");
-                        return 0;
-                    });
-                case 9:
-                    return TaskReturn();
                 case 5:
-                    return Core(":", c =>
-                    {
-                        Task task = Mine(c);
-                        task.Cancel();
-                        return 0;
-                    });
+                    signature = ":";
+                    break;
+                case 9:
+                    signature = TaskReturn(one);
+                    break;
                 case 0x0A:
                     Context();
-                    return Core(":i", c => inst.Tasks.Current.Storage);
+                    signature = ":i";
+                    break;
                 case 0x0B:
                     Context();
-                    return Core("i:", c =>
-                    {
-                        inst.Tasks.Current.Storage = c.Int(0);
-                        return 0;
-                    });
+                    signature = "i:";
+                    break;
                 case 6:
-                {
-                    bool async = Async();
-                    return Core("i:i", c => CancelSubtask(c, async));
-                }
+                    one.IsAsync = Async();
+                    break;
                 case 0x0D:
-                    return Core("i:", c =>
-                    {
-                        inst.MustLeave();
-                        int k = c.Int(0);
-                        var one = inst.Handles.Get(k) as Subtask;
-                        if (one == null)
-                            Slots.Wrong(k);
-                        if (!one.IsDelivered)
-                            Fail.Trap("cannot drop a subtask which has not yet resolved");
-                        inst.Handles.Remove(k);
-                        one.Join(null);
-                        return 0;
-                    });
+                case 0x1E:
+                case 0x22:
+                case 0x28:
+                    signature = "i:";
+                    break;
                 case 0x0E:
                 case 0x15:
-                {
-                    CType type = OfStream(what >= 0x15);
-                    return Core(":l", c =>
-                    {
-                        inst.MustLeave();
-                        End reader = End.Pair(type, inst),
-                            writer = reader.Other;
-                        reader.Index = inst.Handles.Add(reader);
-                        writer.Index = inst.Handles.Add(writer);
-                        return (uint)reader.Index | (long)writer.Index << 32;
-                    });
-                }
+                    OfStream(one, what == 0x15);
+                    signature = ":l";
+                    break;
                 case 0x0F:
                 case 0x10:
                 case 0x16:
                 case 0x17:
-                {
-                    bool isFuture = what >= 0x16,
-                        isReader = what == 0x0F || what == 0x16;
-                    CType type = OfStream(isFuture);
-                    Options o = ReadOptions();
-                    if (type.Of.Length > 0)
-                    {
-                        Need(o, isReader && type.Of[0].HasPlace);
-                    }
-                    if (o.PostReturnType != null || o.CallbackType != null)
+                    OfStream(one, what >= 0x16);
+                    one.IsReader = what == 0x0F || what == 0x16;
+                    one.Options = ReadOptions();
+                    one.IsAsync = one.Options.IsAsync;
+                    if (one.Type.Of.Length > 0)
+                        Need(one.Options, one.IsReader && one.Type.Of[0].HasPlace);
+                    if (Rules && (one.Options.PostReturnType != null || one.Options.CallbackType != null))
                         Fail.Invalid("canonical option `post-return` or `callback` cannot be specified here");
-                    string pointer = o.IsWide ? "l" : "i";
-                    return Core("i" + pointer + (isFuture ? "" : pointer) + ":i", c => CopyPart(c, type, o, isReader));
-                }
+                    signature =
+                        what >= 0x16
+                            ? one.Options.IsWide
+                                ? "il:i"
+                                : "ii:i"
+                            : one.Options.IsWide
+                                ? "ill:i"
+                                : "iii:i";
+                    break;
                 case 0x11:
                 case 0x12:
                 case 0x18:
                 case 0x19:
-                {
-                    CType type = OfStream(what >= 0x18);
-                    bool async = Async(),
-                        isReader = what == 0x11 || what == 0x18;
-                    return Core("i:i", c => CancelCopy(c, type, async, isReader));
-                }
+                    OfStream(one, what >= 0x18);
+                    one.IsReader = what == 0x11 || what == 0x18;
+                    one.IsAsync = Async();
+                    break;
                 case 0x13:
                 case 0x14:
                 case 0x1A:
                 case 0x1B:
-                {
-                    CType type = OfStream(what >= 0x1A);
-                    bool isReader = what == 0x13 || what == 0x1A;
-                    return Core("i:", c =>
-                    {
-                        inst.MustLeave();
-                        End one = Ended(c.Int(0), type, isReader);
-                        string name = one.IsFuture ? "future" : "stream";
-                        if (one.IsBusy)
-                            Fail.Trap("cannot drop busy " + name + ": cannot remove busy " + name);
-                        if (one.IsFuture && !isReader && one.State != EndState.Done)
-                            Fail.Trap("cannot drop future write end without first writing a value");
-                        inst.Handles.Remove(c.Int(0));
-                        one.Drop();
-                        return 0;
-                    });
-                }
+                    OfStream(one, what >= 0x1A);
+                    one.IsReader = what == 0x13 || what == 0x1A;
+                    signature = "i:";
+                    break;
                 case 0x2E:
                 case 0x2F:
-                {
-                    CType type = OfStream(what == 0x2F);
-                    return Core("ii:", c =>
-                    {
-                        inst.MustLeave();
-                        End from = Forwarded(c.Int(0), type, true),
-                            to = Forwarded(c.Int(1), type, false);
-                        End.Forward(from, to);
-                        return 0;
-                    });
-                }
+                    OfStream(one, what == 0x2F);
+                    signature = "ii:";
+                    break;
                 case 0x1C:
-                {
-                    Options o = ReadOptions();
-                    Need(o, false);
-                    return Core(o.IsWide ? "ll:i" : "ii:i", c =>
-                    {
-                        inst.MustLeave();
-                        return inst.Handles.Add(
-                            new ErrorContext
-                            {
-                                Message = (
-                                    (TextValue)new Abi(o, inst).Lift(texts, new[] { c.Long(0), c.Long(1) }, 2)[0]
-                                ).Value,
-                            }
-                        );
-                    });
-                }
+                    one.Options = ReadOptions();
+                    Need(one.Options, false);
+                    signature = one.Options.IsWide ? "ll:i" : "ii:i";
+                    break;
                 case 0x1D:
-                {
-                    Options o = ReadOptions();
-                    Need(o, true);
-                    return Core(o.IsWide ? "il:" : "ii:", c =>
-                    {
-                        inst.MustLeave();
-                        var one = inst.Handles.Get(c.Int(0)) as ErrorContext;
-                        if (one == null)
-                            Slots.Wrong(c.Int(0));
-                        new Abi(o, inst) { IsForHost = true }.Lower(
-                            texts,
-                            new object[] { one.Message },
-                            0,
-                            o.IsWide ? c.Long(1) : (uint)c.Int(1)
-                        );
-                        return 0;
-                    });
-                }
-                case 0x1E:
-                    return Core("i:", c =>
-                    {
-                        inst.MustLeave();
-                        if (!(inst.Handles.Get(c.Int(0)) is ErrorContext))
-                            Slots.Wrong(c.Int(0));
-                        inst.Handles.Remove(c.Int(0));
-                        return 0;
-                    });
-                case 0x1F:
-                    return Core(":i", c =>
-                    {
-                        inst.MustLeave();
-                        return inst.Handles.Add(new WaitableSet());
-                    });
+                    one.Options = ReadOptions();
+                    Need(one.Options, true);
+                    signature = one.Options.IsWide ? "il:" : "ii:";
+                    break;
                 case 0x20:
                 case 0x21:
-                {
-                    Zero(r.Byte());
-                    Options o = OfMemory(r.U());
-                    return Core(o.IsWide ? "il:i" : "ii:i", c => WaitOn(c, o, what == 0x20));
-                }
-                case 0x22:
-                    return Core("i:", c =>
-                    {
-                        inst.MustLeave();
-                        int k = c.Int(0);
-                        WaitableSet one = inst.Handles.Get(k) as WaitableSet ?? WaitableSet.Wrong(k);
-                        if (one.Items.Count > 0)
-                            Fail.Trap("cannot drop waitable set with waitables in it");
-                        if (one.Waiting > 0)
-                            Fail.Trap("cannot drop waitable set with waiters");
-                        inst.Handles.Remove(k);
-                        return 0;
-                    });
+                    Zero();
+                    one.Options = OfMemory(r.U());
+                    signature = one.Options.IsWide ? "il:i" : "ii:i";
+                    break;
                 case 0x23:
-                    return Core("ii:", c =>
-                    {
-                        inst.MustLeave();
-                        int k = c.Int(0),
-                            to = c.Int(1);
-                        var one = inst.Handles.Get(k) as Waitable;
-                        if (one == null)
-                            Slots.Wrong(k);
-                        if (one.HasWaiter)
-                            Waits();
-                        one.Join(to == 0 ? null : inst.Handles.Get(to) as WaitableSet ?? WaitableSet.Wrong(to));
-                        return 0;
-                    });
+                    signature = "ii:";
+                    break;
                 case 0x0C:
-                    Zero(r.Byte());
-                    return Core(":i", c =>
-                    {
-                        inst.MustLeave();
-                        return Rest(c, always);
-                    });
-                case 0x26:
-                    return Core(":i", c =>
-                    {
-                        inst.MustLeave();
-                        return inst.Tasks.Current.Index;
-                    });
-                case 0x27:
-                    return NewThread();
-                case 0x28:
-                    return Core("i:", c =>
-                    {
-                        inst.MustLeave();
-                        inst.Tasks.Later(Suspended(c.Int(0)));
-                        return 0;
-                    });
                 case 0x29:
-                    Zero(r.Byte());
-                    return Core(":i", c =>
-                    {
-                        inst.MustLeave();
-                        return Rest(c, null);
-                    });
+                    Zero();
+                    signature = ":i";
+                    break;
+                case 0x1F:
+                case 0x26:
+                    signature = ":i";
+                    break;
+                case 0x27:
+                    NewThread(one);
+                    signature = "ii:i";
+                    break;
                 case 0x2A:
                 case 0x2B:
-                    Zero(r.Byte());
-                    return Core("i:i", c =>
-                    {
-                        inst.MustLeave();
-                        return Rest(c, what == 0x2A ? null : always, Suspended(c.Int(0)));
-                    });
                 case 0x2C:
                 case 0x2D:
-                    Zero(r.Byte());
-                    return Core("i:i", c =>
-                    {
-                        inst.MustLeave();
-                        var other = (Thread)inst.Threads.Get(c.Int(0));
-                        if (other == inst.Tasks.Current)
-                            Fail.Trap("cannot resume thread which is not suspended");
-                        return Rest(c, what == 0x2C ? null : always, other.IsReady ? other : null);
-                    });
+                    Zero();
+                    break;
+#endif
                 default:
-                    Fail.Malformed("invalid leading byte for canonical function");
-                    return null;
+                    Without(what <= 0x2F);
+                    Lead("canonical function");
+                    break;
             }
-        }
-
-        static readonly Func<bool> always = () => true;
-        static readonly CType[] texts = { new CType(Kind.String) };
-
-        Tasks Tasks
-        {
-            get { return inst.Tasks; }
+            return Core(signature, one);
         }
 
         // A function that modules of the component can import.
-        Thing Core(string signature, HostFunction f)
+        Thing Core(string signature, Builtin one)
         {
+            one.Count = signature.IndexOf(':');
             FuncType type = Letters.Parse(signature);
-            if (!IsReal)
-                return new Thing
-                {
-                    Sort = Sort.CoreFunc,
-                    Core = new Item { Function = type },
-                };
-            Store store = Tasks.Store;
-            return new Thing { Sort = Sort.CoreFunc, Real = new Function(store, store.Intern(type), null, f) };
+            Store store = inst?.Tasks.Store;
+            return new Thing(
+                new Item { Function = type },
+                IsReal ? new Function(store, store.Intern(type), null, one.Run) : null
+            );
         }
 
         // ---- what stands behind the number of a function in the file
 
+#if !WASM_NO_ASYNC
         bool Async()
         {
             int b = r.Byte();
             if (b > 1)
-                Zero(b);
+                Fail.Malformed("zero byte required");
             return b == 1;
         }
 
         void Context()
         {
             int type = r.Byte();
-            if (type == 0x7E)
+            if (Rules && type == 0x7E)
                 Fail.Invalid("context of the type i64 is not known here");
             if (type != 0x7F)
-                Fail.Malformed("invalid leading byte for the type of a context");
-            if (r.U() != 0)
+                Lead("the type of a context");
+            if (r.U() != 0 && Rules)
                 Fail.Invalid("immediate must be zero: there is one context");
         }
+#endif
 
         Resource Mine()
         {
-            Resource one = Expect(At(Sort.Type, r.U()), Kind.Resource).Resource;
-            if (!defined.Contains(one))
+            Resource one = TypeOf(Kind.Resource).Resource;
+            if (Rules && one.Definer != this)
                 Fail.Invalid("the type index is not a local resource");
             return one;
         }
 
-        CType OfStream(bool isFuture)
+#if !WASM_NO_ASYNC
+        void OfStream(Builtin one, bool isFuture)
         {
-            CType type = At(Sort.Type, r.U()).Type;
-            if (type.Kind != (isFuture ? Kind.Future : Kind.Stream))
+            one.Type = Next(Sort.Type).Type;
+            if (Rules && one.Type.Kind != (isFuture ? Kind.Future : Kind.Stream))
                 Fail.Invalid(isFuture ? "`future` requires a future type" : "`stream` requires a stream type");
-            return type;
         }
 
         Options OfMemory(int i)
@@ -381,6 +209,7 @@ namespace WasmCore
             Thing one = At(Sort.Memory, i);
             return new Options { Memory = (Memory)one.Real, MemoryType = one.Core };
         }
+#endif
 
         Options ReadOptions()
         {
@@ -388,11 +217,9 @@ namespace WasmCore
             int seen = 0;
             for (int i = r.Count(); i > 0; i--)
             {
-                int what = r.Byte();
-                if (what > 7)
-                    Fail.Malformed("invalid leading byte for canonical option");
+                int what = Byte(7, "canonical option");
                 int bit = what < 3 ? 1 : 1 << what;
-                if ((seen & bit) != 0)
+                if (Rules && (seen & bit) != 0)
                     Fail.Invalid(
                         "canonical option is specified more than once, or canonical encoding option conflicts with another one"
                     );
@@ -400,19 +227,22 @@ namespace WasmCore
                 if (what < 3)
                     o.Encoding = what;
                 else if (what == 6)
+                {
+                    Without(true);
                     o.IsAsync = true;
+                }
                 else if (what == 3)
                 {
-                    Thing one = At(Sort.Memory, r.U());
+                    Thing one = Next(Sort.Memory);
                     o.Memory = (Memory)one.Real;
                     o.MemoryType = one.Core;
                     o.HasMemory = true;
                 }
                 else
                 {
-                    Thing one = At(Sort.CoreFunc, r.U());
+                    Thing one = Next(Sort.CoreFunc);
                     var f = (Function)one.Real;
-                    Item type = one.Core ?? none;
+                    Item type = one.Core ?? Fixed.Item;
                     if (what == 4)
                     {
                         o.Realloc = f;
@@ -430,18 +260,18 @@ namespace WasmCore
                     }
                 }
             }
-            if (o.ReallocType != null)
+            if (Rules && o.ReallocType != null)
             {
-                if (!o.HasMemory)
+                if (Rules && !o.HasMemory)
                     Fail.Invalid("canonical option `realloc` requires `memory` to also be specified");
                 if (!IsReal && Letters.Show(o.ReallocType.Function) != (o.IsWide ? "llll:l" : "iiii:i"))
                     Fail.Invalid("canonical option `realloc` uses a core function with an incorrect signature");
             }
-            if (o.PostReturnType != null && o.IsAsync)
+            if (Rules && o.PostReturnType != null && o.IsAsync)
                 Fail.Invalid("canonical option `post-return` cannot be specified together with `async`");
-            if (o.CallbackType != null)
+            if (Rules && o.CallbackType != null)
             {
-                if (!o.IsAsync)
+                if (Rules && !o.IsAsync)
                     Fail.Invalid("canonical option `callback` requires `async`");
                 if (!IsReal && Letters.Show(o.CallbackType.Function) != "iii:i")
                     Fail.Invalid("canonical option `callback` uses a core function with an incorrect signature");
@@ -449,17 +279,15 @@ namespace WasmCore
             return o;
         }
 
-        static readonly Item none = new Item();
-
         static void Need(Options o, bool realloc)
         {
-            if (!o.HasMemory)
+            if (Rules && !o.HasMemory)
                 Fail.Invalid("canonical option `memory` is required");
-            if (realloc && o.ReallocType == null)
+            if (Rules && realloc && o.ReallocType == null)
                 Fail.Invalid("canonical option `realloc` is required");
         }
 
-        static bool AnyPlace(CType[] types)
+        internal static bool AnyPlace(CType[] types)
         {
             foreach (CType one in types)
                 if (one.HasPlace)
@@ -480,13 +308,14 @@ namespace WasmCore
 
         Thing Lifted(Thing callee, Options o, CType type)
         {
-            if (o.IsAsync && !type.IsAsync)
+            if (Rules && o.IsAsync && !type.IsAsync)
                 Fail.Invalid("the `async` canonical option requires an async function type");
             bool async = o.IsAsync;
-            if (AnyPlace(type.Of) || Count(type.Of) > CType.MostFlat)
+            if (Rules && (AnyPlace(type.Of) || Count(type.Of) > CType.MostFlat))
                 Need(o, true);
             if (
-                type.Result != null
+                Rules
+                && type.Result != null
                 && (type.Result.HasPlace || type.Result.Flat(false).Length > (async ? CType.MostFlat : 1))
             )
                 Need(o, false);
@@ -494,7 +323,7 @@ namespace WasmCore
             {
                 string signature = type.Flatten(false, async, o.CallbackType != null, o.IsWide),
                     its = Letters.Show(callee.Core.Function);
-                if (its != signature)
+                if (Rules && its != signature)
                     Fail.Invalid(
                         "lowered parameter or result types `"
                             + signature
@@ -508,235 +337,433 @@ namespace WasmCore
                 )
                     Fail.Invalid("canonical option `post-return` uses a core function with an incorrect signature");
             }
-            return new Thing
-            {
-                Sort = Sort.Func,
-                Type = type,
-                Real = IsReal
-                    ? new ComponentFunction
-                    {
-                        Type = type,
-                        Callee = (Function)callee.Real,
-                        Options = o,
-                        Inst = inst,
-                    }
-                    : null,
-            };
+            return new Thing(
+                Sort.Func,
+                type,
+                new ComponentFunction
+                {
+                    Type = type,
+                    Callee = (Function)callee.Real,
+                    Options = o,
+                    Inst = inst,
+                }
+            );
         }
 
         Thing Lowered(Thing callee, Options o)
         {
             CType type = callee.Type;
             bool async = o.IsAsync;
-            if (async && !type.IsAsync)
+            if (Rules && async && !type.IsAsync)
                 Fail.Invalid("the `async` canonical option requires an async function type");
-            if (o.PostReturnType != null)
+            if (Rules && o.PostReturnType != null)
                 Fail.Invalid("canonical option `post-return` cannot be specified for lowerings");
-            if (o.CallbackType != null)
+            if (Rules && o.CallbackType != null)
                 Fail.Invalid("canonical option `callback` cannot be specified for lowerings");
-            if (AnyPlace(type.Of) || Count(type.Of) > (async ? 4 : CType.MostFlat))
+            if (Rules && (AnyPlace(type.Of) || Count(type.Of) > (async ? 4 : CType.MostFlat)))
                 Need(o, false);
-            if (type.Result != null && (type.Result.HasPlace || type.Result.Flat(false).Length > (async ? 0 : 1)))
+            if (
+                Rules
+                && type.Result != null
+                && (type.Result.HasPlace || type.Result.Flat(false).Length > (async ? 0 : 1))
+            )
                 Need(o, type.Result.HasPlace);
-            var f = callee.Real as ComponentFunction;
+            var f = (ComponentFunction)callee.Real;
             string signature = type.Flatten(true, async, false, o.IsWide);
             if (IsReal && f == null)
                 Fail.Unlinkable("nothing gives a function");
+            var one = new Builtin
+            {
+                What = 1,
+                Inst = inst,
+                Type = type,
+                Options = o,
+#if !WASM_NO_ASYNC
+                IsAsync = async,
+#endif
+                Callee = f,
+            };
             if (IsReal && f.Raw != null && !async)
             {
-                Instance caller = Tasks.Around(o.Memory);
-                return Core(signature, c =>
-                {
-                    inst.MustLeave();
-                    return Tasks.Store.CallRaw(f.Raw, caller);
-                });
+                one.What = 0;
+                one.Around = inst.Tasks.Around(o.Memory);
             }
-            int count = signature.IndexOf(':');
-            return Core(signature, c => CallOut(c, f, o, type, count));
+            return Core(signature, one);
         }
 
-        long CallOut(Call c, ComponentFunction f, Options o, CType type, int count)
+#if !WASM_NO_ASYNC
+        string TaskReturn(Builtin one)
         {
-            inst.MustLeave();
-            Tasks tasks = Tasks;
-            Thread me = tasks.Current;
-            var flat = new long[count];
-            for (int i = 0; i < count; i++)
-                flat[i] = c.Long(i);
-            bool async = o.IsAsync;
-            var sub = new Subtask();
-            Func<object[]> gives = () =>
-            {
-                sub.Change(SubtaskState.Started);
-                return new Abi(o, inst) { Subtask = sub, IsForHost = f.Host != null }.Lift(
-                    type.Of,
-                    flat,
-                    async ? 4 : CType.MostFlat
-                );
-            };
-            Action<object, bool> takes = (result, cancelled) =>
-            {
-                if (sub.IsResolved)
-                    return;
-                if (cancelled)
-                {
-                    sub.Change(
-                        sub.State == SubtaskState.Starting
-                            ? SubtaskState.CancelledBeforeStarted
-                            : SubtaskState.CancelledBeforeReturned
-                    );
-                    return;
-                }
-                if (type.Result != null)
-                {
-                    bool inMemory = type.Result.Flat(o.IsWide).Length > (async ? 0 : 1);
-                    long place = inMemory
-                        ? o.IsWide
-                            ? flat[count - 1]
-                            : (uint)flat[count - 1]
-                        : -1;
-                    long[] all = new Abi(o, inst) { IsForHost = f.Inst == null }.Lower(
-                        new[] { type.Result },
-                        new[] { result },
-                        async ? 0 : 1,
-                        place
-                    );
-                    if (!inMemory)
-                        sub.Flat = all;
-                }
-                sub.Change(SubtaskState.Returned);
-            };
-            // When the other side stopped or is done.
-            Action goOn = () =>
-            {
-                if (async && !sub.IsResolved)
-                {
-                    sub.Index = inst.Handles.Add(sub);
-                    me.Give((int)sub.State | sub.Index << 4);
-                    return;
-                }
-                Action done = () =>
-                {
-                    sub.Deliver();
-                    if (async)
-                        me.Give((int)SubtaskState.Returned);
-                    else
-                        me.Give(sub.Flat);
-                };
-                if (sub.IsResolved)
-                    done();
-                else
-                    tasks.Block(() => sub.IsResolved, done);
-            };
-            if (f.Inst != null)
-                return tasks.Pause(c, () =>
-                    tasks.Call(f, gives, takes, task =>
-                    {
-                        sub.Task = task;
-                        goOn();
-                    })
-                );
-            // A function of C#.
-            if (f.Raw != null)
-                return tasks.Pause(c, () => CallAside(f, gives, takes, goOn));
-            var host = new HostCall(tasks, type, gives());
-            object now = host.Run(f.Host);
-            if (!host.IsLater)
-            {
-                takes(now, false);
-                sub.Deliver();
-                return async ? (int)SubtaskState.Returned
-                    : sub.Flat.Length > 0 ? sub.Flat[0]
-                    : 0;
-            }
-            sub.Host = host;
-            Action end = () => takes(host.Result, false);
-            if (!async)
-                return tasks.Pause(c, () =>
-                    tasks.Block(
-                        () => host.IsDone,
-                        () =>
-                        {
-                            end();
-                            goOn();
-                        },
-                        true
-                    )
-                );
-            Thread waits = tasks.New(null, inst);
-            waits.Then = end;
-            tasks.Later(waits, () => host.IsDone || sub.IsResolved);
-            return tasks.Pause(c, goOn);
-        }
-
-        // A function of C# for modules that a component does not want to wait for: it gets a thread of its own.
-        void CallAside(ComponentFunction f, Func<object[]> gives, Action<object, bool> takes, Action goOn)
-        {
-            Tasks tasks = Tasks;
-            Thread one = tasks.New(null, inst);
-            one.Then = () =>
-            {
-                var plain = new Options();
-                if (AnyPlace(f.Type.Of) || f.Type.Result != null && f.Type.Result.HasPlace)
-                    Fail.Trap("a C# function for modules cannot take texts or lists when it is called with `async`");
-                long[] flat = new Abi(plain, inst).Lower(f.Type.Of, gives(), CType.MostFlat);
-                tasks.Run(f.Raw, flat, r =>
-                    takes(r.Length > 0 ? new Abi(plain, inst).Lift(new[] { f.Type.Result }, r, 1)[0] : null, false)
-                );
-            };
-            tasks.Resume(one, goOn);
-        }
-
-        Thing TaskReturn()
-        {
-            int results = r.Byte();
-            if (results > 1)
-                Fail.Malformed("invalid leading byte for component function results");
+            int results = Byte(1, "component function results");
             CType type = null;
             if (results == 0)
                 type = Value();
             else
-                Zero(r.Byte());
+                Zero();
             Options o = ReadOptions();
-            if (type != null && type.HasBorrow)
+            if (Rules && type != null && type.HasBorrow)
                 Fail.Invalid("`task.return` result cannot contain a `borrow` type");
-            if (o.ReallocType != null || o.PostReturnType != null || o.IsAsync)
+            if (Rules && (o.ReallocType != null || o.PostReturnType != null || o.IsAsync))
                 Fail.Invalid("cannot specify `realloc`, `post-return` or `async` for `task.return`");
             string flat = type == null ? "" : type.Flat(o.IsWide);
             if (type != null && (type.HasPlace || flat.Length > CType.MostFlat))
                 Need(o, false);
             if (flat.Length > CType.MostFlat)
                 flat = o.IsWide ? "l" : "i";
-            return Core(flat + ":", c =>
+            one.Type = type;
+            one.Options = o;
+            return flat + ":";
+        }
+
+        void NewThread(Builtin one)
+        {
+            Thing type = Next(Sort.CoreType),
+                table = Next(Sort.Table);
+            if (Rules && (type.Core == null || Letters.Show(type.Core.Function) != "i:"))
+                Fail.Invalid("the start function of a thread takes one i32 and gives nothing");
+#if !WASM_NO_MEMORIES
+            if (Rules && table.Core != null && table.Core.Wide)
+                Fail.Invalid("the table of start functions has places of 64 bits");
+#endif
+            if (Rules && table.Core != null && table.Core.Type != WasmCore.Type.Func)
+                Fail.Invalid("the table of start functions is not a table of funcref");
+            one.Table = (Table)table.Real;
+        }
+#endif
+    }
+
+    // A function that the standard gives to modules, or one that they call outside of their component. What it is says the number that it has in the file; 1 calls a function, 0 one of C# that takes places in memory. One class for all, because each class costs a game as much as some of these functions.
+    sealed class Builtin
+    {
+        public int What,
+            Count;
+#if !WASM_NO_ASYNC
+        public Table Table;
+        public bool IsAsync,
+            IsReader;
+#endif
+        public Inst Inst;
+        public Resource Resource;
+        public CType Type;
+        public Options Options;
+        public ComponentFunction Callee;
+        public Instance Around;
+
+        Tasks Tasks
+        {
+            get { return Inst.Tasks; }
+        }
+
+        public long Run(Call c)
+        {
+            // These also run for a value that crosses.
+            switch (What)
             {
-                Task task = Mine(c);
-                // The text wants the same memory always. The official tests leave it out when the result needs none.
-                if (
-                    !CType.Same(type, task.F.Type.Result, null)
-                    || o.Encoding != task.F.Options.Encoding
-                    || o.Memory != null && o.Memory != task.F.Options.Memory
+                case 4:
+                    return (int)Handled(c.Int(0), Resource).Rep;
+#if !WASM_NO_ASYNC
+                case 0x24:
+                    if (++Inst.Backpressure == 1 << 16)
+                        Fail.Trap("backpressure counter overflow");
+                    return 0;
+                case 0x25:
+                    if (--Inst.Backpressure < 0)
+                        Fail.Trap("backpressure counter underflow");
+                    return 0;
+                case 0x0A:
+                    return Tasks.Current.Storage;
+                case 0x0B:
+                    Tasks.Current.Storage = c.Int(0);
+                    return 0;
+#endif
+            }
+            Inst.MustLeave();
+            Slots handles = Inst.Handles;
+            int k = Count > 0 ? c.Int(0) : 0;
+            switch (What)
+            {
+                case 0:
+                    return Tasks.Store.CallRaw(Callee.Raw, Around);
+                case 1:
+                    return CallOut(c);
+                case 2:
+                    return handles.Add(
+                        new Handle
+                        {
+                            Type = Resource,
+                            Rep = k,
+                            IsOwned = true,
+                        }
+                    );
+#if WASM_NO_ASYNC
+                default:
+                    return Drop(c, k);
+#else
+                case 3:
+                    return Drop(c, k);
+                case 9:
+                    Return(c);
+                    return 0;
+                case 5:
+                    Mine().Cancel();
+                    return 0;
+                case 6:
+                    return CancelSubtask(c, k);
+                case 0x0D:
+                {
+                    var one = handles.Get(k) as Subtask;
+                    if (one == null)
+                        Slots.Wrong(k);
+                    if (!one.IsDelivered)
+                        Fail.Trap("cannot drop a subtask which has not yet resolved");
+                    handles.Remove(k);
+                    one.Join(null);
+                    return 0;
+                }
+                case 0x0E:
+                case 0x15:
+                {
+                    End reader = End.Pair(Type, Inst),
+                        writer = reader.Other;
+                    reader.Index = handles.Add(reader);
+                    writer.Index = handles.Add(writer);
+                    return (uint)reader.Index | (long)writer.Index << 32;
+                }
+                case 0x0F:
+                case 0x10:
+                case 0x16:
+                case 0x17:
+                    return CopyPart(c, Ended(k, IsReader));
+                case 0x11:
+                case 0x12:
+                case 0x18:
+                case 0x19:
+                    return CancelCopy(c, Ended(k, IsReader));
+                case 0x13:
+                case 0x14:
+                case 0x1A:
+                case 0x1B:
+                {
+                    End one = Ended(k, IsReader);
+                    if (one.IsBusy)
+                        Fail.Trap("cannot drop busy " + one.What + ": cannot remove busy " + one.What);
+                    if (one.IsFuture && !IsReader && one.State != EndState.Done)
+                        Fail.Trap("cannot drop future write end without first writing a value");
+                    handles.Remove(k);
+                    one.Drop();
+                    return 0;
+                }
+                case 0x2E:
+                case 0x2F:
+                {
+                    End from = Forwarded(k, true);
+                    End.Forward(from, Forwarded(c.Int(1), false));
+                    return 0;
+                }
+                case 0x1C:
+                    return new ErrorContext
+                    {
+                        Message = (
+                            (TextValue)new Abi(Options, Inst).Lift(Fixed.Texts, new[] { c.Long(0), c.Long(1) }, 2)[0]
+                        ).Value,
+                    }.Into(Inst);
+                case 0x1D:
+                    new Abi(Options, Inst) { IsForHost = true }.Lower(
+                        Fixed.Texts,
+                        new object[] { ErrorContext.At(Inst, k).Message },
+                        0,
+                        Place(c, 1)
+                    );
+                    return 0;
+                case 0x1E:
+                    ErrorContext.Drop(Inst, k);
+                    return 0;
+                case 0x1F:
+                    return handles.Add(new WaitableSet());
+                case 0x20:
+                case 0x21:
+                    return WaitOn(c, Set(k));
+                case 0x22:
+                    if (Set(k).Count > 0)
+                        Fail.Trap("cannot drop waitable set with waitables in it");
+                    if (Set(k).Waiting > 0)
+                        Fail.Trap("cannot drop waitable set with waiters");
+                    handles.Remove(k);
+                    return 0;
+                case 0x23:
+                {
+                    var one = handles.Get(k) as Waitable;
+                    if (one == null)
+                        Slots.Wrong(k);
+                    if (one.HasWaiter)
+                        Waits();
+                    one.Join(c.Int(1) == 0 ? null : Set(c.Int(1)));
+                    return 0;
+                }
+                case 0x26:
+                    return Tasks.Current.Index;
+                case 0x27:
+                    return NewThread(k, c.Int(1));
+                case 0x28:
+                    Tasks.Later(Suspended(k));
+                    return 0;
+                case 0x0C:
+                case 0x29:
+                    return Rest(c, null);
+                case 0x2A:
+                case 0x2B:
+                    return Rest(c, Suspended(k));
+                default:
+                {
+                    var other = (Thread)Inst.Threads.Get(k);
+                    if (other == Tasks.Current)
+                        Fail.Trap("cannot resume thread which is not suspended");
+                    return Rest(c, other.IsReady ? other : null);
+                }
+#endif
+            }
+        }
+
+#if !WASM_NO_ASYNC
+        // An argument that is a place or a length in the memory of the options.
+        long Place(Call c, int i)
+        {
+            return Options.IsWide ? c.Long(i) : (uint)c.Int(i);
+        }
+
+        WaitableSet Set(int k)
+        {
+            return WaitableSet.At(Inst, k);
+        }
+
+        void Return(Call c)
+        {
+            Task task = Mine();
+            // The text wants the same memory always. The official tests leave it out when the result needs none.
+            if (
+                !CType.Same(Type, task.F.Type.Result, null)
+                || Options.Encoding != task.F.Options.Encoding
+                || Options.Memory != null && Options.Memory != task.F.Options.Memory
+            )
+                Fail.Trap("invalid `task.return` signature and/or options for current task");
+            task.Return(
+                Type == null
+                    ? null
+                    : new Abi(Options, Inst) { Task = task, IsForHost = task.IsForHost }.Lift(
+                        new[] { Type },
+                        All(c),
+                        CType.MostFlat
+                    )[0]
+            );
+        }
+#endif
+
+        long[] All(Call c)
+        {
+            var all = new long[Count];
+            for (int i = 0; i < Count; i++)
+                all[i] = c.Long(i);
+            return all;
+        }
+
+        long CallOut(Call c)
+        {
+            ComponentFunction f = Callee;
+            Tasks tasks = Tasks;
+            var sub = new Subtask(this, tasks.Current, All(c));
+            if (f.Inst != null)
+                return tasks.Pause(c, () => tasks.Call(f, sub.Gives, sub.Takes, sub.Begun));
+            // A function of C#.
+#if !WASM_NO_ASYNC
+            if (f.Raw != null)
+                return tasks.Pause(c, () => CallAside(f, sub));
+#endif
+            var host = new HostCall(tasks, Type, sub.Gives());
+            object now = host.Run(f.Host);
+            if (host.IsLater)
+                sub.Keep();
+            else
+            {
+                sub.Takes(now);
+                sub.Deliver();
+#if !WASM_NO_ASYNC
+                if (IsAsync)
+                    return (int)SubtaskState.Returned;
+#endif
+                return sub.Flat.Length > 0 ? sub.Flat[0] : 0;
+            }
+#if !WASM_NO_ASYNC
+            sub.Host = host;
+            if (IsAsync)
+            {
+                Thread waits = tasks.New(null, Inst);
+                waits.Then = () => sub.Takes(host.Result);
+                tasks.Later(waits, () => host.IsDone || sub.IsResolved);
+                return tasks.Pause(c, () => sub.Begun(null));
+            }
+#endif
+            return tasks.Pause(c, () =>
+                tasks.Block(
+                    () => host.IsDone,
+                    () =>
+                    {
+                        sub.Takes(host.Result);
+                        sub.Begun(null);
+                    },
+                    true
                 )
-                    Fail.Trap("invalid `task.return` signature and/or options for current task");
-                var all = new long[flat.Length];
-                for (int i = 0; i < all.Length; i++)
-                    all[i] = c.Long(i);
-                task.Return(
-                    type == null
-                        ? null
-                        : new Abi(o, inst) { Task = task, IsForHost = task.IsForHost }.Lift(
-                            new[] { type },
-                            all,
-                            CType.MostFlat
-                        )[0]
-                );
+            );
+        }
+
+        // Of the module that runs: a handle that stands for a resource.
+        Handle Handled(int k, Resource type)
+        {
+            var one = Inst.Handles.Get(k) as Handle;
+            if (one == null || one.Type != type)
+                Slots.Wrong(k);
+            return one;
+        }
+
+        long Drop(Call c, int k)
+        {
+            Resource type = Resource;
+            Handle one = Handled(k, type);
+            if (one.Lends > 0)
+                Fail.Trap("cannot remove owned resource while borrowed");
+            Inst.Handles.Remove(k);
+            if (!one.IsOwned)
+            {
+                one.Scope.Borrows--;
                 return 0;
-            });
+            }
+            return type.Drop == null && type.Dropped == null
+                ? 0
+                : Tasks.Pause(c, () => Tasks.Drop(type, one.Rep, () => Tasks.Current.Give()));
+        }
+
+#if !WASM_NO_ASYNC
+        // A function of C# for modules that a component does not want to wait for: it gets a thread of its own.
+        void CallAside(ComponentFunction f, Subtask sub)
+        {
+            Tasks tasks = Tasks;
+            Inst inst = Inst;
+            Thread one = tasks.New(null, inst);
+            one.Then = () =>
+            {
+                var plain = new Options();
+                if (Scope.AnyPlace(f.Type.Of) || f.Type.Result != null && f.Type.Result.HasPlace)
+                    Fail.Trap("a C# function for modules cannot take texts or lists when it is called with `async`");
+                long[] flat = new Abi(plain, inst).Lower(f.Type.Of, sub.Gives(), CType.MostFlat);
+                tasks.Run(f.Raw, flat, r =>
+                    sub.Takes(r.Length > 0 ? new Abi(plain, inst).Lift(new[] { f.Type.Result }, r, 1)[0] : null)
+                );
+            };
+            tasks.Resume(one, () => sub.Begun(null));
         }
 
         // The task that runs, which has to be one that says itself when it is done.
-        Task Mine(Call c)
+        Task Mine()
         {
-            inst.MustLeave();
             Task task = Tasks.Current.Task;
             if (task == null || !task.F.Options.IsAsync)
                 Fail.Trap(
@@ -745,11 +772,9 @@ namespace WasmCore
             return task;
         }
 
-        long CancelSubtask(Call c, bool async)
+        long CancelSubtask(Call c, int k)
         {
-            inst.MustLeave();
-            int k = c.Int(0);
-            var one = inst.Handles.Get(k) as Subtask;
+            var one = Inst.Handles.Get(k) as Subtask;
             if (one == null)
                 Slots.Wrong(k);
             if (one.IsDelivered)
@@ -779,7 +804,7 @@ namespace WasmCore
                         one.HasWaiter = false;
                         me.Give(one.IsResolved ? one.TakeEvent() : -1);
                     };
-                    if (async || one.IsResolved)
+                    if (IsAsync || one.IsResolved)
                         end();
                     else
                         Tasks.Block(() => one.IsResolved, end);
@@ -792,78 +817,42 @@ namespace WasmCore
             Fail.Trap("waitable cannot be used synchronously while added to a waitable set");
         }
 
-        // ---- resources
-
-        Handle Handled(int k, Resource type)
-        {
-            var one = inst.Handles.Get(k) as Handle;
-            if (one == null || one.Type != type)
-                Slots.Wrong(k);
-            return one;
-        }
-
-        long Drop(Call c, Resource type)
-        {
-            inst.MustLeave();
-            int k = c.Int(0);
-            Handle one = Handled(k, type);
-            if (one.Lends > 0)
-                Fail.Trap("cannot remove owned resource while borrowed");
-            inst.Handles.Remove(k);
-            if (!one.IsOwned)
-            {
-                one.Scope.Borrows--;
-                return 0;
-            }
-            return type.Drop == null && type.Dropped == null
-                ? 0
-                : Tasks.Pause(c, () => Tasks.Drop(type, one.Rep, () => Give()));
-        }
-
-        void Give()
-        {
-            Tasks.Current.Give();
-        }
-
         // ---- streams and futures
 
-        End Ended(int k, CType type, bool isReader)
+        End Ended(int k, bool isReader)
         {
-            var one = inst.Handles.Get(k) as End;
-            if (one == null || !one.Is(type, isReader))
+            var one = Inst.Handles.Get(k) as End;
+            if (one == null || !one.Is(Type, isReader))
                 Slots.Wrong(k);
             return one;
         }
 
-        End Forwarded(int k, CType type, bool isReader)
+        End Forwarded(int k, bool isReader)
         {
-            End one = Ended(k, type, isReader);
+            End one = Ended(k, isReader);
             one.MustRest("forward");
             if (one.Set != null)
-                Fail.Trap("cannot forward " + (one.IsFuture ? "future" : "stream") + " while it's in a waitable set");
-            inst.Handles.Remove(k);
+                Fail.Trap("cannot forward " + one.What + " while it's in a waitable set");
+            Inst.Handles.Remove(k);
             one.Index = 0;
             return one;
         }
 
-        long CopyPart(Call c, CType type, Options o, bool isReader)
+        long CopyPart(Call c, End one)
         {
-            inst.MustLeave();
-            End one = Ended(c.Int(0), type, isReader);
-            one.MustRest(isReader ? "read from" : "write to", true);
-            if (one.Set != null && !o.IsAsync)
+            Options o = Options;
+            one.MustRest(IsReader ? "read from" : "write to", true);
+            if (one.Set != null && !IsAsync)
                 Waits();
-            long place = o.IsWide ? c.Long(1) : (uint)c.Int(1),
-                count = one.IsFuture ? 1
-                : o.IsWide ? c.Long(2)
-                : (uint)c.Int(2);
+            long place = Place(c, 1),
+                count = one.IsFuture ? 1 : Place(c, 2);
             if (count < 0 || count > Slots.Most)
                 Fail.Trap("stream read/write count too large");
             var part = new Part
             {
                 Type = one.Type,
                 Count = (int)count,
-                Abi = new Abi(o, inst) { },
+                Abi = new Abi(o, Inst),
                 Place = place,
             };
             if (one.Type != null)
@@ -874,29 +863,27 @@ namespace WasmCore
                     Fail.Trap("buffer pointer out of bounds of memory");
             }
             one.Copy(part);
-            return Event(c, one, o.IsAsync);
+            return Event(c, one);
         }
 
-        long CancelCopy(Call c, CType type, bool async, bool isReader)
+        long CancelCopy(Call c, End one)
         {
-            inst.MustLeave();
-            End one = Ended(c.Int(0), type, isReader);
             if (one.State != EndState.Copying)
-                Fail.Trap("cannot cancel: no copy is active on the " + (one.IsFuture ? "future" : "stream"));
+                Fail.Trap("cannot cancel: no copy is active on the " + one.What);
             if (one.HasWaiter)
                 Fail.Trap("cannot cancel a synchronous copy");
-            if (one.Set != null && !async)
+            if (one.Set != null && !IsAsync)
                 Waits();
             one.Cancel();
-            return Event(c, one, async);
+            return Event(c, one);
         }
 
         // What happened to it, now or, when nobody wants to wait, later.
-        long Event(Call c, Waitable one, bool async)
+        long Event(Call c, Waitable one)
         {
             if (one.HasEvent)
                 return one.TakeEvent();
-            if (async)
+            if (IsAsync)
                 return -1;
             Thread me = Tasks.Current;
             one.HasWaiter = true;
@@ -912,15 +899,13 @@ namespace WasmCore
             );
         }
 
-        long WaitOn(Call c, Options o, bool waits)
+        long WaitOn(Call c, WaitableSet set)
         {
-            inst.MustLeave();
-            int k = c.Int(0);
-            long place = o.IsWide ? c.Long(1) : (uint)c.Int(1);
-            WaitableSet set = inst.Handles.Get(k) as WaitableSet ?? WaitableSet.Wrong(k);
+            Options o = Options;
+            long place = Place(c, 1);
             Func<int> take = () =>
             {
-                Waitable one = set.IsReady ? set.Take() : null;
+                Waitable one = set.First;
                 int payload = one == null ? 0 : one.TakeEvent();
                 if ((place & 3) != 0)
                     Fail.Trap("pointer not aligned");
@@ -930,7 +915,7 @@ namespace WasmCore
                 Memory.Set(o.Memory.Words, place + 4, 4, payload);
                 return one == null ? 0 : one.Code;
             };
-            if (!waits || set.IsReady)
+            if (What == 0x21 || set.IsReady)
                 return take();
             Thread me = Tasks.Current;
             set.Waiting++;
@@ -949,8 +934,9 @@ namespace WasmCore
         // ---- threads
 
         // Stops the thread that runs, for another one or for whoever is ready.
-        long Rest(Call c, Func<bool> ready, Thread other = null)
+        long Rest(Call c, Thread other)
         {
+            Func<bool> ready = What == 0x0C || What == 0x2B || What == 0x2D ? Fixed.Always : null;
             Thread me = Tasks.Current;
             Action then = () => me.Give(0);
             return Tasks.Pause(c, () =>
@@ -964,49 +950,212 @@ namespace WasmCore
 
         Thread Suspended(int k)
         {
-            var one = (Thread)inst.Threads.Get(k);
+            var one = (Thread)Inst.Threads.Get(k);
             if (!one.IsSuspended)
                 Fail.Trap("cannot resume thread which is not suspended");
             return one;
         }
 
-        Thing NewThread()
+        long NewThread(int k, long argument)
         {
-            Thing type = At(Sort.CoreType, r.U());
-            Thing table = At(Sort.Table, r.U());
-            if (type.Core == null || Letters.Show(type.Core.Function) != "i:")
-                Fail.Invalid("the start function of a thread takes one i32 and gives nothing");
-#if !WASM_NO_MEMORIES
-            if (table.Core != null && table.Core.Wide)
-                Fail.Invalid("the table of start functions has places of 64 bits");
-#endif
-            if (table.Core != null && table.Core.Type != WasmCore.Type.Func)
-                Fail.Invalid("the table of start functions is not a table of funcref");
-            return Core("ii:i", c =>
-            {
-                inst.MustLeave();
-                var all = (Table)table.Real;
-                int k = c.Int(0);
-                if ((uint)k >= (uint)all.Length)
-                    Fail.Trap("undefined element: table index is out of bounds");
-                Function f = all[k];
-                if (f == null)
-                    Fail.Trap("uninitialized element");
-                if (f.Signature != "i:")
-                    Fail.Trap("indirect call type mismatch: start function does not match expected type");
-                long argument = c.Int(1);
-                Tasks tasks = Tasks;
-                Thread one = tasks.New(tasks.Current.Task, inst);
-                one.IsSuspended = true;
-                one.Index = inst.Threads.Add(one);
-                one.Then = () => tasks.Run(f, new[] { argument }, r =>
-                    {
-                        inst.Threads.Remove(one.Index);
-                        tasks.End();
-                    });
-                return one.Index;
-            });
+            if ((uint)k >= (uint)Table.Length)
+                Fail.Trap("undefined element: table index is out of bounds");
+            Function f = Table[k];
+            if (f == null)
+                Fail.Trap("uninitialized element");
+            if (f.Signature != "i:")
+                Fail.Trap("indirect call type mismatch: start function does not match expected type");
+            Tasks tasks = Tasks;
+            Thread one = tasks.New(tasks.Current.Task, Inst);
+            one.IsSuspended = true;
+            one.Index = Inst.Threads.Add(one);
+            one.Then = () => tasks.Run(f, new[] { argument }, r =>
+                {
+                    Inst.Threads.Remove(one.Index);
+                    tasks.End();
+                });
+            return one.Index;
         }
+#endif
+    }
+
+    enum SubtaskState
+    {
+        Starting,
+        Started,
+        Returned,
+        CancelledBeforeStarted,
+        CancelledBeforeReturned,
+    }
+
+    // A call, as the one sees it who made it.
+    sealed class Subtask
+#if !WASM_NO_ASYNC
+        : Waitable
+#endif
+    {
+        readonly Builtin by;
+        readonly Thread caller;
+        readonly long[] arguments;
+        public long[] Flat = Fixed.NoRegisters;
+
+        // What the arguments take, and how much of it counts in the store.
+        long held,
+            kept;
+        public Loan Lent;
+        public SubtaskState State;
+
+#if !WASM_NO_ASYNC
+        // The other side: a component, or a function of C# whose result comes later.
+        public Task Task;
+        public HostCall Host;
+        public bool IsCancelling;
+#endif
+
+        // Whether the one who called knows of its end.
+        public bool IsDelivered;
+
+        public Subtask(Builtin by, Thread caller, long[] arguments)
+        {
+            this.by = by;
+            this.caller = caller;
+            this.arguments = arguments;
+#if !WASM_NO_ASYNC
+            Code = 1;
+#endif
+        }
+
+        public bool IsResolved
+        {
+            get { return State >= SubtaskState.Returned; }
+        }
+
+        // How many registers a caller has for this.
+        int Most(int usual, int async)
+        {
+#if !WASM_NO_ASYNC
+            if (by.IsAsync)
+                return async;
+#endif
+            return usual;
+        }
+
+        // The arguments, when the other side wants them.
+        public object[] Gives()
+        {
+            Change(SubtaskState.Started);
+            var abi = new Abi(by.Options, by.Inst) { Subtask = this, IsForHost = by.Callee.Host != null };
+            object[] all = abi.Lift(by.Type.Of, arguments, Most(CType.MostFlat, 4));
+            held = abi.Held;
+            return all;
+        }
+
+        // C# has the arguments until it gives the result, which can be long after this call.
+        public void Keep()
+        {
+            by.Inst.Tasks.Store.Take(held + 1000, "arguments of calls that wait");
+            kept = held + 1000;
+        }
+
+        // The result.
+        public void Takes(object result)
+        {
+            if (IsResolved)
+                return;
+#if !WASM_NO_ASYNC
+            if (result == Fixed.Cancelled)
+            {
+                Change(
+                    State == SubtaskState.Starting
+                        ? SubtaskState.CancelledBeforeStarted
+                        : SubtaskState.CancelledBeforeReturned
+                );
+                return;
+            }
+#endif
+            CType type = by.Type.Result;
+            if (type != null)
+            {
+                bool inMemory = type.Flat(by.Options.IsWide).Length > Most(1, 0);
+                long place = inMemory ? arguments[arguments.Length - 1] : -1;
+                long[] all = new Abi(by.Options, by.Inst) { IsForHost = by.Callee.Inst == null }.Lower(
+                    new[] { type },
+                    new[] { result },
+                    Most(1, 0),
+                    by.Options.IsWide || !inMemory ? place : (uint)place
+                );
+                if (!inMemory)
+                    Flat = all;
+            }
+            Change(SubtaskState.Returned);
+        }
+
+        // When the other side stopped or is done.
+        public void Begun(Task task)
+        {
+#if !WASM_NO_ASYNC
+            Task = task;
+            if (by.IsAsync)
+            {
+                if (IsResolved)
+                    Done();
+                else
+                {
+                    Index = by.Inst.Handles.Add(this);
+                    caller.Give((int)State | Index << 4);
+                }
+                return;
+            }
+            if (!IsResolved)
+            {
+                by.Inst.Tasks.Block(() => IsResolved, Done);
+                return;
+            }
+#endif
+            Done();
+        }
+
+        void Done()
+        {
+            Deliver();
+#if !WASM_NO_ASYNC
+            if (by.IsAsync)
+            {
+                caller.Give((int)SubtaskState.Returned);
+                return;
+            }
+#endif
+            caller.Give(Flat);
+        }
+
+        public void Change(SubtaskState state)
+        {
+            State = state;
+            if (IsResolved)
+            {
+                by.Inst.Tasks.Store.Take(-kept);
+                kept = 0;
+            }
+#if !WASM_NO_ASYNC
+            if (Index > 0)
+                Tell();
+#endif
+        }
+
+        public void Deliver()
+        {
+            Loan.End(ref Lent);
+            IsDelivered = true;
+        }
+
+#if !WASM_NO_ASYNC
+        protected override int Event()
+        {
+            if (IsResolved && !IsDelivered)
+                Deliver();
+            return (int)State;
+        }
+#endif
     }
 }
 #endif
