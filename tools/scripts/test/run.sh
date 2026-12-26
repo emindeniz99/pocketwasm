@@ -26,6 +26,7 @@ fi
 node "$scripts/check.mjs" "$samples/offer.ts" || code=1
 node "$scripts/check.mjs" "$samples/gift.ts" || code=1
 for t in offer daily message countdown; do node "$scripts/check.mjs" "$samples/templates/$t.ts" || code=1; done
+node "$scripts/mcp/test.mjs" || code=1
 if [ -d "$scripts/panel/node_modules/esbuild" ]; then node "$scripts/panel/build.mjs" -o "$out/panel" && node "$scripts/panel/test.mjs" "$out/panel" || code=1
 else echo "NOT TRIED: the panel (npm ci --prefix tools/scripts/panel --ignore-scripts, and Playwright)"; fi
 exit $code

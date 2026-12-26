@@ -37,8 +37,9 @@ export function player() {
   return { dll, missing }
 }
 
-/** Plays the tests everywhere. { differences, digits, wrong, times, missing } */
-export async function check(got, wasm, tests) {
+/** Plays the tests everywhere. { differences, digits, wrong, times, missing, first }
+ * node: whether the text runs in Node too. Node keeps nobody in: false for scripts of somebody whom you would not give this computer. Then the text runs only on our JavaScript engine, which does. */
+export async function check(got, wasm, tests, { node = true } = {}) {
   const p = plan(tests, got.functions)
   if (p.wrong.length) return { differences: [], digits: [], wrong: p.wrong, times: {}, missing: [] }
   fs.mkdirSync(cache, { recursive: true })
@@ -54,13 +55,15 @@ export async function check(got, wasm, tests) {
   }
   const js = path.join(here, 'check/play.mjs'), jz = !WebAssembly.Module.imports(new WebAssembly.Module(wasm)).some(i => i.module === 'scriptc'), core = jz ? 'JZ on WasmCore' : 'scriptc on WasmCore'
   const all = Object.fromEntries(await Promise.all([
-    play('Node', process.execPath, '--experimental-vm-modules', js, 'text', file('plan.json'), file('modules.json')),
+    ...(node ? [play('Node', process.execPath, '--experimental-vm-modules', js, 'text', file('plan.json'), file('modules.json'))] : []),
     play(core, 'dotnet', dll, 'core', file('plan.json'), file('script.wasm')),
     ...(jz ? [play('JZ on V8', process.execPath, js, 'jz', file('plan.json'), file('script.wasm'))] : []),
     ...(missing ? [] : [play('our JavaScript engine', 'dotnet', dll, 'engine', file('plan.json'), file('modules.json'))]),
   ]))
   fs.rmSync(folder, { recursive: true })
-  return { ...compare(p, all), wrong: expectations(tests, all[core]), times, missing: missing ? [missing] : [], all }
+  // What the others are compared with: the text, not the module.
+  const first = node ? 'Node' : missing ? null : 'our JavaScript engine'
+  return { ...(first ? compare(p, all, first) : { differences: [], digits: [] }), first, wrong: expectations(tests, all[core]), times, missing: missing ? [missing] : [], all }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {

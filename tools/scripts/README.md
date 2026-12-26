@@ -10,6 +10,25 @@ node check.mjs offer.ts                          # may it go to players?
 
 [samples/scripts](../../samples/scripts) is a whole event: the types of the game's functions, an offer with a timer and a dialog, its tests, and the C# program that runs it. `samples/scripts/run.sh` does everything.
 
+Who writes events? [A programmer](docs/programmer.md), [a designer without code](docs/designer.md), or [an AI with a person who checks](docs/ai.md).
+
+## The panel
+
+A page to write, play, check and save events, on WasmCore itself. It is a folder of plain files for any web server; nothing leaves the browser.
+
+```sh
+npm ci --ignore-scripts --prefix panel           # once
+node panel/build.mjs -o events                   # needs the SDK of .NET 10
+python3 -m http.server 8080 --bind 127.0.0.1 --directory events
+```
+
+- **Your game:** `--game FOLDER` names a folder with `game.d.ts`, `preview.mjs` (what those functions do in the preview), `offer.ts` with its tests as the first example, and `templates/`. [samples/scripts](../../samples/scripts) is one.
+- **A template** has `NAME.ts`, `NAME.test.json` and `NAME.schema.json`, from which the panel makes the form. `panel/build.mjs` stops when a test fails.
+- **The browser's own engine** runs the script only to compare, in a frame without network, storage or the rights of the page.
+- Measured in Chromium on x64: 1.6 MB for the engine with Brotli, 3.6 to 4.3 seconds until all is ready, most of it for the compilers (8.3 MB, 1.8 MB with Brotli).
+
+`mcp/` has the same steps for an AI: see [its page](docs/ai.md).
+
 ## What the author writes
 
 `game.d.ts`, beside the script or in a folder above it, says what the game offers. The team that makes the game writes it once.
@@ -54,6 +73,8 @@ Before that, `build.mjs` and `check.mjs` name what JZ does otherwise, with file,
 - `Object.freeze` does nothing.
 - `Math.sin`, `Math.pow` and others can differ in the last digits.
 - A regular expression has to be known when the script is compiled.
+
+`check.mjs` runs the text in Node, which keeps nobody in: a script can reach your files there. Check scripts of strangers in the panel or with `mcp/`.
 
 The check sees only what the tests reach. A line that no test runs was only looked at by the rules.
 

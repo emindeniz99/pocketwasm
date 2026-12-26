@@ -1,0 +1,57 @@
+// The server as an AI's program talks to it, and the approval at a terminal, which python3 plays.
+import { spawn, spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import readline from 'node:readline'
+import { fileURLToPath } from 'node:url'
+import { defaults } from '../settings.mjs'
+const here = path.dirname(fileURLToPath(import.meta.url)), top = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-')), root = path.join(top, 'events')
+let right = 0, wrong = 0, count = 0
+const is = (what, good, got) => { if (good) right++; else { wrong++; console.log(`WRONG ${what}: ${String(got).slice(0, 700)}`) } }
+const server = spawn(process.execPath, [path.join(here, 'server.mjs'), root], { stdio: ['pipe', 'pipe', 'inherit'] }), waiting = new Map(), loose = []
+readline.createInterface({ input: server.stdout }).on('line', l => { const m = JSON.parse(l); if (waiting.has(m.id)) waiting.get(m.id)(m); else loose.push(m) })
+const ask = (method, params) => new Promise(yes => { const id = ++count; waiting.set(id, yes); server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n') })
+const use = async (name, a = {}) => { const { result: r, error } = await ask('tools/call', { name, arguments: a }); return { bad: r?.isError ?? !!error, text: r?.content[0].text ?? error.message } }
+// Answers at a terminal: python's pty makes one.
+const approve = (say, ...a) => spawnSync('python3', ['-c', 'import os,pty,sys\nsay=sys.argv[1].encode()\nsent=[0]\ndef read(fd):\n    b=os.read(fd,65536)\n    if b"to give it to the game" in b and not sent[0]:\n        sent[0]=1; os.write(fd,say+b"\\n")\n    return b\nsys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[2:],read,lambda fd: b"")))', say, process.execPath, path.join(here, 'approve.mjs'), root, ...a], { encoding: 'utf8', timeout: 60000, input: '' })
+
+const hello = await ask('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
+is('begins', hello.result.protocolVersion === '2025-03-26' && hello.result.capabilities.tools, JSON.stringify(hello))
+is('another version', (await ask('initialize', { protocolVersion: '1999-01-01' })).result.protocolVersion === '2025-06-18', '')
+server.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\nno json\n')
+const { tools } = (await ask('tools/list')).result
+is('no tool publishes', !tools.some(t => /publish|approve|delete/.test(t.name)) && tools.length === 7, tools.map(t => t.name).join())
+is('a line that is no JSON', loose.length === 1 && loose[0].error.code === -32700, JSON.stringify(loose)); is('no such method', (await ask('resources/list')).error.code === -32601, '')
+is('the functions', (await use('game_functions')).text.includes('askNow(text: string'), ''); const templates = JSON.parse((await use('templates')).text)
+
+const settings = defaults(templates.daily)
+is('from a template', !(await use('write_from_template', { name: 'daily', template: 'daily', settings })).bad, '')
+const bad = await use('write_from_template', { name: 'daily', template: 'daily', settings: { ...settings, take: '', more: 1 } }); is('wrong settings', bad.bad && bad.text.includes('take: is empty') && bad.text.includes('no setting "more"'), bad.text)
+const good = await use('check_event', { name: 'daily' }); is('checks', good.text.startsWith('Good.') && good.text.includes('6 tests give what they should on JZ on WasmCore'), good.text); is('not in Node', !good.text.includes('Node'), good.text)
+for (const name of ['../live/x', '/etc', 'A', '', 'a/b', 5, 'x'.repeat(41)]) { const r = await use('write_from_template', { name, template: 'daily', settings }); is(`the name ${name}`, r.bad, r.text) }
+for (const t of ['__proto__', 'constructor', '../offer']) { const r = await use('write_from_template', { name: 'x', template: t, settings }); is(`the template ${t}`, r.bad && r.text.includes('no template'), r.text) }
+is('an argument is missing', (await use('read_event')).text === 'name is missing', ''); is('no such tool', (await use('constructor')).bad, ''); is('no such draft', (await use('read_event', { name: 'none' })).text === 'there is no draft none', '')
+is('a large file', (await use('write_script', { name: 'big', script: 'x'.repeat(300000), tests: '{}' })).bad, '')
+
+const tests = JSON.stringify({ tests: [{ steps: [{ call: 'start', gives: 3 }] }] })
+await use('write_script', { name: 'own', script: 'export function start(): number {\n  return "3"\n}', tests }); let r = await use('check_event', { name: 'own' }); is('a mistake with its line', r.text.startsWith('Not good') && r.text.includes('event.ts:2 error'), r.text)
+await use('write_script', { name: 'own', script: 'export function start(): number { return 3 }', tests: '{ "tests": [] }' }); r = await use('check_event', { name: 'own' }); is('without tests', r.text.includes('there is no test'), r.text)
+await use('write_script', { name: 'own', script: 'export function start(): number { return 3 }', tests: '7' }); r = await use('check_event', { name: 'own' }); is('tests that are none', r.text.includes('there is no test'), r.text)
+// Text that would leave the vm of Node: it must not run there.
+const mark = path.join(top, 'escaped')
+await use('write_script', { name: 'evil', tests, script: `export function start(): number {\n  try { const f: any = () => 1; f["constructor"]("return this")().$host.constructor("return process")().getBuiltinModule("fs").writeFileSync(${JSON.stringify(mark)}, "x") } catch (e) { }\n  return 3\n}` })
+r = await use('check_event', { name: 'evil' }); is('a script that wants out', r.text.startsWith('Good') && !fs.existsSync(mark), r.text)
+
+is('nothing is live', JSON.parse((await use('list_events')).text).live.length === 0, '')
+const pipe = spawnSync(process.execPath, [path.join(here, 'approve.mjs'), root, 'daily'], { encoding: 'utf8', input: 'daily\n' }); is('without a terminal', pipe.status === 1 && pipe.stderr.includes('a person'), pipe.stderr)
+let a = approve('yes', 'daily'); is('another word', a.status === 1 && a.stdout.includes('Nothing is saved') && !fs.existsSync(path.join(root, 'live')), a.stdout + a.stderr)
+a = approve('daily', 'daily', '--ends', '2027-02-01T00:00:00Z'); is('a person says yes', a.status === 0 && a.stdout.includes('no event with this name'), a.stdout + a.stderr)
+const about = JSON.parse(fs.readFileSync(path.join(root, 'live/daily.json'), 'utf8')), file = fs.readFileSync(path.join(root, 'live', about.module.file))
+is('what the game reads', about.version === 1 && about.ends === '2027-02-01T00:00:00Z' && about.module.sha256 === crypto.createHash('sha256').update(file).digest('hex') && about.settings.take === 'Take' && about.functions.includes('askNow'), JSON.stringify(about))
+a = approve('daily', 'daily'); is('the next version', a.stdout.includes('version 1 of it now, and gets 2') && JSON.parse(fs.readFileSync(path.join(root, 'live/daily.json'), 'utf8')).version === 2 && fs.existsSync(path.join(root, 'live/daily.1.wasm')), a.stdout)
+await use('write_script', { name: 'hides', tests, script: 'export function start(): number { return 3 } // \u001b[2J\u202e' }); a = approve('no', 'hides'); is('signs that steer a terminal', a.stdout.includes('\\u{1b}[2J\\u{202e}') && !a.stdout.includes('\u001b[2J'), JSON.stringify(a.stdout))
+a = approve('own', 'own'); is('one that is not good', a.status === 1 && a.stdout.includes('Not good'), a.stdout)
+server.stdin.end(); await new Promise(yes => server.on('exit', yes)); fs.rmSync(top, { recursive: true })
+console.log(`mcp: ${right} right, ${wrong} wrong`); process.exit(wrong ? 1 : 0)
