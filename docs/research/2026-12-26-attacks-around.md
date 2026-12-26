@@ -138,7 +138,7 @@ Four of these were tried later the same day, on `feat/csharp-wasm-scripts`:
 5. **Work that costs nothing.** Taking something out of a set of 100,000 takes 0.4 ms and some 50 steps. 200,000 single bytes for C# take 6 s when the game asked for all of them at once. (`Streams.cs:46`, `:213`)
 6. **An export that the type leaves out is there all the same.** C# and other components can call it. (`Scope.cs:565`)
 7. **Lent things.** C# can drop a resource while a call still has it, and can give a borrowed one back after its call. The component then reads what is gone, in its own memory. (`Values.cs:794`)
-8. **A task that ends without its result** leaves its caller waiting for ever. The standard and wasmtime trap. (`Tasks.cs:665`)
+8. **No fault:** a task that ends without its result. This report called it one, because wasmtime 52 traps. The newest official test, `async/exit-without-resolving.wast`, allows it.
 9. **A stream of another store is taken**, and its bytes cross. Only the game can do that. (`ComponentStream.cs:128`)
 
 `test/Components/Bombs.cs:69` writes the number of a type from 64 on as another number (`i | 1 << 28`). Those bombs end at "unknown type" and never reach what they are for. `S(i)`, a signed number, is right.
@@ -161,3 +161,64 @@ Four of these were tried later the same day, on `feat/csharp-wasm-scripts`:
 - A borrowed thing or a stream that a component gives to a third one in chains of more than two.
 - Sockets and HTTP of WASI, which the plugins do not have.
 - A text behind 4 GB in a memory of 64 bits was heard right. Lists and records there were not tried.
+
+# Fifth round
+
+2026-12-26, noon. The stack of the thread, on beced97d9 (the core at 81b3e7f0e), as IL2CPP code for x64 and ARM64, on Mono and on .NET 10. Phones give the main thread 1 MB on iOS and 8 MB on Android. An overflow ends the app, and no `catch` sees it.
+`test/AttackAround/stack.sh` paints the free stack, goes along a way at two depths and reads how much paint is gone. It then goes as deep as the limits allow on a small stack, in a process of its own.
+
+## Which ways take the thread's stack
+
+A tool that reads the built library listed all methods that can come back to themselves. In the core there is one circle: a module calls a function of C#, and that one calls a module. Reading, checking, compiling, constants, collecting, saved states, pausing and joining go through lists. 10,000 blocks in each other and a list of 100,000 objects took no more than a small module.
+Two more ways exist beside the core: modules that `to-csharp` wrote as C#, and components, which had eight circles over their types and values.
+
+## A thread needs at least so much
+
+What the engine takes with its usual limits, in KB. The game's own functions and what stands below them come on top.
+
+| | IL2CPP, -O3 or -Os | IL2CPP, -O0 | Mono | .NET 10 |
+|---|---|---|---|---|
+| Read a file, run it, collect, save, at any depth inside of modules | 20 | 31 | 7 | 17 |
+| C# and a module in turns, the 250 of `Limits.Nesting`: small functions | 170 | 5,500 | 440 | 150 |
+| The same for Lua's `pcall` with Emscripten | 220 | 5,800 | 550 | 170 |
+| The same for a script of JZ | 275 | 6,400 | 670 | 225 |
+| One of these turns | 0.6 to 1.1 | 22 to 26 | 1.8 to 2.7 | 0.5 to 0.9 |
+| Modules as C#, the 512 KB of `Limits.NativeStack` | **822** | **34,000** | **more than 48,000** | **800** |
+
+What holds, tried by going there:
+
+| Thread | IL2CPP, -O3 or -Os | IL2CPP, -O0 |
+|---|---|---|
+| 512 KB | `Nesting` 250. With modules as C#: `NativeStack` 300 KB | `Nesting` 15, no modules as C# |
+| 1 MB | the usual limits | `Nesting` 35, no modules as C# |
+| 8 MB | the usual limits | `Nesting` 250, no modules as C# |
+
+These are for one store. Two that call each other need half of the number each.
+
+## What broke, worst first
+
+1. **A debug build ends after some 20 turns on 512 KB and 40 on 1 MB**, and 250 are allowed. `Store.Run` alone takes 19 KB with -O0, because clang gives each value in between a place of its own. A module from outside needs a game function that calls back, such as a script's. (`Store.cs:208`, `Interpreter.cs:247`)
+2. **Modules as C# take more than `NativeStack` says, also in a release build.** Going between compiled and interpreted functions costs a fixed 416 bytes each way. The generated `Enter` has room for the widest function type, 976 bytes on ARM64 for 60 parameters. 512 KB became 822 KB. (`Compiled.cs:127`, `Writer.cs:300`)
+   Of 1,625 functions of QuickJS, 33 take more on ARM64 than they pay, at most twice as much.
+3. **In a debug build and on Mono that count means nothing.** It knows the variables and not the instructions. One function of QuickJS takes 135 KB with -O0 and pays 992 bytes. Mono throws an exception that becomes a trap; IL2CPP ends the app. (`Writer.cs:419`)
+4. **`Nesting` and `NativeStack` count for one store.** Two stores that call each other get twice as much, and each further one as much again. (`Store.cs:208`)
+5. **Three tests of the project showed nothing.** IL2CPP looks at the size that `new Thread` gets only on iOS and Windows. The tests "on 256 KB" and "as on iPhones" ran on 8 MB as IL2CPP code for Linux. A game on Android cannot ask for a larger stack this way either.
+6. **.NET only: a game function that catches and throws again takes 15.6 KB for each turn**, 3.9 MB for 250. It matters for a server.
+
+The components at 2e6f37bb7 ended the app too: their types at 249 levels with -O0 on 512 KB, a value for C# first. Since 38bb9edc5 nothing deeper than 100 is allowed, and that held on 256 KB with -O0. Their turns with C# still end a debug build on 1 MB before the limit, for the reason of item 1.
+
+## What held
+
+- The usual limits on 512 KB in each optimized build, for all ways without modules as C#: small functions, texts, exceptions of modules that each turn catches and throws, slices, `invoke` of Emscripten, scripts of JZ, modules whose start makes the next one.
+- Release builds for ARM64 take as much as those for x64, within a tenth, but for the `Enter` above.
+- Mono: an overflow becomes a trap, and the program goes on.
+- `loader`, `states`, `scripts`, `quick`, `files` and `host` as IL2CPP code for x64 with -O3 and with -O0: the same as on .NET, with the one known fault in `files`. `comp` with -O3 finds the same faults as on .NET.
+
+Two tests were wrong for IL2CPP and not the engine. IL2CPP keeps literals of C# as UTF-8, so half a character in one is lost before the program starts. "Sharing violation" also came once for a new file, after a test had left files to the collector. Read, not proven: `File::Close` lets the file go before it forgets it (`os/Posix/File.cpp:801`), and a second thread that makes a file in this moment can get the same number of the disk.
+
+## What nobody tried
+
+- A phone, Unity itself, Xcode's or Android's own compiler, Windows. All runs were clang 18 on Linux with the flags of `bench/build.py`. That Unity's debug builds use -O0 was read from its toolchain and not from a build.
+- How much of the stack Unity has taken when it calls `Update`.
+- Plugins of Extism, side modules, Dart, Java and MoonBit in turns with C#. They go through the same circle with functions of their own.
+- Components as ARM64 code with -O0, but for their depth.
