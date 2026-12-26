@@ -3,6 +3,15 @@ name = "more"
 version = "0.1.0"
 edition = "2021"
 
+# Not in src/bin: the .gitignore of the project takes each bin.
+[[bin]]
+name = "keeps"
+path = "src/keeps.rs"
+
+[[bin]]
+name = "limits"
+path = "src/limits.rs"
+
 [dependencies]
 wit-bindgen = "0.58"
 

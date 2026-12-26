@@ -2,9 +2,10 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 #if MONO
 using System.Web.Script.Serialization;
-#else
+#elif !IL2CPP
 using System.Text.Json;
 #endif
 
@@ -239,6 +240,115 @@ namespace UnityEngine
         public static string ToJson(object value)
         {
             return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(value);
+        }
+#elif IL2CPP
+        // Small, for the classes of the sample: objects with public fields, lists of them, texts, numbers and yes or no.
+        public static T FromJson<T>(string json)
+        {
+            int at = 0;
+            return (T)Read(json, ref at, typeof(T));
+        }
+
+        static object Read(string s, ref int at, Type type)
+        {
+            while (s[at] <= ' ')
+                at++;
+            if (s[at] == '"')
+            {
+                var text = new System.Text.StringBuilder();
+                for (at++; s[at] != '"'; at++)
+                    if (s[at] != '\\')
+                        text.Append(s[at]);
+                    else if (s[++at] == 'u')
+                    {
+                        text.Append((char)Convert.ToInt32(s.Substring(at + 1, 4), 16));
+                        at += 4;
+                    }
+                    else
+                        text.Append("nrt".IndexOf(s[at]) < 0 ? s[at] : "\n\r\t"["nrt".IndexOf(s[at])]);
+                at++;
+                return text.ToString();
+            }
+            if (s[at] == '{' || s[at] == '[')
+            {
+                char end = s[at++] == '{' ? '}' : ']';
+                bool list = type != null && type.IsGenericType;
+                object made =
+                    type == null || type.IsArray ? new List<object>()
+                    : type == typeof(string) ? null
+                    : Activator.CreateInstance(type);
+                Type item =
+                    list ? type.GetGenericArguments()[0]
+                    : type != null && type.IsArray ? type.GetElementType()
+                    : null;
+                while (true)
+                {
+                    while (s[at] <= ' ' || s[at] == ',')
+                        at++;
+                    if (s[at] == end)
+                        break;
+                    if (end == ']')
+                    {
+                        ((System.Collections.IList)made).Add(Read(s, ref at, item));
+                        continue;
+                    }
+                    string name = (string)Read(s, ref at, typeof(string));
+                    while (s[at] <= ' ' || s[at] == ':')
+                        at++;
+                    System.Reflection.FieldInfo field = type?.GetField(name);
+                    object value = Read(s, ref at, field?.FieldType);
+                    if (field != null)
+                        field.SetValue(made, value);
+                }
+                at++;
+                if (type == null || !type.IsArray)
+                    return made;
+                var from = (List<object>)made;
+                Array array = Array.CreateInstance(item, from.Count);
+                for (int i = 0; i < from.Count; i++)
+                    array.SetValue(from[i], i);
+                return array;
+            }
+            int start = at;
+            while (at < s.Length && ",]} \n\r\t".IndexOf(s[at]) < 0)
+                at++;
+            string word = s.Substring(start, at - start);
+            return word == "null" || type == null ? null
+                : word == "true" || word == "false" ? word == "true"
+                : type.IsEnum ? Enum.ToObject(type, int.Parse(word))
+                : Convert.ChangeType(word, type, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        public static string ToJson(object v)
+        {
+            if (v == null)
+                return "null";
+            if (v is string text)
+                return "\""
+                    + string.Concat(
+                        text.Select(c =>
+                            c < 32 || c == '"' || c == '\\' || c > 126 ? "\\u" + ((int)c).ToString("x4") : c + ""
+                        )
+                    )
+                    + "\"";
+            if (v is bool yes)
+                return yes ? "true" : "false";
+            if (v is System.Collections.IEnumerable list)
+                return "[" + string.Join(",", list.Cast<object>().Select(ToJson)) + "]";
+            if (v is IFormattable number && v.GetType().IsPrimitive)
+                return number.ToString(
+                    v is float || v is double ? "R" : null,
+                    System.Globalization.CultureInfo.InvariantCulture
+                );
+            return "{"
+                + string.Join(
+                    ",",
+                    v.GetType()
+                        .GetFields()
+                        .Where(f => !f.IsStatic)
+                        .Select(f => "\"" + f.Name + "\":" + ToJson(f.GetValue(v)))
+                )
+                + "}";
         }
 #else
         static readonly JsonSerializerOptions fields = new JsonSerializerOptions { IncludeFields = true };
