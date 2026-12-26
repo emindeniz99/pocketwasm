@@ -50,7 +50,7 @@ All runs were on Linux with .NET 10; states, scripts and QuickJS also ran on Mon
 The same day, 05:15 UTC, by the same session. It ran on db3e181 of `feat/csharp-wasm-disk-2`, which has the repairs. The files of a program are at 8e139ab of `feat/csharp-wasm-core`: the two branches do not merge without conflicts yet, so that part ran on a checkout of its own.
 51 of the 55 lines of the first round were gone, and the repairs held against the old tests. `known.txt` has 28 lines now, 24 of them new.
 
-**Repaired since then:** items 2, 4 and 5, and of the small ones the player of the sample Event and `Find`. A function of a frame that is paused waits now while a call that began later is paused too, and goes on after it.
+**Repaired since then:** all nine items. `known.txt` has 4 lines left, about saved states and an array that a game uses again. A function of a frame that is paused waits now while a call that began later is paused too, and goes on after it.
 
 ## What broke, worst first
 
