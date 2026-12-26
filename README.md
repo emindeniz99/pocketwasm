@@ -8,7 +8,7 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 | | |
 |---|---|
-| **Small** | the core adds 52 to 73 KB to a game's download with its validator, 147 to 178 KB with every part. The Unity package with its component adds 148 to 190 KB, or 75 to 122 KB with the choice Tiny. [Table](#what-it-runs-and-what-each-part-adds), [Unity](unity/Size/README.md) |
+| **Small** | the core adds 58 to 74 KB to a game's download with its validator, 175 to 205 KB with every part. The Unity package with its component adds 148 to 190 KB, or 75 to 122 KB with the choice Tiny. [Table](#what-it-runs-and-what-each-part-adds), [Unity](unity/Size/README.md) |
 | **Complete** | passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them, and all 1,876 of the Component Model. No threads |
 | **Closed** | a module reaches its own memory and the functions that you give it. Time, memory and stack have limits. No `unsafe`, no reflection, no native code |
 | **Slow** | it interprets. A program in C takes about twice as long as on [wasm3](https://github.com/wasm3/wasm3), a fast interpreter in C. [Numbers](docs/research/2026-12-26-speed.md) |
@@ -183,7 +183,7 @@ Without optimization means Unity's C++ configuration Debug and Xcode's scheme De
 
 WebAssembly 3.0 without its text format, and two proposals: pages of 1 byte and `memory.discard`. No threads; `WASM_ATOMICS` adds the instructions that programs for threads need to [run on one](docs/atomics.md). With the define `WASM_PROPOSALS` it also has the compact import section, wide arithmetic and `func.new` of the JIT interface, which can still change. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
 
-What it adds to the download of a game, in KB, zipped, less the same game with empty classes:
+What it adds to the download of a game, in KB, zipped, less the same game with empty classes. **The table is older than the engine:** measured again on the evening of 2026-12-26, its smallest and its largest build have 58 and 74 KB with the validator, and 175 and 205 KB with everything.
 
 | Unity's stripping level | Minimal, the default | | | High | | |
 |---|---:|---:|---:|---:|---:|---:|
