@@ -46,13 +46,13 @@ mergeInto(LibraryManager.library, {
       }
       if (s = find(3)) { p = s.from; for (n = U(); n > 0; n--) functionTypes.push(U()); }
       if (memories) throw "it imports a memory";
-      var fuelAt = globals + count(6), mostAt = fuelAt + 1, memory = find(5), start = find(8), startAt = -1;
+      var fuelAt = globals + count(6), mostAt = fuelAt + 1, start = find(8), startAt = -1;
       if (start) { p = start.from; startAt = U(); }
       // Exports that are ours, behind a letter that no name of a compiler has.
       var exports = [];
       if (fuel) exports.push([5].concat([1, 102, 117, 101, 108], [3], u(fuelAt)), [5].concat([1, 109, 111, 115, 116], [3], u(mostAt)));
       if (startAt >= 0) exports.push([6].concat([1, 115, 116, 97, 114, 116], [0], u(startAt)));
-      if (memory) exports.push([4].concat([1, 109, 101, 109], [2, 0]));
+      if (count(5)) exports.push([4].concat([1, 109, 101, 109], [2, 0]));
       var out = [new Uint8Array(W.head)], done = {};
       function put(id, parts) { var size = 0; parts.forEach(function (x) { size += x.length; }); out.push(new Uint8Array([id].concat(u(size)))); parts.forEach(function (x) { out.push(x instanceof Uint8Array ? x : new Uint8Array(x)); }); }
       function grown(id, more) { var s = find(id), n = 0, rest = new Uint8Array(0); if (s) { p = s.from; n = U(); rest = b.subarray(p, s.to); } put(id, [u(n + more.length), rest, more.flat()]); }

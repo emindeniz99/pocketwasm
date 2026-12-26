@@ -12,7 +12,7 @@ let valid = 0, good = 0, bad = 0; const reasons = new Map();
 for (const f of files) {
   const b = new Uint8Array(readFileSync(f)); if (f.endsWith("gc_type-subtyping/all.75.wasm")) { console.log("left out: V8 of node 22 never answers whether " + f + " is valid"); continue; } if (!WebAssembly.validate(b)) continue;
   valid++;
-  try { if (WebAssembly.validate(WasmWeb.rewrite(b, 65536, true))) good++; else { bad++; console.log("WRONG " + f); } }
+  try { if (WebAssembly.validate(WasmWeb.rewrite(b, true))) good++; else { bad++; console.log("WRONG " + f); } }
   catch (e) { if (typeof e !== "string") { bad++; console.log("WRONG " + f + ": " + e.stack); } else reasons.set(e, (reasons.get(e) ?? 0) + 1); }
 }
 console.log(`${files.length} modules, ${valid} valid for V8, ${good} valid with a counter, ${bad} wrong`);

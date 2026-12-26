@@ -119,6 +119,15 @@ static class Trial
         });
         Same("a function that nobody gives", far => new Instance(Read("trial.wasm", far), new Imports { MissingFunctionsTrap = true }).Call("hello"));
         Same("a wrong import", far => new Instance(Read("trial.wasm", far), new Imports().Add("e", "say", "i:", c => 0)));
+        Same("WASI", far =>
+        {
+            string said = "";
+            Module m = Read("wasi.wasm", far);
+            byte[] text = Encoding.UTF8.GetBytes("from C#");
+            var wasi = new Wasi { Arguments = new[] { "game", "--level=3" }, Environment = new[] { "GAME=orbit" }, Write = (to, b) => said += to + ":" + Encoding.UTF8.GetString(b).Trim() + " " };
+            wasi.Read = most => { byte[] b = text; text = new byte[0]; return b; };
+            return said + "ended with " + Wasi.Run(new Instance(m, wasi.AddTo(new Imports(), m))) + " " + said;
+        });
         Same("QuickJS", far => Eval(Quick(far), "let s=0;for(let i=0;i<1000;i++)s+=i*1.5;s"));
         Same("QuickJS, a script without end", far => Eval(Quick(far, new Limits { Fuel = 50000000 }), "for(;;){}"));
     }

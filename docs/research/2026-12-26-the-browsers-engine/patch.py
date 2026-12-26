@@ -40,4 +40,4 @@ put("Instance.cs",
 put("Memory.cs", ("internal long Check(int at, int length)", BEGIN + "internal bool Is(Instance one) { return Away != null && Away.I == one; }\n#else\ninternal bool Is(Instance one) { return false; }" + END + "internal long Check(int at, int length)"))
 if sys.argv[2:] == ["every"]:
     put("Module.cs", ("if (check) new Validator(this, work).Check();\n#endif", "if (check) new Validator(this, work).Check();\n#endif\nif (Browser.Use(this, out string why)) Browser.Took++; else Browser.Left++;"))
-    put("Browser.cs", ("open[handle] = new WeakReference<Browser>(this);", "open[handle] = new WeakReference<Browser>(this);\nif (handle > 60) WasmWebClose(handle - 60);"))
+    put("Browser.cs", ("bool Strict;", "bool Strict = true;"), ("open[handle] = new WeakReference<Browser>(this);", "open[handle] = new WeakReference<Browser>(this);\nif (handle > 60) WasmWebClose(handle - 60);"))

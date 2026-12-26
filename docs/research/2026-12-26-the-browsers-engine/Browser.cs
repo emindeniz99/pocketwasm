@@ -65,6 +65,9 @@ namespace WasmCore
         public static bool Counts = true,
             Looks = true;
 
+        /// <summary>For the official tests: leaves a module with an exported table or a global that changes to the interpreter.</summary>
+        public static bool Strict;
+
         /// <summary>For the official tests: how many modules the browser took, and how many it left to the interpreter.</summary>
         public static int Took,
             Left;
@@ -76,8 +79,9 @@ namespace WasmCore
             foreach (Item one in module.Imports)
                 if (one.Kind != ExternKind.Function)
                     why = "it imports a " + one.Kind;
+            // Programs of clang export their table and nobody asks for it. The trial does not stop a game that does ask: it gets what stands in C#.
             foreach (Item one in module.Exports)
-                if (one.Kind == ExternKind.Table || one.Kind == ExternKind.Tag || one.Kind == ExternKind.Global && module.Items[3][one.At].Mutable)
+                if (Strict && (one.Kind == ExternKind.Table || one.Kind == ExternKind.Tag || one.Kind == ExternKind.Global && module.Items[3][one.At].Mutable))
                     why = "C# could not follow what it exports: a " + one.Kind;
             int most = 1;
             foreach (Item[] list in new[] { module.Imports, module.Exports })
@@ -86,7 +90,7 @@ namespace WasmCore
                 {
                     FuncType f = one.Function ?? module.Items[0][one.At].Function;
                     most = Math.Max(most, f.Results.Length);
-                    foreach (int[] types in new[] { f.Params, f.Results })
+                    foreach (var types in new[] { f.Params, f.Results })
                     foreach (int t in types)
                         if (t < Type.F64 || t > Type.I32)
                             why = "a function takes or gives a reference or a vector";

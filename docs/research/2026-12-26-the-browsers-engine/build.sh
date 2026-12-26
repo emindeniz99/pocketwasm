@@ -7,4 +7,4 @@ export WEB="${WEB:-js}" CHECKS=off KEEP=1 OPT="${OPT:--O3}" LINK="--js-library $
 work="$(mktemp -d "$BENCH/build/browser.XXXX")"; cp -r "$project/src/WasmCore" "$work/src"; python3 "$here/patch.py" "$work/src" ${EVERY:+every}; [ -z "${MORE:-}" ] || cp "$MORE"/*.cs "$work/src/"
 dll="$work/dll"; mkdir "$dll"; csc "$dll" -target:library "-define:WASM_COMPILED${TICKS:+;$TICKS}" "-out:$dll/WasmCore.dll" $(sources "$work/src") >&2
 [ $# -gt 0 ] || set -- "$here/Trial.cs"
-{ echo "-define:BROWSER"; printf '%s\n' "$@"; } > "$dll/files.rsp"; il2cpp browser "$dll" "@$dll/files.rsp" Experimental
+{ echo "-define:BROWSER${TICKS:+;$TICKS}"; printf '%s\n' "$@"; } > "$dll/files.rsp"; il2cpp browser "$dll" "@$dll/files.rsp" Experimental
