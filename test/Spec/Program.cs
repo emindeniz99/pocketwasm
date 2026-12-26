@@ -41,6 +41,9 @@ static class Program
 #if !WASM_NO_GC
         "gc",
 #endif
+#if WASM_ATOMICS
+        "threads",
+#endif
     };
 
     static string folder;
@@ -192,8 +195,14 @@ static class Program
     {
         readonly string file;
         readonly Store store = new Store(new Limits { Bytes = 1L << 30, Fuel = 2000000000 });
-        readonly Imports imports = new Imports();
-        readonly Dictionary<string, Instance> instances = new Dictionary<string, Instance>();
+
+        // What a thread sees, and the threads around it. A store runs one thing at a time, so a thread runs where it starts: one of the orders that the standard allows.
+        // Where it waits it is paused, and goes on at the "wait" for it.
+        Imports imports = new Imports();
+        Dictionary<string, Instance> instances = new Dictionary<string, Instance>();
+        readonly Stack<object[]> around = new Stack<object[]>();
+        readonly Dictionary<string, Action> later = new Dictionary<string, Action>();
+        string thread;
         readonly Dictionary<string, Module> modules = new Dictionary<string, Module>();
 
         // Modules that were left out, by the names that others import them by.
@@ -206,6 +215,11 @@ static class Program
         public Run(string file)
         {
             this.file = file;
+            Give();
+        }
+
+        void Give()
+        {
             HostFunction nothing = call => 0;
             imports
                 .Add("spectest", "print", ":", nothing)
@@ -362,6 +376,35 @@ static class Program
                 case "refuse":
                     Refuse(f);
                     break;
+                case "thread":
+                    {
+                        // A module that was left out is left out there too.
+                        string shared = Name(f[3]);
+                        Instance one = shared == "" ? null : instances[shared];
+                        around.Push(new object[] { imports, instances, thread });
+                        thread = Name(f[2]);
+                        imports = new Imports();
+                        Give();
+                        instances = new Dictionary<string, Instance>();
+                        if (shared != "")
+                            instances[shared] = one;
+                    }
+                    break;
+                case "end":
+                    {
+                        object[] one = around.Pop();
+                        imports = (Imports)one[0];
+                        instances = (Dictionary<string, Instance>)one[1];
+                        thread = (string)one[2];
+                    }
+                    break;
+                case "wait":
+                    if (later.TryGetValue(Name(f[2]), out Action rest))
+                    {
+                        later.Remove(Name(f[2]));
+                        rest();
+                    }
+                    break;
                 default:
                     {
                         string name = Name(f[2]);
@@ -444,6 +487,24 @@ static class Program
                     given.AddRange(Value(one));
                 try
                 {
+#if WASM_ATOMICS && !WASM_NO_PAUSE
+                    if (thread != null)
+                    {
+                        Execution x = instance.Function(field).Begin(given.ToArray());
+                        Action end = () =>
+                        {
+                            if (!x.Run(1000000))
+                                Fails(field + " does not end");
+                            else if (expected != null)
+                                Compare(field, f[4], expected, x.Results);
+                        };
+                        if (!x.Run(1000000) && x.IsWaiting)
+                            later.Add(thread, end);
+                        else
+                            end();
+                        return;
+                    }
+#endif
                     Slices.Call(instance.Function(field), given.ToArray(), results, 10000000000);
                 }
                 catch (WasmTrap e)
@@ -466,6 +527,11 @@ static class Program
                 Fails(field + " returned; expected " + f[0] + " " + f[5]);
                 return;
             }
+            Compare(field, f[4], expected, results);
+        }
+
+        void Compare(string field, string given, string[] expected, long[] results)
+        {
             int at = 0;
             for (int i = 0; expected != null && i < expected.Length; i++)
             {
@@ -477,7 +543,7 @@ static class Program
                     Fails(
                         field
                             + "("
-                            + f[4]
+                            + given
                             + ") gave "
                             + results[at].ToString("X")
                             + " "

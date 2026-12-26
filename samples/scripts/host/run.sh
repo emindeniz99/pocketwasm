@@ -13,8 +13,9 @@ dotnet "$out/program/host.dll" "$out"
 if [ -n "${UNITY:-}" ]; then
   refs=("-r:$UNITY/NetStandard/ref/2.1.0/netstandard.dll"); while read -r dll; do refs+=("-r:$dll"); done < <(find -L "$UNITY/NetStandard/compat/2.1.0/shims" "$UNITY/Managed/UnityEngine" -name '*.dll' ! -name 'UnityEditor*')
   csc() { DOTNET_ROLL_FORWARD=LatestMajor dotnet "$UNITY/DotNetSdkRoslyn/csc.dll" -nologo -noconfig -nostdlib -target:library -langversion:9.0 -warnaserror+ -nowarn:1701,1702 "${refs[@]}" -define:UNITY_5_3_OR_NEWER "$@"; }
+  awk '/^```csharp LiveEvent.cs/ { on = 1; next } /^```/ { on = 0 } on' "$tools/docs/programmer.md" > "$out/LiveEvent.cs"
   # The package, and beside it what idea-to-phone.md copies into a project: that sees only what is public.
   csc -out:"$out/package.dll" "$project"/src/WasmCore/*.cs "$project/unity/Components/WasmFile.cs"
-  csc -out:"$out/game.dll" -r:"$out/package.dll" "$tools"/csharp/{Script,JzScript,Utf8}.cs "$here"/{EventHost,UnityGame,DemoGame}.cs
+  csc -out:"$out/game.dll" -r:"$out/package.dll" "$tools"/csharp/{Script,JzScript,Utf8}.cs "$here"/{EventHost,UnityGame,DemoGame}.cs "$out/LiveEvent.cs"
   echo "the parts for Unity compile with Unity's own compiler and assemblies"
 fi

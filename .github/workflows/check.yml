@@ -1,0 +1,67 @@
+# test/check.sh in three parts at the same time, on GitHub's free runners for Linux with 4 cores. It publishes nothing, needs no secret, and downloads nothing of Unity. long.yml has the rest.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: core and the official tests
+            parts: core spec
+          - name: components and WASI
+            parts: components
+          - name: hostile modules, modules as C#, and the pages
+            parts: safety compiled pages
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Tools
+        run: .github/tools.sh
+      # The tests of others. The files in the key say by commit and by hash what they are.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/csharp-wasm-core-tests/tests-*
+            ~/.cache/csharp-wasm-core-tests/components*
+            ~/.cache/csharp-wasm-core-tests/component-programs-*
+            ~/.cache/csharp-wasm-core-tests/wasi-*
+            ~/.cache/csharp-wasm-core-tests/ed25519-*
+          key: tests-${{ strategy.job-index }}-${{ hashFiles('test/*/prepare.py', 'test/Use/run.sh', 'test/ComponentPrograms/**', 'plugins/components/build.sh') }}
+      - name: Check
+        env:
+          PARTS: ${{ matrix.parts }}
+        run: test/check.sh $PARTS
+
+  workflows:
+    name: workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: zizmor
+        run: pipx run zizmor==1.32.0 --offline .github/workflows

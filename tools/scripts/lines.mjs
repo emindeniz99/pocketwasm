@@ -20,8 +20,9 @@ export function notes(file, number, checker) {
     const isAwait = ts.isAwaitExpression(node), isShort = ts.isArrowFunction(node.parent ?? node) && node.parent.body === node && !ts.isBlock(node), start = node.getStart(file)
     if (braces.has(node)) put(start, `{${say(node)};`)
     else if (node.parent && (ts.isSourceFile(node.parent) || ts.isBlock(node.parent) || ts.isCaseOrDefaultClause(node.parent)) && node.parent.statements.includes(node) && plain(node)) put(start, say(node) + ';')
-    // One without a body in braces often runs later, such as behind then.
-    if (isShort) put(start, `(${say(node)}, `)
+    // One without a body in braces often runs later, such as behind then. One with async has no caller that goes on in its line.
+    const isQuick = isShort && !node.parent.modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword)
+    if (isShort) put(start, isQuick ? `{ const glue_was = glue_now(); ${say(node)}; const glue_gives = ` : `(${say(node)}, `)
     if (isAwait) put(start, 'glue_back(')
     // A promise that nobody waits for: what goes wrong in it would be lost.
     const isLoose = ts.isExpressionStatement(node) && !ts.isAwaitExpression(node.expression) && !hears(node.expression) && checker.getTypeAtLocation(node.expression).symbol?.name === 'Promise'
@@ -40,7 +41,8 @@ export function notes(file, number, checker) {
     if (gives) put(node.expression.end, '; glue_at(glue_was); return glue_gives }')
     // What ran meanwhile has notes of its own.
     if (isAwait) put(node.end, `, ${number * most + file.getLineAndCharacterOfPosition(start).line + 1})`)
-    if (isShort) put(node.end, ')')
+    if (isShort) put(node.end, isQuick ? '; glue_at(glue_was); return glue_gives }' : ')')
+    if (ts.isConstructorDeclaration(node) && node.body) put(node.body.end - 1, ';glue_at(glue_was);')
     if (braces.has(node)) put(node.end, '}')
   }
   walk(file)

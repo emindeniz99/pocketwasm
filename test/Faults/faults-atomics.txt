@@ -1,0 +1,226 @@
+# Faults in what WASM_ATOMICS adds, in the form of faults.txt: plant.py atomics.
+
+an operation of 16 bits takes a byte
+Atomics.cs
+< 0x2101032 >>
+> 0x2100032 >>
+
+an atomic operation takes any alignment in the file
+Atomics.cs
+< if (Y != Op.AtomicAccess(op))
+> if (Y > Op.AtomicAccess(op))
+
+an atomic operation takes any address
+Atomics.cs
+< if ((at & bytes - 1) != 0)
+> if (at < 0)
+
+a fence with another byte behind it
+Atomics.cs
+< else if (Byte() != 0)
+> else if (Byte() > 1)
+
+a number of an atomic operation that does not exist
+Atomics.cs
+< if ((uint)op > 3 && (uint)(op - 0x10) >= Op.AtomicEnd - Op.AtomicLoad)
+> if ((uint)op > 15 && (uint)(op - 0x10) >= Op.AtomicEnd - Op.AtomicLoad)
+
+the first number behind the last atomic operation
+Atomics.cs
+< (uint)(op - 0x10) >= Op.AtomicEnd
+> (uint)(op - 0x10) > Op.AtomicEnd
+
+a load gives the type of another width
+Atomics.cs
+< (0x72 >>
+> (0x32 >>
+
+a wait does not take its time from the stack
+Atomics.cs
+< if (op == Op.AtomicWait || op == Op.AtomicWait + 1) Pop(Type.I64);
+> ;
+
+a compare takes two operands
+Atomics.cs
+< if (op >= Op.AtomicCompare) Pop(t);
+> ;
+
+a store gives a result
+Atomics.cs
+< if (op < Op.AtomicStore || op >= Op.AtomicStore + 7) Push(op < Op.AtomicLoad ? Type.I32 : t);
+> Push(op < Op.AtomicLoad ? Type.I32 : t);
+
+a wait forgets its offset
+Atomics.cs
+< Fixed(X, true);
+> Fixed(0, true);
+
+a wait looks at the first memory only
+Atomics.cs
+< Fixed((long)M << 4 |
+> Fixed((long)
+
+an address of 64 bits is cut for a wait and for notify
+Atomics.cs
+< if (!Wide(2, M))
+> if (Wide(2, M) || L >= 0)
+
+an atomic operation of another memory goes to the first one
+Atomics.cs
+< Reach(L + n, 1 << Op.AtomicAccess(op));
+> ;
+
+the words of another memory stay in the main loop
+Atomics.cs
+< if (op >= Op.AtomicLoad) Reached();
+> ;
+
+notify asks the first memory
+Atomics.cs
+< (Memory)home.Items[2][i.B]
+> (Memory)home.Items[2][0]
+
+a narrow load gives its neighbours too
+Atomics.cs
+< Memory.Get(m, e, bytes) & mask
+> Memory.Get(m, e, bytes)
+
+sub adds
+Atomics.cs
+< x = was - x;
+> x = was + x;
+
+and is or
+Atomics.cs
+< x &= was;
+> x |= was;
+
+or is xor
+Atomics.cs
+< x |= was;
+> x ^= was;
+
+xor is or
+Atomics.cs
+< x ^= was;
+> x |= was;
+
+a compare looks at bits that are not in memory
+Atomics.cs
+< if ((x & mask) != was)
+> if (x != was)
+
+a compare that fails writes
+Atomics.cs
+< s[r] = was; return; } x = s[r + 2];
+> } x = s[r + 2];
+
+an exchange gives the new value
+Atomics.cs
+< Memory.Set(m, e, bytes, x); s[r] = was;
+> Memory.Set(m, e, bytes, x); s[r] = x;
+
+notify wakes one more
+Atomics.cs
+< --skip < 0
+> --skip <= 0
+
+notify wakes the last one first
+Atomics.cs
+< if (Sleeps(x.Waits, memory, at)) skip++;
+> if (Sleeps(x.Waits, memory, at) && skip < -1) skip++;
+
+notify takes places outside of the memory
+Atomics.cs
+< Within(at, 4, memory.Size, "out of bounds memory access"); Whole(at, 4);
+> Whole(at, 4);
+
+notify wakes who waits in another memory
+Atomics.cs
+< p.Memory == memory && p.Place == at
+> p.Place == at
+
+notify wakes who waits at another place
+Atomics.cs
+< && p.Place == at && p.Results
+> && p.Results
+
+a wait never times out
+Atomics.cs
+< Time() >= p.Until
+> Time() < 0
+
+a wait times out a nanosecond late
+Atomics.cs
+< Time() >= p.Until
+> Time() > p.Until
+
+the end of a time that is too large comes round
+Atomics.cs
+< time < 0 || time > long.MaxValue - now ? long.MaxValue
+> time < 0 ? long.MaxValue
+
+a wait takes a memory that is not shared
+Atomics.cs
+< if (!memory.Shared)
+> if (memory == null)
+
+a wait of 64 bits compares 32
+Atomics.cs
+< bytes == 4 ? (int)there
+> bytes > 0 ? (int)there
+
+a wait of 32 bits compares the whole register
+Atomics.cs
+< bytes == 4 ? (int)there != (int)expected : there != expected
+> there != expected
+
+a wait without time waits
+Atomics.cs
+< if (time == 0)
+> if (time == -2)
+
+a wait in a call that cannot stop goes on
+Atomics.cs
+< Fail.Trap( "memory.atomic.wait in a call that cannot wait: begin it with Begin, and not inside of a C# function" );
+> ;
+
+a memory for a module is not shared
+Atomics.cs
+< { Shared = one.Shared }
+> { Shared = false }
+
+the clock of the game is not asked
+Atomics.cs
+< Now != null ? Now() :
+> Now != null && Now() < 0 ? Now() :
+
+a shared memory without a maximum
+Module.cs
+< if ((flag & 1) == 0) Fail.Invalid("shared memory must have maximum");
+> ;
+
+a memory of a module does not know that it is shared
+Instance.cs
+< ((Memory)Items[2][i]).Shared = module.Items[2][i].Shared;
+> ;
+
+an import takes a memory that is not shared
+References.cs
+< Shared = one.Shared,
+> Shared = false,
+
+a table may be shared
+Module.cs
+< if (kind == ExternKind.Memory && (flag & 2) != 0)
+> if ((flag & 2) != 0)
+
+a paused call does not see that its time is over
+Pause.cs
+< Function.Store.Look(Waits);
+> ;
+
+a time that ends while notify counts loses a wake-up
+Atomics.cs
+< if (Sleeps(x.Waits, memory, at) && --skip < 0)
+> if (x.IsWaiting && Sleeps(x.Waits, memory, at) && --skip < 0)

@@ -4,8 +4,8 @@ A game's team writes an event in TypeScript or JavaScript. One command makes a m
 
 ```sh
 npm ci --ignore-scripts                          # once, in this folder
-node build.mjs offer.ts -o offer.wasm            # the module
-node check.mjs offer.ts                          # may it go to players?
+node build.mjs ../../samples/scripts/offer.ts -o offer.wasm    # the module
+node check.mjs ../../samples/scripts/offer.ts                  # may it go to players?
 ```
 
 [samples/scripts](../../samples/scripts) is a whole event: the types of the game's functions, an offer with a timer and a dialog, its tests, and the C# program that runs it. `samples/scripts/run.sh` does everything.
@@ -17,6 +17,7 @@ Who writes events? [A programmer](docs/programmer.md), [a designer without code]
 A page to write, play, check and save events, on WasmCore itself. It is a folder of plain files for any web server; nothing leaves the browser.
 
 ```sh
+npm ci --ignore-scripts                          # once, in this folder
 npm ci --ignore-scripts --prefix panel           # once
 node panel/build.mjs -o events                   # needs the SDK of .NET 10
 python3 -m http.server 8080 --bind 127.0.0.1 --directory events
@@ -97,7 +98,7 @@ declare module "game" {
 
 In `"game"` at the top or in one test, a function has a value, `{ "each": [1, 2] }` for one after the other, or `{ "error": "text" }`.
 
-The tests run on four engines: JZ's module on WasmCore as players get it, the text in Node, the text on [csharp-js-engine](../../../csharp-js-engine), and JZ's module on V8. When WasmCore and V8 agree against Node, JZ compiles that line otherwise than JavaScript is. When only WasmCore is alone, the fault is ours. The check ends with 1 for any difference, and for a test that does not give what it says.
+The tests run on four engines: JZ's module on WasmCore as players get it, the text in Node, the text on our JavaScript engine in C#, and JZ's module on V8. That engine is not public yet: without it the check says so and compares the other three. When WasmCore and V8 agree against Node, JZ compiles that line otherwise than JavaScript is. When only WasmCore is alone, the fault is ours. The check ends with 1 for any difference, and for a test that does not give what it says.
 
 Before that, `build.mjs` and `check.mjs` name what JZ does otherwise, with file, line and what to do. [test/rules/differences.ts](test/rules/differences.ts) has a line for each of these messages. The most likely ones in an event:
 

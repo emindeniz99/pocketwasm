@@ -1,6 +1,6 @@
 # One app that tries the engine on a phone
 
-[unity/Trial](../../unity/Trial) is that app, and [unity/MAC.md](../../unity/MAC.md) says how to build, start and read it. **No phone has run it yet.** This note has what it did on Linux on 2026-12-26, with the engine at `6a613864b`: Unity 6000.0's il2cpp for x64, `-O3`, stripping level High, a stack of 1 MB, and a stand-in for Unity's engine.
+[unity/Trial](../../unity/Trial) is that app, and [unity/MAC.md](../../unity/MAC.md) says how to build, start and read it. **No phone has run it yet.** This note has what it did on Linux on 2026-12-26: Unity 6000.0's il2cpp for x64, `-O3`, stripping level High, a stack of 1 MB, and a stand-in for Unity's engine.
 
 **All 20 parts are right**, after seven starts that the app needs because it ends itself.
 

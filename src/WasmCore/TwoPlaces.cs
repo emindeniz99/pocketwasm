@@ -1,4 +1,4 @@
-#if !WASM_NO_LOADER || !WASM_NO_SNAPSHOTS
+#if !WASM_NO_LOADER || (!WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START)
 using System;
 using System.IO;
 

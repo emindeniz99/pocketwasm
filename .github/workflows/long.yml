@@ -1,0 +1,50 @@
+# What takes long: once a week, and by hand on the page Actions. It publishes nothing, needs no secret, and downloads nothing of Unity.
+name: long
+
+on:
+  schedule:
+    - cron: "23 3 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: long-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  long:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: programs of 14 languages
+            run: test/check.sh languages
+          - name: planted faults
+            run: python3 test/Faults/plant.py && python3 test/Faults/hosts.py && python3 test/Faults/components.py
+          - name: attacks
+            run: test/AttackAround/run.sh
+          - name: events in TypeScript and the panel
+            run: npm ci --ignore-scripts --prefix tools/scripts && npm ci --ignore-scripts --prefix tools/scripts/panel && tools/scripts/test/run.sh
+          - name: Mono
+            run: test/check.sh core spec components && test/mono.sh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Tools
+        run: .github/tools.sh long
+      - name: Run
+        env:
+          RUN: ${{ matrix.run }}
+        run: bash -euo pipefail -c "$RUN"

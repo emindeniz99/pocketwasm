@@ -1,6 +1,6 @@
 # What tasks as a plugin need from the core
 
-2026-12-26, for the session of the core. The aim: async, streams and futures of the Component Model come from a server as WebAssembly. The app has one small door for them, and `WASM_COMPONENTS` stays off.
+2026-12-26. The aim: async, streams and futures of the Component Model come from a server as WebAssembly. The app has one small door for them, and `WASM_COMPONENTS` stays off.
 
 **In one sentence:** `Execution.Run` has to go on with any paused call of a store, not only with the one that began last.
 
@@ -8,7 +8,7 @@ The main loop needs no new instruction and no new check. The rest below is a sma
 
 ## Why the plugin needs it
 
-`tools/join-component` makes one module of a program, its plugins and a runtime. The runtime keeps the lists of the standard: tasks, waitable sets, streams, futures. All of that is numbers in memory, so it can be WebAssembly.
+[plugins/components/join](../../plugins/components/join/README.md) makes one module of a program, its plugins and a runtime. The runtime keeps the lists of the standard: tasks, waitable sets, streams, futures. All of that is numbers in memory, so it can be WebAssembly.
 
 One thing cannot: a call that stands still in the middle while others run. The standard has three places for it.
 

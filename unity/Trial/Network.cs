@@ -184,19 +184,32 @@ namespace WasmTrial
             Say("it took " + (Time.realtimeSinceStartup - began).ToString("F1") + " s of 2");
             // Each answer is right here, but one there has to be.
             yield return Ask("GET", "/seen", new[] { "x-empty", "" });
-            Say("a header without a value: " + First(got, "x-empty"));
-            if (a == null)
-                Wrong("no answer");
+            Same("a header without a value", First(got, "x-empty"), "not sent");
             yield return Ask("GET", "/seen", new[] { "x-note", "a (b" });
             Say("a parenthesis that does not close: " + First(got, "x-note"));
             if (a == null)
                 Wrong("no answer");
-            yield return Ask("GET", "/seen", new[] { "x-name", "\u00C3\u00BC" });
-            Say("the bytes of a letter with dots: " + First(got, "x-name"));
-            if (a == null)
-                Wrong("no answer");
+            // The server gives one with each answer. Neither the next request of a program nor one of the game may have it.
             yield return Ask("GET", "/seen");
-            Say("the cookie of an answer before goes with the next request: " + First(got, "cookie"));
+            Same("the cookie of an answer before, in a request of a program", First(got, "cookie"), "not sent");
+            using (var ask = new UnityWebRequest(home + "/seen", "GET"))
+            {
+                ask.downloadHandler = new DownloadHandlerBuffer();
+                yield return ask.SendWebRequest();
+                Same(
+                    "in one of the game",
+                    First("200 " + Encoding.UTF8.GetString(ask.downloadHandler.data ?? new byte[0]), "cookie"),
+                    "not sent"
+                );
+            }
+            // Now the game has a cookie of its own for this server.
+            yield return Ask("GET", "/seen");
+            Same("the cookie of the game, in a request of a program", First(got, "cookie"), "not sent");
+            net.KeepsCookies = true;
+            yield return Ask("GET", "/seen");
+            yield return Ask("GET", "/seen");
+            Same("with KeepsCookies", First(got, "cookie"), "sent, \"Cookie: from=server\"");
+            net.KeepsCookies = false;
             Say("what Unity sends of its own: " + got.Replace("\n", " | "));
 
             // The same programs as in the part before, now over Unity.

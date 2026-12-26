@@ -88,6 +88,12 @@ for one in ("http-fields", "http-request", "http-response", "asks2", "asks3"):
 for one in ("wasi2http", "http3"):
     add("plugins/" + one + ".wasm", read(a + "/" + one + ".wasm"))
 add("http/nothing.txt", "")
+(a,) = arguments("ComponentConverter")
+add("plugins/join.wasm", read(a + "/join.wasm"))
+folder(a + "/values", "converter/values")
+for one in ("shop-component", "go", "c"):
+    if os.path.exists(a + "/" + one + ".wasm"):
+        add("converter/" + one + ".wasm", small(a + "/" + one + ".wasm"))
 add("http/asks.txt", read(test + "WasiHttp/programs/rust/asks.txt"))
 a = arguments("WasiMore")
 for one, path in zip(("keeps.wasm", "keeps.txt", "limits.wasm", "limits.txt"), a[1:]):

@@ -1,0 +1,2 @@
+;; Asks the game for a text, and none of its own functions takes one. 10804: the letter l and four of them.
+(module (import "t:t/host" "name" (func $name (param i32))) (memory (export "memory") 1) (func (export "run") (result i32) (call $name (i32.const 0)) (i32.add (i32.load offset=4 (i32.const 0)) (i32.mul (i32.const 100) (i32.load8_u (i32.load (i32.const 0)))))) (func (export "cabi_realloc") (param i32 i32 i32 i32) (result i32) (i32.const 512)))

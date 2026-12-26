@@ -5,13 +5,14 @@
 set -euo pipefail
 case "${1:-}" in ''|-*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
 here="$(cd "$(dirname "$0")" && pwd)"; project="$(cd "$here/../.." && pwd)"; test="$project/test"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"
+"$test/needs.sh" clang wasm-ld ninja llvm-size llvm-strip ld.lld wasm-tools cargo
 [ ! -e "$1" ] || { echo "$1 is there already" >&2; exit 1; }
 mkdir -p "$1/Assets/Trial/Editor" "$1/Assets/StreamingAssets" "$1/Assets/Resources/trial" "$1/Assets/Resources/events" "$1/Packages" "$cache"; to="$(cd "$1" && pwd)"; work="$(mktemp -d "$cache/trial.XXXX")"
 commit="$(git -C "$project" log -1 --format='%h of %cs' 2> /dev/null || echo unknown)"; [ -z "$(git -C "$project" status --porcelain -- "$project" 2> /dev/null)" ] || commit="$commit, with changes"
 
 # The files, side by side.
 filled() { FILL=1 "$test/$1/run.sh" 2> "$work/$1.log" | tail -1 > "$work/$1" || { echo "test/$1/run.sh:" >&2; tail -5 "$work/$1.log" >&2; return 1; }; }
-all=(); for one in Wasi ComponentPrograms WasiHttp WasiMore Use; do filled $one & all+=($!); done
+all=(); for one in Wasi ComponentPrograms WasiHttp WasiMore Use ComponentConverter; do filled $one & all+=($!); done
 python3 "$test/Spec/prepare.py" > /dev/null & all+=($!); python3 "$test/Components/prepare.py" > "$work/Components" & all+=($!)
 tools="$project/tools/scripts"; export NODE_NO_WARNINGS=1; [ -d "$tools/node_modules/jz" ] || npm ci --prefix "$tools" --ignore-scripts --no-audit --no-fund >&2
 for event in offer daily wheel questions hunt; do node "$tools/build.mjs" "$project/samples/scripts/templates/$event.ts" -o "$to/Assets/Resources/trial/$event.wasm" > /dev/null & all+=($!); done
@@ -33,7 +34,7 @@ python3 "$project/unity/meta.py" "$package" com.emindeniz99.csharp-wasm-core ""
 # The programs of test/, each in a namespace: NAMESPACE FILES...
 wrap() { local name="$1"; shift; python3 "$here/sources.py" wrap "$to/Assets/Trial/$name" "$name" "$@"; }
 for one in SpecTests SliceTests CompiledTests; do wrap $one "$test/Spec/Program.cs" "$test/Slices.cs" "$test/Safety/Build.cs"; done
-wrap ComponentTests "$test"/Components/*.cs; wrap ProgramTests "$test"/ComponentPrograms/*.cs; wrap MoreTests "$test"/WasiMore/*.cs; wrap SpeedTests "$project/bench/programs/Loads.cs" "$project/bench/programs/Ours.cs"
+wrap ComponentTests "$test"/Components/*.cs; wrap ProgramTests "$test"/ComponentPrograms/*.cs; wrap MoreTests "$test"/WasiMore/*.cs; wrap ConvertTests "$test"/ComponentConverter/{Program,Values,Programs}.cs; wrap SpeedTests "$project/bench/programs/Loads.cs" "$project/bench/programs/Ours.cs"
 wrap StartTests "$project"/bench/programs/{Work,Starts}.cs
 for one in Wasi:WasiTests Use:UseTests WasiHttp:HttpTests; do wrap "${one#*:}" "$test/${one%:*}"/*.cs "$test/Safety/Build.cs"; done
 mkdir "$to/Assets/Trial/Game"; cp "$project"/plugins/components/host/*.cs "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project"/samples/scripts/host/{EventHost,UnityGame,DemoGame}.cs "$project"/samples/two-engines/{QuickJs,IScripts}.cs "$to/Assets/Trial/Game/"

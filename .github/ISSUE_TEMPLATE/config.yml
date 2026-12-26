@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A module gets out of its limits
+    url: https://github.com/emindeniz99/csharp-wasm-core/security/advisories/new
+    about: Report it in private. SECURITY.md says what counts.

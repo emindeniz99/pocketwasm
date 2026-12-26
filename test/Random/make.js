@@ -1,5 +1,5 @@
 // make.js SEED COUNT PARTS: makes random WebAssembly modules, runs them in V8 and prints the modules with what V8 did, for Program.cs. The same SEED gives the same modules.
-// PARTS: some of "simd tail exceptions memories", or nothing. memories: three of them, the last one with addresses of 64 bits. And one of these for another kind of test:
+// PARTS: some of "simd tail exceptions memories atomics", or nothing. memories: three of them, the last one with addresses of 64 bits. atomics: instructions of the proposal for threads, and shared memories. And one of these for another kind of test:
 //   where: beside any of these: a trap also says which functions it ended, and where each was.
 //   operations: each plain operation with all pairs of edge values, each vector operation with COUNT vectors, each memory operation at the ends of the memory.
 //   damage: COUNT modules with random damage, and whether V8 takes them.
@@ -14,7 +14,7 @@ const fs = require("fs");
 let state = Number(process.argv[2]) || 1;
 const COUNT = Number(process.argv[3]) || 10, PARTS = (process.argv[4] || "").split(/[ ,]+/);
 const WHERE = PARTS.includes("where"); if (WHERE) Error.stackTraceLimit = Infinity;
-const SIMD = PARTS.includes("simd"), TAIL = PARTS.includes("tail"), EXCEPTIONS = PARTS.includes("exceptions"), MEMORIES = PARTS.includes("memories");
+const SIMD = PARTS.includes("simd"), TAIL = PARTS.includes("tail"), EXCEPTIONS = PARTS.includes("exceptions"), MEMORIES = PARTS.includes("memories"), ATOMICS = PARTS.includes("atomics");
 
 function random() { // mulberry32
 	state = (state + 0x6D2B79F5) | 0;
@@ -68,6 +68,13 @@ const PLAIN = [];
 const MEMORY = [];
 [[I32, 2], [I64, 3], [F32, 2], [F64, 3], [I32, 0], [I32, 0], [I32, 1], [I32, 1], [I64, 0], [I64, 0], [I64, 1], [I64, 1], [I64, 2], [I64, 2]].forEach(([t, log], i) => MEMORY.push([[0x28 + i], [], [t], log]));
 [[I32, 2], [I64, 3], [F32, 2], [F64, 3], [I32, 0], [I32, 1], [I64, 0], [I64, 1], [I64, 2]].forEach(([t, log], i) => MEMORY.push([[0x36 + i], [t], [], log]));
+// Atomic ones have true at the end, and are those of the seven forms: load, store, six that change, compare and exchange; then notify and wait, which here never has to wait.
+const ATOMIC = [];
+if (ATOMICS) {
+	const forms = [[I32, 2], [I64, 3], [I32, 0], [I32, 1], [I64, 0], [I64, 1], [I64, 2]];
+	for (let kind = 0; kind < 9; kind++) forms.forEach(([t, log], i) => ATOMIC.push([[0xFE, 0x10 + kind * 7 + i], kind === 0 ? [] : kind === 8 ? [t, t] : [t], kind === 1 ? [] : [t], log, 0, true]));
+	ATOMIC.push([[0xFE, 0], [I32], [I32], 2, 0, true], [[0xFE, 1], [I32, "0"], [I32], 2, 0, true], [[0xFE, 2], [I64, "0"], [I32], 3, 0, true]);
+}
 const VECTORS = [];
 if (SIMD) {
 	const op = n => [0xFD, ...u(n)], add = (from, to, takes, gives, what) => { for (let n = from; n <= to; n++) VECTORS.push([op(n), takes, [gives], what || ""]); };
@@ -192,7 +199,18 @@ class Body {
 		if (chance(97)) this.put(0x41, s(MEMORY_MASK), 0x71);
 		else if (chance(50)) this.put(0x41, s(65536 - 20 + below(24)), 0x72);
 	}
+	atomicOperation([code, takes, gives, log], base) {
+		if (chance(5)) return this.put(0xFE, 3, 0);
+		const memory = this.memory(), size = 1 << log;
+		this.address(base, memory);
+		if (chance(97)) this.put(memory === 2 ? [0x42, s(-size), 0x83] : [0x41, s(-size), 0x71]);
+		// What a compare expects is there now and then: mostly there is 0.
+		takes.forEach((t, i) => { if (t === "0") this.put(0x42, 0); else if (takes.length === 2 && i === 0 && chance(50)) this.put(t === I32 ? 0x41 : 0x42, 0); else { this.value(t); this.pop(1); } });
+		this.put(code, log + (memory ? 64 : 0), memory || [], u(chance(97) ? ((chance(90) ? below(20) : chance(80) ? below(65536) : random()) & -size) >>> 0 : below(20)));
+		this.pop(1); this.stack.push(...gives);
+	}
 	memoryOperation([code, takes, gives, log, lanes], base) {
+		if (ATOMICS && chance(60)) return this.atomicOperation(pick(ATOMIC), base);
 		const memory = this.memory();
 		this.address(base, memory);
 		for (const t of takes) { this.value(t); if (gives.length === 0) this.plain(t); }
@@ -385,7 +403,7 @@ function make(other) {
 		...section(2, vec([...functions.slice(0, imports).map((f, i) => [...NAMES(i).flatMap(text), 0, ...u(f.type)]), ...(other ? [[...text("a"), ...text("t0"), 1, FUNC, 0, TABLE], ...[0, 1, 2, 3].map(i => [...text("a"), ...text("g" + i), 3, globals[i], 1])] : [])])),
 		...section(3, vec(functions.slice(imports).map(f => u(f.type)))),
 		...section(4, vec([...(other ? [] : [[FUNC, 0, TABLE]]), [FUNC, 1, TABLE, 20]])),
-		...section(5, vec([[1, PAGES, 3], ...(MEMORIES ? [[1, PAGES, 3], [5, PAGES, 4]] : [])])),
+		...section(5, vec([[1, PAGES, 3], ...(MEMORIES ? [[1, PAGES, 3], [5, PAGES, 4]] : [])].map(([flag, ...rest]) => [ATOMICS && chance(70) ? flag | 2 : flag, ...rest]))),
 		...(EXCEPTIONS ? section(13, vec(tagTypes.map(t => [0, ...u(t)]))) : []),
 		...section(6, vec(globals.slice(other ? 4 : 0).map((t, i) => [t, 1, ...(t === FUNC ? refs(-1) : [...constant(t), 0x0B])]))),
 		...section(7, vec([[...text("m"), 2, 0], ...(MEMORIES ? [[...text("m1"), 2, 1], [...text("m2"), 2, 2]] : []), [...text("t0"), 1, 0], [...text("t1"), 1, 1], ...globals.flatMap((t, i) => crosses(t) ? [[...text("g" + i), 3, ...u(i)]] : []), ...functions.slice(imports).map((f, i) => [...text("f" + (imports + i)), 0, ...u(imports + i)])])),
@@ -403,12 +421,13 @@ const give = (t, bits) => t === I32 ? bits : t === I64 ? bits : t === F32 ? f32o
 function reason(e) { const name = kind(e); return WHERE && name !== "stack" && name !== "exception" ? name + "@" + way(e) : name; }
 // The calls of a trap: the number of each function and the offset in its file, the innermost first. Of more than 64 the first 40 and the last 24, as Trace.cs keeps them.
 function way(e) { return [...String(e.stack).matchAll(/wasm-function\[(\d+)\]:0x([0-9a-f]+)/g)].map(m => m[1] + ":" + m[2]).flatMap((x, i, all) => all.length <= 64 || i < 40 || i >= all.length - 24 ? [x] : i === 40 ? ["..." + (all.length - 64)] : []).join(","); }
+// An address can be unaligned and out of bounds too: which of them an engine names is its choice, so both are "memory". The official tests look at the words.
 function kind(e) {
 	if (typeof WebAssembly.Exception !== "undefined" && e instanceof WebAssembly.Exception) return "exception";
 	const m = String(e.message);
 	if (e instanceof RangeError) return "stack";
 	for (const [part, name] of [["unreachable", "unreachable"], ["divide by zero", "zero"], ["remainder by zero", "zero"], ["divide result", "overflow"], ["float unrepresentable", "overflow"], ["memory access", "memory"],
-		["function signature mismatch", "call"], ["table index is out of bounds", "table"], ["table access", "table"], ["element segment", "table"], ["dereferencing a null", "null"], ["illegal cast", "cast"], ["array element access", "array"], ["array index", "array"], ["array is too large", "?"], ["rethrowing null", "null"], ["data segment", "memory"]]) if (m.includes(part)) return name;
+		["function signature mismatch", "call"], ["table index is out of bounds", "table"], ["table access", "table"], ["element segment", "table"], ["dereferencing a null", "null"], ["illegal cast", "cast"], ["array element access", "array"], ["array index", "array"], ["array is too large", "?"], ["rethrowing null", "null"], ["data segment", "memory"], ["unaligned", "memory"], ["Atomics.wait cannot", "shared"]]) if (m.includes(part)) return name;
 	return "?" + m;
 }
 function hash(words) { let h = 17; for (let i = 0; i < words.length; i++) h = Math.imul(h ^ words[i], 0x01000193) + (h >>> 15) | 0; return h; }
@@ -456,9 +475,9 @@ function programs() {
 
 // One module with a function for each operation. O: a call with numbers. V: a call that reads its vectors at 0, 16 and 32 and leaves its result at 48. E: a call that reads or writes near an end of the memory.
 function operations() {
-	const list = [...PLAIN.map(o => [o, "O"]), ...VECTORS.map(o => [o, "V"]), ...MEMORY.map(o => [o, "E"])], immediates = [];
+	const list = [...PLAIN.map(o => [o, "O"]), ...VECTORS.map(o => [o, "V"]), ...MEMORY.map(o => [o, "E"]), ...ATOMIC.map(o => [o, "E"]), ...ATOMIC.filter(o => o[1].length === 2).map(o => [o, "E", true])], immediates = [];
 	types = []; functions = [];
-	const bodies = list.map(([[code, takes, gives, what, lanes], kind]) => {
+	const bodies = list.map(([[code, takes, gives, what, lanes, atomic], kind, right]) => {
 		// what: "nan" is about the bits of a NaN, which are the same as long as nobody computes with it.
 		const extra = [];
 		if (typeof what === "string" && what === "shuffle") for (let i = 0; i < 16; i++) extra.push(below(32));
@@ -481,15 +500,17 @@ function operations() {
 			functions.push({ type: typeAt([I32], !reads && gives.length ? gives : []) });
 			if (reads) c.push(0x41, 48);
 			c.push(0x20, 0);
-			if (vector) c.push(0x41, 16, 0xFD, 0, 4, 0); else if (takes.length) c.push(...(takes[0] === I32 ? [0x41, ...s(0x81828384 | 0)] : takes[0] === I64 ? [0x42, ...s(-0x7172737475767778n)] : takes[0] === F32 ? [0x43, 1, 2, 3, 0x44] : [0x44, 1, 2, 3, 4, 5, 6, 7, 0x48]));
-			c.push(...code, 0, 0);
+			// right: what a compare expects is there.
+			if (atomic) takes.forEach((t, i) => c.push(...(t === "0" ? [0x42, 0] : right && i === 0 ? [0x20, 0, code[1] === 1 ? 0x28 : code[1] === 2 ? 0x29 : [0x28, 0x29, 0x2D, 0x2F, 0x31, 0x33, 0x35][(code[1] - 0x10) % 7], 0, 0] : t === I32 ? [0x41, ...s(0x81828384 + i | 0)] : [0x42, ...s(-0x7172737475767778n + BigInt(i))])));
+			else if (vector) c.push(0x41, 16, 0xFD, 0, 4, 0); else if (takes.length) c.push(...(takes[0] === I32 ? [0x41, ...s(0x81828384 | 0)] : takes[0] === I64 ? [0x42, ...s(-0x7172737475767778n)] : takes[0] === F32 ? [0x43, 1, 2, 3, 0x44] : [0x44, 1, 2, 3, 4, 5, 6, 7, 0x48]));
+			c.push(...code, atomic ? what : 0, 0);
 			if (lanes) c.push(below(lanes));
 			if (reads) c.push(0xFD, 11, 4, 0);
 		}
 		const body = [0, ...c, 0x0B];
 		return [...u(body.length), ...body];
 	});
-	const b = [0, 0x61, 0x73, 0x6D, 1, 0, 0, 0, ...section(1, vec(types.map(([p, r]) => [0x60, ...vec(p.map(t => [t])), ...vec(r.map(t => [t]))]))), ...section(3, vec(functions.map(f => u(f.type)))), ...section(5, vec([[0, 1]])),
+	const b = [0, 0x61, 0x73, 0x6D, 1, 0, 0, 0, ...section(1, vec(types.map(([p, r]) => [0x60, ...vec(p.map(t => [t])), ...vec(r.map(t => [t]))]))), ...section(3, vec(functions.map(f => u(f.type)))), ...section(5, vec([ATOMICS ? [3, 1, 1] : [0, 1]])),
 		...section(7, vec([[...text("m"), 2, 0], ...functions.map((f, i) => [...text("f" + i), 0, ...u(i)])])), ...section(10, vec(bodies))];
 	const module = compiled(Uint8Array.from(b), 0);
 	if (!module) return;
