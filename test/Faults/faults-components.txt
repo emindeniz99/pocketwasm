@@ -17,8 +17,8 @@ ComponentStream.cs
 
 the result of a call counts after it was cancelled
 Builtins.cs
-< if (sub.IsResolved)
-> if (false)
+< public void Takes(object result) { if (IsResolved)
+> public void Takes(object result) { if (false)
 
 a component that starts itself has no limit
 Scope.cs
@@ -47,7 +47,7 @@ Tasks.cs
 
 C# and components call each other without a limit
 Tasks.cs
-< if (level >= Store.MostNested)
+< if ((deep += Turn + Store.Nested) > Store.MostNested)
 > if (false)
 
 values take no memory of the limits
@@ -87,5 +87,65 @@ Tasks.cs
 
 a set of what one waits for can go away
 Builtins.cs
-< if (one.Waiting > 0)
+< if (Set(k).Waiting > 0)
 > if (false)
+
+types may stand in each other as deep as they like
+Types.cs
+< (Deep = one.Deep + 1) > MostDeep
+> (Deep = one.Deep + 1) > 1000000
+
+a type that must be the same may have more
+Types.cs
+< if (exact && have.Count != want.Count)
+> if (false)
+
+two resources can turn out to be one
+Types.cs
+< exact && (have.Own?.Count ?? 0) != (want.Own?.Count ?? 0)
+> false
+
+texts of error contexts are not counted
+Values.cs
+< inst.Tasks.Store.Take(Bytes, "error contexts");
+> ;
+
+arguments of calls that wait are not counted
+Builtins.cs
+< sub.Keep();
+> ;
+
+each start function has the steps of a whole call
+Scope.cs
+< inst.Tasks.Store.Start(module, imports)
+> new Instance(module, imports, inst.Tasks.Store)
+
+C# sees what the type of an export leaves out
+Scope.cs
+< one = Seen(one, want);
+> ;
+
+a resource that C# lent to a call can be dropped
+Values.cs
+< Task.Lent = new Loan(one.Handle, Task.Lent);
+> ;
+
+C# keeps a resource that was only lent to it
+Values.cs
+< by != null && by.IsDelivered
+> false
+
+a stream goes into another store
+ComponentStream.cs
+< if (to != tasks)
+> if (false)
+
+a component of another store can be linked
+ComponentInstance.cs
+< if (other.Store != tasks.Store)
+> if (false)
+
+bytes that come one by one are copied anew each time
+Streams.cs
+< Math.Min(Count, (Done + n) * 2L)
+> Math.Min(Count, Done + n)

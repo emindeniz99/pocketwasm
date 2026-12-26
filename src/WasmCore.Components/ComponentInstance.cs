@@ -25,8 +25,10 @@ namespace WasmCore
             get { return Arguments[i]; }
         }
 
+#if !WASM_NO_ASYNC
         /// <summary>Whether the component does not want the result any more.</summary>
         public bool IsCancelled { get; internal set; }
+#endif
 
         internal HostCall(Tasks tasks, CType type, object[] arguments)
         {
@@ -72,12 +74,14 @@ namespace WasmCore
             tasks.Store.Spend(steps);
         }
 
+#if !WASM_NO_ASYNC
         /// <summary>The two ends of a new stream or future for the result of this function: the component gets what this gives, and the game writes into <paramref name="writer"/>.</summary>
         /// <param name="at">Where its type stands when the result is a tuple, or -1 when it is the result itself.</param>
         public ComponentStream Stream(int at, out ComponentStream writer)
         {
             return ComponentStream.Pair(tasks, at < 0 ? type.Result : type.Result.Of[at], out writer);
         }
+#endif
     }
 
     /// <summary>What a component may use: functions of C#, and what other components give.</summary>
@@ -141,28 +145,31 @@ namespace WasmCore
         /// <summary>Says what happens when a component lets go of a resource that C# made: the object that a function gave for it.</summary>
         public ComponentImports AddResource(string @interface, string name, Action<object> dropped = null)
         {
-            items[Key(@interface, name)] = new Resource { Dropped = dropped ?? nothing };
+            items[Key(@interface, name)] = new Resource { Dropped = dropped ?? Fixed.Nothing };
             return this;
         }
-
-        static readonly Action<object> nothing = x => { };
 
         /// <summary>Gives all that another component of the same store exports.</summary>
         public ComponentImports Add(ComponentInstance other)
         {
-            foreach (string name in other.Exports.Names)
-                items[Track(name)] = other.Exports.Items[name];
+            for (int i = 0; i < other.Exports.Count; i++)
+                items[Track(other.Exports.Name(i))] = other;
             return this;
         }
 
         internal Thing Find(string name, Thing wanted, Tasks tasks)
         {
             items.TryGetValue(Track(name), out object found);
-            if (found is Thing other)
+            if (found is ComponentInstance other)
             {
-                if (!CType.Fits(other, wanted, CType.Unknown(wanted.Own, null)))
+                if (other.Store != tasks.Store)
+                    Fail.Unlinkable("a component of another store gives " + name);
+                Thing its = other.Export(Track(name));
+#if !WASM_NO_VALIDATOR
+                if (!CType.Fits(its, wanted, CType.Unknown(wanted.Own, null)))
                     Fail.Unlinkable("incompatible import type: " + name);
-                return other;
+#endif
+                return its;
             }
             if (wanted.Sort == Sort.Func)
                 return Function(null, name, wanted.Type, tasks);
@@ -170,14 +177,7 @@ namespace WasmCore
             {
                 if (wanted.Own == null)
                     return wanted;
-                return new Thing
-                {
-                    Sort = Sort.Type,
-                    Type = new CType(Kind.Resource)
-                    {
-                        Resource = found as Resource ?? new Resource { Dropped = nothing },
-                    },
-                };
+                return new Thing(Sort.Type, CType.For(found as Resource ?? new Resource { Dropped = Fixed.Nothing }));
             }
             if (wanted.Sort != Sort.Instance)
             {
@@ -185,28 +185,29 @@ namespace WasmCore
                 return null;
             }
             // An interface of C#: its resources first, because the types of its functions name them.
-            var known = new Dictionary<object, object>();
-            foreach (string one in wanted.Type.Exports.Names)
+            Map known = CType.Unknown(wanted.Own, null);
+            for (int i = 0; i < wanted.Type.Exports.Count; i++)
             {
-                CType type = wanted.Type.Exports.Items[one].Type;
+                string one = wanted.Type.Exports.Name(i);
+                CType type = wanted.Type.Exports[i].Type;
                 if (
-                    wanted.Own == null
-                    || type == null
+                    type == null
                     || type.Kind != Kind.Resource
-                    || !wanted.Own.Contains(type.Resource)
-                    || known.ContainsKey(type.Resource)
+                    || !known.Has(type.Resource)
+                    || known[type.Resource] != null
                 )
                     continue;
                 items.TryGetValue(Key(name, one), out object its);
                 if (!(its is Resource))
-                    items[Key(name, one)] = its = new Resource { Dropped = nothing };
-                known.Add(type.Resource, its);
+                    items[Key(name, one)] = its = new Resource { Dropped = Fixed.Nothing };
+                known[type.Resource] = its;
             }
             var all = new Bag();
             Bag types = new Copy(known, null).Of(wanted.Type.Exports);
-            foreach (string one in types.Names)
+            for (int i = 0; i < types.Count; i++)
             {
-                Thing its = types.Items[one];
+                string one = types.Name(i);
+                Thing its = types[i];
                 if (its.Sort != Sort.Func && its.Sort != Sort.Type)
                     Fail.Unlinkable("unknown import: " + name + "#" + one);
                 all.Add(
@@ -216,11 +217,7 @@ namespace WasmCore
                         : Function(name, one, its.Type, tasks)
                 );
             }
-            return new Thing
-            {
-                Sort = Sort.Instance,
-                Type = new CType(Kind.Instance) { Exports = all },
-            };
+            return new Thing(Sort.Instance, CType.Giving(all));
         }
 
         Thing Function(string where, string name, CType type, Tasks tasks)
@@ -239,12 +236,7 @@ namespace WasmCore
                     return null;
                 };
             }
-            return new Thing
-            {
-                Sort = Sort.Func,
-                Type = type,
-                Real = new ComponentFunction { Type = type, Host = f },
-            };
+            return new Thing(Sort.Func, type, new ComponentFunction { Type = type, Host = f });
         }
 
         Thing Raw(Plain plain, string where, string name, CType type, Tasks tasks)
@@ -256,16 +248,8 @@ namespace WasmCore
                 Name = name,
                 Function = Letters.Parse(type.Flatten(true, false, false, false)),
             };
-            return new Thing
-            {
-                Sort = Sort.Func,
-                Type = type,
-                Real = new ComponentFunction
-                {
-                    Type = type,
-                    Raw = (Function)plain.Functions.Find(tasks.Store, wanted, out _),
-                },
-            };
+            var f = (Function)plain.Functions.Find(tasks.Store, wanted, out _);
+            return new Thing(Sort.Func, type, new ComponentFunction { Type = type, Raw = f });
         }
     }
 
@@ -290,6 +274,7 @@ namespace WasmCore
             try
             {
                 tasks.Deep = 0;
+                Store.Refuel();
                 Inst inst = tasks.Enter(new Inst(tasks));
                 imports = imports ?? new ComponentImports();
                 var scope = new Scope(component.Root, null, new Budget(0, Store), inst, (name, wanted) =>
@@ -339,6 +324,15 @@ namespace WasmCore
         }
 #endif
 
+        // By the name that versions which work together have in common.
+        internal Thing Export(string track)
+        {
+            for (int i = Exports.Count - 1; i >= 0; i--)
+                if (ComponentImports.Track(Exports.Name(i)) == track)
+                    return Exports[i];
+            return null;
+        }
+
         // A function by its name, with # behind the interface, whose version may be another one that works together with it. Null when there is none.
         ComponentFunction Find(string name)
         {
@@ -346,11 +340,8 @@ namespace WasmCore
             Bag bag = Exports;
             if (at >= 0)
             {
-                string where = ComponentImports.Track(name.Substring(0, at));
-                bag = null;
-                foreach (string one in Exports.Names)
-                    if (ComponentImports.Track(one) == where && Exports.Items[one].Sort == Sort.Instance)
-                        bag = Exports.Items[one].Type.Exports;
+                Thing its = Export(ComponentImports.Track(name.Substring(0, at)));
+                bag = its?.Sort == Sort.Instance ? its.Type.Exports : null;
                 name = name.Substring(at + 1);
             }
             return bag?.Find(name)?.Real as ComponentFunction;
@@ -381,6 +372,7 @@ namespace WasmCore
             return new ComponentCall(tasks, f, arguments);
         }
 
+#if !WASM_NO_ASYNC
         /// <summary>The two ends of a new stream or future for a parameter of a function: call it with what this gives, and write into <paramref name="writer"/>.</summary>
         /// <param name="parameter">Which one, from 0 on.</param>
         public ComponentStream Stream(string name, int parameter, out ComponentStream writer)
@@ -390,6 +382,7 @@ namespace WasmCore
                 Fail.Unlinkable("the component exports no function " + name);
             return ComponentStream.Pair(tasks, f.Type.Of[parameter], out writer);
         }
+#endif
 
         /// <summary>Goes on for about so many steps with what calls left behind that are done already, such as a task that still writes. Says whether nothing is left that could go on now. A call does this too while it runs.</summary>
         public bool Run(long steps)
@@ -425,8 +418,10 @@ namespace WasmCore
         /// <summary>Lets go of a resource that a component gave to C#.</summary>
         public void Drop(ComponentResource resource)
         {
-            if (!resource.IsOwned || resource.IsGone)
-                throw new InvalidOperationException("the resource does not belong to C#");
+            string problem =
+                resource.Handle.Type.Home.Tasks != tasks ? "a resource of another store" : resource.Problem(true);
+            if (problem != null)
+                throw new InvalidOperationException(problem);
             tasks.MustLive();
             resource.IsGone = true;
             new ComponentCall(tasks, resource).Finish();
@@ -455,7 +450,7 @@ namespace WasmCore
                 tasks.Call(
                     f,
                     () => arguments,
-                    (result, cancelled) =>
+                    result =>
                     {
                         Result = result;
                         hasResult = true;
@@ -475,7 +470,7 @@ namespace WasmCore
         internal ComponentCall(Tasks tasks, ComponentResource resource)
         {
             this.tasks = tasks;
-            Begin(() => tasks.Drop(resource.Type, resource.Rep, () => IsDone = true));
+            Begin(() => tasks.Drop(resource.Handle.Type, resource.Handle.Rep, () => IsDone = true));
         }
 
         void Begin(Action then)
@@ -521,9 +516,15 @@ namespace WasmCore
                 bool inGame = tasks.InGame;
                 tasks.Current = null;
                 tasks.InGame = false;
-                tasks.Inside(() => IsDone);
-                tasks.Current = was;
-                tasks.InGame = inGame;
+                try
+                {
+                    tasks.Inside(() => IsDone);
+                }
+                finally
+                {
+                    tasks.Current = was;
+                    tasks.InGame = inGame;
+                }
                 return;
             }
             long steps = long.MaxValue;

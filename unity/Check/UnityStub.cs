@@ -1,4 +1,5 @@
 // The types of UnityEngine and UnityEditor that the package uses, from the 2022.3 Scripting API. This is no engine: Scene calls the messages of the components, and Resources asks the importer.
+// TRIAL: for the app of ../Trial, whose StandIn.cs has a loop with real time, files and a network.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -50,7 +51,7 @@ namespace UnityEngine
         }
     }
 
-    public class Object
+    public partial class Object
     {
         // What was destroyed is null, as in Unity.
         bool isGone;
@@ -151,7 +152,7 @@ namespace UnityEngine
         }
     }
 
-    public class Behaviour : Component { }
+    public partial class Behaviour : Component { }
 
     public class Transform : Component
     {
@@ -208,7 +209,7 @@ namespace UnityEngine
         public string text;
     }
 
-    public class Texture2D : Texture { }
+    public partial class Texture2D : Texture { }
 
     public class Font : Object { }
 
@@ -243,6 +244,7 @@ namespace UnityEngine
         }
     }
 
+#if !TRIAL
     public class MonoBehaviour : Behaviour
     {
         internal bool HasStarted;
@@ -253,6 +255,7 @@ namespace UnityEngine
             return null;
         }
     }
+#endif
 
     public class GameObject : Object
     {
@@ -292,6 +295,7 @@ namespace UnityEngine
         Cube,
     }
 
+#if !TRIAL
     public static class Time
     {
         public static float deltaTime
@@ -303,8 +307,9 @@ namespace UnityEngine
             get { return Scene.Clock; }
         }
     }
+#endif
 
-    public static class Application
+    public static partial class Application
     {
         public static string persistentDataPath
         {
@@ -324,7 +329,7 @@ namespace UnityEngine
         }
     }
 
-    public static class Debug
+    public static partial class Debug
     {
         public static readonly List<string> Lines = new List<string>();
 
@@ -349,6 +354,7 @@ namespace UnityEngine
         }
     }
 
+#if !TRIAL
     public static class Resources
     {
         public static T GetBuiltinResource<T>(string path)
@@ -372,6 +378,7 @@ namespace UnityEngine
             return (T)(Object)Scene.Import(file);
         }
     }
+#endif
 
     [AttributeUsage(AttributeTargets.Class)]
     public class AddComponentMenu : Attribute
@@ -501,6 +508,11 @@ namespace UnityEngine
                 p++;
                 return text.ToString();
             }
+            if (string.CompareOrdinal(s, p, "null", 0, 4) == 0)
+            {
+                p += 4;
+                return type == typeof(string) ? "" : null;
+            }
             int from = p;
             while (p < s.Length && ",]} ".IndexOf(s[p]) < 0)
                 p++;
@@ -517,7 +529,7 @@ namespace UnityEngine
 
     public class GUIStyle { }
 
-    public static class GUILayout
+    public static partial class GUILayout
     {
         public static string Press; // the button that the next look at the page presses
 
@@ -528,10 +540,14 @@ namespace UnityEngine
 
         public static bool Button(string text, params GUILayoutOption[] options)
         {
+            Draw(text);
             return !UnityEditor.EditorGUI.IsDisabled && text == Press;
         }
+
+        static partial void Draw(string button);
     }
 
+#if !TRIAL
     // What Unity's loop does with the components.
     public static class Scene
     {
@@ -700,6 +716,9 @@ namespace UnityEngine.Networking
         public void Dispose() { }
     }
 }
+#else
+}
+#endif
 
 namespace UnityEngine.EventSystems
 {

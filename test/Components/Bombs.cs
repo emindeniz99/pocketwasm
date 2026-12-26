@@ -63,10 +63,14 @@ static class Bombs
         U8 = 0x7D,
         U32 = 0x79;
 
-    // A number of a type as a type of a value.
+    // A number of a type as a type of a value: it has a sign, for the simple types are below 0.
     static byte[] T(int i)
     {
-        return i < 64 ? U(i) : Join(U(i | 1L << 28));
+        var r = new List<byte>();
+        for (; i > 63; i >>= 7)
+            r.Add((byte)(i & 127 | 128));
+        r.Add((byte)i);
+        return r.ToArray();
     }
 
     static int wrong;
@@ -81,7 +85,8 @@ static class Bombs
 #endif
     }
 
-    static void Try(string name, byte[] bytes, bool mayWork = false)
+    // end: how it has to end, also without a check.
+    static void Try(string name, byte[] bytes, bool mayWork = false, string end = null)
     {
         for (int check = 1; check >= 0; check--)
         {
@@ -105,6 +110,11 @@ static class Bombs
             catch (Exception e)
             {
                 how = "WRONG " + e.GetType().Name + ": " + e.Message;
+                wrong++;
+            }
+            if (end != null && !how.StartsWith(end))
+            {
+                how = "WRONG, another end: " + how;
                 wrong++;
             }
             double seconds = watch.Elapsed.TotalSeconds;
@@ -189,6 +199,33 @@ static class Bombs
                 Many(40, i => Section(7, 1, 0x42, 3, 2, 3, 2, 1, U(i), 4, 0, "a", 5, 0, 4, 0, "b", 5, 0)),
                 Section(10, 1, 0, "i", 5, 40)
             )
+        );
+        // Types in each other: as many as the limit allows work, and one more is refused, with a check or without. Nobody can catch the stack overflow of a type that is too deep.
+        foreach (int n in new[] { 99, 100, 100000 })
+        {
+            bool works = n < 100;
+            Try(
+                "lists in each other, " + n,
+                File(Section(7, U(n), List, U8, Many(n - 1, i => Join(List, T(i))))),
+                works,
+                works ? null : "Limit: types inside"
+            );
+            Try(
+                "instances in each other, " + n,
+                File(Section(7, U(n + 1), 0x42, 0, Many(n, i => Join(0x42, 2, 2, 3, 2, 1, U(i), 4, 0, "a", 5, 0)))),
+                works,
+                works ? null : "Limit: types inside"
+            );
+        }
+        // Two towers of types, each with a type of the floor below as an export. They are the same, and to see it must not take twice as long for each floor.
+        byte[] tower(int from, int n)
+        {
+            return Join(0x42, 0, Many(n - 1, i => Join(0x42, 2, 2, 3, 2, 1, U(from + i), 4, 0, "a", 3, 0, 0)));
+        }
+        Try(
+            "towers of types that are compared",
+            File(Section(7, U(120), tower(0, 60), tower(60, 60)), Section(11, 1, 0, "e", 3, U(59), 1, 3, 0, U(119))),
+            true
         );
         byte[] deep = File();
         for (int i = 0; i < 2000; i++)

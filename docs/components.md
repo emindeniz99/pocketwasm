@@ -4,7 +4,15 @@ A module of WebAssembly knows numbers and its own memory. A component is a file 
 
 Take components when plugins come from several languages, when a plugin has more than a few functions, or when a program needs WASI 0.2 or 0.3. A plain module is smaller, starts faster and needs none of this.
 
-Set the define `WASM_COMPONENTS` to have them; in Unity it is the tick *Component Model* in *Project Settings > WebAssembly*. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads some 120 KB more, zipped ([docs/sizes.md](sizes.md)).
+Set the define `WASM_COMPONENTS` to have them; in Unity it is the tick *Component Model* in *Project Settings > WebAssembly*. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 95 KB more, zipped:
+
+| Defines beside `WASM_COMPONENTS` | adds | |
+|---|---:|---|
+| none | 95 KB | everything on this page |
+| `WASM_NO_ASYNC` | 76 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
+| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 61 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
+
+For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
 ## A plugin in Rust
 
@@ -89,7 +97,7 @@ A function has the name of its interface, `#` and its own name; one that stands 
 | `option<T>` | the value or `null`. An `option` in an `option` is a `Case`, "some" or "none" |
 | `variant`, `enum`, `result` | `Case`, with `Name`, `Index` and `Value`. Make one by name, `new Case("sold", 5u)`, or with `Case.Ok(x)` and `Case.Error(x)` |
 | `flags` | `uint`, the first flag is bit 0 |
-| a resource of the component | `ComponentResource`. It is yours until you pass it on as `own` or call `plugin.Drop(it)` |
+| a resource of the component | `ComponentResource`. It is yours until you pass it on as `own` or call `plugin.Drop(it)`, which is an error while a call has it on loan. One that the component only lent you (`borrow`) is good until your function gives its result |
 | a resource of your game | your own object. `imports.AddResource(interface, name, dropped)` tells you when the component lets go of it |
 | `stream`, `future` | `ComponentStream`, with `Read`, `Write` and `Close`; nothing in it waits |
 
@@ -166,6 +174,7 @@ while (!run.RunFor(2)) yield return null;
 - **Keys stay with you.** Add them to the request in `UnityHttp.Before` or in your `send`. The program sees what the server answers, so pick a server that does not repeat them.
 - **Use `Begin` and call `Update` in each frame.** `UnityHttp` does the second. `RunProgram` and `Call` cannot wait for an answer.
 - **Bodies are whole.** A request goes out when its body is finished, and the answer is there as a whole. A stream that goes on for minutes does not work, and trailers are dropped.
+- **Unity takes fewer headers than the standard.** Its documentation asks for a value of at least one letter, and leaves some names to the engine. `UnityHttp` answers such a request with `HTTP-protocol-error` and logs which header it was.
 - A component cannot be a server here.
 
 Outside of Unity, `new WasiHttp(rules, send)` takes your own function. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`.
@@ -199,6 +208,9 @@ A player can change what is on the device. Keep values that are worth something 
 - `new Limits { Fuel = ..., Bytes = ... }` in a `Store` counts for all modules, tasks and handles of the components in it. Work that a value makes, such as a copy of a text, takes fuel too.
 - **After an error nothing in that store runs any more**, because nobody knows in which state the component stopped. Give each stranger a store of its own; `Start` makes one.
 - The same holds for an exception of your own function, which passes through the component unchanged.
+- C# and a component can call each other 62 times inside of each other with the usual `Limits.Nesting` of 250: each time takes about 2 KB of the thread's stack.
+- Types may stand in each other 100 deep, as in wasmtime.
+- What the type of an export leaves out is not there, for C# and for other components.
 - When a function of yours does work whose size the component chose, call `c.Spend(steps)`.
 
 ## What is not there

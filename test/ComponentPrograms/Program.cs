@@ -20,12 +20,28 @@ static class Program
         return r;
     }
 
+    // Whether this build can run a program: those for 0.3 need async.
+    static bool Runs(string name)
+    {
+#if WASM_NO_ASYNC
+        return !name.StartsWith("3-", StringComparison.Ordinal)
+            && !name.StartsWith("rust-hello-3", StringComparison.Ordinal);
+#else
+        return true;
+#endif
+    }
+
     static int Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         var two = new ComponentFile(File.ReadAllBytes(a[1]));
+#if WASM_NO_ASYNC
+        ComponentFile[] usual =  { two },
+            official = usual;
+#else
         ComponentFile[] usual =  { two, new ComponentFile(File.ReadAllBytes(a[2])) },
             official =  { two, new ComponentFile(File.ReadAllBytes(a[3])) };
+#endif
         if (a.Length > 5 && a[5] == "damage")
             return Damage(a, int.Parse(a[6]), int.Parse(a[7]));
         var known = new Dictionary<string, string>();
@@ -35,7 +51,7 @@ static class Program
                 starts.Add(a[i]);
             else
                 foreach (string line in File.ReadAllLines(a[++i]))
-                    if (line.Length > 0 && line[0] != '#')
+                    if (line.Length > 0 && line[0] != '#' && Runs(line))
                         known.Add(line.Split(' ')[0], line);
         int passed = 0,
             failed = 0,
@@ -43,6 +59,8 @@ static class Program
         foreach (string line in File.ReadAllLines(Path.Combine(a[0], "list.txt")))
         {
             string[] p = line.Split('\t');
+            if (!Runs(line))
+                continue;
             if (starts.Count > 0 && !starts.Exists(x => p[0].StartsWith(x, StringComparison.Ordinal)))
                 continue;
             string folder = Path.Combine(a[4], p[0]);
