@@ -181,7 +181,7 @@ namespace WasmCore
 			Function f;
 			Ins[] c;
 			// The words of memory 0.
-			var m = Memory.None;
+			var m = NoWords.List;
 #if !WASM_NO_PAUSE
 			if (to == null)
 			{

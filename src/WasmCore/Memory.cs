@@ -17,8 +17,7 @@ namespace WasmCore
 		// The main loop has the list in a register, and calls the static functions with it. Their check of the list is the check of the standard: a memory whose size no piece ends at has another check before.
 #if !WASM_NO_PIECES
 		const int Log = 16, Piece = 1 << Log, InWords = (Piece >> 2) - 1;
-		internal static readonly int[][] None = new int[0][];
-		internal int[][] Words = None;
+		internal int[][] Words = NoWords.List;
 
 		// The word around address e, and the place of it for one who writes.
 		[MethodImpl(MethodImplOptions.AggressiveInlining)] internal static int At(int[][] m, long e) { int[] q = m[(int)(e >> Log)]; return q != null ? q[(int)e >> 2 & InWords] : 0; }
@@ -40,8 +39,7 @@ namespace WasmCore
 		}
 		[MethodImpl(MethodImplOptions.NoInlining)] static int[] Make(int[][] m, long e) { return m[(int)(e >> Log)] = new int[Piece >> 2]; }
 #else
-		internal static readonly int[] None = new int[0];
-		internal int[] Words = None;
+		internal int[] Words = NoWords.List;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)] internal static int At(int[] m, long e) { return m[(int)(e >> 2)]; }
 		[MethodImpl(MethodImplOptions.AggressiveInlining)] internal static ref int To(int[] m, long e) { return ref m[(int)(e >> 2)]; }
@@ -143,7 +141,7 @@ namespace WasmCore
 		internal void Clear(long size)
 		{
 			Store.Take(-Size);
-			Words = None; Size = 0;
+			Words = NoWords.List; Size = 0;
 			if ((size & (1L << PageLog) - 1) != 0) Fail.Malformed("the state is damaged");
 			if (Grow(size >> PageLog) < 0) Fail.Limit("memory too large");
 		}
@@ -305,5 +303,15 @@ namespace WasmCore
 
 		/// <summary>Text as UTF-8, from its place and length.</summary>
 		public string Text(int at, int length) { return Encoding.UTF8.GetString(Read(at, length)); }
+	}
+
+	// Not in Memory: with a static field that has a value at the start, IL2CPP looks at each access of the main loop whether the class is ready.
+	static class NoWords
+	{
+#if !WASM_NO_PIECES
+		public static readonly int[][] List = new int[0][];
+#else
+		public static readonly int[] List = new int[0];
+#endif
 	}
 }
