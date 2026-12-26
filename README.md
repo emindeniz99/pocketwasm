@@ -8,7 +8,7 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 | | |
 |---|---|
-| **Small** | adds 59 to 69 KB to a game's download with its validator, 189 to 196 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
+| **Small** | adds 62 to 69 KB to a game's download with its validator, 195 to 200 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
 | **Complete** | passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them, and all 1,876 of the Component Model. No threads |
 | **Closed** | a module reaches its own memory and the functions that you give it. Time, memory and stack have limits. No `unsafe`, no reflection, no native code |
 | **Slow** | it interprets. A program in C takes about twice as long as on [wasm3](https://github.com/wasm3/wasm3), a fast interpreter in C. [Numbers](docs/research/2026-12-26-speed.md) |
@@ -99,7 +99,7 @@ Hello from the plugin
 - **Programs with a `main`** need [six lines of C#](docs/net.md#a-program-with-a-main), and those with files [a plugin of 4 KB](plugins/wasi/README.md).
 - **Scripts of players or of your team:** [QuickJS, Lua and Python as modules](docs/scripts.md), or [TypeScript that becomes a module](tools/scripts/README.md)
 - **Ready programs from npm,** such as SQLite, HarfBuzz and Rapier, with 30 to 200 lines of C# that you can copy: [docs/ready-programs.md](docs/ready-programs.md).
-- **Components** take texts, lists and records: [docs/components.md](docs/components.md). The define `WASM_COMPONENTS` adds 59 to 95 KB to a game that has the define, and nothing to others.
+- **Components** take texts, lists and records: [docs/components.md](docs/components.md). The define `WASM_COMPONENTS` adds 59 to 97 KB to a game that has the define, and nothing to others.
 - **Plugins of Extism:** [plugins/extism](plugins/extism/README.md).
 - **Plugins that write code for themselves,** or that keep many tasks: [how](docs/use.md#a-plugin-that-writes-code), [stacks](docs/stacks.md).
 
@@ -113,12 +113,12 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 
 | ARM64, `-Os`, as small Android builds have it | Minimal, Unity's default | High |
 |---|---:|---:|
-| The core alone, as sources | 62 | 53 |
-| The same with the validator | 69 | 59 |
-| Tiny: the package for modules from a server | 127 | 118 |
-| Full: the package with all of WebAssembly 3.0 | 196 | 189 |
+| The core alone, as sources | 64 | 55 |
+| The same with the validator | 69 | 62 |
+| Tiny: the package for modules from a server | 130 | 123 |
+| Full: the package with all of WebAssembly 3.0 | 200 | 195 |
 
-The largest parts that a game can leave out: Services (25 KB), Typed references (24 KB), Objects (18 KB), Validator (14 KB), SIMD (13 KB), Pausing (11 KB).
+The largest parts that a game can leave out: Services (25 KB), Typed references (24 KB), Objects (19 KB), Validator (12 KB), SIMD (12 KB), Pausing (11 KB).
 [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.
 SIMD is there for modules that need it: loops with it take about as long as without.
 

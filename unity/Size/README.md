@@ -5,31 +5,31 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 195.6 | 189.2 |
-| **Tiny**, for modules from a server | 126.5 | 117.7 |
-| Validator | 13.8 | 13.9 |
-| SIMD | 13.0 | 13.1 |
-| Relaxed SIMD | 1.5 | 0.7 |
-| Exceptions | 5.1 | 6.5 |
-| Tail calls | 1.0 | 0.3 |
-| Typed references | 24.6 | 24.0 |
-| Objects | 19.2 | 18.1 |
-| Other memories | 2.7 | 2.9 |
-| Memory in pieces | 2.5 | 2.4 |
-| WASI | 7.0 | 5.6 |
-| Saved states | 9.0 | 9.6 |
-| Saved starts | 3.5 | 3.3 |
-| Pausing | 12.0 | 10.9 |
-| Stacks | 4.1 | 5.7 |
-| Joining | 5.3 | 8.2 |
-| Services | 26.4 | 25.3 |
-| Calls of a trap | 6.6 | 6.5 |
-| Modules from a server | 4.2 | 5.1 |
-| Kept modules | 5.2 | 4.9 |
-| Programs for threads | 2.9 | 3.3 |
-| Signed modules | 5.9 | 8.6 |
-| Component Model | 94.6 | 91.9 |
-| Async in components | 22.3 | 22.5 |
+| **Full**, which a new project has | 199.6 | 194.6 |
+| **Tiny**, for modules from a server | 130.4 | 122.6 |
+| Validator | 10.2 | 12.2 |
+| SIMD | 11.2 | 11.8 |
+| Relaxed SIMD | 0.7 | 0.8 |
+| Exceptions | 4.0 | 5.3 |
+| Tail calls | 0.3 | 0.5 |
+| Typed references | 24.3 | 24.2 |
+| Objects | 19.5 | 19.2 |
+| Other memories | 1.9 | 2.3 |
+| Memory in pieces | 1.7 | 2.4 |
+| WASI | 4.0 | 4.8 |
+| Saved states | 5.8 | 7.6 |
+| Saved starts | 2.3 | 2.4 |
+| Pausing | 5.9 | 10.8 |
+| Stacks | 6.7 | 8.4 |
+| Joining | 4.4 | 6.3 |
+| Services | 24.9 | 24.7 |
+| Calls of a trap | 3.6 | 4.0 |
+| Modules from a server | 3.2 | 3.9 |
+| Kept modules | 3.4 | 4.3 |
+| Programs for threads | 3.3 | 2.6 |
+| Signed modules | 5.6 | 8.8 |
+| Component Model | 96.7 | 91.4 |
+| Async in components | 20.3 | 20.4 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
 
 Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for the parts that are not in Full what it pays for them.
