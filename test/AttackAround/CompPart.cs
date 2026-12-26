@@ -791,13 +791,9 @@ static class CompPart
         then = End(() => one.Call("peek", 1u));
         t.Same("an exception of the game passes", end, "FormatException: mine");
         t.Note("after it: " + then);
-        // Commands for both.wat: calls a task that ends without a result, and goes on.
-        string got = Run(Read("both"), new byte[] { 2, 4, 0, 5, 0 }, 0, out string trap);
-        t.Check(
-            "a task that ends without its result is a trap",
-            trap != "",
-            "the caller waits for it for ever: " + got
-        );
+        // Commands for both.wat: calls a task that ends without a result, and goes on. wasmtime 52 traps at its end. The newest standard does not, only who waits for the result does: async/exit-without-resolving.wast of its tests.
+        Run(Read("both"), new byte[] { 2, 4, 0, 5, 0 }, 0, out string trap);
+        t.Same("a task that ends without its result leaves the others alone", trap, "");
         // What a store counts goes neither up nor down for ever.
         var field = typeof(Store)
             .GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)

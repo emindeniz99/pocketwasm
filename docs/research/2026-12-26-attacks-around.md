@@ -138,7 +138,7 @@ Four of these were tried later the same day, on `feat/csharp-wasm-scripts`:
 5. **Work that costs nothing.** Taking something out of a set of 100,000 takes 0.4 ms and some 50 steps. 200,000 single bytes for C# take 6 s when the game asked for all of them at once. (`Streams.cs:46`, `:213`)
 6. **An export that the type leaves out is there all the same.** C# and other components can call it. (`Scope.cs:565`)
 7. **Lent things.** C# can drop a resource while a call still has it, and can give a borrowed one back after its call. The component then reads what is gone, in its own memory. (`Values.cs:794`)
-8. **A task that ends without its result** leaves its caller waiting for ever. The standard and wasmtime trap. (`Tasks.cs:665`)
+8. **A task that ends without its result** leaves its caller waiting for ever. The standard and wasmtime trap. (`Tasks.cs:665`) Corrected the same day by the session of the components: the newest official test, `async/exit-without-resolving.wast`, wants no trap here. Only who waits for the result ends in one. wasmtime 52 follows the older text.
 9. **A stream of another store is taken**, and its bytes cross. Only the game can do that. (`ComponentStream.cs:128`)
 
 `test/Components/Bombs.cs:69` writes the number of a type from 64 on as another number (`i | 1 << 28`). Those bombs end at "unknown type" and never reach what they are for. `S(i)`, a signed number, is right.
