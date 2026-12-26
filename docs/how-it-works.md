@@ -186,25 +186,25 @@ A count that is taken first and a check that throws after it was the most common
 
 ## Read in this order
 
-The hours are an estimate: 400 lines an hour, which is slow reading with this page beside it. The lines are long.
+The hours are an estimate: 680 lines an hour, which is slow reading with this page beside it. Most lines are short, one statement each.
 
 <!-- made by tools/how-it-works.py -->
 | | Files | Lines | Hours | Look for |
 |---:|---|---:|---:|---|
-| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports` | 912 | 2.3 | the words that all others use: `Ins`, `Function`, `Call` |
-| 2 | `Reader`, `Module` | 1,285 | 3.2 | nothing is read beyond the end, no list is longer than the file |
-| 3 | `Validator`, `References`, `Objects` | 2,137 | 5.3 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
-| 4 | `Compiler` | 1,011 | 2.5 | the second table above. Take your time with `last`, `target`, `copies` and `clean` |
-| 5 | `Interpreter`, `Store`, `Numerics` | 1,852 | 4.6 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back |
-| 6 | `Memory`, `Memories` | 606 | 1.5 | sizes near 2^31 and 2^32, values across two pieces |
-| 7 | `Instance` | 367 | 0.9 | the order of what is made, and what a failure in the middle leaves |
-| 8 | `Heap`, `Exceptions` | 1,114 | 2.8 | what the collector sees, and when |
-| 9 | `Pause`, `Joiner`, `NewCode` | 767 | 1.9 | what waits while something else runs or goes |
-| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,108 | 2.8 | files that somebody changed. The curve in `Signature` needs an expert |
-| 11 | `Services`, `Files`, `Wasi` | 1,487 | 3.7 | names and sizes that a program chooses |
-| 12 | `Simd` | 988 | 2.5 | much, and simple: one operation after the other |
-| 13 | `Compiled`, `Profile`, `Writer` | 2,051 | 5.1 | only when the game brings compiled modules |
-| | all | 15,685 | 39 | |
+| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports` | 912 | 1.3 | the words that all others use: `Ins`, `Function`, `Call` |
+| 2 | `Reader`, `Module` | 1,285 | 1.9 | nothing is read beyond the end, no list is longer than the file |
+| 3 | `Validator`, `References`, `Objects` | 2,137 | 3.1 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
+| 4 | `Compiler` | 1,011 | 1.5 | the second table above. Take your time with `last`, `target`, `copies` and `clean` |
+| 5 | `Interpreter`, `Store`, `Numerics` | 1,852 | 2.7 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back |
+| 6 | `Memory`, `Memories` | 606 | 0.9 | sizes near 2^31 and 2^32, values across two pieces |
+| 7 | `Instance` | 367 | 0.5 | the order of what is made, and what a failure in the middle leaves |
+| 8 | `Heap`, `Exceptions` | 1,114 | 1.6 | what the collector sees, and when |
+| 9 | `Pause`, `Joiner`, `NewCode` | 767 | 1.1 | what waits while something else runs or goes |
+| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,108 | 1.6 | files that somebody changed. The curve in `Signature` needs an expert |
+| 11 | `Services`, `Files`, `Wasi` | 1,487 | 2.2 | names and sizes that a program chooses |
+| 12 | `Simd` | 988 | 1.5 | much, and simple: one operation after the other |
+| 13 | `Compiled`, `Profile`, `Writer` | 2,051 | 3.0 | only when the game brings compiled modules |
+| | all | 15,685 | 23 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.
