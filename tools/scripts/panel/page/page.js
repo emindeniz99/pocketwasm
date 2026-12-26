@@ -199,6 +199,8 @@ let turn = 0, pause
 async function compile() {
   // One that waits for the end of the typing is this one.
   clearTimeout(pause)
+  // Somebody chose a template while this one waited, or before the page was ready: that has its buttons already.
+  if (at('template').value) return
   const mine = ++turn
   changed(); at('state').textContent = t('Compiling'); at('start').disabled = at('check').disabled = true
   // A script can keep the compilers busy without end.

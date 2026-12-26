@@ -33,6 +33,10 @@ const saved = async (after = () => { }) => { const files = []; const hear = d =>
 
 const t0 = performance.now()
 await page.goto(home); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', null, { timeout: 60000 })
+{ // A designer who is faster than the engines.
+  const early = await browser.newPage(); await early.goto(home, { waitUntil: 'commit' }); await early.waitForSelector('#template option[value=offer]', { state: 'attached' }); await early.selectOption('#template', 'offer'); const was = await early.evaluate(() => document.documentElement.dataset.ready)
+  await early.waitForFunction(() => document.documentElement.dataset.ready === 'yes', null, { timeout: 60000 }); is('a template before the panel is ready', was !== 'yes' && await early.isEnabled('#start') && await early.isEnabled('#check') && await early.innerText('#state') === 'Ready', `${was} ${await early.innerText('#state')}`); await early.close()
+}
 console.log(`ready after ${Math.round(performance.now() - t0)} ms, ${asked.length} files`)
 
 // The offer, as a player would meet it.
