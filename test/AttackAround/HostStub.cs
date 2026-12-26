@@ -1,0 +1,355 @@
+// What samples/scripts/host needs of UnityEngine, from the 2022.3 Scripting API. No engine: a test moves the coroutines, plays the server and counts what is made and destroyed.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+#if MONO
+using System.Web.Script.Serialization;
+#else
+using System.Text.Json;
+#endif
+
+namespace UnityEngine
+{
+    public class Object
+    {
+        public static int Alive;
+        public string name = "";
+        bool gone;
+
+        public static void Destroy(Object o, float after = 0)
+        {
+            if (o is Texture2D && !o.gone)
+                Alive--;
+            o.gone = true;
+        }
+
+        public static T Instantiate<T>(T one, Transform parent)
+            where T : Object
+        {
+            return one;
+        }
+    }
+
+    public class ScriptableObject : Object { }
+
+    public class Component : Object
+    {
+        public GameObject gameObject = new GameObject();
+        public Transform transform;
+    }
+
+    public class Transform : Component { }
+
+    public class GameObject : Object
+    {
+        public T AddComponent<T>()
+            where T : Component, new()
+        {
+            return new T();
+        }
+    }
+
+    public class Coroutine { }
+
+    public class MonoBehaviour : Component
+    {
+        public readonly List<IEnumerator> Running = new List<IEnumerator>();
+
+        public Coroutine StartCoroutine(IEnumerator one)
+        {
+            if (one.MoveNext())
+                Running.Add(one);
+            return new Coroutine();
+        }
+
+        /// <summary>All that waits goes on by one step.</summary>
+        public void Step()
+        {
+            foreach (IEnumerator one in Running.ToArray())
+                if (!one.MoveNext())
+                {
+                    Running.Remove(one);
+                    (one as IDisposable)?.Dispose();
+                }
+        }
+    }
+
+    public class Texture : Object { }
+
+    public class Texture2D : Texture
+    {
+        public Texture2D(int width, int height)
+        {
+            Alive++;
+        }
+
+        public bool LoadImage(byte[] file, bool noLongerReadable)
+        {
+            return true;
+        }
+    }
+
+    public class TextAsset : Object
+    {
+        public string text = "";
+    }
+
+    public class AudioClip : Object { }
+
+    public class AudioSource : Component
+    {
+        public void PlayOneShot(AudioClip clip) { }
+    }
+
+    public static class Resources
+    {
+        public static T Load<T>(string path)
+            where T : Object
+        {
+            return null;
+        }
+    }
+
+    public static class Application
+    {
+        public static string persistentDataPath = ".";
+    }
+
+    public static class Debug
+    {
+        public static int Lines;
+
+        public static void Log(object o)
+        {
+            Lines++;
+        }
+
+        public static void LogWarning(object o)
+        {
+            Lines++;
+        }
+    }
+
+    public static class Time
+    {
+        public static float unscaledDeltaTime = 0.016f;
+    }
+
+    public static class Screen
+    {
+        public static int width = 1080,
+            height = 1920;
+    }
+
+    public static class Mathf
+    {
+        public static float Max(float a, float b)
+        {
+            return Math.Max(a, b);
+        }
+    }
+
+    public struct Vector3
+    {
+        public Vector3(float x, float y, float z) { }
+    }
+
+    public struct Rect
+    {
+        public Rect(float x, float y, float w, float h) { }
+    }
+
+    public struct Matrix4x4
+    {
+        public static Matrix4x4 Scale(Vector3 v)
+        {
+            return default;
+        }
+    }
+
+    public class TooltipAttribute : Attribute
+    {
+        public TooltipAttribute(string text) { }
+    }
+
+    public class SerializeField : Attribute { }
+
+    public class HideInInspector : Attribute { }
+
+    public static class GUI
+    {
+        public static Matrix4x4 matrix;
+    }
+
+    public class GUILayoutOption { }
+
+    public static class GUILayout
+    {
+        public static readonly List<string> Drawn = new List<string>();
+        public static string Touched;
+
+        public static void BeginArea(Rect r)
+        {
+            Drawn.Clear();
+        }
+
+        public static void EndArea() { }
+
+        public static void Label(string text, params GUILayoutOption[] o)
+        {
+            Drawn.Add(text);
+        }
+
+        public static void Label(Texture picture, params GUILayoutOption[] o)
+        {
+            Drawn.Add("picture");
+        }
+
+        public static void Box(string text, params GUILayoutOption[] o)
+        {
+            Drawn.Add(text);
+        }
+
+        public static bool Button(string text, params GUILayoutOption[] o)
+        {
+            Drawn.Add(text);
+            return text == Touched;
+        }
+
+        public static GUILayoutOption MaxHeight(float h)
+        {
+            return null;
+        }
+
+        public static GUILayoutOption MinHeight(float h)
+        {
+            return null;
+        }
+    }
+
+    public static class JsonUtility
+    {
+#if MONO
+        // The class library of Mono has no System.Text.Json.
+        public static T FromJson<T>(string json)
+        {
+            return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<T>(json);
+        }
+
+        public static string ToJson(object value)
+        {
+            return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(value);
+        }
+#else
+        static readonly JsonSerializerOptions fields = new JsonSerializerOptions { IncludeFields = true };
+
+        public static T FromJson<T>(string json)
+        {
+            return JsonSerializer.Deserialize<T>(json, fields);
+        }
+
+        public static string ToJson(object value)
+        {
+            return JsonSerializer.Serialize(value, value.GetType(), fields);
+        }
+#endif
+    }
+}
+
+namespace UnityEngine.Networking
+{
+    public class DownloadHandler : IDisposable
+    {
+        public void Dispose() { }
+
+        internal virtual bool Take(byte[] all)
+        {
+            return true;
+        }
+    }
+
+    public class DownloadHandlerScript : DownloadHandler
+    {
+        readonly byte[] part;
+
+        public DownloadHandlerScript(byte[] part)
+        {
+            this.part = part;
+        }
+
+        protected virtual bool ReceiveData(byte[] data, int length)
+        {
+            return true;
+        }
+
+        internal override bool Take(byte[] all)
+        {
+            for (int at = 0; at < all.Length; at += part.Length)
+            {
+                int n = Math.Min(part.Length, all.Length - at);
+                Array.Copy(all, at, part, 0, n);
+                if (!ReceiveData(part, n))
+                    return false;
+            }
+            return true;
+        }
+    }
+
+    public class UploadHandlerRaw : IDisposable
+    {
+        public UploadHandlerRaw(byte[] data) { }
+
+        public void Dispose() { }
+    }
+
+    public class UnityWebRequestAsyncOperation { }
+
+    public class UnityWebRequest : IDisposable
+    {
+        public enum Result
+        {
+            InProgress,
+            Success,
+            ConnectionError,
+            ProtocolError,
+            DataProcessingError,
+        }
+
+        /// <summary>The server: an address to its answer.</summary>
+        public static Func<string, byte[]> Server = url => new byte[0];
+        public static readonly List<string> Asked = new List<string>();
+        readonly string url;
+        public DownloadHandler downloadHandler = new DownloadHandler();
+        public UploadHandlerRaw uploadHandler;
+        public int timeout,
+            redirectLimit = 32;
+        public long responseCode;
+        public Result result;
+
+        public UnityWebRequest(string url, string method)
+        {
+            this.url = url;
+        }
+
+        public static UnityWebRequest Get(string url)
+        {
+            return new UnityWebRequest(url, "GET");
+        }
+
+        public void SetRequestHeader(string name, string value) { }
+
+        public UnityWebRequestAsyncOperation SendWebRequest()
+        {
+            Asked.Add(url);
+            byte[] got = Server(url);
+            responseCode = got == null ? 0 : 200;
+            result =
+                got == null ? Result.ConnectionError
+                : downloadHandler.Take(got) ? Result.Success
+                : Result.ConnectionError;
+            return new UnityWebRequestAsyncOperation();
+        }
+
+        public void Dispose() { }
+    }
+}

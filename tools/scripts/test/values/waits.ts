@@ -11,3 +11,5 @@ export function ticks(): void { setInterval(() => { kept.push("t") }, 100) }
 export function works(n: number): number { const all: string[] = []; for (let i = 0; i < n; i++) all.push("some text " + i); return all.length }
 export function endless(): number { now("before"); for (let n = 0; ; n++) if (n < 0) return n }
 export function state(): string { const r = kept.join(); kept = []; return r }
+// The top runs when the game has given the script its clock, and what goes wrong there ends the script.
+if (Date.now() < 0) for (;;) { }

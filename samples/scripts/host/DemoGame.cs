@@ -2,21 +2,45 @@
 // A whole small game for one event: put it on an object, give it NAME.wasm and NAME.json as the panel saved them. Windows and buttons are those of OnGUI, for a first try on a phone.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 using WasmCore;
 using WasmCore.Scripts;
 
 namespace EventSample
 {
-    /// <summary>What NAME.json says. start: what the function start gets, as text.</summary>
+    /// <summary>What NAME.json says. start: what the function start gets, as text, and startIs what it is: json, string, number, boolean, or nothing.</summary>
     [Serializable]
     public sealed class About
     {
         public string name = "",
             begins = "",
             ends = "",
-            start = "";
+            start = "",
+            startIs = "";
         public string[] functions = new string[0];
+
+        public object[] Start()
+        {
+            return string.IsNullOrEmpty(startIs)
+                ? new object[0]
+                : new object[]
+                {
+                    startIs == "number" ? double.Parse(start, System.Globalization.CultureInfo.InvariantCulture)
+                    : startIs == "boolean" ? start == "true"
+                    : (object)start,
+                };
+        }
+    }
+
+    /// <summary>What the player has. given: of each event, the last giving that is in here.</summary>
+    [Serializable]
+    public sealed class Owned
+    {
+        public int coins;
+        public string[] bag = new string[0],
+            bought = new string[0],
+            given = new string[0];
     }
 
     public sealed class DemoGame : UnityGame
@@ -27,8 +51,8 @@ namespace EventSample
         public int level = 12,
             coins = 1000;
 
-        readonly List<string> bought = new List<string>(),
-            bag = new List<string>();
+        Owned owned = new Owned();
+        bool changed;
         EventHost host;
         JzScript script;
         Offer offer;
@@ -49,29 +73,56 @@ namespace EventSample
         }
         public override int Coins
         {
-            get { return coins; }
+            get { return owned.coins; }
         }
         public override string[] Bought
         {
-            get { return bought.ToArray(); }
+            get { return owned.bought; }
         }
 
         public override void Pay(int price)
         {
-            coins -= price;
+            owned.coins -= price;
+            changed = true;
         }
 
-        public override void Give(Item item)
+        // The things and the name of the giving are saved in one step, with what was paid just before.
+        public override void Give(string giving, Item[] items)
         {
-            if (item.kind == "gold")
-                coins += item.count;
-            else
-                bag.Add(item.count + " " + item.kind);
+            if (Array.IndexOf(owned.given, giving) >= 0)
+                return;
+            var given = new List<string>(owned.given);
+            given.RemoveAll(one =>
+                one.StartsWith(giving.Substring(0, giving.IndexOf('/') + 1), StringComparison.Ordinal)
+            );
+            given.Add(giving);
+            owned.given = given.ToArray();
+            foreach (Item item in items)
+                if (item.kind == "gold")
+                    owned.coins += item.count;
+                else
+                    owned.bag = More(owned.bag, item.count + " " + item.kind);
+            Keep();
         }
 
         public override void Sold(string offer)
         {
-            bought.Add(offer);
+            owned.bought = More(owned.bought, offer);
+            changed = true;
+        }
+
+        static string[] More(string[] all, string one)
+        {
+            Array.Resize(ref all, all.Length + 1);
+            all[all.Length - 1] = one;
+            return all;
+        }
+
+        // No event has a name with a dot.
+        void Keep()
+        {
+            Save("demo.player", Write(owned));
+            changed = false;
         }
 
         public override void ShowOffer(Offer offer, double secondsLeft)
@@ -106,6 +157,11 @@ namespace EventSample
         {
             Try(() =>
             {
+                string kept = Load("demo.player");
+                if (kept != null)
+                    owned = Read<Owned>(kept);
+                else
+                    owned.coins = coins;
                 var what = JsonUtility.FromJson<About>(about.text);
                 DateTime now = DateTime.UtcNow;
                 if (
@@ -116,20 +172,23 @@ namespace EventSample
                     wrong = "not now";
                     return;
                 }
-                host = new EventHost(what.name, this, new EventRules { May = what.functions });
+                var rules = new EventRules { May = what.functions };
+                host = new EventHost(what.name, this, rules);
                 script = new JzScript(
                     new Module(module.Bytes),
                     host.Functions,
-                    new Limits { Fuel = 20000000, Bytes = 16 << 20 }
+                    new Limits { Fuel = rules.Steps, Bytes = rules.Megabytes << 20 }
                 );
                 script.Log = (level, line) => Debug.Log(line);
                 script.Unhandled = e => Debug.LogWarning(e.Name + ": " + e.Message);
                 host.Begin(script);
-                if (string.IsNullOrEmpty(what.start))
-                    script.Call("start");
-                else
-                    script.Call("start", what.start);
+                script.Call("start", what.Start());
             });
+        }
+
+        void OnDestroy()
+        {
+            host?.End();
         }
 
         static DateTime Moment(string text)
@@ -144,6 +203,8 @@ namespace EventSample
 
         void Update()
         {
+            if (changed)
+                Try(Keep);
             if (host == null)
                 return;
             offerLeft -= Time.unscaledDeltaTime;
@@ -163,7 +224,14 @@ namespace EventSample
             {
                 Debug.LogWarning(e.Name + ": " + e.Message);
             }
-            catch (Exception e) when (e is WasmTrap || e is ArgumentException || e is InvalidOperationException)
+            catch (Exception e)
+                when (e is WasmTrap
+                    || e is IOException
+                    || e is UnauthorizedAccessException
+                    || e is ArgumentException
+                    || e is FormatException
+                    || e is InvalidOperationException
+                )
             {
                 wrong = e.Message;
                 host?.End();
@@ -185,7 +253,7 @@ namespace EventSample
             float scale = Mathf.Max(1, Screen.height / 640f);
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             GUILayout.BeginArea(new Rect(10, 40, Screen.width / scale - 20, Screen.height / scale - 50));
-            GUILayout.Label(playerName + ", " + coins + " coins  " + string.Join(", ", bag.ToArray()));
+            GUILayout.Label(playerName + ", " + owned.coins + " coins  " + string.Join(", ", owned.bag));
             if (wrong != null)
                 GUILayout.Label("No event: " + wrong);
             if (badge != null)

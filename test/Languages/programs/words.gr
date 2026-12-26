@@ -1,0 +1,53 @@
+// words.js in Grain.
+module Words
+
+from "array" include Array
+from "map" include Map
+from "number" include Number
+from "option" include Option
+from "result" include Result
+from "string" include String
+
+let number = text => {
+  match (Number.parseInt(text, 10)) {
+    Ok(n) => Ok(n),
+    Err(_) => Err("no number: " ++ text),
+  }
+}
+
+let counts = Map.make()
+let mut x = 1
+for (let mut i = 0; i < 20000; i += 1) {
+  x = x * 16807 % 2147483647
+  let word = "w" ++ toString(x % 500)
+  Map.update(word, n => Some(Option.unwrapWithDefault(0, n) + 1), counts)
+}
+let all = Map.toArray(counts)
+Array.sort(compare=(a, b) => {
+  let (wordA, countA) = a
+  let (wordB, countB) = b
+  if (countA != countB) countB - countA else compare(wordA, wordB)
+}, all)
+for (let mut i = 0; i < 3; i += 1) {
+  let (word, count) = all[i]
+  print(word ++ " " ++ toString(count))
+}
+let mut hash = 0
+Array.forEach(e => {
+  let (word, count) = e
+  hash = (hash * 31 + count * String.length(word)) % 1000003
+}, all)
+print(toString(Array.length(all)) ++ " words, hash " ++ toString(hash))
+let numbers = () => {
+  use Number.{ (+) }
+  match ((number("12"), number("30"))) {
+    (Ok(a), Ok(b)) => print(a + b),
+    _ => fail "12 and 30 are numbers",
+  }
+  match (number("12x")) {
+    Ok(n) => print(n),
+    Err(e) => print(e),
+  }
+}
+numbers()
+print("Grüße ✓")

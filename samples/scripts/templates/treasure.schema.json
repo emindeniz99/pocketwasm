@@ -8,7 +8,7 @@
       "title": "Name of the reward",
       "description": "A player gets a reward with this name once.",
       "minLength": 1,
-      "maxLength": 60,
+      "maxLength": 50,
       "default": "treasure-1",
       "pattern": "^[a-z0-9_-]*$"
     },
@@ -63,6 +63,7 @@
     "items": {
       "type": "array",
       "title": "What is in it",
+      "limits": "MostOfKind",
       "minItems": 1,
       "maxItems": 10,
       "items": {
@@ -81,8 +82,7 @@
           "count": {
             "type": "integer",
             "title": "How many",
-            "minimum": 1,
-            "maximum": 100000
+            "minimum": 1
           }
         }
       },

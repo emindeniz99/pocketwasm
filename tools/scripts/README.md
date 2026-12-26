@@ -22,7 +22,11 @@ node panel/build.mjs -o events                   # needs the SDK of .NET 10
 python3 -m http.server 8080 --bind 127.0.0.1 --directory events
 ```
 
-- **Your game:** `--game FOLDER` names a folder with `game.d.ts`, `preview.mjs` (what those functions do in the preview), `offer.ts` with its tests as the first example, `templates/` and `languages/`. [samples/scripts](../../samples/scripts) is one.
+![The panel in seven pictures: choose the template "Offer in the shop", fill in what the player gets, start it, touch the offer, see the lower price half an hour later, check it, and save two files.](docs/pictures/panel-en.gif)
+
+The same [in Turkish](docs/pictures/panel-tr.gif). `node panel/film.mjs events docs/pictures` makes both again after the panel has changed.
+
+- **Your game:** `--game FOLDER` names a folder with `game.d.ts`, `preview.mjs` (what those functions do in the preview), `rules.mjs` (which reads the limits out of `EventRules`, so forms, preview, check and game have one table), `offer.ts` with its tests as the first example, `templates/` and `languages/`. [samples/scripts](../../samples/scripts) is one.
 - **The editor** proposes the functions of `game.d.ts`, brings their import, says what a word is, and marks mistakes where they are. It is CodeMirror, with TypeScript itself behind it.
 - **A template** has `NAME.ts`, `NAME.test.json` and `NAME.schema.json`, from which the panel makes the form. `panel/build.mjs` stops when a test fails.
 - **Languages:** `panel/languages/tr.json` is Turkish, and `samples/scripts/languages/tr.json` has the texts of the templates. Copy both under another name for the next language: the English text is the key, and `panel/build.mjs` says what is missing. What the compilers say stays English.
@@ -46,13 +50,16 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory events
 | Group | Functions | Limits in `EventRules`, for one event |
 |---|---|---|
 | Windows and offers | `showWindow`, `ask`, `askNow`, `showOffer`, `showBadge` | one window at a time, 1,000 letters, 4 buttons |
-| Rewards and saved data | `giveReward`, `giveItems`, `pay`, `save`, `saved` | a reward counts once for its name; 10 times a day; at most 100 gems, 1,000 gold or 1 skin at a time; no price below 0; 4,000 letters saved |
+| Rewards and saved data | `giveReward`, `giveItems`, `pay`, `save`, `saved` | a reward counts once for its name; 10 times a day; at most 100 gems, 1,000 gold or 1 skin at a time, all lines of a list together; an offer is sold for its own price, once; 4,000 letters saved, and 20 saves and 20,000 letters in a frame |
 | The game's server | `request`, `remote` | paths below `/events/` only; 2 at once, 10 a minute; 4,000 letters out, 100,000 bytes in |
-| Pictures, sounds, effects | `loadPicture`, `playSound`, `playEffect` | 8 pictures; 5 sounds and 5 effects a second, more are dropped |
-| Purchases | `products`, `buy` | one at a time; the store asks, and the game gives what it confirms, never the script |
+| Pictures, sounds, effects | `loadPicture`, `playSound`, `playEffect` | 8 pictures, which go at the end of the event; 5 sounds and 5 effects a second, more are dropped |
+| Purchases | `products`, `buy` | one at a time, and 10 questions for products a minute; the store asks, and the game gives what it confirms, never the script |
 
+- **One table:** `EventRules` in `EventHost.cs`. `rules.mjs` reads its text, so the forms, the preview and both checks refuse what the game refuses. Make the panel again when you change it.
+- **A frame** gives all answers and timers together the steps of one call, 20 million. The rest waits for the next frame.
+- **A reward comes once,** whenever the game ends. The host saves the reward with the note that it is given, calls `Give(giving, items)`, and closes the note. After a start it gives what is still noted. Save the name `giving` with your player and give nothing for one that you know, as `DemoGame` does.
 - `EventHost.cs` has the limits and knows nothing of Unity. `EventRules.May` takes the list `functions` of `NAME.json`: a script that needs another one does not start.
-- `UnityGame.cs` does saved data, requests, pictures, sounds and effects in Unity. `DemoGame.cs` is a whole small game with the simplest windows. `StandInShop` sells nothing: put Unity IAP or another store behind `IShop`.
+- `UnityGame.cs` does saved data with the files of the engine (`Services`, so not with `WASM_NO_SERVICES`), requests, pictures, sounds and effects in Unity. `DemoGame.cs` is a whole small game with the simplest windows. `StandInShop` sells nothing: put Unity IAP or another store behind `IShop`.
 - What a device keeps, a player can change. When a reward is worth something, let your server count it: `Load` and `Save` are virtual.
 
 ## What the author writes
@@ -109,7 +116,8 @@ The check sees only what the tests reach. A line that no test runs was only look
 [csharp](csharp) has `Script`, `JzScript` and `ScriptcScript`. Copy the ones that you need beside the core, `Utf8.cs` with `ScriptcScript`. `JzScript` has no use in a build with `WASM_NO_EXCEPTIONS`, and `ScriptcScript` is not there with `WASM_NO_WASI`.
 
 ```csharp
-var script = new JzScript(new Module(file), new Dictionary<string, Func<object[], object>>
+JzScript script = null;
+script = new JzScript(new Module(file), new Dictionary<string, Func<object[], object>>
 {
 	["coins"] = a => coins,
 	["showOffer"] = a => { shop.Show(JsonUtility.FromJson<Offer>((string)a[0])); return null; },
@@ -123,6 +131,7 @@ script.Advance(Time.deltaTime * 1000);      // in Update
 - **A script can also stand still in the middle of a plain call.** Set `script.MayWait = true`, and let a function that `game.d.ts` shows as `ask(..): number` do this: `object one = script.Wait(); dialog.Show(text, button => script.Answer(one, button)); return one;`
   The call that brought the script there gives `null`, frames and timers go on, and one question waits at a time. `JzScript` only.
 - **`script.Steps`** says what an event costs: about one step for each instruction, the same number on each device.
+- **The code at the top of a script** runs with the first call, or when you call `Start()`. By then the script has its `Log` and `Clock`, and your functions know it.
 - **An answer fits only the script that asked.** One for the script before it, whose dialog is still open, does nothing.
 - **`ScriptException`:** the script threw. It can go on. An error after an `await` or in a timer goes to `Unhandled`.
 - **`WasmTrap`:** the script reached a limit or broke, or the module is none of these compilers. Take a new one.

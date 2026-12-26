@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """find_code.py FILE OLD NEW: puts NEW where OLD stands in a file of C#, and fails unless OLD stands there once.
 
-OLD is code, not text: blanks, line breaks, comments and a comma before a closing brace do not count, so it is found however the file is formatted. Other scripts import find and replace.
+OLD is code, not text: blanks, line breaks, comments and a comma before a closing brace do not count, so it is found however the file is formatted. At its end a line such as #if may be cut short. Other scripts import find and replace.
 A piece of a string that OLD cuts in the middle is looked for as it is, because no formatter changes that.
 """
 import functools
@@ -50,10 +50,18 @@ def find(code, old):
     """All places where old stands: from where to where."""
     words, places = tokens(code)
     wanted, _ = tokens(old)
-    # The first word is rare enough to look for it alone.
-    found = [i for i in range(len(words) - len(wanted) + 1) if words[i] == wanted[0] and words[i:i + len(wanted)] == wanted] if wanted else []
-    if found:
-        return [(places[i][0], places[i + len(wanted) - 1][1]) for i in found]
+    if wanted:
+        n, last = len(wanted) - 1, wanted[-1]
+        found = []
+        for i in range(len(words) - n):
+            if words[i:i + n] == wanted[:-1]:
+                start, end = places[i + n]
+                if words[i + n] == last:
+                    found.append((places[i][0], end))
+                elif last.startswith("#") and code.startswith(last, start):
+                    found.append((places[i][0], start + len(last)))
+        if found:
+            return found
     return [(m.start(), m.end()) for m in re.finditer(re.escape(old), code)]
 
 

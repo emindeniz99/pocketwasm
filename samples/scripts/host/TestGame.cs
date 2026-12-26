@@ -45,10 +45,21 @@ namespace EventSample
             Happened.Add("pays " + price);
         }
 
-        public void Give(Item item)
+        /// <summary>The game ends now, before the player has it.</summary>
+        public bool Ends;
+        public readonly HashSet<string> Known = new HashSet<string>();
+
+        public void Give(string giving, Item[] items)
         {
-            Bag.Add(item.count + " " + item.kind);
-            Happened.Add("gets " + item.count + " " + item.kind);
+            if (Ends)
+                throw new System.IO.IOException("the game ended");
+            if (!Known.Add(giving))
+                return;
+            foreach (Item item in items)
+            {
+                Bag.Add(item.count + " " + item.kind);
+                Happened.Add("gets " + item.count + " " + item.kind);
+            }
         }
 
         public void Sold(string offer)
@@ -111,6 +122,11 @@ namespace EventSample
             Happened.Add("loads " + name);
         }
 
+        public void DropPicture(string name)
+        {
+            Happened.Add("drops " + name);
+        }
+
         public void PlaySound(string name)
         {
             Happened.Add("sound " + name);
@@ -121,8 +137,13 @@ namespace EventSample
             Happened.Add("effect " + name);
         }
 
+        /// <summary>The store never says what it has.</summary>
+        public bool IsSilent;
+
         public void FindProducts(string[] ids, Action<Product[]> answer)
         {
+            if (IsSilent)
+                return;
             answer(Array.ConvertAll(ids, id => new Product
                 {
                     id = id,

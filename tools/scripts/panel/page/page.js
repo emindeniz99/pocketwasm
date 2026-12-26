@@ -1,6 +1,7 @@
 // The page: what a person writes or fills in, the preview, the check, and the files to save. The compilers and the engine are in workers.
 import { compare, expectations, lines, parse } from '../../compare.mjs'
-import { defaults, mistakes, say } from '../../settings.mjs'
+import { defaults, given, isName, mistakes, say } from '../../settings.mjs'
+import { over } from 'rules'
 import { editor } from './editor.js'
 import { sign } from './sign.js'
 
@@ -46,7 +47,22 @@ let time = 0, begun = 0, last = 0, player, clocks = {}
 const log = (text, level = '', when = time) => {
   // Also where the fold is closed.
   if (level === 'error') at('trouble').textContent = text
-  at('log').append(make('li', { textContent: `${clock(when / 1000)}  ${text}`, className: level })); at('log').scrollTop = 1e9 }
+  unseen.push([`${clock(when / 1000)}  ${text}`, level])
+  if (unseen.length === 1) setTimeout(showLines, 50)
+}
+// A script can write thousands of lines in one call. They come together, and the last ones stay.
+let unseen = [], gone = 0
+const mostLines = 500
+function showLines() {
+  const list = at('log'), all = unseen.slice(-mostLines)
+  gone += unseen.length - all.length; unseen = []
+  list.querySelector('.gone')?.remove()
+  list.append(...all.map(([textContent, className]) => make('li', { textContent, className })))
+  while (list.childElementCount > mostLines) { list.firstElementChild.remove(); gone++ }
+  if (gone) list.prepend(make('li', { className: 'gone', textContent: t('{n} lines before these are not shown', { n: number(gone) }) }))
+  list.scrollTop = 1e9
+}
+function forget() { unseen = []; gone = 0; at('log').replaceChildren() }
 const clock = (s) => { s = Math.max(0, Math.round(s)); const two = (n) => String(n).padStart(2, '0'); return (s >= 86400 ? Math.floor(s / 86400) + 'd ' : '') + two(Math.floor(s / 3600) % 24) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60) }
 const remote = () => { try { return JSON.parse(at('remote').value || '{}') } catch (e) { log(t('the settings of the server are no JSON: {why}', { why: e.message }), 'error') } }
 const fresh = () => { player = { name: 'Ayşe', level: at('level').valueAsNumber || 0, coins: at('coins').valueAsNumber || 0, bought: [], things: [], saved: null, rewards: [], settings: remote() ?? {} } }
@@ -77,10 +93,10 @@ let made = null, now = null
 async function start() {
   const current = chosen ? { wasm: chosen.wasm, functions: chosen.functions } : made, with_ = settings()
   if (!current?.wasm || with_ === undefined) return
-  now = current; time = 0; last = 0; begun = Date.now(); at('log').replaceChildren(); at('trouble').textContent = ''
+  now = current; time = 0; last = 0; begun = Date.now(); forget(); at('trouble').textContent = ''
   if (!player) fresh()
   player.settings = remote() ?? {}
-  const r = await engine.ask({ do: 'open', wasm: current.wasm, functions: current.functions, player, now: begun, ...limits() })
+  const r = await engine.ask({ do: 'open', wasm: current.wasm, functions: current.functions, player, rules: kit.rules, now: begun, ...limits() })
   says(r, t('the beginning'))
   if (!r.error) await call('start', current.functions.ours.find(f => f.name === 'start')?.parameters.length ? [with_] : [])
 }
@@ -100,12 +116,13 @@ for (const b of document.querySelectorAll('[data-time]')) b.onclick = async () =
 
 // ---- the script or the template
 
-let chosen = null, filled = null, passed = null
+// edits counts each change of the script, its tests, its settings and its limits: a check that began before one says nothing.
+let chosen = null, filled = null, passed = null, edits = 0
 const settings = () => {
   if (chosen) return filled
   try { return at('settings').value.trim() ? JSON.parse(at('settings').value) : null } catch (e) { log(t('the settings are no JSON: {why}', { why: e.message }), 'error') }
 }
-function changed() { passed = null; at('save').disabled = true; at('checked').textContent = ''; delete at('checked').dataset.passed; at('result').replaceChildren() }
+function changed() { edits++; passed = null; at('save').disabled = true; at('checked').textContent = ''; delete at('checked').dataset.passed; at('result').replaceChildren() }
 function messages(list) {
   write.mark(list.filter(m => m.line && m.file === 'event.ts'))
   at('messages').replaceChildren(...list.map(m => {
@@ -121,7 +138,14 @@ async function compile() {
   clearTimeout(pause)
   const mine = ++turn
   changed(); at('state').textContent = t('Compiling'); at('start').disabled = at('check').disabled = true
+  // A script can keep the compilers busy without end.
+  let slow = false
+  const late = setTimeout(() => { slow = true; tools.again() }, 60000)
   const r = await tools.ask({ script: write.text, game: kit.game, tests: at('tests').value })
+  clearTimeout(late)
+  // Another one was too slow, and this one waited behind it.
+  if (r.error && !slow) return mine === turn && compile()
+  if (slow) r.messages = [{ level: 'error', text: t('The compilers did not end within a minute. Write it with simpler types and smaller functions.') }]
   if (mine !== turn || chosen) return
   made = r.wasm ? r : null
   messages(r.messages)
@@ -200,38 +224,54 @@ function inBrowser(job, stop) {
     addEventListener('message', hear); document.body.append(frame)
   })
 }
+// A player who fits begins the event with its settings.
+async function begins(wasm, functions, value) {
+  const player = { name: 'Test', level: 1000, coins: 1000000, bought: [], things: [], saved: null, rewards: [], settings: {} }, r = await checker.ask({ do: 'open', wasm, functions, player, rules: kit.rules, now: Date.now(), ...limits() })
+  if (r.error) return r
+  const start = functions.ours.find(f => f.name === 'start')
+  return start ? checker.ask({ do: 'call', name: 'start', with: start.parameters.length ? [value] : [], functions }) : { error: t('the script exports no function {name}', { name: 'start' }) }
+}
 async function check() {
   changed(); at('check').disabled = true; at('checked').textContent = t('Checking')
-  const tell = (list, className) => at('result').append(...list.map(textContent => make('li', { className, textContent }))), mine = turn, value = structuredClone(settings()), late = setTimeout(() => checker.again(), 60000)
+  const tell = (list, className) => at('result').append(...list.map(textContent => make('li', { className, textContent }))), mine = edits, value = structuredClone(settings()), late = setTimeout(() => checker.again(), 60000)
   try {
+    // The preview may take more, to try something. What passes has to run in the game.
+    if (limits().fuel > kit.rules.Steps || limits().bytes > kit.rules.Megabytes * 2 ** 20) return tell([t('The game gives an event {n} steps for a call and {mb} MB. Check it with that or less.', { n: number(kit.rules.Steps), mb: kit.rules.Megabytes })], 'error')
     if (chosen) {
-      // The script of a template was tested when this panel was built. Here the settings are what is new: a player who fits begins the event.
-      const { wasm, functions } = chosen, p = { name: 'Test', level: 1000, coins: 1000000, bought: [], things: [], saved: null, rewards: [], settings: {} }
-      let r = await checker.ask({ do: 'open', wasm, functions, player: p, now: Date.now(), ...limits() })
-      if (!r.error) r = await checker.ask({ do: 'call', name: 'start', with: [value], functions })
+      // The script of a template was tested when this panel was built. Here the settings are what is new.
+      const { wasm, functions } = chosen, r = await begins(wasm, functions, value)
       if (r.error) return tell([r.error], 'error')
-      if (mine !== turn) return
-      passed = { wasm, functions, settings: value }; tell([t('The event begins with these settings and takes {n} steps.', { n: number(r.steps) })], 'good')
+      if (mine !== edits) return
+      passed = { wasm, functions, settings: value, template: chosen.name }; tell([t('The event begins with these settings and takes {n} steps.', { n: number(r.steps) })], 'good')
       return
     }
     const mademe = made, job = { plan: mademe.plan, modules: mademe.modules, imports: mademe.imports, wasm: mademe.wasm }
     const stop = new AbortController(), beside = inBrowser(job, stop.signal), r = await checker.ask({ do: 'play', plan: mademe.plan, wasm: mademe.wasm, ...limits() })
     if (r.error || r.lines.startsWith('!')) { stop.abort(); return tell([r.error ?? r.lines.slice(1)], 'error') }
-    const own = parse(r.lines), tests = JSON.parse(at('tests').value), wrong = expectations(tests, own)
+    const own = parse(r.lines), tests = JSON.parse(at('tests').value), wrong = [...expectations(tests, own), ...over(tests, own, kit.rules)]
     // Here it may run without end.
     if (own.flat().some(step => step.some(e => e[0] === 'breaks'))) stop.abort()
     const other = await beside
     const all = other.error ? null : { 'this browser': parse(other.text), 'JZ on WasmCore': own, 'JZ on V8': parse(other.jz) }, found = all ? compare(mademe.plan, all, 'this browser') : { differences: [], digits: [] }
-    if (mine !== turn) return
+    if (mine !== edits) return
     const steps = Math.max(0, ...own.flat().map(s => s.steps ?? 0))
     tell(lines({ ...found, wrong, missing: other.error ? ['this browser: ' + other.error] : [] }, 'this browser'), wrong.length || found.differences.length ? 'error' : 'warn')
     if (!tests.tests.length) return tell([t('There is no test: the check says nothing about this script.')], 'error')
     if (wrong.length || found.differences.length) return
+    // The tests bring settings of their own. Those that the game gets are tried too.
+    const first = await begins(mademe.wasm, mademe.functions, value ?? null)
+    if (mine !== edits) return
+    if (first.error) return tell([t('The event does not begin with its settings: {why}', { why: first.error })], 'error')
     passed = { wasm: mademe.wasm, functions: mademe.functions, settings: value ?? undefined }
     tell([t(all ? '{n} tests give what they should, in our engine and in this browser.' : '{n} tests give what they should, in our engine.', { n: tests.tests.length }) + ' ' + t('The longest step took {n} steps of {most}.', { n: number(steps), most: number(limits().fuel) })], 'good')
   } catch (e) { tell([String(e?.message ?? e)], 'error') }
-  finally { clearTimeout(late); at('check').disabled = false; at('checked').textContent = t(passed ? 'Passed' : 'Not passed')
-    at('checked').dataset.passed = !!passed; at('save').disabled = !passed }
+  finally {
+    clearTimeout(late)
+    if (mine !== edits) { passed = null; at('result').replaceChildren(); tell([t('Something changed while the check ran. Check it again.')], 'error') }
+    // While somebody types, and with a mistake, both buttons stay shut.
+    at('check').disabled = at('start').disabled || !chosen && !made?.plan
+    at('checked').textContent = t(passed ? 'Passed' : 'Not passed'); at('checked').dataset.passed = !!passed; at('save').disabled = !passed
+  }
 }
 at('check').onclick = check
 
@@ -240,12 +280,12 @@ at('check').onclick = check
 const save = (name, content, type) => { const a = make('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000) }
 at('save').onclick = async () => {
   const name = at('name').value, version = at('version').valueAsNumber, utc = (id) => at(id).value ? at(id).value.slice(0, 16) + ':00Z' : null, begins = utc('begins'), ends = utc('ends')
-  const bad = !/^[a-z0-9-]+$/.test(name) ? 'The name needs small letters, digits and -.' : !(Number.isInteger(version) && version > 0) ? 'The version is a whole number.' : begins && ends && begins >= ends ? 'The event ends before it begins.' : null
+  const bad = !isName(name) ? 'The name needs small letters, digits and -, 40 at most, and is no device of Windows such as nul.' : !(Number.isInteger(version) && version > 0) ? 'The version is a whole number.' : begins && ends && begins >= ends ? 'The event ends before it begins.' : null
   if (bad) { at('checked').textContent = t(bad); return }
   try {
     const key = at('key').files[0], wasm = key ? await sign(await key.text(), name, version, passed.wasm) : passed.wasm
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', wasm))].map(b => b.toString(16).padStart(2, '0')).join('')
-    const about = { name, version, begins, ends, module: { file: name + '.wasm', bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, functions: passed.functions.theirs.map(f => f.name), ...(chosen ? { template: chosen.name } : {}), ...(passed.settings === undefined ? {} : { start: JSON.stringify(passed.settings) }) }
+    const about = { name, version, begins, ends, module: { file: name + '.wasm', bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, functions: passed.functions.theirs.map(f => f.name), ...(passed.template ? { template: passed.template } : {}), ...given(passed.functions, passed.settings) }
     save(name + '.wasm', wasm, 'application/wasm'); save(name + '.json', JSON.stringify(about, null, 2) + '\n', 'application/json')
     at('checked').textContent = t('Saved {name}.wasm and {name}.json', { name })
   } catch (e) { at('checked').textContent = t('Not saved: {why}', { why: e?.message ?? e }) }
@@ -254,6 +294,7 @@ at('save').onclick = async () => {
 // ---- the beginning
 
 write.text = kit.example.script; at('tests').value = kit.example.tests; at('settings').value = kit.example.settings; at('game').value = kit.game
+at('fuel').value = kit.rules.Steps / 1e6; at('megabytes').value = kit.rules.Megabytes
 fresh(); sees.player(player)
 try { await Promise.all([tools.ready, engine.ready, checker.ready]); await compile(); document.documentElement.dataset.ready = 'yes' }
 catch (e) { at('state').textContent = e.message }

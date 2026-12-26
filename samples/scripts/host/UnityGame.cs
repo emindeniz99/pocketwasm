@@ -7,6 +7,7 @@ using System.IO;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
+using WasmCore;
 
 namespace EventSample
 {
@@ -61,7 +62,7 @@ namespace EventSample
         public abstract int Coins { get; }
         public abstract string[] Bought { get; }
         public abstract void Pay(int price);
-        public abstract void Give(Item item);
+        public abstract void Give(string giving, Item[] items);
         public abstract void Sold(string offer);
         public abstract void ShowOffer(Offer offer, double secondsLeft);
         public abstract void HideOffer(string id);
@@ -69,34 +70,37 @@ namespace EventSample
         public abstract void HideBadge();
         public abstract void ShowWindow(WindowContent content, Action<int> answer);
 
-        // Files of the device, which a player can change. When a reward is worth something, keep it on your server.
-        static string PathOf(string key)
+        // The files of the engine: each save is whole or not there, whenever the game ends. A player can change them: when a reward is worth something, keep it on your server.
+        static Services files;
+        static Services Files
         {
-            return Path.Combine(Application.persistentDataPath, "events", key.Replace('/', '.') + ".txt");
+            get
+            {
+                if (files != null)
+                    return files;
+                string folder = Path.Combine(Application.persistentDataPath, "events");
+                Directory.CreateDirectory(folder);
+                // One for all games of this kind: two for one folder would not know of each other.
+                return files = new Services { Folder = folder };
+            }
         }
+
+        // What was read or written before: a script may look as often as it likes.
+        static readonly Dictionary<string, string> texts = new Dictionary<string, string>();
 
         public virtual string Load(string key)
         {
-            string path = PathOf(key);
-            // The one beside it is there when the game ended between the two last steps of Save.
-            return File.Exists(path) ? File.ReadAllText(path)
-                : File.Exists(path + ".part") ? File.ReadAllText(path + ".part")
-                : null;
+            if (texts.TryGetValue(key, out string text))
+                return text;
+            byte[] file = Files.ReadFile(key);
+            return texts[key] = file == null ? null : Encoding.UTF8.GetString(file);
         }
 
         public virtual void Save(string key, string text)
         {
-            string path = PathOf(key);
-            byte[] bytes = Encoding.UTF8.GetBytes(text);
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            using (FileStream part = File.Create(path + ".part"))
-            {
-                part.Write(bytes, 0, bytes.Length);
-                part.Flush(true);
-            }
-            if (File.Exists(path))
-                File.Delete(path);
-            File.Move(path + ".part", path);
+            texts.Remove(key);
+            Files.WriteFile(key, Encoding.UTF8.GetBytes(text));
+            texts[key] = text;
         }
 
         public string Setting(string name)
@@ -140,15 +144,36 @@ namespace EventSample
         /// <summary>A picture of the game in Resources/events, or one of the server under /events/pictures.</summary>
         public void LoadPicture(string name, Action<bool> answer)
         {
+            if (Pictures.ContainsKey(name))
+            {
+                users[name]++;
+                answer(true);
+                return;
+            }
             var own = Resources.Load<Texture2D>("events/" + name);
             if (own != null)
             {
                 Pictures[name] = own;
+                users[name] = 1;
                 answer(true);
             }
             else
                 StartCoroutine(Bring(name, answer));
         }
+
+        public void DropPicture(string name)
+        {
+            // Two events may show the same one.
+            if (!Pictures.TryGetValue(name, out Texture2D picture) || --users[name] > 0)
+                return;
+            Pictures.Remove(name);
+            // One of Resources belongs to the app, and Unity frees it.
+            if (brought.Remove(picture))
+                Destroy(picture);
+        }
+
+        readonly Dictionary<string, int> users = new Dictionary<string, int>();
+        readonly HashSet<Texture2D> brought = new HashSet<Texture2D>();
 
         IEnumerator Bring(string name, Action<bool> answer)
         {
@@ -186,7 +211,18 @@ namespace EventSample
                     answer(false);
                     yield break;
                 }
-                Pictures[name] = picture;
+                // Another event may have brought it meanwhile.
+                if (Pictures.ContainsKey(name))
+                {
+                    Destroy(picture);
+                    users[name]++;
+                }
+                else
+                {
+                    Pictures[name] = picture;
+                    users[name] = 1;
+                    brought.Add(picture);
+                }
                 answer(true);
             }
         }
