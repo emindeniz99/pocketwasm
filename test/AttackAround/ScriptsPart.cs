@@ -196,7 +196,7 @@ static class ScriptsPart
 		string made = Tests.End(() => new ScriptcScript(Read(modules, "scriptc-import-without-count"), none)); t.Check("scriptc-import-without-count", made.StartsWith("WasmTrap"), made);
 	}
 
-	// WASI of the core, and where there is one that of samples/wasi, for a program without a memory, which the module or C# asks.
+	// WASI of the core for a program without a memory, which the module or C# asks.
 	static void Wasi(Tests t, string modules)
 	{
 		Module m = Read(modules, "wasi-without-memory");
@@ -204,10 +204,6 @@ static class ScriptsPart
 		{
 			var arguments = name == "run" ? new long[0] : new long[] { 1, 0, 1, 0 };
 			t.Same("WASI without a memory: " + name, Tests.End(() => new Instance(m, new WasmCore.Wasi().AddTo(new Imports(), m)).Call(name, arguments)), "WasmTrap Trap");
-#if WASI_PLUGIN
-			string end = Tests.End(() => new Instance(m, new WasmCore.Samples.WasiPlugin(Read(modules, "wasi")).AddTo(new Imports(), m)).Call(name, arguments));
-			t.Check("the plugin for WASI without a memory: " + name, end.StartsWith("WasmTrap"), end);
-#endif
 		}
 	}
 }

@@ -431,12 +431,17 @@ static class Program
 		string line = ", in the year " + DateTime.UtcNow.Year;
 #if !WASM_NO_WASI
 		Is("WASI of the core", play(false, ""), "greeting: Hello from greeting" + line);
-#else
+#endif
+#if !WASM_NO_SERVICES
+#if WASM_NO_WASI
 		Is("WASI without the part of the core", play(false, ""), "Hello from the plugin" + line);
 #endif
 		Is("WASI of the plugin", play(true, ""), "Hello from the plugin" + line);
 		UnityWebRequest.Server["https://example.com/wasi.wasm"] = Resources.Load<WasmFile>("wasi").Bytes;
 		Is("WASI of the plugin from a server", play(true, "https://example.com/wasi.wasm"), "Hello from the plugin" + line);
+#else
+		Is("the plugin without Services", play(true, "").StartsWith("Error: The plugin needs the class Services"), true);
+#endif
 		Is("no plugin there", play(true, "https://example.com/no.wasm"), "Error: The plugin did not load: HTTP/1.1 404 Not Found: https://example.com/no.wasm");
 	}
 
