@@ -101,6 +101,8 @@ It ends with a reason, and `Run` throws it as a `WasmTrap`.
 
 ### Components from strangers
 
+**Not yet for strangers.** `ComponentTasks` and `ComponentStream` trust the module too much: one that lies can hold the game for ever, or take gigabytes in C#. And a handle does not remember its type, so a door can arrive where your function wants a key. [What stands](../../../test/AttackTasks/known.txt).
+
 A component ends in a reason, in a module that the core refuses, or in a module that harms nobody but itself. These are the ways to the game that the converter and the C# class close:
 
 - `resource.new` for a resource of the game, which would make a handle for an object that the component never got.

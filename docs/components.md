@@ -184,7 +184,7 @@ while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame
 Show((object[])call.Result);
 ```
 
-- `Limits.Fuel` counts for each slice and not for the whole call. Count the slices of a component that you do not trust, and call `Stop`.
+- `Limits.Fuel` counts for each slice and not for the whole call. Count the slices of a component that you do not trust, and after too many let go of its whole store: a single call cannot be stopped.
 - `call.IsWaiting` says that nothing can go on before a `Done` comes.
 - Several calls may be open at a time. They take turns, and no thread of the system is needed, so this works in a browser.
 - `Call` runs to the end at once. It throws when the plugin has to wait for C#.
@@ -271,6 +271,8 @@ if (values.HasChanged) PlayerPrefs.SetString("shop-plugin", values.Save());     
 A player can change what is on the device. Keep values that are worth something on your server.
 
 ## Strangers' components
+
+**Load them with `ComponentFile`, and not with the converter.** An attack on the converter found ways to hold the game for ever to take memory that no limit counts, and to pass one object of the game as another type. They are open: [the list](../test/AttackTasks/known.txt). `ComponentFile` held in the same tests, but do not link 12 or more components that call each other: that fills the stack of a thread of 1 MB.
 
 - A wrong or damaged file ends in a `WasmTrap`, as with modules. `new ComponentFile(bytes, maxBytes: ...)` limits what the lists of a small file with millions of parts may take.
 - `new Limits { Fuel = ..., Bytes = ... }` in a `Store` counts for all modules, tasks and handles of the components in it. Work that a value makes, such as a copy of a text, takes fuel too.
