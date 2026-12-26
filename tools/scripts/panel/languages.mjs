@@ -14,10 +14,11 @@ export function languages(game) {
 /** What each language still lacks. */
 export function untranslated(game) {
   const wanted = new Set()
-  for (const f of [['page/page.js'], ['../settings.mjs']]) for (const [, one] of text(here, ...f).matchAll(/(?<![\w.])(?:t|bad)\((?:passed \? |made \? |all \? )?'((?:[^'\\]|\\.)+)'/g)) wanted.add(one)
+  for (const f of [['page/page.js'], ['../settings.mjs'], ['../failures.mjs']]) for (const [, one] of text(here, ...f).matchAll(/(?<![\w.])(?:t|bad|says)\((?:passed \? |made \? |all \? )?'((?:[^'\\]|\\.)+)'/g)) wanted.add(one)
   // The second text of a choice, and what stands in a list of mistakes.
   for (const [, one] of text(here, 'page/page.js').matchAll(/ [?:] '([A-Z{][^']*[a-z.])'/g)) wanted.add(one)
   for (const [, one] of text(here, '../settings.mjs').matchAll(/'(has to be [^']+)'/g)) wanted.add(one)
+  for (const [, one] of text(here, '../failures.mjs').matchAll(/, '([A-Z][^']*[.?])'\]/g)) wanted.add(one)
   const body = text(here, 'page/index.html').replace(/^[^]*<body>/, '')
   for (const [, one] of body.matchAll(/>([^<>]*[A-Za-z][^<>]*)</g)) wanted.add(one.trim())
   for (const [, one] of body.matchAll(/aria-label="([^"]+)"/g)) wanted.add(one)

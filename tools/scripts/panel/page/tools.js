@@ -33,7 +33,7 @@ function make({ script, game, tests }) {
   } catch (e) { asked = null; messages.push({ level: 'error', file: 'tests', text: e.message }) }
   // Where each module names another one, for frame.html: it gives them new addresses.
   const imports = Object.fromEntries(Object.entries(modules).map(([name, text]) => [name, ts.preProcessFile(text, true, true).importedFiles.map(f => ({ name: f.fileName, pos: text.indexOf(f.fileName, f.pos) }))]))
-  return { messages, wasm: made.wasm, functions: got.functions, plan: asked?.wrong.length ? null : asked, modules, imports }
+  return { messages, wasm: made.wasm, functions: got.functions, names: got.names.map(n => n.replace(/^\.\//, '')), plan: asked?.wrong.length ? null : asked, modules, imports }
 }
 
 // ---- for the editor

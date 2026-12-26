@@ -14,5 +14,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs;UnityStub.cs;$(Package)/Runtime/**/*.cs;$(Package)/Components/**/*.cs;$(Package)/Editor/**/*.cs;$(Package)/Samples~/**/*.cs" />
+    <Analyzer Include="$(Package)/Runtime/Analyzers/*.dll" />
   </ItemGroup>
 </Project>

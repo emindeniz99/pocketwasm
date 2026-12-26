@@ -1,0 +1,266 @@
+Faults for guests.py: a name, the file, what stands there, what stands there instead. The first is found by its words, as in faults.txt; in C as it is.
+
+room by calling
+src/WasmCore.Guests/GuestMemory.cs
+- if (makesRoom) throw
++ if (makesRoom && taken < 0) throw
+
+no limit for what the arguments take
+src/WasmCore.Guests/GuestMemory.cs
+- if ((taken += bytes) > host.MostBytes)
++ if ((taken += bytes) < 0)
+
+a list outside of the memory
+src/WasmCore.Guests/GuestMemory.cs
+- if ((uint)at + (long)(uint)count * size > memory.Size)
++ if (at == -5)
+
+a case below zero
+src/WasmCore.Guests/GuestMemory.cs
+- if ((uint)v >= (uint)count) throw Trap
++ if (v >= count) throw Trap
+
+an object below zero
+src/WasmCore.Guests/GuestHost.cs
+- return (uint)number < (uint)used ? objects[number] : null;
++ return number < used ? objects[number] : null;
+
+a dropped object stays
+src/WasmCore.Guests/GuestHost.cs
+- objects[number] = null;
++ 
+
+objects without end
+src/WasmCore.Guests/GuestHost.cs
+- if (Objects >= MostObjects) Full();
++ if (Objects < 0) Full();
+
+a task that is told twice
+src/WasmCore.Guests/GuestHost.cs
+- waiting.RemoveAt(i); n--;
++ i++;
+
+an answer that comes later has no value
+src/WasmCore.Guests/GuestMemory.cs
+- pending.Done(gives ? new[] { r } : new long[0]);
++ pending.Done(new long[0]);
+
+a length below zero
+src/WasmCore.Guests/Packed.cs
+- if (size < 0 || size > end - at - 5)
++ if (size > end - at - 5)
+
+a list longer than what came
+src/WasmCore.Guests/Packed.cs
+- if ((uint)count > (uint)(end - at - 5)) throw Broken(); Take((long)count * inCSharp);
++ 
+
+half a number is a whole one
+src/WasmCore.Guests/Packed.cs
+- && Math.Floor(x) == x;
++ ;
+
+a name that only begins so
+src/WasmCore.Guests/Packed.cs
+- if (k == size && (stop == names.Length || names[stop] == ' '))
++ if (k == size)
+
+a field may be missing
+src/WasmCore.Guests/Packed.cs
+- if ((needed & ~seen & 1UL << i) != 0)
++ if (i > 64)
+
+goes on in the middle of an object
+src/WasmCore.Guests/Packed.cs
+- (kind == Record_ ? 2L : 1L)
++ 1L
+
+100 deep
+src/WasmCore.Guests/Packed.cs
+- if (deep > 100) throw new ArgumentException
++ if (deep > 1) throw new ArgumentException
+
+the answer goes to an old place
+src/WasmCore.Guests/ScriptHost.cs
+- if (size > c.Int(4) || turn != turns)
++ if (size > c.Int(4))
+
+scripts drop what they begin with
+src/WasmCore.Guests/ScriptHost.cs
+- if (count <= 0 || number <= roots.Count ||
++ if (count <= 0 ||
+
+an object on its way to the engine goes
+src/WasmCore.Guests/ScriptHost.cs
+- (times[number] -= count) <= 0
++ (times[number] = 0) <= 0
+
+objects of an answer that nobody gets
+src/WasmCore.Guests/Packed.cs
+- scripts.Drop(sent[--objects], 1);
++ objects--;
+
+an answer after the engine has collected
+src/WasmCore.Guests/ScriptHost.cs
+- collects = false; answering = packed;
++ collects = false;
+
+a call inside ends the engine
+src/WasmCore.Guests/ScriptHost.cs
+- bool isOutermost = depth == 1; last = null;
++ bool isOutermost = false; last = null;
+
+objects after going back
+src/WasmCore.Guests/ScriptHost.cs
+- objects();
++ 
+
+numbers after going back
+src/WasmCore.Guests/ScriptHost.cs
+- places.Add(o, i);
++ places.Add(o, i + 1);
+
+nobody asks the engine to collect
+src/WasmCore.Guests/ScriptHost.cs
+- collect.Call();
++ 
+
+values of two calls in one
+src/WasmCore.Guests/ScriptHost.cs
+- answering = collects ? new Packed(this) : packed;
++ answering = packed;
+
+a new number each time
+src/WasmCore.Guests/ScriptHost.cs
+- places.Add(o, number); }
++ }
+
+the exception behind an error
+src/WasmCore.Guests/ScriptHost.cs
+- return new ScriptError(message, calls, cause);
++ return new ScriptError(message, calls);
+
+a class without its place among the types
+src/WasmCore.Guests/Generator/Writer.cs
+- c.Uses.Select(u => u.Code).Concat(Below(c))
++ c.Uses.Select(u => u.Code)
+
+the value of an option one place off
+src/WasmCore.Guests/Generator/Shapes.cs
+- get { return Up(1, Of.Align); }
++ get { return 1; }
+
+the value of a result behind its byte
+src/WasmCore.Guests/Generator/Writer.cs
+- m.Result != null && m.CanFail ? Math.Max(4, m.Result.Align) : 4;
++ 4;
+
+17 registers
+src/WasmCore.Guests/Generator/Writer.cs
+- bool packs = flat.Length > 16;
++ bool packs = flat.Length > 17;
+
+an enum that does not count from 0
+src/WasmCore.Guests/Generator/Shapes.cs
+- get { return !Values.Where((v, i) => v != i).Any(); }
++ get { return true; }
+
+hidden members are there
+src/WasmCore.Guests/Generator/Members.cs
+- || Shapes.Mark(m, "GuestHiddenAttribute") != null
++ 
+
+QuickJS keeps what a script forgot
+plugins/guests/quickjs.c
+-     guest_drop(object, times[object]);
++     (void)object;
+
+QuickJS takes a method for any class
+plugins/guests/quickjs.c
+- if (!is) return JS_ThrowTypeError
++ if (0) return JS_ThrowTypeError
+
+QuickJS keeps objects from before
+plugins/guests/quickjs.c
+- JS_SetOpaque(live[i], NULL); 
++ 
+
+QuickJS says nothing of a lost promise
+plugins/guests/quickjs.c
+-         report(one.reason);
++         JS_FreeValue(ctx, one.reason);
+
+QuickJS rounds a large number
+plugins/guests/quickjs.c
+- x >= -(1ll << 53) && x <= 1ll << 53
++ 1
+
+QuickJS runs a setter of the script
+plugins/guests/quickjs.c
+- JS_DefinePropertyValue(ctx, r, atoms[t->first + i], get(at), JS_PROP_C_W_E)
++ JS_SetProperty(ctx, r, atoms[t->first + i], get(at))
+
+QuickJS goes in circles
+plugins/guests/quickjs.c
+- if (deep > G_DEEP) {
++ if (0) {
+
+Lua drops the object that it has again
+plugins/guests/lua.c
+- guest_drop(o->number, o->times);
++ guest_drop(o->number, 1000);
+
+Lua does not count
+plugins/guests/lua.c
+- ->times++;
++ ->times;
+
+QuickJS does not count
+plugins/guests/quickjs.c
+- { times[object]++; return
++ { return
+
+Lua keeps objects from before
+plugins/guests/lua.c
+-     turn++;
++ 
+
+Lua takes a method for any class
+plugins/guests/lua.c
+- if (o && o->type == type)
++ if (o)
+
+Lua takes compiled scripts
+plugins/guests/lua.c
+- lua_pushnil(L); lua_setglobal(L, "dofile");
++ 
+
+Lua believes who resumes a coroutine
+plugins/guests/lua.c
+- if (lua_gettop(S) >= 3 && lua_touserdata(S, -3) == &k_answer)
++ if (lua_gettop(S) >= 3)
+
+Lua waits where nothing can
+plugins/guests/lua.c
+- if (!lua_isyieldable(S))
++ if (0)
+
+Lua uses a coroutine again that waits
+plugins/guests/lua.c
+- if (idle || lua_status(S) != LUA_OK) return;
++ if (idle) return;
+
+a call uses the bytes of the one around it
+plugins/guests/guest.h
+- g_used = start + size;
++ 
+
+too little room
+plugins/guests/guest.h
+- if (size < 0) { size = -size; g_room(size); guest_answer(g_bytes + start); }
++ if (size < 0) { size = -size; guest_answer(g_bytes + start); }
+
+a stopped list lets go of objects from before
+src/WasmCore.Guests/ScriptHost.cs
+- ForgetTasks(); packed.Clear();
++ ForgetTasks();

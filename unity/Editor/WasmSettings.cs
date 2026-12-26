@@ -178,6 +178,35 @@ namespace WasmCore.Editor
             },
             new Part
             {
+                Name = "One class for all guests",
+                Symbol = "WASM_GUESTS",
+                Needs = "WASM_NO_PAUSE",
+                IsExtra = true,
+                Text =
+                    "write [Guest] on a class of the game, and plugins in Rust, C, C++ or Go and scripts in JavaScript or Lua can use it. "
+                    + "The menu Tools > WebAssembly writes the files for who makes them. With the stripping level High the size above is for a game that does not use it yet",
+                Without = "C# with [Guest] does not compile",
+            },
+            new Part
+            {
+                Name = "Plugins for them",
+                Symbol = "WASM_NO_GUEST_PLUGINS",
+                Inside = "WASM_GUESTS",
+                IsExtra = true,
+                Text = "the functions of these classes for compiled plugins, over a .wit file",
+                Without = "the method AddTo of such a class is not there, so only scripts can use it",
+            },
+            new Part
+            {
+                Name = "Scripts for them",
+                Symbol = "WASM_NO_GUEST_SCRIPTS",
+                Inside = "WASM_GUESTS",
+                IsExtra = true,
+                Text = "the class ScriptHost, for QuickJS, Lua and other script engines",
+                Without = "C# that uses ScriptHost does not compile",
+            },
+            new Part
+            {
                 Name = "Component Model",
                 Symbol = "WASM_COMPONENTS",
                 Needs = "WASM_NO_PAUSE",

@@ -1,4 +1,6 @@
 // What the tests of a script ask, and where two engines differ. It asks for nothing of Node, so it runs in a browser too.
+import { place } from './lines.mjs'
+
 // Date without arguments and Date.now follow the clock of the test. Everything else is the engine's own.
 const prelude = `{ const Real = Date, now = $now; globalThis.Date = class Date extends Real { constructor(...a) { if (a.length) super(...a); else super(now()) } static now() { return now() } } }`
 
@@ -56,20 +58,22 @@ const say = (e) => {
   if (what === 'game') return `${rest[0]}(${rest.slice(1).map(text).join(', ')})`
   if (what === 'gives') return `gives ${text(rest[0])}`
   if (what === 'log') return `writes ${text(rest[1])}`
-  if (what === 'throws') return `throws ${rest.join(': ')}`
-  if (what === 'unhandled') return `throws ${rest.join(': ')}, which nobody catches`
-  return `stops: ${rest.join(': ')}`
+  const where = e.place ? `, at ${e.place}` : ''
+  if (what === 'throws') return `throws ${rest.join(': ')}${where}`
+  if (what === 'unhandled') return `throws ${rest.join(': ')}, which nobody catches${where}`
+  return `stops: ${rest.join(': ')}${where}`
 }
 
 // test -> steps -> events; the first step is the start of the script. steps: how many steps of the core a step of the test took.
-/** What a player wrote. */
-export function parse(text) {
+/** What a player wrote. names: the files of the script, for the lines that it says. */
+export function parse(text, names) {
   const tests = []
   for (const line of text.split('\n')) {
     if (!line) continue
     const e = JSON.parse(line), last = tests.at(-1)
     if (e[0] === 'test') tests.push([[]])
     else if (e[0] === 'step') last.push([])
+    else if (e[0] === 'where') { const at = place(e[1], names); if (at) last.at(-1).at(-1).place = `${at.file.replace(/^\.\//, '')}:${at.line}` }
     else if (e[0] === 'at') last.at(-1).at(-1).place = `${e[1].replace(/^\.\//, '')}:${e[2]}`
     else if (e[0] === 'steps') last.at(-1).steps = e[1]
     else last.at(-1).push(e)

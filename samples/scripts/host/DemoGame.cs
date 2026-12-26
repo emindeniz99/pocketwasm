@@ -18,6 +18,7 @@ namespace EventSample
             ends = "",
             start = "",
             startIs = "";
+        public int version;
         public string[] functions = new string[0];
 
         public object[] Start()
@@ -173,14 +174,18 @@ namespace EventSample
                     return;
                 }
                 var rules = new EventRules { May = what.functions };
-                host = new EventHost(what.name, this, rules);
+                host = new EventHost(what.name, this, rules) { Version = what.version };
                 script = new JzScript(
                     new Module(module.Bytes),
                     host.Functions,
                     new Limits { Fuel = rules.Steps, Bytes = rules.Megabytes << 20 }
                 );
                 script.Log = (level, line) => Debug.Log(line);
-                script.Unhandled = e => Debug.LogWarning(e.Name + ": " + e.Message);
+                script.Unhandled = e =>
+                {
+                    Debug.LogWarning(e.Name + ": " + e.Message);
+                    host?.Failed(e);
+                };
                 host.Begin(script);
                 script.Call("start", what.Start());
             });
@@ -223,6 +228,7 @@ namespace EventSample
             catch (ScriptException e)
             {
                 Debug.LogWarning(e.Name + ": " + e.Message);
+                host?.Failed(e);
             }
             catch (Exception e)
                 when (e is WasmTrap
@@ -234,6 +240,7 @@ namespace EventSample
                 )
             {
                 wrong = e.Message;
+                host?.Failed(e);
                 host?.End();
                 host = null;
                 offer = null;

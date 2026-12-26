@@ -25,8 +25,9 @@ program="$(OPT=-O3 il2cpp trial "$dll" "@$dll/app.rsp" Experimental)"; mkdir "$w
 report="$work/run/persistent/trial"
 # As much stack as the main thread of iOS has. A thread gets the same: IL2CPP asks for another size on iOS only.
 ulimit -s 1024
+# small.sh: a test of files sets a limit for its own process, and Linux would end the app for it. No phone lets it do that.
 for start in $(seq 12); do
-  (cd "$work/run" && timeout "${MOST:-900}" "$program/app" "$to") 2>> "$work/run/errors.txt" || true
+  (cd "$work/run" && timeout "${MOST:-900}" "$here/../../test/Wasi/small.sh" "$program/app" "$to") 2>> "$work/run/errors.txt" || true
   [ "$(tail -1 "$report/state.txt" 2> /dev/null)" != end ] || break
 done
 cat "$report/report.txt"; cat "$work/run/errors.txt"; echo "$report, $start starts"

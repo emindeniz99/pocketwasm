@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check.sh: all tests on .NET, side by side. Ends with 1 when one fails. Not here: test/il2cpp.sh and test/Faults/plant.py, which take longer.
+# check.sh: all tests on .NET, side by side. Ends with 1 when one fails. Not here: test/il2cpp.sh, test/Faults/plant.py and test/Faults/guests.py, which take longer.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; out="$(mktemp -d "${TMPDIR:-/tmp}/check.XXXX")"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
@@ -17,7 +17,9 @@ without() { for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDAT
   dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_COMPILED;WASM_PROFILE;WASM_NO_VALIDATOR;${none// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
   # The Component Model beside each part. It needs pausing.
   for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR ${none/WASM_NO_PAUSE /}; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore.Components" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
-  echo "51 builds, each part taken out alone and left in alone"; }
+  # Classes with [Guest] beside each part. Nothing of them needs one.
+  for one in WASM_NO_VALIDATOR WASM_NO_SNAPSHOTS WASM_NO_PAUSE "$none WASM_NO_VALIDATOR"; do dotnet build "$here/../src/WasmCore.Guests" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${one// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
+  echo "55 builds, each part taken out alone and left in alone"; }
 start format "$here/../tools/format.sh" -check; wait_for format
 start without without; wait_for without
 start spec-2.0 "$here/Spec/run.sh" 2.0; wait_for spec-2.0
@@ -32,6 +34,8 @@ start language-components "$here/LanguageComponents/run.sh"; wait_for language-c
 start components "$here/Components/run.sh"; wait_for components; start programs "$here/ComponentPrograms/run.sh"; wait_for programs
 start components-attack env ONLY=comp PARTS=comp "$here/AttackAround/run.sh"; wait_for components-attack
 start join-component "$here/../tools/join-component/test/run.sh"; wait_for join-component
+# One class for every guest: compiled plugins, scripts, and what editors say of the generated types.
+start guests "$here/Guests/run.sh"; wait_for guests; start guest-types "$here/Guests/types/run.sh"; start one-game "$here/../samples/one-game/run.sh"; wait_for guest-types; wait_for one-game
 start http "$here/WasiHttp/run.sh"; wait_for http; start more "$here/WasiMore/run.sh"; wait_for more
 start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"; wait_for components-core
 start components-sync env TICKS=WASM_NO_ASYNC "$here/Components/run.sh"; wait_for components-sync; start programs-sync env TICKS=WASM_NO_ASYNC "$here/ComponentPrograms/run.sh"; wait_for programs-sync

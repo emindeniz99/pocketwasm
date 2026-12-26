@@ -1,5 +1,5 @@
 // A script that wants what it may not have. Tests.cs calls tries("pay -1") and looks at the answer.
-import { askNow, buy, coins, giveDrawn, giveItems, giveReward, hideOffer, loadPicture, nameOf, pay, playEffect, playSound, products, remote, request, save, saved, showOffer, showWindow, type Item } from "game"
+import { askNow, buy, coins, giveDrawn, giveItems, giveReward, hideOffer, loadPicture, nameOf, pay, playEffect, playerName, playSound, products, remote, request, save, saved, showOffer, showWindow, type Item } from "game"
 
 let got = "", bad = ""
 // A function with a Promise tells its mistake through it.
@@ -37,4 +37,12 @@ function does(what: string, first: string, second: string, all: string[]): strin
 export function tries(text: string): string {
   const [what, ...all] = text.split(" ")
   try { return does(what!, all[0] ?? "", all[1] ?? "", all) } catch (e) { return (e as Error).message }
+}
+// What must not go home with a report: a message and a class that say who plays.
+class Named extends Error { constructor() { super("Hello " + playerName()); this.name = playerName() } }
+export function fails(how: string): void {
+  if (how === "own") throw new Named()
+  if (how === "refused") pay(5000)
+  if (how === "later") loadPicture("there").then(() => { throw new RangeError("Hello " + playerName()) })
+  if (how === "endless") for (;;) { }
 }

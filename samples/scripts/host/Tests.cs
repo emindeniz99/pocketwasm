@@ -238,6 +238,52 @@ static class Tests
             true
         );
         Same("a name", e.Try("name 5 gem 1 skin"), "5 gem, 1 skin");
+        // A failure goes to the server once a day for each version, with the line and nothing of the player.
+        foreach (
+            var (how, says) in new[]
+            {
+                ("own", "error: an error of its own\nline: 44"),
+                ("refused", "error: Error\nline: 45\ncall: pay"),
+                ("later", "error: RangeError\nline: 46"),
+                ("endless", "error: Limit, out of fuel: the script took too many steps\nline: 47"),
+            }
+        )
+        {
+            var other = new TestGame();
+            for (int i = 0; i < 4; i++)
+            {
+                e = new Event("wants", other, null, 20000 + i / 3);
+                e.Host.Version = i == 2 ? 8 : 7;
+                var host = e.Host;
+                e.Script.Unhandled = x => host.Failed(x);
+                try
+                {
+                    e.Script.Call("fails", how);
+                    other.Picture(true);
+                    e.Host.Advance(0);
+                }
+                catch (Exception x) when (x is ScriptException || x is WasmTrap)
+                {
+                    e.Host.Failed(x);
+                    e.Host.Failed(x);
+                }
+                string sent = other.Look().Replace("loads there; ", "").Replace("loads there", "");
+                Same(how + " goes home, day and version " + i, sent.StartsWith("asks /events/failed"), i != 1);
+                if (sent == "")
+                    continue;
+                using var read = JsonDocument.Parse(sent.Substring("asks /events/failed ".Length));
+                string report = read.RootElement.GetProperty("report").GetString();
+                Same(
+                    how + " with its version",
+                    read.RootElement.GetProperty("name") + " " + read.RootElement.GetProperty("version"),
+                    "test " + e.Host.Version
+                );
+                Same(how, report.StartsWith(says + "\nsteps: ") ? "" : report, "");
+                Same(how + " says nothing of the player", sent.Contains("Ay") || sent.Contains("Hello"), false);
+            }
+        }
+
+        e = new Event("wants");
         // A store that answers twice, never, or something of its own.
         e.Try("buy gems.small");
         Action<string> before = e.Game.Store;
