@@ -84,3 +84,93 @@ signatures: the name is not compared
 signatures/StandardSignature.cs
 < Text(file, ref at, sectionEnd) == name
 > Text(file, ref at, sectionEnd) != null
+
+http: a server of the list with something behind it
+components/host/WasiHttp.cs
+< known |= allowed.ToLowerInvariant() == (scheme == "http" ? "http://" : "") + host;
+> known |= host.StartsWith(allowed.ToLowerInvariant(), StringComparison.Ordinal);
+
+http: a server without TLS counts as the one with it
+components/host/WasiHttp.cs
+< (scheme == "http" ? "http://" : "") + host
+> host
+
+http: a header of the connection goes through
+components/host/WasiHttp.cs
+< !IsToken(name) || !IsValue(value) || IsOfConnection(name)
+> !IsToken(name) || !IsValue(value)
+
+http: a value with a line end goes through
+components/host/WasiHttp.cs
+< !IsToken(name) || !IsValue(value) || IsOfConnection(name)
+> !IsToken(name) || IsOfConnection(name)
+
+http: requests in a minute have no limit
+components/host/WasiHttp.cs
+< inMinute++;
+> ;
+
+http: requests at once have no limit
+components/host/WasiHttp.cs
+< waiting++;
+> ;
+
+http: an answer may have any length
+components/host/WasiHttp.cs
+< r.Body.Length > rules.BytesReceived
+> r.Body.Length < 0
+
+http: a second answer counts too
+components/host/WasiHttp.cs
+< next.To.Answer == null && open.Contains(next.To)
+> open.Contains(next.To)
+
+http: the time never ends
+components/host/WasiHttp.cs
+< one.Until <= now
+> one.Until < 0
+
+http: a wait misses an answer that came before it
+components/host/WasiHttp.cs
+< news || c.Long(0) <= 0
+> c.Long(0) <= 0
+
+http: a body that was read stays
+components/host/WasiHttp.cs
+< if (c.Int(1) != 0 && from + count == all.Length) LetGo(one);
+> ;
+
+http 0.2 and 0.3: a name keeps the letters of the last time
+components/http.h
+< before ? before->text : name
+> name
+
+http 0.2 and 0.3: headers of a request can change
+components/http.h
+< f->fixed ? IMMUTABLE : wrongName(name, length)
+> wrongName(name, length)
+
+http 0.2 and 0.3: a deleted header stays
+components/http.h
+< f->length = to;
+> ;
+
+http 0.2: the request goes out before its body is finished
+components/http2.c
+< if (!x->handled || !x->finished || x->sent || x->error) return;
+> if (!x->handled || x->sent || x->error) return;
+
+http 0.2: a stream begins at the start again
+components/wasi2.c
+< if (r > 0 && n->at >= 0) n->at += r;
+> ;
+
+http 0.3: nobody hears that the program gave up
+components/http3.c
+< if (event == CANCEL)
+> if (event == 99)
+
+http 0.3: a wrong body goes out all the same
+components/http3.c
+< if (r < 0) e = -r;
+> if (r < 0) e = 0;

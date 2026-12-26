@@ -9,7 +9,7 @@ export PATH="$C/tools/wasm-tools/wasm-tools-1.264.0-x86_64-linux:$PATH"; K="$(mk
 csharp() { [ -f "$C/work/csharp/out/words.wasm" ] || { echo "run test/Languages/run.sh csharp first"; return 1; }; cp "$C/work/csharp/out/words.wasm" "$K/csharp.wasm"; }
 tinygo() { mkdir "$K/go"; cp "$words/words.go" "$K/go/"; (cd "$K/go"; "$C/tools/tinygo/tinygo/bin/tinygo" build -target=wasip2 -opt=2 -no-debug -o "$K/tinygo.wasm" words.go); }
 python() {
-  local tool="$C/tools/componentize-py-0.26.0" wit; wit="$(ls -d "$(dirname "$C")"/wasi2-wit-* | head -1)"
+  local tool="$C/tools/componentize-py-0.26.0" wit; wit="$(dirname "$C")/wasi-wit-281ba75fafcd50961ef55f9e52747afcc9b71ede"
   [ -x "$tool/bin/componentize-py" ] || { python3 -m venv "$tool"; "$tool/bin/pip" install -q --disable-pip-version-check componentize-py==0.26.0; }
   mkdir -p "$K/python/wit" "$K/python/app"; cp -r "$wit/deps" "$K/python/wit/"
   printf 'package game:words;\nworld words { include wasi:cli/command@%s; }\n' "$(grep -ho 'wasi:cli@[0-9.]*' "$wit/deps/cli/command.wit" | head -1 | cut -d@ -f2)" > "$K/python/wit/words.wit"
