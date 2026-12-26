@@ -123,5 +123,12 @@ namespace WasmCore
         {
             throw new WasmTrap(TrapKind.Limit, message);
         }
+
+        // For what counts against Limits.Bytes.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void Memory(string what)
+        {
+            Limit("too much memory: " + what + ", above Limits.Bytes");
+        }
     }
 }

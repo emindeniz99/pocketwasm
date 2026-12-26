@@ -586,7 +586,10 @@ namespace WasmCore.Converted
                         throw Values.Trap("nothing gives the function " + told.Interface + "#" + told.Name)
                     );
                 else
-                    throw new WasmTrap(TrapKind.Unlinkable, "unknown import: " + told.Interface + "#" + told.Name);
+                    throw new WasmTrap(
+                        TrapKind.Unlinkable,
+                        "unknown import: " + told.Interface + "#" + told.Name + ". ComponentImports.Add has to give it"
+                    );
             }
             // Its start functions may call C# already, before the constructor is through.
             Instance = one = new Instance(component.Module, raw, store);

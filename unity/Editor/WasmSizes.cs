@@ -8,32 +8,32 @@ namespace WasmCore.Editor
         {
             switch (symbol)
             {
-                case "FULL": return isHigh ? 178253 : 184137;
-                case "TINY": return isHigh ? 107041 : 116649;
-                case "WASM_NO_VALIDATOR": return isHigh ? 10396 : 10304;
-                case "WASM_NO_SIMD": return isHigh ? 9574 : 9999;
-                case "WASM_NO_RELAXED_SIMD": return isHigh ? 897 : 2154;
-                case "WASM_NO_EXCEPTIONS": return isHigh ? 5707 : 5772;
-                case "WASM_NO_TAIL_CALLS": return isHigh ? 1113 : 1536;
-                case "WASM_NO_FUNCTION_REFERENCES": return isHigh ? 24455 : 24767;
-                case "WASM_NO_GC": return isHigh ? 17676 : 16946;
-                case "WASM_NO_MEMORIES": return isHigh ? 2691 : 3675;
-                case "WASM_NO_PIECES": return isHigh ? 1698 : 2022;
-                case "WASM_NO_WASI": return isHigh ? 6057 : 5960;
-                case "WASM_NO_SNAPSHOTS": return isHigh ? 7420 : 6627;
-                case "WASM_NO_SAVED_START": return isHigh ? 2022 : 3658;
-                case "WASM_NO_PAUSE": return isHigh ? 6728 : 7317;
-                case "WASM_NO_STACKS": return isHigh ? 7246 : 7918;
-                case "WASM_NO_JOIN": return isHigh ? 6556 : 6552;
-                case "WASM_NO_SERVICES": return isHigh ? 9225 : 8710;
-                case "WASM_NO_TRACES": return isHigh ? 4523 : 5354;
-                case "WASM_NO_BEHAVIOUR": return isHigh ? 20783 : 14441;
-                case "WASM_NO_URL": return isHigh ? 4851 : 4196;
-                case "WASM_NO_LOADER": return isHigh ? 3846 : 5154;
-                case "WASM_ATOMICS": return isHigh ? 3467 : 5318;
-                case "WASM_SIGNATURES": return isHigh ? 12279 : 9715;
-                case "WASM_COMPONENTS": return isHigh ? 93213 : 97957;
-                case "WASM_NO_ASYNC": return isHigh ? 18461 : 22248;
+                case "FULL": return isHigh ? 179053 : 184171;
+                case "TINY": return isHigh ? 107701 : 116614;
+                case "WASM_NO_VALIDATOR": return isHigh ? 11069 : 9634;
+                case "WASM_NO_SIMD": return isHigh ? 9929 : 9085;
+                case "WASM_NO_RELAXED_SIMD": return isHigh ? 1358 : 958;
+                case "WASM_NO_EXCEPTIONS": return isHigh ? 5673 : 4962;
+                case "WASM_NO_TAIL_CALLS": return isHigh ? 1346 : 396;
+                case "WASM_NO_FUNCTION_REFERENCES": return isHigh ? 25335 : 24205;
+                case "WASM_NO_GC": return isHigh ? 17497 : 15972;
+                case "WASM_NO_MEMORIES": return isHigh ? 2921 : 3284;
+                case "WASM_NO_PIECES": return isHigh ? 2092 : 2505;
+                case "WASM_NO_WASI": return isHigh ? 6842 : 5299;
+                case "WASM_NO_SNAPSHOTS": return isHigh ? 7731 : 7019;
+                case "WASM_NO_SAVED_START": return isHigh ? 2921 : 2985;
+                case "WASM_NO_PAUSE": return isHigh ? 7651 : 7887;
+                case "WASM_NO_STACKS": return isHigh ? 8014 : 8098;
+                case "WASM_NO_JOIN": return isHigh ? 6656 : 5724;
+                case "WASM_NO_SERVICES": return isHigh ? 9146 : 7910;
+                case "WASM_NO_TRACES": return isHigh ? 5266 : 6136;
+                case "WASM_NO_BEHAVIOUR": return isHigh ? 20216 : 14541;
+                case "WASM_NO_URL": return isHigh ? 5254 : 4074;
+                case "WASM_NO_LOADER": return isHigh ? 4876 : 4712;
+                case "WASM_ATOMICS": return isHigh ? 3203 : 5390;
+                case "WASM_SIGNATURES": return isHigh ? 11299 : 10065;
+                case "WASM_COMPONENTS": return isHigh ? 93771 : 99127;
+                case "WASM_NO_ASYNC": return isHigh ? 19510 : 23181;
                 case "WEB": return isHigh ? 231151 : 135156;
                 default: return -1;
             }

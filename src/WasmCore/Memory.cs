@@ -259,7 +259,10 @@ namespace WasmCore
             long size = Size + (by << PageLog),
                 more = Counted(size) - Counted(Size);
             if (!Store.Has(more))
+            {
+                Store.Refused = true;
                 return -1;
+            }
 #if !WASM_NO_PIECES
             if (pay)
                 Store.Spend(Words.Length);

@@ -5,32 +5,32 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 184.1 | 178.3 |
-| **Tiny**, for modules from a server | 116.6 | 107.0 |
-| Validator | 10.3 | 10.4 |
-| SIMD | 10.0 | 9.6 |
-| Relaxed SIMD | 2.2 | 0.9 |
-| Exceptions | 5.8 | 5.7 |
-| Tail calls | 1.5 | 1.1 |
-| Typed references | 24.8 | 24.5 |
-| Objects | 16.9 | 17.7 |
-| Other memories | 3.7 | 2.7 |
-| Memory in pieces | 2.0 | 1.7 |
-| WASI | 6.0 | 6.1 |
-| Saved states | 6.6 | 7.4 |
-| Saved starts | 3.7 | 2.0 |
-| Pausing | 7.3 | 6.7 |
-| Stacks | 7.9 | 7.2 |
-| Joining | 6.6 | 6.6 |
-| Services | 8.7 | 9.2 |
-| Calls of a trap | 5.4 | 4.5 |
-| Unity components | 14.4 | 20.8 |
-| Modules from a server | 4.2 | 4.9 |
-| Kept modules | 5.2 | 3.8 |
-| Programs for threads | 5.3 | 3.5 |
-| Signed modules | 9.7 | 12.3 |
-| Component Model | 98.0 | 93.2 |
-| Async in components | 22.2 | 18.5 |
+| **Full**, which a new project has | 184.2 | 179.1 |
+| **Tiny**, for modules from a server | 116.6 | 107.7 |
+| Validator | 9.6 | 11.1 |
+| SIMD | 9.1 | 9.9 |
+| Relaxed SIMD | 1.0 | 1.4 |
+| Exceptions | 5.0 | 5.7 |
+| Tail calls | 0.4 | 1.3 |
+| Typed references | 24.2 | 25.3 |
+| Objects | 16.0 | 17.5 |
+| Other memories | 3.3 | 2.9 |
+| Memory in pieces | 2.5 | 2.1 |
+| WASI | 5.3 | 6.8 |
+| Saved states | 7.0 | 7.7 |
+| Saved starts | 3.0 | 2.9 |
+| Pausing | 7.9 | 7.7 |
+| Stacks | 8.1 | 8.0 |
+| Joining | 5.7 | 6.7 |
+| Services | 7.9 | 9.1 |
+| Calls of a trap | 6.1 | 5.3 |
+| Unity components | 14.5 | 20.2 |
+| Modules from a server | 4.1 | 5.3 |
+| Kept modules | 4.7 | 4.9 |
+| Programs for threads | 5.4 | 3.2 |
+| Signed modules | 10.1 | 11.3 |
+| Component Model | 99.1 | 93.8 |
+| Async in components | 23.2 | 19.5 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
 
 Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for the parts that are not in Full what it pays for them.

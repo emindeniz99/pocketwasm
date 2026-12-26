@@ -8,6 +8,7 @@ docs/how-it-works.md |       Op        D  A  B | the same
 docs/languages.md | wasm-opt -all | needs Binaryen; test/Languages/run.sh translates files with it
 docs/net.md | export WASM= | the test sets it
 docs/net.md | <ProjectReference | nobody runs it: a person built a project with it on 2026-12-26
+docs/scripts.md | var services = new Services | test/Languages/run.sh lua python runs both with the same calls, and needs 1 GB of tools
 plugins/components/join/README.md | using WasmCore; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
 plugins/components/join/README.md | var game = new ComponentImports() | test/ComponentConverter/run.sh talks to a shop that way
 plugins/components/join/README.md | Imports imports = services.AddTo(new Imports()); | test/ComponentConverter/tasks.sh runs the programs for WASI 0.3 with the same calls
@@ -16,6 +17,8 @@ tools/scripts/README.md | node panel/build.mjs -o events | tools/scripts/test/ru
 tools/scripts/README.md | declare module "game" | an example of a list, not a whole one
 tools/scripts/README.md | node scriptc/build.mjs | needs scriptc, 1.1 GB
 tools/scripts/docs/ai.md | node mcp/server.mjs | mcp/test.mjs starts both; approve.mjs asks at a terminal
+tools/scripts/docs/programmer.md | node tools/scripts/reports.mjs | mcp/test.mjs runs it with reports of its own
+tools/scripts/docs/programmer.md | node tools/scripts/mcp/approve.mjs | mcp/test.mjs runs it; it asks at a terminal
 tools/to-csharp/README.md | dotnet build -c Release | pages.py runs both with another module
 tools/to-csharp/README.md | test/run.sh net limits | the project's own tests
 unity/MAC.md | unity/Trial/make.sh | needs a Mac with Unity

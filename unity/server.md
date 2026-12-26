@@ -1,0 +1,62 @@
+# Modules from a file or a server
+
+The component [WebAssembly](README.md#use) takes a module from the project, from the device or from a server, keeps what it downloaded, and checks who signed it. Without the component, [the loader](../docs/use.md#modules-from-a-server) does the same in your own C#.
+
+| *Source* | *Place* |
+|---|---|
+| Asset | none: the `.wasm` file of the project |
+| File | a path on the device; without a root it is below `Application.persistentDataPath`. The folder StreamingAssets of an Android game is no folder of files: use an asset |
+| Url | an address. *Modules from a server* of the settings has to be on, as it is in a new project |
+
+**A module of a server stays on the device** under the name in *Signed Name*, also without a key. The next start does not ask the server and works without a network. Raise *Lowest Version* to get a newer module, and put that one on the server first: until it is there, nothing runs, and each start asks again. For that the file has to say its version, which `sign.mjs` writes into it, also without a key. The validator checks a file when
+it comes and not at each start. When the device has no room, the module runs, and the Console says that it was not kept.
+A kept module belongs to its server, all before the third slash of the address. So a phone that had the build for your test server asks the real one. An address that sends on to another one is an error.
+
+```csharp Assets/Download.cs
+using UnityEngine;
+using WasmCore;
+
+public class Download : MonoBehaviour
+{
+	public string publicKey;    // the text behind "base64:" that sign.mjs prints
+
+	void Awake()
+	{
+		var plugin = gameObject.AddComponent<WasmBehaviour>();
+		plugin.Source = WasmSource.Url;
+		plugin.Place = "https://example.com/coins.wasm";
+		plugin.SignedName = "coins";
+		plugin.LowestVersion = 2;
+		plugin.PublicKey = publicKey;
+		plugin.FrameFunction = "update";
+		plugin.MillionSteps = 5;
+		plugin.MillionStepsPerFrame = 1;
+		plugin.Megabytes = 4;
+		plugin.Imports.Add("game", "show", "iif:", c => { Debug.Log(c.Text(0) + ": " + c.Float(2)); return 0; });
+	}
+}
+```
+
+A download ends in an error after *Timeout Seconds*, 60 at first, or above *Most Megabytes*, 16 at first.
+
+**Sign what comes from outside.** The first command makes a key, once, and prints its public half: the text behind `base64:` is for *Public Key*. The second signs a module for a name and a version.
+
+```sh run
+SIGN=Packages/com.emindeniz99.csharp-wasm-core/Tools~/sign.mjs
+mkdir -p ../secret ../server
+node $SIGN new-key ../secret/key.pem
+node $SIGN ../secret/key.pem coins 2 Assets/coins.wasm ../server/coins.wasm
+```
+
+Without a key, `node $SIGN about coins 2 IN.wasm OUT.wasm` writes only the name and the version.
+
+Keep the key out of the project and out of the repository. With a public key the component takes only modules that this key signed for *Signed Name*, of *Lowest Version* or a newer one. Needs the tick *Signed modules*; without it a public key is an error, and nothing runs. If you trust your server and use HTTPS, you do not need it for the way of the file. But only a key tells when a player puts another module into the place of the kept one on their own device.
+
+## Events for a live game
+
+The sample Event shows how a team can give players a new event without a new game. `offer.ts.txt` is the script; `game.d.ts.txt` lists the functions of the game that it may call, and `EventGame.cs` has them. `EventSample.cs` loads the
+module from the *Address*, a plain web address, or without one from the project. It keeps the time that the server says in its answer, because a player can change the clock of the device. `EventWindows.cs` makes the windows
+in code and loads pictures from their address.
+
+`tools/scripts/build.mjs` in the repository turns a script into a module and says what is wrong with it; `check.mjs` beside it plays a list of tests before players get it. The classes `Script` and `JzScript` of the sample carry texts,
+lists and objects between C# and the script. The sample trusts the device with coins and items. A real game asks its server.

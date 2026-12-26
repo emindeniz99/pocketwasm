@@ -3,8 +3,8 @@ import { compile } from 'jz'
 import { hostNames } from './glue.mjs'
 import { original } from './lines.mjs'
 
-/** { wasm, messages } of what bundle() gave. */
-export function build({ modules, functions, files, edits }, { fast = false, simd = false, tailCalls = false } = {}) {
+/** { wasm, own, messages } of what bundle() gave. wasm is for the game, and own is the module as JZ made it, with its notes for V8. lower: the function of lower.mjs. With simd or tailCalls nothing is lowered: they ask for a game that has these parts. */
+export function build({ modules, functions, files, edits }, { fast = false, simd = false, tailCalls = false, lower } = {}) {
   const host = Object.fromEntries(hostNames(functions).map(n => [n, () => 0]))
   const { 'game:main': main, ...rest } = modules, messages = []
   let wasm
@@ -17,7 +17,9 @@ export function build({ modules, functions, files, edits }, { fast = false, simd
   const [slots] = WebAssembly.Module.customSections(new WebAssembly.Module(wasm), 'jz:i64exp')
   for (const e of slots ? JSON.parse(new TextDecoder().decode(slots)) : [])
     if (e.t && !e.name.startsWith('__jz_') && Object.values(e.t).some(t => t !== 'Array+')) messages.push({ level: 'error', text: `${e.name}: JZ wants an argument as ${Object.values(e.t).join()}: a fault of glue.mjs, please report it` })
-  return { wasm, messages }
+  if (!lower || simd || tailCalls || messages.length) return { wasm, own: wasm, messages }
+  try { return { wasm: lower(wasm), own: wasm, messages } }
+  catch (e) { return { wasm: null, messages: [{ level: 'error', text: e.message }] } }
 }
 
 // Where JZ says that the mistake is: "at ./lib/prices.ts:3:9". Lines are those of the author's file; in the glue there is no line that would help.

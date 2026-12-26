@@ -108,6 +108,12 @@ namespace UnityEngine
 
     public class Coroutine { }
 
+    // Whoever tests steps the coroutine when the time is over.
+    public sealed class WaitForSecondsRealtime
+    {
+        public WaitForSecondsRealtime(float seconds) { }
+    }
+
     public class MonoBehaviour : Component
     {
         public readonly List<IEnumerator> Running = new List<IEnumerator>();

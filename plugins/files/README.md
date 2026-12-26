@@ -34,7 +34,14 @@ Its SHA-256, for your loader when the file comes from a server: `b9e74ac19e33824
 - **On a full disk a program can still delete files.** Both files of the index have the room for the next one before a change begins.
 - **A file that becomes empty and is written anew keeps its old content on the disk** until it is closed, unless the room is needed or something else changes.
 - Holes take no room. All files together end at 4 GB, whatever `MostBytes` says.
-- Folders from before 2026-12-26, with a file of the device for each file of the program, are not read.
+
+## A folder from before 2026-12-26
+
+There was no release before, so nobody has shipped one, and there is no code to read it. It has a file of the device for each file of the program, and `index.0`, `index.1` or `index.room`.
+
+- **The program finds no files,** as at a first start, and no error says so.
+- **Nothing is lost:** the old files stay as they are, beside `files.0`, and a build with the old core still reads them. They keep their room on the device, which `MostBytes` does not count.
+- **A game that has shipped the old core after all** needs a reader for that format first, and nobody has written one. Do not update the core in it before.
 
 ## What it costs
 
