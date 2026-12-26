@@ -78,7 +78,7 @@ export function used(id: string, text: string): void
 - The clock is ours, because each event has one and the game can count it without the script.
 - Left out: dates, video, tables, sizes in points, colours. A script that names colours looks foreign in the next version of the game. It names a style, and the game has the colours.
 
-**Why a list and not a tree.** Rust, C and Lua will get the same functions through [one binding](../../../docs/research/2026-12-26-one-binding-for-all.md). Its schema is WIT, and WIT has no type that contains itself. `JsonUtility` of Unity stops at a depth of ten. A list with `in` works in all of them, and a change is the same thing as a beginning.
+**Why a list and not a tree.** Rust, C and Lua will get the same functions through one binding. Its schema is WIT, and WIT has no type that contains itself. `JsonUtility` of Unity stops at a depth of ten. A list with `in` works in all of them, and a change is the same thing as a beginning.
 
 **A move plays when a part comes**: with the window, or later with a new id. A change of a part that is there does not play it again.
 

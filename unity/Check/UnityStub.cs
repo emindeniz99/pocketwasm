@@ -406,12 +406,6 @@ namespace UnityEngine
         public HeaderAttribute(string header) { }
     }
 
-    [AttributeUsage(AttributeTargets.Field)]
-    public class HeaderAttribute : Attribute
-    {
-        public HeaderAttribute(string header) { }
-    }
-
     public class TooltipAttribute : Attribute
     {
         public TooltipAttribute(string tooltip) { }
