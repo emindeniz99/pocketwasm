@@ -1,4 +1,4 @@
-# Faults that the tests have to notice: a name, the file, what stands there, what stands there instead. The first place in the file counts. \n and \t stand for a new line and a tab. plant.py reads this.
+# Faults that the tests have to notice: a name, the file, what stands there, what stands there instead. The first place in the file counts. Blanks and line breaks do not, except in \n#if, which needs its whole line: tools/find_code.py. \n and \t stand for a new line and a tab. plant.py reads this.
 
 drop forgets to lower the mark of operands in place
 Compiler.cs
@@ -337,8 +337,8 @@ Store.cs
 
 an instance is saved while it runs
 Store.cs
-< if (nesting > 0) throw new InvalidOperationException("a module of the store is running");\n#if
-> if (nesting > 1) throw new InvalidOperationException("a module of the store is running");\n#if
+< if (nesting > 0) throw new InvalidOperationException("a module of the store is running");\n#if !WASM_NO_PAUSE
+> if (nesting > 1) throw new InvalidOperationException("a module of the store is running");\n#if !WASM_NO_PAUSE
 
 a call of C# leaves the stack higher
 Store.cs
@@ -587,8 +587,8 @@ Pause.cs
 
 a run inside of a C# function
 Pause.cs
-< if (nesting > 0) throw new InvalidOperationException("a C# function
-> if (nesting > 1) throw new InvalidOperationException("a C# function
+< if (nesting > 0) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
+> if (nesting > 1) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
 
 a deep call above a paused one
 Store.cs

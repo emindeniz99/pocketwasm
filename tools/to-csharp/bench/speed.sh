@@ -8,7 +8,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; mine="$(dirname "$here")"; . "$mine/../..
 "$bench/unity.sh"; modules="$("$bench/modules.sh")"; [ "${ARCH:-x64}" = x64 ] || "$bench/arm64.sh"; export OPT="${OPT:--O3}"
 [ $# -gt 0 ] || set -- interpreted compiled
 work="$(mktemp -d "$BENCH/to-csharp.XXXX")"
-sed 's/new Module(b)/Made(b)/' "$bench/programs/Ours.cs" > "$work/Ours.cs"
+cp "$bench/programs/Ours.cs" "$work/"; python3 "$project/tools/find_code.py" "$work/Ours.cs" "new Module(b)" "Made(b)"
 names=()
 for one in "$@"; do
   from="$mine"; case "$one" in *@*) from="${one#*@}"; one="${one%%@*}" ;; esac

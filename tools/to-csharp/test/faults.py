@@ -11,6 +11,8 @@ import tempfile
 
 tool = Path(__file__).resolve().parent.parent
 project = tool.parent.parent
+sys.path.insert(0, str(project / "tools"))
+from find_code import find, replace  # noqa: E402
 W, C = "tools/to-csharp/src/Writer.cs", "src/WasmCore/Compiled.cs"
 FAULTS = [
     ("a set does not save the operands that read the old value", W, "if (i != except && stack[i].Reads.Contains(variable)) Settle(i);", ";"),
@@ -70,12 +72,12 @@ def noticed(i):
     copy = home / str(i)
     shutil.copytree(tool, copy / "tools/to-csharp", ignore=shutil.ignore_patterns("bin", "obj"))
     shutil.copytree(project / "src", copy / "src", ignore=shutil.ignore_patterns("bin", "obj"))
-    for shared in ("test", "bench"):
+    for shared in ("test", "bench", "tools/find_code.py"):
         (copy / shared).symlink_to(project / shared)
     text = (copy / file).read_text()
-    if text.count(old) < 1:
+    if not find(text, old):
         return name, "IS NOT THERE"
-    (copy / file).write_text(text.replace(old, new, 1))
+    (copy / file).write_text(replace(text, old, new, once=False))
     for half, test in TESTS:
         # A session of its own, so that a program that does not end can be stopped with all that it started.
         r = subprocess.Popen(command(copy, test), env=environment(half, copy), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
