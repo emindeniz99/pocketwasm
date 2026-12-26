@@ -103,6 +103,30 @@ A panic in Rust shows as `unreachable`, and its first lines are of Rust's librar
 The address 0 is memory like any other, so a null pointer in C is no error.
 `trap.Report()` is the same as a short text that a finished game can send home. It has nothing of what the player did, but the message of an exception of your own C# is in it.
 
+## It runs in the editor and fails on the phone
+
+**First read what the phone says.** Tick *Development Build* in the build settings: then an error also says where the missing tick is. On Android `adb logcat -s Unity` prints the Console of the phone. An iPhone shows it in Xcode, when Xcode started the app. The line begins with `WebAssembly:`. In a game that players have, show or send `Error` of the component.
+
+| The phone says | Why there and not in the editor | Do this |
+|---|---|---|
+| `the module needs a part that WASM_NO_... took out of this build` | a build script set other symbols than the page *WebAssembly*, or the module came from a server and nobody imported it | tick that part in [the settings](settings.md#what-is-in-the-game), or build the module without it |
+| `modules from a server are not in this game` | the same, for *Modules from a server* | the same |
+| `Could not find ...` with *Source* on *File* | StreamingAssets is no folder on Android | make it an [asset](server.md) |
+| an error about an insecure connection | the address begins with `http://`, which Unity refuses in a build | `https://` |
+| `out of fuel` in a call that went well in the editor | the steps are the same on each device, so the module got other values, such as another save | log what goes into the call |
+| nothing, and frames take long | a cheap phone took seven times as long for the same steps as an iPad | lower *Million Steps Per Frame* |
+| nothing, and the app is gone | the stack of a thread was full, often in a C++ configuration *Debug* | [what a thread needs](../docs/use.md#what-a-thread-needs) |
+
+**The build itself fails:**
+
+| Unity says | Do this |
+|---|---|
+| `Il2CppSetOption` or `Unity.IL2CPP.CompilerServices` could not be found | copy `Runtime/Checks.cs` of the package beside the file that you took from `plugins` or `samples`, [once for each assembly](settings.md#webgl) |
+| `script class layout is incompatible between the editor and the player` | a symbol is set for the player alone. Set it in *Project Settings > WebAssembly*, which writes it for all platforms, and build again |
+| `WASM_COMPONENTS needs pausing` | components need the tick *Pausing* |
+
+It fails with none of these lines? `trap.Report()` and the module are what a [report of a bug](../CONTRIBUTING.md#a-bug) needs.
+
 ## Without an editor at hand
 
 `unity/check.sh` in the repository plays the package, its component and its samples on a stand-in for Unity, in about a minute. `python3 test/Pages/pages.py` plays the script above too. Both need .NET 10, clang, lld and Node; the second also Rust and `wasm-tools`. They show no picture and say nothing about a phone.

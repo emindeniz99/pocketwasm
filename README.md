@@ -22,9 +22,11 @@ To see it work first, go to [Try it](#try-it): five minutes, with .NET alone.
 |---|---|
 | a Unity programmer who wants one plugin in a game | [WebAssembly in Unity](unity/README.md) |
 | a Unity programmer who wants the smallest app, and the rest from a server | [The smallest app](unity/settings.md#the-smallest-app) |
+| somebody whose build runs in the editor and fails on a phone | [On the phone](unity/first-plugin.md#it-runs-in-the-editor-and-fails-on-the-phone) |
 | somebody who saw it run and wants to know the rest of the C# | [How to use it](docs/use.md) |
 | a .NET programmer, with a server perhaps | [In a .NET program or server](docs/net.md) |
 | a designer, or a programmer beside one: offers, a wheel of fortune, a treasure hunt in a finished game | [From an idea to a phone](tools/scripts/docs/idea-to-phone.md) |
+| somebody who wants scripts as text, in JavaScript, Lua or Python, or comes from MoonSharp or xLua | [Scripts as text](docs/scripts.md) |
 | somebody with a program in Rust, C, Go or Kotlin that has a `main` | [A program with a main](docs/net.md#a-program-with-a-main) |
 | somebody with a component, a `.wasm` file whose functions take texts, lists and records | [Components](docs/components.md) |
 | looking for the right language for plugins | [Which language](docs/languages.md) |
@@ -95,7 +97,7 @@ Hello from the plugin
 **What can run on it:**
 
 - **Programs with a `main`** need [six lines of C#](docs/net.md#a-program-with-a-main), and those with files [a plugin of 4 KB](plugins/wasi/README.md).
-- **Scripts of players or of your team:** QuickJS and Lua as modules, or [TypeScript that becomes a module](tools/scripts/README.md). [Which language](docs/languages.md)
+- **Scripts of players or of your team:** [QuickJS, Lua and Python as modules](docs/scripts.md), or [TypeScript that becomes a module](tools/scripts/README.md)
 - **Ready programs from npm,** such as SQLite, HarfBuzz and Rapier, with 30 to 200 lines of C# that you can copy: [docs/ready-programs.md](docs/ready-programs.md).
 - **Components** take texts, lists and records: [docs/components.md](docs/components.md). The define `WASM_COMPONENTS` adds 59 to 95 KB to a game that has the define, and nothing to others.
 - **Plugins of Extism:** [plugins/extism](plugins/extism/README.md).

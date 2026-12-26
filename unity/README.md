@@ -29,6 +29,7 @@ unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core
 |---|---|
 | <a id="your-first-plugin"></a>to write a plugin in C or Rust, and see it run | [Your first plugin](first-plugin.md) |
 | <a id="when-something-is-wrong"></a>to know what an error means, and which line it was | [When something is wrong](first-plugin.md#when-something-is-wrong) |
+| to know why the build for a phone fails, or the app on it | [On the phone](first-plugin.md#it-runs-in-the-editor-and-fails-on-the-phone) |
 | <a id="from-a-file-or-a-server"></a>modules that a server gives, kept and signed | [Modules from a file or a server](server.md) |
 | <a id="limits"></a>limits for time and memory | [Limits](settings.md#limits) |
 | <a id="the-smallest-app"></a><a id="what-is-in-the-game"></a>a small app, and the rest later | [The smallest app](settings.md#the-smallest-app) |
