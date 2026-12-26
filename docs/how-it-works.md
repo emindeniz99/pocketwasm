@@ -201,11 +201,11 @@ The hours are an estimate: 400 lines an hour, which is slow reading with this pa
 | 7 | `Instance` | 371 | 0.5 | the order of what is made, and what a failure in the middle leaves |
 | 8 | `Heap`, `Exceptions` | 1,132 | 1.7 | what the collector sees, and when |
 | 9 | `Pause`, `Atomics`, `Joiner`, `NewCode` | 1,115 | 1.6 | what waits while something else runs or goes |
-| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,174 | 1.7 | files that somebody changed. The curve in `Signature` needs an expert |
+| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,176 | 1.7 | files that somebody changed. The curve in `Signature` needs an expert |
 | 11 | `Services`, `Files`, `Wasi` | 1,573 | 2.3 | names and sizes that a program chooses |
 | 12 | `Simd` | 988 | 1.5 | much, and simple: one operation after the other |
 | 13 | `Compiled`, `Profile`, `Writer` | 2,073 | 3.0 | only when the game brings compiled modules |
-| | all | 16,768 | 25 | |
+| | all | 16,770 | 25 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.
