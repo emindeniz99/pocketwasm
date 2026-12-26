@@ -43,6 +43,9 @@ namespace WasmCore
         // How many results of a function there are at most.
         internal readonly int Most;
 
+        // What the Enter of these functions takes of the stack beside Store.Change: clang gives it room for the arguments of the widest one, 984 bytes for 60 on ARM64.
+        internal readonly int Wide;
+
         // shapes: for each function of the module itself 0, or 1 and the number of its type when something outside of the compiled code can call it.
         internal Compiled(Instance instance, string shapes, int most)
         {
@@ -65,9 +68,13 @@ namespace WasmCore
                 var one = (Function)functions[f + i];
                 one.Native = this;
                 one.Shape = shapes[i] - 1;
+                Wide = Math.Max(Wide, one.Type.Params.Length * Word);
                 one.Host = Store.Native;
             }
         }
+
+        // What an argument of a change takes on the stack: some 16 bytes in Enter, and 8 where the function gets it.
+        internal const int Word = 24;
 
         // Calls a function with the arguments that stand in the registers from at on. Its first result goes there, the others to those from Top on.
         internal abstract void Enter(int shape, int address, int at, int o);
@@ -169,9 +176,10 @@ namespace WasmCore
         void Enter(Function f, int at)
         {
             int was = room,
+                left = room - Change - f.Native.Wide,
                 results = f.Type.Results.Length,
                 end = at + Math.Max(f.Type.Params.Length, results);
-            if (end + f.Native.Most + 3 >= Stack.Length || room < Change)
+            if (end + f.Native.Most + 3 >= Stack.Length || left < 0)
                 Deep();
 #if !WASM_NO_PAUSE
             long slice = Fuel,
@@ -194,7 +202,7 @@ namespace WasmCore
 #endif
             try
             {
-                f.Native.Enter(f.Shape, f.Address, at, room - Change);
+                f.Native.Enter(f.Shape, f.Address, at, left);
                 ended = true;
             }
 #if !WASM_NO_TRACES
@@ -233,7 +241,7 @@ namespace WasmCore
         internal void Out(Function f, int o, Instance home)
         {
             int at = top;
-            if ((room = o - Change) < 0)
+            if ((room = o - Change - f.Type.Params.Length * Compiled.Word) < 0)
                 Deep();
             if (f.Host != null)
                 CallHost(f, at, home);
