@@ -59,6 +59,8 @@ namespace WasmCore
 
 		// The most pages.
 		internal readonly long Max;
+		// How many bytes it had at the start. No module can take one away.
+		internal readonly long Least;
 #if !WASM_NO_MEMORIES
 		// Whether an address has 64 bits. Such a memory stays a page below 4 GB, so that there is an address of 32 bits that it does not have.
 		internal readonly bool Wide;
@@ -81,6 +83,7 @@ namespace WasmCore
 #endif
 			Max = max;
 			if (min < 0 || Grow(min) < 0) Fail.Limit("memory too large");
+			Least = Size;
 		}
 
 #if !WASM_NO_MEMORIES

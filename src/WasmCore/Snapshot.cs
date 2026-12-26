@@ -90,6 +90,7 @@ namespace WasmCore
 					var t = (Table)one;
 					int length = (int)r.Fixed(4);
 					if ((uint)length > (uint)(state.Length - r.P) / 4) Fail.Malformed("the state is damaged");
+					if (length < t.Least) Fail.Malformed("the state is damaged");
 					if (length < t.Items.Length) { Store.Take((length - t.Items.Length) * 4L); t.Items = new int[length]; } else if (t.Grow(length - t.Items.Length, 0) < 0) Fail.Limit("table too large");
 					for (int i = 0; i < length; i++) t.Items[i] = Reference(t.Type, (int)r.Fixed(4));
 				}
@@ -99,7 +100,7 @@ namespace WasmCore
 				{
 					var memory = (Memory)item;
 					long size = r.Fixed(8);
-					if (size < 0) Fail.Malformed("the state is damaged");
+					if (size < memory.Least) Fail.Malformed("the state is damaged");
 					memory.Clear(size);
 					// A size that is no whole number of words has another word at its end.
 					size = size + 3 & ~3;

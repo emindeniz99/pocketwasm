@@ -147,6 +147,7 @@ namespace WasmCore
 						var table = new Table(Store, one.Type, 0, one.Max);
 #endif
 						if (table.Grow(one.Min, one.At > 0 ? (int)Constant(r, one.At) : 0) < 0) Fail.Limit("table too large");
+						table.Least = one.Min;
 						return table;
 					}
 #else
