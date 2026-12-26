@@ -1,0 +1,18 @@
+get: 200 [x-level=3] 340 Grace
+post: 200 [] POST content-type=text/plain x-key=ü 1 Grüße
+missing: 404 [] 
+large: 200 [] 300000 bytes, sum 37494610
+too large: error ErrorCode::HttpResponseBodySize
+sent too much: error ErrorCode::HttpRequestBodySize
+moved: 302 [x-to=/scores] 
+another server: error ErrorCode::HttpRequestDenied
+a user in front: error ErrorCode::HttpRequestDenied
+slow: 200 [] at last
+slow too: 200 [] at last
+at once: true
+hasty: error ErrorCode::ConnectionReadTimeout
+given up: true
+after that: 200 [x-level=all] 340 Grace
+refused: a body of more than 16000 bytes
+refused: the server http://localhost
+refused: the server http://me@HOST

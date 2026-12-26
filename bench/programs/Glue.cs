@@ -6,12 +6,38 @@ using WasmCore;
 using WasmCore.Extism;
 #elif DART || TEAVM || ASSEMBLYSCRIPT || EMSCRIPTEN || MOONBIT || SIDES
 using WasmCore.Languages;
+#elif HTTP || CONFIG || VALUES || LOGGING
+using WasmCore.Components;
 #endif
 
 static class Program
 {
 	static int Main(string[] a)
 	{
+#if WASM_COMPONENTS
+		var services = new Services { Write = (stream, bytes) => Console.WriteLine(bytes.Length) };
+		var imports = new ComponentImports();
+		ComponentFile file = new ComponentFile(File.ReadAllBytes(a[0])),
+			plugin = new ComponentFile(File.ReadAllBytes(a[1]));
+#if HTTP
+		var http = new WasiHttp(new HttpRules { Hosts = a }, (q, answer) => answer(new HttpAnswer { Status = q.Url.Length }));
+		ComponentInstance one = http.Start(services, file, new[] { plugin }, imports);
+		http.Update();
+#else
+#if CONFIG
+		WasiConfig.AddTo(imports, new System.Collections.Generic.Dictionary<string, string> { ["a"] = a[0] });
+#elif VALUES
+		var values = new WasiValues();
+		values.Load(a[2]);
+		WasiKeyValue.AddTo(imports, new System.Collections.Generic.Dictionary<string, WasiValues> { [""] = values });
+		Console.WriteLine(values.Save());
+#elif LOGGING
+		new WasiLogging((level, context, line) => Console.WriteLine(line)).AddTo(imports);
+#endif
+		ComponentInstance one = ComponentInstance.Start(services, file, new[] { plugin }, imports);
+#endif
+		return one.RunProgram();
+#else
 		var module = new Module(File.ReadAllBytes(a[0]));
 		var imports = new Imports();
 		var store = new Store();
@@ -43,5 +69,6 @@ static class Program
 		Wasi.Run(new Instance(module, imports, store));
 #endif
 		return 0;
+#endif
 	}
 }
