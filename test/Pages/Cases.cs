@@ -125,6 +125,7 @@ static class Pages
         Runs(Slices());
         Runs(Later());
         Loads().GetAwaiter().GetResult();
+        Hashes().GetAwaiter().GetResult();
         Compiles();
         Files();
         Component();
@@ -207,6 +208,42 @@ static class Pages
         }
         //@ README.md: var loader = new Loader(
         return quickjs;
+    }
+
+    // The client that the page calls http.
+    sealed class Client
+    {
+        public System.Threading.Tasks.Task<byte[]> GetByteArrayAsync(string address)
+        {
+            return System.Threading.Tasks.Task.FromResult(Bytes(address));
+        }
+    }
+
+    static async Task Hashes()
+    {
+        var http = new Client();
+        string address = "plugin.wasm";
+        var hashes = new Dictionary<string, string> { ["shout"] = Convert.ToHexString(SHA256.HashData(Bytes(address))) };
+        async System.Threading.Tasks.Task<string> Get()
+        {
+            //@ docs/net.md: Directory.CreateDirectory("plugins");
+            return plugin.ExportNames.Contains("add") + "";
+        }
+        Is("net, by its hash", await Get(), "True");
+        address = "nothing";
+        Is("net, from the folder", await Get(), "True");
+        address = "later.wasm";
+        hashes["shout"] = "another";
+        string got = "";
+        try
+        {
+            await Get();
+        }
+        catch (WasmTrap)
+        {
+            got = "refused";
+        }
+        Is("net, another file", got, "refused");
     }
 
     static void Compiles()
@@ -297,8 +334,18 @@ static class Pages
                 string.Join("|", Debug.Lines),
                 "ouch: 3|coins left: -2|a coin came: -1|a coin came: 0"
             );
+            Texts(plugin);
+            Is("a text for it, " + name, Debug.Lines.Count + Debug.Lines.Last(), "5Ayşe: 0");
         }
-        foreach (string file in new[] { Path.Combine(walk, "coins.wasm"), Path.Combine(walk, "Assets/coins.wasm") })
+        void Texts(WasmBehaviour one)
+        {
+            //@ unity/README.md: void Greet(WasmBehaviour plugin, string name)
+            Greet(one, "Ayşe");
+            Greet(one, new string('x', 300));
+        }
+        foreach (
+            string file in new[] { Path.Combine(walk, "../server/coins.wasm"), Path.Combine(walk, "Assets/coins.wasm") }
+        )
         {
             Scene.Clear();
             UnityWebRequest.Server["https://example.com/coins.wasm"] = File.ReadAllBytes(file);

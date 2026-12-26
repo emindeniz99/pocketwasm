@@ -37,7 +37,7 @@ long sum = instance.Call("add", 2, 3);
 
 [The plugin for it, in Rust](docs/net.md#a-first-plugin), and how a project gets the engine. A step is about one instruction. Without limits an endless loop runs for ten billion steps, about half a minute.
 
-- **A wrong or hostile module ends in a `WasmTrap`**; its `Kind` says why (`Engine` is a fault of this library: please report it), and `Calls` says where: `at buy (shop 3:wasm-function[12]:0x1a2)`, as a browser prints it. `Report()` is a short text to log or send home. The line of the source comes from `tools/where.mjs` [with a source map](docs/research/2026-12-26-where-a-trap-was.md), and from `wasm-tools addr2line` for Rust and C. An exception of your own function passes through the module unchanged.
+- **A wrong or hostile module ends in a `WasmTrap`**. A function that is not there, or takes other numbers than you give, is an `ArgumentException`, and `Memory` is null in a module that exports none. A trap's `Kind` says why (`Engine` is a fault of this library: please report it), and `Calls` says where: `at buy (shop 3:wasm-function[12]:0x1a2)`, as a browser prints it. `Report()` is a short text to log or send home. The line of the source comes from `tools/where.mjs` [with a source map](docs/research/2026-12-26-where-a-trap-was.md), and from `wasm-tools addr2line` for Rust and C. An exception of your own function passes through the module unchanged.
 - **`"ii:"` is the type of a function**: two whole numbers of 32 bits, no result. A text takes two of them, its place and its length: `c.Text(0)` reads both. The next number is then `c.Int(2)`, `c.Float(2)` or `c.Double(2)`. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
 - **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)`, `Memory.Read` and `Memory.Write` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
 - **Memory exists where somebody wrote to it**, in pieces of 64 KB. QuickJS holds 384 KB of its 1,344 KB after the start. A large event takes more, and `instance.Restore(state)` gives it back. [How it works and what it costs](docs/memory.md).
@@ -77,7 +77,7 @@ limits, it can only import what its maker exports, and the maker can let go of i
 
 ### Modules from a server
 
-The loader keeps downloaded modules in a folder. The game says which files it takes; the last good one stays until the next is written whole:
+The loader keeps downloaded modules in a folder, which has to be there. The game says which files it takes; the last good one stays until the next is written whole. `Find` gives null when there is none that the game takes, and `Keep` throws a `WasmTrap` for a file that it does not take:
 
 ```csharp
 var loader = new Loader(Application.persistentDataPath, (name, version, file) => Hash(file) == hashFromMyConfiguration);

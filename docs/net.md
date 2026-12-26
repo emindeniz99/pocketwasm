@@ -39,7 +39,7 @@ Console.WriteLine(instance.Call("add", 2, 3));
 
 ```sh run
 cd hello
-rustc --target wasm32-unknown-unknown --crate-type cdylib -O -C strip=debuginfo plugin.rs
+rustc --edition 2021 --target wasm32-unknown-unknown --crate-type cdylib -O -C strip=debuginfo plugin.rs
 dotnet run
 ```
 
@@ -48,11 +48,14 @@ adding 2 and 3
 5
 ```
 
+A `cdylib` is a library for others than Rust, here a `.wasm` file. [The same in C](../unity/README.md#your-first-plugin).
+
 **Always give limits.** `Fuel` is the number of steps for one call, and a step is about one instruction: a million take some milliseconds. Without limits an endless loop runs for ten billion steps, about half a minute.
 
 ## A server with plugins of customers
 
 ```sh run
+cd ..
 dotnet new web -o server
 dotnet add server reference $WASM/src/WasmCore/WasmCore.csproj
 ```
@@ -81,18 +84,24 @@ using System.Text;
 using WasmCore;
 
 // Read and checked once. All requests may use the same module at the same time.
-var shout = new Module(File.ReadAllBytes("shout.wasm"));
+var shout = new Module(File.ReadAllBytes("shout.wasm")) { Name = "shout" };
+// One customer cannot take all processors.
+var turns = new SemaphoreSlim(2);
 
 var app = WebApplication.Create(args);
 app.MapPost("/shout", async (HttpRequest request) =>
 {
     string text = await new StreamReader(request.Body).ReadToEndAsync();
+    await turns.WaitAsync();
     try { return Results.Text(await Run(shout, text)); }
     catch (WasmTrap trap)
     {
-        app.Logger.LogWarning("{Report}", trap.Report());
+        app.Logger.LogWarning("{Plugin}: {Report}", shout.Name, trap.Report());
         return Results.Text(trap.Kind + ": " + trap.Message, statusCode: 422);
     }
+    // The plugin has no such function, or one with other numbers.
+    catch (ArgumentException wrong) { return Results.Text(wrong.Message, statusCode: 422); }
+    finally { turns.Release(); }
 });
 app.Run();
 
@@ -100,10 +109,12 @@ app.Run();
 static async Task<string> Run(Module module, string text)
 {
     var instance = new Instance(module, new Imports(), new Store(new Limits { Fuel = 5_000_000, Bytes = 16 << 20 }));
+    if (instance.Memory == null) throw new WasmTrap(TrapKind.Unlinkable, "the plugin exports no memory");
     byte[] bytes = Encoding.UTF8.GetBytes(text);
     int at = (int)instance.Call("make", bytes.Length);
     instance.Memory.Write(at, bytes);
-    // In slices, so that long plugins take turns and hold up no short one. Fuel does not count over slices: this loop does.
+    // In slices, so that long plugins take turns and hold up no short one. Fuel holds for make, and not for all slices together: this loop
+    // counts them. 100 million steps are about half a second.
     Execution call = instance.Begin("run", at, bytes.Length);
     for (int slice = 1; !call.Run(1_000_000); slice++)
     {
@@ -116,7 +127,7 @@ static async Task<string> Run(Module module, string text)
 
 ```sh run server
 cd server
-rustc --target wasm32-unknown-unknown --crate-type cdylib -O -C strip=debuginfo shout.rs
+rustc --edition 2021 --target wasm32-unknown-unknown --crate-type cdylib -O -C strip=debuginfo shout.rs
 dotnet run --urls http://127.0.0.1:5198
 ```
 
@@ -131,8 +142,16 @@ Limit: out of steps
 ```
 
 - **Threads:** share a `Module` or a `ComponentFile`. Never share a `Store` or an `Instance`.
-- **Plugins from outside:** `Loader` keeps them in a folder and takes only files that you accept, such as by their SHA-256: [README](../README.md#modules-from-a-server).
-- **Where it broke:** `trap.Report()` names the functions, `at run (shout:wasm-function[5]:0x567)`. For Rust and C, build with `-g`, keep that file, and `wasm-tools addr2line shout.wasm 0x567` says the line. `tools/where.mjs` does it for compilers that write a source map, such as AssemblyScript.
+- **Plugins from outside:** `Loader` keeps them in a folder and takes only files that you accept, such as by their SHA-256. For one that you do not accept, `Keep` throws a `WasmTrap`. [More](../README.md#modules-from-a-server).
+
+  ```csharp
+  using System.Security.Cryptography;
+
+  Directory.CreateDirectory("plugins");
+  var loader = new Loader("plugins", (name, version, file) => Convert.ToHexString(SHA256.HashData(file)) == hashes[name]);
+  Module plugin = loader.Find("shout", 3) ?? loader.Keep("shout", 3, await http.GetByteArrayAsync(address));
+  ```
+- **Where it broke:** `trap.Report()` names the functions, `at run (shout:wasm-function[5]:0x567)`. For Rust, build once more with `-g` in place of `-C strip=debuginfo` and keep that file: `wasm-tools addr2line shout-g.wasm 0x567` says the line. The numbers are the same in both, so ship the small one. In C it is `-g` too. `tools/where.mjs` does it for compilers that write a source map, such as AssemblyScript.
 - **A plugin that gets no more memory** often says only `Trap: unreachable`: Rust ends that way when `Bytes` is reached.
 
 ## More than numbers, and other parts

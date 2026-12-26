@@ -219,6 +219,7 @@ A player can change what is on the device. Keep values that are worth something 
 - `new Limits { Fuel = ..., Bytes = ... }` in a `Store` counts for all modules, tasks and handles of the components in it. Work that a value makes, such as a copy of a text, takes fuel too.
 - **After an error nothing in that store runs any more**, because nobody knows in which state the component stopped. Give each stranger a store of its own; `Start` makes one.
 - The same holds for an exception of your own function, which passes through the component unchanged.
+- `trap.Report()` counts from the module inside of the component. For [the line of the source](net.md#a-server-with-plugins-of-customers), give `addr2line` the `.wasm` from before `wasm-tools component new`.
 - C# and a component can call each other 62 times inside of each other with the usual `Limits.Nesting` of 250: each time takes about 2 KB of the thread's stack.
 - Types may stand in each other 100 deep, as in wasmtime.
 - What the type of an export leaves out is not there, for C# and for other components.

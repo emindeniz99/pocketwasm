@@ -73,7 +73,7 @@ def run(command, **more):
 
 def walk(page, folder):
     """Writes the files of a page and runs its commands, in their order."""
-    all, server, said = found[page], None, []
+    all, server, said, now = found[page], None, [], folder
     for i, (line, language, words, text) in enumerate(all):
         if not words:
             continue
@@ -85,14 +85,16 @@ def walk(page, folder):
             continue
         if words[1:] == ["server"]:
             log = open(os.path.join(folder, "server.txt"), "w")
-            server = subprocess.Popen(["bash", "-ec", text], cwd=folder, stdout=log, stderr=log, env={**os.environ, "WASM": root}, start_new_session=True)
+            server = subprocess.Popen(["bash", "-ec", text], cwd=now, stdout=log, stderr=log, env={**os.environ, "WASM": root}, start_new_session=True)
             continue
         until = time.time() + (120 if words[1:] == ["client"] else 0)
         while True:
-            r = run(["bash", "-ec", "set -o pipefail\n" + re.sub(r"^(curl .*)$", r"\1; echo", text, flags=re.M) if words[1:] else text], cwd=folder, timeout=600)
+            r = run(["bash", "-ec", f"trap 'pwd > {folder}/now.txt' EXIT\n" + (re.sub(r"^(curl .*)$", r"\1; echo", text, flags=re.M) if words[1:] else text)], cwd=now, timeout=600)
             if r.returncode == 0 or time.time() > until:
                 break
             time.sleep(1)
+        # The next command stands where this one ended.
+        now = open(os.path.join(folder, "now.txt")).read().strip()
         want = next((b[3] for b in all[i + 1:i + 2] if b[1] == "text"), None)
         if want is not None:
             taken.add((page, all[i + 1][0]))
@@ -120,7 +122,7 @@ if only in "net":
 if only in "components":
     walk("docs/components.md", place("components"))
 if only in "unity":
-    folder = place("unity")
+    folder = place("unity/MyGame")
     package = os.path.join(folder, "Packages/com.emindeniz99.csharp-wasm-core")
     r = run(["unity/stage.sh", package])
     tell("unity/stage.sh", None if r.returncode == 0 else r.stdout[-800:])
@@ -129,7 +131,7 @@ if only in "unity":
     open(os.path.join(folder, "key.txt"), "w").write(key[1] if key else "")
 
 if not only:
-    unity = os.path.join(out, "unity")
+    unity = os.path.join(out, "unity/MyGame")
     # Cases.cs with the text of the pages in it. #line: an error names the line of the page.
     folder = place("cases")
     live = next(b for b in found["tools/scripts/docs/programmer.md"] if b[2] == ["LiveEvent.cs"])

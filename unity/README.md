@@ -23,12 +23,13 @@ unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core
 
 ## Your first plugin
 
-It counts coins and calls the game. In C, with clang and lld (`brew install llvm lld`, or `apt install clang lld`), in a folder that Unity does not look at:
+It counts coins and calls the game. In C, with clang and lld (`brew install llvm lld`, or `apt install clang lld`), in a folder that Unity does not look at. There is no C library in it: no `string.h` and no `malloc`. [For more than that](https://github.com/WebAssembly/wasi-sdk) take wasi-sdk, or Rust.
 
 ```c Plugins~/coins.c
 __attribute__((import_module("game"), import_name("show"))) void show(const char *text, int length, float value);
 static float time;
 static int coins;
+static char text[256];
 
 __attribute__((export_name("update"))) void update(float seconds)
 {
@@ -37,6 +38,10 @@ __attribute__((export_name("update"))) void update(float seconds)
 }
 
 __attribute__((export_name("hit"))) int hit(int damage) { show("ouch", 4, damage * 1.5f); return coins -= damage; }
+
+// Room for a text that the game gives, or 0 when it is too long.
+__attribute__((export_name("room"))) char *room(int length) { return length <= sizeof text ? text : 0; }
+__attribute__((export_name("greet"))) void greet(int length) { show(text, length, 0); }
 ```
 
 ```sh run
@@ -57,10 +62,14 @@ static mut COINS: i32 = 0;
 	if TIME >= 1.0 { TIME -= 1.0; COINS += 1; say("a coin came", COINS as f32); }
 }
 #[no_mangle] pub unsafe extern "C" fn hit(damage: i32) -> i32 { say("ouch", damage as f32 * 1.5); COINS -= damage; COINS }
+
+static mut TEXT: [u8; 256] = [0; 256];
+#[no_mangle] pub unsafe extern "C" fn room(length: usize) -> *mut u8 { if length <= 256 { &raw mut TEXT as *mut u8 } else { std::ptr::null_mut() } }
+#[no_mangle] pub unsafe extern "C" fn greet(length: usize) { show(&raw const TEXT as *const u8, length, 0.0) }
 ```
 
 ```sh run
-rustc --target wasm32-unknown-unknown --crate-type cdylib -O -C strip=debuginfo -C link-arg=-zstack-size=65536 Plugins~/coins.rs -o Assets/coins-rust.wasm
+rustc --edition 2021 --target wasm32-unknown-unknown --crate-type cdylib -O -C strip=debuginfo -C link-arg=-zstack-size=65536 Plugins~/coins.rs -o Assets/coins-rust.wasm
 ```
 
 Then put this script on an empty object, pull `coins.wasm` onto *Asset* of the component **WebAssembly** that comes with it, and press Play:
@@ -88,6 +97,19 @@ public class Game : MonoBehaviour
 
 The Console says `ouch: 3`, `coins left: -2`, and each second `a coin came`.
 
+**To give it a text**, ask the plugin for room in its memory, write there, and call it:
+
+```csharp
+void Greet(WasmBehaviour plugin, string name)
+{
+	byte[] text = System.Text.Encoding.UTF8.GetBytes(name);
+	int at = (int)plugin.Call("room", text.Length);
+	if (at == 0) return;    // too long
+	plugin.Instance.Memory.Write(at, text);
+	plugin.Call("greet", text.Length);
+}
+```
+
 ## Use
 
 1. Put a `.wasm` file below `Assets`. Unity imports it, and an error in it is in the Console at once. The Inspector shows what it exports and imports.
@@ -107,7 +129,7 @@ back. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, an
 | File | a path on the device; without a root it is below `Application.persistentDataPath`. The folder StreamingAssets of an Android game is no folder of files: use an asset |
 | Url | an address. *Modules from a server* of the settings has to be on, as it is in a new project |
 
-**A module of a server stays on the device** under the name in *Signed Name*, also without a key. The next start does not ask the server and works without a network. Raise *Lowest Version* to get a newer module. The validator checks a file when
+**A module of a server stays on the device** under the name in *Signed Name*, also without a key. The next start does not ask the server and works without a network. Raise *Lowest Version* to get a newer module, and put that one on the server first: until it is there, nothing runs. The validator checks a file when
 it comes and not at each start. When the device has no room, the module runs, and the Console says that it was not kept.
 
 ```csharp Assets/Download.cs
@@ -127,6 +149,9 @@ public class Download : MonoBehaviour
 		plugin.LowestVersion = 2;
 		plugin.PublicKey = publicKey;
 		plugin.FrameFunction = "update";
+		plugin.MillionSteps = 5;
+		plugin.MillionStepsPerFrame = 1;
+		plugin.Megabytes = 4;
 		plugin.Imports.Add("game", "show", "iif:", c => { Debug.Log(c.Text(0) + ": " + c.Float(2)); return 0; });
 	}
 }
@@ -138,11 +163,12 @@ A download ends in an error after *Timeout Seconds*, 60 at first, or above *Most
 
 ```sh run
 SIGN=Packages/com.emindeniz99.csharp-wasm-core/Tools~/sign.mjs
-node $SIGN new-key key.pem
-node $SIGN key.pem coins 2 Assets/coins.wasm coins.wasm
+mkdir -p ../secret ../server
+node $SIGN new-key ../secret/key.pem
+node $SIGN ../secret/key.pem coins 2 Assets/coins.wasm ../server/coins.wasm
 ```
 
-Keep `key.pem` out of the project and out of the repository. With a public key the component takes only modules that this key signed for *Signed Name*, of *Lowest Version* or a newer one. Needs the tick *Signed modules*; without it a public key is an error, and nothing runs. If you trust your server and use HTTPS, you do not need it.
+Keep the key out of the project and out of the repository. With a public key the component takes only modules that this key signed for *Signed Name*, of *Lowest Version* or a newer one. Needs the tick *Signed modules*; without it a public key is an error, and nothing runs. If you trust your server and use HTTPS, you do not need it.
 
 ### Events for a live game
 
@@ -170,7 +196,10 @@ module that reaches a limit ends in an error, and the game goes on.
 The Console says the name of the module, what the component wanted to do and why it could not: `WebAssembly: shop: could not call update, which is not called any more: Trap: unreachable`. After an error in the function of a frame
 that function is not called any more; `Error` of the component has the text. `Call` gives the `WasmTrap` to you.
 
-Under the error stand the functions of the module that ran, the last one first, such as `at buy (shop:wasm-function[12]:0x1a2)`. The number at the end is the place in the file; `node tools/where.mjs shop.wasm 0x1a2` of the repository gives the line of the source, when your compiler wrote a source map. Those of C and Rust do not: build with `-g`, and `wasm-tools addr2line shop.wasm 0x1a2` says the line. `-Wl,--strip-all` takes the names away too.
+Under the error stand the functions of the module that ran, the last one first, such as `at buy (shop:wasm-function[12]:0x1a2)`. The number at the end is the place in the file; `node tools/where.mjs shop.wasm 0x1a2` of the repository gives the line of the source, when your compiler wrote a source map, a file that knows the line of each instruction. AssemblyScript does.
+
+**For C and Rust** build the same source once more: in C with `-g`, in Rust with `-g` in place of `-C strip=debuginfo`. That file is large. Keep it, and ship the small one; the numbers are the same. Then `wasm-tools addr2line shop-g.wasm 0x1a2` says the line, after `cargo install wasm-tools`.
+A panic in Rust shows as `unreachable`, and its first lines are of Rust's library: look up the first one with a name of your own.
 The address 0 is memory like any other, so a null pointer in C is no error.
 `trap.Report()` is the same as a short text that a finished game can send home. It has nothing of what the player did, but the message of an exception of your own C# is in it.
 
