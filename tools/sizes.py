@@ -58,7 +58,7 @@ LEAST = "WASM_COMPONENTS;WASM_NO_ASYNC;WASM_NO_VALIDATOR"
 # What the first use of UnityWebRequest adds to this game, as C#. It has nothing of the engine, so nothing measures it again: the game with NONE less the game with NO_WEB, on 2026-12-26.
 WEB = {"Minimal": 135156, "High": 231151}
 # Parts that have no tick on the page, because only a project with sources of the core uses them.
-MORE = [("Proposals that can still change", "WASM_PROPOSALS"), ("Modules as C#, only the place for them", "WASM_COMPILED")]
+MORE = [("Proposals that can still change", "WASM_PROPOSALS"), ("Modules as C#, only the place for them", "WASM_COMPILED"), ("Modules that tools/lower made simple, with objects, on top of Tiny", "WASM_LOWERED")]
 
 
 def measure():
@@ -72,6 +72,8 @@ def measure():
     def defines(symbol):
         if symbol == "TINY":
             return ";".join(p["Symbol"] for p in all_parts if p["Symbol"].startswith("WASM_NO_") and not p["InTiny"] and not p["IsExtra"])
+        if symbol == "WASM_LOWERED":
+            return defines("TINY") + ";WASM_LOWERED"
         if symbol == "WASM_NO_ASYNC":
             return "WASM_COMPONENTS;WASM_NO_ASYNC"
         if symbol == "LEAST":
@@ -115,7 +117,7 @@ def measure():
     for level in LEVELS:
         none, full = total["NONE", level], total["FULL", level]
         for s in symbols:
-            base = {"FULL": none, "TINY": none, "CORE": none, "CHECKED": none, "WASM_NO_ASYNC": total["WASM_COMPONENTS", level], "LEAST": total["WASM_NO_VALIDATOR", level]}.get(s, full)
+            base = {"FULL": none, "TINY": none, "CORE": none, "CHECKED": none, "WASM_NO_ASYNC": total["WASM_COMPONENTS", level], "LEAST": total["WASM_NO_VALIDATOR", level], "WASM_LOWERED": total["TINY", level]}.get(s, full)
             r[s, level] = abs(total[s, level] - base)
         r["WEB", level] = WEB[level]
     return r

@@ -115,7 +115,7 @@ limits, it can only import what its maker exports, and the maker can let go of i
 
 ### Modules from a server
 
-The loader keeps downloaded modules in a folder, which has to be there. The game says which files it takes; the last good one stays until the next is written whole. `Find` gives null when there is none that the game takes, and `Keep` throws a `WasmTrap` for a file that it does not take:
+The loader keeps downloaded modules in a folder, which has to be there. The game says which files it takes; the last good one stays until the next is written whole. `Find` gives null when there is none that the game takes, and `Keep` throws a `WasmTrap` for a file that it does not take. When a newer file is there that the game takes, `Keep` leaves that one, for the slower of two downloads may be the older one:
 
 ```csharp
 var loader = new Loader(Application.persistentDataPath, (name, version, file) => Hash(file) == hashFromMyConfiguration);
@@ -124,6 +124,8 @@ Module quickjs = loader.Find("quickjs", 3) ?? loader.Keep("quickjs", 3, await Do
 
 A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For an engine that is ready at once, keep [a started module](tools/started/README.md).
 `instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. [Why there is no cache of translated code](docs/research/2026-12-26-translated-code.md).
+
+**To take a version back,** say the highest one too: `loader.Find("quickjs", 3, 3) ?? loader.Keep("quickjs", 3, file, 3)` goes from 4 to 3. With a SHA-256 of your configuration that is not needed: the game takes no other file.
 
 Three ways to decide which files to take:
 
@@ -134,6 +136,8 @@ Three ways to decide which files to take:
 | An Ed25519 signature, with `Signature.Of(publicKey)` and `WASM_SIGNATURES` | the same. No expert has checked this code yet | see below |
 
 For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints its public half; `node tools/sign.mjs key.pem quickjs 3 in.wasm out.wasm` signs a module for its name and version. Keep `key.pem` out of the repository.
+
+**A small app** leaves out garbage collection, exceptions and SIMD, and still runs plugins in Kotlin or C++: [tools/lower](tools/lower/README.md) translates them once, before you publish them.
 
 **A module that you know when you build the game** can run 7 to 10 times faster: [tools/to-csharp](tools/to-csharp/README.md) turns its hot functions into C#, and newer versions that the game downloads are interpreted.
 

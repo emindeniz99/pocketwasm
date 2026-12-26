@@ -13,7 +13,9 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 ASSEMBLIES = ["src/WasmCore"]
 COPIED = ["plugins/**/*.cs", "tools/scripts/csharp/*.cs", "samples/two-engines/QuickJs.cs", "samples/two-engines/IScripts.cs",
-          "samples/scripts/host/DemoGame.cs", "samples/scripts/host/EventBlocks.cs", "samples/scripts/host/EventHost.cs", "samples/scripts/host/UnityGame.cs"]
+          "samples/scripts/host/DemoGame.cs", "samples/scripts/host/EventBlocks.cs", "samples/scripts/host/EventHost.cs", "samples/scripts/host/UnityGame.cs", "samples/sqlite/Sqlite.cs"]
+# The rest of samples/ready are tests.
+COPIED += ["samples/ready/%s.cs" % name for name in ("Embind", "Emscripten", "Layout", "Markdown", "Others", "Physics", "Shaper", "Zstd")]
 LEFT_OUT = {"src/WasmCore/Compiled.cs": 1}
 NAME = "Unity.IL2CPP.CompilerServices."
 LINES = "".join("[assembly: %sIl2CppSetOption(%sOption.%s, true)]\n" % (NAME, NAME, one) for one in ("NullChecks", "ArrayBoundsChecks"))

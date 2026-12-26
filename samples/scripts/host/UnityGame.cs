@@ -68,9 +68,16 @@ namespace EventSample
         public abstract int Coins { get; }
         public abstract string[] Bought { get; }
         public abstract void Pay(int price);
+        public abstract void AskToPay(int price, Action<bool> answer);
 
         /// <summary>The account of the player, so that a group is the same on each phone. Null: one for this phone.</summary>
         public virtual string Player
+        {
+            get { return null; }
+        }
+
+        /// <summary>Goes with <see cref="Player"/>: 16 letters or more of your own that nobody outside of the team knows.</summary>
+        public virtual string Secret
         {
             get { return null; }
         }

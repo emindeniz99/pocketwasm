@@ -1,5 +1,5 @@
 // Template: a message with buttons, and a gift for the first button when there is one.
-import { askNow, giveItems, giveReward, level, save, saved, type Item } from "game"
+import { askNow, giveReward, level, save, saved, type Item } from "game"
 
 interface Settings { text: string; buttons: string[]; gift: Item[]; once: boolean; minimumLevel: number }
 
@@ -9,7 +9,8 @@ export function start(settings: Settings): number | null {
   const answer = askNow(settings.text, settings.buttons)
   if (answer === null) return null
   // First given, then kept: a gift that the game refuses comes again the next time.
-  if (answer === 0 && settings.gift.length > 0) { if (settings.once) giveReward("gift", settings.gift); else giveItems(settings.gift) }
+  // A message that comes each time gives once a day.
+  if (answer === 0 && settings.gift.length > 0) giveReward(settings.once ? "gift" : "gift-" + Math.floor(Date.now() / 86400000), settings.gift)
   save("seen")
   return answer
 }

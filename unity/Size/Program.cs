@@ -59,6 +59,9 @@ static class Program
 #if WASM && !ALONE
     static void Use(Module module, Imports imports)
     {
+#if WASM_LOWERED
+        Lowered.AddTo(imports);
+#endif
 #if !WASM_NO_WASI
         new Wasi { Write = (stream, bytes) => Debug.Log(bytes.Length) }.AddTo(imports, module);
 #endif

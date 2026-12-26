@@ -160,6 +160,11 @@ namespace WasmCore.Scripts
             return wasm.Export(name) is Function;
         }
 
+        public override int Takes(string name)
+        {
+            return wasm.Export(name) is Function f ? f.Signature.IndexOf(':') : 0;
+        }
+
         protected override object Run(string name, object[] arguments)
         {
             if (IsBroken)

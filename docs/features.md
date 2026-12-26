@@ -29,6 +29,7 @@ The tests are the official ones, without those about the text format.
 | Part | KB, Minimal | KB, High | |
 |---|---:|---:|---|
 | Memory in pieces | 1.3 | 3.4 | memory takes room where it was written; some 2% of time ([docs/memory.md](memory.md)) |
+| Modules that a tool made simple, with objects (`WASM_LOWERED`) | 0 | 0 | in the place of garbage collection, exceptions and SIMD: [tools/lower](../tools/lower/README.md) |
 | Saved states | 7.3 | 9.3 | with the saved starts |
 | Saved starts | 1.1 | 4.2 |  |
 | Modules as C#, only the place for them (`WASM_COMPILED`) | 9.3 | 2.9 | [tools/to-csharp](../tools/to-csharp/README.md) |

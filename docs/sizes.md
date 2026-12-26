@@ -40,6 +40,7 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | Signed modules | `WASM_SIGNATURES` | 7942 | 8997 |
 | Component Model | `WASM_COMPONENTS` | 97276 | 91932 |
 | Proposals that can still change | `WASM_PROPOSALS` | 4743 | 4223 |
+| Modules that tools/lower made simple, with objects, on top of Tiny | `WASM_LOWERED` | 0 | 0 |
 | Modules as C#, only the place for them | `WASM_COMPILED` | 9259 | 2872 |
 
 | The core alone, without the package | Symbol | Minimal | High |

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// web.mjs APP [--files FOLDER]... [--browser chromium|webkit|firefox|jsc|webkitgtk] [--stack KB] [--time SECONDS] [--] ARGUMENTS: runs a program that bench/common.sh made with WEB in a browser without a window, prints what it writes, and ends with its code.
+// web.mjs APP [--files FOLDER]... [--browser chromium|webkit|firefox|jsc|webkitgtk] [--stack KB] [--flag FLAG]... [--time SECONDS] [--] ARGUMENTS: runs a program that bench/common.sh made with WEB in a browser without a window, prints what it writes, and ends with its code.
 // jsc: the engine of Safari as a program, without a page (Ubuntu: libjavascriptcoregtk-bin). --stack: of the thread, for jsc; 1024 is what the main thread of an iPhone has.
+// --flag: for Chromium, such as --js-flags=--wasm-enforce-bounds-checks, without which a trap for memory ended the page in a container whose Chromium may not catch signals.
 // webkitgtk: a page in WebKitGTK's MiniBrowser (Ubuntu: libwebkit2gtk-4.1-0 and xvfb), the nearest to Safari on Linux.
 // FOLDER: its files stand in the program under the same path. Needs Playwright. The page gives the program one long run, as a game has one frame: nothing is freed before its end.
 import { createServer } from "node:http";
@@ -12,10 +13,10 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 const require = createRequire(import.meta.url);
 const take = [...process.argv.slice(2)], folders = [], own = [];
-let app, browser = "chromium", time = 600, stack = 8192;
+let app, browser = "chromium", time = 600, stack = 8192; const flags = [];
 while (take.length) {
   const one = take.shift();
-  if (one === "--files") folders.push(resolve(take.shift())); else if (one === "--browser") browser = take.shift(); else if (one === "--time") time = +take.shift(); else if (one === "--stack") stack = +take.shift();
+  if (one.startsWith("--flag=")) flags.push(one.slice(7)); else if (one === "--files") folders.push(resolve(take.shift())); else if (one === "--browser") browser = take.shift(); else if (one === "--time") time = +take.shift(); else if (one === "--flag") flags.push(take.shift()); else if (one === "--stack") stack = +take.shift();
   else if (one === "--") own.push(...take.splice(0)); else if (!app) app = resolve(one); else own.push(one);
 }
 const list = [], add = (path, name) => { if (statSync(path).isDirectory()) for (const f of readdirSync(path)) add(join(path, f), name + "/" + f); else list.push([name, path]); };
@@ -37,8 +38,8 @@ load(${JSON.stringify(join(app, "app.js"))});
 })();`);
   const r = spawnSync("bash", ["-c", `ulimit -s ${stack}; exec jsc "$1"`, "x", script], { encoding: "utf8", maxBuffer: 1 << 28, timeout: time * 1000 });
   const said = r.stdout.trimEnd().split("\n"), last = said.at(-1).startsWith("END ") ? +said.pop().slice(4) : 98;
-  console.log(said.join("\n")); if (last === 98) console.log("jsc ended with " + (r.signal ?? r.status) + " " + r.stderr.slice(-300));
-  process.exit(last);
+  if (last === 98) said.push("jsc ended with " + (r.signal ?? r.status) + " " + r.stderr.slice(-300));
+  await new Promise(r => process.stdout.write(said.join("\n") + "\n", r)); process.exit(last);
 }
 const page = `<!doctype html><title>app</title><script src="app.js"></script><script>
 (async () => {
@@ -64,6 +65,8 @@ const server = createServer((q, a) => {
     });
     return;
   }
+  // A page that is alone gets a clock with steps of 5 microseconds and not of 100.
+  a.setHeader("Cross-Origin-Opener-Policy", "same-origin"); a.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
   const path = q.url.slice(1).split("?")[0];
   if (path === "") { a.setHeader("Content-Type", "text/html"); return a.end(page); }
   if (path === "pack") {
@@ -85,7 +88,7 @@ if (browser === "webkitgtk") {
   const child = spawn("bash", ["-c", `ulimit -s ${stack}; exec xvfb-run -a "$(find /usr/lib -name MiniBrowser | head -1)" "$1"`, "x", at], { detached: true, stdio: "ignore", env: { ...process.env, WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1", LIBGL_ALWAYS_SOFTWARE: "1" } });
   close = () => { try { process.kill(-child.pid); } catch { /* it ended by itself */ } };
 } else {
-  const play = await require("playwright")[browser].launch(), tab = await play.newPage();
+  const play = await require("playwright")[browser].launch(flags.length ? { args: flags } : {}), tab = await play.newPage();
   tab.on("console", m => console.log(m.text())); tab.on("crash", () => { console.log("THE PAGE CRASHED"); done(96); }); tab.on("pageerror", e => console.log("page error: " + e));
   tab.goto(at); close = () => play.close();
 }
