@@ -494,6 +494,12 @@ namespace UnityEngine.Networking
         }
 
         static string cookie;
+
+        public static void ClearCookieCache(Uri uri)
+        {
+            cookie = null;
+        }
+
         readonly Uri uri;
         readonly string method;
         readonly List<string> headers = new List<string>();

@@ -191,7 +191,9 @@ while (!run.RunFor(2)) yield return null;
 - **Keys stay with you.** Add them to the request in `UnityHttp.Before` or in your `send`. The program sees what the server answers, so pick a server that does not repeat them.
 - **Use `Begin` and call `Update` in each frame.** `UnityHttp` does the second. `RunProgram` and `Call` cannot wait for an answer.
 - **Bodies are whole.** A request goes out when its body is finished, and the answer is there as a whole. A stream that goes on for minutes does not work, and trailers are dropped.
-- **Unity takes fewer headers than the standard.** Its documentation asks for a value of at least one letter, and leaves some names to the engine. `UnityHttp` answers such a request with `HTTP-protocol-error` and logs which header it was.
+- **Unity takes fewer headers than the standard.** A value with a parenthesis that does not close ends in `HTTP-protocol-error`, and `UnityHttp` logs which header it was. A header without a value is left out.
+- **Values of headers are ASCII**, in `WasiHttp` for every network. An iPad refuses `ü` and Android sends other bytes for it, so a request with it ends in `HTTP-protocol-error` everywhere. In an answer Android leaves such a header out for the program, and an iPad ends the request.
+- **A program gets no cookies.** Unity has one store of cookies for all requests of a game. `UnityHttp` forgets those for the URL of a request before it goes out and after the answer, so nothing leaks from the game or from another plugin. The game's own cookies for that URL are gone too, and it keeps those for other servers. A cookie that the answer sets for another path of the server stays until somebody asks there. `KeepsCookies` turns this off, and in a browser it does nothing.
 - A component cannot be a server here.
 
 Outside of Unity, `new WasiHttp(rules, send)` takes your own function. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`.
