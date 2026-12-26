@@ -27,9 +27,6 @@ namespace WasmCore
             Exports = new Bag();
         readonly List<Resource> own = new List<Resource>();
 
-        // The resources that are defined here, not imported.
-        readonly List<Resource> defined = new List<Resource>();
-
         bool IsReal
         {
             get { return inst != null; }
@@ -81,16 +78,19 @@ namespace WasmCore
 
         CType Typed(CType type)
         {
-            foreach (Thing one in Imports.Items.Values)
-                if (one.Type != null)
-                    type.Count(one.Type);
-            foreach (Thing one in Exports.Items.Values)
-                if (one.Type != null)
-                    type.Count(one.Type);
+            Count(type, Imports);
+            Count(type, Exports);
             type.HasBorrow = false;
             type.HasResource |= own.Count > 0;
             budget.Take(type.Weight >> 2);
             return type;
+        }
+
+        static void Count(CType type, Bag all)
+        {
+            foreach (string name in all.Names)
+                if (all.Find(name).Type != null)
+                    type.Count(all.Find(name).Type);
         }
 
         public void Run()
@@ -230,7 +230,7 @@ namespace WasmCore
         static bool AnyFree(Bag bag, Dictionary<object, object> own)
         {
             foreach (string name in bag.Names)
-                if (IsFree(bag.Items[name].Type, own))
+                if (IsFree(bag.Find(name).Type, own))
                     return true;
             return false;
         }
@@ -266,13 +266,13 @@ namespace WasmCore
             if (how == 0)
             {
                 var module = At(Sort.Module, r.U());
-                var arguments = new Dictionary<string, object>(NameHash.Compare);
+                var arguments = new Bag();
                 for (int i = r.Count(); i > 0; i--)
                 {
                     string name = r.Name();
                     if (r.Byte() != 0x12)
                         Fail.Malformed("invalid leading byte for instantiation arg kind");
-                    if (!arguments.TryAdd(name, At(Sort.CoreInstance, r.U()).Type))
+                    if (!arguments.Add(name, At(Sort.CoreInstance, r.U())))
                         Fail.Invalid("duplicate module instantiation argument named `" + name + "`");
                 }
                 if (IsReal)
@@ -313,26 +313,27 @@ namespace WasmCore
         }
 
         // A module that is imported: only the names of its imports are known, both in one.
-        static bool Links(CType module, Dictionary<string, object> arguments)
+        static bool Links(CType module, Bag arguments)
         {
             var have = new Bag();
-            foreach (var from in arguments)
-            foreach (string name in ((CType)from.Value).Exports.Names)
-                have.Add(from.Key.Length + ":" + from.Key + name, ((CType)from.Value).Exports.Items[name]);
+            foreach (string from in arguments.Names)
+            {
+                Bag its = arguments.Find(from).Type.Exports;
+                foreach (string name in its.Names)
+                    have.Add(Module.Two(from, name), its.Find(name));
+            }
             foreach (string name in module.Imports.Names)
-                if (!CType.Fits(have.Find(name), module.Imports.Items[name], null))
+                if (!CType.Fits(have.Find(name), module.Imports.Find(name), null))
                     return false;
             return true;
         }
 
-        Bag Make(Module module, Dictionary<string, object> arguments)
+        Bag Make(Module module, Bag arguments)
         {
             var imports = new Imports();
             foreach (Item one in module.Imports)
             {
-                Thing have = arguments.TryGetValue(one.Module, out object from)
-                    ? ((CType)from).Exports.Find(one.Name)
-                    : null;
+                Thing have = arguments.Find(one.Module)?.Type.Exports.Find(one.Name);
                 if (have != null)
                     imports.Add(one.Module, one.Name, (Extern)have.Real);
             }
@@ -436,7 +437,7 @@ namespace WasmCore
                     Fail.Invalid("missing import named `" + name + "`");
                 if (have.Type != null)
                     budget.Pay(have.Type.Weight);
-                if (!CType.Fits(have, type.Imports.Items[name], known))
+                if (!CType.Fits(have, type.Imports.Find(name), known))
                     Fail.Invalid("type mismatch for import `" + name + "`");
             }
             foreach (Resource one in type.Own)
@@ -445,12 +446,10 @@ namespace WasmCore
             // A type that came in keeps the name that it has here.
             var types = new Dictionary<object, object>();
             foreach (string name in type.Imports.Names)
-                Supply(arguments.Items[name], type.Imports.Items[name], types);
+                Supply(arguments.Find(name), type.Imports.Find(name), types);
             budget.Take(type.Weight * 100);
             var r = new CType(Kind.Instance) { Exports = new Copy(known, types).Of(type.Exports) };
-            foreach (Thing one in r.Exports.Items.Values)
-                if (one.Type != null)
-                    r.Count(one.Type);
+            Count(r, r.Exports);
             r.HasBorrow = false;
             return new Thing { Sort = Sort.Instance, Type = r };
         }
@@ -461,7 +460,7 @@ namespace WasmCore
                 types[want.Type] = have.Type;
             else if (want.Sort == Sort.Instance)
                 foreach (string name in want.Type.Exports.Names)
-                    Supply(have.Type.Exports.Items[name], want.Type.Exports.Items[name], types);
+                    Supply(have.Type.Exports.Find(name), want.Type.Exports.Find(name), types);
         }
 
         Thing Start(Thing component, Bag arguments)
@@ -924,7 +923,7 @@ namespace WasmCore
             if (drop != null)
                 Signed(drop, "i:", "a destructor");
             Resource one = Fresh((Function)drop?.Real);
-            defined.Add(one);
+            one.Definer = this;
             return new CType(Kind.Resource) { Resource = one };
         }
     }

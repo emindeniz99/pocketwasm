@@ -432,26 +432,29 @@ namespace WasmCore
             place = Range(place, length, encoding == 1 ? 2 : 1, options.Encoding == 0 ? 1 : 2, "string");
             int count = (int)(wide ? length : (uint)length);
             Hold(count * 2L);
-            ReadOnlySpan<byte> bytes = options.Memory.Read((int)place, encoding == 1 ? count * 2 : count);
             string s = null;
-            try
-            {
-                if (encoding == 0)
-                    s = new UTF8Encoding(false, true).GetString(bytes);
-                else if (encoding == 1)
-                    s = new UnicodeEncoding(false, false, true).GetString(bytes);
-                else
+            if (encoding == 0)
+                try
                 {
-                    var all = new char[count];
-                    int k = 0;
-                    foreach (byte one in bytes)
-                        all[k++] = (char)one;
-                    s = new string(all);
+                    s = new UTF8Encoding(false, true).GetString(options.Memory.Read((int)place, count));
                 }
-            }
-            catch (ArgumentException)
+                catch (ArgumentException)
+                {
+                    Fail.Trap("invalid utf-8 sequence");
+                }
+            else
             {
-                Fail.Trap(encoding == 0 ? "invalid utf-8 sequence" : "unpaired surrogate found");
+                var all = new char[count];
+                int k = 0;
+                foreach (byte one in options.Memory.Read((int)place, count * (3 - encoding)))
+                {
+                    all[k >> 2 - encoding] |= (char)(one << (encoding == 1 ? (k & 1) * 8 : 0));
+                    k++;
+                }
+                s = new string(all);
+                for (int i = 0; i < count; i++)
+                    if (Letter(s, ref i) < 0)
+                        Fail.Trap("unpaired surrogate found");
             }
             if (IsForHost)
                 return s;
@@ -461,6 +464,63 @@ namespace WasmCore
                 Encoding = options.Encoding == 2 && encoding == 1 ? 3 : encoding,
                 Units = count,
             };
+        }
+
+        // The letter at a place, which moves to its end. Below 0 for half of one.
+        static int Letter(string s, ref int i)
+        {
+            int c = s[i];
+            if ((c & 0xF800) != 0xD800)
+                return c;
+            if (c >= 0xDC00 || i + 1 == s.Length || (s[i + 1] & 0xFC00) != 0xDC00)
+                return -1;
+            return (c << 10) + s[++i] - 0x35FDC00;
+        }
+
+        // A text as UTF-8 (0), UTF-16 (1) or Latin-1 (2). .NET has this too, and six encodings come into the game with it.
+        static byte[] Bytes(string s, int encoding)
+        {
+            var b = new byte[s.Length * (encoding == 0 ? 3 : 3 - encoding)];
+            int n = 0;
+            for (int i = 0; i < s.Length; i++)
+            {
+                int c = Letter(s, ref i);
+                if (c < 0)
+                    c = 0xFFFD;
+                if (encoding == 2 || encoding == 0 && c < 0x80)
+                    b[n++] = (byte)c;
+                else if (encoding == 1)
+                {
+                    if (c > 0xFFFF)
+                    {
+                        int high = (c >> 10) + 0xD7C0;
+                        b[n++] = (byte)high;
+                        b[n++] = (byte)(high >> 8);
+                        c = 0xDC00 | c & 0x3FF;
+                    }
+                    b[n++] = (byte)c;
+                    b[n++] = (byte)(c >> 8);
+                }
+                else
+                {
+                    if (c < 0x800)
+                        b[n++] = (byte)(0xC0 | c >> 6);
+                    else
+                    {
+                        if (c < 0x10000)
+                            b[n++] = (byte)(0xE0 | c >> 12);
+                        else
+                        {
+                            b[n++] = (byte)(0xF0 | c >> 18);
+                            b[n++] = (byte)(0x80 | c >> 12 & 63);
+                        }
+                        b[n++] = (byte)(0x80 | c >> 6 & 63);
+                    }
+                    b[n++] = (byte)(0x80 | c & 63);
+                }
+            }
+            Array.Resize(ref b, n);
+            return b;
         }
 
         object LiftHandle(int k, CType type)
@@ -841,7 +901,7 @@ namespace WasmCore
             long place;
             if (options.Encoding == 0)
             {
-                bytes = Encoding.UTF8.GetBytes(s);
+                bytes = Bytes(s, 0);
                 place = Allocate(0, 0, 1, units);
                 if (text.Encoding != 0 && bytes.Length > units)
                 {
@@ -855,7 +915,7 @@ namespace WasmCore
             else if (options.Encoding == 1)
             {
                 long most = units * 2;
-                bytes = Encoding.Unicode.GetBytes(s);
+                bytes = Bytes(s, 1);
                 place = Allocate(0, 0, 2, most);
                 if (bytes.Length < most)
                     place = Allocate(place, most, 2, bytes.Length);
@@ -870,14 +930,7 @@ namespace WasmCore
                         small = false;
                         break;
                     }
-                if (small)
-                {
-                    bytes = new byte[s.Length];
-                    for (int k = 0; k < bytes.Length; k++)
-                        bytes[k] = (byte)s[k];
-                }
-                else
-                    bytes = Encoding.Unicode.GetBytes(s);
+                bytes = Bytes(s, small ? 2 : 1);
                 // One that came as two bytes for each letter is taken for one that needs them.
                 bool wasLarge = text.Encoding == 3;
                 long first = wasLarge ? units * 2 : units;

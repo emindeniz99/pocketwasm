@@ -151,7 +151,7 @@ namespace WasmCore
         public ComponentImports Add(ComponentInstance other)
         {
             foreach (string name in other.Exports.Names)
-                items[Track(name)] = other.Exports.Items[name];
+                items[Track(name)] = other.Exports.Find(name);
             return this;
         }
 
@@ -185,28 +185,27 @@ namespace WasmCore
                 return null;
             }
             // An interface of C#: its resources first, because the types of its functions name them.
-            var known = new Dictionary<object, object>();
+            Dictionary<object, object> known = CType.Unknown(wanted.Own, null);
             foreach (string one in wanted.Type.Exports.Names)
             {
-                CType type = wanted.Type.Exports.Items[one].Type;
+                CType type = wanted.Type.Exports.Find(one).Type;
                 if (
-                    wanted.Own == null
-                    || type == null
+                    type == null
                     || type.Kind != Kind.Resource
-                    || !wanted.Own.Contains(type.Resource)
-                    || known.ContainsKey(type.Resource)
+                    || !known.TryGetValue(type.Resource, out object done)
+                    || done != null
                 )
                     continue;
                 items.TryGetValue(Key(name, one), out object its);
                 if (!(its is Resource))
                     items[Key(name, one)] = its = new Resource { Dropped = nothing };
-                known.Add(type.Resource, its);
+                known[type.Resource] = its;
             }
             var all = new Bag();
             Bag types = new Copy(known, null).Of(wanted.Type.Exports);
             foreach (string one in types.Names)
             {
-                Thing its = types.Items[one];
+                Thing its = types.Find(one);
                 if (its.Sort != Sort.Func && its.Sort != Sort.Type)
                     Fail.Unlinkable("unknown import: " + name + "#" + one);
                 all.Add(
@@ -349,8 +348,8 @@ namespace WasmCore
                 string where = ComponentImports.Track(name.Substring(0, at));
                 bag = null;
                 foreach (string one in Exports.Names)
-                    if (ComponentImports.Track(one) == where && Exports.Items[one].Sort == Sort.Instance)
-                        bag = Exports.Items[one].Type.Exports;
+                    if (ComponentImports.Track(one) == where && Exports.Find(one).Sort == Sort.Instance)
+                        bag = Exports.Find(one).Type.Exports;
                 name = name.Substring(at + 1);
             }
             return bag?.Find(name)?.Real as ComponentFunction;

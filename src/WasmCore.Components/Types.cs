@@ -67,17 +67,20 @@ namespace WasmCore
         public Inst Home;
         public Function Drop;
         public Action<object> Dropped;
+
+        // Where it is defined, while a component is read.
+        public Scope Definer;
     }
 
     // Things by their names, in the order of the file.
     sealed class Bag
     {
         public readonly List<string> Names = new List<string>();
-        public readonly Dictionary<string, Thing> Items = new Dictionary<string, Thing>(NameHash.Compare);
+        readonly Dictionary<string, object> items = new Dictionary<string, object>(NameHash.Compare);
 
         public bool Add(string name, Thing one)
         {
-            if (!Items.TryAdd(name, one))
+            if (!items.TryAdd(name, one))
                 return false;
             Names.Add(name);
             return true;
@@ -85,7 +88,8 @@ namespace WasmCore
 
         public Thing Find(string name)
         {
-            return Items.TryGetValue(name, out Thing one) ? one : null;
+            items.TryGetValue(name, out object one);
+            return (Thing)one;
         }
     }
 
@@ -438,9 +442,9 @@ namespace WasmCore
                     return false;
                 have = new Copy(gets, null).Of(have);
                 known = Unknown(want.Own, known);
-                foreach (Thing one in want.Imports.Items.Values)
-                    if (one.Own != null)
-                        foreach (Resource its in one.Own)
+                foreach (string name in want.Imports.Names)
+                    if (want.Imports.Find(name).Own != null)
+                        foreach (Resource its in want.Imports.Find(name).Own)
                             known[its] = its;
             }
             else if (have.Kind == Kind.Module)
@@ -456,7 +460,7 @@ namespace WasmCore
         static bool All(Bag have, Bag want, Dictionary<object, object> known)
         {
             foreach (string name in want.Names)
-                if (!Fits(have.Find(name), want.Items[name], known))
+                if (!Fits(have.Find(name), want.Find(name), known))
                     return false;
             return true;
         }
@@ -507,22 +511,15 @@ namespace WasmCore
         readonly Dictionary<object, object> map;
 
         // What was made already, so that a type stays one object wherever it stands.
-        readonly Dictionary<object, object> made = new Dictionary<object, object>();
+        readonly Dictionary<object, object> made;
         readonly bool renames;
 
-        // types: with their new objects, for types that get a name.
+        // types: with their new objects, for types that get a name. This one adds to them.
         public Copy(Dictionary<object, object> map, Dictionary<object, object> types)
         {
             this.map = map ?? new Dictionary<object, object>();
             renames = types != null;
-            if (renames)
-                foreach (var one in types)
-                    made.Add(one.Key, one.Value);
-        }
-
-        public void Name(CType was, CType now)
-        {
-            made[was] = now;
+            made = types ?? new Dictionary<object, object>();
         }
 
         public CType Of(CType t)
@@ -582,7 +579,7 @@ namespace WasmCore
         {
             var r = new Bag();
             foreach (string name in bag.Names)
-                r.Add(name, Of(bag.Items[name]));
+                r.Add(name, Of(bag.Find(name)));
             return r;
         }
 

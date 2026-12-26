@@ -234,7 +234,7 @@ namespace WasmCore
             Types[Types.Length - 1] = one;
         }
 
-        static string Two(string module, string name)
+        internal static string Two(string module, string name)
         {
             return module.Length + ":" + module + name;
         }
@@ -283,14 +283,12 @@ namespace WasmCore
         }
 
         // Whether instances with these exports give all that it needs.
-        internal bool Links(Dictionary<string, object> arguments, out string missing)
+        internal bool Links(Bag arguments, out string missing)
         {
             missing = null;
             foreach (Item one in Imports)
             {
-                Thing have = arguments.TryGetValue(one.Module, out object from)
-                    ? ((CType)from).Exports.Find(one.Name)
-                    : null;
+                Thing have = arguments.Find(one.Module)?.Type.Exports.Find(one.Name);
                 missing = one.Module + "::" + one.Name;
                 if (have == null || !CType.CoreFits(have.Core, one))
                     return false;

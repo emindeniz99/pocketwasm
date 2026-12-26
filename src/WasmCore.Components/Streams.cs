@@ -85,10 +85,12 @@ namespace WasmCore
             return null;
         }
 
-        public static WaitableSet Wrong(int i)
+        public static WaitableSet At(Inst inst, int k)
         {
-            Slots.Wrong(i);
-            return null;
+            var one = inst.Handles.Get(k) as WaitableSet;
+            if (one == null)
+                Slots.Wrong(k);
+            return one;
         }
     }
 
@@ -275,7 +277,7 @@ namespace WasmCore
             return reader;
         }
 
-        string What
+        public string What
         {
             get { return IsFuture ? "future" : "stream"; }
         }

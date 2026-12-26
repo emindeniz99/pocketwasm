@@ -104,7 +104,7 @@ namespace WasmCore
                 // What it exports as a type has a name for what comes behind it.
                 foreach (string name in type.Exports.Names)
                 {
-                    Thing one = type.Exports.Items[name];
+                    Thing one = type.Exports.Find(name);
                     if (one.Type == null)
                         continue;
                     if (one.Sort != Sort.Type)

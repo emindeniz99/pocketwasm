@@ -689,9 +689,7 @@ namespace WasmCore
             }
             WaitableSet set = null;
             if (code == 2)
-                set =
-                    inst.Handles.Get((int)((uint)packed >> 4)) as WaitableSet
-                    ?? WaitableSet.Wrong((int)((uint)packed >> 4));
+                set = WaitableSet.At(inst, (int)((uint)packed >> 4));
             inst.Exclusive = null;
             Implicit.CanCancel = true;
             if (set != null)
@@ -859,7 +857,10 @@ namespace WasmCore
             if (heap.Length > 0 || outside.Length > 0)
             {
                 // Its objects stay alive: the collector looks into tables.
-                one.Roots = free.Count > 0 ? free.Pop() : new Table(this, Type.Extern, 0L, long.MaxValue);
+                if (free.Count == 0)
+                    free.Add(new Table(this, Type.Extern, 0L, long.MaxValue));
+                one.Roots = free[free.Count - 1];
+                free.RemoveAt(free.Count - 1);
                 var roots = new int[size];
                 for (int i = 0; i < size; i++)
                     roots[i] = (int)one.Registers[i];
@@ -872,7 +873,7 @@ namespace WasmCore
         }
 
 #if !WASM_NO_GC
-        readonly Stack<Table> free = new Stack<Table>();
+        readonly List<Table> free = new List<Table>();
 #endif
 
         void BringBack(Thread one)
@@ -899,7 +900,7 @@ namespace WasmCore
             if (one.Roots != null)
             {
                 one.Roots.Items = new int[0];
-                free.Push(one.Roots);
+                free.Add(one.Roots);
                 one.Roots = null;
             }
 #endif
