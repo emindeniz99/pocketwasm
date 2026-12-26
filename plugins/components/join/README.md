@@ -57,7 +57,7 @@ A game that knows the functions of a plugin when it is built can go without the 
 | room for what the game gives | `cabi_realloc` |
 | to call after a result was read | `cabi_post_game:shop/shop@1.0.0#buy` |
 
-Values lie as the canonical ABI says, and a handle for an object of the game is the number that the game gave. So a C# class with `[Guest]` from the branch `feat/csharp-wasm-bindings` gives the imports, and the generator there writes the code for them. `test/ComponentConverter/guests.sh` shows it: guests in Rust and C, made to components and converted, pass all 355 checks of that branch.
+Values lie as the canonical ABI says, and a handle for an object of the game is the number that the game gave. So a C# class with `[Guest]` gives the imports, and its source generator writes the code for them. `test/ComponentConverter/guests.sh` shows it: guests in Rust and C, made to components and converted, pass all 355 checks of `test/Guests`.
 
 Some components need the class after all. `Module.ExportNames` shows it: one name begins with `handle ` or `base `.
 
@@ -83,7 +83,8 @@ A component ends in a reason, in a module that the core refuses, or in a module 
 - Types that are more than 100 deep, which would use up the stack of the game's thread.
 - Functions for memory and for the time after a result whose types are not those of the standard.
 - A value of more than 64 MB, or many lists that lie in the same place.
-- A file that takes for ever: `MostSteps`.
+- A file that takes for ever: `MostSteps`, by its size.
+- An exception that leaves a component, data outside of its memory.
 - A module that no converter made, with a description of types that is damaged. `ComponentModule` checks it.
 
 Of the wrong components in the official tests 296 are still taken. They break these rules, and what they do to a game is nothing:
@@ -119,3 +120,5 @@ A second description, in a section with the name `component`, tells `ConvertedCo
 - a shop beside the same game with the loader, with the same output;
 - 62 of 73 programs for WASI 0.2, and one each in Go and C. The loader fails with the same 11;
 - 1,500 damaged components: a reason, or a module that is checked like any other.
+
+[test/AttackJoin](../../../test/AttackJoin/README.md) attacks it with odd, large and damaged components, and asks wasmtime who is right.

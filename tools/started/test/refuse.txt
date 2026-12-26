@@ -1,0 +1,24 @@
+;;; memory: it imports a memory
+(module (memory (import "a" "b") 1))
+;;; table: it imports a table
+(module (table (import "a" "b") 1 funcref))
+;;; global: it imports a global
+(module (global (import "a" "b") i32))
+;;; tableset: it has table.set, which changes a table
+(module (table 1 funcref) (func (table.set (i32.const 0) (ref.null func))))
+;;; datadrop: it has data.drop
+(module (memory 1) (data $d "a") (func (data.drop $d)))
+;;; tag: it imports a tag
+(module (tag (import "a" "b")))
+;;; reference: it uses garbage collection or references that change
+(module (global (mut funcref) (ref.null func)))
+;;; struct: it uses garbage collection or references that change
+(module (type $s (struct (field (mut i32)))) (func (param (ref $s)) (struct.set $s 0 (local.get 0) (i32.const 1))))
+;;; vector: it has a global of 128 bits that changes
+(module (global (mut v128) (v128.const i64x2 0 0)))
+;;; calls: the start calls game.say, which nobody gave to it
+(module (import "game" "say" (func)) (memory 1) (func (export "prepare") (call 0)))
+;;; trap: the start ends in a trap
+(module (memory 1) (func (export "prepare") unreachable))
+;;; missing: the module exports no function prepare
+(module (memory 1))

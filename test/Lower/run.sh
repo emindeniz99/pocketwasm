@@ -4,7 +4,7 @@
 #   where: a trap leads back to the module before. programs: those of test/Languages that need objects, when they were built.
 # COUNT: how many random modules of each kind, SEED. Planted faults: faults.py.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/lower"; count="${COUNT:-500}"; seed="${SEED:-1}"
+here="$(cd "$(dirname "$0")" && pwd)"; "$here/../needs.sh" cargo; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/lower"; count="${COUNT:-500}"; seed="${SEED:-1}"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 cargo build -q --release --locked --target-dir "$cache/lower/tool" --manifest-path "$here/../../tools/lower/Cargo.toml"; lower="$cache/lower/tool/release/lower"
 out="$(mktemp -d "$cache/lower/run.XXXX")"; ticks="WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"

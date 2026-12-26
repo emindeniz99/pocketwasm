@@ -16,7 +16,7 @@ SCRIPTED = "ScriptedImporter:\n  internalIDToNameTable: []\n  externalObjects: {
 
 
 def guid(kind, path):
-    return hashlib.sha1(("%s:%s:%s" % (kind, name, path)).encode()).hexdigest()[:32]
+    return hashlib.sha1(("%s:%s:%s" % (kind, name, path)).encode(), usedforsecurity=False).hexdigest()[:32]
 
 
 def importer(path):

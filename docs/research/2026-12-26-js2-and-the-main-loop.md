@@ -1,6 +1,6 @@
 # js2 on the core, and a main loop that parts do not slow down
 
-2026-12-26, branch `feat/csharp-wasm-gc`, after [garbage collection](2026-12-25-garbage-collection.md). Three answers:
+2026-12-26, after [garbage collection](2026-12-25-garbage-collection.md). Three answers:
 
 - **js2's modules run on the core as they do in V8**, also in js2's own test of itself.
 - **js2's compiler runs on the core too, and is far too slow there:** ten minutes for a script of a few lines.
@@ -28,7 +28,7 @@ No module of this sample imports anything. The report of the day before said tha
 
 `bench/js2.sh`, IL2CPP, x64, `-O3`, stripping Minimal, ms, the median of three runs on a shared machine:
 
-| Script | csharp-js-engine | js2 on the core | JZ on the core |
+| Script | our JavaScript engine | js2 on the core | JZ on the core |
 |---|---:|---:|---:|
 | `fib` | 16.9 | 12.9 | **9.5** |
 | a loop with numbers | **59.4** | 281 | 152 |
@@ -77,6 +77,6 @@ The game gets 234 bytes smaller (ARM64, `-Os`, stripping High, zipped: 135,220 b
 
 ## Checked
 
-`test/check.sh` and `test/il2cpp.sh` on x64 pass. Of 87 planted faults in references and objects the tests notice 86, of the 186 others 181. The six that they miss are not in this work: a compact import, memories and tables of other kinds, joined modules and a function while it is made. The branch `test/csharp-wasm-attack` has tests for the memories and tables.
+`test/check.sh` and `test/il2cpp.sh` on x64 pass. Of 87 planted faults in references and objects the tests notice 86, of the 186 others 181. The six that they miss are not in this work: a compact import, memories and tables of other kinds, joined modules and a function while it is made. The tests for the memories and tables came later the same day.
 
 Not tried: ARM64 under an emulator since this change of the loop (only counted there), a real phone, js2 with Temporal, js2's module for `eval`.

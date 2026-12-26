@@ -39,7 +39,7 @@ namespace EventSample
         }
     }
 
-    public abstract class UnityGame : MonoBehaviour, IEventGame
+    public abstract class UnityGame : MonoBehaviour, IEventGame, IEventFacts
     {
         [Tooltip("Your server, https only, without a / at the end. Requests and pictures come from there.")]
         public string server = "";
@@ -62,6 +62,42 @@ namespace EventSample
         public abstract int Coins { get; }
         public abstract string[] Bought { get; }
         public abstract void Pay(int price);
+
+        /// <summary>The account of the player, so that a group is the same on each phone. Null: one for this phone.</summary>
+        public virtual string Player
+        {
+            get { return null; }
+        }
+
+        // What Unity calls the languages, and what the web does.
+        const string languages =
+            "Arabic ar Chinese zh ChineseSimplified zh ChineseTraditional zh Czech cs Danish da Dutch nl English en Finnish fi French fr German de Greek el Hebrew he Hungarian hu Indonesian id Italian it Japanese ja Korean ko Norwegian no Polish pl Portuguese pt Romanian ro Russian ru Spanish es Swedish sv Thai th Turkish tr Ukrainian uk Vietnamese vi";
+
+        /// <summary>language: that of the phone; give the one that your game shows. country: Unity does not know it; your server may.</summary>
+        public virtual Facts Facts
+        {
+            get
+            {
+                string[] all = languages.Split(' ');
+                int place = Array.IndexOf(all, Application.systemLanguage.ToString());
+                RuntimePlatform on = Application.platform;
+                double today = Math.Floor((DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalDays);
+                // No event has a name with a dot.
+                if (!double.TryParse(Load("host.first"), out double first))
+                    Save("host.first", (first = today) + "");
+                return new Facts
+                {
+                    language = place < 0 ? "" : all[place + 1],
+                    platform =
+                        on == RuntimePlatform.IPhonePlayer ? "ios"
+                        : on == RuntimePlatform.Android ? "android"
+                        : on == RuntimePlatform.WebGLPlayer ? "web"
+                        : "other",
+                    app = Application.version,
+                    days = (int)Math.Max(0, today - first),
+                };
+            }
+        }
 
         /// <summary>Put the names of your things in the language of the player here.</summary>
         public virtual string NameOf(Item[] items)

@@ -33,13 +33,45 @@ namespace WasmCore.Editor
             catch (WasmTrap e)
             {
                 ctx.LogImportError(
-                    ctx.assetPath + ": " + e.Kind + ": " + e.Message + WasmBehaviour.Hint(e.Message),
+                    ctx.assetPath + ": " + e.Kind + ": " + e.Message + WasmSettings.Hint(e.Message),
                     file
                 );
             }
             // References to the asset hold an id made from this name: it must never change.
             ctx.AddObjectToAsset("module", file);
             ctx.SetMainObject(file);
+        }
+    }
+
+    /// <summary>The fields of the component that do something: those for a server only when the module comes from one.</summary>
+    [CustomEditor(typeof(WasmBehaviour)), CanEditMultipleObjects]
+    sealed class WasmBehaviourInspector : UnityEditor.Editor
+    {
+        static readonly string[] asset =
+            {
+                "Place",
+                "PublicKey",
+                "SignedName",
+                "LowestVersion",
+                "TimeoutSeconds",
+                "MostMegabytes",
+            },
+            file =  { "Asset", "TimeoutSeconds", "MostMegabytes" },
+            url =  { "Asset" },
+            none =  { };
+
+        public override void OnInspectorGUI()
+        {
+            serializedObject.Update();
+            SerializedProperty source = serializedObject.FindProperty("Source");
+            DrawPropertiesExcluding(
+                serializedObject,
+                source.hasMultipleDifferentValues ? none
+                    : source.enumValueIndex == (int)WasmSource.Asset ? asset
+                    : source.enumValueIndex == (int)WasmSource.File ? file
+                    : url
+            );
+            serializedObject.ApplyModifiedProperties();
         }
     }
 

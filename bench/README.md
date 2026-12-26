@@ -10,4 +10,4 @@ You need the SDK of .NET 10, clang, lld, ninja, llvm, node and Python 3. The fir
 
 **Everything there holds Unity's code. Never commit, publish or upload it, nor a program that was built there.**
 
-The scripts come from [csharp-js-engine](../../csharp-js-engine/bench).
+The scripts come from a JavaScript engine of the same author. [Whose code is in them](../THIRD-PARTY-NOTICES.md).

@@ -1,4 +1,4 @@
-// Times for js2.sh: app FOLDER. The scripts of csharp-js-engine's docs/research/scripts/js-to-wasm in our JavaScript engine, and as modules of js2 and JZ on this core. Milliseconds, the best of some rounds.
+// Times for js2.sh: app FOLDER. Five scripts in our JavaScript engine, and as modules of js2 and JZ on this core. Milliseconds, the best of some rounds.
 using System;
 using System.Diagnostics;
 using System.Globalization;

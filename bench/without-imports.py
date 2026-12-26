@@ -1,4 +1,4 @@
-# without-imports.py IN OUT: turns the functions that a module imports into functions of its own that return 0, so that every engine can load it. From csharp-js-engine.
+# without-imports.py IN OUT: turns the functions that a module imports into functions of its own that return 0, so that every engine can load it.
 import sys
 b=open(sys.argv[1],'rb').read(); p=8
 def u(i):

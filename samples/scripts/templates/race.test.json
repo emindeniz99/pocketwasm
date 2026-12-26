@@ -1,0 +1,509 @@
+{
+ "game": {
+  "saved": null,
+  "has": true,
+  "facts": {
+   "language": "tr",
+   "country": "TR",
+   "platform": "android",
+   "app": "2.1.0",
+   "days": 3
+  },
+  "group": 0,
+  "openScreen": true,
+  "giveReward": true,
+  "nameOf": "50 gems, 1 skin"
+ },
+ "tests": [
+  {
+   "name": "four levels, then the fifth",
+   "game": {
+    "saved": "3"
+   },
+   "steps": [
+    {
+     "call": "start",
+     "with": [
+      {
+       "id": "level-race",
+       "title": "Level race",
+       "second": "Win five, get a chest",
+       "text": "Win {levels} levels and get {things}.",
+       "levels": 5,
+       "until": "2027-01-04T18:00:00Z",
+       "play": "Play",
+       "badge": "Level race",
+       "done": "You did it! {things} for you.",
+       "close": "Great",
+       "picture": "chest",
+       "items": [
+        {
+         "kind": "gem",
+         "count": 50
+        },
+        {
+         "kind": "skin",
+         "count": 1
+        }
+       ],
+       "minimumDays": 0
+      }
+     ]
+    },
+    {
+     "answer": true,
+     "game": [
+      [
+       "showBadge"
+      ],
+      [
+       "showView"
+      ]
+     ]
+    },
+    {
+     "call": "happened",
+     "with": [
+      {
+       "name": "levelWon",
+       "value": 12,
+       "text": ""
+      }
+     ],
+     "game": [
+      [
+       "save",
+       "4"
+      ],
+      [
+       "changeView",
+       [
+        {
+         "kind": "bar",
+         "id": "bar",
+         "value": 0.8
+        },
+        {
+         "kind": "text",
+         "id": "count",
+         "text": "4 / 5",
+         "style": "small"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "call": "happened",
+     "with": [
+      {
+       "name": "levelLost",
+       "value": 12,
+       "text": ""
+      }
+     ]
+    },
+    {
+     "call": "happened",
+     "with": [
+      {
+       "name": "levelWon",
+       "value": 12,
+       "text": ""
+      }
+     ],
+     "game": [
+      [
+       "giveReward",
+       "level-race",
+       [
+        {
+         "kind": "gem",
+         "count": 50
+        },
+        {
+         "kind": "skin",
+         "count": 1
+        }
+       ]
+      ],
+      [
+       "save",
+       "done"
+      ],
+      [
+       "hideBadge"
+      ],
+      [
+       "hideView"
+      ],
+      [
+       "track",
+       "done",
+       [
+        {
+         "name": "group",
+         "number": 0
+        },
+        {
+         "name": "days",
+         "number": 3
+        }
+       ]
+      ],
+      [
+       "showWindow",
+       {
+        "title": "Level race",
+        "text": "You did it! 50 gems, 1 skin for you.",
+        "picture": "chest",
+        "buttons": [
+         "Great"
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "answer": 0
+    },
+    {
+     "call": "happened",
+     "with": [
+      {
+       "name": "levelWon",
+       "value": 12,
+       "text": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a new player of the second half goes to the levels",
+   "game": {
+    "group": 1
+   },
+   "steps": [
+    {
+     "call": "start",
+     "with": [
+      {
+       "id": "level-race",
+       "title": "Level race",
+       "second": "Win five, get a chest",
+       "text": "Win {levels} levels and get {things}.",
+       "levels": 5,
+       "until": "2027-01-04T18:00:00Z",
+       "play": "Play",
+       "badge": "Level race",
+       "done": "You did it! {things} for you.",
+       "close": "Great",
+       "picture": "chest",
+       "items": [
+        {
+         "kind": "gem",
+         "count": 50
+        },
+        {
+         "kind": "skin",
+         "count": 1
+        }
+       ],
+       "minimumDays": 0
+      }
+     ]
+    },
+    {
+     "answer": false,
+     "game": [
+      [
+       "save",
+       "0"
+      ],
+      [
+       "track",
+       "begin",
+       [
+        {
+         "name": "group",
+         "number": 1
+        }
+       ]
+      ],
+      [
+       "showView"
+      ]
+     ]
+    },
+    {
+     "call": "used",
+     "with": [
+      "play",
+      ""
+     ],
+     "game": [
+      [
+       "openScreen",
+       "levels",
+       null
+      ],
+      [
+       "hideView"
+      ]
+     ]
+    },
+    {
+     "call": "touched",
+     "game": [
+      [
+       "showView"
+      ]
+     ]
+    },
+    {
+     "call": "used",
+     "with": [
+      "close",
+      ""
+     ]
+    },
+    {
+     "call": "happened",
+     "with": [
+      {
+       "name": "levelWon",
+       "value": 12,
+       "text": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the levels are not open now",
+   "game": {
+    "openScreen": false,
+    "saved": "1"
+   },
+   "steps": [
+    {
+     "call": "start",
+     "with": [
+      {
+       "id": "level-race",
+       "title": "Level race",
+       "second": "Win five, get a chest",
+       "text": "Win {levels} levels and get {things}.",
+       "levels": 5,
+       "until": "2027-01-04T18:00:00Z",
+       "play": "Play",
+       "badge": "Level race",
+       "done": "You did it! {things} for you.",
+       "close": "Great",
+       "picture": "chest",
+       "items": [
+        {
+         "kind": "gem",
+         "count": 50
+        },
+        {
+         "kind": "skin",
+         "count": 1
+        }
+       ],
+       "minimumDays": 0
+      }
+     ]
+    },
+    {
+     "answer": true
+    },
+    {
+     "call": "used",
+     "with": [
+      "play",
+      ""
+     ],
+     "game": [
+      [
+       "openScreen",
+       "levels",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the time is over",
+   "game": {
+    "saved": "1"
+   },
+   "steps": [
+    {
+     "call": "start",
+     "with": [
+      {
+       "id": "level-race",
+       "title": "Level race",
+       "second": "Win five, get a chest",
+       "text": "Win {levels} levels and get {things}.",
+       "levels": 5,
+       "until": "2027-01-01T12:01:00Z",
+       "play": "Play",
+       "badge": "Level race",
+       "done": "You did it! {things} for you.",
+       "close": "Great",
+       "picture": "chest",
+       "items": [
+        {
+         "kind": "gem",
+         "count": 50
+        },
+        {
+         "kind": "skin",
+         "count": 1
+        }
+       ],
+       "minimumDays": 0
+      }
+     ]
+    },
+    {
+     "answer": true
+    },
+    {
+     "wait": 60,
+     "game": [
+      [
+       "hideBadge"
+      ],
+      [
+       "hideView"
+      ]
+     ]
+    },
+    {
+     "call": "happened",
+     "with": [
+      {
+       "name": "levelWon",
+       "value": 12,
+       "text": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "an older game",
+   "game": {
+    "has": false
+   },
+   "steps": [
+    {
+     "call": "start",
+     "with": [
+      {
+       "id": "level-race",
+       "title": "Level race",
+       "second": "Win five, get a chest",
+       "text": "Win {levels} levels and get {things}.",
+       "levels": 5,
+       "until": "2027-01-04T18:00:00Z",
+       "play": "Play",
+       "badge": "Level race",
+       "done": "You did it! {things} for you.",
+       "close": "Great",
+       "picture": "chest",
+       "items": [
+        {
+         "kind": "gem",
+         "count": 50
+        },
+        {
+         "kind": "skin",
+         "count": 1
+        }
+       ],
+       "minimumDays": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "too new a player",
+   "game": {},
+   "steps": [
+    {
+     "call": "start",
+     "with": [
+      {
+       "id": "level-race",
+       "title": "Level race",
+       "second": "Win five, get a chest",
+       "text": "Win {levels} levels and get {things}.",
+       "levels": 5,
+       "until": "2027-01-04T18:00:00Z",
+       "play": "Play",
+       "badge": "Level race",
+       "done": "You did it! {things} for you.",
+       "close": "Great",
+       "picture": "chest",
+       "items": [
+        {
+         "kind": "gem",
+         "count": 50
+        },
+        {
+         "kind": "skin",
+         "count": 1
+        }
+       ],
+       "minimumDays": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "has it already",
+   "game": {
+    "saved": "done"
+   },
+   "steps": [
+    {
+     "call": "start",
+     "with": [
+      {
+       "id": "level-race",
+       "title": "Level race",
+       "second": "Win five, get a chest",
+       "text": "Win {levels} levels and get {things}.",
+       "levels": 5,
+       "until": "2027-01-04T18:00:00Z",
+       "play": "Play",
+       "badge": "Level race",
+       "done": "You did it! {things} for you.",
+       "close": "Great",
+       "picture": "chest",
+       "items": [
+        {
+         "kind": "gem",
+         "count": 50
+        },
+        {
+         "kind": "skin",
+         "count": 1
+        }
+       ],
+       "minimumDays": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

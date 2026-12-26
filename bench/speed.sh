@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# speed.sh [NAME...]: the programs of programs/Loads.cs as Unity's IL2CPP builds them, on one core. NAME: ours, waas (WaaS 0.5.0), wacs (WACS 0.18.1, register mode), wasm3 (in C, no C# at all), javascript=FOLDER (csharp-js-engine, its src/JsEngine; with ONLY="JS "), NAME=FOLDER, this core from another checkout,
+# speed.sh [NAME...]: the programs of programs/Loads.cs as Unity's IL2CPP builds them, on one core. NAME: ours, waas (WaaS 0.5.0), wacs (WACS 0.18.1, register mode), wasm3 (in C, no C# at all), javascript=FOLDER (our JavaScript engine in C#, which is not public yet; with ONLY="JS "), NAME=FOLDER, this core from another checkout,
 #   or NAME:TICKS, this core with other parts. Without one: ours waas wacs. ONLY: a part of the names of the programs. ORDERS: in how many orders the linker puts the functions, 3 without it; the place of a function
 #   changes its time by some percent, so a cell is the geometric mean of the best time of each order. OPT: -O3 or -Os. In brackets: how many times as long as the first column.
 # The other engines are downloaded by hash and never go into the repository. Nothing in $BENCH may be published. Leave the machine alone while it measures.
