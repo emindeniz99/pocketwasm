@@ -387,7 +387,7 @@ static class Program
 		// The game ends at any time: whatever stands in the two places, the newest whole one is found, and the next Keep repairs the rest. Which version of the two places?
 		string first = Path.Combine(cache, "plugin.0"), second = Path.Combine(cache, "plugin.1");
 		int asked = 0;
-		var open = new Loader(cache, (name, version, file) => { asked = version; return file.Length + 8 == (version == 5 ? five : six).Length; });
+		var open = new Loader(cache, (name, version, file) => { asked = version; return file.Length + 12 == (version == 5 ? five : six).Length; });
 		byte[] half = new byte[six.Length / 2], zeros = new byte[six.Length], end = (byte[])six.Clone(), oneByte = (byte[])six.Clone();
 		Array.Copy(six, half, half.Length); Array.Clear(end, six.Length - 8, 8); oneByte[100] ^= 1;
 		foreach (var (a, b, want) in new (byte[], byte[], int)[] { (five, null, 5), (null, five, 5), (five, six, 6), (six, five, 6), (five, half, 5), (half, five, 5), (five, zeros, 5), (zeros, five, 5), (five, end, 5), (five, oneByte, 5), (oneByte, five, 5), (five, new byte[0], 5), (half, zeros, 0), (null, null, 0), (new byte[7], new byte[8], 0) })
@@ -410,6 +410,21 @@ static class Program
 		Same(End(() => loader.Read("wrong", 1, Bytes("wrong.wasm"))), "Invalid", "a wrong module that is signed");
 		loader.Validate = false;
 		Check(loader.Read("wrong", 1, Bytes("wrong.wasm")) != null, "without the validator");
+		// What was kept without the validator is checked by a loader that has it.
+		loader.Keep("wrong", 1, Bytes("wrong.wasm"));
+		Check(loader.Find("wrong") != null && new Loader(cache, signed).Find("wrong") == null, "a module that nobody checked is checked when it is found");
+		Check(BitConverter.ToInt32(five, five.Length - 8) == 1 && BitConverter.ToInt32(File.ReadAllBytes(Path.Combine(cache, "wrong.0")), Bytes("wrong.wasm").Length + 4) == 0, "the mark of a checked module");
+
+		// States beside the modules.
+		byte[] stateA = { 1, 2, 3 }, stateB = { 4, 5 };
+		Check(loader.FindState("plugin", 6) == null, "no state yet");
+		loader.KeepState("plugin", 6, stateA);
+		Check(loader.FindState("plugin", 6).AsSpan().SequenceEqual(stateA) && loader.FindState("plugin", 5) == null && loader.FindState("plugin", 7) == null, "a state for its version");
+		loader.KeepState("plugin", 7, stateB);
+		Check(loader.FindState("plugin", 7).AsSpan().SequenceEqual(stateB) && loader.FindState("plugin", 6) == null && loader.Find("plugin") != null, "a newer state");
+		string kept = File.Exists(Path.Combine(cache, "plugin.2")) ? "plugin.2" : "plugin.3";
+		byte[] broken = File.ReadAllBytes(Path.Combine(cache, kept)); broken[0] ^= 1; File.WriteAllBytes(Path.Combine(cache, kept), broken);
+		Check(loader.FindState("plugin", 7) == null, "a broken state");
 	}
 
 	// ---- QuickJS
@@ -443,6 +458,15 @@ static class Program
 		double first = Eval(two, "f(12) + ++counter + words.length");
 		double call = w.Elapsed.TotalMilliseconds;
 		Same(first + " " + Eval(one, "++counter") + " " + Eval(two, "++counter"), "187 41 42", "QuickJS from a snapshot");
+		// Translated ahead of time, in slices.
+		var ready = Instance.Continue(state, module, wasi.AddTo(imports(), module), null);
+		int slices = 1;
+		w.Restart();
+		while (!ready.Prepare(0.3)) slices++;
+		double prepared = w.Elapsed.TotalMilliseconds; w.Restart();
+		double afterwards = Eval(ready, "f(12) + ++counter + words.length");
+		Check(afterwards == 187 && slices > 3 && ready.Prepare(), "QuickJS after Prepare: " + afterwards + ", " + slices + " slices");
+		Console.WriteLine("all functions translated in " + prepared.ToString("F1") + " ms, then the first script " + w.Elapsed.TotalMilliseconds.ToString("F1") + " ms, " + ready.Store.BytesUsed / 1024 + " KB counted, without " + two.Store.BytesUsed / 1024);
 		// What it takes after a large event, and how that comes back.
 		Func<Instance, string> takes = i => (i.Memory.BytesHeld / 1024) + " of " + (i.Memory.Size / 1024) + " KB";
 		var large = Instance.Continue(state, module, wasi.AddTo(imports(), module), null);
