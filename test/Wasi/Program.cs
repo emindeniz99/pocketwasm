@@ -1147,7 +1147,9 @@ static class Program
         app.Services.WriteFile("save", Encoding.UTF8.GetBytes("old"));
         long open = app.Open("save", Writes);
         Fill();
+        int files = Directory.GetFiles(folder).Length;
         Same(app.Open("new", Create | Writes), -51, "a new file on a full disk");
+        Same(Directory.GetFiles(folder).Length, files, "and nothing of it stays");
         Same(app.Change(1, "new"), -51, "a new folder");
         Same(app["move", open, 0, 9000, 1, 0], -51, "a write");
         Check(EndOf(() => app.Services.WriteFile("save", new byte[9000])) == "IOException", "WriteFile");

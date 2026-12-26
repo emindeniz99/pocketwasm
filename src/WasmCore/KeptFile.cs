@@ -65,9 +65,11 @@ namespace WasmCore
         /// <summary>Writes a whole file or none: one that finds no room would take all that is left.</summary>
         public static void Create(string path, byte[] bytes)
         {
+            // One that somebody else has open is not ours to delete, so this comes before the try.
+            var to = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1);
             try
             {
-                using (var to = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1))
+                using (to)
                 {
                     to.Write(bytes, 0, bytes.Length);
                     // To the disk, and not only to the system: whoever deletes the file before this one needs to know that it is there.
