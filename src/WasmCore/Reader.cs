@@ -71,6 +71,21 @@ namespace WasmCore
 			}
 		}
 
+#if !WASM_NO_MEMORIES
+		// One of 64 bits without a sign.
+		[MethodImpl(MethodImplOptions.NoInlining)] public long Large()
+		{
+			long r = 0;
+			for (int s = 0; ; s += 7)
+			{
+				int x = Byte();
+				if (s == 63 && x > 1) Bad(x);
+				r |= (long)(x & 127) << s;
+				if (x < 128) return r;
+			}
+		}
+#endif
+
 		// A whole number with sign, of so many bits.
 		[MethodImpl(MethodImplOptions.NoInlining)] public long S(int bits)
 		{
@@ -188,6 +203,9 @@ namespace WasmCore
 		// ---- operations: the next one, and what stands behind it
 
 		public int X, Y;
+#if !WASM_NO_MEMORIES
+		public int M;
+#endif
 		public long W;
 		// The type of a block.
 		public FuncType Block;
@@ -197,7 +215,7 @@ namespace WasmCore
 		{
 			int op = Byte();
 			X = Y = 0; W = 0;
-			if (op >= Op.FirstLoad && op <= Op.LastStore) { Address(); return op; }
+			if (op >= Op.FirstLoad && op <= Op.LastStore) { Address(m); return op; }
 			switch (op)
 			{
 				case Op.Block: case Op.Loop: case Op.If: BlockType(m); break;
@@ -217,7 +235,7 @@ namespace WasmCore
 				case Op.I64Const: W = S(64); break;
 				case Op.F32Const: W = (int)Fixed(4); break;
 				case Op.F64Const: W = Fixed(8); break;
-				case Op.MemorySize: case Op.MemoryGrow: OnlyMemory(); break;
+				case Op.MemorySize: case Op.MemoryGrow: X = OneMemory(); break;
 #if !WASM_NO_FUNCTION_REFERENCES
 				case Op.RefNull: Y = HeapType(); break;
 				case Op.CallRef: case Op.BrOnNull: case Op.BrOnNonNull: X = U(); break;
@@ -254,17 +272,22 @@ namespace WasmCore
 #endif
 				case 0xFC:
 					op = U();
+#if !WASM_NO_MEMORIES
+					if ((uint)op > 18) Fail.Malformed("illegal opcode");
+#else
+					if (op == 18) Without("WASM_NO_MEMORIES");
 					if ((uint)op > 17) Fail.Malformed("illegal opcode");
+#endif
 					op += 0x100;
 					if (op < Op.MemoryInit) break;
-					if (op == Op.MemoryCopy) { OnlyMemory(); OnlyMemory(); break; }
-					if (op == Op.MemoryFill) { OnlyMemory(); break; }
+					if (op == Op.MemoryCopy) { X = OneMemory(); Y = OneMemory(); break; }
+					if (op == Op.MemoryFill || op == Op.MemoryDiscard) { X = OneMemory(); break; }
 					X = U();
-					if (op == Op.MemoryInit) OnlyMemory();
+					if (op == Op.MemoryInit) Y = OneMemory();
 					else if (op == Op.TableInit || op == Op.TableCopy) Y = U();
 					break;
 #if !WASM_NO_SIMD
-				case 0xFD: return Simd();
+				case 0xFD: return Simd(m);
 #endif
 				default:
 					if (op > Op.RefIsNull || op > Op.LastPlain && op < Op.RefNull || op > Op.Return && op < Op.Drop || op > Op.Select && op < Op.LocalGet || op > Op.Else && op < Op.End || op == 0x27) Unknown(op);
@@ -273,12 +296,34 @@ namespace WasmCore
 			return op;
 		}
 
-		[MethodImpl(MethodImplOptions.NoInlining)] void OnlyMemory() { if (U() != 0) Fail.Malformed("zero byte expected: only one memory is known here"); }
-
-		// X: the offset. Y: the logarithm of the alignment.
-		void Address()
+		// The number of a memory.
+		[MethodImpl(MethodImplOptions.NoInlining)] int OneMemory()
 		{
-			Y = U(); X = U();
+			int i = U();
+#if WASM_NO_MEMORIES
+			if (i != 0) Without("WASM_NO_MEMORIES");
+#endif
+			return i;
+		}
+
+		// X: the offset. Y: the logarithm of the alignment. M: the memory.
+		void Address(Module m)
+		{
+			Y = U();
+#if !WASM_NO_MEMORIES
+			M = 0;
+			if ((Y & 64) != 0) { Y &= ~64; M = U(); }
+			if ((uint)M < (uint)m.Items[2].Length && m.Items[2][M].Wide)
+			{
+				// Behind 32 bits nothing is there.
+				long offset = Large();
+				X = (ulong)offset > uint.MaxValue ? -1 : (int)offset;
+			}
+			else X = U();
+#else
+			if ((Y & 64) != 0) Without("WASM_NO_MEMORIES");
+			X = U();
+#endif
 			if ((uint)Y > 31) Fail.Malformed("malformed memop flags");
 		}
 

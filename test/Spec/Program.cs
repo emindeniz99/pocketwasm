@@ -22,6 +22,9 @@ static class Program
 #if !WASM_NO_TAIL_CALLS
 		"tail-call",
 #endif
+#if !WASM_NO_MEMORIES
+		"memory64", "multi-memory", "custom-page-sizes", "memory-control",
+#endif
 #if !WASM_NO_RELAXED_SIMD
 		"relaxed-simd",
 #endif
@@ -79,6 +82,9 @@ static class Program
 		foreach (string line in File.ReadAllLines(list))
 		{
 			string[] p = line.Split(new[] { ' ' }, 3);
+#if WASM_NO_MEMORIES
+			if (p.Length == 3 && p[2].EndsWith("several memories", StringComparison.Ordinal)) continue;
+#endif
 			if (p.Length == 3 && p[0] != "#" && folder.TrimEnd('/').EndsWith(p[0], StringComparison.Ordinal)) known.Add(p[1], p[2]);
 		}
 	}
@@ -107,6 +113,10 @@ static class Program
 			imports.Add("spectest", "global_i32", new Global(store, 'i', 666)).Add("spectest", "global_i64", new Global(store, 'l', 666))
 				.Add("spectest", "global_f32", new Global(store, 'f', Bits.Of(666.6f))).Add("spectest", "global_f64", new Global(store, 'd', Bits.Of(666.6)));
 			imports.Add("spectest", "table", new Table(store, 'r', 10, 20)).Add("spectest", "memory", new Memory(store, 1, 2));
+#if !WASM_NO_MEMORIES
+			var table64 = new Build().Add(4, 0x70, 5, 10, 20).Export("table64", 1, 0).Bytes();
+			imports.Add("spectest", "table64", new Instance(new Module(table64), null, store).Export("table64"));
+#endif
 		}
 
 		void Fails(string why)

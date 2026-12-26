@@ -35,7 +35,7 @@ namespace WasmCore
 		{
 			WasSaved = false; NotSaved = null;
 			Instance instance = null;
-			TwoPlaces.Find(path, (found, state) =>
+			TwoPlaces.Find(path, (found, mark, state) =>
 			{
 				if (found != version) return false;
 				try { instance = Instance.Continue(state, module, imports, store()); return true; }
@@ -45,7 +45,7 @@ namespace WasmCore
 			instance = new Instance(module, imports, store());
 			first(instance);
 			// None of the files there is of use, so whichever goes is no loss.
-			try { TwoPlaces.Write(path, version, instance.Save(), (found, state) => false); }
+			try { TwoPlaces.Write(path, version, 0, instance.Save(), (found, mark, state) => false); }
 			catch (Exception e) when (TwoPlaces.IsOfFiles(e) || e is InvalidOperationException) { NotSaved = e; }
 			return instance;
 		}

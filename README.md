@@ -26,7 +26,8 @@ long sum = instance.Call("add", 2, 3);
 
 - **A wrong or hostile module ends in a `WasmTrap`**; its `Kind` says why. `new Store(new Limits { Fuel = ..., Bytes = ... })` says how much it may use. An exception of your own function passes through the module unchanged.
 - **`"ii:"` is the type of a function**: two whole numbers of 32 bits, no result. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
-- **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)` and `Memory.Slice` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
+- **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)`, `Memory.Read` and `Memory.Write` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
+- **Memory exists where somebody wrote to it**, in pieces of 64 KB. QuickJS holds 384 KB of its 1,344 KB after the start. A large event takes more, and `instance.Restore(state)` gives it back. [How it works and what it costs](docs/memory.md).
 - **States.** `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
 - **Saved starts.** `new SavedStart(path, version).Start(module, imports, () => new Store(), first)` does `first` once, saves the state in a file and goes on from it at the next starts. QuickJS with a library of 52 KB is ready after 5 ms instead of 173.
   A damaged file, or one of another module or version, is not used. [What a file can do and what it brings along](docs/research/2026-12-25-saved-start.md).
@@ -52,6 +53,10 @@ It works without a thread, so also in a browser. While a call is paused:
 - A state cannot be saved.
 - A call that the module makes through C# cannot stop in the middle, because the C# function would have to stop too. It runs to its end on the fuel of `Limits`, and `c.Wait()` in it is a trap.
 
+**A plugin can write code for itself.** With `new Joiner().AddTo(imports)` a module can hand over the bytes of a new module, which is checked like any other and shares the memory and the table of its maker. So a language that comes
+as a plugin can translate its programs instead of walking through them. [samples/joins](samples/joins) has such a language in 300 lines of C: its programs run some 35 times as fast that way. The new code counts against the same
+limits, it can only import what its maker exports, and the maker can let go of it.
+
 The loader keeps downloaded modules in a folder. The game says which files it takes; the last good one stays until the next is written whole:
 
 ```csharp
@@ -59,7 +64,10 @@ var loader = new Loader(Application.persistentDataPath, (name, version, file) =>
 Module quickjs = loader.Find("quickjs", 3) ?? loader.Keep("quickjs", 3, await Download("quickjs.wasm"));
 ```
 
-Three ways to decide:
+A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For a start that is ready at once, keep a saved state beside it: `loader.KeepState("quickjs", 3, instance.Save())`, and at the next start `Instance.Continue(loader.FindState("quickjs", 3), module, imports)`.
+`instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. [Why there is no cache of translated code](docs/research/2026-12-26-translated-code.md).
+
+Three ways to decide which files to take:
 
 | The game compares | It protects against | It adds |
 |---|---|---|
@@ -73,7 +81,7 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 ## What it runs, and what each part adds
 
-WebAssembly 3.0 without its text format, threads, 64-bit memory and several memories. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
+WebAssembly 3.0 without its text format, and two proposals: pages of 1 byte and `memory.discard`. No threads. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
 
 SIZES
 

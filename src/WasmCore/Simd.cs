@@ -66,7 +66,7 @@ namespace WasmCore
 	partial class Reader
 	{
 		// Lane: X, or Y when X is the offset of a memory operation, whose alignment is W then.
-		int Simd()
+		int Simd(Module m)
 		{
 			int op = U();
 #if !WASM_NO_RELAXED_SIMD
@@ -82,8 +82,8 @@ namespace WasmCore
 			switch (Vector.Signature(op))
 			{
 				case '-': Fail.Malformed("illegal opcode"); break;
-				case 'l': case 'w': Address(); W = Y; break;
-				case 'm': case 'n': Address(); W = Y; Y = Byte(); break;
+				case 'l': case 'w': Address(m); W = Y; break;
+				case 'm': case 'n': Address(m); W = Y; Y = Byte(); break;
 				case 'c': case 'h': W = Fixed(8); High = Fixed(8); break;
 				case 'e': case 'r': X = Byte(); break;
 			}
@@ -100,11 +100,11 @@ namespace WasmCore
 			switch (s)
 			{
 				case 'l': case 'w': case 'm': case 'n':
-					Memory();
+					ValType at = Address();
 					if (W > Vector.Access(op)) Fail.Invalid("alignment must not be larger than natural");
 					if ((s == 'm' || s == 'n') && Y >= 16 >> Vector.Access(op)) Fail.Invalid("invalid lane index");
 					if (s != 'l') Pop(Type.V128);
-					Pop(Type.I32);
+					Pop(at);
 					if (s == 'l' || s == 'm') Push(Type.V128);
 					break;
 				case 'p': case 'e': case 'r':
@@ -148,10 +148,25 @@ namespace WasmCore
 			int d, y;
 			switch (Vector.Signature(op))
 			{
-				case 'l': Give(op, Pop(), X); break;
-				case 'w': y = Pop(); Emit(op, X, Pop(), y); break;
-				case 'm': y = Pop(); { int at = Pop(); d = L + n; Push(d, 0); Pair(op, d, at, X, Op.Nop, 0, y, Y); } break;
-				case 'n': y = Pop(); Pair(op, X, Pop(), y, Op.Nop, 0, 0, Y); break;
+				case 'l': case 'w': case 'm': case 'n':
+					{
+						char kind = Vector.Signature(op);
+						y = kind == 'l' ? 0 : Pop();
+						int at = Pop();
+#if !WASM_NO_MEMORIES
+						// The first one takes 16 bytes. Those that make each lane larger take 8.
+						at = Reach(at, kind == 'l' && op == Op.FirstSimd || kind == 'w' ? 16 : kind == 'l' && op < Op.FirstSimd + 7 ? 8 : 1 << Vector.Access(op));
+#endif
+						d = L + n;
+						if (kind == 'l') Give(op, at, X);
+						else if (kind == 'w') Emit(op, X, at, y);
+						else if (kind == 'm') { Push(d, 0); Pair(op, d, at, X, Op.Nop, 0, y, Y); }
+						else Pair(op, X, at, y, Op.Nop, 0, 0, Y);
+#if !WASM_NO_MEMORIES
+						Reached();
+#endif
+					}
+					break;
 				case 'c': d = L + n; Push(d, 0); Pair(op, d, (int)W, (int)(W >> 32), Op.Nop, 0, (int)High, (int)(High >> 32)); break;
 				case 'h': y = Pop(); { int x = Pop(); d = L + n; Push(d, 0); Pair(op, d, x, y, (int)W, (int)(W >> 32), (int)High, (int)(High >> 32)); } break;
 				case 'e': Give(op, Pop(), X); break;
@@ -169,25 +184,11 @@ namespace WasmCore
 		// The upper halves of the registers.
 		internal long[] High() { return high ?? (high = new long[Stack.Length]); }
 
-		static long LoadSome(int[] m, long e, int log)
-		{
-			if (log == 3) return Numerics.LoadLong(m, e);
-			if (log == 2) return Numerics.Load(m, e);
-			if (log == 1 && (e & 3) == 3) return Numerics.LoadShort(m, e);
-			return m[(int)(e >> 2)] >> ((int)e << 3);
-		}
-
-		static void StoreSome(int[] m, long e, int log, long x)
-		{
-			if (log == 3) { Numerics.StoreLong(m, e, x); return; }
-			if (log == 2) { Numerics.Store(m, e, (int)x); return; }
-			if (log == 1 && (e & 3) == 3) { Numerics.StoreShort(m, e, (int)x); return; }
-			int k = (int)e << 3 & 31, mask = (log == 0 ? 0xFF : 0xFFFF) << k;
-			ref int w = ref m[(int)(e >> 2)];
-			w = w & ~mask | (int)x << k & mask;
-		}
-
+#if !WASM_NO_PIECES
+		void Simd(ref Ins i, int fp, int[][] m, ref Ins more)
+#else
 		void Simd(ref Ins i, int fp, int[] m, ref Ins more)
+#endif
 		{
 			long[] s = Stack, h = High();
 			int op = i.Op & ~Op.TwoInstructions;
@@ -210,8 +211,8 @@ namespace WasmCore
 				case 'l':
 					{
 						long e = (uint)s[fp + i.A] + (long)(uint)i.B;
-						if (op == 0) { up = Numerics.LoadLong(m, e + 8); low = Numerics.LoadLong(m, e); break; }
-						long x = LoadSome(m, e, log);
+						if (op == 0) { up = Memory.Get(m, e + 8, 8); low = Memory.Get(m, e, 8); break; }
+						long x = Memory.Get(m, e, 1 << log);
 						if (op < 7) Extend(x, 8 << (op - 1 >> 1), (op & 1) == 0, out low, out up);
 						else if (op < 11) Splat(x, 8 << log, out low, out up);
 						else low = op == 92 ? (uint)x : x;
@@ -221,16 +222,16 @@ namespace WasmCore
 					{
 						long e = (uint)s[fp + i.A] + (long)(uint)i.D;
 						// The last byte exists, or nothing changes.
-						if (m[(int)(e + 15 >> 2)] == 0) { }
-						Numerics.StoreLong(m, e, s[fp + i.B]); Numerics.StoreLong(m, e + 8, h[fp + i.B]);
+						if (Memory.At(m, e + 15) == 0) { }
+						Memory.Set(m, e, 8, s[fp + i.B]); Memory.Set(m, e + 8, 8, h[fp + i.B]);
 					}
 					return;
 				case 'm':
 					low = s[fp + more.A]; up = h[fp + more.A];
-					Vector.Put(ref low, ref up, 8 << log, more.B, LoadSome(m, (uint)s[fp + i.A] + (long)(uint)i.B, log));
+					Vector.Put(ref low, ref up, 8 << log, more.B, Memory.Get(m, (uint)s[fp + i.A] + (long)(uint)i.B, 1 << log));
 					break;
 				case 'n':
-					StoreSome(m, (uint)s[fp + i.A] + (long)(uint)i.D, log, Vector.Get(s[fp + i.B], h[fp + i.B], 8 << log, more.B, false));
+					Memory.Set(m, (uint)s[fp + i.A] + (long)(uint)i.D, 1 << log, Vector.Get(s[fp + i.B], h[fp + i.B], 8 << log, more.B, false));
 					return;
 				case 'c': low = (long)i.B << 32 | (uint)i.A; up = (long)more.B << 32 | (uint)more.A; break;
 				default: Compute(op, kind, ref i, fp, ref more, out low, out up); break;

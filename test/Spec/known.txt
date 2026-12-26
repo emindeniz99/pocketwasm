@@ -7,15 +7,14 @@
 2.0 binary:262 in 3.0 the number of a memory can have more than one byte
 2.0 binary:280 in 3.0 the number of a memory can have more than one byte
 2.0 binary:298 in 3.0 the number of a memory can have more than one byte
+2.0 imports:488 in 3.0 a module can have several memories
+2.0 imports:492 in 3.0 a module can have several memories
+2.0 imports:496 in 3.0 a module can have several memories
+2.0 memory:10 in 3.0 a module can have several memories
+2.0 memory:11 in 3.0 a module can have several memories
 2.0 data:89 in 3.0 a constant can read a global of the module itself
 2.0 data:93 in 3.0 a constant can read a global of the module itself
 2.0 elem:171 in 3.0 a constant can read a global of the module itself
 2.0 elem:175 in 3.0 a constant can read a global of the module itself
 2.0 global:352 in 3.0 a constant can read a global of the module itself
 2.0 global:356 in 3.0 a constant can read a global of the module itself
-3.0 multi-memory_load1:25 reads what a module wrote that was left out, because it has two memories
-3.0 multi-memory_load1:26 reads what a module wrote that was left out, because it has two memories
-3.0 multi-memory_load1:27 reads what a module wrote that was left out, because it has two memories
-3.0 multi-memory_load1:28 reads what a module wrote that was left out, because it has two memories
-3.0 multi-memory_load1:29 reads what a module wrote that was left out, because it has two memories
-3.0 multi-memory_linking0:42 calls what a module put into a table that was left out, because it has two memories

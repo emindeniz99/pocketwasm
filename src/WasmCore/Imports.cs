@@ -33,8 +33,8 @@ namespace WasmCore
 		/// <summary>The memory of the caller. When it has none, or C# is the caller, a memory of 0 bytes: whatever the module names in it ends in a <see cref="WasmTrap"/>.</summary>
 		public Memory Memory { get { return Caller != null ? Caller.Main : store.NoMemory; } }
 
-		/// <summary>Bytes in the memory of the caller: the arguments i and i + 1 are their place and how many they are.</summary>
-		public Span<byte> Bytes(int i) { return Memory.Slice(Int(i), Int(i + 1)); }
+		/// <summary>Bytes in the memory of the caller: the arguments i and i + 1 are their place and how many they are. Use them before anything writes there. To write: <c>Memory.Write(Int(i), bytes)</c>.</summary>
+		public ReadOnlySpan<byte> Bytes(int i) { return Memory.Read(Int(i), Int(i + 1)); }
 
 		/// <summary>Takes fuel for work of the C# function whose size the module chose, about one for four bytes. Without it a module can make C# work for nothing.</summary>
 		public void Spend(long steps) { store.Spend(steps); }
@@ -42,7 +42,7 @@ namespace WasmCore
 		/// <summary>Text in the memory of the caller: the arguments i and i + 1 are its place and its length. It costs fuel for its length.</summary>
 		public string Text(int i)
 		{
-			Span<byte> bytes = Bytes(i);
+			ReadOnlySpan<byte> bytes = Bytes(i);
 			store.Spend(bytes.Length >> 2);
 			return Encoding.UTF8.GetString(bytes);
 		}
@@ -68,6 +68,16 @@ namespace WasmCore
 
 		/// <summary>With this a function that nobody gives is no error until the module calls it.</summary>
 		public bool MissingFunctionsTrap;
+
+		public Imports() { }
+
+		// What another one has.
+		internal Imports(Imports other)
+		{
+			if (other == null) return;
+			foreach (var one in other.items) items.Add(one.Key, one.Value);
+			MissingFunctionsTrap = other.MissingFunctionsTrap;
+		}
 
 		// A zero byte cannot make two names one: each name comes with the length of the first.
 		static string Key(string module, string name) { return module.Length + ":" + module + name; }

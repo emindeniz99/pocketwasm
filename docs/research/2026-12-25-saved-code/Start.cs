@@ -23,7 +23,7 @@ static class Program
 		else { q = new Instance(module, imports); q.Call("_initialize"); q.Call("qjs_init"); }
 		if (script != null)
 		{
-			Func<string, int> put = s => { byte[] b = Encoding.UTF8.GetBytes(s + "\0"); int at = (int)q.Call("wasm_malloc", b.Length); b.CopyTo(q.Memory.Slice(at, b.Length)); return at; };
+			Func<string, int> put = s => { byte[] b = Encoding.UTF8.GetBytes(s + "\0"); int at = (int)q.Call("wasm_malloc", b.Length); q.Memory.Write(at, b); return at; };
 			long r = q.Call("qjs_eval", put(script), Encoding.UTF8.GetByteCount(script), put("a.js"), 0);
 			if (q.Call("qjs_is_exception", r) != 0) throw new Exception("the script failed");
 		}
@@ -50,7 +50,7 @@ static class Program
 		if (script != null)
 		{
 			byte[] b = Encoding.UTF8.GetBytes(script + "\0");
-			int at = (int)lua.Call("malloc", b.Length); b.CopyTo(lua.Memory.Slice(at, b.Length));
+			int at = (int)lua.Call("malloc", b.Length); lua.Memory.Write(at, b);
 			if (lua.Call("luaL_loadstring", state, at) != 0 || lua.Call("lua_pcallk", state, 0, 1, 0, 0, 0) != 0) throw new Exception("the script failed");
 		}
 		return lua;

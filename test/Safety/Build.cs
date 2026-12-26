@@ -61,7 +61,7 @@ sealed class Build
 	static byte[] Letters(string s)
 	{
 		var r = new byte[s.Length];
-		for (int i = 0; i < r.Length; i++) r[i] = s[i] == 'i' ? I32 : s[i] == 'l' ? I64 : s[i] == 'd' ? F64 : s[i] == 'r' ? Func : s[i] == 'x' ? Exn : s[i] == 'a' ? Any : Extern;
+		for (int i = 0; i < r.Length; i++) r[i] = s[i] == 'i' ? I32 : s[i] == 'l' ? I64 : s[i] == 'd' ? F64 : s[i] == 'f' ? (byte)0x7D : s[i] == 'r' ? Func : s[i] == 'x' ? Exn : s[i] == 'a' ? Any : Extern;
 		return Join(U(r.Length), r);
 	}
 

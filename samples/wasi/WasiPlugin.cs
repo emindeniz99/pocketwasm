@@ -65,32 +65,31 @@ namespace WasmCore.Samples
 				.Add("game", "texts", "ii:", c =>
 				{
 					byte[] all = Encoding.UTF8.GetBytes(string.Concat(Texts(c.Int(0))));
-					all.CopyTo(c.Memory.Slice(c.Int(1), all.Length));
+					c.Memory.Write(c.Int(1), all);
 					return 0;
 				})
 				.Add("game", "write", "iii:", c =>
 				{
-					Span<byte> from = c.Bytes(1);
+					ReadOnlySpan<byte> from = c.Bytes(1);
 					c.Spend(from.Length);
 					if (from.Length > 0) Write?.Invoke(c.Int(0), from.ToArray());
 					return 0;
 				})
 				.Add("game", "read", "ii:i", c =>
 				{
-					Span<byte> to = c.Bytes(0);
-					c.Spend(to.Length);
-					byte[] got = Read?.Invoke(to.Length) ?? new byte[0];
-					int size = Math.Min(got.Length, to.Length);
-					got.AsSpan(0, size).CopyTo(to);
-					return size;
+					int room = c.Bytes(0).Length;
+					c.Spend(room);
+					byte[] got = Read?.Invoke(room) ?? new byte[0];
+					if (got.Length > room) Array.Resize(ref got, room);
+					c.Memory.Write(c.Int(0), got);
+					return got.Length;
 				})
 				.Add("game", "random", "ii:", c =>
 				{
-					Span<byte> to = c.Bytes(0);
-					c.Spend(to.Length);
-					var bytes = new byte[to.Length];
+					var bytes = new byte[c.Bytes(0).Length];
+					c.Spend(bytes.Length);
 					Random(bytes);
-					bytes.CopyTo(to);
+					c.Memory.Write(c.Int(0), bytes);
 					return 0;
 				})
 				.Add("game", "clock", "i:l", c => c.Int(0) == 0 ? Now() : (long)(Stopwatch.GetTimestamp() * (1000000000.0 / Stopwatch.Frequency)))

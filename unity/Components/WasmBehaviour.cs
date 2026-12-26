@@ -143,7 +143,7 @@ namespace WasmCore
 #if !WASM_NO_URL
 #if !WASM_NO_LOADER
 		// Null: the module has no name to be kept under. The validator has seen the file when it came. No folder of its own: the code of .NET that makes one weighs 4 KB.
-		Loader Kept() { return SignedName.Length == 0 ? null : new Loader(Application.persistentDataPath, (name, version, file) => Check(version, file)) { Validate = false }; }
+		Loader Kept() { return SignedName.Length == 0 ? null : new Loader(Application.persistentDataPath, (name, version, file) => Check(version, file)); }
 #endif
 
 		UnityEngine.Networking.UnityWebRequest download;

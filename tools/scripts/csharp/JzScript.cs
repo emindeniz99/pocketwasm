@@ -122,7 +122,7 @@ namespace WasmCore.Scripts
 					{
 						int at = Allocate(16 + b.Length) + 16;
 						Put(at - 16, 0); Put(at - 12, 0); Put(at - 8, b.Length); Put(at - 4, b.Length);
-						b.CopyTo(wasm.Memory.Slice(at, b.Length));
+						wasm.Memory.Write(at, b);
 						return Box | (long)Typed << 47 | (long)Byte << 32 | (uint)at;
 					}
 				default:
@@ -144,8 +144,9 @@ namespace WasmCore.Scripts
 			}
 			int at = Allocate(4 + s.Length * 2) + 4;
 			Put(at - 4, s.Length);
-			Span<byte> to = wasm.Memory.Slice(at, s.Length * 2);
+			var to = new byte[s.Length * 2];
 			for (int i = 0; i < s.Length; i++) { to[2 * i] = (byte)s[i]; to[2 * i + 1] = (byte)(s[i] >> 8); }
+			wasm.Memory.Write(at, to);
 			return Box | (long)Text << 47 | (uint)at;
 		}
 
@@ -172,13 +173,13 @@ namespace WasmCore.Scripts
 				}
 				int length = (details & Part) != 0 ? details & 0x1FFF : Get(at - 4);
 				if ((uint)length > 1 << 29) throw new WasmTrap(TrapKind.Trap, "a text without an end");
-				Span<byte> from = wasm.Memory.Slice(at, length * 2);
+				ReadOnlySpan<byte> from = wasm.Memory.Read(at, length * 2);
 				var r = new char[length];
 				for (int i = 0; i < length; i++) r[i] = (char)(from[2 * i] | from[2 * i + 1] << 8);
 				return new string(r);
 			}
 			if (type == Typed && (details & Kind) == Byte)
-				return (details & View) != 0 ? wasm.Memory.Slice(Get(at + 4), Get(at)).ToArray() : wasm.Memory.Slice(at, Get(at - 8)).ToArray();
+				return (details & View) != 0 ? wasm.Memory.Read(Get(at + 4), Get(at)).ToArray() : wasm.Memory.Read(at, Get(at - 8)).ToArray();
 			throw new WasmTrap(TrapKind.Trap, "a value came from the script that is no number, text, boolean, null or Uint8Array: give its type in the script, then it comes as JSON");
 		}
 
@@ -188,7 +189,7 @@ namespace WasmCore.Scripts
 			return (int)allocate.Call(size);
 		}
 
-		int Get(int at) { Span<byte> b = wasm.Memory.Slice(at, 4); return b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24; }
-		void Put(int at, int value) { Span<byte> b = wasm.Memory.Slice(at, 4); for (int i = 0; i < 4; i++) b[i] = (byte)(value >> i * 8); }
+		int Get(int at) { return wasm.Memory.ReadInt(at); }
+		void Put(int at, int value) { wasm.Memory.WriteInt(at, value); }
 	}
 }

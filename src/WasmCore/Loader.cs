@@ -12,7 +12,7 @@ namespace WasmCore
 		readonly string folder;
 		readonly FileCheck check;
 
-		/// <summary>Whether the validator checks a module that the game took. When the machine that built it has checked it and nobody can have changed it since, false saves that time at each start.</summary>
+		/// <summary>Whether the validator checks a module that the game took. It does so once: a file that <see cref="Keep"/> checked is only compared with its sum by <see cref="Find"/>. False: not at all, for modules that the machine that built them has checked.</summary>
 		public bool Validate = true;
 
 		/// <param name="folder">Where the files are, such as Application.persistentDataPath. It has to be there.</param>
@@ -31,12 +31,17 @@ namespace WasmCore
 			return folder + "/" + name;
 		}
 
+		// The mark of a file that the validator of this format of the core took.
+		const int Checked = 1;
+
 		/// <summary>Asks the game about a file and reads the module in it.</summary>
 		/// <exception cref="WasmTrap">The game does not take it, or it is no module.</exception>
-		public Module Read(string name, int version, byte[] file)
+		public Module Read(string name, int version, byte[] file) { return Read(name, version, file, Validate); }
+
+		Module Read(string name, int version, byte[] file, bool validate)
 		{
 			if (check != null && !check(name, version, file)) Fail.Malformed("the game does not take this file");
-			return new Module(file, Validate);
+			return new Module(file, validate);
 		}
 
 		/// <summary>The newest module of this name from the folder, or null when there is none, or none from this version on that the game takes. Then download it and give it to <see cref="Keep"/>.
@@ -44,10 +49,10 @@ namespace WasmCore
 		public Module Find(string name, int version = 0)
 		{
 			Module module = null;
-			TwoPlaces.Find(Path(name), (found, file) =>
+			TwoPlaces.Find(Path(name), (found, mark, file) =>
 			{
 				if (found < version) return false;
-				try { module = Read(name, found, file); return true; }
+				try { module = Read(name, found, file, Validate && mark != Checked); return true; }
 				catch (WasmTrap) { return false; }
 			});
 			return module;
@@ -58,12 +63,25 @@ namespace WasmCore
 		public Module Keep(string name, int version, byte[] file)
 		{
 			Module module = Read(name, version, file);
-			TwoPlaces.Write(Path(name), version, file, (found, old) =>
+			int checkedNow = 0;
+#if !WASM_NO_VALIDATOR
+			if (Validate) checkedNow = Checked;
+#endif
+			TwoPlaces.Write(Path(name), version, checkedNow, file, (found, mark, old) =>
 			{
 				try { return check == null || check(name, found, old); }
 				catch (WasmTrap) { return false; }
 			});
 			return module;
+		}
+
+		/// <summary>Keeps a state that <see cref="Instance.Save"/> gave, in the place of the one before: with it a script engine starts where it is ready. version: of the module, or any other number that changes when the state is of no use any more.</summary>
+		public void KeepState(string name, int version, byte[] state) { TwoPlaces.Write(Path(name) + ".state", version, 0, state, (found, mark, old) => true); }
+
+		/// <summary>The state that was kept with this version, for <see cref="Instance.Continue"/>, or null. A state of another module or of another build of the core is no state: <c>Continue</c> ends in a <see cref="WasmTrap"/>, so make a new instance then. <see cref="SavedStart"/> does all of it.</summary>
+		public byte[] FindState(string name, int version)
+		{
+			return TwoPlaces.Find(Path(name) + ".state", (found, mark, state) => found == version);
 		}
 	}
 }

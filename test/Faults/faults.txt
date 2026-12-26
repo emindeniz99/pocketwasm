@@ -67,8 +67,8 @@ Compiler.cs
 
 a store swaps its operands
 Compiler.cs
-< Emit(op, X, Pop(), value); }\n#if
-> Emit(op, X, value, Pop()); }\n#if
+< if (op >= Op.FirstStore) Emit(op, X, at, value);
+> if (op >= Op.FirstStore) Emit(op, X, value, at);
 
 reinterpreting is not free: a float keeps half of a register
 Compiler.cs
@@ -92,8 +92,8 @@ Interpreter.cs
 
 a memory that grew is not looked at again
 Interpreter.cs
-< s[fp + i.D] = f.Home.Main.Grow((uint)s[fp + i.A], true); m = f.Home.Main.Words;
-> s[fp + i.D] = f.Home.Main.Grow((uint)s[fp + i.A], true);
+< s[fp + i.D] = Grow(f.Home, i.B, s[fp + i.A]); m = f.Home.Main.Words; break;
+> s[fp + i.D] = Grow(f.Home, i.B, s[fp + i.A]); break;
 
 an address with its offset wraps around at 32 bits
 Interpreter.cs
@@ -102,8 +102,8 @@ Interpreter.cs
 
 8 bits without sign are read with it
 Interpreter.cs
-< = (byte)(m[
-> = (sbyte)(m[
+< (byte)(Memory.At(m, e) >> ((int)e << 3))
+> (sbyte)(Memory.At(m, e) >> ((int)e << 3))
 
 32 bits without sign in 64 are read with it
 Interpreter.cs
@@ -117,8 +117,8 @@ Interpreter.cs
 
 a store of 16 bits at the end of a word
 Interpreter.cs
-< if (k == 24) { Numerics.StoreShort(m, e, x); break; }
-> if (k == 25) { Numerics.StoreShort(m, e, x); break; }
+< if (k == 24) { Memory.Set(m, e, 2, x); break; }
+> ;
 
 a jump table beyond its end
 Interpreter.cs
@@ -127,8 +127,8 @@ Interpreter.cs
 
 memory.copy forgets to check where it reads
 Interpreter.cs
-< Within(from, size, bytes, memory); Within(to, size, bytes, memory); Spend(size >> 4);\n\t\t\t\t\tBuffer.BlockCopy(words, (int)from, words
-> Within(to, size, bytes, memory); Spend(size >> 4);\n\t\t\t\t\tBuffer.BlockCopy(words, (int)Math.Min(from, bytes - size), words
+< Within(from, size, source.Size, memory); Within(to
+> Within(to
 
 table.copy mixes up its tables
 Interpreter.cs
@@ -136,9 +136,9 @@ Interpreter.cs
 > home.Table(x).Items, target = home.Table(op == Op.TableInit ? y : x).Items
 
 memory.grow says the new size
-Externs.cs
-< catch (OutOfMemoryException) { Store.Take(-by << 16); return -1; }\n\t\t\treturn was;
-> catch (OutOfMemoryException) { Store.Take(-by << 16); return -1; }\n\t\t\treturn Pages;
+Memory.cs
+< Size = size;\n\t\t\treturn was;
+> Size = size;\n\t\t\treturn Pages;
 
 a dropped data segment can still be read
 Interpreter.cs
@@ -200,21 +200,6 @@ Numerics.cs
 < if (double.IsNaN(x)) return 0;
 > 
 
-a load across two words
-Numerics.cs
-< high << 32 - k
-> high << 31 - k
-
-a store across the end of the memory changes its last word
-Numerics.cs
-< \t\t\tm[at + 1] = m[at + 1] & above | (int)((uint)x >> 32 - k);\n\t\t\tm[at] = m[at] & ~above | x << k;
-> \t\t\tm[at] = m[at] & ~above | x << k;\n\t\t\tm[at + 1] = m[at + 1] & above | (int)((uint)x >> 32 - k);
-
-a store of 64 bits across the end changes its first half
-Numerics.cs
-< if (m[(int)(e + 7 >> 2)] == 0) { }
-> 
-
 lanes with sign are read without
 Simd.cs
 < return unsigned ? (long)((ulong)x >> 64 - bits) : x >> 64 - bits;
@@ -242,8 +227,8 @@ Simd.cs
 
 a store of a vector across the end changes its first half
 Simd.cs
-< if (m[(int)(e + 15 >> 2)] == 0) { }
-> 
+< if (Memory.At(m, e + 15) == 0) { }
+> ;
 
 a clause of an outer block catches before the inner one
 Exceptions.cs
@@ -352,33 +337,28 @@ Store.cs
 
 an instance is saved while it runs
 Store.cs
-< if (nesting > 0) throw new InvalidOperationException("a module
-> if (nesting > 1) throw new InvalidOperationException("a module
+< if (nesting > 0) throw new InvalidOperationException("a module of the store is running");\n#if
+> if (nesting > 1) throw new InvalidOperationException("a module of the store is running");\n#if
 
 a call of C# leaves the stack higher
 Store.cs
 < top = at; depth = was;
 > depth = was;
 
-a place outside of the memory in C#
-Externs.cs
-< if ((uint)at + (long)(uint)length > Words.Length * 4L) Fail.Trap
-> if (at + length > Words.Length * 4L) Fail.Trap
-
 a table that grows beyond the limit of bytes
 Externs.cs
-< if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
-> if (was + by > Math.Min(Max, int.MaxValue / 8)) return -1;
+< || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
+> || was + by > Math.Min(Max, int.MaxValue / 8)) return -1;
 
 a state loses the end of what is not zero
 Snapshot.cs
-< m, i * 4, others * 4);
-> m, i * 4, others * 4 - 1);
+< for (; from < i; from++) w.Int(Memory.At(m, from << 2));
+> for (; from < i; from++) w.Int(from == i - 1 && i - 1 > 4 ? 0 : Memory.At(m, from << 2));
 
 a state keeps what was in the memory
-Snapshot.cs
-< Array.Clear(m, i, zeros);
-> 
+Memory.cs
+< Words = None; Size = 0;
+> Size = 0;
 
 a state keeps functions by their number in the store
 Snapshot.cs
@@ -389,11 +369,6 @@ a state brings dropped segments back
 Snapshot.cs
 < DataLengths[i] = r.Fixed(4) == 0 ? 0 : Module.Data[i].Length;
 > { r.Fixed(4); DataLengths[i] = Module.Data[i].Length; }
-
-going back takes bytes for good
-Snapshot.cs
-< Store.Take((words - Main.Words.Length) * 4L);
-> 
 
 the state of another module
 Snapshot.cs
@@ -457,7 +432,7 @@ Signature.cs
 
 half a file in the folder
 TwoPlaces.cs
-< || BitConverter.ToInt32(b, length + 4) != Reader.Sum(b, length + 4)) return null;
+< || BitConverter.ToInt32(b, length + 8) != Reader.Sum(b, length + 8)) return null;
 > ) return null;
 
 the older of two files
@@ -502,8 +477,8 @@ Exceptions.cs
 
 a table that does not grow costs as much as one that does
 Externs.cs
-< if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;\n\t\t\tif (pay) Store.Spend(was + by >> 2);
-> if (pay) Store.Spend(was + by >> 2);\n\t\t\tif (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
+< if (by > int.MaxValue / 8 || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;\n\t\t\tif (pay) Store.Spend(was + by >> 2);
+> if (pay) Store.Spend(was + by >> 2);\n\t\t\tif (by > int.MaxValue / 8 || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
 
 WASI with other types
 Wasi.cs
@@ -659,3 +634,183 @@ two threads that write
 TwoPlaces.cs
 < lock (turn)\n\t\t\t\tusing (new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
 > 
+
+a joined module that is gone keeps the bytes of its code
+Joiner.cs
+< if (f.Code != null) one.Bytes += f.Code.Length * 16L;
+> 
+
+a joined module that is gone keeps its places
+Joiner.cs
+< if (free == 0) return false;
+> return false;
+
+a joined module goes while C# stands between its calls
+Joiner.cs
+< if (nesting > 1) return true;
+> 
+
+a joined module goes while it waits
+Joiner.cs
+< if (Functions[frames[i * 3]].Home == one.Made) return true;
+> ;
+
+a joined module of another caller
+Joiner.cs
+< all[id].Caller != c.Caller ||
+> 
+
+a joined module is let go twice
+Joiner.cs
+< || all[id].Leaves) Fail
+> ) Fail
+
+C# calls a function that is gone
+Store.cs
+< if (Functions[f.Address] != f) Fail
+> if (Functions[f.Address] == null) Fail
+
+a refused module stays
+Joiner.cs
+< error = e.Message;\n\t\t\t\tstore.Part(one);
+> error = e.Message;
+
+what a start function makes belongs to the joined module
+Joiner.cs
+< internal void Starts() { joining = null; }
+> internal void Starts() { }
+
+elements of a joined module stay
+Joiner.cs
+< if (joining != null) joining.Bytes += bytes;
+> 
+
+a joined module costs no fuel
+Joiner.cs
+< c.Spend(1000 + bytes.Length * 10L);
+> 
+
+a value across two pieces
+Memory.cs
+< if (bits > 32) r |= (long)At(m, e + 4) << 32;
+> if (bits > 32) r |= (long)At(m, e) << 32;
+
+a value of 8 bytes in three words
+Memory.cs
+< return bits > 64 ? r | (long)At(m, e + 8) << 64 - k : r;
+> return r;
+
+a store that ends behind the memory changes its start
+Memory.cs
+< if (At(m, e + bytes - 1) == 0) { }
+> 
+
+a copy to a higher place starts at its beginning
+Memory.cs
+< bool back = to > from;
+> bool back = false;
+
+a copy from a piece that is not there writes nothing
+Memory.cs
+< if (part.Length == 0) Fill(y, n, 0); else part
+> if (part.Length > 0) part
+
+a piece that was cleared stays
+Memory.cs
+< if (value == 0 && n == Piece) Words[(int)(to >> Log)] = null;
+> if (value == 1 && n == Piece && false) { }
+
+a part of a piece is cleared as a whole
+Memory.cs
+< if (value == 0 && n == Piece)
+> if (value == 0 && n > 60000)
+
+what C# reads across pieces
+Memory.cs
+< if (part.Length == length) return part;
+> if (part.Length > 0) return part;
+
+C# reads behind the end
+Memory.cs
+< if ((uint)at + (long)(uint)length > Size) Fail
+> if ((uint)at > Size) Fail
+
+a memory grows and loses what it takes
+Memory.cs
+< || !Store.Take(by << PageLog)) return -1;
+> ) return -1;
+
+a smaller state keeps the count of the larger one
+Memory.cs
+< Store.Take(-Size);
+> 
+
+an address of 64 bits loses its upper half
+Memories.cs
+< return e < a || e > uint.MaxValue ? uint.MaxValue : (long)e;
+> return (uint)e;
+
+an address of 64 bits and its offset pass 2^64
+Memories.cs
+< return e < a || e > uint.MaxValue
+> return e > uint.MaxValue
+
+the end of a memory with pages of one byte
+Memories.cs
+< if (one.PageLog != 16)
+> if (one.PageLog == 7)
+
+memory 0 is not back after an access to another one
+Memories.cs
+< void Reached() { if (M != 0) Emit(Op.UseMemory, 0, 0, 0); }
+> void Reached() { }
+
+the length of a copy between two kinds of memory
+Memories.cs
+< case Op.MemoryCopy: x = Wide(2, X); y = Wide(2, Y); both = x && y; break;
+> case Op.MemoryCopy: x = Wide(2, X); y = Wide(2, Y); both = x || y; break;
+
+a place in a table of 64 bits
+Memories.cs
+< ((Table)home.Items[1][table]).Wide ? Narrow(a, 0) : a;
+> a;
+
+discard takes only what it names
+Interpreter.cs
+< to = to >> main.PageLog << main.PageLog;
+> ;
+
+a memory of 64 bits stands for one of 32
+Memory.cs
+< return Wide == wanted.Wide && PageLog
+> return PageLog
+
+pages of another size in an import
+Memory.cs
+< PageLog == wanted.PageLog && Inside
+> Inside
+
+only the first memory is in a state
+Snapshot.cs
+< foreach (Extern item in Items[2])\n\t\t\t{
+> foreach (Extern item in Items[2].Length > 0 ? new[] { Items[2][0] } : Items[2])\n\t\t\t{
+
+a state for another version
+Loader.cs
+< (found, mark, state) => found == version);
+> (found, mark, state) => true);
+
+a module that nobody checked counts as checked
+Loader.cs
+< Validate && mark != Checked
+> false
+
+a state takes the place of the module
+Loader.cs
+< { TwoPlaces.Write(Path(name) + ".state", version, 0, state,
+> { TwoPlaces.Write(Path(name), version, 0, state,
+
+Prepare leaves out a function
+Instance.cs
+< prepared = Math.Max(prepared, Module.Imported[0]);
+> prepared = Math.Max(prepared, Items[0].Length);
