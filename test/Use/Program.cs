@@ -576,6 +576,10 @@ static class Program
         "fd_prestat_get ii",
         "fd_prestat_dir_name iii",
         "fd_fdstat_get ii",
+        "fd_seek ilii",
+        "fd_tell ii",
+        "fd_pread iiili",
+        "fd_pwrite iiili",
         "path_open iiiiillii",
         "proc_exit i",
     };
@@ -703,6 +707,20 @@ static class Program
                 + one.Call("path_open", 0, 0, 0, 0, 0, 0, 0, 0, 0),
             "8 8 8 8 28 58",
             "answers"
+        );
+        // Zig 0.17 writes with fd_pwrite first, and with fd_write only when that says 70: a stream has no places.
+        Same(
+            one.Call("fd_pwrite", 1, 0, 0, 0, 0)
+                + " "
+                + one.Call("fd_pread", 0, 0, 0, 0, 0)
+                + " "
+                + one.Call("fd_seek", 2, 0, 0, 0)
+                + " "
+                + one.Call("fd_tell", 2, 0)
+                + " "
+                + one.Call("fd_seek", 3, 0, 0, 0),
+            "70 70 70 70 8",
+            "a stream has no places"
         );
         Func<int, int> number = at => one.Memory.ReadInt(at);
         one.Call("environ_sizes_get", 0, 4);

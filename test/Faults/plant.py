@@ -94,10 +94,10 @@ LIMITED = {**os.environ, "DOTNET_GCHeapHardLimit": "0x30000000"}
 def run(*command):
     """True when the test passes."""
     try:
-        return subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=60, env=LIMITED).returncode == 0
+        return subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=150, env=LIMITED).returncode == 0
     except subprocess.TimeoutExpired:
         # With a fault that never ends this is right. With many of them the machine is too slow, and faults count as noticed that nobody noticed.
-        print("  60 seconds: " + " ".join(Path(str(x)).name for x in command), file=sys.stderr, flush=True)
+        print("  150 seconds: " + " ".join(Path(str(x)).name for x in command), file=sys.stderr, flush=True)
         return False
 
 

@@ -276,7 +276,7 @@ namespace WasmCore
             }
             catch (Exception e) when (!inHost && !(e is WasmTrap))
             {
-                WasmTrap trap = Converted(e);
+                WasmTrap trap = Converted(e, true);
                 Note(trap, x.Bottom, true);
                 throw trap;
             }

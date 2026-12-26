@@ -446,7 +446,7 @@ static class Program
                 why.Contains("only ")
                 || why.Contains(" took out ")
                 || why == "malformed memop flags"
-                || why == "illegal opcode"
+                || why.StartsWith("illegal opcode", StringComparison.Ordinal)
                 || why == "malformed value type"
                 || why == "malformed reference type";
         }
