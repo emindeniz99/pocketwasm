@@ -9,6 +9,7 @@ namespace WasmCore
 	public delegate long HostFunction(Call call);
 	public sealed class Module { public byte[] Bytes; public Module(byte[] bytes) { Bytes = bytes; } }
 	public sealed class Imports { public HostFunction Function; public bool MissingFunctionsTrap; public Imports Add(string module, string name, string signature, HostFunction function) { Function = function; return this; } }
+	public static class Lowered { public static Imports AddTo(Imports imports) { return imports; } }
 	public sealed class Wasi { public string[] Arguments; public Action<int, byte[]> Write; public Imports AddTo(Imports imports, Module module) { Write(1, module.Bytes); return imports; } }
 	public delegate bool FileCheck(string name, int version, byte[] file);
 	public static class Signature { public static FileCheck Of(byte[] key) { return (name, version, file) => file == key; } }

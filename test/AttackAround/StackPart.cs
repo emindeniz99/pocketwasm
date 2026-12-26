@@ -1,4 +1,5 @@
 // stack measure [PART OF A NAME] MODULES: how much of the thread's own stack each way takes that calls itself or goes from C# into a module and back: at two depths, so also for one turn. The same program for .NET, Mono and IL2CPP.
+// stack reach NAME DEPTH MODULES: so many turns along one way, with limits that are out of the way, on the thread that it has: web.mjs asks this in a browser, where nobody can look at the stack.
 // stack hold NESTING NATIVESTACK NAME MODULES: goes along one way as deep as these limits allow, on a thread with the stack that ulimit -s says, for IL2CPP does not look at the size that new Thread gets but on iOS and Windows. When that is not enough the process ends.
 using System;
 using System.Collections.Generic;
@@ -78,10 +79,20 @@ static unsafe class StackPart
 
     static string folder;
     static int nesting = new Limits().Nesting;
+    static bool reach;
 
     static Store Fresh()
     {
-        return new Store(new Limits { Nesting = nesting });
+        return new Store(
+            reach
+                ? new Limits
+                {
+                    Nesting = nesting,
+                    Registers = 1 << 24,
+                    Depth = 1 << 24,
+                }
+                : new Limits { Nesting = nesting }
+        );
     }
 
     static Module Read(string name)
@@ -321,7 +332,21 @@ static unsafe class StackPart
                 Instance i = null;
                 var imports = new Imports();
                 imports.Add("e", "back", "i:i", c => i.Call("turn", c.Int(0)));
-                i = new Instance(m, imports, new Store(new Limits { NativeStack = native, Nesting = nesting }));
+                i = new Instance(
+                    m,
+                    imports,
+                    new Store(
+                        reach
+                            ? new Limits
+                            {
+                                NativeStack = native,
+                                Nesting = nesting,
+                                Depth = 1 << 24,
+                                Registers = 1 << 24,
+                            }
+                            : new Limits { NativeStack = native, Nesting = nesting }
+                    )
+                );
                 var arguments = new long[function == "wide" ? 60 : 1];
                 return n =>
                 {
@@ -398,6 +423,10 @@ static unsafe class StackPart
         Way w = ways.First(x => x.Name == name);
         Action<int> act = w.Make();
         string end = null;
+#if WEB
+        Console.WriteLine("HELD " + End(() => act(1 << 20)));
+        return 0;
+#else
         // Mono takes 1 MB when it gets no size. IL2CPP for Linux does not look at it.
         var thread = new Thread(
             () => end = End(() => act(1 << 20)),
@@ -407,11 +436,27 @@ static unsafe class StackPart
         thread.Join();
         Console.WriteLine("HELD " + end + interpreted);
         return 0;
+#endif
+    }
+
+    static int Reach(string name, int depth)
+    {
+        reach = true;
+        nesting = int.MaxValue >> 1;
+#if WASM_COMPILED
+        native = int.MaxValue;
+#endif
+        Way w = ways.First(x => x.Name == name);
+        Action<int> act = w.Make();
+        Console.WriteLine("REACHED " + End(() => act(depth)));
+        return 0;
     }
 
     static int Main(string[] a)
     {
         folder = a[a.Length - 1];
+        if (a[0] == "reach")
+            return Reach(a[1], int.Parse(a[2]));
         if (a[0] == "hold")
         {
             // 0: the usual ones.

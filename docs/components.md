@@ -8,9 +8,9 @@ In Unity they are the tick *Component Model* in *Project Settings > WebAssembly*
 
 | Defines beside `WASM_COMPONENTS` | adds | |
 |---|---:|---|
-| none | 95 KB | everything on this page |
-| `WASM_NO_ASYNC` | 76 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
-| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 61 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
+| none | 92 KB | everything on this page |
+| `WASM_NO_ASYNC` | 69 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
+| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 59 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
 
 For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
@@ -190,7 +190,7 @@ A program that ends itself early throws a `WasmTrap` with `Kind == TrapKind.Exit
 
 ## Ask a server
 
-Libraries such as `wstd` for Rust, and `fetch` in a component that ComponentizeJS made, ask servers through `wasi:http`. Your game says which servers, and sends the requests itself. Copy [WasiHttp.cs](../plugins/components/host/WasiHttp.cs) into the game, and for Unity [UnityHttp.cs](../plugins/components/host/UnityHttp.cs).
+Libraries such as `wstd` for Rust, and `fetch` in a component that ComponentizeJS made, ask servers through `wasi:http`. Your game says which servers, and sends the requests itself. Copy [WasiHttp.cs](../plugins/components/host/WasiHttp.cs) into the game, and for Unity [UnityHttp.cs](../plugins/components/host/UnityHttp.cs) and [Checks.cs](../src/WasmCore/Checks.cs).
 
 ```csharp
 UnityHttp net = UnityHttp.Make(gameObject, new HttpRules { Hosts = new[] { "api.example.com" } });

@@ -9,6 +9,12 @@ using UnityEngine;
 using UnityEngine.Networking;
 using WasmCore;
 
+#if UNITY_5_3_OR_NEWER
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+#endif
+
 namespace EventSample
 {
     /// <summary>The store. Unity IAP or another package goes behind it; StandInShop is for tests and sells nothing.</summary>
@@ -50,6 +56,18 @@ namespace EventSample
         [Tooltip("The largest side of a picture from the server.")]
         public int picturePixels = 2048;
 
+        [Header(
+            "Events from your server: only those that your team signed. Without a key, whoever can write there decides"
+        )]
+        [Tooltip("The text behind base64: that tools/sign.mjs new-key prints. Needs the tick Signed modules")]
+        public string publicKey = "";
+
+        [Tooltip("With a key: the name of this game, as in apps.json beside game.d.ts")]
+        public string gameId = "";
+
+        [Tooltip("With a key: store, test or another name of yours. A build takes only events for its own channel")]
+        public string channel = "store";
+
         public IShop Shop = new StandInShop();
 
         /// <summary>The settings from your server or from a service such as Remote Config. Fill it before an event begins.</summary>
@@ -62,9 +80,16 @@ namespace EventSample
         public abstract int Coins { get; }
         public abstract string[] Bought { get; }
         public abstract void Pay(int price);
+        public abstract void AskToPay(int price, Action<bool> answer);
 
         /// <summary>The account of the player, so that a group is the same on each phone. Null: one for this phone.</summary>
         public virtual string Player
+        {
+            get { return null; }
+        }
+
+        /// <summary>Goes with <see cref="Player"/>: 16 letters or more of your own that nobody outside of the team knows.</summary>
+        public virtual string Secret
         {
             get { return null; }
         }
@@ -144,6 +169,132 @@ namespace EventSample
             texts.Remove(key);
             Files.WriteFile(key, Encoding.UTF8.GetBytes(text));
             texts[key] = text;
+        }
+
+        double serverTime = -1,
+            serverAt;
+
+        /// <summary>Whether a server has said what time it is, since the game began.</summary>
+        public bool HasServerTime
+        {
+            get { return serverTime >= 0; }
+        }
+
+        /// <summary>Milliseconds since 1970: the time of the server of the last <see cref="Download"/>, or that of the phone, which a player can change.</summary>
+        public double Now
+        {
+            get
+            {
+                return HasServerTime
+                    ? serverTime + (Time.realtimeSinceStartup - serverAt) * 1000
+                    : (DateTime.UtcNow.Ticks - 621355968000000000) / 10000.0;
+            }
+        }
+
+        /// <summary>A file of a server: over HTTPS, from this server and no other, at most so many bytes, and with the timeout of this game. Null: there is none. For <c>yield return</c>.</summary>
+        public Coroutine Download(string address, int most, Action<byte[]> answer)
+        {
+            return StartCoroutine(Get(address, most, answer));
+        }
+
+        IEnumerator Get(string address, int most, Action<byte[]> answer)
+        {
+            if (!address.StartsWith("https://", StringComparison.Ordinal))
+            {
+                Debug.LogWarning("events come over https only: " + address);
+                answer(null);
+                yield break;
+            }
+            using (UnityWebRequest ask = UnityWebRequest.Get(address))
+            {
+                var got = new Few(most);
+                ask.downloadHandler.Dispose();
+                ask.downloadHandler = got;
+                ask.timeout = timeout;
+                ask.redirectLimit = 0;
+                yield return ask.SendWebRequest();
+                bool good = ask.result == UnityWebRequest.Result.Success && !got.TooLong;
+                if (
+                    good
+                    && DateTime.TryParse(
+                        ask.GetResponseHeader("Date"),
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.AdjustToUniversal
+                            | System.Globalization.DateTimeStyles.AssumeUniversal,
+                        out DateTime time
+                    )
+                )
+                {
+                    // A CDN says how long it has had the file.
+                    double.TryParse(
+                        ask.GetResponseHeader("Age"),
+                        System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        out double age
+                    );
+                    serverTime = (time.Ticks - 621355968000000000) / 10000.0 + age * 1000;
+                    serverAt = Time.realtimeSinceStartup;
+                }
+                answer(good ? got.Bytes : null);
+            }
+        }
+
+        /// <summary>What a NAME.json from a server says, or null when this game does not follow it; the Console says why. With a key it has to be signed for this game and channel, and no older one than this phone has followed: an event that is over does not come back.</summary>
+        public About Follow(string name, byte[] json)
+        {
+            string why;
+            try
+            {
+                bool isSigned = !string.IsNullOrEmpty(publicKey);
+                if (isSigned && string.IsNullOrEmpty(gameId))
+                    throw new InvalidOperationException("a key needs Game Id");
+                if (isSigned && !EventOrder.IsSigned(json, Convert.FromBase64String(publicKey)))
+                    why = "the signature is wrong or missing";
+                else
+                {
+                    var about = JsonUtility.FromJson<About>(Encoding.UTF8.GetString(json));
+                    if (about == null || about.name != name)
+                        why = "it is no event with this name";
+                    else if (!isSigned)
+                        return about;
+                    else
+                    {
+                        // No event can write there.
+                        string key = name + "/serial";
+                        int.TryParse(Load(key), out int last);
+                        why = EventOrder.Refusal(about, gameId, channel, last);
+                        if (why == null)
+                        {
+                            if (about.serial > last)
+                                Remember(key, about.serial + "");
+                            return about;
+                        }
+                    }
+                }
+            }
+            catch (ArgumentException e)
+            {
+                why = e.Message;
+            }
+            catch (FormatException e)
+            {
+                why = e.Message;
+            }
+            Debug.LogWarning("no event " + name + ": " + why);
+            return null;
+        }
+
+        // A phone that is full plays the event all the same.
+        void Remember(string key, string text)
+        {
+            try
+            {
+                Save(key, text);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Debug.LogWarning(e.Message);
+            }
         }
 
         public string Setting(string name)

@@ -1,4 +1,4 @@
-// What ticks.sh measures: a game with a component of its own that asks a server for something, as most games do (not with NO_WEB), and with WASM also with a WebAssembly component that it makes, gives a function and calls. The rest is what the component uses by itself.
+// The game that tools/sizes.py builds with and without each part: a component of its own that asks a server for something, as most games do (not with NO_WEB), with ALONE the core and nothing around it, and with WASM a WebAssembly component and each class of the package, because the linker of Unity throws away what nobody uses.
 using System;
 using UnityEngine;
 #if WASM
@@ -13,6 +13,48 @@ public class Own : MonoBehaviour
     }
 }
 
+#if WASM_GUESTS
+[Guest]
+public partial struct Offer
+{
+    public string Name;
+    public int Price;
+}
+
+[Guest]
+public sealed partial class Hero
+{
+    public string Name { get; set; }
+
+    public int Heal(int points)
+    {
+        return points;
+    }
+}
+
+[Guest("game")]
+public sealed partial class Game
+{
+    public readonly Hero Ada = new Hero();
+
+    [GuestCanFail]
+    public void Pay(int price)
+    {
+        Debug.Log(price);
+    }
+
+    public Offer[] Offers()
+    {
+        return new Offer[3];
+    }
+
+    public System.Threading.Tasks.Task<int?> Ask(string text, string[] buttons)
+    {
+        return System.Threading.Tasks.Task.FromResult((int?)(text.Length + buttons.Length));
+    }
+}
+#endif
+
 static class Program
 {
     static void Main()
@@ -25,7 +67,16 @@ static class Program
             request.SendWebRequest().completed += x =>
                 Debug.Log(request.result + " " + request.error + request.downloadHandler.data.Length);
 #endif
-#if WASM
+#if ALONE
+            // The core without the package around it.
+            var limits = new Store(new Limits { Fuel = 1000000 });
+            Imports given = new Imports().Add("game", "say", "ii:", c =>
+            {
+                Debug.Log(c.Text(0));
+                return 0;
+            });
+            Debug.Log(new Instance(new Module(new byte[8]), given, limits).Call("add", 2, 3));
+#elif WASM
             WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Resources.Load<WasmFile>("a"));
             b.FrameFunction = "update";
             b.Imports.Add("game", "say", "ii:", c =>
@@ -38,6 +89,7 @@ static class Program
             b.Make = (module, imports, store) =>
                 Instance.Continue(new Instance(module, imports).Save(), module, imports, store);
 #endif
+            Use(new Module(new byte[8]), new Imports());
 #endif
         }
         catch (Exception e)
@@ -45,4 +97,70 @@ static class Program
             Console.WriteLine(e.GetType().Name);
         }
     }
+
+#if WASM && !ALONE
+    static void Use(Module module, Imports imports)
+    {
+#if WASM_LOWERED
+        Lowered.AddTo(imports);
+#endif
+#if !WASM_NO_WASI
+        new Wasi { Write = (stream, bytes) => Debug.Log(bytes.Length) }.AddTo(imports, module);
+#endif
+#if !WASM_NO_JOIN
+        new Joiner().AddTo(imports);
+#endif
+#if !WASM_NO_SERVICES
+        var services = new Services
+        {
+            Folder = Application.persistentDataPath,
+            Write = (stream, bytes) => Debug.Log(bytes.Length),
+        };
+        services.AddTo(imports);
+        services.WriteFile("a", services.ReadFile("b"));
+#endif
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+        new SavedStart("a", 3).Start(module, imports, () => new Store(), x => x.Call("start"));
+#endif
+#if !WASM_NO_STACKS && !WASM_NO_PAUSE
+        var stacks = new Stacks();
+        while (!stacks.Run(new Instance(module, stacks.AddTo(imports)).Begin("run"), 1000))
+            stacks.Stop();
+#endif
+#if WASM_SIGNATURES
+        new Loader("a", Signature.Of(new byte[32])).Keep("a", 1, new byte[8]);
+#elif !WASM_NO_LOADER
+        new Loader("a", (name, version, file) => version > 1).Keep("a", 1, new byte[8]);
+#endif
+#if WASM_GUESTS
+        var game = new Game();
+#if !WASM_NO_GUEST_PLUGINS
+        var host = new GuestHost();
+        new Instance(module, game.AddTo(imports, host)).Call("shop");
+        host.Update();
+#endif
+#if !WASM_NO_GUEST_SCRIPTS
+        ScriptHost scripts = new ScriptHost().Give(game);
+        scripts.First(new Instance(module, scripts.AddTo(imports)));
+        scripts.Run("a");
+        scripts.Call("b", game.Ada, 5);
+        scripts.Update();
+#endif
+#endif
+#if WASM_COMPONENTS
+        ComponentImports functions = new ComponentImports().Add("game:host/log", "say", c =>
+        {
+            Debug.Log((string)c[0]);
+            return null;
+        });
+        var component = new ComponentInstance(new ComponentFile(new byte[8]), functions);
+#if !WASM_NO_SERVICES
+        component = ComponentInstance.Start(services, new ComponentFile(new byte[8]), null, functions);
+#endif
+        ComponentCall later = component.Begin("run", 41u, "text");
+        while (!later.RunFor(2))
+            Debug.Log(later.IsWaiting);
+#endif
+    }
+#endif
 }

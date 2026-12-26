@@ -33,7 +33,8 @@ The part `languages` takes up to 10 GB below `~/.cache/csharp-wasm-core-tests`; 
 | `test/Attack`, `test/AttackAround` | the attacks |
 | `test/Faults/plant.py`, `hosts.py`, `components.py` | do the tests notice faults? The first takes an hour, the second needs go. Nothing beside them, for a slow test looks like one that noticed something |
 | `tools/scripts/test/run.sh` | events in TypeScript and the panel; after `npm ci --ignore-scripts` in `tools/scripts`, and in its `panel` with [Playwright](https://playwright.dev) |
-| `bench/size.sh`, `bench/speed.sh` | what the core adds to a game, and how fast it is |
+| `tools/sizes.py` | measures what each part adds to a game and writes all tables that show it, ten minutes. `tools/sizes.py check` fails when they are of another core |
+| `bench/size.sh`, `bench/speed.sh` | two states of the core side by side: what they add, and how fast they are |
 
 1. Read [AGENTS.md](AGENTS.md). Its rules for code and tests hold for people too, above all: safe C# 9 only, and nothing that makes a game larger without a reason.
 2. Write a test that fails without your change. The official tests decide what is right, then V8.

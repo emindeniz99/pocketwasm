@@ -6,17 +6,9 @@ here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)
 [ -d "$tools/node_modules/jz" ] || npm ci --prefix "$tools" --ignore-scripts --no-audit --no-fund >&2
 cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/way.XXXX")"; mkdir "$out/server" "$out/generated"
 node "$here/make.mjs" "$core" "$out/server"
-# The script of the page, as it stands there, and once with the key that the page advises in place of the SHA-256.
-awk '/^```csharp LiveEvent.cs/ { on = 1; next } /^```/ { on = 0 } on' "$tools/docs/programmer.md" > "$out/server/LiveEvent.txt"; cp "$core/unity/Components/WasmBehaviour.cs" "$out/server/WasmBehaviour.txt"
-sed 's/GetComponent<DemoGame>()/Way.Demo/' "$out/server/LiveEvent.txt" > "$out/generated/LiveEvent.cs"
-sed 's/class LiveEvent/class SignedEvent/; s/(name, version, file) => Hash(file) == about.module.sha256/Signature.Of(Way.Key)/' "$out/generated/LiveEvent.cs" > "$out/generated/SignedEvent.cs"; grep -q "Signature.Of" "$out/generated/SignedEvent.cs"
-# The stand-in for Unity gives no bytes to a plain download, which the page's script asks for.
-python3 - "$core/test/AttackAround/HostStub.cs" "$out/generated/HostStub.cs" <<'P'
-import sys
-s = open(sys.argv[1]).read(); old = "        internal virtual bool Take(byte[] all)\n        {\n"
-assert s.count(old) == 1
-open(sys.argv[2], "w").write(s.replace(old, "        public byte[] data;\n        public string text { get { return System.Text.Encoding.UTF8.GetString(data); } }\n\n" + old + "            data = all;\n"))
-P
+# The script of the page, as it stands there.
+awk '/^```csharp LiveEvent.cs/ { on = 1; next } /^```/ { on = 0 } on' "$tools/docs/programmer.md" | sed 's/GetComponent<DemoGame>()/Way.Demo/' > "$out/generated/LiveEvent.cs"
+cp "$core/test/AttackAround/HostStub.cs" "$out/generated/HostStub.cs"
 for part in ${PARTS:-way unity started}; do
   echo "== $part"
   if [ $part = started ]; then "$here/started.sh" "$core" "$out" "$here/known.txt" || code=1; continue; fi

@@ -39,14 +39,20 @@ static class Way
     static string Phone(bool signed, string eventName = "gift")
     {
         Demo = new DemoGame();
+        if (signed)
+        {
+            Demo.publicKey = Convert.ToBase64String(Key);
+            Demo.gameId = "game";
+        }
         Private(Demo, "Start");
         string[] had = Field<Owned>(Demo, "owned").bag;
-        IEnumerator live = signed
-            ? (IEnumerator)Private(new SignedEvent { eventName = eventName }, "Start")
-            : (IEnumerator)Private(new LiveEvent { eventName = eventName }, "Start");
+        var live = (IEnumerator)Private(new LiveEvent { eventName = eventName }, "Start");
         try
         {
-            while (live.MoveNext()) { }
+            // Its downloads run on the game.
+            while (live.MoveNext())
+            while (Demo.Running.Count > 0)
+                Demo.Step();
         }
         catch (Exception e)
         {
@@ -141,67 +147,107 @@ static class Way
         Put(json, "gift.1.wasm", other);
         t.Same("a module that was changed on its way", Phone(false), "no event: ");
 
-        // With a key, as "A key prevents that: signed modules" says of who can change NAME.json.
-        string right = Json("gift.1.signed.json");
-        Put(right, "gift.1.wasm", File_("gift.1.signed.wasm"));
+        // With a key: NAME.json is signed, and it names the module.
+        string Order(string name, string file = "gift.1.wasm", string module = "gift.wasm", string json_ = null)
+        {
+            Put(json_ ?? Json("order." + name + ".json"), file, File_(module));
+            return Phone(true);
+        }
         NewPhone();
-        t.Same("a signed event", Phone(true), "5 gem");
-        Put(right.Replace("\\\"count\\\":5", "\\\"count\\\":100"), "gift.1.wasm", File_("gift.1.signed.wasm"));
+        t.Same("a signed event", Order("1"), "5 gem");
         NewPhone();
-        string got = Phone(true);
-        t.Check(
-            "a key keeps what an event gives",
-            got != "100 gem",
-            "somebody changed NAME.json and not the signed module, and the player got " + got
-        );
+        Put(json, "gift.1.wasm", File_("gift.wasm"));
+        t.Same("no signature", Phone(true), "no event: ");
+        string right = Json("order.1.json");
+        foreach (
+            (string what, string changed) in new[]
+            {
+                ("what an event gives", right.Replace("\\\"count\\\":5", "\\\"count\\\":100")),
+                ("the time of an event", right.Replace("\"ends\": null", "\"ends\": \"2099-01-01T00:00:00Z\"")),
+                ("a second field in front", right.Replace("{\n", "{\n  \"giftsInDay\": 10,\n")),
+                ("a second field behind", right.Replace("\"\n}\n", "\",\n  \"giftsInDay\": 10\n}\n")),
+                ("another end of the file", right + "\n"),
+                ("no line at the end", right.TrimEnd()),
+                ("lines of Windows", right.Replace("\n", "\r\n")),
+                ("nothing but a signature", right.Substring(right.Length - 110)),
+                ("another key", Json("order.other-key.json")),
+            }
+        )
+        {
+            NewPhone();
+            t.Check(what + " is another file", changed != right);
+            t.Same("a key keeps " + what, Order("", json_: changed), "no event: ");
+        }
+        int followed = 0;
+        byte[] bytes = Bytes(right);
+        var judge = new DemoGame { publicKey = Convert.ToBase64String(Key), gameId = "game" };
+        NewPhone();
+        t.Check("the order as it is", judge.Follow("gift", bytes) != null);
+        for (int i = 0; i < bytes.Length * 8; i++)
+        {
+            byte[] b = (byte[])bytes.Clone();
+            b[i >> 3] ^= (byte)(1 << (i & 7));
+            if (Try(() => judge.Follow("gift", b)) != "")
+                followed++;
+        }
+        t.Same("one bit of an order changed", followed, 0);
+        // The signature of a module is none of an order, and the other way round.
+        t.Same("a signed module as an order", Try(() => judge.Follow("gift", File_("one.1.signed.wasm"))), "");
+        t.Same("an empty order", Try(() => judge.Follow("gift", new byte[0])), "");
+        judge.gameId = "";
+        t.Check("a key without a game says so", Try(() => judge.Follow("gift", bytes)).Contains("Game Id"));
+        judge = new DemoGame { publicKey = Convert.ToBase64String(new byte[32]), gameId = "game" };
+        t.Same("a key of zeros takes nothing", Try(() => judge.Follow("gift", bytes)), "");
 
-        // Last year's event, which was signed well then.
-        string old = right
-            .Replace("\"begins\": null", "\"begins\": \"2025-12-20T00:00:00Z\"")
-            .Replace("\"ends\": null", "\"ends\": \"2025-12-27T00:00:00Z\"");
-        Put(old, "gift.1.wasm", File_("gift.1.signed.wasm"));
         NewPhone();
-        t.Same("an event that is over", Phone(true), "no event: not now");
-        Put(old.Replace("2025-12-27", "2099-12-27"), "gift.1.wasm", File_("gift.1.signed.wasm"));
-        NewPhone();
-        got = Phone(true);
-        t.Check(
-            "a key keeps the time of an event",
-            got != "5 gem",
-            "with another end in NAME.json last year's event gives " + got + " again"
-        );
+        t.Same("an order for another game", Order("other-game"), "no event: ");
+        t.Same("an order for the test server", Order("test-channel"), "no event: ");
+        t.Same("an event that is over", Order("over"), "no event: not now");
 
-        // The team takes a version back.
+        // The server says what time it is, and the phone is wrong.
+        UnityWebRequest.Headers["Date"] = "Mon, 22 Dec 2025 12:00:00 GMT";
+        t.Same("the time of the server decides", Order("over"), "5 gem");
+        UnityWebRequest.Headers["Date"] = "Fri, 26 Dec 2025 12:00:00 GMT";
+        UnityWebRequest.Headers["Age"] = "86400";
         NewPhone();
-        Put(Json("gift.2.signed.json"), "gift.2.wasm", File_("gift.2.signed.wasm"));
-        Phone(true);
-        var loader = new Loader(Application.persistentDataPath, Signature.Of(Key));
-        t.Same("version 2 is kept", Try(() => loader.Find("gift", 2).Name), "gift 2");
-        t.Same("NAME.json goes back to version 1, with a key", Try(() => loader.Find("gift", 1).Name), "gift 1");
+        t.Same("with the days that a CDN had the file", Order("over"), "no event: not now");
+        UnityWebRequest.Headers.Clear();
+
+        // An old order, which the team signed well then.
+        NewPhone();
+        t.Same("version 2", Order("2", "gift.2.wasm", "gift.2.wasm"), "5 gem");
+        string bag = Application.persistentDataPath;
+        t.Same("an old order comes back", Order("1"), "no event: ");
+        t.Same("the new one is still followed", Order("2", "gift.2.wasm", "gift.2.wasm"), "no window");
+        t.Same("version 1 under a new number", Order("back"), "no window");
+        t.Same("and it runs", Demo == null ? "" : Try(() => new Loader(bag, null).Find("gift").Name), "gift 1");
+        t.Same("version 2 is an old order now", Order("2", "gift.2.wasm", "gift.2.wasm"), "no event: ");
+
+        // What the order allows, whatever the script does.
+        foreach ((string name, string gets) in new[] { ("few", ""), ("none", ""), ("exact", "5 gem"), ("more", "") })
+        {
+            NewPhone();
+            t.Same("gifts: " + name, Order(name), gets);
+        }
 
         // No room on the device: a folder stands where the lock would, so nothing can be written.
         NewPhone();
         Put(json, "gift.1.wasm", File_("gift.wasm"));
         Directory.CreateDirectory(Path.Combine(Application.persistentDataPath, "gift.lock"));
         t.Same("an event on a phone that cannot keep the module", Phone(false), "5 gem");
+        t.Same("also with a key", Order("1"), "no window");
 
-        // What the page's script asks for.
-        string live = File.ReadAllText(Path.Combine(folder, "LiveEvent.txt"));
-        t.Check(
-            "the script of the page has an end for a server that does not answer",
-            live.Contains("timeout"),
-            "UnityWebRequest waits for ever without a timeout; UnityGame has one"
-        );
-        t.Check(
-            "the script of the page goes to no other server",
-            live.Contains("redirectLimit"),
-            "Unity follows 32 redirects, and UnityGame says 0 because another server is none that you chose"
-        );
-        t.Check(
-            "the script of the page has a limit for the size",
-            live.Contains("Length") || live.Contains("downloadedBytes") || live.Contains("DownloadHandlerScript"),
-            "NAME.json and module come whole into the memory, whatever their size; UnityGame stops at a limit"
-        );
+        // What the way asks of Unity.
+        t.Check("a server that does not answer", UnityWebRequest.LastTimeout > 0 && UnityWebRequest.LastTimeout <= 60);
+        t.Same("no other server", UnityWebRequest.LastRedirects, 0);
+        NewPhone();
+        Put(json + new string(' ', 200000), "gift.1.wasm", File_("gift.wasm"));
+        t.Same("a NAME.json without an end", Phone(false), "no event: ");
+        Put(json, "gift.1.wasm", File_("gift.wasm").Concat(new byte[6000000]).ToArray());
+        t.Same("a module without an end", Phone(false), "no event: ");
+        UnityWebRequest.Asked.Clear();
+        Demo.Download("http://example.com/x", 10, got => t.Same("http", got, null));
+        t.Same("asks nobody", UnityWebRequest.Asked.Count, 0);
 
         // NAME.json that is no event.
         foreach (
@@ -245,6 +291,12 @@ static class Way
         // A slow download of the older version ends after the newer one, or somebody plays the old file to the phone.
         signed.Keep("plugin", 1, File_("one.1.signed.wasm"));
         t.Same("an older file that comes later leaves the newer one", Who(signed.Find("plugin")), "2");
+        signed.Keep("plugin", 2, File_("one.2.signed.wasm"));
+        t.Same("another file of the same version takes its place", Who(signed.Find("plugin")), "1");
+        // One that the game does not take, whatever number it has, is no newer one.
+        KeptFile.Write(Directory.GetFiles(at)[0], 9, 2, File_("evil.wasm"));
+        signed.Keep("plugin", 1, File_("one.1.signed.wasm"));
+        t.Same("a file of somebody else with a higher number goes", Try(() => signed.Find("plugin").Name), "plugin 1");
 
         // Two files with one name and version, which one key signed: the second one is the repair.
         NewPhone();

@@ -13,4 +13,6 @@ There is no release yet. The first one will have:
 - Components, behind a define.
 - A Unity package with a component, an importer, a page of settings that says what each part weighs, and five samples.
 - One class of the game for plugins in Rust, C, C++ and Go and for scripts in JavaScript and Lua, with types for editors, behind a define.
+- A tool that changes modules with garbage collection, exceptions or SIMD into ones that an app without these parts runs.
+- C# for ready programs from npm: SQLite, HarfBuzz, Yoga, Rapier, zstd, Markdown. `Memory.Grow` gives a module more memory, which programs of Emscripten ask their host for.
 - Tools beside the core: events in TypeScript with a panel for designers, modules as C#, files for the languages that need something of their host, plugins of Extism.

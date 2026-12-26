@@ -60,6 +60,11 @@ static class HostPart
             Coins -= price;
         }
 
+        public void AskToPay(int price, Action<bool> answer)
+        {
+            answer(true);
+        }
+
         public void Give(string giving, Item[] items)
         {
             foreach (Item item in items)
@@ -176,6 +181,8 @@ static class HostPart
 
         public override void Pay(int price) { }
 
+        public override void AskToPay(int price, Action<bool> answer) { }
+
         /// <summary>For cut.sh: what the player has, on the disk, with the name of each giving, as a careful game does.</summary>
         public string Saved;
 
@@ -211,7 +218,7 @@ static class HostPart
 
         public Event(string module, IEventGame game, string name = "weekend", int day = 20000)
         {
-            Host = new EventHost(name, game);
+            Host = new EventHost(name, game, new EventRules { ServerClock = 1 });
             // As DemoGame makes it.
             Script = new JzScript(
                 new Module(File.ReadAllBytes(Path.Combine(modules, module + ".wasm"))),
@@ -551,7 +558,8 @@ static class HostPart
                     text =
                         "{\"name\":\"demo\",\"functions\":[\""
                         + string.Join("\",\"", new EventHost("a", new Game()).Functions.Keys)
-                        + "\"]}",
+                        // A game without the clock of a server has no giveItems.
+                        + "\",\"giveItems\"],\"optional\":[\"giveItems\"]}",
                 },
             };
             Do(demo, "Start");
@@ -599,7 +607,7 @@ static class HostPart
         t.Same(
             "each kind of part",
             See(),
-            "Hello|One/Two|field x||box 100|box 100|box 100|box 0|366.00:00:00|More|Close"
+            "Close|Hello|One/Two|field x||box 100|box 100|box 100|box 0|366.00:00:00|More"
         );
         GUILayout.Tab = 0;
         See();
@@ -683,8 +691,8 @@ static class HostPart
                             )[k.GetString()] + "";
                         try
                         {
-                            new EventHost("a", new Game()).Functions["giveItems"](
-                                new object[] { "[{\"kind\":\"" + k.GetString() + "\",\"count\":" + most + "}]" }
+                            new EventHost("a", new Game()).Functions["giveReward"](
+                                new object[] { "a", "[{\"kind\":\"" + k.GetString() + "\",\"count\":" + most + "}]" }
                             );
                         }
                         catch (ArgumentException e)
