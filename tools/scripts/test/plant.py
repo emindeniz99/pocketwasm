@@ -3,6 +3,7 @@
 import os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 here = os.path.dirname(os.path.abspath(__file__)); scripts = os.path.dirname(here); core = os.path.abspath(os.path.join(scripts, '../../src/WasmCore'))
+sys.path.insert(0, os.path.join(scripts, '..')); from find_code import find, replace
 # file, text, what stands there with the fault
 # Not here, because .NET does not show it: the minus of -0 in ScriptcScript, which only Unity's class library loses.
 faults = [
@@ -60,8 +61,8 @@ def attempt(i):
     open(os.path.join(folder, 'values/values.csproj'), 'w').write(project)
     if i >= 0:
         name, old, new = faults[i]; path = os.path.join(folder, 'csharp', name); text = open(path).read()
-        if text.count(old) != 1: return f'the text of the fault stands there {text.count(old)} times'
-        open(path, 'w').write(text.replace(old, new))
+        if len(find(text, old)) != 1: return f'the code of the fault stands there {len(find(text, old))} times'
+        open(path, 'w').write(replace(text, old, new))
     r = subprocess.run(['dotnet', 'build', os.path.join(folder, 'values'), '-c', 'Release', '-v', 'q', '-clp:NoSummary', '-o', os.path.join(folder, 'out')], capture_output=True, text=True, env=env)
     if r.returncode: return 'does not build: ' + ''.join(re.findall('error .*', r.stdout)[:1])
     try: r = subprocess.run(['dotnet', os.path.join(folder, 'out/values.dll')] + [os.path.abspath(f) for f in sys.argv[1:]], capture_output=True, text=True, timeout=120)

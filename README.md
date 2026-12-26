@@ -107,6 +107,7 @@ Without the validator a wrong module is as harmless as with it, but it fails lat
 ## Work on it
 
 ```sh
+tools/format.sh          # gives the C# one form, with CSharpier; check.sh looks whether it did
 test/check.sh            # all tests on .NET, five minutes; the first time it downloads the official ones
 test/il2cpp.sh           # the same as programs of Unity's il2cpp
 test/mono.sh             # the same on Mono, as in the editor

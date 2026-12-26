@@ -23,6 +23,8 @@ import tempfile
 
 here = Path(__file__).resolve().parent
 project = here.parent.parent
+sys.path.insert(0, str(project / "tools"))
+from find_code import find, replace  # noqa: E402
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
 dotnet = Path(os.path.realpath(subprocess.run(["which", "dotnet"], check=True, capture_output=True, text=True).stdout.strip())).parent
 csc = sorted(dotnet.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
@@ -104,9 +106,8 @@ def judge(name, file, old, new, place=None):
     folder, change = Path(tempfile.mkdtemp(prefix="fault.", dir=cache)), None
     if file:
         text = CORE[file]
-        at = text.index(old) if place is None else place
-        assert text[at:at + len(old)] == old
-        change = text[:at] + new + text[at + len(old):]
+        assert place is None or text[place:place + len(old)] == old
+        change = replace(text, old, new, once=False) if place is None else text[:place] + new + text[place + len(old):]
     if core(folder, file, change):
         return None
     for one in made:
@@ -137,9 +138,8 @@ def listed():
         lines = [x for x in block.split("\n") if x and not x.startswith("#")]
         if lines:
             assert len(lines) == 4, block
-            assert lines[2][2:].replace("\\n", "\n").replace("\\t", "\t") in CORE[lines[1]], "the core has changed there: " + block
             r.append((lines[0], lines[1], *(x[2:].replace("\\n", "\n").replace("\\t", "\t") for x in lines[2:])))
-    gone = [name for name, file, old, _ in r if old not in CORE[file]]
+    gone = [name for name, file, old, _ in r if not find(CORE[file], old)]
     if gone:
         sys.exit("the code has changed, and these faults have no place any more: " + "; ".join(gone))
     return r

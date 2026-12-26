@@ -47,12 +47,8 @@ if [ "$test" = limits ]; then
   write "$work/limits.wasm" "$work/src/Whole.cs" -class Whole; write "${arguments[1]}" "$work/src/Plain.cs" -class Plain
   write "$work/limits.wasm" "$work/src/Second.cs" -class Second -only "$(seq -s, 0 2 80)"; write "$work/limits.wasm" "$work/src/Other.cs" -class Other -only "$(seq -s, 1 2 80)"
 else
-python3 - "$work/src/Module.cs" <<'PY'
-import sys
-text, mark = open(sys.argv[1]).read(), "\t\t\t\tif (check) new Validator(this, work).Check();\n#endif\n"
-assert text.count(mark) == 1
-open(sys.argv[1], "w").write(text.replace(mark, mark + "\t\t\t\tAttached.To(this);\n"))
-PY
+line=$'if (check) new Validator(this, work).Check();\n#endif'
+python3 "$project/tools/find_code.py" "$work/src/Module.cs" "$line" "$line"$'\nAttached.To(this);'
 write -many "$modules" "$work/src/made" "${HALF:-0}"
 fi
 if [ "$how" = net ]; then
