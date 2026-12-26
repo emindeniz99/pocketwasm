@@ -1,5 +1,5 @@
 // The core in a worker, as .NET WebAssembly, with the game of the preview beside it. { id, do, ... } -> { id, ... }, and { show, value, time } whenever the player would see something new.
-import { game as preview } from 'preview'
+import { game as preview, happenings } from 'preview'
 // A name that the bundler does not know: the file stands beside this one.
 const { dotnet } = await import(new URL('./_framework/dotnet.js', import.meta.url).href)
 
@@ -30,13 +30,17 @@ const does = {
     asked = {}; answers = []
     time = 0
     game = preview(player, tell, (id, value) => { answers.push([id, value]) }, rules)
-    for (const what of ['shop', 'badge', 'dialog']) tell(what, null)
+    for (const what of ['shop', 'badge', 'dialog', 'view']) tell(what, null)
     tell('player', player)
-    const missing = functions.theirs.filter(f => !game.functions[f.name]).map(f => f.name)
+    const missing = functions.theirs.filter(f => !game.functions[f.name] && !f.isAsked).map(f => f.name)
     if (missing.length) return { error: `the preview has no ${missing.join(', ')}: add it to preview.mjs` }
     return JSON.parse(Exports.Open(wasm, Object.keys(kinds).join(' '), game.waits.map(n => n + ' ').join(''), fuel, bytes, now))
   },
   call: ({ name, with: a, functions }) => JSON.parse(Exports.Call(name, JSON.stringify(a.map((v, i) => functions.ours.find(f => f.name === name).parameters[i]?.is === 'json' && v !== null ? JSON.stringify(v) : v)))),
+  // As the game: only a script that exports the function hears of it.
+  used({ id, text, functions }) { const a = game.used?.(id, text); return a && functions.ours.some(f => f.name === 'used') ? does.call({ name: 'used', with: a, functions }) : {} },
+  happen: ({ name, value, functions }) => does.call({ name: 'happened', with: [{ name, value, text: '' }], functions }),
+  happenings: () => ({ names: happenings ?? [] }),
   touch({ button }) { game.touch(button); return {} },
   advance: ({ milliseconds }) => JSON.parse(Exports.Advance(milliseconds)),
 }

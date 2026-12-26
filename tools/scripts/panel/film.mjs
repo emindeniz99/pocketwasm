@@ -16,7 +16,7 @@ const words = {
   tr: { name: 'Kış sandığı', steps: ['Bir şablon seç', 'Formu doldur', 'Başlat: teklif mağazada', 'Oyuncu teklife dokunuyor', 'Yarım saat sonra: fiyat düştü', 'Denetle: oyunun motorunda çalışıyor', 'Oyun için iki dosyayı kaydet'] },
 }
 // The five events: what a picture waits for, and how a player gets there.
-const events = { offer: async (p) => { await p.waitForSelector('#shop:visible'); await p.waitForTimeout(300); await p.click('#shop') }, daily: null, wheel: null, questions: null, hunt: null }
+const events = { race: async (p) => { await p.waitForSelector('#view:visible'); await p.click('#tell'); await p.click('#tell') }, offer: async (p) => { await p.waitForSelector('#shop:visible'); await p.waitForTimeout(300); await p.click('#shop') }, daily: null, wheel: null, questions: null, hunt: null }
 const browser = await chromium.launch(), work = fs.mkdtempSync(path.join(os.tmpdir(), 'film-'))
 fs.mkdirSync(out, { recursive: true })
 for (const [language, { name, steps }] of Object.entries(words)) {
@@ -54,7 +54,7 @@ for (const [language, { name, steps }] of Object.entries(words)) {
   console.log(`${gif}: ${files.length} pictures, ${fs.statSync(gif).size} bytes`)
   for (const [event, act] of Object.entries(events)) {
     await page.selectOption('#template', event); await page.waitForFunction((title) => document.getElementById('about').textContent && !document.getElementById('start').disabled, event)
-    await page.click('#again'); await act?.(page); await page.waitForSelector('#dialog img'); await page.waitForFunction(() => document.querySelector('#dialog img').naturalWidth)
+    await page.click('#again'); await act?.(page); await page.waitForFunction(() => document.querySelector('#dialog:not([hidden]) img, #view:not([hidden]) img')?.naturalWidth)
     const file = path.join(out, `event-${event}-${language}.png`)
     await page.locator('#phone').screenshot({ path: file })
     execFileSync('convert', [file, '-dither', 'None', '-colors', '200', '-define', 'png:compression-level=9', '-strip', `PNG8:${file}`])

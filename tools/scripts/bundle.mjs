@@ -6,10 +6,10 @@ import { notes } from './lines.mjs'
 import { rules } from './rules.mjs'
 
 /** { messages, modules: name -> text, functions, files: name -> path, names: of the files, in the order of the notes, edits: name -> what stands in the text that is not the author's }. With an error among the messages there are no modules. script and game are whole paths. forJz: say what JZ does otherwise. lines: the script notes which line runs, for reports; it takes up to 4 % more steps in an event, and 40 % in a loop that only counts.
- * place: { host, globals } as for read() in glue.mjs, and strip: takes the types out of a text and leaves each line where it is. */
+ * place: { host, globals } as for read() in glue.mjs, oldest: the version of the game that some players still have, from the path of game.d.ts, and strip: takes the types out of a text and leaves each line where it is. */
 export function bundle(script, game, place, forJz = true, lines = forJz) {
   const all = read(script, game, place), { messages, checker } = all, root = folder(script), modules = {}, files = {}, options = all.program.getCompilerOptions(), host = place.host(options)
-  const found = functions(all, messages), main = relative(root, script)
+  const found = functions(all, messages, place.oldest?.(game)), main = relative(root, script)
   found.lines = lines
   // The script itself is the first one.
   const names = [main, ...all.files.map(f => relative(root, f.fileName)).filter(n => n !== main)], put = {}

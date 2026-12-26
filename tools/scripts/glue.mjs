@@ -63,8 +63,8 @@ function signature(checker, name, symbol, node, messages) {
   return { name, parameters, result: kind(checker, call.getReturnType(), node, messages) }
 }
 
-/** The functions of the game (module "game" in game.d.ts) that the script imports, and those that the script exports. */
-export function functions({ checker, main, game, files }, messages) {
+/** The functions of the game (module "game" in game.d.ts) that the script imports, and those that the script exports. isAsked: the script names it in a text, as in has("showView"), so it can live without it. oldest: the version of the game that some players still have. */
+export function functions({ checker, main, game, files }, messages, oldest) {
   const used = new Set(files.flatMap(f => f.statements.filter(s => ts.isImportDeclaration(s) && s.moduleSpecifier.text === 'game').flatMap(s => s.importClause?.namedBindings?.elements?.map(e => (e.propertyName ?? e.name).text) ?? [])))
   for (const f of files) for (const s of f.statements) if (ts.isImportDeclaration(s) && s.moduleSpecifier.text === 'game' && s.importClause && !(s.importClause.namedBindings && ts.isNamedImports(s.importClause.namedBindings))) messages.push(message('error', s, 'name what you import: import { ask } from "game"'))
   const of = (symbol, wrong, wanted = () => true) => {
@@ -74,12 +74,22 @@ export function functions({ checker, main, game, files }, messages) {
       if (!node) return []
       const f = signature(checker, one.name, real, node, messages)
       if (!f) messages.push(message('error', node, wrong(one.name)))
+      const since = Number(ts.getJSDocTags(node).find(t => t.tagName.text === 'since')?.comment)
+      if (f && since > 1) f.since = since
       return f ? [f] : []
     })
   }
   const ambient = game && checker.getAmbientModules().find(m => m.name === '"game"')
   if (game && !ambient) messages.push(message('error', game, 'game.d.ts needs: declare module "game" { ... }', game))
   const theirs = of(ambient, n => `${n}: the game can only offer functions`, n => used.has(n)), ours = of(checker.getSymbolAtLocation(main), n => `${n}: a script can only export functions, make it export function ${n}()`)
+  const texts = new Set(), look = (node) => { if (ts.isStringLiteralLike(node)) texts.add(node.text); ts.forEachChild(node, look) }
+  if (used.has('has')) files.forEach(look)
+  for (const f of theirs) {
+    if (texts.has(f.name)) f.isAsked = true
+    if (!(f.since > oldest) || f.isAsked) continue
+    const at = files.flatMap(x => x.statements.filter(ts.isImportDeclaration).filter(s => s.moduleSpecifier.text === 'game').flatMap(s => [...s.importClause?.namedBindings?.elements ?? []])).find(e => (e.propertyName ?? e.name).text === f.name)
+    messages.push(message('warning', at, `${f.name} came with version ${f.since} of the game, and some players still have version ${oldest}: they do not get this event. Ask has("${f.name}") first when it can do without`))
+  }
   for (const f of ours) {
     for (const p of f.parameters) if (p.is === 'promise' || p.is === 'callback') messages.push(message('error', main, `${f.name}: the game cannot give a script a function or a promise`, main))
     if (f.result.is === 'callback') messages.push(message('error', main, `${f.name}: a script cannot give the game a function`, main))

@@ -32,7 +32,7 @@ wrap() { local name="$1"; shift; python3 "$here/sources.py" wrap "$to/Assets/Tri
 for one in SpecTests SliceTests CompiledTests; do wrap $one "$test/Spec/Program.cs" "$test/Slices.cs" "$test/Safety/Build.cs"; done
 wrap ComponentTests "$test"/Components/*.cs; wrap ProgramTests "$test"/ComponentPrograms/*.cs; wrap MoreTests "$test"/WasiMore/*.cs; wrap SpeedTests "$project/bench/programs/Loads.cs" "$project/bench/programs/Ours.cs"
 for one in Wasi:WasiTests Use:UseTests WasiHttp:HttpTests; do wrap "${one#*:}" "$test/${one%:*}"/*.cs "$test/Safety/Build.cs"; done
-mkdir "$to/Assets/Trial/Game"; cp "$project"/plugins/components/host/*.cs "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project"/samples/scripts/host/{EventHost,UnityGame,DemoGame}.cs "$project"/samples/two-engines/{QuickJs,IScripts}.cs "$to/Assets/Trial/Game/"
+mkdir "$to/Assets/Trial/Game"; cp "$project"/plugins/components/host/*.cs "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project"/samples/scripts/host/{EventHost,EventBlocks,UnityGame,DemoGame}.cs "$project"/samples/two-engines/{QuickJs,IScripts}.cs "$to/Assets/Trial/Game/"
 cp "$here"/{Trial,Parts,Network,Events}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
 cp "$project"/samples/scripts/pictures/*.png "$to/Assets/Resources/events/"
 echo "WASM_TRIAL;WASM_COMPONENTS;WASM_SIGNATURES;WASM_PROPOSALS;WASM_COMPILED" > "$to/Assets/Trial/defines.txt"
