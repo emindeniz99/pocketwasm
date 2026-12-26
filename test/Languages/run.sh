@@ -82,6 +82,7 @@ build_dart() {
   chmod +x "$T/dart/dart-sdk/bin/"* "$T/dart/dart-sdk/bin/utils/"*; "$T/dart/dart-sdk/bin/dart" compile wasm --standalone --no-source-maps "$W/words.dart" -o "$O/dart.wasm"; run dart dart
   # Futures, timers, numbers, JSON and texts, against Dart itself.
   "$T/dart/dart-sdk/bin/dart" run "$W/later.dart" > "$K/later.txt"; "$T/dart/dart-sdk/bin/dart" compile wasm --standalone --no-source-maps "$W/later.dart" -o "$O/dart-later.wasm"; core run dart "$O/dart-later.wasm" "$K/later.txt"
+  "$T/dart/dart-sdk/bin/dart" compile wasm --standalone --no-source-maps -O0 "$W/arguments.dart" -o "$O/dart-arguments.wasm"; echo "2 [one, zwölf 🎮]" > "$K/arguments.txt"; core run dart "$O/dart-arguments.wasm" "$K/arguments.txt" one "zwölf 🎮"
 }
 build_jz() { npm_get jz jz@1.0.4; cd "$T/jz"; { echo 'function main() {'; cat "$W/words.js"; printf '}\nmain();\n'; } > words.js; npx jz words.js -o "$O/jz.wasm" --host wasi; run wasi jz; }
 build_javy() { get javy $GH/bytecodealliance/javy/releases/download/v9.1.0/javy-x86_64-linux-v9.1.0.gz a68b122d48eb3dfc1b801d4e14c39271fde3638243d3272d206e376ac9189e39; "$T/javy/javy" build "$W/words.js" -o "$O/javy.wasm"; run wasi javy; }
@@ -174,16 +175,16 @@ libraries() {
 
 # Everything that is built, once more. RUNNER: another program than the one of .NET, such as that of il2cpp: test/il2cpp.sh languages.
 again() {
-  local one name kind folder; local -a more
+  local one name kind folder wanted; local -a more
   for one in "$O"/*.wasm; do
-    name="$(basename "$one" .wasm)"; kind=wasi; more=(); folder=""
+    name="$(basename "$one" .wasm)"; kind=wasi; more=(); folder=""; wanted="$W/words.txt"
     case $name in
-      csharp | exceptions-env | dart-later) continue ;;
+      csharp | exceptions-env) continue ;; dart-*) kind=dart; wanted="$K/${name#dart-}.txt"; more=(one "zwölf 🎮") ;;
       dart | teavm | scala | assemblyscript) kind=$name ;; moonbit-gc) kind=moonbit ;; emscripten-*-env) kind=emscripten ;;
       zig) folder="$W" ;; quickjs) folder="$W"; more=(--std /words.js) ;; lua) folder="$W"; more=(/words.lua) ;; php) folder="$W"; more=(-q /words.php) ;; ruby) folder="$W"; more=(--disable=gems /words.rb) ;; python) kind=python; folder="$K/python"; more=(/words.py) ;;
     esac
     [ -z "$folder" ] || more=(-plugin "$C/wasi.wasm" "$(mktemp -d "$K/files.XXXX")" -files "$folder" "${more[@]}")
-    ${RUNNER:-dotnet "$C/bin/languages.dll"} run "$kind" "$one" "$W/words.txt" "${more[@]}" || code=1
+    ${RUNNER:-dotnet "$C/bin/languages.dll"} run "$kind" "$one" "$wanted" "${more[@]}" || code=1
   done
 }
 

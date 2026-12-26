@@ -22,7 +22,8 @@ namespace WasmCore.Languages
             for (int digits = Math.Abs(x) < 1e-307 ? 1 : 15; digits < 18; digits++)
             {
                 s = Exponential(Math.Abs(x), digits - 1, true);
-                if (double.Parse(s, Plain) == Math.Abs(x))
+                // Unity's Mono says no to the largest one with too few digits, for it is more then.
+                if (double.TryParse(s, NumberStyles.Float, Plain, out double y) && y == Math.Abs(x))
                     break;
             }
             int e = s.IndexOf('e');
@@ -206,7 +207,18 @@ namespace WasmCore.Languages
             foreach (char c in bare)
                 if (!(c >= '0' && c <= '9' || c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-'))
                     return null;
-            return double.TryParse(text, NumberStyles.Float, Plain, out double x) ? x : (double?)null;
+            if (double.TryParse(text, NumberStyles.Float, Plain, out double x))
+                return x;
+            // Unity's Mono says no to a number that is too large. Any other mistake is still none.
+            int e = bare.IndexOfAny(new[] { 'e', 'E' });
+            string digits = e < 0 ? bare : bare.Substring(0, e);
+            if (
+                digits.Replace(".", "").Length < Math.Max(digits.Length - 1, 1)
+                || digits.IndexOfAny(new[] { '+', '-' }) >= 0
+                || e >= 0 && !int.TryParse(bare.Substring(e + 1), NumberStyles.AllowLeadingSign, Plain, out _)
+            )
+                return null;
+            return text[0] == '-' ? double.NegativeInfinity : double.PositiveInfinity;
         }
     }
 }
