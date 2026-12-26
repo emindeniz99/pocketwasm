@@ -32,10 +32,10 @@ unity() { # a program of Unity, its arguments. UnityLinker crashes now and then 
 
 sources() { find "$1" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' | LC_ALL=C sort; }
 
-# library FOLDER DEFINES: src/WasmCore with Unity's compiler into FOLDER/WasmCore.dll. DEFINES: the ticks, such as "WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD".
+# library FOLDER DEFINES: src/WasmCore with Unity's compiler into FOLDER/WasmCore.dll, and src/WasmCore.Components with it when WASM_COMPONENTS is there. DEFINES: the ticks, such as "WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD".
 library() {
   # shellcheck disable=SC2046 # one argument per file
-  mkdir -p "$1"; csc "$1" -target:library "-define:${2:-NONE}" "-out:$1/WasmCore.dll" $(sources "$project/src/WasmCore")
+  mkdir -p "$1"; csc "$1" -target:library "-define:${2:-NONE}" "-out:$1/WasmCore.dll" $(sources "$project/src/WasmCore") $([[ "${2:-}" != *WASM_COMPONENTS* ]] || sources "$project/src/WasmCore.Components")
 }
 
 # il2cpp NAME DLLS MAIN LEVEL [link.xml]: a program of a C# file and a folder of DLLs, by Unity's linker and il2cpp. Prints the folder: app and Data. ARCH: x64 (without it) or arm64, which needs arm64.sh.

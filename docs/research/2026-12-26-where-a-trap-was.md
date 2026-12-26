@@ -1,40 +1,43 @@
 # Where was the trap?
 
-A `WasmTrap` says what went wrong, and not where. The plan is a call stack for it: each function with its number, its name and the offset of the instruction in the file, as V8 prints them. **Nothing of it is built yet.** This page has the design and the one measurement that it rests on, both of 2026-12-26.
+A `WasmTrap` said what went wrong, and not where. Since 2026-12-26 it has the calls: each function with its number, its name and the offset of the instruction in the file, in the words of Chrome and Node.
 
-## What is known already
+```
+Trap: unreachable
+    at ~lib/array/Array<shop/Offer>#__get (wasm:wasm-function[24]:0x474)
+    at shop/pick (wasm:wasm-function[25]:0x49d)
+    at shop/buy (wasm:wasm-function[29]:0x4f2)
+```
 
-- **The callers:** the store keeps a function, a place and a first register for each call that waits. That is exact and costs nothing new.
-- **The function that failed, and its first register:** they follow from the call instruction of its caller.
-- **The place inside that function is missing.** It is a variable of the main loop, and it is gone when the exception has left.
+On the developer's computer, `node tools/where.mjs shop.wasm < report.txt` writes the line of the source under each, from the source map of the compiler: `shop/shop.ts:12:10 (shop/pick)`.
 
-## What it costs to keep the place
+## Is it right?
 
-The trial puts the main loop into a `try` whose `catch` writes the place down. `bench/count.sh` counts the machine instructions of the main loop, IL2CPP, `-O3`. The number is against the core without the trial:
+V8 says the same for each trap, so it is the judge. `test/Random` made 3,000 pairs of modules and compared: **21,714 traps, the same functions and offsets as V8 in all of them.** Vectors, several memories, tail calls, objects and two modules that call each other are among them, and each operation that can trap with values at its edges.
+What V8 does not have stands in `test/Safety`: C# between two modules, slices, limits, exceptions, a hostile name section. `test/Compilers/run.sh lines` goes the whole way with AssemblyScript.
+
+## How it works, and what it costs
+
+- **The callers** were known: the store keeps a function and a place for each call that waits.
+- **The last place** is a variable of the main loop. What can trap writes it down first (`Store.At`), and only there. The loads and stores of the main loop check the bounds themselves and share one exit that knows the place.
+- **Each border to C#** (`Store.Call`, `Go`, `Enter`) takes the calls above it apart while the trap passes. It does that in the filter of a `catch`: a `catch` that throws again kept the stack of each of 250 calls into each other on .NET, and the stack ended.
+- **Offsets and names are made when somebody asks.** The core translates the function once more and notes where each instruction came from. A name comes from the custom section `name`, cut at 200 letters and without line breaks, because a stranger wrote it.
+- **A long way loses its middle:** 40 calls at the trap and 24 at the start stay.
+
+`bench/count.sh` counts the machine instructions of the main loop, IL2CPP, `-O3`, against the core before:
 
 | | loop | fib | sort |
 |---|---:|---:|---:|
-| ARM64, only the place | 1.003 | 1.008 | 1.004 |
-| ARM64, the function and its register too | 1.003 | 1.010 | 1.001 |
-| x64, only the place | 1.101 | 1.104 | 1.092 |
-| x64, the function and its register too | 1.112 | 1.104 | 1.095 |
+| x64 | 0.974 | 0.995 | 1.022 |
+| ARM64 | 1.000 | 1.002 | 1.008 |
 
-- **Phones pay less than 1 %.** ARM64 has enough registers.
-- **x64 pays 10 %,** whether the `catch` keeps one value or three.
-- **WebGL was not measured.** Where a build makes exceptions with JavaScript, each call inside a `try` may take a way through JavaScript.
+It adds 5.2 KB to a game with the stripping level High and 5.4 KB with Minimal (ARM64, `-Os`, zipped). `WASM_NO_TRACES` takes it out.
 
-`python3 docs/research/scripts/trace-trial.py FOLDER` makes the change in a copy.
+The first plan was a `try` around the main loop whose `catch` keeps the place. It cost ARM64 less than 1 % and x64 10 %, whether it kept one value or three, so it was not built. `scripts/trace-trial.py` made it, in a copy of the core at 79c30cca.
 
-## The design
+## What it does not say
 
-1. **Take the stack apart where it ends.** `Store.Call` catches each trap on its way out. There it adds the calls between its own start and the trap, before it forgets them. So calls through C# and into joined modules come together by themselves. A long stack loses its middle.
-2. **Offsets on demand.** The place is a number in the inner code. To find the offset in the file, the core translates that one function once more and notes where each instruction came from. Nothing is kept before a trap.
-3. **Names on demand,** from the custom section `name`, when somebody asks for the text.
-4. **Modules as C#** have no such place. Their methods are called `f` and the number of the function, so .NET's own stack trace gives the function, if the game's build keeps it, and no offset.
-5. **Lines of the source** come from a source map on the developer's computer: `tools/where.mjs FILE.wasm OFFSET...`. The phone sends only offsets.
-6. **A report as a short text:** name and version of the module, the trap, its stack, the steps used and the memory held. No data of the player.
-7. **`WASM_NO_TRACES`** takes all of it out, the `try` included.
-
-## To decide when it is built
-
-On x64 the choice is 10 % of time or less knowledge. Without the `try` the stack would still have all functions and the offsets of all callers, and only the place in the last function would be missing. An offset that was guessed must say so.
+- **A function that runs as C#** (`tools/to-csharp`) has its number and no offset. Those that it called as C# are only in the stack trace of .NET, as `f` and their number, if the game's build keeps names.
+- **The steps in a report** can be off by the length of one function.
+- **Without the validator** a wrong module can stop at a place that nobody expects; then the last place can be one before it.
+- **A trap that a game keeps** also keeps the instances, until the game forgets it.

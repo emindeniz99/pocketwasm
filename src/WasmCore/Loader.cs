@@ -56,7 +56,11 @@ namespace WasmCore
         {
             if (check != null && !check(name, version, file))
                 Fail.Malformed("the game does not take this file");
-            return new Module(file, validate);
+            var module = new Module(file, validate);
+#if !WASM_NO_TRACES
+            module.Name = name + " " + version;
+#endif
+            return module;
         }
 
         /// <summary>The newest module of this name from the folder, or null when there is none, or none from this version on that the game takes. Then download it and give it to <see cref="Keep"/>.

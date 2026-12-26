@@ -14,8 +14,8 @@ namespace WasmCore
                 throw new ArgumentException("the key has 32 bytes");
             return (name, version, file) =>
             {
-                // At the end stand a section "about" with the name and the version, and a section "signature" for everything before it: 0, the size, the length of its name, its name, 64 bytes.
-                const string label = "signature";
+                // At the end stand a section "about" with the name and the version, and a section "signature.ed25519" for everything before it: 0, the size, the length of its name, its name, 64 bytes.
+                const string label = "signature.ed25519";
                 int length = file.Length - (3 + label.Length + 64);
                 var r = new Reader(file, Math.Max(length, 0), file.Length);
                 if (length < 8 || r.Byte() != 0 || r.U() != 1 + label.Length + 64 || r.Name() != label)

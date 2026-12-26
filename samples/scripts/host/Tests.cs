@@ -66,6 +66,13 @@ static class Tests
             return Game.Look();
         }
 
+        /// <summary>Starts a template and brings its picture: the first window.</summary>
+        public string Open(string template)
+        {
+            Start(template);
+            return Go(() => Game.Picture(true));
+        }
+
         public string Go(Action act)
         {
             act();
@@ -185,6 +192,79 @@ static class Tests
         Same("products", e.Try("products a.b"), "ok");
         e.Host.Advance(0);
         Same("their price", e.Script.Call("said"), "Product a.b ₺49,99");
+        // The game draws: once for a name, by the shares, and only what may be given.
+        e = new Event("wants");
+        Same("a draw", new[] { "0", "1" }.Contains(e.Try("draw a 1 5 1 5")), true);
+        Same("once", e.Try("draw a 1 5") + e.Game.Bag.Count, "null1");
+        Same("and no reward with its name", e.Try("reward a"), "false");
+        foreach (
+            string bad in new[]
+            {
+                "draw b",
+                "draw b 0 5",
+                "draw b 1.5 5",
+                "draw b -1 5",
+                "draw b 1 5 1 101",
+                "draw ../b 1 5",
+                "draw b" + string.Concat(Enumerable.Repeat(" 1 5", 13)),
+            }
+        )
+            Same(bad, e.Try(bad).Length > 6, true);
+        Same("nothing came of these", e.Game.Bag.Count, 1);
+        int asked = 0;
+        foreach (var (drawn, place) in new[] { (0, "0"), (2, "0"), (3, "1"), (9, "1"), (10, "2") })
+        {
+            e = new Event("wants");
+            e.Host.Draw = below =>
+            {
+                asked = below;
+                return drawn;
+            };
+            Same("number " + drawn + " of 11", e.Try("draw a 3 1 7 2 1 3") + " of " + asked, place + " of 11");
+        }
+        var often = new int[3];
+        for (int i = 0; i < 30000; i++)
+        {
+            int n = new EventHost("a", e.Game).Draw(10);
+            often[
+                n < 5 ? 0
+                : n < 8 ? 1
+                : 2
+            ]++;
+        }
+        Same(
+            "5, 3 and 2 of 10",
+            Math.Abs(often[0] - 15000) < 500 && Math.Abs(often[1] - 9000) < 500 && Math.Abs(often[2] - 6000) < 500,
+            true
+        );
+        Same("a name", e.Try("name 5 gem 1 skin"), "5 gem, 1 skin");
+        // A store that answers twice, never, or something of its own.
+        e.Try("buy gems.small");
+        Action<string> before = e.Game.Store;
+        before("bought");
+        e.Host.Advance(0);
+        e.Try("buy gems.large");
+        before("cancelled");
+        e.Host.Advance(0);
+        Same(
+            "a second answer is none for the next purchase",
+            e.Script.Call("said") + ", " + e.Try("buy a"),
+            "bought, the store is open already"
+        );
+        e.Host.Advance(600000);
+        Same("a store that never answers", e.Script.Call("said") + ", " + e.Try("buy a"), "failed, ok");
+        e.Game.Store("bought");
+        e.Host.Advance(0);
+        e.Try("buy a");
+        e.Game.Store("a word of its own");
+        e.Host.Advance(0);
+        Same("another word", e.Script.Call("said"), "failed");
+        e.Game.IsSilent = true;
+        e.Try("products a.b");
+        e.Host.Advance(29000);
+        Same("no products yet", e.Script.Call("said"), "failed");
+        e.Host.Advance(1000);
+        Same("none after half a minute", e.Script.Call("said"), "");
 
         e = new Event("wants");
         e.Try("offer 400 chest");
@@ -343,9 +423,13 @@ static class Tests
         );
 
         e = new Event("offer");
-        Same("offer", e.Start("offer"), "offer weekend-chest for 400, 3600 s");
-        Same("asks", e.Go(() => e.Script.Call("touched")), "window |Buy Weekend chest for 400 coins?||Buy,Later");
-        Same("stands still", e.Script.IsWaiting, true);
+        Same("offer", e.Start("offer"), "offer weekend-chest for 400, 3600 s; loads chest");
+        e.Go(() => e.Game.Picture(true));
+        Same(
+            "asks",
+            e.Go(() => e.Script.Call("touched")),
+            "window Weekend chest|Buy Weekend chest for 400 coins?|chest|Buy,Later"
+        );
         Same("bought", e.Go(() => e.Game.Window(0)), "pays 400; gets 50 gem; gets 1 skin; no offer");
         Same("the game knows it", new Event("offer", e.Game).Start("offer"), "");
         e = new Event("offer");
@@ -361,15 +445,15 @@ static class Tests
             {
                 (1, "gets 50 gold"),
                 (2, "gets 100 gold"),
-                (3, "gets 10 gem"),
-                (4, "gets 50 gold"),
+                (3, "gets 5 gem"),
+                (4, "gets 150 gold"),
                 (6, "gets 50 gold"),
             }
         )
         {
             e = new Event("daily", game, null, day);
-            e.Start("daily");
-            Same("day " + day, e.Go(() => game.Window(0)), gets);
+            e.Open("daily");
+            Same("day " + day, e.Go(() => game.Window(0)), gets + "; sound coins");
             Same("the same day", new Event("daily", game, null, day).Start("daily"), "");
         }
         var few = new EventRules { RewardsInDay = 0 };
@@ -381,10 +465,14 @@ static class Tests
             e.Start(one);
             if (one == "offer")
                 e.Script.Call("touched");
+            if (one == "daily")
+                e.Go(() => game.Picture(true));
             e.Go(() => game.Window(0));
             Same(one + " while the game refuses", game.Bag.Count, 0);
             e = new Event(one, game, null, 10, one);
             e.Start(one);
+            if (one == "daily")
+                e.Go(() => game.Picture(true));
             if (one != "offer")
                 e.Go(() => game.Window(0));
             Same(one + " comes the next day", game.Bag.Count > 0, true);
@@ -393,6 +481,98 @@ static class Tests
             e.Start(one);
             Same(one + " and then no more", game.Bag.Count, 0);
         }
+
+        // One turn a day, also when the game ends between the draw and the note, and the player sees the chances.
+        game = new TestGame();
+        e = new Event("wheel", game, null, 1);
+        e.Host.Draw = below => below - 1;
+        Same(
+            "the wheel",
+            e.Open("wheel"),
+            "window Wheel of fortune|One turn a day is free. The chances:\n50 gold: 40 %\n100 gold: 30 %\n5 gem: 20 %\n25 gem: 9 %\n1 skin: 1 %|wheel|Turn"
+        );
+        Same(
+            "the last of 100 shares",
+            e.Go(() => game.Window(0)),
+            "gets 1 skin; sound coins; effect sparkle; window Wheel of fortune|You get 1 skin!|wheel|Great"
+        );
+        Same("no second turn", new Event("wheel", game, null, 1).Start("wheel"), "");
+        game.Kept.Remove("test/saved");
+        e = new Event("wheel", game, null, 1);
+        e.Open("wheel");
+        Same("nor after a note that was lost", e.Go(() => game.Window(0)), "");
+        Same("tomorrow", new Event("wheel", game, null, 2).Start("wheel"), "loads wheel");
+
+        game = new TestGame();
+        e = new Event("questions", game);
+        Same("questions", e.Open("questions").StartsWith("window Your opinion|Three short questions."), true);
+        Same(
+            "the first",
+            e.Go(() => game.Window(0)),
+            "window 1 / 3|How do you like the new levels?||Very much,They are fine,Not much"
+        );
+        e.Go(() => game.Window(2));
+        e = new Event("questions", game);
+        Same("goes on", e.Open("questions"), "window 2 / 3|How hard are they?||Too easy,Just right,Too hard");
+        e.Go(() => game.Window(1));
+        Same(
+            "thanks",
+            e.Go(() => game.Window(0)),
+            "gets 10 gem; window Your opinion|Thank you! This is for you.|questions|Great"
+        );
+        Same(
+            "sends",
+            e.Go(() => game.Window(0)),
+            "asks /events/answers {\"id\":\"spring-questions\",\"answers\":[2,1,0]}"
+        );
+        e.Go(() => game.Reply(0, ""));
+        e = new Event("questions", game);
+        Same(
+            "again without a second gift",
+            e.Start("questions"),
+            "asks /events/answers {\"id\":\"spring-questions\",\"answers\":[2,1,0]}"
+        );
+        e.Go(() => game.Reply(200, ""));
+        Same("and then no more", new Event("questions", game).Start("questions"), "");
+
+        // Three days in one game that stays open: the clock at noon, so the next day comes after 12 hours.
+        game = new TestGame();
+        e = new Event("hunt", game);
+        Same(
+            "a clue",
+            e.Open("hunt"),
+            "window Treasure hunt 1 / 3|I am where the ships sleep.|map|The harbour,The mill,The tower"
+        );
+        Same(
+            "a wrong place",
+            e.Go(() => game.Window(2)),
+            "window Treasure hunt 1 / 3|Nothing here. Read the clue again.||Again"
+        );
+        e.Go(() => game.Window(0));
+        Same(
+            "a find",
+            e.Go(() => game.Window(0)),
+            "gets 100 gold; sound coins; window Treasure hunt 1 / 3|You found 100 gold! The next clue comes tomorrow.||Great"
+        );
+        Same("the clock", e.Go(() => game.Window(0)), "badge Next clue in 43200");
+        for (int i = 0; i < 43200; i++)
+            e.Host.Advance(1000);
+        Same(
+            "the next day",
+            e.Go(() => { }),
+            "no badge; window Treasure hunt 2 / 3|My arms turn, and I never get tired.|map|The bridge,The mill,The well"
+        );
+        e.Go(() => game.Window(1));
+        Same("another start", new Event("hunt", game, null, 20001).Start("hunt"), "badge Next clue in 43200");
+        e = new Event("hunt", game, null, 20002);
+        e.Open("hunt");
+        Same(
+            "the treasure",
+            e.Go(() => game.Window(2)),
+            "gets 50 gem; gets 1 skin; sound coins; effect sparkle; loads chest"
+        );
+        e.Go(() => game.Picture(true));
+        Same("over", new Event("hunt", game, null, 20003).Start("hunt"), "");
         e = new Event("message");
         e.Start("message");
         Same("message", e.Go(() => e.Game.Window(0)), "gets 5 gem");

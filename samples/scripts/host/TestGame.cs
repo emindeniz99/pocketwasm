@@ -24,6 +24,12 @@ namespace EventSample
         {
             get { return "Ayşe"; }
         }
+
+        public string NameOf(Item[] items)
+        {
+            return string.Join(", ", Array.ConvertAll(items, one => one.count + " " + one.kind));
+        }
+
         public int Level { get; set; } = 12;
         public int Coins { get; set; } = 1000;
         public string[] Bought
@@ -137,8 +143,13 @@ namespace EventSample
             Happened.Add("effect " + name);
         }
 
+        /// <summary>The store never says what it has.</summary>
+        public bool IsSilent;
+
         public void FindProducts(string[] ids, Action<Product[]> answer)
         {
+            if (IsSilent)
+                return;
             answer(Array.ConvertAll(ids, id => new Product
                 {
                     id = id,

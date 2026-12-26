@@ -10,7 +10,7 @@ node check.mjs offer.ts                          # may it go to players?
 
 [samples/scripts](../../samples/scripts) is a whole event: the types of the game's functions, an offer with a timer and a dialog, its tests, and the C# program that runs it. `samples/scripts/run.sh` does everything.
 
-Who writes events? [A programmer](docs/programmer.md), [a designer without code](docs/designer.md), or [an AI with a person who checks](docs/ai.md). [From an idea to a phone](docs/idea-to-phone.md) is the whole way in one page.
+Who writes events? [A programmer](docs/programmer.md), [a designer without code](docs/designer.md), or [an AI with a person who checks](docs/ai.md). [From an idea to a phone](docs/idea-to-phone.md) is the whole way in one page, and [five events that work](docs/five-events.md) are ready to take.
 
 ## The panel
 
@@ -22,7 +22,11 @@ node panel/build.mjs -o events                   # needs the SDK of .NET 10
 python3 -m http.server 8080 --bind 127.0.0.1 --directory events
 ```
 
-- **Your game:** `--game FOLDER` names a folder with `game.d.ts`, `preview.mjs` (what those functions do in the preview), `rules.mjs` (which reads the limits out of `EventRules`, so forms, preview, check and game have one table), `offer.ts` with its tests as the first example, `templates/` and `languages/`. [samples/scripts](../../samples/scripts) is one.
+![The panel in seven pictures: choose the template "Offer in the shop", fill in what the player gets, start it, touch the offer, see the lower price half an hour later, check it, and save two files.](docs/pictures/panel-en.gif)
+
+The same [in Turkish](docs/pictures/panel-tr.gif). `node panel/film.mjs events docs/pictures` makes both again after the panel has changed.
+
+- **Your game:** `--game FOLDER` names a folder with `game.d.ts`, `preview.mjs` (what those functions do in the preview), `rules.mjs` (which reads the limits out of `EventRules`, so forms, preview, check and game have one table), `offer.ts` with its tests as the first example, `templates/`, `languages/` and `pictures/`. [samples/scripts](../../samples/scripts) is one.
 - **The editor** proposes the functions of `game.d.ts`, brings their import, says what a word is, and marks mistakes where they are. It is CodeMirror, with TypeScript itself behind it.
 - **A template** has `NAME.ts`, `NAME.test.json` and `NAME.schema.json`, from which the panel makes the form. `panel/build.mjs` stops when a test fails.
 - **Languages:** `panel/languages/tr.json` is Turkish, and `samples/scripts/languages/tr.json` has the texts of the templates. Copy both under another name for the next language: the English text is the key, and `panel/build.mjs` says what is missing. What the compilers say stays English.
@@ -46,7 +50,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory events
 | Group | Functions | Limits in `EventRules`, for one event |
 |---|---|---|
 | Windows and offers | `showWindow`, `ask`, `askNow`, `showOffer`, `showBadge` | one window at a time, 1,000 letters, 4 buttons |
-| Rewards and saved data | `giveReward`, `giveItems`, `pay`, `save`, `saved` | a reward counts once for its name; 10 times a day; at most 100 gems, 1,000 gold or 1 skin at a time, all lines of a list together; an offer is sold for its own price, once; 4,000 letters saved, and 20 saves and 20,000 letters in a frame |
+| Rewards and saved data | `giveReward`, `giveDrawn`, `giveItems`, `nameOf`, `pay`, `save`, `saved` | a reward counts once for its name; the game draws, from 12 choices at most; 10 times a day; at most 100 gems, 1,000 gold or 1 skin at a time, all lines of a list together; an offer is sold for its own price, once; 4,000 letters saved, and 20 saves and 20,000 letters in a frame |
 | The game's server | `request`, `remote` | paths below `/events/` only; 2 at once, 10 a minute; 4,000 letters out, 100,000 bytes in |
 | Pictures, sounds, effects | `loadPicture`, `playSound`, `playEffect` | 8 pictures, which go at the end of the event; 5 sounds and 5 effects a second, more are dropped |
 | Purchases | `products`, `buy` | one at a time, and 10 questions for products a minute; the store asks, and the game gives what it confirms, never the script |

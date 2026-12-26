@@ -135,6 +135,14 @@ namespace WasmCore.Editor
             },
             new Part
             {
+                Name = "Calls of a trap",
+                Symbol = "WASM_NO_TRACES",
+                Text =
+                    "an error says which functions of the module ran and where each was, also in a finished game. tools/where.mjs of the repository finds the lines of the source",
+                Without = "an error says what went wrong, and not where",
+            },
+            new Part
+            {
                 Name = "Modules from a server",
                 Symbol = "WASM_NO_URL",
                 Text =
@@ -160,6 +168,17 @@ namespace WasmCore.Editor
                     "takes only modules that your key signed (Ed25519), for their name and version. "
                     + "No expert has checked this code. Not in Full, because it is no part of WebAssembly, and a game that trusts its server and HTTPS does not need it",
                 Without = "signatures are not in this game",
+            },
+            new Part
+            {
+                Name = "Component Model",
+                Symbol = "WASM_COMPONENTS",
+                Needs = "WASM_NO_PAUSE",
+                IsExtra = true,
+                Text =
+                    "the classes ComponentFile and ComponentInstance: functions with texts, lists and records, and programs of WASI 0.2 and 0.3. "
+                    + "Not in Full, because the component of this package runs modules only. With the stripping level High the size above is for a game that does not use it yet",
+                Without = "components end in an error, and C# that uses these classes does not compile",
             },
         };
 
@@ -189,6 +208,9 @@ namespace WasmCore.Editor
 #endif
 #if !WASM_NO_GC
                 on += "objects ";
+#endif
+#if WASM_COMPONENTS
+                on += "components ";
 #endif
                 return on;
             }

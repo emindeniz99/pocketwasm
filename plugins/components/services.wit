@@ -1,0 +1,72 @@
+package app:services;
+
+// The functions of the class Services as an interface of components, for the plugins of this folder. What each one does stands in src/WasmCore/Services.cs.
+// A list is only a place and a length here: the game's function reads or writes there, and nothing is copied. So this interface works only when the game gives it with ComponentImports.Add(name, functions, "app").
+interface raw {
+    text: func(which: s32, i: s32, to: list<u8>) -> s32;
+    time: func(clock: s32) -> s64;
+    random: func(to: list<u8>);
+    sleep: func(nanoseconds: s64);
+    exit: func(code: s32);
+    kind: func(file: s32) -> s32;
+    open: func(folder: s32, path: list<u8>, how: s32) -> s32;
+    close: func(file: s32, new: s32) -> s32;
+    move: func(file: s32, at: list<u8>, write: s32, offset: s64) -> s32;
+    size: func(file: s32, new: s64) -> s64;
+    change: func(what: s32, folder: s32, path: list<u8>, folder2: s32, path2: list<u8>) -> s32;
+    entry: func(folder: s32, i: s32, to: list<u8>) -> s32;
+    info: func(folder: s32, path: list<u8>, to: s32) -> s32;
+    times: func(folder: s32, path: list<u8>, read: s64, written: s64) -> s32;
+}
+
+// The same sleep for components whose other tasks go on meanwhile.
+interface async-raw {
+    sleep: async func(nanoseconds: s64);
+}
+
+world wasi2 {
+    import raw;
+    export wasi:io/error@0.2.12;
+    export wasi:io/poll@0.2.12;
+    export wasi:io/streams@0.2.12;
+    export wasi:cli/environment@0.2.12;
+    export wasi:cli/exit@0.2.12;
+    export wasi:cli/stdin@0.2.12;
+    export wasi:cli/stdout@0.2.12;
+    export wasi:cli/stderr@0.2.12;
+    export wasi:cli/terminal-input@0.2.12;
+    export wasi:cli/terminal-output@0.2.12;
+    export wasi:cli/terminal-stdin@0.2.12;
+    export wasi:cli/terminal-stdout@0.2.12;
+    export wasi:cli/terminal-stderr@0.2.12;
+    export wasi:clocks/monotonic-clock@0.2.12;
+    export wasi:clocks/wall-clock@0.2.12;
+    export wasi:random/random@0.2.12;
+    export wasi:random/insecure@0.2.12;
+    export wasi:random/insecure-seed@0.2.12;
+    export wasi:filesystem/types@0.2.12;
+    export wasi:filesystem/preopens@0.2.12;
+}
+
+world wasi3 {
+    import raw;
+    import async-raw;
+    export wasi:cli/types@0.3.3;
+    export wasi:cli/environment@0.3.3;
+    export wasi:cli/exit@0.3.3;
+    export wasi:cli/stdin@0.3.3;
+    export wasi:cli/stdout@0.3.3;
+    export wasi:cli/stderr@0.3.3;
+    export wasi:cli/terminal-input@0.3.3;
+    export wasi:cli/terminal-output@0.3.3;
+    export wasi:cli/terminal-stdin@0.3.3;
+    export wasi:cli/terminal-stdout@0.3.3;
+    export wasi:cli/terminal-stderr@0.3.3;
+    export wasi:clocks/monotonic-clock@0.3.3;
+    export wasi:clocks/system-clock@0.3.3;
+    export wasi:random/random@0.3.3;
+    export wasi:random/insecure@0.3.3;
+    export wasi:random/insecure-seed@0.3.3;
+    export wasi:filesystem/types@0.3.3;
+    export wasi:filesystem/preopens@0.3.3;
+}

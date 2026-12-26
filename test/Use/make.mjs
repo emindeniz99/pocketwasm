@@ -34,4 +34,7 @@ const changed = Buffer.from(good); changed[good.length >> 1] ^= 1; write("change
 write("longer", Buffer.concat([good, section("more", text("x"))]));
 write("shorter", good.subarray(0, good.length - 1));
 // The signature of a file and then other content before it.
-write("moved", Buffer.concat([good.subarray(0, good.length - 76), section("more", text("x")), good.subarray(good.length - 76)]));
+write("moved", Buffer.concat([good.subarray(0, good.length - 84), section("more", text("x")), good.subarray(good.length - 84)]));
+// A signature as tool-conventions wants it, in front, is not one of ours. Signing takes it away, because it would be wrong for the new bytes.
+const theirs = Buffer.concat([module.subarray(0, 8), section("signature", Buffer.alloc(80, 1)), module.subarray(8)]); write("theirs", theirs);
+if (!sign(ours, "plugin", "5", theirs).equals(good)) throw new Error("sign.mjs leaves the signature of somebody else");

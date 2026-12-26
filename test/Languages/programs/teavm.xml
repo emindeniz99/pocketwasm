@@ -1,0 +1,9 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion><groupId>t</groupId><artifactId>words</artifactId><version>1</version>
+  <properties><maven.compiler.release>21</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+  <dependencies><dependency><groupId>org.teavm</groupId><artifactId>teavm-classlib</artifactId><version>0.17.1</version></dependency></dependencies>
+  <build><plugins><plugin><groupId>org.teavm</groupId><artifactId>teavm-maven-plugin</artifactId><version>0.17.1</version>
+    <executions>
+      <execution><id>gc</id><phase>process-classes</phase><goals><goal>compile</goal></goals><configuration><mainClass>Words</mainClass><targetType>WEBASSEMBLY_GC</targetType><targetDirectory>${project.build.directory}/gc</targetDirectory><optimizationLevel>ADVANCED</optimizationLevel></configuration></execution>
+    </executions></plugin></plugins></build>
+</project>

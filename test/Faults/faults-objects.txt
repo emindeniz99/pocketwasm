@@ -57,7 +57,7 @@ References.cs
 
 an indirect call through a reference to null
 References.cs
-< if (f == null) Fail.Trap("null function reference"); return f;
+< if (f == null) Trap(caller, pc, "null function reference"); return f;
 > return f;
 
 after a jump on null the reference may still be null
@@ -307,8 +307,8 @@ Objects.cs
 
 an indirect call takes only the very type
 Interpreter.cs
-< && !TypeList.Is(f.Type, List.All[target & 0xFFFFF])) Fail
-> ) Fail
+< && !TypeList.Is(f.Type, List.All[target & 0xFFFFF])) Trap(
+> ) Trap(
 
 a constant forgets the upper half of a vector
 Module.cs

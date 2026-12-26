@@ -1,0 +1,156 @@
+{
+  "title": "Questionnaire",
+  "description": "A few questions with buttons. The answers go to your server, and the player gets thanks. Who closes it goes on the next time.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "title": "Name for the server",
+      "description": "The server gets it with the answers.",
+      "minLength": 1,
+      "maxLength": 40,
+      "default": "spring-questions",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "title": {
+      "type": "string",
+      "title": "Title",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "Your opinion"
+    },
+    "text": {
+      "type": "string",
+      "title": "Text at the beginning",
+      "minLength": 1,
+      "maxLength": 500,
+      "default": "Three short questions. Your answers go to the makers of this game."
+    },
+    "begin": {
+      "type": "string",
+      "title": "Button to begin",
+      "minLength": 1,
+      "maxLength": 20,
+      "default": "Begin"
+    },
+    "picture": {
+      "type": "string",
+      "title": "Picture",
+      "description": "A name that the game or its server knows. Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "questions",
+      "pattern": "^[a-z0-9_-]*$"
+    },
+    "questions": {
+      "type": "array",
+      "title": "Questions",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "title": "Question",
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Question",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "answers": {
+            "type": "array",
+            "title": "Answers",
+            "minItems": 2,
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            }
+          }
+        }
+      },
+      "default": [
+        {
+          "text": "How do you like the new levels?",
+          "answers": [
+            "Very much",
+            "They are fine",
+            "Not much"
+          ]
+        },
+        {
+          "text": "How hard are they?",
+          "answers": [
+            "Too easy",
+            "Just right",
+            "Too hard"
+          ]
+        },
+        {
+          "text": "What do you want next?",
+          "answers": [
+            "More levels",
+            "More skins",
+            "Play with friends"
+          ]
+        }
+      ]
+    },
+    "thanks": {
+      "type": "string",
+      "title": "Text at the end",
+      "minLength": 1,
+      "maxLength": 300,
+      "default": "Thank you! This is for you."
+    },
+    "close": {
+      "type": "string",
+      "title": "Button that closes",
+      "minLength": 1,
+      "maxLength": 20,
+      "default": "Great"
+    },
+    "gift": {
+      "type": "array",
+      "title": "Gift for the answers",
+      "description": "None: only thanks.",
+      "limits": "MostOfKind",
+      "minItems": 0,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "title": "Thing",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "What",
+            "enum": [
+              "gem",
+              "gold",
+              "skin"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "title": "How many",
+            "minimum": 1
+          }
+        }
+      },
+      "default": [
+        {
+          "kind": "gem",
+          "count": 10
+        }
+      ]
+    },
+    "minimumLevel": {
+      "type": "integer",
+      "title": "From which level on",
+      "minimum": 0,
+      "maximum": 1000,
+      "default": 3
+    }
+  }
+}

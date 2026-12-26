@@ -5,7 +5,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text.Json;
 using EventSample;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -13,12 +12,14 @@ using WasmCore;
 using WasmCore.Scripts;
 using Item = EventSample.Item;
 using Module = WasmCore.Module;
+#if !MONO
+using System.Text.Json;
+#endif
 
 static class HostPart
 {
     static Tests t;
     static string modules;
-    static readonly JsonSerializerOptions fields = new JsonSerializerOptions { IncludeFields = true };
 
     // Answers at once where a game may, and counts.
     sealed class Game : IEventGame
@@ -38,6 +39,12 @@ static class HostPart
         {
             get { return "A"; }
         }
+
+        public string NameOf(Item[] items)
+        {
+            return string.Join(", ", Array.ConvertAll(items, one => one.count + " " + one.kind));
+        }
+
         public int Level
         {
             get { return 12; }
@@ -137,12 +144,12 @@ static class HostPart
 
         public T Read<T>(string json)
         {
-            return JsonSerializer.Deserialize<T>(json, fields);
+            return JsonUtility.FromJson<T>(json);
         }
 
         public string Write<T>(T value)
         {
-            return JsonSerializer.Serialize(value, fields);
+            return JsonUtility.ToJson(value);
         }
     }
 
@@ -559,6 +566,7 @@ static class HostPart
         }
     }
 
+#if !MONO
     // What the form of the panel lets a designer write, each number at its largest, on the limits of the game.
     static void Templates()
     {
@@ -620,6 +628,7 @@ static class HostPart
             t.Check("what the form of " + name + " allows, the game gives", refused == "", "refused: " + refused);
         }
     }
+#endif
 
     static int Main(string[] a)
     {
@@ -640,7 +649,9 @@ static class HostPart
         Frames();
         Pictures();
         Demo();
+#if !MONO
         Templates();
+#endif
         return t.Done();
     }
 }

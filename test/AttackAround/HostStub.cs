@@ -2,7 +2,11 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+#if MONO
+using System.Web.Script.Serialization;
+#else
 using System.Text.Json;
+#endif
 
 namespace UnityEngine
 {
@@ -225,6 +229,18 @@ namespace UnityEngine
 
     public static class JsonUtility
     {
+#if MONO
+        // The class library of Mono has no System.Text.Json.
+        public static T FromJson<T>(string json)
+        {
+            return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<T>(json);
+        }
+
+        public static string ToJson(object value)
+        {
+            return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(value);
+        }
+#else
         static readonly JsonSerializerOptions fields = new JsonSerializerOptions { IncludeFields = true };
 
         public static T FromJson<T>(string json)
@@ -236,6 +252,7 @@ namespace UnityEngine
         {
             return JsonSerializer.Serialize(value, value.GetType(), fields);
         }
+#endif
     }
 }
 

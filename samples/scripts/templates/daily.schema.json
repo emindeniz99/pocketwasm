@@ -1,8 +1,33 @@
 {
-  "title": "Daily reward",
+  "title": "Seven days of rewards",
   "description": "One reward for each day on which the player comes. After the last one it begins again.",
   "type": "object",
   "properties": {
+    "title": {
+      "type": "string",
+      "title": "Title",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "Your reward"
+    },
+    "picture": {
+      "type": "string",
+      "title": "Picture",
+      "description": "A name that the game or its server knows. Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "calendar",
+      "pattern": "^[a-z0-9_-]*$"
+    },
+    "sound": {
+      "type": "string",
+      "title": "Sound when it opens",
+      "description": "Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "coins",
+      "pattern": "^[a-z0-9_-]*$"
+    },
     "rewards": {
       "type": "array",
       "title": "Rewards, day by day",
@@ -40,17 +65,33 @@
         },
         {
           "kind": "gem",
+          "count": 5
+        },
+        {
+          "kind": "gold",
+          "count": 150
+        },
+        {
+          "kind": "gem",
           "count": 10
+        },
+        {
+          "kind": "gold",
+          "count": 300
+        },
+        {
+          "kind": "gem",
+          "count": 50
         }
       ]
     },
     "text": {
       "type": "string",
       "title": "Text",
-      "description": "{day}, {count} and {kind} stand for the day and its reward.",
+      "description": "{day}, {days} and {things} stand for the day, for how many there are, and for its reward.",
       "minLength": 1,
       "maxLength": 200,
-      "default": "Day {day}: {count} {kind} for you"
+      "default": "Day {day} of {days}: {things}"
     },
     "take": {
       "type": "string",

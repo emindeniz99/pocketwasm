@@ -1,6 +1,6 @@
 // The page: what a person writes or fills in, the preview, the check, and the files to save. The compilers and the engine are in workers.
 import { compare, expectations, lines, parse } from '../../compare.mjs'
-import { defaults, given, isName, mistakes, say } from '../../settings.mjs'
+import { defaults, empty, given, isName, mistakes, say } from '../../settings.mjs'
 import { over } from 'rules'
 import { editor } from './editor.js'
 import { sign } from './sign.js'
@@ -65,7 +65,8 @@ function showLines() {
 function forget() { unseen = []; gone = 0; at('log').replaceChildren() }
 const clock = (s) => { s = Math.max(0, Math.round(s)); const two = (n) => String(n).padStart(2, '0'); return (s >= 86400 ? Math.floor(s / 86400) + 'd ' : '') + two(Math.floor(s / 3600) % 24) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60) }
 const remote = () => { try { return JSON.parse(at('remote').value || '{}') } catch (e) { log(t('the settings of the server are no JSON: {why}', { why: e.message }), 'error') } }
-const fresh = () => { player = { name: 'Ayşe', level: at('level').valueAsNumber || 0, coins: at('coins').valueAsNumber || 0, bought: [], things: [], saved: null, rewards: [], settings: remote() ?? {} } }
+const fresh = () => { player = { name: 'Ayşe', level: at('level').valueAsNumber || 0, coins: at('coins').valueAsNumber || 0, bought: [], things: [], saved: null, rewards: [], settings: remote() ?? {}, names: thingNames() } }
+const thingNames = () => Object.fromEntries(Object.keys(kit.rules.MostOfKind).map(k => [k, [t(k), t(k + 's')]]))
 const thing = (i) => `${number(i?.count)} ${t(i?.count === 1 ? i.kind : i?.kind + 's')}`
 function tick() {
   for (const [id, c] of Object.entries(clocks)) if (c) { const place = at(id).querySelector('.clock'); if (place) place.textContent = clock(c.left - (time - c.since) / 1000) }
@@ -76,11 +77,12 @@ const sees = {
   call: ({ name, with: a }, when) => log(`${name}(${a.map(v => JSON.stringify(v)).join(', ')})`, '', when),
   player: (p) => { player = p; at('player').textContent = `${p.name}, ${t('level {n}', { n: p.level })}, ${t('{n} coins', { n: number(p.coins) })}${p.things.length ? '. ' + t('Has {things}', { things: p.things.map(thing).join(', ') }) : ''}` },
   shop(v, when) { at('shop').hidden = !v; const left = seconds('shop', v, when); if (v) at('shop').replaceChildren(make('b', { textContent: v.title }), t('{things} for {n} coins', { things: (v.items ?? []).map(thing).join(', '), n: number(v.price) }) + ' ', ...left); tick() },
-  badge(v, when) { at('badge').hidden = !v; const left = seconds('badge', v, when); if (v) at('badge').replaceChildren(v.text + ' ', ...left); tick() },
+  // Not every event does something when the player touches it.
+  badge(v, when) { at('badge').hidden = !v; at('badge').disabled = !now?.functions.ours.some(f => f.name === 'touched'); const left = seconds('badge', v, when); if (v) at('badge').replaceChildren(v.text + ' ', ...left); tick() },
   dialog(v) {
     at('dialog').hidden = !v
     if (!v) return
-    at('dialog').firstElementChild.replaceChildren(...(v.title ? [make('h3', { textContent: v.title })] : []), ...(v.picture ? [make('div', { className: 'picture', textContent: t('picture: {name}', { name: v.picture }) })] : []), make('p', { textContent: v.text }), make('div', { className: 'row' }, ...(v.buttons ?? []).map((b, i) => make('button', { textContent: b, onclick: () => touch(i) })), make('button', { textContent: '✕', ariaLabel: t('Close'), onclick: () => touch(null) })))
+    at('dialog').firstElementChild.replaceChildren(...(v.title ? [make('h3', { textContent: v.title })] : []), ...(v.picture ? [kit.pictures.includes(v.picture) ? make('img', { src: `pictures/${v.picture}.png`, alt: '' }) : make('div', { className: 'picture', textContent: t('picture: {name}', { name: v.picture }) })] : []), make('p', { textContent: v.text }), make('div', { className: 'row' }, ...(v.buttons ?? []).map((b, i) => make('button', { textContent: b, onclick: () => touch(i) })), make('button', { textContent: '✕', ariaLabel: t('Close'), onclick: () => touch(null) })))
     at('dialog').querySelector('button').focus()
   },
 }
@@ -95,7 +97,7 @@ async function start() {
   if (!current?.wasm || with_ === undefined) return
   now = current; time = 0; last = 0; begun = Date.now(); forget(); at('trouble').textContent = ''
   if (!player) fresh()
-  player.settings = remote() ?? {}
+  player.settings = remote() ?? {}; player.names = thingNames()
   const r = await engine.ask({ do: 'open', wasm: current.wasm, functions: current.functions, player, rules: kit.rules, now: begun, ...limits() })
   says(r, t('the beginning'))
   if (!r.error) await call('start', current.functions.ours.find(f => f.name === 'start')?.parameters.length ? [with_] : [])
@@ -105,7 +107,7 @@ async function call(name, a = []) {
   says(await engine.ask({ do: 'call', name, with: a, functions: now.functions }), name)
 }
 const touch = async (button) => says(await engine.ask({ do: 'touch', button }), t('the answer'))
-at('shop').onclick = () => call('touched')
+at('shop').onclick = at('badge').onclick = () => call('touched')
 at('start').onclick = start
 at('again').onclick = () => { fresh(); sees.player(player); start() }
 for (const b of document.querySelectorAll('[data-time]')) b.onclick = async () => {
@@ -138,7 +140,14 @@ async function compile() {
   clearTimeout(pause)
   const mine = ++turn
   changed(); at('state').textContent = t('Compiling'); at('start').disabled = at('check').disabled = true
+  // A script can keep the compilers busy without end.
+  let slow = false
+  const late = setTimeout(() => { slow = true; tools.again() }, 60000)
   const r = await tools.ask({ script: write.text, game: kit.game, tests: at('tests').value })
+  clearTimeout(late)
+  // Another one was too slow, and this one waited behind it.
+  if (r.error && !slow) return mine === turn && compile()
+  if (slow) r.messages = [{ level: 'error', text: t('The compilers did not end within a minute. Write it with simpler types and smaller functions.') }]
   if (mine !== turn || chosen) return
   made = r.wasm ? r : null
   messages(r.messages)
@@ -159,13 +168,15 @@ function field(schema, value, set, id) {
   if (schema.type === 'integer' || schema.type === 'number') return make('input', { id, type: 'number', min: schema.minimum ?? '', max: schema.maximum ?? '', step: schema.type === 'integer' ? 1 : 'any', value, oninput() { set(this.valueAsNumber) } })
   if (schema.format === 'date-time') return make('input', { id, type: 'datetime-local', step: 1, value: value.slice(0, 19), oninput() { set(this.value ? this.value.padEnd(19, ':00') + 'Z' : '') } })
   if (schema.type === 'string') return make('input', { id, value, maxLength: schema.maxLength ?? 1000, oninput() { set(this.value) } })
+  // More than two parts have their names beside them, and those with a text or a list a line of their own.
+  if (schema.type === 'object' && Object.keys(schema.properties).length > 2) return make('div', { className: Object.values(schema.properties).some(s => s.type === 'array' || s.type === 'string' && !s.enum) ? 'item parts' : 'item' }, ...Object.entries(schema.properties).map(([k, s]) => { const name = `${id}-${k}`; return make('div', {}, make('label', { htmlFor: name, textContent: t(s.title) }), field(s, value[k], (v) => { value[k] = v; set(value) }, name)) }))
   if (schema.type === 'object') return make('div', { className: 'item' }, ...Object.entries(schema.properties).map(([k, s]) => { const f = field(s, value[k], (v) => { value[k] = v; set(value) }, `${id}-${k}`); f.ariaLabel = t(s.title); return f }))
   // A list: one line for each, and buttons for more and fewer.
   const box = make('div', { id, tabIndex: -1 }), draw = () => box.replaceChildren(...value.map((v, i) => {
     const row = make('div', { className: 'item' }, field(schema.items, v, (x) => { value[i] = x; set(value) }, `${id}-${i}`))
     if (value.length > (schema.minItems ?? 0)) row.append(make('button', { type: 'button', textContent: '✕', ariaLabel: t('Remove number {n}', { n: i + 1 }), onclick() { value.splice(i, 1); set(value); draw() } }))
     return row
-  }), ...(value.length < (schema.maxItems ?? 100) ? [make('button', { type: 'button', textContent: t('Add'), onclick() { value.push(schema.items.type === 'object' ? Object.fromEntries(Object.entries(schema.items.properties).map(([k, s]) => [k, s.enum?.[0] ?? s.minimum ?? ''])) : ''); set(value); draw() } })] : []))
+  }), ...(value.length < (schema.maxItems ?? 100) ? [make('button', { type: 'button', textContent: t('Add'), onclick() { value.push(empty(schema.items)); set(value); draw() } })] : []))
   draw()
   return box
 }
@@ -273,7 +284,7 @@ at('check').onclick = check
 const save = (name, content, type) => { const a = make('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000) }
 at('save').onclick = async () => {
   const name = at('name').value, version = at('version').valueAsNumber, utc = (id) => at(id).value ? at(id).value.slice(0, 16) + ':00Z' : null, begins = utc('begins'), ends = utc('ends')
-  const bad = !isName(name) ? 'The name needs small letters, digits and -, and 40 at most.' : !(Number.isInteger(version) && version > 0) ? 'The version is a whole number.' : begins && ends && begins >= ends ? 'The event ends before it begins.' : null
+  const bad = !isName(name) ? 'The name needs small letters, digits and -, 40 at most, and is no device of Windows such as nul.' : !(Number.isInteger(version) && version > 0) ? 'The version is a whole number.' : begins && ends && begins >= ends ? 'The event ends before it begins.' : null
   if (bad) { at('checked').textContent = t(bad); return }
   try {
     const key = at('key').files[0], wasm = key ? await sign(await key.text(), name, version, passed.wasm) : passed.wasm

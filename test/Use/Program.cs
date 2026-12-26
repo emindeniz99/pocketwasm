@@ -785,7 +785,17 @@ static class Program
         Check(loader.Find("plugin", 6) == null, "a newer one is wanted");
         Check(loader.Find("another") == null, "another name");
         foreach (
-            string name in new[] { "unsigned", "other-key", "other-name", "changed", "longer", "shorter", "moved" }
+            string name in new[]
+            {
+                "unsigned",
+                "other-key",
+                "other-name",
+                "changed",
+                "longer",
+                "shorter",
+                "moved",
+                "theirs",
+            }
         )
             Same(End(() => loader.Keep("plugin", 5, Bytes(name + ".wasm"))), "Malformed", name);
         Same(End(() => loader.Keep("plugin", 6, good)), "Malformed", "version 5 as version 6");
