@@ -67,6 +67,8 @@ else
   csc "$dll" -target:library "-define:$ticks" "-out:$dll/WasmCore.dll" $(sources "$work/src") > "$work/build.txt" || { head -5 "$work/build.txt"; exit 1; }
   printf '%s\n' "-define:$ticks" "$program" "$project/test/Slices.cs" "$project/test/Safety/Build.cs" > "$dll/files.rsp"
   app="$(il2cpp "to-csharp-$test" "$dll" "@$dll/files.rsp" Experimental)"; echo "$app"
+  # What the main thread of iPhones has.
+  [ "$test" != limits ] || export STACK=1024
   code=0; run "$app" "${arguments[@]}" || code=$?
 fi
 if [ $code -eq 0 ] || [ -n "${CLEAN:-}" ]; then rm -rf "$work"; else echo "$work"; fi

@@ -415,8 +415,9 @@ sealed class Writer
 
             // .NET sets them all to 0 at each call, and clang the ones that it keeps. The interpreter pays the same.
             starts[0] += locals.Count + slots.Count >> 3;
-            // What clang takes on x64: bench/stack.py compares.
+            // At least what clang takes on x64 and ARM64, with -O3 and -Os: bench/stack.py compares. In a long function it keeps more than the variables, such as places in the memory and what it took over from functions that it calls.
             int frame = WasmCore.Store.Least + 12 * (locals.Count + slots.Count);
+            frame += Math.Min(600, 2 * total);
             bool leaf = !calls && !loops && total <= Free && frame < 1024;
             var r = new StringBuilder(
                 $"\t\tpublic static {Returns(type)} f{number}({w.name} q, int o{Parameters(type)})\n\t\t{{\n\t\t\tunchecked\n\t\t\t{{\n"
@@ -1181,12 +1182,12 @@ sealed class Writer
                 0x8C or 0x9A => $"N.Neg({p})",
                 0x8D => $"(float)Math.Ceiling((double){p})",
                 0x8E => $"(float)Math.Floor((double){p})",
-                0x8F => $"(float)Math.Truncate((double){p})",
+                0x8F => $"(float)Numerics.Truncate({p})",
                 0x90 => $"(float)Numerics.Nearest({p})",
                 0x91 => $"(float)Math.Sqrt({p})",
                 0x9B => $"Math.Ceiling({p})",
                 0x9C => $"Math.Floor({p})",
-                0x9D => $"Math.Truncate({p})",
+                0x9D => $"Numerics.Truncate({p})",
                 0x9E => $"Numerics.Nearest({p})",
                 0x9F => $"Math.Sqrt({p})",
                 0x96 => $"(float)Numerics.Min({p}, {q})",

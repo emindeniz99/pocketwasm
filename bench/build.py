@@ -80,5 +80,5 @@ def ninja(folder, lines):
 
 shared, lines = compiled(runtime, sources)
 ninja(runtime, lines)
-own, lines = compiled(out, {"generated": sorted(cpp.glob("*.cpp")) + sorted(cpp.glob("*.c"))})
+own, lines = compiled(out, {"generated": sorted(cpp.glob("*.cpp")) + sorted(cpp.glob("*.c")) + [here / "hosts/phone.c"]})
 ninja(out, lines + ["build %s: link %s" % (out / "app", " ".join(own + shared))])
