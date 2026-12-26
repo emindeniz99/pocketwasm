@@ -321,6 +321,29 @@ namespace WasmCore
 			}
 		}
 
+#if !WASM_NO_SERVICES
+		/// <summary>Links a program and the components that make its interfaces from <paramref name="services"/>, which stand between them: plugins/components. A program of WASI 0.3 may need the one for 0.2 too. Then call <see cref="RunProgram"/>, or <see cref="Begin"/> with <see cref="RunName"/>.</summary>
+		/// <param name="imports">What else the program may use. This adds the interfaces to it.</param>
+		public static ComponentInstance Start(
+			Services services,
+			Component program,
+			Component[] between,
+			ComponentImports imports = null,
+			Limits limits = null
+		)
+		{
+			var store = new Store(limits);
+			Imports all = services.AddTo(new Imports());
+			ComponentImports functions = new ComponentImports()
+				.Add("app:services/raw", all, "app")
+				.Add("app:services/async-raw", all, "app");
+			imports = imports ?? new ComponentImports();
+			foreach (Component one in between)
+				imports.Add(new ComponentInstance(one, functions, store));
+			return new ComponentInstance(program, imports, store);
+		}
+#endif
+
 		// A function by its name, with # behind the interface, whose version may be another one that works together with it. Null when there is none.
 		ComponentFunction Find(string name)
 		{
