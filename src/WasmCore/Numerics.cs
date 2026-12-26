@@ -126,7 +126,7 @@ namespace WasmCore
 				w = w & ~(0xFF << k) | value << k;
 			}
 			// The rest is copies of what is there, each twice as long.
-			for (; done < size; done *= 2) Buffer.BlockCopy(m, to, m, to + done, Math.Min(done, size - done));
+			for (int part; done < size; done += part) { part = Math.Min(done, size - done); Buffer.BlockCopy(m, to, m, to + done, part); }
 		}
 
 		// ---- memory, where the bytes are not in one word. e: the place of the first byte. The highest word comes first, so that nothing changes when it does not exist.
