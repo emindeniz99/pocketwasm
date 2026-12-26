@@ -402,6 +402,11 @@ namespace UnityEngine
     public class HideInInspector : Attribute { }
 
     [AttributeUsage(AttributeTargets.Field)]
+    public class HeaderAttribute : Attribute
+    {
+        public HeaderAttribute(string header) { }
+    }
+
     public class TooltipAttribute : Attribute
     {
         public TooltipAttribute(string tooltip) { }
@@ -831,9 +836,61 @@ namespace UnityEditor
         public CustomEditor(Type inspectedType) { }
     }
 
+    public class CanEditMultipleObjects : Attribute { }
+
+    public class SerializedProperty
+    {
+        public bool hasMultipleDifferentValues;
+        public int enumValueIndex { get; set; }
+    }
+
+    public class SerializedObject
+    {
+        readonly UnityEngine.Object of;
+
+        public SerializedObject(UnityEngine.Object obj)
+        {
+            of = obj;
+        }
+
+        public Type TypeOf
+        {
+            get { return of.GetType(); }
+        }
+
+        public void Update() { }
+
+        public bool ApplyModifiedProperties()
+        {
+            return false;
+        }
+
+        public SerializedProperty FindProperty(string propertyPath)
+        {
+            return new SerializedProperty { enumValueIndex = (int)of.GetType().GetField(propertyPath).GetValue(of) };
+        }
+    }
+
     public class Editor : UnityEngine.Object
     {
         public UnityEngine.Object target { get; set; }
+        public SerializedObject serializedObject
+        {
+            get { return new SerializedObject(target); }
+        }
+
+        // The fields that the last Inspector showed.
+        public static List<string> Drawn = new List<string>();
+
+        protected static void DrawPropertiesExcluding(SerializedObject obj, params string[] propertyToExclude)
+        {
+            Drawn.Clear();
+            foreach (var f in obj.TypeOf.GetFields())
+                Drawn.Add(f.Name);
+            foreach (string one in propertyToExclude)
+                if (!Drawn.Remove(one))
+                    throw new Exception("no field " + one);
+        }
 
         public virtual void OnInspectorGUI() { }
     }

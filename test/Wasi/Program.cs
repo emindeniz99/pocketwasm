@@ -703,6 +703,9 @@ static class Program
                         ? "index.1"
                         : "index.0"
             );
+            // The files of the program have numbers for names.
+            int Numbers() => Array.FindAll(Directory.GetFiles(root), f => char.IsDigit(Path.GetFileName(f)[0])).Length;
+            int before = Numbers();
             if (why == "no fuel")
                 limits.Fuel = 100000;
             else
@@ -720,6 +723,7 @@ static class Program
             limits.Fuel = 100000000;
             if (why != "no fuel")
                 Directory.Delete(free);
+            Same(Numbers(), before, what + ", no file is left of it");
             Check(Has(app.Services) == was, what + ", now: " + Has(app.Services));
             app.Info("save");
             Same(app.Instance.Memory.ReadInt(30040), read, what + ", the time");

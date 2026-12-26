@@ -1,3 +1,4 @@
+#if !WASM_NO_SNAPSHOTS
 using System;
 #if !WASM_NO_FUNCTION_REFERENCES
 using ValType = System.Int32;
@@ -250,3 +251,4 @@ namespace WasmCore
         }
     }
 }
+#endif

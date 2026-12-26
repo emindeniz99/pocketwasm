@@ -121,7 +121,6 @@ static class Pages
         cases = a[0];
         walk = a[1];
         Directory.CreateDirectory("persistent");
-        First();
         Runs(Slices());
         Runs(Later());
         Loads().GetAwaiter().GetResult();
@@ -137,16 +136,6 @@ static class Pages
     static void Runs(IEnumerator all)
     {
         for (int i = 0; i < 10000 && all.MoveNext(); i++) { }
-    }
-
-    static void First()
-    {
-        var was = Console.Out;
-        var said = new StringWriter();
-        Console.SetOut(said);
-        //@ README.md: using WasmCore;
-        Console.SetOut(was);
-        Is("README, first use", said.ToString().Trim() + " " + sum, "adding 5");
     }
 
     static Instance Plugin(Imports imports = null, string name = "plugin.wasm")

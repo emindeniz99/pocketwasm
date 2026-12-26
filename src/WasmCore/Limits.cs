@@ -23,9 +23,7 @@ namespace WasmCore
         public int Nesting = 250;
 #endif
 
-#if WASM_COMPILED
-        /// <summary>Bytes of the thread's own stack that functions may take which were compiled with the game.</summary>
+        /// <summary>Bytes of the thread's own stack that functions may take which were compiled with the game. Also there without WASM_COMPILED: Unity refuses a player whose fields are others than those of its editor.</summary>
         public int NativeStack = 1 << 19;
-#endif
     }
 }

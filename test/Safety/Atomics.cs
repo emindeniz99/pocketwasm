@@ -202,11 +202,13 @@ static class Atomics
         x.Run(1000);
         check(other.Call("asks", 1) == 1 && x.Run(1000) && x.Result == 10, "a C# function wakes");
 #endif
+#if !WASM_NO_SNAPSHOTS
         // The store made one function for all of them, and a state is saved as always.
         byte[] state = one.Save();
         memory.WriteInt(8, 5);
         one.Restore(state);
         check(memory.ReadInt(8) == 0, "a state");
+#endif
     }
 
     static Extern Of(Store store, Imports imports)

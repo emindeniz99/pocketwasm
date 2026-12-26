@@ -963,6 +963,8 @@ static class Program
             "IOExceptionTrueTrue",
             "the place of the refused one is taken, and the good one stays"
         );
+        // The write that failed took the refused one away. Here it is again.
+        File.WriteAllBytes(second, six);
         picky.Keep("plugin", 7, good);
         Check(!File.Exists(first) && File.Exists(second), "a new one goes over the refused one");
         Same(

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>tower</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../samples/two-engines/QuickJs.cs;../../samples/two-engines/IScripts.cs;../../tools/scripts/csharp/Utf8.cs" />
+    <ProjectReference Include="../../src/WasmCore/WasmCore.csproj" />
+  </ItemGroup>
+</Project>

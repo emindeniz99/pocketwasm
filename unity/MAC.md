@@ -4,13 +4,15 @@ Two things: an app that tries the engine on a phone by itself, and a short list 
 
 ## The app that tries everything
 
-[Trial](Trial) has 20 parts: the official tests in three ways, WASI 0.1, 0.2 and 0.3, HTTP over `UnityWebRequest`, files while the app dies, saved starts, the five events, frame times, speed, and how deep the stack goes. It needs no hand.
+[Trial](Trial) has 22 parts: the official tests in three ways, WASI 0.1, 0.2 and 0.3, HTTP over `UnityWebRequest`, files while the app dies, saved starts, the five events, frame times, speed, what a start consists of, and how deep the stack goes. It needs no hand.
 
-**1. Build.** You need what `test/check.sh` and `test/il2cpp.sh` need: .NET 10, node, Python 3, `wasm-tools`, `brew install llvm lld ninja` with `llvm` first on the `PATH`, because Apple's clang has no WebAssembly, and cargo with the targets `wasm32-wasip1`, `wasm32-wasip2`, `wasm32-wasip3` and `wasm32-unknown-unknown`.
+**1. Build.** You need [what the tests need](../CONTRIBUTING.md#a-change), and ninja and `llvm-size`, which `brew install ninja llvm` brings. `make.sh` says what is missing.
 
 ```sh
 unity/Trial/make.sh ~/wasm-trial/project        # a Unity project, 60 MB of tests in it
 ```
+
+`ONLY="speed ready-code" unity/Trial/make.sh ...` makes an app that tries only these parts, in a few minutes. The report on [the form of the register code](../docs/research/2026-12-26-is-our-fast-form-right.md#on-the-phone) asks for it twice: once with the core as it is and once with the trial of that report.
 
 Without those tools, make the project on another computer and copy the folder. Nothing of Unity is in it.
 
@@ -25,7 +27,7 @@ DEVICE=... TEAM=... unity/Trial/run.sh ios ~/wasm-trial/project ~/wasm-trial/ipa
 - Leave the device on and the app in front.
 - The app ends itself three times in the part `files`, and up to four times in the parts `stack`. `run.sh` starts it again. Without `run.sh` you do: the app goes on where it was.
 - After the last part the same build begins again from the front at its next start.
-- iOS 27 with a project of Unity 2022.3 needs a scene in `Info.plist`; the report of csharp-js-engine about both devices has a script for it.
+- iOS 27 with a project of Unity 2022.3 needs a scene in `Info.plist`, which it does not write. Projects of Unity 6000.3 ran there without a change.
 
 **3. Read.** `run.sh` prints the report and ends with 0 when each part is right. The folder has `report.txt`, the pictures of the events, and the log. A line with `WRONG` says what came and what should have come. The report is also in the log of the device, each line with `TRIAL` in front, and in `trial/report.txt` of the app's own folder.
 
@@ -37,13 +39,14 @@ These lines are new knowledge, whatever they say. Write them into `docs/research
 | a header without a value, a parenthesis that does not close, the bytes of a letter with dots, the cookie | what Unity does with them |
 | went on from the file | does a saved start help on this device: compare `first-start` with `second-start` |
 | with an event, without | what an event costs in a frame |
-| loop of 1,000,000 to JS 20,000 objects | compare with the table of 2026-12-26: Moto 51.5, 4.5, 168 and 1,008 ms, iPad 7.2, 0.62, 17 and 97 ms. This build has more in it, compiled modules and proposals, so some percent are no news |
+| loop of 1,000,000 to JS 20,000 objects | compare with a first measurement of 2026-12-26: a Moto G Play 2024 51.5, 4.5, 168 and 1,008 ms, iPad 7.2, 0.62, 17 and 97 ms. This build has more in it, compiled modules and proposals, so some percent are no news |
+| the table of ready-code | what a start costs on this device, and whether a file with translated code would help: compare `known` with `with ready code` |
 | the app ended between ... calls into C# and back | `Limits.Nesting` is 250. On Linux with 1 MB it goes to 1,500 |
 | the app ended between ... bytes for compiled functions | `Limits.NativeStack` is 512 KB. On Linux with 1 MB it goes to 4.5 million, because the engine counts more than clang takes |
 
 A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on there and nowhere else.
 
-`unity/Trial/check.sh` runs the same app on Linux without Unity, with a stand-in for the engine. All 20 parts are right there. So look first at the phone when one is wrong.
+`unity/Trial/check.sh` runs the same app on Linux without Unity, with a stand-in for the engine. All parts are right there. So look first at the phone when one is wrong.
 
 ## What an eye has to judge
 
@@ -55,7 +58,7 @@ A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on t
 2. The Inspector of `orbit` shows its size, four exports and two imports. *Scripts > WebAssembly* on an object has tooltips, and fields in an order that makes sense.
 3. *OrbitSample*, Play: an **orange** cube flies along a flower. In a build from an empty scene too, with the Built-in and the Universal Render Pipeline: pink is wrong.
 4. *EventSample* with *Forget*, Play: a blue window with a time that runs down. Buy it: the window goes, the player has 600 coins, and no error follows. Turn the phone: title, items, time, price and player stay readable. Touch the buttons also in a project with only the new Input System.
-5. *Project Settings > WebAssembly*: is the page clear? Choose Small, Apply: one compile, no error. Then a module with SIMD shows an import error that names the tick, and with the tick it goes.
+5. *Project Settings > WebAssembly*: is the page clear? Choose Small, Apply: one compile. The *event.wasm* of the sample Event is an import error then, because it needs exceptions, and so is a module with SIMD. Each names its tick, and with the tick it goes.
 6. A component without its functions: one red line that names the missing one, and a click on it selects the object.
 
 **In a browser.** WebGL: the cube flies.

@@ -72,7 +72,7 @@ Two faults showed only as il2cpp code. clang drops `x * 1` and `x - 0`, and with
 
 ## Pausing
 
-The core's session builds it; I saw none of it in the core's branch at `0da0643`. What compiled functions mean for it:
+The core got it a day later. What compiled functions mean for it:
 
 1. Interpreted functions keep their state in the store's arrays, so the core can leave them and come back. A compiled function's state is on C#'s stack, and the core cannot.
 2. So a pause is possible only while no compiled function is active. `Store.Enter` and `Store.Out` are the only ways in and out of compiled code, and a counter there tells.

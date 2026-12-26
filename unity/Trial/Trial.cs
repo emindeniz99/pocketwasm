@@ -146,8 +146,11 @@ namespace WasmTrial
             }
             if (state.Length == 1)
                 Say(File.ReadAllText(At("files/about.txt")).Trim());
+            string[] only = File.ReadAllText(At("files/only.txt")).Split(' ', StringSplitOptions.RemoveEmptyEntries);
             foreach (Part one in Parts())
             {
+                if (only.Length > 0 && Array.IndexOf(only, one.Name) < 0)
+                    continue;
                 int begins = 0;
                 bool ended = false;
                 foreach (string line in state)

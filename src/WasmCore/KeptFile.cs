@@ -1,3 +1,4 @@
+#if !WASM_NO_LOADER || !WASM_NO_SNAPSHOTS || !WASM_NO_SERVICES
 using System;
 using System.IO;
 
@@ -106,3 +107,4 @@ namespace WasmCore
         }
     }
 }
+#endif

@@ -83,12 +83,22 @@ static int most(R *r, int limit, const char *what) { int b = B(r); if (b > limit
 // The type of a function: what it takes, then what it gives.
 typedef struct { u32 takes, gives, number, isUsed; u8 *types; } Sig;
 static List sigs;
+// Both this and the names of a Bag are looked for by a hash: a file can have 100,000 of them.
+static u32 hash(const u8 *p, u32 n) { u32 h = n; for (; n; n--) h = (h ^ *p++) * 0x01000193; return h ^ h >> 15; }
+static u32 roomy(u32 n) { u32 slots = 64; while (slots < n * 4) slots *= 2; return slots; }
+static u32 *sigIndex, sigSlots;
+static u32 *sigSlot(const u8 *types, u32 takes, u32 gives) {
+	for (u32 k = hash(types, takes + gives);; k++) { u32 *at = &sigIndex[k & sigSlots - 1]; if (!*at) return at; Sig *s = sigs.at[*at - 1]; if (s->takes == takes && s->gives == gives && memcmp(s->types, types, takes + gives) == 0) return at; }
+}
 static Sig *sigOf(const u8 *types, u32 takes, u32 gives) {
-	for (u32 i = 0; i < sigs.n; i++) { Sig *s = sigs.at[i]; if (s->takes == takes && s->gives == gives && memcmp(s->types, types, takes + gives) == 0) return s; }
+	if (sigs.n * 2 >= sigSlots) { sigIndex = make((sigSlots = roomy(sigs.n + 1)) * 4); for (u32 i = 0; i < sigs.n; i++) { Sig *s = sigs.at[i]; *sigSlot(s->types, s->takes, s->gives) = i + 1; } }
+	u32 *at = sigSlot(types, takes, gives);
+	if (*at) return sigs.at[*at - 1];
 	Sig *s = NEW(Sig);
 	s->takes = takes; s->gives = gives; s->number = sigs.n; s->types = make(takes + gives);
 	__builtin_memcpy(s->types, types, takes + gives);
 	push(&sigs, s);
+	*at = sigs.n;
 	return s;
 }
 static u8 valueType(R *r) { int b = B(r); if (b < 0x6F || b > 0x7F || b > 0x70 && b < 0x7B) fail("garbage collection and typed references are not known here"); return b; }
@@ -166,15 +176,15 @@ enum { BOOL, S8, U8, S16, U16, S32, U32, S64, U64, F32, F64, CHAR, STRING, ERROR
 #define FLAT 16
 
 struct Scope; struct Inst; struct Ref;
-typedef struct Resource { struct Inst *home; struct Ref *drop; u32 number; int isGames; Name interface, name; } Resource;
-typedef struct { List names, things; } Bag;
+typedef struct Resource { struct Inst *home; struct Ref *drop; u32 number; int isGames; Name interface, name; struct Inst *user; int isShared; } Resource;
+typedef struct { List names, things; u32 *index, slots, indexed; } Bag;
 typedef struct Type {
 	u8 kind, isAsync, hasPlace, flats; // flats: how many registers, one more than FLAT for any number above it
 	List of; Name *names; u32 count; // fields, cases, parameters
 	struct Type *result; u32 length; Resource *resource;
 	u32 size, align, valueAt, selector; char flat[FLAT + 2];
 	Bag *exports; const u8 *from; struct Scope *in; // of an instance: where it is told, so that each instance gets resources of its own
-	u32 described, told, hasHandle, hasBorrow, deep, isUsed;
+	u32 described, told, hasHandle, hasBorrow, deep, isUsed, owns; struct Inst *seen;
 } Type;
 
 static u32 up(u32 at, u32 align) { return (at + align - 1) & -align; }
@@ -229,7 +239,7 @@ static Type *simple(int kind) { static Type *all[ERROR + 1]; if (!all[kind]) lay
 // ---- what will run
 
 typedef struct Inst { u32 number, isLive, isNumbered; List parts; } Inst;
-typedef struct Part { Module *m; Inst *inst; struct Ref **items[5]; u32 firstData, firstElement, isLive; } Part;
+typedef struct Part { Module *m; Inst *inst; struct Ref **items[5]; u32 firstData, firstElement, isLive, waits; } Part; // waits: its segments are written by code, after the start function of a part before it
 
 typedef struct { u8 encoding, isAsync; struct Ref *memory, *realloc, *after, *callback; } Options;
 // A function of a component, or one of the game.
@@ -249,7 +259,15 @@ typedef struct { u32 sort; void *is; } Thing;
 typedef struct { R file; struct Scope *outer; } Closure;
 typedef struct Scope { List spaces[SORTS]; struct Scope *outer; Inst *inst; Bag *arguments, *exports; struct File *file; } Scope;
 
-static Thing *find(Bag *b, Name n) { for (u32 i = 0; i < b->names.n; i++) if (same(*(Name *)b->names.at[i], n)) return b->things.at[i]; return 0; }
+static Thing *find(Bag *b, Name n) {
+	List *all = &b->names;
+	if (all->n < 16) { for (u32 i = 0; i < all->n; i++) if (same(*(Name *)all->at[i], n)) return b->things.at[i]; return 0; }
+	if (all->n * 2 > b->slots) { b->index = make((b->slots = roomy(all->n)) * 4); b->indexed = 0; }
+	#define SLOT(of) u32 k = hash(of.p, of.n) & b->slots - 1; while (b->index[k] && !same(*(Name *)all->at[b->index[k] - 1], of)) k = k + 1 & b->slots - 1;
+	while (b->indexed < all->n) { Name own = *(Name *)all->at[b->indexed++]; SLOT(own) if (!b->index[k]) b->index[k] = b->indexed; }
+	SLOT(n)
+	return b->index[k] ? b->things.at[b->index[k] - 1] : 0;
+}
 static Thing *thing(u32 sort, void *is) { Thing *t = NEW(Thing); t->sort = sort; t->is = is; return t; }
 static void name_(Bag *b, Name n, Thing *t) { Name *own = NEW(Name); *own = n; push(&b->names, own); push(&b->things, t); }
 static void add(Scope *s, Thing *t) { push(&s->spaces[t->sort], t); }
@@ -466,6 +484,17 @@ static void need(Type *t, Options *o, int lowered) {
 	}
 }
 
+// A handle for a resource of the game is the game's own number, as in a module that wit-bindgen makes without a component. That is right as long as one instance alone has such handles. As soon as two have, each one gets handles of its own from the runtime: one may lend a thing to the other one, and that one lets go only of the loan.
+static int isPlain(Resource *r) { return r->isGames && !r->isShared; }
+static void sees(Resource *r, Inst *i) { if (r->user && r->user != i) r->isShared = 1; r->user = i; }
+static void seesAll(Type *t, Inst *i) {
+	if (!t || t->seen == i) return;
+	t->seen = i;
+	if (t->resource) sees(t->resource, i);
+	seesAll(t->result, i);
+	for (u32 k = 0; k < t->of.n; k++) seesAll(t->of.at[k], i);
+}
+
 static Resource *resourceOf(Scope *s, R *r) { Type *t = next(s, r, TYPES); if (t->kind != RESOURCE) fail("a function for handles without a resource"); return t->resource; }
 
 static Thing *canon(Scope *s, R *r) {
@@ -475,19 +504,20 @@ static Thing *canon(Scope *s, R *r) {
 		Func *f = NEW(Func);
 		f->callee = next(s, r, FUNC); f->o = options(s, r); f->type = next(s, r, TYPES); f->inst = s->inst;
 		if (f->type->kind != FUNCTION || f->callee->sig != flatSig(f->type, 0)) fail("a function of a module has another type than the component says");
-		need(f->type, f->o, 0);
+		need(f->type, f->o, 0); seesAll(f->type, s->inst);
 		return thing(FUNCS, f);
 	}
 	if (what == 1) {
 		most(r, 0, "a function");
 		Func *f = next(s, r, FUNCS); Options *o = options(s, r);
-		need(f->type, o, 1);
+		need(f->type, o, 1); seesAll(f->type, s->inst);
 		return thing(FUNC, helperOf((Helper){.what = f->callee ? CALLS : GAMES, .f = f, .o = o, .inst = s->inst}, flatSig(f->type, 1)));
 	}
 	if (what >= 2 && what <= 4) {
 		Resource *its = resourceOf(s, r);
 		// Otherwise it could make a handle for a thing of somebody else that it never got.
 		if (what != 3 && its->home != s->inst) fail("only the component that defines a resource can make a handle for it, or look into it");
+		sees(its, s->inst);
 		return thing(FUNC, helperOf((Helper){.what = CONSTANT, .inst = s->inst, .calls = what == 2 ? "give" : what == 3 ? "drop" : "thing", .f = (Func *)its}, sigFor(what == 3 ? "i:" : "i:i")));
 	}
 	if (what == 0x0A || what == 0x0B) {
@@ -663,20 +693,20 @@ static void walk(Part *p, R *r, Out *o, u32 firstLocal, u32 *scratch, int isCons
 
 static void useConstant(Part *p, R *r) { walk(p, r, 0, 0, 0, 1); }
 
-// The segments of a module, for each of its three uses: marking, writing, and whether they fill something of another module.
+// o: where they are written, else what they use is marked.
 static void elements(Part *p, Out *o) {
 	R r = p->m->sections[9];
 	if (!r.p) return;
 	for (u32 n = C(&r); n > 0; n--) {
-		int f = most(&r, 7, "elements");
+		int f = most(&r, 7, "elements"); u32 was = o ? o->n : 0;
 		if (!(f & 1)) {
 			u32 t = f & 2 ? U(&r) : 0;
 			if (t >= p->m->count[TABLE]) fail("elements for no table");
 			// A table that is not the first one needs the longer form.
 			u32 to = p->items[TABLE][t]->number, longer = f & 2 || to;
 			if (o) { num(o, longer ? f | 2 : f); if (longer) num(o, to); }
-			walk(p, &r, o, 0, 0, 1);
-			if (o && longer && !(f & 2)) byte(o, f & 4 ? 0x70 : 0);
+			if (o && p->waits) { o->n = was; num(o, (f | 1) & ~2); useConstant(p, &r); if (!(f & 2)) byte(o, f & 4 ? 0x70 : 0); }
+			else { walk(p, &r, o, 0, 0, 1); if (o && longer && !(f & 2)) byte(o, f & 4 ? 0x70 : 0); }
 		} else if (o) num(o, f);
 		if (f & 3) { int k = B(&r); if (o) byte(o, k); }
 		u32 many = C(&r);
@@ -709,7 +739,12 @@ static void live(Part *p) {
 
 static u32 slot(Ref *r) { if (!r) return 0; for (u32 i = 0; i < slots.n; i++) if (slots.at[i] == r) return i + 1; push(&slots, r); use(r); return slots.n; }
 static u32 instNumber(Inst *i) { if (!i->isNumbered) { i->isNumbered = 1; i->number = insts.n; push(&insts, i); } return i->number; }
-static u32 resourceNumber(Resource *r) { if (!r->number) { push(&resources, r); r->number = resources.n; slot(r->drop); instNumber(r->home); } return r->number; }
+static u32 resourceNumber(Resource *r) { if (!r->number) { push(&resources, r); r->number = resources.n; if (!isPlain(r)) { slot(r->drop); instNumber(r->home); } } return r->number; }
+static int owns(Type *t) {
+	if (!t || !t->hasHandle) return 0;
+	if (!t->owns) { int is = t->resource && !isPlain(t->resource); t->owns = 1; for (u32 i = 0; i < t->of.n; i++) is |= owns(t->of.at[i]); t->owns = 1 + is; }
+	return t->owns - 1;
+}
 static void useOptions(Options *o) { if (o->memory) use(o->memory); slot(o->realloc); slot(o->after); }
 // Each type once: one that has another one twice, and so on, would take for ever.
 static void useResources(Type *t) { if (!t || t->isUsed) return; t->isUsed = 1; if (t->resource) resourceNumber(t->resource); for (u32 i = 0; i < t->of.n; i++) useResources(t->of.at[i]); useResources(t->result); if (t->kind == STREAM || t->kind == FUTURE) fail("async: streams and futures"); }
@@ -723,8 +758,8 @@ static int begins(Name n, const char *with) { u32 l = length(with); return n.n >
 static const char *const handles[] = {"give", "take", "lend", "thing", "end"};
 static int gamesHandles;
 static void useForGame(Type *f) {
-	int has = f->result && f->result->hasHandle;
-	for (u32 i = 0; i < f->of.n; i++) has |= ((Type *)f->of.at[i])->hasHandle;
+	int has = owns(f->result);
+	for (u32 i = 0; i < f->of.n; i++) has |= owns(f->of.at[i]);
 	useResources(f);
 	if (!has || gamesHandles) return;
 	gamesHandles = 1;
@@ -752,7 +787,9 @@ static void useHelper(Helper *h) {
 		break;
 	}
 	case CALLS: useOptions(h->o); useOptions(h->f->o); use(h->f->callee); useResources(h->f->type); instNumber(h->inst); instNumber(h->f->inst); use(rt("begin")); use(rt("enter")); use(rt("leave")); break;
-	case CONSTANT: use(rt(h->calls)); if (h->inst) { h->constants[0] = instNumber(h->inst); h->constants[1] = resourceNumber((Resource *)h->f); } break;
+	case CONSTANT:
+		if (h->inst && isPlain((Resource *)h->f)) { use(((Resource *)h->f)->drop); break; }
+		use(rt(h->calls)); if (h->inst) { h->constants[0] = instNumber(h->inst); h->constants[1] = resourceNumber((Resource *)h->f); } break;
 	case ENTRY: use(h->ref); use(rt("reset")); break;
 	default: break;
 	}
@@ -931,7 +968,7 @@ static u32 describe(Type *t) {
 		w[7 + i * 2] = describe(of);
 		if (t->kind == RECORD || t->kind == TUPLE) { at = up(at, of->align); w[8 + i * 2] = at; at += of->size; }
 	}
-	w[0] = t->kind; w[1] = t->size; w[2] = t->align; w[3] = t->flats; w[4] = t->kind == FIXED ? t->length : t->resource ? t->resource->number : t->count ? t->count : n; w[5] = t->valueAt; w[6] = t->selector;
+	w[0] = t->resource && isPlain(t->resource) ? U32 : t->kind; w[1] = t->size; w[2] = t->align; w[3] = t->flats; w[4] = t->kind == FIXED ? t->length : t->resource ? t->resource->number : t->count ? t->count : n; w[5] = t->valueAt; w[6] = t->selector;
 	return t->described = word(w, 7 + n * 2);
 }
 
@@ -941,6 +978,24 @@ static u32 describeCall(Helper *h) {
 	Options *a = h->o, *b = h->f->o;
 	u32 params = describe(all), result = describe(h->f->type->result);
 	return word((u32[]){params, result, a->memory ? a->memory->number : 0, slot(a->realloc), a->encoding, instNumber(h->inst), b->memory ? b->memory->number : 0, slot(b->realloc), b->encoding, instNumber(h->f->inst), slot(b->after)}, 11);
+}
+
+// The active segments of a module as instructions, with the numbers of the module.
+static void fills(Part *p, Out *o) {
+	for (int k = 0; k < 2; k++) {
+		R r = p->m->sections[k ? 11 : 9];
+		if (r.p) for (u32 n = C(&r), i = 0; i < n; i++) {
+			int f = most(&r, 7, "elements"), isActive = k ? f != 1 : !(f & 1); u32 to = isActive && f & 2 ? U(&r) : 0;
+			const u8 *place = r.p; if (isActive) useConstant(p, &r); u32 its = r.p - place;
+			if (!k && f & 3) B(&r);
+			u32 many = C(&r);
+			if (k) part(&r, many); else for (u32 j = 0; j < many; j++) if (f & 4) useConstant(p, &r); else U(&r);
+			if (!isActive) continue;
+			put(o, place, its - 1); constant(o, 0); constant(o, many);
+			byte(o, 0xFC); num(o, k ? 8 : 12); num(o, i); num(o, to); byte(o, 0xFC); num(o, k ? 9 : 13); num(o, i);
+		}
+	}
+	byte(o, END);
 }
 
 // ---- the functions that the tool writes
@@ -966,6 +1021,7 @@ static void places(Func *f, u8 *is) {
 	if (same(f->name, name("info")) && same(f->interface, name("app:services/raw"))) is[3] = 1;
 }
 
+static int throws; // whether any part has a tag
 static void writeHelper(Ref *ref, Out *o) {
 	Helper *h = ref->helper; Sig *s = ref->sig; u32 takes = s->takes;
 	Out c = {0};
@@ -986,16 +1042,21 @@ static void writeHelper(Ref *ref, Out *o) {
 		constant(&c, describeCall(h)); op1(&c, CALL, rt("begin")->number); op1(&c, SETLOCAL, takes);
 		for (u32 i = 0; i < takes; i++) { slotAt(&c, takes); op1(&c, LOCAL, i); toWords(&c, s->types[i]); byte(&c, 0x37); byte(&c, 3); num(&c, i * 8); }
 		op1(&c, CALL, rt("enter")->number);
+		// An exception that nobody caught ends here: a component gives values or traps.
+		if (throws) put(&c, "\2\x40\2\x40\x1F\x40\1\2\0", 9);
 		for (u32 i = 0; i < its->takes; i++) { slotAt(&c, takes); byte(&c, 0x29); byte(&c, 3); num(&c, i * 8); fromWords(&c, its->types[i]); }
 		op1(&c, CALL, h->f->callee->number);
 		// The call may have moved the memory of the runtime, so its place is taken again.
-		if (its->gives) { op1(&c, SETLOCAL, takes + 1); slotAt(&c, takes); op1(&c, LOCAL, takes + 1); toWords(&c, its->types[its->takes]); byte(&c, 0x37); byte(&c, 3); num(&c, 0); }
+		if (its->gives) op1(&c, SETLOCAL, takes + 1);
+		if (throws) put(&c, "\x0B\x0C\1\x0B\0\x0B", 6);
+		if (its->gives) { slotAt(&c, takes); op1(&c, LOCAL, takes + 1); toWords(&c, its->types[its->takes]); byte(&c, 0x37); byte(&c, 3); num(&c, 0); }
 		op1(&c, CALL, rt("leave")->number);
 		if (s->gives) { slotAt(&c, takes); byte(&c, 0x29); byte(&c, 3); num(&c, 0); fromWords(&c, s->types[takes]); }
 		break;
 	}
 	case CONSTANT:
 		num(&c, 0);
+		if (h->inst && isPlain((Resource *)h->f)) { op1(&c, LOCAL, 0); op1(&c, CALL, ((Resource *)h->f)->drop->number); break; }
 		if (h->inst) { constant(&c, h->constants[0]); constant(&c, h->constants[1]); }
 		for (u32 i = 0; i < takes; i++) op1(&c, LOCAL, i);
 		op1(&c, CALL, rt(h->calls)->number);
@@ -1007,8 +1068,14 @@ static void writeHelper(Ref *ref, Out *o) {
 		op1(&c, CALL, h->ref->number);
 		break;
 	case STARTS:
-		num(&c, 0);
-		for (u32 i = 0; i < parts.n; i++) { Part *p = parts.at[i]; if (p->isLive && p->m->start != ~0u) op1(&c, CALL, p->items[FUNC][p->m->start]->number); }
+		// Module by module: what waits fills its places, then it starts. The locals are for places in another memory than the first one.
+		put(&c, "\1\2\x7F", 3);
+		for (u32 i = 0; i < parts.n; i++) {
+			Part *p = parts.at[i];
+			if (!p->isLive) continue;
+			if (p->waits) { Out body = {0}; fills(p, &body); R r = {body.p, body.p + body.n}; u32 scratch; walk(p, &r, &c, 0, &scratch, 1); c.n--; }
+			if (p->m->start != ~0u) op1(&c, CALL, p->items[FUNC][p->m->start]->number);
+		}
 		break;
 	case WHERE:
 		// Where a memory begins (0), or how many pages it has (1). For no memory the second one says where the words are.
@@ -1048,7 +1115,7 @@ static void collect(Bag *b, Name interface) {
 		Func *f = t->is;
 		if (t->sort != FUNCS || !f->callee) continue;
 		Export *e = NEW(Export);
-		e->interface = interface; e->inner = n; e->name = joinedName(interface, n); e->f = f; e->ref = f->callee;
+		e->interface = interface; e->inner = n; e->name = same(n, name("memory")) && !interface.n ? name("memory 2") : joinedName(interface, n); e->f = f; e->ref = f->callee;
 		push(&lifted, e);
 	}
 }
@@ -1095,7 +1162,7 @@ static void tellGame(Out *to) {
 	text(&all, name("component"));
 	num(&all, toldCount); put(&all, toldTypes.p, toldTypes.n);
 	num(&all, resources.n);
-	for (u32 i = 0; i < resources.n; i++) { Resource *r = resources.at[i]; byte(&all, r->isGames); num(&all, instNumber(r->home)); text(&all, r->interface); text(&all, r->name); }
+	for (u32 i = 0; i < resources.n; i++) { Resource *r = resources.at[i]; byte(&all, r->isGames + isPlain(r)); num(&all, isPlain(r) ? 0 : instNumber(r->home)); text(&all, r->interface); text(&all, r->name); }
 	num(&all, n); put(&all, functions.p, functions.n);
 	byte(to, 0); sized(to, &all);
 }
@@ -1133,7 +1200,14 @@ static Out *finish(void) {
 	areMany = memories.n > 1 || runtime && runtime->isLive;
 	if (areMany) for (u32 i = 0; i < memories.n; i++) { regions[i].grow = helperOf((Helper){.what = GROWS, .number = i}, sigFor("i:i")); use(regions[i].grow); }
 	u32 starts = 0; Ref *start = 0;
-	for (u32 i = 0; i < parts.n; i++) { Part *p = parts.at[i]; if (p->isLive && p->m->start != ~0u) { starts++; start = p->items[FUNC][p->m->start]; } }
+	for (u32 i = 0; i < parts.n; i++) {
+		Part *p = parts.at[i]; Module *m = p->m;
+		if (!p->isLive) continue;
+		throws |= m->count[TAG] > 0;
+		// An engine writes all segments before it starts anything. Here the start function of a part before this one must not find them, or makes the room for them.
+		if (starts && (m->elements && m->imported[TABLE] || m->data && m->imported[MEMORY])) { p->waits = 1; starts++; }
+		if (m->start != ~0u) { starts++; start = p->items[FUNC][m->start]; }
+	}
 	if (starts > 1) { start = helperOf((Helper){.what = STARTS}, sigFor(":")); use(start); }
 
 	// ---- numbers
@@ -1164,7 +1238,7 @@ static Out *finish(void) {
 	if (runtime && runtime->isLive) {
 		// What it reads first: the instance that defines a resource, and its destructor.
 		word(&insts.n, 1); word(&resources.n, 1);
-		for (u32 i = 0; i < resources.n; i++) { Resource *its = resources.at[i]; word((u32[]){its->home->number, slot(its->drop)}, 2); }
+		for (u32 i = 0; i < resources.n; i++) { Resource *its = resources.at[i]; word((u32[]){isPlain(its) ? 0 : its->home->number, isPlain(its) ? 0 : slot(its->drop)}, 2); }
 	}
 	for (u32 i = 0; i < helpers.n; i++) { Ref *r = helpers.at[i]; num(&functions, r->sig->number); writeHelper(r, &code); }
 	if (runtime && runtime->isLive) { u32 more = words.n + 0xFFFF >> 16; regions[memories.n - 1].min += more; pages += more; }
@@ -1199,7 +1273,10 @@ static Out *finish(void) {
 			if (f != 1) {
 				u32 to = f ? U(&x) : 0;
 				if (to >= m->count[MEMORY]) fail("data for no memory");
-				u32 begin = regions[p->items[MEMORY][to]->number].start;
+				Region *its = &regions[p->items[MEMORY][to]->number]; u32 begin = its->start;
+				if (p->waits) { useConstant(p, &x); byte(&dataOut, 1); text(&dataOut, N(&x)); continue; }
+				// The next memory begins where this one ends, and no engine would say a word.
+				R ahead = x; if (B(&ahead) == 0x41) { u32 place = S(&ahead, 32); B(&ahead); if (place + (u64)C(&ahead) > (u64)its->min << 16) fail("data that is not in its memory"); }
 				byte(&dataOut, 0);
 				if (begin == 0) walk(p, &x, &dataOut, 0, 0, 1);
 				else { if (B(&x) != 0x41) fail("a plugin whose data has no fixed place"); constant(&dataOut, begin + (u32)S(&x, 32)); byte(&dataOut, END); if (B(&x) != END) fail("a plugin whose data has no fixed place"); }

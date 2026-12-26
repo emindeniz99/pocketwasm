@@ -9,7 +9,7 @@ const why = e => {
 	if (e instanceof WebAssembly.Exception) return "exception";
 	const m = String(e.message);
 	if (e instanceof RangeError && /call stack/.test(m)) return "stack";
-	return /dereferencing a null|null pointer/.test(m) ? "null" : /illegal cast/.test(m) ? "cast" : /array element access|array access|array index/.test(m) ? "array" : /array is too large|array too large/.test(m) ? "large" : /unreachable/.test(m) ? "unreachable" : /by zero/.test(m) ? "zero" : /unrepresentable/.test(m) ? "overflow" : /memory access|data segment/.test(m) ? "memory" : /table index|table access|table initializer|element segment/.test(m) ? "table" : /null function|signature mismatch|rethrowing null/.test(m) ? "call" : "?" + String(e).replace(/[\x00-\x1F|]/g, " ");
+	return /dereferencing a null|null pointer|rethrowing null/.test(m) ? "null" : /illegal cast/.test(m) ? "cast" : /array element access|array access|array index/.test(m) ? "array" : /array is too large|array too large/.test(m) ? "large" : /unreachable/.test(m) ? "unreachable" : /by zero/.test(m) ? "zero" : /unrepresentable/.test(m) ? "overflow" : /unaligned access/.test(m) ? "unaligned" : /memory access|data segment/.test(m) ? "memory" : /table index|table access|table initializer|element segment/.test(m) ? "table" : /null function|signature mismatch/.test(m) ? "call" : "?" + String(e).replace(/[\x00-\x1F|]/g, " ");
 };
 for (const line of fs.readFileSync(process.argv[2], "utf8").split("\n")) {
 	if (!line) continue;

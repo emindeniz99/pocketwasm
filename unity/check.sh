@@ -16,7 +16,7 @@ CHECK=1 "$here/Samples/build.sh" || bad=1
 small="$(python3 "$here/parts.py" small)"
 sets=("" "WASM_SIGNATURES;WASM_COMPONENTS;WASM_ATOMICS" "WASM_COMPONENTS;WASM_NO_ASYNC" "$small" "WASM_NO_VALIDATOR;WASM_NO_URL;WASM_SIGNATURES")
 play() { # as the editor or not, ticks
-  local out="$work/play-$1-${2//;/-}"; mkdir -p "$out/run"
+  local out; out="$(mktemp -d "$work/play.XXXX")"; mkdir "$out/run"
   dotnet build "$here/Check" -c Release -nologo -v q -clp:NoSummary "-p:Package=$package" "-p:Editor=$1" "-p:Ticks=${2//;/%3B}" "-p:BaseIntermediateOutputPath=$out/obj/" -o "$out/bin" > "$out/log" || { grep error "$out/log" | sort -u | head; return 1; }
   echo "editor: $1, symbols: ${2:-none}"; (cd "$out/run" && timeout 60 dotnet "$out/bin/check.dll" "$package" "$work/modules")
 }

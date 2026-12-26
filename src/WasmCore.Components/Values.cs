@@ -701,7 +701,8 @@ namespace WasmCore
         {
             if (!inMemory)
             {
-                flat[i++] = x;
+                // A register that a variant shares with 64 bits has nothing above.
+                flat[i++] = bytes < 8 ? (uint)x : x;
                 return;
             }
             Memory.Set(options.Memory.Words, at, bytes, x);

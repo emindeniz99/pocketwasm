@@ -64,7 +64,6 @@ namespace EventSample
         [Header("What the player reads")]
         public string gem = "gem";
         public string gems = "gems",
-            gold = "gold",
             skin = "skin",
             skins = "skins",
             coinsWord = "coins",
@@ -112,7 +111,7 @@ namespace EventSample
                     one.count
                     + " "
                     + (
-                        one.kind == "gold" ? gold
+                        one.kind == "gold" ? coinsWord
                         : one.kind == "gem"
                             ? one.count == 1 ? gem
                                 : gems
