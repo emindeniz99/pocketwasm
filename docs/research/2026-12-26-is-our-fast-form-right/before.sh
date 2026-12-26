@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# before.sh FOLDER: a copy of this project in a new folder whose core is the one from before the cells (7e1a0717). All else is as it is here, so the two apps of unity/Trial/make.sh differ in the core only.
+# before.sh FOLDER: a copy of this project in a new folder whose core is the one from before the cells (f3b99c23). All else is as it is here, so the two apps of unity/Trial/make.sh differ in the core only.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; project="$(cd "$here/../../.." && pwd)"
 [ $# = 1 ] && [ ! -e "$1" ] || { sed -n '2p' "$0" | sed 's/^# //'; exit 2; }
 mkdir -p "$1/projects/csharp-wasm-core"; to="$(cd "$1" && pwd)/projects/csharp-wasm-core"
 git -C "$project" archive HEAD . | tar -x -C "$to"
-find "$to/src/WasmCore" -name '*.cs' -delete; git -C "$project" archive 7e1a07179 src/WasmCore | tar -x -C "$to"
+find "$to/src/WasmCore" -name '*.cs' -delete; git -C "$project" archive f3b99c235 src/WasmCore | tar -x -C "$to"
 python3 - "$to" "$(git -C "$project" log -1 --format=%h)" <<'P'
 import re
 import sys
