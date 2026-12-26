@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # format.sh [-check] [FILE...]: gives all C# of src, plugins, samples, unity, test and tools one form, with CSharpier in the version of .config/dotnet-tools.json. -check: changes nothing, names the files that have another form, and ends with 1 then.
-# .csharpierrc.yaml has the width, .csharpierignore the files that a script writes. Needs the SDK of .NET 10, and the network the first time.
+# .editorconfig has the width and the indentation, .csharpierignore the files that a script writes. Needs the SDK of .NET 10, and the network the first time.
 set -euo pipefail
 how=format; case "${1:-}" in -check) how=check; shift ;; -*) sed -n '2,3s/^# //p' "$0"; exit 2 ;; esac
 files=(); for one in "$@"; do files+=("$(realpath "$one")"); done
