@@ -314,6 +314,23 @@ static class Host
         };
         Same(Error(() => one.Call("add", 1u, 1u)), "Limit: out of fuel", "work of C#");
         add = c => (uint)c[0] + (uint)c[1];
+#if !WASM_NO_TRACES
+        // An exception of a module becomes a trap at the edge of its component, and still says where it was.
+        string where = "";
+        try
+        {
+            Make(component).Call("throws");
+        }
+        catch (WasmTrap e)
+        {
+            where = e.Kind + " " + e.Calls;
+        }
+        Same(
+            where.StartsWith("Trap ") + " " + (where.Split(new[] { "at " }, StringSplitOptions.None).Length - 1),
+            "True 2",
+            "the calls of a trap: " + where
+        );
+#endif
     }
 
     // turns FILE COUNT KILOBYTES NESTING [breaks]: C# and a component call each other so often on a thread with so much stack. For the number in Tasks that says what a turn takes: too little stack ends the process. IL2CPP does not listen to the size, there ulimit -s says it.

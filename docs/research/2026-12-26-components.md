@@ -100,7 +100,7 @@ The core's own way to say this would be a `Call` with a chosen memory. Without i
 | A plugin in JavaScript, by ComponentizeJS 0.25.1 | works. 11 MB, read in 0.4 s on .NET |
 | Damaged components | 600,000 with changed bytes, and 60,000 more on the last state: each ends in a `WasmTrap`, the slowest after 0.5 s. On 43,000 of them the verdict was compared with wasm-tools 1.264; one kind of difference is left, resources with a number of 64 bits, which wasm-tools takes with a feature that is off by default |
 | Damaged programs with WASI, or with a damaged plugin | 3,000: 0 wrong |
-| The side of C# | 49 tests: values of every type there and back, late results, streams, resources, calls inside of calls, mistakes of the game |
+| The side of C# | 50 tests: values of every type there and back, late results, streams, resources, calls inside of calls, mistakes of the game |
 | Planted faults | `test/Faults/components.py`: 30 of 30 noticed |
 | Small files that ask for much | 17 kinds, such as types that double 40 times: each is refused within a second and 250 MB of short-lived memory |
 

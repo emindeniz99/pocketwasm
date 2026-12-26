@@ -88,7 +88,7 @@ ARM64 with `-Os` is a small Android build. Minimal is Unity's default stripping 
 
 ## Components
 
-Measured apart from the tables above, on a newer core, for ARM64 with `-Os` and the stripping level High. [What is behind the numbers](research/2026-12-26-components.md).
+Measured apart from the tables above, at 122c0a37f, before the calls of a trap were there, for ARM64 with `-Os` and the stripping level High. [What is behind the numbers](research/2026-12-26-components.md).
 
 | With `WASM_COMPONENTS`, and without it | adds, zipped | of it metadata | machine code |
 |---|---:|---:|---:|

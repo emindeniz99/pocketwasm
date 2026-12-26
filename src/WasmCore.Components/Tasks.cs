@@ -473,7 +473,11 @@ namespace WasmCore
             // An exception of a module ends at the edge of its component.
             catch (WasmTrap e) when (e.Kind == TrapKind.Exception)
             {
-                throw new WasmTrap(TrapKind.Trap, e.Message, e);
+                var trap = new WasmTrap(TrapKind.Trap, e.Message, e);
+#if !WASM_NO_TRACES
+                trap.Way = e.Way;
+#endif
+                throw trap;
             }
             // A wrong argument is a mistake of the game too.
             catch (Exception e) when (!InGame && !(e is WasmTrap) && !(e is ArgumentException))
