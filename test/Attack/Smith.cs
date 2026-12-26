@@ -93,6 +93,7 @@ static class Smith
         public string Start;
         public Func<Function, Function> Swap;
         readonly long limit;
+        readonly Limits limits;
 
         // The letters of smith/, which know more than Function.Signature: n is a reference that is never null.
         readonly string[] exports;
@@ -103,6 +104,7 @@ static class Smith
             Store = new Store(limits);
             Module = module;
             limit = limits.Fuel;
+            this.limits = limits;
             var imports = new Imports();
             string[] names = module.ImportNames,
                 wants = p[1] == "" ? new string[0] : p[1].Split(';');
@@ -223,6 +225,9 @@ static class Smith
 
         public string State(List<string> o)
         {
+            // A copy for C# has to fit beside what the store holds, and some modules fill their store. This one is not theirs.
+            long bytes = limits.Bytes;
+            limits.Bytes = long.MaxValue;
             foreach (Extern x in All)
                 if (x is Memory m)
                 {
@@ -235,6 +240,7 @@ static class Smith
                     o.Add("t" + t.Length);
                 else if (x is Global g)
                     o.Add(Global(g.TypeName, g.Value));
+            limits.Bytes = bytes;
             o.Add("c" + Calls);
             return string.Join("|", o);
         }
