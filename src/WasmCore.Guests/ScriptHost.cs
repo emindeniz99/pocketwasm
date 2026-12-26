@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using WasmCore.Generated;
 // The Component Model has a class Task of its own in this namespace.
@@ -55,12 +56,19 @@ namespace WasmCore
             collects;
         Exception last;
 
+        // The engine was stopped in the middle of its work: each call that is open has to end.
+        WasmTrap broken;
+
+        // An exception of the game's Printed or Failed. It waits until the engine is at rest.
+        Exception late;
+
         // The values that "answer" gives: packed, except while the engine collects.
         Packed answering;
 #if !WASM_NO_SNAPSHOTS
         byte[] state;
         Action objects;
         int[] timesThen;
+        object waitingThen;
 #endif
 
         sealed class Same : IEqualityComparer<object>
@@ -136,8 +144,11 @@ namespace WasmCore
         {
             if (!places.TryGetValue(o, out int number))
             {
-                number = Keep(o);
-                places.Add(o, number);
+                // A function of the collector can run then, and get this very object.
+                if (Objects >= MostObjects)
+                    Full();
+                if (!places.TryGetValue(o, out number))
+                    places.Add(o, number = Keep(o));
             }
             if (number >= times.Length)
                 Array.Resize(ref times, number * 2);
@@ -171,6 +182,11 @@ namespace WasmCore
                 {
                     collect.Call();
                 }
+                catch (WasmTrap e)
+                {
+                    broken = e;
+                    throw;
+                }
                 finally
                 {
                     collects = false;
@@ -203,18 +219,49 @@ namespace WasmCore
                 {
                     ScriptError e = Error(c.Text(0));
                     if (Failed == null)
-                        throw e;
-                    Failed(e);
+                        late = late ?? e;
+                    else
+                        Tell(() => Failed(e));
                     return 0;
                 })
                 // Where Lua's random numbers begin.
                 .Add("guest", "seed", ":i", c => System.Diagnostics.Stopwatch.GetTimestamp() >> 4)
                 .Add("guest", "print", "ii:", c =>
                 {
+                    string line = c.Text(0);
                     if (Printed != null)
-                        Printed(c.Text(0));
+                        Tell(() => Printed(line));
                     return 0;
                 });
+        }
+
+        // The trap that ends the calls below. Without a call of this class nobody would take note that it was thrown.
+        WasmTrap Broke()
+        {
+            WasmTrap e = broken;
+            if (depth == 0)
+                broken = null;
+            return e;
+        }
+
+        internal WasmTrap Break(string message)
+        {
+            return broken = new WasmTrap(TrapKind.Trap, message);
+        }
+
+        // An exception must not go through the engine, which would stay in the middle of its work.
+        void Tell(Action act)
+        {
+            try
+            {
+                act();
+            }
+            catch (Exception e)
+            {
+                late = late ?? e;
+            }
+            if (broken != null)
+                throw Broke();
         }
 
         // A script uses a member: the object, the member, the arguments, where the answer goes and how much fits there. Gives the length of the answer, or below zero when nothing was written and the engine has to fetch it with "answer".
@@ -237,12 +284,17 @@ namespace WasmCore
                     throw new InvalidOperationException("the game has let go of this object");
                 o.Call(c.Int(1), p);
             }
-            catch (Exception e) when (!(e is WasmTrap))
+            catch (Exception e)
             {
+                // The trap of another module, which this method uses, is an error like others.
                 last = e;
-                p.Fail(e, Packed.IsWrong(e) ? Name(o.Type, c.Int(1)) + ": " : "");
+                if (broken == null)
+                    p.Fail(e, Packed.IsWrong(e) ? Name(o.Type, c.Int(1)) + ": " : "");
             }
+            if (broken != null)
+                throw Broke();
             int size = p.Length;
+            c.Spend(size >> 2);
             // When C# called the engine meanwhile, the place may belong to something else by now.
             if (size > c.Int(4) || turn != turns)
                 return -size;
@@ -305,8 +357,11 @@ namespace WasmCore
         public void Remember()
         {
             Ready();
+            if (depth > 0)
+                throw new InvalidOperationException("Remember is for when no script runs");
             state = engine.Save();
             objects = Copied();
+            waitingThen = Tasks;
             timesThen = (int[])times.Clone();
         }
 #endif
@@ -315,13 +370,21 @@ namespace WasmCore
         {
             if (engine == null)
                 throw new InvalidOperationException("the engine has not started: call First or Use");
-            if (isStopped)
+            if (isStopped || broken != null)
                 throw new InvalidOperationException("a script was stopped before, and Remember was never called");
         }
 
         void Begin()
         {
-            depth++;
+            if (depth++ == 0)
+                late = null;
+        }
+
+        // The engine is at rest.
+        void Rested()
+        {
+            if (depth == 1 && late != null)
+                ExceptionDispatchInfo.Capture(late).Throw();
         }
 
         void End()
@@ -333,7 +396,8 @@ namespace WasmCore
         long Put(byte[] bytes, int length)
         {
             turns++;
-            one[0] = length;
+            // Never none: a place of 0 would look like no memory.
+            one[0] = length + 1;
             long to = room.Call(one);
             if (to == 0)
                 throw new WasmTrap(TrapKind.Limit, "the script engine has no memory for " + length + " bytes");
@@ -346,6 +410,8 @@ namespace WasmCore
         /// <exception cref="ScriptError"/>
         public object Run(string code, string name = "script")
         {
+            if (code == null)
+                throw new ArgumentNullException(nameof(code));
             return Ask(run, name, code, null);
         }
 
@@ -353,6 +419,8 @@ namespace WasmCore
         /// <exception cref="ScriptError"/>
         public object Call(string function, params object[] arguments)
         {
+            if (function == null)
+                throw new ArgumentNullException(nameof(function));
             return Ask(call, function, null, arguments);
         }
 
@@ -362,12 +430,10 @@ namespace WasmCore
             if (packed.Length != 1)
                 throw new InvalidOperationException("a script cannot run while a value for another one is written");
             Begin();
-            // Not in the filter: .NET runs it before the finally of the calls inside, IL2CPP after it.
-            bool isOutermost = depth == 1;
             last = null;
             try
             {
-                packed.Give(name);
+                packed.Give(name ?? "script");
                 if (code != null)
                     packed.Give(code);
                 if (arguments != null)
@@ -378,9 +444,11 @@ namespace WasmCore
                 two[0] = Put(bytes, length);
                 two[1] = length;
                 packed.Clear();
-                return Answer((int)f.Call(two));
+                object r = Answer((int)f.Call(two));
+                Rested();
+                return r;
             }
-            catch (WasmTrap e) when (isOutermost)
+            catch (WasmTrap e)
             {
                 throw Stopped(e);
             }
@@ -423,9 +491,14 @@ namespace WasmCore
             return new ScriptError(message, calls, cause);
         }
 
-        // The engine stands in the middle of its work.
-        ScriptError Stopped(WasmTrap e)
+        // The engine stands in the middle of its work. The outermost call puts it back, and those inside end with the same trap.
+        Exception Stopped(WasmTrap e)
         {
+            broken = broken ?? e;
+            if (depth > 1)
+                return broken;
+            e = broken;
+            broken = null;
             ForgetTasks();
             // Its objects have other numbers from now on.
             packed.Clear();
@@ -434,6 +507,7 @@ namespace WasmCore
             {
                 engine.Restore(state);
                 objects();
+                Tasks = waitingThen;
                 times = (int[])timesThen.Clone();
                 places.Clear();
                 for (int i = 1; i <= Highest; i++)
@@ -458,14 +532,13 @@ namespace WasmCore
             Wait(task, t =>
             {
                 Begin();
-                bool isOutermost = depth == 1;
                 try
                 {
                     try
                     {
                         end(packed, t);
                     }
-                    catch (Exception e) when (!(e is WasmTrap))
+                    catch (Exception e) when (broken == null)
                     {
                         last = e;
                         packed.Fail(e);
@@ -477,8 +550,9 @@ namespace WasmCore
                     three[2] = length;
                     packed.Clear();
                     done.Call(three);
+                    Rested();
                 }
-                catch (WasmTrap e) when (isOutermost)
+                catch (WasmTrap e)
                 {
                     throw Stopped(e);
                 }

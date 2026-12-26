@@ -1,5 +1,6 @@
 #if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 // The Component Model has a class Task of its own in this namespace.
@@ -87,9 +88,9 @@ namespace WasmCore.Generated
         }
 
         // Only a bridge that is damaged or made to do harm sends this.
-        static WasmTrap Broken()
+        WasmTrap Broken()
         {
-            return new WasmTrap(TrapKind.Trap, "the engine sends values that are none");
+            return scripts.Break("the engine sends values that are none");
         }
 
         static string Part(string list, char between, int i)
@@ -230,9 +231,27 @@ namespace WasmCore.Generated
                 throw Wrong("a text");
             int size = Size();
             Take(size * 2L);
+            Whole_(at + 5, size);
             string r = Encoding.UTF8.GetString(came, at + 5, size);
             at += 5 + size;
             return r;
+        }
+
+        // JavaScript can cut a letter of two parts in half, and QuickJS writes each half in 3 bytes: ED A0 80 to ED BF BF. C# would make three signs of them.
+        void Whole_(int from, int size)
+        {
+            for (int end = from + size; ; from += 3)
+            {
+                int i = new ReadOnlySpan<byte>(came, from, Math.Max(0, end - from - 2)).IndexOf((byte)0xED);
+                if (i < 0)
+                    return;
+                from += i;
+                if (came[from + 1] < 0xA0)
+                    continue;
+                came[from] = 0xEF;
+                came[from + 1] = 0xBF;
+                came[from + 2] = 0xBD;
+            }
         }
 
         /// <summary>Bytes. A text of Lua is one too.</summary>
@@ -394,7 +413,7 @@ namespace WasmCore.Generated
                     return Double();
                 case Long_:
                     long x = Long(long.MinValue, long.MaxValue);
-                    return Math.Abs((double)x) <= 9007199254740992.0 ? (object)(double)x : x;
+                    return x >= -(1L << 53) && x <= 1L << 53 ? (object)(double)x : x;
                 case Text_:
                     return Text();
                 case Bytes_:
@@ -406,7 +425,7 @@ namespace WasmCore.Generated
                     return list;
                 case Record_:
                     int count = Record();
-                    Take(count * 40L);
+                    Take(80 + count * 40L);
                     var fields = new Dictionary<string, object>();
                     for (; count > 0; count--)
                     {
@@ -609,18 +628,21 @@ namespace WasmCore.Generated
                 Give(guest);
             else if (x is byte[] bytes)
                 Give(bytes);
-            else if (x is System.Collections.IList list)
+            else if (x is IList list && !(x is Array a && a.Rank > 1))
             {
                 GiveList(list.Count);
                 foreach (object one in list)
                     GiveAny(one, deep + 1);
             }
-            else if (x is Dictionary<string, object> fields)
+            else if (x is IDictionary fields)
             {
                 Head(Record_, fields.Count);
-                foreach (KeyValuePair<string, object> one in fields)
+                foreach (DictionaryEntry one in fields)
                 {
-                    Give(one.Key);
+                    Give(
+                        one.Key as string
+                            ?? throw new ArgumentException("a dictionary for a script has a key that is no text")
+                    );
                     GiveAny(one.Value, deep + 1);
                 }
             }
@@ -631,7 +653,11 @@ namespace WasmCore.Generated
             else if (x is IConvertible number && !(x is Enum) && !(x is char) && !(x is DateTime) && !(x is decimal))
                 Give(number.ToInt64(null));
             else
-                throw new ArgumentException("scripts cannot have a " + x.GetType() + "; mark the type with [Guest]");
+                throw new ArgumentException(
+                    x is Enum
+                        ? "an enum for a script: give its name as a text, because C# does not know here how guests write it"
+                        : "scripts cannot have a " + x.GetType() + ": give a type with [Guest], a list or a dictionary"
+                );
         }
 
         /// <summary>An exception of C# as an answer.</summary>

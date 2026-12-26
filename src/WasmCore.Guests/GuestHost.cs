@@ -83,6 +83,13 @@ namespace WasmCore
             waiting.Add(new Waiting { Task = task, End = end });
         }
 
+        // The questions that wait, for a guest that goes back to this moment. Their answers can have come since.
+        internal object Tasks
+        {
+            get { return waiting.ToArray(); }
+            set { waiting.AddRange((Waiting[])value); }
+        }
+
         internal void ForgetTasks()
         {
             waiting.Clear();

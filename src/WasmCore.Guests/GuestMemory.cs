@@ -23,6 +23,9 @@ namespace WasmCore.Generated
 
         // While the guest makes room for a value it may not call back, as the standard says. Otherwise it could begin the next call in each one.
         bool makesRoom;
+
+        // An answer that comes later is written while the guest does not run, so it has no fuel to give.
+        bool isLate;
         long taken;
         readonly long[] four = new long[4],
             one = new long[1];
@@ -154,6 +157,25 @@ namespace WasmCore.Generated
             return host.Find(number);
         }
 
+        /// <summary>The object with this number, which the guest gives away in a record: the number is free then.</summary>
+        public object Taken(int number)
+        {
+            object o = host.Find(number);
+            host.Drop(number);
+            return o;
+        }
+
+        /// <summary>Whether this is a trap of the guest itself, which ends it. One of another module that the game used is an error like others.</summary>
+        public bool IsOwn(Exception e)
+        {
+#if WASM_NO_TRACES
+            return e is WasmTrap;
+#else
+            Instance last = e is WasmTrap trap ? trap.Way?.Outermost : null;
+            return e is WasmTrap && (last == null || last.Store == caller.Store);
+#endif
+        }
+
         /// <summary>Ends the call when an object is not there, or is of another type.</summary>
         public WasmTrap Wrong(string type)
         {
@@ -181,6 +203,8 @@ namespace WasmCore.Generated
             }
             four[2] = align;
             four[3] = checked(count * size);
+            if (!isLate)
+                call.Spend(four[3] >> 2);
             makesRoom = true;
             try
             {
@@ -267,10 +291,29 @@ namespace WasmCore.Generated
 #if !WASM_NO_PAUSE
             Pending pending = c.Wait();
             Instance instance = c.Caller;
+            Execution run = instance.Store.Running;
             host.Wait(task, t =>
             {
+                // The game stopped it, and the place of the answer can belong to somebody else.
+                if (run.IsDone)
+                    return;
                 Use(instance);
-                long r = end(this, t, to);
+                long r;
+                isLate = true;
+                try
+                {
+                    r = end(this, t, to);
+                }
+                catch
+                {
+                    // The game hears of it here. The call of the guest would wait for ever.
+                    run.Stop();
+                    throw;
+                }
+                finally
+                {
+                    isLate = false;
+                }
                 pending.Done(gives ? new[] { r } : new long[0]);
             });
             return 0;
@@ -280,4 +323,18 @@ namespace WasmCore.Generated
         }
     }
 }
+
+#if !WASM_NO_PAUSE
+namespace WasmCore
+{
+    partial class Store
+    {
+        // The call that runs now and can wait.
+        internal Execution Running
+        {
+            get { return running; }
+        }
+    }
+}
+#endif
 #endif

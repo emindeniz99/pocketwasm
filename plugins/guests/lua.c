@@ -76,6 +76,9 @@ static const char *put(lua_State *S, int i, int deep) {
         if (count) {
             g_put_head(G_LIST, (int)count);
             for (lua_Unsigned k = 1; k <= count && !bad; k++) { lua_rawgeti(S, i, k); bad = put(S, -1, deep + 1); lua_pop(S, 1); }
+            // Names stand behind the list. They would get lost without a word.
+            lua_pushinteger(S, count);
+            if (!bad && lua_next(S, i)) { if (lua_type(S, -2) == LUA_TSTRING) bad = "a table for the game is a list and has names too"; lua_pop(S, 2); }
             return bad;
         }
         int at = g_used, fields = 0;
@@ -366,10 +369,12 @@ static int call(lua_State *M) {
         lua_rawget(M, -2);
         lua_remove(M, -2);
     }
-    if (!lua_isfunction(M, -1)) { g_used = start; return luaL_error(M, "scripts have no function %s", lua_tostring(M, 3)); }
+    int is = lua_isfunction(M, -1);
     lua_xmove(M, S, 1);
+    // Also when there is no such function: only who has read an object can let go of it.
     while (at < end) { push(S, &at); count++; }
     g_used = start;
+    if (!is) { rest(M, S, 2); return luaL_error(M, "scripts have no function %s", lua_tostring(M, 3)); }
     start_(M, S, count, j);
     if (g_bytes[j->at + 4] == G_GOOD) rest(M, S, 2);
     return 0;
@@ -379,12 +384,12 @@ static int done(lua_State *M) {
     struct job *j = lua_touserdata(M, 1);
     int start = g_take(j->from, j->length), at = start + 1, n;
     lua_rawgetp(M, LUA_REGISTRYINDEX, &k_waiting);
-    if (lua_rawgeti(M, -1, j->id) != LUA_TTHREAD) { g_used = start; return 0; }
+    if (lua_rawgeti(M, -1, j->id) != LUA_TTHREAD) { push(M, &at); g_used = start; return 0; }
     lua_pushnil(M);
     lua_rawseti(M, -3, j->id);
     lua_State *S = lua_tothread(M, -1);
     // The script can have closed it.
-    if (lua_status(S) != LUA_YIELD) { g_used = start; return 0; }
+    if (lua_status(S) != LUA_YIELD) { push(M, &at); g_used = start; return 0; }
     lua_pushlightuserdata(S, (void *)&k_answer);
     lua_pushboolean(S, g_bytes[start] == G_GOOD);
     push(S, &at);
@@ -407,7 +412,7 @@ static int forget(lua_State *M) {
 }
 
 static void *protect(lua_CFunction f, void *from, int length, int id) {
-    struct job j = { from, length, id, 0 };
+    struct job j = { from, length, id, -1 };
     int start = g_used, top = lua_gettop(L);
     if (!lua_checkstack(L, 8)) __builtin_trap();
     lua_pushcfunction(L, f);
@@ -426,7 +431,14 @@ static void *protect(lua_CFunction f, void *from, int length, int id) {
 
 GUEST_EXPORT("guest_run") void *guest_run(void *from, int length) { return protect(run, from, length, 0); }
 GUEST_EXPORT("guest_call") void *guest_call(void *from, int length) { return protect(call, from, length, 0); }
-GUEST_EXPORT("guest_done") void guest_done(int id, void *from, int length) { protect(done, from, length, id); }
+GUEST_EXPORT("guest_done") void guest_done(int id, void *from, int length) {
+    // An answer begins with its length. One without an error has none.
+    uint8_t *said = protect(done, from, length, id);
+    int size;
+    if (said < g_bytes || said[4] != G_BAD) return;
+    __builtin_memcpy(&size, said + 6, 4);
+    guest_failed((char *)said + 10, size);
+}
 GUEST_EXPORT("guest_collect") void guest_collect(void) { protect(collect, NULL, 0, 0); }
 GUEST_EXPORT("guest_forget") void guest_forget(void) { protect(forget, NULL, 0, 0); }
 

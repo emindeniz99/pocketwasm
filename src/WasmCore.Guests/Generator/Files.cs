@@ -98,15 +98,43 @@ namespace WasmCore.Guests.Generator
 
         string TypeOf(Shape s)
         {
-            return Word(root.NameOf(s));
+            return Word(reach.NamesOf(root)[s.Code].Wit);
         }
+
+        // For scripts. An enum that two files have would stand there twice, which TypeScript refuses, so each member has its names.
+        string ScriptName(Shape s)
+        {
+            return s.Kind == Kind.Enum && reach.IsShared(s) ? Cases(s) : reach.NamesOf(root)[s.Code].Script;
+        }
+
+        static string Cases(Shape s)
+        {
+            return string.Join(" | ", s.Cases.Select(n => "\"" + n + "\""));
+        }
+
+        /// <summary>Whether JavaScript, TypeScript or Lua have something of this name for all scripts.</summary>
+        public static bool IsTaken(string name)
+        {
+            return ScriptWords.Contains(name) || LuaWords.Contains(name) || Globals.Contains(name);
+        }
+
+        static readonly HashSet<string> Globals = new HashSet<string>(
+            (
+                "undefined NaN Infinity globalThis console Object Function Array Number Boolean String Symbol BigInt Math JSON Date RegExp Error EvalError RangeError ReferenceError SyntaxError TypeError URIError AggregateError "
+                + "Promise Proxy Reflect Map Set WeakMap WeakSet WeakRef FinalizationRegistry Iterator Generator ArrayBuffer SharedArrayBuffer Atomics DataView Int8Array Uint8Array Uint8ClampedArray Int16Array Uint16Array "
+                + "Int32Array Uint32Array Float16Array Float32Array Float64Array BigInt64Array BigUint64Array Intl Record Partial Required Readonly Pick Omit Exclude Extract Parameters ReturnType Awaited "
+                // What an editor knows beside, when no tsconfig.json says that there is no browser.
+                + "Text Node Event Range Image Element Document Window Location History Screen Animation Audio Option Selection Request Response File Blob Worker Notification Storage Lock Plugin Comment Cache Gamepad Touch Path2D "
+                + "string table math utf8 coroutine print pairs ipairs next select type tostring tonumber error assert pcall xpcall load require"
+            ).Split(' ')
+        );
 
         void Wit(Class c)
         {
             string name = Shapes.Kebab(c.Root);
             root = c;
             Line("// Made from " + c.Symbol.Name + " in C#. Change it there.");
-            Line("package guest:" + name + ";");
+            Line("package guest:" + Word(name) + ";");
             Line("");
             Documented("", c.Symbol, "///");
             Line("interface " + Word(name) + " {");
@@ -126,7 +154,7 @@ namespace WasmCore.Guests.Generator
                     foreach (Field f in s.Fields)
                     {
                         Documented("        ", f.Symbol, "///");
-                        Line("        " + Word(Shapes.Kebab(f.Name)) + ": " + WitOf(f.Shape, false) + ",");
+                        Line("        " + Word(Shapes.Kebab(f.Name)) + ": " + WitOf(f.Shape, !reach.IsGiven(s)) + ",");
                     }
                 }
                 else
@@ -159,10 +187,7 @@ namespace WasmCore.Guests.Generator
                 before
                     + Word(m.Kebab)
                     + ": func("
-                    + string.Join(
-                        ", ",
-                        m.Arguments.Select(a => Word(Shapes.Kebab(a.Name)) + ": " + WitOf(a.Shape, true))
-                    )
+                    + string.Join(", ", m.Arguments.Select(a => ArgumentOf(a.Name) + ": " + WitOf(a.Shape, true)))
                     + ")"
                     + (result == "" ? "" : " -> " + result)
                     + ";"
@@ -180,6 +205,13 @@ namespace WasmCore.Guests.Generator
                 ' '
             )
         );
+
+        // The object of a method is called self there.
+        static string ArgumentOf(string name)
+        {
+            name = Shapes.Kebab(name);
+            return name == "self" ? "self-value" : Word(name);
+        }
 
         // A word of the language gets a sign before it.
         static string Word(string name)
@@ -220,19 +252,20 @@ namespace WasmCore.Guests.Generator
 
         void TypeScript(Class c)
         {
+            root = c;
             Line("// Made from " + c.Symbol.Name + " in C#. Change it there.");
             foreach (Shape s in reach.From(c))
             {
+                if (s.Kind == Kind.Enum && reach.IsShared(s))
+                    continue;
                 Comment("", Said(s.Symbol));
                 if (s.Kind == Kind.Enum)
                 {
-                    Line(
-                        "type " + s.Symbol.Name + " = " + string.Join(" | ", s.Cases.Select(n => "\"" + n + "\"")) + ";"
-                    );
+                    Line("type " + ScriptName(s) + " = " + Cases(s) + ";");
                     Line("");
                     continue;
                 }
-                Line("interface " + s.Symbol.Name + " {");
+                Line("interface " + ScriptName(s) + " {");
                 if (s.Kind == Kind.Record)
                     foreach (Field f in s.Fields)
                     {
@@ -311,7 +344,7 @@ namespace WasmCore.Guests.Generator
             return m.Arguments.Skip(i).All(a => a.Default != null || a.Shape.Kind == Kind.Option);
         }
 
-        static string Parameter(Argument a, bool isOptional)
+        string Parameter(Argument a, bool isOptional)
         {
             return (ScriptWords.Contains(a.Name) ? a.Name + "_" : a.Name)
                 + (isOptional ? "?" : "")
@@ -319,7 +352,7 @@ namespace WasmCore.Guests.Generator
                 + ScriptOf(a.Shape);
         }
 
-        static string ScriptOf(Shape s)
+        string ScriptOf(Shape s)
         {
             switch (s.Kind)
             {
@@ -337,7 +370,7 @@ namespace WasmCore.Guests.Generator
                 case Kind.Enum:
                 case Kind.Record:
                 case Kind.Object:
-                    return s.Symbol.Name;
+                    return ScriptName(s);
                 case Kind.S64:
                 case Kind.U64:
                     // Up to 2^53 it is a number.
@@ -357,23 +390,29 @@ namespace WasmCore.Guests.Generator
 
         void Lua(Class c)
         {
+            root = c;
             Line("---@meta");
+            // Two files of one game can have the same types.
+            Line("---@diagnostic disable: duplicate-doc-field, duplicate-set-field, duplicate-doc-alias");
             Line("-- Made from " + c.Symbol.Name + " in C#. Change it there.");
             Line("");
             foreach (Shape s in reach.From(c))
             {
+                if (s.Kind == Kind.Enum && reach.IsShared(s))
+                    continue;
                 foreach (string one in Said(s.Symbol))
                     Line("---" + one);
+                string type = ScriptName(s);
                 if (s.Kind == Kind.Enum)
-                    Line("---@alias " + s.Symbol.Name + " " + string.Join(" | ", s.Cases.Select(n => "\"" + n + "\"")));
+                    Line("---@alias " + type + " " + Cases(s));
                 else if (s.Kind == Kind.Record)
                 {
-                    Line("---@class " + s.Symbol.Name);
+                    Line("---@class " + type);
                     foreach (Field f in s.Fields)
                         LuaField(f.Name, f.Shape, Said(f.Symbol));
                 }
                 else
-                    LuaClass(reach.ClassOf(s), s.Symbol.Name, "local " + s.Symbol.Name, s.Symbol.Name + ":");
+                    LuaClass(reach.ClassOf(s), type, "local " + type, type + ":");
                 Line("");
             }
             foreach (string one in Said(c.Symbol))
@@ -446,7 +485,7 @@ namespace WasmCore.Guests.Generator
             return LuaWords.Contains(name) ? name + "_" : name;
         }
 
-        static string LuaOf(Shape s)
+        string LuaOf(Shape s)
         {
             switch (s.Kind)
             {
@@ -460,13 +499,14 @@ namespace WasmCore.Guests.Generator
                     return "string";
                 case Kind.List:
                     string one = LuaOf(s.Of);
-                    return (one.EndsWith("?") ? "(" + one + ")" : one) + "[]";
+                    return (one.EndsWith("?") || one.Contains(" ") ? "(" + one + ")" : one) + "[]";
                 case Kind.Option:
-                    return LuaOf(s.Of) + "?";
+                    string some = LuaOf(s.Of);
+                    return (some.Contains(" ") ? "(" + some + ")" : some) + "?";
                 case Kind.Enum:
                 case Kind.Record:
                 case Kind.Object:
-                    return s.Symbol.Name;
+                    return ScriptName(s);
                 default:
                     return "integer";
             }

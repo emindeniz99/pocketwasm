@@ -61,6 +61,17 @@ namespace WasmCore.Guests.Generator
             get { return !Values.Where((v, i) => v != i).Any(); }
         }
 
+        // Whether there is an object of the game somewhere in it.
+        public bool HasObject
+        {
+            get
+            {
+                return Kind == Kind.Object
+                    || Of != null && Of.HasObject
+                    || Fields != null && Fields.Any(f => f.Shape.HasObject);
+            }
+        }
+
         // The place of the value behind the byte that says whether there is one.
         public int Offset
         {
@@ -84,6 +95,47 @@ namespace WasmCore.Guests.Generator
         public static string CodeOf(ITypeSymbol t)
         {
             return t.ToDisplayString(Full);
+        }
+
+        /// <summary>A name as C# writes it: @event.</summary>
+        public static string Id(string name)
+        {
+            return
+                Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(name)
+                == Microsoft.CodeAnalysis.CSharp.SyntaxKind.None
+                ? name
+                : "@" + name;
+        }
+
+        public static string SpaceOf(ISymbol t)
+        {
+            return t.ContainingNamespace.ToDisplayString(
+                Full.WithGlobalNamespaceStyle(SymbolDisplayGlobalNamespaceStyle.Omitted)
+            );
+        }
+
+        public static bool IsHidden(ISymbol s)
+        {
+            return Mark(s, "GuestHiddenAttribute") != null;
+        }
+
+        /// <summary>The next class above it with [Guest], or null.</summary>
+        public static INamedTypeSymbol Above(INamedTypeSymbol t)
+        {
+            do t = t.BaseType;
+            while (t != null && Mark(t) == null);
+            return t;
+        }
+
+        /// <summary>Whether using it does not compile: [Obsolete("...", true)].</summary>
+        public static bool IsGone(ISymbol s)
+        {
+            return s.GetAttributes()
+                .Any(a =>
+                    a.AttributeClass?.Name == "ObsoleteAttribute"
+                    && a.ConstructorArguments.Length > 1
+                    && true.Equals(a.ConstructorArguments[1].Value)
+                );
         }
 
         public static AttributeData Mark(ISymbol s, string name = "GuestAttribute")
@@ -304,7 +356,7 @@ namespace WasmCore.Guests.Generator
 
         static string Word(ITypeSymbol t)
         {
-            return t.ToDisplayString().Replace('.', '_');
+            return t.ToDisplayString().Replace("@", "").Replace("_", "__").Replace('.', '_');
         }
 
         static Shape Enum(INamedTypeSymbol t, string code, out string reason)
@@ -328,6 +380,8 @@ namespace WasmCore.Guests.Generator
             }
             if (names.Count == 0)
                 reason = "the enum " + t.Name + " has no values";
+            if (names.Select(Kebab).Distinct().Count() < names.Count)
+                reason = "the enum " + t.Name + " has two names that are one for guests, such as A and a";
             if (names.Count > 256)
                 reason = "the enum " + t.Name + " has more than 256 values";
             if (t.GetAttributes().Any(a => a.AttributeClass != null && a.AttributeClass.Name == "FlagsAttribute"))
@@ -353,11 +407,7 @@ namespace WasmCore.Guests.Generator
         {
             foreach (ISymbol m in t.GetMembers())
             {
-                if (
-                    m.IsStatic
-                    || m.DeclaredAccessibility != Accessibility.Public
-                    || Mark(m, "GuestHiddenAttribute") != null
-                )
+                if (m.IsStatic || m.DeclaredAccessibility != Accessibility.Public || IsHidden(m) || IsGone(m))
                     continue;
                 if (m is IFieldSymbol f && !f.IsReadOnly && !f.IsConst)
                     yield return m;
@@ -369,9 +419,30 @@ namespace WasmCore.Guests.Generator
                     && !p.SetMethod.IsInitOnly
                     && p.GetMethod.DeclaredAccessibility == Accessibility.Public
                     && p.SetMethod.DeclaredAccessibility == Accessibility.Public
+                    && !IsHidden(p.GetMethod)
+                    && !IsHidden(p.SetMethod)
                 )
                     yield return m;
             }
+        }
+
+        /// <summary>The public fields of a struct that guests do not get, although somebody could think so.</summary>
+        public static IEnumerable<ISymbol> LostOf(ITypeSymbol t)
+        {
+            var there = new HashSet<ISymbol>(FieldsOf(t), SymbolEqualityComparer.Default);
+            // A property that calculates has no field of its own, and nobody misses it.
+            var own = new HashSet<ISymbol>(
+                t.GetMembers().OfType<IFieldSymbol>().Select(f => f.AssociatedSymbol).Where(p => p != null),
+                SymbolEqualityComparer.Default
+            );
+            return t.GetMembers()
+                .Where(m =>
+                    !m.IsStatic
+                    && m.DeclaredAccessibility == Accessibility.Public
+                    && !IsHidden(m)
+                    && !there.Contains(m)
+                    && (m is IFieldSymbol || own.Contains(m) && !IsHidden(((IPropertySymbol)m).SetMethod ?? m))
+                );
         }
 
         Shape Record(INamedTypeSymbol t, string code, out string reason)

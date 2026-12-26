@@ -14,8 +14,9 @@ case "${1:-}" in
     node "$here/join.mjs" "$from" "$work/bridge.wasm" "$out" "$WASM_TOOLS" "$BINARYEN" "$work" ;;
   lua)
     out="$2"; files=(); for one in lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject lopcodes lparser lstate lstring ltable ltm lundump lvm lzio lauxlib lbaselib lcorolib lmathlib lstrlib ltablib lutf8lib; do files+=("$LUA/$one.c"); done
+    # Lua allows 200 calls of C inside of each other, which need more than the 64 KB that clang gives.
     # Lua leaves a function with longjmp when something fails; clang makes exceptions of WebAssembly 3.0 of it.
-    "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor "${LUA_OPT:--O2}" -fvisibility=hidden -w -include "$here/lua-settings.h" -I "$LUA" -I "$here" -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false "${files[@]}" "$here/lua.c" -lsetjmp -Wl,--strip-all -o "$out"
+    "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor "${LUA_OPT:--O2}" -fvisibility=hidden -w -include "$here/lua-settings.h" -I "$LUA" -I "$here" -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false "${files[@]}" "$here/lua.c" -lsetjmp -Wl,--strip-all,-z,stack-size=524288 -o "$out"
     echo "$out: $(wc -c < "$out") bytes" ;;
   *) sed -n '2,4s/^# //p' "$0"; exit 2 ;;
 esac
