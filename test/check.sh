@@ -8,7 +8,7 @@ start() { local name="$1"; shift; "$@" > "$out/$name" 2>&1 & pids[$name]=$!; all
 # The builds share folders, so each kind of test builds once before the next starts.
 wait_for() { local name="$1"; if wait "${pids[$name]}"; then echo "ok     $name: $(grep -v "^/" "$out/$name" | tail -1)"; else echo "FAILED $name:"; grep -m 5 "WRONG" "$out/$name"; tail -5 "$out/$name"; code=1; fi; }
 code=0
-none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES"
+none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS"
 # Every part that is on or off alone compiles.
 without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # And each alone, with what it needs.
@@ -27,12 +27,16 @@ start spec-threads env TICKS=WASM_ATOMICS "$here/Spec/run.sh" threads; wait_for 
 start where node "$here/Where/where.mjs"; wait_for where
 start wasi "$here/Wasi/run.sh"; wait_for wasi
 start signatures "$here/Signatures/run.sh"; wait_for signatures
+# A program of 3 MB that nobody made for this core, on all of it and on the smallest one.
+start verifier "$here/Verifier/run.sh"; wait_for verifier; start verifier-core env TICKS="$none" "$here/Verifier/run.sh"; wait_for verifier-core
+# Languages on top of each other: each floor reaches the game.
+start tower "$here/Tower/run.sh"; wait_for tower
 # Programs of 14 languages. The first time downloads their tools, 900 MB.
 start languages "$here/Languages/run.sh"; wait_for languages; for one in known hostile libraries; do start languages-$one "$here/Languages/run.sh" $one; wait_for languages-$one; done
 start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
 start components "$here/Components/run.sh"; wait_for components; start programs "$here/ComponentPrograms/run.sh"; wait_for programs
 start components-attack env ONLY=comp PARTS=comp "$here/AttackAround/run.sh"; wait_for components-attack
-start join-component "$here/../tools/join-component/test/run.sh"; wait_for join-component
+start converter "$here/ComponentConverter/run.sh"; wait_for converter
 start http "$here/WasiHttp/run.sh"; wait_for http; start more "$here/WasiMore/run.sh"; wait_for more
 start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"; wait_for components-core
 start components-sync env TICKS=WASM_NO_ASYNC "$here/Components/run.sh"; wait_for components-sync; start programs-sync env TICKS=WASM_NO_ASYNC "$here/ComponentPrograms/run.sh"; wait_for programs-sync
@@ -50,6 +54,8 @@ start safety-atomics env TICKS="WASM_ATOMICS;${none// /;}" "$here/Safety/run.sh"
 start safety-core env TICKS="${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-core
 start attack attack; wait_for attack
 start review "$here/Review/run.sh"; wait_for review
+# What the pages show, as somebody who copies it.
+start pages python3 "$here/Pages/pages.py"; wait_for pages
 # The same modules as C#, which tools/to-csharp writes.
 compiled="$here/../tools/to-csharp/test/run.sh"
 start compiled-limits "$compiled" net limits; wait_for compiled-limits; start compiled-attack "$here/Attack/compiled.sh"; wait_for compiled-attack

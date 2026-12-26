@@ -39,7 +39,7 @@ for (const [language, { name, steps }] of Object.entries(words)) {
     files.push(path.join(work, `${language}-${n}.png`)); await page.screenshot({ path: files[n] })
     await page.evaluate(() => document.getElementById('film').remove())
   }
-  await page.selectOption('#template', 'offer'); await page.waitForSelector('#f-title'); await keep('header label')
+  await page.selectOption('#template', 'offer'); await page.waitForSelector('#f-title'); await keep('header label >> nth=0')
   await page.fill('#f-title', name); await page.fill('#f-items-0-count', '80'); await keep('.field:has(#f-items)')
   await page.click('#start'); await page.waitForSelector('#shop:visible'); await keep('#shop')
   await page.click('#shop'); await page.waitForSelector('#dialog:visible'); await keep('#phone'); await page.click('#dialog button >> nth=1')

@@ -20,6 +20,11 @@ Tests of the core by somebody who did not write it. The question of each: does a
 | `vectors.mjs FILE`, then `attack vectors FILE` | Each operation on vectors, on values at the edges, against V8 |
 | `plugins/wasi/build.sh FILE`, then `attack plugin FILE` | The plugin for WASI: 400,000 calls with numbers at random |
 | `attack inside FILE` | With `TICKS="WASM_SIGNATURES;WASM_PROPOSALS"`: `func.new` makes the functions of the modules of `smith.sh` anew; FILE is one of its `.v8` files |
+| `endure.py MINUTES SEED` | Everything random, for hours: each maker of modules, in every way to run the core, with each set of ticks in turn, against V8 and wasmtime. A new run needs a new SEED. It goes on where it stopped when it gets the same folder |
+| `refs.py`, `loops.py` | Makers for what the others hardly reach: calls through typed references and arrays from segments; and every operation on vectors, arithmetic with 128 bits and all kinds of memories, in loops |
+| `referee/` | The modules of `smith.sh` in wasmtime, in the format of `smith.mjs`: a second judge, and the only one for the proposals that V8 does not have |
+| `hurt.py COUNT SEED` | Ten million damaged modules of all makers: each ends in a trap or a result, within two seconds. Takes about 25 minutes |
+| `reached.py` | What random modules really reach: how often each instruction ran, which types came up, which ends |
 | `ticks.sh COUNT` | Builds with fewer parts |
 | `signatures.sh SEED COUNT` | Ed25519 against vectors of others, OpenSSL and a second checker; the loader's own section |
 

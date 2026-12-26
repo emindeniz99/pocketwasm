@@ -1,0 +1,508 @@
+// The pieces of C# that the pages show, with the least around them. A line "//@ PAGE: beginning" becomes the piece itself: pages.py. What is played says "ok"; Compiled has those that need more than this program.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.Networking;
+using WasmCore;
+using WasmCore.Components;
+using WasmCore.Extism;
+using WasmCore.Languages;
+using WasmCore.Scripts;
+using Task = System.Threading.Tasks.Task;
+
+namespace EventSample
+{
+    // Stands for the one of samples/scripts/host, which its own tests compile and play.
+    public class DemoGame : MonoBehaviour
+    {
+        public static readonly List<string> Begun = new List<string>();
+
+        public void Begin(Module wasm, string json)
+        {
+            Begun.Add(wasm.ExportNames.Length + " " + JsonUtility.FromJson<About>(json).name);
+        }
+    }
+
+    [Serializable]
+    public class About
+    {
+        public string name = "";
+        public int version;
+        public ModuleFile module = new ModuleFile();
+    }
+
+    [Serializable]
+    public class ModuleFile
+    {
+        public string file = "",
+            sha256 = "";
+    }
+}
+
+[Serializable]
+public class Offer
+{
+    public string id = "";
+    public int price;
+}
+
+class Library
+{
+    public string Done = "";
+
+    public void First(Instance instance)
+    {
+        Done = "first";
+    }
+
+    public void Run(string text)
+    {
+        Done += " " + text;
+    }
+}
+
+class Shown
+{
+    public string Last = "";
+    public Action<object> Answer;
+
+    public void Show(Offer offer)
+    {
+        Last = offer.id;
+    }
+
+    public void Show(string text, Action<object> answer)
+    {
+        Last = text;
+        Answer = answer;
+    }
+}
+
+static class PlayerPrefs
+{
+    public static string GetString(string name, string other)
+    {
+        return other;
+    }
+
+    public static void SetString(string name, string value) { }
+}
+
+static class Pages
+{
+    static string cases,
+        walk;
+    static int bad;
+
+    static byte[] Bytes(string name)
+    {
+        return File.ReadAllBytes(Path.Combine(cases, name));
+    }
+
+    static void Is(string what, object got, object want)
+    {
+        if (Equals(got, want))
+            Console.WriteLine("ok " + what);
+        else
+        {
+            bad++;
+            Console.WriteLine("WRONG " + what + ": got " + got + ", want " + want);
+        }
+    }
+
+    static int Main(string[] a)
+    {
+        cases = a[0];
+        walk = a[1];
+        Directory.CreateDirectory("persistent");
+        First();
+        Runs(Slices());
+        Runs(Later());
+        Loads().GetAwaiter().GetResult();
+        Hashes().GetAwaiter().GetResult();
+        Compiles();
+        Files();
+        Component();
+        Unity();
+        Scripts();
+        return bad;
+    }
+
+    static void Runs(IEnumerator all)
+    {
+        for (int i = 0; i < 10000 && all.MoveNext(); i++) { }
+    }
+
+    static void First()
+    {
+        var was = Console.Out;
+        var said = new StringWriter();
+        Console.SetOut(said);
+        //@ README.md: using WasmCore;
+        Console.SetOut(was);
+        Is("README, first use", said.ToString().Trim() + " " + sum, "adding 5");
+    }
+
+    static Instance Plugin(Imports imports = null, string name = "plugin.wasm")
+    {
+        imports = imports ?? new Imports();
+        return new Instance(new Module(Bytes(name)), imports.Add("game", "say", "ii:", c => 0));
+    }
+
+    static IEnumerator Slices()
+    {
+        Instance instance = Plugin();
+        long script = 1000000;
+        //@ README.md: Execution call = instance.Begin("eval", script);
+        Is("README, slices", result, script);
+    }
+
+    static IEnumerator Later()
+    {
+        var imports = new Imports();
+        var started = new List<Action<long>>();
+        string asked = "";
+        void StartDownload(string name, Action<long> then)
+        {
+            asked = name;
+            started.Add(then);
+        }
+        //@ README.md: imports.Add("game", "load"
+        Instance instance = Plugin(imports, "later.wasm");
+        Execution call = instance.Begin("page");
+        while (!call.RunFor(2))
+        {
+            if (started.Count > 0)
+                started[0](4711);
+            yield return null;
+        }
+        Is("README, a result that comes later", asked + " " + call.Result, "a page 4711");
+    }
+
+    static async Task Loads()
+    {
+        byte[] hashFromMyConfiguration = SHA256.HashData(Bytes("plugin.wasm"));
+        var hashes = new[] { Convert.ToHexString(hashFromMyConfiguration) };
+        int downloads = 0;
+        for (int i = 0; i < 2; i++)
+            Is("README, the loader " + i, (await One(hashes[0], () => downloads++)).ExportNames.Length > 3, true);
+        Is("README, one download", downloads, 1);
+    }
+
+    static async System.Threading.Tasks.Task<Module> One(string hashFromMyConfiguration, Action count)
+    {
+        string Hash(byte[] file)
+        {
+            return Convert.ToHexString(SHA256.HashData(file));
+        }
+        System.Threading.Tasks.Task<byte[]> Download(string name)
+        {
+            count();
+            return Task.FromResult(Bytes("plugin.wasm"));
+        }
+        //@ README.md: var loader = new Loader(
+        return quickjs;
+    }
+
+    // The client that the page calls http.
+    sealed class Client
+    {
+        public System.Threading.Tasks.Task<byte[]> GetByteArrayAsync(string address)
+        {
+            return System.Threading.Tasks.Task.FromResult(Bytes(address));
+        }
+    }
+
+    static async Task Hashes()
+    {
+        var http = new Client();
+        string address = "plugin.wasm";
+        var hashes = new Dictionary<string, string>
+        {
+            ["shout"] = Convert.ToHexString(SHA256.HashData(Bytes(address))),
+        };
+        async System.Threading.Tasks.Task<string> Get()
+        {
+            //@ docs/net.md: Directory.CreateDirectory("plugins");
+            return plugin.ExportNames.Contains("add") + "";
+        }
+        Is("net, by its hash", await Get(), "True");
+        address = "nothing";
+        Is("net, from the folder", await Get(), "True");
+        address = "later.wasm";
+        hashes["shout"] = "another";
+        string got = "";
+        try
+        {
+            await Get();
+        }
+        catch (WasmTrap)
+        {
+            got = "refused";
+        }
+        Is("net, another file", got, "refused");
+    }
+
+    static void Compiles()
+    {
+        byte[] bytes = Bytes("plugin.wasm");
+        var imports = new Imports().Add("game", "say", "ii:", c => 0);
+        //@ tools/to-csharp/README.md: bool fast = Quick.Attach(module);
+        Is("a module as C#", fast + " " + instance.Call("solve", 4), "True 8");
+    }
+
+    static void Files()
+    {
+        string folder = Path.GetFullPath("scores"),
+            said = "";
+        Directory.CreateDirectory(folder);
+        byte[] scoresFile = Bytes("scores.wasm"),
+            wasiFile = Bytes("wasi.wasm");
+        void Show(byte[] text)
+        {
+            said += Encoding.UTF8.GetString(text);
+        }
+        //@ plugins/wasi/README.md: var services = new Services
+        Is("a program with files", code + " " + said.Contains("Ada"), "0 True");
+    }
+
+    static void Component()
+    {
+        byte[] file = Bytes("shop.wasm");
+        var prices = new Dictionary<string, uint> { ["sword"] = 25 };
+        var shown = new List<string>();
+        uint gold = 30;
+        void Show(string name, uint price)
+        {
+            shown.Add(name + " " + price);
+        }
+        //@ docs/components.md: .Add("game:shop/host@1.0.0", "price"
+        Is(
+            "a component",
+            gold + " " + shown.Count,
+            "5 " + ((object[])plugin.Call("game:shop/shop@1.0.0#offers", 3u)).Length
+        );
+        Is("a wrong type", Throws(() => plugin.Call("game:shop/shop@1.0.0#offers", "three")), "ArgumentException");
+        Is("and it is over", Throws(() => plugin.Call("game:shop/shop@1.0.0#offers", 3u)), "WasmTrap");
+    }
+
+    static string Throws(Action act)
+    {
+        try
+        {
+            act();
+            return "nothing";
+        }
+        catch (Exception e)
+        {
+            return e.GetType().Name;
+        }
+    }
+
+    static WasmFile Asset(string path)
+    {
+        var file = ScriptableObject.CreateInstance<WasmFile>();
+        file.bytes = File.ReadAllBytes(path);
+        file.name = Path.GetFileNameWithoutExtension(path);
+        return file;
+    }
+
+    // The Inspector fills in the key before Awake, which this stand-in cannot.
+    static void Unity(GameObject made)
+    {
+        var one = made.AddComponent<Download>();
+        one.GetComponent<WasmBehaviour>().PublicKey = File.ReadAllText(Path.Combine(walk, "key.txt"));
+    }
+
+    static void Unity()
+    {
+        // The same with the module in C and the one in Rust.
+        foreach (string name in new[] { "coins", "coins-rust" })
+        {
+            Scene.Clear();
+            var thing = new GameObject();
+            var plugin = thing.AddComponent<WasmBehaviour>();
+            plugin.Asset = Asset(Path.Combine(walk, "Assets", name + ".wasm"));
+            thing.AddComponent<Game>();
+            for (int i = 0; i < 9; i++)
+                Scene.Frame();
+            Is(
+                "the first plugin, " + name,
+                string.Join("|", Debug.Lines),
+                "ouch: 3|coins left: -2|a coin came: -1|a coin came: 0"
+            );
+            Texts(plugin);
+            Is("a text for it, " + name, Debug.Lines.Count + Debug.Lines.Last(), "5Ayşe: 0");
+        }
+        void Texts(WasmBehaviour one)
+        {
+            //@ unity/README.md: void Greet(WasmBehaviour plugin, string name)
+            Greet(one, "Ayşe");
+            Greet(one, new string('x', 300));
+        }
+        foreach (
+            string file in new[] { Path.Combine(walk, "../server/coins.wasm"), Path.Combine(walk, "Assets/coins.wasm") }
+        )
+        {
+            Scene.Clear();
+            UnityWebRequest.Server["https://example.com/coins.wasm"] = File.ReadAllBytes(file);
+            var made = new GameObject();
+            Unity(made);
+            for (int i = 0; i < 9; i++)
+                Scene.Frame();
+            bool isSigned = !file.Contains("Assets");
+            Is(
+                "from a server, signed: " + isSigned,
+                Debug.Lines.Count > 0
+                    && Debug
+                        .Lines[0]
+                        .StartsWith(isSigned ? "a coin came: 1" : "Error: WebAssembly: coins.wasm: could not load it"),
+                true
+            );
+            Directory.Delete("persistent", true);
+            Directory.CreateDirectory("persistent");
+        }
+        // A saved state, and a call over frames.
+        Scene.Clear();
+        byte[] state;
+        {
+            Instance one = Plugin();
+            one.Call("first");
+            state = one.Save();
+        }
+        WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Asset(Path.Combine(cases, "plugin.wasm")));
+        b.Imports.Add("game", "say", "ii:", c => 0);
+        //@ unity/README.md: b.Make = (module, imports, store)
+        Scene.Frame();
+        Is("goes on from a state", b.Call("count"), 8L);
+        IEnumerator Solve()
+        {
+            //@ unity/README.md: Execution call = b.Instance.Begin("solve", 42);
+        }
+        Runs(Solve());
+        Is("a call over frames", Debug.Lines.Last(), "84");
+        // A saved start.
+        Scene.Clear();
+        var fast = new Library();
+        GameObject gameObject = new GameObject();
+        WasmBehaviour
+            .Create(gameObject, Asset(Path.Combine(cases, "plugin.wasm")))
+            .Imports.Add("game", "say", "ii:", c => 0);
+        {
+            Library scripts = fast;
+            string library = "a library";
+            //@ unity/README.md: var saved = gameObject.AddComponent<WasmSavedStart>();
+        }
+        Scene.Frame();
+        Is("the first start of a saved one", fast.Done, "first a library");
+        // An event from a server, twice, and one that somebody changed.
+        byte[] wasm = Bytes("offer.wasm");
+        string hash = Convert.ToHexString(SHA256.HashData(wasm)).ToLowerInvariant();
+        for (int round = 0; round < 3; round++)
+        {
+            Scene.Clear();
+            UnityWebRequest.Asked = 0;
+            UnityWebRequest.Server["https://example.com/events/weekend.json"] = Encoding.UTF8.GetBytes(
+                "{\"name\":\"weekend\",\"version\":"
+                    + (round == 2 ? 3 : 2)
+                    + ",\"module\":{\"file\":\"weekend.wasm\",\"sha256\":\""
+                    + (round == 2 ? "00" : hash)
+                    + "\"}}"
+            );
+            UnityWebRequest.Server["https://example.com/events/weekend.wasm"] = wasm;
+            var game = new GameObject();
+            game.AddComponent<EventSample.DemoGame>();
+            game.AddComponent<LiveEvent>();
+            string wrong = Throws(() =>
+            {
+                for (int i = 0; i < 6; i++)
+                    Scene.Frame();
+            });
+            Is(
+                "an event of a server " + round,
+                wrong + " " + EventSample.DemoGame.Begun.Count + " " + UnityWebRequest.Asked,
+                new[] { "nothing 1 2", "nothing 2 1", "nothing 2 2" }[round]
+            );
+        }
+    }
+
+    static void Scripts()
+    {
+        byte[] file = Bytes("offer.wasm");
+        int coins = 100;
+        Shown shop = new Shown(),
+            dialog = new Shown();
+        if (coins == 0)
+            Compiled(file, shop, dialog, coins);
+        Is("the pieces that only compile", true, true);
+    }
+
+    static void Compiled(byte[] file, Shown shop, Shown dialog, int coins)
+    {
+        {
+            //@ tools/scripts/README.md: JzScript script = null;
+        }
+        {
+            byte[] kernelFile = file,
+                pluginFile = file;
+            string PlayerName(string id)
+            {
+                return id;
+            }
+            //@ plugins/extism/README.md: var plugin = new ExtismPlugin(
+        }
+        {
+            //@ plugins/languages/README.md: var dart = new Dart(
+        }
+        {
+            string folder = "a";
+            byte[] publicKey = file;
+            //@ plugins/signatures/README.md: StandardSignature.Of(publicKey)
+        }
+        Runs(More(file));
+    }
+
+    static IEnumerator More(byte[] file)
+    {
+        ComponentInstance plugin = null;
+        void Show(object any) { }
+        {
+            var imports = new ComponentImports();
+            void StartDownload(string name, Action<object> then) { }
+            //@ docs/components.md: imports.Add("game:shop/downloads@1.0.0", "load"
+        }
+        {
+            object[] addresses = null;
+            //@ docs/components.md: ComponentCall call = plugin.Begin(
+        }
+        string folder = "";
+        byte[] wasi2 = file;
+        void After(long nanoseconds, Action then) { }
+        {
+            //@ docs/components.md: Arguments = new[] { "report", "2026" }
+            //@ docs/components.md: services.Sleep = (call, nanoseconds)
+        }
+        {
+            Services services = null;
+            ComponentFile[] plugins = null;
+            var settings = new Dictionary<string, string>();
+            Values(services, null, plugins, settings);
+        }
+    }
+
+    static void Values(
+        Services services,
+        ComponentFile file,
+        ComponentFile[] plugins,
+        Dictionary<string, string> settings
+    )
+    {
+        //@ docs/components.md: var values = new WasiValues
+    }
+}

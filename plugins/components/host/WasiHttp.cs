@@ -449,6 +449,12 @@ namespace WasmCore.Components
                     value = lines[i + 1];
                 if (!IsToken(name) || !IsValue(value) || IsOfConnection(name))
                     return HttpError.ProtocolError;
+                // Networks differ: Unity refuses such a letter on iOS and sends other bytes for it on Android.
+                foreach (char x in value)
+                    if (x > 126)
+                        return (HttpError)(
+                            -Refuse("letters outside of ASCII in the header " + name, HttpError.ProtocolError)
+                        );
                 size += name.Length + value.Length + 2;
                 // The body is whole, so its length is known. A program that says another one is wrong.
                 if (string.Equals(name, "content-length", StringComparison.OrdinalIgnoreCase))

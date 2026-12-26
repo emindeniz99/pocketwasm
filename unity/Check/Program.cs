@@ -268,6 +268,21 @@ static class Program
             first > 25000 && first <= 1000000 && then > first * 2 && then < first * 6 ? "" : first + " " + then,
             ""
         );
+        b = Make("test", "forever");
+        b.MillionStepsPerFrame = 1;
+        b.MillionSteps = 5;
+        Frames(4);
+        Is("a call of five million steps goes on in the fifth frame", Lines(), "");
+        Frames(3);
+        Is(
+            "and an endless one ends there",
+            Lines()
+                .StartsWith(
+                    "Error: WebAssembly: test: could not call forever, which is not called any more: Limit: out of fuel: one call took more than Million Steps"
+                ),
+            true
+        );
+        Is("the module can be called", b.Call("loop", 1000) != 0, true);
 #else
         string said = Lines();
         Is(

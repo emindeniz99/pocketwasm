@@ -1,4 +1,5 @@
-// The plugin of the sample Orbit: it moves something of the game along a flower, and speaks when a round is over. ../build.sh makes Resources/orbit.wasm of it.
+// The plugin of the sample Orbit: it moves something of the game along a flower, and speaks when a round is over. Copy it as orbit.c and compile it with clang and lld:
+// clang --target=wasm32 -Oz -ffreestanding -fno-builtin -nostdlib -Wl,--no-entry orbit.c -o orbit.wasm
 // The name ends in .txt because Unity would compile a .c file into the game.
 
 // Two functions of the game. OrbitSample.cs gives them.
