@@ -136,3 +136,14 @@
 (assert_trap (invoke "is-null" (i64.const 0x100000003)) "out of bounds table access")
 (assert_trap (invoke "set" (i64.const 0x100000000)) "out of bounds table access")
 (assert_return (invoke "call" (i64.const 0)) (i32.const 1))
+
+;; The offset of a load has 64 bits in the file for each memory: 1 in six bytes, and 2^32, which no address of 32 bits can have.
+(module binary
+  "\00asm" "\01\00\00\00" "\01\05\01\60\00\01\7f" "\03\02\01\00" "\05\03\01\00\01" "\07\05\01\01f\00\00"
+  "\0a\0e\01\0c\00\41\00\28\02\81\80\80\80\80\00\0b")
+(assert_return (invoke "f") (i32.const 0))
+(assert_invalid
+  (module binary
+    "\00asm" "\01\00\00\00" "\01\05\01\60\00\01\7f" "\03\02\01\00" "\05\03\01\00\01"
+    "\0a\0d\01\0b\00\41\00\28\02\80\80\80\80\10\0b")
+  "offset out of range")

@@ -26,8 +26,8 @@ for one in "$@"; do
     with=$(bytes "$one" $level); case "$one" in FULL | SMALL) n+=($((with - ${none[$level]})));; *) n+=($((with > ${full[$level]} ? with - ${full[$level]} : ${full[$level]} - with)));; esac
   done
   echo "$one: High ${n[0]}, Minimal ${n[1]}"
-  line="				case \"$one\": return isHigh ? ${n[0]} : ${n[1]};"
-  if grep -q "case \"$one\"" "$list"; then sed -i "s|.*case \"$one\".*|$line|" "$list"; else sed -i "s|^				default: return -1;|$line\n&|" "$list"; fi
+  line="                case \"$one\": return isHigh ? ${n[0]} : ${n[1]};"
+  if grep -q "case \"$one\"" "$list"; then sed -i "s|.*case \"$one\".*|$line|" "$list"; else sed -i "s|^                default: return -1;|$line\n&|" "$list"; fi
 done
 python3 -I - "$list" "$here/../Editor/WasmSettings.cs" "$page" <<'P'
 import re, sys

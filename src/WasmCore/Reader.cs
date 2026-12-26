@@ -93,7 +93,6 @@ namespace WasmCore
             }
         }
 
-#if !WASM_NO_MEMORIES
         // One of 64 bits without a sign.
         [MethodImpl(MethodImplOptions.NoInlining)]
         public long Large()
@@ -109,7 +108,6 @@ namespace WasmCore
                     return r;
             }
         }
-#endif
 
         // A whole number with sign, of so many bits.
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -490,19 +488,22 @@ namespace WasmCore
                 Y &= ~64;
                 M = U();
             }
-            if ((uint)M < (uint)m.Items[2].Length && m.Items[2][M].Wide)
-            {
-                // Behind 32 bits nothing is there.
-                long offset = Large();
-                X = (ulong)offset > uint.MaxValue ? -1 : (int)offset;
-            }
-            else
-                X = U();
+            bool wide = (uint)M < (uint)m.Items[2].Length && m.Items[2][M].Wide;
 #else
             if ((Y & 64) != 0)
                 Without("WASM_NO_MEMORIES");
-            X = U();
+            const bool wide = false;
 #endif
+            // It has up to 64 bits in the file for each memory.
+            long offset = Large();
+            X = (int)offset;
+            if ((ulong)offset > uint.MaxValue)
+            {
+                if (!wide)
+                    Fail.Invalid("offset out of range");
+                // Behind 32 bits nothing is there.
+                X = -1;
+            }
             if ((uint)Y > 31)
                 Fail.Malformed("malformed memop flags");
         }
