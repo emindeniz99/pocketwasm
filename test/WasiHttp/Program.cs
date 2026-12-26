@@ -1,0 +1,207 @@
+// Programs that ask over wasi:http, with the plugins of plugins/components and host/WasiHttp.cs.
+//   wasihttp run real|fake PROGRAM.wasm WANT.txt PLUGIN.wasm...   real: over HttpClient to a server on this machine; fake: the server's answers without a network, some frames later. Ends with 1 when it says something else than WANT.txt.
+//   wasihttp serve      only the server, to compare with other hosts
+//   wasihttp rules      what the rules stop, and calls with any number
+//   wasihttp damage COUNT SEED PROGRAM.wasm PLUGIN.wasm...   the same with changed bytes
+// Also a program for il2cpp, without real, so C# 9 and .NET Standard 2.1 only.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using WasmCore;
+using WasmCore.Components;
+
+static partial class Program
+{
+    static int Main(string[] a)
+    {
+        if (a[0] == "rules")
+            return Rules();
+        if (a[0] == "damage")
+            return Damage(a);
+#if NET
+        if (a[0] == "serve")
+        {
+            Console.WriteLine(Serve(out _));
+            System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite);
+        }
+#endif
+        string want = File.ReadAllText(a[3]);
+        var said = new StringBuilder();
+        var log = new List<string>();
+        var plugins = new ComponentFile[a.Length - 4];
+        for (int i = 0; i < plugins.Length; i++)
+            plugins[i] = new ComponentFile(File.ReadAllBytes(a[4 + i]));
+        var program = new ComponentFile(File.ReadAllBytes(a[2]));
+        string home = "http://127.0.0.1:8080";
+        Action<HttpRequest, Action<HttpAnswer>> send = Fake;
+#if NET
+        if (a[1] == "real")
+            home = Serve(out send);
+#endif
+        var http = new WasiHttp(
+            new HttpRules
+            {
+                // The second server is up as well, and not on the list.
+                Hosts = new[] { home },
+                BytesSent = 16000,
+            },
+            send
+        )
+        {
+            Refused = log.Add,
+        };
+        var services = new Services
+        {
+            Arguments = new[] { "asks", home, home.Replace("127.0.0.1", "localhost") },
+            Write = (stream, bytes) => said.Append(Encoding.UTF8.GetString(bytes)),
+        };
+        long wakes = 0;
+        Pending sleeps = null;
+        services.Sleep = (call, time) =>
+        {
+            wakes = Stopwatch.GetTimestamp() + (long)(time / 1e9 * Stopwatch.Frequency);
+            sleeps = call.Wait();
+        };
+        var watch = Stopwatch.StartNew();
+        string end = "";
+        long slowest = 0;
+        try
+        {
+            ComponentInstance one = http.Start(services, program, plugins, null, new Limits { Fuel = 2000000000 });
+            // A command, or a component with a function check that gives a text.
+            ComponentCall run = one.Has("check")
+                ? one.Begin("check", home, services.Arguments[2])
+                : one.Begin(one.RunName);
+            for (int frame = 0; ; frame++)
+            {
+                long began = Stopwatch.GetTimestamp();
+                Fakes();
+                http.Update();
+                if (sleeps != null && wakes <= began)
+                {
+                    Pending s = sleeps;
+                    sleeps = null;
+                    s.Done();
+                }
+                bool done = run.Run(200000);
+                slowest = Math.Max(slowest, Stopwatch.GetTimestamp() - began);
+                if (done)
+                    break;
+                if (run.IsWaiting)
+                    System.Threading.Thread.Sleep(1);
+                if (watch.Elapsed.TotalSeconds > 20)
+                    throw new Exception("it does not end");
+            }
+            if (run.Result is string text0)
+                said.Append(text0);
+            if (run.Result is Case r && r.Index != 0)
+                end = "it ends with an error\n";
+        }
+        catch (WasmTrap e)
+        {
+            end = e.Kind + " " + e.Message + "\n";
+        }
+        services.Close();
+        foreach (string one in log)
+            said.Append("refused: ").Append(one).Append('\n');
+        string text = said.ToString().Replace(home.Substring(7), "HOST").Replace(home.Substring(16), "") + end;
+        bool good = text == want;
+        if (!good)
+            Console.WriteLine("WRONG " + Path.GetFileName(a[2]) + " says\n" + text);
+        Console.WriteLine(
+            Path.GetFileName(a[2])
+                + " "
+                + a[1]
+                + ": "
+                + (good ? "ok" : "FAILED")
+                + ", "
+                + watch.ElapsedMilliseconds
+                + " ms, the longest frame "
+                + (slowest * 1000.0 / Stopwatch.Frequency).ToString("F1")
+        );
+        return good ? 0 : 1;
+    }
+
+    // ---- the server
+
+    static HttpAnswer Server(string method, string path, string[] headers, byte[] body, out int milliseconds)
+    {
+        milliseconds = 0;
+        var r = new HttpAnswer { Status = 200 };
+        string text = "";
+        if (path == "/scores" || path == "/scores?level=3")
+        {
+            text = method == "GET" ? "340 Grace" : "?";
+            r.Headers = new[] { "X-Level", path.EndsWith("3", StringComparison.Ordinal) ? "3" : "all" };
+        }
+        else if (path == "/echo")
+        {
+            var its = new List<string>();
+            for (int i = 0; i < headers.Length; i += 2)
+                if (headers[i].ToLowerInvariant() == "x-key" || headers[i].ToLowerInvariant() == "content-type")
+                {
+                    // A character is a byte there.
+                    var bytes = new byte[headers[i + 1].Length];
+                    for (int k = 0; k < bytes.Length; k++)
+                        bytes[k] = (byte)headers[i + 1][k];
+                    its.Add(headers[i].ToLowerInvariant() + "=" + Encoding.UTF8.GetString(bytes));
+                }
+            its.Sort(StringComparer.Ordinal);
+            text = method + " " + string.Join(" ", its) + " " + Encoding.UTF8.GetString(body ?? new byte[0]);
+        }
+        else if (path.StartsWith("/large/", StringComparison.Ordinal))
+        {
+            r.Body = new byte[int.Parse(path.Substring(7))];
+            for (int i = 0; i < r.Body.Length; i++)
+                r.Body[i] = (byte)(i % 251);
+            return r;
+        }
+        else if (path.StartsWith("/slow/", StringComparison.Ordinal))
+        {
+            milliseconds = int.Parse(path.Substring(6));
+            text = "at last";
+        }
+        else if (path == "/moved")
+        {
+            r.Status = 302;
+            r.Headers = new[] { "Location", "/scores", "X-To", "/scores" };
+        }
+        else
+            r.Status = 404;
+        r.Body = Encoding.UTF8.GetBytes(text);
+        return r;
+    }
+
+    sealed class Later
+    {
+        public long At;
+        public Action Do;
+    }
+
+    static readonly List<Later> later = new List<Later>();
+
+    static void Fakes()
+    {
+        for (int i = later.Count - 1; i >= 0; i--)
+            if (later[i].At <= Stopwatch.GetTimestamp())
+            {
+                later[i].Do();
+                later.RemoveAt(i);
+            }
+    }
+
+    static void Fake(HttpRequest q, Action<HttpAnswer> answer)
+    {
+        string path = q.Url.Substring(q.Url.IndexOf('/', 8));
+        HttpAnswer r = Server(q.Method, path, q.Headers, q.Body, out int milliseconds);
+        later.Add(
+            new Later
+            {
+                At = Stopwatch.GetTimestamp() + milliseconds * Stopwatch.Frequency / 1000,
+                Do = () => answer(r),
+            }
+        );
+    }
+}
