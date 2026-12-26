@@ -117,6 +117,10 @@ namespace WasmCore
 		// Two for each function that is not imported: where its code starts and ends.
 		internal int[] Bodies = new int[0];
 		internal int Start = -1, DataCount = -1;
+#if WASM_COMPILED
+		// Makes the compiled functions for an instance, or null.
+		internal Func<Instance, Compiled> Native;
+#endif
 
 		/// <summary>Reads a module.</summary>
 		/// <param name="maxBytes">What the lists that it makes may take, about 100 bytes for each function, import, export and so on. A file of a stranger can have millions of them.</param>

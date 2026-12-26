@@ -12,7 +12,8 @@ A small WebAssembly engine in safe C#, for Unity and .NET. A game ships this cor
 - **Existing engines are larger.** In a Unity game [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.08 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 1.94 MB, because they carry the whole standard.
   [How that was measured](../csharp-js-engine/docs/research/2026-12-25-small-core-download-the-rest.md).
 
-It interprets, so it is slow: a script in QuickJS on this core takes some 30 times as long as in [csharp-js-engine](../csharp-js-engine). Use it for events, rules and plugins, not for work in each frame.
+It interprets, so it is slow: a script in QuickJS on this core takes some 50 times as long as in [csharp-js-engine](../csharp-js-engine), and a program in C about twice as long as on [wasm3](https://github.com/wasm3/wasm3), a fast interpreter in C. Use it for events, rules and plugins, not for work in each frame.
+A module that you know when you build the game can be part of it as C#, and is then about seven times as fast: [tools/to-csharp](tools/to-csharp/README.md).
 
 ## Use
 
@@ -95,7 +96,7 @@ Without the validator a wrong module is as harmless as with it, but it fails lat
 ## Work on it
 
 ```sh
-test/check.sh            # all tests on .NET, about a minute; the first time it downloads the official ones
+test/check.sh            # all tests on .NET, five minutes; the first time it downloads the official ones
 test/il2cpp.sh           # the same as programs of Unity's il2cpp
 test/mono.sh             # the same on Mono, as in the editor
 python3 test/Faults/plant.py   # do the tests notice faults? Ten minutes
