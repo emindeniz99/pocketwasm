@@ -24,7 +24,7 @@ wait_for() { local name="$1"; if wait "${pids[$name]}"; then echo "ok     $name:
 code=0
 none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS WASM_NO_STACKS"
 # Every part that is on or off alone compiles.
-without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_LOWERED WASM_NO_SAVED_START WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
+without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_SWITCHING WASM_LOWERED WASM_NO_SAVED_START WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # And each alone, with what it needs.
   for one in WASM_NO_VALIDATOR $none; do more=" $none WASM_NO_VALIDATOR "; more="${more/ $one / }"; case $one in WASM_NO_RELAXED_SIMD) more="${more/ WASM_NO_SIMD / }" ;; WASM_NO_GC) more="${more/ WASM_NO_FUNCTION_REFERENCES / }" ;; esac; more="${more# }"; more="${more% }"
     dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
@@ -49,7 +49,7 @@ if part core; then
   # Languages on top of each other: each floor reaches the game.
   start tower "$here/Tower/run.sh"; wait_for tower
   start use "$here/Use/run.sh"; start random "$here/Random/run.sh" 1000; wait_for use; wait_for random
-  start stacks "$here/Stacks/run.sh"; wait_for stacks
+  start stacks "$here/Stacks/run.sh"; wait_for stacks; start stacks-atomics env TICKS="WASM_ATOMICS;WASM_LOWERED;WASM_NO_GC" "$here/Stacks/run.sh" 3000; wait_for stacks-atomics; start stacks-proposal env TICKS=WASM_SWITCHING "$here/Stacks/proposal.sh"; wait_for stacks-proposal
   start random-slices env SLICES=1 "$here/Random/run.sh" 300 7; wait_for random-slices
 fi
 if part sizes; then start sizes python3 "$here/../tools/sizes.py" check; wait_for sizes; fi
@@ -97,7 +97,7 @@ if part safety; then
   start attack attack; wait_for attack
   start review "$here/Review/run.sh"; wait_for review
   # From a server to the phone: the loader, the component and the sample.
-  start way "$here/AttackWay/run.sh"; wait_for way
+  start way "$here/AttackWay/run.sh"; wait_for way; start order "$here/AttackOrder/run.sh"; wait_for order; start tools "$here/AttackTools/run.sh"; wait_for tools
 fi
 if part compiled; then
   # The same modules as C#, which tools/to-csharp writes.

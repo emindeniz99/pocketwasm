@@ -2,11 +2,13 @@
 
 You need no code. The names of the buttons here are the English ones; at the top right the panel speaks other languages too: in Turkish **Begin with** is *Şablon*, **Start** *Başlat*, **New player** *Yeni oyuncu*, **Check** *Denetle*, **Save** *Kaydet*.
 
- A template is an event that somebody has written and tested; you fill in what it says and gives.
+A template is an event that somebody has written and tested; you fill in what it says and gives.
 
 The whole way in seven pictures: [English](pictures/panel-en.gif), [Turkish](pictures/panel-tr.gif).
 
-1. Open the panel and choose under **Begin with**: an offer, seven days of rewards, a wheel of fortune, a questionnaire, a treasure hunt, a level race, a balloon, a treasure, a message or a countdown. [Five of them in pictures](five-events.md).
+You need the address of the panel, which a programmer of your team [starts once](../README.md#the-panel).
+
+1. Open the panel and wait until **Ready** stands at the top. The first time that takes 5 to 15 seconds. Then choose under **Begin with**: an offer, seven days of rewards, a wheel of fortune, a questionnaire, a treasure hunt, a level race, a balloon, a treasure, a message or a countdown. [Five of them in pictures](five-events.md).
 2. Fill in the form. What cannot be stands in red below its field, also more than the game gives at a time.
    The language is at the top right.
 3. Press **Start** and play it as a player would. **+1 h** and **+1 day** let time pass. Press **Start** again after a day, as a player who comes back; **New player** begins today, with an empty bag.

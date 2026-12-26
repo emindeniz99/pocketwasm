@@ -38,7 +38,8 @@
     (drop (call $resume (local.get $a))) (drop (call $resume (local.get $b))) (drop (call $resume (local.get $a)))
     (i32.add (global.get $n) (i32.const 40)))
   (func (export "resume") (param i32) (result i32) (call $resume (local.get 0)))
-  ;; A C# function catches the trap of a resume that may not wait. Then a long loop, and what the stack did meanwhile.
+  (func (export "make") (param i32) (result i32) (call $new (i32.const 1) (local.get 0)))
+  ;; A C# function resumes a stack. Then a long loop, and what the stack did.
   (func (export "wish") (result i32) (local $s i32) (local $i i32)
     (local.set $s (call $new (i32.const 1) (i32.const 1000)))
     (drop (call $h (local.get $s)))

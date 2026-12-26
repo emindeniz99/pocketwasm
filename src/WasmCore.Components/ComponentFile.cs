@@ -143,10 +143,12 @@ namespace WasmCore
             Bytes = bytes;
             var r = new Reader(bytes, start, end);
             if (r.Fixed(4) != 0x6D736100)
-                Fail.Malformed("magic header not detected");
+                Fail.Malformed(Fail.NoMagic);
             long version = r.Fixed(4);
             if (version != 0x1000D)
-                Fail.Malformed(version == 1 ? "a module, not a component" : "unknown binary version");
+                Fail.Malformed(
+                    version == 1 ? "a module, not a component: new Module(file) reads it" : "unknown binary version"
+                );
             while (r.P < end)
             {
                 r.End = end;

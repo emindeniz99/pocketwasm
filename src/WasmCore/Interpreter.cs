@@ -33,7 +33,7 @@ namespace WasmCore
 #endif
             // How much is missing says nothing. C# may catch this and go on, and a module that asks for 2^63 again and again must not come out above 0.
             Fuel = -1;
-            Fail.Limit("out of fuel");
+            Fail.Limit(Fail.NoFuel);
         }
 
         // At a loop or a call without fuel. Run returns behind it, and does not ask whether it has to: a call here from which the loop goes on would cost each instruction a sixth of its speed.
@@ -47,7 +47,7 @@ namespace WasmCore
             }
 #endif
             At(f, pc);
-            Fail.Limit("out of fuel");
+            Fail.Limit(Fail.NoFuel);
         }
 
         // The type and the table of an indirect call in one number.
@@ -328,11 +328,8 @@ namespace WasmCore
             Count(f, Fuel);
 #endif
             c = f.Code;
-            if (fp + f.Frame > s.Length)
-            {
-                At(f, 0);
-                Fail.Limit("call stack exhausted");
-            }
+            if (fp + f.Frame > clean)
+                Clean(f, fp);
             for (int k = f.Type.Params.Length; k < f.Locals; k++)
                 s[fp + k] = 0;
 #if !WASM_NO_SIMD
@@ -502,6 +499,31 @@ namespace WasmCore
                         Fuel += pc;
                         depth--;
                         goto Resume;
+#endif
+#if !WASM_NO_STACKS
+                    case Op.StackResume:
+                    case Op.StackSuspend:
+                        to = Turn(i.Op, f, pc, fp, bottom);
+                        if (to == null)
+                            goto Resume;
+                        at = entry;
+                        goto Enter;
+#endif
+#if WASM_SWITCHING
+                    case Op.Suspend:
+                    case Op.Resume:
+                    case Op.ResumeThrow:
+                    case Op.ResumeThrowRef:
+                    case Op.Switch:
+                        to = Switching(ref i, f, pc, fp, bottom);
+                        if (to == null)
+                            goto Resume;
+                        if (i.Op == Op.Resume)
+                            goto Call;
+                        at = entry;
+                        if (to.Host != null)
+                            Fail.Trap("a switch to a function of C#");
+                        goto Enter;
 #endif
 #if !WASM_NO_EXCEPTIONS
                     case Op.Throw:
@@ -1266,6 +1288,15 @@ namespace WasmCore
                     break;
                 case Op.CheckPlace:
                     CheckPlace(ref i, fp, f.Home);
+                    break;
+#endif
+#if !WASM_NO_STACKS
+                case Op.StackEnd:
+                    {
+                        Stacks group = f.Home.Group;
+                        group.Remove(group.Find((int)s[fp]));
+                        s[fp] = 1;
+                    }
                     break;
 #endif
                 default:
