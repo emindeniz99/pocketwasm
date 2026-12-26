@@ -85,6 +85,7 @@
       <label>Begins (UTC) <input id="begins" type="datetime-local"></label>
       <label>Ends (UTC) <input id="ends" type="datetime-local"></label>
       <label>Key, to sign; may stay empty <input id="key" type="file" accept=".pem"></label>
+      <label>With a key: the NAME.json that your server has now <input id="last" type="file" accept=".json"></label>
       <button id="save" type="button" disabled>Save</button>
     </div>
     <details><summary>Limits, and for whom</summary><div class="row">
@@ -92,6 +93,8 @@
       <label>Gifts in a day <input id="times" inputmode="numeric" size="4"></label>
       <label>Channel <input id="channel" value="store" size="10"></label>
     </div><small>Empty: as much as the table of the game allows. Only a build of the game for this channel takes a signed event, so an event for the test server does not reach players.</small></details>
+    <details><summary>Take an event back</summary><div class="row"><button id="stop" type="button">Take it back</button><span id="stopped" role="status"></span></div>
+    <small>Choose above the NAME.json that your server has now, and the key when the event is signed. You get the same order with an end that is now.</small></details>
     <div id="unsaved" class="error" role="alert"></div>
     <small id="here"></small>
     <small>Two files for the game: the module, and what it is. The third one is the source, which your team keeps to find the line of a failure later. Nothing is sent anywhere: a person puts them where the game looks. Save opens when the check of this very text has passed.</small>

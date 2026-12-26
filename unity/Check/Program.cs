@@ -127,7 +127,7 @@ static class Program
         {
             Is("JavaScript", e, "no exception");
         }
-#if !WASM_NO_EXCEPTIONS
+        // Also with Tiny: the tools take exceptions out of an event.
         foreach (Action test in new Action[] { Event, EventFromServer })
             try
             {
@@ -137,7 +137,6 @@ static class Program
             {
                 Is(test.Method.Name, e, "no exception");
             }
-#endif
         Speed();
         Console.WriteLine((bad == 0 ? "PASS: " : "FAIL: ") + good + " good, " + bad + " bad");
         return bad == 0 ? 0 : 1;

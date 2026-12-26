@@ -68,7 +68,8 @@ namespace EventSample
         string badge,
             wrong;
         double offerLeft,
-            badgeLeft;
+            badgeLeft,
+            until = double.MaxValue;
         WindowContent window;
         Action<int> answer;
 
@@ -419,6 +420,7 @@ namespace EventSample
                     wrong = notNow;
                     return;
                 }
+                EndsAt(what);
                 EventRules rules = what.Rules();
                 host = new EventHost(what.name, this, rules) { Version = what.version };
                 script = new JzScript(
@@ -438,9 +440,29 @@ namespace EventSample
             });
         }
 
+        /// <summary>When the open event ends, by a newer order for it: a team takes an event back with an end that is now.</summary>
+        public void EndsAt(About what)
+        {
+            until =
+                anyTime || string.IsNullOrEmpty(what.ends)
+                    ? double.MaxValue
+                    : (Moment(what.ends) - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+        }
+
         void OnDestroy()
         {
             host?.End();
+        }
+
+        // Nothing of the event stays.
+        void End()
+        {
+            host?.End();
+            host = null;
+            offer = null;
+            badge = null;
+            window = null;
+            view = null;
         }
 
         static DateTime Moment(string text)
@@ -459,6 +481,13 @@ namespace EventSample
                 Try(Keep);
             if (host == null)
                 return;
+            // A game can stay open for days.
+            if (Now >= until)
+            {
+                End();
+                wrong = notNow;
+                return;
+            }
             offerLeft -= Time.unscaledDeltaTime;
             if (badgeLeft >= 0)
                 badgeLeft = Math.Max(0, badgeLeft - Time.unscaledDeltaTime);
@@ -495,12 +524,7 @@ namespace EventSample
             {
                 wrong = e.Message;
                 host?.Failed(e);
-                host?.End();
-                host = null;
-                offer = null;
-                badge = null;
-                window = null;
-                view = null;
+                End();
                 if (script != null)
                     Debug.LogWarning(script.Report(e));
                 Debug.LogWarning(e.Message);

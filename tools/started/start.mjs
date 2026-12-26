@@ -1,8 +1,9 @@
-// start.mjs MODULE.wasm -o OUT.wasm [--with START.mjs] [--call FUNCTION]... [-- ARGUMENTS]: starts a module here, once, and writes a module that stands where the start ended. README.md beside this file explains it.
+// start.mjs MODULE.wasm -o OUT.wasm [--with START.mjs] [--call FUNCTION]... [--seconds 60] [-- ARGUMENTS]: starts a module here, once, and writes a module that stands where the start ended. README.md beside this file explains it.
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { Worker } from 'node:worker_threads'
 
 const text = new TextDecoder()
 
@@ -21,9 +22,10 @@ function why(said) {
 
 /**
  * Starts `file` with `begin(instance)` and gives the bytes of the started module.
+ * `step(name)` hears what runs next. Nothing here ends an endless loop: the command does, and a program of yours needs a process of its own for it.
  * `imports(module)` gives what the module asks for. What is not there ends the start with its name, when it is called.
  */
-export async function start(file, { tool, imports = () => ({}), begin = () => {} } = {}) {
+export async function start(file, { tool, imports = () => ({}), begin = () => {}, step = () => {} } = {}) {
   let instance
   const exported = (at, length) => instance.exports[text.decode(new Uint8Array(wizer.memory.buffer, at, length))]
   const wizer = (await WebAssembly.instantiate(tool ?? readFileSync(new URL('started.wasm', import.meta.url)), {
@@ -49,7 +51,9 @@ export async function start(file, { tool, imports = () => ({}), begin = () => {}
   const module = await WebAssembly.compile(run('instrument')), given = imports(() => instance), all = {}
   for (const { module: from, name, kind } of WebAssembly.Module.imports(module))
     (all[from] ??= {})[name] = given[from]?.[name] ?? (() => { throw new Error(`the start calls ${from}.${name}, which nobody gave to it`) })
+  step('its start function')
   instance = await WebAssembly.instantiate(module, all)
+  step('_initialize')
   instance.exports._initialize?.()
   await begin(instance)
   return run('snapshot')
@@ -81,19 +85,29 @@ export function wasi(instance) {
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let o
-  try { o = parseArgs({ allowPositionals: true, options: { out: { type: 'string', short: 'o' }, with: { type: 'string' }, call: { type: 'string', multiple: true, default: [] } } }) } catch (e) { console.error(e.message) }
-  if (!o?.values.out || !o.positionals.length) { console.error(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n')[0].slice(3)); process.exit(2) }
+  try { o = parseArgs({ allowPositionals: true, options: { out: { type: 'string', short: 'o' }, with: { type: 'string' }, call: { type: 'string', multiple: true, default: [] }, seconds: { type: 'string', default: '60' } } }) } catch (e) { console.error(e.message) }
+  if (!o?.values.out || !o.positionals.length || !(+o.values.seconds > 0 && +o.values.seconds < 1e6)) { console.error(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n')[0].slice(3)); process.exit(2) }
   const [name, ...more] = o.positionals, file = readFileSync(name), began = performance.now()
+  // A module that never ends keeps this thread, so another one looks at the time.
+  const watch = new Worker(`const { parentPort, workerData: d } = require('node:worker_threads')
+let step = 'the module'
+parentPort.on('message', s => { step = s })
+setTimeout(() => { require('node:fs').writeSync(2, d.name + ': ' + step + ' ran longer than ' + d.seconds + ' seconds. An endless loop? --seconds allows more\\n'); process.kill(process.pid, 'SIGKILL') }, d.seconds * 1000)`, { eval: true, workerData: { name, seconds: +o.values.seconds } })
+  watch.unref()
   try {
     const own = o.values.with ? await import(pathToFileURL(path.resolve(o.values.with))) : {}
     const made = await start(file, {
+      step: what => watch.postMessage(what),
       imports: instance => ({ wasi_snapshot_preview1: wasi(instance), ...own.imports?.(instance) }),
       begin: async instance => {
+        if (own.begin) watch.postMessage(o.values.with)
         await own.begin?.(instance, more)
         for (const one of o.values.call) {
           if (typeof instance.exports[one] !== 'function') throw new Error(`the module exports no function ${one}`)
+          watch.postMessage(one)
           instance.exports[one]()
         }
+        watch.postMessage('the tool')
       },
     })
     new WebAssembly.Module(made)

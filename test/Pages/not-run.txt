@@ -17,6 +17,8 @@ tools/scripts/README.md | node panel/build.mjs -o events | tools/scripts/test/ru
 tools/scripts/README.md | declare module "game" | an example of a list, not a whole one
 tools/scripts/README.md | node scriptc/build.mjs | needs scriptc, 1.1 GB
 tools/scripts/docs/ai.md | node mcp/server.mjs | mcp/test.mjs starts both; approve.mjs asks at a terminal
+tools/scripts/docs/programmer.md | node tools/scripts/reports.mjs | mcp/test.mjs runs it with reports of its own
+tools/scripts/docs/programmer.md | node tools/scripts/mcp/approve.mjs | mcp/test.mjs runs it; it asks at a terminal
 tools/to-csharp/README.md | dotnet build -c Release | pages.py runs both with another module
 tools/to-csharp/README.md | test/run.sh net limits | the project's own tests
 unity/MAC.md | unity/Trial/make.sh | needs a Mac with Unity

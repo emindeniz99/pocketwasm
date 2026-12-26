@@ -45,12 +45,7 @@ namespace EventSample
 
     public sealed partial class EventHost
     {
-        double touchedUntil = -1;
-        bool isAdOpen,
-            hasAsked;
-        int vibrations;
-
-        void AddOutside(Dictionary<string, Func<object[], object>> all)
+        partial void AddOutside(Dictionary<string, Func<object[], object>> all)
         {
             if (game is IEventReminders)
                 all["remind"] = a => Remind((string)a[0], (string)a[1], (double)a[2]);
@@ -98,9 +93,11 @@ namespace EventSample
             if (game is IEventRating rating)
                 all["askForRating"] = a =>
                 {
-                    if (!hasAsked && !IsResting)
-                        rating.AskForRating();
-                    hasAsked |= !IsResting;
+                    // After something that the player did, and never as the first thing of an event.
+                    if (hasAsked || IsResting || !IsTouched())
+                        return null;
+                    hasAsked = true;
+                    rating.AskForRating();
                     return null;
                 };
             if (game is IEventVibration vibration)
@@ -109,7 +106,8 @@ namespace EventSample
                     var how = (string)a[0];
                     if (how != "light" && how != "strong")
                         throw new ArgumentException("light or strong, and not " + how);
-                    if (vibrations++ < rules.VibrationsInSecond)
+                    // A few until the player touches the event again, so that no event shakes the phone for hours.
+                    if (vibrations++ < rules.VibrationsInSecond && shakes++ < rules.VibrationsForTouch)
                         vibration.Vibrate(how == "strong");
                     return null;
                 };
