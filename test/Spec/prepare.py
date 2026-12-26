@@ -7,6 +7,7 @@ Needs git and wasm-tools (cargo install wasm-tools --version 1.264.0 --locked). 
 A file NAME.txt has a line for each command, with tabs between the fields:
   module LINE FILE NAME NEEDS       define LINE FILE NAME NEEDS     instance LINE NAME MODULE     register LINE AS NAME
   refuse LINE FILE KIND TEXT        KIND: malformed, invalid, unlinkable, uninstantiable
+  thread LINE NAME MODULE           end LINE     wait LINE NAME     what a thread does stands between; it knows no module of others but MODULE
   WHAT LINE NAME FIELD ARGUMENTS EXPECTED     WHAT: return, trap, exhaustion, exception, action, get
 In names %00001f is the character 31. NEEDS: the proposals that the module cannot do without, as wasm-tools says. A value is TYPE:BITS, BITS a number, null, nc or na (canonical or arithmetic NaN), any; v128 is v:LANE:BITS,BITS...
 """
@@ -23,6 +24,7 @@ COMMITS = {"2.0": "fffc6e12fa454e475455a7b58d3b5dc343980c10", "3.0": "7296ef2a49
 MORE = {"custom-page-sizes": ("61c873a1860acad2772539164f284cc5110f1b1b", "custom-page-sizes/*.wast"),
         "compact-import-section": ("c968af8596355ad5ba4f78a1d2b291bd136ca249", "compact-import-section/*.wast"),
         "wide-arithmetic": ("93d0a5a7f5a2e09671fd1a6f1320d6af97a10b0a", "wide-arithmetic.wast"),
+        "threads": ("cc535ada1aa21cfaa3cabf3ac73b89acef78a0a0", "threads/*.wast memory.wast exports.wast imports.wast binary.wast"),  # main on 2026-07-30
         "memory-control": ("62fac131de7e6406c9c05b493457025c2e42a15c", "")}  # it has no tests yet, only a text
 PROPOSALS = [*MORE, "gc", "function-references", "memory64", "multi-memory", "relaxed-simd", "exceptions", "tail-call", "simd"]
 home = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
@@ -37,7 +39,7 @@ NAMES = {"compact-import-section": "compact-imports"}  # where wasm-tools has an
 
 
 def valid(file, without):
-    features = ",".join(["wasm3"] + [NAMES.get(one, one) for one in MORE if one not in without] + ["-" + w for w in without if w not in MORE])
+    features = ",".join(["wasm3"] + [NAMES.get(one, one) for one in MORE if one not in without] + ["-" + NAMES.get(w, w) for w in without])
     return subprocess.run([tools, "validate", "--features=" + features, str(file)], capture_output=True).returncode == 0
 
 
@@ -71,19 +73,32 @@ def plain(name):
     return "".join(c if "!" <= c <= "~" and c != "%" else "%%%06x" % ord(c) for c in name or "")
 
 
+def flat(commands):
+    """The commands of a thread behind it, up to an "end"."""
+    for c in commands:
+        yield c
+        if c["type"] == "thread":
+            yield from flat(c["commands"])
+            yield {"type": "end", "line": c["line"]}
+
+
 def convert(source, folder, out):
     name = str(source.relative_to(folder).with_suffix("")).replace("/", "_")
     to = out / name
     to.mkdir(parents=True, exist_ok=True)
     run(tools, "json-from-wast", source, "-o", to / "all.json", "--wasm-dir", to)
     lines, texts = [], 0
-    for c in json.loads((to / "all.json").read_text())["commands"]:
+    for c in flat(json.loads((to / "all.json").read_text())["commands"]):
         kind, line = c["type"], c["line"]
         file = c.get("binary_filename") or c.get("filename", "")
         if kind in ("module", "module_definition"):
             lines.append(["module" if kind == "module" else "define", line, file, plain(c.get("name")), needs(to / file)])
         elif kind == "module_instance":
             lines.append(["instance", line, plain(c.get("instance")), plain(c.get("module"))])
+        elif kind == "thread":
+            lines.append(["thread", line, plain(c["name"]), plain(c.get("shared_module"))])
+        elif kind in ("end", "wait"):
+            lines.append([kind, line, plain(c.get("thread"))])
         elif kind == "register":
             lines.append(["register", line, plain(c["as"]), plain(c.get("name"))])
         elif kind in ("assert_malformed", "assert_invalid", "assert_unlinkable", "assert_uninstantiable"):
@@ -120,6 +135,6 @@ for version in sys.argv[1:] or [*COMMITS, *(one for one in MORE if MORE[one][1])
     folder = spec / "test/core"
     out.mkdir(exist_ok=True)
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        list(pool.map(lambda f: convert(f, folder, out), sorted(folder.glob(tests))))
+        list(pool.map(lambda f: convert(f, folder, out), sorted(f for one in tests.split() for f in folder.glob(one))))
     (out / "complete").touch()
     print("%s: %d files in %s" % (version, len(list(out.glob("*.txt"))), out))

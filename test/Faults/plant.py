@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""plant.py [objects] [random COUNT [SEED]] [-only PART] [-name TEXT] [-every]: plants faults in copies of the core and looks whether the tests notice them.
+"""plant.py [objects|atomics] [random COUNT [SEED]] [-only PART] [-name TEXT] [-every]: plants faults in copies of the core and looks whether the tests notice them.
 
-objects: with typed references to functions and garbage collection in the build, and the faults of faults-objects.txt.
+objects: with typed references to functions and garbage collection in the build, and the faults of faults-objects.txt. atomics: the same for WASM_ATOMICS and faults-atomics.txt.
 -name: only the faults of the list whose name has this text.
 -every: which kinds of tests notice each fault. Without it the first one is enough.
 Without "random": the faults of faults.txt, all of which the tests together have to notice; ends with 1 when one gets through.
@@ -31,8 +31,8 @@ os.environ["PATH"] += ":%s" % (Path.home() / ".cache/tools/cargo/bin")
 dotnet = Path(os.path.realpath(subprocess.run(["which", "dotnet"], check=True, capture_output=True, text=True).stdout.strip())).parent
 csc = sorted(dotnet.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
 references = sorted(dotnet.glob("packs/Microsoft.NETCore.App.Ref/*/ref/net10.0"))[-1]
-OBJECTS = "objects" in sys.argv
-TICKS = "WASM_SIGNATURES" + (";WASM_PROPOSALS" if OBJECTS else ";WASM_NO_RELAXED_SIMD;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC")
+OBJECTS, ATOMICS = "objects" in sys.argv, "atomics" in sys.argv
+TICKS = "WASM_SIGNATURES" + (";WASM_PROPOSALS" if OBJECTS else ";WASM_ATOMICS" if ATOMICS else ";WASM_NO_RELAXED_SIMD;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC")
 CORE = {f.name: f.read_text() for f in sorted((project / "src/WasmCore").glob("*.cs"))}  # as it is now, whatever changes meanwhile
 
 
@@ -46,8 +46,12 @@ def expectations():
                 file.write_bytes(subprocess.run(["node", "--experimental-wasm-exnref", project / "test/Random/objects.js", str(78000 + i), str(count), parts], check=True, capture_output=True).stdout)
             made.append(file)
         return made
-    for i, (parts, count) in enumerate([("simd operations", 40), ("", 1200), ("simd tail exceptions", 1200), ("simd", 1200), ("tail exceptions", 2000), ("simd tail exceptions damage", 6000)]):
-        file = cache / ("faults-%d-%d-%d.txt" % (i, count, hash_of(project / "test/Random/make.js")))
+    if ATOMICS:
+        choices = [("simd atomics operations", 1), ("simd tail exceptions memories atomics", 2000), ("atomics", 1000)]
+    else:
+        choices = [("simd operations", 40), ("", 1200), ("simd tail exceptions", 1200), ("simd", 1200), ("tail exceptions", 2000), ("simd tail exceptions damage", 6000)]
+    for i, (parts, count) in enumerate(choices):
+        file = cache / ("faults-%s%d-%d-%d.txt" % ("atomics-" if ATOMICS else "", i, count, hash_of(project / "test/Random/make.js")))
         if not file.exists():
             text = subprocess.run(["node", "--experimental-wasm-exnref", project / "test/Random/make.js", str(77000 + i), str(count), parts], check=True, capture_output=True).stdout
             file.write_bytes(text)
@@ -80,7 +84,7 @@ def programs():
     """The test programs, made once. Only the core beside them changes with a fault."""
     folder = Path(tempfile.mkdtemp(prefix="programs.", dir=cache))
     assert core(folder) is None
-    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Build.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("wasi", "Wasi/Program.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs")):
+    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("wasi", "Wasi/Program.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs")):
         (folder / (name + ".runtimeconfig.json")).write_text(
             '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
         problem = build(folder / (name + ".dll"), [project / "test" / x for x in sources], "-r:%s" % (folder / "WasmCore.dll"))
@@ -128,7 +132,7 @@ def judged(folder, name, file, old, new, place=None):
     for kind, commands in (
             ("wasi", [("wasi.dll", wasi[0], wasi[1], folder / "files", *wasi[3:])]),
             ("random", [("random.dll", e, "-first") for e in modules]),
-            ("official", [("spec.dll", cache / ("tests-" + v), "-known", project / "test/Spec/known.txt") for v in ("own", "2.0", "3.0", "custom-page-sizes") + (("compact-import-section", "wide-arithmetic") if OBJECTS else ())]),
+            ("official", [("spec.dll", cache / ("tests-" + v), "-known", project / "test/Spec/known.txt") for v in ("own", "2.0", "3.0", "custom-page-sizes") + (("compact-import-section", "wide-arithmetic") if OBJECTS else ("threads",) if ATOMICS else ())]),
             ("safety", [("safety.dll", part) for part in ("callbacks", "edges")]),
             ("use", [("use.dll", files, "short")]),
             ("attack", [("attack.dll", part, project / "test/Attack/known.txt") for part in ("hosts", "slow", "memory")])):
@@ -144,7 +148,7 @@ def judged(folder, name, file, old, new, place=None):
 
 def listed():
     r = []
-    for block in (here / ("faults-objects.txt" if OBJECTS else "faults.txt")).read_text().split("\n\n"):
+    for block in (here / ("faults-objects.txt" if OBJECTS else "faults-atomics.txt" if ATOMICS else "faults.txt")).read_text().split("\n\n"):
         lines = [x for x in block.split("\n") if x and not x.startswith("#")]
         if lines:
             assert len(lines) == 4, block
@@ -180,7 +184,7 @@ def chosen(count, only):
     return random.sample(places, min(count, len(places)))
 
 
-arguments = [a for a in sys.argv[1:] if a != "objects"]
+arguments = [a for a in sys.argv[1:] if a not in ("objects", "atomics")]
 only = arguments[arguments.index("-only") + 1] if "-only" in arguments else None
 named = arguments[arguments.index("-name") + 1] if "-name" in arguments else ""
 modules = expectations()

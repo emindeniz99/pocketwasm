@@ -1,0 +1,197 @@
+#if WASM_ATOMICS
+// Atomic instructions and shared memories: what the official tests of the proposal do not look at, because it is about pausing, C# and a store with one agent.
+using System;
+using System.Diagnostics;
+using System.Threading;
+using WasmCore;
+using static Build;
+
+static class Atomics
+{
+    static string End(Action a, string says = "")
+    {
+        try
+        {
+            a();
+            return "returned";
+        }
+        catch (WasmTrap e)
+        {
+            return e.Message.Contains(says) ? e.Kind.ToString() : e.Message;
+        }
+    }
+
+    // wait(at, expected, time) is 10 + what wait32 gives at at + 8, wait64 the same with 64 bits, notify(at, count), twice(at) waits two times for ever and adds 100, asks(at) calls h.
+    static byte[] Bytes(int flag, string memory = "m")
+    {
+        return new Build()
+            .Type("iil", "i")
+            .Type("ill", "i")
+            .Type("ii", "i")
+            .Type("i", "i")
+            .Type("iii", "i")
+            .Add(2, "e", "h", 0, 3)
+            .Add(2, "e", memory, 2, flag, 1, 2)
+            .Function(0, null, 0x41, 10, 0x20, 0, 0x20, 1, 0x20, 2, 0xFE, 1, 2, 8, 0x6A)
+            .Function(1, null, 0x41, 10, 0x20, 0, 0x20, 1, 0x20, 2, 0xFE, 2, 3, 8, 0x6A)
+            .Function(2, null, 0x20, 0, 0x20, 1, 0xFE, 0, 2, 8)
+            .Function(3, null, Repeat(2, 0x20, 0, 0x41, 0, 0x42, 0x7F, 0xFE, 1, 2, 8), 0x41, S(100), 0x6A, 0x6A)
+            .Function(3, null, 0x20, 0, 0x10, 0)
+            .Function(4, null, 0x20, 0, 0x20, 1, 0x20, 2, 0xFE, 0x48, 2, 0)
+            .Function(3, null, 0x20, 0, 0xFE, 0x10, 2, 0)
+            .Export("wait", 0, 1)
+            .Export("wait64", 0, 2)
+            .Export("notify", 0, 3)
+            .Export("twice", 0, 4)
+            .Export("asks", 0, 5)
+            .Export("compare", 0, 6)
+            .Export("load", 0, 7)
+            .Bytes();
+    }
+
+    public static void All(Action<bool, string> check)
+    {
+        long clock = long.MaxValue - 5000;
+        HostFunction h = c => 0;
+        var store = new Store { Now = () => clock };
+        var memory = new Memory(store, 1, 2) { Shared = true };
+        var imports = new Imports().Add("e", "h", "i:i", c => h(c)).Add("e", "m", memory);
+        imports.Add("e", "own", new Memory(store, 1, 2));
+        var module = new Module(Bytes(3));
+        Instance one = new Instance(module, imports, store),
+            other = new Instance(module, imports, store);
+
+        Memory asked = store.MemoryFor(module);
+        check(
+            asked.Shared
+                && asked.Pages == 1
+                && End(() =>
+                    new Instance(module, new Imports().Add("e", "h", "i:i", c => 0).Add("e", "m", asked), store)
+                ) == "returned"
+                && store.MemoryFor(new Module(new Build().Bytes())) == null,
+            "the memory that a module asks for"
+        );
+
+        // Who shares.
+        check(
+            End(() => new Instance(new Module(Bytes(3, "own")), imports, store)) == "Unlinkable"
+                && End(() => new Instance(new Module(Bytes(1)), imports, store)) == "Unlinkable"
+                && End(() => new Instance(new Module(Bytes(1, "own")), imports, store)) == "returned",
+            "a shared memory only where one is wanted"
+        );
+#if !WASM_NO_PIECES
+        check(
+            one.Call("load", 65532) == 0 && one.Call("compare", 4, 1, 2) == 0 && memory.BytesHeld == 0,
+            "what only reads makes no piece"
+        );
+#endif
+        check(
+            one.Call("compare", 4, 0, 7) == 0 && other.Call("load", 4) == 7 && memory.ReadInt(4) == 7,
+            "both instances see it"
+        );
+        memory.WriteInt(4, 0);
+
+        // A call that cannot stop.
+        check(
+            one.Call("wait", 0, 1, -1) == 11 && one.Call("wait", 0, 0, 0) == 12 && one.Call("wait64", 0, 0, 0) == 12,
+            "another value, and no time"
+        );
+        memory.WriteInt(12, 1);
+        check(one.Call("wait64", 0, 0, 0) == 11, "the upper half counts too");
+        memory.WriteInt(12, 0);
+        check(
+            End(() => one.Call("wait", 0, 0, -1), "Begin") == "Trap"
+                && End(() => one.Call("wait64", 0, 0, 1000), "Begin") == "Trap",
+            "a wait in a call that cannot"
+        );
+        check(
+            End(() => one.Call("wait", 2, 0, 0), "unaligned") == "Trap"
+                && End(() => one.Call("wait64", 4, 0, 0), "unaligned") == "Trap"
+                && End(() => one.Call("wait", 65528, 0, 0), "out of bounds") == "Trap"
+                && End(() => one.Call("wait", -8, 0, 0), "out of bounds") == "Trap"
+                && End(() => one.Call("notify", -8, 1), "out of bounds") == "Trap",
+            "places that no wait takes"
+        );
+        check(
+            End(() => store.Notify(memory, 65536)) == "Trap"
+                && End(() => store.Notify(memory, 65535)) == "Trap"
+                && End(() => store.Notify(memory, 2)) == "Trap"
+                && store.Notify(memory, 65532) == 0,
+            "places that Notify takes"
+        );
+#if !WASM_NO_PAUSE
+        // For ever, until another instance wakes it. What stands below on the stack is still there.
+        Execution x = one.Begin("wait", 0, 0, -1);
+        check(!x.Run(1000) && x.IsWaiting && !x.Run(1000) && !x.RunFor(1000), "it waits");
+        check(
+            other.Call("notify", 4, 1) == 0 && other.Call("notify", 0, 0) == 0 && x.IsWaiting,
+            "another place, and nobody"
+        );
+        check(store.Notify((Memory)Of(store, imports), 8) == 0 && x.IsWaiting, "another memory");
+        check(other.Call("notify", 0, -1) == 1 && !x.IsWaiting && other.Call("notify", 0, -1) == 0, "it is woken once");
+        check(!x.IsDone && x.Run(1000) && x.Result == 10, "woken: " + x.Result);
+
+        // Two times in one call, by C#.
+        x = one.Begin("twice", 16);
+        check(!x.Run(1000) && store.Notify(memory, 24) == 1 && !x.Run(1000) && x.IsWaiting, "it waits again");
+        check(store.Notify(memory, 24) == 1 && x.Run(1000) && x.Result == 100, "and ends");
+
+        // Time.
+        x = one.Begin("wait64", 0, 0, 4000);
+        check(!x.Run(1000) && x.IsWaiting, "it has time");
+        clock += 3999;
+        check(!x.Run(1000) && x.IsWaiting, "a nanosecond left");
+        clock++;
+        check(!x.IsWaiting && store.Notify(memory, 8) == 0 && x.Run(1000) && x.Result == 12, "timed out");
+        x = one.Begin("wait", 0, 0, 2000);
+        check(!x.Run(1000), "a time beyond the end of the clock");
+        clock = long.MaxValue;
+        check(!x.Run(1000) && store.Notify(memory, 8) == 1 && x.Run(1000) && x.Result == 10, "it does not come round");
+        store.Now = null;
+        var watch = Stopwatch.StartNew();
+        x = one.Begin("wait", 0, 0, 30000000);
+        while (!x.Run(1000))
+            Thread.Sleep(1);
+        check(
+            x.Result == 12 && watch.ElapsedMilliseconds >= 29 && watch.ElapsedMilliseconds < 5000,
+            "30 milliseconds of the device took " + watch.ElapsedMilliseconds
+        );
+
+        // Who came first is woken first, and goes on when those that began later are done.
+        Execution y = other.Begin("wait", 0, 0, -1),
+            z = one.Begin("wait", 0, 0, -1);
+        x = one.Begin("wait", 0, 0, -1);
+        x.Run(1000);
+        y.Run(1000);
+        z.Run(1000);
+        check(store.Notify(memory, 8, 2) == 2 && !x.IsWaiting && !y.IsWaiting && z.IsWaiting, "two of three");
+        check(!x.Run(1000) && !y.Run(1000) && !x.IsDone, "those below wait for the last one");
+        z.Stop();
+        check(store.Notify(memory, 8) == 0, "one that was stopped is not woken");
+        check(y.Run(1000) && x.Run(1000) && x.Result + y.Result == 20, "all ended");
+
+        // Between C# functions nothing can stop.
+        h = c => other.Call("wait", 0, 0, -1);
+        check(End(() => one.Begin("asks", 1).Run(1000), "Begin") == "Trap", "a wait inside of a C# function");
+        h = c => store.Notify(memory, 8);
+        x = one.Begin("wait", 0, 0, -1);
+        x.Run(1000);
+        check(other.Call("asks", 1) == 1 && x.Run(1000) && x.Result == 10, "a C# function wakes");
+#endif
+        // The store made one function for all of them, and a state is saved as always.
+        byte[] state = one.Save();
+        memory.WriteInt(8, 5);
+        one.Restore(state);
+        check(memory.ReadInt(8) == 0, "a state");
+    }
+
+    static Extern Of(Store store, Imports imports)
+    {
+        return new Instance(
+            new Module(new Build().Add(2, "e", "own", 2, 1, 1, 2).Export("m", 2, 0).Bytes()),
+            imports,
+            store
+        ).Export("m");
+    }
+}
+#endif

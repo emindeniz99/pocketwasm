@@ -267,6 +267,10 @@ namespace WasmCore
             if (op == 0xD3 || op == 0xFB)
                 Without("WASM_NO_GC");
 #endif
+#if !WASM_ATOMICS
+            if (op == 0xFE)
+                Fail.Malformed("illegal opcode: atomic instructions need a build with WASM_ATOMICS");
+#endif
             Fail.Malformed("illegal opcode");
         }
 
@@ -449,6 +453,10 @@ namespace WasmCore
 #if !WASM_NO_SIMD
                 case 0xFD:
                     return Simd(m);
+#endif
+#if WASM_ATOMICS
+                case 0xFE:
+                    return Atomic(m);
 #endif
                 default:
                     if (

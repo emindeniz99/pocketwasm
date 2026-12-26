@@ -422,6 +422,10 @@ namespace WasmCore
                             Reached();
 #endif
                         }
+#if WASM_ATOMICS
+                        else if (op >= Op.Atomic && op < Op.AtomicEnd)
+                            Atomic(op);
+#endif
 #if !WASM_NO_SIMD
                         else if (op >= Op.FirstSimd)
                             Simd(op);
