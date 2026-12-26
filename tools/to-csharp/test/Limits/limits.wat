@@ -100,4 +100,5 @@
   (func $fill (loop $l (global.set $g (i32.add (global.get $g) (i32.const 1))) (drop (call $boxed (global.get $g))) (br_if $l (i32.and (global.get $g) (i32.const 0x3FFFF)))))
   (func $holds (export "holds") (param i32) (result i32) (local (ref null $box))
     (local.set 1 (call $boxed (local.get 0))) (call $fill) (call $unboxed (local.get 1)))
+  (func (export "variables") (param i32) (result i32) MANY)
 )

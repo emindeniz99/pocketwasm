@@ -2,6 +2,8 @@
 
 2026-12-25. Unity 6000.0.85f1's il2cpp, clang 18, Linux x64, one core of a cloud machine with four; no phone and no Unity editor. Time is the best of several rounds, in three runs. "Zipped" is zlib 9 of the stripped program and of its metadata, less the same program that only interprets.
 
+**Numbers of the first day.** Since then the core keeps its memory in pieces, the hooks are part of it, and the chapters "Pausing" and "Open" are done in part: [what changed](2026-12-26-in-the-core.md).
+
 ## The answer
 
 Compiling QuickJS is not hopeless: clang needs one minute for all of it. Size draws the line, so compile the hot functions.

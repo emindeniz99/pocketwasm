@@ -7,8 +7,8 @@ import subprocess
 import sys
 
 folder, source = Path(sys.argv[1]), Path(sys.argv[2]).read_text()
-charged = {m[1]: int(m[2]) for m in re.finditer(r"\n\t\t\w+ (f\d+)\([^\n]*\n\t\t\{\n(?:\t\t\t[^\n]*\n)*?\t\t\t\tif \(\(o -= (\d+)\)", source) if m}
-every = set(re.findall(r"\n\t\t\w+ ([fdo]\d+)\(", source))
+charged = {m[1]: int(m[2]) for m in re.finditer(r"\n\t\tpublic static \w+ (f\d+)\([^\n]*\n\t\t\{\n(?:\t\t\t[^\n]*\n)*?\t\t\t\tif \(\(o -= (\d+)\)", source) if m}
+every = set(re.findall(r"\n\t\t(?:public static|internal) \w+ ([fdo]\d+)\(", source))
 ninja = (folder / "build.ninja").read_text()
 name = re.search(r"class (\w+) : Compiled", source)[1]
 real, core = {}, {}
@@ -18,7 +18,7 @@ for cpp in sorted((folder / "cpp").glob("WasmCore*.cpp")):
     subprocess.run("clang++ -std=c++17 -fno-rtti -c -fstack-usage %s %s -o %s" % (flags, cpp, out), shell=True, check=True)
     for line in out.with_suffix(".su").read_text().splitlines():
         what, size, _ = line.split("\t")
-        m = re.search(r"%s_([fdo]\d+)_m[0-9A-F]{40}$" % name, what)
+        m = re.search(r"%s(?:_\d+)?_([fdo]\d+)_m[0-9A-F]{40}$" % name, what)
         if m:
             real[m[1]] = int(size) + 8
         else:

@@ -23,6 +23,8 @@ import tempfile
 
 here = Path(__file__).resolve().parent
 project = here.parent.parent
+sys.path.insert(0, str(project / "tools"))
+from find_code import find, replace  # noqa: E402
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
 dotnet = Path(os.path.realpath(subprocess.run(["which", "dotnet"], check=True, capture_output=True, text=True).stdout.strip())).parent
 csc = sorted(dotnet.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
@@ -96,17 +98,24 @@ def run(*command):
     try:
         return subprocess.run(["dotnet", *map(str, command)], capture_output=True, timeout=60, env=LIMITED, restore_signals=False).returncode == 0
     except subprocess.TimeoutExpired:
+        # With a fault that never ends this is right. With many of them the machine is too slow, and faults count as noticed that nobody noticed.
+        print("  60 seconds: " + " ".join(Path(str(x)).name for x in command), file=sys.stderr, flush=True)
         return False
 
 
-def judge(name, file, old, new, place=None):
+def judge(*fault):
     """Which tests notice it: a set, or None when it does not compile."""
-    folder, change = Path(tempfile.mkdtemp(prefix="fault.", dir=cache)), None
+    # In memory when there is any: the tests of files wait for the disk after each change, and four at a time wait half a minute.
+    with tempfile.TemporaryDirectory(prefix="fault.", dir="/dev/shm" if os.access("/dev/shm", os.W_OK) else cache, ignore_cleanup_errors=True) as folder:
+        return judged(Path(folder), *fault)
+
+
+def judged(folder, name, file, old, new, place=None):
+    change = None
     if file:
         text = CORE[file]
-        at = text.index(old) if place is None else place
-        assert text[at:at + len(old)] == old
-        change = text[:at] + new + text[at + len(old):]
+        assert place is None or text[place:place + len(old)] == old
+        change = replace(text, old, new, once=False) if place is None else text[:place] + new + text[place + len(old):]
     if core(folder, file, change):
         return None
     for one in made:
@@ -137,9 +146,8 @@ def listed():
         lines = [x for x in block.split("\n") if x and not x.startswith("#")]
         if lines:
             assert len(lines) == 4, block
-            assert lines[2][2:].replace("\\n", "\n").replace("\\t", "\t") in CORE[lines[1]], "the core has changed there: " + block
             r.append((lines[0], lines[1], *(x[2:].replace("\\n", "\n").replace("\\t", "\t") for x in lines[2:])))
-    gone = [name for name, file, old, _ in r if old not in CORE[file]]
+    gone = [name for name, file, old, _ in r if not find(CORE[file], old)]
     if gone:
         sys.exit("the code has changed, and these faults have no place any more: " + "; ".join(gone))
     return r
@@ -188,8 +196,17 @@ else:
     faults = [(*x, None) for x in listed() if only in (None, x[1][:-3]) and named in x[0]]
     alone = judge("nothing", "", "", "")
     assert alone == set(), "tests fail without a fault: %s" % alone
+
+
+def told(x):
+    """Says at once what became of it: all of them take an hour."""
+    r = judge(*x)
+    print("%s: %s" % ("does not compile" if r is None else " ".join(sorted(r)) or "NOT NOTICED", x[0]), file=sys.stderr, flush=True)
+    return r
+
+
 with ThreadPoolExecutor(os.cpu_count()) as pool:
-    results = list(pool.map(lambda x: judge(*x), faults))
+    results = list(pool.map(told, faults))
 # Those of Attack measure time, and too much of it can come from the other runs. So once more, alone.
 results = [judge(*x) if r == {"attack"} else r for x, r in zip(faults, results)]
 compiled = [(x, r) for x, r in zip(faults, results) if r is not None]

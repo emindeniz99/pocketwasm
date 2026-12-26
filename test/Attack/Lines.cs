@@ -24,6 +24,9 @@ static class Lines
 	{
 		t.Same("a start function 2^32 - 1", Misbehave.End(() => new Module(new Build().Type().Function(0, none).Add(8, U(uint.MaxValue)).Bytes())), "Invalid");
 		t.Same("an import of a table with a first value", Misbehave.End(() => new Module(new Build().Add(2, "e", "t", 1, 0x40, 0, Func, 0, 1).Bytes())), "Malformed");
+		// The standard reads an offset as a number of 64 bits for each memory, so it may take ten bytes: 0 here, in six.
+		t.Same("an offset in six bytes", Misbehave.End(() => new Module(new Build().Type().Add(5, 0, 1).Function(0, none, 0x41, 0, 0x28, 2, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 0x1A).Bytes())), "returned");
+		t.Same("an offset of 2^32", Misbehave.End(() => new Module(new Build().Type().Add(5, 0, 1).Function(0, none, 0x41, 0, 0x28, 2, 0x80, 0x80, 0x80, 0x80, 0x10, 0x1A).Bytes())), "Malformed");
 		t.Same("an export 2^32 - 1", Misbehave.End(() => new Module(new Build().Type().Function(0, none).Add(7, "f", 0, U(uint.MaxValue)).Bytes())), "Invalid");
 	}
 
@@ -32,7 +35,7 @@ static class Lines
 	static void Large(Tests t)
 	{
 		// plant.py gives .NET a limit. To reach it can end the whole program, and not only this test.
-		if (GC.GetGCMemoryInfo().TotalAvailableMemoryBytes < 4L << 30) { t.Note("  no room for a memory of 1.3 GB"); return; }
+		if (System.Environment.GetEnvironmentVariable("DOTNET_GCHeapHardLimit") != null) { t.Note("  no room for a memory of 1.3 GB"); return; }
 		var limits = new Limits { Bytes = 1L << 32 };
 		byte[] b = new Build().Type("iii").Type("i", "i").Add(5, 0, U(20000)).Function(0, none, 0x20, 0, 0x20, 1, 0x20, 2, 0xFC, 11, 0).Function(0, none, 0x20, 0, 0x20, 1, 0x20, 2, 0xFC, 10, 0, 0).Function(1, none, 0x20, 0, 0x2D, 0, 0)
 			.Export("fill", 0, 0).Export("copy", 0, 1).Export("get", 0, 2).Bytes();

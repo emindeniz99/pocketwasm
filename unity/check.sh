@@ -13,7 +13,7 @@ for sample in "$package"/Samples~/*/; do grep -q "Samples~/$(basename "$sample")
 CHECK=1 "$here/Samples/build.sh" || bad=1
 "$here/Check/make.sh" "$work/modules" || bad=1
 
-small="$(sed -n '/InSmall = true/d; s/.*Symbol = "\(WASM_NO_[A-Z_]*\)".*/\1/p' "$here/Editor/WasmSettings.cs" | paste -sd ';')"
+small="$(python3 "$here/parts.py" small)"
 sets=("" WASM_SIGNATURES "$small" "WASM_NO_VALIDATOR;WASM_NO_URL;WASM_SIGNATURES")
 play() { # as the editor or not, ticks
   local out="$work/play-$1-${2//;/-}"; mkdir -p "$out/run"

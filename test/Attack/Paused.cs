@@ -76,7 +76,13 @@ static class Paused
 	public static long Give(Call c, long[] results)
 	{
 #if !WASM_NO_PAUSE
-		if (may && random.Next(3) == 0) { waits++; later.Add(new KeyValuePair<Pending, long[]>(c.Wait(), results)); return 1; }
+		if (may && random.Next(3) == 0)
+		{
+			// Not below a function that was compiled to C#: there it is a trap, and the results come at once.
+			Pending wait = null;
+			try { wait = c.Wait(); } catch (WasmTrap e) when (e.Message.IndexOf("compiled to C#") >= 0) { }
+			if (wait != null) { waits++; later.Add(new KeyValuePair<Pending, long[]>(wait, results)); return 1; }
+		}
 #endif
 		for (int i = 1; i < results.Length; i++) c.Result(i, results[i]);
 		return results.Length > 0 ? results[0] : 0;
