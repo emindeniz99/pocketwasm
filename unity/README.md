@@ -123,21 +123,27 @@ back. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, an
 
 ### One class for plugins and scripts
 
-With the tick *One class for all guests* you write no letters for types. Mark a class with `[Guest("game")]`, and its public members are there for plugins in Rust, C, C++ and Go, and for scripts in JavaScript and Lua:
+With the tick *One class for all guests* you write no letters for types. Mark a class with `[Guest("shop")]`, and its public members are there for plugins in Rust, C, C++ and Go, and for scripts in JavaScript and Lua:
 
-```csharp
-[Guest("game")]
-public sealed partial class Game
+```csharp Assets/Shop.cs
+using UnityEngine;
+using WasmCore;
+
+[Guest("shop")]
+public sealed partial class Shop
 {
 	public int Gold { get; private set; } = 100;
 	public void Log(string text) { Debug.Log(text); }
 }
-
-// in Awake, before the module starts
-new Game().AddTo(plugin.Imports);
 ```
 
-*Tools > WebAssembly > Write Files For Guests* writes `game.wit`, `game.d.ts` and `game.d.lua` for who makes them. `docs/guests.md` of the repository has the types, the limits, and how to run scripts.
+In `Awake`, before the module starts:
+
+```csharp
+new Shop().AddTo(plugin.Imports);
+```
+
+*Tools > WebAssembly > Write Files For Guests* writes `shop.wit`, `shop.d.ts` and `shop.d.lua` for who makes them. `docs/guests.md` of the repository has the types, the limits, and how to run scripts.
 
 ### From a file or a server
 

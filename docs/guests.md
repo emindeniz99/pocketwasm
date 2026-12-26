@@ -14,18 +14,46 @@ Both set the define `WASM_GUESTS`. A game without it has nothing of this. With `
 ## Write the class
 
 ```csharp
-[Guest("game")]                              // what guests begin with
+[Guest("game")] // what guests begin with
 public sealed partial class Game
 {
-	public int Gold { get; private set; } = 100;
-	[GuestCanFail] public void Pay(int price) { /* may throw */ }
-	public Offer[] Offers() { /* ... */ }
-	public Hero Find(string name) { /* ... */ }
-	public Task<int?> Ask(string text, string[] buttons) { /* answers later */ }
+    readonly Hero ada = new Hero();
+    public readonly TaskCompletionSource<int?> Window = new TaskCompletionSource<int?>();
+
+    public int Gold { get; private set; } = 100;
+
+    [GuestCanFail]
+    public void Pay(int price)
+    {
+        if (price < 0 || price > Gold)
+            throw new InvalidOperationException("not enough gold");
+        Gold -= price;
+    }
+
+    public Offer[] Offers() => new[] { new Offer { Name = "sword", Price = 30 } };
+
+    public Hero Find(string name) => ada;
+
+    // The answer comes later.
+    public Task<int?> Ask(string text, string[] buttons) => Window.Task;
 }
 
-[Guest] public partial struct Offer { public string Name; public int Price; }     // a struct is copied
-[Guest] public sealed partial class Hero { public int Hp { get; } public int Heal(int points) { /* ... */ } }   // a class stays in C#
+// A struct is copied.
+[Guest]
+public partial struct Offer
+{
+    public string Name;
+    public int Price;
+}
+
+// A class stays in C#.
+[Guest]
+public sealed partial class Hero
+{
+    public int Hp { get; private set; } = 40;
+
+    public int Heal(int points) => Hp += points;
+}
 ```
 
 | Attribute | |
@@ -33,10 +61,12 @@ public sealed partial class Game
 | `[Guest("game")]` on a class | guests begin with an object of it, under this name |
 | `[Guest]` on a class or struct | guests get it from members of others |
 | `[Guest("name")]` on a member | another name. Without it `HpMax` is `hpMax` in scripts and `hp-max` in the `.wit` file |
-| `[GuestHidden]` on a member | no guest sees it. Members that are not public are hidden anyway |
+| `[GuestHidden]` on a member, or on `get` or `set` alone | no guest sees it. Members that are not public are hidden anyway |
 | `[GuestCanFail]` on a method | an exception is an answer for compiled guests: `Result` in Rust. Scripts always get an error |
 
-A type with `[Guest]` is `partial`, stands in no other type and is not generic. When a member cannot be given, the compiler warns with `GUEST002` and says why, and the other members work.
+A type with `[Guest]` is `partial`, stands in no other type and is not generic. When a member cannot be given, the compiler warns with `GUEST002` and says why, and the other members work. `GUEST001` is an error, and its text says what to change.
+
+**Classes that extend each other.** A guest that has a `Boss` can use what `Hero` offers, when both have `[Guest]`. A class between them without the mark is passed over, with a `GUEST002` for each public member of it. To hide a member, hide it where it first stands: the mark on an override alone is an error, because guests would still reach it through the class above.
 
 | C# | Compiled guests (WIT) | JavaScript | Lua |
 |---|---|---|---|
@@ -53,22 +83,30 @@ A type with `[Guest]` is `partial`, stands in no other type and is not generic. 
 | a class with `[Guest]` | `resource` | object of the game | userdata of the game |
 | `Task<T>`, `ValueTask<T>` | the plain `T`, and the plugin waits | promise | the line waits |
 
+**An object in a struct.** `Hit { Hero Who; int Points; }` works. When only guests give the struct, they lend the hero, `borrow<hero>` in the `.wit` file. When C# gives it too, the hero in it belongs to the guest, and a guest that gives such a struct back gives its hero away. Scripts notice nothing of this.
+
 **Not there:** delegates and events, dictionaries, `Span`, static members, generics, `ref` and `out`, indexers, and enums with `[Flags]`. For an event, give guests a method that asks, or call a function of the script from C#.
 
 ## Give it to a compiled plugin
 
 ```csharp
-var host = new GuestHost();                                       // what C# keeps for this plugin
+var host = new GuestHost(); // what C# keeps for this plugin
 var plugin = new Instance(module, game.AddTo(new Imports(), host));
-plugin.Call("shop");
+plugin.Call("sword");
 ```
 
 A function that answers later needs `Begin` in place of `Call`, and `host.Update()` in each frame:
 
 ```csharp
 Execution call = plugin.Begin("shop");
-while (!call.RunFor(2)) { host.Update(); yield return null; }
+while (!call.RunFor(2))
+{
+    host.Update();
+    yield return null;
+}
 ```
+
+When the task fails and the method has no `[GuestCanFail]`, `Update` throws its exception and the call of the plugin ends. When you stop a call that waits, its answer is thrown away.
 
 **The files for who writes the plugin.** *Tools > WebAssembly > Write Files For Guests* in Unity writes `game.wit`, `game.d.ts` and `game.d.lua`. Elsewhere set the define `GUEST_FILES` and call `WasmCore.Generated.GuestFiles.Write(folder)`. No finished game has them.
 
@@ -92,30 +130,72 @@ In C the names are long, such as `guest_game_game_pay`. A `#define` for each fun
 
 ```csharp
 var scripts = new ScriptHost().Give(game);
-Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), module);   // QuickJS asks WASI for the time
+Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), module); // QuickJS asks WASI for the time
 var engine = new Instance(module, imports);
 engine.Call("_initialize");
 scripts.First(engine);
 
 scripts.Run(File.ReadAllText("shop.lua"), "shop.lua");
-object answer = scripts.Call("onHit", hero, 5);       // a global function of the script
-scripts.Update();                                     // in each frame: answers that came
+object answer = scripts.Call("onHit", hero, 5); // a global function of the script
+scripts.Update(); // in each frame: answers that came
 ```
 
-`Run` gives the last value of the script, `Call` what the function returns. A script's error is a `ScriptError` with the place in the script. The events `Printed` and `Failed` tell what a script prints, and errors after an `await`.
+`Run` gives the last value of the script, `Call` what the function returns. A name with a dot works too: `Call("shop.open")` calls it with `shop` as `this` in JavaScript. For an enum, give its name as a text.
+
+**Errors.** A script's error is a `ScriptError` with the place in the script. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
 
 `plugins/guests/build.sh` makes the two engines:
 
 | | JavaScript | Lua |
 |---|---|---|
-| Engine | QuickJS-ng 0.18, as `quickjs-wasi` 3.11 on npm has it, with our 18 KB joined to it | Lua 5.5.1 from lua.org |
-| File | 618 KB, 277 zipped | 295 KB, 107 zipped. `LUA_OPT=-Os` makes 235, 96 zipped |
+| Engine | QuickJS-ng 0.18, as `quickjs-wasi` 3.11 on npm has it, with our 19 KB joined to it | Lua 5.5.1 from lua.org |
+| File | 620 KB, 279 zipped | 295 KB, 107 zipped. `LUA_OPT=-Os` makes 235, 96 zipped |
 | Needs | WASI | the part *Exceptions* |
 | Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts |
 
 **In an editor** `game.d.ts` types JavaScript and TypeScript, and `game.d.lua` works with [LuaLS](https://luals.github.io). A wrong name or a missing check for null is a warning while you type. TypeScript takes any object with the same members for an object of the game; the call says what is wrong then.
 
-**After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded: a stopped script takes the engine back to that moment, and the next one runs.
+**After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. Scripts that waited for an answer then still get it. A function that calls itself without end is an error that the script can catch, and needs none of this.
+
+## Leave room for later
+
+A game in the store does not change, and its guests do. So a class offers more than the first guest needs, and guests ask before they use it.
+
+The [blocks for events](../tools/scripts/docs/building-blocks.md) are a list of what is worth offering. Each group is a small interface that the game implements or not, and `[Guest]` makes one binding of them for all languages. The interfaces are the game's side, and one class with `[Guest]` is the side of the guests:
+
+```csharp
+[Guest("events")]
+public sealed partial class Events
+{
+    readonly IEventScreens screens;
+    readonly IEventFacts facts;
+
+    // game: implements the groups that it wants.
+    public Events(object game)
+    {
+        screens = game as IEventScreens;
+        facts = game as IEventFacts;
+    }
+
+    public bool Has(string what) =>
+        what == "openScreen" ? screens != null
+        : what == "language" && facts != null;
+
+    [GuestCanFail]
+    public bool OpenScreen(string name, string data) => Need(screens).OpenScreen(name, data);
+
+    [GuestCanFail]
+    public string Language() => Need(facts).Facts.language;
+
+    static T Need<T>(T group)
+        where T : class => group ?? throw new NotSupportedException("this game does not have it");
+}
+```
+
+- **Do not put `[Guest]` on the class that implements `IEventViews`.** Its `ShowView` takes a delegate, which no guest can give, and it trusts what it gets: the limits stand in the host before it. Put those checks into your class for guests.
+- **A list of parts is an array of a struct** with `[Guest]`, and the part says in which other one it stands. A struct cannot contain itself.
+- **All members are always there, and `Has` says which of them work.** A compiled plugin does not start when the game lacks a function that it imports, whether it asks or not. Give it `new Imports { MissingFunctionsTrap = true }`: it starts, and only a call of a missing function ends in a trap. A script starts in any case.
+- `EventHost` of the sample does not use `[Guest]` yet. It gives its functions to scripts by name.
 
 ## What a guest cannot do
 
@@ -130,6 +210,7 @@ These stay your work:
 
 - **Check numbers as if they came from the network.** `Pay(-5)` reaches your method.
 - **The message of your exception reaches the script.** Put no paths or keys into it.
+- **The browser's names, in an editor without a `tsconfig.json`.** TypeScript then takes the types of a browser, and a class that guests begin with as `name` or `event` stands there already. Set `"lib": ["es2022"]`, or take another name.
 - **The time that your method takes costs no fuel.** A method with a count as an argument needs a limit of its own.
 - **Give an object only to the guest that may use all of it.** There are no rights within a class. Make a second class for scripts of players.
 
@@ -170,4 +251,4 @@ An answer begins with one more byte: 0 a value follows, 1 the text of an error, 
 
 ## Tests
 
-`test/Guests/run.sh` sends each type both ways through Rust, C, JavaScript and Lua, with modules that lie and 50,000 damaged values. `test/Guests/types/run.sh` asks TypeScript and LuaLS. `test/Faults/guests.py` plants mistakes in the code and looks whether the tests find them.
+`test/Guests/run.sh` sends each type both ways through Rust, C, JavaScript and Lua, with modules that lie and 50,000 damaged values. `test/Guests/types/run.sh` asks TypeScript and LuaLS. `test/AttackGuests/run.sh` tries to break all of it: names that C# or a guest keeps for itself, endless recursion, handlers that throw. [What it found](research/2026-12-26-attacks-on-the-guests.md) is repaired. `test/Faults/guests.py` plants mistakes in the code and looks whether the tests find them.

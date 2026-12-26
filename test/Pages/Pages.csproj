@@ -7,10 +7,11 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <NoWarn>$(NoWarn);0067;0162;0169;0219;0414;0649;8632;1696</NoWarn>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <DefineConstants>$(DefineConstants);UNITY_2022_3_OR_NEWER;WASM_COMPONENTS;WASM_SIGNATURES;WASM_COMPILED</DefineConstants>
+    <DefineConstants>$(DefineConstants);UNITY_2022_3_OR_NEWER;WASM_COMPONENTS;WASM_SIGNATURES;WASM_COMPILED;WASM_GUESTS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(Cases)/Cases.cs;$(Cases)/LiveEvent.cs;$(Cases)/Quick.cs;$(Walk)/Assets/*.cs;../../unity/Check/UnityStub.cs;../../unity/Components/*.cs;../../src/WasmCore/*.cs;../../src/WasmCore.Components/*.cs" />
+    <Compile Include="$(Cases)/Cases.cs;$(Cases)/LiveEvent.cs;$(Cases)/Quick.cs;$(Walk)/Assets/*.cs;../../unity/Check/UnityStub.cs;../../unity/Components/*.cs;../../src/WasmCore/*.cs;../../src/WasmCore.Components/*.cs;../../src/WasmCore.Guests/*.cs" />
     <Compile Include="../../plugins/components/host/Wasi*.cs;../../plugins/extism/*.cs;../../plugins/languages/*.cs;../../plugins/signatures/*.cs;../../tools/scripts/csharp/*.cs" />
+    <Analyzer Include="$(Cases)/generator/WasmCore.Guests.Generator.dll" />
   </ItemGroup>
 </Project>

@@ -12,4 +12,5 @@ There is no release yet. The first one will have:
 - Programs with files over WASI 0.1, 0.2 and 0.3, and requests over `wasi:http` to servers that you allow.
 - Components, behind a define.
 - A Unity package with a component, an importer, a page of settings that says what each part weighs, and five samples.
+- One class of the game for plugins in Rust, C, C++ and Go and for scripts in JavaScript and Lua, with types for editors, behind a define.
 - Tools beside the core: events in TypeScript with a panel for designers, modules as C#, files for the languages that need something of their host, plugins of Extism.
