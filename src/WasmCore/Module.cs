@@ -328,7 +328,9 @@ namespace WasmCore
 					r.P++;
 					int type = r.P;
 					if (form == 0x7E) ReadImport(r);
-					for (int k = r.Count(); k > 0; k--)
+					int many = r.Count();
+					if ((left -= many * 100L) < 0) Fail.Limit("the module has too many parts");
+					for (int k = many; k > 0; k--)
 					{
 						string inner = r.Name();
 						int behind = r.P;

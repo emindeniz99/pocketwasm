@@ -28,14 +28,16 @@ namespace WasmCore
 			if (r.Byte() != 0) Fail.Malformed("malformed environment: zero byte expected");
 			var one = new Environment { Count = r.Count() };
 			if ((left -= one.Count * 100L) < 0) Fail.Limit("the module has too many parts");
+			var counts = new int[6];
 			for (int i = one.Count; i > 0; i--)
 			{
 				int kind = r.Byte();
 				if (kind > 5) Fail.Malformed("malformed kind in an environment");
 				ref int[] list = ref one.Lists[kind];
-				Array.Resize(ref list, list.Length + 1);
-				list[list.Length - 1] = r.U();
+				if (counts[kind] == list.Length) Array.Resize(ref list, Math.Max(4, list.Length * 2));
+				list[counts[kind]++] = r.U();
 			}
+			for (int kind = 0; kind < 6; kind++) Array.Resize(ref one.Lists[kind], counts[kind]);
 			Array.Resize(ref Environments, Environments.Length + 1);
 			Environments[Environments.Length - 1] = one;
 		}

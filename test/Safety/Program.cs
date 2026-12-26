@@ -1079,6 +1079,12 @@ static class Program
 		Check(places.Call("f", 100000) == -1 && places.Store.BytesUsed == before && places.Call("f", 10000) == 1 && places.Store.BytesUsed == before + 40000, "a table that does not fit, and one that does");
 		places.Call("f", 0); long paid = places.Store.Fuel; places.Call("f", 100000);
 		Check(paid - places.Store.Fuel < 1000, "a table that does not grow costs " + (paid - places.Store.Fuel) + " more than one that shall not");
+#if WASM_PROPOSALS && !WASM_NO_GC
+		byte[] names = Join(0, U(400000), Repeat(400000, 5, 0));
+		var reading = Stopwatch.StartNew();
+		string listed = End(() => new Module(Join(new Build().Type().Bytes(), 14, U(names.Length), names)));
+		Check(listed == "returned" && reading.ElapsedMilliseconds < MostMilliseconds, "an environment of 400,000 names: " + listed + " after " + reading.ElapsedMilliseconds + " ms");
+#endif
 		// 1000 types that do not fit are not there for free the second time.
 		var types = new Build();
 		for (int i = 0; i < 1000; i++) { var takes = new byte[10]; for (int k = 0; k < 10; k++) takes[k] = (i >> k & 1) == 0 ? I32 : I64; types.Type(Join(10, takes), U(0)); }
