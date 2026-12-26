@@ -240,6 +240,21 @@ static class Program
 			Check(End(() => traps.Call("go")) == "Limit" && times > 2 && times <= (jumped ? 300000 : 30), "calls that trap" + (jumped ? " behind a jump" : "") + " used up a million steps after " + times);
 		}
 
+		// A C# function that takes fuel for a number of the module, and one that catches what goes wrong and calls the module again.
+		Instance asks = null; int asked = 0;
+		byte[] spends = new Build().Type("", "").Type("l", "").Add(2, "e", "h", 0, 0).Add(2, "e", "spend", 0, 1).Function(0, null, 0x03, 0x40, 0x10, 0, 0x0C, 0, 0x0B)
+			.Function(0, null, 0x42, 0x7F, 0x10, 1).Function(0, null, 0x42, S(long.MaxValue), 0x10, 1).Export("go", 0, 2).Export("less", 0, 3).Export("most", 0, 4).Bytes();
+		asks = new Instance(new Module(spends), new Imports().Add("e", "h", ":", c => { asked++; for (int i = 0; i < 5; i++) End(() => asks.Call("most")); return 0; }).Add("e", "spend", "l:", c => { c.Spend(c.Long(0)); return 0; }), new Store(new Limits { Fuel = 1000000 }));
+		Check(End(() => asks.Call("less")) == "Trap", "fuel for a number below zero");
+		Check(End(() => asks.Call("go")) == "Limit" && asked == 1, "fuel for 2^63 - 1 again and again: " + asked + " rounds");
+#if !WASM_NO_PAUSE
+		// The same where the function that asks may stop: it catches its own.
+		asked = 0;
+		asks = new Instance(new Module(spends), new Imports().Add("e", "h", ":", c => { asked++; for (int i = 0; i < 5; i++) End(() => c.Spend(long.MaxValue)); return 0; }).Add("e", "spend", "l:", c => 0), new Store(new Limits { Fuel = 1000000 }));
+		Execution going = asks.Begin("go");
+		Check(End(() => { while (!going.Run(1000) && asked < 100) { } }) == "Limit" && asked == 1, "the same in a call that can stop: " + asked + " rounds");
+#endif
+
 		// Added without a signature, so the module says how many arguments there are. Another one than those is not a register of somebody else.
 		var fewer = new Instance(new Module(new Build().Type("i", "i").Add(2, "e", "h", 0, 0).Function(0, null, 0x20, 0, 0x10, 0).Export("f", 0, 1).Bytes()), new Imports().Add("e", "h", null, c => c.Int(0) == 1 ? c.Int(0) + c.Int(1) : c.Int(0)));
 		Check(fewer.Call("f", 2) == 2 && End(() => fewer.Call("f", 1)) == "Trap", "an argument that the module does not give");

@@ -597,8 +597,8 @@ Store.cs
 
 what an instruction takes more than a run has ends the call
 Interpreter.cs
-< if (CanStop && (reserve += Fuel) >= 0)
-> if (CanStop && reserve < 0)
+< if (left >= 0) { Fuel = 0; return; }
+> 
 
 a state is saved while a call is paused
 Store.cs
@@ -619,3 +619,23 @@ the same for a result that comes later
 Pause.cs
 < if (p.Loose) Strict(p.Type, p.At);
 > 
+
+a length below zero gives fuel
+Imports.cs
+< if (steps < 0) Fail.Trap("a length below zero");
+> 
+
+fuel wraps around after many that ran out
+Interpreter.cs
+< Fuel = -1;
+> 
+
+the reserve wraps around after many that ran out
+Interpreter.cs
+< reserve = Math.Max(left, 0);
+> reserve = left;
+
+the highest fuel, given by C# that calls back
+Store.cs
+< Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel);
+> if (nesting == 0) Fuel = Math.Min(limits.Fuel, MostFuel);

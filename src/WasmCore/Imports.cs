@@ -37,7 +37,12 @@ namespace WasmCore
 		public Span<byte> Bytes(int i) { return Memory.Slice(Int(i), Int(i + 1)); }
 
 		/// <summary>Takes fuel for work of the C# function whose size the module chose, about one for four bytes. Without it a module can make C# work for nothing.</summary>
-		public void Spend(long steps) { store.Spend(steps); }
+		public void Spend(long steps)
+		{
+			// A length of the module that is more than 2^31. It would give the module fuel, and no array is so long.
+			if (steps < 0) Fail.Trap("a length below zero");
+			store.Spend(steps);
+		}
 
 		/// <summary>Text in the memory of the caller: the arguments i and i + 1 are its place and its length. It costs fuel for its length.</summary>
 		public string Text(int i)

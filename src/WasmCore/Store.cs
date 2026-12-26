@@ -54,8 +54,8 @@ namespace WasmCore
 		// So that the place in the code can be added: see Run.
 		const long MostFuel = long.MaxValue / 2;
 
-		// What C# starts gets the fuel for a call. What a module starts through C# shares its own.
-		internal void Refuel() { if (nesting == 0) Fuel = Math.Min(limits.Fuel, MostFuel); }
+		// What C# starts gets the fuel for a call. What a module starts through C# shares its own, which C# may just have changed.
+		internal void Refuel() { Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel); }
 
 		// False when the limit does not allow it.
 		internal bool Take(long bytes)
