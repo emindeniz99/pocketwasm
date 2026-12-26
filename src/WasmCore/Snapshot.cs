@@ -168,7 +168,11 @@ namespace WasmCore
             if (reference == 0 || type != Type.Func && (reference & 1) != 0)
                 return reference;
 #else
-            if (reference == 0 || type == Type.Extern)
+            if (reference == 0 || type == Type.Extern
+#if WASM_LOWERED
+                    && Store.Object(reference) == null
+#endif
+            )
                 return reference;
 #endif
             if (type == Type.Func)

@@ -39,7 +39,7 @@ def noticed(lower, folder, programs):
             return run(*command, timeout=200, env={**os.environ, "DOTNET_GCHeapHardLimit": "0x60000000"}).returncode
         except subprocess.TimeoutExpired:
             return 9
-    if run(lower, work / "objects.wasm", folder / "objects.wasm").returncode or ends("dotnet", programs / "lower/lower.dll", folder / "objects.wasm"):
+    if run(lower, work / "objects.wasm", folder / "objects.wasm").returncode or ends("dotnet", programs / "lower/lower.dll", folder / "objects.wasm", work / "values.wasm"):
         return "objects"
     if run(lower, work / "threads.wasm", folder / "x.wasm").returncode != 1:
         return "module"
@@ -101,6 +101,7 @@ for k, (script, parts, count) in enumerate((("objects.js", "", 300), ("objects.j
     file.write_text(run("node", "--experimental-wasm-exnref", project / "test/Random" / script, 4000 + k, count, parts).stdout)
     random.append(file)
 assert run("wasm-tools", "parse", here / "objects.wat", "-o", work / "objects.wasm").returncode == 0
+assert run("wasm-tools", "parse", here / "values.wat", "-o", work / "values.wasm").returncode == 0
 assert run("wasm-tools", "parse", "-", "-o", work / "threads.wasm", input="(module (memory 1 1 shared) (func (drop (i32.atomic.load (i32.const 0)))))").returncode == 0
 assert build(project / "tools/lower", work / "target0").returncode == 0
 good = work / "lower"
