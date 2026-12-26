@@ -15,8 +15,13 @@ namespace WasmCore
         /// <summary>How deep functions may call each other.</summary>
         public int Depth = 1 << 13;
 
-        /// <summary>How often a C# function that a module called may call into a module again. Each time takes 512 bytes of the thread's own stack as IL2CPP code, and what the C# function takes; the smallest thread of iOS has 512 KB. Lua needs one for each pcall inside a pcall, and allows 200 itself.</summary>
+        /// <summary>How often a C# function that a module called may call into a module again. Each time takes 600 bytes of the thread's own stack as IL2CPP code, and what the C# function takes; the smallest thread of iOS has 512 KB. Lua needs one for each pcall inside a pcall, and allows 200 itself.
+        /// <para>50 in a build that clang did not optimize (Unity's C++ configuration Debug, Xcode's scheme Debug): there each time takes 3 to 7 KB. Each store counts its own.</para></summary>
+#if ENABLE_IL2CPP
+        public int Nesting = Frame.IsLarge ? 50 : 250;
+#else
         public int Nesting = 250;
+#endif
 
 #if WASM_COMPILED
         /// <summary>Bytes of the thread's own stack that functions may take which were compiled with the game.</summary>

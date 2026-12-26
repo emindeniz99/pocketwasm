@@ -29,6 +29,6 @@ if [ -z "${HOLD:-}" ]; then ulimit -s 65536; "${run[@]}" measure "${WAYS:-}" "$w
 ulimit -s "$HOLD"; code=0
 while read -r way; do
   [[ "$way" = *"${WAYS:-}"* ]] || continue
-  said="$("${run[@]}" hold "${NESTING:-250}" "${NATIVE:-524288}" "$way" "$work/modules" 2> /dev/null)" && echo "holds on $HOLD KB: $way: ${said#HELD }" || { code=1; echo "ENDS THE PROCESS on $HOLD KB: $way"; }
+  said="$("${run[@]}" hold "${NESTING:-0}" "${NATIVE:-0}" "$way" "$work/modules" 2> /dev/null)" && echo "holds on $HOLD KB: $way: ${said#HELD }" || { code=1; echo "ENDS THE PROCESS on $HOLD KB: $way"; }
 done < <("${run[@]}" names x)
 exit $code

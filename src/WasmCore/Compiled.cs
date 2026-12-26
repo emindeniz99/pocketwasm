@@ -94,8 +94,13 @@ namespace WasmCore
         }
 
         // For the file that the functions were made from, and no other: with it, instances of the module use them.
+        // Not in a build that clang did not optimize. A function takes up to 100 times as much of the stack there as the writer can know, and no limit would hold.
         internal static bool Use(Module module, int length, ulong sum, Func<Instance, Compiled> make)
         {
+#if ENABLE_IL2CPP
+            if (Frame.IsLarge)
+                return false;
+#endif
             if (module.Bytes.Length != length || Sum(module.Bytes) != sum)
                 return false;
             module.Native = make;
