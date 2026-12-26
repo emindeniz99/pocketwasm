@@ -61,6 +61,26 @@ The host gives the game one tree for each frame in which something changed. Twen
 
 Tried: 56 checks in `host/run.sh`, among them things that load slowly, are taken away meanwhile or come after the end; `UnityStage` on a stand-in for a scene, with moves that end in the middle; the template *Balloon* on four engines and in the panel; the preview against the host, 7,200 random calls with each of three seeds. The app for phones carries this host and passes its dry run, without a view, an ad or a thing. **Not tried:** a scene of Unity, a phone, any ad, any message on a phone.
 
+## Half the size
+
+The question was whether half of the host could be the script's own library, which comes from a server and costs the app nothing.
+
+**Moving work into scripts would save little.** The layout, the texts, the wheel and the countdown are scripts already: a template brings them. What is left in C# draws, pays, saves, or refuses. A check in the script protects nobody, because the script is what it checks. The one thing that could move is `changeView`, which puts changes into the view before: `Change` and `Remove` are 2 KB of the 66 KB of code that the host has more than version 1, before it is zipped. No other function has more than 2 KB either.
+
+**Leaving files away saves more.** The host is one class in five files now, joined by partial methods. A method without its file is no code at all, so nobody has to edit anything. The table stands in [building blocks](../../tools/scripts/docs/building-blocks.md#what-it-costs), made by `scripts/building-blocks/size.sh`: 29 to 35 KB with all files, 14 to 18 with windows alone, 8 to 11 with none of the four. Each column is what the file adds behind those to its left, so a difference of 1 to 2 KB between two rows says little.
+
+## One class for all languages: the plan
+
+`feat/csharp-wasm-bindings` is not joined on the evening of 2026-12-26. Read in that branch at `5c420a311b`: a class with `[Guest]` serves plugins of Rust, C, C++ and Go, and scripts of QuickJS and Lua. Its page says that JZ has no generator, so **an event of the panel cannot use such a class yet.** The steps, once it is joined:
+
+1. **A class `Events` with `[Guest("events")]`** has the functions of `game.d.ts` as methods, one interface for each group as today. `EventHost` stays what it is: the limits, the answers that come later, and the saved data. The class only calls it.
+2. **`Task<T>` in place of the id at the end** of a function that answers later. `Later(id, value)` becomes the end of a task.
+3. **The generator writes `game.d.ts`.** Two things of ours have to come with it: `@since 3`, from which the check says which players do not get an event, and the texts for the author. Both can stand in the comments of the C#.
+4. **JZ gets what it needs from the generator too:** the table of functions with their number of arguments, and lists and objects as JSON. That is `EventHost.Functions` today, a dictionary written by hand.
+5. **The test that decides:** each template on JZ and on QuickJS, and one event in Rust, give the same calls in the same order.
+
+Open: the half for plugins costs 16 KB and the one for scripts 36 by that page. A game with events in TypeScript alone should pay neither, so step 4 must not need them.
+
 ## Found on the way
 
 In the preview, a field lost letters when somebody typed fast: the script's answer brought back an older text. The page now keeps what the player typed, unless the script writes something of its own. A drawing in Unity does not have this, because the host has each letter before the script hears of it.

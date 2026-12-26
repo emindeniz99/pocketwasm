@@ -45,13 +45,7 @@ namespace EventSample
 
     public sealed partial class EventHost
     {
-        double touchedUntil = -1;
-        bool isAdOpen,
-            hasAsked;
-        int vibrations,
-            shakes;
-
-        void AddOutside(Dictionary<string, Func<object[], object>> all)
+        partial void AddOutside(Dictionary<string, Func<object[], object>> all)
         {
             if (game is IEventReminders)
                 all["remind"] = a => Remind((string)a[0], (string)a[1], (double)a[2]);
