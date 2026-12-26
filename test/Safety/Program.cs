@@ -3749,6 +3749,9 @@ static class Program
 #if WASM_NO_GC
             + "WASM_NO_GC "
 #endif
+#if WASM_NO_MEMORIES
+            + "WASM_NO_MEMORIES "
+#endif
         ;
         foreach (
             var (define, bytes) in new (string, byte[])[]
@@ -3773,13 +3776,44 @@ static class Program
                 ("WASM_NO_GC", One(none, 0xD3).Bytes()),
                 ("WASM_NO_GC", One(Join(1, 1, 0x6E)).Bytes()),
                 ("WASM_NO_GC", One(none, 0xD0, 0x6E).Bytes()),
+                ("WASM_NO_GC", new Build().Add(6, 0x6F, 0, 0x41, 5, 0xFB, 0x1C, 0xFB, 0x1B, 0x0B).Bytes()),
+                ("WASM_NO_GC", new Build().Add(6, 0x6C, 0, 0x41, 5, 0xFB, 0x1C, 0x0B).Bytes()),
+                ("WASM_NO_GC", new Build().Add(6, 0x63, 0x6B, 0, 0xD0, 0x6B, 0x0B).Bytes()),
+                ("WASM_NO_GC", new Build().Add(4, 0x6E, 0, 1).Bytes()),
+                ("WASM_NO_FUNCTION_REFERENCES", new Build().Add(4, 0x40, 0, 0x70, 0, 1, 0xD0, 0x70, 0x0B).Bytes()),
+                ("WASM_NO_FUNCTION_REFERENCES", new Build().Add(4, 0x64, 0x70, 0, 0).Bytes()),
+                ("WASM_NO_FUNCTION_REFERENCES", new Build().Add(1, 0x60, 1, 0x63, 0x70, 0).Bytes()),
+                ("WASM_NO_GC", new Build().Add(1, 0x4E, 1, 0x60, 0, 0).Bytes()),
+                ("WASM_NO_SIMD", new Build().Add(6, 0x7B, 0, 0xFD, 12, new byte[16], 0x0B).Bytes()),
+                ("WASM_NO_SIMD", new Build().Add(1, 0x60, 1, 0x7B, 0).Bytes()),
+                ("WASM_NO_EXCEPTIONS", new Build().Type().Add(2, "a", "b", 4, 0, 0).Bytes()),
+                ("WASM_NO_EXCEPTIONS", new Build().Add(6, 0x69, 0, 0xD0, 0x69, 0x0B).Bytes()),
+                ("WASM_NO_MEMORIES", new Build().Add(5, 0, 1).Add(5, 0, 1).Bytes()),
+                ("WASM_NO_MEMORIES", new Build().Add(2, "a", "b", 2, 0, 1).Add(5, 0, 1).Bytes()),
+                ("WASM_NO_MEMORIES", new Build().Add(5, 0, 1).Add(5, 0, 1).Add(11, 2, 1, 0x41, 0, 0x0B, 1, 7).Bytes()),
+                ("WASM_NO_MEMORIES", new Build().Add(5, 4, 1).Bytes()),
+                ("WASM_NO_MEMORIES", new Build().Add(5, 8, 1, 0).Bytes()),
+                ("WASM_NO_MEMORIES", new Build().Add(4, 0x70, 4, 1).Bytes()),
+                ("WASM_NO_MEMORIES", One(none, 0x41, 0, 0x28, 0x42, 1, 0, 0x1A).Add(5, 0, 1).Bytes()),
+                ("WASM_NO_MEMORIES", One(none, 0x3F, 1, 0x1A).Add(5, 0, 1).Bytes()),
+                ("WASM_NO_MEMORIES", One(none, 0x41, 1, 0x40, 1, 0x1A).Add(5, 0, 1).Bytes()),
+                ("WASM_NO_MEMORIES", One(none, 0x41, 0, 0x41, 0, 0x41, 0, 0xFC, 10, 0, 1).Add(5, 0, 1).Bytes()),
+                ("WASM_NO_MEMORIES", One(none, 0x41, 0, 0x41, 0, 0x41, 0, 0xFC, 11, 1).Add(5, 0, 1).Bytes()),
             }
         )
+        // Checked, and as a studio does that checks on its server: the build itself has to refuse it, when it reads the module or at the latest when it translates the function.
+        foreach (bool check in new[] { true, false })
         {
-            string message = "";
+#if WASM_NO_VALIDATOR
+            if (check)
+                continue;
+#endif
+            string message = "nothing";
             try
             {
-                new Module(bytes);
+                var module = new Module(bytes, check);
+                if (!check)
+                    new Instance(module, new Imports { MissingFunctionsTrap = true }, new Store()).Prepare();
             }
             catch (WasmTrap e)
             {
@@ -3789,8 +3823,14 @@ static class Program
                 continue;
             bool out_ = off.Contains(" " + define + " ");
             Check(
-                out_ ? message.Contains(define + " ") : !message.Contains(define + " "),
-                "without " + define + ": " + message
+                out_ ? message.Contains(" WASM_NO_") : !message.Contains(define + " "),
+                (check ? "" : "not checked, ")
+                    + "without "
+                    + define
+                    + ": "
+                    + message
+                    + ", "
+                    + BitConverter.ToString(bytes, 8)
             );
         }
     }

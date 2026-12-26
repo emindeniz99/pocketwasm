@@ -385,7 +385,12 @@ static class New
                                 other.Memory.Write(1000, m);
                                 number = other.Call("join", 1000, m.Length);
                             });
-                            if (end != "returned" && end != "Limit" && end != "Trap")
+                            if (
+                                end != "returned"
+                                && end != "Limit"
+                                && end != "Trap"
+                                && !(NotChecked && end == "Engine")
+                            )
                                 bad = "a damaged module: " + end + " " + Convert.ToBase64String(m);
                             if (end == "returned" && number == 0)
                                 broken++;
@@ -396,7 +401,7 @@ static class New
                                     end != "returned"
                                     && end != "Limit"
                                     && end != "Trap"
-                                    && !(NotChecked && (end == "Malformed" || end == "Invalid"))
+                                    && !(NotChecked && (end == "Malformed" || end == "Invalid" || end == "Engine"))
                                 )
                                     bad = "a function of a damaged module: " + end + " " + Convert.ToBase64String(m);
                             }

@@ -346,6 +346,11 @@ namespace WasmCore
 #if WASM_PROPOSALS && !WASM_NO_GC
             CheckEnvironments();
 #endif
+#if WASM_NO_MEMORIES
+            // Here and not in the validator, because without it the data of the second one would go into the first one.
+            if (Items[2].Length > 1)
+                Reader.Without("WASM_NO_MEMORIES");
+#endif
             if (code != Items[0].Length - Imported[0])
                 Fail.Malformed("function and code section have inconsistent lengths");
             if (DataCount >= 0 && DataCount != Data.Length)
@@ -422,6 +427,9 @@ namespace WasmCore
                             Fail.Malformed("malformed table");
                         item.At = 1;
                     }
+#else
+                    if (item.Module == null && r.P < Bytes.Length && Bytes[r.P] == 0x40)
+                        Reader.Without("WASM_NO_FUNCTION_REFERENCES");
 #endif
                     item.Type = r.ReferenceType();
                 }
@@ -678,6 +686,10 @@ namespace WasmCore
 #if !WASM_NO_GC
                     case 0xFB:
                         n = r.Object(instance, v, high, n);
+                        break;
+#else
+                    case 0xFB:
+                        Reader.Without("WASM_NO_GC");
                         break;
 #endif
 #if !WASM_NO_SIMD
