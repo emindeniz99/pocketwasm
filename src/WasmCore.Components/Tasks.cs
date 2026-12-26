@@ -167,6 +167,9 @@ namespace WasmCore
         public Thread Current;
         readonly List<Thread> waiting = new List<Thread>();
 
+        // How many of them were looked at. Each is a step for the one who looks.
+        long looked;
+
         // After an error of a component nothing in the store runs any more: nobody knows in which state it stopped.
         public bool IsDead;
 
@@ -258,7 +261,10 @@ namespace WasmCore
         void Wake(Thread one)
         {
             if (one.Ready != null)
+            {
+                looked += waiting.Count;
                 waiting.Remove(one);
+            }
             one.Ready = null;
 #if !WASM_NO_ASYNC
             one.IsSuspended = false;
@@ -345,6 +351,7 @@ namespace WasmCore
         // A thread of the task's instance that can go on, or one that waits for a function of C#.
         Thread Helper(Task task, bool isReady)
         {
+            looked += waiting.Count;
             for (int i = 0; i < waiting.Count; i++)
             {
                 Thread one = waiting[i];
@@ -436,7 +443,6 @@ namespace WasmCore
                 {
                     if (Current == null)
                     {
-                        steps -= waiting.Count;
                         Current = Pick(out bool outside);
                         if (Current == null)
                         {
@@ -449,6 +455,8 @@ namespace WasmCore
                         }
                         Wake(Current);
                     }
+                    steps -= looked;
+                    looked = 0;
                     if (steps <= 0)
                     {
                         if (sliced)
@@ -496,6 +504,7 @@ namespace WasmCore
         Thread Pick(out bool outside)
         {
             outside = false;
+            looked += waiting.Count;
             for (int i = 0; i < waiting.Count; i++)
             {
                 Thread one = waiting[i];
@@ -752,7 +761,7 @@ namespace WasmCore
                         Callback(0, 0, 0);
                     else
                     {
-                        Waitable one = set.Take();
+                        Waitable one = set.First;
                         int payload = one.TakeEvent();
                         Callback(one.Code, one.Index, payload);
                     }

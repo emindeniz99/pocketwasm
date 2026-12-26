@@ -83,7 +83,7 @@ namespace WasmCore
             }
             if (done == null || done.Done == 0)
                 return null;
-            return (Array)done.Values ?? new object[done.Done];
+            return done.Values == null ? new object[done.Done] : done.Got();
         }
 
         /// <summary>Writes a list of values, or for a future a list with its one value. Not while <see cref="IsBusy"/>: the component takes them when it wants to. False when nobody reads any more.</summary>

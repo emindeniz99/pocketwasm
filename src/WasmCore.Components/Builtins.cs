@@ -575,7 +575,7 @@ namespace WasmCore
                 case 0x21:
                     return WaitOn(c, Set(k));
                 case 0x22:
-                    if (Set(k).Items.Count > 0)
+                    if (Set(k).Count > 0)
                         Fail.Trap("cannot drop waitable set with waitables in it");
                     if (Set(k).Waiting > 0)
                         Fail.Trap("cannot drop waitable set with waiters");
@@ -896,7 +896,7 @@ namespace WasmCore
             long place = Place(c, 1);
             Func<int> take = () =>
             {
-                Waitable one = set.IsReady ? set.Take() : null;
+                Waitable one = set.First;
                 int payload = one == null ? 0 : one.TakeEvent();
                 if ((place & 3) != 0)
                     Fail.Trap("pointer not aligned");
