@@ -26,7 +26,7 @@ C# that IL2CPP compiles would be larger than minified JavaScript. By these numbe
 
 **Why not (c).** A plugin cannot make instances of modules, look at their types, or call a function whose type it does not know. The core would need doors for all three, and each door is C# in every game that wants plugins, for all time. `Joiner` is the closest thing, and it joins modules to the memory of their maker, while a component wants its modules apart.
 
-**What stays open.** (a) can still be built on top: a tool that joins a component into one module would save a game 61 to 95 KB when it has a single plugin without async. Nothing in (b) stands in its way.
+**What stays open.** (a) can still be built on top, for a game that knows its plugins when it is built: [a trial](#the-tool-on-top-a-trial) works.
 
 ## What was measured
 
@@ -79,6 +79,34 @@ Two things came out on the way that the attack had not found:
 
 - **Two towers of 60 types of instances that are compared never ended.** To say whether two types are the same they were compared from both sides, so twice as often for each floor. The bomb for it existed and wrote its types wrong.
 - **Most of the stack that C# and a component took by turns was not the calls.** Each turn caught an error and threw it again, and .NET keeps the stack of all of them until the last one is through. Now a turn takes 1.7 KB as IL2CPP code, 1 KB on .NET and 3.2 KB on Mono, with an error at the bottom too.
+
+## The tool on top: a trial
+
+A studio that builds its plugins itself needs no loader in the game. [join-component](scripts/join-component) makes one ordinary module of a component without async and its plugin for WASI 0.2, some 900 lines with the game and the tests. **It works**: `run.sh` there joins a shop in Rust that reads a file and prints, and a game on the smallest build of the core gets the same from it as a game with the loader, on .NET and as IL2CPP code.
+
+| The same game, ARM64, `-Os`, stripping High, zipped | adds |
+|---|---:|
+| the joined module, with C# for its two functions | 3.2 KB |
+| the component, with the loader without async and without the validator | 67.5 KB |
+
+| | joined | component and plugin |
+|---|---:|---:|
+| download, with gzip | 29.8 KB | 39.7 KB, of which 11 are the plugin that all components share |
+| one call of `buy`, on .NET | 1 to 2 us | 3 to 4 us |
+
+All 73 programs for WASI 0.2 of the test suite can be joined. 62 pass on the smallest build, and the other 11 fail with the loader too, for want of links or because the official adapter stops.
+
+**How.** wasmtime's library `wasmtime-environ` takes a component apart into core modules and writes the glue between two memories, the same glue that wasmtime runs. The tool gives all functions, tables and globals one list of numbers. The rest is ours: handles of resources (50 lines of C), what a call keeps for itself, and one memory in place of three. The memory of the program starts at 0, so nothing in its code changes and the game sees its places. The others stand behind it, each access of the plugin adds where its memory begins, and they move when the one in front grows.
+
+What it costs and does not do:
+
+- **The program and its plugin are no longer apart.** A program with a fault can write into the memory of its WASI plugin. It still cannot reach the game's.
+- **Somebody writes the C# for each function**: places, lengths, and who frees what. The game in the trial has 60 lines for two functions. A tool that writes them from the interface is the larger half of the work that is left.
+- No async, no resources of the game, no SIMD in a plugin, and texts in one encoding on both sides. The tool ends with a sentence that says so.
+- A file from a stranger's server still needs the loader, because the tool runs on the developer's machine.
+- `wasmtime-environ` is made for wasmtime itself and may change with each release. The trial names one version, 52.0.1.
+
+**Advice.** Build it when a studio asks for it: with a tool that writes the C#, a game with a handful of its own plugins pays 3 KB for one with two functions in place of 61 to 95. Until then the trial says that the way is open, and the loader needs no change for it.
 
 ## How it works
 
