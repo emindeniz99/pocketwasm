@@ -29,15 +29,15 @@ index 66b3b2d..2075133 100644
  		ComponentImports functions = new ComponentImports().Add("game:host/log", "say", c => { Console.WriteLine((string)c[0]); return null; });
  #if !WASM_NO_SERVICES
 diff --git a/bench/size.sh b/bench/size.sh
-index c056077..8adfe55 100755
+index 65d5a29..1ec103e 100755
 --- a/bench/size.sh
 +++ b/bench/size.sh
 @@ -6,7 +6,7 @@
  set -euo pipefail
  . "$(dirname "$0")/common.sh"
  "$bench/unity.sh"; [ "${ARCH:-x64}" = x64 ] || "$bench/arm64.sh"
--none="WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_WASI;WASM_NO_LOADER;WASM_NO_PAUSE;WASM_NO_JOIN;WASM_NO_SERVICES;WASM_NO_PIECES;WASM_NO_MEMORIES;WASM_NO_TRACES"
-+none="WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_WASI;WASM_NO_LOADER;WASM_NO_PAUSE;WASM_NO_JOIN;WASM_NO_SERVICES;WASM_NO_PIECES;WASM_NO_MEMORIES;WASM_NO_TRACES;WASM_NO_STACKS"
+-none="WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_WASI;WASM_NO_LOADER;WASM_NO_PAUSE;WASM_NO_JOIN;WASM_NO_SERVICES;WASM_NO_PIECES;WASM_NO_MEMORIES;WASM_NO_TRACES;WASM_NO_SNAPSHOTS"
++none="WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_WASI;WASM_NO_LOADER;WASM_NO_PAUSE;WASM_NO_JOIN;WASM_NO_SERVICES;WASM_NO_PIECES;WASM_NO_MEMORIES;WASM_NO_TRACES;WASM_NO_SNAPSHOTS;WASM_NO_STACKS"
  with() { local r="$none;"; for one in "$@"; do r="${r/WASM_NO_$one;/}"; done; echo "${r%;}"; } # the defines that leave only these parts
  if [ $# -eq 0 ]; then v="$(with VALIDATOR)"
    set -- "the core=$none" "with the validator=$v" "and SIMD=$(with VALIDATOR SIMD)" "and relaxed SIMD=$(with VALIDATOR SIMD RELAXED_SIMD)" "and exceptions=$(with VALIDATOR EXCEPTIONS)" "and tail calls=$(with VALIDATOR TAIL_CALLS)" \
@@ -50,6 +50,29 @@ index c056077..8adfe55 100755
    size_of "$(il2cpp size "$dll" "@$dll/main.rsp" "$level")"
  }
  for LEVEL in ${LEVELS:-High}; do case $LEVEL in High) level=Experimental ;; Minimal) level=Minimal ;; *) level=$LEVEL ;; esac
+diff --git a/docs/atomics.md b/docs/atomics.md
+index 903fb0f..18c25a8 100644
+--- a/docs/atomics.md
++++ b/docs/atomics.md
+@@ -33,8 +33,6 @@ A paused call goes on in the next `Run` after somebody woke it (0), or after its
+ 
+ The time comes from the clock of the device. `store.Now` puts another in its place, in nanoseconds, for a game that plays something again.
+ 
+-Of two paused calls in one store the newer one ends first, as [always](../README.md). So a call that was woken stands still until those that began later are done.
+-
+ ## What a program hears that starts a thread
+ 
+ | Built with | It calls | Answer | What it makes of that |
+@@ -46,8 +44,7 @@ Programs that look at the answer go on with one thread. Some do not look: Tensor
+ 
+ ## A host that runs the threads
+ 
+-`Begin` and `Notify` are enough for more, in some 40 lines of C# outside of the core: [test/Threads/Program.cs](../test/Threads/Program.cs). `thread-spawn` puts the thread in a queue. When the main call waits, the host makes another instance with the same memory and runs the thread to its end, and that wakes the main call. Mutexes, channels and `join` of Rust work so.
+-It does not work when two threads wait for each other by turns: the older one would have to go on before the newer one is done. A pool whose workers wait for work is such a case. The host sees that everything waits, and says so.
++`Begin` and `Notify` are enough for more, in some 40 lines of C# outside of the core: [test/Threads/Program.cs](../test/Threads/Program.cs). `thread-spawn` puts the thread in a queue. The host makes another instance with the same memory for it, and all of them take turns until the first call is done. Mutexes, channels and `join` of Rust work so, and threads that wait for each other by turns.
+ 
+ ## What it costs
+ 
 diff --git a/src/WasmCore.Components/Tasks.cs b/src/WasmCore.Components/Tasks.cs
 index 392805d..336fe08 100644
 --- a/src/WasmCore.Components/Tasks.cs
@@ -242,6 +265,67 @@ index 392805d..336fe08 100644
              Fuel = steps;
              if (was.All == was.Slice)
                  reserve = was.Reserve;
+diff --git a/src/WasmCore/Atomics.cs b/src/WasmCore/Atomics.cs
+index 38a0db0..3a782cf 100644
+--- a/src/WasmCore/Atomics.cs
++++ b/src/WasmCore/Atomics.cs
+@@ -231,30 +231,34 @@ namespace WasmCore
+             Whole(at, 4);
+             int woken = 0;
+ #if !WASM_NO_PAUSE
+-            // A call that is paused goes on only after all that began later are done, so those below wait longer. Only here does a time end, not between the two loops.
+-            long skip = -(long)count;
+-            for (Execution x = paused; x != null; x = x.Below)
++            for (; (uint)woken < count; woken++)
+             {
+-                Look(x.Waits);
+-                if (Sleeps(x.Waits, memory, at))
+-                    skip++;
++                Pending first = null;
++                for (Execution x = paused; x != null; x = x.Below)
++                    first = Sooner(first, x.Waits, memory, at);
++                if (nesting > 0)
++                    Spend(apartCount);
++                for (int i = 0; i < apartCount; i++)
++                    first = Sooner(first, apart[i].Waits, memory, at);
++                if (first == null)
++                    break;
++                first.Results = new long[] { 0 };
+             }
+-            for (Execution x = paused; x != null; x = x.Below)
+-                if (Sleeps(x.Waits, memory, at) && --skip < 0)
+-                {
+-                    x.Waits.Results = new long[] { 0 };
+-                    woken++;
+-                }
+ #endif
+             return woken;
+         }
+ 
+ #if !WASM_NO_PAUSE
+-        static bool Sleeps(Pending p, Memory memory, long at)
++        // Which of two began to wait first. first: null for none. p: only when it waits there.
++        Pending Sooner(Pending first, Pending p, Memory memory, long at)
+         {
+-            return p != null && p.Memory == memory && p.Place == at && p.Results == null;
++            Look(p);
++            bool sleeps = p != null && p.Memory == memory && p.Place == at && p.Results == null;
++            return sleeps && (first == null || p.Turn < first.Turn) ? p : first;
+         }
+ 
++        long turns;
++
+         // Gives a wait whose time is over its result.
+         internal void Look(Pending p)
+         {
+@@ -296,6 +300,7 @@ namespace WasmCore
+                 Pending p = c.Wait();
+                 p.Memory = memory;
+                 p.Place = e;
++                p.Turn = ++turns;
+                 long now = time < 0 ? 0 : Time();
+                 p.Until = time < 0 || time > long.MaxValue - now ? long.MaxValue : now + time;
+                 return 0;
 diff --git a/src/WasmCore/Heap.cs b/src/WasmCore/Heap.cs
 index 8adf378..abfca83 100644
 --- a/src/WasmCore/Heap.cs
@@ -299,7 +383,7 @@ index 614354e..669f5da 100644
          }
  
 diff --git a/src/WasmCore/Pause.cs b/src/WasmCore/Pause.cs
-index 4305216..25ec29a 100644
+index 8b0ae28..4455cb9 100644
 --- a/src/WasmCore/Pause.cs
 +++ b/src/WasmCore/Pause.cs
 @@ -7,25 +7,34 @@ namespace WasmCore
@@ -344,7 +428,7 @@ index 4305216..25ec29a 100644
  
          // Lets its paused functions go on.
          internal Function On;
-@@ -54,6 +63,12 @@ namespace WasmCore
+@@ -58,6 +67,12 @@ namespace WasmCore
              get { return Results != null && Results.Length > 0 ? Results[0] : 0; }
          }
  
@@ -357,7 +441,7 @@ index 4305216..25ec29a 100644
          /// <summary>Goes on for about so many steps, and says whether it is done. It stops at the next loop or call after them. What cannot stop, such as a call back from a C# function, may take up to <see cref="Limits.Fuel"/> steps more.</summary>
          public bool Run(long steps)
          {
-@@ -67,12 +82,12 @@ namespace WasmCore
+@@ -71,12 +86,12 @@ namespace WasmCore
              const int steps = 20000;
              var watch = Stopwatch.StartNew();
              while (!Run(steps))
@@ -372,7 +456,7 @@ index 4305216..25ec29a 100644
          public void Stop()
          {
              Function.Store.Stop(this);
-@@ -82,8 +97,8 @@ namespace WasmCore
+@@ -86,8 +101,8 @@ namespace WasmCore
      /// <summary>The result of a C# function that comes later: see <see cref="Call.Wait"/>.</summary>
      public sealed class Pending
      {
@@ -383,7 +467,17 @@ index 4305216..25ec29a 100644
  
          // Of a function without a signature, see Function.
          internal bool Loose;
-@@ -112,10 +127,14 @@ namespace WasmCore
+@@ -96,7 +111,8 @@ namespace WasmCore
+         // Of memory.atomic.wait: where it waits, and until when.
+         internal Memory Memory;
+         internal long Place,
+-            Until;
++            Until,
++            Turn;
+ #endif
+ 
+         // Another thread may give them.
+@@ -123,10 +139,14 @@ namespace WasmCore
  
      partial class Store
      {
@@ -399,7 +493,7 @@ index 4305216..25ec29a 100644
          // Steps for what cannot stop.
          long reserve;
  
-@@ -146,13 +165,21 @@ namespace WasmCore
+@@ -157,13 +177,21 @@ namespace WasmCore
              get { return CanStop && running.Waits != null; }
          }
  
@@ -423,7 +517,7 @@ index 4305216..25ec29a 100644
          }
  
          void Pause(Function f, int pc, int fp)
-@@ -174,10 +201,87 @@ namespace WasmCore
+@@ -185,10 +213,87 @@ namespace WasmCore
              Arguments(f, arguments, top);
          }
  
@@ -514,7 +608,7 @@ index 4305216..25ec29a 100644
          }
  
          internal bool Go(Execution x, long steps)
-@@ -192,11 +296,14 @@ namespace WasmCore
+@@ -203,11 +308,14 @@ namespace WasmCore
                  throw new InvalidOperationException(
                      "a C# function that a module called cannot go on with another call"
                  );
@@ -530,7 +624,7 @@ index 4305216..25ec29a 100644
              if (begins)
              {
                  Refuel();
-@@ -210,8 +317,10 @@ namespace WasmCore
+@@ -221,8 +329,10 @@ namespace WasmCore
              reserve = Math.Min(limits.Fuel, MostFuel);
              nesting = 1;
              running = x;
@@ -542,7 +636,7 @@ index 4305216..25ec29a 100644
              where = 0;
  #endif
  #if WASM_COMPILED
-@@ -225,16 +334,18 @@ namespace WasmCore
+@@ -236,16 +346,18 @@ namespace WasmCore
                      {
                          if (x.IsWaiting)
                          {
@@ -564,7 +658,7 @@ index 4305216..25ec29a 100644
  #endif
                      }
                      if (begins)
-@@ -255,6 +366,7 @@ namespace WasmCore
+@@ -266,6 +378,7 @@ namespace WasmCore
                          continue;
                      if (depth > x.Bottom)
                      {
@@ -572,7 +666,7 @@ index 4305216..25ec29a 100644
                          stays = true;
                          return false;
                      }
-@@ -282,9 +394,8 @@ namespace WasmCore
+@@ -293,9 +406,8 @@ namespace WasmCore
              }
              finally
              {
@@ -583,7 +677,7 @@ index 4305216..25ec29a 100644
                  nesting = 0;
                  running = null;
                  inHost = false;
-@@ -295,9 +406,16 @@ namespace WasmCore
+@@ -306,9 +418,16 @@ namespace WasmCore
  
          void Leave(Execution x)
          {
@@ -603,7 +697,7 @@ index 4305216..25ec29a 100644
              x.Waits = null;
              x.IsDone = true;
          }
-@@ -306,14 +424,17 @@ namespace WasmCore
+@@ -317,14 +436,17 @@ namespace WasmCore
          {
              if (x.IsDone)
                  return;
@@ -844,11 +938,36 @@ index 8a1d9d8..67a1347 100644
                  throw new InvalidOperationException("a call into the store is paused");
  #endif
          }
+diff --git a/test/Safety/Atomics.cs b/test/Safety/Atomics.cs
+index 7ab5e2e..dff3862 100644
+--- a/test/Safety/Atomics.cs
++++ b/test/Safety/Atomics.cs
+@@ -165,7 +165,7 @@ static class Atomics
+             "30 milliseconds of the device took " + watch.ElapsedMilliseconds
+         );
+ 
+-        // Who came first is woken first, and goes on when those that began later are done.
++        // Who came first is woken first, whichever goes on first.
+         Execution y = other.Begin("wait", 0, 0, -1),
+             z = one.Begin("wait", 0, 0, -1);
+         x = one.Begin("wait", 0, 0, -1);
+@@ -173,10 +173,9 @@ static class Atomics
+         y.Run(1000);
+         z.Run(1000);
+         check(store.Notify(memory, 8, 2) == 2 && !x.IsWaiting && !y.IsWaiting && z.IsWaiting, "two of three");
+-        check(!x.Run(1000) && !y.Run(1000) && !x.IsDone, "those below wait for the last one");
++        check(x.Run(1000) && !z.Run(1000) && y.Run(1000) && x.Result + y.Result == 20, "both end, in this order");
+         z.Stop();
+         check(store.Notify(memory, 8) == 0, "one that was stopped is not woken");
+-        check(y.Run(1000) && x.Run(1000) && x.Result + y.Result == 20, "all ended");
+ 
+         // The time of the later one is over while Notify looks for them. The first one is woken all the same, or nobody ever wakes it.
+         clock = 0;
 diff --git a/test/Safety/Program.cs b/test/Safety/Program.cs
-index f7c61fd..cbeb108 100644
+index 31304f7..8187313 100644
 --- a/test/Safety/Program.cs
 +++ b/test/Safety/Program.cs
-@@ -2306,20 +2306,19 @@ static class Program
+@@ -2309,20 +2309,19 @@ static class Program
          x.Run(100);
          Execution y = one.Begin("sum", 2000),
              z = one.Begin("sum", 10);
@@ -873,8 +992,8 @@ index f7c61fd..cbeb108 100644
 +        Check(y.Result == 2001000, "to its end");
          x = one.Begin("sum", 1000);
          x.Run(100);
-         Check(End(() => one.Save()) == "InvalidOperationException", "a state while a call is paused");
-@@ -2349,6 +2348,37 @@ static class Program
+ #if !WASM_NO_SNAPSHOTS
+@@ -2356,6 +2355,37 @@ static class Program
          x = at.Begin("run");
          Check(!x.Run(10000) && calls > 1000 && calls < 10000, "steps of a loop that waits: " + calls + " calls");
          x.Stop();
@@ -1223,11 +1342,82 @@ index 0000000..ac43841
 +    (drop (call $resume (local.get $s))) (drop (call $resume (local.get $s))) (call $resume (local.get $s)))
 +  (func (export "sum") (param $n i32) (result i32) (local $s i32)
 +    (loop $l (local.set $s (i32.add (local.get $s) (local.get $n))) (br_if $l (local.tee $n (i32.sub (local.get $n) (i32.const 1))))) (local.get $s)))
+diff --git a/test/Threads/Program.cs b/test/Threads/Program.cs
+index ea05493..5e29877 100644
+--- a/test/Threads/Program.cs
++++ b/test/Threads/Program.cs
+@@ -38,8 +38,8 @@ static class Program
+         Check("a thread", start + joined + "end|", new Host(file, true).Run(""));
+         // 1003 and four times 1000, 499500 and 1000 * (1 + 2 + 3 + 4), the squares, the sum.
+         Check("four threads", start + joined + "5003 509500 30 10|end|", new Host(file, true).Run("join"));
+-        // Both wait for each other by turns. The later call would have to end first, so nobody goes on.
+-        Check("questions and answers", start + joined + "everything waits", new Host(file, true).Run("ask"));
++        // Both wait for each other by turns.
++        Check("questions and answers", start + joined + "43|end|", new Host(file, true).Run("ask"));
+         Console.WriteLine(bad == 0 ? "6 runs of a program for threads, none wrong" : bad + " wrong");
+         return bad;
+     }
+@@ -95,31 +95,39 @@ static class Program
+             }
+         }
+ 
+-        // A thread is another instance with the same memory. It begins when nobody before it can go on.
+-        bool Ends(Execution x)
++        // A thread is another instance with the same memory. All of them take turns until the first call is done.
++        bool Ends(Execution first)
+         {
++            var open = new List<Execution> { first };
+             var from = DateTime.UtcNow;
+-            while (!x.Run(100000))
++            while (!first.IsDone)
+             {
+-                if (!x.IsWaiting)
+-                    continue;
+-                if (threads.Count > 0)
+-                {
+-                    int number = count - threads.Count + 1;
+-                    if (
+-                        !Ends(
+-                            new Instance(module, imports, store).Begin("wasi_thread_start", number, threads.Dequeue())
++                while (threads.Count > 0)
++                    open.Add(
++                        new Instance(module, imports, store).Begin(
++                            "wasi_thread_start",
++                            count - threads.Count + 1,
++                            threads.Dequeue()
+                         )
+-                    )
+-                        return false;
+-                }
++                    );
++                bool stands = true;
++                foreach (Execution x in open)
++                    if (!x.IsDone && !x.IsWaiting)
++                    {
++                        x.Run(100000);
++                        stands = false;
++                    }
++                if (!stands)
++                    from = DateTime.UtcNow;
+                 // A wait with a time ends by itself. A game would come back in the next frame.
+                 else if ((DateTime.UtcNow - from).TotalSeconds > 2)
+-                    return false;
++                    break;
+                 else
+                     Thread.Sleep(1);
+             }
+-            return true;
++            foreach (Execution x in open)
++                x.Stop();
++            return first.Results != null;
+         }
+     }
+ }
 diff --git a/test/il2cpp.sh b/test/il2cpp.sh
-index 7c402f0..ad6e716 100755
+index 8b8ccca..ed2ceea 100755
 --- a/test/il2cpp.sh
 +++ b/test/il2cpp.sh
-@@ -30,6 +30,8 @@ one() { # NAME: one kind of test
+@@ -34,6 +34,8 @@ one() { # NAME: one kind of test
        node --experimental-wasm-exnref "$here/Random/make.js" 78 2000 "simd tail exceptions" > "$out/modules.txt"
        [[ "$ticks" = *WASM_NO_GC* ]] || node --experimental-wasm-exnref "$here/Random/objects.js" 79 1000 "simd exceptions" | grep ^G >> "$out/modules.txt"
        for off in "" -off; do run "$app" damage 5 10000 "$out/modules.txt" $off | cut -c1-300 || code=1; done ;;

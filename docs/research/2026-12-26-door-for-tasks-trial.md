@@ -25,6 +25,8 @@ It can come back at another place: then the core adds the difference to the plac
 
 This also ends a rule that surprised people: two long calls of one frame no longer wait for each other, and `Stop` ends one call and not those that began after it.
 
+**Programs for threads win most.** Today a woken call stands still until those that began later are done, so two threads that wait for each other by turns never end. With the patch they do: `test/Threads` runs a Rust program whose threads ask and answer through channels, and the host is a loop that gives each open call its turn. That is a small thread pool on one thread.
+
 `Tasks.cs` of the components had the same mechanism above the core. 100 lines of it go, and all 1,876 official tests pass.
 
 ## How part 2 works
@@ -52,6 +54,7 @@ No released compiler makes these instructions on 2026-12-26, as far as I know, s
 
 - `test/Stacks`: 64 places, tasks that suspend below five calls with numbers, vectors and objects in their variables, tasks that resume tasks, some given up in the middle. C# computes what each has to give. 91,184 tasks in slices of 1, 7, 1,000 and all steps: all right on .NET and as IL2CPP code.
 - 16 mistakes and attacks, such as stacks without number, without end, too deep, or a trap in one while another call is paused.
+- The tests of atomics: who waited first is woken first, whichever goes on first.
 - 300 calls of `Function.Begin` in any order, 60,000 turns, and no byte stays counted.
 - Not done: ARM64, Mono, planted faults, and a page for users. They come with the yes.
 
@@ -61,5 +64,5 @@ A call that waited for C# gave the module free steps when C# had the result at o
 
 ## Questions
 
-1. **Yes or no to part 1?** I would take it even without tasks as a plugin.
+1. **Yes or no to part 1?** I would take it even without tasks as a plugin, for the threads and for games with two long calls.
 2. **The names** `stack.new`, `stack.resume`, `stack.suspend`, `stack.end`: the module sees them, so they are hard to change later.
