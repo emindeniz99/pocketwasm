@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import random
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -75,13 +76,16 @@ def programs():
     """The test programs, made once. Only the core beside them changes with a fault."""
     folder = Path(tempfile.mkdtemp(prefix="programs.", dir=cache))
     assert core(folder) is None
-    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Build.cs"), ("use", "Use/Program.cs", "Safety/Build.cs", "../samples/wasi/WasiPlugin.cs"), ("wasi", "Wasi/Program.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs")):
+    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Build.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("wasi", "Wasi/Program.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs")):
         (folder / (name + ".runtimeconfig.json")).write_text(
             '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
         problem = build(folder / (name + ".dll"), [project / "test" / x for x in sources], "-r:%s" % (folder / "WasmCore.dll"))
         assert problem is None, problem
     return [x for x in folder.iterdir() if x.suffix in (".dll", ".json") and x.name != "WasmCore.dll"]
 
+
+# As in test/Wasi/run.sh: a file of more than 1 GB is one that finds no room, and the signal for it means nothing.
+resource.setrlimit(resource.RLIMIT_FSIZE, (1 << 30, resource.getrlimit(resource.RLIMIT_FSIZE)[1]))
 
 # A fault can make a program take all memory of the machine.
 LIMITED = {**os.environ, "DOTNET_GCHeapHardLimit": "0x30000000"}
@@ -90,7 +94,7 @@ LIMITED = {**os.environ, "DOTNET_GCHeapHardLimit": "0x30000000"}
 def run(*command):
     """True when the test passes."""
     try:
-        return subprocess.run(["dotnet", *map(str, command)], capture_output=True, timeout=60, env=LIMITED).returncode == 0
+        return subprocess.run(["dotnet", *map(str, command)], capture_output=True, timeout=60, env=LIMITED, restore_signals=False).returncode == 0
     except subprocess.TimeoutExpired:
         return False
 
@@ -113,7 +117,7 @@ def judge(name, file, old, new, place=None):
     for kind, commands in (
             ("wasi", [("wasi.dll", wasi[0], wasi[1], folder / "files", *wasi[3:])]),
             ("random", [("random.dll", e, "-first") for e in modules]),
-            ("official", [("spec.dll", cache / ("tests-" + v), "-known", project / "test/Spec/known.txt") for v in ("own", "2.0", "3.0")]),
+            ("official", [("spec.dll", cache / ("tests-" + v), "-known", project / "test/Spec/known.txt") for v in ("own", "2.0", "3.0", "custom-page-sizes") + (("compact-import-section", "wide-arithmetic") if OBJECTS else ())]),
             ("safety", [("safety.dll", part) for part in ("callbacks", "edges")]),
             ("use", [("use.dll", files, "short")]),
             ("attack", [("attack.dll", part, project / "test/Attack/known.txt") for part in ("hosts", "slow", "memory")])):

@@ -17,9 +17,6 @@ sealed class Tests
 #else
 			if (line.IndexOf("(only Mono)") < 0)
 #endif
-#if !WASI_PLUGIN
-			if (line.IndexOf("(only with samples/wasi)") < 0)
-#endif
 #if SAVED_START
 			if (line.IndexOf("(only without saved starts)") < 0)
 #else

@@ -1,0 +1,68 @@
+{
+  "title": "Daily reward",
+  "description": "One reward for each day on which the player comes. After the last one it begins again.",
+  "type": "object",
+  "properties": {
+    "rewards": {
+      "type": "array",
+      "title": "Rewards, day by day",
+      "minItems": 1,
+      "maxItems": 31,
+      "items": {
+        "type": "object",
+        "title": "Thing",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "What",
+            "enum": [
+              "gem",
+              "gold",
+              "skin"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "title": "How many",
+            "minimum": 1,
+            "maximum": 100000
+          }
+        }
+      },
+      "default": [
+        {
+          "kind": "gold",
+          "count": 50
+        },
+        {
+          "kind": "gold",
+          "count": 100
+        },
+        {
+          "kind": "gem",
+          "count": 10
+        }
+      ]
+    },
+    "text": {
+      "type": "string",
+      "title": "Text",
+      "description": "{day}, {count} and {kind} stand for the day and its reward.",
+      "minLength": 1,
+      "maxLength": 200,
+      "default": "Day {day}: {count} {kind} for you"
+    },
+    "take": {
+      "type": "string",
+      "title": "Button",
+      "minLength": 1,
+      "maxLength": 20,
+      "default": "Take"
+    },
+    "mustBeInRow": {
+      "type": "boolean",
+      "title": "Begin again when a day is missing",
+      "default": true
+    }
+  }
+}

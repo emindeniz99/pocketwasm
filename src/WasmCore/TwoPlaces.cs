@@ -17,17 +17,19 @@ namespace WasmCore
 		{
 			version = mark = 0;
 			try { return KeptFile.Read(path + "." + place, out version, out mark); }
-			catch (Exception e) when (IsOfFiles(e)) { return null; }
+			catch (Exception e) when (KeptFile.IsOfFiles(e)) { return null; }
 		}
-
-		public static bool IsOfFiles(Exception e) { return e is IOException || e is UnauthorizedAccessException; }
 
 		// The newest file that the caller takes, or null. takes gets the version and the bytes.
 		public static byte[] Find(string path, Takes takes) { lock (turn) return Find(path, takes, out int place); }
 
 		static byte[] Find(string path, Takes takes, out int place)
 		{
-			byte[] a = Read(path, 0, out int versionA, out int markA), b = Read(path, 1, out int versionB, out int markB);
+			byte[] a, b;
+			int versionA, markA, versionB, markB, looks = 0;
+			// Another process can write the first place after this one looked there, and delete the second before it looks there. So it looks again when both are empty.
+			do { a = Read(path, 0, out versionA, out markA); b = Read(path, 1, out versionB, out markB); }
+			while (a == null && b == null && ++looks < 5);
 			for (int i = 0; i < 2; i++)
 			{
 				place = b == null || a != null && versionA > versionB ? 0 : 1;

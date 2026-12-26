@@ -29,9 +29,20 @@ namespace WasmCore
 	{
 		public override ExternKind Kind { get { return ExternKind.Function; } }
 		internal readonly FuncType Type;
+#if WASM_COMPILED
+		internal HostFunction Host;
+		// Made C# when the game was built: its object, and the number of its type there. Host is Store.Native then.
+		internal Compiled Native;
+		internal int Shape;
+#else
 		internal readonly HostFunction Host;
+#endif
 		// A function of C# that was added without a signature: it does not know that the module takes what it gives for a reference.
 		internal bool Loose;
+#if WASM_PROFILE
+		// The steps that ran in it, and some for each time that it began or went on.
+		internal long Steps;
+#endif
 		// The instance whose memory it uses. Null for a function of C#.
 		internal readonly Instance Home;
 		internal readonly int TypeId;
@@ -64,6 +75,9 @@ namespace WasmCore
 		public long Call(params long[] arguments) { return Store.Call(this, arguments, null); }
 
 #if !WASM_NO_PAUSE
+		// Lets paused functions go on: a function with that one instruction, so that the main loop has only one way in, for each further one costs every instruction there. Fuel++ pays for it. The store does not list it.
+		internal Function(Store store, Instance home, FuncType type) : base(store) { Type = type; Home = home; Code = new[] { new Ins { Op = Op.GoOn } }; }
+
 		/// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
 		public Execution Begin(params long[] arguments) { Store.Check(this, arguments); return new Execution(this, arguments); }
 #endif

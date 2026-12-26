@@ -10,6 +10,42 @@ node check.mjs offer.ts                          # may it go to players?
 
 [samples/scripts](../../samples/scripts) is a whole event: the types of the game's functions, an offer with a timer and a dialog, its tests, and the C# program that runs it. `samples/scripts/run.sh` does everything.
 
+Who writes events? [A programmer](docs/programmer.md), [a designer without code](docs/designer.md), or [an AI with a person who checks](docs/ai.md). [From an idea to a phone](docs/idea-to-phone.md) is the whole way in one page.
+
+## The panel
+
+A page to write, play, check and save events, on WasmCore itself. It is a folder of plain files for any web server; nothing leaves the browser.
+
+```sh
+npm ci --ignore-scripts --prefix panel           # once
+node panel/build.mjs -o events                   # needs the SDK of .NET 10
+python3 -m http.server 8080 --bind 127.0.0.1 --directory events
+```
+
+- **Your game:** `--game FOLDER` names a folder with `game.d.ts`, `preview.mjs` (what those functions do in the preview), `offer.ts` with its tests as the first example, and `templates/`. [samples/scripts](../../samples/scripts) is one.
+- **The editor** proposes the functions of `game.d.ts`, brings their import, says what a word is, and marks mistakes where they are. It is CodeMirror, with TypeScript itself behind it.
+- **A template** has `NAME.ts`, `NAME.test.json` and `NAME.schema.json`, from which the panel makes the form. `panel/build.mjs` stops when a test fails.
+- **The browser's own engine** runs the script only to compare, in a frame without network, storage or the rights of the page.
+- Measured in Chromium on x64: 1.6 MB for the engine with Brotli, 3.5 to 4.3 seconds until all is ready, most of it for the compilers (8.3 MB, 1.8 MB with Brotli).
+
+`mcp/` has the same steps for an AI: see [its page](docs/ai.md).
+
+## What a game offers to events
+
+[samples/scripts](../../samples/scripts) has a list to begin with: `game.d.ts` for the authors, and `host/` for the game. Copy both and make them yours. `host/run.sh` tests each limit with a script that wants more.
+
+| Group | Functions | Limits in `EventRules`, for one event |
+|---|---|---|
+| Windows and offers | `showWindow`, `ask`, `askNow`, `showOffer`, `showBadge` | one window at a time, 1,000 letters, 4 buttons |
+| Rewards and saved data | `giveReward`, `giveItems`, `pay`, `save`, `saved` | a reward counts once for its name; 10 times a day; at most 100 gems, 1,000 gold or 1 skin at a time; no price below 0; 4,000 letters saved |
+| The game's server | `request`, `remote` | paths below `/events/` only; 2 at once, 10 a minute; 4,000 letters out, 100,000 bytes in |
+| Pictures, sounds, effects | `loadPicture`, `playSound`, `playEffect` | 8 pictures; 5 sounds and 5 effects a second, more are dropped |
+| Purchases | `products`, `buy` | one at a time; the store asks, and the game gives what it confirms, never the script |
+
+- `EventHost.cs` has the limits and knows nothing of Unity. `EventRules.May` takes the list `functions` of `NAME.json`: a script that needs another one does not start.
+- `UnityGame.cs` does saved data, requests, pictures, sounds and effects in Unity. `DemoGame.cs` is a whole small game with the simplest windows. `StandInShop` sells nothing: put Unity IAP or another store behind `IShop`.
+- What a device keeps, a player can change. When a reward is worth something, let your server count it: `Load` and `Save` are virtual.
+
 ## What the author writes
 
 `game.d.ts`, beside the script or in a folder above it, says what the game offers. The team that makes the game writes it once.
@@ -50,9 +86,12 @@ Before that, `build.mjs` and `check.mjs` name what JZ does otherwise, with file,
 
 - `toUpperCase` changes only a to z; `localeCompare` compares character codes; there is no `Intl` and no `toLocaleString`.
 - `getHours` and its like mean UTC. There is no `setDate`.
+- `Date.parse` and `new Date(text)` read only the day and lose the time.
 - `Object.freeze` does nothing.
 - `Math.sin`, `Math.pow` and others can differ in the last digits.
 - A regular expression has to be known when the script is compiled.
+
+`check.mjs` runs the text in Node, which keeps nobody in: a script can reach your files there. Check scripts of strangers in the panel or with `mcp/`.
 
 The check sees only what the tests reach. A line that no test runs was only looked at by the rules.
 
@@ -72,6 +111,9 @@ script.Advance(Time.deltaTime * 1000);      // in Update
 ```
 
 - **`ask` gets one argument more than `game.d.ts` says**, the last one: give it to `Answer`. In the place of a callback stands the same.
+- **A script can also stand still in the middle of a plain call.** Set `script.MayWait = true`, and let a function that `game.d.ts` shows as `ask(..): number` do this: `object one = script.Wait(); dialog.Show(text, button => script.Answer(one, button)); return one;`
+  The call that brought the script there gives `null`, frames and timers go on, and one question waits at a time. `JzScript` only.
+- **`script.Steps`** says what an event costs: about one step for each instruction, the same number on each device.
 - **An answer fits only the script that asked.** One for the script before it, whose dialog is still open, does nothing.
 - **`ScriptException`:** the script threw. It can go on. An error after an `await` or in a timer goes to `Unhandled`.
 - **`WasmTrap`:** the script reached a limit or broke, or the module is none of these compilers. Take a new one.
@@ -97,6 +139,6 @@ node check.mjs gift.ts --module gift.wasm
 
 ## Work on it
 
-`test/run.sh` runs the tests; `IL2CPP=1` runs those of C# as a Unity program too. `conformance/run.mjs` runs JZ's own tests and its part of test262 on WasmCore. Reports are in [docs/research](docs/research).
+`test/run.sh` runs the tests; `IL2CPP=1` runs those of C# as a Unity program too. `conformance/run.mjs` runs JZ's own tests and its part of test262 on WasmCore. `bundle.mjs`, `compile.mjs`, `compare.mjs` and `check/steps.mjs` ask it for nothing and run in a browser too. Reports are in [docs/research](docs/research).
 
 An exception that starts in C# cannot be caught by a module on this core, so the glue gives errors back as a value and throws them itself. When the core learns it, `check` in `glue.mjs` can go.

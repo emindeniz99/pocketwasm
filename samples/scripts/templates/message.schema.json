@@ -1,0 +1,74 @@
+{
+  "title": "Message",
+  "description": "A text with buttons. The first button can bring a gift.",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "title": "Text",
+      "minLength": 1,
+      "maxLength": 500,
+      "default": "Thank you for playing! Here is a gift."
+    },
+    "buttons": {
+      "type": "array",
+      "title": "Buttons",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 20
+      },
+      "default": [
+        "Take it"
+      ]
+    },
+    "gift": {
+      "type": "array",
+      "title": "Gift for the first button",
+      "description": "None: only a message.",
+      "minItems": 0,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "title": "Thing",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "What",
+            "enum": [
+              "gem",
+              "gold",
+              "skin"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "title": "How many",
+            "minimum": 1,
+            "maximum": 100000
+          }
+        }
+      },
+      "default": [
+        {
+          "kind": "gem",
+          "count": 5
+        }
+      ]
+    },
+    "once": {
+      "type": "boolean",
+      "title": "Only once for each player",
+      "default": true
+    },
+    "minimumLevel": {
+      "type": "integer",
+      "title": "From which level on",
+      "minimum": 0,
+      "maximum": 1000,
+      "default": 0
+    }
+  }
+}
