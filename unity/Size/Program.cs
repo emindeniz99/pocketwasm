@@ -5,29 +5,44 @@ using UnityEngine;
 using WasmCore;
 #endif
 
-public class Own : MonoBehaviour { void Update() { transform.position += new Vector3(Time.deltaTime, 0, 0); } }
+public class Own : MonoBehaviour
+{
+    void Update()
+    {
+        transform.position += new Vector3(Time.deltaTime, 0, 0);
+    }
+}
 
 static class Program
 {
-	static void Main()
-	{
-		try
-		{
-			new GameObject().AddComponent<Own>();
+    static void Main()
+    {
+        try
+        {
+            new GameObject().AddComponent<Own>();
 #if !NO_WEB
-			var request = UnityEngine.Networking.UnityWebRequest.Get("https://example.com/scores");
-			request.SendWebRequest().completed += x => Debug.Log(request.result + " " + request.error + request.downloadHandler.data.Length);
+            var request = UnityEngine.Networking.UnityWebRequest.Get("https://example.com/scores");
+            request.SendWebRequest().completed += x =>
+                Debug.Log(request.result + " " + request.error + request.downloadHandler.data.Length);
 #endif
 #if WASM
-			WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Resources.Load<WasmFile>("a"));
-			b.FrameFunction = "update";
-			b.Imports.Add("game", "say", "ii:", c => { Debug.Log(c.Text(0)); return 0; });
-			b.Started += x => Debug.Log(x.Call("add", 2, 3));
+            WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Resources.Load<WasmFile>("a"));
+            b.FrameFunction = "update";
+            b.Imports.Add("game", "say", "ii:", c =>
+            {
+                Debug.Log(c.Text(0));
+                return 0;
+            });
+            b.Started += x => Debug.Log(x.Call("add", 2, 3));
 #if !WASM_NO_SNAPSHOTS
-			b.Make = (module, imports, store) => Instance.Continue(new Instance(module, imports).Save(), module, imports, store);
+            b.Make = (module, imports, store) =>
+                Instance.Continue(new Instance(module, imports).Save(), module, imports, store);
 #endif
 #endif
-		}
-		catch (Exception e) { Console.WriteLine(e.GetType().Name); }
-	}
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.GetType().Name);
+        }
+    }
 }
