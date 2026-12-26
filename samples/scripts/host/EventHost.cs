@@ -162,8 +162,10 @@ namespace EventSample
 		{
 			Free();
 			window = true;
-			try { game.ShowWindow(content, place => { window = false; Later(id, place < 0 ? null : (object)place); }); }
-			catch { window = false; throw; }
+			bool open = true;
+			// Once, however often somebody touches the button: another window can be open by then.
+			try { game.ShowWindow(content, place => { if (!open) return; open = window = false; Later(id, place < 0 ? null : (object)place); }); }
+			catch { if (open) open = window = false; throw; }
 		}
 		WindowContent Content(WindowContent w)
 		{

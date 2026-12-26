@@ -65,7 +65,7 @@ static class Tests
 		e = new Event("wants"); for (int i = 0; i < 10; i++) { e.Try("request /events/a"); e.Game.Reply(200, ""); }
 		Same("ten in a minute", e.Try("request /events/a").StartsWith("too many"), true); e.Host.Advance(60000); Same("the next minute", e.Try("request /events/a"), "ok");
 		e = new Event("wants"); for (int i = 0; i < 8; i++) e.Try("picture p" + i); Same("nine pictures", e.Try("picture q"), "an event loads 8 pictures at most");
-		e = new Event("wants"); Same("a window", e.Try("window"), "ok"); Same("a second one", e.Try("window"), "a window of this event is open already"); Same("and not in the middle", e.Try("now"), "a window of this event is open already"); e.Game.Window(0); Same("after it", e.Try("window"), "ok");
+		e = new Event("wants"); Same("a window", e.Try("window"), "ok"); Same("a second one", e.Try("window"), "a window of this event is open already"); Same("and not in the middle", e.Try("now"), "a window of this event is open already"); Action<int> touch = e.Game.Window; touch(0); Same("after it", e.Try("window"), "ok"); touch(0); Same("a second touch frees nothing", e.Try("window"), "a window of this event is open already");
 		e = new Event("wants"); Same("the store", e.Try("buy gems.small"), "ok"); Same("twice", e.Try("buy gems.small"), "the store is open already"); e.Game.Store("bought"); e.Host.Advance(0); Same("the store's answer", e.Script.Call("said"), "bought"); Same("the script gave nothing for it", string.Join(",", e.Game.Bag), "");
 		Same("products", e.Try("products a.b"), "ok"); e.Host.Advance(0); Same("their price", e.Script.Call("said"), "Product a.b ₺49,99");
 
