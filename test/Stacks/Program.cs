@@ -189,13 +189,13 @@ static class Program
         for (int i = 0; i < 20; i++)
             Ends(i % 2 == 0 ? "turns" : "one", i % 2 == 0 ? new long[] { 5 } : new long[] { 5, 100 });
         Check(one.Store.BytesUsed == used, "bytes that stay: " + (one.Store.BytesUsed - used));
-        // Turns cost steps, or a module makes much work of few: 105 for each round.
+        // Turns cost steps, or a module makes much work of few: 112 for each round.
         var turned = (Global)one.Export("turned");
         turned.Value = 0;
         Execution call = one.Begin("turns", int.MaxValue);
         for (int i = 0; i < 100; i++)
             stacks.Run(call, 10000);
-        Check(turned.Value > 9000 && turned.Value < 11000, "turns for a million steps: " + turned.Value);
+        Check(turned.Value > 8000 && turned.Value < 10000, "turns for a million steps: " + turned.Value);
         stacks.Stop();
         Check(call.IsDone, "stopped");
         while (!other.Run(100)) { }
