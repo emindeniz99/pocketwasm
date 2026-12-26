@@ -54,6 +54,9 @@ static class Program
 #if INSIDE && WASM_PROPOSALS && !WASM_NO_GC
 		if (a[0] == "inside") return Inside.NewFunctions(a[1]);
 #endif
+#if !WASM_NO_SERVICES
+		if (a[0] == "plugin") return New.Plugin(a[1], 400000);
+#endif
 		if (a[0] == "vectors") return New.Vectors(a[1]);
 		if (a[0] == "compiled") { var c = new Tests(a.Length > 2 ? a[2] : null, "compiled"); CompiledModules.All(a[1], c); return c.Done(); }
 		if (a[0] == "repairs") { var r = new Tests(a.Length > 1 ? a[1] : null, "repairs"); Repairs.All(r); return r.Done(); }

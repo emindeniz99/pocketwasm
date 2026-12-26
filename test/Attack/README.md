@@ -17,6 +17,7 @@ Tests of the core by somebody who did not write it. The question of each: does a
 | `compiled.sh`, `bulk.sh` | Modules that `tools/to-csharp` writes as C#: by hand, and wasm-smith and programs against V8. `tocsharp.sh` builds such a program |
 | `KIND=memories ./smith.sh` | With several memories and addresses of 64 bits |
 | `vectors.mjs FILE`, then `attack vectors FILE` | Each operation on vectors, on values at the edges, against V8 |
+| `plugins/wasi/build.sh FILE`, then `attack plugin FILE` | The plugin for WASI: 400,000 calls with numbers at random |
 | `attack inside FILE` | With `TICKS="WASM_SIGNATURES;WASM_PROPOSALS"`: `func.new` makes the functions of the modules of `smith.sh` anew; FILE is one of its `.v8` files |
 | `ticks.sh COUNT` | Builds with fewer parts |
 | `signatures.sh SEED COUNT` | Ed25519 against vectors of others, OpenSSL and a second checker; the loader's own section |

@@ -14,9 +14,9 @@ static class New
 	public static void All(Tests t)
 	{
 #if !WASM_NO_JOIN && !WASM_NO_PAUSE
-		Joining(t);
+		Joining(t); Many(t); Own(t);
 #endif
-		Linking(t); Lengths(t);
+		Linking(t); Lengths(t); Preparing(t);
 #if !WASM_NO_MEMORIES
 		Model(t);
 #endif
@@ -74,7 +74,116 @@ static class New
 		t.Note("  joined and let go for " + w.ElapsedMilliseconds + " ms: " + end + ", counts " + (one.Store.BytesUsed - used) + " bytes more, keeps " + (kept >> 10) + " KB more");
 		t.Check("a module that joins for ever", end == "Limit" && one.Store.BytesUsed - used < 2000 && kept < 1 << 20 && w.ElapsedMilliseconds < 10000, end + ", counts " + (one.Store.BytesUsed - used) + ", keeps " + kept + ", " + w.ElapsedMilliseconds + " ms");
 	}
+
+	// What a joined module has of its own comes back when it goes. What does not has to count, or the memory of the game grows without a limit.
+	static void Own(Tests t)
+	{
+		var parts = new Dictionary<string, Func<int, byte[]>>
+		{
+			{ "a memory", i => new Build().Type("", "").Function(0, none).Add(5, 0, 10).Bytes() },
+			{ "a table", i => new Build().Type("", "").Function(0, none).Add(4, Func, 0, S(5000)).Bytes() },
+			{ "globals", i => { var b = new Build(); for (int k = 0; k < 500; k++) b.Add(6, I32, 0, 0x41, 1, 0x0B); return b.Bytes(); } },
+			{ "types", i => { var b = new Build(); for (int k = 0; k < 20; k++) { byte[] p = new byte[20]; for (int x = 0; x < 20; x++) p[x] = (i * 20 + k >> x & 1) != 0 ? I32 : I64; b.Add(1, 0x60, 20, p, 0); } return b.Bytes(); } },
+			{ "tags", i => new Build().Type("i", "").Add(13, 0, 0).Bytes() },
+			{ "data", i => { var data = new byte[3000]; return new Build().Add(11, 1, U(3000), data).Bytes(); } },
+		};
+		foreach (var part in parts)
+		{
+			var one = new Instance(Caller(), new Joiner().AddTo(new Imports()), new Store(new Limits { Bytes = 200 << 20 })); long before = one.Store.BytesUsed, stays = 0; int done = 0; string end = "";
+			long kept = Misbehave.Kept(() => { end = Misbehave.End(() => { for (; done < 300; done++) { byte[] m = part.Value(done); one.Memory.Write(1000, m); long id = one.Call("join", 1000, m.Length); if (id == 0) throw new Exception("refused"); one.Call("leave", id); } }); return one; }, out _);
+			stays = one.Store.BytesUsed - before;
+			t.Note("  joined with " + part.Key + ": " + end + " after " + done + ", counts " + (stays >> 10) + " KB more, keeps " + (kept >> 10) + " KB more");
+			t.Check("what a joined module leaves behind: " + part.Key, (end == "returned" || end == "Limit") && kept < stays * 2 + (1 << 20), end + " after " + done + ", counts " + stays + ", keeps " + kept);
+		}
+	}
+
+	// Modules that come and go at random, some of them damaged, while calls into them are paused. A list says what each place of the table answers.
+	static void Many(Tests t)
+	{
+		var random = new Random(5); string bad = ""; int joined = 0, left = 0, gone = 0, held = 0, broken = 0;
+		var limits = new Limits(); var one = new Instance(Caller(), new Joiner().AddTo(new Imports()), new Store(limits));
+		Func<byte[], long> join = m => { one.Memory.Write(1000, m); return one.Call("join", 1000, m.Length); };
+		// Once each, so that what stays the first time is there: the places of functions, the list of modules.
+		var first = new List<long>(); for (int i = 0; i < 24; i++) first.Add(join(Counts(1, 1, 1)));
+		foreach (long id in first) one.Call("leave", id);
+		long before = one.Store.BytesUsed;
+		// For each place of the table the module that filled it last, and its number.
+		var given = new HashSet<long>(); var from = new long[20]; var says = new int[20]; var live = new Dictionary<long, byte[]>(); var paused = new Stack<Execution>(); var ofPaused = new Stack<int>();
+		for (int i = 0; i < 30000 && bad == ""; i++)
+		{
+			switch (random.Next(6))
+			{
+				case 0: case 1:
+					{
+						if (live.Count > 15) break;
+						int place = random.Next(1, 20), gives = random.Next(1 << 20); byte[] m = Counts(place, random.Next(1, 30), gives);
+						bool damaged = random.Next(3) == 0;
+						// Damaged ones change the table too, so what they fill is not known. They go to a store of their own.
+						if (damaged)
+						{
+							for (int k = random.Next(1, 4); k > 0; k--) m[random.Next(8, m.Length)] = (byte)random.Next(random.Next(2) == 0 ? 256 : 32);
+							var other = new Instance(Caller(), new Joiner().AddTo(new Imports()), new Store(new Limits { Fuel = 3000000, Bytes = 1 << 20 })); long number = 0;
+							string end = Misbehave.End(() => { other.Memory.Write(1000, m); number = other.Call("join", 1000, m.Length); });
+							if (end != "returned" && end != "Limit" && end != "Trap") bad = "a damaged module: " + end + " " + Convert.ToBase64String(m);
+							if (end == "returned" && number == 0) broken++;
+							for (int k = 1; k < 20; k++) { end = Misbehave.End(() => other.Call("call", k)); if (end != "returned" && end != "Limit" && end != "Trap") bad = "a function of a damaged module: " + end + " " + Convert.ToBase64String(m); }
+							if (other.Call("a") + other.Call("b") + other.Call("c") != 66) bad = "a damaged module changes others: " + Convert.ToBase64String(m);
+							break;
+						}
+						long id = join(m); if (id == 0) { bad = "refused"; break; }
+						if (live.ContainsKey(id)) bad = "the number " + id + " twice";
+						live[id] = m; from[place] = id; says[place] = gives; given.Add(gives); joined++;
+					}
+					break;
+				case 2:
+					{
+						if (live.Count == 0) break;
+						long id = new List<long>(live.Keys)[random.Next(live.Count)]; one.Call("leave", id); live.Remove(id); left++;
+						for (int k = 0; k < 20; k++) if (from[k] == id) from[k] = -1;
+						string twice = Misbehave.End(() => one.Call("leave", id)); if (twice != "Trap") bad = "leaves twice: " + twice;
+					}
+					break;
+				case 3:
+					{
+						int k = random.Next(1, 20);
+						// It may answer for another module of the same type that got the number, and never for something else.
+						long r = 0; string end = Misbehave.End(() => r = one.Call("call", k));
+						if (from[k] > 0 ? end != "returned" || r != says[k] : end != "Trap" && !(from[k] == -1 && end == "returned" && given.Contains(r))) bad = "place " + k + ": " + end + " " + r + ", want " + says[k] + ", module " + from[k];
+						if (from[k] == -1) gone++;
+					}
+					break;
+				case 4:
+					{
+						int k = random.Next(1, 20); if (from[k] <= 0 || paused.Count > 4) break;
+						// So many steps that it is inside of the function: before that the place of the table counts.
+						Execution x = one.Begin("call", k); if (!x.Run(4 + random.Next(20))) { paused.Push(x); ofPaused.Push(says[k]); held++; } else if (x.Result != says[k]) bad = "a call at once: " + x.Result;
+					}
+					break;
+				default:
+					if (paused.Count == 0) break;
+					// Its module may be gone by now. It ends as if nothing was.
+					{ Execution x = paused.Pop(); int want = ofPaused.Pop(); if (random.Next(5) == 0) { x.Stop(); break; } while (!x.Run(7)) { } if (x.Result != want) bad = "a paused call gives " + x.Result + ", want " + want; }
+					break;
+			}
+			if (bad != "") bad = "step " + i + ", " + bad;
+		}
+		while (paused.Count > 0) paused.Pop().Stop();
+		foreach (long id in live.Keys) one.Call("leave", id);
+		first.Clear(); first.Add(join(Counts(1, 1, 1))); one.Call("leave", first[0]);
+		if (bad == "" && one.Store.BytesUsed - before > 20000) bad = "counts " + (one.Store.BytesUsed - before) + " bytes more when all are gone";
+		t.Same("modules that come and go", bad, "");
+		t.Note("  " + joined + " modules joined and " + left + " left, " + held + " calls paused, " + gone + " calls of functions that were gone; " + broken + " damaged modules refused; " + (one.Store.BytesUsed - before) + " bytes more at the end");
+	}
 #endif
+
+	// A function that needs more registers than there are cannot be translated. The others can.
+	static void Preparing(Tests t)
+	{
+		var many = new List<object>(); for (int i = 0; i < 6000; i++) { many.Add(0x41); many.Add(0); } for (int i = 0; i < 6000; i++) many.Add(0x1A);
+		var one = new Instance(new Module(new Build().Type().Function(0, none, many.ToArray()).Function(0, none).Export("f", 0, 1).Bytes()), null, new Store(new Limits { Registers = 2000 }));
+		string first = Misbehave.End(() => one.Prepare()), second = Misbehave.End(() => { if (!one.Prepare()) throw new Exception("not done"); });
+		t.Same("Prepare goes on behind a function that it cannot translate", first + ", " + second, "Limit, returned");
+	}
 
 	// ---- Instance.Link
 
@@ -408,6 +517,58 @@ static class New
 		finally { Directory.Delete(folder, true); if (Directory.Exists(copy)) Directory.Delete(copy, true); }
 	}
 
+	// Each function of a plugin such as plugins/wasi with numbers at random: attack plugin FILE. Nothing but what the module can catch or a trap comes out, and nothing outside of the folder changes.
+	public static int Plugin(string file, int calls)
+	{
+		var plugin = new Module(File.ReadAllBytes(file)); var random = new Random(9); string root = Path.Combine(Path.GetTempPath(), "attack-plugin-" + Guid.NewGuid().ToString("N")), folder = Path.Combine(root, "inside"); Directory.CreateDirectory(folder); File.WriteAllText(Path.Combine(root, "secret"), "outside");
+		var b = new Build(); var names = new List<string>(); var types = new List<string>();
+		var store = new Store(); var missing = new Imports().Add("env", "memory", new Instance(new Module(new Build().Add(5, 0, 1).Export("m", 2, 0).Bytes()), null, store).Export("m")); missing.MissingFunctionsTrap = true;
+		var first = new Instance(plugin, missing, store);
+		foreach (string name in plugin.ExportNames)
+		{
+			if (!(first.Export(name) is Function f)) continue;
+			string[] of = f.Signature.Split(':');
+			b.Type(of[0], of[1]).Add(2, "wasi_snapshot_preview1", name, 0, names.Count); names.Add(name); types.Add(of[0]);
+		}
+		for (int i = 0; i < names.Count; i++) { var code = new List<object>(); for (int k = 0; k < types[i].Length; k++) { code.Add(0x20); code.Add(k); } code.Add(0x10); code.Add(i); b.Function(i, none, code.ToArray()).Export("f" + i, 0, names.Count + i); }
+		var program = new Module(b.Add(5, 0, 4).Export("memory", 2, 0).Bytes());
+		var ends = new SortedDictionary<string, int>(); string bad = ""; int worked = 0;
+		try
+		{
+			for (int round = 0; round < calls / 2000 && bad == ""; round++)
+			{
+				var services = new Services { Folder = folder, MostBytes = 1 << 20 }; Instance one = services.Start(program, plugin, "wasi_snapshot_preview1", new Limits { Fuel = 20000000 });
+				string[] paths = { "a", "b", "a/b", "../secret", "/secret", "a/../../secret", ".", "..", "", "a/", "\0", "c", "a/b/c", "index", "....//x" }; int at = 1024; var places = new List<int>();
+				foreach (string x in paths) { byte[] t = Encoding.UTF8.GetBytes(x); one.Memory.Write(at, t); places.Add(at); places.Add(t.Length); at += 64; }
+				// Two lists of parts for reading and writing.
+				for (int k = 0; k < 40; k++) one.Memory.Write(4096 + k * 4, BitConverter.GetBytes((k & 1) == 0 ? 8192 + k * 100 : random.Next(3000)));
+				for (int i = 0; i < 2000 && bad == ""; i++)
+				{
+					int f = random.Next(names.Count); if (names[f] == "proc_exit" && random.Next(20) > 0) continue;
+					var a = new long[types[f].Length]; int path = random.Next(paths.Length) * 2, second = random.Next(paths.Length) * 2, seen = 0;
+					bool wild = random.Next(4) == 0;
+					for (int k = 0; k < a.Length; k++)
+					{
+						if (wild) { a[k] = random.Next(4) switch { 0 => random.Next(70000), 1 => (long)random.Next() << 32 ^ random.Next(), 2 => -random.Next(100), _ => random.Next(8) }; if (types[f][k] == 'i') a[k] = (int)a[k]; continue; }
+						bool named = names[f].StartsWith("path_");
+						if (k == 0) a[k] = random.Next(5) > 0 ? 3 + random.Next(6) : random.Next(3);
+						else if (named && k > 0 && seen < 2 && random.Next(3) > 0 && k + 1 < a.Length && types[f].Substring(k, 2) == "ii") { a[k] = places[seen == 0 ? path : second]; a[k + 1] = places[(seen == 0 ? path : second) + 1]; k++; seen++; }
+						else a[k] = types[f][k] == 'l' ? random.Next(3) == 0 ? -1 : random.Next(3000) : random.Next(3) == 0 ? 4096 : random.Next(3) == 0 ? 20000 + random.Next(1000) * 8 : random.Next(10);
+					}
+					long r = -1; string end = Misbehave.End(() => r = one.Call("f" + f, a));
+					string how = end == "returned" ? r == 0 ? "0" : "an error" : end; ends.TryGetValue(how, out int n); ends[how] = n + 1; if (r == 0) worked++;
+					if (end != "returned" && end != "Trap" && end != "Exit" && end != "Limit") bad = names[f] + "(" + string.Join(", ", a) + "): " + end;
+				}
+				services.Close();
+				if (Directory.GetFileSystemEntries(root).Length != 2 || File.ReadAllText(Path.Combine(root, "secret")) != "outside") bad = "something outside of the folder changed";
+				if (round % 10 == 9) foreach (string x in Directory.GetFiles(folder)) File.Delete(x);
+			}
+		}
+		finally { Directory.Delete(root, true); }
+		foreach (var one in ends) Console.Write(one.Key + ": " + one.Value + ", ");
+		Console.WriteLine(names.Count + " functions" + (bad == "" ? "" : "\nWRONG " + bad)); return bad == "" && worked > 0 ? 0 : 1;
+	}
+
 	// ---- Services.cs, Files.cs
 
 	static void Files_(Tests t)
@@ -437,6 +598,39 @@ static class New
 			var w = Stopwatch.StartNew(); string end = Misbehave.End(() => one.Call("ask", 3, 100, p.Length, 8000));
 			double ns = w.Elapsed.TotalMilliseconds * 1e6 / fuel;
 			t.Check("step: a long path", end == "Limit" && found == 0 && ns < 25, end + " " + found + ", " + ns.ToString("0.0") + " ns with 4000 files, so ten billion steps are " + (int)(ns * 10) + " s");
+			services.Close();
+
+			// The same for the others, one round after the other for ever. What takes time has to cost steps.
+			services = new Services { Folder = folder, MostBytes = 1L << 30 };
+			var types = new Dictionary<string, string> { { "random", "ii:" }, { "move", "iiiil:i" }, { "open", "iiii:i" }, { "close", "ii:i" }, { "change", "iiiiiii:i" }, { "size", "il:l" }, { "entry", "iiii:i" }, { "times", "iiill:i" }, { "text", "iiii:i" }, { "seek", "ili:l" } };
+			b = new Build(); var numbers = new Dictionary<string, int>(); foreach (var one_ in types) { b.Type(one_.Value.Split(':')[0], one_.Value.Split(':')[1]); numbers[one_.Key] = numbers.Count; }
+			b.Type(); foreach (var one_ in numbers) b.Add(2, "app", one_.Key, 0, one_.Value);
+			Func<string, long[], object[]> call = (name, a) => { var code = new List<object>(); for (int i = 0; i < a.Length; i++) { code.Add(types[name][i] == 'l' ? 0x42 : 0x41); code.Add(S(a[i])); } code.Add(0x10); code.Add(numbers[name]); if (!types[name].EndsWith(":")) code.Add(0x1A); return code.ToArray(); };
+			// f500 is at 100, d/new at 200, d/two at 300. An open file has the number 4.
+			var rounds = new List<KeyValuePair<string, object[][]>>();
+			Action<string, object[][]> round = (name, calls) => rounds.Add(new KeyValuePair<string, object[][]>(name, calls));
+			round("random numbers", new[] { call("random", new long[] { 1000, 6 }) }); round("many random numbers", new[] { call("random", new long[] { 1000, 60000 }) });
+			round("writes one byte", new[] { call("open", new long[] { 3, 100, 4, 49 }), call("move", new long[] { 4, 1000, 1, 1, 0 }) }); round("writes 60 KB", new[] { call("open", new long[] { 3, 100, 4, 49 }), call("move", new long[] { 4, 1000, 60000, 1, 0 }) });
+			round("reads 60 KB far behind the end", new[] { call("open", new long[] { 3, 100, 4, 49 }), call("move", new long[] { 4, 1000, 60000, 0, 1 << 20 }) });
+			round("opens and closes", new[] { call("open", new long[] { 3, 100, 4, 49 }), call("close", new long[] { 4, -1 }) }); round("makes a file and removes it", new[] { call("open", new long[] { 3, 200, 5, 49 }), call("close", new long[] { 4, -1 }), call("change", new long[] { 0, 3, 200, 5, 0, 0, 0 }) });
+			round("makes a folder and removes it", new[] { call("change", new long[] { 1, 3, 300, 5, 0, 0, 0 }), call("change", new long[] { 2, 3, 300, 5, 0, 0, 0 }) });
+			round("sizes", new[] { call("open", new long[] { 3, 100, 4, 49 }), call("size", new long[] { 4, 1 << 28 }), call("size", new long[] { 4, 0 }) }); round("lists a folder", new[] { call("entry", new long[] { 3, 0, 1000, 500 }) }); round("times", new[] { call("times", new long[] { 3, 100, 4, 5, 5 }) });
+			foreach (var x in rounds) { var code = new List<object> { 0x03, 0x40 }; foreach (object[] c in x.Value) code.AddRange(c); code.AddRange(new object[] { 0x0C, 0, 0x0B }); b.Function(types.Count, none, code.ToArray()); }
+			for (int i = 0; i < rounds.Count; i++) b.Export("r" + i, 0, types.Count + i);
+			one = new Instance(new Module(b.Add(5, 0, 2).Export("m", 2, 0).Bytes()), services.AddTo(new Imports()), new Store(limits));
+			one.Memory.Write(100, Encoding.UTF8.GetBytes("f500")); one.Memory.Write(200, Encoding.UTF8.GetBytes("d/new")); one.Memory.Write(300, Encoding.UTF8.GetBytes("d/two"));
+			var worst = new Dictionary<string, double>();
+			string few = Path.Combine(folder, "few"); Directory.CreateDirectory(few);
+			for (int k = 0; k < rounds.Count * 2; k++)
+			{
+				int i = k % rounds.Count; services.Close(); services.Folder = k < rounds.Count ? folder : few; if (k == rounds.Count) { services.WriteFile("f500", new byte[3]); services.WriteFile("d/x", new byte[3]); }
+				limits.Fuel = 1000000; one.Store.Refuel(); w = Stopwatch.StartNew(); end = Misbehave.End(() => one.Call("r" + i)); ns = w.Elapsed.TotalMilliseconds * 1e6 / limits.Fuel;
+				t.Note("  " + rounds[i].Key + (k < rounds.Count ? ", 4000 files: " : ", 2 files: ") + ns.ToString("0.0") + " ns a step");
+				// Some write the index of all files.
+				string part = rounds[i].Key.IndexOf("random") >= 0 ? "random numbers" : rounds[i].Key == "times" || rounds[i].Key.StartsWith("makes ") ? "the index of the files" : "other functions for files"; worst.TryGetValue(part, out double before); worst[part] = end != "Limit" ? 1e9 : Math.Max(before, ns);
+			}
+			foreach (var x in worst) t.Check("step: " + x.Key, x.Value < 25, x.Value.ToString("0.0") + " ns, so ten billion steps are " + (int)(x.Value * 10) + " s");
+			services.Close();
 		}
 		finally { Directory.Delete(folder, true); }
 	}
