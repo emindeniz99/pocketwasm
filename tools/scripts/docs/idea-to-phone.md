@@ -22,7 +22,7 @@ An event is two files: `NAME.wasm`, which is what happens, and `NAME.json`, whic
     - Switch the network off and begin again.
     - The test game keeps the player and what they got. To begin as a new player, remove the app and install it again.
     - An event that has not begun or is over shows "not now". For the try, save it once without the two times.
-12. **Give the two files to the person who puts them on the server.** Next time use a higher version.
+12. **Give `NAME.wasm` and `NAME.json` to the person who puts them on the server.** Keep `NAME.VERSION.source.json` with your team. Next time use a higher version.
 
 ## When something is wrong
 
@@ -32,6 +32,7 @@ An event is two files: `NAME.wasm`, which is what happens, and `NAME.json`, whic
 | the script needs a function of the game that is not there | The event is newer than this game: players need an update, or take another template |
 | an event cannot give ... | It gives more than the game allows. A programmer changes `EventRules` in `EventHost.cs` and makes the panel again |
 | out of fuel | The event works too long in one go. Tell a programmer |
+| The server gets something at `/events/failed` | The event failed on a phone. A programmer pastes it into the panel and sees the line: [how](programmer.md#when-it-fails) |
 | The picture is missing | The name is wrong, or there is no network. The event goes on without it |
 
 Nobody has tried this page on a phone yet. The panel and the C# are tested on a computer, and Unity's own compiler takes the parts for Unity.

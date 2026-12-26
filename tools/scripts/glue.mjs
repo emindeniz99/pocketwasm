@@ -112,11 +112,13 @@ function give(k, x) {
 // What C# always offers, and how many arguments it takes. The number stands in the name of each import, because a module does not say it: JZ adds one where there is none.
 const fixed = [['$after', 2], ['$cancel', 1], ['$error', 0], ['$fail', 2], ['$first', 0], ['$log', 2]]
 const there = (f) => `${f.name}$${f.parameters.length + (f.result.is === 'promise' ? 1 : 0)}`
-export const hostNames = ({ theirs }) => [...fixed.map(([n, count]) => `${n}$${count}`), ...theirs.map(there)]
+// lines: the script says its line to $fail too.
+const own = ({ lines }) => fixed.map(([n, count]) => [n, lines && n === '$fail' ? 3 : count])
+export const hostNames = ({ theirs, lines }) => [...own({ lines }).map(([n, count]) => `${n}$${count}`), ...theirs.map(there)]
 
 /** The modules that stand between: "game" is what the script imports, "game:start" goes in front of each file, "game:main" is what C# calls. Their module "host" is C#. */
-export function write({ theirs, ours }, main) {
-  const start = `import { ${fixed.map(([n, count]) => `${n}$${count} as ${n}`).join(', ')} } from "host"
+export function write({ theirs, ours, lines }, main) {
+  const start = `import { ${own({ lines }).map(([n, count]) => `${n}$${count} as ${n}`).join(', ')} } from "host"
 let glue_next = +$first()
 const glue_waiting = new Map()
 export const glue_put = (run) => { const id = glue_next++; glue_waiting.set(id, run); return id }
@@ -129,7 +131,13 @@ export const glue_plain = (v) => v === undefined ? null : typeof v === 'object' 
 const glue_word = (v) => typeof v === 'string' ? v : typeof v === 'object' && v !== null ? (v instanceof Error ? v.name + ': ' + v.message : '' + JSON.stringify(v)) : '' + v
 const glue_line = (level, all) => { $log(level, all.map(glue_word).join(' ')) }
 export const console = { log: (...all) => glue_line('log', all), warn: (...all) => glue_line('warn', all), error: (...all) => glue_line('error', all) }
-export const glue_failed = (e) => { $fail(e instanceof Error ? '' + e.name : 'Error', e instanceof Error ? '' + e.message : glue_word(e)) }
+// The line that runs: lines.mjs.
+let glue_where = 0
+export const glue_at = (line) => { glue_where = line }
+export const glue_now = () => glue_where
+export const glue_back = (v, line) => { glue_where = line; return v }
+export const glue_failed = (e) => { $fail(e instanceof Error ? '' + e.name : 'Error', e instanceof Error ? '' + e.message : glue_word(e)${lines ? ', glue_where' : ''}) }
+export const glue_loose = (p) => { p.then(() => {}, glue_failed) }
 export const glue_check = (r) => { if (r === undefined) throw new Error('' + $error()) }
 `
   const game = [`import { glue_put, glue_check, glue_plain } from "game:start"`]
@@ -141,13 +149,16 @@ export const glue_check = (r) => { if (r === undefined) throw new Error('' + $er
     if (later) game.push(`export const ${f.name} = (${names.join(', ')}) => new Promise((yes) => { glue_check(${call([`glue_put((v) => { yes(${take(f.result.of, 'v')}) })`])}) })`)
     else game.push(`export const ${f.name} = (${names.join(', ')}) => { const r = ${call([])}; glue_check(r)${f.result.is === 'void' ? '' : `; return ${take(f.result, 'r')}`} }`)
   }
-  const out = [`import { glue_answer, glue_plain, glue_failed } from "game:start"`, `import { ${ours.map(f => `${f.name} as glue_own_${f.name}`).join(', ')} } from ${JSON.stringify(main)}`]
+  const out = [`import { glue_answer, glue_plain, glue_failed, glue_at, glue_now } from "game:start"`, `import { ${ours.map(f => `${f.name} as glue_own_${f.name}`).join(', ')} } from ${JSON.stringify(main)}`]
+  const begin = lines ? 'glue_at(0); ' : ''
   for (const f of ours) {
     const names = letters(f.parameters.length), call = `glue_own_${f.name}(${f.parameters.map((p, i) => take(p, names[i])).join(', ')})`
     const does = f.result.is === 'void' ? `${call}; return null` : f.result.is === 'promise' ? `${call}.then(() => {}, glue_failed); return null` : `return ${give(f.result, call)}`
-    out.push(`export const ${f.name} = (${names.join(', ')}) => { try { ${does} } catch (e) { glue_failed(e); return undefined } }`)
+    out.push(`export const ${f.name} = (${names.join(', ')}) => { ${begin}try { ${does} } catch (e) { glue_failed(e); return undefined } }`)
   }
-  out.push('export const $answer = (id, value) => { try { glue_answer(+id, value); return null } catch (e) { glue_failed(e); return undefined } }')
+  out.push(`export const $answer = (id, value) => { ${begin}try { glue_answer(+id, value); return null } catch (e) { glue_failed(e); return undefined } }`)
+  // For a script that a limit has ended.
+  if (lines) out.push('export const $where = () => glue_now()')
   return { 'game:start': start, game: game.join('\n') + '\n', 'game:main': out.join('\n') + '\n' }
 }
 
@@ -160,8 +171,8 @@ export const hostText = (functions) => hostNames(functions).map(n => {
 const mine = new Set(['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'console'])
 
 /** The names of globals.d.ts that a file uses: an import of them goes in front of its first line, so each line keeps its number. */
-export function front({ checker, globals }, file) {
-  const used = new Set()
+export function front({ checker, globals }, file, lines) {
+  const used = new Set(lines ? ['glue_at', 'glue_now', 'glue_back', 'glue_loose'] : [])
   const visit = (node) => {
     if (ts.isIdentifier(node) && mine.has(node.text)) {
       const symbol = checker.getSymbolAtLocation(node)

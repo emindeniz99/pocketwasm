@@ -219,6 +219,7 @@ static class HostPart
                 new Limits { Fuel = 20000000, Bytes = 16 << 20 }
             );
             Script.Clock = () => day * 86400000.0;
+            Script.Unhandled = e => Host.Failed(e);
             Host.Begin(Script);
         }
 

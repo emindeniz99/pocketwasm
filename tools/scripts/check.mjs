@@ -52,12 +52,15 @@ export async function check(got, wasm, tests, { node = true, limits } = {}) {
     try { text = (await run(program, a, { maxBuffer: 1 << 28, timeout: 120000, env: { ...process.env, TZ: 'Etc/GMT+5', NODE_NO_WARNINGS: '1' } })).stdout }
     catch (e) { throw new Error(`${name} does not run: ${(e.stderr || e.message).slice(0, 500)}`) }
     times[name] = Math.round(performance.now() - t)
-    return [name, parse(text)]
+    return [name, parse(text, got.names)]
   }
   const js = path.join(here, 'check/play.mjs'), jz = !WebAssembly.Module.imports(new WebAssembly.Module(wasm)).some(i => i.module === 'scriptc'), core = jz ? 'JZ on WasmCore' : 'scriptc on WasmCore'
+  // An event that reaches a limit of the game ends here: the others have none, and could run without an end.
+  const own = limits && [core, (await play(core, 'dotnet', dll, 'core', file('plan.json'), file('script.wasm')))[1]]
+  if (own?.[1].flat(2).some(e => e[0] === 'breaks' && e[1] === 'Limit')) { fs.rmSync(folder, { recursive: true }); return { differences: [], digits: [], first: null, wrong: expectations(tests, own[1]), times, missing: [], all: { [core]: own[1] } } }
   const all = Object.fromEntries(await Promise.all([
     ...(node ? [play('Node', process.execPath, '--experimental-vm-modules', js, 'text', file('plan.json'), file('modules.json'))] : []),
-    play(core, 'dotnet', dll, 'core', file('plan.json'), file('script.wasm')),
+    own ?? play(core, 'dotnet', dll, 'core', file('plan.json'), file('script.wasm')),
     ...(jz ? [play('JZ on V8', process.execPath, js, 'jz', file('plan.json'), file('script.wasm'))] : []),
     ...(missing ? [] : [play('our JavaScript engine', 'dotnet', dll, 'engine', file('plan.json'), file('modules.json'))]),
   ]))

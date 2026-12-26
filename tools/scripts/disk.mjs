@@ -21,7 +21,7 @@ export function types(script) {
 }
 
 /** bundle() of bundle.mjs for files of the disk. */
-export const bundle = (script, game = types(script), forJz = true) => any(whole(script), game && whole(game), disk, forJz)
+export const bundle = (script, game = types(script), forJz = true, lines = forJz) => any(whole(script), game && whole(game), disk, forJz, lines)
 
 export function show(messages, folder = process.cwd()) {
   for (const m of messages) console.error(`${m.file ? relative(slash(folder), m.file).replace(/^\.\/(?!\.)/, '') : ''}${m.line ? `:${m.line}:${m.column}` : ''}: ${m.level}: ${m.text}`)
