@@ -71,6 +71,7 @@ The same [in Turkish](docs/pictures/panel-tr.gif). `node panel/film.mjs events d
 - **A frame** gives all answers and timers together the steps of one call, 20 million. The rest waits for the next frame.
 - **A reward comes once,** whenever the game ends. The host saves the reward with the note that it is given, calls `Give(giving, items)`, and closes the note. After a start it gives what is still noted. Save the name `giving` with your player and give nothing for one that you know, as `DemoGame` does.
 - **A failure goes home:** `host.Failed(e)` sends the report with the name and version of the event to `/events/failed`, once a day for each version. It has nothing of the player. What your server sees of a request, such as the address and cookies, it sees here too: decide what it keeps.
+- **A game copies the files that it wants:** `EventHost.cs`, and beside it `EventViews.cs`, `EventBlocks.cs`, `EventOutside.cs` and `EventStage.cs`, 3 to 10 KB each ([what it costs](docs/building-blocks.md#what-it-costs)).
 - `EventHost.cs` has the limits and knows nothing of Unity. `EventRules.May` takes the list `functions` of `NAME.json`: a script that needs another one does not start, unless it asks for it with `has` (`optional` in `NAME.json`).
 - `EventOrder.cs` has what `NAME.json` says, and the check of its signature. **Without a key you trust whoever can write on your server.** [With one](docs/programmer.md#sign-what-the-game-does) your team signs what an event gives, when it ends and which module runs, and an old event does not come back.
 - `UnityGame.cs` does saved data with the files of the engine (`Services`, so not with `WASM_NO_SERVICES`), requests, downloads, pictures, sounds and effects in Unity. `DemoGame.cs` is a whole small game with the simplest windows. `StandInShop` sells nothing: put Unity IAP or another store behind `IShop`.
@@ -125,9 +126,17 @@ Before that, `build.mjs` and `check.mjs` name what JZ does otherwise, with file,
 
 The check sees only what the tests reach. A line that no test runs was only looked at by the rules.
 
+## The smallest game
+
+**Each module that `build.mjs`, the panel and `approve.mjs` make runs on *Tiny* too,** the build of the engine without exceptions, and the same file runs on *Full*. As the last step, [lower.mjs](lower.mjs) takes the exceptions out, with the tool of [tools/lower](../lower/README.md). That costs an event 0.7 to 2.4 KB of its download and 6 to 9 % more steps ([measured](../../docs/research/2026-12-26-events-on-tiny.md)).
+
+- `lower.wasm` is in the repository, so nobody needs Rust. After a change in `tools/lower`, run `./lower.sh`; `test/run.sh` says when it is too old.
+- `build.mjs --simd` and `--tail-calls` leave that step out: such a module needs a game with these parts.
+- `check.mjs` plays the module of the game on WasmCore, and the one that JZ made on V8, so a fault of this step shows too.
+
 ## In C#
 
-[csharp](csharp) has `Script`, `JzScript` and `ScriptcScript`. Copy the ones that you need beside the core, `Utf8.cs` with `ScriptcScript`, and in Unity [Checks.cs](../../src/WasmCore/Checks.cs) too. `JzScript` has no use in a build with `WASM_NO_EXCEPTIONS`, and `ScriptcScript` is not there with `WASM_NO_WASI`.
+[csharp](csharp) has `Script`, `JzScript` and `ScriptcScript`. Copy the ones that you need beside the core, `Utf8.cs` with `ScriptcScript`, and in Unity [Checks.cs](../../src/WasmCore/Checks.cs) too. `ScriptcScript` is not there with `WASM_NO_WASI`.
 
 ```csharp
 JzScript script = null;

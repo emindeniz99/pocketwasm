@@ -264,7 +264,10 @@ namespace WasmCore
             long size = Size + (by << PageLog),
                 more = Counted(size) - Counted(Size);
             if (!Store.Has(more))
+            {
+                Store.Refused = true;
                 return -1;
+            }
 #if WASM_BROWSER && UNITY_WEBGL && !UNITY_EDITOR
             if (Away != null)
                 return Away.Grow(this, by) ? was : -1;
@@ -290,6 +293,7 @@ namespace WasmCore
             return was;
         }
 
+#if !WASM_NO_SNAPSHOTS
         // For a state that is smaller: everything is 0 after it, and it has so many bytes.
         internal void Clear(long size)
         {
@@ -301,6 +305,7 @@ namespace WasmCore
             if (Grow(size >> PageLog) < 0)
                 Fail.Limit("memory too large");
         }
+#endif
 
         // ---- an address that is not aligned, or a value of which nothing else is known. The compiler of the core does not call these for memory of its own module only.
 

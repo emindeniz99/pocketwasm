@@ -349,7 +349,7 @@ namespace WasmCore
                 switch (i.Op)
                 {
                     case Op.Unreachable:
-                        Trap(f, pc, "unreachable");
+                        Trap(f, pc, Dead());
                         return;
                     case Op.Nop:
                         break;

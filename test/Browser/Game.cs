@@ -389,7 +389,7 @@ static class Game
                     return i.Call("attack");
                 });
                 best = Math.Min(best, w.Elapsed.TotalMilliseconds);
-                Is(name, "Limit: out of fuel", end);
+                Is(name, "Limit: out of fuel", end.Split(new[] { ": more" }, StringSplitOptions.None)[0]);
                 i?.Dispose();
             }
             if (best > slowest)

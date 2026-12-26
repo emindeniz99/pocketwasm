@@ -73,10 +73,11 @@ static class Program
 
     static string Kind(WasmTrap e)
     {
+        // It can say more when a memory could not grow before.
+        if (e.Message.StartsWith("unreachable", StringComparison.Ordinal))
+            return "unreachable";
         switch (e.Message)
         {
-            case "unreachable":
-                return "unreachable";
             case "integer divide by zero":
                 return "zero";
             case "integer overflow":

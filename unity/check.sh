@@ -23,6 +23,6 @@ play() { # as the editor or not, ticks
 for editor in true false; do for ticks in "${sets[@]}"; do play $editor "$ticks" || bad=1; done; done
 
 data="${UNITY_DATA:-}"; bench="${BENCH:-$HOME/.cache/csharp-wasm-core-bench}/unity"; [ -n "$data" ] || [ ! -d "$bench/Managed/UnityEngine" ] || data="$bench"
-for one in $data; do for ticks in "${sets[@]}"; do TICKS="$ticks" "$here/unity-csc.sh" "$one" "$package" "$work/unity" || bad=1; done; done
+for one in $data; do for ticks in "${sets[@]}"; do TICKS="$ticks" "$here/unity-csc.sh" "$one" "$package" "$work/unity" || bad=1; done; TICKS="WASM_NO_BEHAVIOUR;WASM_NO_URL" ONLY=package "$here/unity-csc.sh" "$one" "$package" "$work/unity" || bad=1; done
 [ -n "$data" ] || echo "NOT RUN: an editor's own compiler, for there is no UNITY_DATA and nothing from bench/unity.sh"
 [ $bad = 0 ] && echo "PACKAGE_PASS" || { echo "PACKAGE_FAIL"; exit 1; }

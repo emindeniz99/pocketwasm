@@ -234,7 +234,7 @@ namespace WasmCore
             if (f == null)
             {
                 if (!MissingFunctionsTrap)
-                    Fail.Unlinkable("unknown import: " + full);
+                    Fail.Unlinkable("unknown import: " + full + ". ComponentImports.Add has to give it");
                 f = c =>
                 {
                     tasks.InGame = false;

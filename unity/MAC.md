@@ -63,7 +63,7 @@ A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on t
 
 **In a browser.** WebGL: the cube flies. Leave *Enable Exceptions* as it is, for the official tests of the trial have to be right with it: 0 wrong. If not, the core got no checks of arrays ([why](../docs/research/2026-12-26-checks-in-webgl.md)).
 
-**The browser's own engine**, which ran only without the editor so far ([what it is](../docs/browser.md)). Take the tick *The browser's engine*, Apply, and give a component the `Make` of [README.md](README.md#webgl). Build for WebGL, once as it is and once with *WebAssembly 2023*:
+**The browser's own engine**, which ran only without the editor so far ([what it is](../docs/browser.md)). Take the tick *The browser's engine*, Apply, and give a component the `Make` of [settings.md](settings.md#webgl). Build for WebGL, once as it is and once with *WebAssembly 2023*:
 
 1. The build has no error about `WasmBrowserTake` or another name of `WasmBrowser.jslib`. If it has, the settings of that file in `Runtime/Browser` do not name WebGL.
 2. The cube flies, and the Console has no line that begins with "interpreted:". `Browser.Runs(behaviour.Instance)` is true.

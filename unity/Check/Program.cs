@@ -92,6 +92,7 @@ static class Program
                 Prints,
                 Parts,
                 Continues,
+                InBrowser,
                 SavedStarts,
                 Imports,
                 Page,
@@ -127,7 +128,7 @@ static class Program
         {
             Is("JavaScript", e, "no exception");
         }
-#if !WASM_NO_EXCEPTIONS
+        // Also with Tiny: the tools take exceptions out of an event.
         foreach (Action test in new Action[] { Event, EventFromServer })
             try
             {
@@ -137,7 +138,6 @@ static class Program
             {
                 Is(test.Method.Name, e, "no exception");
             }
-#endif
         Speed();
         Console.WriteLine((bad == 0 ? "PASS: " : "FAIL: ") + good + " good, " + bad + " bad");
         return bad == 0 ? 0 : 1;
@@ -641,6 +641,37 @@ static class Program
 #endif
     }
 
+    // The example of unity/settings.md, which says there how to give a module to a browser. Here is none, so it has to change nothing.
+    static void InBrowser()
+    {
+#if WASM_BROWSER
+        WasmBehaviour behaviour = Make("test", "frame", "start");
+        behaviour.Make = (module, imports, store) =>
+        {
+            if (!Browser.Use(module, out string why))
+                Debug.Log("interpreted: " + why);
+            var instance = new Instance(module, imports, store);
+            if (instance.Export("_initialize") is Function start)
+                start.Call();
+            return instance;
+        };
+        Frames(5);
+        behaviour.Instance.Dispose();
+        Frames(1);
+        Is(
+            "a module for a browser, where none is",
+            behaviour.Call("begun")
+                + " "
+                + behaviour.Call("frames")
+                + " "
+                + Browser.Runs(behaviour.Instance)
+                + " "
+                + Lines().Contains("this is no browser"),
+            "101 6 False True"
+        );
+#endif
+    }
+
     static void SavedStarts()
     {
         int firsts = 0;
@@ -677,7 +708,7 @@ static class Program
             start(1, "none/test")
                 .StartsWith(
                     first
-                        + "Warning: WebAssembly: test: could not save its start, so the next one takes as long: Could not find "
+                        + "Warning: WebAssembly: test: could not save its start, so the next one takes as long: make the folder first: there is none for "
                 ),
             true
         );

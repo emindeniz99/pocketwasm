@@ -209,7 +209,7 @@ namespace WasmCore
         {
             held += bytes;
             if (!store.Has(held))
-                Fail.Limit("too much memory: values of a component");
+                Fail.Memory("values of a component");
             store.Spend(bytes >> 4);
         }
 
