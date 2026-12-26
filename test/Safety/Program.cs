@@ -529,6 +529,11 @@ static class Program
 		var clock = System.Diagnostics.Stopwatch.StartNew();
 		Check(End(() => one.Call("twice", 1000, m1.Length, 7)) == "Limit", "a module that joins without end");
 		Check(clock.ElapsedMilliseconds < 3000, "and it takes no longer than its fuel: " + clock.ElapsedMilliseconds + " ms");
+		// To check a call of a function with 1000 parameters and results takes longer than its two bytes say.
+		byte[] numbers = Types(1000, I32), dear = new Build().Type(numbers, numbers).Function(0, null, Join(Repeat(1000, 0x20, 0), Repeat(20000, 0x10, 0))).Bytes();
+		clock.Restart();
+		for (int i = 0; i < 200; i++) End(() => { long made = join(one, dear); if (made > 0) one.Call("leave", made); });
+		Check(clock.ElapsedMilliseconds < MostMilliseconds, "200 modules that are dear to check: " + clock.ElapsedMilliseconds + " ms");
 		int most = 0;
 		while (End(() => join(one, Adds(5, 7))) == "returned" && most < 1000000) most++;
 		Check(most > 1000 && most < 100000, "memory ends after " + most + " modules");
@@ -561,7 +566,11 @@ static class Program
 		var joiner = new Joiner();
 		Func<Instance> both = () => new Instance(module, joiner.AddTo(new Imports().Add("e", "h", "ii:i", c => 0)), store);
 		Instance first = both(), second = both();
+		join(second, Adds(1, 9));
 		id = join(first, Adds(1, 1));
+		long turns = store.Fuel;
+		join(first, Adds(1, 2));
+		Check(store.Fuel - turns >= 1000, "callers that take turns pay for their exports: " + (store.Fuel - turns));
 		Check(End(() => second.Call("leave", id)) == "Trap" && first.Call("call", 1, 1) == 2, "the module of somebody else");
 		Check(End(() => second.Call("call", 1, 1)) == "Trap", "the table of somebody else");
 		var random = new Random(3);

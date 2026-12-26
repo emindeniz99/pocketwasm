@@ -38,13 +38,13 @@ namespace WasmCore
 		// What the lists of types of blocks and calls cost. A small file can name long lists often.
 		long work;
 
-		public Validator(Module module) : base(module.Bytes, 0, module.Bytes.Length)
+		public Validator(Module module, long work) : base(module.Bytes, 0, module.Bytes.Length)
 		{
 			m = module;
 #if !WASM_NO_FUNCTION_REFERENCES
 			Known = module.List; Numbers = module.Numbers;
 #endif
-			work = (1L << 28) + module.Bytes.Length * 16L;
+			this.work = work + module.Bytes.Length * 16L;
 		}
 
 		[MethodImpl(MethodImplOptions.NoInlining)] static void Mismatch() { Fail.Invalid("type mismatch"); }

@@ -51,12 +51,15 @@ namespace WasmCore
 			store.Take(one.Bytes, "a joined module");
 			try
 			{
-				var module = new Module(bytes.ToArray(), true, store.Rest);
+				// The fuel above pays for some work of the validator with each byte, and not for the many types that a file of some KB can make it compare.
+				var module = new Module(bytes.ToArray(), true, store.Rest, 1 << 14);
 				store.Take(module.Lists, "a joined module");
 				one.Bytes += module.Lists;
 				c.Spend(module.Lists);
 				if (lastCaller != caller)
 				{
+					// Two callers of one joiner can take turns.
+					c.Spend(caller.Module.Exports.Length * 100L);
 					known = new Imports(Imports).Add("env", caller);
 					if (caller.Memory != null) known.Add("env", "memory", caller.Memory);
 					if (caller.Items[1].Length > 0) known.Add("env", "table", caller.Items[1][0]);

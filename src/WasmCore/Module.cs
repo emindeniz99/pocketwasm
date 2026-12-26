@@ -113,7 +113,10 @@ namespace WasmCore
 		/// <param name="maxBytes">What the lists that it makes may take, about 100 bytes for each function, import, export and so on. A file of a stranger can have millions of them.</param>
 		/// <param name="check">Whether to check it as the standard asks. Without it a wrong module can disturb other modules of its store, though never C#:
 		/// for modules that were checked on the machine that built them and are signed.</param>
-		public Module(byte[] bytes, bool check = true, long maxBytes = 256 << 20)
+		public Module(byte[] bytes, bool check = true, long maxBytes = 256 << 20) : this(bytes, check, maxBytes, 1L << 28) { }
+
+		// work: how much the validator may do besides what the length of the file allows.
+		internal Module(byte[] bytes, bool check, long maxBytes, long work)
 		{
 			Bytes = bytes ?? throw new ArgumentNullException(nameof(bytes));
 			left = maxBytes;
@@ -122,7 +125,7 @@ namespace WasmCore
 				Read(new Reader(bytes, 0, bytes.Length));
 				Lists = maxBytes - left;
 #if !WASM_NO_VALIDATOR
-				if (check) new Validator(this).Check();
+				if (check) new Validator(this, work).Check();
 #endif
 			}
 			catch (Exception e) when (!(e is WasmTrap)) { throw Store.Converted(e); }
