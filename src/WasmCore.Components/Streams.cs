@@ -124,6 +124,13 @@ namespace WasmCore
             get { return Count - Done; }
         }
 
+        // C# or a component is on the other side: a text and an option look different there.
+        public void Meet(Part other)
+        {
+            if (Abi != null)
+                Abi.IsForHost = other.Abi == null;
+        }
+
         public object Read(int n)
         {
             object r = null;
@@ -301,6 +308,8 @@ namespace WasmCore
             if (part.Rest > 0 && its.Rest > 0)
             {
                 int n = Math.Min(part.Rest, its.Rest);
+                part.Meet(its);
+                its.Meet(part);
                 if (IsReader)
                     part.Write(its.Read(n), n);
                 else
