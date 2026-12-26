@@ -63,11 +63,24 @@ namespace WasmCore.Scripts
                     != (name.StartsWith("scriptc", StringComparison.Ordinal) ? 1 : 0)
                 )
                     throw Strange(name + " is " + wasm.Function(name).Signature);
-            wasm.Call("_initialize");
-            wasm.Call("script_init");
         }
 
-        protected override long MostSteps
+        protected override void RunTop()
+        {
+            bool ended = false;
+            try
+            {
+                wasm.Call("_initialize");
+                wasm.Call("script_init");
+                ended = true;
+            }
+            finally
+            {
+                IsBroken |= !ended;
+            }
+        }
+
+        public override long MostSteps
         {
             get { return limits.Fuel; }
         }

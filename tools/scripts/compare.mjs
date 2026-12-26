@@ -35,6 +35,9 @@ export function plan(tests, { theirs, ours, unused }) {
   return { clock: Date.parse(tests.clock ?? '2027-01-01T12:00:00Z'), prelude, later, tests: list, wrong }
 }
 
+/** The tests and one more: the event as it begins for players, with its own settings. The game says there what it says at the top, and what a test says where nothing stands at the top. */
+export const withSettings = (tests, settings) => ({ ...tests, tests: [...tests.tests, { name: 'the event with its settings', game: Object.assign({}, ...tests.tests.map(t => t.game ?? {}).reverse(), tests.game), steps: [{ call: 'start', with: [settings] }] }] })
+
 // ---- comparing
 
 const near = (a, b) => a === b || typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 1e-13 * Math.max(Math.abs(a), Math.abs(b))

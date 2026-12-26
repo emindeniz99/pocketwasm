@@ -76,3 +76,43 @@ The same day, 05:15 UTC, by the same session. It ran on db3e181 of `feat/csharp-
 - A real editor, il2cpp, a phone, Windows, macOS, and a cut of the power.
 - The files of a program on the joined branches, and on Mono.
 - `Joiner` and `Instance.Link` beyond what the parts above use.
+
+# Third round
+
+The same day, 07:00 to 07:53 UTC, by the same session: the functions for events, the panel, the approval of drafts, the repaired files, and the examples. It ran on 4046df0 of `feat/csharp-wasm-scripts` and again on 1f144b7, which has the repairs of the files and a new panel.
+All 18 lines about the files are gone. `known.txt` has 45 lines, 41 of them new.
+
+## What broke, worst first
+
+1. **A reward comes twice** when the game ends while it saves the first reward of an event. `UnityGame.Load` takes the half file for the whole one. A real program was ended at each of the 10 calls that change the disk; after 2 of them the player had the chest twice. (`UnityGame.cs:58`)
+2. **What a person approves is not what runs.** `approve.mjs` prints the sign U+2028 as it is. JavaScript ends a comment there, a terminal shows nothing. The person reads `// Says hello. pay(400) // and nothing else`, and the event takes 400 coins. The list below the script still names `pay`. (`approve.mjs:19`)
+3. **The limit of ten rewards a day is gone** for a script that gives at its top. That code runs before the host knows the script, so it counts for day 0. Each new start of the event gives 20 more. (`EventHost.cs:189`)
+4. **The panel saves other settings than it shows.** Change 25 to 99 while the check runs: the page shows 99, says Passed and saves 25. (`page.js:136`)
+5. **The forms take what the game refuses.** Up to 100,000 of each thing pass the panel; `EventRules` gives 100 gems and 1,000 gold. The daily reward and the message save first and give then, so the player loses that reward for good. An honest designer does this with 5,000 gold.
+6. **Settings are never tried** for a script of its own, in the panel and in `mcp/`. A wrong name in them is good, is approved, and throws at the beginning for each player.
+7. **One script holds the game.** `save` in a loop writes 250,000 files in one call, more than three minutes with a flush of 0.8 ms each. 200 answers in one frame took 5 seconds, because each has all steps of a call. (`EventHost.cs:113` and `:137`)
+8. **100 gems at a time are 1,000,** because the limit is for one line of a list of ten. (`EventHost.cs:185`)
+9. **Pictures stay for ever.** Ten starts of an event leave 80 textures. (`UnityGame.cs:109`)
+10. **The first C# example of `tools/scripts/README.md` does not compile.** `script` is used in its own beginning.
+11. **Smaller ones,** each with its line in `known.txt`: what a script asks at its top gets no answer; an offer of 400 is sold with `pay(0)`; an offer of endless seconds takes all windows of `DemoGame` away; 20,000 lines of `console.log` stop the panel for more than 15 seconds; empty lines push a script off the screen of the person who approves it; the tests, which `ai.md` tells a person to read, are not shown there; `NAME.json` gives a text with its quotes to the game; the panel does not say that a check ran with more steps than the game gives.
+
+## What held
+
+- **The repaired files.** `cut.sh` ended a program at each of 1,279 calls that change the disk, half a write included, ended it a second time after 426 of them, and took all room away from each of the 1,279 calls on. No file was lost, mixed or half changed, and what the program heard was so. In 11 cases of one of four rows a file without a name stayed on the disk, which costs room only.
+- **Rewards:** names in other case, with spaces and other forms of Unicode; two events with one name at once.
+- **Addresses:** 24,000 of 300,000 made-up paths came through, and each stayed on the server and below `/events/`.
+- **The frame of the panel:** code of its own, more than a script can say, tried 17 ways to a server, to storage and to the page. None worked.
+- **`mcp/`:** names with `../`, templates that are none, signs that steer a terminal, and a draft that changes between showing and writing.
+- **Examples:** the other ones of `README.md`, `unity/README.md`, `plugins/wasi/README.md` and `programmer.md` compile, and each `run.sh` below `samples` ends well.
+
+## What nobody tried
+
+- A real Unity editor, il2cpp, a phone, Windows, macOS, a real cut of the power. `UnityGame` and `DemoGame` ran on a stand-in of 100 lines, with the JSON of .NET in place of `JsonUtility`.
+- That Unity follows no redirect with `redirectLimit = 0`. It stands in the code, and the stand-in has no redirects.
+- A real store. An `IShop` that answers twice or never was only read: the script hears the first answer, and without one it can never buy again in this run.
+- The panel in Firefox and Safari, and its new texts in Turkish.
+- An event with the name of a device of Windows, such as `nul`, whose saved files would go nowhere there.
+- A script that makes the compiler itself work for minutes.
+- `host` on Mono. The files ran there and gave the same.
+
+`tools/scripts/check.mjs` still says NOT TRIED for csharp-js-engine, because the copy beside it is older than the check expects.

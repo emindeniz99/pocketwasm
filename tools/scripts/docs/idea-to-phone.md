@@ -20,6 +20,7 @@ An event is two files: `NAME.wasm`, which is what happens, and `NAME.json`, whic
 11. **Try it on a phone.** Put both files into `Assets`, pull them onto **Module** and **About** of Demo Game, and press *File > Build And Run* with the phone connected.
     - Look at long texts, and at the smallest phone that you support.
     - Switch the network off and begin again.
+    - The test game keeps the player and what they got. To begin as a new player, remove the app and install it again.
     - An event that has not begun or is over shows "not now". For the try, save it once without the two times.
 12. **Give the two files to the person who puts them on the server.** Next time use a higher version.
 
@@ -29,7 +30,7 @@ An event is two files: `NAME.wasm`, which is what happens, and `NAME.json`, whic
 |---|---|
 | No event: not now | The phone's clock is before the beginning or after the end |
 | the script needs a function of the game that is not there | The event is newer than this game: players need an update, or take another template |
-| an event cannot give ... | It gives more than the game allows. A programmer changes `EventRules` |
+| an event cannot give ... | It gives more than the game allows. A programmer changes `EventRules` in `EventHost.cs` and makes the panel again |
 | out of fuel | The event works too long in one go. Tell a programmer |
 | The picture is missing | The name is wrong, or there is no network. The event goes on without it |
 

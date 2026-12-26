@@ -1,6 +1,6 @@
 # Attacks on what stands around the core
 
-The other half of [test/Attack](../Attack): the loader, saved states, the glue of scripts, the package for Unity, and pausing when the core has it. Written by somebody who did not write the code.
+The other half of [test/Attack](../Attack): the loader, saved states, the glue of scripts, events and the tools that make them, the package for Unity, and pausing when the core has it. Written by somebody who did not write the code.
 
 `./run.sh [SEED] [COUNT]` builds and runs all parts. `CORE=FOLDER` attacks another checkout, `PARTS="loader"` runs some of them. `known.txt` names each fault that stands, with file, line, cause and how bad it is for a game. Repair one and its test says so: take the line out then.
 
@@ -12,7 +12,13 @@ The other half of [test/Attack](../Attack): the loader, saved states, the glue o
 | `quick` | `samples/two-engines/QuickJs.cs`, which games copy: 19 scripts that end badly, each followed by one that has to run; values at the edges; prices that no shop has |
 | `files` | The files of a program, for a core that has `plugins/wasi`: a game that ends between any two steps, a device without room, a changed index, limits for bytes, what a step makes the disk do, programs that no compiler makes |
 | `unity` | The component on the stand-in of `unity/Check`: modules of a server that are kept, broken, locked or have no place; the object goes meanwhile; two components with one file; what a module prints; the saved player of the sample Event, cut between any two steps; a function of a frame that is paused while the game calls, waits or goes |
+| `host` | `samples/scripts/host`, which games copy: rewards twice, limits, 300,000 addresses, what one call and one frame may cost, pictures that stay, the forms of the templates against the limits of the game |
+| `drafts` | `tools/scripts/mcp`: what a person sees at a terminal and what is published then; settings, names, a draft that changes meanwhile, two approvals at once |
+| `panel` | The page in Chromium: does it save what it checked and shows, does it stay alive, does code in its frame stay there |
+| `examples` | The examples of the pages, compiled as they stand |
 
-`./mono.sh` does the states, the scripts and QuickJS on Mono, as in Unity's editor.
+`[PARTS="files host"] ./cut.sh $(./build.sh) [SEED]` ends real programs at each single call that changes the disk, half a write included, and takes the room of the disk away from that call on. Two to four minutes. It prints each case that was wrong.
 
-You need what `test/check.sh` needs, and strace. Linux only.
+`./mono.sh` does the states, the scripts, QuickJS and the files on Mono, as in Unity's editor.
+
+You need what `test/check.sh` needs, strace, and Playwright with Chromium for `panel`. Linux only.

@@ -1,8 +1,10 @@
-// A small game for the preview of the panel: what the functions of game.d.ts do there. The team of a real game writes this beside its own game.d.ts. The limits are in host/EventHost.cs, and only some of them here.
+// A small game for the preview of the panel: what the functions of game.d.ts do there. The team of a real game writes this beside its own game.d.ts. The limits come from the table in host/EventHost.cs: rules.mjs reads them.
 // It runs beside the engine and not in the page. show(what, value) tells the page what the player sees: shop, badge, dialog, player. answer(id, value) gives a script what it waits for.
 
+import { refused } from './rules.mjs'
+
 /** player: { name, level, coins, bought, things, saved, rewards, settings }. A function gets what the script gives, lists and objects already read, and gives a value or throws. */
-export function game(player, show, answer) {
+export function game(player, show, answer, rules) {
   let dialog = null, offer = null
   const seen = () => show('player', player)
   // to: what each button gives.
@@ -12,8 +14,9 @@ export function game(player, show, answer) {
     show('dialog', content)
   }
   const ask = (text, buttons, id) => open({ text, buttons }, id)
+  const may = (name, ...args) => { const why = refused(name, args, rules); if (why) throw new Error(why) }
   const add = (items) => {
-    for (const { count } of items) if (!Number.isInteger(count) || count < 1) throw new Error(`no such number of things: ${count}`)
+    may('giveItems', items)
     for (const { kind, count } of items) if (kind === 'gold') player.coins += count; else player.things.push({ kind, count })
     seen()
   }
@@ -27,13 +30,14 @@ export function game(player, show, answer) {
         if (!(price >= 0)) throw new Error('no price: ' + price)
         if (price > player.coins) throw new Error('not enough coins')
         player.coins -= price
-        if (offer !== null) player.bought.push(offer)
+        // Who pays the price of the offer that is there has bought it, once.
+        if (offer !== null && price === offer.price && !player.bought.includes(offer.id)) player.bought.push(offer.id)
         seen()
       },
       giveItems: add,
-      giveReward: (id, items) => { if (player.rewards.includes(id)) return false; player.rewards.push(id); add(items); return true },
-      showOffer: (o, secondsLeft) => { offer = o.id; show('shop', { ...o, secondsLeft }) },
-      hideOffer: () => { offer = null; show('shop', null) },
+      giveReward: (id, items) => { if (player.rewards.includes(id)) return false; may('giveReward', id, items); player.rewards.push(id); add(items); return true },
+      showOffer: (o, secondsLeft) => { may('showOffer', o); offer = o; show('shop', { ...o, secondsLeft }) },
+      hideOffer: (id) => { if (offer?.id === id) { offer = null; show('shop', null) } },
       ask, askNow: ask, askThen: ask,
       showWindow: (content, id) => open(content, id),
       showBadge: (text, secondsLeft) => { show('badge', { text, secondsLeft }) },

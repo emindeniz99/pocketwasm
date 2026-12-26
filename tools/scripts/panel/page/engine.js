@@ -25,11 +25,11 @@ const { Exports } = await getAssemblyExports(getConfig().mainAssemblyName)
 
 const does = {
   play: ({ plan, wasm, fuel, bytes }) => ({ lines: Exports.Play(JSON.stringify(plan), wasm, fuel, bytes) }),
-  open({ wasm, functions, player, fuel, bytes, now }) {
+  open({ wasm, functions, player, rules, fuel, bytes, now }) {
     kinds = Object.fromEntries(functions.theirs.map(f => [f.name, f]))
     asked = {}; answers = []
     time = 0
-    game = preview(player, tell, (id, value) => { answers.push([id, value]) })
+    game = preview(player, tell, (id, value) => { answers.push([id, value]) }, rules)
     for (const what of ['shop', 'badge', 'dialog']) tell(what, null)
     tell('player', player)
     const missing = functions.theirs.filter(f => !game.functions[f.name]).map(f => f.name)

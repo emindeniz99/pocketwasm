@@ -19,7 +19,7 @@ static class FilesPart
     static Module app;
     static string modules;
 
-    sealed class App
+    internal sealed class App
     {
         public readonly Services Services;
         public readonly Instance Instance;
@@ -113,6 +113,11 @@ static class FilesPart
         return string.Join(" ", Directory.GetFiles(folder, "index.*").Select(Path.GetFileName));
     }
 
+    internal static void Load(string where)
+    {
+        app = new Module(File.ReadAllBytes(Path.Combine(where, "app.wasm")));
+    }
+
     // For strace: a program that does what is right, it writes beside, says fsync and takes the name.
     public static int KeepOnce(string where, string folder)
     {
@@ -140,6 +145,7 @@ static class FilesPart
         if (trace != null)
             Synced(t, File.ReadAllLines(trace));
         Left(t);
+        Over(t);
         Ends(t);
         Fails(t);
         Game(t);
@@ -218,6 +224,34 @@ static class FilesPart
         a = new App(f);
         file = a.Open("b", Create | New | Reads | Writes);
         t.Same("a new file is empty after the index was lost", a.Read(file), "");
+    }
+
+    // Files 2 and 3 went, and the index was written after that: it knows of file 1 only. The next one, 4, is on the disk and the game ends before its index.
+    static void Over(Tests t)
+    {
+        string f = NewFolder();
+        var a = new App(f);
+        a.Put("save", "1");
+        a.Put("b", "2");
+        a.Put("c", "3");
+        a.Change(0, "b");
+        a.Change(0, "c");
+        a.Put("save", "1 again");
+        string before = Copy(f);
+        a.Services.WriteFile("next", new byte[1000]);
+        a.Services.Close();
+        foreach (string one in Directory.GetFiles(f))
+            if (!one.Contains("index.") && !File.Exists(Path.Combine(before, Path.GetFileName(one))))
+                File.Copy(one, Path.Combine(before, Path.GetFileName(one)));
+        a = new App(before);
+        string names = a.Names();
+        a.Services.Close();
+        t.Same("the names after a new file that is cut", names, "save");
+        t.Same(
+            "nothing is left over when a new file is cut",
+            Directory.GetFiles(before).Count(x => !x.Contains("index.")),
+            1
+        );
     }
 
     // Each change writes one index and deletes the other. All that can stand in between.

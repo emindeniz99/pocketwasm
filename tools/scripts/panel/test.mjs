@@ -89,10 +89,10 @@ errors.length = errors.filter(e => !/Content Security Policy|Fetch API cannot lo
 // The templates.
 await pick('daily', '#f-text')
 await page.click('text="New player"'); await until('dialog', 'Day 1: 50 gold for you')
-await page.click('text="+1 min"'); is('stands still while time goes on', await page.isVisible('#dialog'), 'gone'); await page.click('#dialog >> text=Take'); await until('player', '1,050 coins'); await until('log', 'giveItems')
+await page.click('text="+1 min"'); is('stands still while time goes on', await page.isVisible('#dialog'), 'gone'); await page.click('#dialog >> text=Take'); await until('player', '1,050 coins'); await until('log', 'giveReward')
 await page.click('#start'); await until('log', 'start gives false')
 await page.fill('#f-take', ''); await has('a text that is empty', 'result', 'take: is empty'); is('no save', await page.isDisabled('#save') && await page.isDisabled('#start'), 'can')
-await page.fill('#f-take', 'Mine'); await page.fill('#f-rewards-0-count', '7'); is('settings', await checked() === 'Passed', await text('result')); await page.fill('#begins', ''); await page.fill('#name', 'daily'); files = await saved(); about = JSON.parse(files['daily.json'])
+await page.fill('#f-take', 'Mine'); await page.fill('#f-rewards-0-count', '5000'); await has('more than the game gives', 'result', 'the game gives 1000 gold at a time, and this is 5000'); is('no check for it', await page.isDisabled('#check'), 'can'); await page.fill('#f-rewards-0-count', '7'); is('settings', await checked() === 'Passed', await text('result')); await page.fill('#begins', ''); await page.fill('#name', 'daily'); files = await saved(); about = JSON.parse(files['daily.json'])
 is('settings are saved', JSON.parse(about.start).take === 'Mine' && JSON.parse(about.start).rewards[0].count === 7 && about.template === 'daily' && about.ends === '2027-01-01T00:00:00Z', JSON.stringify(about))
 is('the module is as it was tested', Buffer.compare(files['daily.wasm'], fs.readFileSync(path.join(root, 'templates/daily.wasm'))) === 0, 'another')
 await pick('message', '#f-once'); await page.click('text="New player"'); await until('dialog', 'Thank you'); await page.click('[aria-label=Close]'); await page.waitForFunction(() => document.getElementById('dialog').hidden); await has('the message was closed', 'log', 'askNow')
@@ -109,6 +109,18 @@ await page.evaluate(() => { const b = document.querySelector('[data-time="60000"
 is('each text has a Turkish one', untranslated(samples).tr.length === 0, untranslated(samples).tr.join(' | '))
 await page.selectOption('#language', 'tr'); await until('template', 'Mağazada teklif'); await has('the form', 'form', 'Başlık', 'Jeton olarak fiyat'); await page.click('text="Yeni oyuncu"'); await until('shop', '50 elmas'); is('the buttons', await text('start') === 'Başlat' && await page.getAttribute('html', 'lang') === 'tr', await text('start'))
 is('the examples', await page.inputValue('#f-title') === 'Hafta sonu sandığı' && await page.inputValue('#f-id') === 'weekend-chest', await page.inputValue('#f-title')); await page.fill('#f-title', 'Mein Text'); await page.selectOption('#language', 'en'); is('what somebody wrote stays', await page.inputValue('#f-title') === 'Mein Text' && await page.inputValue('#f-buy') === 'Satın al', await page.inputValue('#f-title')); await page.selectOption('#language', 'tr'); await page.fill('#f-title', ''); await has('a mistake', 'result', 'title: boş'); await page.fill('#f-title', 'Sandık'); is('the check', await checked() === 'Geçti', await text('result')); await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes'); is('it stays Turkish', await text('start') === 'Başlat', await text('start'))
+// A check says nothing about what came after it began.
+await page.selectOption('#template', 'offer'); await page.waitForSelector('#f-title')
+for (const [what, id, value] of [['a setting', '#f-title', 'Other'], ['a limit', '#fuel', '19']]) {
+  await page.locator(id).evaluate((e, value) => { document.getElementById('check').click(); e.value = value; e.dispatchEvent(new Event('input')) }, value)
+  await page.waitForFunction(() => document.getElementById('checked').dataset.passed); is(`${what} that changes while the check runs`, await text('checked') === 'Geçmedi' && await page.isDisabled('#save') && !await page.isDisabled('#check'), await text('checked') + await text('result')); is('and checked again', await checked() === 'Geçti', await text('result'))
+}
+await page.selectOption('#template', '')
+// Thousands of lines: the page goes on, and says how many it left out.
+await write('script', 'export function start(): void { for (let i = 0; i < 15000; i++) console.log(i) }'); await page.click('#start'); await page.waitForFunction(() => document.getElementById('log').lastElementChild?.textContent.includes('14999')).catch(async () => is('the last line', false, (await text('log')).slice(-300))); is('the last lines', await page.evaluate(() => document.getElementById('log').childElementCount) === 501, await page.evaluate(() => document.getElementById('log').childElementCount)); await has('and how many before', 'log', 'Bunlardan önceki 14.500 satır')
+// What a script of its own asks for goes by the same table.
+await page.selectOption('#language', 'en'); await write('script', 'import { giveItems } from "game"\nexport function start(): void { try { giveItems([{ kind: "gem", count: 60 }, { kind: "gem", count: 41 }]) } catch (e) { console.log((e as Error).message) } }'); await write('tests', '{ "tests": [{ "steps": [{ "call": "start" }] }] }')
+is('a list that the game refuses', await checked() === 'Not passed', await text('result')); await has('says why', 'result', 'the game refuses giveItems: an event cannot give 101 gem'); await page.click('#start'); await until('log', 'an event cannot give 101 gem')
 is('nothing from another server', outside.length === 0, outside.join(' ')); is('no error of the page', errors.length === 0, errors.join('\n'))
 await browser.close(); server.close()
 console.log(`panel in ${kind}: ${right} right, ${wrong} wrong`); process.exit(wrong ? 1 : 0)
