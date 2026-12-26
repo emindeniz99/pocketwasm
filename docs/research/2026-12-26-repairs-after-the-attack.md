@@ -104,5 +104,6 @@ One function makes each change now, and takes it back when the index cannot be w
 
 ## What stands
 
-- `test/AttackAround/known.txt` has five lines: four about the Unity package, and `Loader.Find` beside another process that writes at the same moment.
-- A function that `tools/to-csharp` wrote pays nothing for its variables, which .NET sets to 0 at each call. IL2CPP was not measured for this.
+One line in both lists of known faults, about .NET only. Four about the Unity package and one about `Loader.Find` were repaired by the session of the package at the same time.
+
+A function that `tools/to-csharp` wrote pays nothing for its variables, which .NET sets to 0 at each call. With 20,000 of them a step takes 530 ns. With IL2CPP it was not measured, because clang needs more than four minutes for such a function.
