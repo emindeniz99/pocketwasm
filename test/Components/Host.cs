@@ -306,10 +306,12 @@ static class Host
             "InvalidOperationException: the component waits for a function of C#: call it with Begin",
             "a call that cannot wait"
         );
+        string missing = Error(() => New(component));
+        Same(missing.Split('#')[0], "Unlinkable: unknown import: test:host/all@1.2.3", "without functions");
         Same(
-            Error(() => New(component)).Split('#')[0],
-            "Unlinkable: unknown import: test:host/all@1.2.3",
-            "without functions"
+            missing.Split(new[] { ". " }, StringSplitOptions.None)[1],
+            "ComponentImports.Add has to give it",
+            "what to do then"
         );
         one = New(component, new ComponentImports { MissingFunctionsTrap = true });
         Same(

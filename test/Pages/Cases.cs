@@ -126,6 +126,7 @@ static class Pages
         cases = a[0];
         walk = a[1];
         Directory.CreateDirectory("persistent");
+        Both();
         Runs(Slices());
         Runs(Turns());
         Runs(Later());
@@ -150,11 +151,23 @@ static class Pages
         return new Instance(new Module(Bytes(name)), imports.Add("game", "say", "ii:", c => 0));
     }
 
+    static void Both()
+    {
+        string shown = "";
+        void Show(string text)
+        {
+            shown += text;
+        }
+        var module = new Module(Bytes("plugin.wasm"));
+        //@ docs/use.md: var imports = new Imports().Add("game", "say"
+        Is("use.md, both ways", shown + sum, "adding5");
+    }
+
     static IEnumerator Slices()
     {
         Instance instance = Plugin();
         long script = 1000000;
-        //@ README.md: Execution call = instance.Begin("eval", script);
+        //@ docs/use.md: Execution call = instance.Begin("eval", script);
         Is("README, slices", result, script);
     }
 
@@ -181,7 +194,7 @@ static class Pages
             asked = name;
             started.Add(then);
         }
-        //@ README.md: imports.Add("game", "load"
+        //@ docs/use.md: imports.Add("game", "load"
         Instance instance = Plugin(imports, "later.wasm");
         Execution call = instance.Begin("page");
         while (!call.RunFor(2))
@@ -214,7 +227,7 @@ static class Pages
             count();
             return Task.FromResult(Bytes("plugin.wasm"));
         }
-        //@ README.md: var loader = new Loader(
+        //@ docs/use.md: var loader = new Loader(
         return quickjs;
     }
 
@@ -350,7 +363,7 @@ static class Pages
         }
         void Texts(WasmBehaviour one)
         {
-            //@ unity/README.md: void Greet(WasmBehaviour plugin, string name)
+            //@ unity/first-plugin.md: void Greet(WasmBehaviour plugin, string name)
             Greet(one, "Ayşe");
             Greet(one, new string('x', 300));
         }

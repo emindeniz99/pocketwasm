@@ -1,3 +1,4 @@
+#if !WASM_NO_BEHAVIOUR
 using System;
 using System.IO;
 using UnityEngine;
@@ -552,3 +553,4 @@ namespace WasmCore
 #endif
     }
 }
+#endif

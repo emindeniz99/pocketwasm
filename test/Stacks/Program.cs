@@ -378,6 +378,15 @@ static class Program
                 foreach (var late in asked)
                     late.Later.Done(1);
                 asked.Clear();
+                Execution both = one.Begin("waits too");
+                while (!both.IsWaiting)
+                    Check(!both.Run(slice), "it waits for an answer");
+                asked[0].Later.Done(1);
+                Check(!both.IsWaiting, "the answer is there");
+                while (!both.Run(slice)) { }
+                Check(both.Result == 221, "a stack that waits for the answer of another one: " + both.Result);
+                stacks.Stop();
+                asked.Clear();
                 // What goes over all stacks costs a step for each.
                 long steps(string name)
                 {
@@ -472,7 +481,11 @@ static class Program
         Same(Ends("one", 6, 1), "Trap: the stack runs already", "one that resumes itself");
         Same(Ends("one", 10, 0), "Trap: undefined element", "beyond the table");
         Same(Ends("bomb", 4, 0).Split(':')[0], "Limit", "stacks without number");
-        Same(Ends("bomb", 5, 1000), "Limit: too much memory: a stack", "deep stacks without number");
+        Same(
+            Ends("bomb", 5, 1000),
+            "Limit: too much memory: a stack, above Limits.Bytes",
+            "deep stacks without number"
+        );
         Same(Ends("never"), "no end", "made and ended without end");
         Same(Ends("suspend"), "Trap: nobody resumed this one", "suspend outside");
         Same(Ends("resume", 1), "Trap: no such stack", "no such stack");
