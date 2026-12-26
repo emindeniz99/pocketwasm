@@ -48,6 +48,9 @@ namespace WasmCore
 
         public static void Write(string path, int version, int mark, byte[] bytes)
         {
+            // No array of C# is longer, and nobody could read it back.
+            if (bytes.Length > 0x7FFFFFC7 - More)
+                throw new IOException("a kept file may have up to 2 GB");
             int end = Head + bytes.Length;
             var b = new byte[end + Tail];
             BitConverter.GetBytes(Sign).CopyTo(b, 0);

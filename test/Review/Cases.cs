@@ -8,6 +8,7 @@ static class Cases
     public static void All(Tests t)
     {
         t.Run("a C# function that reads a range copies it outside of the limit", HostCopy);
+        t.Run("a kept file of 2 GB", Largest);
         t.Run("a higher-version index that does not parse drops a good index", FallbackLostIndex);
     }
 
@@ -32,6 +33,20 @@ static class Cases
             : "an unparseable higher-version index lost the good one: names are now ["
                 + string.Join(", ", names)
                 + "] instead of [a, b]";
+    }
+
+    // A state can be as long as an array of C# may be, and the file has 20 bytes more. That is an error of files, which SavedStart takes, and no other exception. Nobody writes the bytes, so the array takes no memory.
+    static string Largest()
+    {
+        string path = NewFolder() + "/state.0";
+        foreach (int length in new[] { 0x7FFFFFC7, 0x7FFFFFC7 - 19 })
+            try
+            {
+                KeptFile.Write(path, 1, 1, new byte[length]);
+                return length + " bytes were written";
+            }
+            catch (IOException) { }
+        return File.Exists(path) ? "there is a file" : null;
     }
 
     static string NewFolder()
