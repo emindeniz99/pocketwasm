@@ -204,7 +204,7 @@ namespace WasmCore.Editor
                 IsExtra = true,
                 Text =
                     "the class Browser, with which a WebGL game gives a module to the browser's own WebAssembly, some 17 times as fast as the interpreter. The game says for which modules. "
-                    + "A WebGL build with it is some 14 KB larger with Brotli. Other platforms get nothing but a method that says no",
+                    + "A WebGL build with it is some 16 KB larger with Brotli. Other platforms get nothing but a method that says no",
                 Without = "C# that uses it does not compile, and modules are interpreted in a browser too",
             },
             new Part

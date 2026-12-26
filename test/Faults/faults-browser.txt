@@ -135,3 +135,23 @@ several results come in the wrong order
 Glue.cs
 < s.At(0x21, 1 + i);
 > s.At(0x21, f.Results.Length - i);
+
+a large payment loses its low bits, so a loop of 100 instructions is free
+Counter.cs
+< for (; x > 63 || x < -64; x >>= 7) Byte((int)x & 127 | 128);
+> for (; x > 63 || x < -64; x >>= 7) Byte(128);
+
+the flags of br_on_cast are read as two bytes
+Counter.cs
+< Skip(1); Skip(); Skip(); Skip(); Ends();
+> Skip(2); Skip(); Skip(); Skip(); Ends();
+
+table.fill costs next to nothing
+Counter.cs
+< .Code("\u00ADB").S(cost).Byte(0x86);
+> .Code("\u00ADB").S(cost).Byte(0x88);
+
+throw costs what other instructions cost
+Counter.cs
+< count += Throw;
+> ;

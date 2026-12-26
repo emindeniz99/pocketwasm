@@ -1,6 +1,6 @@
 # Modules in the browser's own engine
 
-A WebGL game runs inside an engine for WebAssembly already. `Browser.Use` gives it a module, and the C# of the game stays the same. Scripts run some 19 times as fast as interpreted in Chromium, and 14 times in the engine of Safari.
+A WebGL game runs inside an engine for WebAssembly already. `Browser.Use` gives it a module, and the C# of the game stays the same. The 20 programs of `bench/browser.sh speed` run 17 to 19 times as fast as interpreted in Chromium, and 14 to 15 times in the engine of Safari (mean of two runs each, on a PC). A WebGL build grows by 16 KB with Brotli (`bench/browser.sh size`, `-O3`).
 
 It is there with the define `WASM_BROWSER` only: in Unity the tick *The browser's engine* of *Project Settings > WebAssembly*. Without it the compiled core has not one byte more. With it a phone gets 0.5 to 0.9 KB, a method that says `false`.
 
@@ -77,9 +77,9 @@ To know that a payment is large enough, a game has to count what it pays for. So
 
 ## How it is tested
 
-- `test/Browser/run.sh`, in `test/check.sh`: the interpreter runs the counted modules with their glue, and counts for itself. A module that runs for longer than its counter says is a fault. 62 modules of our own, 1,613 official ones, 2,000 random and 20,000 damaged ones. They also have to do the same as before.
+- `test/Browser/run.sh`, in `test/check.sh`: the interpreter runs the counted modules with their glue, and counts for itself. A module that runs for longer than its counter says is a fault. 66 modules of our own, 1,613 official ones, 2,000 random and 20,000 damaged ones. They also have to do the same as before. Loops of 1 to 40,000 instructions and each dear instruction have to cost what they should, and each instruction with a number behind it is read with a number that looks like a loop.
 - `test/Browser/web.sh`, in `test/il2cpp.sh web`: in Chromium and in `jsc` with 1 MB for all calls. The official tests of 3.0, 50 things that a game does, C# that is cut off, random modules against V8, the attacks with a clock, and 20,000 damaged modules.
-- `test/Faults/browser.py`: 27 faults planted in the counter and the glue. The tests notice each one.
+- `test/Faults/browser.py`: 31 faults planted in the counter and the glue. The tests notice each one. With `random 300` it changes 300 small things: that found that no test held what a loop of 100 instructions costs.
 
 Of the official tests 154 fail in the browser for a known reason ([known.txt](../test/Browser/known.txt)). Nearly all need a memory or a table that two modules share. In `jsc` one more fails, by a fault of that engine.
 

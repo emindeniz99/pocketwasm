@@ -2,7 +2,7 @@
 
 A trial of 2026-12-26. In WebGL a game runs inside an engine for WebAssembly already. The trial hands a module to that engine and keeps the C# API: `Module`, `Instance`, `Imports`, `Memory`, `Function` and `Call`.
 
-**It was built the same day: [docs/browser.md](../browser.md) says how it works now. This page is the trial before it.** Three things came out better or other than here: the counter is written in C# and takes 7 ms in place of 20, a call of C# takes 170 ns in place of 288, and the build grows by 14 KB in place of 10, for more code of it is C# now. Point 4 of the list at the end was measured and not built.
+**It was built the same day: [docs/browser.md](../browser.md) says how it works now. This page is the trial before it.** Three things came out better or other than here: the counter is written in C# and takes 7 ms in place of 20, a call of C# takes 170 ns in place of 288, and the build grows by 16 KB in place of 10, for more code of it is C# now. Point 4 of the list at the end was measured and not built.
 
 **Recommendation: build it, as a part of the package that a game turns on for one module at a time. The interpreter stays and takes over when the browser cannot.** Scripts ran 17 times as fast as interpreted in Chromium, on average over 20 programs, and none of them could stop the page. It is not smaller: a build grows by 10 KB with Brotli.
 

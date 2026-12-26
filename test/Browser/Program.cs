@@ -407,6 +407,13 @@ static class Program
                 most = (double)ran / used;
                 worst = name + ", function " + k;
             }
+            string price = Name(m, functions[k]) ?? "";
+            if (price.StartsWith("costs-"))
+            {
+                int least = int.Parse(price.Split('-')[1]);
+                if (used < least || used > least + 100)
+                    Wrong(name + ", " + price + ": the counter took " + used);
+            }
             if (attack && !stopped)
                 Wrong(name + ": an attack that ends, " + got + ". It has to run until the counter stops it");
             if (attack && stopped)
@@ -544,10 +551,44 @@ static class Program
         }
     }
 
+    // A loop with a body of so many instructions, ten times round. Each has to be paid for: the interpreter leaves out those that do nothing, so its steps would not show it. And 1, 2 and 3 bytes for the number that is paid.
+    static void Sizes()
+    {
+        for (int n = 1; n <= 40000; n = n < 300 ? n + 1 : n * 5 / 4)
+        {
+            // loop, n times nop, and again while ++x < 10.
+            var code = new Made(n + 32).Code("\u0001\u0001\u007F\u0003\u0040");
+            for (int i = 0; i < n; i++)
+                code.Byte(1);
+            code.Code("\u0020\0A\u0001j\"\0A\u000AH\u000D\0\u000B\u000B");
+            Made whole = new Made(n + 64)
+                .Code("\0asm\u0001\0\0\0")
+                .Section(1, new Made(8).Code("\u0001\u0060\0\0"))
+                .Section(3, new Made(8).Code("\u0001\0"))
+                .Section(7, new Made(8).Code("\u0001\u0001a\0\0"))
+                .Section(10, new Made(n + 32).U(1).Part(code));
+            var m = new Module(whole.Whole());
+            var made = new Module(Counter.Write(m, out _));
+            var writes = new Glue(false);
+            var far = new Far(
+                made,
+                m,
+                new[] { new Module(writes.Inward(m)), new Module(writes.Outward(m)), new Module(writes.Look()) }
+            );
+            far[Glue.Steps] = 1 << 30;
+            far[Glue.Left] = 1 << 20;
+            string end = far.Call(0, m.Items[0][0].Function, new long[0], out _);
+            long used = (1 << 30) - far[Glue.Steps];
+            if (end != "" || used < 10 * n || used > 10 * (n + 10) + 10)
+                Wrong("a loop of " + n + " instructions, ten times: " + end + ", the counter took " + used);
+        }
+    }
+
     static int Main(string[] a)
     {
         Unknown();
         Counters();
+        Sizes();
         int from = 0,
             seed = 1,
             count = 0;
