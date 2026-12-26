@@ -26,7 +26,7 @@ FAULTS = [
     ("a second result goes to the wrong place", W, "r[at + {i}] = {ToBits(", "r[at] = {ToBits("),
     ("a load without sign has one", W, '"(uint)N.L" + a', '"N.L" + a'),
     ("the quieting of a NaN is dropped", W, '$"N.Demote({p})"', '$"(float){p}"'),
-    ("memory that is not aligned is read as if it were", C, "return (e & 3) == 0 ? Memory.At(m.Words, e) : Load(m, e);", "return Memory.At(m.Words, e);"),
+    ("memory that is not aligned is read as if it were", C, "return (e & 3) == 0 ? At(m, e) : Load(m, e);", "return At(m, e);"),
     ("a store of two bytes forgets the next word", C, "if (k == 24) { StoreShort(m, e, x); return; }", ""),
     ("minus one divides without a look at overflow", C, "if (x == int.MinValue) Overflow(); return -x;", "return -x;"),
     ("no look at the type in a call through a table", C, 'if (f.TypeId != type && !TypeList.Is(f.Type, List.All[type])) Fail.Trap("indirect call type mismatch");', ""),
@@ -44,6 +44,8 @@ FAULTS = [
     ("an exception gives steps back", C, "if (!ended) Fuel -= Longest;", ""),
     ("a constant NaN goes through a variable of .NET", W, "(char.IsDigit(x[4]) || x[4] == '-')", "false"),
     ("many variables cost nothing", W, "starts[0] += locals.Count + slots.Count >> 3;", ""),
+    ("a place behind the end of a piece", C, "return ref piece[(int)e >> 2 & 16383];", "return ref piece[(int)e >> 2 & 32767];"),
+    ("a piece that nobody wrote to is not made", C, "if (q == null) q = Make(m, e); return ref", "if (q == null) q = new int[16384]; return ref"),
     ("another file is taken for the same", C, "|| Sum(module.Bytes) != sum", ""),
 ]
 if len(sys.argv) > 1:

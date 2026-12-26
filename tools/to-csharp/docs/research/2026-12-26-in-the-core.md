@@ -6,13 +6,26 @@
 
 | | all functions | the hot ones (99 % of the steps) |
 |---|---:|---:|
-| QuickJS and 8 programs in C, memory in pieces | 7.6 times faster, + 1.38 MB zipped | 7.8 times, + 0.37 MB |
+| QuickJS and 8 programs in C, memory in pieces | 8.5 times faster, + 1.25 MB zipped | 8.1 to 8.7 times, + 0.34 MB |
 | the same with `WASM_NO_PIECES` | 9.9 times, + 1.17 MB | 9.6 times, + 0.33 MB |
+| Lua 5.4, memory in pieces | 5 to 13 times, + 0.63 MB | 5 to 9 times, + 0.17 MB |
 | Lua 5.4, `WASM_NO_PIECES` | 7 to 13 times, + 0.56 MB | 7 to 9 times, + 0.15 MB |
 
 ARM64 `-Os` with `WASM_NO_PIECES`, sizes only: QuickJS + 1.04 MB zipped for all functions and + 0.30 MB for the hot ones, Lua + 0.50 and + 0.13 MB.
 
-**A game with compiled modules should set `WASM_NO_PIECES`** when it does not need pieces: it is a quarter faster and smaller. With pieces, each access reads the list, then the piece. An interpreter hides that behind its other work, and compiled code does not.
+**A game with compiled modules should set `WASM_NO_PIECES`** when it does not need pieces: its hot functions run a tenth to a sixth faster. With pieces, each access reads the list, then the piece. An interpreter hides that behind its other work, and compiled code does not.
+
+## One check less with memory in pieces
+
+Each access had two checks: of the list of pieces, which is the check of the standard, and of the place in the piece. The second can never fail, because the address is cut to 14 bits and each piece has 16,384 words. Now il2cpp leaves it out, and .NET and Mono keep it. Two planted faults show that the tests would notice a wrong place or a piece that is not made.
+
+| Hot functions, in one run | with both checks | without the second | remembering the last piece |
+|---|---:|---:|---:|
+| QuickJS and C | 7.6 times | 8.7 | 4.9 |
+| Lua | 3.3 | 4.2 | 2.1 |
+
+Each function that remembers its last piece has to forget it at each call and to compare numbers at each access. Engines jump between their stack and their objects, so it guesses wrong most of the time.
+The same change in the interpreter brought nothing: 1.00 on the mean of 25 programs, three orders of the linker. The core stays as it is.
 
 ## Lua
 
@@ -44,7 +57,7 @@ Lua 5.4 as Emscripten builds it for wasmoon: 658 functions, 236 KB of code. 89 f
 
 ## Checked
 
-Official tests 2.0 and 3.0, whole and with half of the functions, on .NET and as il2cpp code; random modules; limits, on ARM64 too; the attacks of `test/Attack`; 30 planted faults, all noticed.
+Official tests 2.0 and 3.0, whole and with half of the functions, on .NET and as il2cpp code; random modules; limits, on ARM64 too; the attacks of `test/Attack`; 32 planted faults, all noticed.
 
 ## Open
 
