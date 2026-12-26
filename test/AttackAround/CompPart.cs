@@ -709,8 +709,8 @@ static class CompPart
         work.Start();
         t.Check(
             "a component of another store is refused, soon",
-            work.Join(5000) && end != "",
-            end == null ? "it hangs" : "it runs"
+            work.Join(5000) && end != null && end.StartsWith("WasmTrap Unlinkable"),
+            end == null ? "it hangs" : "it runs, or ends another way: " + end
         );
         t.Note("an import of another store: " + end);
     }
