@@ -201,15 +201,20 @@ function inBrowser(job, stop) {
     addEventListener('message', hear); document.body.append(frame)
   })
 }
+// A player who fits begins the event with its settings.
+async function begins(wasm, functions, value) {
+  const player = { name: 'Test', level: 1000, coins: 1000000, bought: [], things: [], saved: null, rewards: [], settings: {} }, r = await checker.ask({ do: 'open', wasm, functions, player, rules: kit.rules, now: Date.now(), ...limits() })
+  if (r.error) return r
+  const start = functions.ours.find(f => f.name === 'start')
+  return start ? checker.ask({ do: 'call', name: 'start', with: start.parameters.length ? [value] : [], functions }) : { error: t('the script exports no function {name}', { name: 'start' }) }
+}
 async function check() {
   changed(); at('check').disabled = true; at('checked').textContent = t('Checking')
   const tell = (list, className) => at('result').append(...list.map(textContent => make('li', { className, textContent }))), mine = turn, value = structuredClone(settings()), late = setTimeout(() => checker.again(), 60000)
   try {
     if (chosen) {
-      // The script of a template was tested when this panel was built. Here the settings are what is new: a player who fits begins the event.
-      const { wasm, functions } = chosen, p = { name: 'Test', level: 1000, coins: 1000000, bought: [], things: [], saved: null, rewards: [], settings: {} }
-      let r = await checker.ask({ do: 'open', wasm, functions, player: p, rules: kit.rules, now: Date.now(), ...limits() })
-      if (!r.error) r = await checker.ask({ do: 'call', name: 'start', with: [value], functions })
+      // The script of a template was tested when this panel was built. Here the settings are what is new.
+      const { wasm, functions } = chosen, r = await begins(wasm, functions, value)
       if (r.error) return tell([r.error], 'error')
       if (mine !== turn) return
       passed = { wasm, functions, settings: value }; tell([t('The event begins with these settings and takes {n} steps.', { n: number(r.steps) })], 'good')
@@ -228,6 +233,10 @@ async function check() {
     tell(lines({ ...found, wrong, missing: other.error ? ['this browser: ' + other.error] : [] }, 'this browser'), wrong.length || found.differences.length ? 'error' : 'warn')
     if (!tests.tests.length) return tell([t('There is no test: the check says nothing about this script.')], 'error')
     if (wrong.length || found.differences.length) return
+    // The tests bring settings of their own. Those that the game gets are tried too.
+    const first = await begins(mademe.wasm, mademe.functions, value ?? null)
+    if (mine !== turn) return
+    if (first.error) return tell([t('The event does not begin with its settings: {why}', { why: first.error })], 'error')
     passed = { wasm: mademe.wasm, functions: mademe.functions, settings: value ?? undefined }
     tell([t(all ? '{n} tests give what they should, in our engine and in this browser.' : '{n} tests give what they should, in our engine.', { n: tests.tests.length }) + ' ' + t('The longest step took {n} steps of {most}.', { n: number(steps), most: number(limits().fuel) })], 'good')
   } catch (e) { tell([String(e?.message ?? e)], 'error') }

@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { check } from '../check.mjs'
-import { lines } from '../compare.mjs'
+import { lines, withSettings } from '../compare.mjs'
 import { build } from '../compile.mjs'
 import { bundle } from '../disk.mjs'
 import { limited, mistakes } from '../settings.mjs'
@@ -71,11 +71,12 @@ export function events(root, game) {
         // One line for each name, or it could look like a line of ours.
         tests.tests.forEach((t, i) => { t.name = String(t.name ?? 'test ' + (i + 1)).replace(/\s+/g, ' ') })
         // Not in Node: the text may come from anybody.
-        const r = await check(got, made.wasm, tests, { node: false })
-        r.wrong.push(...over(tests, r.all?.['JZ on WasmCore'] ?? [], rules))
+        // The tests bring settings of their own. Those that the game gets are tried too.
+        const all = withSettings(tests, d.settings), r = await check(got, made.wasm, all, { node: false })
+        r.wrong.push(...over(all, r.all?.['JZ on WasmCore'] ?? [], rules))
         said.push(...lines(r, r.first ?? 'text'))
         const good = !r.wrong.length && !r.differences.length
-        if (good) said.push(`${tests.tests.length} tests give what they should on ${Object.keys(r.all).join(', ')}.`)
+        if (good) said.push(`${tests.tests.length} tests give what they should, and the event begins with its settings, on ${Object.keys(r.all).join(', ')}.`)
         return { good, lines: said, wasm: Buffer.from(made.wasm), functions: got.functions.theirs.map(f => f.name) }
       } finally { fs.rmSync(folder, { recursive: true }) }
     },

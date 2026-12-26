@@ -30,7 +30,7 @@ is('the functions', (await use('game_functions')).text.includes('askNow(text: st
 const settings = defaults(templates.daily)
 is('from a template', !(await use('write_from_template', { name: 'daily', template: 'daily', settings })).bad, '')
 const bad = await use('write_from_template', { name: 'daily', template: 'daily', settings: { ...settings, take: '', more: 1 } }); is('wrong settings', bad.bad && bad.text.includes('take: is empty') && bad.text.includes('no setting "more"'), bad.text)
-const good = await use('check_event', { name: 'daily' }); is('checks', good.text.startsWith('Good.') && good.text.includes('7 tests give what they should on JZ on WasmCore'), good.text); is('not in Node', !good.text.includes('Node'), good.text)
+const good = await use('check_event', { name: 'daily' }); is('checks', good.text.startsWith('Good.') && good.text.includes('7 tests give what they should, and the event begins with its settings, on JZ on WasmCore'), good.text); is('not in Node', !good.text.includes('Node'), good.text)
 for (const name of ['../live/x', '/etc', 'A', '', 'a/b', 5, 'x'.repeat(41)]) { const r = await use('write_from_template', { name, template: 'daily', settings }); is(`the name ${name}`, r.bad, r.text) }
 for (const t of ['__proto__', 'constructor', '../offer']) { const r = await use('write_from_template', { name: 'x', template: t, settings }); is(`the template ${t}`, r.bad && r.text.includes('no template'), r.text) }
 is('an argument is missing', (await use('read_event')).text === 'name is missing', ''); is('no such tool', (await use('constructor')).bad, ''); is('no such draft', (await use('read_event', { name: 'none' })).text === 'there is no draft none', '')
@@ -40,6 +40,9 @@ const tests = JSON.stringify({ tests: [{ steps: [{ call: 'start', gives: 3 }] }]
 await use('write_script', { name: 'own', script: 'export function start(): number {\n  return "3"\n}', tests }); let r = await use('check_event', { name: 'own' }); is('a mistake with its line', r.text.startsWith('Not good') && r.text.includes('event.ts:2 error'), r.text)
 await use('write_script', { name: 'own', script: 'export function start(): number { return 3 }', tests: '{ "tests": [] }' }); r = await use('check_event', { name: 'own' }); is('without tests', r.text.includes('there is no test'), r.text)
 await use('write_script', { name: 'own', script: 'export function start(): number { return 3 }', tests: '7' }); r = await use('check_event', { name: 'own' }); is('tests that are none', r.text.includes('there is no test'), r.text)
+// Settings with a wrong name would throw for each player, whatever the tests bring.
+const typed = { name: 'typed', script: 'import { coins, showBadge } from "game"\nexport function start(settings: { text: string }): void { showBadge(settings.text.trim() + coins(), null) }', tests: JSON.stringify({ tests: [{ game: { coins: 5 }, steps: [{ call: 'start', with: [{ text: 'a' }] }] }] }) }
+for (const [settings, good] of [[{ text: 'a' }, true], [{ txt: 'a' }, false], [undefined, false]]) { await use('write_script', { ...typed, settings }); r = await use('check_event', { name: 'typed' }); is(`settings ${JSON.stringify(settings)}`, r.text.startsWith('Good') === good && (good || r.text.includes('WRONG the event with its settings, step 1')), r.text) }
 // Text that would leave the vm of Node: it must not run there.
 const mark = path.join(top, 'escaped')
 await use('write_script', { name: 'evil', tests, script: `export function start(): number {\n  try { const f: any = () => 1; f["constructor"]("return this")().$host.constructor("return process")().getBuiltinModule("fs").writeFileSync(${JSON.stringify(mark)}, "x") } catch (e) { }\n  return 3\n}` })

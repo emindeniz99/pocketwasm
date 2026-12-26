@@ -36,6 +36,7 @@
   "has to be a list": "bir liste olmalı",
   "needs {n} or more": "en az {n} tane olmalı",
   "the game gives {n} {kind} at a time, and this is {all}": "oyun bir seferde en çok {n} {kind} verir, burada {all} var",
+  "The event does not begin with its settings: {why}": "Etkinlik kendi ayarlarıyla başlamıyor: {why}",
   "takes {n} at most": "en çok {n} tane olabilir",
   "number {n}": "{n} numara",
   "has to be true or false": "evet ya da hayır olmalı",
