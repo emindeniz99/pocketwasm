@@ -287,6 +287,7 @@ static class Program
                 for (int i = 0; i < 10; i++)
                     db.Run("INSERT INTO item(name) VALUES(?)", "each by itself " + i);
                 Is("rows after start " + start, db.Value("SELECT count(*) FROM item"), 510L * (start + 1));
+                Is("the game has the file for itself", db.Value("PRAGMA locking_mode"), "exclusive");
                 Is("the file is whole", db.Value("PRAGMA integrity_check"), "ok");
                 Is(
                     "its bytes",

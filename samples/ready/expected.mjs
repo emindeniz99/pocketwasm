@@ -21,7 +21,7 @@ const html = md.mdToHtml(source, { parseFlags: F.DEFAULT | 0x20 | 0x40 })
 
 const hb = await of('harfbuzzjs/dist/index.mjs')
 const font = new hb.Font(new hb.Face(new hb.Blob(readFileSync(folder + 'dejavu-fonts-ttf/ttf/DejaVuSans.ttf'))))
-const texts = ['Tale of fire', 'سلام عليكم', 'שלום 123', 'é ⚔']
+const texts = ['Tale of fire', 'سلام عليكم', 'שלום 123', 'é ⚔', 'سَلَامٌ']
 const shaped = texts.map((t) => {
   const buffer = new hb.Buffer()
   buffer.addText(t)
