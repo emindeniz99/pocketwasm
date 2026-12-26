@@ -26,8 +26,8 @@ jobs:
             parts: core spec
           - name: components and WASI
             parts: components
-          - name: hostile modules, and modules as C#
-            parts: safety compiled
+          - name: hostile modules, modules as C#, and the pages
+            parts: safety compiled pages
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

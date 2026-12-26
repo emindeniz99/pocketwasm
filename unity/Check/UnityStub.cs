@@ -402,6 +402,11 @@ namespace UnityEngine
     public class HideInInspector : Attribute { }
 
     [AttributeUsage(AttributeTargets.Field)]
+    public class HeaderAttribute : Attribute
+    {
+        public HeaderAttribute(string header) { }
+    }
+
     public class TooltipAttribute : Attribute
     {
         public TooltipAttribute(string tooltip) { }
