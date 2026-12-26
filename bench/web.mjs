@@ -1,21 +1,44 @@
 #!/usr/bin/env node
-// web.mjs APP [--files FOLDER]... [--browser chromium|webkit|firefox] [--time SECONDS] [--] ARGUMENTS: runs a program that bench/common.sh made with WEB in a browser without a window, prints what it writes, and ends with its code.
+// web.mjs APP [--files FOLDER]... [--browser chromium|webkit|firefox|jsc] [--stack KB] [--time SECONDS] [--] ARGUMENTS: runs a program that bench/common.sh made with WEB in a browser without a window, prints what it writes, and ends with its code.
+// jsc: the engine of Safari as a program, without a page (Ubuntu: libjavascriptcoregtk-bin). --stack: of the thread, for jsc; 1024 is what the main thread of an iPhone has.
 // FOLDER: its files stand in the program under the same path. Needs Playwright. The page gives the program one long run, as a game has one frame: nothing is freed before its end.
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 const require = createRequire(import.meta.url);
 const take = [...process.argv.slice(2)], folders = [], own = [];
-let app, browser = "chromium", time = 600;
+let app, browser = "chromium", time = 600, stack = 8192;
 while (take.length) {
   const one = take.shift();
-  if (one === "--files") folders.push(resolve(take.shift())); else if (one === "--browser") browser = take.shift(); else if (one === "--time") time = +take.shift();
+  if (one === "--files") folders.push(resolve(take.shift())); else if (one === "--browser") browser = take.shift(); else if (one === "--time") time = +take.shift(); else if (one === "--stack") stack = +take.shift();
   else if (one === "--") own.push(...take.splice(0)); else if (!app) app = resolve(one); else own.push(one);
 }
 const list = [], add = (path, name) => { if (statSync(path).isDirectory()) for (const f of readdirSync(path)) add(join(path, f), name + "/" + f); else list.push([name, path]); };
 add(join(app, "Data"), "/app");
 for (const f of folders) add(f, f);
+if (browser === "jsc") {
+  const script = join(mkdtempSync(join(tmpdir(), "web-")), "run.js");
+  writeFileSync(script, `globalThis.crypto ??= { getRandomValues: a => a.map(() => Math.random() * 256) }; globalThis.performance ??= { now: () => preciseTime() * 1000 }; globalThis.console ??= { log: print, warn: print, error: print };
+load(${JSON.stringify(join(app, "app.js"))});
+(async () => {
+  let code = 0;
+  try {
+    const module = new WebAssembly.Module(readFile(${JSON.stringify(join(app, "app.wasm"))}, "binary"));
+    const m = await makeApp({ thisProgram: "/app/app", print, printErr: print, instantiateWasm: (i, done) => { const r = new WebAssembly.Instance(module, i); done(r, module); return r.exports; }, quit: (c, e) => { code = c; throw e; } });
+    for (const [name, path] of ${JSON.stringify(list)}) { m.FS.mkdirTree(name.slice(0, name.lastIndexOf("/")) || "/"); m.FS.writeFile(name, readFile(path, "binary")); }
+    m.callMain(${JSON.stringify(own)});
+  } catch (e) { if (!(e && e.name === "ExitStatus")) { print("THE PAGE ENDS: " + e + "\\n" + (e && e.stack || "").slice(0, 2000)); code = 99; } }
+  print("END " + code);
+})();`);
+  const r = spawnSync("bash", ["-c", `ulimit -s ${stack}; exec jsc "$1"`, "x", script], { encoding: "utf8", maxBuffer: 1 << 28, timeout: time * 1000 });
+  const said = r.stdout.trimEnd().split("\n"), last = said.at(-1).startsWith("END ") ? +said.pop().slice(4) : 98;
+  console.log(said.join("\n")); if (last === 98) console.log("jsc ended with " + (r.signal ?? r.status) + " " + r.stderr.slice(-300));
+  process.exit(last);
+}
 const page = `<!doctype html><title>app</title><script src="app.js"></script><script>
 (async () => {
   const pack = await (await fetch("pack")).arrayBuffer(), n = new DataView(pack).getUint32(0, true), index = JSON.parse(new TextDecoder().decode(new Uint8Array(pack, 4, n)));
