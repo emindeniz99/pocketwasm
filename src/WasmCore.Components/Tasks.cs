@@ -319,16 +319,28 @@ namespace WasmCore
 				return;
 			}
 			// The others of its instance may help it to its end.
-			Thread next = null;
-			foreach (Thread one in waiting)
-				if (one.Inst == task.F.Inst && one.Index > 0 && (one.Run == null || one.Level == level) && one.Ready())
-				{
-					next = one;
-					break;
-				}
-			if (next == null)
+			Thread next = Helper(task, true);
+			if (next != null)
+				Resume(next, () => Settle(task, then));
+			// A function of C# that takes its time holds up only the time: the component cannot see it.
+			else if (Helper(task, false) != null)
+				Block(() => task.IsResolved || Helper(task, true) != null, () => Settle(task, then), true);
+			else
 				Fail.Trap("cannot block a synchronous task before returning");
-			Resume(next, () => Settle(task, then));
+		}
+
+		// A thread of the task's instance that can go on, or one that waits for a function of C#.
+		Thread Helper(Task task, bool isReady)
+		{
+			foreach (Thread one in waiting)
+				if (
+					one.Inst == task.F.Inst
+					&& one.Index > 0
+					&& (one.Run == null || one.Level == level)
+					&& (isReady ? one.Ready() : one.IsOutside)
+				)
+					return one;
+			return null;
 		}
 
 		// Lets go of a resource: its component hears of it, or C#.

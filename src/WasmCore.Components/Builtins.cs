@@ -576,6 +576,8 @@ namespace WasmCore
 			};
 			Action<object, bool> takes = (result, cancelled) =>
 			{
+				if (sub.IsResolved)
+					return;
 				if (cancelled)
 				{
 					sub.Change(
@@ -648,11 +650,7 @@ namespace WasmCore
 					: 0;
 			}
 			sub.Host = host;
-			Action end = () =>
-			{
-				if (!sub.IsResolved)
-					takes(host.Result, false);
-			};
+			Action end = () => takes(host.Result, false);
 			if (!async)
 				return tasks.Pause(c, () =>
 					tasks.Block(
@@ -765,13 +763,11 @@ namespace WasmCore
 			one.IsCancelling = true;
 			if (one.Task == null)
 			{
+				// A function of C# may hear of it. What it still gives does not count.
 				if (one.Host != null)
-				{
 					one.Host.IsCancelled = true;
-					one.Change(SubtaskState.CancelledBeforeReturned);
-					return one.TakeEvent();
-				}
-				return -1;
+				one.Change(SubtaskState.CancelledBeforeReturned);
+				return one.TakeEvent();
 			}
 			Thread me = Tasks.Current;
 			one.HasWaiter = true;
