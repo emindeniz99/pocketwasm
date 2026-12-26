@@ -138,6 +138,15 @@ A function that `tools/to-csharp` wrote pays nothing for its variables, which .N
 - **Mono and IL2CPP keep up to 8 bytes in a stream without a buffer.** The repair of the second round for bytes that found no room held for .NET only. A file gets a new stream after a write that failed. The tests of files now have a disk of 2 MB on Mono and with il2cpp too (`test/Wasi/small.sh`), which is where this showed.
 - **A file that the end of the game cut off could stay for good**, when files with higher numbers had been removed before it.
 
+## The suspicions of the review about files
+
+| Suspicion | Answer |
+|---|---|
+| A file that was cut before it had a name stays, when its number is more than one above the last | It did. A new file gets the first number after those that are there, so the one place that the start looks at is the right one. To go through the folder would find it too, and also files that nobody can explain, but listing a folder adds 100 KB to a small game |
+| `SavedStart` and `Loader` have the same trick with a part of a file | `Loader` had it, as above. A part of a state ended as a damaged one. Both have the length at the start now |
+| A kept file near 2 GB | It ended in another exception. It is an `IOException` now, and `SavedStart` also notes when there was no memory |
+| A longer size writes zeros where files have no holes | The bytes that it adds cost as if they were written, also those before a write behind the end. Not measured on FAT |
+
 ## Why the cuts did not find the first one
 
 `cut.sh` ended the program at each call that changes the disk, and a write in its middle. The fault needs a write that ends at a block, and bytes that a module chose. The new part `torn` does both. With the repairs taken out it finds the fault.
@@ -147,6 +156,17 @@ A function that `tools/to-csharp` wrote pays nothing for its variables, which .N
 - A program fills `MostBytes` sooner when it has many small files: one of a single byte counts 6,144 bytes. 64 MB, the usual value, are more than 10,000 files of up to 4 KB.
 - The folder of a program has one more file, `index.room`.
 - An index, a state or a plugin that this version wrote is not read by an older one.
+
+## What to ask a phone
+
+All of this ran on Linux: ext4, btrfs and a disk in memory. A test build with one page for it should write down, for `Application.persistentDataPath` of each device:
+
+1. **Which file system, and how large its blocks are.** Expected: APFS on an iPhone, f2fs or ext4 in an Android phone, exFAT or FAT on its card. We count blocks of 4,096 bytes.
+2. **How long one change takes**, such as a new folder, with 1, 100 and 1,000 names, and how many steps the core runs in that time. We count 200,000 steps and one for each byte of the index.
+3. **What a full disk says.** Fill the device, then: the program gets 51 for a new file, can still remove one, and gets its room back. When it gets 29, write down `HResult` of the exception: we know 28, 0x80070027 and 0x80070070.
+4. **Whether a file that is open can be deleted, and whether a second stream is refused.** `path.lock` of the loader needs both, and a program that removes an open file the first.
+5. **What stays when the app is killed** in the middle of 1,000 changes, by the system and not by itself, and once with the power gone: all names, or all but the last change.
+6. **How long a file of 64 MB takes that was only made longer**, and what 1,000 files of one byte take of the device, beside the 6 MB that we count.
 
 ## What stands
 
