@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 
 namespace WasmCore
 {
@@ -184,20 +185,11 @@ namespace WasmCore
 		void Run(Function to, int at)
 		{
 			int bottom = depth, pc = 0, fp;
-			long[] s = Stack, globals = Globals;
+			long[] s = Stack;
 			Function f;
 			Ins[] c;
 			// The words of memory 0.
 			var m = NoWords.List;
-#if !WASM_NO_PAUSE
-			if (to == null)
-			{
-				// A call that was paused goes on.
-				int r = depth * 3;
-				bottom = at; f = Functions[frames[r]]; pc = frames[r + 1]; fp = frames[r + 2]; Fuel += pc; c = f.Code; m = f.Home.Main.Words;
-				goto Loop;
-			}
-#endif
 
 		Enter:
 			f = to; fp = at; Fuel -= pc; pc = 0;
@@ -214,9 +206,6 @@ namespace WasmCore
 			m = f.Home.Main.Words;
 			if ((Fuel -= f.Cost) < 0) { Stop(f, 0, fp); return; }
 
-#if !WASM_NO_PAUSE
-		Loop:
-#endif
 			for (; ; )
 			{
 				ref Ins i = ref c[pc++];
@@ -224,17 +213,6 @@ namespace WasmCore
 				{
 					case Op.Unreachable: Fail.Trap("unreachable"); break;
 					case Op.Nop: break;
-#if !WASM_NO_GC
-					case Op.BrOnCast: if (Is((int)s[fp + i.A], i.B)) { Fuel += i.D - pc; pc = i.D; } break;
-					case Op.BrOnCastFail: if (!Is((int)s[fp + i.A], i.B)) { Fuel += i.D - pc; pc = i.D; } break;
-					// The most common ones of Heap.cs.
-					case Op.RefTest: s[fp + i.D] = Is((int)s[fp + i.A], i.B) ? 1 : 0; break;
-					case Op.RefCast: if (!Is((int)s[fp + i.A], i.B)) Fail.Trap("cast failure"); break;
-					case Op.FieldGet + 4: s[fp + i.D] = heap[NotNull(s[fp + i.A]) + i.B]; break;
-					case Op.FieldSet: heap[NotNull(s[fp + i.A]) + i.D] = (int)s[fp + i.B]; break;
-					case Op.ElementGet + 3: { int[] h = heap; int k = (int)s[fp + i.B]; s[fp + i.D] = (ushort)(h[Array_(s[fp + i.A], k, h) + 2 + (k >> 1)] >> (k << 4)); } break;
-					case Op.ElementGet + 4: { int[] h = heap; int k = (int)s[fp + i.B]; s[fp + i.D] = h[Array_(s[fp + i.A], k, h) + 2 + k]; } break;
-#endif
 					case Op.Loop: if (Fuel < pc) { Stop(f, pc, fp); return; } break;
 					case Op.Br: Fuel += i.D - pc; pc = i.D; break;
 					case Op.BrIf: if ((int)s[fp + i.A] != 0) { Fuel += i.D - pc; pc = i.D; } break;
@@ -262,6 +240,9 @@ namespace WasmCore
 #endif
 						}
 						break;
+#if !WASM_NO_PAUSE
+					case Op.GoOn: bottom = running.Bottom; goto Resume;
+#endif
 					case Op.CallIndirect: to = Indirect(i.D, s[fp + i.B]); goto Call;
 					case Op.Call:
 						to = Functions[i.D];
@@ -274,11 +255,10 @@ namespace WasmCore
 #if !WASM_NO_PAUSE
 								if (Waits) { Pause(f, pc, fp); return; }
 #endif
-								globals = Globals;
 								goto Resume;
 							}
 							// It may have called a module that made its memory grow, or made another instance.
-							globals = Globals; m = f.Home.Main.Words;
+							m = f.Home.Main.Words;
 							break;
 						}
 						{
@@ -292,7 +272,6 @@ namespace WasmCore
 #if !WASM_NO_TAIL_CALLS
 					case Op.ReturnCallRef: to = Referred(s[fp + i.B]); goto TailCall;
 #endif
-					case Op.RefAsNonNull: if ((int)s[fp + i.A] == 0) Fail.Trap("null reference"); break;
 #endif
 #if !WASM_NO_TAIL_CALLS
 					case Op.ReturnCallIndirect: to = Indirect(i.D, s[fp + i.B]); goto TailCall;
@@ -309,10 +288,9 @@ namespace WasmCore
 #if !WASM_NO_PAUSE
 							if (Waits) return;
 #endif
-							Fuel += pc; globals = Globals;
+							Fuel += pc;
 							goto Resume;
 						}
-						globals = Globals;
 						if (depth == bottom) return;
 						Fuel += pc;
 						depth--;
@@ -331,8 +309,8 @@ namespace WasmCore
 					case Op.Copy: s[fp + i.D] = s[fp + i.A]; break;
 					case Op.CopyRange: Array.Copy(s, fp + i.A, s, fp + i.D, i.B); Fuel -= i.B >> 2; break;
 					case Op.Const: s[fp + i.D] = (long)i.B << 32 | (uint)i.A; break;
-					case Op.GlobalGet: s[fp + i.D] = globals[i.A]; break;
-					case Op.GlobalSet: globals[i.D] = s[fp + i.A]; break;
+					case Op.GlobalGet: s[fp + i.D] = Globals[i.A]; break;
+					case Op.GlobalSet: Globals[i.D] = s[fp + i.A]; break;
 					case Op.TableGet: { int[] items = tables[i.B].Items; s[fp + i.D] = items[Element(s[fp + i.A], items)]; } break;
 					case Op.TableSet: { int[] items = tables[i.D].Items; items[Element(s[fp + i.A], items)] = (int)s[fp + i.B]; } break;
 
@@ -357,8 +335,6 @@ namespace WasmCore
 						}
 						break;
 #if !WASM_NO_MEMORIES
-					case Op.Narrow: s[fp + i.D] = Narrow(s[fp + i.A], i.B); break;
-					case Op.CheckPlace: CheckPlace(ref i, fp, f.Home); break;
 					case Op.UseMemory: m = ((Memory)f.Home.Items[2][i.D]).Words; break;
 					case Op.MemorySize: s[fp + i.D] = ((Memory)f.Home.Items[2][i.A]).Pages; break;
 #else
@@ -487,20 +463,56 @@ namespace WasmCore
 					case Op.ShrSConst: s[fp + i.D] = (int)s[fp + i.A] >> i.B; break;
 					case Op.ShrUConst: s[fp + i.D] = (int)((uint)s[fp + i.A] >> i.B); break;
 					case Op.AndConst: s[fp + i.D] = (int)s[fp + i.A] & i.B; break;
-					default:
-#if !WASM_NO_GC
-						if (i.Op >= Op.StructNew && i.Op < Op.FirstSimd) { pc += Objects(c, pc, fp, f); break; }
-#endif
-#if !WASM_NO_SIMD
-						if (i.Op < Op.FirstSimd) Fail.Invalid("an operation that is not known");
-						Simd(ref i, fp, m, ref c[pc]);
-						if (i.Op >= Op.TwoInstructions) pc++;
-#else
-						Fail.Invalid("an operation that is not known");
-#endif
-						break;
+					default: pc = Rare(pc, fp, f, m); break;
 				}
 			}
+		}
+
+		// The operations of the parts, all behind one call: each further place in the loop that calls something, a register more there or the address of i costs each instruction of each module. Gives the next place.
+		[MethodImpl(MethodImplOptions.NoInlining)]
+#if !WASM_NO_PIECES
+		int Rare(int pc, int fp, Function f, int[][] m)
+#else
+		int Rare(int pc, int fp, Function f, int[] m)
+#endif
+		{
+			Ins[] c = f.Code;
+			ref Ins i = ref c[pc - 1];
+			long[] s = Stack;
+			switch (i.Op)
+			{
+#if !WASM_NO_GC
+				case Op.BrOnCast: if (Is((int)s[fp + i.A], i.B)) { Fuel += i.D - pc; pc = i.D; } break;
+				case Op.BrOnCastFail: if (!Is((int)s[fp + i.A], i.B)) { Fuel += i.D - pc; pc = i.D; } break;
+				// The most common ones of Heap.cs.
+				case Op.RefTest: s[fp + i.D] = Is((int)s[fp + i.A], i.B) ? 1 : 0; break;
+				case Op.RefCast: if (!Is((int)s[fp + i.A], i.B)) Fail.Trap("cast failure"); break;
+				case Op.FieldGet + 4: s[fp + i.D] = heap[NotNull(s[fp + i.A]) + i.B]; break;
+				case Op.FieldSet: heap[NotNull(s[fp + i.A]) + i.D] = (int)s[fp + i.B]; break;
+				case Op.ElementGet + 3: { int[] h = heap; int k = (int)s[fp + i.B]; s[fp + i.D] = (ushort)(h[Array_(s[fp + i.A], k, h) + 2 + (k >> 1)] >> (k << 4)); } break;
+				case Op.ElementGet + 4: { int[] h = heap; int k = (int)s[fp + i.B]; s[fp + i.D] = h[Array_(s[fp + i.A], k, h) + 2 + k]; } break;
+#endif
+#if !WASM_NO_FUNCTION_REFERENCES
+				case Op.RefAsNonNull: if ((int)s[fp + i.A] == 0) Fail.Trap("null reference"); break;
+#endif
+#if !WASM_NO_MEMORIES
+				case Op.Narrow: s[fp + i.D] = Narrow(s[fp + i.A], i.B); break;
+				case Op.CheckPlace: CheckPlace(ref i, fp, f.Home); break;
+#endif
+				default:
+#if !WASM_NO_GC
+					if (i.Op >= Op.StructNew && i.Op < Op.FirstSimd) return pc + Objects(c, pc, fp, f);
+#endif
+#if !WASM_NO_SIMD
+					if (i.Op >= Op.FirstSimd)
+					{
+						Simd(ref i, fp, m, ref c[pc]);
+						return i.Op >= Op.TwoInstructions ? pc + 1 : pc;
+					}
+#endif
+					Fail.Invalid("an operation that is not known"); break;
+			}
+			return pc;
 		}
 	}
 }
