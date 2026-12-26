@@ -2,7 +2,7 @@
 """endure.py [MINUTES] [SEED] [FOLDER]: random modules of every maker with new seeds, for so many minutes in four processes, against V8 and wasmtime.
 
 Each job takes one way to run the core and one set of ticks, both in turn, and builds the programs:
-  net, il2cpp -O3, il2cpp -Os: interpreted, at once and in slices; then what the core promises beyond the standard (attack more).
+  net, il2cpp -O3, il2cpp -Os: interpreted, at once and in slices; six modules beside each other in one store; then what the core promises beyond the standard (attack more).
   whole, half: the modules as C# of tools/to-csharp, all functions or about half of them, on .NET and with il2cpp.
 The ticks are those of test/check.sh: all parts, each part left out, each left in alone. Where a part is missing, a module of it has to be refused.
 Every job adds lines to FOLDER/results. What differs keeps its files there; the last lines give the sums. The exit status is 1 when anything was wrong. FOLDER of an earlier run: goes on with it. ONLY: an expression that the ticks have to match, such as "ATOMICS|NO_GC$".
@@ -172,6 +172,10 @@ def attack(job, program, ticks, name, s, at, env, text, judged):
         check(job, "%s, %s" % (what, "wasmtime" if one.suffix == ".wt" else "V8"), *call(program + ["smith", one], env), [one])
     if "PAUSE" not in out:
         check(job, what + ", in slices", *call(program + ["smith", judged[0]], dict(env, PAUSE="1")), [judged[0]])
+        # The program says how many modules it ran, and that can be none: many import something.
+        code, said = call(program + ["beside", judged[0]], env)
+        if code or not said.startswith("0 modules"):
+            check(job, what + ", beside", code, said, [judged[0]])
     check(job, what + ", more", *call(program + ["more", text], env), [text])
 
 
@@ -255,7 +259,7 @@ def total():
         wrong += r.get("wrong", 0)
         if "modules" in r:
             way = " ".join(r["job"].split(" [")[0].split()[1:])
-            for key in (way + (", in slices" if "in slices" in r["what"] else ", more" if ", more" in r["what"] else ""), "maker " + re.sub(r" seed.*", "", r["what"])):
+            for key in (way + (", in slices" if "in slices" in r["what"] else ", beside" if ", beside" in r["what"] else ", more" if ", more" in r["what"] else ""), "maker " + re.sub(r" seed.*", "", r["what"])):
                 sums[key][0] += 1
                 sums[key][1] += r["modules"]
                 sums[key][2] += r["checked"]

@@ -246,6 +246,156 @@ static class Smith
         }
     }
 
+#if !WASM_NO_PAUSE
+    sealed class Side
+    {
+        public Instance One;
+        public string[] Names,
+            Want;
+        public int Next;
+        public Execution Runs;
+        public int Number;
+    }
+
+    // Six modules in one store, each with a call that is paused; they go on in any order, with whole calls of other modules between. Each result has to be what the module gave alone: attack beside FILE. Those that import something stay out.
+    public static int Beside(string file)
+    {
+        var random = new Random(7);
+        bool missing = System.Environment.GetEnvironmentVariable("MISSING") != null;
+        var lines = new List<string[]>();
+        foreach (string line in File.ReadLines(file))
+        {
+            string[] p = line.Split('\t');
+            if (p[1] == "" && p[3].StartsWith("starts") && p[3].IndexOf("stack") < 0 && !IsLarge(p[3]))
+                lines.Add(p);
+        }
+        int wrong = 0,
+            calls = 0,
+            turns = 0,
+            full = 0;
+        for (int from = 0; from < lines.Count; from += 6)
+        {
+            var store = new Store(Wide);
+            var sides = new List<Side>();
+            for (int i = from; i < Math.Min(from + 6, lines.Count); i++)
+            {
+                try
+                {
+                    var module = new Module(Convert.FromBase64String(lines[i][0]));
+                    sides.Add(
+                        new Side
+                        {
+                            One = new Instance(module, null, store),
+                            Names = module.ExportNames,
+                            Want = lines[i][3].Split('|'),
+                            Number = i,
+                        }
+                    );
+                }
+                catch (WasmTrap e) when (e.Kind == TrapKind.Limit || missing && e.Kind == TrapKind.Malformed)
+                {
+                    full++;
+                }
+            }
+            while (sides.Count > 0)
+            {
+                Side s = sides[random.Next(sides.Count)];
+                string got = null;
+                Function f = null;
+                int k = 0,
+                    export = 0;
+                // Its next function.
+                for (; export < s.Names.Length; export++)
+                    if (s.One.Export(s.Names[export]) is Function g && k++ == s.Next)
+                    {
+                        f = g;
+                        break;
+                    }
+                if (f == null)
+                {
+                    sides.Remove(s);
+                    continue;
+                }
+                string want = s.Want[k],
+                    types = f.Signature;
+                int colon = types.IndexOf(':');
+                if (want == "-")
+                {
+                    s.Next++;
+                    continue;
+                }
+                bool whole = s.Runs == null && random.Next(8) == 0;
+                try
+                {
+                    var takes = new long[colon];
+                    for (int j = 0; j < colon; j++)
+                        takes[j] = Value(types[j], k + j);
+                    long[] results = null;
+                    if (whole)
+                    {
+                        results = new long[types.Length - colon - 1];
+                        f.Call(takes, results);
+                    }
+                    else
+                    {
+                        s.Runs = s.Runs ?? f.Begin(takes);
+                        turns++;
+                        if (s.Runs.Run(random.Next(4) == 0 ? random.Next(20000) : random.Next(1, 300)))
+                            results = s.Runs.Results;
+                    }
+                    if (results == null)
+                        continue;
+                    var shown = new string[types.Length - colon - 1];
+                    for (int j = 0; j < shown.Length; j++)
+                        shown[j] = Show(types[colon + 1 + j], results[j]);
+                    got = string.Join(" ", shown);
+                }
+                catch (Exception e)
+                {
+                    got = Why(e);
+                }
+                s.Runs = null;
+                s.Next++;
+                calls++;
+                if (got == want)
+                    continue;
+                // Together they have less memory than each had alone. Or it uses a part that is not in this build.
+                if (got == "large" || got.StartsWith("Limit too much memory") || missing && got.StartsWith("Malformed"))
+                {
+                    full++;
+                    sides.Remove(s);
+                    continue;
+                }
+                if (++wrong <= 12)
+                    Console.WriteLine(
+                        "DIFFERS module "
+                            + (s.Number + 1)
+                            + " of those without imports, function "
+                            + k
+                            + "\n   alone  "
+                            + Cut(want)
+                            + "\n   beside "
+                            + Cut(got)
+                    );
+                sides.Remove(s);
+            }
+        }
+        Console.WriteLine(
+            lines.Count
+                + " modules, "
+                + calls
+                + " calls beside each other in "
+                + turns
+                + " turns, "
+                + full
+                + " had no room or lack a part, "
+                + wrong
+                + " wrong"
+        );
+        return wrong > 0 ? 1 : 0;
+    }
+#endif
+
     // So much fuel because a table.grow that fails costs up to 2^26 steps: see known.txt.
     static Limits Wide
     {

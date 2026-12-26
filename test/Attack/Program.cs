@@ -131,6 +131,10 @@ static class Program
             return Programs.Run(a);
         if (a[0] == "more")
             return Smith.More(a[1]);
+#if !WASM_NO_PAUSE
+        if (a[0] == "beside")
+            return Smith.Beside(a[1]);
+#endif
         if (a[0] == "damage")
             return Smith.Damage(a);
         if (a[0] == "smith")

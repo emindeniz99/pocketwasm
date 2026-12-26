@@ -363,7 +363,7 @@ static class New
             Sum;
     }
 
-    // Calls that wait in shared memory, and what wakes them, against a model of it: notify wakes those that began first, time ends a wait, a call goes on only when all that began after it are done.
+    // Calls that wait in shared memory, and what wakes them, against a model of it: notify wakes those first that have waited longest, time ends a wait, and the calls go on in any order.
     static void Waits(Tests t)
     {
         long now = 1000;
@@ -487,17 +487,16 @@ static class New
             {
                 int k = random.Next(all.Count);
                 all[k].One.Stop();
-                stopped += all.Count - k;
-                all.RemoveRange(k, all.Count - k);
+                stopped++;
+                all.RemoveAt(k);
             }
             else if (all.Count > 0)
             {
-                // Any of them may be asked to go on; only the newest can.
-                int k = random.Next(3) == 0 ? random.Next(all.Count) : all.Count - 1;
+                int k = random.Next(all.Count);
                 Waiter w = all[k];
                 expire();
                 bool ended = w.One.Run(1000);
-                if (k < all.Count - 1 || w.Gives < 0)
+                if (w.Gives < 0)
                 {
                     if (ended)
                         bad = "a call went on that had to stand still";
@@ -515,6 +514,8 @@ static class New
                     else
                     {
                         // It waits again, behind all others.
+                        all.RemoveAt(k);
+                        all.Add(w);
                         w.Gives = -1;
                         w.Until = w.Time < 0 ? long.MaxValue : now + w.Time;
                         if (ended || !w.One.IsWaiting)
