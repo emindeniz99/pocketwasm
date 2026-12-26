@@ -18,8 +18,8 @@ namespace WasmCore
 			return instance;
 		}
 
-		// "WCS1"
-		const int Magic = 0x31534357;
+		// "WCS2"
+		const int Magic = 0x32534357;
 
 		/// <summary>Saves the state, for <see cref="Restore"/> or <see cref="Continue"/>. Not while the module runs.</summary>
 		/// <exception cref="InvalidOperationException">A table or global refers to a function of another module or of C#, to an exception or, with garbage collection, to an object.</exception>
@@ -45,19 +45,24 @@ namespace WasmCore
 			}
 			foreach (int length in DataLengths) w.Int(length);
 			foreach (int[] items in Elements) w.Int(items.Length);
-			// Memory: how many words are 0, how many are not, these words, and so on.
-			int[] m = Main.Words;
-			w.Int(m.Length);
-			for (int i = 0; i < m.Length;)
+			// Memory: its bytes, then how many words are 0, how many are not, these words, and so on.
+			foreach (Extern item in Items[2])
 			{
-				int from = i;
-				while (i < m.Length && m[i] == 0) i++;
-				w.Int(i - from);
-				from = i;
-				// A single 0 between others is no reason to stop.
-				while (i < m.Length && (m[i] != 0 || i + 1 < m.Length && m[i + 1] != 0)) i++;
-				w.Int(i - from);
-				w.Ints(m, from, i - from);
+				var memory = (Memory)item;
+				w.Int((int)memory.Size); w.Int((int)(memory.Size >> 32));
+				var m = memory.Words;
+				long words = memory.Size + 3 >> 2;
+				for (long i = 0; i < words;)
+				{
+					long from = i;
+					while (i < words && Memory.At(m, i << 2) == 0) i++;
+					w.Int((int)(i - from));
+					from = i;
+					// A single 0 between others is no reason to stop.
+					while (i < words && (Memory.At(m, i << 2) != 0 || i + 1 < words && Memory.At(m, i + 1 << 2) != 0)) i++;
+					w.Int((int)(i - from));
+					for (; from < i; from++) w.Int(Memory.At(m, from << 2));
+				}
 			}
 			return w.Done();
 		}
@@ -90,20 +95,22 @@ namespace WasmCore
 				}
 				for (int i = 0; i < DataLengths.Length; i++) DataLengths[i] = r.Fixed(4) == 0 ? 0 : Module.Data[i].Length;
 				for (int i = 0; i < Elements.Length; i++) if (r.Fixed(4) == 0) Elements[i] = new int[0]; else if (Elements[i].Length == 0) Elements[i] = Segment(Module.Elements[i]);
-				int words = (int)r.Fixed(4), pages = words >> 14;
-				if (words < 0 || (words & 0x3FFF) != 0) Fail.Malformed("the state is damaged");
-				if (words < Main.Words.Length) { Store.Take((words - Main.Words.Length) * 4L); Main.Words = new int[words]; } else if (Main.Grow(pages - Main.Pages) < 0) Fail.Limit("memory too large");
-				int[] m = Main.Words;
-				for (int i = 0; i < words;)
+				foreach (Extern item in Items[2])
 				{
-					int zeros = (int)r.Fixed(4);
-					if ((uint)zeros > (uint)(words - i)) Fail.Malformed("the state is damaged");
-					Array.Clear(m, i, zeros);
-					i += zeros;
-					int others = (int)r.Fixed(4);
-					if ((uint)others > (uint)(words - i) || zeros + others == 0) Fail.Malformed("the state is damaged");
-					Buffer.BlockCopy(state, r.Skip(others * 4), m, i * 4, others * 4);
-					i += others;
+					var memory = (Memory)item;
+					long size = r.Fixed(8);
+					if (size < 0) Fail.Malformed("the state is damaged");
+					memory.Clear(size);
+					// A size that is no whole number of words has another word at its end.
+					size = size + 3 & ~3;
+					for (long i = 0; i < size;)
+					{
+						i += r.Fixed(4) << 2;
+						int others = (int)r.Fixed(4);
+						if (i > size || (uint)others > (ulong)(size - i) >> 2) Fail.Malformed("the state is damaged");
+						memory.Copy(new ReadOnlySpan<byte>(state, r.Skip(others * 4), others * 4), i);
+						i += others * 4L;
+					}
 				}
 			}
 			catch (Exception e) when (!(e is WasmTrap)) { throw Store.Converted(e); }
@@ -159,7 +166,6 @@ namespace WasmCore
 
 			void Room(int more) { if (n + more > b.Length) Array.Resize(ref b, Math.Max(b.Length * 2, n + more)); }
 			public void Int(int x) { Room(4); b[n++] = (byte)x; b[n++] = (byte)(x >> 8); b[n++] = (byte)(x >> 16); b[n++] = (byte)(x >> 24); }
-			public void Ints(int[] from, int at, int count) { Room(count * 4); Buffer.BlockCopy(from, at * 4, b, n, count * 4); n += count * 4; }
 			public byte[] Done() { Array.Resize(ref b, n); return b; }
 		}
 	}

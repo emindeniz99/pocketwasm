@@ -71,9 +71,14 @@ namespace WasmCore
 					Segment one = module.Elements[i];
 					if (!one.Active || !begin) continue;
 					int[] table = Table(one.Target).Items;
-					int to = (int)Constant(r, one.Offset);
-					store.Within((uint)to, one.Length, table.Length, "out of bounds table access");
-					Array.Copy(Elements[i], 0, table, to, one.Length);
+					long at = Constant(r, one.Offset);
+#if !WASM_NO_MEMORIES
+					at = Table(one.Target).Wide ? Store.Narrow(at) : (uint)at;
+#else
+					at = (uint)at;
+#endif
+					store.Within(at, one.Length, table.Length, "out of bounds table access");
+					Array.Copy(Elements[i], 0, table, (int)at, one.Length);
 					Elements[i] = new int[0];
 				}
 				for (int i = 0; i < DataLengths.Length; i++)
@@ -81,9 +86,16 @@ namespace WasmCore
 					Segment one = module.Data[i];
 					DataLengths[i] = one.Length;
 					if (!one.Active || !begin) continue;
-					int to = (int)Constant(r, one.Offset);
-					store.Within((uint)to, one.Length, Main.Words.Length * 4, "out of bounds memory access");
-					Buffer.BlockCopy(module.Bytes, one.Start, Main.Words, to, one.Length);
+					long to = Constant(r, one.Offset);
+#if !WASM_NO_MEMORIES
+					var memory = (Memory)Items[2][one.Target];
+					to = memory.Wide ? Store.Narrow(to) : (uint)to;
+#else
+					Memory memory = Main;
+					to = (uint)to;
+#endif
+					store.Within(to, one.Length, memory.Size, "out of bounds memory access");
+					memory.Copy(new ReadOnlySpan<byte>(module.Bytes, one.Start, one.Length), to);
 					DataLengths[i] = 0;
 				}
 				// Without the validator it can be anything.
@@ -109,14 +121,26 @@ namespace WasmCore
 #if !WASM_NO_FUNCTION_REFERENCES
 				case ExternKind.Table:
 					{
+#if !WASM_NO_MEMORIES
+						var table = new Table(Store, one.Type, 0, one.Max, one.Wide);
+#else
 						var table = new Table(Store, one.Type, 0, one.Max);
+#endif
 						if (table.Grow(one.Min, one.At > 0 ? (int)Constant(r, one.At) : 0) < 0) Fail.Limit("table too large");
 						return table;
 					}
 #else
+#if !WASM_NO_MEMORIES
+				case ExternKind.Table: return new Table(Store, one.Type, one.Min, one.Max, one.Wide);
+#else
 				case ExternKind.Table: return new Table(Store, one.Type, one.Min, one.Max);
 #endif
+#endif
+#if !WASM_NO_MEMORIES
+				case ExternKind.Memory: return new Memory(Store, one.Min, one.Max, one.Wide, one.PageLog);
+#else
 				case ExternKind.Memory: return new Memory(Store, one.Min, one.Max);
+#endif
 #if !WASM_NO_EXCEPTIONS
 				case ExternKind.Tag: return new Tag(Store, Store.Intern(one.Function));
 #endif
@@ -175,7 +199,7 @@ namespace WasmCore
 		public Execution Begin(string name, params long[] arguments) { return Function(name).Begin(arguments); }
 #endif
 
-		/// <summary>The memory of the module, or null.</summary>
+		/// <summary>The memory of the module, or null. When it has several, the first one; <see cref="Export"/> gives those that have a name.</summary>
 		public Memory Memory { get { return Items[2].Length > 0 ? (Memory)Items[2][0] : null; } }
 	}
 }

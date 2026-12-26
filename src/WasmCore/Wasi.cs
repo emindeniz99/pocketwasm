@@ -63,8 +63,7 @@ namespace WasmCore
 				case 6:
 					{
 						c.Spend(c.Int(1));
-						Span<byte> to = c.Bytes(0);
-						Bytes(to.Length).CopyTo(to);
+						c.Memory.Write(c.Int(0), Bytes(c.Bytes(0).Length));
 						return Success;
 					}
 				case 7: throw new WasmTrap(TrapKind.Exit, "the program ended itself", null, c.Int(0));
@@ -81,8 +80,8 @@ namespace WasmCore
 			}
 		}
 
-		static void Put(Call c, int at, long value, int size) { Span<byte> b = c.Memory.Slice(at, size); for (int i = 0; i < size; i++) b[i] = (byte)(value >> i * 8); }
-		static int Get(Call c, int at) { Span<byte> b = c.Memory.Slice(at, 4); return b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24; }
+		static void Put(Call c, int at, long value, int size) { c.Memory.Write(at, BitConverter.GetBytes(value).AsSpan(0, size)); }
+		static int Get(Call c, int at) { return c.Memory.ReadInt(at); }
 
 		long Time(int clock)
 		{
@@ -114,7 +113,7 @@ namespace WasmCore
 			{
 				byte[] b = Encoding.UTF8.GetBytes(texts[i] + "\0");
 				Put(c, c.Int(0) + i * 4, at, 4);
-				b.CopyTo(c.Memory.Slice(at, b.Length));
+				c.Memory.Write(at, b);
 				at += b.Length;
 			}
 			return Success;
@@ -129,12 +128,12 @@ namespace WasmCore
 			for (int i = 0; i != count; i++)
 			{
 				int at = Get(c, list + i * 8), size = Get(c, list + i * 8 + 4);
-				Span<byte> part = c.Memory.Slice(at, size);
+				ReadOnlySpan<byte> part = c.Memory.Read(at, size);
 				c.Spend(size + 16);
 				if (write) { if (size > 0) Write?.Invoke(stream, part.ToArray()); all += size; continue; }
 				byte[] got = Read?.Invoke(size) ?? new byte[0];
 				if (got.Length > size) Array.Resize(ref got, size);
-				got.CopyTo(part);
+				c.Memory.Write(at, got);
 				all += got.Length;
 				if (got.Length < size) break;
 			}

@@ -133,10 +133,10 @@ namespace WasmCore
 					case Op.BrTable: BranchTable(); skip = true; break;
 					case Op.Return: Ready(labels[0]); Go(labels[0]); skip = true; break;
 					case Op.Call: { Function g = (Function)home.Items[0][X]; CallTo(op, g.Address, g.Type, 0); } break;
-					case Op.CallIndirect: { int i = Pop(); FuncType t = home.Types[X]; CallTo(op, store.Target(t, home.Table(Y)), t, i); } break;
+					case Op.CallIndirect: { int i = Pop(); i = Index(Y, i); FuncType t = home.Types[X]; CallTo(op, store.Target(t, home.Table(Y)), t, i); } break;
 #if !WASM_NO_TAIL_CALLS
 					case Op.ReturnCall: { Function g = (Function)home.Items[0][X]; TailCall(op, g.Address, g.Type, 0); skip = true; } break;
-					case Op.ReturnCallIndirect: { int i = Pop(); FuncType t = home.Types[X]; TailCall(op, store.Target(t, home.Table(Y)), t, i); skip = true; } break;
+					case Op.ReturnCallIndirect: { int i = Pop(); i = Index(Y, i); FuncType t = home.Types[X]; TailCall(op, store.Target(t, home.Table(Y)), t, i); skip = true; } break;
 #endif
 #if !WASM_NO_EXCEPTIONS
 					case Op.Throw: Take(((Tag)home.Items[4][X]).Type.Params.Length); Emit(op, X, L + n, 0); skip = true; break;
@@ -178,13 +178,13 @@ namespace WasmCore
 #endif
 						Emit(op, home.Items[3][X].Address, Pop(), 0);
 						break;
-					case Op.TableGet: Give(op, Pop(), home.Items[1][X].Address); break;
-					case Op.TableSet: { int value = Pop(); Emit(op, home.Items[1][X].Address, Pop(), value); } break;
+					case Op.TableGet: Give(op, Index(X, Pop()), home.Items[1][X].Address); break;
+					case Op.TableSet: { int value = Pop(); Emit(op, home.Items[1][X].Address, Index(X, Pop()), value); } break;
 					case Op.I32Const: case Op.I64Const: case Op.F32Const: case Op.F64Const: Fixed(W, true); break;
 					case Op.RefNull: Fixed(0, true); break;
 					case Op.RefFunc: Fixed(home.Items[0][X].Address, true); break;
-					case Op.MemorySize: Give(op, 0, 0); break;
-					case Op.MemoryGrow: Give(op, Pop(), 0); break;
+					case Op.MemorySize: Give(op, X, 0); break;
+					case Op.MemoryGrow: Give(op, Pop(), X); break;
 					// Null is 0.
 					case Op.RefIsNull: Give(Op.I32Eqz, Pop(), 0); break;
 					case Op.DataDrop: case Op.ElemDrop: Emit(op, X, 0, 0); break;
@@ -192,8 +192,17 @@ namespace WasmCore
 					// The same bits: a register of 32 bits may have anything in its upper half.
 					case 0xA7: case 0xBC: case 0xBD: case 0xBE: case 0xBF: break;
 					default:
-						if (op >= Op.FirstLoad && op < Op.FirstStore) Give(op, Pop(), X);
-						else if (op >= Op.FirstStore && op <= Op.LastStore) { int value = Pop(); Emit(op, X, Pop(), value); }
+						if (op >= Op.FirstLoad && op <= Op.LastStore)
+						{
+							int value = op >= Op.FirstStore ? Pop() : 0, at = Pop();
+#if !WASM_NO_MEMORIES
+							at = Reach(at, 1 << (Op.Access(op) >> 2));
+#endif
+							if (op >= Op.FirstStore) Emit(op, X, at, value); else Give(op, at, X);
+#if !WASM_NO_MEMORIES
+							Reached();
+#endif
+						}
 #if !WASM_NO_SIMD
 						else if (op >= Op.FirstSimd) Simd(op);
 #endif
@@ -202,7 +211,15 @@ namespace WasmCore
 						// References to the same thing are the same number.
 						else if (op == Op.RefEq) Binary(Op.I32Eq);
 #endif
-						else if (op >= Op.MemoryInit) { int k = op == Op.TableGrow ? 2 : 3; Take(k); Emit(op, X, L + n, Y); if (k == 2) Push(L + n, 0); }
+						else if (op >= Op.MemoryInit)
+						{
+							Take(op == Op.TableGrow || op == Op.MemoryDiscard ? 2 : 3);
+#if !WASM_NO_MEMORIES
+							Narrow(op);
+#endif
+							Emit(op, X, L + n, Y);
+							if (op == Op.TableGrow) Push(L + n, 0);
+						}
 						else if ((Op.Signature(op) & 16) != 0) Binary(op);
 						else Give(op, Pop(), 0);
 						break;
@@ -310,6 +327,10 @@ namespace WasmCore
 		}
 
 		// The register of the topmost operand, which goes.
+#if WASM_NO_MEMORIES
+		int Index(int table, int a) { return a; }
+#endif
+
 		[MethodImpl(MethodImplOptions.NoInlining)] int Pop()
 		{
 			Want(1);

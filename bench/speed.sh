@@ -11,15 +11,15 @@ export OPT="${OPT:--O3}"; orders=${ORDERS:-3}; mkdir -p "$BENCH/dll"
 unsafe="$(package system.runtime.compilerservices.unsafe 6.0.0 6c41b53e70e9eee298cff3a02ce5acdd15b04125589be0273f0566026720a762)/lib/netstandard2.0/System.Runtime.CompilerServices.Unsafe.dll"
 times="$(mktemp -d "$BENCH/times.XXXX")"; names=(); apps=()
 for one in "$@"; do
-  name="${one%%[=:]*}"; adaptor=Ours; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"
+  name="${one%%[=:]*}"; adaptor="$bench/programs/Ours.cs"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"
   case "$one" in
-    waas) adaptor=Waas; cp "$(package waas.core 0.5.0 b9272ab9a8ce1aa1f90cc6a7ac03bfe821167b8628570e30462cd7398b66c7ae)/lib/netstandard2.1/WaaS.Core.dll" "$unsafe" "$dll/" ;;
-    wacs) adaptor=Wacs; cp "$(package wacs 0.18.1 103d53527e2484a6907caa6780c4af3a3b47985bce76ad8458b0ea864bea2de5)/lib/netstandard2.1/Wacs.Core.dll" "$unsafe" "$dll/" ;;
-    *=*) (project="$(cd "${one#*=}" && pwd)"; library "$dll" "") ;;
+    waas) adaptor="$bench/programs/Waas.cs"; cp "$(package waas.core 0.5.0 b9272ab9a8ce1aa1f90cc6a7ac03bfe821167b8628570e30462cd7398b66c7ae)/lib/netstandard2.1/WaaS.Core.dll" "$unsafe" "$dll/" ;;
+    wacs) adaptor="$bench/programs/Wacs.cs"; cp "$(package wacs 0.18.1 103d53527e2484a6907caa6780c4af3a3b47985bce76ad8458b0ea864bea2de5)/lib/netstandard2.1/Wacs.Core.dll" "$unsafe" "$dll/" ;;
+    *=*) adaptor="$(realpath "${one#*=}")/bench/programs/Ours.cs"; (project="$(cd "${one#*=}" && pwd)"; library "$dll" "") ;;
     *:*) library "$dll" "${one#*:}" ;;
     *) library "$dll" "" ;;
   esac
-  printf '%s\n' "$bench/programs/Loads.cs" "$bench/programs/$adaptor.cs" > "$dll/files.rsp"
+  printf '%s\n' "$bench/programs/Loads.cs" "$adaptor" > "$dll/files.rsp"
   app="$(il2cpp "speed-$name" "$dll" "@$dll/files.rsp" Minimal)"
   for order in $(seq "$orders"); do
     [ -f "$app/app-$order" ] || { ORDER=$order python3 "$bench/build.py" "$UNITY/il2cpp" "$app/cpp" "$app" "$BENCH/build/libil2cpp-x64$OPT" x64 > "$app/log" 2>&1; cp "$app/app" "$app/app-$order"; }
