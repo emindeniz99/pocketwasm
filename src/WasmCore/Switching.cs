@@ -396,6 +396,9 @@ namespace WasmCore
             return Reference(c, end);
         }
 
+        // Where a function begins that Switching gave.
+        int entry;
+
         // Gives the function that begins at entry, or null when the one at depth goes on. For resume the caller calls it.
         [MethodImpl(MethodImplOptions.NoInlining)]
         Function Switching(Function f, int pc, int fp, int bottom)

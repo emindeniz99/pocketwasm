@@ -318,22 +318,41 @@ namespace WasmCore
             // The words of memory 0.
             var m = NoWords.List;
 
+            goto Enter;
+
+            // The function at depth goes on.
+            Resume:
+            {
+                var frame = new Span<int>(frames, depth * 3, 3);
+                f = Functions[frame[0]];
+                Fuel += frame[1] - pc;
+                pc = frame[1];
+                fp = frame[2];
+                c = f.Code;
+                r = new Span<long>(s, fp, Cell.Window);
+                m = f.Main.Words;
+#if WASM_PROFILE
+                Count(f, Fuel - pc);
+#endif
+            }
+            goto Go;
+
             Enter:
             f = to;
             fp = at;
             Fuel -= pc;
             pc = 0;
-            if (f.Code == null)
+            // Rare, also for a function without code: from here on registers are not clean. The loop must not go on behind a call here, so what Begin did comes back over the frame. Against a field alone, and not the length of the array, clang gives the memory no register of the processor, and each instruction takes a quarter longer.
+            if (fp + f.Frame > s.Length - unclean)
             {
-                At(f, 0);
-                Compile(f);
+                if (!Begin(f, fp))
+                    return;
+                goto Resume;
             }
 #if WASM_PROFILE
             Count(f, Fuel);
 #endif
             c = f.Code;
-            if (fp + f.Frame > clean)
-                Clean(f, fp);
             for (int k = f.Given; k < f.Locals; k++)
                 s[fp + k] = 0;
             long[] constants = f.Constants;
@@ -352,6 +371,7 @@ namespace WasmCore
                 return;
             }
 
+            Go:
             for (; ; )
             {
                 long i = Cell.At(c, pc++);
@@ -406,21 +426,6 @@ namespace WasmCore
                         }
                         depth--;
                         goto Resume;
-                        Resume:
-                        {
-                            var frame = new Span<int>(frames, depth * 3, 3);
-                            f = Functions[frame[0]];
-                            Fuel += frame[1] - pc;
-                            pc = frame[1];
-                            fp = frame[2];
-                            c = f.Code;
-                            r = new Span<long>(s, fp, Cell.Window);
-                            m = f.Main.Words;
-#if WASM_PROFILE
-                            Count(f, Fuel - pc);
-#endif
-                        }
-                        break;
                     case Op.GoOn:
                         bottom = floor;
                         goto Resume;
@@ -517,11 +522,9 @@ namespace WasmCore
 #if !WASM_NO_STACKS
                     case Op.StackResume:
                     case Op.StackSuspend:
-                        to = Turn((byte)i, f, pc, fp, bottom);
-                        if (to == null)
-                            goto Resume;
-                        at = entry;
-                        goto Enter;
+                        if (!Turn((byte)i, f, pc, fp, bottom))
+                            return;
+                        goto Resume;
 #endif
 #if WASM_SWITCHING
                     case Op.Switching:

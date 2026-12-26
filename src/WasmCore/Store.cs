@@ -40,7 +40,14 @@ namespace WasmCore
         internal readonly long[] Stack;
 
         // From here on they hold what other calls left there. Where stacks of a module take turns that would keep objects, and the stacks that these know, for good: so a function that needs more of them clears them first. The end where nobody asks for that.
-        int clean;
+        int clean
+        {
+            get { return Stack.Length - unclean; }
+            set { unclean = Stack.Length - value; }
+        }
+
+        // How many there are, with the window behind the last register, because the main loop compares with the end of the array.
+        int unclean = Cell.Window;
 
         // Three for each call: the function, its next instruction, its first register.
         readonly int[] frames;
@@ -52,8 +59,7 @@ namespace WasmCore
         {
             this.limits = limits = limits ?? new Limits();
             Fuel = limits.Fuel;
-            clean = limits.Registers;
-            Stack = new long[clean + Cell.Window];
+            Stack = new long[limits.Registers + Cell.Window];
             frames = new int[limits.Depth * 3 + 3];
             NoMemory = new Memory(this, 0L, 0L);
 #if !WASM_NO_FUNCTION_REFERENCES
@@ -114,18 +120,35 @@ namespace WasmCore
                 Fail.Limit("too much memory: code");
         }
 
+        // The start of a function that has no code yet, or needs registers that hold something: what the main loop does at Enter for the others. It goes on at Resume. False when it is out of fuel.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        void Clean(Function f, int fp)
+        bool Begin(Function f, int fp)
         {
+            At(f, 0);
+            if (f.Code == null)
+                Compile(f);
             int end = fp + f.Frame,
-                from = Math.Max(clean, fp + f.Type.Params.Length);
+                variables = fp + f.Given;
             if (end > limits.Registers)
-            {
-                At(f, 0);
                 Fail.Limit("call stack exhausted");
+            if (end > clean)
+            {
+                int from = Math.Max(clean, variables);
+                clean = Math.Min(end + 64, limits.Registers);
+                Array.Clear(Stack, from, clean - from);
             }
-            clean = Math.Min(end + 64, limits.Registers);
-            Array.Clear(Stack, from, clean - from);
+            Array.Clear(Stack, variables, f.Locals - f.Given);
+            if (f.Constants != null)
+                Array.Copy(f.Constants, 0, Stack, fp + f.Locals - Compiler.MostKept, f.Constants.Length);
+#if !WASM_NO_SIMD
+            if (f.Wide)
+                Array.Clear(High(), variables, f.Locals - f.Given);
+#endif
+            Stay(f, 0, fp);
+            if ((Fuel -= f.Cost) >= 0)
+                return true;
+            Stop(f, 0, fp);
+            return false;
         }
 
         // Lets the code of a function go, and says what it counted. It is made again at the next call.
@@ -139,6 +162,7 @@ namespace WasmCore
             f.Regions = null;
 #endif
             f.Code = null;
+            f.Frame = Function.Unmade;
             return bytes;
         }
 

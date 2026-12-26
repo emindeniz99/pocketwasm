@@ -71,8 +71,11 @@ namespace WasmCore
         // What the last 8 registers of the variables hold from the start on, or null. Those that it has no constant for get 0 as a variable does, and not what an earlier call left there: a collector would take that for an object.
         internal long[] Constants;
         internal int Locals,
-            Frame,
+            Frame = Unmade,
             Cost;
+
+        // The size of a function without code: too large for any stack, so one comparison at a call finds that too.
+        internal const int Unmade = 1 << 30;
 
         // What each call reads, here because the way over the type and the instance is longer: how many parameters, and memory 0.
         internal int Given;
@@ -127,6 +130,7 @@ namespace WasmCore
             Type = type;
             Home = home;
             Code = new long[] { Op.GoOn };
+            Frame = 0;
             Main = home.Main;
         }
 

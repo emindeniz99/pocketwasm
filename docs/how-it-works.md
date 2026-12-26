@@ -203,20 +203,20 @@ The hours are an estimate: 400 lines an hour, which is slow reading with this pa
 <!-- made by tools/how-it-works.py -->
 | | Files | Lines | Hours | Look for |
 |---:|---|---:|---:|---|
-| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports`, `Checks`, `Frame` | 1,067 | 1.6 | the words that all others use: `Ins`, `Function`, `Call` |
+| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports`, `Checks`, `Frame` | 1,071 | 1.6 | the words that all others use: `Ins`, `Function`, `Call` |
 | 2 | `Reader`, `Module` | 1,354 | 2.0 | nothing is read beyond the end, no list is longer than the file |
 | 3 | `Validator`, `References`, `Objects` | 2,192 | 3.2 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
 | 4 | `Compiler`, `Cells` | 1,474 | 2.2 | the second table above. Take your time with `last`, `target`, `copies` and `clean`, and with who writes which bits of a cell |
-| 5 | `Interpreter`, `Store`, `Numerics`, `Trace` | 2,340 | 3.4 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
+| 5 | `Interpreter`, `Store`, `Numerics`, `Trace` | 2,367 | 3.5 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
 | 6 | `Memory`, `Memories` | 666 | 1.0 | sizes near 2^31 and 2^32, values across two pieces |
 | 7 | `Instance` | 374 | 0.6 | the order of what is made, and what a failure in the middle leaves |
 | 8 | `Heap`, `Exceptions`, `Lowered` | 1,321 | 1.9 | what the collector sees, and when |
-| 9 | `Pause`, `Stacks`, `Switching`, `Atomics`, `Joiner`, `NewCode` | 2,329 | 3.4 | what waits while something else runs or goes |
+| 9 | `Pause`, `Stacks`, `Switching`, `Atomics`, `Joiner`, `NewCode` | 2,335 | 3.4 | what waits while something else runs or goes |
 | 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,191 | 1.8 | files that somebody changed. The curve in `Signature` needs an expert |
 | 11 | `Services`, `Files`, `Wasi` | 1,573 | 2.3 | names and sizes that a program chooses |
 | 12 | `Simd` | 988 | 1.5 | much, and simple: one operation after the other |
 | 13 | `Compiled`, `Profile`, `Writer` | 2,078 | 3.1 | only when the game brings compiled modules |
-| | all | 18,947 | 28 | |
+| | all | 18,984 | 28 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.

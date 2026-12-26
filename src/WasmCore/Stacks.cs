@@ -347,9 +347,6 @@ namespace WasmCore
 
     partial class Store
     {
-        // Where a function begins that Turn gave.
-        int entry;
-
         // All of them: a saved state knows nothing of them, and a collection has to go through them.
         Stacks.One[] stacks = new Stacks.One[4];
         int stackCount;
@@ -383,9 +380,9 @@ namespace WasmCore
             }
         }
 
-        // The code of "resume" and "suspend". Gives the function that begins at entry, or null when the one at depth goes on.
+        // The code of "resume" and "suspend". The function at depth goes on. False when it is out of fuel.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        Function Turn(int op, Function f, int pc, int fp, int bottom)
+        bool Turn(int op, Function f, int pc, int fp, int bottom)
         {
             Stacks group = f.Home.Group;
             Stacks.One one;
@@ -405,7 +402,7 @@ namespace WasmCore
                 if (p != null && !p.IsHere(this))
                 {
                     frames[d * 3 + 1] = 9;
-                    return null;
+                    return true;
                 }
                 one.Waits = null;
 #endif
@@ -417,9 +414,9 @@ namespace WasmCore
                 else
                 {
                     depth++;
-                    Stack[entry = fp + 1] = one.Argument;
+                    Stack[fp + 1] = one.Argument;
                     // What stood there may not keep anything.
-                    clean = Math.Min(clean, entry);
+                    clean = Math.Min(clean, fp + 1);
                     one.First = null;
                 }
                 one.IsOpen = true;
@@ -427,13 +424,19 @@ namespace WasmCore
                 if (p != null)
                     Give(p, fp + 1);
 #endif
-                return first;
+                if (first == null)
+                    return true;
+                // As at Enter: Fuel has the place of what runs too much.
+                Fuel -= pc;
+                bool goes = Begin(first, fp + 1);
+                Fuel += pc;
+                return goes;
             }
             for (d--; d >= bottom && Functions[frames[d * 3]] != group.Resume; d--) { }
             if (d < bottom)
                 Fail.Trap("nobody resumed this one");
             Stands(d, fp + f.Frame, 4);
-            return null;
+            return true;
         }
 
         // The stack that the "resume" of the frame d runs stands still, with registers up to end. That one goes on at pc.

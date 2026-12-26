@@ -1567,8 +1567,8 @@ Compiler.cs
 
 the window does not fit behind the last register
 Store.cs
-< new long[clean + Cell.Window]
-> new long[clean + 16]
+< new long[limits.Registers + Cell.Window]
+> new long[limits.Registers + 16]
 
 the stack is as long as its array
 Store.cs
@@ -1959,3 +1959,33 @@ a component says no more than another version
 Module.cs
 < version == 0x1000D
 > version == 0x2000D
+
+the first call of a function finds old numbers in its variables
+Store.cs
+< Array.Clear(Stack, variables, f.Locals - f.Given);
+> ;
+
+the same for the upper halves of vectors
+Store.cs
+< if (f.Wide) Array.Clear(High(), variables, f.Locals - f.Given);
+> ;
+
+the first call of a function does not bring its constants
+Store.cs
+< if (f.Constants != null) Array.Copy(
+> if (false) Array.Copy(
+
+the first call of a function costs nothing
+Store.cs
+< if ((Fuel -= f.Cost) >= 0)
+> if (Fuel >= 0)
+
+a function goes on without fuel after its first call
+Store.cs
+< Stop(f, 0, fp); return false;
+> return true;
+
+a function whose code went away has a size
+Store.cs
+< f.Frame = Function.Unmade;
+> ;
