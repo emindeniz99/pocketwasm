@@ -178,6 +178,22 @@ static class Atomics
         check(store.Notify(memory, 8) == 0, "one that was stopped is not woken");
         check(y.Run(1000) && x.Run(1000) && x.Result + y.Result == 20, "all ended");
 
+        // The time of the later one is over while Notify looks for them. The first one is woken all the same, or nobody ever wakes it.
+        clock = 0;
+        store.Now = () => clock;
+        x = one.Begin("wait", 0, 0, -1);
+        y = one.Begin("wait", 0, 0, 15);
+        x.Run(1000);
+        y.Run(1000);
+        store.Now = () => clock += 10;
+        int woken = store.Notify(memory, 8, 1);
+        store.Now = () => clock += 100;
+        check(
+            woken == 1 && y.Run(1000) && y.Result == 12 && x.Run(1000) && x.Result == 10,
+            "a time that ends while Notify counts"
+        );
+        store.Now = null;
+
         // Between C# functions nothing can stop.
         h = c => other.Call("wait", 0, 0, -1);
         check(End(() => one.Begin("asks", 1).Run(1000), "Begin") == "Trap", "a wait inside of a C# function");

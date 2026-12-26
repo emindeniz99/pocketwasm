@@ -231,13 +231,16 @@ namespace WasmCore
             Whole(at, 4);
             int woken = 0;
 #if !WASM_NO_PAUSE
-            // A call that is paused goes on only after all that began later are done, so those below wait longer.
+            // A call that is paused goes on only after all that began later are done, so those below wait longer. Only here does a time end, not between the two loops.
             long skip = -(long)count;
             for (Execution x = paused; x != null; x = x.Below)
-                if (Sleeps(x, memory, at))
+            {
+                Look(x.Waits);
+                if (Sleeps(x.Waits, memory, at))
                     skip++;
+            }
             for (Execution x = paused; x != null; x = x.Below)
-                if (Sleeps(x, memory, at) && --skip < 0)
+                if (Sleeps(x.Waits, memory, at) && --skip < 0)
                 {
                     x.Waits.Results = new long[] { 0 };
                     woken++;
@@ -247,9 +250,9 @@ namespace WasmCore
         }
 
 #if !WASM_NO_PAUSE
-        static bool Sleeps(Execution x, Memory memory, long at)
+        static bool Sleeps(Pending p, Memory memory, long at)
         {
-            return x.IsWaiting && x.Waits.Memory == memory && x.Waits.Place == at;
+            return p != null && p.Memory == memory && p.Place == at && p.Results == null;
         }
 
         // Gives a wait whose time is over its result.

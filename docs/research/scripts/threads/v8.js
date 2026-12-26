@@ -21,6 +21,7 @@ for (const file of process.argv.slice(2)) {
 			if (kind === "function") { const wide = type.results.map(t => t === "i64" ? 0n : 0); to[name] = () => { if (!asked.includes(full)) asked.push(full); if (name === "__pthread_create_js") return 6; if (name === "emscripten_num_logical_cores") return 4; return wide.length > 1 ? wide : wide[0]; }; }
 			else if (kind === "memory") memory = to[name] = new WebAssembly.Memory({ initial: type.minimum, maximum: type.maximum, shared: type.shared });
 			else if (kind === "global") to[name] = new WebAssembly.Global({ value: type.value, mutable: type.mutable }, type.value === "i64" ? 0n : name === "__memory_base" ? 1024 : name.includes("stack") ? 1 << 20 : 0);
+			else if (kind === "tag") to[name] = new WebAssembly.Tag({ parameters: ["i32"] });
 			else if (kind === "table") to[name] = new WebAssembly.Table({ element: "anyfunc", initial: type.minimum });
 		}
 		const e = new WebAssembly.Instance(m, imports).exports;

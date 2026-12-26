@@ -127,8 +127,8 @@ Atomics.cs
 
 notify wakes the last one first
 Atomics.cs
-< if (Sleeps(x, memory, at)) skip++;
-> if (Sleeps(x, memory, at) && skip < -1) skip++;
+< if (Sleeps(x.Waits, memory, at)) skip++;
+> if (Sleeps(x.Waits, memory, at) && skip < -1) skip++;
 
 notify takes places outside of the memory
 Atomics.cs
@@ -137,13 +137,13 @@ Atomics.cs
 
 notify wakes who waits in another memory
 Atomics.cs
-< x.Waits.Memory == memory && x.Waits.Place == at
-> x.Waits.Place == at
+< p.Memory == memory && p.Place == at
+> p.Place == at
 
 notify wakes who waits at another place
 Atomics.cs
-< && x.Waits.Place == at
-> ;
+< && p.Place == at && p.Results
+> && p.Results
 
 a wait never times out
 Atomics.cs
@@ -219,3 +219,8 @@ a paused call does not see that its time is over
 Pause.cs
 < Function.Store.Look(Waits);
 > ;
+
+a time that ends while notify counts loses a wake-up
+Atomics.cs
+< if (Sleeps(x.Waits, memory, at) && --skip < 0)
+> if (x.IsWaiting && Sleeps(x.Waits, memory, at) && --skip < 0)

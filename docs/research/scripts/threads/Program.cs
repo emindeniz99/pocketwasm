@@ -1,4 +1,4 @@
-// Program.cs FILE...: does the core take programs for threads? Reads each, gives it a shared memory and answers 0 to every function that nobody has here, lets it start, and calls its constructors and malloc.
+// threads FILE...: does the core take programs for threads? Reads each, gives it the memory that it asks for and answers 0 to every function, lets it start, and calls its constructors and malloc. A sum over all memory after each step. v8.js does the same.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -30,6 +30,8 @@ static class Program
                     imports.Add(one.Module, one.Name, memory);
                 else if (one.Kind == ExternKind.Global)
                     imports.Add(one.Module, one.Name, new Global(store, one.Type == 0x7E ? 'l' : 'i', one.Type == 0x7E ? 0 : one.Name == "__memory_base" ? 1024 : one.Name.Contains("stack") ? 1 << 20 : 0, one.Mutable));
+                else if (one.Kind == ExternKind.Tag)
+                    imports.Add(one.Module, one.Name, new Tag(store, store.Intern(one.Function)));
                 else if (one.Kind == ExternKind.Table)
                     imports.Add(one.Module, one.Name, new Table(store, 'r', (int)one.Min));
             }
