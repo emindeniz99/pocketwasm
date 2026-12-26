@@ -93,7 +93,7 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 ## What it runs, and what each part adds
 
-WebAssembly 3.0 without its text format, and two proposals: pages of 1 byte and `memory.discard`. No threads. With the define `WASM_PROPOSALS` it also has the compact import section, wide arithmetic and `func.new` of the JIT interface, which can still change. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
+WebAssembly 3.0 without its text format, and two proposals: pages of 1 byte and `memory.discard`. No threads; `WASM_ATOMICS` adds the instructions that programs for threads need to [run on one](docs/atomics.md). With the define `WASM_PROPOSALS` it also has the compact import section, wide arithmetic and `func.new` of the JIT interface, which can still change. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
 
 What it adds to the download of a game, in KB, zipped, less the same game with empty classes:
 

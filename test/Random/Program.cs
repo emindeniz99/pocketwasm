@@ -71,7 +71,10 @@ static class Program
             case "invalid conversion to integer":
                 return "overflow";
             case "out of bounds memory access":
+            case "unaligned atomic":
                 return "memory";
+            case "expected shared memory":
+                return "shared";
             case "out of bounds table access":
             case "undefined element":
                 return "table";
