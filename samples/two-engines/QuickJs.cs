@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using WasmCore.Scripts;
 
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 // Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
@@ -42,7 +43,10 @@ namespace WasmCore.Samples
                 .Add("env", "host_call", null, Called)
                 .Add("env", "host_interrupt", null, c => 0)
                 .Add("env", "host_get_timezone_offset", null, c => 0)
-                .Add("env", "host_promise_rejection", null, c => 0);
+                .Add("env", "host_promise_rejection", null, c => 0)
+                // QuickJS asks here for the file of an import in a script. There is none: 0 makes a ReferenceError of it.
+                .Add("env", "host_module_normalize", null, c => 0)
+                .Add("env", "host_module_load", null, c => 0);
         }
 
         /// <summary>Starts QuickJS in a new instance.</summary>
