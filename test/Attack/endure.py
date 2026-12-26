@@ -5,7 +5,7 @@ Each job takes one way to run the core and one set of ticks, both in turn, and b
   net, il2cpp -O3, il2cpp -Os: interpreted, at once and in slices; then what the core promises beyond the standard (attack more).
   whole, half: the modules as C# of tools/to-csharp, all functions or about half of them, on .NET and with il2cpp.
 The ticks are those of test/check.sh: all parts, each part left out, each left in alone. Where a part is missing, a module of it has to be refused.
-Every job adds lines to FOLDER/results. What differs keeps its files there; the last lines give the sums. The exit status is 1 when anything was wrong. FOLDER of an earlier run: goes on with it.
+Every job adds lines to FOLDER/results. What differs keeps its files there; the last lines give the sums. The exit status is 1 when anything was wrong. FOLDER of an earlier run: goes on with it. ONLY: an expression that the ticks have to match, such as "ATOMICS|NO_GC$".
 """
 import base64
 import collections
@@ -42,11 +42,12 @@ MAKERS = {
     "casts": (lambda s, n, at: ["python3", here / "casts.py", n, s, at], OLD, True, 60, ""),
     "refs": (lambda s, n, at: ["python3", here / "refs.py", n, s, at], NEW, True, 100, ""),
     "loops": (lambda s, n, at: ["python3", here / "loops.py", n, s, at], NEW, True, 60, ""),
+    "atomics": (lambda s, n, at: ["python3", here / "loops.py", n, s, at, "atomics"], NEW, True, 60, "ATOMICS"),
     "proposals": (lambda s, n, at: ["python3", here / "loops.py", n, s, at, "proposals"], None, True, 60, "PROPOSALS"),
 }
 # Those of test/Random, which hold what V8 did, and the parts that they need.
 RANDOM = [("make.js", "", ""), ("make.js", "simd tail exceptions", "SIMD TAIL_CALLS EXCEPTIONS"), ("make.js", "simd", "SIMD"), ("make.js", "simd operations", "SIMD"), ("make.js", "tail", "TAIL_CALLS"), ("make.js", "exceptions", "EXCEPTIONS"),
-          ("make.js", "simd tail exceptions memories", "SIMD TAIL_CALLS EXCEPTIONS MEMORIES"), ("make.js", "memories", "MEMORIES"), ("objects.js", "", "GC"), ("objects.js", "simd exceptions", "GC SIMD EXCEPTIONS")]
+          ("make.js", "simd tail exceptions memories", "SIMD TAIL_CALLS EXCEPTIONS MEMORIES"), ("make.js", "memories", "MEMORIES"), ("make.js", "simd tail exceptions memories atomics", "SIMD TAIL_CALLS EXCEPTIONS MEMORIES +ATOMICS"), ("make.js", "simd atomics operations", "SIMD +ATOMICS"), ("objects.js", "", "GC"), ("objects.js", "simd exceptions", "GC SIMD EXCEPTIONS")]
 
 
 def sets():
@@ -54,7 +55,8 @@ def sets():
     more = {"WASM_NO_SIMD": ["WASM_NO_RELAXED_SIMD"], "WASM_NO_FUNCTION_REFERENCES": ["WASM_NO_GC"]}
     needs = {out[0]: one for one, out in more.items()}
     out = ["WASM_NO_VALIDATOR"] + none
-    made = [[], ["WASM_PROPOSALS"], ["WASM_PROFILE"], ["WASM_COMPILED"]] + [[one] + more.get(one, []) for one in out] + [[x for x in out if x not in (one, needs.get(one))] for one in out] + [["WASM_COMPILED", "WASM_PROFILE"] + out]
+    made = [[], ["WASM_PROPOSALS"], ["WASM_ATOMICS"], ["WASM_ATOMICS", "WASM_PROPOSALS"], ["WASM_PROFILE"], ["WASM_COMPILED"]] + [[one] + more.get(one, []) for one in out] + [[x for x in out if x not in (one, needs.get(one))] for one in out] + [["WASM_ATOMICS", "WASM_COMPILED", "WASM_PROFILE"] + out]
+    made = [one for one in made if re.search(os.environ.get("ONLY", ""), ";".join(one))]
     # The core refuses to be built with signatures and without the loader, which reads them.
     return [";".join(one if "WASM_NO_LOADER" in one else ["WASM_SIGNATURES"] + one) for one in made]
 
@@ -185,7 +187,7 @@ def interpreted(number, way, ticks):
             text, judged = make(name, maker[3], s + i, at)
             attack(job, a, ticks, name, s + i, at, {}, text, judged)
     for i, (file, parts, needs) in enumerate(RANDOM):
-        if b and not out & set(needs.split()):
+        if b and not out & set(needs.split()) and ("+ATOMICS" not in needs or "WASM_ATOMICS" in ticks):
             text = at / ("random%d.txt" % i)
             code, said = call(["node", "--experimental-wasm-exnref", project / "test/Random" / file, s + 50 + i, 20 if "operations" in parts else 400, parts], out=text)
             if code:
@@ -211,9 +213,9 @@ def compiled(number, way, ticks):
     made = {}
     # What a build lacks cannot become C#.
     fit = [n for n in MAKERS if not MAKERS[n][4] and (n == "plain" or not out & {"SIMD", "RELAXED_SIMD", "EXCEPTIONS", "TAIL_CALLS", "FUNCTION_REFERENCES", "GC", "MEMORIES"})]
-    fit += ["every", "proposals"] if "WASM_PROPOSALS" in ticks else []
+    fit += [n for n in MAKERS if MAKERS[n][4] and "WASM_" + MAKERS[n][4] in ticks]
     for i, name in enumerate(fit):
-        made[name] = make(name, {"casts": 6, "refs": 12, "loops": 8, "proposals": 8}.get(name, 30), s + i, at)
+        made[name] = make(name, {"casts": 6, "refs": 12, "loops": 8, "proposals": 8, "atomics": 8}.get(name, 30), s + i, at)
         for j, line in enumerate(open(made[name][0])):
             (at / "modules" / ("%s%04d.wasm" % (name, j))).write_bytes(base64.b64decode(line.split("\t")[0]))
     env = {"TICKS": ticks.replace("WASM_COMPILED;", ""), "HOW": "net" if how == "net" else "il2cpp", "OPT": how if how != "net" else "-O3"}

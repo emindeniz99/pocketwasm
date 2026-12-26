@@ -56,7 +56,9 @@ static class Misbehave
             Wasi_(t);
             Limits_(t);
             Middle(t);
+#if !WASM_NO_SNAPSHOTS
             States(t);
+#endif
             Many(t);
         }
         else if (part == "slow")
@@ -1251,6 +1253,7 @@ static class Misbehave
 
     // ---- snapshots: damaged ones, of another module, and with every value at the places of the counts
 
+#if !WASM_NO_SNAPSHOTS
     static void States(Tests t)
     {
         byte[] b = new Build()
@@ -1376,6 +1379,7 @@ static class Misbehave
             "77 Limit 16"
         );
     }
+#endif
 
     // ---- many instances in one store
 

@@ -166,9 +166,12 @@ static class Smith
             try
             {
                 One =
-                    state == null
-                        ? new Instance(module, imports, Store)
-                        : Instance.Continue(state, module, imports, Store);
+#if !WASM_NO_SNAPSHOTS
+                    state != null
+                        ? Instance.Continue(state, module, imports, Store)
+                        :
+#endif
+                        new Instance(module, imports, Store);
                 Start = "starts";
             }
             catch (Exception e)
@@ -304,6 +307,7 @@ static class Smith
             var first = new List<string>();
             world.Call(first);
             byte[] state = null;
+#if !WASM_NO_SNAPSHOTS
             try
             {
                 state = world.One.Save();
@@ -316,6 +320,7 @@ static class Smith
             {
                 differs("save", "a state", e.ToString());
             }
+#endif
             if (state != null)
             {
                 saved++;
@@ -587,6 +592,7 @@ static class Smith
         );
         var watch = new System.Diagnostics.Stopwatch();
         var appeals = new List<string>();
+        var lacking = new List<string>();
         foreach (string line in File.ReadLines(a[1]))
         {
             modules++;
@@ -635,7 +641,10 @@ static class Smith
                             || why.StartsWith("more than")
                         )
                     )
+                    {
                         parts++;
+                        lacking.Add(modules + "\t" + p[0] + "\t" + why);
+                    }
                     else
                     {
                         appeals.Add((module == null ? "0" : "1") + "\t" + modules + "\t" + p[0] + "\t" + why);
@@ -729,6 +738,7 @@ static class Smith
         }
         // Where V8 and the core differ, a third one decides: damage.sh.
         File.WriteAllLines(a[1] + ".appeals", appeals);
+        File.WriteAllLines(a[1] + ".parts", lacking);
         Console.WriteLine(
             modules
                 + " damaged modules"

@@ -19,6 +19,9 @@ static class New
         Own(t);
 #endif
         Missing(t);
+#if WASM_PROPOSALS
+        NoImports(t);
+#endif
         Linking(t);
         Lengths(t);
         Preparing(t);
@@ -324,6 +327,24 @@ static class New
             );
         }
     }
+
+#if WASM_PROPOSALS
+    // One type for many imports, and then no import: the type stands for nothing, so nothing asks whether it exists. So the reference interpreter and wasm-tools have it.
+    static void NoImports(Tests t)
+    {
+        byte[] m = new Build().Add(2, "m", "", 0x7E, 0, 5, 0).Bytes();
+        string got;
+        try
+        {
+            got = new Module(m).ImportNames.Length + " names";
+        }
+        catch (WasmTrap e)
+        {
+            got = e.Kind + " " + e.Message;
+        }
+        t.Same("a compact group of no imports with an unknown type", got, "0 names");
+    }
+#endif
 
     // Modules that come and go at random, some of them damaged, while calls into them are paused. A list says what each place of the table answers.
     static void Many(Tests t)
@@ -1015,6 +1036,7 @@ static class New
         }
         t.Same("memories against arrays", bad, "");
         t.Note("  " + rounds + " operations on three memories, " + traps + " of them did not fit");
+#if !WASM_NO_SNAPSHOTS
         // The state goes into another instance.
         byte[] state = one.Save();
         var next = Instance.Continue(state, one.Module);
@@ -1022,6 +1044,7 @@ static class New
         for (int j = 0; j < 3; j++)
             same &= ((Memory)next.Export("m" + j)).Read(0, model[j].Length).SequenceEqual(model[j]);
         t.Check("a state of three memories", same, "other bytes");
+#endif
     }
 #endif
 
