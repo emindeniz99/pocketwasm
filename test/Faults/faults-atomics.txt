@@ -191,9 +191,9 @@ Atomics.cs
 > ;
 
 a memory for a module is not shared
-Atomics.cs
-< { Shared = one.Shared }
-> { Shared = false }
+Memory.cs
+< memory.Shared = one.Shared;
+> memory.Shared = false;
 
 the clock of the game is not asked
 Atomics.cs

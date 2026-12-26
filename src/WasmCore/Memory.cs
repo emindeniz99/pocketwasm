@@ -281,6 +281,7 @@ namespace WasmCore
             return was;
         }
 
+#if !WASM_NO_SNAPSHOTS
         // For a state that is smaller: everything is 0 after it, and it has so many bytes.
         internal void Clear(long size)
         {
@@ -292,6 +293,7 @@ namespace WasmCore
             if (Grow(size >> PageLog) < 0)
                 Fail.Limit("memory too large");
         }
+#endif
 
         // ---- an address that is not aligned, or a value of which nothing else is known. The compiler of the core does not call these for memory of its own module only.
 

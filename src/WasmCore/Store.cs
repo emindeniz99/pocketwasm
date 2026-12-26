@@ -225,6 +225,9 @@ namespace WasmCore
 
         internal long Call(Function f, long[] arguments, long[] results)
         {
+#if !WASM_NO_PAUSE
+            Aside();
+#endif
             int at = top,
                 was = depth;
             bool host = inHost,
@@ -338,7 +341,17 @@ namespace WasmCore
                     Fail.Trap("not a reference to a function");
 #endif
                 if (n < arguments.Length)
+                {
+                    if (!Bits.Fits(arguments[n], parameters[i]))
+                    {
+                        string why = "argument " + n + " is " + arguments[n] + ", and the function takes 32 bits there";
+                        // In a C# function that a module called, the number can be one of the module.
+                        if (nesting > 0)
+                            Fail.Trap(why);
+                        throw new ArgumentException(why);
+                    }
                     Stack[at + i] = arguments[n];
+                }
                 n++;
 #if !WASM_NO_SIMD
                 if (parameters[i] == Type.V128)
@@ -425,7 +438,11 @@ namespace WasmCore
             }
 #endif
             if (f.Type.Results.Length > 0)
+            {
+                if (!Bits.Fits(r, f.Type.Results[0]))
+                    Bits.TooLarge(r);
                 Stack[at] = r;
+            }
             if (f.Loose)
                 Strict(f.Type, at);
 #if !WASM_NO_FUNCTION_REFERENCES

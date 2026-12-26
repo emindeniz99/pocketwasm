@@ -171,8 +171,19 @@ namespace WasmCore.Editor
             },
             new Part
             {
+                Name = "Unity components",
+                Symbol = "WASM_NO_BEHAVIOUR",
+                InTiny = true,
+                Text =
+                    "the components WebAssembly and WebAssembly Saved Start, which run a module of a scene. A game that makes its modules in C#, with new Instance, needs neither. With High they are only in a game that uses them",
+                Without =
+                    "the scripts are missing in scenes that have these components, and C# that uses WasmBehaviour does not compile, the samples too",
+            },
+            new Part
+            {
                 Name = "Modules from a server",
                 Symbol = "WASM_NO_URL",
+                Needs = "WASM_NO_BEHAVIOUR",
                 Text =
                     "the source Url of the component. If nothing else in the game uses UnityWebRequest, a phone downloads some 620 KB more, most of it Unity's own C++",
                 Without = "modules from a server are not in this game",
@@ -238,7 +249,11 @@ namespace WasmCore.Editor
                 if (message.Contains(p.Symbol) && (best == null || p.Symbol.Length > best.Symbol.Length))
                     best = p;
             return best == null
+#if !WASM_NO_BEHAVIOUR
                 ? WasmBehaviour.Hint(message)
+#else
+                ? ""
+#endif
                 : ". It is the tick \"" + best.Name + "\" in Project Settings > WebAssembly";
         }
 

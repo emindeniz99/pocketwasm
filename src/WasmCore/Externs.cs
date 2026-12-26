@@ -298,6 +298,8 @@ namespace WasmCore
                 if (WasmCore.Type.IsReference(Type))
                     Store.Admit(value, Type);
 #endif
+                if (!Bits.Fits(value, Type))
+                    throw new ArgumentException(value + " is more than the 32 bits of the global");
                 Store.Globals[Address] = value;
             }
         }
@@ -371,6 +373,18 @@ namespace WasmCore
         internal static long Clean(long x, ValType type)
         {
             return type == Type.I64 || type == Type.F64 || type == Type.V128 ? x : (int)x;
+        }
+
+        // Whether C# gave a number that a type has room for: an int or a uint where it has 32 bits.
+        internal static bool Fits(long x, ValType type)
+        {
+            long clean = Clean(x, type);
+            return x == clean || x == (uint)clean;
+        }
+
+        internal static void TooLarge(long x)
+        {
+            Fail.Trap("a C# function gave " + x + ", and the module takes 32 bits");
         }
     }
 
