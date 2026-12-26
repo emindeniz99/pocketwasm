@@ -152,6 +152,16 @@ namespace WasmCore.Editor
             },
             new Part
             {
+                Name = "Programs for threads",
+                Symbol = "WASM_ATOMICS",
+                IsExtra = true,
+                Text =
+                    "atomic instructions and shared memories, so that a module that was built for threads runs on one. No thread starts by itself. "
+                    + "Not in Full, because it is no part of WebAssembly 3.0",
+                Without = "Malformed: illegal opcode: atomic instructions need a build with WASM_ATOMICS",
+            },
+            new Part
+            {
                 Name = "Signed modules",
                 Symbol = "WASM_SIGNATURES",
                 Needs = "WASM_NO_LOADER",

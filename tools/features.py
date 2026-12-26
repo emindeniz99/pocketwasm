@@ -34,6 +34,7 @@ FEATURES = [
     ("memory.discard", "WASM_NO_MEMORIES", None, None, "/memory-control", "no official tests yet; `test/Spec/own/memories.wast`"),
     ("Compact import section", "`WASM_PROPOSALS`", "and objects and proposals", "and garbage collection", "/compact-import-section", "all three of these are one part"),
     ("Wide arithmetic", "`WASM_PROPOSALS`", None, None, "/wide-arithmetic", ""),
+    ("Atomic instructions and shared memories, for one agent", "`WASM_ATOMICS`", "and atomics", "and pausing", "/threads", "[docs/atomics.md](atomics.md). No thread starts: that is for the game"),
     ("JIT interface: func.new", "`WASM_PROPOSALS`", None, None, "/jit-interface", "no official tests yet; `test/Safety`"),
 ]
 PARTS = [("Memory in pieces", "and memory in pieces", CHECK, "memory takes room where it was written; some 2% of time ([docs/memory.md](memory.md))"), ("Saved states", "and saving a state", CHECK, ""), ("Functions as C#, only the place for them (`WASM_COMPILED`)", "and functions as C#", CHECK, "[tools/to-csharp](../tools/to-csharp/README.md)"), ("Pausing", "and pausing", CHECK, "2% of time"),
@@ -41,7 +42,7 @@ PARTS = [("Memory in pieces", "and memory in pieces", CHECK, "memory takes room 
          ("Loader with Ed25519", "and the loader with signatures", CHECK, "no expert has checked it"), ("**Everything**", "everything", None, "")]
 # What is not there, and why.
 LATER = {
-    "threads": "late: C# would need locks around each memory. A shared memory and memory in pieces go together: [docs/memory.md](memory.md)",
+    "threads": None,
     "stack-switching": "late: pausing (`Begin`, `Wait`) covers what a game needs of it",
     "custom-descriptors": "late, with garbage collection",
     "extended-name-section": "nothing to do: names of parts are for debuggers, and the core skips that section",
@@ -126,7 +127,7 @@ for name, define, line, base, where, note in FEATURES:
     elif where.startswith("/"):
         folder = where[1:]
         state, revision = "phase " + phase(folder), link(folder, revisions[folder])
-        found = {} if folder in ("memory-control", "jit-interface") else tests(folder, "WASM_PROPOSALS")
+        found = {} if folder in ("memory-control", "jit-interface") else tests(folder, "WASM_ATOMICS" if folder == "threads" else "WASM_PROPOSALS")
         result = [sum(x[i] for x in found.values()) for i in (0, 1)]
     else:
         state, revision = "3.0", link("spec", revisions["3.0"])
@@ -142,7 +143,7 @@ text = """# Features
 
 `tools/features.py` writes this page; change it there. Phases are those of the [list of proposals](https://github.com/WebAssembly/proposals/tree/%s) of 2026-11-20. The core follows the text of the revision that stands beside each feature, without additions of its own.
 
-KB is what the part adds to a download: ARM64, `-Os`, zipped, at Unity's stripping levels Minimal and High. [sizes.md](sizes.md) has the other builds. A define that begins with `WASM_NO_` takes a part out of a build that has it; `WASM_PROPOSALS` adds the three that can still change.
+KB is what the part adds to a download: ARM64, `-Os`, zipped, at Unity's stripping levels Minimal and High. [sizes.md](sizes.md) has the other builds. A define that begins with `WASM_NO_` takes a part out of a build that has it; `WASM_PROPOSALS` adds the three that can still change, `WASM_ATOMICS` the atomic instructions.
 The tests are the official ones, without those about the text format.
 
 | Feature | State | Revision | Define | KB, Minimal | KB, High | Tests that pass | |
