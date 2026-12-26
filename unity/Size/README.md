@@ -27,7 +27,6 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | Modules from a server | 3.5 | 4.5 |
 | Kept modules | 3.7 | 4.1 |
 | Translated modules | 1.7 | 1.2 |
-| Objects of C# for them | 2.3 | 2.2 |
 | Programs for threads | 3.4 | 2.4 |
 | Signed modules | 6.1 | 8.7 |
 | Component Model | 96.9 | 91.4 |

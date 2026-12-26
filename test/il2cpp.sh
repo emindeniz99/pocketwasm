@@ -56,7 +56,7 @@ one() { # NAME: one kind of test
     # numbers: double.Parse of Unity is wrong in the last bit for 27 of 20,000 texts, so 54 checks fail.
     languages) app="$(program languages Languages)"; [ "${ARCH:-x64}" = x64 ] || { echo "only for x64"; return 1; }; RUNNER="$app/app" "$here/Languages/run.sh" again || code=1; for part in hostile\ 30 "numbers $cache/languages/work/numbers.txt 60" "libraries $cache/languages/work/side-main.wasm $cache/languages/work/side.wasm $cache/languages/work/parser.wasm $cache/languages/tools/grammars/node_modules/tree-sitter-wasms/out"; do "$app/app" $part || code=1; done ;;
     # On a core without the parts of 3.0.
-    lower) ticks="WASM_LOWERED;WASM_LOWERED_VALUES;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; apps="$(mktemp -d "$BENCH/build/apps.XXXX")"
+    lower) ticks="WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; apps="$(mktemp -d "$BENCH/build/apps.XXXX")"
       for name in spec:Spec random:Random objects:Lower languages:Languages; do ln -s "$(program ${name%:*} ${name#*:})" "$apps/${name#*:}"; done
       APPS="$apps" "$here/Lower/run.sh" official random objects module programs || code=1 ;;
     extism) app="$(program extism Extism)"; read -ra arguments <<< "$(FILL=1 "$here/Extism/run.sh")"; run "$app" "${arguments[@]}" || code=1 ;;

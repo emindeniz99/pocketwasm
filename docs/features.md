@@ -31,7 +31,6 @@ The tests are the official ones, without those about the text format.
 |---|---:|---:|---|
 | Memory in pieces | 2.1 | 1.9 | memory takes room where it was written; some 2% of time ([docs/memory.md](memory.md)) |
 | Modules that a tool made simple, with objects (`WASM_LOWERED`, on top of Tiny) | 1.7 | 1.2 | in the place of garbage collection, exceptions and SIMD: [tools/lower](../tools/lower/README.md) |
-| Objects of C# for them, which Dart and Java want (`WASM_LOWERED_VALUES`) | 2.3 | 2.2 | with the line above |
 | Saved states | 6.3 | 8.1 | with the saved starts |
 | Saved starts | 3.8 | 2.6 |  |
 | Modules as C#, only the place for them (`WASM_COMPILED`) | 7.0 | 1.9 | [tools/to-csharp](../tools/to-csharp/README.md) |

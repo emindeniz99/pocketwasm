@@ -250,45 +250,45 @@ Lowered.cs
 < if (k < apartCount)
 > if (k < apartCount && k < 1)
 
-a value of the game in a paused call is gone
-HeapOutside.cs
-< for (int i = 0; i < apartCount; i++)
-> for (int i = 0; i < 0; i++)
-
-a value of the game in a table is gone
-HeapOutside.cs
-< for (int i = 0; i < tableCount; i++)
-> for (int i = 1; i < tableCount; i++)
-
-a value of the game in a global is gone
-HeapOutside.cs
-< Numbers(Globals, globalCount)
-> Numbers(Globals, 0)
-
-a value of the game in a variable is gone
-HeapOutside.cs
-< Numbers(Stack, used)
-> Numbers(Stack, 0)
-
-values that a module forgot stay in C#
-HeapOutside.cs
-<                 f.Call();
->                 f.GetHashCode();
-
-values stay when no call of C# comes at the right time
-HeapOutside.cs
-< stuck = caller == null && chance == int.MaxValue;
-> stuck = false;
-
-a module of strangers makes a reference of a number
+values of the game in variables go
 Lowered.cs
-< c.Int(0) | int.MinValue | 1
-> c.Int(0)
+< Keep((int)Stack[i], kept);
+> Keep(0, kept);
 
-a language does not find what it keeps for its host
-module.rs
-< Payload::CustomSection(c) if !["name"
-> Payload::CustomSection(c) if false && !["name"
+values of the game in globals go
+Lowered.cs
+< Keep((int)Globals[i], kept);
+> Keep(0, kept);
+
+values of the game in tables go
+Lowered.cs
+< Keep(one, kept);
+> Keep(0, kept);
+
+values of the game in paused calls go
+Lowered.cs
+< Keep((int)apart[i].Registers[k], kept);
+> Keep(0, kept);
+
+values of the game stay for ever
+Lowered.cs
+< untilSweep--;
+> ;
+
+values that C# passes on stay when the module never calls C#
+Store.cs
+< if (untilSweep < 0 && nesting == 0)
+> if (untilSweep < -int.MaxValue)
+
+a saved state has values of the game
+Snapshot.cs
+<                     && Store.Object(reference) == null
+>                     || reference == 0
+
+values of the game in stacks that stand still go
+Lowered.cs
+< Keep((int)one.Registers[k], kept);
+> Keep(0, kept);
 
 nobody says that it was an exception
 module.rs
@@ -304,11 +304,6 @@ pages with values of the game are freed with them
 runtime.wat
 < (br_if $some (local.get $values))
 > (nop)
-
-a stack that waits loses what it has of C#
-HeapOutside.cs
-< all += Numbers(stacks[i].Registers, stacks[i].Size);
-> all += 0;
 
 an array that a paused call fills is freed
 runtime.wat

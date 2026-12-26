@@ -17,6 +17,7 @@ FILES = {
     "yoga": ("yoga-wasm-web", "0.3.3", "dist/yoga.wasm", "47fb4f81d274932184cd19c75ed34f902d13f0519301590789a37f7077977e27"),
     "oniguruma": ("vscode-oniguruma", "2.0.1", "release/onig.wasm", "76ebc1f0d87b2e7449a45ff3cd1a1546a9f05f54bdac44ee03e8a2b8348897be"),
     "box2d": ("box2d-wasm", "7.0.0", "dist/es/Box2D.wasm", "c8f283be5ab39e79d4c0ec99fef55beb144c3abcba57fc36bfa3a206cb97de2d"),
+    "recast": ("@recast-navigation/wasm", "0.44.0", "dist/recast-navigation.wasm.wasm", "00bafffb2048740b76ca3ec865f49338af65335f6e55b968f8d98b92e8ec92dc"),
     "webp": ("@jsquash/webp", "1.5.0", "codec/dec/webp_dec.wasm", "30fb52fa2a80166d25ba7debf902218904ba1f05ccce9f959f722beff9e2f344"),
 }
 

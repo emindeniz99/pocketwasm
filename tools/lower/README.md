@@ -17,11 +17,11 @@ Each language ran the same program, which counts and sorts words. The numbers ar
 
 Not for these: Rust, Go, TinyGo, Zig, AssemblyScript, QuickJS, and C or C++ without exceptions, `setjmp` and `-msimd128`. Their modules run on the smallest core as they are. Ask the tool when you are not sure: it says `needs nothing` and copies the file.
 
-You need it for Kotlin, OCaml, Dart, Java by TeaVM, MoonBit with `wasm-gc`, C++ with exceptions, C with `setjmp`, and files that somebody else built with SIMD, several memories or addresses of 64 bits. It takes [old exceptions](../../docs/languages.md#old-exceptions) too.
+You need it for Kotlin, Java, Dart, OCaml, MoonBit with `wasm-gc`, C++ with exceptions, C with `setjmp`, and files that somebody else built with SIMD, several memories or addresses of 64 bits. It takes [old exceptions](../../docs/languages.md#old-exceptions) too.
 
 An app that has these parts anyway runs such a module faster without the tool.
 
-**Dart and Java** need it too, and their files of C# as always: [plugins/languages](../../plugins/languages/README.md). Those files keep texts of C# for the module, so the game sets `WASM_LOWERED_VALUES` beside `WASM_LOWERED`.
+[From the source to a call in the game](../../docs/languages.md#from-the-source-to-a-call-in-the-game) shows the whole way for Kotlin, Java, Dart, OCaml and MoonBit. A program in Dart takes no arguments in a small app: give them to it with a function of the game.
 
 **Scala.js stays out.** Its compiler writes functions in JavaScript for each program, and somebody would have to write them again in C#, for an app with or without a collector.
 
@@ -148,7 +148,7 @@ An exception that leaves a translated module ends in the trap `unreachable`, and
 
 ## In the game
 
-Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, 1.7 KB of a download (ARM64, `-Os`, Minimal), and memory in pieces, which `WASM_NO_PIECES` takes out. `WASM_LOWERED_VALUES` for Dart and Java is 3.1 KB more:
+Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, 2 KB of a download (ARM64, `-Os`), and memory in pieces, which `WASM_NO_PIECES` takes out:
 
 ```csharp
 Imports imports = Lowered.AddTo(new Imports());
@@ -165,7 +165,9 @@ plugin.Call("rename", hero);
 plugin.Call("lower.release", held);
 ```
 
-An object that a module turned into an `externref` lives as long as its instance. Objects of your game are not touched by this: a class with `[Guest]` gives the module numbers, which are no references. With `WASM_LOWERED_VALUES` a game can also give a module its own objects, as the core with a collector does: `store.Reference(x)` makes an `externref`, and `store.Object(reference)` gives the object back. It is good until the next call into a module, and as long as a module has it.
+**An object of C# goes in and out as in a large app.** `store.Reference(sword)` gives the number for an `externref`, and `store.Object(number)` the object. It stays as long as the module has the number in a variable, a global or a table. `Save` refuses a state with such a number in it.
+
+An object that a module turned into an `externref` lives as long as its instance. Objects of your game are not touched by this: a class with `[Guest]` gives the module numbers, which are no references.
 
 **Give a module of strangers a store of its own**, as always. The collector reads the registers of all calls in a store, so it would see numbers of its neighbours.
 
@@ -203,4 +205,4 @@ static byte[] Lower(byte[] tool, byte[] module)
 
 ## Tests
 
-`test/Lower/run.sh` runs the official tests on a core without any of these parts, after the tool translated them: 60,772 pass. 93 fail for a reason that stands in `known.txt`, most of them because two modules share a memory or a type, and 200 were left out because the tool refuses their module. It also compares random modules with V8, and damages modules. `test/Lower/faults.py` plants 63 faults in the tool, its collector and its C# side, and a test notices each.
+`test/Lower/run.sh` runs the official tests on a core without any of these parts, after the tool translated them: 60,772 pass. 93 fail for a reason that stands in `known.txt`, most of them because two modules share a memory or a type, and 200 were left out because the tool refuses their module. It also compares random modules with V8, and damages modules. `test/Lower/faults.py` plants 62 faults in the tool, its collector and `Lowered.cs`, and a test notices each.

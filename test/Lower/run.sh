@@ -8,7 +8,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; "$here/../needs.sh" cargo; cache="${TESTS
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 # A folder for each clone: two of them can test at the same time.
 tool="$cache/lower/tool-$(cksum <<< "$here" | cut -d" " -f1)"; cargo build -q --release --locked --target-dir "$tool" --manifest-path "$here/../../tools/lower/Cargo.toml"; lower="$tool/release/lower"
-out="$(mktemp -d "$cache/lower/run.XXXX")"; ticks="WASM_LOWERED;WASM_LOWERED_VALUES;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
+out="$(mktemp -d "$cache/lower/run.XXXX")"; ticks="WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
 # APPS: a folder with the programs, made in another way: test/il2cpp.sh and test/mono.sh.
 play() { if [ -n "${APPS:-}" ]; then "$APPS/$1/app" "${@:2}"; else dotnet "$out/$1/${1,,}.dll" "${@:2}"; fi; }
 program() { [ -z "${APPS:-}" ] || return 0; dotnet build "$here/../$1" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$ticks\"" -o "$out/$1" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }; }
@@ -31,13 +31,11 @@ random() {
   done
 }
 objects() {
-  program Lower
+  program Lower; wasm-tools parse "$here/values.wat" -o "$out/values.wasm"
   wasm-tools parse "$here/objects.wat" -o "$out/objects.wasm"; "$lower" "$out/objects.wasm" "$out/objects-lowered.wasm"
-  play Lower "$out/objects-lowered.wasm" || code=1
-  # The same without values of the game that are objects of C#, which Dart and Java want.
-  ticks="${ticks/WASM_LOWERED_VALUES;/}" program Lower; play Lower "$out/objects-lowered.wasm" || code=1
+  play Lower "$out/objects-lowered.wasm" "$out/values.wasm" || code=1
   # The same on a core that has objects of its own.
-  ticks=WASM_LOWERED program Lower; play Lower "$out/objects-lowered.wasm" || code=1
+  ticks=WASM_LOWERED program Lower; play Lower "$out/objects-lowered.wasm" "$out/values.wasm" || code=1
 }
 damaged() {
   node --experimental-wasm-exnref "$here/../Random/objects.js" $((seed * 1000 + 800)) $((count * 4)) "simd exceptions damage" > "$out/damaged.txt"
@@ -52,16 +50,24 @@ module() {
   echo '(module (memory (export "m") 1) (func (export "f") (result i32) (i32.load8_s (i32.const 9))))' | wasm-tools parse - -o "$out/least.wasm"; node "$out/tool/lower.mjs" -map "$out/least.wasm" "$out/same.wasm" > "$out/said.txt"; cmp "$out/least.wasm" "$out/same.wasm" && grep -q "needs nothing" "$out/said.txt" && [ ! -e "$out/same.wasm.map" ] || { echo "WRONG a module that needs nothing"; code=1; }
   echo '(module (memory 1 1 shared) (func (drop (i32.atomic.load (i32.const 0)))))' | wasm-tools parse - -o "$out/threads.wasm"; ! "$lower" "$out/threads.wasm" "$out/x.wasm" 2> "$out/said.txt" && grep -q threads "$out/said.txt" || { echo "WRONG a module for threads: $(cat "$out/said.txt")"; code=1; }
   head -c 300 "$out/objects.wasm" > "$out/half.wasm"; ! node "$out/tool/lower.mjs" "$out/half.wasm" "$out/node.wasm" 2> "$out/said.txt" || { echo "WRONG half a module: no error"; code=1; }; grep -q "half.wasm: unexpected end" "$out/said.txt" || { echo "WRONG half a module: $(cat "$out/said.txt")"; code=1; }
-  ticks="$ticks;WASM_NO_WASI;WASM_NO_LOADER;WASM_NO_JOIN;WASM_NO_SERVICES;WASM_NO_TRACES;WASM_NO_SNAPSHOTS" program Lower; play Lower "$out/objects-lowered.wasm" "$out/tool/lower.wasm" "$out/objects.wasm" "$out/objects-lowered.wasm" || code=1
+  ticks="$ticks;WASM_NO_WASI;WASM_NO_LOADER;WASM_NO_JOIN;WASM_NO_SERVICES;WASM_NO_TRACES;WASM_NO_SNAPSHOTS" program Lower; wasm-tools parse "$here/values.wat" -o "$out/values.wasm"; play Lower "$out/objects-lowered.wasm" "$out/values.wasm" "$out/tool/lower.wasm" "$out/objects.wasm" "$out/objects-lowered.wasm" || code=1
 }
 where() { node "$here/where.mjs" "$lower" || code=1; }
 programs() {
   local from="$cache/languages/out"
-  program Languages
-  for one in wasi:kotlin wasi:ocaml wasi:cpp wasi:c wasi:jz moonbit:moonbit-gc dart:dart teavm:teavm; do
+  program Languages; play Languages hostile 30 || code=1
+  # Unity's double.Parse is wrong in the last bit for some.
+  node "$here/../Languages/programs/numbers.mjs" > "$out/numbers.txt"; play Languages numbers "$out/numbers.txt" $([ -z "${APPS:-}" ] || echo 60) || code=1
+  for one in wasi:kotlin wasi:ocaml wasi:cpp wasi:c wasi:jz moonbit:moonbit-gc dart:dart dart:dart-later teavm:teavm; do
     kind="${one%:*}"; one="${one#*:}"
     [ -f "$from/$one.wasm" ] || { echo "NOT TRIED: $one: test/Languages/run.sh $one builds it"; continue; }
-    "$lower" "$from/$one.wasm" "$out/$one.wasm"; play Languages run $kind "$out/$one.wasm" "$here/../Languages/programs/words.txt" || code=1
+    "$lower" "$from/$one.wasm" "$out/$one.wasm"; want="$here/../Languages/programs/words.txt"; [ "$one" != dart-later ] || want="$cache/languages/work/later.txt"
+    play Languages run $kind "$out/$one.wasm" "$want" || code=1
+  done
+  # The plugins of docs/languages.md, each called 20,001 times.
+  for one in kotlin java dart ocaml moonbit; do
+    [ -f "$cache/languages/plugins/$one-small.wasm" ] || { echo "NOT TRIED: the plugin in $one: test/Languages/run.sh plugins builds it"; continue; }
+    play Languages plugin "$one" "$cache/languages/plugins/$one-small.wasm" || code=1
   done
   # Two modules with exceptions and objects between them, made one before.
   local merge; merge="$(ls "$cache"/languages/tools/binaryen/*/bin/wasm-merge 2> /dev/null | tail -1)" || true
@@ -70,12 +76,6 @@ programs() {
     "$merge" -all "$out/a.wasm" a "$out/b.wasm" b -o "$out/both.wasm"; "$lower" "$out/both.wasm" "$out/both-lowered.wasm"
     program Lower; play Lower "$out/both-lowered.wasm" pair && echo "two modules made one: right" || code=1
   else echo "NOT TRIED: two modules made one: test/Languages/run.sh ocaml brings Binaryen"; fi
-  # Futures and timers of Dart, its arguments, and all functions of the languages with values that they do not expect.
-  for one in later arguments; do
-    [ -f "$from/dart-$one.wasm" ] || { echo "NOT TRIED: dart-$one: test/Languages/run.sh dart builds it"; continue; }
-    "$lower" "$from/dart-$one.wasm" "$out/dart-$one.wasm"; play Languages run dart "$out/dart-$one.wasm" "$cache/languages/work/$one.txt" one "zwölf 🎮" || code=1
-  done
-  play Languages hostile 100 || code=1
 }
 [ $# -gt 0 ] || set -- official random objects damaged module where programs
 for part in "$@"; do "$part"; done

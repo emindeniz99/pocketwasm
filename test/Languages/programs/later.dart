@@ -5,7 +5,7 @@ Future<int> slow(int n) async { await Future.delayed(Duration(milliseconds: 5));
 void main() async {
   print([1.0, 0.1, -0.0, 1e21, 1.5e-7, 123456789012.5, double.nan, double.infinity, 1 / 3, 5e-324, 1.7976931348623157e308]);
   print('${3.14159.toStringAsFixed(2)} ${2.5.toStringAsFixed(0)} ${1234.5678.toStringAsPrecision(3)} ${0.00001234.toStringAsPrecision(2)} ${1234.5.toStringAsExponential()} ${1234.5.toStringAsExponential(1)} ${255.toRadixString(16)} ${(-255).toRadixString(2)}');
-  print('${double.parse(' 1.5e3 ')} ${double.tryParse('x')} ${double.tryParse('1e')} ${double.parse('-Infinity')} ${double.parse('1e400')} ${double.tryParse('-2.5e999')} ${double.tryParse('1e4e4')} ${double.tryParse('.')} ${double.tryParse('1.2.3e999')}');
+  print('${double.parse(' 1.5e3 ')} ${double.tryParse('x')} ${double.tryParse('1e')} ${double.parse('-Infinity')}');
   print('${'Hello'.toUpperCase()} ${'a-b-c'.replaceAll('-', '+')} ${'abc'.replaceAll('', '.')} ${'a,b,c'.split(',')} ${'banana'.lastIndexOf('an')} ${'ab' * 3} ${'  x '.trim()}| ${'grüße 🎮'.length} ${'🎮'.runes.first} ${'abcdef'.replaceRange(1, 3, 'X')}');
   print(jsonEncode({'a': [1, 2.5, true, null, 'q"\n🎮'], 'b': {}})); print(jsonDecode('{"x":[1,2,{"y":"z\\u00e9"}]}'));
   print('${pow(2, 10)} ${sqrt(2)} ${sin(1).toStringAsFixed(6)} ${atan2(1, 2).toStringAsFixed(6)}');

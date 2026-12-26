@@ -1,4 +1,4 @@
-// lower OBJECTS.wasm [TOOL.wasm IN.wasm OUT.wasm...]: a module of tools/lower with objects (objects.wat), and all that can happen to its collector from the side of the game. Ends with 1 when something is wrong. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
+// lower OBJECTS.wasm VALUES.wasm [TOOL.wasm IN.wasm OUT.wasm...]: a module of tools/lower with objects (objects.wat) and one with values of the game (values.wat), and all that can happen to its collector from the side of the game. Ends with 1 when something is wrong. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -9,7 +9,8 @@ static class Program
 {
     static int right,
         wrong;
-    static byte[] file;
+    static byte[] file,
+        values;
 
     static void Is(string what, long got, long want)
     {
@@ -26,6 +27,13 @@ static class Program
     {
         store = store ?? new Store(limits ?? new Limits());
         return new Instance(new Module(file), Lowered.AddTo(new Imports()), store);
+    }
+
+    // A value of the game.
+    sealed class Made
+    {
+        public Instance Of;
+        public int Number;
     }
 
     static bool Traps(Action f, TrapKind kind = TrapKind.Limit)
@@ -205,89 +213,27 @@ static class Program
         Is("the second instance", (int)y.Call("sum"), b);
     }
 
-    // A value of the game that says how many of its kind are alive.
-    sealed class Text
-    {
-        public static int Alive;
-        public readonly int Number;
-
-        public Text(int number)
-        {
-            Number = number;
-            System.Threading.Interlocked.Increment(ref Alive);
-        }
-
-        ~Text()
-        {
-            System.Threading.Interlocked.Decrement(ref Alive);
-        }
-    }
-
-#if WASM_NO_GC && !WASM_LOWERED_VALUES
-    // Then a value of the game is a number.
+#if WASM_NO_GC
     static long Value(Instance x, int i)
     {
         return i;
     }
 
-    static int Number(Instance x, long value)
+    static long Number(Instance x, long value)
     {
-        return (int)value;
+        return value;
     }
 #else
     static long Value(Instance x, int i)
     {
-        return x.Store.Reference(new Text(i));
+        return x.Store.Reference(i);
     }
 
-    static int Number(Instance x, long value)
+    static long Number(Instance x, long value)
     {
-        return x.Store.Object(value) is Text one ? one.Number : 0;
+        return (int)x.Store.Object(value);
     }
-
-    static bool Few()
-    {
-        for (int i = 0; i < 10 && Text.Alive > 100000; i++)
-        {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-        }
-        return Text.Alive <= 100000;
-    }
-
-    // A module that nobody translated, with values of the game in a variable, a global and a table, while C# makes many others.
-    static void Values()
-    {
-        var store = new Store(new Limits());
-        var module = new Module(Convert.FromBase64String(Plain));
-        Imports imports = new Imports().Add("g", "make", "i:e", c => store.Reference(new Text(c.Int(0))));
-        Instance x = new Instance(module, imports, store),
-            y = new Instance(module, imports, store);
-        Is("a value in a variable", Number(x, x.Call("go", 300000)), -1);
-        var turns = new[] { x.Function("go").Begin(100000), y.Function("go").Begin(100000) };
-        for (int left = 2; left > 0; )
-            foreach (Execution one in turns)
-                if (!one.IsDone && one.Run(3000))
-                {
-                    left--;
-                    Is("a value in a variable of a paused call", Number(x, one.Result), -1);
-                }
-        Is("a value in a global", Number(y, ((Global)y.Export("g")).Value), -2);
-#if !WASM_NO_STACKS
-        // One that only a stack has, which waits meanwhile.
-        x = new Instance(new Module(Convert.FromBase64String(Waiting)), new Stacks(store).AddTo(imports), store);
-        Is("a value in a variable of a stack", Number(x, x.Call("go", 300000)), -3);
 #endif
-        Is("the others are gone", Few() ? 1 : 0, 1);
-        store.Reference(new Text(0));
-    }
-
-    const string Waiting =
-        "AGFzbQEAAAABGAVgAX8AYAJ/fwF/YAF/AX9gAABgAX8BbwI+BAhzdGFja3MtMQNuZXcAAQhzdGFja3MtMQZyZXN1bWUAAghzdGFja3MtMQdzdXNwZW5kAAMBZwRtYWtlAAQDAwIABAQFAXABAQEGBgFvAdBvCwcKAgF0AQACZ28ABQkJAQIAQQALAAEECjwCEAEBb0F9EAMhARACIAEkAAspAQF/QQBBABAAIQEgARABGgNAIAAQAxogAEEBayIADQALIAEQARojAAsANgRuYW1lASMFAANuZXcBBnJlc3VtZQIHc3VzcGVuZAMEbWFrZQQEdGFzawQEAQABZgcEAQABZw==";
-#endif
-
-    const string Plain =
-        "AGFzbQEAAAABBgFgAX8BbwIKAQFnBG1ha2UAAAMCAQAEBAFvAAoGBgFvAdBvCwcOAwF0AQABZwMAAmdvAAEKLQErAQFvQX8QACEBQX4QACQAQQNBfRAAJgADQCAAEAAaIABBAWsiAA0ACyABCwAqBG5hbWUBBAEAAW0CCQEBAgABbgEBYQMGAQEBAAFsBQQBAAF0BwQBAAFn";
 
     static void Rest()
     {
@@ -323,13 +269,22 @@ static class Program
 #endif
 
         // Values of the game: the places of those that are gone come back.
+#if WASM_NO_GC
+        long before = 0;
+#endif
         for (int i = 0; i < 600000; i++)
+        {
+#if WASM_NO_GC
+            if (i == 200000)
+                before = x.Store.BytesUsed;
+#endif
             x.Call("text", i, Value(x, i + 1));
+        }
         for (int i = 0; i < 1000; i++)
             Is("a value of the game", Number(x, x.Call("text_at", i)), 599000 + i + 1);
-        Is("few places for them", x.Store.BytesUsed < 100 << 20 ? 1 : 0, 1);
-#if WASM_NO_GC && WASM_LOWERED_VALUES
-        Is("the others are gone from C#", Few() ? 1 : 0, 1);
+#if WASM_NO_GC
+        // The list of C# grows to its size meanwhile, 3.8 MB. Places that never came back would take another 0.6.
+        Is("few places for them", x.Store.BytesUsed - before < 4 << 20 ? 1 : 0, 1);
 #endif
 
         // A memory that is full: each call ends, and when there is room again the module goes on.
@@ -345,6 +300,98 @@ static class Program
         x.Call("lower.collect");
         x.Call("wide", 50000);
         Is("room again", (int)x.Call("wide_sum"), unchecked((int)(50000L * 49999 / 2)));
+    }
+
+    static Instance MakeValues(Store store)
+    {
+        int made = 0;
+        Imports imports = new Imports()
+            .Add("game", "make", ":e", c => store.Reference(new Made { Of = c.Caller, Number = made++ }))
+            .Add("game", "check", "eee:i", c =>
+            {
+                Made x = store.Object(c.Long(0)) as Made,
+                    y = store.Object(c.Long(1)) as Made,
+                    z = store.Object(c.Long(2)) as Made;
+                return
+                    x != null
+                    && y != null
+                    && z != null
+                    && x.Of == c.Caller
+                    && y.Of == x.Of
+                    && z.Of == x.Of
+                    && x.Number + 1 == y.Number
+                    && y.Number + 1 == z.Number
+                    ? 1
+                    : 0;
+            });
+        return new Instance(new Module(values), new Stacks(store).AddTo(imports), store);
+    }
+
+    // Objects of C# that a module got: those that it has stay, and the others go.
+    static void Given()
+    {
+        var store = new Store(new Limits());
+        Instance x = MakeValues(store),
+            y = MakeValues(store);
+        Is("values in a variable, a global and a table", x.Call("values", 100000), 1);
+        Is("values of a stack that stands still", x.Call("in_stack", 100000), 1);
+        Is("values in variables", x.Call("in_variable", 100000), 1);
+        Is("few places for the others: " + store.BytesUsed, store.BytesUsed < 1 << 20 ? 1 : 0, 1);
+        // The same while calls stand still, of two instances, so that one of them lies beside the stack.
+        for (int steps = 300; steps < 30000; steps *= 3)
+        {
+            var turns = new[] { x.Function("in_variable").Begin(3000), y.Function("in_variable").Begin(4000) };
+            for (bool done = false; !done; )
+            {
+                done = true;
+                foreach (Execution one in turns)
+                    done &= one.IsDone || one.Run(steps);
+            }
+            foreach (Execution one in turns)
+                Is("values of a call by turns", one.Results[0], 1);
+        }
+        // C# passes on many, and the module never calls C#.
+        var first = new WeakReference(null);
+        Pass(x, first);
+        Is("few places for what C# passed on: " + store.BytesUsed, store.BytesUsed < 1 << 20 ? 1 : 0, 1);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Is("what nobody has goes from C# too", first.IsAlive ? 1 : 0, 0);
+        Is("null is null", store.Reference(null), 0);
+        Is(
+            "no object behind another number",
+            store.Object(12345) == null && store.Object(-1) == null && store.Object(0) == null ? 1 : 0,
+            1
+        );
+#if !WASM_NO_SNAPSHOTS
+        string said = "";
+        try
+        {
+            x.Save();
+        }
+        catch (InvalidOperationException e)
+        {
+            said = e.Message;
+        }
+        Is("a state with values of the game is refused: " + said, said.Contains("outside of the module") ? 1 : 0, 1);
+        x.Call("clear");
+        x.Restore(x.Save());
+#endif
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static void Pass(Instance x, WeakReference first)
+    {
+        for (int i = 0; i < 50000; i++)
+        {
+            var one = new Made { Of = x, Number = i };
+            if (i == 0)
+                first.Target = one;
+            x.Call("put", i, x.Store.Reference(one));
+        }
+        for (int i = 0; i < 1000; i++)
+            Is("a value that C# passed on", ((Made)x.Store.Object(x.Call("at", i))).Number, 49000 + i);
     }
 
     // The tool as a module on this core, which needs no import and no part.
@@ -407,12 +454,7 @@ static class Program
                 right++;
             }
         }
-        Is("the same number comes back", x.Call("unbox", x.Call("box", int.MinValue + 23)), int.MinValue + 23);
-#if WASM_NO_GC && WASM_LOWERED_VALUES
-        long secret = store.Reference("another's");
-        Is("no number becomes an object of C#", store.Object(x.Call("box", secret)) == null ? 1 : 0, 1);
-        Is("or a function", x.Call("box", 2) < 0 ? 1 : 0, 1);
-#endif
+        Is("the same number comes back", x.Call("unbox", x.Call("box", 23)), 23);
 #if !WASM_NO_GC
         Is("another value is none", x.Call("unbox", store.Reference("text")), 0);
 #endif
@@ -441,16 +483,15 @@ static class Program
             Is("an object from one module in the other", both.Call("get", 7), 7);
             return wrong == 0 ? 0 : 1;
         }
+        values = File.ReadAllBytes(a[1]);
         Cut();
         Hold();
         Paused();
         Rest();
-#if !WASM_NO_GC || WASM_LOWERED_VALUES
-        Values();
-#endif
+        Given();
         Hostile();
-        for (int i = 2; i + 1 < a.Length; i += 2)
-            Device(File.ReadAllBytes(a[1]), File.ReadAllBytes(a[i]), File.ReadAllBytes(a[i + 1]));
+        for (int i = 3; i + 1 < a.Length; i += 2)
+            Device(File.ReadAllBytes(a[2]), File.ReadAllBytes(a[i]), File.ReadAllBytes(a[i + 1]));
         Console.WriteLine("a collector from the side of the game: " + right + " right, " + wrong + " wrong");
         return wrong == 0 ? 0 : 1;
     }

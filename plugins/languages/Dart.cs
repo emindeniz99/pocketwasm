@@ -1,4 +1,4 @@
-#if !WASM_NO_GC || WASM_LOWERED_VALUES
+#if !WASM_NO_GC || WASM_LOWERED
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -321,7 +321,7 @@ namespace WasmCore.Languages
             if (later.Count + soon.Count > 100000)
                 throw new WasmTrap(TrapKind.Limit, "too many tasks of Dart");
             // The function comes last: finding it calls the module of the bridge.
-            var kept = new Kept(store, c.Caller, c.Long(argument));
+            var kept = new Kept(c.Caller, c.Long(argument));
             return new Task
             {
                 Argument = kept,

@@ -22,14 +22,30 @@ namespace WasmCore.Languages
             for (int digits = Math.Abs(x) < 1e-307 ? 1 : 15; digits < 18; digits++)
             {
                 s = Exponential(Math.Abs(x), digits - 1, true);
-                // Unity's Mono says no to the largest one with too few digits, for it is more then.
-                if (double.TryParse(s, NumberStyles.Float, Plain, out double y) && y == Math.Abs(x))
+                if (Read(s, out double again) && again == Math.Abs(x))
                     break;
             }
             int e = s.IndexOf('e');
             power = int.Parse(s.Substring(e + 1), Plain);
             s = s.Substring(0, e).Replace(".", "").TrimEnd('0');
             return s.Length == 0 ? "0" : s;
+        }
+
+        // Unity says no to a number that is too large, where .NET gives infinity, and loses the sign of one that is too small. The same text with zeros tells the first from one that is no number.
+        static bool Read(string text, out double x)
+        {
+            if (!double.TryParse(text, NumberStyles.Float, Plain, out x))
+            {
+                char[] zeros = text.ToCharArray();
+                for (int i = 0; i < zeros.Length; i++)
+                    if (zeros[i] >= '0' && zeros[i] <= '9')
+                        zeros[i] = '0';
+                if (!double.TryParse(new string(zeros), NumberStyles.Float, Plain, out x))
+                    return false;
+                x = text.IndexOf("e-", StringComparison.OrdinalIgnoreCase) >= 0 ? 0 : double.PositiveInfinity;
+            }
+            x = text[0] == '-' ? -Math.Abs(x) : Math.Abs(x);
+            return true;
         }
 
         /// <summary>The shortest text that means the number again: 0.1, 1e+21, 100.</summary>
@@ -207,18 +223,7 @@ namespace WasmCore.Languages
             foreach (char c in bare)
                 if (!(c >= '0' && c <= '9' || c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-'))
                     return null;
-            if (double.TryParse(text, NumberStyles.Float, Plain, out double x))
-                return x;
-            // Unity's Mono says no to a number that is too large. Any other mistake is still none.
-            int e = bare.IndexOfAny(new[] { 'e', 'E' });
-            string digits = e < 0 ? bare : bare.Substring(0, e);
-            if (
-                digits.Replace(".", "").Length < Math.Max(digits.Length - 1, 1)
-                || digits.IndexOfAny(new[] { '+', '-' }) >= 0
-                || e >= 0 && !int.TryParse(bare.Substring(e + 1), NumberStyles.AllowLeadingSign, Plain, out _)
-            )
-                return null;
-            return text[0] == '-' ? double.NegativeInfinity : double.PositiveInfinity;
+            return Read(text, out double x) ? x : (double?)null;
         }
     }
 }

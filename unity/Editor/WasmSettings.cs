@@ -199,16 +199,6 @@ namespace WasmCore.Editor
             },
             new Part
             {
-                Name = "Objects of C# for them",
-                Symbol = "WASM_LOWERED_VALUES",
-                Needs = "WASM_LOWERED",
-                Inside = "WASM_LOWERED",
-                IsExtra = true,
-                Text = "translated modules of Dart and Java keep texts of C#",
-                Without = "Dart.cs and TeaVm.cs do not compile",
-            },
-            new Part
-            {
                 Name = "Programs for threads",
                 Symbol = "WASM_ATOMICS",
                 IsExtra = true,

@@ -35,6 +35,15 @@ namespace WasmCore
         int live;
         int[] open = new int[64];
 
+        // Objects of C# that modules have references to, and exceptions. crowded: there were many of them, so the next chance for a collection counts.
+        object[] outside = new object[0],
+            spare = new object[0];
+        int nextOutside;
+        bool crowded;
+
+        // The place from which on it counts as crowded, so that a collection comes before the list is full.
+        int chance;
+
         WeakReference[] held = new WeakReference[0];
         int heldCount;
 
@@ -678,8 +687,20 @@ namespace WasmCore
                     Take(-c.Bytes);
 #endif
 #endif
-            Swap();
+            object[] before = outside;
+            outside = spare;
+            spare = before;
+            // C#'s collector may have what is only there.
+            Array.Clear(spare, 0, spare.Length);
+            int full = 0;
+            foreach (object x in outside)
+                if (x != null)
+                    full++;
+            // When more than half stays, the list grows instead.
+            chance = full * 2 > outside.Length ? int.MaxValue : outside.Length / 4 * 3;
+            nextOutside = 0;
             quiet = 0;
+            crowded = false;
             cursor = end = 2;
 #if !WASM_NO_STACKS
             EndStacks(kept);
@@ -725,7 +746,53 @@ namespace WasmCore
             }
         }
 
+        int Outside(object x)
+        {
+            while (nextOutside < outside.Length && outside[nextOutside] != null)
+                nextOutside++;
+            if (nextOutside == outside.Length)
+            {
+                // The more objects a collection goes through, the more room.
+                int size = Math.Max(Math.Max(1024, nextOutside * 2), heap.Length >> 8);
+                Take((size - nextOutside) * 32L, "objects of C#");
+                crowded = nextOutside > 0;
+                chance = size / 4 * 3;
+                Array.Resize(ref outside, size);
+                spare = new object[size];
+            }
+            if (nextOutside >= chance)
+            {
+                crowded = true;
+                chance = int.MaxValue;
+            }
+            outside[nextOutside] = x;
+            return int.MinValue | nextOutside++ << 1;
+        }
+
         // ---- for C#
+
+        /// <summary>A reference for modules to an object of C#: an externref for calls, globals and results. It is good until the next call into a module, and as long as a module has it. <see cref="Hold"/> keeps it longer.</summary>
+        public long Reference(object x)
+        {
+            return x == null ? 0 : Outside(x);
+        }
+
+        /// <summary>The object of C# that a reference means, or null when it means something of a module.</summary>
+        public object Object(long reference)
+        {
+            int r = (int)reference,
+                i = (r & int.MaxValue) >> 1;
+            object x = r < 0 && (r & 1) == 0 && i < outside.Length ? outside[i] : null;
+#if !WASM_NO_EXCEPTIONS
+            if (x is Thrown)
+                return null;
+#endif
+#if WASM_SWITCHING
+            if (x is Suspended)
+                return null;
+#endif
+            return x;
+        }
 
         /// <summary>Keeps what a reference means for as long as C# has the result.</summary>
         public Held Hold(long reference)

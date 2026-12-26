@@ -74,8 +74,6 @@ def measure():
             return ";".join(p["Symbol"] for p in all_parts if p["Symbol"].startswith("WASM_NO_") and not p["InTiny"] and not p["IsExtra"])
         if symbol == "WASM_LOWERED":
             return defines("TINY") + ";WASM_LOWERED"
-        if symbol == "WASM_LOWERED_VALUES":
-            return defines("WASM_LOWERED") + ";WASM_LOWERED_VALUES"
         if symbol == "WASM_NO_ASYNC":
             return "WASM_COMPONENTS;WASM_NO_ASYNC"
         if symbol == "LEAST":
@@ -119,7 +117,7 @@ def measure():
     for level in LEVELS:
         none, full = total["NONE", level], total["FULL", level]
         for s in symbols:
-            base = {"FULL": none, "TINY": none, "CORE": none, "CHECKED": none, "WASM_NO_ASYNC": total["WASM_COMPONENTS", level], "LEAST": total["WASM_NO_VALIDATOR", level], "WASM_LOWERED": total["TINY", level], "WASM_LOWERED_VALUES": total["WASM_LOWERED", level]}.get(s, full)
+            base = {"FULL": none, "TINY": none, "CORE": none, "CHECKED": none, "WASM_NO_ASYNC": total["WASM_COMPONENTS", level], "LEAST": total["WASM_NO_VALIDATOR", level], "WASM_LOWERED": total["TINY", level]}.get(s, full)
             r[s, level] = abs(total[s, level] - base)
         r["WEB", level] = WEB[level]
     return r
@@ -155,7 +153,7 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | What it pays for it | Symbol | Minimal | High |
 |---|---|---:|---:|
 %s
-The two lines about modules that `tools/lower` translated are on top of Tiny, for a game with Full has no use for them.
+The line about translated modules is on top of Tiny, for a game with Full has no use for them.
 
 | The core alone, without the package | Symbol | Minimal | High |
 |---|---|---:|---:|

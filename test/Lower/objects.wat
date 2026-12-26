@@ -94,5 +94,4 @@
   (func (export "text_at") (param $i i32) (result externref) (array.get $texts (global.get $texts) (local.get $i)))
   (func $even (export "even") (param $n i32) (result i32) (if (result i32) (local.get $n) (then (return_call $odd (i32.sub (local.get $n) (i32.const 1)))) (else (i32.const 1))))
   (func $odd (param $n i32) (result i32) (if (result i32) (local.get $n) (then (return_call $even (i32.sub (local.get $n) (i32.const 1)))) (else (i32.const 0))))
-  (@custom "language.host" (after last) "for its host")
 )

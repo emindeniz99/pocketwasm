@@ -1,4 +1,4 @@
-#if !WASM_NO_GC || WASM_LOWERED_VALUES
+#if !WASM_NO_GC || WASM_LOWERED
 using System;
 
 #if UNITY_5_3_OR_NEWER

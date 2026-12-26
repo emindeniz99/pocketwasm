@@ -647,7 +647,7 @@ static class Program
         Is(
             "and in the game",
             Lines(),
-            "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.roots. tools/lower translated it: it needs the tick \"Translated modules\" in Project Settings > WebAssembly"
+            "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.roots. Imports.Add has to give it as \"iiiii:i\". tools/lower translated it: it needs the tick \"Translated modules\" in Project Settings > WebAssembly"
         );
 #else
         Is(
@@ -898,22 +898,17 @@ static class Program
         );
         tick("Async in components");
         tick("Component Model");
-        // Translated modules want memory in pieces, and the objects go with them.
+        // Translated modules want memory in pieces.
         choose(1);
         choose(2);
         tick("Memory in pieces");
         tick("Translated modules");
-        tick("Objects of C# for them");
         apply();
         all = on("Android");
-        string some = all.Contains("WASM_LOWERED WASM_LOWERED_VALUES") + " " + all.Contains("WASM_NO_PIECES");
+        string some = all.Contains("WASM_LOWERED") + " " + all.Contains("WASM_NO_PIECES");
         tick("Memory in pieces");
         apply();
-        Is(
-            "translated modules",
-            some + " " + on("Android").Contains("LOWERED") + " " + shows("[ ] Objects of C# for them"),
-            "True False False False"
-        );
+        Is("translated modules", some + " " + on("Android").Contains("LOWERED"), "True False False");
         choose(0);
         tick("Signed modules");
         apply();

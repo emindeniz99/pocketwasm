@@ -17,17 +17,6 @@ namespace WasmCore
                 .Add("lower", "unbox", "e:i", all);
         }
 
-#if WASM_LOWERED_VALUES
-        /// <summary>The memory that a module imports, as large as it wants it: its objects stand in there too.</summary>
-        public static Memory MemoryFor(Store store, Module module)
-        {
-            foreach (Item one in module.Imports)
-                if (one.Kind == ExternKind.Memory)
-                    return new Memory(store, one.Min, one.Max);
-            return null;
-        }
-#endif
-
         // One function for the four, for each more costs a game some 150 bytes. How many arguments there are says which it is.
         static long Do(Call c)
         {
@@ -44,8 +33,7 @@ namespace WasmCore
             }
             // The place of an object in a list of the module, as a value of the game and back.
 #if WASM_NO_GC
-            // Only numbers that are no object of C# and no function go out.
-            return c.IsReference ? c.Int(0) : c.Int(0) | int.MinValue | 1;
+            return c.Int(0);
 #else
             return c.Box();
 #endif
@@ -57,11 +45,6 @@ namespace WasmCore
         internal int Count
         {
             get { return type.Params.Length; }
-        }
-
-        internal bool IsReference
-        {
-            get { return type.Key[0] == Type.Extern; }
         }
 
         internal bool HasTypeOf(Function f)
@@ -83,7 +66,7 @@ namespace WasmCore
         internal long Box()
         {
             // A value of the game that is none of these is place 0, which no list has.
-            return !IsReference ? store.Reference(new Boxed { Place = Int(0) })
+            return type.Key[0] == Type.I32 ? store.Reference(new Boxed { Place = Int(0) })
                 : store.Object(Long(0)) is Boxed one ? one.Place
                 : 0;
         }
@@ -148,6 +131,95 @@ namespace WasmCore
             memory.WriteInt(place, 0);
             return i;
         }
+
+#if WASM_NO_GC
+        // Objects of C# that a module got as an externref, for the languages that take their texts from the game: Dart and Java. Without the core's own objects such a reference is any number of 32 bits, and these are the numbers from First on.
+        // The lowest numbers of all are those that a module gives out for objects of its own.
+        const int First = 0x60000000;
+        object[] given = new object[0];
+
+        // Where to look for a free place, and how many more objects until a collection is worth it.
+        int nextGiven,
+            untilSweep = 1024;
+
+        /// <summary>A reference for modules to an object of C#: an externref for calls, globals and results. It is good until the next call into a module, and as long as a module has it.</summary>
+        public long Reference(object x)
+        {
+            if (x == null)
+                return 0;
+            while (nextGiven < given.Length && given[nextGiven] != null)
+                nextGiven++;
+            if (nextGiven == given.Length)
+            {
+                int size = Math.Max(256, nextGiven * 2);
+                Take((size - nextGiven) * 16L, "objects of C#");
+                Array.Resize(ref given, size);
+            }
+            untilSweep--;
+            given[nextGiven] = x;
+            return First + nextGiven++;
+        }
+
+        /// <summary>The object of C# that a reference means, or null.</summary>
+        public object Object(long reference)
+        {
+            uint i = (uint)((int)reference - First);
+            return i < (uint)given.Length ? given[i] : null;
+        }
+
+        // Forgets the objects that no module has any more. Only before a function of C# begins: in the middle it may hold some that nobody else knows.
+        void Sweep(int used)
+        {
+            var kept = new object[given.Length];
+            long all = used + globalCount + given.Length;
+            for (int i = 0; i < used; i++)
+                Keep((int)Stack[i], kept);
+#if !WASM_NO_PAUSE
+            for (int i = 0; i < apartCount; i++)
+            {
+                all += apart[i].Size;
+                for (int k = 0; k < apart[i].Size; k++)
+                    Keep((int)apart[i].Registers[k], kept);
+            }
+#endif
+#if !WASM_NO_STACKS
+            // The registers of an open one are among those above, and one that did not begin has only a number.
+            for (int i = 0; i < stackCount; i++)
+            {
+                Stacks.One one = stacks[i];
+                if (one.IsOpen || one.First != null)
+                    continue;
+                all += one.Size;
+                for (int k = 0; k < one.Size; k++)
+                    Keep((int)one.Registers[k], kept);
+            }
+#endif
+            for (int i = 0; i < globalCount; i++)
+                Keep((int)Globals[i], kept);
+            for (int i = 0; i < tableCount; i++)
+                if (tables[i].Type == Type.Extern)
+                {
+                    all += tables[i].Length;
+                    foreach (int one in tables[i].Items)
+                        Keep(one, kept);
+                }
+            given = kept;
+            int count = 0;
+            foreach (object one in given)
+                if (one != null)
+                    count++;
+            nextGiven = 0;
+            untilSweep = Math.Max(1024, count);
+            Spend(all);
+        }
+
+        void Keep(int reference, object[] kept)
+        {
+            uint i = (uint)(reference - First);
+            if (i < (uint)kept.Length)
+                kept[i] = given[i];
+        }
+#endif
     }
 }
 #endif

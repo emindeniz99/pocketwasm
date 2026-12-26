@@ -1,4 +1,4 @@
-#if !WASM_NO_GC || WASM_LOWERED_VALUES
+#if !WASM_NO_GC || WASM_LOWERED
 using System;
 using System.Runtime.InteropServices;
 
@@ -10,43 +10,6 @@ using System.Runtime.InteropServices;
 
 namespace WasmCore.Languages
 {
-    /// <summary>An object of a module that C# keeps between two calls.</summary>
-    public sealed class Kept
-    {
-        public readonly long Reference;
-#if !WASM_NO_GC
-        readonly Held held;
-
-        public Kept(Store store, Instance program, long reference)
-        {
-            Reference = reference;
-            held = store.Hold(reference);
-        }
-
-        /// <summary>When C# does not need it any more.</summary>
-        public void Release()
-        {
-            GC.KeepAlive(held);
-        }
-#else
-        readonly Instance program;
-        readonly long number;
-
-        public Kept(Store store, Instance program, long reference)
-        {
-            Reference = reference;
-            this.program = program;
-            number = program.Call("lower.hold", reference);
-        }
-
-        /// <summary>When C# does not need it any more.</summary>
-        public void Release()
-        {
-            program.Call("lower.release", number);
-        }
-#endif
-    }
-
 #if !WASM_NO_GC
     /// <summary>Reads and writes arrays of a module's garbage collection, and calls functions that C# got as a reference: a module of 300 bytes does it, bridge.wat. For the other files here; one for each <see cref="Store"/>.</summary>
     public sealed class Bridge
@@ -103,7 +66,7 @@ namespace WasmCore.Languages
         /// <summary>A list with a reference to each text, as Dart takes the arguments of a program.</summary>
         public Kept List(Instance program, string[] texts)
         {
-            var r = new Kept(helper.Store, program, list.Call(texts.Length));
+            var r = new Kept(program, list.Call(texts.Length));
             for (int i = 0; i < texts.Length; i++)
                 set.Call(r.Reference, i, helper.Store.Reference(texts[i]));
             return r;
@@ -120,12 +83,33 @@ namespace WasmCore.Languages
             }
         }
     }
+
+    /// <summary>An object of a module that C# needs later.</summary>
+    public sealed class Kept
+    {
+        readonly Held held;
+
+        public Kept(Instance program, long reference)
+        {
+            held = program.Store.Hold(reference);
+        }
+
+        /// <summary>The reference, to give it back to the module.</summary>
+        public long Reference
+        {
+            get { return held.Reference; }
+        }
+
+        /// <summary>C# does not need it any more. Here C#'s own collector finds that out.</summary>
+        public void Release() { }
+    }
 #else
-    /// <summary>The same for modules that tools/lower has translated: their arrays stand in their memory. For the other files here; one for each <see cref="Store"/>.</summary>
+    /// <summary>The same for a module that tools/lower made for a small app: its objects stand in its own memory, and a reference to one is a place there.</summary>
     public sealed class Bridge
     {
-        // (table (export "table") 1 funcref) (func (export "hold") (param funcref) (table.set (i32.const 0) (local.get 0)))
+        // build.sh writes this line.
         const string Bytes = "AGFzbQEAAAABBQFgAXAAAwIBAAQEAXAAAQcQAgV0YWJsZQEABGhvbGQAAAoKAQgAQQAgACYACw==";
+
         readonly Function hold;
         readonly Table table;
 
@@ -140,61 +124,74 @@ namespace WasmCore.Languages
         public Function Of(long reference)
         {
             hold.Call(reference);
-            try
-            {
-                return table[0];
-            }
-            catch (IndexOutOfRangeException)
-            {
-                // The module has the import with another type, so this is any number.
-                throw new WasmTrap(TrapKind.Trap, "no function");
-            }
+            return table[0];
         }
 
-        // A reference is 1 less than the place of an array. Its length stands 4 behind that place and its elements 8.
-        static int Place(Memory memory, long array, int from, int count, int bytes)
+        // Where the elements of an array begin: its type, its length and the elements stand one behind the other, and null is -1.
+        static int Array(Call c, long array, int from, int count)
         {
-            int length = memory.ReadInt((int)array + 5);
-            if (count < 0 || (uint)count > (uint)length || (uint)from > (uint)(length - count))
+            int at = (int)array;
+            if (at == -1)
+                throw new WasmTrap(TrapKind.Trap, "null array reference");
+            int length = c.Memory.ReadInt(at + 5);
+            if (from < 0 || count < 0 || from > length - count)
                 throw new WasmTrap(TrapKind.Trap, "out of bounds array access");
-            return (int)array + 9 + from * bytes;
+            return at + 9;
         }
 
         /// <summary>A text from an array of characters of 16 bits, or of bytes that each are a character.</summary>
         public string Text(Call c, long array, int from, int count, bool bytes = false)
         {
-            int at = Place(c.Memory, array, from, count, bytes ? 1 : 2);
+            int at = Array(c, array, from, count);
             JsStrings.Room(c, count);
             if (!bytes)
-                return new string(MemoryMarshal.Cast<byte, char>(c.Memory.Read(at, count * 2)));
-            var said = new char[count];
-            ReadOnlySpan<byte> all = c.Memory.Read(at, count);
-            for (int i = 0; i < count; i++)
-                said[i] = (char)all[i];
-            return new string(said);
+                return new string(MemoryMarshal.Cast<byte, char>(c.Memory.Read(at + from * 2, count * 2)));
+            var said = new System.Text.StringBuilder(count);
+            foreach (byte one in c.Memory.Read(at + from, count))
+                said.Append((char)one);
+            return said.ToString();
         }
 
-        /// <summary>A list with a reference to each text, as Dart takes the arguments of a program.</summary>
+        /// <summary>A list with a reference to each text, as Dart takes the arguments of a program. Here it is always empty, because only the module could put something in.</summary>
         public Kept List(Instance program, string[] texts)
         {
-            // 2: references, and 4 bytes for each.
-            var r = new Kept(program.Store, program, program.Call("lower.array", 2, texts.Length, 2));
-            for (int i = 0; i < texts.Length; i++)
-            {
-                int one = (int)program.Call("lower.in", program.Store.Reference(texts[i]));
-                program.Memory.WriteInt((int)r.Reference + 9 + i * 4, one);
-            }
-            return r;
+            if (texts.Length > 0)
+                throw new NotSupportedException(
+                    "a program that tools/lower made simple takes no arguments: give them to it with a function of the game"
+                );
+            // References, none of them, 4 bytes each.
+            return new Kept(program, Calls.Call(program.Function("lower.array"), 2, 0, 2));
         }
 
         /// <summary>Writes a text into an array of characters of 16 bits.</summary>
         public void Write(Call c, long array, int to, string text)
         {
-            c.Memory.Write(Place(c.Memory, array, to, text.Length, 2), MemoryMarshal.AsBytes(text.AsSpan()));
+            c.Memory.Write(Array(c, array, to, text.Length) + to * 2, MemoryMarshal.AsBytes(text.AsSpan()));
+        }
+    }
+
+    /// <summary>An object of a module that C# needs later. The module's collector does not see the variables of C#, so it is told.</summary>
+    public sealed class Kept
+    {
+        readonly Instance program;
+        readonly long number;
+
+        public Kept(Instance program, long reference)
+        {
+            this.program = program;
+            Reference = reference;
+            number = Calls.Call(program.Function("lower.hold"), reference);
+        }
+
+        /// <summary>The reference, to give it back to the module.</summary>
+        public readonly long Reference;
+
+        /// <summary>C# does not need it any more.</summary>
+        public void Release()
+        {
+            Calls.Call(program.Function("lower.release"), number);
         }
     }
 #endif
 }
-#elif WASM_LOWERED
-#error Dart and Java need the define WASM_LOWERED_VALUES beside WASM_LOWERED
 #endif

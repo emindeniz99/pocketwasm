@@ -14,7 +14,7 @@ CHECK=1 "$here/Samples/build.sh" || bad=1
 "$here/Check/make.sh" "$work/modules" || bad=1
 
 tiny="$(python3 "$here/parts.py" tiny)"; [ -n "$tiny" ] || { echo "no symbols of Tiny: parts.py"; exit 1; }
-sets=("" "WASM_SIGNATURES;WASM_COMPONENTS;WASM_ATOMICS" "WASM_COMPONENTS;WASM_NO_ASYNC" "$tiny" "$tiny;WASM_LOWERED;WASM_LOWERED_VALUES" "WASM_NO_VALIDATOR;WASM_NO_URL;WASM_SIGNATURES")
+sets=("" "WASM_SIGNATURES;WASM_COMPONENTS;WASM_ATOMICS" "WASM_COMPONENTS;WASM_NO_ASYNC" "$tiny" "$tiny;WASM_LOWERED" "WASM_NO_VALIDATOR;WASM_NO_URL;WASM_SIGNATURES")
 play() { # as the editor or not, ticks
   local out; out="$(mktemp -d "$work/play.XXXX")"; mkdir "$out/run"
   dotnet build "$here/Check" -c Release -nologo -v q -clp:NoSummary "-p:Package=$package" "-p:Editor=$1" "-p:Ticks=${2//;/%3B}" "-p:BaseIntermediateOutputPath=$out/obj/" -o "$out/bin" > "$out/log" || { grep error "$out/log" | sort -u | head; return 1; }

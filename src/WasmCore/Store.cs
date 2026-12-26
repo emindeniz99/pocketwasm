@@ -332,6 +332,10 @@ namespace WasmCore
 #if !WASM_NO_FUNCTION_REFERENCES
                 if (n < arguments.Length && Type.IsReference(parameters[i]))
                     Admit(arguments[n], parameters[i]);
+#elif WASM_LOWERED
+                // C# got it from a module, which may have named a number as this type: Bridge.cs in plugins/languages.
+                if (n < arguments.Length && parameters[i] == Type.Func && (ulong)arguments[n] >= (ulong)functionCount)
+                    Fail.Trap("not a reference to a function");
 #endif
                 if (n < arguments.Length)
                     Stack[at + i] = arguments[n];
@@ -347,10 +351,13 @@ namespace WasmCore
             }
             if (n != arguments.Length)
                 throw new ArgumentException("the function takes " + n + " arguments and got " + arguments.Length);
-#if !WASM_NO_GC || WASM_LOWERED_VALUES
+#if !WASM_NO_GC
             // C# may have given out many references since the last call. Only now those that it passes on have a place where the collector sees them.
             if (crowded && nesting == 0)
                 Collect(at + n);
+#elif WASM_LOWERED
+            if (untilSweep < 0 && nesting == 0)
+                Sweep(at + n);
 #endif
         }
 
@@ -389,6 +396,9 @@ namespace WasmCore
 #if !WASM_NO_GC
             if (crowded)
                 Collect(end);
+#elif WASM_LOWERED
+            if (untilSweep < 0)
+                Sweep(end);
 #endif
             // Results that the function does not give are 0, not what another module left in these registers.
             int given = f.Type.Params.Length,
@@ -401,10 +411,6 @@ namespace WasmCore
 #endif
             top = end;
             inHost = true;
-#if WASM_NO_GC && WASM_LOWERED_VALUES
-            if (crowded || stuck)
-                Collect(end, caller);
-#endif
             long r = f.Host(new Call(this, caller, f.Type, at));
             inHost = false;
             // It may have caught that a call inside ran out of fuel. Without new fuel this call ends too.

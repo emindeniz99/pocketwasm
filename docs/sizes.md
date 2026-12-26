@@ -37,7 +37,6 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | What it pays for it | Symbol | Minimal | High |
 |---|---|---:|---:|
 | Translated modules | `WASM_LOWERED` | 1717 | 1165 |
-| Objects of C# for them | `WASM_LOWERED_VALUES` | 2316 | 2192 |
 | Programs for threads | `WASM_ATOMICS` | 3439 | 2375 |
 | Signed modules | `WASM_SIGNATURES` | 6090 | 8747 |
 | Component Model | `WASM_COMPONENTS` | 96937 | 91360 |
@@ -45,7 +44,7 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | The instructions of the stack switching proposal | `WASM_SWITCHING` | 5448 | 4743 |
 | Modules as C#, only the place for them | `WASM_COMPILED` | 7021 | 1856 |
 
-The two lines about modules that `tools/lower` translated are on top of Tiny, for a game with Full has no use for them.
+The line about translated modules is on top of Tiny, for a game with Full has no use for them.
 
 | The core alone, without the package | Symbol | Minimal | High |
 |---|---|---:|---:|
