@@ -6,59 +6,66 @@ using System.Linq;
 using System.Text;
 using WasmCore;
 
-// plugins/components/join as a game would run it: a module in the engine, with limits. A new instance for each file, for it frees nothing.
+// plugins/components/join, and the loader beside it.
 static class Convert
 {
-    static Module s_Tool;
-    public static Store Used;
-    public static long Fuel = 20000000000, Bytes = 512 << 20;
-
-    // A WasmTrap whose message is what the tool said, or the file it made.
+    // As a game runs it. A WasmTrap whose message is what the tool said, or the file it made.
     public static byte[] Run(string tool, params byte[][] files)
     {
-        s_Tool = s_Tool ?? new Module(File.ReadAllBytes(tool));
-        var join = new Instance(s_Tool, null, Used = new Store(new Limits { Fuel = Fuel, Bytes = Bytes }));
-
         try
         {
-            foreach (byte[] file in files)
-            {
-                int at = (int)join.Call("room", file.Length);
-                join.Memory.Write(at, file);
-                join.Call("add", at, file.Length);
-            }
-
-            int o = (int)join.Call("join");
-            return join.Memory.Read(join.Memory.ReadInt(o), join.Memory.ReadInt(o + 4)).ToArray();
+            var converter = new WasmCore.Converted.ComponentConverter(
+                s_Tool = s_Tool ?? File.ReadAllBytes(tool),
+                files
+            );
+            while (!converter.Run(1000)) { }
+            return converter.Result;
         }
         catch (WasmTrap e)
         {
-            Used = null; // its fuel is not that of a good end
-            var again = join;
-            string said = "";
-
-            try
-            {
-                int s = (int)again.Call("said");
-                said = again.Memory.Text(again.Memory.ReadInt(s), again.Memory.ReadInt(s + 4));
-            }
-            catch (WasmTrap) { }
-
-            throw new WasmTrap(e.Kind, said.Length > 0 ? "refused: " + said : "no word: " + e.Message);
+            throw new WasmTrap(
+                e.Kind,
+                (e.Kind == TrapKind.Unlinkable || e.Kind == TrapKind.Limit ? "refused: " : "no word: ") + e.Message
+            );
         }
     }
 
+    static byte[] s_Tool;
+
     public static string End(Func<string> act)
     {
-        try { return act(); }
-        catch (WasmTrap e) { return (e.Message.StartsWith("refused", StringComparison.Ordinal) || e.Message.StartsWith("no word", StringComparison.Ordinal) ? "" : "trap: ") + (e.Kind == TrapKind.Limit ? "limit " : "") + e.Message.Replace('\n', ' '); }
-        catch (Exception e) { return "WRONG " + e.GetType().Name + ": " + e.Message.Replace('\n', ' '); }
+        try
+        {
+            return act();
+        }
+        catch (WasmTrap e)
+        {
+            return (
+                    e.Message.StartsWith("refused", StringComparison.Ordinal)
+                    || e.Message.StartsWith("no word", StringComparison.Ordinal)
+                        ? ""
+                        : "trap: "
+                )
+                + (e.Kind == TrapKind.Limit ? "limit " : "")
+                + e.Message.Replace('\n', ' ');
+        }
+        catch (Exception e)
+        {
+            return "WRONG " + e.GetType().Name + ": " + e.Message.Replace('\n', ' ');
+        }
     }
 
-    static Store New() { return new Store(new Limits { Fuel = 100000000, Bytes = 256 << 20 }); }
+    static Store New()
+    {
+        return new Store(new Limits { Fuel = 100000000, Bytes = 256 << 20 });
+    }
 
     // What the game gives to each: a function "log" and "name", which few ask for.
-    static string Go(byte[] module) { return new Instance(new Module(module), null, New()).Call("go") is long x && x == (int)x ? (uint)(int)x + "" : "wide"; }
+    static string Go(byte[] module)
+    {
+        var made = new WasmCore.Converted.ComponentModule(module);
+        return new WasmCore.Converted.ComponentInstance(made, null, (Services)null, New()).Call("go") + "";
+    }
 
     static string Loader(byte[] component)
     {
@@ -72,35 +79,54 @@ static class Convert
         {
             foreach (string f in Directory.GetFiles(a[2], "*.wasm").OrderBy(f => f, StringComparer.Ordinal))
             {
-                byte[] file = File.ReadAllBytes(f), made = null;
-                string joined = End(() => { made = Run(a[1], file); return Go(made); }), loader = End(() => Loader(file));
+                byte[] file = File.ReadAllBytes(f),
+                    made = null;
+                string joined = End(() =>
+                    {
+                        made = Run(a[1], file);
+                        return Go(made);
+                    }),
+                    loader = End(() => Loader(file));
                 Console.WriteLine(Path.GetFileName(f) + "\t" + joined + "\t" + loader);
             }
 
             return 0;
         }
 
-        // modules FOLDER: go() of each module that another tool made.
-        if (a[0] == "modules")
+        // game MODULE [TEXT]: run(), or run(TEXT), of a converted component that asks the game for a name.
+        if (a[0] == "game")
         {
-            foreach (string f in Directory.GetFiles(a[1], "*.wasm").OrderBy(f => f, StringComparer.Ordinal))
-                Console.WriteLine(Path.GetFileName(f) + "\t" + End(() => Go(File.ReadAllBytes(f))));
-
+            Console.WriteLine(
+                End(() =>
+                {
+                    var game = new WasmCore.Converted.ComponentImports().Add("t:t/host", "name", c => "lamp");
+                    return new WasmCore.Converted.ComponentInstance(
+                            new WasmCore.Converted.ComponentModule(File.ReadAllBytes(a[1])),
+                            game,
+                            (Services)null,
+                            New()
+                        ).Call("run", a.Skip(2).ToArray<object>()) + "";
+                })
+            );
             return 0;
         }
 
-        // time TOOL FILE..: how long and with how much each is read, by the converter and by the loader.
-        if (a[0] == "time")
+        // work TOOL FILE..: how many steps of the engine each one takes, as far as the converter lets it, and how it ends.
+        if (a[0] == "work")
         {
             foreach (string f in a.Skip(2))
             {
                 byte[] file = File.ReadAllBytes(f);
-                var clock = Stopwatch.StartNew();
-                string joined = End(() => Run(a[1], file).Length + " bytes, " + Used.BytesUsed / 1048576 + " MB");
-                long one = clock.ElapsedMilliseconds;
-                clock.Restart();
-                string loader = End(() => { new ComponentInstance(new ComponentFile(file), null, New()); return "good"; });
-                Console.WriteLine(Path.GetFileName(f) + ", " + file.Length + " bytes: converter " + one + " ms, " + joined + " | loader " + clock.ElapsedMilliseconds + " ms, " + loader);
+                var converter = new WasmCore.Converted.ComponentConverter(File.ReadAllBytes(a[1]), file);
+                long steps = 20000;
+                string end = End(() =>
+                {
+                    // Each call of Run goes on for one slice of 20,000 steps.
+                    while (!converter.Run(0))
+                        steps += 20000;
+                    return converter.Result.Length + " bytes";
+                });
+                Console.WriteLine(Path.GetFileName(f) + ", " + file.Length + " bytes: " + steps + " steps, " + end);
             }
 
             return 0;
@@ -110,17 +136,26 @@ static class Convert
         if (a[0] == "damage")
         {
             var random = new Random(int.Parse(a[3]));
-            byte[][] files = Directory.GetFiles(a[2], "*.wasm").OrderBy(f => f, StringComparer.Ordinal).Select(File.ReadAllBytes).Where(b => b.Length < 40000).ToArray();
-            int refused = 0, wrongModule = 0, both = 0, more = 0, wrong = 0, noWord = 0;
+            byte[][] files = Directory
+                .GetFiles(a[2], "*.wasm")
+                .OrderBy(f => f, StringComparer.Ordinal)
+                .Select(File.ReadAllBytes)
+                .Where(b => b.Length < 40000)
+                .ToArray();
+            int refused = 0,
+                wrongModule = 0,
+                both = 0,
+                more = 0,
+                wrong = 0,
+                noWord = 0;
             long slowest = 0;
             var kinds = new Dictionary<string, int>();
             var reasons = new Dictionary<string, int>();
-            Fuel = 1000000000;
-            Bytes = 128 << 20;
 
             for (int k = 0; k < int.Parse(a[4]); k++)
             {
-                byte[] b = (byte[])files[random.Next(files.Length)].Clone(), made = null;
+                byte[] b = (byte[])files[random.Next(files.Length)].Clone(),
+                    made = null;
 
                 for (int n = random.Next(1, 4); n > 0; n--)
                 {
@@ -135,9 +170,26 @@ static class Convert
                 }
 
                 var clock = Stopwatch.StartNew();
-                string end = End(() => { made = Run(a[1], b); return "good"; });
+                string end = End(() =>
+                {
+                    made = Run(a[1], b);
+                    return "good";
+                });
                 slowest = Math.Max(slowest, clock.ElapsedMilliseconds);
-                string joined = made != null ? End(() => { new Module(made); return "good"; }) : "", loader = made != null || k % 10 == 0 ? End(() => { new ComponentFile(b); return "good"; }) : "";
+                string joined = made != null
+                        ? End(() =>
+                        {
+                            new Module(made);
+                            return "good";
+                        })
+                        : "",
+                    loader = made != null || k % 10 == 0
+                        ? End(() =>
+                        {
+                            new ComponentFile(b);
+                            return "good";
+                        })
+                        : "";
                 refused += made == null ? 1 : 0;
                 noWord += end.Contains("no word") ? 1 : 0;
 
@@ -159,19 +211,28 @@ static class Convert
 
                 string kind = null;
 
-                if (joined.StartsWith("WRONG ArgumentException: the function takes", StringComparison.Ordinal))
+                if (joined.StartsWith("WRONG ArgumentException: the component wants", StringComparison.Ordinal))
                     continue; // go() has parameters now
 
-                if (end.StartsWith("WRONG", StringComparison.Ordinal) || joined.StartsWith("WRONG", StringComparison.Ordinal))
+                if (
+                    end.StartsWith("WRONG", StringComparison.Ordinal)
+                    || joined.StartsWith("WRONG", StringComparison.Ordinal)
+                )
                     kind = end + joined;
                 else if (clock.ElapsedMilliseconds > 20000)
                     kind = "takes long";
-                else if (made != null && !loader.StartsWith("trap", StringComparison.Ordinal) && !loader.StartsWith("WRONG", StringComparison.Ordinal))
+                else if (
+                    made != null
+                    && !loader.StartsWith("trap", StringComparison.Ordinal)
+                    && !loader.StartsWith("WRONG", StringComparison.Ordinal)
+                )
                 {
                     both++;
 
                     if (loader != joined)
-                        kind = "the loader gives a number and this " + (joined.StartsWith("trap", StringComparison.Ordinal) ? joined : "another");
+                        kind =
+                            "the loader gives a number and this "
+                            + (joined.StartsWith("trap", StringComparison.Ordinal) ? joined : "another");
                 }
                 else if (made == null && loader != "" && !loader.StartsWith("trap", StringComparison.Ordinal))
                     kind = "the loader takes it and this says " + end;
@@ -191,7 +252,24 @@ static class Convert
                     Console.WriteLine("damaged-" + a[3] + "-" + k + ".wasm: " + kind);
             }
 
-            Console.WriteLine(a[4] + " damaged files: " + refused + " refused, " + noWord + " of them without a word, " + wrongModule + " give a module that the engine refuses, " + both + " run in both, " + more + " run here and the loader refuses them, " + wrong + " wrong, the slowest " + slowest + " ms");
+            Console.WriteLine(
+                a[4]
+                    + " damaged files: "
+                    + refused
+                    + " refused, "
+                    + noWord
+                    + " of them without a word, "
+                    + wrongModule
+                    + " give a module that the engine refuses, "
+                    + both
+                    + " run in both, "
+                    + more
+                    + " run here and the loader refuses them, "
+                    + wrong
+                    + " wrong, the slowest "
+                    + slowest
+                    + " ms"
+            );
 
             foreach (KeyValuePair<string, int> one in kinds.OrderByDescending(x => x.Value))
                 Console.WriteLine("  " + one.Value + " times: " + one.Key);
@@ -205,7 +283,11 @@ static class Convert
         // make TOOL OUT FILE..: the converted module.
         if (a[0] == "make")
         {
-            string end = End(() => { File.WriteAllBytes(a[2], Run(a[1], a.Skip(3).Select(File.ReadAllBytes).ToArray())); return ""; });
+            string end = End(() =>
+            {
+                File.WriteAllBytes(a[2], Run(a[1], a.Skip(3).Select(File.ReadAllBytes).ToArray()));
+                return "";
+            });
             Console.WriteLine(end);
             return end == "" ? 0 : 1;
         }

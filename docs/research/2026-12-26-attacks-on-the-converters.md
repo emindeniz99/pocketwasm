@@ -4,6 +4,16 @@ Done on 2026-12-26 at 1dd1a996a by the session that attacked the core before. `p
 
 **In none of these tests did a component reach the game's memory or put a word of its own into the C#. The bad faults hit right components, which get wrong data or stop.** 89 tests with a name, 35 known faults with some 20 causes, all in [known.txt](../../test/AttackJoin/known.txt).
 
+## Repaired on the same day
+
+`tools/join-component` is gone, and nothing of what follows stands in `join.wasm` or the loader any more. The tests now run without a known fault, together with 6,000 random components that give the same in the converter, the loader and wasmtime, and 60,000 damaged ones.
+
+- **The time of small files** is counted in steps of the engine and not by a clock. `ComponentConverter.MostSteps` is 20 million and 500 for each byte of the files. Good ones take 10 to 90 for each byte. Names and types of functions are found by a hash, so a file of 1 MB with 60,000 names takes 48 million steps.
+- **The loader** counts work too: a million and 32 for each byte. Good components need up to 2 for each byte. A file of 10 KB that asked for 200,000 types ends after 0.2 s in place of 0.9.
+- **Start functions** run module by module. When one runs before the data or tables of a later module, code writes these.
+
+One thing stays by design: all parts of a converted component share one memory.
+
 ## What broke, worst first
 
 1. **Two interfaces with a type of the same name.** `join-component` keeps types by their short name. The second record `item` is read with the layout of the first: the game got the price 32 and the name `\0\0\0..` where wasmtime reads 7 and `abc`. The enum value `large` arrived as `Green`. Nothing says so. (`csharp.rs:83, 98, 106`)

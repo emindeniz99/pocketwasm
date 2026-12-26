@@ -1,11 +1,6 @@
 package t:t;
 interface host { name: func() -> string; }
 interface helper { get: func() -> u32; }
-interface a { record item { price: u32, name: string } get: func() -> item; }
-interface b { record item { name: string, price: u32 } find: func() -> item; }
-interface c { enum kind { red, green } colour: func() -> kind; }
-interface d { enum kind { small, large } size: func() -> kind; }
-world same { export a; export b; export c; export d; }
 world asks { import host; export run: func() -> u32; }
 world plugin { import host; export helper; }
 world program { import helper; export run: func(s: string) -> u32; }
