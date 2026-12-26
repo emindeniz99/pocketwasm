@@ -1,4 +1,4 @@
-// From csharp-js-engine, test/Engine/games.js.
+// From moonsharp, by way of a JavaScript engine of the same author: THIRD-PARTY-NOTICES.md has the licence.
 // The nine game_* programs of ops.lua in JavaScript, line by line the same work with the same results.
 //
 // ES2015, a plain script without modules, and nothing of a host. Evaluated, the file gives an object with the nine functions by their

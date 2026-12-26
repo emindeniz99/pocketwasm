@@ -1,6 +1,6 @@
 # The door for tasks: a trial
 
-2026-12-26. The components session wrote [what tasks as a plugin need](2026-12-26-door-for-tasks.md). This is the trial in the core, with numbers. **Nothing of it is in the core yet:** it waits for a yes. The whole change is [scripts/door-for-tasks.patch](scripts/door-for-tasks.patch); `git apply --directory=projects/csharp-wasm-core` takes it.
+2026-12-26. [What tasks as a plugin need](2026-12-26-door-for-tasks.md) came first. This is the trial in the core, with numbers. **Nothing of it is in the core yet.** The whole change is [scripts/door-for-tasks.patch](scripts/door-for-tasks.patch); `git apply` takes it.
 
 ## What it costs
 

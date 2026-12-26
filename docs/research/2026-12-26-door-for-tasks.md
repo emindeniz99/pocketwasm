@@ -1,6 +1,6 @@
 # What tasks as a plugin need from the core
 
-2026-12-26, for the session of the core. The aim: async, streams and futures of the Component Model come from a server as WebAssembly. The app has one small door for them, and `WASM_COMPONENTS` stays off.
+2026-12-26. The aim: async, streams and futures of the Component Model come from a server as WebAssembly. The app has one small door for them, and `WASM_COMPONENTS` stays off.
 
 **It works, tried on the same day** with [the patch of the core session](2026-12-26-door-for-tasks-trial.md) in a copy of the core. `test/ComponentConverter/tasks.sh` does it again:
 

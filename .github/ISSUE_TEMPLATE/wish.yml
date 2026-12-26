@@ -1,0 +1,16 @@
+name: Something is missing
+description: A part of WebAssembly, a function for C#, a language, or something in Unity
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do?
+      description: The thing in your game or program, and how you do it today. docs/features.md has what is there, and docs/decisions.md what is left out on purpose.
+    validations:
+      required: true
+  - type: textarea
+    id: sketch
+    attributes:
+      label: How would the C# look?
+      render: csharp

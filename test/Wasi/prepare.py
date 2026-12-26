@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """prepare.py: fetches the official tests of WASI preview 1 by commit into the cache, and prints the folder with list.txt: for each test its file, the folder that it wants a copy of, the number it ends with, what it prints, its arguments, its variables.
 Everything after the number is Base64 of UTF-8, with a comma between two."""
-import base64, json, os, subprocess
+import base64, fcntl, json, os, subprocess
 from pathlib import Path
 
 COMMIT = "de056c60895ff589996da758c91200cda41feebe"
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests")) / ("wasi-testsuite-" + COMMIT[:8])
+cache.mkdir(parents=True, exist_ok=True)
+# Two at the same time: the second one waits, and finds what the first one made.
+lock = open(cache / "lock", "w")
+fcntl.flock(lock, fcntl.LOCK_EX)
 if not (cache / ".git/FETCH_HEAD").exists():
-    cache.mkdir(parents=True, exist_ok=True)
     git = lambda *a: subprocess.run(["git", "-C", str(cache), *a], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     git("init", "-q")
     git("fetch", "-q", "--depth", "1", "https://github.com/WebAssembly/wasi-testsuite.git", COMMIT)

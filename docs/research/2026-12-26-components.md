@@ -73,7 +73,7 @@ All fixed words of errors together cost 4.9 KB. They stayed.
 
 ## After the attack
 
-Another session attacked this part for hours: [the fourth round](2026-12-26-attacks-around.md#fourth-round). Of its 18 faults 17 are repaired, each in a commit with its cause, and `test/check.sh` runs that part of the attack. The last one was none: wasmtime 52 traps when a task ends without its result, and the newest official test says that only who waits for the result does.
+An agent that did not write it attacked this part for hours: [the fourth round](2026-12-26-attacks-around.md#fourth-round). Of its 18 faults 17 are repaired, each in a commit with its cause, and `test/check.sh` runs that part of the attack. The last one was none: wasmtime 52 traps when a task ends without its result, and the newest official test says that only who waits for the result does.
 
 Two things came out on the way that the attack had not found:
 

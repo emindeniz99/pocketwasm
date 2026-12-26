@@ -33,7 +33,7 @@ What V8 does not have stands in `test/Safety`: C# between two modules, slices, l
 
 It adds 5.2 KB to a game with the stripping level High and 5.4 KB with Minimal (ARM64, `-Os`, zipped). `WASM_NO_TRACES` takes it out.
 
-The first plan was a `try` around the main loop whose `catch` keeps the place. It cost ARM64 less than 1 % and x64 10 %, whether it kept one value or three, so it was not built. `scripts/trace-trial.py` made it, in a copy of the core at 79c30cca.
+The first plan was a `try` around the main loop whose `catch` keeps the place. It cost ARM64 less than 1 % and x64 10 %, whether it kept one value or three, so it was not built.
 
 ## What it does not say
 

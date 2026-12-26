@@ -22,7 +22,7 @@ for cpp in sorted((folder / "cpp").glob("WasmCore*.cpp")):
         if m:
             real[m[1]] = int(size) + 8
         else:
-            m = re.search(r":((?:Store_(?:Run|Out|Enter|CallHost|CallOutside)|%s_Enter)\w*?)_m[0-9A-F]{40}$" % name, what)
+            m = re.search(r":((?:Store_(?:Run|Out|Enter|CallHost|Turns|Called|Call|GoOn)|%s_Enter)\w*?)_m[0-9A-F]{40}$" % name, what)
             if m:
                 core[m[1]] = int(size) + 8
 calls = [(real[f] / charged[f], f, real[f], charged[f]) for f in charged if f in real]
