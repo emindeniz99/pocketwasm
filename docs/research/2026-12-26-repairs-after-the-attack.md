@@ -157,6 +157,16 @@ A function that `tools/to-csharp` wrote pays nothing for its variables, which .N
 - The folder of a program has one more file, `index.room`.
 - An index, a state or a plugin that this version wrote is not read by an older one.
 
+## What it costs
+
+| IL2CPP, `-Os`, stripping High, zipped | before | now |
+|---|---:|---:|
+| Core with the validator | 61.1 KB | 61.1 KB |
+| The same and `Services` | 89.4 KB | 92.7 KB |
+| All parts | 164.4 KB | 167.5 KB |
+
+The main loop runs the same number of instructions. Before is `81b3e7f`.
+
 ## What to ask a phone
 
 All of this ran on Linux: ext4, btrfs and a disk in memory. A test build with one page for it should write down, for `Application.persistentDataPath` of each device:
