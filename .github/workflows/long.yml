@@ -28,8 +28,10 @@ jobs:
             run: python3 test/Faults/plant.py && python3 test/Faults/hosts.py && python3 test/Faults/components.py
           - name: attacks
             run: test/AttackAround/run.sh
+          - name: events in TypeScript and the panel
+            run: npm ci --ignore-scripts --prefix tools/scripts && npm ci --ignore-scripts --prefix tools/scripts/panel && tools/scripts/test/run.sh
           - name: Mono
-            run: test/check.sh core spec && test/mono.sh
+            run: test/check.sh core spec components && test/mono.sh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
