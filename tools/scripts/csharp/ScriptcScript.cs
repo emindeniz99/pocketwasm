@@ -7,148 +7,224 @@ using WasmCore;
 
 namespace WasmCore.Scripts
 {
-	/// <summary>A script that scriptc 0.6.0 compiled. While it calls a function of the game, that function cannot call it: scriptc refuses it.</summary>
-	public sealed class ScriptcScript : Script
-	{
-		readonly Instance wasm;
-		readonly Function allocate, free;
-		// What the last function of the game gave, until the script has fetched it.
-		string given = "";
-		string panic;
-		bool runs;
-		readonly Limits limits;
+    /// <summary>A script that scriptc 0.6.0 compiled. While it calls a function of the game, that function cannot call it: scriptc refuses it.</summary>
+    public sealed class ScriptcScript : Script
+    {
+        readonly Instance wasm;
+        readonly Function allocate,
+            free;
 
-		/// <param name="limits">Without it, a call may take 100 million steps and the script 64 MB: scriptc takes 17 MB before the first line runs.</param>
-		public ScriptcScript(Module module, Dictionary<string, Func<object[], object>> game, Limits limits = null) : base(game)
-		{
-			var imports = new Imports();
-			new Wasi { Now = () => (long)(Now() * 1000000), Write = (stream, bytes) => Log?.Invoke(stream == 1 ? "log" : "error", Encoding.UTF8.GetString(bytes)) }.AddTo(imports, module);
-			string[] names = module.ImportNames;
-			for (int i = 0; i < names.Length; i += 2)
-			{
-				string name = names[i + 1];
-				if (names[i] != "scriptc") continue;
-				if (name == "panic") imports.Add("scriptc", name, "ii:", c => { panic = c.Text(0); throw new WasmTrap(TrapKind.Trap, panic); });
-				else if (name == "_char") imports.Add("scriptc", name, "d:d", c => Bits.Of(Three(c.Double(0))));
-				else
-				{
-					// Each argument is a place and a length.
-					string function = Check(name, '_', out int count);
-					imports.Add("scriptc", name, new string('i', count * 2) + ":d", c => Bits.Of((double)Called(function, count, c)));
-				}
-			}
-			this.limits = limits = limits ?? new Limits { Fuel = 100000000, Bytes = 64 << 20 };
-			wasm = new Instance(module, imports, new Store(limits));
-			allocate = wasm.Function("scriptc_alloc"); free = wasm.Function("scriptc_free");
-			foreach (string name in new[] { "scriptc_alloc", "scriptc_free", "_initialize", "script_init" }) if (wasm.Function(name).Signature.IndexOf(':') != (name.StartsWith("scriptc", StringComparison.Ordinal) ? 1 : 0)) throw Strange(name + " is " + wasm.Function(name).Signature);
-			wasm.Call("_initialize");
-			wasm.Call("script_init");
-		}
+        // What the last function of the game gave, until the script has fetched it.
+        string given = "";
+        string panic;
+        bool runs;
+        readonly Limits limits;
 
-		protected override long MostSteps { get { return limits.Fuel; } }
+        /// <param name="limits">Without it, a call may take 100 million steps and the script 64 MB: scriptc takes 17 MB before the first line runs.</param>
+        public ScriptcScript(Module module, Dictionary<string, Func<object[], object>> game, Limits limits = null)
+            : base(game)
+        {
+            var imports = new Imports();
+            new Wasi
+            {
+                Now = () => (long)(Now() * 1000000),
+                Write = (stream, bytes) => Log?.Invoke(stream == 1 ? "log" : "error", Encoding.UTF8.GetString(bytes)),
+            }.AddTo(imports, module);
+            string[] names = module.ImportNames;
+            for (int i = 0; i < names.Length; i += 2)
+            {
+                string name = names[i + 1];
+                if (names[i] != "scriptc")
+                    continue;
+                if (name == "panic")
+                    imports.Add("scriptc", name, "ii:", c =>
+                    {
+                        panic = c.Text(0);
+                        throw new WasmTrap(TrapKind.Trap, panic);
+                    });
+                else if (name == "_char")
+                    imports.Add("scriptc", name, "d:d", c => Bits.Of(Three(c.Double(0))));
+                else
+                {
+                    // Each argument is a place and a length.
+                    string function = Check(name, '_', out int count);
+                    imports.Add("scriptc", name, new string('i', count * 2) + ":d", c =>
+                        Bits.Of((double)Called(function, count, c))
+                    );
+                }
+            }
+            this.limits = limits = limits ?? new Limits { Fuel = 100000000, Bytes = 64 << 20 };
+            wasm = new Instance(module, imports, new Store(limits));
+            allocate = wasm.Function("scriptc_alloc");
+            free = wasm.Function("scriptc_free");
+            foreach (string name in new[] { "scriptc_alloc", "scriptc_free", "_initialize", "script_init" })
+                if (
+                    wasm.Function(name).Signature.IndexOf(':')
+                    != (name.StartsWith("scriptc", StringComparison.Ordinal) ? 1 : 0)
+                )
+                    throw Strange(name + " is " + wasm.Function(name).Signature);
+            wasm.Call("_initialize");
+            wasm.Call("script_init");
+        }
 
-		protected override object Run(string name, object[] arguments)
-		{
-			if (IsBroken) throw new InvalidOperationException("the script reached a limit or broke before: take a new one");
-			if (runs) throw new InvalidOperationException("a script of scriptc cannot be called while it calls the game");
-			var f = wasm.Export("script_" + name.Replace('$', '_')) as Function;
-			if (f == null) throw new ArgumentException("the script exports no function " + name);
-			int count = f.Signature.IndexOf(':') / 2 - 1;
-			if (f.Signature != new string('i', Math.Max(count, 0) * 2 + 2) + ":") throw Strange(name + " is " + f.Signature);
-			if (arguments.Length > count) throw new ArgumentException(name + " takes " + count + " arguments and got " + arguments.Length);
-			var bytes = new byte[count][];
-			for (int i = 0; i < count; i++) bytes[i] = Utf8.Bytes(Give(i < arguments.Length ? arguments[i] : null));
-			bool ended = false;
-			runs = true;
-			try
-			{
-				var a = new long[count * 2 + 2];
-				for (int i = 0; i < count; i++)
-				{
-					a[2 * i] = Allocate(bytes[i].Length); a[2 * i + 1] = bytes[i].Length;
-					wasm.Memory.Write((int)a[2 * i], bytes[i]);
-				}
-				int slots = Allocate(8);
-				a[2 * count] = slots; a[2 * count + 1] = slots + 4;
-				f.Call(a);
-				Steps += limits.Fuel - wasm.Store.Fuel;
-				object r = Take(Utf8.Text(wasm.Memory.Read(Get(slots), Get(slots + 4))));
-				for (int i = 0; i <= count; i++) free.Call(a[2 * i]);
-				ended = true;
-				return r;
-			}
-			finally { runs = false; IsBroken = !ended; }
-		}
+        protected override long MostSteps
+        {
+            get { return limits.Fuel; }
+        }
 
-		int Allocate(int size)
-		{
-			int at = (int)allocate.Call(size);
-			if (at == 0) throw new WasmTrap(TrapKind.Limit, "the script has no more memory");
-			return at;
-		}
+        protected override object Run(string name, object[] arguments)
+        {
+            if (IsBroken)
+                throw new InvalidOperationException("the script reached a limit or broke before: take a new one");
+            if (runs)
+                throw new InvalidOperationException("a script of scriptc cannot be called while it calls the game");
+            var f = wasm.Export("script_" + name.Replace('$', '_')) as Function;
+            if (f == null)
+                throw new ArgumentException("the script exports no function " + name);
+            int count = f.Signature.IndexOf(':') / 2 - 1;
+            if (f.Signature != new string('i', Math.Max(count, 0) * 2 + 2) + ":")
+                throw Strange(name + " is " + f.Signature);
+            if (arguments.Length > count)
+                throw new ArgumentException(name + " takes " + count + " arguments and got " + arguments.Length);
+            var bytes = new byte[count][];
+            for (int i = 0; i < count; i++)
+                bytes[i] = Utf8.Bytes(Give(i < arguments.Length ? arguments[i] : null));
+            bool ended = false;
+            runs = true;
+            try
+            {
+                var a = new long[count * 2 + 2];
+                for (int i = 0; i < count; i++)
+                {
+                    a[2 * i] = Allocate(bytes[i].Length);
+                    a[2 * i + 1] = bytes[i].Length;
+                    wasm.Memory.Write((int)a[2 * i], bytes[i]);
+                }
+                int slots = Allocate(8);
+                a[2 * count] = slots;
+                a[2 * count + 1] = slots + 4;
+                f.Call(a);
+                Steps += limits.Fuel - wasm.Store.Fuel;
+                object r = Take(Utf8.Text(wasm.Memory.Read(Get(slots), Get(slots + 4))));
+                for (int i = 0; i <= count; i++)
+                    free.Call(a[2 * i]);
+                ended = true;
+                return r;
+            }
+            finally
+            {
+                runs = false;
+                IsBroken = !ended;
+            }
+        }
 
-		int Get(int at) { return wasm.Memory.ReadInt(at); }
+        int Allocate(int size)
+        {
+            int at = (int)allocate.Call(size);
+            if (at == 0)
+                throw new WasmTrap(TrapKind.Limit, "the script has no more memory");
+            return at;
+        }
 
-		// The length of what the game gave, or -1 for an error.
-		int Called(string name, int count, Call c)
-		{
-			var a = new object[count];
-			for (int i = 0; i < count; i++) { ReadOnlySpan<byte> text = c.Bytes(2 * i); c.Spend(text.Length); a[i] = Take(Utf8.Text(text)); }
-			object r = Host(name, a);
-			c.Spend(Work);
-			Work = 0;
-			if (r == Undefined) return -1;
-			given = Give(r);
-			c.Spend(given.Length);
-			return given.Length;
-		}
+        int Get(int at)
+        {
+            return wasm.Memory.ReadInt(at);
+        }
 
-		// Three characters in one number, which holds 53 bits.
-		double Three(double at)
-		{
-			double r = 0;
-			for (int i = (int)Math.Min(at, given.Length - 1.0) + 2; i >= at; i--) r = r * 65536 + (i >= 0 && i < given.Length ? given[i] : 0);
-			return r;
-		}
+        // The length of what the game gave, or -1 for an error.
+        int Called(string name, int count, Call c)
+        {
+            var a = new object[count];
+            for (int i = 0; i < count; i++)
+            {
+                ReadOnlySpan<byte> text = c.Bytes(2 * i);
+                c.Spend(text.Length);
+                a[i] = Take(Utf8.Text(text));
+            }
+            object r = Host(name, a);
+            c.Spend(Work);
+            Work = 0;
+            if (r == Undefined)
+                return -1;
+            given = Give(r);
+            c.Spend(given.Length);
+            return given.Length;
+        }
 
-		// The forms of glue.mjs.
-		static string Give(object value)
-		{
-			switch (value)
-			{
-				case null: return "0";
-				case bool b: return b ? "T" : "F";
-				case string s: return "t" + s;
-				case byte[] bytes:
-					var c = new char[bytes.Length + 1];
-					c[0] = 'b';
-					for (int i = 0; i < bytes.Length; i++) c[i + 1] = (char)bytes[i];
-					return new string(c);
-				default:
-					double d = Number(value);
-					// The library of Unity's il2cpp loses the sign of -0 in both directions.
-					return "n" + (d == 0 && double.IsNegative(d) ? "-0" : double.IsPositiveInfinity(d) ? "Infinity" : double.IsNegativeInfinity(d) ? "-Infinity" : d.ToString("R", CultureInfo.InvariantCulture));
-			}
-		}
+        // Three characters in one number, which holds 53 bits.
+        double Three(double at)
+        {
+            double r = 0;
+            for (int i = (int)Math.Min(at, given.Length - 1.0) + 2; i >= at; i--)
+                r = r * 65536 + (i >= 0 && i < given.Length ? given[i] : 0);
+            return r;
+        }
 
-		static object Take(string s)
-		{
-			if (s.Length > 0)
-				switch (s[0])
-				{
-					case '0': return null;
-					case 'T': return true;
-					case 'F': return false;
-					case 't': return s.Substring(1);
-					case 'x': return Undefined;
-					case 'n': return s == "n-0" ? -0.0 : s == "nInfinity" ? double.PositiveInfinity : s == "n-Infinity" ? double.NegativeInfinity : double.TryParse(s.Substring(1), NumberStyles.Float, CultureInfo.InvariantCulture, out double number) ? number : throw Strange("it says the number " + s);
-					case 'b':
-						var b = new byte[s.Length - 1];
-						for (int i = 0; i < b.Length; i++) b[i] = (byte)s[i + 1];
-						return b;
-				}
-			throw new WasmTrap(TrapKind.Trap, "the module is of another version of tools/scripts/scriptc");
-		}
-	}
+        // The forms of glue.mjs.
+        static string Give(object value)
+        {
+            switch (value)
+            {
+                case null:
+                    return "0";
+                case bool b:
+                    return b ? "T" : "F";
+                case string s:
+                    return "t" + s;
+                case byte[] bytes:
+                    var c = new char[bytes.Length + 1];
+                    c[0] = 'b';
+                    for (int i = 0; i < bytes.Length; i++)
+                        c[i + 1] = (char)bytes[i];
+                    return new string(c);
+                default:
+                    double d = Number(value);
+                    // The library of Unity's il2cpp loses the sign of -0 in both directions.
+                    return "n"
+                        + (
+                            d == 0 && double.IsNegative(d) ? "-0"
+                            : double.IsPositiveInfinity(d) ? "Infinity"
+                            : double.IsNegativeInfinity(d) ? "-Infinity"
+                            : d.ToString("R", CultureInfo.InvariantCulture)
+                        );
+            }
+        }
+
+        static object Take(string s)
+        {
+            if (s.Length > 0)
+                switch (s[0])
+                {
+                    case '0':
+                        return null;
+                    case 'T':
+                        return true;
+                    case 'F':
+                        return false;
+                    case 't':
+                        return s.Substring(1);
+                    case 'x':
+                        return Undefined;
+                    case 'n':
+                        return s == "n-0" ? -0.0
+                            : s == "nInfinity" ? double.PositiveInfinity
+                            : s == "n-Infinity" ? double.NegativeInfinity
+                            : double.TryParse(
+                                s.Substring(1),
+                                NumberStyles.Float,
+                                CultureInfo.InvariantCulture,
+                                out double number
+                            )
+                                ? number
+                            : throw Strange("it says the number " + s);
+                    case 'b':
+                        var b = new byte[s.Length - 1];
+                        for (int i = 0; i < b.Length; i++)
+                            b[i] = (byte)s[i + 1];
+                        return b;
+                }
+            throw new WasmTrap(TrapKind.Trap, "the module is of another version of tools/scripts/scriptc");
+        }
+    }
 }
 #endif
