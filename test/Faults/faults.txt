@@ -919,3 +919,18 @@ two names are one
 Files.cs
 < one.Parent == parent && one.Name == name
 > one.Parent == parent && string.Equals(one.Name, name, StringComparison.OrdinalIgnoreCase)
+
+the lanes of a sum of vectors carry into each other
+Simd.cs
+< case 142: case 145: top = unchecked((long)0x8000800080008000); break;
+> case 142: case 145: break;
+
+the upper half of a mean of vectors
+Simd.cs
+< up = (b | d) - (long)((ulong)((b ^ d) & ~one) >> 1); return true;
+> up = (b | d) - ((b ^ d) >> 1); return true;
+
+a vector loses its upper lanes of floats
+Simd.cs
+< up = Two((float)(Bits.Float(b) - Bits.Float(d))
+> up = Two((float)(Bits.Float(b) + Bits.Float(d))
