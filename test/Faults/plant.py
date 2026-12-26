@@ -98,12 +98,20 @@ def run(*command):
     try:
         return subprocess.run(["dotnet", *map(str, command)], capture_output=True, timeout=60, env=LIMITED, restore_signals=False).returncode == 0
     except subprocess.TimeoutExpired:
+        # With a fault that never ends this is right. With many of them the machine is too slow, and faults count as noticed that nobody noticed.
+        print("  60 seconds: " + " ".join(Path(str(x)).name for x in command), file=sys.stderr, flush=True)
         return False
 
 
-def judge(name, file, old, new, place=None):
+def judge(*fault):
     """Which tests notice it: a set, or None when it does not compile."""
-    folder, change = Path(tempfile.mkdtemp(prefix="fault.", dir=cache)), None
+    # In memory when there is any: the tests of files wait for the disk after each change, and four at a time wait half a minute.
+    with tempfile.TemporaryDirectory(prefix="fault.", dir="/dev/shm" if os.access("/dev/shm", os.W_OK) else cache, ignore_cleanup_errors=True) as folder:
+        return judged(Path(folder), *fault)
+
+
+def judged(folder, name, file, old, new, place=None):
+    change = None
     if file:
         text = CORE[file]
         assert place is None or text[place:place + len(old)] == old
@@ -188,8 +196,17 @@ else:
     faults = [(*x, None) for x in listed() if only in (None, x[1][:-3]) and named in x[0]]
     alone = judge("nothing", "", "", "")
     assert alone == set(), "tests fail without a fault: %s" % alone
+
+
+def told(x):
+    """Says at once what became of it: all of them take an hour."""
+    r = judge(*x)
+    print("%s: %s" % ("does not compile" if r is None else " ".join(sorted(r)) or "NOT NOTICED", x[0]), file=sys.stderr, flush=True)
+    return r
+
+
 with ThreadPoolExecutor(os.cpu_count()) as pool:
-    results = list(pool.map(lambda x: judge(*x), faults))
+    results = list(pool.map(told, faults))
 # Those of Attack measure time, and too much of it can come from the other runs. So once more, alone.
 results = [judge(*x) if r == {"attack"} else r for x, r in zip(faults, results)]
 compiled = [(x, r) for x, r in zip(faults, results) if r is not None]
