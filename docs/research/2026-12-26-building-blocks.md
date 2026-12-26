@@ -34,6 +34,7 @@ The host gives the game one tree for each frame in which something changed. Twen
 - `samples/scripts/host/run.sh`: 68 checks for version 2, each limit with a script that wants more, a game that has none of the groups, and the template as a whole. Unity's own compiler takes the C#.
 - `test/AttackAround`: `DemoGame` on a stand-in draws each kind of part with values that no screen has: a bar at 1e300, a share below 0, tabs without a page, an unknown style.
 - The template on four engines, and in the panel in Chromium, in English and Turkish.
+- `unity/Trial/check.sh`: the app for phones in a dry run, with this host in it, as code of Unity's il2cpp for Linux. It plays the events of version 1; none of its parts opens a view.
 - `group`: 2,000 players and 4 groups gave between 430 and 570 players for each. A second test mixed them anew.
 
 **Not tried:** a phone, a running Unity, a drawing with the UI of a real game. `DemoGame` uses `OnGUI` and leaves the moves out. The older and smaller sample *Event* in the Unity package has none of this.
