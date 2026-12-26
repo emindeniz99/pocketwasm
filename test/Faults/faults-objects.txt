@@ -474,3 +474,23 @@ the types of a store are not counted
 References.cs
 < if (Store != null) Store.Take(bytes + text.Length * 8L, "types");
 > 
+
+the objects of states that come back pile up
+Heap.cs
+< quiet += Size(p);
+> 
+
+the objects of joined modules pile up
+Joiner.cs
+< store.Tidy();
+> 
+
+a state comes back with the fuel that the last call left
+Snapshot.cs
+< Store.Refuel();
+> 
+
+a table with a first value has no smallest size
+Instance.cs
+< table.Least = one.Min;
+> 

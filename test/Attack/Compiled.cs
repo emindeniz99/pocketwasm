@@ -38,9 +38,13 @@ static class CompiledModules
 		t.Same("Link reaches compiled code", got, "f 7, through 7, ");
 
 		// Limits.Fuel is there to bound the time, so a step may not take much longer than others.
-		var limits = new Limits { Fuel = fuel }; Instance variables = Make(folder, "variables", new Store(limits)); variables.Call("f", 10);
-		var watch = System.Diagnostics.Stopwatch.StartNew(); variables.Call("f", 20000); double time = watch.Elapsed.TotalMilliseconds * 1e6; long steps = fuel - variables.Store.Fuel;
-		t.Check("steps of a function with many variables", time / steps < 25, steps + " steps took " + (time / 1e6).ToString("F0") + " ms, " + (time / steps).ToString("F1") + " ns each");
+		// Not with il2cpp: clang needs more than four minutes for this function.
+		if (File.Exists(Path.Combine(folder, "variables.wasm")))
+		{
+			var limits = new Limits { Fuel = fuel }; Instance variables = Make(folder, "variables", new Store(limits)); variables.Call("f", 10);
+			var watch = System.Diagnostics.Stopwatch.StartNew(); variables.Call("f", 20000); double time = watch.Elapsed.TotalMilliseconds * 1e6; long steps = fuel - variables.Store.Fuel;
+			t.Check("steps of a function with many variables", time / steps < 25, steps + " steps took " + (time / 1e6).ToString("F0") + " ms, " + (time / steps).ToString("F1") + " ns each");
+		}
 
 		var both = store();
 		Instance a = Make(folder, "keeps", both), b = Make(folder, "grows", both, new Imports().Add("a", a));

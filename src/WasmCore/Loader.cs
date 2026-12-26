@@ -34,7 +34,7 @@ namespace WasmCore
 		// The mark of a file that the validator of this format of the core took.
 		const int Checked = 1;
 
-		/// <summary>Asks the game about a file and reads the module in it.</summary>
+		/// <summary>Asks the game about a file and reads the module in it. The module reads its functions out of the array later, so do not change the array.</summary>
 		/// <exception cref="WasmTrap">The game does not take it, or it is no module.</exception>
 		public Module Read(string name, int version, byte[] file) { return Read(name, version, file, Validate); }
 

@@ -92,6 +92,8 @@ namespace WasmCore
 		public override ExternKind Kind { get { return ExternKind.Table; } }
 		internal readonly ValType Type;
 		internal readonly long Max;
+		// How many elements it had at the start. No module can take one away.
+		internal long Least;
 		internal int[] Items = new int[0];
 
 		/// <summary>A table for modules to import.</summary>
@@ -108,7 +110,7 @@ namespace WasmCore
 		internal Table(Store store, ValType type, long min, long max) : base(store)
 		{
 #endif
-			Type = type; Max = max; Address = store.AddTable(this);
+			Type = type; Max = max; Least = min; Address = store.AddTable(this);
 			if (Grow(min, 0) < 0) Fail.Limit("table too large");
 		}
 
