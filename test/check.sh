@@ -22,20 +22,21 @@ wait_for() { local name="$1"; if wait "${pids[$name]}"; then echo "ok     $name:
 code=0
 none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES"
 # Every part that is on or off alone compiles.
-without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
+without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_NO_SAVED_START WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # And each alone, with what it needs.
   for one in WASM_NO_VALIDATOR $none; do more=" $none WASM_NO_VALIDATOR "; more="${more/ $one / }"; case $one in WASM_NO_RELAXED_SIMD) more="${more/ WASM_NO_SIMD / }" ;; WASM_NO_GC) more="${more/ WASM_NO_FUNCTION_REFERENCES / }" ;; esac; more="${more# }"; more="${more% }"
     dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_ATOMICS;WASM_COMPILED;WASM_PROFILE;WASM_NO_VALIDATOR;${none// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
   # The Component Model beside each part. It needs pausing.
   for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR ${none/WASM_NO_PAUSE /}; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore.Components" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
-  echo "52 builds, each part taken out alone and left in alone"; }
+  echo "53 builds, each part taken out alone and left in alone"; }
 if part core; then
   start format "$here/../tools/format.sh" -check; wait_for format
   start without without; wait_for without
   start links python3 "$here/../tools/links.py"; wait_for links
   start where node "$here/Where/where.mjs"; wait_for where
   start wasi "$here/Wasi/run.sh"; wait_for wasi
+  start started "$here/../tools/started/test/run.sh"; wait_for started
   start signatures "$here/Signatures/run.sh"; wait_for signatures
   # A program of 3 MB that nobody made for this core, on all of it and on the smallest one.
   start verifier "$here/Verifier/run.sh"; wait_for verifier; start verifier-core env TICKS="$none" "$here/Verifier/run.sh"; wait_for verifier-core

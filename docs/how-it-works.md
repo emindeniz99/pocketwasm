@@ -181,7 +181,7 @@ A count that is taken first and a check that throws after it was the most common
 | `WASM_NO_GC` | `Heap.cs` and `Objects.cs` go. Exceptions stand in a list of their own, and a reference of C# is any number |
 | `WASM_NO_PIECES` | memory is one `int[]` that grows by copying |
 | `WASM_NO_MEMORIES` | one memory, 32 bits, pages of 64 KB: `Memories.cs` goes |
-| `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_SERVICES`, `WASM_NO_WASI`, `WASM_NO_LOADER`, `WASM_NO_SNAPSHOTS`, `WASM_NO_TRACES` | their files, and a few lines in `Store.cs` and `Interpreter.cs` |
+| `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_SERVICES`, `WASM_NO_WASI`, `WASM_NO_LOADER`, `WASM_NO_SNAPSHOTS`, `WASM_NO_SAVED_START`, `WASM_NO_TRACES` | their files, and a few lines in `Store.cs` and `Interpreter.cs` |
 | `WASM_NO_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_RELAXED_SIMD` | their operations |
 | `WASM_PROPOSALS`, `WASM_ATOMICS`, `WASM_COMPILED`, `WASM_SIGNATURES`, `WASM_PROFILE` | add something: `NewCode.cs` and more, `Atomics.cs`, `Compiled.cs`, `Signature.cs`, `Profile.cs` |
 

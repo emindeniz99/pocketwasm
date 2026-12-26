@@ -57,11 +57,10 @@ So the device gains nothing: it would download 217 KB and work for seconds, to s
 | Tables that the program changes while it runs, dropped segments | Wizer refuses each module that has such an instruction, used or not | saved |
 | Memories, tables or globals that the module imports | refused | saved, unless a table or global refers to a function of another module or of C# |
 | Objects of garbage collection, references in globals | refused | refused, when there is one at that moment |
-| Exceptions of its own | Wizer 52 ends in a panic | saved |
 | Several memories | yes, by Wizer's code; not tried | yes |
 | Open files, a call that pauses | no: files belong to the game's `Services`, and a call has to be at its end | no |
 
-**Which programs fit?** Of 213 published modules, those of the [report on languages](../languages.md), Wizer takes 122. It refuses 53 because they import a global, a memory or a table, 27 for `data.drop`, 10 for a table that changes, and one has exceptions. Of our 33 test programs it takes 25: C, C++, Rust, Go, Zig, Swift, Python, Ruby, PHP, Lua and others. It refuses Kotlin, Dart, Scala, OCaml, Java through TeaVM and MoonBit.
+**Which programs fit?** Of 213 published modules, those of the [report on languages](../languages.md), Wizer takes 122. It refuses 62 because they import a global, a memory, a table or a tag of exceptions, 25 for `data.drop`, and 4 for a table that changes. Of our 33 test programs it takes 25: C, C++, Rust, Go, Zig, Swift, Python, Ruby, PHP, Lua and others. It refuses Kotlin, Dart, Scala, OCaml, Java through TeaVM and MoonBit.
 Only QuickJS, a program in C, ran afterwards; of the others we only know that Wizer takes them.
 
 ## What to watch
@@ -72,6 +71,8 @@ Only QuickJS, a program in C, ran afterwards; of the others we only know that Wi
 - **A new version of the game's functions** needs no new file, as long as their names stay: QuickJS on this core calls by name.
 
 ## What to do
+
+**Done the same day:** 1 is [tools/started](../../tools/started/README.md), for any module that Wizer takes. 2 and 3 are done too: `WASM_NO_SAVED_START`.
 
 1. **Make the tool a part of `tools/`**, for Node, as `join-component` is. A team that ships QuickJS with its library gets one command more in its build. What is there now is a trial that knows QuickJS: [make.mjs](scripts/started/make.mjs), 47 lines.
 2. **Say in the pages: first a started module.** It is as fast or faster, the first start on a device too, it can be signed, and it adds nothing.

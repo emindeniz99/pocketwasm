@@ -20,3 +20,7 @@ unity/MAC.md | export UNITY=/Applications | needs a Mac with Unity
 unity/README.md | unity/stage.sh MyGame | the first thing that pages.py does
 plugins/components/join/README.md | using WasmCore; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
 plugins/components/join/README.md | var game = new ComponentImports() | test/ComponentConverter/run.sh talks to a shop that way
+tools/started/README.md | tools/started/build.sh out | tools/started/test/run.sh runs each of these
+tools/started/README.md | node out/start.mjs quickjs.wasm | the same
+tools/started/README.md | export const imports | an example for a module that is not there
+tools/started/README.md | scripts.Give("log" | the same test plays it, with tools/started/test/Program.cs

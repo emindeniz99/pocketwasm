@@ -76,8 +76,10 @@ Hello from the plugin
 - **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)`, `Memory.Read` and `Memory.Write` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
 - **Memory exists where somebody wrote to it**, in pieces of 64 KB. QuickJS holds 384 KB of its 1,344 KB after the start. A large event takes more, and `instance.Restore(state)` gives it back. [How it works and what it costs](docs/memory.md).
 - **States.** `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
-- **Saved starts.** `new SavedStart(path, version).Start(module, imports, () => new Store(), first)` does `first` once, saves the state in a file and goes on from it at the next starts. QuickJS with a library of 52 KB is ready after 5 ms instead of 173.
-  A damaged file, or one of another module or version, is not used. [What a file can do and what it brings along](docs/research/2026-12-25-saved-start.md).
+- **A start that takes long**, such as a script engine with a library of the game: do it once on your computer. [tools/started](tools/started/README.md) writes a module that stands where the start ended, and the game downloads it as any other.
+  QuickJS with a library of 52 KB is ready after 5 ms instead of 160, at the first start on a device too, and the app has nothing for it.
+- **Saved starts** are for what only the device can do, and for modules that the tool refuses. `new SavedStart(path, version).Start(module, imports, () => new Store(), first)` does `first` once, saves the state in a file and goes on from it at the next starts.
+  A damaged file, or one of another module or version, is not used. [What a file can do and what it brings along](docs/research/2026-12-25-saved-start.md). `WASM_NO_SAVED_START` takes it out.
 
 **A call can take many frames.** `Begin` makes it, and nothing runs before `RunFor` or `Run`:
 
@@ -118,7 +120,7 @@ var loader = new Loader(Application.persistentDataPath, (name, version, file) =>
 Module quickjs = loader.Find("quickjs", 3) ?? loader.Keep("quickjs", 3, await Download("quickjs.wasm"));
 ```
 
-A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For a start that is ready at once, use a `SavedStart`.
+A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For an engine that is ready at once, keep [a started module](tools/started/README.md).
 `instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. [Why there is no cache of translated code](docs/research/2026-12-26-translated-code.md).
 
 Three ways to decide which files to take:

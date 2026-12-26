@@ -6,7 +6,7 @@ let running
 const exported = (at, length) => running.exports[text.decode(new Uint8Array(tool.exports.memory.buffer, at, length))]
 const { instance: tool } = await WebAssembly.instantiate(readFileSync(toolFile), {
   state: {
-    global: (at, length) => BigInt(exported(at, length).value),
+    global: (at, length, kind) => BigInt(exported(at, length).value), // QuickJS has one, of 32 bits
     size: (at, length) => exported(at, length).buffer.byteLength,
     read: (at, length, to) => new Uint8Array(tool.exports.memory.buffer).set(new Uint8Array(exported(at, length).buffer), to),
   },

@@ -16,7 +16,7 @@ sealed class Tool
     public Tool(Module module)
     {
         var imports = new Imports()
-            .Add("state", "global", "ii:l", c => ((Global)running.Export(c.Text(0))).Value)
+            .Add("state", "global", "iii:l", c => ((Global)running.Export(c.Text(0))).Value)
             .Add("state", "size", "ii:i", c => Of(c.Text(0)).Size)
             .Add("state", "read", "iii:", c => Read(c));
         tool = new Instance(module, imports, new Store(new Limits { Fuel = long.MaxValue }));

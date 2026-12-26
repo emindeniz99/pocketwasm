@@ -1,4 +1,4 @@
-//! Wizer without its engine: the module runs in the core, and this makes a module of what it left. Between the two calls the game starts the module that `instrument` gives.
+//! Wizer without its engine: the module runs elsewhere, in Node or in the core, and this makes a module of what it left. Between the two calls somebody starts the module that `instrument` gives.
 use std::future::Future;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
@@ -6,7 +6,8 @@ use wasmtime_wizer::{InstanceState, SnapshotVal, ValType, Wizer};
 
 /// What a running module has, by the names that Wizer gives its globals and memories.
 pub trait State {
-    fn global(&mut self, name: &str) -> i64;
+    /// The bits of the value. KIND: 0 to 3 for i32, i64, f32, f64.
+    fn global(&mut self, name: &str, kind: i32) -> i64;
     fn memory(&mut self, name: &str) -> Vec<u8>;
 }
 
@@ -14,13 +15,12 @@ struct Around<S>(S, Option<(String, Vec<u8>)>);
 
 impl<S: State + Send> InstanceState for Around<S> {
     async fn global_get(&mut self, name: &str, kind: ValType) -> SnapshotVal {
-        let v = self.0.global(name);
         match kind {
-            ValType::I32 => SnapshotVal::I32(v as i32),
-            ValType::I64 => SnapshotVal::I64(v),
-            ValType::F32 => SnapshotVal::F32(v as u32),
-            ValType::F64 => SnapshotVal::F64(v as u64),
-            _ => panic!("a global of 128 bits"),
+            ValType::I32 => SnapshotVal::I32(self.0.global(name, 0) as i32),
+            ValType::I64 => SnapshotVal::I64(self.0.global(name, 1)),
+            ValType::F32 => SnapshotVal::F32(self.0.global(name, 2) as u32),
+            ValType::F64 => SnapshotVal::F64(self.0.global(name, 3) as u64),
+            _ => unreachable!("instrument refuses the others"),
         }
     }
 
@@ -40,6 +40,23 @@ fn wizer() -> Wizer {
 }
 
 pub fn instrument(file: &[u8]) -> Result<Vec<u8>, String> {
+    // Wizer 52 ends in a panic for a tag from outside.
+    for part in wasmparser::Parser::new(0).parse_all(file) {
+        match part {
+            Ok(wasmparser::Payload::ImportSection(imports)) => {
+                if imports.into_imports().flatten().any(|i| matches!(i.ty, wasmparser::TypeRef::Tag(_))) {
+                    return Err("imported tags are not supported".into());
+                }
+            }
+            // Neither JavaScript nor C# can read one.
+            Ok(wasmparser::Payload::GlobalSection(globals)) => {
+                if globals.into_iter().flatten().any(|g| g.ty.mutable && g.ty.content_type == wasmparser::ValType::V128) {
+                    return Err("a global of 128 bits that changes".into());
+                }
+            }
+            _ => {}
+        }
+    }
     wizer().instrument(file).map(|x| x.1).map_err(|e| format!("{e:#}"))
 }
 
@@ -62,7 +79,7 @@ mod game {
 
     #[link(wasm_import_module = "state")]
     unsafe extern "C" {
-        fn global(name: *const u8, length: usize) -> i64;
+        fn global(name: *const u8, length: usize, kind: i32) -> i64;
         fn size(name: *const u8, length: usize) -> usize;
         fn read(name: *const u8, length: usize, to: *mut u8);
     }
@@ -70,8 +87,8 @@ mod game {
     struct Game;
 
     impl State for Game {
-        fn global(&mut self, name: &str) -> i64 {
-            unsafe { global(name.as_ptr(), name.len()) }
+        fn global(&mut self, name: &str, kind: i32) -> i64 {
+            unsafe { global(name.as_ptr(), name.len(), kind) }
         }
         fn memory(&mut self, name: &str) -> Vec<u8> {
             unsafe {
