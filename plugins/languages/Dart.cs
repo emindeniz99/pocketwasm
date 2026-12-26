@@ -107,7 +107,7 @@ namespace WasmCore.Languages
 				// Pay before it is made: each letter can become a long text.
 				JsStrings.Room(c, a.Length + (long)a.Length * to.Length);
 				if (b.Length > 0)
-					return New(c, a.Replace(b, to, StringComparison.Ordinal));
+					return New(c, a.Replace(b, to));
 				var r = new StringBuilder(to);
 				foreach (char one in a)
 					r.Append(one).Append(to);
@@ -177,17 +177,20 @@ namespace WasmCore.Languages
 			Add(imports, "f64ToFixed", c =>
 			{
 				Within(c.Int(1), 100);
+				c.Spend(20000);
 				return New(c, Numbers.Fixed(c.Double(0), c.Int(1)));
 			});
 			Add(imports, "f64ToPrecision", c =>
 			{
 				Within(c.Int(1) - 1, 99);
+				c.Spend(20000);
 				return New(c, Numbers.Precision(c.Double(0), c.Int(1)));
 			});
 			Add(imports, "f64ToExponential", c => New(c, Numbers.Exponential(c.Double(0))));
 			Add(imports, "f64ToExponentialWithFractionDigits", c =>
 			{
 				Within(c.Int(1), 100);
+				c.Spend(20000);
 				return New(c, Numbers.Exponential(c.Double(0), c.Int(1)));
 			});
 			Add(imports, "doubleTryParse", c =>

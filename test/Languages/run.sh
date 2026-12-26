@@ -2,6 +2,8 @@
 # run.sh [NAME...]: one program, programs/words.*, in many languages, built with the newest release of each tool on 2026-12-26 and run on the core. Without a name: the quick ones, a minute when the tools are there and 900 MB of downloads the first time.
 #   quick: rust c cpp zig tinygo assemblyscript moonbit grain dart jz javy quickjs lua, and go when it is installed.
 #   others: emscripten (1.6 GB) kotlin teavm (Maven) scala ocaml (opam builds OCaml, 10 minutes) swift (5 GB) python ruby php csharp (a component: only read). all: each of them.
+#   libraries: modules of -shared that a running program takes in.
+#   again: runs everything that is built.
 #   table: of what is built, the size, the parts of the core and the imports. wasmtime: the same files there. known: the small modules of known.txt. hostile: the functions of plugins/languages, called with anything, and their texts of numbers against V8's.
 # Needs what test/check.sh needs. Everything stays in ~/.cache/csharp-wasm-core-tests/languages.
 set -euo pipefail
@@ -157,6 +159,32 @@ build_csharp() {
   cp "$K/csharp/core/unbundled-module0.wasm" "$O/csharp.wasm"; dotnet "$C/bin/languages.dll" read "$O/csharp.wasm"
 }
 
+# Libraries for a running program: a small one with everything a loader has to do, and grammars of tree-sitter from npm for a tree-sitter that is compiled here.
+libraries() {
+  wasi_sdk; get tree-sitter $GH/tree-sitter/tree-sitter/archive/refs/tags/v0.27.3.tar.gz 4aa0c32f52ea3088a26e96caded6c663ff8f10069a0e11011f15f320c0e0e0d7; npm_get grammars tree-sitter-wasms@0.1.13
+  local clang=("$WASI/bin/clang" --target=wasm32-wasip1 -O2 -s) source="$T/tree-sitter/tree-sitter-0.27.3/lib" main=(-mexec-model=reactor -Wl,--export-table -Wl,--growable-table -Wl,--export=__stack_pointer) one
+  for one in malloc free calloc realloc memcpy memset memmove memcmp memchr strlen strcmp strncmp iswspace iswalpha iswalnum iswdigit towupper towlower; do main+=("-Wl,--export=$one"); done
+  "${clang[@]}" "${main[@]}" -Wl,--export=score -Wl,--export=twice -o "$K/side-main.wasm" "$W/side-main.c"
+  "${clang[@]}" -fPIC -shared -nostdlib -fvisibility=default -Wl,--no-entry -Wl,--export-dynamic -Wl,--experimental-pic -Wl,--unresolved-symbols=import-dynamic -o "$K/side.wasm" "$W/side.c"
+  "${clang[@]}" "${main[@]}" -D_DEFAULT_SOURCE "-I$source/include" "-I$source/src" -o "$K/parser.wasm" "$W/parser.c" "$source/src/lib.c"
+  dotnet "$C/bin/languages.dll" libraries "$K/side-main.wasm" "$K/side.wasm" "$K/parser.wasm" "$T/grammars/node_modules/tree-sitter-wasms/out"
+}
+
+# Everything that is built, once more. RUNNER: another program than the one of .NET, such as that of il2cpp: test/il2cpp.sh languages.
+again() {
+  local one name kind folder; local -a more
+  for one in "$O"/*.wasm; do
+    name="$(basename "$one" .wasm)"; kind=wasi; more=(); folder=""
+    case $name in
+      csharp | exceptions-env | dart-later) continue ;;
+      dart | teavm | scala | assemblyscript) kind=$name ;; moonbit-gc) kind=moonbit ;; emscripten-*-env) kind=emscripten ;;
+      zig) folder="$W" ;; quickjs) folder="$W"; more=(--std /words.js) ;; lua) folder="$W"; more=(/words.lua) ;; php) folder="$W"; more=(-q /words.php) ;; ruby) folder="$W"; more=(--disable=gems /words.rb) ;; python) kind=python; folder="$K/python"; more=(/words.py) ;;
+    esac
+    [ -z "$folder" ] || more=(-plugin "$C/wasi.wasm" "$(mktemp -d "$K/files.XXXX")" -files "$folder" "${more[@]}")
+    ${RUNNER:-dotnet "$C/bin/languages.dll"} run "$kind" "$one" "$W/words.txt" "${more[@]}" || code=1
+  done
+}
+
 compile() { dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$1\"" -o "$2" > "$2.txt" 2>&1 || { grep -m 10 error "$2.txt" | sort -u >&2; exit 1; }; }
 
 # The parts that a file needs: those without which a build of the core refuses it.
@@ -187,7 +215,7 @@ wasmtime() {
 
 compile "" "$C/bin"; "$root/plugins/wasi/build.sh" "$C/wasi.wasm"
 [ $# -gt 0 ] || set -- $quick; [ "$1" != all ] || set -- $quick $slow
-case $1 in table | known | hostile | wasmtime) "$1"; exit ;; esac
+case $1 in table | known | hostile | libraries | wasmtime) "$1"; exit ;; again) code=0; again; exit $code ;; esac
 # At most four at a time. wasi-sdk and Binaryen serve several.
 wasi_sdk; case " $* " in *" cpp "* | *" ocaml "*) binaryen ;; esac
 code=0; declare -A pids

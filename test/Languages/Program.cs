@@ -1,4 +1,4 @@
-// Runs what the tools of other languages make: languages run KIND FILE.wasm WANTED.txt [-plugin wasi.wasm FOLDER [-files FROM]] [ARGUMENTS...], languages read FILE.wasm...: which of them this build of the core takes. languages end FILE.wasm...: how each ends, languages hostile ROUNDS: Hostile.cs, languages numbers FILE: what programs/numbers.mjs writes.
+// Runs what the tools of other languages make: languages run KIND FILE.wasm WANTED.txt [-plugin wasi.wasm FOLDER [-files FROM]] [ARGUMENTS...], languages read FILE.wasm...: which of them this build of the core takes. languages end FILE.wasm...: how each ends, languages hostile ROUNDS: Hostile.cs, languages numbers FILE [MOST]: what programs/numbers.mjs writes, and how many may differ.
 // KIND: wasi, or the name of a language whose modules want functions of their own. Ends with 1 when the output is not the wanted one.
 using System;
 using System.Diagnostics;
@@ -33,6 +33,8 @@ static class Program
 		if (a[0] == "hostile")
 			return Hostile.Run(int.Parse(a[1]));
 #endif
+		if (a[0] == "libraries")
+			return Libraries.Run(a);
 		if (a[0] == "numbers")
 		{
 			// Each line: the bits of a number, how many digits, and what JavaScript writes: as a text, with toFixed, toExponential with and without digits, toPrecision.
@@ -60,7 +62,7 @@ static class Program
 					Console.WriteLine("WRONG read " + p[2]);
 			}
 			Console.WriteLine("numbers: " + lines + ", " + differ + " wrong");
-			return differ == 0 ? 0 : 1;
+			return differ <= (a.Length > 2 ? int.Parse(a[2]) : 0) ? 0 : 1;
 		}
 		if (a[0] == "end")
 		{

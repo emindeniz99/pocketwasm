@@ -15,11 +15,11 @@ namespace WasmCore.Languages
 			string s = null;
 			for (int digits = Math.Abs(x) < 1e-307 ? 1 : 15; digits < 18; digits++)
 			{
-				s = Math.Abs(x).ToString("E" + (digits - 1), Plain);
+				s = Exponential(Math.Abs(x), digits - 1, true);
 				if (double.Parse(s, Plain) == Math.Abs(x))
 					break;
 			}
-			int e = s.IndexOf('E');
+			int e = s.IndexOf('e');
 			power = int.Parse(s.Substring(e + 1), Plain);
 			s = s.Substring(0, e).Replace(".", "").TrimEnd('0');
 			return s.Length == 0 ? "0" : s;
@@ -67,12 +67,57 @@ namespace WasmCore.Languages
 			return new string(r, at, r.Length - at);
 		}
 
-		// Digits and a point, cut behind so many digits after the point; a half goes up, as in JavaScript. .NET goes to the even one. 25 digits more show each half that a double can have.
-		static string Cut(string number, int digits)
+		// All digits of a number that is not below 0, with a point: a double is a whole number times a power of two, so they end. .NET knows them too, Unity only the first 15.
+		static string Exact(double x)
+		{
+			long bits = BitConverter.DoubleToInt64Bits(x),
+				whole = bits & 0xFFFFFFFFFFFFF;
+			int power = (int)(bits >> 52) & 0x7FF;
+			if (power == 0)
+				power++;
+			else
+				whole |= 1L << 52;
+			power -= 1075;
+			while (power < 0 && (whole & 1) == 0 && whole != 0)
+			{
+				whole >>= 1;
+				power++;
+			}
+			// Nine digits in each. Times 2 for each power, or times 5 with one more digit behind the point.
+			var parts = new int[90];
+			int count = 0;
+			for (; whole > 0; whole /= 1000000000)
+				parts[count++] = (int)(whole % 1000000000);
+			for (int i = Math.Abs(power); i > 0; i--)
+			{
+				long carry = 0;
+				for (int k = 0; k < count; k++)
+				{
+					carry += (long)parts[k] * (power < 0 ? 5 : 2);
+					parts[k] = (int)(carry % 1000000000);
+					carry /= 1000000000;
+				}
+				if (carry > 0)
+					parts[count++] = (int)carry;
+			}
+			var r = new System.Text.StringBuilder();
+			for (int k = count - 1; k >= 0; k--)
+				r.Append(parts[k].ToString("D9", Plain));
+			int behind = power < 0 ? -power : 0;
+			string digits = r.ToString().TrimStart('0').PadLeft(behind + 1, '0');
+			return digits.Substring(0, digits.Length - behind) + "." + digits.Substring(digits.Length - behind);
+		}
+
+		// Digits and a point, cut behind so many digits after the point; a half goes up, as in JavaScript, or to the even one.
+		static string Cut(string number, int digits, bool even = false)
 		{
 			int end = number.IndexOf('.') + 1 + digits;
+			number = number.PadRight(end + 1, '0');
 			char[] r = ("0" + number.Substring(0, digits == 0 ? end - 1 : end)).ToCharArray();
-			if (number[end] >= '5')
+			bool up = number[end] >= '5';
+			if (even && number[end] == '5' && number.Substring(end + 1).Trim('0').Length == 0)
+				up = (r[r.Length - 1] & 1) != 0;
+			if (up)
 				for (int i = r.Length - 1; ; i--)
 				{
 					if (r[i] == '.')
@@ -87,23 +132,27 @@ namespace WasmCore.Languages
 			return new string(r, r[0] == '0' ? 1 : 0, r[0] == '0' ? r.Length - 1 : r.Length);
 		}
 
-		/// <summary>toFixed. Unity's Mono has 15 right digits, .NET all.</summary>
+		/// <summary>toFixed.</summary>
 		public static string Fixed(double x, int digits)
 		{
-			return Math.Abs(x) < 1e21
-				? (x < 0 ? "-" : "") + Cut(Math.Abs(x).ToString("F" + (digits + 25), Plain), digits)
-				: Text(x);
+			return Math.Abs(x) < 1e21 ? (x < 0 ? "-" : "") + Cut(Exact(Math.Abs(x)), digits) : Text(x);
 		}
 
 		/// <summary>toExponential with so many digits behind the point.</summary>
-		public static string Exponential(double x, int digits)
+		public static string Exponential(double x, int digits, bool even = false)
 		{
 			if (double.IsNaN(x) || double.IsInfinity(x))
 				return Text(x);
-			string s = Math.Abs(x).ToString("E" + (digits + 25), Plain);
-			int e = s.IndexOf('E'),
-				power = int.Parse(s.Substring(e + 1), Plain);
-			s = Cut(s.Substring(0, e), digits);
+			string s = Exact(Math.Abs(x));
+			int point = s.IndexOf('.'),
+				first = 0;
+			s = s.Remove(point, 1);
+			while (first < s.Length && s[first] == '0')
+				first++;
+			if (first == s.Length)
+				first = 0;
+			int power = x == 0 ? 0 : point - 1 - first;
+			s = Cut(s.Substring(first, 1) + "." + s.Substring(first + 1), digits, even);
 			// 9.99 can become 10.0.
 			if (s.Length > 1 && s[1] == '0' && (s.Length == 2 || s[2] == '.'))
 			{
