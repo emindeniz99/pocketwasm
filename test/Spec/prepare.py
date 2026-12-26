@@ -21,6 +21,8 @@ import sys
 COMMITS = {"2.0": "fffc6e12fa454e475455a7b58d3b5dc343980c10", "3.0": "7296ef2a49f97948933a429d754ef3beb4a132ac"}  # the tag wg-2.0, and main on 2026-12-21
 # Proposals that are not in 3.0: the revision, and the tests in test/core that they add.
 MORE = {"custom-page-sizes": ("61c873a1860acad2772539164f284cc5110f1b1b", "custom-page-sizes/*.wast"),
+        "compact-import-section": ("c968af8596355ad5ba4f78a1d2b291bd136ca249", "compact-import-section/*.wast"),
+        "wide-arithmetic": ("93d0a5a7f5a2e09671fd1a6f1320d6af97a10b0a", "wide-arithmetic.wast"),
         "memory-control": ("62fac131de7e6406c9c05b493457025c2e42a15c", "")}  # it has no tests yet, only a text
 PROPOSALS = [*MORE, "gc", "function-references", "memory64", "multi-memory", "relaxed-simd", "exceptions", "tail-call", "simd"]
 home = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
@@ -31,8 +33,11 @@ def run(*command, **more):
     return subprocess.run([str(c) for c in command], check=True, **more)
 
 
+NAMES = {"compact-import-section": "compact-imports"}  # where wasm-tools has another name for a proposal
+
+
 def valid(file, without):
-    features = ",".join(["wasm3"] + [one for one in MORE if one not in without] + ["-" + w for w in without if w not in MORE])
+    features = ",".join(["wasm3"] + [NAMES.get(one, one) for one in MORE if one not in without] + ["-" + w for w in without if w not in MORE])
     return subprocess.run([tools, "validate", "--features=" + features, str(file)], capture_output=True).returncode == 0
 
 

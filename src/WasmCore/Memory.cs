@@ -238,12 +238,24 @@ namespace WasmCore
 				int n = (int)Math.Min(size, Piece - ((int)to & Piece - 1));
 				// A piece without anything but 0 need not be there.
 				if (value == 0 && n == Piece) Words[(int)(to >> Log)] = null;
-				else { Span<byte> part = Part(to, n, value != 0); if (part.Length > 0) part.Fill(value); }
+				else if (Part(to, n, value != 0).Length > 0) Fill(Words[(int)(to >> Log)], (int)to & Piece - 1, n, value);
 				to += n; size -= n;
 			}
 #else
-			MemoryMarshal.AsBytes(new Span<int>(Words)).Slice((int)to, (int)size).Fill(value);
+			Fill(Words, (int)to, (int)size, value);
 #endif
+		}
+
+		// Span.Fill does the same and is 4 KB of machine code.
+		static void Fill(int[] words, int at, int size, byte value)
+		{
+			int end = at + size, all = value * 0x01010101;
+			while (at < end && ((at & 3) != 0 || end - at < 4)) { int k = at * 8; ref int w = ref words[at++ >> 2]; w = w & ~(0xFF << k) | value << k; }
+			if (at == end) return;
+			if (value == 0) Array.Clear(words, at >> 2, (end >> 2) - (at >> 2));
+			else for (int i = at >> 2; i < end >> 2; i++) words[i] = all;
+			at = end & ~3;
+			if (at < end) Fill(words, at, end - at, value);
 		}
 
 		// ---- for C#

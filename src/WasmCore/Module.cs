@@ -149,6 +149,9 @@ namespace WasmCore
 				int id = r.Byte(), size = r.Count(), end = r.P + size;
 				r.End = end;
 				if (id == 0) { r.Name(); r.P = end; continue; }
+#if WASM_PROPOSALS && !WASM_NO_GC
+				if (id == 14) { ReadEnvironment(r); if (r.P != end) Fail.Malformed("section size mismatch"); continue; }
+#endif
 				// Tags stand between memories and globals, the number of data segments before the code.
 				int rank = id == 13 ? 11 : id == 12 ? 19 : id * 2;
 				if (id > 13) Fail.Malformed("malformed section id");
@@ -199,6 +202,9 @@ namespace WasmCore
 				}
 				if (r.P != end) Fail.Malformed("section size mismatch");
 			}
+#if WASM_PROPOSALS && !WASM_NO_GC
+			CheckEnvironments();
+#endif
 			if (code != Items[0].Length - Imported[0]) Fail.Malformed("function and code section have inconsistent lengths");
 			if (DataCount >= 0 && DataCount != Data.Length) Fail.Malformed("data count and data section have inconsistent lengths");
 		}
@@ -288,18 +294,49 @@ namespace WasmCore
 		}
 #endif
 
+		Item ReadImport(Reader r)
+		{
+			int kind = r.Byte();
+#if !WASM_PROPOSALS
+			if (kind == 0x7F || kind == 0x7E) Reader.Proposal();
+#endif
+			if (kind > 4) Fail.Malformed("malformed import kind");
+			return ReadItem(r, (ExternKind)kind);
+		}
+
 		void ReadImports(Reader r, int count)
 		{
-			Imports = new Item[count];
+			var all = new List<Item>();
 			for (int i = 0; i < count; i++)
 			{
 				string module = r.Name(), name = r.Name();
-				int kind = r.Byte();
-				if (kind > 4) Fail.Malformed("malformed import kind");
-				Imports[i] = ReadItem(r, (ExternKind)kind);
-				Imports[i].Module = module; Imports[i].Name = name;
-				Imported[kind]++;
+#if WASM_PROPOSALS
+				// Compact import section: one module name for many, and with 0x7E also one type.
+				int form = r.End > r.P ? Bytes[r.P] : 0;
+				if (name.Length == 0 && (form == 0x7F || form == 0x7E))
+				{
+					r.P++;
+					int type = r.P;
+					if (form == 0x7E) ReadImport(r);
+					for (int k = r.Count(); k > 0; k--)
+					{
+						string inner = r.Name();
+						int behind = r.P;
+						if (form == 0x7E) r.P = type;
+						Item one = ReadImport(r);
+						if (form == 0x7E) r.P = behind;
+						one.Module = module; one.Name = inner;
+						all.Add(one);
+					}
+					continue;
+				}
+#endif
+				Item item = ReadImport(r);
+				item.Module = module; item.Name = name;
+				all.Add(item);
 			}
+			Imports = all.ToArray();
+			foreach (Item one in Imports) Imported[(int)one.Kind]++;
 			for (int kind = 0; kind < 5; kind++)
 			{
 				Item[] items = More((ExternKind)kind, 0);

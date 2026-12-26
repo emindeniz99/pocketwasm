@@ -106,6 +106,15 @@ namespace WasmCore
 		int Object()
 		{
 			int op = U();
+			if (op == 39)
+			{
+#if WASM_PROPOSALS
+				NewFunction();
+				return Op.FuncNew;
+#else
+				Proposal();
+#endif
+			}
 			if ((uint)op >= (uint)Behind.Length) Fail.Malformed("illegal opcode");
 			char what = Behind[op];
 			if (what == 't') Y = HeapType() | ((op & 1) == 0 ? Type.NotNull : 0);
@@ -286,6 +295,9 @@ namespace WasmCore
 					}
 					break;
 				case Op.RefI31: Pop(Type.I32); Push(Type.I31 | Type.NotNull); break;
+#if WASM_PROPOSALS
+				case Op.FuncNew: NewFunction(); break;
+#endif
 				default: Pop(Type.I31); Push(Type.I32); break;
 			}
 		}
@@ -346,6 +358,15 @@ namespace WasmCore
 					break;
 				// A reference is the same number on both sides.
 				case Op.ConvertAny: case Op.ConvertExtern: break;
+#if WASM_PROPOSALS
+				case Op.FuncNew:
+					Take(2);
+#if !WASM_NO_MEMORIES
+					Narrow(op);
+#endif
+					Give(op, L + n, NewAt);
+					break;
+#endif
 				default: Give(op, Pop(), 0); break;
 			}
 		}

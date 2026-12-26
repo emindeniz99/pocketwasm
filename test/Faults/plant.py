@@ -27,7 +27,7 @@ dotnet = Path(os.path.realpath(subprocess.run(["which", "dotnet"], check=True, c
 csc = sorted(dotnet.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
 references = sorted(dotnet.glob("packs/Microsoft.NETCore.App.Ref/*/ref/net10.0"))[-1]
 OBJECTS = "objects" in sys.argv
-TICKS = "WASM_SIGNATURES" + ("" if OBJECTS else ";WASM_NO_RELAXED_SIMD;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC")
+TICKS = "WASM_SIGNATURES" + (";WASM_PROPOSALS" if OBJECTS else ";WASM_NO_RELAXED_SIMD;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC")
 CORE = {f.name: f.read_text() for f in sorted((project / "src/WasmCore").glob("*.cs"))}  # as it is now, whatever changes meanwhile
 
 

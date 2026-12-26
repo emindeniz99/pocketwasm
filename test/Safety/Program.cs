@@ -850,9 +850,112 @@ static class Program
 		Check(m[65533] == 1 && m[65536] == 4 && m.ReadInt(65533) == 0x04030201, "a number across two pieces");
 	}
 
+#if WASM_PROPOSALS
+	static byte[] Section(byte[] module, int id, params object[] parts) { byte[] b = Join(parts); return Join(module, id, U(b.Length), b); }
+
+	// Proposals that a build has with WASM_PROPOSALS only. The official tests of the first two run with test/Spec/run.sh.
+	static void Proposals()
+	{
+		// Wide arithmetic beside numbers of any size, with values that are near the limits often.
+		var b = new Build().Type("llll", "ll").Type("ll", "ll");
+		for (int i = 0; i < 4; i++) { bool four = i < 2; b.Function(four ? 0 : 1, null, 0x20, 0, 0x20, 1, four ? Join(0x20, 2, 0x20, 3) : new byte[0], 0xFC, 19 + i).Export("f" + i, 0, i); }
+		var wide = new Instance(new Module(b.Bytes()));
+		var random = new Random(3);
+		long[] near = { 0, 1, -1, long.MinValue, long.MaxValue, uint.MaxValue, 1L << 32, int.MinValue };
+		Func<long> any = () => random.Next(3) == 0 ? near[random.Next(near.Length)] : (long)random.Next() << 33 ^ (long)random.Next() << 11 ^ random.Next();
+		System.Numerics.BigInteger one64 = System.Numerics.BigInteger.One << 64, all = one64 * one64 - 1;
+		int bad = 0;
+		for (int i = 0; i < 40000; i++)
+		{
+			long[] x = { any(), any(), any(), any() }, r = new long[2];
+			int which = i & 3;
+			((Function)wide.Export("f" + which)).Call(which < 2 ? x : new[] { x[0], x[1] }, r);
+			System.Numerics.BigInteger p = (ulong)x[0] + one64 * (ulong)x[1], q = (ulong)x[2] + one64 * (ulong)x[3];
+			var want = (which == 0 ? p + q : which == 1 ? p - q : which == 2 ? new System.Numerics.BigInteger(x[0]) * x[1] : new System.Numerics.BigInteger((ulong)x[0]) * (ulong)x[1]) & all;
+			if (want != (ulong)r[0] + one64 * (ulong)r[1]) bad++;
+		}
+		Check(bad == 0, "128 bits: " + bad);
+		// Compact imports: more of them than bytes.
+		byte[] head = { 0, 0x61, 0x73, 0x6D, 1, 0, 0, 0 };
+		foreach (int form in new[] { 0x7E, 0x7F }) foreach (long count in new long[] { 5, 1000000, uint.MaxValue }) Check(Start(Section(Section(head, 1, 1, 0x60, 0, 0), 2, 1, 1, 0x6D, 0, form, 0, 0, U(count), 1, 0x61)) == "Malformed", count + " compact imports in the form " + form);
+#if !WASM_NO_GC
+		NewCode();
+#endif
+	}
+
+#if !WASM_NO_GC
+	static void NewCode()
+	{
+		// h doubles; g is not for new code. run0 to run3 make a function of the bytes at a place and call it, each with another environment.
+		var b = new Build().Type("", "i").Type("ii", "i").Type("i", "i").Add(5, 0, 1).Add(6, I32, 1, 0x41, 7, 0x0B).Export("memory", 2, 0)
+			.Function(2, null, 0x20, 0, 0x41, 1, 0x74).Function(0, null, 0x41, 9);
+		for (int i = 0; i < 4; i++) b.Function(1, null, 0x20, 0, 0x20, 1, 0xFB, 39, 0, 0, 0, i, 0x14, 0).Export("run" + i, 0, 2 + i);
+		// Makes one, and forgets it, so many times.
+		b.Function(2, null, 0x03, 0x40, 0x41, 0, 0x41, 4, 0xFB, 39, 0, 0, 0, 0, 0x1A, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B, 0x41, 1).Export("many", 0, 6);
+		byte[] module = b.Bytes();
+		module = Section(module, 14, 0, 3, 0, 0, 5, 2, 5, 0);       // h, and the types i->i as 0 and ->i as 1
+		module = Section(module, 14, 0, 0);                          // nothing
+		module = Section(module, 14, 0, 2, 2, 0, 3, 0);              // the memory and the global
+		module = Section(module, 14, 0, 2, 0, 1, 0, 0);              // g as 0, h as 1
+		Instance one = null;
+		Func<int, byte[], string> run = (which, code) => { one.Memory.Write(100, code); string end = End(() => end_ = one.Call("run" + which, 100, code.Length)); return end == "returned" ? end_.ToString() : end; };
+		one = new Instance(new Module(module));
+		byte[] twice = { 0, 0x41, 21, 0x10, 0, 0x0B };
+		Check(run(0, twice) == "42", "new code calls a function: " + run(0, twice));
+		Check(run(3, twice) == "Trap", "a function of another type"); Check(run(3, new byte[] { 0, 0x10, 0, 0x0B }) == "9", "the functions in the order of the environment"); Check(run(3, new byte[] { 0, 0x41, 4, 0x10, 1, 0x0B }) == "8", "the second one");
+		Check(run(1, twice) == "Trap" && run(2, twice) == "Trap" && run(0, new byte[] { 0, 0x41, 21, 0x10, 1, 0x0B }) == "Trap", "a function that the environment does not have");
+		Check(run(0, new byte[] { 0, 0x41, 5, 0xD2, 0, 0x14, 0, 0x0B }) == "10", "a reference to a function, and the types of the environment"); Check(run(0, new byte[] { 0, 0x41, 5, 0xD2, 0, 0x14, 2, 0x0B }) == "Trap", "a type that it does not have");
+		Check(run(2, new byte[] { 0, 0x41, 0xE4, 0, 0x28, 2, 0, 0x0B }) == 0x00E44100.ToString(), "it reads its own code: " + run(2, new byte[] { 0, 0x41, 0xE4, 0, 0x28, 2, 0, 0x0B }));
+		Check(run(2, new byte[] { 0, 0x23, 0, 0x41, 1, 0x6A, 0x24, 0, 0x23, 0, 0x0B }) == "8" && run(2, new byte[] { 0, 0x23, 0, 0x0B }) == "8", "a global of the module");
+		Check(run(0, new byte[] { 0, 0x41, 0, 0x28, 2, 0, 0x0B }) == "Trap" && run(0, new byte[] { 0, 0x23, 0, 0x0B }) == "Trap", "a memory and a global that the environment does not have");
+		Check(run(1, new byte[] { 2, 3, I32, 1, I64, 0x41, 3, 0x21, 0, 0x20, 0, 0x0B }) == "3", "variables"); Check(run(1, new byte[] { 0, 0x03, 0x40, 0x0C, 0, 0x0B, 0x41, 0, 0x0B }) == "Limit", "a loop without an end");
+		foreach (byte[] code in new[] { new byte[0], new byte[] { 0 }, new byte[] { 0, 0x41, 1 }, new byte[] { 0, 0x41, 1, 0x0B, 0x0B }, new byte[] { 0, 0x42, 1, 0x0B }, new byte[] { 0, 0x0B }, new byte[] { 0, 0x41, 0, 0x41, 0, 0x41, 0, 0xFC, 8, 0, 0, 0x41, 0, 0x0B }, new byte[] { 0, 0xFB, 39, 0, 0, 0, 0, 0x0B } }) Check(run(1, code) == "Trap", "wrong code: " + BitConverter.ToString(code));
+		foreach (long[] at in new[] { new long[] { 65530, 7 }, new long[] { -1, 1 }, new long[] { 0, -1 }, new long[] { -1, -1 }, new long[] { 65537, 0 } }) Check(End(() => one.Call("run1", at)) == "Trap", "code outside the memory: " + at[0] + ", " + at[1]);
+		// It counts against the limits.
+		var small = new Instance(new Module(module), null, new Store(new Limits { Bytes = 1 << 20 }));
+		small.Memory.Write(0, new byte[] { 0, 0x41, 1, 0x0B });
+		Check(small.Call("many", 100) == 1 && small.Store.BytesUsed > 100000 && End(() => small.Call("many", 100000)) == "Limit", "100,000 functions in 1 MB"); 
+		// Any bytes end in a result or a trap, also a module whose bytes are changed.
+		var random = new Random(8);
+		var ends = new Dictionary<string, int>();
+		one = new Instance(new Module(module), null, new Store(new Limits { Fuel = 100000, Bytes = 1L << 40 }));
+		for (int i = 0; i < 20000; i++)
+		{
+			byte[] code = (byte[])(i % 2 == 0 ? twice : new byte[] { 1, 1, I32, 0x23, 0, 0x04, I32, 0x41, 4, 0x28, 2, 0, 0x05, 0x20, 0, 0x0B, 0x0B }).Clone();
+			for (int k = random.Next(3); k >= 0; k--) code[random.Next(code.Length)] = (byte)random.Next(256);
+			string end = run(i % 4, code);
+			if (end != "Trap" && end != "Limit") end = "returned";
+			ends[end] = ends.TryGetValue(end, out int n) ? n + 1 : 1;
+			byte[] other = (byte[])module.Clone(); other[8 + random.Next(other.Length - 8)] = (byte)random.Next(256);
+			string started = End(() => { var x = new Instance(new Module(other), null, new Store(new Limits { Fuel = 100000 })); x.Memory.Write(0, twice); x.Call("run0", 0, twice.Length); });
+			if (started != "returned" && started != "Trap" && started != "Limit" && started != "Malformed" && started != "Invalid" && started != "Unlinkable" && started != "ArgumentException" && started != "NullReferenceException") Check(false, "a changed module: " + started);
+		}
+		Check(ends.Count == 3 || ends.ContainsKey("returned") && ends.ContainsKey("Trap"), "changed code: " + string.Join(", ", ends));
+		// The form of a module with environments.
+		foreach (var (parts, want) in new (object[], string)[] { (new object[] { 0, 1, 0, 9 }, "Invalid"), (new object[] { 0, 1, 5, 9 }, "Invalid"), (new object[] { 0, 1, 6, 0 }, "Malformed"), (new object[] { 1, 0 }, "Malformed"), (new object[] { 0, 5, 0, 0 }, "Malformed"), (new object[] { 0, 0, 0 }, "Malformed"), (new object[] { 0, U(100000) }, "Malformed") })
+			Check(Start(Section(module, 14, parts)) == want, "an environment " + BitConverter.ToString(Join(parts)) + ": " + Start(Section(module, 14, parts)));
+		Check(Start(b.Bytes()) == "Invalid", "no such environment");
+	}
+	static long end_;
+#endif
+#endif
+
 	static void Edges()
 	{
 		byte[] none = null;
+#if WASM_PROPOSALS
+		Proposals();
+#else
+		// Without the define an error says which one it is.
+		foreach (byte[] file in new[] { One(none, 0x42, 1, 0x42, 1, 0xFC, 21, 0x1A, 0x1A).Bytes(), new Build().Type().Add(2, 0, 0, 0x7E).Bytes(), One(none, 0x41, 1, 0x41, 1, 0xFB, 39, 0, 0, 0, 0, 0x1A).Bytes() })
+		{
+			string why = ""; try { new Module(file); } catch (WasmTrap e) { why = e.Message; }
+#if WASM_NO_GC
+			if (why.Contains("WASM_NO_GC")) continue;
+#endif
+			Check(why.Contains("WASM_PROPOSALS"), "a proposal without its define: " + why);
+		}
+#endif
 		// Limits: what is just allowed runs.
 		Check(Start(One(Join(1, U(50000), I32)).Bytes()) == "returned", "50,000 variables");
 		Check(Start(One(Join(1, U(50001), I32)).Bytes()) == "Limit", "50,001 variables");

@@ -66,6 +66,26 @@ namespace WasmCore
 			catch (Exception e) when (!(e is WasmTrap)) { throw Converted(e); }
 		}
 
+#if WASM_PROPOSALS
+		// Numbers of 128 bits as two registers, the lower half first: wide arithmetic.
+		static void Wide(long[] s, int op, int at)
+		{
+			ulong a = (ulong)s[at], b = (ulong)s[at + 1];
+			if (op <= Op.Sub128)
+			{
+				ulong c = (ulong)s[at + 2], d = (ulong)s[at + 3], low = op == Op.Add128 ? a + c : a - c;
+				s[at] = (long)low;
+				s[at + 1] = (long)(op == Op.Add128 ? b + d + (low < a ? 1UL : 0) : b - d - (a < c ? 1UL : 0));
+				return;
+			}
+			ulong al = (uint)a, ah = a >> 32, bl = (uint)b, bh = b >> 32, x = al * bl, y = ah * bl + (x >> 32), z = al * bh + (uint)y, high = ah * bh + (y >> 32) + (z >> 32);
+			// A negative number is 2^64 more without its sign.
+			if (op == Op.MulWideS) high -= ((long)a < 0 ? b : 0) + ((long)b < 0 ? a : 0);
+			s[at] = (long)(a * b);
+			s[at + 1] = (long)high;
+		}
+#endif
+
 		static int Element(long at, int[] items)
 		{
 			if ((uint)at >= (uint)items.Length) Fail.Trap("out of bounds table access");
@@ -412,6 +432,9 @@ namespace WasmCore
 					case Op.DataDrop: f.Home.DataLengths[i.D] = 0; break;
 					case Op.ElemDrop: f.Home.Elements[i.D] = new int[0]; break;
 					case Op.TableSize: s[fp + i.D] = tables[i.A].Items.Length; break;
+#if WASM_PROPOSALS
+					case Op.Add128: case Op.Sub128: case Op.MulWideS: case Op.MulWideU: Wide(s, i.Op, fp + i.A); break;
+#endif
 #if !WASM_NO_MEMORIES
 					case Op.MemoryDiscard:
 #endif

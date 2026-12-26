@@ -449,6 +449,10 @@ namespace WasmCore
 				case Op.DataDrop: DataSegment(X); break;
 				case Op.MemoryCopy: Copies(Memory(X), Memory(Y)); break;
 				case Op.MemoryFill: Three(Memory(X), Type.I32, Memory(X)); break;
+#if WASM_PROPOSALS
+				case Op.Add128: case Op.Sub128: Pop(Type.I64); Pop(Type.I64); goto case Op.MulWideS;
+				case Op.MulWideS: case Op.MulWideU: Pop(Type.I64); Pop(Type.I64); Push(Type.I64); Push(Type.I64); break;
+#endif
 #if !WASM_NO_MEMORIES
 				case Op.MemoryDiscard: Pop(Memory(X)); Pop(Memory(X)); break;
 #endif
