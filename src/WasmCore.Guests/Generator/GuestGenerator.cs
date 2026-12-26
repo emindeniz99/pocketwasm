@@ -94,11 +94,7 @@ namespace WasmCore.Guests.Generator
                         Error(c.Symbol, "two classes have the name " + c.Root + " for guests");
 
             var reach = new Reach(classes, shapes);
-            foreach (Class c in classes.Where(c => c.Root != null))
-            foreach (Shape s in reach.From(c).Where(s => s.Kind == Kind.Object))
-            foreach (Member m in c.Members.Where(m => m.Kebab == Shapes.Kebab(s.Symbol.Name)))
-                Error(m.Symbol, "guests have a type with this name; give the member another one with [Guest(\"...\")]");
-            writer.Objects = c => reach.From(c).Where(s => s.Kind == Kind.Object).Select(s => s.Code);
+            writer.Objects = c => reach.From(c).Where(s => s.Kind == Kind.Object).Select(s => (s.Code, c.NameOf(s)));
             // A member that gives a Hero can give a Boss.
             writer.Below = c =>
                 classes

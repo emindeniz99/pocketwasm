@@ -276,6 +276,27 @@ static int engine_root(int object, int type, const char *name) {
 
 struct job { void *from; int length, id, at; };
 
+// A coroutine for a call of C#. The last one that came to its end serves again: a new one takes longer than most calls.
+static lua_State *idle;
+static const char k_idle;
+
+static lua_State *coroutine(lua_State *M) {
+    lua_State *S = idle;
+    idle = NULL;
+    if (!S) return lua_newthread(M);
+    lua_rawgetp(M, LUA_REGISTRYINDEX, &k_idle);
+    return S;
+}
+
+// S stands at place i of the stack of M.
+static void rest(lua_State *M, lua_State *S, int i) {
+    lua_settop(S, 0);
+    if (idle || lua_status(S) != LUA_OK) return;
+    lua_pushvalue(M, i);
+    lua_rawsetp(M, LUA_REGISTRYINDEX, &k_idle);
+    idle = S;
+}
+
 // The text of the error on the stack of S, with its calls. Leaves it on the stack of M.
 static void trace(lua_State *M, lua_State *S) {
     const char *s = luaL_tolstring(S, -1, NULL);
@@ -316,7 +337,7 @@ static int run(lua_State *M) {
     int start = g_take(j->from, j->length), at = start + 2, size, name_size, name = g_text(&at, &name_size);
     at++;
     int code = g_text(&at, &size);
-    lua_State *S = lua_newthread(M);
+    lua_State *S = coroutine(M);
     lua_pushliteral(M, "@");
     lua_pushlstring(M, (char *)g_bytes + name, name_size);
     lua_concat(M, 2);
@@ -331,14 +352,14 @@ static int run(lua_State *M) {
         j->at = g_open(G_BAD);
         g_put_text(G_TEXT, s, length);
         g_close(j->at);
-    } else start_(M, S, 0, j);
+    } else { start_(M, S, 0, j); if (g_bytes[j->at + 4] == G_GOOD) rest(M, S, 2); }
     return 0;
 }
 
 static int call(lua_State *M) {
     struct job *j = lua_touserdata(M, 1);
     int start = g_take(j->from, j->length), at = start + 2, end = start + j->length, size, name = g_text(&at, &size), count = 0;
-    lua_State *S = lua_newthread(M);
+    lua_State *S = coroutine(M);
     lua_pushlstring(M, (char *)g_bytes + name, size);
     // A name can have dots: shop.open.
     lua_rawgeti(M, LUA_REGISTRYINDEX, LUA_RIDX_GLOBALS);
@@ -354,6 +375,7 @@ static int call(lua_State *M) {
     while (at < end) { push(S, &at); count++; }
     g_used = start;
     start_(M, S, count, j);
+    if (g_bytes[j->at + 4] == G_GOOD) rest(M, S, 2);
     return 0;
 }
 

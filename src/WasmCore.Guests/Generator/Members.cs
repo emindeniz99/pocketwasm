@@ -49,6 +49,15 @@ namespace WasmCore.Guests.Generator
         // Types with [Guest] that its members name.
         public List<Shape> Uses = new List<Shape>();
 
+        /// <summary>The name of a type in the interface file. Functions and types share their names there, and C# has properties that are called as their type is.</summary>
+        public string NameOf(Shape s)
+        {
+            string name = Shapes.Kebab(s.Symbol.Name);
+            return !Members.Any(m => m.Kebab == name) ? name
+                : s.Kind == Kind.Object ? name + "-object"
+                : name + "-value";
+        }
+
         public static Class Of(INamedTypeSymbol t, Shapes shapes, Action<ISymbol, string> leftOut)
         {
             var r = new Class

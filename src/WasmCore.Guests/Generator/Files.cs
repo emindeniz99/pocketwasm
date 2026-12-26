@@ -93,19 +93,18 @@ namespace WasmCore.Guests.Generator
 
         // ---- the interface file
 
-        // Functions and types share their names there. A module names only the functions and the resources, so another one can take a longer name.
-        HashSet<string> functions;
+        // Whose file this is.
+        Class root;
 
         string TypeOf(Shape s)
         {
-            string name = Shapes.Kebab(s.Symbol.Name);
-            return s.Kind != Kind.Object && functions.Contains(name) ? name + "-value" : Word(name);
+            return Word(root.NameOf(s));
         }
 
         void Wit(Class c)
         {
             string name = Shapes.Kebab(c.Root);
-            functions = new HashSet<string>(c.Members.Select(m => m.Kebab));
+            root = c;
             Line("// Made from " + c.Symbol.Name + " in C#. Change it there.");
             Line("package guest:" + name + ";");
             Line("");

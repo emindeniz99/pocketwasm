@@ -71,6 +71,31 @@ static int put_text(JSValueConst v) {
     return 0;
 }
 
+// The names of the game's fields and members by their atoms, so that a script's object needs no new text for each of its names.
+static int *by_atom, by_atom_size;
+
+static int find(JSAtom atom) {
+    int i = atom * 0x9E3779B1u & by_atom_size - 1;
+    while (by_atom[i] >= 0 && atoms[by_atom[i]] != atom) i = i + 1 & by_atom_size - 1;
+    return i;
+}
+
+static int put_name(JSAtom atom) {
+    if (!by_atom) {
+        for (by_atom_size = 16; by_atom_size < g_member_count * 2; ) by_atom_size *= 2;
+        by_atom = malloc(by_atom_size * sizeof *by_atom);
+        if (!by_atom) __builtin_trap();
+        memset(by_atom, -1, by_atom_size * sizeof *by_atom);
+        for (int i = 0; i < g_member_count; i++) by_atom[find(atoms[i])] = i;
+    }
+    int m = by_atom[find(atom)];
+    if (m >= 0) { g_put_text(G_TEXT, g_members[m].name, g_members[m].length); return 0; }
+    JSValue name = JS_AtomToString(ctx, atom);
+    int bad = JS_IsException(name) ? -1 : put_text(name);
+    JS_FreeValue(ctx, name);
+    return bad;
+}
+
 static int put_object(JSValueConst v, int deep) {
     if (deep > G_DEEP) { JS_ThrowTypeError(ctx, "a value for the game is nested more than %d deep", G_DEEP); return -1; }
     JSClassID its = JS_GetClassID(v);
@@ -107,9 +132,9 @@ static int put_object(JSValueConst v, int deep) {
     g_put_head(G_RECORD, count);
     int bad = 0;
     for (uint32_t i = 0; i < count && !bad; i++) {
-        JSValue name = JS_AtomToString(ctx, names[i].atom), one = JS_GetProperty(ctx, v, names[i].atom);
-        bad = JS_IsException(name) || JS_IsException(one) || put_text(name) < 0 || put(one, deep + 1) < 0;
-        JS_FreeValue(ctx, name); JS_FreeValue(ctx, one);
+        JSValue one = JS_GetProperty(ctx, v, names[i].atom);
+        bad = JS_IsException(one) || put_name(names[i].atom) < 0 || put(one, deep + 1) < 0;
+        JS_FreeValue(ctx, one);
     }
     JS_FreePropertyEnum(ctx, names, count);
     return bad ? -1 : 0;
@@ -150,19 +175,29 @@ static JSValue get(int *at) {
     case G_TEXT: text = g_text(at, &n); return JS_NewStringLen(ctx, (char *)g_bytes + text, n);
     case G_BYTES: text = g_text(at, &n); return JS_NewUint8ArrayCopy(ctx, g_bytes + text, n);
     case G_OBJECT: n = g_int(at); return object_of(n, g_int(at));
-    case G_LIST: case G_RECORD: case G_SHAPE: {
-        JSValue r = kind == G_LIST ? JS_NewArray(ctx) : JS_NewObject(ctx);
+    case G_LIST: {
+        n = g_int(at);
+        JSValue few[16], *all = n > 16 ? malloc(n * sizeof *all) : few, r = JS_UNDEFINED;
+        if (!all) __builtin_trap();
+        int i = 0;
+        while (i < n && !JS_IsException(r)) r = all[i++] = get(at);
+        if (JS_IsException(r)) while (i) JS_FreeValue(ctx, all[--i]);
+        else r = JS_NewArrayFrom(ctx, n, all);
+        if (all != few) free(all);
+        return r;
+    }
+    case G_RECORD: case G_SHAPE: {
+        JSValue r = JS_NewObject(ctx);
         n = g_int(at);
         struct g_type *t = kind == G_SHAPE ? &g_types[n] : NULL;
         if (t) n = t->count;
         for (int i = 0; i < n; i++) {
             // Not a plain set: a script can change what that does.
-            int bad;
-            if (kind == G_LIST) bad = JS_DefinePropertyValueUint32(ctx, r, i, get(at), JS_PROP_C_W_E);
+            int bad, length, from;
+            if (t) bad = JS_DefinePropertyValue(ctx, r, atoms[t->first + i], get(at), JS_PROP_C_W_E);
             else {
-                JSAtom name;
-                int length = 0, from = t ? 0 : (++*at, g_text(at, &length));
-                name = t ? JS_DupAtom(ctx, atoms[t->first + i]) : JS_NewAtomLen(ctx, (char *)g_bytes + from, length);
+                ++*at; from = g_text(at, &length);
+                JSAtom name = JS_NewAtomLen(ctx, (char *)g_bytes + from, length);
                 bad = JS_DefinePropertyValue(ctx, r, name, get(at), JS_PROP_C_W_E);
                 JS_FreeAtom(ctx, name);
             }

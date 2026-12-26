@@ -234,15 +234,15 @@ namespace WasmCore.Guests.Generator
                         + (hides ? "new " : "")
                         + "static void GuestAdd("
                         + W
-                        + "Imports imports, string at, "
+                        + "Imports imports, string at, string type, "
                         + G
                         + "GuestMemory m)"
                 );
                 Line("{");
-                string kebab = Shapes.Kebab(c.Symbol.Name);
+                Line("string start = \"[method]\" + type + \".\";");
                 foreach (Member m in c.Members)
-                    Compiled(m, "[method]" + kebab + "." + m.Kebab, c);
-                Line("imports.Add(at, \"[resource-drop]" + kebab + "\", \"i:\", c => m.Drop(c.Int(0)));");
+                    Compiled(m, m.Kebab, c);
+                Line("imports.Add(at, \"[resource-drop]\" + type, \"i:\", c => m.Drop(c.Int(0)));");
                 Line("}");
             });
         }
@@ -272,14 +272,14 @@ namespace WasmCore.Guests.Generator
             Line("var m = (host ?? new " + W + "GuestHost()).Memory;");
             foreach (Member m in c.Members)
                 Compiled(m, m.Kebab, null);
-            foreach (string one in Objects(c))
-                Line(one + ".GuestAdd(imports, at, m);");
+            foreach ((string code, string name) one in Objects(c))
+                Line(one.code + ".GuestAdd(imports, at, " + Quote(one.name) + ", m);");
             Line("return imports;");
             Line("}");
         }
 
         /// <summary>The classes that a guest can reach from this one, as resources of its interface.</summary>
-        public Func<Class, IEnumerable<string>> Objects;
+        public Func<Class, IEnumerable<(string code, string name)>> Objects;
 
         /// <summary>The classes that extend this one.</summary>
         public Func<Class, IEnumerable<string>> Below;
@@ -298,7 +298,9 @@ namespace WasmCore.Guests.Generator
             string signature =
                 flat + (isPlaced ? "i" : "") + ":" + (!isPlaced && m.Result != null ? m.Result.Flat : "");
             variables = 0;
-            Line("imports.Add(at, " + Quote(name) + ", " + Quote(signature) + ", c =>");
+            Line(
+                "imports.Add(at, " + (self != null ? "start + " : "") + Quote(name) + ", " + Quote(signature) + ", c =>"
+            );
             Line("{");
             Line("m.Enter(c);");
             int register = self != null ? 1 : 0,

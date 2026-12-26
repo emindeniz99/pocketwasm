@@ -150,12 +150,18 @@ namespace WasmCore.Generated
         {
             if (count == 0)
                 return align;
-            realloc = realloc ?? caller.Export("cabi_realloc") as Function;
-            if (realloc == null || realloc.Signature != "iiii:i")
-                throw new WasmTrap(
-                    TrapKind.Unlinkable,
-                    "the guest exports no cabi_realloc, so it cannot get a text or a list"
-                );
+            if (realloc == null)
+            {
+                realloc = caller.Export("cabi_realloc") as Function;
+                if (realloc == null || realloc.Signature != "iiii:i")
+                {
+                    realloc = null;
+                    throw new WasmTrap(
+                        TrapKind.Unlinkable,
+                        "the guest exports no cabi_realloc, so it cannot get a text or a list"
+                    );
+                }
+            }
             four[2] = align;
             four[3] = checked(count * size);
             makesRoom = true;
