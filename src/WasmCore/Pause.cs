@@ -35,6 +35,11 @@ namespace WasmCore
         internal int Size,
             Calls,
             Apart = -1;
+#if !WASM_NO_STACKS
+
+        // What it is for the class Stacks.
+        internal Stacks.One Stack;
+#endif
 
         internal Execution(Function function, long[] arguments)
         {
@@ -313,6 +318,9 @@ namespace WasmCore
             bool stays = false,
                 begins = x.At < 0;
             int moved = MakeRoom(x);
+#if !WASM_NO_GC && !WASM_NO_STACKS
+            clean = top;
+#endif
             if (begins)
             {
                 Refuel();

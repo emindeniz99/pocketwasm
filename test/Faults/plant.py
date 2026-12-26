@@ -83,7 +83,7 @@ def programs():
     """The test programs, made once. Only the core beside them changes with a fault."""
     folder = Path(tempfile.mkdtemp(prefix="programs.", dir=cache))
     assert core(folder) is None
-    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"), ("stacks", "Stacks/Program.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("wasi", "Wasi/Program.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs")):
+    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"), ("stacks", "Stacks/Program.cs", "Stacks/Official.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("wasi", "Wasi/Program.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs")):
         (folder / (name + ".runtimeconfig.json")).write_text(
             '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
         problem = build(folder / (name + ".dll"), [project / "test" / x for x in sources], "-r:%s" % (folder / "WasmCore.dll"))
@@ -95,10 +95,16 @@ def programs():
 LIMITED = {**os.environ, "DOTNET_GCHeapHardLimit": "0x30000000"}
 
 
+clean = False  # While nothing is planted a test that fails says why.
+
+
 def run(*command):
     """True when the test passes."""
     try:
-        return subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=150, env=LIMITED).returncode == 0
+        r = subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=150, env=LIMITED, text=True, errors="replace")
+        if r.returncode and clean:
+            print("  " + " ".join(Path(str(x)).name for x in command) + ":\n" + (r.stdout + r.stderr)[-2000:], file=sys.stderr, flush=True)
+        return r.returncode == 0
     except subprocess.TimeoutExpired:
         # With a fault that never ends this is right. With many of them the machine is too slow, and faults count as noticed that nobody noticed.
         print("  150 seconds: " + " ".join(Path(str(x)).name for x in command), file=sys.stderr, flush=True)
@@ -129,7 +135,7 @@ def judged(folder, name, file, old, new, place=None):
             ("wasi", [("wasi.dll", wasi[0], wasi[1], folder / "files", *wasi[3:])]),
             ("random", [("random.dll", e, "-first", *(["-where"] if e in WITH_CALLS else [])) for e in modules]),
             ("official", [("spec.dll", cache / ("tests-" + v), "-known", project / "test/Spec/known.txt") for v in ("own", "2.0", "3.0", "custom-page-sizes") + (("compact-import-section", "wide-arithmetic") if OBJECTS else ("threads",) if ATOMICS else ())]),
-            ("stacks", [("stacks.dll", tasks, 100000)]),
+            ("stacks", [("stacks.dll", tasks, 100000)] + [("stacks.dll", "official", switching)] * OBJECTS),
             ("safety", [("safety.dll", part) for part in ("callbacks", "edges")]),
             ("use", [("use.dll", files, "short")]),
             ("attack", [("attack.dll", part, project / "test/Attack/known.txt") for part in ("hosts", "slow", "memory")])):
@@ -193,13 +199,16 @@ for f in (project / "test/Attack/programs/objects").glob("*.wat"):
 every = "-every" in arguments  # else one kind of test that notices is enough
 wasi = subprocess.run([project / "test/Wasi/run.sh"], check=True, capture_output=True, text=True, env={**os.environ, "FILL": "1"}).stdout.split()
 tasks = subprocess.run([project / "test/Stacks/run.sh"], check=True, capture_output=True, text=True, env={**os.environ, "FILL": "1", "TICKS": TICKS}).stdout.strip()
+switching = OBJECTS and subprocess.run([project / "test/Stacks/proposal.sh"], check=True, capture_output=True, text=True, env={**os.environ, "FILL": "1", "TICKS": TICKS}).stdout.strip()
 files = subprocess.run([project / "test/Use/run.sh"], check=True, capture_output=True, text=True, env={**os.environ, "FILL": "1"}).stdout.strip()
 if arguments[:1] == ["random"]:
     random.seed(int(arguments[2]) if len(arguments) > 2 and arguments[2].isdigit() else 1)
     faults = [("%s:%d: %s -> %s in: %s" % (f, CORE[f].count("\n", 0, at) + 1, o, n, line), f, o, n, at) for f, o, n, at, line in chosen(int(arguments[1]), only)]
 else:
     faults = [(*x, None) for x in listed() if only in (None, x[1][:-3]) and any(one in x[0] for one in named.split("|"))]
+    clean = True
     alone = judge("nothing", "", "", "")
+    clean = False
     assert alone == set(), "tests fail without a fault: %s" % alone
 
 

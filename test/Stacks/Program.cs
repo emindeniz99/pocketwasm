@@ -65,6 +65,13 @@ static class Program
 
     static int Main(string[] a)
     {
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS
+        if (a[0] == "official")
+            return
+                Official.Run(a[1], long.MaxValue / 4, a.Length > 2) + Official.Run(a[1], 7) + Official.Run(a[1], 1) > 0
+                ? 1
+                : 0;
+#endif
         var module = new Module(File.ReadAllBytes(a[0]));
         int count = int.Parse(a[1]);
         if (a.Length > 2)
@@ -96,12 +103,20 @@ static class Program
                     good && ended == call.Result && (few < 3000 || ended > few / 40),
                     "tasks " + seed + " in slices of " + slice
                 );
+                Check(
+                    End(() => one.Save()) == "InvalidOperationException: a module of the store has stacks",
+                    "no state is saved while stacks stand"
+                );
+                stacks.Stop();
                 long left = one.Store.BytesUsed - free;
                 Check(left < 8 << 20 && End(() => one.Save().Length > 0) == "True", "nothing is left open: " + left);
                 one.Memory.Write(0, new byte[512]);
                 Check(end(one, stacks, "tasks", 9, 100).StartsWith("0"), "the same object once more");
             }
         Mistakes(module);
+#if !WASM_NO_GC
+        Owned(new Module(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(a[0]), "owned.wasm"))));
+#endif
         Console.WriteLine(
             all + " tasks came to their end, paused " + turns + " times; " + tests + " tests, " + wrong + " wrong"
         );
@@ -129,13 +144,18 @@ static class Program
         Instance one = Make(module, out Stacks stacks, limits);
         string Ends(string name, params long[] x)
         {
+            string r = Goes(name, x);
+            stacks.Stop();
+            return r;
+        }
+        string Goes(string name, params long[] x)
+        {
             return End(() =>
             {
                 Execution call = one.Begin(name, x);
                 for (int i = 0; i < 1000; i++)
                     if (stacks.Run(call, 100000))
                         return call.Result;
-                stacks.Stop();
                 return "no end";
             });
         }
@@ -156,15 +176,28 @@ static class Program
         Same(Ends("one", 5, 1000000), "Limit: call stack exhausted", "too deep");
         Same(Ends("one", 8, 0), "Trap: uninitialized element", "no such function");
         Same(Ends("one", 7, 0), "Trap: indirect call type mismatch", "a function of another type");
-        Same(Ends("one", 6, 1), "Trap: no such stack, or it runs already", "one that resumes itself");
-        Same(Ends("one", 9, 0), "Trap: undefined element", "beyond the table");
+        Same(Ends("one", 6, 1), "Trap: the stack runs already", "one that resumes itself");
+        Same(Ends("one", 10, 0), "Trap: undefined element", "beyond the table");
         Same(Ends("bomb", 4, 0).Split(':')[0], "Limit", "stacks without number");
         Same(Ends("bomb", 5, 1000), "Limit: too much memory: a paused call", "deep stacks without number");
         Same(Ends("never"), "no end", "made and ended without end");
         Same(Ends("suspend"), "Trap: nobody resumed this one", "suspend outside");
-        Same(Ends("resume", 1), "Trap: no such stack, or it runs already", "no such stack");
-        Same(Ends("resume", -1), "Trap: no such stack, or it runs already", "no such stack");
-        Same(Ends("ended"), "Trap: no such stack, or it runs already", "a stack that ended");
+        Same(Ends("resume", 1), "Trap: no such stack", "no such stack");
+        Same(Ends("resume", -1), "Trap: no such stack", "no such stack");
+        Same(Ends("ended"), "Trap: no such stack", "a stack that ended");
+        Same(Ends("own", 5), "Trap: no such stack", "nothing that somebody could own");
+        // Stacks outlive the call that made them, and go on in a later one.
+        Same(Goes("keep", 3), "0", "two stacks that stay");
+        Same(Goes("one", 3, 0), "Trap: unreachable", "a trap beside them");
+        for (int i = 1; i < 4; i++)
+            Same(Goes("next"), i * 100 + 1 + "", "what they count in call " + i);
+        Same(Goes("next"), "0", "they come to their end");
+        Same(Goes("next"), "Trap: no such stack", "they are gone");
+        Same(Goes("keep", 1000), "0", "two that nobody ends");
+        long with = one.Store.BytesUsed;
+        stacks.Stop();
+        Check(one.Store.BytesUsed <= with - 600, "Stop ends them");
+        stacks.Stop();
         Same(
             End(() => one.Call("turns", 1)),
             "Trap: a module can only use stacks in a call that Stacks.Run goes on with",
@@ -201,6 +234,32 @@ static class Program
         while (!other.Run(100)) { }
         Check(other.Result == 500500, "the other call");
     }
+
+#if !WASM_NO_GC
+    static void Owned(Module module)
+    {
+        foreach (long slice in new[] { long.MaxValue / 4, 7 })
+        {
+            Instance one = Make(module, out Stacks stacks, new Limits { Bytes = 2 << 20, Fuel = 1L << 40 });
+            long result(string name, int n)
+            {
+                Execution call = one.Begin(name, n);
+                while (!stacks.Run(call, slice)) { }
+                return call.Result;
+            }
+            Check(result("many", 100000) == 100000, "stacks that live as long as an object");
+            Check(
+                ((Global)one.Export("highest")).Value < 200,
+                "stacks that nobody has: " + ((Global)one.Export("highest")).Value
+            );
+            Check(result("waits", 1000) == 77, "one that waits for another");
+            one.Store.Collect();
+            Check(result("many", 1000) == 1000, "after a collection between two calls");
+            stacks.Stop();
+            Check(one.Save().Length > 0, "all are gone");
+        }
+    }
+#endif
 
     static int Time(Module module, int count)
     {

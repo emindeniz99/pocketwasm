@@ -1552,8 +1552,8 @@ Pause.cs
 
 a stack runs in itself
 Stacks.cs
-< if (one == null || one.IsOpen)
-> if (one == null)
+< if (one.IsOpen)
+> if (false)
 
 the type of a function is not looked at
 Stacks.cs
@@ -1590,7 +1590,7 @@ Pause.cs
 < again.Results = null;
 > ;
 
-the stacks of a call stay after its end
+Stop leaves the stacks that are not open
 Stacks.cs
 < if (one != null) Remove(one);
 > ;
@@ -1634,3 +1634,23 @@ a change among many names costs as much as one among few
 Files.cs
 < r += 400 + one.Name.Length * 6L;
 > r += 32 + one.Name.Length * 3L;
+
+when a call is done, its object stays open
+Stacks.cs
+< open[count = 0] = null;
+> ;
+
+a trap ends the stacks that did not run
+Stacks.cs
+< if (!stays) End();
+> if (!stays) Stop();
+
+a saved state forgets that there are stacks
+Store.cs
+< if (Stacks > 0)
+> if (false)
+
+a stack that ended still counts for a saved state
+Stacks.cs
+< store.Stacks--;
+> ;

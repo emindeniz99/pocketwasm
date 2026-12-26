@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# run.sh [COUNT | time]: calls of a module that stand still and go on in any order (Stacks.cs): COUNT turns of 64 tasks in random order, whole and in slices of 1,000, 7 and 1 steps, against what C# computes, then mistakes and attacks.
+# run.sh [COUNT | time]: calls of a module that stand still and go on in any order (Stacks.cs): COUNT turns of 64 tasks in random order, whole and in slices of 1,000, 7 and 1 steps, against what C# computes, then mistakes and attacks, and stacks that live as long as an object. proposal.sh runs the tests of the stack switching proposal.
 # time: how long a resume and a suspend take. FILL=1: only makes the module and prints its name. TICKS: the parts; a build without garbage collection gets a module without objects. Needs wasm-tools.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/stacks.XXXX")"
 command -v wasm-tools > /dev/null || PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 if [[ "${TICKS:-}" = *WASM_NO_GC* ]]; then grep -v ';; objects$' "$here/tasks.wat" > "$out/tasks.wat"; else cp "$here/tasks.wat" "$out/"; fi
-wasm-tools parse "$out/tasks.wat" -o "$out/tasks.wasm"
+wasm-tools parse "$out/tasks.wat" -o "$out/tasks.wasm"; wasm-tools parse "$here/owned.wat" -o "$out/owned.wasm"
 [ -z "${FILL:-}" ] || { echo "$out/tasks.wasm"; exit; }
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" -o "$out" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 if [ "${1:-}" = time ]; then dotnet "$out/stacks.dll" "$out/tasks.wasm" 300000 time; else dotnet "$out/stacks.dll" "$out/tasks.wasm" "${1:-100000}"; fi

@@ -44,7 +44,7 @@ if part core; then
   # Languages on top of each other: each floor reaches the game.
   start tower "$here/Tower/run.sh"; wait_for tower
   start use "$here/Use/run.sh"; start random "$here/Random/run.sh" 1000; wait_for use; wait_for random
-  start stacks "$here/Stacks/run.sh"; wait_for stacks
+  start stacks "$here/Stacks/run.sh"; wait_for stacks; start stacks-proposal "$here/Stacks/proposal.sh"; wait_for stacks-proposal
   start random-slices env SLICES=1 "$here/Random/run.sh" 300 7; wait_for random-slices
 fi
 if part spec; then

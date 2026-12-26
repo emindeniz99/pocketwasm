@@ -628,9 +628,15 @@ namespace WasmCore
             for (int i = 0; i < apartCount; i++)
             {
                 Execution x = apart[i];
+#if !WASM_NO_STACKS
+                if (!Stays(x))
+                    continue;
+                MarkRegisters(x, ref n, ref all);
+#else
                 all += x.Size;
                 for (int k = 0; k < x.Size; k++)
                     Mark((int)x.Registers[k], ref n);
+#endif
             }
 #endif
             for (int i = 0; i < globalCount; i++)
@@ -658,6 +664,44 @@ namespace WasmCore
                     held[i] = held[--heldCount];
             }
             live = 0;
+#if !WASM_NO_PAUSE && !WASM_NO_STACKS
+            int kept = MarkStacks(ref n, ref all);
+#else
+            Follow(ref n, ref all);
+#endif
+            // Until here nothing changed, so a module that ends at a limit in the middle does no harm.
+            int[] old = starts;
+            starts = marks;
+            marks = old;
+#if !WASM_NO_EXCEPTIONS
+            for (int i = 0; i < outside.Length; i++)
+                if (outside[i] is Thrown one && spare[i] == null)
+                    Take(-Size(one));
+#endif
+            object[] before = outside;
+            outside = spare;
+            spare = before;
+            // C#'s collector may have what is only there.
+            Array.Clear(spare, 0, spare.Length);
+            int full = 0;
+            foreach (object x in outside)
+                if (x != null)
+                    full++;
+            // When more than half stays, the list grows instead.
+            chance = full * 2 > outside.Length ? int.MaxValue : outside.Length / 4 * 3;
+            nextOutside = 0;
+            quiet = 0;
+            crowded = false;
+            cursor = end = 2;
+#if !WASM_NO_PAUSE && !WASM_NO_STACKS
+            EndStacks(kept);
+#endif
+            Spend(used + globalCount + live + all);
+        }
+
+        // Marks what the open ones reach, until none is left.
+        void Follow(ref int n, ref long all)
+        {
             while (n > 0)
             {
                 int p = open[--n];
@@ -680,31 +724,6 @@ namespace WasmCore
                     for (int i = heap[p + 1]; i > 0; i--)
                         Mark(heap[p + 1 + i], ref n);
             }
-            // Until here nothing changed, so a module that ends at a limit in the middle does no harm.
-            int[] old = starts;
-            starts = marks;
-            marks = old;
-#if !WASM_NO_EXCEPTIONS
-            for (int i = 0; i < outside.Length; i++)
-                if (outside[i] is Thrown one && spare[i] == null)
-                    Take(-Size(one));
-#endif
-            object[] before = outside;
-            outside = spare;
-            spare = before;
-            // C#'s collector may have what is only there.
-            Array.Clear(spare, 0, spare.Length);
-            int kept = 0;
-            foreach (object x in outside)
-                if (x != null)
-                    kept++;
-            // When more than half stays, the list grows instead.
-            chance = kept * 2 > outside.Length ? int.MaxValue : outside.Length / 4 * 3;
-            nextOutside = 0;
-            quiet = 0;
-            crowded = false;
-            cursor = end = 2;
-            Spend(used + globalCount + live + all);
         }
 
         int Outside(object x)

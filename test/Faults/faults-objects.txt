@@ -509,3 +509,63 @@ the list of paused calls mixes up the last one
 Pause.cs
 < apart[last.Apart = x.Apart] = last;
 > apart[x.Apart] = last;
+
+nobody owns a stack
+Stacks.cs
+< one.Run.Function.Store.Own(one, c.Int(1));
+> ;
+
+a stack always counts as reached
+Stacks.cs
+< return x.Stack == null || x.Stack.Owner == 0 || x.Stack.IsOpen || x.At >= 0 && x.Apart < 0;
+> return true;
+
+a stack that waits for another one counts as nobody's
+Stacks.cs
+< x.Stack.Owner == 0 || x.Stack.IsOpen ||
+> x.Stack.Owner == 0 ||
+
+what a stack with an owner has in its registers is collected
+Stacks.cs
+< MarkRegisters(owned[i].Run, ref n, ref all);
+> ;
+
+only one round through the stacks
+Stacks.cs
+< before != kept; )
+> before < 0; )
+
+too many stacks make no collection
+Stacks.cs
+< if (ownedCount >= ownedChance || ownedCount > 0 && !Has(bytes))
+> if (false)
+
+the stacks that nobody reaches stay
+Stacks.cs
+< while (ownedCount > kept)
+> while (false)
+
+registers show what another stack left
+Pause.cs
+< clean = top;
+> 
+
+a function that needs more registers does not clear them
+Store.cs
+< Array.Clear(Stack, from, clean - from);
+> 
+
+a function clears its own arguments
+Store.cs
+< from = Math.Max(clean, fp + f.Type.Params.Length);
+> from = clean;
+
+a stack has the place of another in the list of those with an owner
+Stacks.cs
+< owned[last.Place = one.Place] = last;
+> owned[one.Place] = last;
+
+a swap forgets the place
+Stacks.cs
+< owned[i].Place = i;
+> 

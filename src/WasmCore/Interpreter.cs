@@ -328,11 +328,8 @@ namespace WasmCore
             Count(f, Fuel);
 #endif
             c = f.Code;
-            if (fp + f.Frame > s.Length)
-            {
-                At(f, 0);
-                Fail.Limit("call stack exhausted");
-            }
+            if (fp + f.Frame > clean)
+                Clean(f, fp);
             for (int k = f.Type.Params.Length; k < f.Locals; k++)
                 s[fp + k] = 0;
 #if !WASM_NO_SIMD
