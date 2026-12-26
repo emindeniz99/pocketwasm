@@ -1244,10 +1244,14 @@ namespace WasmCore.Converted
         {
             if (registers != null)
                 return registers[at];
-            ReadOnlySpan<byte> b = memory.Read(Base + at, bytes);
             long x = 0;
-            for (int i = bytes - 1; i >= 0; i--)
-                x = x << 8 | b[i];
+            int shift = 0;
+            // No index: Mono's library cannot compile it.
+            foreach (byte one in memory.Read(Base + at, bytes))
+            {
+                x |= (long)one << shift;
+                shift += 8;
+            }
             return x;
         }
 
@@ -1459,8 +1463,12 @@ namespace WasmCore.Converted
             if (told.Encoding != 0)
             {
                 var all = new char[length];
-                for (int i = 0; i < all.Length; i++)
-                    all[i] = (char)(isUtf16 ? bytes[i * 2] | bytes[i * 2 + 1] << 8 : bytes[i]);
+                int i = 0;
+                foreach (byte one in bytes)
+                {
+                    all[isUtf16 ? i / 2 : i] |= (char)(isUtf16 && (i & 1) == 1 ? one << 8 : one);
+                    i++;
+                }
                 return new string(all);
             }
             try

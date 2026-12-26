@@ -795,7 +795,7 @@ static Ref *rt(const char *n) {
 		for (u32 i = 0; i < sizeof inlines / sizeof *inlines; i++) name_(all, name(inlines[i].name), thing(FUNC, helperOf((Helper){.what = INLINE, .calls = (const char *)inlines[i].op, .number = inlines[i].n}, sigFor(inlines[i].sig))));
 		for (int i = 0; i < 2; i++) name_(all, name(i ? "pages" : "base"), thing(FUNC, helperOf((Helper){.what = WHERE, .number = i}, sigFor("i:i"))));
 		name_(outer, name("in"), thing(COREINSTANCE, all));
-		static const char *const doors[][3] = {{"wasm", "stack.new", "ii:i"}, {"wasm", "stack.resume", "i:i"}, {"wasm", "stack.suspend", ":"}, {"component", "returned", "iii:"}, {"component", "idle", "i:"}, {"component", "cancelled", "i:"}};
+		static const char *const doors[][3] = {{"stacks-1", "new", "ii:i"}, {"stacks-1", "resume", "i:i"}, {"stacks-1", "suspend", ":"}, {"component", "returned", "iii:"}, {"component", "idle", "i:"}, {"component", "cancelled", "i:"}};
 		static Options plain;
 		for (u32 i = 0; i < sizeof doors / sizeof *doors; i++) {
 			Func *f = NEW(Func); f->interface = name(doors[i][0]); f->name = name(doors[i][1]); f->isDoor = 1;
@@ -1451,7 +1451,7 @@ static Out *finish(void) {
 	if (starts > 1) { start = helperOf((Helper){.what = STARTS}, sigFor(":")); use(start); }
 
 	// ---- numbers
-	// stack.new looks for a function in the first table.
+	// The function new of the stacks looks for a function in the first table.
 	if (hasTasks && runtime) { u32 i = 0; while (parts.at[i] != runtime) i++; for (; i; i--) parts.at[i] = parts.at[i - 1]; parts.at[0] = runtime; }
 	u32 numbers[5] = {games.n, 0, 0, areMany ? memories.n * 2 : 0, 0}, data = 0, element = 0;
 	for (u32 i = 0; i < memories.n; i++) ((Ref *)memories.at[i])->number = i;

@@ -1,14 +1,14 @@
 // Tasks, streams and futures for runtime.c, which includes this. It follows src/WasmCore.Components/Tasks.cs, Streams.cs and Builtins.cs.
 //
-// Each thread of the Component Model has a stack that the engine keeps: src/WasmCore/Stacks.cs gives stack.new, resume, suspend and end. So code here that has to wait calls block() in the middle, as if it had a thread of the system. One stack at a time runs. tasks() at the end is the first one: the game begins it once, and it resumes whoever can go on.
+// Each thread of the Component Model has a stack that the engine keeps: src/WasmCore/Stacks.cs gives new, resume, suspend and end. So code here that has to wait calls block() in the middle, as if it had a thread of the system. One stack at a time runs. tasks() at the end is the first one: the game begins it once, and it resumes whoever can go on.
 //
 // C keeps some variables in memory, below one pointer that all stacks share. So nobody may have any there while another stack runs: alone() ends the module when that is not so.
 
-#define DOOR(name) __attribute__((import_module("wasm"), import_name(name))) extern
-DOOR("stack.new") u32 newStack(u32 f, u32 argument);
+#define DOOR(name) __attribute__((import_module("stacks-1"), import_name(name))) extern
+DOOR("new") u32 newStack(u32 f, u32 argument);
 // 0: it suspended itself, 1: it ended, 2: it waits for a function of the game.
-DOOR("stack.resume") u32 resumeStack(u32 stack);
-DOOR("stack.suspend") void suspend(void);
+DOOR("resume") u32 resumeStack(u32 stack);
+DOOR("suspend") void suspend(void);
 #define GAME(name) __attribute__((import_module("component"), import_name(name))) extern
 // The result of a call that the game began: its registers, or where it stands. Not `is`: it was cancelled.
 GAME("returned") void returned(u32 task, u32 registers, u32 is);

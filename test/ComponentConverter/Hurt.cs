@@ -129,10 +129,13 @@ static class Hurt
             Console.WriteLine("hogs: " + name + " " + end + ", " + watch.ElapsedMilliseconds + " ms");
             right &= end != "no end" && watch.ElapsedMilliseconds < 20000;
         }
-        // Of the whole program, with .NET.
+#if NET
+        // Of the whole program. IL2CPP does not tell.
         long peak = System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64 >> 20;
         right &= peak < 500;
-        Console.WriteLine((right ? "hogs: right" : "WRONG hogs: too long or too much") + ", at most " + peak + " MB");
+        Console.WriteLine("hogs: at most " + peak + " MB");
+#endif
+        Console.WriteLine(right ? "hogs: right" : "WRONG hogs: too long or too much");
         return right ? 0 : 1;
     }
 

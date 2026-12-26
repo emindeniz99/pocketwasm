@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# tasks.sh: components with async functions, streams and futures, and programs for WASI 0.3, after the converter. They need the class Stacks, which the core does not have yet: this makes a copy of the core and applies the two patches of docs/research/scripts to it.
+# tasks.sh: components with async functions, streams and futures, and programs for WASI 0.3, after the converter. They need the class Stacks, which the core does not have yet: this makes a copy of the core and applies docs/research/scripts/door-merged.patch to it.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/converter"; out="$(mktemp -d "$cache/converter/tasks.XXXX")"; mkdir "$out/files"; code=0
 if [ -f "$core/src/WasmCore/Stacks.cs" ]; then source="$core/src/WasmCore"; else
   mkdir "$out/core"; cp -r "$core/src" "$out/core/"; git -C "$out/core" init -q .
-  for one in door-for-tasks door-that-waits; do git -C "$out/core" apply --include='src/WasmCore/*' "$core/docs/research/scripts/$one.patch"; done; source="$out/core/src/WasmCore"; fi
+  git -C "$out/core" apply "$core/docs/research/scripts/door-merged.patch"; source="$out/core/src/WasmCore"; fi
 "$core/plugins/components/join/build.sh" "$out/join.wasm"; for one in wasi2 wasi3; do "$core/plugins/components/build.sh" $one "$out/$one.wasm"; done
 FLAGS='-DROOT="fs-tests.dir"' "$core/plugins/components/build.sh" wasi3 "$out/tests.wasm" # see test/ComponentPrograms/run.sh
 build() { # NAME TICKS SOURCE...
