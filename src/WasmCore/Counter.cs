@@ -291,12 +291,9 @@ namespace WasmCore
                     No("its collector asks C# what the functions hold, and only the interpreter knows");
                 else if (one.Module.StartsWith("stacks-", StringComparison.Ordinal))
                     No("it uses stacks, and the browser cannot let a function stand still");
-            // Without the validator these can be any number.
+            // The reader looks at the exports. Without the validator nobody looked at this one.
             if (m.Start >= m.Items[0].Length)
                 No("its start function is not there");
-            foreach (Item one in m.Exports)
-                if ((uint)one.At >= (uint)m.Items[(int)one.Kind].Length)
-                    No("it exports something that is not there");
             foreach (Item one in m.Imports)
                 if (one.Kind != ExternKind.Function)
                     No("it imports a " + one.Kind.ToString().ToLowerInvariant());

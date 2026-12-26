@@ -155,3 +155,8 @@ throw costs what other instructions cost
 Counter.cs
 < count += Throw;
 > ;
+
+a start function that is not there is looked up without a check
+Counter.cs
+< No("its start function is not there");
+> ;

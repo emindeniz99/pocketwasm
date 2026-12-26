@@ -277,7 +277,18 @@ static class Program
     static void Look(string name, Module m, bool compare, Random random)
     {
         modules++;
-        byte[] bytes = Counter.Write(m, out string why);
+        byte[] bytes;
+        string why;
+        try
+        {
+            bytes = Counter.Write(m, out why);
+        }
+        catch (Exception e)
+        {
+            // The counter must refuse a module it cannot take, never throw and end the process.
+            Wrong(name + ": the counter threw instead of refusing: " + e.GetType().Name + ": " + e.Message);
+            return;
+        }
         if (bytes == null)
         {
             refused[why] = refused.TryGetValue(why, out int n) ? n + 1 : 1;
@@ -331,7 +342,12 @@ static class Program
             FuncType type = m.Items[0][functions[k]].Function;
             var arguments = new long[type.Params.Length];
             for (int i = 0; i < arguments.Length; i++)
+            {
                 arguments[i] = again == 0 ? i + 1 : Edges[random.Next(Edges.Length)];
+                // The core refuses more than a type has room for.
+                if (type.Params[i] == WasmCore.Type.I32 || type.Params[i] == WasmCore.Type.F32)
+                    arguments[i] = (int)arguments[i];
+            }
             bool attack =
                 m.ExportsByName.ContainsKey("attack")
                 && (m.Start >= 0 || (Name(m, functions[k]) ?? "").StartsWith("attack"));
@@ -584,11 +600,72 @@ static class Program
         }
     }
 
+    // Modules the validator would reject, which reach the counter on a build without it (new Module(bytes, false), or WASM_NO_VALIDATOR).
+    // An export or a start that names something not there must be refused, not throw: a module ends in a trap and in nothing else.
+    static void Malformed()
+    {
+        var cases = new (string what, Made module)[]
+        {
+            (
+                "an export of a function that is not there",
+                new Made(64)
+                    .Code("\0asm\u0001\0\0\0")
+                    .Section(1, new Made(8).Code("\u0001\u0060\0\0"))
+                    .Section(3, new Made(8).Code("\u0001\0"))
+                    .Section(7, new Made(8).U(1).Name("a").Byte(0).U(5))
+                    .Section(10, new Made(16).U(1).Part(new Made(8).Code("\0\u000B")))
+            ),
+            (
+                "a start that is not there",
+                new Made(64)
+                    .Code("\0asm\u0001\0\0\0")
+                    .Section(1, new Made(8).Code("\u0001\u0060\0\0"))
+                    .Section(3, new Made(8).Code("\u0001\0"))
+                    .Section(8, new Made(8).U(5))
+                    .Section(10, new Made(16).U(1).Part(new Made(8).Code("\0\u000B")))
+            ),
+            (
+                "an export of a variable that is not there",
+                new Made(64)
+                    .Code("\0asm\u0001\0\0\0")
+                    .Section(1, new Made(8).Code("\u0001\u0060\0\0"))
+                    .Section(3, new Made(8).Code("\u0001\0"))
+                    .Section(7, new Made(8).U(1).Name("g").Byte(3).U(5))
+                    .Section(10, new Made(16).U(1).Part(new Made(8).Code("\0\u000B")))
+            ),
+        };
+        foreach (var one in cases)
+        {
+            Module parsed;
+            try
+            {
+                parsed = new Module(one.module.Whole(), false);
+            }
+            catch (WasmTrap e)
+            {
+                // The reader sees a wrong export. A wrong start comes as far as the counter without the validator.
+                if (one.what.Contains("start"))
+                    Wrong(one.what + " is refused before the counter: " + e.Message);
+                continue;
+            }
+            try
+            {
+                if (Counter.Write(parsed, out string why) != null || !why.Contains("not there"))
+                    Wrong(one.what + ": " + (why ?? "taken"));
+            }
+            catch (Exception e)
+            {
+                Wrong("the counter threw on " + one.what + " instead of refusing: " + e.GetType().Name);
+            }
+        }
+    }
+
     static int Main(string[] a)
     {
         Unknown();
         Counters();
         Sizes();
+        Malformed();
         int from = 0,
             seed = 1,
             count = 0;
