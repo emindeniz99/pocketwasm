@@ -18,6 +18,7 @@
   (start $start)
   (func (export "add") (param i32 i32) (result i32) (i32.add (local.get 0) (local.get 1)))
   (func (export "long") (param i64 i64) (result i64) (i64.add (local.get 0) (local.get 1)))
+  (func (export "wrap") (param i64) (result i32) (i32.wrap_i64 (local.get 0)))
   (func (export "half") (param f64) (result f64) (f64.div (local.get 0) (f64.const 2)))
   (func (export "hello") (result i32) (call $say (i32.const 0) (i32.const 21)) (global.get $started))
   (func (export "mixed") (result f64) (call $mix (i32.const -1) (i64.const 1000000000000) (f32.const 0.5) (f64.const 0.25)))

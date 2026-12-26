@@ -129,6 +129,7 @@ static class Game
             return r + " " + said;
         };
         Same("a number", far => run(far, "add", new long[] { 2, 3 }));
+        Same("a number of 32 bits where one of 64 stood", far => run(far, "wrap", new long[] { 0x500000007 }));
         Same("64 bits", far => run(far, "long", new long[] { long.MinValue, 7 }));
         Same("floating point", far =>
             Bits.Double((long)Convert.ToInt64(((string)run(far, "half", new[] { Bits.Of(2.5) })).Trim()))

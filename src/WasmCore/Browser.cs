@@ -358,7 +358,8 @@ namespace WasmCore
                     Fail.Limit(Fail.NoFuel);
                 throw new WasmTrap((TrapKind)(code - 1), said);
             }
-            return s.Stack[at];
+            // The glue wrote 4 bytes of a result of 32 bits. The others are of what stood there.
+            return f.Type.Results.Length > 0 ? Bits.Clean(s.Stack[at], f.Type.Results[0]) : 0;
         }
 
         // What C# knows goes to the slots, and the glue brings it to the module.
