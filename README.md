@@ -16,7 +16,7 @@ A small WebAssembly engine in safe C#, for Unity and .NET. A game ships this cor
 - **iPhones.** An app may not make machine code while it runs, and native plugins have to be built for each device. This core is C# that Unity compiles with the game.
 - **Existing engines are larger.** In a Unity game [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.08 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 1.94 MB. WACS runs scripts in QuickJS about a fifth faster than this core. [All numbers](docs/research/2026-12-26-speed.md), of one day and one machine: measure your own game.
 
-Use it for events, rules and plugins, not for work in each frame. A module that you know when you build the game can be part of it as C#, and is then about seven times as fast: [tools/to-csharp](tools/to-csharp/README.md).
+Use it for events, rules and plugins, not for work in each frame. A module that you know when you build the game can be part of it as C#, and is then 7 to 10 times as fast: [tools/to-csharp](tools/to-csharp/README.md).
 
 **Modules of strangers:** nobody from outside has attacked the engine yet. [SECURITY.md](SECURITY.md) says what was tried and what counts as a hole.
 

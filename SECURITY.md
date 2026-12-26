@@ -1,6 +1,6 @@
 # Security
 
-**The engine is made to keep a module in,** and it is new. Nobody from outside has attacked it. AI agents that did not write it did, for two days: they found dozens of faults, and all that were shown are repaired but one: a C# function that reads a long range of a module's memory can copy it outside of `Limits.Bytes`. Fuel limits that. [What they found](docs/research/2026-12-26-repairs-after-the-attack.md), and [an independent reading](docs/research/2026-12-26-review.md).
+**The engine is made to keep a module in,** and it is new. Nobody from outside has attacked it. AI agents that did not write it did, for two days: they found dozens of faults, and all that were shown are repaired but one: a C# function that reads a long range of a module's memory makes a copy that `Limits.Bytes` does not count (finding 7 of the review). Fuel bounds it, and only loosely. [What they found](docs/research/2026-12-26-repairs-after-the-attack.md), and [an independent reading](docs/research/2026-12-26-review.md).
 
 **No expert in cryptography has read the Ed25519 code** in `src/WasmCore/Signature.cs`. It is off without the define `WASM_SIGNATURES`. Until somebody has, send your modules over HTTPS and compare a SHA-256 that comes with your configuration.
 
