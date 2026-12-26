@@ -1041,11 +1041,11 @@ static class Program
             ""
         );
         Touch("400 coins");
-        Is("it asks", Seen().EndsWith("Ayşe, buy 50 gem, 1 skin for 400 coins? | X | Buy | Later"), true);
+        Is("it asks", Seen().EndsWith("Ayşe, buy 50 gem, 1 skin for 400 coins? | X | Buy, 400 coins | Later"), true);
         Touch("Later");
         Is("later", Seen().EndsWith("400 coins"), true);
         Touch("400 coins");
-        Touch("Buy");
+        Touch("Buy, 400 coins");
         Is("bought", Seen() + Lines(), "Ayşe, level 12, 600 coins, 50 gem, 1 skin");
         Frames(3);
         Is("and its clock has stopped", Lines(), "");
@@ -1066,7 +1066,7 @@ static class Program
         e.Forget = true;
         Frames(3);
         Touch("400 coins");
-        Touch("Buy");
+        Touch("Buy, 400 coins");
         Is(
             "too few coins",
             Seen().EndsWith("You need 90 more coins. | X | OK") + Lines(),

@@ -37,6 +37,14 @@ namespace WasmCore.Samples
     }
 
     [Serializable]
+    sealed class WindowContent
+    {
+        public string text = "";
+        public string[] buttons = new string[0];
+        public double price;
+    }
+
+    [Serializable]
     sealed class Items
     {
         public Item[] list = new Item[0];
@@ -90,17 +98,18 @@ namespace WasmCore.Samples
                     }
                 },
                 {
-                    "giveItems",
+                    // Once for each name. The event gives an offer under its own name, so this is also what was sold.
+                    "giveReward",
                     a =>
                     {
-                        foreach (Item one in JsonUtility.FromJson<Items>("{\"list\":" + a[0] + "}").list)
+                        if (player.bought.Contains((string)a[0]))
+                            return false;
+                        foreach (Item one in JsonUtility.FromJson<Items>("{\"list\":" + a[1] + "}").list)
                             player.things = player.things.Append(one.count + " " + one.kind).ToArray();
-                        // This game sells one offer at a time, so what is shown now is what was sold.
-                        if (windows.Shown != null)
-                            player.bought = player.bought.Append(windows.Shown.id).ToArray();
+                        player.bought = player.bought.Append((string)a[0]).ToArray();
                         Save();
                         windows.ShowPlayer(player);
-                        return null;
+                        return true;
                     }
                 },
                 {
@@ -116,6 +125,18 @@ namespace WasmCore.Samples
                     a =>
                     {
                         windows.Hide((string)a[0]);
+                        return null;
+                    }
+                },
+                {
+                    // The price on the first button is the game's word, whatever the text says.
+                    "showWindow",
+                    a =>
+                    {
+                        var window = JsonUtility.FromJson<WindowContent>((string)a[0]);
+                        if (window.price > 0)
+                            window.buttons[0] += ", " + window.price + " coins";
+                        windows.Ask(window.text, window.buttons, place => answer(a[1], place));
                         return null;
                     }
                 },
