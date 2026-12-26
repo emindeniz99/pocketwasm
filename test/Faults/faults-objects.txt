@@ -419,3 +419,8 @@ the types that return_call_ref compares
 References.cs
 < Work(f.Results.Length);\n
 > 
+
+an instance that failed has no elements
+Instance.cs
+< for (int i = 0; i < Elements.Length; i++) Elements[i] = new int[0];
+> 

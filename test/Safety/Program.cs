@@ -369,6 +369,10 @@ static class Program
 		Check(End(() => one.Call("call", 1)) == "Exception", "one that nobody catches");
 		now = c => { for (int i = 0; i < 100; i++) new Instance(module, imports, store); return one.Call("throw", 9); };
 		Check(one.Call("all", 5) == 55, "a global after the store grew");
+		Instance sets = null;
+		sets = new Instance(new Module(new Build().Type().Type("i", "").Type("", "i").Add(2, "e", "h", 0, 0).Add(13, 0, 0).Function(1, null, 0x20, 0, 0x24, 0, 0x08, 0).Function(2, null, 0x02, 0x40, 0x1F, 0x40, 1, 2, 0, 0x10, 0, 0x0B, 0x0B, 0x23, 0)
+			.Add(6, I32, 1, 0x41, 55, 0x0B).Export("set", 0, 1).Export("get", 0, 2).Bytes()), new Imports().Add("e", "h", ":", c => { for (int i = 0; i < 1000; i++) new Instance(module, imports, store); sets.Call("set", 66); return 0; }), store);
+		Check(sets.Call("get") == 66, "a global that changed after the store grew");
 		now = c => c.Int(0) == 0 ? one.Call("throw", 77) : one.Call("call", c.Int(0) - 1);
 		Check(one.Call("catch", 5) == 77, "through six calls into each other");
 		now = c => { try { one.Call("throw", 5); } catch (WasmTrap) { } return 3; };
@@ -804,6 +808,13 @@ static class Program
 		for (int i = 0; i < 300000; i++) one.Call("keep", store.Reference(new object()));
 		Check(store.BytesUsed < 4 << 20, "a new object of C# for each of 300,000 calls");
 
+		// An instance that did not fit is known to the collector, though its elements were never made.
+		var full = new Store(new Limits { Bytes = 400000 });
+		var live = new Instance(new Module(b), new Imports().Add("e", "h", "a:", c => now(c)), full);
+		string fits = End(() => new Instance(new Module(new Build().Type().Function(0, null).Add(9, 1, 0, U(100000), new byte[100000]).Bytes()), null, full));
+		full.Collect();
+		Check(fits == "Limit" && live.Call("number", live.Call("make", 0, 5)) == 5, "a collection after an instance that did not fit: " + fits);
+
 		// Numbers that are no references.
 		Check(End(() => one.Call("keep", 8)) == "Trap" && End(() => one.Call("keep", int.MinValue | 1000 << 1)) == "Trap", "a number that C# made up");
 		one.Call("keep", 5);
@@ -855,6 +866,9 @@ static class Program
 		long before = store.BytesUsed;
 		Check(grow.Call("f", 100) == -1 && store.BytesUsed - before < 500 && grow.Memory.Pages == 1, "a grow that does not fit");
 		Check(grow.Call("f", 2) == 1 && grow.Memory.Pages == 3, "one that fits");
+		var places = new Instance(new Module(new Build().Type("i", "i").Function(0, none, 0xD0, Func, 0x20, 0, 0xFC, 15, 0).Export("f", 0, 0).Add(4, Func, 0, 1).Bytes()), null, new Store(new Limits { Bytes = 300000 }));
+		places.Call("f", 0); before = places.Store.BytesUsed;
+		Check(places.Call("f", 100000) == -1 && places.Store.BytesUsed == before && places.Call("f", 10000) == 1 && places.Store.BytesUsed == before + 40000, "a table that does not fit, and one that does");
 		// The compiler asks for room while the code of a function grows, not only at its end: here an operation that does not exist would come first.
 		Func<byte[], int, string> compile = (b, bytes) => End(() => new Instance(new Module(b, false), null, new Store(new Limits { Bytes = bytes })).Call("f"));
 		byte[] endless = One(none, Repeat(100000, 0x23, 0, 0x24, 0), 0xFF).Add(6, I32, 1, 0x41, 0, 0x0B).Bytes();

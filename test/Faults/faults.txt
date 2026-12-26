@@ -87,8 +87,8 @@ Interpreter.cs
 
 the memory of the other module stays after a call
 Interpreter.cs
-< c = f.Code; m = f.Home.Main.Words;
-> c = f.Code;
+< \n\t\t\t\t\t\t\tc = f.Code; m = f.Home.Main.Words;
+> \n\t\t\t\t\t\t\tc = f.Code;
 
 a memory that grew is not looked at again
 Interpreter.cs
@@ -272,8 +272,8 @@ Instance.cs
 
 an active element segment stays readable
 Instance.cs
-< Elements[i] = new int[0];
-> ;
+< table, to, one.Length);\n\t\t\t\t\tElements[i] = new int[0];
+> table, to, one.Length);
 
 limits of an import are not looked at
 Externs.cs
@@ -748,4 +748,14 @@ Instance.cs
 clauses of a joined module stay counted
 Joiner.cs
 < if (f.Code != null) one.Bytes += f.Regions.Length * (long)Region.Bytes;
+> 
+
+the validator works as long for a joined module as for a file
+Joiner.cs
+< store.Rest, 1 << 14);
+> store.Rest, 1 << 28);
+
+callers of one joiner that take turns
+Joiner.cs
+< c.Spend(caller.Module.Exports.Length * 100L);
 > 
