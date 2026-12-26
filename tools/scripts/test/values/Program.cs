@@ -189,6 +189,7 @@ static class Program
 		Throws<ArgumentException>("an answer that is no value", "not a number", () => s.Answer(id, 'c')); s.Answer(id, "a"); s.Answer(id, "b"); Same("and the right one after it", s.IsWaiting, false);
 		s.Call("endless"); Throws<WasmTrap>("endless after an answer", "fuel", () => s.Answer(id, "a")); Same("broken", s.IsBroken, true);
 		Throws<InvalidOperationException>("a script that broke", "take a new one", () => s.Call("state"));
+		make().Clock = () => -1; Throws<WasmTrap>("an endless top", "fuel", () => s.Start()); Throws<InvalidOperationException>("and then it is broken", "take a new one", () => s.Call("state"));
 		make().MayWait = false; Same("without MayWait", s.Call("asksWhile"), "caught the script cannot wait here"); Same("runs on", s.Call("works", 3), 3.0);
 	}
 
