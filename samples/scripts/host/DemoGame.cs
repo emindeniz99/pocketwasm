@@ -69,6 +69,7 @@ namespace EventSample
             skins = "skins",
             coinsWord = "coins",
             closeWord = "Close",
+            payWord = "Pay",
             noEvent = "No event",
             notNow = "not now";
         public string playerName = "Ayşe";
@@ -129,6 +130,18 @@ namespace EventSample
         {
             owned.coins -= price;
             changed = true;
+        }
+
+        public override void AskToPay(int price, Action<bool> answer)
+        {
+            var question = new WindowContent { buttons = new[] { payWord }, price = price };
+            ShowWindow(question, place => answer(place == 0));
+        }
+
+        // The coin of the game, which no text of an event can imitate, is a word here.
+        string Priced(string text, double price)
+        {
+            return price > 0 ? text + "  [" + price + " " + coinsWord + "]" : text;
         }
 
         // The things and the name of the giving are saved in one step, with what was paid just before.
@@ -205,8 +218,14 @@ namespace EventSample
         double viewAt;
         readonly Dictionary<string, Vector2> scrolled = new Dictionary<string, Vector2>();
 
-        public void ShowView(Part view, Action<string, string> used)
+        string viewOf;
+
+        public void ShowView(string eventName, Part view, Action<string, string> used)
         {
+            // Another event is over, and this one's window stays.
+            if (view == null && viewOf != eventName)
+                return;
+            viewOf = eventName;
             this.view = view;
             this.used = used;
             viewAt = Time.realtimeSinceStartup;
@@ -274,7 +293,7 @@ namespace EventSample
                         GUILayout.Label(picture, GUILayout.MaxHeight(200));
                     break;
                 case "button":
-                    if (GUILayout.Button(p.text, GUILayout.MinHeight(40)))
+                    if (GUILayout.Button(Priced(p.text, p.price), GUILayout.MinHeight(40)))
                         used(p.id, "");
                     break;
                 case "bar":
@@ -434,7 +453,7 @@ namespace EventSample
                 if (window != null || host == null || !script.Has("touched"))
                     GUILayout.Box(text);
                 else if (GUILayout.Button(text))
-                    Try(() => script.Call("touched"));
+                    Try(host.Touched);
             }
             // For a try: what the game itself tells.
             if (host != null && script != null && script.Has("happened") && GUILayout.Button("Win a level"))
@@ -443,9 +462,10 @@ namespace EventSample
             {
                 width = Screen.width / scale - 20;
                 Action<string, string> now = used;
-                Draw(view);
+                // Above the parts: below them, many parts push it off the screen.
                 if (GUILayout.Button(closeWord))
                     now("close", "");
+                Draw(view);
             }
             else if (window != null)
             {
@@ -455,7 +475,12 @@ namespace EventSample
                 GUILayout.Label(now.title);
                 GUILayout.Label(now.text);
                 for (int i = 0; i <= now.buttons.Length; i++)
-                    if (GUILayout.Button(i < now.buttons.Length ? now.buttons[i] : closeWord, GUILayout.MinHeight(40)))
+                    if (
+                        GUILayout.Button(
+                            i < now.buttons.Length ? Priced(now.buttons[i], i == 0 ? now.price : 0) : closeWord,
+                            GUILayout.MinHeight(40)
+                        )
+                    )
                     {
                         window = null;
                         answer(i < now.buttons.Length ? i : -1);
@@ -470,7 +495,7 @@ namespace EventSample
                     GUILayout.MinHeight(60)
                 )
             )
-                Try(() => script.Call("touched"));
+                Try(host.Touched);
             GUILayout.EndArea();
         }
     }

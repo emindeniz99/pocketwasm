@@ -4,7 +4,7 @@ You write an event in TypeScript, and it reaches players without a new version o
 
 1. Open the panel, or work in your editor with `build.mjs` and `check.mjs`. Both use the same compilers and give the same module.
 2. Import what the event needs from `"game"`. `game.d.ts` has the whole list; the game's team writes it once.
-3. Export `start(settings)`, which the game calls when the event begins, and `touched()` for a touch on your offer.
+3. Export `start(settings)`, which the game calls when the event begins, and `touched()` for a touch on your offer or badge.
 4. Write tests: calls, answers and waiting times, and what has to happen. [How](../README.md#what-the-check-does)
 5. Press **Check**. Read the yellow messages: they name what this compiler does otherwise than JavaScript.
 6. Press **Save**. You get `NAME.VERSION.wasm` and `NAME.json`, and a source file to keep. Somebody of the team puts both where the game looks.
@@ -79,6 +79,7 @@ Put the module on the server first and `NAME.json` last. Whoever can change `NAM
 
 **What to know**
 
+- **Put the price on the button:** `showWindow({ ..., buttons: ["Buy", "Later"], price: 400 })`, or `price` of a button in a view. Then `pay(400)` asks nobody. Without it the game asks the player a second time.
 - `Date.now()` is the time that the game gives, so use a server's time there. `Date.parse` loses the time of day: use `Date.UTC`.
 - Give first, with `giveReward` and a name, and `save` then. The game gives each name once, also when it closes in between. When it refuses the gift, nothing is saved, and the player gets it the next time.
 - The check begins the event once more with the settings that you save, so a wrong name in them does not pass.
