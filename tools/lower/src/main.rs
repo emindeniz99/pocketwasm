@@ -10,11 +10,11 @@ fn main() {
     if a.is_empty() {
         let mut wasm = vec![];
         std::io::stdin().read_to_end(&mut wasm).unwrap_or_else(|e| fail(&e.to_string()));
-        return std::io::stdout().write_all(&module::lower(&wasm)).unwrap_or_else(|e| fail(&e.to_string()));
+        return std::io::stdout().write_all(&module::lower(&wasm, 512)).unwrap_or_else(|e| fail(&e.to_string()));
     }
     if a.len() != 2 { fail("lower [IN.wasm OUT.wasm]") }
     let wasm = std::fs::read(&a[0]).unwrap_or_else(|e| fail(&format!("{}: {e}", a[0])));
-    std::fs::write(&a[1], module::lower(&wasm)).unwrap_or_else(|e| fail(&format!("{}: {e}", a[1])));
+    std::fs::write(&a[1], module::lower(&wasm, 512)).unwrap_or_else(|e| fail(&format!("{}: {e}", a[1])));
 }
 
 pub fn fail(text: &str) -> ! { eprintln!("lower: {text}"); std::process::exit(1) }

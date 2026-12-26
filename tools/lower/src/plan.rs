@@ -24,6 +24,14 @@ pub struct Global { pub ty: ValType, pub to: Vec<u32>, pub imported: bool }
 
 pub struct Table { pub ty: wasmparser::TableType, pub to: Option<u32>, pub array: Option<u32> } // a table, or the global with an array
 
+/// A memory of the module: from where on in the only one that the new module has, a global with its bytes, or none when it is that one, and how many bytes it may get.
+pub struct Memory { pub ty: wasmparser::MemoryType, pub base: u32, pub limit: Option<u32>, pub most: u64, pub last: bool }
+
+impl Memory {
+    pub fn page(&self) -> u32 { self.ty.page_size_log2.unwrap_or(16) }
+    pub fn bytes(&self) -> u64 { self.ty.initial << self.page() }
+}
+
 /// What a body does that others must know.
 #[derive(Default, Clone)]
 pub struct Facts { pub calls: Vec<u32>, pub indirect: Vec<u32>, pub throws: bool, pub tails: Vec<u32>, pub indirect_tails: Vec<u32>, pub selves: bool, pub tries: bool }
@@ -50,7 +58,7 @@ pub struct Plan {
     /// What the game sees of an exported global with a reference: another global.
     pub shown: HashMap<u32, u32>,
     pub tables: Vec<Table>,
-    pub memory: Option<wasmparser::MemoryType>,
+    pub memories: Vec<Memory>,
     pub base: u32,
     pub facts: Vec<Facts>,
     pub throws: Vec<bool>,
@@ -106,11 +114,10 @@ impl Plan {
     pub fn low_all(&self, t: &[ValType]) -> Vec<V> { t.iter().flat_map(|&t| self.low(t)).collect() }
 
     /// How the game sees a value.
-    pub fn host(&self, t: ValType) -> V {
+    pub fn host(&self, t: ValType) -> Vec<V> {
         match t {
-            ValType::Ref(r) => match self.kind(r.heap_type()) { Kind::Function => V::Ref(Ref::FUNCREF), Kind::Extern => V::Ref(Ref::EXTERNREF), Kind::Object => V::I32, Kind::Exception => fail("the game cannot have a reference to an exception") },
-            ValType::V128 => fail("the game cannot have a vector here"),
-            _ => self.low(t)[0],
+            ValType::Ref(r) => vec![match self.kind(r.heap_type()) { Kind::Function => V::Ref(Ref::FUNCREF), Kind::Extern => V::Ref(Ref::EXTERNREF), Kind::Object => V::I32, Kind::Exception => fail("the game cannot have a reference to an exception") }],
+            _ => self.low(t),
         }
     }
 
@@ -156,7 +163,7 @@ impl Plan {
 
     /// The bytes of a value in an object, as a power of two.
     pub fn shift(&self, s: StorageType) -> u32 {
-        match s { StorageType::I8 => 0, StorageType::I16 => 1, StorageType::Val(t) => match self.low(t)[..] { [V::I64] | [V::F64] => 3, [_] => 2, _ => fail("an array of exceptions is not known here yet") } }
+        match s { StorageType::I8 => 0, StorageType::I16 => 1, StorageType::Val(t) => match self.low(t)[..] { [V::I64] | [V::F64] => 3, [V::I64, V::I64] => 4, [_] => 2, _ => fail("an array of exceptions is not known here yet") } }
     }
 
     pub fn is_reference(&self, s: StorageType) -> bool {

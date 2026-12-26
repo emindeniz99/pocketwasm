@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-wasmparser = { version = "=0.264.0", default-features = false, features = ["std", "validate", "features"] }
+wasmparser = { version = "=0.264.0", default-features = false, features = ["std", "validate", "features", "simd"] }
 wasm-encoder = { version = "=0.264.0", default-features = false, features = ["std", "wasmparser"] }
 
 [build-dependencies]

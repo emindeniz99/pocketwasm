@@ -278,6 +278,9 @@
   (func (export "fill3") (param $to i32) (param $x i64) (param $n i32)
     (block $done (loop $next (br_if $done (i32.eqz (local.get $n))) (i64.store (local.get $to) (local.get $x)) (local.set $to (i32.add (local.get $to) (i32.const 8))) (local.set $n (i32.sub (local.get $n) (i32.const 1))) (br $next))))
 
+  (func (export "fill4") (param $to i32) (param $x i64) (param $y i64) (param $n i32)
+    (block $done (loop $next (br_if $done (i32.eqz (local.get $n))) (i64.store (local.get $to) (local.get $x)) (i64.store offset=8 (local.get $to) (local.get $y)) (local.set $to (i32.add (local.get $to) (i32.const 16))) (local.set $n (i32.sub (local.get $n) (i32.const 1))) (br $next))))
+
   ;; A table of references is an array, and a longer one takes its place. Null when $most is not enough.
   (func (export "longer") (param $p i32) (param $x i32) (param $n i32) (param $most i32) (result i32) (local $had i32) (local $to i32)
     (local.set $had (i32.load offset=5 (local.get $p)))

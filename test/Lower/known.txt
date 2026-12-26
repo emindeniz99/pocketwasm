@@ -1,0 +1,93 @@
+# Tests that fail when tools/lower has translated their modules. FOLDER FILE:LINE and the reason.
+lowered-3.0 exceptions_tag:49 a tag that is imported is as good as an own one
+lowered-3.0 exceptions_tag:60 a tag that is imported is as good as an own one
+lowered-3.0 exceptions_tag:84 a tag that is imported is as good as an own one
+lowered-3.0 exceptions_tag:93 a tag that is imported is as good as an own one
+lowered-3.0 exceptions_try_table:411 an exception of another module does not come in
+lowered-3.0 exceptions_try_table:412 an exception of another module does not come in
+lowered-3.0 exceptions_try_table:455 an exception of another module does not come in
+lowered-3.0 gc_extern:42 an object of the module has no value for the game
+lowered-3.0 gc_extern:46 an object of the module has no value for the game
+lowered-3.0 gc_extern:47 an object of the module has no value for the game
+lowered-3.0 gc_extern:48 an object of the module has no value for the game
+lowered-3.0 gc_type-subtyping:565 types that are different look the same now
+lowered-3.0 gc_type-subtyping:575 types that are different look the same now
+lowered-3.0 gc_type-subtyping:585 types that are different look the same now
+lowered-3.0 gc_type-subtyping:603 types that are different look the same now
+lowered-3.0 gc_type-subtyping:611 types that are different look the same now
+lowered-3.0 gc_type-subtyping:660 types that are different look the same now
+lowered-3.0 gc_type-subtyping:753 types that are different look the same now
+lowered-3.0 gc_type-subtyping:768 types that are different look the same now
+lowered-3.0 imports:240 a tag that is imported is as good as an own one
+lowered-3.0 imports:244 a tag that is imported is as good as an own one
+lowered-3.0 imports:248 a tag that is imported is as good as an own one
+lowered-3.0 imports:252 a tag that is imported is as good as an own one
+lowered-3.0 imports:256 a tag that is imported is as good as an own one
+lowered-3.0 linking:182 types that are different look the same now
+lowered-3.0 linking:186 types that are different look the same now
+lowered-3.0 linking:190 types that are different look the same now
+lowered-3.0 linking:199 types that are different look the same now
+lowered-3.0 linking:203 types that are different look the same now
+lowered-3.0 linking:207 types that are different look the same now
+lowered-3.0 linking:459 types that are different look the same now
+lowered-3.0 linking:468 types that are different look the same now
+lowered-3.0 linking:642 a global with a reference is another one for other modules, and one that changes
+lowered-3.0 linking:654 a global with a reference is another one for other modules, and one that changes
+lowered-3.0 linking:656 a global with a reference is another one for other modules, and one that changes
+lowered-3.0 linking:686 a global with a reference is another one for other modules, and one that changes
+lowered-3.0 memory64_memory64-imports:53 one kind of memory is left, and 32 and 64 bits look the same
+lowered-3.0 memory64_memory64-imports:57 one kind of memory is left, and 32 and 64 bits look the same
+lowered-3.0 memory64_memory64-imports:61 one kind of memory is left, and 32 and 64 bits look the same
+lowered-3.0 memory64_memory64-imports:65 one kind of memory is left, and 32 and 64 bits look the same
+lowered-3.0 memory64_memory64-imports:155 one kind of memory is left, and 32 and 64 bits look the same
+lowered-3.0 memory64_memory64-imports:159 one kind of memory is left, and 32 and 64 bits look the same
+lowered-3.0 memory64_memory64-imports:163 one kind of memory is left, and 32 and 64 bits look the same
+lowered-3.0 memory64_memory64-imports:167 one kind of memory is left, and 32 and 64 bits look the same
+lowered-3.0 memory64_table64:13 the core of this test has no table with 64 bits to give
+lowered-3.0 multi-memory_load1:10 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:25 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:26 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:27 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:28 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:29 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:31 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:32 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:33 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:34 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:35 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:37 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:38 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:39 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:40 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_load1:41 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:6 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:43 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:44 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:45 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:46 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:47 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:48 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:49 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:50 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:51 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:52 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:53 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:55 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:56 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:57 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:58 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:59 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:60 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:61 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:62 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:63 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:64 the memory of another module is too small for all memories of this one
+lowered-3.0 multi-memory_store2:65 the memory of another module is too small for all memories of this one
+lowered-3.0 table:93 a global with a reference is another one for other modules, and one that changes
+lowered-3.0 table:112 a global with a reference is another one for other modules, and one that changes
+lowered-3.0 table:113 a global with a reference is another one for other modules, and one that changes
+lowered-3.0 table:114 a global with a reference is another one for other modules, and one that changes
+lowered-3.0 table:115 a global with a reference is another one for other modules, and one that changes
+lowered-3.0 table:116 a global with a reference is another one for other modules, and one that changes
+lowered-3.0 type-rec:149 types that are different look the same now
+lowered-3.0 type-rec:157 types that are different look the same now

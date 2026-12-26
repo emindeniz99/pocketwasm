@@ -330,7 +330,7 @@ static class Program
                                 instances[name] = null;
                         }
                         // wasm-tools does not say so.
-                        if (file == "return_call_ref" && !Has.Contains("tail-call"))
+                        if (file == "return_call_ref" && !Has.Contains("tail-call") && !lowered)
                             missing = "tail-call";
                         absent[""] = absent[name] = missing;
                         if (missing != "")
@@ -373,6 +373,11 @@ static class Program
                         {
                             LeaveOut(absent[name]);
                             absentImports[Name(f[2])] = absent[name];
+                            return;
+                        }
+                        if (instances[name] == null)
+                        {
+                            Fails("no instance");
                             return;
                         }
                         absentImports.Remove(Name(f[2]));

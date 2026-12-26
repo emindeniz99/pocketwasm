@@ -1,12 +1,12 @@
 //! One function, instruction by instruction.
 use crate::fail;
 use crate::module::Made;
-use crate::plan::{BUFFERS, Kind, Shape};
+use crate::plan::{Kind, Shape};
 use std::collections::BTreeSet;
 use wasm_encoder::reencode::{Reencode, RoundtripReencoder};
 use wasm_encoder::{Function, HeapType as NewHeap, Instruction as I, MemArg, ValType as V};
 use wasmparser::types::TypesRef;
-use wasmparser::{BlockType, Catch, CompositeInnerType, FuncValidator, FunctionBody, HeapType, Operator as O, RefType, StorageType, UnpackedIndex, ValType, ValidatorResources, AbstractHeapType as H};
+use wasmparser::{BlockType, Catch, CompositeInnerType, FuncValidator, FunctionBody, HeapType, Operator as O, RefType, StorageType, ValType, ValidatorResources, AbstractHeapType as H};
 
 #[derive(PartialEq, Clone, Copy)]
 enum Of { Block, Loop, If, TryTable, Try, Caught, Skipped }
@@ -44,6 +44,9 @@ pub struct Body<'m, 'a> {
     early: BTreeSet<usize>, // read before they were set
     fresh: Vec<usize>, // where all variables begin again
     me: u32,
+    /// The number of a vector operation: a function for it has that as its name.
+    vector: Option<u32>,
+    narrowed: bool,
 }
 
 pub fn mem(offset: u32, align: u32) -> MemArg { MemArg { offset: offset as u64, align, target: wasm_encoder::MemArgTarget::Memory(0), ordering: None } }
@@ -54,7 +57,7 @@ pub fn zero(t: V) -> I<'static> {
 
 impl<'m, 'a> Body<'m, 'a> {
     pub fn new(m: &'m mut Made<'a>, types: Option<TypesRef<'m>>, me: u32) -> Self {
-        Body { m, types, out: vec![], depth: 0, frames: vec![], trap: 0, exit: 0, top: 0, parameters: 0, results: vec![], places: vec![], new: vec![], free: vec![], set: vec![], order: vec![], early: BTreeSet::new(), fresh: vec![], me }
+        Body { m, types, out: vec![], depth: 0, frames: vec![], trap: 0, exit: 0, top: 0, parameters: 0, results: vec![], places: vec![], new: vec![], free: vec![], set: vec![], order: vec![], early: BTreeSet::new(), fresh: vec![], me, vector: None, narrowed: false }
     }
 
     fn i(&mut self, i: I<'a>) { self.out.push(i) }
@@ -148,6 +151,7 @@ impl<'m, 'a> Body<'m, 'a> {
             let at = reader.original_position();
             let op = reader.read().unwrap();
             for f in &mut self.free { f.2 = 0 }
+            self.vector = self.m.vector_at(at);
             self.operator(&op, Some(v));
             v.op(at, &op).unwrap_or_else(|e| fail(&e.to_string()));
         }
@@ -197,6 +201,10 @@ impl<'m, 'a> Body<'m, 'a> {
         self.i(I::GlobalSet(to));
     }
     pub fn shown(&self) -> Vec<u32> { let mut v: Vec<u32> = self.m.plan.shown.keys().copied().collect(); v.sort(); v }
+    pub fn emit(&mut self, op: &O<'a>) { for f in &mut self.free { f.2 = 0 } self.vector = None; self.operator(op, None) }
+    pub fn is_segment(&self, e: u32) -> bool { self.m.plan.segments.contains_key(&e) }
+    /// Whether so many bytes from there on are in a memory from the start.
+    pub fn fits(&self, memory: u32, at: Option<u64>, n: u64) -> bool { at.and_then(|at| at.checked_add(n)).is_some_and(|end| end <= self.m.plan.memories[memory as usize].bytes()) }
     pub fn segment_global(&self, e: u32) -> u32 { self.m.segment(e) }
     pub fn table_global(&self, t: u32) -> u32 { self.m.plan.tables[t as usize].array.unwrap() }
     pub fn is_reference(&self, t: RefType) -> bool { self.m.plan.is_reference(StorageType::Val(ValType::Ref(t))) }
@@ -207,6 +215,7 @@ impl<'m, 'a> Body<'m, 'a> {
     pub fn constant(&mut self, e: &wasmparser::ConstExpr<'a>) {
         for op in e.get_operators_reader() {
             let op = op.unwrap();
+            self.vector = if let O::V128Const { .. } = op { Some(12) } else { None };
             for f in &mut self.free { f.2 = 0 }
             if !matches!(op, O::End) { self.operator(&op, None) }
         }
@@ -254,41 +263,115 @@ impl<'m, 'a> Body<'m, 'a> {
 
     fn type_of(&self, t: u32) -> u32 { self.m.plan.list[t as usize].low }
 
-    /// Whether what an instruction of the module's own memory touches is there.
-    fn within(&mut self, op: &O<'a>) {
-        let (offset, size, value) = access(op).unwrap();
-        if self.m.limit.is_none() { return }
-        let value = value.map(|t| self.take(t));
-        let at = self.take(V::I32);
+    fn wide(&self, memory: u32) -> bool { self.m.plan.memories[memory as usize].ty.memory64 }
+    fn address(&self, memory: u32) -> V { if self.wide(memory) { V::I64 } else { V::I32 } }
+
+    /// The place of an access as a number of 32 bits, when all of its bytes are there. piece() has the rest of it.
+    fn place(&mut self, m: &wasmparser::MemArg, size: u32) -> I<'a> {
+        let k = target(m);
+        let at = self.take(self.address(k));
+        let p = &self.m.plan.memories[k as usize];
+        let (limit, wide, first, most) = (p.limit, p.ty.memory64, p.bytes(), p.most);
+        let end = m.offset.saturating_add(size as u64);
+        if let Some(limit) = limit {
+            if end > most { self.n(1); self.trap_if() }
+            else if wide {
+                if end > first { self.long_limit(limit); self.i(I::I64Const(end as i64)); self.i(I::I64LtU); self.trap_if() }
+                self.put(&at); self.long_limit(limit); self.i(I::I64Const(end as i64)); self.i(I::I64Sub); self.i(I::I64GtU); self.trap_if()
+            } else if end <= first {
+                self.put(&at); self.i(I::GlobalGet(limit)); self.n(end as i32); self.i(I::I32Sub); self.i(I::I32GtU); self.trap_if()
+            } else {
+                self.put(&at); self.i(I::I64ExtendI32U); self.i(I::I64Const(end as i64)); self.i(I::I64Add); self.long_limit(limit); self.i(I::I64GtU); self.trap_if()
+            }
+        } else if wide {
+            if end > 1 << 32 { self.n(1); self.trap_if() }
+            self.put(&at); self.i(I::I64Const(u32::MAX as i64)); self.i(I::I64GtU); self.trap_if()
+        }
+        if !wide { return at }
         self.put(&at);
-        self.bounds(offset, size);
-        self.trap_if();
+        self.i(I::I32WrapI64);
+        I::LocalGet(self.hold(V::I32))
+    }
+    /// Whether the memory is the only one, so that the engine looks if an access is in it.
+    fn as_before(&self, m: &wasmparser::MemArg) -> bool { let p = &self.m.plan.memories[target(m) as usize]; p.limit.is_none() && !p.ty.memory64 }
+    /// The same for one that reads once: the place is on the stack after it.
+    fn place_on_top(&mut self, m: &wasmparser::MemArg, size: u32) { if !self.as_before(m) { let at = self.place(m, size); self.put(&at) } }
+    /// next: how far behind the place of the instruction. What does not fit here cannot be there, and place() has ended or the engine will.
+    fn piece(&self, m: &wasmparser::MemArg, next: u32, align: u32) -> MemArg {
+        mem(m.offset.saturating_add((next + self.m.plan.memories[target(m) as usize].base) as u64).min(u32::MAX as u64) as u32, align)
+    }
+    fn long_limit(&mut self, limit: u32) { self.i(I::GlobalGet(limit)); self.i(I::I64ExtendI32U) }
+
+    fn access(&mut self, op: &O<'a>) {
+        let (m, value) = access(op).unwrap();
+        if self.as_before(&m) { return self.plain(op) }
+        let value = value.map(|t| self.take(t));
+        let at = self.place(&m, 1 << m.max_align);
         self.put(&at);
         if let Some(v) = value { self.put(&v) }
-    }
-    fn bounds(&mut self, offset: u64, size: u32) {
-        let end = offset + size as u64;
-        let limit = self.m.limit.unwrap();
-        if end <= self.m.plan.memory.unwrap().initial * 65536 {
-            self.i(I::GlobalGet(limit));
-            self.n(end as i32);
-            self.i(I::I32Sub);
-            self.i(I::I32GtU);
-        } else {
-            self.i(I::I64ExtendI32U);
-            self.i(I::I64Const(end as i64));
-            self.i(I::I64Add);
-            self.i(I::GlobalGet(limit));
-            self.i(I::I64ExtendI32U);
-            self.i(I::I64GtU);
+        struct Moved(MemArg);
+        impl Reencode for Moved {
+            type Error = std::convert::Infallible;
+            fn mem_arg(&mut self, _: wasmparser::MemArg) -> Result<MemArg, wasm_encoder::reencode::Error<Self::Error>> { Ok(self.0) }
         }
+        let to = self.piece(&m, 0, m.align as u32);
+        self.i(Moved(to).instruction(op.clone()).unwrap());
     }
-    fn part(&mut self, at: &I<'a>, n: &I<'a>) {
-        if self.m.limit.is_none() { return }
-        self.put(at); self.i(I::I64ExtendI32U); self.put(n); self.i(I::I64ExtendI32U); self.i(I::I64Add);
-        let l = self.m.limit.unwrap();
-        self.i(I::GlobalGet(l)); self.i(I::I64ExtendI32U); self.i(I::I64GtU);
-        self.trap_if();
+
+    /// Whether n bytes from a place on are there. The place comes as one of the only memory.
+    fn part(&mut self, k: u32, at: &I<'a>, n: &I<'a>, long: bool) {
+        let p = &self.m.plan.memories[k as usize];
+        let (limit, wide) = (p.limit, p.ty.memory64);
+        if limit.is_none() && !wide { return }
+        self.put(at); if !wide { self.i(I::I64ExtendI32U) }
+        self.put(n); if !long { self.i(I::I64ExtendI32U) }
+        match limit { Some(l) => self.long_limit(l), None => { self.i(I::MemorySize(0)); self.i(I::I64ExtendI32U); self.i(I::I64Const(16)); self.i(I::I64Shl) } }
+        self.function("part");
+    }
+    fn moved(&mut self, k: u32, at: &I<'a>) {
+        self.put(at);
+        if self.wide(k) { self.i(I::I32WrapI64) }
+        let base = self.m.plan.memories[k as usize].base;
+        if base > 0 { self.n(base as i32); self.i(I::I32Add) }
+    }
+    fn short(&mut self, n: &I<'a>, long: bool) { self.put(n); if long { self.i(I::I32WrapI64) } }
+
+    /// The numbers of a table that has 64 bits, as others have them.
+    fn narrow(&mut self, op: &O<'a>) -> bool {
+        let wide = |t: u32| self.m.plan.tables[t as usize].ty.table64;
+        let element = |t: u32| self.m.plan.low_ref(self.m.plan.tables[t as usize].ty.element_type);
+        let (t, long, none): (u32, bool, Vec<V>) = match *op {
+            O::TableGet { table } | O::TableSize { table } | O::TableSet { table } | O::TableGrow { table } | O::TableFill { table } | O::TableInit { table, .. } => (table, wide(table), vec![]),
+            O::CallIndirect { table_index, .. } | O::ReturnCallIndirect { table_index, .. } => (table_index, wide(table_index), vec![]),
+            O::TableCopy { dst_table, src_table } => (dst_table, wide(dst_table) || wide(src_table), vec![]),
+            _ => return false,
+        };
+        if !long || self.narrowed { return false }
+        let number = |t: u32| if wide(t) { V::I64 } else { V::I32 };
+        let list: Vec<V> = match *op {
+            O::TableGet { .. } | O::CallIndirect { .. } | O::ReturnCallIndirect { .. } => vec![V::I64],
+            O::TableSet { .. } => [vec![V::I64], element(t)].concat(),
+            O::TableGrow { .. } => [element(t), vec![V::I64]].concat(),
+            O::TableFill { .. } => [vec![V::I64], element(t), vec![V::I64]].concat(),
+            O::TableInit { .. } => vec![V::I64, V::I32, V::I32],
+            O::TableCopy { dst_table: d, src_table: s } => vec![number(d), number(s), if wide(d) && wide(s) { V::I64 } else { V::I32 }],
+            _ => none,
+        };
+        let x = self.take_all(&list);
+        for (x, t) in x.iter().zip(&list) {
+            self.put(x);
+            if *t != V::I64 { continue }
+            // More than there can be stays more than there can be.
+            self.i(I::I64Const(u32::MAX as i64));
+            self.put(x); self.i(I::I64Const(u32::MAX as i64)); self.i(I::I64LtU);
+            self.i(I::Select);
+            self.i(I::I32WrapI64);
+        }
+        self.narrowed = true;
+        self.operator(op, None);
+        self.narrowed = false;
+        match op { O::TableSize { .. } => self.i(I::I64ExtendI32U), O::TableGrow { .. } => self.i(I::I64ExtendI32S), _ => {} }
+        true
     }
 
     /// Whether the reference in a variable, which is not null, is of a type. from: what is known of it.
@@ -369,8 +452,8 @@ impl<'m, 'a> Body<'m, 'a> {
     }
 
     fn struct_(&self, t: u32) -> Vec<(u32, Vec<V>, StorageType)> { match &self.m.plan.list[t as usize].shape { Shape::Struct(f, _) => f.iter().map(|f| (f.at, f.slots.clone(), f.storage)).collect(), _ => unreachable!() } }
-    fn array(&self, t: u32) -> (StorageType, u32, V) {
-        match &self.m.plan.list[t as usize].shape { Shape::Array(s, shift) => (*s, *shift, match *s { StorageType::Val(t) => self.m.plan.low(t)[0], _ => V::I32 }), _ => unreachable!() }
+    fn array(&self, t: u32) -> (StorageType, u32, Vec<V>) {
+        match &self.m.plan.list[t as usize].shape { Shape::Array(s, shift) => (*s, *shift, match *s { StorageType::Val(t) => self.m.plan.low(t), _ => vec![V::I32] }), _ => unreachable!() }
     }
     fn number(&self, t: u32) -> i32 { let p = &self.m.plan; p.ranges[&p.list[t as usize].id].0 as i32 }
 
@@ -417,12 +500,11 @@ impl<'m, 'a> Body<'m, 'a> {
     }
 
     /// Puts a value into elements that stand together: the place is on the stack.
-    fn fill(&mut self, s: StorageType, t: V, shift: u32, x: &I<'a>, n: &I<'a>) {
-        self.put(x);
+    fn fill(&mut self, t: V, shift: u32, x: &[I<'a>], n: &I<'a>) {
+        for x in x { self.put(x) }
         match t { V::F32 => self.i(I::I32ReinterpretF32), V::F64 => self.i(I::I64ReinterpretF64), _ => {} }
-        let _ = s;
         self.put(n);
-        self.function(["fill0", "fill1", "fill2", "fill3"][shift as usize]);
+        self.function(["fill0", "fill1", "fill2", "fill3", "fill4"][shift as usize]);
     }
     fn fill_first(&mut self, p: u32, s: StorageType, shift: u32, n: &I<'a>) {
         self.first(p);
@@ -480,6 +562,7 @@ impl<'m, 'a> Body<'m, 'a> {
                 }
             }
         }
+        if self.narrow(op) { return }
         let one = |s: &Self, d: usize| v.map(|v| s.operand(v, d));
         match *op {
             O::Nop => {}
@@ -767,13 +850,13 @@ impl<'m, 'a> Body<'m, 'a> {
                 for (t, x) in slots.iter().zip(&x) { self.get(p); self.put(x); self.store(s, *t, at + 1); at += bytes(*t) }
             }
             O::ArrayNew { array_type_index: t } => {
-                let (s, shift, low) = self.array(t);
+                let (_, shift, low) = self.array(t);
                 let n = self.take(V::I32);
-                let x = self.take(low);
+                let x = self.take_all(&low);
                 let k = self.number(t);
                 let p = self.make_array(k, &n, shift);
                 self.first(p);
-                self.fill(s, low, shift, &x, &n);
+                self.fill(low[0], shift, &x, &n);
                 self.get(p);
             }
             O::ArrayNewDefault { array_type_index: t } => {
@@ -786,10 +869,10 @@ impl<'m, 'a> Body<'m, 'a> {
             }
             O::ArrayNewFixed { array_type_index: t, array_size } => {
                 let (s, shift, low) = self.array(t);
-                let x = self.take_all(&vec![low; array_size as usize]);
+                let x = self.take_all(&low.repeat(array_size as usize));
                 let k = self.number(t);
                 let p = self.make_array(k, &I::I32Const(array_size as i32), shift);
-                for (j, x) in x.iter().enumerate() { self.get(p); self.put(x); self.store(s, low, 9 + ((j as u32) << shift)) }
+                for (j, x) in x.iter().enumerate() { self.get(p); self.put(x); self.store(s, low[j % low.len()], 9 + if low.len() > 1 { 8 * j as u32 } else { (j as u32) << shift }) }
                 self.get(p);
             }
             O::ArrayNewData { array_type_index: t, array_data_index: d } => {
@@ -822,26 +905,29 @@ impl<'m, 'a> Body<'m, 'a> {
                 let i = self.take(V::I32);
                 let p = self.hold(V::I32);
                 self.element(p, &i, shift);
-                self.load(s, low, 9, matches!(op, O::ArrayGetS { .. }));
+                if low.len() == 1 { return self.load(s, low[0], 9, matches!(op, O::ArrayGetS { .. })) }
+                let l = self.hold(V::I32);
+                for k in 0..2 { self.get(l); self.load(s, low[0], 9 + 8 * k, false) }
             }
             O::ArraySet { array_type_index: t } => {
                 let (s, shift, low) = self.array(t);
-                let x = self.take(low);
+                let x = self.take_all(&low);
                 let i = self.take(V::I32);
                 let p = self.hold(V::I32);
                 self.element(p, &i, shift);
-                self.put(&x);
-                self.store(s, low, 9);
+                if low.len() == 1 { self.put(&x[0]); return self.store(s, low[0], 9) }
+                let l = self.hold(V::I32);
+                for k in 0..2 { self.get(l); self.put(&x[k]); self.store(s, low[k], 9 + 8 * k as u32) }
             }
             O::ArrayLen => self.i(I::I32Load(mem(5, 2))),
             O::ArrayFill { array_type_index: t } => {
-                let (s, shift, low) = self.array(t);
+                let (_, shift, low) = self.array(t);
                 let n = self.take(V::I32);
-                let x = self.take(low);
+                let x = self.take_all(&low);
                 let i = self.take(V::I32);
                 let p = self.take(V::I32);
                 self.range(&p, &i, &n, shift);
-                self.fill(s, low, shift, &x, &n);
+                self.fill(low[0], shift, &x, &n);
             }
             O::ArrayCopy { array_type_index_dst: t, .. } => {
                 let (_, shift, _) = self.array(t);
@@ -916,7 +1002,7 @@ impl<'m, 'a> Body<'m, 'a> {
                 _ => fail("a copy between two kinds of tables is not known here"),
             },
             O::TableInit { elem_index, table } => match self.table(table) {
-                (Some(t), _) => self.i(I::TableInit { elem_index, table: t }),
+                (Some(t), _) => self.i(I::TableInit { elem_index: elem_index + self.m.element_shift, table: t }),
                 (_, Some(g)) => {
                     let s = self.m.segment(elem_index);
                     let n = self.take(V::I32); let from = self.take(V::I32); let i = self.take(V::I32);
@@ -926,31 +1012,179 @@ impl<'m, 'a> Body<'m, 'a> {
                 _ => unreachable!(),
             },
             O::ElemDrop { elem_index } => {
-                self.i(I::ElemDrop(elem_index));
+                self.i(I::ElemDrop(elem_index + self.m.element_shift));
                 if let Some(&g) = self.m.plan.segments.get(&elem_index) { let p = self.make_array(3, &I::I32Const(0), 2); self.get(p); self.i(I::GlobalSet(g)) }
             }
 
-            O::MemorySize { .. } if self.m.limit.is_some() => { let l = self.m.limit.unwrap(); self.i(I::GlobalGet(l)); self.n(16); self.i(I::I32ShrU) }
-            O::MemoryGrow { .. } if self.m.limit.is_some() => {
-                let l = self.m.limit.unwrap();
-                let most = self.m.plan.base >> 16;
-                let n = self.hold(V::I32);
-                self.get(n); self.n(most as i32); self.i(I::GlobalGet(l)); self.n(16); self.i(I::I32ShrU); self.i(I::I32Sub); self.i(I::I32GtU);
-                self.i(I::If(wasm_encoder::BlockType::Result(V::I32)));
-                self.n(-1);
-                self.i(I::Else);
-                self.i(I::GlobalGet(l)); self.n(16); self.i(I::I32ShrU);
-                self.i(I::GlobalGet(l)); self.get(n); self.n(16); self.i(I::I32Shl); self.i(I::I32Add); self.i(I::GlobalSet(l));
-                self.i(I::End);
+            O::MemorySize { mem } => {
+                let p = &self.m.plan.memories[mem as usize];
+                let (wide, page) = (p.ty.memory64, p.page());
+                match p.limit { Some(l) => { self.i(I::GlobalGet(l)); if page > 0 { self.n(page as i32); self.i(I::I32ShrU) } } None => self.i(I::MemorySize(0)) }
+                if wide { self.i(I::I64ExtendI32U) }
             }
-            O::MemoryFill { .. } | O::MemoryInit { .. } | O::MemoryCopy { .. } => {
-                let n = self.take(V::I32); let x = self.take(V::I32); let d = self.take(V::I32);
-                self.part(&d, &n);
-                if matches!(op, O::MemoryCopy { .. }) { self.part(&x, &n) }
-                self.put(&d); self.put(&x); self.put(&n);
-                self.plain(op);
+            O::MemoryGrow { mem } => {
+                let p = &self.m.plan.memories[mem as usize];
+                if p.limit.is_none() && !p.ty.memory64 { return self.i(I::MemoryGrow(0)) }
+                let f = self.m.grow(mem);
+                self.i(I::Call(f));
             }
-            _ => { if access(op).is_some() { self.within(op) } self.plain(op) }
+            O::MemoryFill { mem } => {
+                let long = self.wide(mem);
+                let n = self.take(self.address(mem)); let x = self.take(V::I32); let d = self.take(self.address(mem));
+                self.part(mem, &d, &n, long);
+                self.moved(mem, &d); self.put(&x); self.short(&n, long);
+                self.i(I::MemoryFill(0));
+            }
+            O::MemoryInit { data_index, mem } => {
+                let n = self.take(V::I32); let x = self.take(V::I32); let d = self.take(self.address(mem));
+                self.part(mem, &d, &n, false);
+                self.moved(mem, &d); self.put(&x); self.put(&n);
+                self.i(I::MemoryInit { mem: 0, data_index });
+            }
+            O::MemoryCopy { dst_mem, src_mem } => {
+                let long = self.wide(dst_mem) && self.wide(src_mem);
+                let n = self.take(if long { V::I64 } else { V::I32 }); let x = self.take(self.address(src_mem)); let d = self.take(self.address(dst_mem));
+                self.part(dst_mem, &d, &n, long);
+                self.part(src_mem, &x, &n, long);
+                self.moved(dst_mem, &d); self.moved(src_mem, &x); self.short(&n, long);
+                self.i(I::MemoryCopy { src_mem: 0, dst_mem: 0 });
+            }
+            O::I64Add128 => self.function("add128"),
+            O::I64Sub128 => self.function("sub128"),
+            O::I64MulWideS => self.function("mul_wide_s"),
+            O::I64MulWideU => self.function("mul_wide_u"),
+            _ if self.vector.is_some() => self.vector(op),
+            _ => if access(op).is_some() { self.access(op) } else { self.plain(op) },
+        }
+    }
+
+    /// A vector is two numbers of 64 bits, the lower lanes first.
+    fn vector(&mut self, op: &O<'a>) {
+        let pair = [V::I64, V::I64];
+        let code = self.vector.unwrap();
+        // The relaxed operations do what an old one does, or have a free number. The core has the same list.
+        const RELAXED: [u8; 20] = [14, 248, 249, 252, 253, 162, 165, 166, 175, 82, 82, 82, 82, 232, 233, 244, 245, 130, 176, 178];
+        let code = if code >= 0x100 { RELAXED[code as usize - 0x100] as u32 } else { code };
+        match *op {
+            O::V128Const { value } => { let b = value.bytes(); for k in 0..2 { self.i(I::I64Const(i64::from_le_bytes(b[8 * k..8 * k + 8].try_into().unwrap()))) } }
+            O::V128Load { memarg: m } => { let at = self.place(&m, 16); for k in 0..2 { self.put(&at); let a = self.piece(&m, 8 * k, 3); self.i(I::I64Load(a)) } }
+            O::V128Store { memarg: m } => {
+                let x = self.take_all(&pair);
+                let at = self.place(&m, 16);
+                // The upper half first: when that is not there, nothing is written.
+                for k in [1, 0] { self.put(&at); self.put(&x[k as usize]); let a = self.piece(&m, 8 * k, 3); self.i(I::I64Store(a)) }
+            }
+            O::V128Load8x8S { memarg: m } | O::V128Load8x8U { memarg: m } | O::V128Load16x4S { memarg: m } | O::V128Load16x4U { memarg: m } | O::V128Load32x2S { memarg: m } | O::V128Load32x2U { memarg: m } => {
+                self.place_on_top(&m, 8);
+                let a = self.piece(&m, 0, 3); self.i(I::I64Load(a));
+                self.i(I::I64Const(0));
+                // Loads 1 to 6 widen like the operations for the lower half.
+                self.function(["135", "137", "167", "169", "199", "201"][code as usize - 1]);
+            }
+            O::V128Load8Splat { memarg: m } | O::V128Load16Splat { memarg: m } | O::V128Load32Splat { memarg: m } => {
+                self.place_on_top(&m, 1 << (code - 7));
+                let a = self.piece(&m, 0, code - 7);
+                self.i(match code { 7 => I::I32Load8U(a), 8 => I::I32Load16U(a), _ => I::I32Load(a) });
+                self.function(["15", "16", "17"][code as usize - 7]);
+            }
+            O::V128Load64Splat { memarg: m } | O::V128Load64Zero { memarg: m } => {
+                self.place_on_top(&m, 8);
+                let a = self.piece(&m, 0, 3); self.i(I::I64Load(a));
+                if code == 93 { return self.i(I::I64Const(0)) }
+                let l = self.hold(V::I64);
+                self.get(l); self.get(l);
+            }
+            O::V128Load32Zero { memarg: m } => { self.place_on_top(&m, 4); let a = self.piece(&m, 0, 2); self.i(I::I64Load32U(a)); self.i(I::I64Const(0)) }
+            O::V128Load8Lane { memarg: m, lane } | O::V128Load16Lane { memarg: m, lane } | O::V128Load32Lane { memarg: m, lane } | O::V128Load64Lane { memarg: m, lane } => {
+                let x = self.take_all(&pair);
+                let at = self.place(&m, 1 << (code - 84));
+                self.put(&at);
+                let a = self.piece(&m, 0, code - 84);
+                self.i(match code { 84 => I::I64Load8U(a), 85 => I::I64Load16U(a), 86 => I::I64Load32U(a), _ => I::I64Load(a) });
+                self.replace(x, 8 << (code - 84), lane as u32);
+            }
+            O::V128Store8Lane { memarg: m, lane } | O::V128Store16Lane { memarg: m, lane } | O::V128Store32Lane { memarg: m, lane } | O::V128Store64Lane { memarg: m, lane } => {
+                let x = self.take_all(&pair);
+                let at = self.place(&m, 1 << (code - 88));
+                self.put(&at);
+                self.lane(&x, 8 << (code - 88), lane as u32);
+                let a = self.piece(&m, 0, code - 88);
+                self.i(match code { 88 => I::I64Store8(a), 89 => I::I64Store16(a), 90 => I::I64Store32(a), _ => I::I64Store(a) });
+            }
+            O::I8x16Shuffle { lanes } => self.shuffle(lanes),
+            O::I8x16ExtractLaneS { lane } | O::I8x16ExtractLaneU { lane } | O::I16x8ExtractLaneS { lane } | O::I16x8ExtractLaneU { lane } | O::I32x4ExtractLane { lane } | O::I64x2ExtractLane { lane } | O::F32x4ExtractLane { lane } | O::F64x2ExtractLane { lane } => {
+                let bits = match code { 21 | 22 => 8, 24 | 25 => 16, 27 | 31 => 32, _ => 64 };
+                let x = self.take_all(&pair);
+                self.lane(&x, bits, lane as u32);
+                if bits < 64 { self.i(I::I32WrapI64) }
+                match code {
+                    21 => self.i(I::I32Extend8S), 24 => self.i(I::I32Extend16S), 22 => { self.n(255); self.i(I::I32And) } 25 => { self.n(65535); self.i(I::I32And) }
+                    31 => self.i(I::F32ReinterpretI32), 33 => self.i(I::F64ReinterpretI64), _ => {}
+                }
+            }
+            O::I8x16ReplaceLane { lane } | O::I16x8ReplaceLane { lane } | O::I32x4ReplaceLane { lane } | O::I64x2ReplaceLane { lane } | O::F32x4ReplaceLane { lane } | O::F64x2ReplaceLane { lane } => {
+                let (bits, t) = match code { 23 => (8, V::I32), 26 => (16, V::I32), 28 => (32, V::I32), 30 => (64, V::I64), 32 => (32, V::F32), _ => (64, V::F64) };
+                let new = self.take(t);
+                let x = self.take_all(&pair);
+                self.put(&new);
+                match t { V::F32 => self.i(I::I32ReinterpretF32), V::F64 => self.i(I::I64ReinterpretF64), _ => {} }
+                if bits < 64 { self.i(I::I64ExtendI32U) }
+                if bits < 32 { self.i(I::I64Const((1 << bits) - 1)); self.i(I::I64And) }
+                self.replace(x, bits, lane as u32);
+            }
+            O::V128Not => { let x = self.take_all(&pair); for x in &x { self.put(x); self.i(I::I64Const(-1)); self.i(I::I64Xor) } }
+            O::V128And | O::V128AndNot | O::V128Or | O::V128Xor | O::I64x2Add | O::I64x2Sub | O::I64x2Mul => {
+                let y = self.take_all(&pair);
+                let x = self.take_all(&pair);
+                for k in 0..2 {
+                    self.put(&x[k]); self.put(&y[k]);
+                    if code == 79 { self.i(I::I64Const(-1)); self.i(I::I64Xor) }
+                    self.i(match code { 78 | 79 => I::I64And, 80 => I::I64Or, 81 => I::I64Xor, 206 => I::I64Add, 209 => I::I64Sub, _ => I::I64Mul });
+                }
+            }
+            _ => self.function(&code.to_string()),
+        }
+    }
+
+    /// A lane in the lowest bits of a number of 64, with others above it.
+    fn lane(&mut self, x: &[I<'a>], bits: u32, lane: u32) {
+        self.put(&x[(lane * bits / 64) as usize]);
+        let at = lane * bits % 64;
+        if at > 0 { self.i(I::I64Const(at as i64)); self.i(I::I64ShrU) }
+    }
+    /// The new lane is on the stack, without others.
+    fn replace(&mut self, x: Vec<I<'a>>, bits: u32, lane: u32) {
+        let (half, at) = ((lane * bits / 64) as usize, lane * bits % 64);
+        if bits < 64 {
+            if at > 0 { self.i(I::I64Const(at as i64)); self.i(I::I64Shl) }
+            self.put(&x[half]);
+            self.i(I::I64Const(!(((1u64 << bits) - 1) << at) as i64));
+            self.i(I::I64And);
+            self.i(I::I64Or);
+        }
+        if half == 0 { return self.put(&x[1]) }
+        let l = self.hold(V::I64);
+        self.put(&x[0]);
+        self.get(l);
+    }
+    /// The bytes that move equally far come together.
+    fn shuffle(&mut self, lanes: [u8; 16]) {
+        let mut x = self.take_all(&[V::I64; 4]);
+        for x in &mut x { if !matches!(x, I::LocalGet(_) | I::I64Const(_)) { self.put(x); *x = I::LocalGet(self.hold(V::I64)) } }
+        for half in lanes.chunks(8) {
+            let mut moves: Vec<(usize, i32, u64)> = vec![];
+            for (to, &from) in half.iter().enumerate() {
+                let (source, by) = (from as usize / 8, to as i32 - from as i32 % 8);
+                let mask = 255u64 << (8 * to);
+                match moves.iter_mut().find(|m| m.0 == source && m.1 == by) { Some(m) => m.2 |= mask, None => moves.push((source, by, mask)) }
+            }
+            for (k, (source, by, mask)) in moves.into_iter().enumerate() {
+                self.put(&x[source]);
+                if by != 0 { self.i(I::I64Const(by.abs() as i64 * 8)); self.i(if by > 0 { I::I64Shl } else { I::I64ShrU }) }
+                let left = if by >= 0 { u64::MAX << (8 * by) } else { u64::MAX >> (-8 * by) };
+                if mask != left { self.i(I::I64Const(mask as i64)); self.i(I::I64And) }
+                if k > 0 { self.i(I::I64Or) }
+            }
         }
     }
 
@@ -1032,14 +1266,16 @@ pub fn class(size: u32) -> u32 {
     (e << 2) + (n >> e) - 12
 }
 
-macro_rules! accesses {
-    ($op:expr, $($name:ident $value:expr),*) => { match $op { $(O::$name { memarg } => Some((memarg.offset, 1u32 << memarg.max_align, $value)),)* _ => None } };
-}
-fn access(op: &O) -> Option<(u64, u32, Option<V>)> {
-    let n: Option<V> = None;
-    accesses!(op, I32Load n, I64Load n, F32Load n, F64Load n, I32Load8S n, I32Load8U n, I32Load16S n, I32Load16U n, I64Load8S n, I64Load8U n, I64Load16S n, I64Load16U n, I64Load32S n, I64Load32U n,
-        I32Store Some(V::I32), I64Store Some(V::I64), F32Store Some(V::F32), F64Store Some(V::F64), I32Store8 Some(V::I32), I32Store16 Some(V::I32), I64Store8 Some(V::I64), I64Store16 Some(V::I64), I64Store32 Some(V::I64))
-}
+fn target(m: &wasmparser::MemArg) -> u32 { match m.target { wasmparser::MemArgTarget::Memory(k) => k, _ => fail("this kind of access is not known here") } }
 
-#[allow(unused)]
-const _: (u32, Option<UnpackedIndex>) = (BUFFERS, None);
+/// The accesses that are no vectors, and the type of what they write.
+fn access(op: &O) -> Option<(wasmparser::MemArg, Option<V>)> {
+    macro_rules! list { ($($t:expr => $($name:ident)*;)*) => { match op { $($(O::$name { memarg } => Some((*memarg, $t)),)*)* _ => None } } }
+    list!(
+        None => I32Load I64Load F32Load F64Load I32Load8S I32Load8U I32Load16S I32Load16U I64Load8S I64Load8U I64Load16S I64Load16U I64Load32S I64Load32U;
+        Some(V::I32) => I32Store I32Store8 I32Store16;
+        Some(V::I64) => I64Store I64Store8 I64Store16 I64Store32;
+        Some(V::F32) => F32Store;
+        Some(V::F64) => F64Store;
+    )
+}
