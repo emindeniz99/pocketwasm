@@ -332,10 +332,12 @@ static class Stage
     {
         // Two events, each with its own ad-a-day limit. A phone shows ads to a player, not to an event.
         var rules = new EventRules { ServerClock = 1, AdsInDay = 2 };
+        // One game with both, which saves for both.
+        var game = new TestGame();
         int watched = 0;
         foreach (string name in new[] { "one", "two" })
         {
-            var e = new One(null, name, rules);
+            var e = new One(game, name, rules);
             e.Set("ad");
             e.Calls("put", "[\"t\",\"chest\",\"corner\"]");
             e.Bring(true);

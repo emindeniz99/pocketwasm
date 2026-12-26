@@ -102,14 +102,14 @@ namespace WasmCore
                     if (more > 0)
                         Enlarge(Math.Max(more, heap.Length >> 1), 0);
                     if (live + (long)words > heap.Length - (heap.Length >> 3))
-                        Fail.Limit("too much memory: objects");
+                        Fail.Memory("objects");
                     cursor = end = 2;
                 }
                 else
                 {
                     int before = Math.Max(heap.Length, 2);
                     if (!Enlarge(Math.Max(heap.Length, words + 2), words + 2))
-                        Fail.Limit("too much memory: objects");
+                        Fail.Memory("objects");
                     cursor = end = before;
                 }
             }

@@ -1315,6 +1315,12 @@ static class Tests
             e.Host.Advance(0);
         }
         Same("ten ads a day, whatever starts anew", all, 10);
+        // Counted for the player, and not for each event.
+        Same(
+            "and for all events together",
+            e.Game.Load("_/ads").EndsWith(" 10") && e.Game.Load("test/ads") == null,
+            true
+        );
         Touch();
         Do("share Hello");
         string shared = e.Game.Look();
@@ -1327,11 +1333,25 @@ static class Tests
 
         e = new Event("blocks");
         Do("rate");
+        Same("no rating before a touch", e.Game.Look(), "");
+        Touch();
         Do("rate");
-        Same("asks for a rating once", e.Game.Look(), "rating");
+        Same("a rating after one", e.Game.Look(), "rating");
+        Touch();
+        Do("rate");
+        Same("and once", e.Game.Look(), "");
         for (int i = 0; i < 9; i++)
             Do("vibrate strong");
         Same("five times a second", e.Game.Look().Split(';').Length, 5);
+        for (int i = 0; i < 90; i++)
+        {
+            e.Host.Advance(1001);
+            Do("vibrate strong");
+        }
+        Same("ten times until the next touch", e.Game.Look().Split(';').Length, 5);
+        Touch();
+        Do("vibrate light");
+        Same("and then again", e.Game.Look(), "vibrates light");
         Same("another strength", Do("vibrate long"), "light or strong, and not long");
     }
 
