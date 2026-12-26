@@ -881,6 +881,12 @@ static class Program
 		one = new Instance(new Module(new Build().Type("ii", "i").Type("i", "").Type("ii", "").Add(2, "wasm", "join", 0, 0).Add(2, "wasm", "leave", 0, 1).Add(5, 0, 1).Function(2, none, 0x20, 0, 0x20, 1, 0x10, 0, 0x10, 1).Export("both", 0, 2).Bytes()), new Joiner().AddTo(new Imports()), new Store(new Limits { Bytes = 2 << 20 }));
 		one.Memory.Write(0, with); end = ""; for (n = 0; n < 2000 && end == ""; n++) try { one.Call("both", 0, with.Length); } catch (WasmTrap e) { end = e.Message; }
 		Check(end == "", "modules with objects that come and go, " + n + " times: " + end);
+		// Whatever fuel there is, a call that ends in the middle leaves nothing counted: also not when the collection takes the last of it.
+		var few = new Limits { Bytes = 2 << 20 }; one = new Instance(one.Module, new Joiner().AddTo(new Imports()), new Store(few)); one.Memory.Write(0, with); for (int i = 0; i < 200; i++) one.Call("both", 0, with.Length);
+		// Every second join collects, so one before each try with little fuel.
+		// More than 500 bytes are an instance: that module was joined, and the fuel ended before it could leave.
+		string leaks = ""; for (long fuel = 1000; fuel < 3000 && leaks == ""; fuel++) { one.Call("both", 0, with.Length); long before = one.Store.BytesUsed; few.Fuel = fuel; string how = End(() => one.Call("both", 0, with.Length)); few.Fuel = 1 << 30; if (how == "Limit" && one.Store.BytesUsed - before > 0 && one.Store.BytesUsed - before < 500) leaks = "with " + fuel + " steps " + (one.Store.BytesUsed - before) + " bytes"; }
+		Check(leaks == "", "joining without enough fuel keeps bytes: " + leaks);
 #endif
 #endif
 #endif
