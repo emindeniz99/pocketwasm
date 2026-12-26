@@ -162,6 +162,8 @@ namespace WasmCore
             frames[r + 1] = pc;
             frames[r + 2] = fp;
             top = fp + f.Frame;
+            // While a function runs, Fuel has its place too much. Going on adds it again.
+            Fuel -= pc;
         }
 
         // The arguments stand above what is used, where the call begins.

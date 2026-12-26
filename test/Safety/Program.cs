@@ -2320,6 +2320,27 @@ static class Program
         };
         x = one.Begin("ask", 1);
         Check(x.Run(1000) && x.Result == 9, "a result that comes before the function ends");
+        // Each time that it went on gave the module as many steps as the call stands behind the start of its function, and Run never came back.
+        long often = 0;
+        x = new Instance(
+            new Module(
+                new Build()
+                    .Type()
+                    .Add(2, "e", "f", 0, 0)
+                    .Add(6, 0x7F, 1, 0x41, 0, 0x0B)
+                    .Function(0, null, Build.Repeat(100, 0x23, 0, 0x24, 0), 0x03, 0x40, 0x10, 0, 0x0C, 0, 0x0B)
+                    .Export("loop", 0, 1)
+                    .Bytes()
+            ),
+            new Imports().Add("e", "f", ":", c =>
+            {
+                if (++often > 100000)
+                    throw new InvalidOperationException("for ever");
+                c.Wait().Done();
+                return 0;
+            })
+        ).Begin("loop");
+        Check(End(() => x.Run(10000)) == "returned" && !x.IsDone && often <= 10000, "a loop of such calls: " + often);
         now = c =>
         {
             Pending mine = c.Wait();
