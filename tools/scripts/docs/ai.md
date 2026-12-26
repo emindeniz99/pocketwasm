@@ -11,7 +11,7 @@ node mcp/approve.mjs EVENTS weekend --ends 2027-01-04T00:00:00Z
 2. Say what you want: "a message for players from level 10, with 5 gems, only once".
 3. The AI takes a template or writes a script with tests, and checks it until it is good.
 4. Run `approve.mjs` yourself. It shows the settings, or the whole script with its tests, checks it again, and says last what the event can call. Read it, then type its name.
-   A sign that a terminal shows as nothing or as another one stands there as its number, such as `\u{2028}`. An honest script has no reason for one.
+   A sign that a terminal shows as nothing or as another one stands there as its number, such as `\u{2028}`. Code has no reason for one. Texts in Arabic or Hebrew stand there as numbers too, because a terminal may write them in another order.
 5. The event is in `EVENTS/live`: `NAME.json` and the module that it names. Copy the folder to your server.
 
 **What to look at before you type the name**

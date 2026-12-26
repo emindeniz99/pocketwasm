@@ -46,13 +46,16 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory events
 | Group | Functions | Limits in `EventRules`, for one event |
 |---|---|---|
 | Windows and offers | `showWindow`, `ask`, `askNow`, `showOffer`, `showBadge` | one window at a time, 1,000 letters, 4 buttons |
-| Rewards and saved data | `giveReward`, `giveItems`, `pay`, `save`, `saved` | a reward counts once for its name; 10 times a day; at most 100 gems, 1,000 gold or 1 skin at a time; no price below 0; 4,000 letters saved |
+| Rewards and saved data | `giveReward`, `giveItems`, `pay`, `save`, `saved` | a reward counts once for its name; 10 times a day; at most 100 gems, 1,000 gold or 1 skin at a time, all lines of a list together; an offer is sold for its own price, once; 4,000 letters saved, and 20 saves and 20,000 letters in a frame |
 | The game's server | `request`, `remote` | paths below `/events/` only; 2 at once, 10 a minute; 4,000 letters out, 100,000 bytes in |
-| Pictures, sounds, effects | `loadPicture`, `playSound`, `playEffect` | 8 pictures; 5 sounds and 5 effects a second, more are dropped |
-| Purchases | `products`, `buy` | one at a time; the store asks, and the game gives what it confirms, never the script |
+| Pictures, sounds, effects | `loadPicture`, `playSound`, `playEffect` | 8 pictures, which go at the end of the event; 5 sounds and 5 effects a second, more are dropped |
+| Purchases | `products`, `buy` | one at a time, and 10 questions for products a minute; the store asks, and the game gives what it confirms, never the script |
 
+- **One table:** `EventRules` in `EventHost.cs`. `rules.mjs` reads its text, so the forms, the preview and both checks refuse what the game refuses. Make the panel again when you change it.
+- **A frame** gives all answers and timers together the steps of one call, 20 million. The rest waits for the next frame.
+- **A reward comes once,** whenever the game ends. The host saves the reward with the note that it is given, calls `Give(giving, items)`, and closes the note. After a start it gives what is still noted. Save the name `giving` with your player and give nothing for one that you know, as `DemoGame` does.
 - `EventHost.cs` has the limits and knows nothing of Unity. `EventRules.May` takes the list `functions` of `NAME.json`: a script that needs another one does not start.
-- `UnityGame.cs` does saved data, requests, pictures, sounds and effects in Unity. `DemoGame.cs` is a whole small game with the simplest windows. `StandInShop` sells nothing: put Unity IAP or another store behind `IShop`.
+- `UnityGame.cs` does saved data with the files of the engine (`Services`, so not with `WASM_NO_SERVICES`), requests, pictures, sounds and effects in Unity. `DemoGame.cs` is a whole small game with the simplest windows. `StandInShop` sells nothing: put Unity IAP or another store behind `IShop`.
 - What a device keeps, a player can change. When a reward is worth something, let your server count it: `Load` and `Save` are virtual.
 
 ## What the author writes
