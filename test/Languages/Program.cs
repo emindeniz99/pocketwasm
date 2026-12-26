@@ -1,4 +1,4 @@
-// Runs what the tools of other languages make: languages run KIND FILE.wasm WANTED.txt [-plugin wasi.wasm FOLDER [-files FROM]] [ARGUMENTS...], languages read FILE.wasm...: which of them this build of the core takes. languages end FILE.wasm...: how each ends, languages hostile ROUNDS: Hostile.cs, languages numbers FILE [MOST]: what programs/numbers.mjs writes, and how many may differ.
+// Runs what the tools of other languages make: languages run KIND FILE.wasm WANTED.txt [-plugin wasi.wasm FOLDER [-files FROM]] [ARGUMENTS...], languages read FILE.wasm...: which of them this build of the core takes. languages plugin LANGUAGE FILE.wasm: Plugin.cs. languages end FILE.wasm...: how each ends, languages hostile ROUNDS: Hostile.cs, languages numbers FILE [MOST]: what programs/numbers.mjs writes, and how many may differ.
 // KIND: wasi, or the name of a language whose modules want functions of their own. Ends with 1 when the output is not the wanted one.
 using System;
 using System.Diagnostics;
@@ -29,20 +29,37 @@ static class Program
                 }
             return refused == 0 ? 0 : 1;
         }
-#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || WASM_LOWERED
         if (a[0] == "hostile")
             return Hostile.Run(int.Parse(a[1]));
+#endif
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || WASM_LOWERED
+        if (a[0] == "plugin")
+            return Plugin.Run(a[1], File.ReadAllBytes(a[2]));
 #endif
         if (a[0] == "libraries")
             return Libraries.Run(a);
         if (a[0] == "numbers")
         {
-            // Each line: the bits of a number, how many digits, and what JavaScript writes: as a text, with toFixed, toExponential with and without digits, toPrecision.
+            // Each line: read, a text and the bits of its number, or none. Or the bits of a number, how many digits, and what JavaScript writes: as a text, with toFixed, toExponential with and without digits, toPrecision.
             int lines = 0,
                 differ = 0;
             foreach (string line in File.ReadLines(a[1]))
             {
                 string[] p = line.Split(' ');
+                if (p[0] == "read")
+                {
+                    double? number = Numbers.Parse(p[1]);
+                    string its = number == null ? "none" : Bits.Of(number.Value).ToString();
+                    lines++;
+                    // More than MOST can ever be, which is for last digits.
+                    if (its != p[2])
+                    {
+                        differ += 1000;
+                        Console.WriteLine("WRONG " + line + ", got " + its);
+                    }
+                    continue;
+                }
                 double x = Bits.Double(long.Parse(p[0]));
                 int digits = int.Parse(p[1]);
                 string mine = string.Join(
@@ -228,7 +245,7 @@ static class Program
     {
         switch (kind)
         {
-#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || WASM_LOWERED
             case "dart":
                 var dart = new Dart(limits) { Print = print };
                 store = dart.Store;
@@ -243,6 +260,8 @@ static class Program
                 var java = new TeaVm(store) { Print = (text, error) => print(text) };
                 java.AddTo(imports, module, file);
                 return program => java.Run(program);
+#endif
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS
             case "scala":
                 ScalaJs.AddTo(imports, module, store, Path.ChangeExtension(path, ".js"), print);
                 return program => { };

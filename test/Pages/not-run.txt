@@ -46,3 +46,11 @@ tools/lower/README.md | long hero = plugin.Call("hero") | a module that is not t
 tools/lower/README.md | static byte[] Lower(byte[] tool | test/Lower/Program.cs has the same function, and test/Lower/run.sh module plays it
 docs/ready-programs.md | string[] wants = | one line with a file that is not there
 samples/sqlite/README.md | Sqlite db = Sqlite.Open( | samples/sqlite/Program.cs does each of these
+docs/languages.md | npm install kotlin-compiler@2.5.0 | test/Languages/run.sh plugins builds the five plugins with the same commands
+docs/languages.md | mvn process-classes | the same
+docs/languages.md | dart compile wasm | the same
+docs/languages.md | ocamlc -no-check-prims | the same
+docs/languages.md | moon build --release | the same
+docs/languages.md | node lower.mjs -room 4 | the same
+docs/languages.md | var store = new Store(new Limits { Fuel = 50000000 | test/Languages/Plugin.cs calls the five plugins this way
+docs/languages.md | // Java | the same
