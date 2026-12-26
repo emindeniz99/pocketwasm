@@ -219,7 +219,9 @@ namespace WasmCore.Converted
 
     sealed class Resource
     {
-        public bool IsGames;
+        // IsPlain: a handle is the number of the game's object. Else the module has handles of its own, because two components in it use the resource.
+        public bool IsGames,
+            IsPlain;
         public int Home;
     }
 
@@ -312,7 +314,13 @@ namespace WasmCore.Converted
             resources = new Resource[Count() + 1];
             for (int i = 1; i < resources.Length; i++)
             {
-                resources[i] = new Resource { IsGames = b[at++] == 1, Home = Number() };
+                int kind = b[at++];
+                resources[i] = new Resource
+                {
+                    IsGames = kind > 0,
+                    IsPlain = kind == 2,
+                    Home = Number(),
+                };
                 Text();
                 Text();
             }
@@ -423,9 +431,13 @@ namespace WasmCore.Converted
                 if (told.Name.StartsWith("[resource-drop]", StringComparison.Ordinal))
                     raw.Add(told.Interface, told.Core, null, c =>
                     {
-                        object thing = Thing(c.Int(0));
+                        object thing = things[Check(c.Int(0))];
                         Free(c.Int(0));
-                        (found as Action<object>)?.Invoke(thing);
+                        // The end of what was only lent is no end for the game.
+                        if (thing is Loan loan)
+                            loan.IsOver = true;
+                        else
+                            (found as Action<object>)?.Invoke(thing);
                         return 0;
                     });
                 else if (found is Func<HostCall, object> f)
@@ -570,11 +582,25 @@ namespace WasmCore.Converted
         }
 
         // The component says which one.
-        internal object Thing(int i)
+        int Check(int i)
         {
             if ((uint)i >= things.Length || things[i] == null)
                 throw Values.Trap("no such resource of the game");
-            return things[i];
+            return i;
+        }
+
+        // for good: the component gives it back.
+        internal object Thing(int i, bool forGood)
+        {
+            object thing = things[Check(i)];
+            var loan = thing as Loan;
+            if (forGood)
+            {
+                if (loan != null)
+                    throw Values.Trap("the component gives away what was only lent to it");
+                Free(i);
+            }
+            return loan == null ? thing : loan.Of;
         }
     }
 
@@ -633,6 +659,15 @@ namespace WasmCore.Converted
     }
 #endif
 
+    // An object of the game that a component has for one call.
+    sealed class Loan
+    {
+        public object Of;
+        public int At;
+        public bool IsOver;
+        public Loan Next;
+    }
+
     // The values of one call, out of the module and into it: the canonical ABI. Where a value stands is a place in memory, or without one (registers is there) the number of a register.
     sealed class Values
     {
@@ -674,14 +709,8 @@ namespace WasmCore.Converted
         long taken;
         ComponentResource lent;
 
-        // The numbers of objects of the game that are only lent to the component for this call.
+        // The objects of the game that are only lent to the component for this call.
         Loan loans;
-
-        sealed class Loan
-        {
-            public int Thing;
-            public Loan Next;
-        }
 
         public Values(ComponentInstance one, Told told, Instance instance)
         {
@@ -748,7 +777,8 @@ namespace WasmCore.Converted
         {
             taken = 0;
             for (; loans != null; loans = loans.Next)
-                one.Free(loans.Thing);
+                if (!loans.IsOver)
+                    one.Free(loans.At);
             Type t = told.Gives;
             object r =
                 t == null ? null
@@ -1001,17 +1031,12 @@ namespace WasmCore.Converted
         object LiftHandle(Type t, int k)
         {
             Resource its = one.Resources[t.ValueAt];
-            // The component that defines it gives its own number when it only lends it.
-            int thing = (int)
-                instance.Function(t.Kind == Own ? "handle take" : "handle thing").Call(told.Inst, t.ValueAt, k);
+            int thing = its.IsPlain
+                ? k
+                : (int)instance.Function(t.Kind == Own ? "handle take" : "handle thing").Call(told.Inst, t.ValueAt, k);
+            // What the component gives back for good is no end of it: the game has it now.
             if (its.IsGames)
-            {
-                object of = one.Thing(thing);
-                // The component gave it back for good, which is no end of it: the game has it now.
-                if (t.Kind == Own)
-                    one.Free(thing);
-                return of;
-            }
+                return one.Thing(thing, t.Kind == Own);
             var r = new ComponentResource
             {
                 Type = t.ValueAt,
@@ -1229,9 +1254,17 @@ namespace WasmCore.Converted
             int thing;
             if (its.IsGames)
             {
-                thing = one.Keep(v ?? throw Not("an object", v));
-                if (t.Kind == Borrow)
-                    loans = new Loan { Thing = thing, Next = loans };
+                if (v == null)
+                    throw Not("an object", v);
+                if (t.Kind == Own)
+                    thing = one.Keep(v);
+                else
+                {
+                    loans = new Loan { Of = v, Next = loans };
+                    thing = loans.At = one.Keep(loans);
+                }
+                if (its.IsPlain)
+                    return thing;
             }
             else
             {
