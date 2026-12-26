@@ -4,6 +4,9 @@ using System.IO;
 using System.Text;
 using WasmCore;
 using WasmCore.Components;
+#if WASM_CONVERTED
+using WasmCore.Converted;
+#endif
 
 // What WasiHttp.cs stops, called as a plugin does, but by a module that says anything.
 static partial class Program
@@ -472,14 +475,11 @@ static partial class Program
             tests++;
             try
             {
-                var plugins = new ComponentFile[some.Count - 1];
-                for (int i = 1; i < some.Count; i++)
-                    plugins[i - 1] = new ComponentFile(some[i]);
-                ComponentInstance one = http.Start(
+                ComponentInstance one = Start(
+                    http,
                     services,
-                    new ComponentFile(some[0]),
-                    plugins,
-                    new ComponentImports { MissingFunctionsTrap = true },
+                    some,
+                    true,
                     new Limits { Fuel = 20000000, Bytes = 32 << 20 }
                 );
                 ComponentCall run = one.Begin(one.RunName);

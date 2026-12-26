@@ -1,6 +1,8 @@
 // wasi:config for components: settings that the game or its server chose. The draft 0.2.0-rc.1, github.com/WebAssembly/wasi-config at f5bf419b, which can still change.
-#if WASM_COMPONENTS
 using System.Collections.Generic;
+#if !WASM_COMPONENTS
+using WasmCore.Converted;
+#endif
 
 namespace WasmCore.Components
 {
@@ -25,4 +27,3 @@ namespace WasmCore.Components
         }
     }
 }
-#endif
