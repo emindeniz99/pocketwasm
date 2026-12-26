@@ -57,6 +57,9 @@ export function mistakes(schema, value, where = '', t = say, byTitle = false) {
 /** What NAME.json says of the settings: a text, and what kind of value the function start gets from it: json, string, number or boolean. Nothing when start takes nothing. */
 export const given = (functions, value) => value === null || value === undefined || !functions.ours.find(f => f.name === 'start')?.parameters.length ? {} : { start: typeof value === 'string' ? value : JSON.stringify(value), startIs: typeof value === 'object' ? 'json' : typeof value }
 
+/** What NAME.json says of the functions: those that the event uses, and of these the ones that it asks for with has(), so that a game without them can begin it. */
+export const uses = ({ theirs }) => ({ functions: theirs.map(f => f.name), optional: theirs.filter(f => f.isAsked).map(f => f.name) })
+
 /** Whether an event may have this name. It becomes a file, and a part of what the game saves. On Windows, a file with the name of a device, such as nul.json, is that device. */
 export const isName = (name) => typeof name === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(name) && !/^(con|prn|aux|nul|(com|lpt)[0-9])$/.test(name)
 

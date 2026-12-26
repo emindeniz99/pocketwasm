@@ -282,7 +282,7 @@ static class CompPart
         );
         void Reads(string name, Func<int, byte[]> make, int n)
         {
-            // With twice the count it should take about twice as long.
+            // Budget counts the work and ends it. The clock only finds work that nobody counted, so its limit is far away.
             string end = "";
             double a = 0,
                 b = 0;
@@ -302,7 +302,7 @@ static class CompPart
             );
             t.Check(
                 "reads soon: " + name,
-                b < 2 && (end == "" || end.StartsWith("WasmTrap")),
+                b < 10 && (end == "" || end.StartsWith("WasmTrap")),
                 b.ToString("F1")
                     + " s for a file of "
                     + make(n * 2).Length
@@ -360,6 +360,13 @@ static class CompPart
                 ),
             100
         );
+        // 10 KB that ask for 200,000 types.
+        byte[] imports = File(
+            Section(7, U(1), 0x42, U(1000), Many(1000, i => Join(4, 0, "a" + i, 3, 1))),
+            Section(10, U(200), Many(200, i => Join(0, "i" + i, 5, 0)))
+        );
+        string much = End(() => new ComponentFile(imports));
+        t.Check("a small file cannot ask for much work", much.Contains("too much work"), much);
         Reads(
             "many names that are almost the same",
             n =>

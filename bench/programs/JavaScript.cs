@@ -1,4 +1,4 @@
-// The project csharp-js-engine in the place of a WebAssembly engine: it runs the scripts of Loads.cs itself, so only those can be timed.
+// Our JavaScript engine in C#, which is not public yet, in the place of a WebAssembly engine: it runs the scripts of Loads.cs itself, so only those can be timed.
 using System;
 using System.Text;
 

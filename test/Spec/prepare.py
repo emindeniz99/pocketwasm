@@ -12,6 +12,7 @@ A file NAME.txt has a line for each command, with tabs between the fields:
 In names %00001f is the character 31. NEEDS: the proposals that the module cannot do without, as wasm-tools says. A value is TYPE:BITS, BITS a number, null, nc or na (canonical or arithmetic NaN), any; v128 is v:LANE:BITS,BITS...
 """
 from concurrent.futures import ThreadPoolExecutor
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -119,6 +120,10 @@ def convert(source, folder, out):
     (out / (name + ".txt")).write_text("texts\t%d\n" % texts + "".join("\t".join(map(str, one)) + "\n" for one in lines), encoding="utf-8")
 
 
+# Two at the same time: the second one waits, and finds what the first one made.
+home.mkdir(exist_ok=True, parents=True)
+lock = open(home / "spec.lock", "w")
+fcntl.flock(lock, fcntl.LOCK_EX)
 for version in sys.argv[1:] or [*COMMITS, *(one for one in MORE if MORE[one][1]), "lime1", "own"]:
     if version == "own":
         folder, out = Path(__file__).resolve().parent / "own", home / "tests-own"

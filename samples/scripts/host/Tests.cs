@@ -658,12 +658,286 @@ static class Tests
         Same("and nothing else", read.RootElement.EnumerateObject().Count(), count);
     }
 
+    // A game of version 1: only what IEventGame has.
+    public class Older : System.Reflection.DispatchProxy
+    {
+        public TestGame Game;
+
+        protected override object Invoke(System.Reflection.MethodInfo method, object[] a)
+        {
+            return method.IsGenericMethod
+                ? typeof(TestGame)
+                    .GetMethod(method.Name)
+                    .MakeGenericMethod(method.GetGenericArguments())
+                    .Invoke(Game, a)
+                : method.Invoke(Game, a);
+        }
+    }
+
+    static string Part(string more)
+    {
+        return "{\"kind\":\"text\"," + more + "}";
+    }
+
+    static void Blocks()
+    {
+        var e = new Event("blocks");
+        string Do(string what)
+        {
+            string r = (string)e.Script.Call("tries", what);
+            e.Host.Advance(0);
+            return r;
+        }
+        Same("the version", Do("version"), "2");
+        foreach (string one in new[] { "showView", "showView.tabs", "happened.levelWon", "pay" })
+            Same("has " + one, Do("has " + one), "true");
+        foreach (string one in new[] { "vibrate", "showView.video", "happened.rain", "pay.tabs", "" })
+            Same("has not " + one, Do("has " + one), "false");
+        Same("facts", Do("facts"), "tr 3");
+        Same("a place", Do("open levels") + Do("open moon"), "truefalse");
+        e.Game.Look();
+        Same(
+            "facts for the statistics",
+            Do("track [{\"name\":\"a\",\"number\":2},{\"name\":\"b\",\"text\":\"c\"}]"),
+            "ok"
+        );
+        string said = e.Game.Look();
+        Same("30 a minute", said.Split(';').Length + said.Split(';')[0], "30tracks test 0 t a=2,b=c0");
+        Same("a fact without a name", Do("track [{\"number\":2}]").StartsWith("a name has"), true);
+        Same(
+            "a long fact",
+            Do("track [{\"name\":\"a\",\"text\":\"" + new string('x', 101) + "\"}]"),
+            "a fact has 100 letters at most"
+        );
+
+        // The groups: the same for one player, and even over many.
+        string first = Do("group a");
+        Same("a group stays", Do("group a"), first);
+        Same("also after the game ended", (string)new Event("blocks", e.Game).Script.Call("tries", "group a"), first);
+        var count = new int[4];
+        int same = 0;
+        for (int i = 0; i < 2000; i++)
+        {
+            e.Game.Player = "player" + i;
+            int one = int.Parse(Do("group a"));
+            count[one]++;
+            same += Do("group b") == one + "" ? 1 : 0;
+        }
+        Same("even groups: " + string.Join(" ", count), count.Min() > 430 && count.Max() < 570, true);
+        Same("another test mixes anew: " + same, same > 430 && same < 570, true);
+
+        // A view, its changes, and what the player does with it.
+        const string whole =
+            "show [{\"kind\":\"text\",\"text\":\"Hello\",\"style\":\"title\"},{\"kind\":\"tabs\",\"id\":\"t\",\"value\":0},{\"kind\":\"column\",\"id\":\"one\",\"in\":\"t\",\"text\":\"One\"},{\"kind\":\"column\",\"id\":\"two\",\"in\":\"t\",\"text\":\"Two\"},{\"kind\":\"bar\",\"id\":\"bar\",\"in\":\"one\",\"value\":0.25},{\"kind\":\"field\",\"id\":\"f\",\"in\":\"two\"},{\"kind\":\"clock\",\"id\":\"c\",\"value\":60},{\"kind\":\"button\",\"id\":\"again\",\"text\":\"Go\"}]";
+        const string drawn =
+            "column(text Hello title, tabs t 0(column one One(bar bar 0.25), column two Two(field f)), clock c 60, button again Go)";
+        Same("a view", Do(whole), "ok");
+        Same("drawn", e.Game.View, drawn);
+        Same("once", e.Game.Look(), "view");
+        e.Host.Advance(10000);
+        Same("a clock is no change", e.Game.Look(), "");
+        Do("often 20");
+        Same("many changes are drawn once", e.Game.Look(), "view");
+        Same(
+            "the clock went on, the bar is the last one",
+            e.Game.View,
+            drawn.Replace("0.25", "0.19").Replace("c 60", "c 50")
+        );
+        Same("too many changes", Do("often 21"), "an event changes its view 20 times in a frame at most");
+        e.Game.Used("t", "1");
+        e.Game.Used("f", new string('y', 300));
+        e.Game.Used("nobody", "");
+        e.Game.Used("again", null);
+        e.Host.Advance(0);
+        Same("what the player did", (string)e.Script.Call("what"), "t=1; f=" + new string('y', 200) + "; again=");
+        Same(
+            "the tab is open, the field has it, and the script added a line",
+            e.Game.View.Contains("tabs t 1(")
+                && e.Game.View.Contains("field f yyy")
+                && e.Game.View.EndsWith(", text said again)"),
+            true
+        );
+        for (int i = 0; i < 50; i++)
+            e.Game.Used("again", "");
+        e.Host.Advance(0);
+        Same("a fast finger", ((string)e.Script.Call("what")).Split(';').Length, 20);
+        // Those changes were of the frame before.
+        e.Host.Advance(0);
+        Do("change [{\"kind\":\"gone\",\"id\":\"t\"}]");
+        Same(
+            "gone, with all in it",
+            e.Game.View,
+            "column(text Hello title, clock c 50, button again Go, text said again)"
+        );
+        string before = e.Game.View;
+        Same(
+            "all or none",
+            Do("change [{\"kind\":\"gone\",\"id\":\"c\"},{\"kind\":\"video\"}]"),
+            "this game has no part of the kind video"
+        );
+        e.Host.Advance(0);
+        Same("nothing changed", e.Game.View, before);
+        var old = e.Game.Used;
+        old("close", "");
+        e.Host.Advance(0);
+        Same("closed", (string)e.Script.Call("what") + e.Game.View, "close=");
+        old("again", "");
+        e.Host.Advance(0);
+        Same("a touch that is too late", (string)e.Script.Call("what"), "");
+        Same("nothing to change", Do("change []"), "there is no view to change");
+
+        foreach (
+            var (what, says) in new[]
+            {
+                (
+                    "[" + string.Join(",", Enumerable.Repeat(Part("\"text\":\"\""), 61)) + "]",
+                    "a view has 60 parts at most"
+                ),
+                (
+                    "["
+                        + string.Join(",", Enumerable.Repeat(Part("\"text\":\"" + new string('x', 1000) + "\""), 11))
+                        + "]",
+                    "a view has 10000 letters at most"
+                ),
+                ("[" + Part("\"text\":\"" + new string('x', 1001) + "\"") + "]", "a text has 1000 letters at most"),
+                (
+                    "[{\"kind\":\"field\",\"id\":\"a\",\"text\":\"" + new string('x', 201) + "\"}]",
+                    "a field has 200 letters at most"
+                ),
+                ("[" + Part("\"in\":\"a\"") + "]", "no part before this one has the id a"),
+                ("[{\"kind\":\"row\",\"id\":\"a\",\"in\":\"a\"}]", "no part before this one has the id a"),
+                ("[" + Part("\"id\":\"a\"") + "," + Part("\"in\":\"a\"") + "]", "nothing can stand in a text"),
+                ("[{\"kind\":\"button\",\"text\":\"a\"}]", "a button needs an id"),
+                ("[{\"kind\":\"button\",\"id\":\"close\"}]", "another id than close, please: it is taken"),
+                ("[{\"kind\":\"picture\",\"picture\":\"moon\"}]", "load the picture first: moon"),
+                (
+                    "["
+                        + string.Join(
+                            ",",
+                            Enumerable
+                                .Range(0, 9)
+                                .Select(i =>
+                                    "{\"kind\":\"row\",\"id\":\"r"
+                                    + i
+                                    + "\""
+                                    + (i > 0 ? ",\"in\":\"r" + (i - 1) + "\"" : "")
+                                    + "}"
+                                )
+                        )
+                        + "]",
+                    "the parts stand more than 8 deep"
+                ),
+                ("[null]", "a part is null"),
+            }
+        )
+            Same(says, Do("show " + what), says);
+        Same("no view came of these", e.Game.View, null);
+
+        // What happens in the game.
+        e.Host.Tell("levelWon", 7, "b");
+        Same("not in the middle of the game", (string)e.Script.Call("what"), "");
+        for (int i = 0; i < 200; i++)
+            e.Host.Tell("coinsSpent", i);
+        e.Host.Advance(0);
+        string[] told = ((string)e.Script.Call("what")).Split("; ");
+        Same("told", told[0] + told.Length, "levelWon 7 b100");
+        string refused = "";
+        try
+        {
+            e.Host.Tell("rain");
+        }
+        catch (ArgumentException x)
+        {
+            refused = x.Message;
+        }
+        Same("a name that no event can ask for", refused, "Happenings has no rain, so no event can ask for it");
+        new Event("wants").Host.Tell("levelWon");
+        Do(whole);
+        e.Game.Look();
+        e.Host.End();
+        Same("the end takes the view away", e.Game.Look(), "no view");
+
+        // An older game: the script that asks begins, the one that does not cannot.
+        var proxy = System.Reflection.DispatchProxy.Create<IEventGame, Older>();
+        ((Older)(object)proxy).Game = new TestGame();
+        var need = new[]
+        {
+            "changeView",
+            "facts",
+            "group",
+            "has",
+            "hideView",
+            "hostVersion",
+            "openScreen",
+            "showView",
+            "track",
+        };
+        JzScript On(string[] optional)
+        {
+            var host = new EventHost("test", proxy, new EventRules { May = need, Optional = optional });
+            var script = new JzScript(
+                new Module(File.ReadAllBytes(Path.Combine(folder, "blocks.wasm"))),
+                host.Functions,
+                new Limits { Fuel = 20000000, Bytes = 16 << 20 }
+            );
+            host.Begin(script);
+            return script;
+        }
+        JzScript older = On(need);
+        Same(
+            "an older game has no view",
+            older.Call("tries", "has showView") + "" + older.Call("tries", "has pay"),
+            "falsetrue"
+        );
+        Same("and says it", older.Call("tries", whole), "this game has no showView: ask has() first");
+        string end = "";
+        try
+        {
+            On(new[] { "facts" });
+        }
+        catch (WasmTrap x)
+        {
+            end = x.Message;
+        }
+        Same(
+            "a script that does not ask: " + end,
+            end.Contains("openScreen") || end.Contains("showView") || end.Contains("changeView"),
+            true
+        );
+
+        // The template as a whole.
+        e = new Event("race", day: 20820);
+        e.Script.Call("start", Defaults("race"));
+        e.Game.Picture(true);
+        e.Host.Advance(0);
+        Same(
+            "the race",
+            e.Game.View,
+            "column(text "
+                + (e.Game.View.Contains("Level race") ? "Level race" : "Win five, get a chest")
+                + " title, picture, text Win 5 levels and get "
+                + "50 gem, 1 skin., bar bar 0, text count 0 / 5 small, row low(clock quiet 194400, button play Play main))"
+        );
+        for (int i = 0; i < 5; i++)
+        {
+            e.Host.Tell("levelWon", i);
+            e.Host.Advance(16);
+        }
+        said = e.Game.Look();
+        Same(
+            "its reward",
+            said.Contains("gets 50 gem; gets 1 skin") && said.EndsWith("no view") && e.Game.View == null,
+            true
+        );
+    }
+
     static int Main(string[] a)
     {
         folder = a[0];
         Table();
         Limits();
         Templates();
+        Blocks();
         Console.WriteLine("host: " + right + " right, " + wrong + " wrong");
         return wrong == 0 ? 0 : 1;
     }

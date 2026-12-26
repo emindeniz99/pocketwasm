@@ -1,6 +1,6 @@
 # Attacks on what stands around the core
 
-2026-12-26, night. A session that did not write the code attacked the loader, saved states, the glue of scripts and the Unity package at 4bfefeb. Saved starts and the WASI plugin were at 4971c10 of `feat/csharp-wasm-disk`, copied onto that core in a scratch checkout.
+2026-12-26, night. An AI agent that did not write the code attacked the loader, saved states, saved starts, the plugin for WASI, the glue of scripts and the Unity package.
 The tests are in [test/AttackAround](../../test/AttackAround). `known.txt` there has 55 lines with file, line, cause and weight; some lines share a cause. The core itself is the subject of [test/Attack](../../test/Attack).
 
 All runs were on Linux with .NET 10; states, scripts and QuickJS also ran on Mono. Unity's part ran on the stand-in of `unity/Check`.
@@ -11,7 +11,7 @@ All runs were on Linux with .NET 10; states, scripts and QuickJS also ran on Mon
 
 1. **One frame can take minutes, and no limit stops it.** `$cancel` looks through all timers and costs one step. With 9,999 timers, a million steps took 3 s and not 10 ms. The usual limit is 100 million steps, so about five minutes by that measure.
    `Advance` also gives each of 1,000 timers the fuel of a whole call. A slow `setInterval` of 1 ms is enough. (`Script.cs:66`, `:97`)
-2. **The Unity component never keeps a signed module.** Nobody makes the folder `persistentDataPath/wasm`, and the component takes the error for a full disk. Each start asks the server, and without a network the plugin does not run. The disk branch makes the folder. (`WasmBehaviour.cs:122`)
+2. **The Unity component never keeps a signed module.** Nobody makes the folder `persistentDataPath/wasm`, and the component takes the error for a full disk. Each start asks the server, and without a network the plugin does not run. It is made now. (`WasmBehaviour.cs:122`)
 3. **A kept plugin can go for good.**
    - Two writers delete each other's file: one round in seven with two threads, one in fifty with two processes.
    - `Keep` deletes the old file without a flush of the new one, which `strace` shows. If the battery dies then, both can be gone. Nobody cut the power to see it. (`Loader.cs:80-82`)
@@ -43,11 +43,9 @@ All runs were on Linux with .NET 10; states, scripts and QuickJS also ran on Mon
 - **A server that never answers.** `WasmBehaviour` sets no timeout and no largest size for a download; that comes from reading, and the stand-in cannot show it.
 - **An old signed version** is taken when it is not below the version that the game asks for. *Lowest Version* starts at 0, so a game has to set it. That is as README says it.
 
-`tools/scripts/check.mjs` does not build at this commit, because the copy of csharp-js-engine beside it is older than `EngineScript.cs` expects. `unity/check.sh` fails for four parts without a measured size, and for the folder of item 2.
-
 # Second round
 
-The same day, 05:15 UTC, by the same session. It ran on db3e181 of `feat/csharp-wasm-disk-2`, which has the repairs. The files of a program are at 8e139ab of `feat/csharp-wasm-core`: the two branches do not merge without conflicts yet, so that part ran on a checkout of its own.
+The same day, 05:15 UTC, by the same agent, with the repairs of the first round and the files of a program.
 51 of the 55 lines of the first round were gone, and the repairs held against the old tests. `known.txt` has 28 lines now, 24 of them new.
 
 **Repaired since then:** all nine items, and `known.txt` has no line left. A function of a frame that is paused waits now while a call that began later is paused too, and goes on after it.
@@ -74,12 +72,12 @@ The same day, 05:15 UTC, by the same session. It ran on db3e181 of `feat/csharp-
 ## What nobody tried
 
 - A real editor, il2cpp, a phone, Windows, macOS, and a cut of the power.
-- The files of a program on the joined branches, and on Mono.
+- The files of a program on Mono.
 - `Joiner` and `Instance.Link` beyond what the parts above use.
 
 # Third round
 
-The same day, 07:00 to 07:53 UTC, by the same session: the functions for events, the panel, the approval of drafts, the repaired files, and the examples. It ran on 4046df0 of `feat/csharp-wasm-scripts` and again on 1f144b7, which has the repairs of the files and a new panel.
+The same day, 07:00 to 07:53 UTC, by the same agent: the functions for events, the panel, the approval of drafts, the repaired files, and the examples. It ran twice, the second time with the repairs of the files and a new panel.
 All 18 lines about the files are gone. `known.txt` has 45 lines, 41 of them new.
 
 ## What broke, worst first
@@ -115,19 +113,17 @@ All 18 lines about the files are gone. `known.txt` has 45 lines, 41 of them new.
 - A script that makes the compiler itself work for minutes.
 - `host` on Mono. The files ran there and gave the same.
 
-Four of these were tried later the same day, on `feat/csharp-wasm-scripts`:
+Four of these were tried later the same day:
 
 - **A store that answers twice or never:** never was a fault, for the event could not sell again until the game started anew. Now the first answer counts, and after ten minutes the purchase failed for the script.
 - **An event with the name of a device of Windows:** the files of the game are safe, because they have numbers for names. `NAME.json` and `NAME.wasm` were not, so the panel and the drafts refuse such a name. Nobody ran it on Windows.
 - **A script that makes the compiler work for minutes:** 300 types of one line took 27 seconds. The server of the drafts stood still meanwhile, and the panel had no end. Both stop after 60 seconds now.
 - **`host` on Mono 6.8:** 27 tests, 0 wrong. `mono.sh` does it from now on. The forms are left out there, because Mono has no `System.Text.Json`.
 
-`tools/scripts/check.mjs` still says NOT TRIED for csharp-js-engine, because the copy beside it is older than the check expects.
-
 # Fourth round
 
-2026-12-26, morning. The part that reads and runs components, `src/WasmCore.Components` at 2e6f37bb7 of `feat/csharp-wasm-components`, with the plugins for WASI 0.2 and 0.3. The scripts of `feat/csharp-wasm-scripts` at 952225f7c are merged, and all older parts pass on them with one known fault.
-`known.txt` has 18 new lines, all under `comp`. The long random runs were on 5c6db3d65, eight commits before, and a shorter one was repeated on 2e6f37bb7.
+2026-12-26, morning. The part that reads and runs components, `src/WasmCore.Components`, with the plugins for WASI 0.2 and 0.3. All older parts pass with one known fault.
+`known.txt` has 18 new lines, all under `comp`.
 
 ## What broke, worst first
 
@@ -223,3 +219,24 @@ Two tests were wrong for IL2CPP and not the engine. IL2CPP keeps literals of C# 
 - Plugins of Extism, side modules, Dart, Java and MoonBit in turns with C#. They go through the same circle with functions of their own.
 - Components as ARM64 code with -O0, but for their depth. With -Os the parts `borders`, `strangers`, `late` and `pipes` ran and gave the same as on .NET.
 - The table's numbers for ARM64 with -O0 are from the core before 81b3e7f0e. For x64 the newer core takes 4 % more for each turn.
+
+## What became of it
+
+Repaired the same day, in KB on x64, at most with the usual limits:
+
+| | before | now |
+|---|---:|---:|
+| One turn between C# and a module, -O0 | 22.4 | 3.0 |
+| All turns, small functions, -O0 | 5,500 | 260 (50 turns) |
+| All turns, a script of JZ, -O0 | 6,400 | 420 |
+| Modules as C#, both kinds in turns, -O3 on ARM64 | 892 | 359 |
+
+1. From the fifth turn on the main loop is not on the stack while C# runs: it hands the call to `Store.Turns` and is entered again behind it. That costs such a call 25 ns more, 57 and not 32, so the first four go the old way. The main loop runs no more instructions than before.
+2. A build without optimization is found at the start: `Frame` measures how far a variable is from the same one in the call around it. That is 48 bytes with -O1, -O3 and -Os on both processors, and 400 or more with -O0. The define `DEBUG` would say nothing about Xcode's scheme. There `Limits.Nesting` is 50, and modules as C# are interpreted.
+3. A change between compiled and interpreted code pays for the arguments of the widest function. A compiled function pays up to 600 bytes more for its length. All 1,625 functions of QuickJS and 609 of Lua take no more than they pay, on x64 and ARM64. Before, 33 and 19 took more, the worst 2.4 times as much. A recursion in JavaScript gets 330 calls deep and not 520.
+4. Two stores still count for themselves. One count for the thread made a call from C# into a module cost 34 ns and not 23, because IL2CPP looks up the thread each time.
+5. The three tests get their small stack from `ulimit -s` as IL2CPP code, 256 KB and 1 MB, and pass.
+
+Not repaired: item 6, which is a matter of .NET.
+
+In a small game this adds 2.8 KB, zipped, with -Os: 0.8 to find a build without optimization, 1.3 for `Turns`, the rest together. On phones, in a release build and before this repair, 778 turns went well on a thread of 512 KB of an iPad, three times what `Limits.Nesting` allows ([the report](2026-12-26-phones.md)). A debug build was not tried on a phone.

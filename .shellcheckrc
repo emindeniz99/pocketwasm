@@ -1,0 +1,16 @@
+# bench/common.sh sets variables for the scripts that read it: assigned in one file, used in another
+disable=SC2034,SC2154
+# lists of files and of words of our own that shall become several arguments
+disable=SC2046
+# a pattern in a variable, in case and in [[ ]], is meant as one
+disable=SC2053,SC2254
+# NAME= command: an empty variable for this command
+disable=SC1007
+# export NAME="$(command)": set -e does not see a command that fails there, and the next line would
+disable=SC2155
+# --target=a,b of a compiler is one word
+disable=SC2054
+# a list of words that become several arguments
+disable=SC2206
+# names of our own DLLs, which have no spaces
+disable=SC2010

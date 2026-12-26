@@ -1,7 +1,7 @@
 # The official tests, file by file
 
 Made on 2026-12-25 with `TICKS="WASM_SIMD WASM_EXCEPTIONS WASM_TAIL_CALLS" test/Spec/run.sh 2.0 -table`, and the same with 3.0, on .NET 10. As programs of Unity's il2cpp for x64 and, in qemu, ARM64 the sums are the same.
-The tests come from github.com/WebAssembly/spec: 2.0 is commit fffc6e12, 3.0 is commit 7296ef2a of the main branch. [What the numbers mean for the core](2026-12-25-first-version.md#correct).
+The tests come from github.com/WebAssembly/spec: 2.0 is commit fffc6e12, 3.0 is commit 7296ef2a of the main branch.
 
 - **Passed:** commands that did what the standard says, each call, trap, refused module and failed link.
 - **Other words:** the module was refused, as it has to be, with another message than the reference interpreter has. For 3.0 that is often a module that this core refuses because it does not know the proposal, so it says little.

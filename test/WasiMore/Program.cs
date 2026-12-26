@@ -6,6 +6,9 @@ using System.IO;
 using System.Text;
 using WasmCore;
 using WasmCore.Components;
+#if WASM_CONVERTED
+using WasmCore.Converted;
+#endif
 
 static class Program
 {
@@ -29,6 +32,12 @@ static class Program
             Arguments = new[] { "more" },
             Write = (stream, bytes) => said.Append(Encoding.UTF8.GetString(bytes)),
         };
+#if WASM_CONVERTED
+        byte[] tool = File.ReadAllBytes(Environment.GetEnvironmentVariable("CONVERTER"));
+        var converter = new ComponentConverter(tool, File.ReadAllBytes(file), File.ReadAllBytes(plugin));
+        while (!converter.Run(1000)) { }
+        int code = new ComponentInstance(new ComponentModule(converter.Result), imports, services).RunProgram();
+#else
         int code = ComponentInstance
             .Start(
                 services,
@@ -37,6 +46,7 @@ static class Program
                 imports
             )
             .RunProgram();
+#endif
         services.Close();
         return said + (code == 0 ? "" : "ends with " + code);
     }

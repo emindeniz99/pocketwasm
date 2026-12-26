@@ -5,7 +5,7 @@
     <LangVersion>9.0</LangVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
     <TieredPGO>true</TieredPGO>
-    <!-- The other engine is another project of the same repository. Its sources come in here, so nothing is written into its folder. -->
+    <!-- The other engine is not public yet. Its sources come in here, so nothing is written into its folder. -->
     <JsEngine Condition="'$(JsEngine)' == ''">../../../csharp-js-engine/src/JsEngine</JsEngine>
     <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
   </PropertyGroup>

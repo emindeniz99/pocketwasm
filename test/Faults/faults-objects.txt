@@ -499,3 +499,13 @@ a joined module is counted before a collection that can end the call
 Joiner.cs
 < store.Tidy();\n#endif\n\t\t\tvar one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };\n\t\t\tstore.Take(one.Bytes, "a joined module");
 > #endif\n\t\t\tvar one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };\n\t\t\tstore.Take(one.Bytes, "a joined module");\n\t\t\tstore.Tidy();
+
+the objects of a paused call are gone when another one took its place
+Heap.cs
+< Mark((int)x.Registers[k], ref n);
+> ;
+
+the list of paused calls mixes up the last one
+Pause.cs
+< apart[last.Apart = x.Apart] = last;
+> apart[x.Apart] = last;

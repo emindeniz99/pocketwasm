@@ -165,7 +165,7 @@ static class Atomics
             "30 milliseconds of the device took " + watch.ElapsedMilliseconds
         );
 
-        // Who came first is woken first, and goes on when those that began later are done.
+        // Who came first is woken first, whichever goes on first.
         Execution y = other.Begin("wait", 0, 0, -1),
             z = one.Begin("wait", 0, 0, -1);
         x = one.Begin("wait", 0, 0, -1);
@@ -173,10 +173,9 @@ static class Atomics
         y.Run(1000);
         z.Run(1000);
         check(store.Notify(memory, 8, 2) == 2 && !x.IsWaiting && !y.IsWaiting && z.IsWaiting, "two of three");
-        check(!x.Run(1000) && !y.Run(1000) && !x.IsDone, "those below wait for the last one");
+        check(x.Run(1000) && !z.Run(1000) && y.Run(1000) && x.Result + y.Result == 20, "both end, in this order");
         z.Stop();
         check(store.Notify(memory, 8) == 0, "one that was stopped is not woken");
-        check(y.Run(1000) && x.Run(1000) && x.Result + y.Result == 20, "all ended");
 
         // The time of the later one is over while Notify looks for them. The first one is woken all the same, or nobody ever wakes it.
         clock = 0;
@@ -192,6 +191,16 @@ static class Atomics
             woken == 1 && y.Run(1000) && y.Result == 12 && x.Run(1000) && x.Result == 10,
             "a time that ends while Notify counts"
         );
+        // The time of the first one is over before. The second one gets the wake-up.
+        clock = 0;
+        store.Now = () => clock;
+        x = one.Begin("wait", 0, 0, 15);
+        y = one.Begin("wait", 0, 0, -1);
+        x.Run(1000);
+        y.Run(1000);
+        clock = 20;
+        check(store.Notify(memory, 8, 1) == 1 && y.Run(1000) && y.Result == 10, "who still waits is woken");
+        check(x.Run(1000) && x.Result == 12, "and not who does not");
         store.Now = null;
 
         // Between C# functions nothing can stop.

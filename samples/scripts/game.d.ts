@@ -62,4 +62,59 @@ declare module "game" {
   export interface Product { id: string; title: string; price: string }
   export function products(ids: string[]): Promise<Product[]>
   export function buy(id: string): Promise<"bought" | "cancelled" | "failed">
+
+  // ---- which game this is
+  /** Whether this game has something: a function, as in has("showView"), a kind of part, "showView.tabs", or something that happens, "happened.levelWon". An event that asks also starts in a game without it. */
+  export function has(what: string): boolean
+  /** The version of this list that the game has: the highest @since. */
+  export function hostVersion(): number
+
+  // ---- a window made of parts. The game draws it, with its own fonts and colours.
+  export interface Part {
+    /** column, row, scroll and tabs have others in them. gone takes a part away. */
+    kind: "column" | "row" | "scroll" | "tabs" | "text" | "picture" | "button" | "bar" | "field" | "clock" | "gone"
+    /** To change it later, to hear of it, or to put parts into it. */
+    id?: string
+    /** The id of the part that it stands in. Without it: the window itself, from top to bottom. */
+    in?: string
+    /** Of a text and a button; what stands in a field; of a part in tabs, the name of its tab. */
+    text?: string
+    /** One that loadPicture has brought. */
+    picture?: string
+    /** A name of the game: title, small, main, quiet. */
+    style?: string
+    /** Of a bar 0 to 1, of a clock the seconds left, of tabs which one is open, from 0. */
+    value?: number
+    /** In a row: 2 is twice as wide as 1. */
+    share?: number
+    /** How it comes: fade, grow, slide. */
+    move?: string
+  }
+  /** Shows the window of this event, in place of the one before. The script exports used(id: string, text: string): a button was touched, a field changed, a tab opened, or "close".
+   * @since 2 */
+  export function showView(parts: Part[]): void
+  /** A part with a known id takes the place of the old one, and what stood in it stays. Others come to the end.
+   * @since 2 */
+  export function changeView(parts: Part[]): void
+  /** @since 2 */
+  export function hideView(): void
+
+  // ---- what happens in the game. The script exports happened(what: Happening).
+  export interface Happening { name: "levelWon" | "levelLost" | "coinsSpent"; value: number; text: string }
+
+  // ---- who plays, and where
+  /** language: tr; country: TR, or empty when the game does not know; platform: ios, android, web, other; app: the version of the game; days: since the first start. */
+  export interface Facts { language: string; country: string; platform: string; app: string; days: number }
+  /** @since 2 */
+  export function facts(): Facts
+  /** One of so many groups, from 0. For the same test it stays the same for this player.
+   * @since 2 */
+  export function group(test: string, groups: number): number
+  /** Goes to a place in the game. False: there is none, or not now.
+   * @since 2 */
+  export function openScreen(name: string, data: string | null): boolean
+  export interface Fact { name: string; text?: string; number?: number }
+  /** Into the statistics of the game, with the name of the event. No name of a player, please.
+   * @since 2 */
+  export function track(name: string, facts: Fact[]): void
 }

@@ -38,8 +38,8 @@ static class Program
         Check("a thread", start + joined + "end|", new Host(file, true).Run(""));
         // 1003 and four times 1000, 499500 and 1000 * (1 + 2 + 3 + 4), the squares, the sum.
         Check("four threads", start + joined + "5003 509500 30 10|end|", new Host(file, true).Run("join"));
-        // Both wait for each other by turns. The later call would have to end first, so nobody goes on.
-        Check("questions and answers", start + joined + "everything waits", new Host(file, true).Run("ask"));
+        // Both wait for each other by turns.
+        Check("questions and answers", start + joined + "43|end|", new Host(file, true).Run("ask"));
         Console.WriteLine(bad == 0 ? "6 runs of a program for threads, none wrong" : bad + " wrong");
         return bad;
     }
@@ -95,31 +95,39 @@ static class Program
             }
         }
 
-        // A thread is another instance with the same memory. It begins when nobody before it can go on.
-        bool Ends(Execution x)
+        // A thread is another instance with the same memory. All of them take turns until the first call is done.
+        bool Ends(Execution first)
         {
+            var open = new List<Execution> { first };
             var from = DateTime.UtcNow;
-            while (!x.Run(100000))
+            while (!first.IsDone)
             {
-                if (!x.IsWaiting)
-                    continue;
-                if (threads.Count > 0)
-                {
-                    int number = count - threads.Count + 1;
-                    if (
-                        !Ends(
-                            new Instance(module, imports, store).Begin("wasi_thread_start", number, threads.Dequeue())
+                while (threads.Count > 0)
+                    open.Add(
+                        new Instance(module, imports, store).Begin(
+                            "wasi_thread_start",
+                            count - threads.Count + 1,
+                            threads.Dequeue()
                         )
-                    )
-                        return false;
-                }
+                    );
+                bool stands = true;
+                foreach (Execution x in open)
+                    if (!x.IsDone && !x.IsWaiting)
+                    {
+                        x.Run(100000);
+                        stands = false;
+                    }
+                if (!stands)
+                    from = DateTime.UtcNow;
                 // A wait with a time ends by itself. A game would come back in the next frame.
                 else if ((DateTime.UtcNow - from).TotalSeconds > 2)
-                    return false;
+                    break;
                 else
                     Thread.Sleep(1);
             }
-            return true;
+            foreach (Execution x in open)
+                x.Stop();
+            return first.Results != null;
         }
     }
 }

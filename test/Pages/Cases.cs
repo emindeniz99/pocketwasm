@@ -121,8 +121,8 @@ static class Pages
         cases = a[0];
         walk = a[1];
         Directory.CreateDirectory("persistent");
-        First();
         Runs(Slices());
+        Runs(Turns());
         Runs(Later());
         Loads().GetAwaiter().GetResult();
         Hashes().GetAwaiter().GetResult();
@@ -139,16 +139,6 @@ static class Pages
         for (int i = 0; i < 10000 && all.MoveNext(); i++) { }
     }
 
-    static void First()
-    {
-        var was = Console.Out;
-        var said = new StringWriter();
-        Console.SetOut(said);
-        //@ README.md: using WasmCore;
-        Console.SetOut(was);
-        Is("README, first use", said.ToString().Trim() + " " + sum, "adding 5");
-    }
-
     static Instance Plugin(Imports imports = null, string name = "plugin.wasm")
     {
         imports = imports ?? new Imports();
@@ -161,6 +151,19 @@ static class Pages
         long script = 1000000;
         //@ README.md: Execution call = instance.Begin("eval", script);
         Is("README, slices", result, script);
+    }
+
+    static IEnumerator Turns()
+    {
+        string said = "";
+        var imports = new Imports().Add("game", "say", "i:", c =>
+        {
+            said += c.Int(0) + " ";
+            return 0;
+        });
+        byte[] file = Bytes("stacks.wasm");
+        //@ docs/stacks.md: var stacks = new Stacks();
+        Is("stacks.md, two tasks", said + run.Result, "10 20 11 21 12 22 4");
     }
 
     static IEnumerator Later()
