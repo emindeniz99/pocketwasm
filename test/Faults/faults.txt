@@ -1279,3 +1279,8 @@ a call that cannot go on yet takes the whole time
 Pause.cs
 < if (IsWaiting || Function.Store.IsBelow(this) || watch.
 > if (IsWaiting || watch.
+
+an offset of 33 bits loses the highest
+Reader.cs
+< if (!wide) Fail.Invalid("offset out of range");
+> 
