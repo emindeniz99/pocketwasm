@@ -24,7 +24,8 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | Modules from a server | 2.0 | 5.9 |
 | Kept modules | 2.5 | 4.8 |
 | Signed modules | 8.5 | 13.4 |
-| Component Model | 109.6 | 8.3 |
+| Component Model | 95.9 | 5.8 |
+| Async in components | 21.3 | 0.3 |
 | `UnityWebRequest`, for a game that does not use it yet | 37.8 | 44.9 |
 
 Full and Small are what the package adds, the component included. A line of a part is what a game saves without it, and for signed modules and components what it pays for them. A game that uses components pays 119 KB at High too: [docs/sizes.md](../../docs/sizes.md#components). The game uses

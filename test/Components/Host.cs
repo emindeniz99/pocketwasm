@@ -1,3 +1,4 @@
+#if !WASM_NO_ASYNC
 // The side of C#: values of every type there and back, results that come later, streams, resources, calls inside of calls, and what happens after a mistake. The component is own/host.wat.
 using System;
 using System.Collections;
@@ -375,3 +376,4 @@ static class Host
         return wrong == 0 ? 0 : 1;
     }
 }
+#endif

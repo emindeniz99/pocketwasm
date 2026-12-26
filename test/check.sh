@@ -26,6 +26,8 @@ start wasi "$here/Wasi/run.sh"; wait_for wasi
 start components "$here/Components/run.sh"; wait_for components; start programs "$here/ComponentPrograms/run.sh"; wait_for programs
 start components-attack env ONLY=comp PARTS=comp "$here/AttackAround/run.sh"; wait_for components-attack
 start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"; wait_for components-core
+start components-sync env TICKS=WASM_NO_ASYNC "$here/Components/run.sh"; wait_for components-sync; start programs-sync env TICKS=WASM_NO_ASYNC "$here/ComponentPrograms/run.sh"; wait_for programs-sync
+start components-least env TICKS="WASM_NO_ASYNC WASM_NO_VALIDATOR" "$here/Components/run.sh"; wait_for components-least
 start signatures "$here/Signatures/run.sh"; wait_for signatures
 # Programs of 14 languages. The first time downloads their tools, 900 MB.
 start languages "$here/Languages/run.sh"; wait_for languages; for one in known hostile libraries; do start languages-$one "$here/Languages/run.sh" $one; wait_for languages-$one; done

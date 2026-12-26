@@ -11,7 +11,7 @@ with() { local r="$none;"; for one in "$@"; do r="${r/WASM_NO_$one;/}"; done; ec
 if [ $# -eq 0 ]; then v="$(with VALIDATOR)"
   set -- "the core=$none" "with the validator=$v" "and SIMD=$(with VALIDATOR SIMD)" "and relaxed SIMD=$(with VALIDATOR SIMD RELAXED_SIMD)" "and exceptions=$(with VALIDATOR EXCEPTIONS)" "and tail calls=$(with VALIDATOR TAIL_CALLS)" \
     "and typed references=$(with VALIDATOR FUNCTION_REFERENCES)" "and garbage collection=$(with VALIDATOR FUNCTION_REFERENCES GC)" "and saving a state=$v;SNAPSHOT" "and a saved start=$v;SAVED_START" "and WASI=$(with VALIDATOR WASI)" "and objects and proposals=$(with VALIDATOR FUNCTION_REFERENCES GC);WASM_PROPOSALS" "and services=$(with VALIDATOR SERVICES)" "and memory in pieces=$(with VALIDATOR PIECES)" "and other memories=$(with VALIDATOR MEMORIES)" "and pausing=$(with VALIDATOR PAUSE)" "and joining=$(with VALIDATOR JOIN)" "and the loader=$(with VALIDATOR LOADER)" \
-    "and components=$(with VALIDATOR PAUSE);WASM_COMPONENTS" "and components for WASI=$(with VALIDATOR PAUSE SERVICES MEMORIES);WASM_COMPONENTS" "and functions as C#=$v;WASM_COMPILED" "and the loader with signatures=$(with VALIDATOR LOADER);WASM_SIGNATURES" "everything=WASM_SIGNATURES;SNAPSHOT"
+    "and components=$(with VALIDATOR PAUSE);WASM_COMPONENTS" "and components for WASI=$(with VALIDATOR PAUSE SERVICES MEMORIES);WASM_COMPONENTS" "and those without async=$(with VALIDATOR PAUSE SERVICES MEMORIES);WASM_COMPONENTS;WASM_NO_ASYNC" "and functions as C#=$v;WASM_COMPILED" "and the loader with signatures=$(with VALIDATOR LOADER);WASM_SIGNATURES" "everything=WASM_SIGNATURES;SNAPSHOT"
   [ -z "${SHORT:-}" ] || set -- "$1" "$2" "${@: -1}"
 fi
 measure() { # TICKS, empty: the columns of size_of

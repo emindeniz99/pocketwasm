@@ -29,7 +29,7 @@ namespace WasmCore
         readonly Bag[] spaces = new Bag[12];
         internal readonly Bag Imports = new Bag(),
             Exports = new Bag();
-        readonly Resources own = new Resources();
+        readonly ResourceList own = new ResourceList();
 
 #if WASM_NO_VALIDATOR
         // So the compiler takes out what only the check does.
@@ -628,7 +628,7 @@ namespace WasmCore
                     int bound = Byte(1, "type bound");
                     if (bound == 0)
                         return new Thing(Sort.Type, Next(Sort.Type).Type);
-                    var its = new Resources();
+                    var its = new ResourceList();
                     its.Add(Fresh(null));
                     return new Thing(Sort.Type, CType.For(its[0])) { Own = its };
                 }
@@ -641,7 +641,7 @@ namespace WasmCore
                         return new Thing(Sort.Instance, type);
                     // Each instance has resources of its own.
                     var known = new Map();
-                    var mine = new Resources();
+                    var mine = new ResourceList();
                     for (int i = 0; i < type.Own.Count; i++)
                     {
                         Resource now = Fresh(null);

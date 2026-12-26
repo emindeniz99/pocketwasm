@@ -10,7 +10,7 @@ parts = [dict(re.findall(r'(\w+)\s*=\s*"?(\w+)', one)) for one in text.split("ne
 if how == "all":
     print("\n".join(p["Symbol"] for p in parts))
 elif how == "small":
-    print(";".join(p["Symbol"] for p in parts if p["Symbol"].startswith("WASM_NO_") and "InSmall" not in p))
+    print(";".join(p["Symbol"] for p in parts if p["Symbol"].startswith("WASM_NO_") and "InSmall" not in p and "IsExtra" not in p))
 elif how == "needs" and len(sys.argv) == 3:
     print("".join(";" + p["Symbol"] for p in parts if p["Symbol"].startswith("WASM_NO_") and p.get("Needs") == sys.argv[2]), end="")
 else:

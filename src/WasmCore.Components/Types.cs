@@ -96,7 +96,8 @@ namespace WasmCore
         }
     }
 
-    sealed class Resources
+    // Not Resources, a class of Unity.
+    sealed class ResourceList
     {
         Resource[] all = new Resource[2];
 
@@ -216,7 +217,7 @@ namespace WasmCore
         public object Real;
 
         // The resources that this import or export introduces.
-        public Resources Own;
+        public ResourceList Own;
 
         public Thing(Sort sort, CType type, object real = null)
         {
@@ -257,7 +258,7 @@ namespace WasmCore
             Exports;
 
         // The resources that a type of an instance or a component introduces.
-        public Resources Own;
+        public ResourceList Own;
 
         // Whether a resource is in it, a handle that is only lent, or something that has to be named for others.
         public bool HasResource,
@@ -585,7 +586,7 @@ namespace WasmCore
                 known = Unknown(want.Own, known);
                 for (int i = 0; i < want.Imports.Count; i++)
                 {
-                    Resources own = want.Imports[i].Own;
+                    ResourceList own = want.Imports[i].Own;
                     for (int k = 0; own != null && k < own.Count; k++)
                         known[own[k]] = own[k];
                 }
@@ -610,8 +611,8 @@ namespace WasmCore
             return true;
         }
 
-        // Resources that nothing is known of yet.
-        public static Map Unknown(Resources all, Map known)
+        // ResourceList that nothing is known of yet.
+        public static Map Unknown(ResourceList all, Map known)
         {
             known = known ?? new Map();
             for (int i = 0; all != null && i < all.Count; i++)
@@ -651,7 +652,7 @@ namespace WasmCore
     // Makes a type again with other resources in it, or with other types for some.
     sealed class Copy
     {
-        // Resources and types, and what comes in their place. Null: as before.
+        // ResourceList and types, and what comes in their place. Null: as before.
         readonly Map map;
 
         // What was made already, so that a type stays one object wherever it stands.

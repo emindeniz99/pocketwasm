@@ -13,6 +13,7 @@ static class Program
     static int passed,
         failed,
         otherReason,
+        leftOut,
         knownFailed;
     static bool verbose,
         words;
@@ -24,6 +25,7 @@ static class Program
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         if (a[0] == "damage")
             return Damage.Run(a);
+#if !WASM_NO_ASYNC
         if (a[0] == "host")
             return Host.Run(File.ReadAllBytes(a[1]));
         if (a[0] == "turns")
@@ -33,6 +35,7 @@ static class Program
             );
             return 0;
         }
+#endif
         if (a[0] == "bombs")
             return Bombs.Run();
         string folder = a[0];
@@ -85,6 +88,7 @@ static class Program
                 + " failed, "
                 + knownFailed
                 + " failed for a known reason"
+                + (leftOut > 0 ? ", " + leftOut + " left out" : "")
                 + (slices > 0 ? ", in slices of " + slices : "")
         );
         return failed > 0 || words && otherReason > 0 ? 1 : 0;
@@ -133,6 +137,16 @@ static class Program
                     passed++;
                     continue;
                 }
+#if WASM_NO_ASYNC
+                // A file that needs what this build does not have, and all that is asked of it.
+                if (error.IndexOf("WASM_NO_ASYNC", StringComparison.Ordinal) >= 0)
+                {
+                    leftOut++;
+                    if (p[0] == "define")
+                        components[p[3]] = null;
+                    continue;
+                }
+#endif
                 if (known.Remove(at))
                 {
                     knownFailed++;
@@ -166,6 +180,8 @@ static class Program
                     return null;
                 case "instance":
                     now = null;
+                    if (components[p[2]] == null)
+                        return problem = "left out, WASM_NO_ASYNC";
                     now = Make(components[p[2]]);
                     return null;
                 case "refuse":
