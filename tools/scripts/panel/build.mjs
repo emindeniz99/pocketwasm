@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// build.mjs [-o FOLDER] [--game FOLDER] [--aot]: makes the panel, a folder of plain files for any web server. FOLDER of --game has game.d.ts, preview.mjs, offer.ts with its tests as the first example, and templates/.
+// build.mjs [-o FOLDER] [--game FOLDER] [--aot]: makes the panel, a folder of plain files for any web server. FOLDER of --game has game.d.ts, preview.mjs, offer.ts with its tests as the first example, templates/, and languages/ for the texts of its templates.
 // Needs `npm ci --ignore-scripts` here and in the folder above, and the SDK of .NET 10. --aot: the engine runs some nine times as fast and is larger; needs `dotnet workload install wasm-tools`.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -11,6 +11,7 @@ import { build } from '../compile.mjs'
 import { bundle, show } from '../disk.mjs'
 import { check, player } from '../check.mjs'
 import { defaults, mistakes } from '../settings.mjs'
+import { languages, untranslated } from './languages.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/panel') }, game: { type: 'string', default: path.join(here, '../../../samples/scripts') }, aot: { type: 'boolean' } } })
 const out = path.resolve(values.output), from = path.resolve(values.game), text = (...p) => fs.readFileSync(path.join(...p), 'utf8'), stop = (why) => { console.error(why); process.exit(1) }
@@ -33,7 +34,9 @@ await Promise.all(fs.readdirSync(path.join(from, 'templates')).filter(f => f.end
 }))
 const compiler = 'jz ' + JSON.parse(text(here, '../node_modules/jz/package.json')).version
 const example = { script: text(from, 'offer.ts'), tests: text(from, 'offer.test.json'), settings: '{ "minutes": 60, "discount": 25, "minimumLevel": 5 }' }
-fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ game: text(from, 'game.d.ts'), example, compiler, templates: Object.fromEntries(Object.entries(templates).sort(([a], [b]) => a < b ? -1 : 1)) }))
+fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ game: text(from, 'game.d.ts'), example, compiler, languages: languages(from), templates: Object.fromEntries(Object.entries(templates).sort(([a], [b]) => a < b ? -1 : 1)) }))
+
+for (const [name, texts] of Object.entries(untranslated(from))) if (texts.length) console.error(`languages/${name}.json has nothing for: ${texts.map(t => JSON.stringify(t)).join(', ')}`)
 
 const types = path.join(here, '../node_modules/typescript/lib')
 await esbuild({

@@ -52,6 +52,7 @@
   <h1>Events</h1>
   <label>Begin with <select id="template"><option value="">a script of your own</option></select></label>
   <span id="state" role="status">Loading</span>
+  <select id="language" aria-label="Language" style="margin-left:auto"></select>
 </header>
 <main>
   <div>
@@ -82,12 +83,15 @@
     <div class="row"><button id="start" class="main" type="button" disabled>Start</button><button data-time="1000" type="button">+1 s</button><button data-time="60000" type="button">+1 min</button><button data-time="3600000" type="button">+1 h</button><button data-time="86400000" type="button">+1 day</button></div>
     <h2>What the player sees</h2>
     <div id="phone"><p id="player"></p><div id="badge" hidden></div><button id="shop" type="button" hidden></button><div id="dialog" role="dialog" aria-label="Dialog" hidden><div></div></div></div>
-    <p id="price"></p>
     <div class="row"><label>Player's level <input id="level" type="number" value="12" min="0" style="width:5rem"></label><label>Coins <input id="coins" type="number" value="1000" min="0" style="width:7rem"></label><button id="again" type="button">New player</button></div>
-    <div class="row"><label>Steps for a call, in millions <input id="fuel" type="number" value="20" min="1" max="10000" style="width:6rem"></label><label>MB <input id="megabytes" type="number" value="16" min="1" max="256" style="width:5rem"></label></div>
+    <p id="trouble" class="error" role="alert"></p>
     <label>Settings of the server, as JSON <input id="remote" value="{}" style="width:100%"></label>
+    <details id="inside" open><summary>For programmers</summary>
+    <p id="price"></p>
+    <div class="row"><label>Steps for a call, in millions <input id="fuel" type="number" value="20" min="1" max="10000" style="width:6rem"></label><label>MB <input id="megabytes" type="number" value="16" min="1" max="256" style="width:5rem"></label></div>
     <h2>What happened</h2>
     <ul id="log"></ul>
+    </details>
   </div>
 </main>
 <script type="module" src="page.js"></script>

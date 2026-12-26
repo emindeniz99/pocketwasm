@@ -14,7 +14,7 @@ export function game(player, show, answer) {
   const ask = (text, buttons, id) => open({ text, buttons }, id)
   const add = (items) => {
     for (const { count } of items) if (!Number.isInteger(count) || count < 1) throw new Error(`no such number of things: ${count}`)
-    for (const { kind, count } of items) if (kind === 'gold') player.coins += count; else player.things.push(`${count} ${kind}`)
+    for (const { kind, count } of items) if (kind === 'gold') player.coins += count; else player.things.push({ kind, count })
     seen()
   }
   return {
