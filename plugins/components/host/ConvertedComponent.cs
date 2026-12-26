@@ -1342,7 +1342,8 @@ namespace WasmCore.Converted
             this.type = type;
             this.end = end;
             this.reads = reads;
-            one.Tasks.Open += (isOpen = true) ? 1 : 0;
+            isOpen = true;
+            one.Tasks.Open++;
             go = Go;
             values = new Values(one, new Told { Memory = one.RuntimeMemory, Realloc = -1 }, one.Instance);
         }
