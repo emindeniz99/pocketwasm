@@ -146,6 +146,18 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 **A finished program runs unchanged.** `test/Verifier` takes `aprv.wasm` of [apple-purchase-receipt-verifier](https://github.com/emindeniz99/apple-purchase-receipt-verifier): 3 MB of Rust and OpenSSL that verify purchases of Apple's stores. All 764 calls of its tests give the answers of V8, byte for byte, also on a core without any optional part. Its functions stand in the layout of WIT, and the C# class that talks to it has some 50 lines.
 
+## What a thread needs
+
+The engine takes at most so much of the thread's own stack with its usual limits, in KB; the C# functions of your game come on top. An iPhone gives its main thread 1 MB and others 512 KB, Android some 8 MB. An overflow ends the app, and no `catch` sees it.
+
+| | IL2CPP | IL2CPP without optimization | Mono |
+|---|---:|---:|---:|
+| Read a file, run it, save it, however deep its functions go | 25 | 45 | 10 |
+| A module and C# that call each other, 250 times (`Limits.Nesting`), 50 without optimization | 170 to 290 | 260 to 450 | 250 to 490 |
+| Modules as C# (`Limits.NativeStack`, 512 KB) | 512 | interpreted there | up to an exception, which becomes a trap |
+
+Without optimization means Unity's C++ configuration Debug and Xcode's scheme Debug. The engine finds that out at its start. Two stores that call each other need twice as much. [How it was measured](docs/research/2026-12-26-attacks-around.md#fifth-round)
+
 ## What it runs, and what each part adds
 
 WebAssembly 3.0 without its text format, and two proposals: pages of 1 byte and `memory.discard`. No threads; `WASM_ATOMICS` adds the instructions that programs for threads need to [run on one](docs/atomics.md). With the define `WASM_PROPOSALS` it also has the compact import section, wide arithmetic and `func.new` of the JIT interface, which can still change. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
