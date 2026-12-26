@@ -84,6 +84,9 @@ hello() { mkdir "$out/files/$1"; converter program "$out/join.wasm" "$out/wasi2.
   if [ "$(cat "$out/$1.txt")" = "$1 says hello world: written and read" ]; then echo "$1: right"; damaged+=("$out/$1.wasm"); else echo "WRONG $1: $(head -c 300 "$out/$1.txt")"; code=1; fi; }
 for one in $others; do hello $one; done
 converter programs "$out/join.wasm" "$out/wasi2.wasm" "$(python3 "$core/test/ComponentPrograms/prepare.py")" "$out/files" "$core/test/ComponentPrograms/known.txt" || code=1
+# wasi:config, wasi:keyvalue and wasi:logging.
+build more WASM_CONVERTED "$core/test/WasiMore/Program.cs" "$joined" "$converter" "$core"/plugins/components/host/Wasi{Config,KeyValue,Logging}.cs
+CONVERTER="$out/join.wasm" bash "$out/more" $(FILL=1 "$core/test/WasiMore/run.sh" | tail -1) || code=1
 
 # ---- slices, kept files and damaged ones
 converter files "$out/join.wasm" "$out/wasi2.wasm" "$out/kept" 300 "${damaged[@]}" || code=1

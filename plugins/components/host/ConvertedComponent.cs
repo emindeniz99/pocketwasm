@@ -274,8 +274,7 @@ namespace WasmCore.Converted
         public int Memory,
             Realloc,
             Encoding,
-            Inst,
-            Words;
+            Inst;
 
         // How many registers its arguments have at most, and what they are then.
         public int Most
@@ -401,7 +400,6 @@ namespace WasmCore.Converted
                     Inst = Number(),
                     HasAfter = b[at++] == 1,
                     IsAsync = b[at++] == 1,
-                    Words = Number(),
                 };
                 one.Key = ComponentImports.Key(one.Interface, one.Name);
                 if (one.Takes.Deep > 100 || one.Gives != null && one.Gives.Deep > 100)
@@ -488,54 +486,13 @@ namespace WasmCore.Converted
 #endif
 #if WASM_STACKS
 
-        // When a component has functions that are async, each call is a task with a stack of its own. The first stack is a function of the module that resumes the others and never ends.
-        readonly Stacks stacks;
-        Execution tasks;
-        Pending idle;
-        bool isOver,
-            isRunning,
-            stands;
-        ComponentCall open,
-            last;
-        internal bool IsIdle
-        {
-            get { return idle != null && stands; }
-        }
-
-        long Returned(Call c)
-        {
-            ComponentCall before = null;
-            for (ComponentCall one = open; one != null; before = one, one = one.Next)
-                if (one.Task == c.Int(0))
-                {
-                    if (before == null)
-                        open = one.Next;
-                    else
-                        before.Next = one.Next;
-                    one.Come(c.Int(1));
-                    last = one;
-                    return 0;
-                }
-            throw Values.Trap("no such call");
-        }
-
-        long Idle(Call c)
-        {
-            if (c.Int(0) == 0 && open != null)
-                throw Values.Trap("deadlock detected: event loop cannot make further progress");
-            idle = c.Wait();
-            stands = c.Int(0) != 2;
-            // What a function calls after its result was read is over too.
-            if (!stands && last != null)
-                last.IsDone = true;
-            return 0;
-        }
+        // When a component has functions that are async, each call is a task.
+        readonly ComponentTasks tasks;
 
         // A stream was used, so somebody may be able to go on.
         internal void Touch()
         {
-            MustLive();
-            stands = false;
+            tasks.Touch();
         }
 
         /// <summary>The two ends of a new stream or future for a parameter of a function: call it with what this gives, and write into <paramref name="writer"/>.</summary>
@@ -545,31 +502,10 @@ namespace WasmCore.Converted
             return ComponentStream.Pair(this, (Find(name) ?? throw Missing(name)).Takes.Of[parameter], out writer);
         }
 
-        internal void Go(long steps)
+        internal bool Go(TaskCall call, long steps)
         {
-            MustLive();
-            isOver = isRunning = true;
             Answer();
-            tasks = tasks ?? Instance.Function("tasks").Begin();
-            Pending was = idle;
-            idle = null;
-            was?.Done();
-            try
-            {
-                stacks.Run(tasks, steps);
-            }
-            catch (Exception)
-            {
-                isRunning = false;
-                throw;
-            }
-            isOver = isRunning = false;
-        }
-
-        void MustLive()
-        {
-            if (isOver && !isRunning)
-                throw Values.Trap("cannot enter component instance: an error stopped the components of this store");
+            return call.Run(steps);
         }
 #endif
 
@@ -593,19 +529,15 @@ namespace WasmCore.Converted
             functions = component.Functions;
             Instance one = null;
 #if WASM_STACKS
-            if (Array.IndexOf(component.Module.ExportNames, "tasks") >= 0)
-            {
-                stacks = new Stacks();
-                stacks.AddTo(raw);
-                raw.Add("component", "returned", "iii:", Returned);
-                raw.Add("component", "idle", "i:", Idle);
-                raw.Add("component", "cancelled", "i:", c =>
+            if (ComponentTasks.Has(component.Module))
+                tasks = new ComponentTasks(raw)
                 {
-                    for (HostCall wait = Waits; wait != null; wait = wait.Next)
-                        wait.IsCancelled |= wait.Task == c.Int(0);
-                    return 0;
-                });
-            }
+                    Cancelled = task =>
+                    {
+                        for (HostCall wait = Waits; wait != null; wait = wait.Next)
+                            wait.IsCancelled |= wait.Task == task;
+                    },
+                };
 #else
             if (Array.IndexOf(component.Module.ExportNames, "tasks") >= 0)
                 throw new WasmTrap(
@@ -641,6 +573,10 @@ namespace WasmCore.Converted
             }
             // Its start functions may call C# already, before the constructor is through.
             Instance = one = new Instance(component.Module, raw, store);
+#if WASM_STACKS
+            if (tasks != null)
+                tasks.Instance = one;
+#endif
         }
 
         Values Of(Told told, Instance caller)
@@ -724,12 +660,13 @@ namespace WasmCore.Converted
         public object Call(string name, params object[] arguments)
         {
 #if WASM_STACKS
-            if (stacks != null)
+            if (tasks != null)
             {
-                ComponentCall one = Begin(name, arguments, isRunning);
-                if (one.IsDone || isRunning || one.Run(Instance.Store.Fuel))
+                bool isHere = tasks.IsRunning;
+                ComponentCall one = Begin(name, arguments, isHere);
+                if (isHere || one.Run(Instance.Store.Fuel))
                     return one.Result;
-                throw IsIdle
+                throw tasks.IsIdle
                     ? new InvalidOperationException("the component waits for a function of C#: call it with Begin")
                     : (Exception)new WasmTrap(TrapKind.Limit, "out of fuel");
             }
@@ -749,13 +686,13 @@ namespace WasmCore.Converted
         // isHere: C# calls it in the middle of another call, so it runs now and to its end.
         ComponentCall Begin(string name, object[] arguments, bool isHere)
         {
-            if (stacks != null)
+            if (tasks != null)
             {
-                MustLive();
                 Told told = Find(name) ?? throw Missing(name);
-                Values its = Of(told, Instance);
-                var call = open = new ComponentCall(this, its, its.New()) { Next = open };
-                its.Begin(call.Task, arguments, isHere);
+                TaskCall task = tasks.New(told.Core);
+                var call = new ComponentCall(this, Of(told, Instance), task);
+                task.IsLater = told.HasAfter;
+                tasks.Start(task, call.Values.LowerAll(arguments), isHere);
                 return call;
             }
 #endif
@@ -784,9 +721,9 @@ namespace WasmCore.Converted
         /// <summary>Goes on for about so many steps with what calls left behind that are done already, such as a task that still writes. Says whether nothing is left that could go on now. A call does this too while it runs.</summary>
         public bool Run(long steps)
         {
-            if (stacks != null)
-                Go(steps);
-            return stacks == null || IsIdle;
+            Answer();
+            tasks?.Run(steps);
+            return tasks == null || tasks.IsIdle;
         }
 #endif
 
@@ -867,11 +804,11 @@ namespace WasmCore.Converted
     public sealed class ComponentCall
     {
         readonly ComponentInstance one;
-        readonly Values values;
+        internal readonly Values Values;
         readonly Execution run;
 
         /// <summary>Whether it came to its end.</summary>
-        public bool IsDone { get; internal set; }
+        public bool IsDone { get; private set; }
 
         /// <summary>What the function gave, when it is done.</summary>
         public object Result { get; private set; }
@@ -882,14 +819,14 @@ namespace WasmCore.Converted
             get
             {
 #if WASM_STACKS
-                if (Task != 0 && !one.IsIdle)
+                if (task != null && !task.IsWaiting)
                     return false;
 #endif
                 for (HostCall wait = one.Waits; wait != null; wait = wait.Next)
                     if (wait.IsDone)
                         return false;
 #if WASM_STACKS
-                if (Task != 0)
+                if (task != null)
                     return true;
 #endif
                 return run.IsWaiting;
@@ -899,26 +836,19 @@ namespace WasmCore.Converted
         internal ComponentCall(ComponentInstance one, Values values, Execution run)
         {
             this.one = one;
-            this.values = values;
+            Values = values;
             this.run = run;
         }
 #if WASM_STACKS
 
-        // Its number in the module. 0: it is no task.
-        internal readonly int Task;
-        internal ComponentCall Next;
+        readonly TaskCall task;
 
-        internal ComponentCall(ComponentInstance one, Values values, int task)
+        internal ComponentCall(ComponentInstance one, Values values, TaskCall task)
         {
             this.one = one;
-            this.values = values;
-            Task = task;
-        }
-
-        internal void Come(int registers)
-        {
-            Result = registers == 0 ? null : values.TakeAt(registers);
-            IsDone = !values.HasAfter;
+            this.task = task;
+            Values = values;
+            task.Came = at => Result = at == 0 ? null : values.TakeAt(at);
         }
 #endif
 
@@ -928,18 +858,15 @@ namespace WasmCore.Converted
             if (IsDone)
                 return true;
 #if WASM_STACKS
-            if (Task != 0)
-            {
-                one.Go(steps);
-                return IsDone;
-            }
+            if (task != null)
+                return IsDone = one.Go(task, steps);
 #endif
             if (IsWaiting)
                 return false;
             one.Answer();
             if (!run.Run(steps))
                 return false;
-            Result = values.Take(run.Result);
+            Result = Values.Take(run.Result);
             return IsDone = true;
         }
 
@@ -1232,11 +1159,6 @@ namespace WasmCore.Converted
             return new long[] { at };
         }
 
-        public bool HasAfter
-        {
-            get { return told.HasAfter; }
-        }
-
         void EndLoans()
         {
             taken = 0;
@@ -1246,21 +1168,7 @@ namespace WasmCore.Converted
         }
 #if WASM_STACKS
 
-        // A task: its registers stand in memory, at a place that does not depend on the component.
-        public int New()
-        {
-            return (int)instance.Function("task new").Call(told.Words);
-        }
-
-        public void Begin(int task, object[] arguments, bool isHere)
-        {
-            long[] registers = LowerAll(arguments);
-            int at = (int)instance.Function("task room").Call(task);
-            for (int i = 0; i < registers.Length * 2; i++)
-                memory.WriteInt(at + i * 4, (int)(registers[i / 2] >> (i & 1) * 32));
-            instance.Function("task start").Call(task, isHere ? 1 : 0);
-        }
-
+        // The result of a task: its registers stand in memory, at a place that does not depend on the component.
         public object TakeAt(int at)
         {
             EndLoans();

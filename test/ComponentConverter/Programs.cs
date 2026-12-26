@@ -50,15 +50,34 @@ static class Programs
         int code;
         try
         {
-            var one = new ComponentInstance(new ComponentModule(joined), null, services);
-            ComponentCall call = one.Begin(one.RunName);
-            while (!call.Run(1000000))
+            Func<long, bool> run;
+            Func<int> gives;
+#if WASM_STACKS
+            // The official ones for 0.3 run without ConvertedComponent.cs.
+            if (p[0].StartsWith("3-"))
+            {
+                Imports imports = services.AddTo(new Imports());
+                var tasks = new ComponentTasks(imports);
+                tasks.Instance = new Instance(new Module(joined), imports);
+                TaskCall task = tasks.Begin("wasi:cli/run@0.3.0#run");
+                run = task.Run;
+                gives = () => (int)task.Result;
+            }
+            else
+#endif
+            {
+                var one = new ComponentInstance(new ComponentModule(joined), null, services);
+                ComponentCall call = one.Begin(one.RunName);
+                run = call.Run;
+                gives = () => call.Result is Case end && end.Index == 1 ? 1 : 0;
+            }
+            while (!run(1000000))
                 foreach (var sleeper in sleepers.Where(x => x.Item1 <= DateTime.UtcNow).ToArray())
                 {
                     sleeper.Item2.Done();
                     sleepers.Remove(sleeper);
                 }
-            code = call.Result is Case end && end.Index == 1 ? 1 : 0;
+            code = gives();
         }
         catch (WasmTrap e) when (e.Kind == TrapKind.Exit)
         {

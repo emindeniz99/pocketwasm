@@ -62,8 +62,8 @@ struct Task { Waitable w; Frame f; Thread *implicit; u64 result; u8 state, seen,
 static Task *taskOf(u64 *slots) { return (Task *)((u8 *)slots - __builtin_offsetof(Task, f.slots)); }
 static int resolved(Task *t) { return t->seen >= RETURNED; }
 
-// Its function takes calls one after the other: one without a callback that is not async, or one with.
-static int isAlone(const Call *c) { return c->flags & ASYNC_TYPE && (!(c->flags & TO_ASYNC) || c->callback); }
+// Its function takes calls one after the other: one without a callback that is not async, or one with. The game takes as many as there are.
+static int isAlone(const Call *c) { return c->flags & ASYNC_TYPE && !(c->flags & TO_SERVICE) && (!(c->flags & TO_ASYNC) || c->callback); }
 static int isPressed(Task *t) { Inst *i = inst(t->f.call->to.inst); return i->pressure || isAlone(t->f.call) && i->exclusive; }
 
 static Thread *helper(Task *t, int isReady);
@@ -216,7 +216,7 @@ static void runTask(Task *t) {
 	((void (*)(u64 *))c->run)(t->f.slots);
 	if (c->flags & TO_ASYNC) { if (c->callback) callbacks(t, t->f.slots[0]); }
 	else {
-		giveSync(t);
+		if (!(c->flags & TO_SERVICE && resolved(t))) giveSync(t); // It was cancelled.
 		if (c->after) { inst(i)->cannotLeave = 1; callAfter(c->after, c->result, t->f.slots[0]); inst(i)->cannotLeave = 0; }
 	}
 	removeHandle(&inst(i)->threads, me->index);
@@ -280,7 +280,7 @@ EXPORT(cancelCall) u32 cancelCall(u32 i, u32 isAsync, u32 k) {
 	if (resolved(t)) return takeEvent(&t->w);
 	t->isCancelling = 1;
 	// What the game still gives does not count.
-	if (t->f.call->flags & TO_GAME) { cancelled((u32)t); change(t, CANCELLED_AFTER); return takeEvent(&t->w); }
+	if (t->f.call->flags & (TO_GAME | TO_SERVICE)) { cancelled((u32)t); change(t, CANCELLED_AFTER); return takeEvent(&t->w); }
 	t->w.hasWaiter = 1;
 	int begins = t->state == INITIAL; Thread *one = t->implicit;
 	t->state = CANCELS;

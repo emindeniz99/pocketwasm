@@ -39,9 +39,13 @@ static class Program
     static int Main(string[] a)
     {
         byte[] tool = File.ReadAllBytes(a[1]),
-            wasi = a[0] == "values" ? null : File.ReadAllBytes(a[2]);
+            wasi = a[0] == "values" || a[0] == "hurt" ? null : File.ReadAllBytes(a[2]);
         if (a[0] == "values")
             return ValueTests.Run(tool, a[2]);
+#if WASM_STACKS
+        if (a[0] == "hurt")
+            return Hurt.Run(tool, a[2], int.Parse(a[3]), int.Parse(a[4]));
+#endif
         if (a[0] == "program")
             return Programs.One(tool, wasi, File.ReadAllBytes(a[3]), a[4]);
         if (a[0] == "programs")

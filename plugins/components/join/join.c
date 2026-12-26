@@ -1156,7 +1156,7 @@ static u32 describeTask(Helper *h, Func *f) {
 	Type *all = typeOf(TUPLE);
 	all->of = f->type->of; layout(all);
 	Options *a = h ? h->o : &none, *b = f->callee ? f->o : &none;
-	u32 params = describe(all), result = describe(f->type->result), flags = a->isAsync | b->isAsync << 1 | f->type->isAsync << 2 | !h << 3 | !f->callee << 4;
+	u32 params = describe(all), result = describe(f->type->result), flags = a->isAsync | b->isAsync << 1 | f->type->isAsync << 2 | !h << 3 | !f->callee << 4 | isService(f) << 5;
 	return word((u32[]){params, result, PLACES(a), h ? instNumber(h->inst) : 0, PLACES(b), f->callee ? instNumber(f->inst) : 0, slot(b->after), flags, idOf(f->type->result), slot(f->callee ? f->runs : h->ref), slot(b->callback)}, 15);
 }
 static u32 describeSide(Helper *h, int isFlow, int isReader) {
@@ -1385,17 +1385,17 @@ static u32 tell(Type *t) {
 	put(&toldTypes, o.p, o.n);
 	return t->told = ++toldCount;
 }
-static void tellFunction(Out *o, int isExport, Func *f, Name core, Options *side, Inst *inst, u32 words_) {
+static void tellFunction(Out *o, int isExport, Func *f, Name core, Options *side, Inst *inst) {
 	Type *all = typeOf(TUPLE);
 	all->of = f->type->of; layout(all);
 	byte(o, isExport); text(o, f->interface); text(o, f->name); text(o, core);
 	num(o, tell(all)); num(o, tell(f->type->result));
-	num(o, side->memory ? side->memory->number : 0); num(o, side->realloc ? slotless(side->realloc) : 0); byte(o, side->encoding); num(o, instNumber(inst)); byte(o, side->after != 0); byte(o, side->isAsync); num(o, words_);
+	num(o, side->memory ? side->memory->number : 0); num(o, side->realloc ? slotless(side->realloc) : 0); byte(o, side->encoding); num(o, instNumber(inst)); byte(o, side->after != 0); byte(o, side->isAsync);
 }
 static void tellGame(Out *to) {
 	Out functions = {0}, all = {0}; u32 n = lifted.n;
-	for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; Func f = *e->f; f.interface = e->interface; f.name = e->inner; tellFunction(&functions, 1, &f, e->name, f.o, f.inst, e->words); }
-	for (u32 i = 0; i < games.n; i++) { Game *g = games.at[i]; if (!g->isPlain) { tellFunction(&functions, 0, g->f, g->name, g->o, g->inst, 0); n++; } }
+	for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; Func f = *e->f; f.interface = e->interface; f.name = e->inner; tellFunction(&functions, 1, &f, e->name, f.o, f.inst); }
+	for (u32 i = 0; i < games.n; i++) { Game *g = games.at[i]; if (!g->isPlain) { tellFunction(&functions, 0, g->f, g->name, g->o, g->inst); n++; } }
 	text(&all, name("component"));
 	num(&all, toldCount); put(&all, toldTypes.p, toldTypes.n);
 	num(&all, resources.n);
@@ -1546,7 +1546,8 @@ static Out *finish(void) {
 	u32 exported = 0;
 	if (gamesStreams.n) for (u32 i = 0; i < sizeof flowsOfGame / sizeof *flowsOfGame; i++) { text(&exports, name(flowsOfGame[i][0])); byte(&exports, FUNC); num(&exports, rt(flowsOfGame[i][1])->number); exported++; }
 	if (hasTasks && lifted.n) for (int i = 0; i < 5; i++) { static const char *const its[][2] = {{"task which", "which"}, {"task new", "ofGame"}, {"task room", "room"}, {"task start", "start"}, {"tasks", "tasks"}}; text(&exports, name(its[i][0])); byte(&exports, FUNC); num(&exports, rt(its[i][1])->number); exported++; }
-	// A task cannot be called from outside: ConvertedComponent.cs starts it.
+	// A task cannot be called from outside: ComponentTasks.cs starts it, and wants the place of its words.
+	if (hasTasks) for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; byte(&globals, 0x7F); byte(&globals, 0); constant(&globals, e->words); byte(&globals, END); text(&exports, e->name); byte(&exports, GLOBAL); num(&exports, numbers[GLOBAL]++); exported++; }
 	else for (u32 i = 0; i < lifted.n; i++) {
 		Export *e = lifted.at[i]; exported++;
 		text(&exports, e->name); byte(&exports, FUNC); num(&exports, e->ref->number);

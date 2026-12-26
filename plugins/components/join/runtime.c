@@ -19,7 +19,7 @@ enum { BOOL, S8, U8, S16, U16, S32, U32, S64, U64, F32, F64, CHAR, STRING, ERROR
 typedef struct Type { u32 kind, size, align, registers, count, valueAt, selector; struct { const struct Type *type; u32 at; } of[]; } Type;
 typedef struct { u32 memory, realloc, encoding, inst; } Side;
 // The rest is for tasks.c: how both sides call, which type the result is, and the functions that call the function itself with registers from memory, and its callback.
-enum { FROM_ASYNC = 1, TO_ASYNC = 2, ASYNC_TYPE = 4, FROM_GAME = 8, TO_GAME = 16 };
+enum { FROM_ASYNC = 1, TO_ASYNC = 2, ASYNC_TYPE = 4, FROM_GAME = 8, TO_GAME = 16, TO_SERVICE = 32 };
 typedef struct { const Type *params, *result; Side from, to; u32 after, flags, id, run, callback; } Call;
 // memory: the number of its own one. worker, room: where the functions of these names stand.
 typedef struct { u32 insts, resources, memory, worker, room; struct { u32 home, drop; } of[]; } World;
