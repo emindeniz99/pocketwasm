@@ -37,6 +37,8 @@ static class Lines
 		Instance one = null;
 		string made = Misbehave.End(() => one = Misbehave.Make(b, null, limits));
 		if (one == null) { t.Note("  no room for a memory of 1.3 GB: " + made); return; }
+		// With the small heap that plant.py gives, .NET sometimes ends the whole program in the middle of it.
+		if (GC.GetGCMemoryInfo().TotalAvailableMemoryBytes < 2L << 30) { t.Note("  NOT TRIED: a memory of 1.3 GB, in a smaller heap"); return; }
 		int size = 20000 << 16;
 		// In pieces the memory is only asked for here.
 		string filled = Misbehave.End(() => one.Call("fill", 0, 7, size));

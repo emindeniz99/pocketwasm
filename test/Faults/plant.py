@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import random
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -83,6 +84,9 @@ def programs():
     return [x for x in folder.iterdir() if x.suffix in (".dll", ".json") and x.name != "WasmCore.dll"]
 
 
+# As in test/Wasi/run.sh: a file of more than 1 GB is one that finds no room, and the signal for it means nothing.
+resource.setrlimit(resource.RLIMIT_FSIZE, (1 << 30, resource.getrlimit(resource.RLIMIT_FSIZE)[1]))
+
 # A fault can make a program take all memory of the machine.
 LIMITED = {**os.environ, "DOTNET_GCHeapHardLimit": "0x30000000"}
 
@@ -90,7 +94,7 @@ LIMITED = {**os.environ, "DOTNET_GCHeapHardLimit": "0x30000000"}
 def run(*command):
     """True when the test passes."""
     try:
-        return subprocess.run(["dotnet", *map(str, command)], capture_output=True, timeout=60, env=LIMITED).returncode == 0
+        return subprocess.run(["dotnet", *map(str, command)], capture_output=True, timeout=60, env=LIMITED, restore_signals=False).returncode == 0
     except subprocess.TimeoutExpired:
         return False
 

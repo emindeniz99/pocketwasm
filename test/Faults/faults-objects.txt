@@ -412,7 +412,7 @@ Module.cs
 
 new code is not checked
 NewCode.cs
-< new Validator(module).CheckNew(Module.Types[type]);
+< new Validator(module, 1 << 14).CheckNew(Module.Types[type]);
 > 
 
 new code sees everything of its maker

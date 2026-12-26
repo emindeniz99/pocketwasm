@@ -36,7 +36,7 @@ namespace WasmCore
 			if (formatB != Format) b = null;
 			place = 1;
 			if (b == null || a != null && versionA > version) { b = a; version = versionA; place = 0; }
-			if (b != null) Load(b);
+			if (b != null && !Load(b)) { all.Clear(); next = 0; used = 0; }
 			if (isReadOnly) return;
 			// Those that were to be deleted when the game ended, and one that the index did not name yet.
 			for (int i = all.Count - 1; i >= 0; i--) if (all[i].IsGone) Forget(all[i]);
@@ -65,13 +65,17 @@ namespace WasmCore
 
 		// ---- the index: number, parent as its place in the list, times, what it is, the name
 
-		void Load(byte[] b)
+		// False when somebody changed the index: it counts as damaged then, whatever its sum says.
+		bool Load(byte[] b)
 		{
-			int count = BitConverter.ToInt32(b, 0);
+			int count = b.Length < 4 ? -1 : BitConverter.ToInt32(b, 0);
+			if (count < 0 || count > b.Length / 32) return false;
 			var parents = new int[count];
 			for (int i = 0, at = 4; i < count; i++)
 			{
+				if (at > b.Length - 32) return false;
 				int what = BitConverter.ToInt32(b, at + 24), length = BitConverter.ToInt32(b, at + 28);
+				if (length < 0 || length > b.Length - 32 - at) return false;
 				var one = new Node { Number = BitConverter.ToInt32(b, at), Read = BitConverter.ToInt64(b, at + 8), Written = BitConverter.ToInt64(b, at + 16), IsGone = (what & Gone) != 0, IsFolder = (what & Folder) != 0, Name = Encoding.UTF8.GetString(b, at + 32, length) };
 				parents[i] = BitConverter.ToInt32(b, at + 4);
 				at += 32 + length;
@@ -80,7 +84,21 @@ namespace WasmCore
 				if (!one.IsFolder && File.Exists(Path(one))) one.Size = new FileInfo(Path(one)).Length;
 				used += 1024 + one.Size;
 			}
-			for (int i = 0; i < count; i++) all[i].Parent = all[i].IsGone ? null : parents[i] < 0 ? Root : all[parents[i]];
+			for (int i = 0; i < count; i++)
+			{
+				int up = parents[i];
+				if (all[i].Number < 1 || all[i].Number == int.MaxValue || up >= count || up >= 0 && (!all[up].IsFolder || all[up].IsGone)) return false;
+				all[i].Parent = all[i].IsGone ? null : up < 0 ? Root : all[up];
+			}
+			// Folders that are in each other would have no end.
+			var ends = new bool[count];
+			for (int i = 0; i < count; i++)
+			{
+				int k, steps = 0;
+				for (k = i; k >= 0 && !ends[k]; k = parents[k]) if (++steps > count) return false;
+				for (k = i; k >= 0 && !ends[k]; k = parents[k]) ends[k] = true;
+			}
+			return true;
 		}
 
 		public void Save()
