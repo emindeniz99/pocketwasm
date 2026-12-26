@@ -3,77 +3,107 @@ using System;
 
 namespace WasmCore
 {
-	/// <summary>Whether a game takes a file. It gets the name and the version that the game asked for, and the bytes. Instead of false it may throw a <see cref="WasmTrap"/> that says why not.</summary>
-	public delegate bool FileCheck(string name, int version, byte[] file);
+    /// <summary>Whether a game takes a file. It gets the name and the version that the game asked for, and the bytes. Instead of false it may throw a <see cref="WasmTrap"/> that says why not.</summary>
+    public delegate bool FileCheck(string name, int version, byte[] file);
 
-	/// <summary>Keeps downloaded modules in a folder. It does not download, because each game has its own way to do that. The last good file of a name stays until the next one is written whole.</summary>
-	public sealed class Loader
-	{
-		readonly string folder;
-		readonly FileCheck check;
+    /// <summary>Keeps downloaded modules in a folder. It does not download, because each game has its own way to do that. The last good file of a name stays until the next one is written whole.</summary>
+    public sealed class Loader
+    {
+        readonly string folder;
+        readonly FileCheck check;
 
-		/// <summary>Whether the validator checks a module that the game took. It does so once: a file that <see cref="Keep"/> checked is only compared with its sum by <see cref="Find"/>. False: not at all, for modules that the machine that built them has checked.</summary>
-		public bool Validate = true;
+        /// <summary>Whether the validator checks a module that the game took. It does so once: a file that <see cref="Keep"/> checked is only compared with its sum by <see cref="Find"/>. False: not at all, for modules that the machine that built them has checked.</summary>
+        public bool Validate = true;
 
-		/// <param name="folder">Where the files are, such as Application.persistentDataPath. It has to be there.</param>
-		/// <param name="check">Says which files the game takes, each time that one is read. <c>Signature.Of(key)</c> is one. Null: every file, for modules that come over HTTPS from a server that you trust.</param>
-		public Loader(string folder, FileCheck check)
-		{
-			this.folder = folder ?? throw new ArgumentNullException(nameof(folder));
-			this.check = check;
-		}
+        /// <param name="folder">Where the files are, such as Application.persistentDataPath. It has to be there.</param>
+        /// <param name="check">Says which files the game takes, each time that one is read. <c>Signature.Of(key)</c> is one. Null: every file, for modules that come over HTTPS from a server that you trust.</param>
+        public Loader(string folder, FileCheck check)
+        {
+            this.folder = folder ?? throw new ArgumentNullException(nameof(folder));
+            this.check = check;
+        }
 
-		string Path(string name)
-		{
-			foreach (char c in name) if (!(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-')) throw new ArgumentException("a name has small letters, digits and -");
-			// Windows takes con.0 for the keyboard, whatever the folder is.
-			if (" con prn aux nul ".Contains(" " + name + " ") || name.Length == 4 && (name.StartsWith("com", StringComparison.Ordinal) || name.StartsWith("lpt", StringComparison.Ordinal)) && char.IsDigit(name[3])) throw new ArgumentException("Windows keeps this name for a device");
-			return folder + "/" + name;
-		}
+        string Path(string name)
+        {
+            foreach (char c in name)
+                if (!(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-'))
+                    throw new ArgumentException("a name has small letters, digits and -");
+            // Windows takes con.0 for the keyboard, whatever the folder is.
+            if (
+                " con prn aux nul ".Contains(" " + name + " ")
+                || name.Length == 4
+                    && (
+                        name.StartsWith("com", StringComparison.Ordinal)
+                        || name.StartsWith("lpt", StringComparison.Ordinal)
+                    )
+                    && char.IsDigit(name[3])
+            )
+                throw new ArgumentException("Windows keeps this name for a device");
+            return folder + "/" + name;
+        }
 
-		// The mark of a file that the validator of this format of the core took.
-		const int Checked = 1;
+        // The mark of a file that the validator of this format of the core took.
+        const int Checked = 1;
 
-		/// <summary>Asks the game about a file and reads the module in it. The module reads its functions out of the array later, so do not change the array.</summary>
-		/// <exception cref="WasmTrap">The game does not take it, or it is no module.</exception>
-		public Module Read(string name, int version, byte[] file) { return Read(name, version, file, Validate); }
+        /// <summary>Asks the game about a file and reads the module in it. The module reads its functions out of the array later, so do not change the array.</summary>
+        /// <exception cref="WasmTrap">The game does not take it, or it is no module.</exception>
+        public Module Read(string name, int version, byte[] file)
+        {
+            return Read(name, version, file, Validate);
+        }
 
-		Module Read(string name, int version, byte[] file, bool validate)
-		{
-			if (check != null && !check(name, version, file)) Fail.Malformed("the game does not take this file");
-			return new Module(file, validate);
-		}
+        Module Read(string name, int version, byte[] file, bool validate)
+        {
+            if (check != null && !check(name, version, file))
+                Fail.Malformed("the game does not take this file");
+            return new Module(file, validate);
+        }
 
-		/// <summary>The newest module of this name from the folder, or null when there is none, or none from this version on that the game takes. Then download it and give it to <see cref="Keep"/>.
-		/// A file that cannot be read now, because another program has it, counts as none.</summary>
-		public Module Find(string name, int version = 0)
-		{
-			Module module = null;
-			TwoPlaces.Find(Path(name), (found, mark, file) =>
-			{
-				if (found < version) return false;
-				try { module = Read(name, found, file, Validate && mark != Checked); return true; }
-				catch (WasmTrap) { return false; }
-			});
-			return module;
-		}
+        /// <summary>The newest module of this name from the folder, or null when there is none, or none from this version on that the game takes. Then download it and give it to <see cref="Keep"/>.
+        /// A file that cannot be read now, because another program has it, counts as none.</summary>
+        public Module Find(string name, int version = 0)
+        {
+            Module module = null;
+            TwoPlaces.Find(Path(name), (found, mark, file) =>
+            {
+                if (found < version)
+                    return false;
+                try
+                {
+                    module = Read(name, found, file, Validate && mark != Checked);
+                    return true;
+                }
+                catch (WasmTrap)
+                {
+                    return false;
+                }
+            });
+            return module;
+        }
 
-		/// <summary>Reads the module in a file that was downloaded and keeps the file for the next start, in the place of the one before. The module reads its functions out of the array later, so do not change the array.
-		/// An exception of the file system, an IOException or UnauthorizedAccessException such as for a full disk, passes to you; then use <see cref="Read"/>.</summary>
-		public Module Keep(string name, int version, byte[] file)
-		{
-			Module module = Read(name, version, file);
-			int checkedNow = 0;
+        /// <summary>Reads the module in a file that was downloaded and keeps the file for the next start, in the place of the one before. The module reads its functions out of the array later, so do not change the array.
+        /// An exception of the file system, an IOException or UnauthorizedAccessException such as for a full disk, passes to you; then use <see cref="Read"/>.</summary>
+        public Module Keep(string name, int version, byte[] file)
+        {
+            Module module = Read(name, version, file);
+            int checkedNow = 0;
 #if !WASM_NO_VALIDATOR
-			if (Validate) checkedNow = Checked;
+            if (Validate)
+                checkedNow = Checked;
 #endif
-			TwoPlaces.Write(Path(name), version, checkedNow, file, (found, mark, old) =>
-			{
-				try { return check == null || check(name, found, old); }
-				catch (WasmTrap) { return false; }
-			});
-			return module;
-		}
-	}
+            TwoPlaces.Write(Path(name), version, checkedNow, file, (found, mark, old) =>
+            {
+                try
+                {
+                    return check == null || check(name, found, old);
+                }
+                catch (WasmTrap)
+                {
+                    return false;
+                }
+            });
+            return module;
+        }
+    }
 }
 #endif
