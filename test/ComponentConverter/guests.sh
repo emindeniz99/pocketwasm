@@ -20,7 +20,7 @@ end = wit.index("}", wit.index("world guest {"))
 print(wit[:end] + "".join(map(given, ("values", "members", "objects", "now", "wait", "wait-bad", "broken", "nothing", "forget"))) + wit[end:])
 P
   wasm-tools component embed "$out/$one.wit" -w guest "$out/bare.wat" -o "$out/with.wasm"; wasm-tools component new "$out/with.wasm" -o "$out/$one.component"
-  node "$core/plugins/components/join/join.mjs" "$out/join.wasm" "$out/$one.component" "$out/back.wasm"; wasm-tools print "$out/back.wasm" 2> /dev/null | sed 's/(export "wait-bad"/(export "wait_bad"/' > "$out/back.wat"
+  node "$core/plugins/components/join/join.mjs" --known "$out/join.wasm" "$out/$one.component" "$out/back.wasm"; wasm-tools print "$out/back.wasm" 2> /dev/null | sed 's/(export "wait-bad"/(export "wait_bad"/' > "$out/back.wat"
   wasm-tools parse "$out/back.wat" -o "$out/$one.wasm"; echo "$one: the plain module $(stat -c %s "$from$one.wasm") bytes, the component $(stat -c %s "$out/$one.component"), converted $(stat -c %s "$out/back.wasm")"
 done
 dotnet "$out/program/guests.dll" "$out"

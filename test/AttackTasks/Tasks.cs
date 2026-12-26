@@ -922,7 +922,11 @@ static class Tasks_
         "a future needs its value before it is closed",
         "the resource is gone, or was only borrowed",
         "a resource of another type, or one that is gone or only borrowed",
-        "not a stream or future of the type that the component wants, or not free",
+        "not a stream or future of this component, or not free",
+        "the component wants ",
+        "a value of another type",
+        "the type there is no stream and no future",
+        "a future has one value",
     };
 
     // Files from the one with this number on. A line for each wrong end: file, what the game did, what came. lies.py ends the program after one that never ends, for nothing in C# can end a loop that asks the module again and again.

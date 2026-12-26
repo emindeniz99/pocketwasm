@@ -1,5 +1,5 @@
-// Runs the async functions of a module that plugins/components/join made of a component. ConvertedComponent.cs needs this file too, or the define WASM_NO_ASYNC. A game that knows the few functions of a component, or runs programs for WASI 0.3, needs only this one.
-#if !WASM_NO_PAUSE && !WASM_NO_STACKS && !WASM_NO_ASYNC
+// Runs the functions of a module that plugins/components/join made of a component. A game that knows the few functions of a component with async, or runs programs for WASI 0.3, needs only this file, and a module that was made for that (join.mjs --known). ConvertedComponent.cs reads values of any type and needs this file too.
+#if !WASM_NO_PAUSE && !WASM_NO_STACKS
 using System;
 
 #if UNITY_5_3_OR_NEWER
@@ -10,29 +10,58 @@ using System;
 
 namespace WasmCore.Converted
 {
+    /// <summary>What a module knows by a number: a call or a stream. Nothing for a game to use.</summary>
+    public abstract class ComponentThing
+    {
+        internal int Id;
+
+        internal ComponentThing() { }
+
+        // The module asks for something, and tells something: plugins/components/join/tasks.c and game.c say what.
+        internal abstract long Give(int i);
+        internal abstract void Hear(int what, long x);
+    }
+
     /// <summary>
-    /// The tasks of a component with async functions. Each call is one, with a stack of its own (<see cref="Stacks"/>). A function of the module resumes them and never ends.
+    /// The tasks of a component. Each call is one, with a stack of its own (<see cref="Stacks"/>). A function of the module resumes them and never ends.
+    /// <para>C# never goes into the module by itself, because a slice can end in the middle of anything, such as the allocator of a component. It writes down what it wants, and the module asks for that between two turns.</para>
     /// <para>Make it with the imports and the store of the module, then give it the <see cref="Instance"/>.</para>
     /// </summary>
     public sealed class ComponentTasks
     {
-        readonly Stacks stacks;
+        // What C# can want: the call or stream with this number begins, begins now and runs to its end, and what ConvertedComponent.cs has.
+        internal const int Starts = 1,
+            StartsHere = 2;
 
-        // The scheduler, a function of the module that never ends.
+        readonly Stacks stacks;
+        readonly Store store;
+
+        // The scheduler, a function of the module that never ends, and what it waits with.
         Execution loop;
         Pending idle;
         bool isOver,
             isBroken,
-            stands,
-            isWanted;
+            stands;
 
-        // Those that wait for their turn to begin, the oldest first. Those that run. Those that gave their result and call something more after it.
-        TaskCall waits,
-            calls,
-            ended;
+        // Whether a function of the game gave its result. Another thread may say so.
+        internal volatile bool HasCome;
 
-        // The functions of the module that this calls: loop, wish, stack, start, room and which.
-        Function[] its = new Function[6];
+        // The functions of the module: the scheduler, a stack, and to ask what C# wants.
+        Function first,
+            stack,
+            pump;
+
+        // What the module has not asked for yet.
+        long[] wants = new long[8];
+        int asked,
+            wanted;
+
+        // What the module knows by a number, and for a free place the number of the next one.
+        object[] things = new object[8];
+        int[] next = new int[8];
+        int free,
+            used = 1;
+
         Instance instance;
 
         /// <summary>The module that runs.</summary>
@@ -41,43 +70,12 @@ namespace WasmCore.Converted
             get { return instance; }
             set
             {
-                its = Check(
-                    value,
-                    "task loop :,task wish :,task stack i:,task start ii:i,task room i:i,task which i:",
-                    true
-                );
+                first = Its(value, "task loop", ":");
+                pump = Its(value, "task pump", ":");
+                stack = Its(value, "task stack", "i:");
                 instance = value;
             }
         }
-
-        // Somebody may send a module that no converter made, or an older one. All that C# calls has the type of this version.
-        internal static Function[] Check(Instance one, string all, bool isNeeded)
-        {
-            string[] names = all.Split(',');
-            var found = new Function[names.Length];
-            for (int i = 0; i < found.Length; i++)
-            {
-                string its = names[i];
-                int at = its.LastIndexOf(' ');
-                object there = one.Export(its.Substring(0, at));
-                found[i] = there as Function;
-                if ((isNeeded || there != null) && found[i]?.Signature != its.Substring(at + 1))
-                    throw new WasmTrap(
-                        TrapKind.Malformed,
-                        "convert the component again: this version has another " + its
-                    );
-            }
-            return found;
-        }
-
-        // How many ends of streams and futures the game has. A component may wait for one of them.
-        internal int Open;
-
-        // Hears of the call of C# whose result the component does not want any more, or that is over there, so that its number is free.
-        internal Action<int, bool> Cancelled;
-
-        // Does what C# kept until no call stands in the middle of something.
-        internal Action Enters;
 
         /// <summary>Whether a module needs this.</summary>
         public static bool Has(Module module)
@@ -85,151 +83,111 @@ namespace WasmCore.Converted
             return Array.IndexOf(module.ExportNames, "task loop") >= 0;
         }
 
-        /// <summary>Adds the functions that the tasks need.</summary>
+        /// <summary>Adds the functions that the tasks need. Then make the <see cref="Instance"/>.</summary>
         public ComponentTasks(Imports imports, Store store)
         {
+            this.store = store;
             stacks = new Stacks(store);
             stacks.AddTo(imports);
             imports.Add("component", "new", ":i", c =>
-                stacks.New(its[2] ?? throw new WasmTrap(TrapKind.Trap, "a task before the module is there"), 0)
+                stacks.New(stack ?? throw Trap("a task before the module is there"), 0)
             );
-            imports.Add("component", "enter", ":", Enter);
-            imports.Add("component", "arguments", "i:i", Arguments);
-            imports.Add("component", "returned", "iii:", Returned);
             imports.Add("component", "idle", "i:", Idle);
-            imports.Add("component", "cancelled", "ii:", c =>
+            imports.Add("component", "next", ":l", Next);
+            imports.Add("component", "give", "ii:l", c => Find(c.Int(0)).Give(c.Int(1)));
+            imports.Add("component", "tell", "iil:", c =>
             {
-                Cancelled?.Invoke(c.Int(0), c.Int(1) != 0);
+                Find(c.Int(0)).Hear(c.Int(1), c.Long(2));
                 return 0;
             });
         }
 
+        // Somebody may send a module that no converter made, or an older one. All that C# calls has the type of this version.
+        internal static Function Its(Instance one, string name, string signature)
+        {
+            var f = one.Export(name) as Function;
+            return f != null && f.Signature == signature
+                ? f
+                : throw new WasmTrap(
+                    TrapKind.Malformed,
+                    "convert the component again: this version has another " + name
+                );
+        }
+
+        internal static WasmTrap Trap(string why)
+        {
+            return new WasmTrap(TrapKind.Trap, why);
+        }
+
+        // ---- what the module knows by a number
+
+        internal int Keep(object thing)
+        {
+            int i = free;
+            if (i != 0)
+                free = next[i];
+            else if ((i = used++) == things.Length)
+            {
+                // The component chooses how many there are. The lists and what is in them, as the loader counts it.
+                store.Take(i * 100L, "handles");
+                Array.Resize(ref things, i * 2);
+                Array.Resize(ref next, i * 2);
+            }
+            things[i] = thing;
+            return i;
+        }
+
+        internal object Look(int i)
+        {
+            return (uint)i < (uint)things.Length ? things[i] : null;
+        }
+
+        internal void Free(int i)
+        {
+            things[i] = null;
+            next[i] = free;
+            free = i;
+        }
+
+        ComponentThing Find(int i)
+        {
+            return Look(i) as ComponentThing ?? throw Trap("no such call or stream");
+        }
+
+        // ---- running
+
         /// <summary>Whether everything stands still until a function of the game gives its result, or the game does something with a stream.</summary>
         public bool IsIdle
         {
-            get { return idle != null && stands && !isWanted && waits == null; }
+            get { return idle != null && stands && !HasCome && asked == wanted; }
         }
 
         // Whether C# is in the middle of a call.
         internal bool IsRunning { get; private set; }
 
-        // A slice can end in the middle of anything, such as the allocator of a component. C# may only come in where the scheduler gave its turn back, or from a function that a component calls.
+        // Whether C# may go into the module now: nothing stands in its middle, or a function that it called has its turn.
         internal bool CanEnter
         {
             get { return IsRunning || loop == null || idle != null; }
         }
 
-        // Asks the scheduler to call Enter before its next turn. This is the one function that may run while others stand anywhere.
-        internal void Want()
+        // Tells the module what C# wants, for a call or stream by its number: now when nothing stands in its middle, or C# has its turn, and else before the next turn.
+        internal void Want(int what, int number, int more)
         {
-            isWanted = true;
-            its[1].Call();
-        }
-
-        long Enter(Call c)
-        {
-            isWanted = false;
-            Enters?.Invoke();
-            while (waits != null)
-            {
-                TaskCall one = waits;
-                waits = one.Next;
-                // Or it was stopped before.
-                if (one.Error == null)
-                    Start(one, 0);
-            }
-            return 0;
-        }
-
-        void Start(TaskCall one, int isHere)
-        {
-            one.Next = calls;
-            calls = one;
-            one.HasBegun = true;
-            var id = (int)its[3].Call(one.Words, isHere);
-            // One that ran here got it from Arguments, and is over.
-            if (isHere == 0)
-                one.Id = id;
-        }
-
-        TaskCall Find(int id)
-        {
-            for (TaskCall one = calls; one != null; one = one.Next)
-                if (one.Id == id)
-                    return one;
-            throw new WasmTrap(TrapKind.Trap, "no such call");
-        }
-
-        // The call begins to run. Gives nothing when they are wrong, which ends only this one.
-        long Arguments(Call c)
-        {
-            // One that runs here comes in here before anybody knows its number.
-            if (calls != null && calls.Id == 0)
-                calls.Id = c.Int(0);
-            TaskCall one = Find(c.Int(0));
-            long[] registers = one.Gives();
-            if (registers == null)
-                return 0;
-            // Only now: what stands in the module may have moved.
-            var at = (int)its[4].Call(one.Id);
-            for (int i = 0; i < registers.Length * 2; i++)
-                Instance.Memory.WriteInt(at + i * 4, (int)(registers[i / 2] >> (i & 1) * 32));
-            return 1;
-        }
-
-        long Returned(Call c)
-        {
-            TaskCall one = Find(c.Int(0));
-            if (calls == one)
-                calls = one.Next;
-            else
-            {
-                TaskCall before = calls;
-                while (before.Next != one)
-                    before = before.Next;
-                before.Next = one.Next;
-            }
-            int at = c.Int(1);
-            if (one.Came != null)
-                one.Came(at);
-            else if (at != 0)
-                one.Result = (uint)Instance.Memory.ReadInt(at) | (long)Instance.Memory.ReadInt(at + 4) << 32;
-            one.IsDone = !one.IsLater;
-            one.Next = ended;
-            ended = one;
-            return 0;
-        }
-
-        long Idle(Call c)
-        {
-            if (c.Int(0) == 0 && calls != null && waits == null && Open == 0)
-                throw new WasmTrap(TrapKind.Trap, "deadlock detected: event loop cannot make further progress");
-            idle = c.Wait();
-            stands = c.Int(0) != 2;
-            // What a function calls after its result was read is over too.
-            for (; !stands && ended != null; ended = ended.Next)
-                ended.IsDone = true;
-            return 0;
-        }
-
-        // The function of C# that runs gives its result later. The component may give its call up, and names it with this number then.
-        internal void Later(int number)
-        {
-            its[5].Call(number);
-        }
-
-        // Does something with the module now, only when CanEnter: a call that C# makes in the middle of another one, or something else.
-        internal void Do(TaskCall one, Action what)
-        {
+            if (asked == wanted)
+                asked = wanted = 0;
+            if (wanted == wants.Length)
+                Array.Resize(ref wants, wanted * 2);
+            wants[wanted++] = (uint)(what | number << 4) | (long)more << 32;
+            // A new call waits for its turn all the same.
+            if (what == Starts || !CanEnter)
+                return;
             bool was = IsRunning,
                 isRight = false;
             IsRunning = true;
             try
             {
-                if (one != null)
-                    Start(one, 1);
-                else
-                    what();
+                pump.Call();
                 isRight = true;
             }
             finally
@@ -241,75 +199,85 @@ namespace WasmCore.Converted
             stands = false;
         }
 
+        long Next(Call c)
+        {
+            while (asked != wanted)
+            {
+                long want = wants[asked++];
+                TaskCall one = (want & 15) == Starts ? Look((int)want >> 4) as TaskCall : null;
+                if (one == null)
+                    return want;
+                // Unless it was stopped before.
+                one.HasBegun = one.Error == null;
+                if (one.HasBegun)
+                    return want;
+                Free(one.Id);
+            }
+            return 0;
+        }
+
+        long Idle(Call c)
+        {
+            if (c.Int(0) == 3 && asked == wanted)
+                throw Trap("deadlock detected: event loop cannot make further progress");
+            idle = c.Wait();
+            stands = c.Int(0) != 2;
+            return 0;
+        }
+
         internal void MustLive()
         {
             if (IsRunning ? isBroken : isOver | isBroken)
-                throw Over();
-        }
-
-        internal static WasmTrap Over()
-        {
-            return new WasmTrap(
-                TrapKind.Trap,
-                "cannot enter component instance: an error stopped the components of this store"
-            );
+                throw Trap("cannot enter component instance: an error stopped the components of this store");
         }
 
         /// <summary>A call of a function by its name in the module, such as wasi:cli/run@0.3.0#run. Nothing runs before <see cref="TaskCall.Run"/>.</summary>
         /// <param name="registers">The arguments as the canonical ABI has them for a function without async: at most 16, or the place where all of them stand.</param>
         public TaskCall Begin(string name, params long[] registers)
         {
-            return Begin(New(name, () => registers));
-        }
-
-        internal TaskCall New(string name, Func<long[]> gives)
-        {
-            MustLive();
-            var words = Instance.Export(name) as Global;
-            if (words == null)
-                throw new WasmTrap(TrapKind.Unlinkable, "the component exports no function " + name);
-            return new TaskCall(this, words.Value, gives);
+            var one = new TaskCall(this) { Registers = registers };
+            Begin(one, Instance.Export(name), name, Starts);
+            return one;
         }
 
         // It gets its turn after those that began before.
-        internal TaskCall Begin(TaskCall one)
+        internal void Begin(TaskCall one, object there, string name, int how)
         {
-            if (waits == null)
-                waits = one;
-            else
-            {
-                TaskCall last = waits;
-                while (last.Next != null)
-                    last = last.Next;
-                last.Next = one;
-            }
-            return one;
+            MustLive();
+            var words = there as Global;
+            if (words == null)
+                throw new WasmTrap(TrapKind.Unlinkable, "the component exports no function " + name);
+            one.Id = Keep(one);
+            Want(how, one.Id, (int)words.Value);
+        }
+
+        internal void MustNotRun()
+        {
+            // Before anything is touched, for this is a mistake of the game and no end of the component.
+            if (IsRunning || store.IsBusy)
+                throw new InvalidOperationException("the component is running");
         }
 
         /// <summary>Goes on for about so many steps with all calls, also with what one left behind that is done already.</summary>
         public void Run(long steps)
         {
-            // Before anything is touched, for this is a mistake of the game and no end of the component.
-            if (IsRunning || Instance.Store.IsBusy)
-                throw new InvalidOperationException("the component is running");
+            MustNotRun();
             MustLive();
-            isOver = true;
+            isOver = IsRunning = true;
+            HasCome = false;
             try
             {
-                if (waits != null)
-                    Want();
-                IsRunning = true;
                 Pending was = idle;
                 idle = null;
                 was?.Done();
-                if ((loop = loop ?? its[0].Begin()).Run(steps))
-                    throw new WasmTrap(TrapKind.Trap, "the scheduler of the module ended, so no converter made it");
+                if ((loop = loop ?? first.Begin()).Run(steps))
+                    throw Trap("the scheduler of the module ended, so no converter made it");
                 isOver = false;
             }
             finally
             {
                 IsRunning = false;
-                // After an error nothing runs again, and the store gets their memory back.
+                // After an error nothing runs again, and the store gets the memory of all calls back.
                 if (isOver)
                     Stop();
             }
@@ -324,57 +292,58 @@ namespace WasmCore.Converted
         // Nothing runs again.
         internal void Stop()
         {
-            if (IsRunning)
-                throw new InvalidOperationException("the component is running");
+            MustNotRun();
             isOver = true;
             idle = null;
             loop?.Stop();
             stacks.Stop();
-            waits = calls = ended = null;
         }
     }
 
     /// <summary>A call of <see cref="ComponentTasks"/>.</summary>
-    public sealed class TaskCall
+    public class TaskCall : ComponentThing
     {
-        readonly ComponentTasks tasks;
-        internal readonly long Words;
-        internal readonly Func<long[]> Gives;
-        internal int Id;
-        internal TaskCall Next;
-
-        // Gets the place of the registers with the result, or 0 for a call that has none. IsLater: the function calls something more after that.
-        internal Action<int> Came;
-        internal bool IsLater,
-            HasBegun;
+        internal readonly ComponentTasks Tasks;
+        internal long[] Registers;
+        internal bool HasBegun;
 
         // What was wrong with its arguments, or that it was stopped.
         internal Exception Error;
 
         /// <summary>Whether it came to its end.</summary>
-        public bool IsDone { get; internal set; }
+        public bool IsDone { get; private set; }
 
         /// <summary>The first register of the result, when it is done: for a function that gives a result without values 0 when it is good and 1 for an error.</summary>
-        public long Result { get; internal set; }
+        public long Result { get; private set; }
 
-        /// <summary>Whether it cannot go on before a function of the game gives its result. Then ask again in the next frame.</summary>
+        /// <summary>Whether it cannot go on before a function of the game gives its result, or the game writes or reads a stream that it has. Then ask again in the next frame.</summary>
         public bool IsWaiting
         {
-            get { return tasks.IsIdle; }
+            get { return Tasks.IsIdle; }
         }
 
-        internal TaskCall(ComponentTasks tasks, long words, Func<long[]> gives)
+        internal TaskCall(ComponentTasks tasks)
         {
-            this.tasks = tasks;
-            Words = words;
-            Gives = gives;
+            Tasks = tasks;
+        }
+
+        internal override long Give(int i)
+        {
+            return Registers[i];
+        }
+
+        internal override void Hear(int what, long x)
+        {
+            IsDone = what == 0;
+            Result = x;
+            Tasks.Free(Id);
         }
 
         /// <summary>Goes on for about so many steps, and says whether it is done.</summary>
         public bool Run(long steps)
         {
             if (!IsDone && Error == null)
-                tasks.Run(steps);
+                Tasks.Run(steps);
             if (Error != null)
                 throw Error;
             return IsDone;
@@ -386,7 +355,7 @@ namespace WasmCore.Converted
             if (IsDone || Error != null)
                 return;
             if (HasBegun)
-                tasks.Stop();
+                Tasks.Stop();
             Error = new InvalidOperationException("the call was stopped");
         }
     }

@@ -394,7 +394,11 @@ sealed class Mix
                         e.GetType().Name
                         + " "
                         + e.Message.Split('\n')[0]
-                        + (Environment.GetEnvironmentVariable("WHERE") == null ? "" : e.StackTrace);
+                        + (
+                            Environment.GetEnvironmentVariable("WHERE") == null
+                                ? ""
+                                : (e as WasmTrap)?.Calls + e.StackTrace
+                        );
                 }
                 if (!end.StartsWith("right"))
                     wrong++;

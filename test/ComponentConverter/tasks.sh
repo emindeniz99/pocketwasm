@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tasks.sh [il2cpp]: components with async functions, streams and futures, and programs for WASI 0.3, after the converter. run.sh has the rest, with WASM_NO_ASYNC.
+# tasks.sh [il2cpp]: components with async functions, streams and futures, and programs for WASI 0.3, after the converter. All official tests of the Component Model. run.sh has the rest.
 # il2cpp: the same as programs that Unity's il2cpp makes, for x64. SEED, COUNT: of the programs at random. Needs what run.sh needs.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "$here/../.." && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/converter"; out="$(mktemp -d "$cache/converter/tasks.XXXX")"; mkdir "$out/files" "$out/random" "$out/ready"; code=0; what="${1:-}"
