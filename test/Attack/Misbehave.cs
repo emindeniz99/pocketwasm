@@ -382,6 +382,15 @@ static class Misbehave
 		// Three instructions of 16 bytes for each byte of the file, and the limit is 32 MB.
 		holds("a jump table of 3 MB", () => One(none, 0x02, I32, 0x41, 1, 0x41, 1, 0x0E, U(3000000), Repeat(3000001, 0), 0x0B, 0x1A).Bytes(), "f");
 		holds("functions", () => { var b = new Build().Type(); for (int i = 0; i < 200000; i++) b.Function(0, none); return b.Export("f", 0, 0).Bytes(); }, "f");
+#if !WASM_NO_MEMORIES
+		// 5000 memories with one byte each, and one is written in each. Then a million that are empty.
+		holds("memories of one byte", () =>
+		{
+			var code = new List<byte[]>(); for (int i = 0; i < 5000; i++) code.Add(Join(0x41, 0, 0x41, 1, 0x3A, 0x40, U(i), 0));
+			var b = One(none, code.ToArray()); for (int i = 0; i < 5000; i++) b.Add(5, 8, 1, 0); return b.Bytes();
+		}, "f");
+		holds("memories of nothing", () => { var b = One(none); for (int i = 0; i < 1000000; i++) b.Add(5, 0, 0); return b.Bytes(); }, "f");
+#endif
 		holds("globals", () => { var b = One(none); for (int i = 0; i < 200000; i++) b.Add(6, I32, 0, 0x41, 0, 0x0B); return b.Bytes(); }, "f");
 	}
 

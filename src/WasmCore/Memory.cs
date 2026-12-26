@@ -112,6 +112,13 @@ namespace WasmCore
 			}
 		}
 
+		// What a memory of this size can take: whole pieces, also when its pages have one byte. Otherwise thousands of memories with a byte each would take 64 KB each and count as nothing.
+#if !WASM_NO_PIECES
+		static long Counted(long size) { return size + Piece - 1 >> Log << Log; }
+#else
+		static long Counted(long size) { return size; }
+#endif
+
 		// The size before in pages, or -1. pay: a module asks.
 		internal long Grow(long by, bool pay = false)
 		{
@@ -124,9 +131,10 @@ namespace WasmCore
 #else
 			const long most = 1L << 32;
 #endif
-			if (by < 0 || by > most >> PageLog || was + by > Math.Min(Max, most >> PageLog) || !Store.Has(by << PageLog)) return -1;
+			if (by < 0 || by > most >> PageLog || was + by > Math.Min(Max, most >> PageLog)) return -1;
 			if (by == 0) return was;
-			long size = Size + (by << PageLog);
+			long size = Size + (by << PageLog), more = Counted(size) - Counted(Size);
+			if (!Store.Has(more)) return -1;
 #if !WASM_NO_PIECES
 			if (pay) Store.Spend(Words.Length);
 			Array.Resize(ref Words, (int)(size + Piece - 1 >> Log));
@@ -135,7 +143,7 @@ namespace WasmCore
 			try { Array.Resize(ref Words, (int)(size + 3 >> 2)); }
 			catch (OutOfMemoryException) { return -1; }
 #endif
-			Store.Take(by << PageLog);
+			Store.Take(more);
 			Size = size;
 			return was;
 		}
@@ -143,7 +151,7 @@ namespace WasmCore
 		// For a state that is smaller: everything is 0 after it, and it has so many bytes.
 		internal void Clear(long size)
 		{
-			Store.Take(-Size);
+			Store.Take(-Counted(Size));
 			Words = None; Size = 0;
 			if ((size & (1L << PageLog) - 1) != 0) Fail.Malformed("the state is damaged");
 			if (Grow(size >> PageLog) < 0) Fail.Limit("memory too large");

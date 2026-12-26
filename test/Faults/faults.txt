@@ -839,3 +839,13 @@ callers of one joiner that take turns
 Joiner.cs
 < c.Spend(caller.Module.Exports.Length * 100L);
 > 
+
+a memory with small pages counts less than its pieces
+Memory.cs
+< return size + Piece - 1 >> Log << Log;
+> return size;
+
+bytes that are copied for C# cost nothing
+Imports.cs
+< store.Spend((uint)length >> 4);
+> 
