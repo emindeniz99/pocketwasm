@@ -50,6 +50,7 @@ export function rules(file, checker) {
     if (ts.isIdentifier(node) && !ts.isPropertyAccessExpression(node.parent) && Object.hasOwn(missing, node.text) && built(node)) say('error', node, missing[node.text])
     if (ts.isPropertyAccessExpression(node)) {
       const name = node.name.text, from = built(node.expression)
+      if (name === 'raw' && (from === 'String' || typeName(node.expression) === 'TemplateStringsArray')) say('error', node.name, 'raw does not exist here: a template has only its finished texts')
       if (Object.hasOwn(missing, from ?? '')) say('error', node, missing[from])
       const rule = from && Object.hasOwn(members, from) ? members[from][name] : null
       if (rule) say(...(Array.isArray(rule) ? [rule[0], node, `${from}.${name} ${rule[1]}`] : ['warning', node, `${from}.${name} ${rule}`]))
@@ -63,8 +64,11 @@ export function rules(file, checker) {
       const name = built(node.expression), a = node.arguments ?? []
       if (['WeakMap', 'WeakSet', 'WeakRef'].includes(name)) say('warning', node, `${name} ${weak}`)
       if (name === 'Date' && a.length > 1) say('warning', node, 'new Date(year, month, ...) means UTC here, not the time zone of the player: write new Date(Date.UTC(year, month, ...))')
-      if (name === 'Date' && a.length === 1 && ts.isStringLiteralLike(a[0]) && /T\d/.test(a[0].text) && !/(Z|[+-]\d\d:?\d\d)$/i.test(a[0].text)) say('warning', a[0], 'a time without a zone means UTC here: write Z at its end')
     }
+    // The text for a moment, in new Date(text) and Date.parse(text).
+    const moment = ts.isNewExpression(node) && built(node.expression) === 'Date' && node.arguments?.length === 1 || ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'parse' && built(node.expression.expression) === 'Date' ? node.arguments[0] : null
+    if (moment && !(ts.isStringLiteralLike(moment) && moment.text.length === 10) && checker.getTypeAtLocation(moment).flags & ts.TypeFlags.StringLike)
+      say('warning', moment, 'only the day of such a text is read here, and the time in it is lost: take the numbers out of it and give them to Date.UTC(year, month - 1, day, hour, minute)')
     if ((ts.isNewExpression(node) || ts.isCallExpression(node)) && built(node.expression) === 'RegExp' && !(node.arguments?.[0] && ts.isStringLiteralLike(node.arguments[0]))) say('error', node, 'a regular expression has to be known when the script is compiled: write it as /.../ or RegExp("...")')
     if (ts.isRegularExpressionLiteral(node)) {
       const [, body, flags] = node.text.match(/^\/([^]*)\/(\w*)$/)

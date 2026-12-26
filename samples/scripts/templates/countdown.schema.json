@@ -1,0 +1,35 @@
+{
+  "title": "Countdown",
+  "description": "A clock on the button of the event, which ends at the same moment for all players.",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "title": "Text while the clock runs",
+      "minLength": 1,
+      "maxLength": 40,
+      "default": "Tournament begins in"
+    },
+    "until": {
+      "type": "string",
+      "title": "Moment",
+      "description": "In the time of UTC.",
+      "format": "date-time",
+      "default": "2027-01-01T18:00:00Z"
+    },
+    "now": {
+      "type": "string",
+      "title": "Text when it is over",
+      "minLength": 1,
+      "maxLength": 40,
+      "default": "Tournament is on!"
+    },
+    "minutesAfter": {
+      "type": "integer",
+      "title": "Minutes that this text stays",
+      "minimum": 1,
+      "maximum": 10080,
+      "default": 120
+    }
+  }
+}

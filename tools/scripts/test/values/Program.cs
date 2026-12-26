@@ -1,5 +1,5 @@
 // The two C# classes with a module of each compiler: values, errors, answers, timers, limits, memory, and modules that lie. C# 9, because il2cpp.sh runs it as a program of Unity too.
-//   values jz.wasm evil.wasm [scriptc.wasm]
+//   values jz.wasm evil.wasm waits.wasm [scriptc.wasm]
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -12,7 +12,9 @@ static class Program
 	static int right, wrong;
 	static string part;
 
-	static string Show(object v) { return v == null ? "null" : v is byte[] b ? "bytes " + BitConverter.ToString(b) : v is string s ? "\"" + s + "\"" : v is double d ? d.ToString("R", CultureInfo.InvariantCulture) + (d == 0 && 1 / d < 0 ? " (-0)" : "") : v.ToString(); }
+	static string Show(object v) { return v == null ? "null" : v is byte[] b ? "bytes " + BitConverter.ToString(b) : v is string s ? "\"" + Halves(s) + "\"" : v is double d ? d.ToString("R", CultureInfo.InvariantCulture) + (d == 0 && 1 / d < 0 ? " (-0)" : "") : v.ToString(); }
+	// .NET writes each half of a character as the same sign.
+	static string Halves(string s) { for (int i = 0; i < s.Length; i++) if (char.IsSurrogate(s[i])) { var r = new System.Text.StringBuilder(); foreach (char c in s) r.Append(c < 0xD800 || c > 0xDFFF ? c + "" : "<" + (int)c + ">"); return r.ToString(); } return s; }
 	static string Few(object v) { string s = Show(v); return s.Length > 100 ? s.Substring(0, 100) + "... " + s.Length + " characters" : s; }
 	static void Same(string what, object got, object want)
 	{
@@ -51,7 +53,7 @@ static class Program
 		}
 		Same("int", s.Call("sendNumber", 7), 7.0);
 		var long_ = new string('x', 70000);
-		foreach (string t in new[] { "", "a", "sixsix", "seven77", "ä", "größer", "日本語テキスト", "👍", "a👍b👑", "\0", "a\0b", "line\n\t\"\\", long_, long_ + "ß" })
+		foreach (string t in new[] { "", "a", "sixsix", "seven77", "ä", "größer", "日本語テキスト", "👍", "a👍b👑", "\0", "a\0b", "line\n\t\"\\", "a\uD83D", "\uDC4Db", "ä\uD83D👍\uD83D\uFFFD\uDC4Dß", long_, long_ + "ß" })
 		{
 			seen.Clear();
 			Same("text", s.Call("sendText", t), t); Same("text seen", seen[0], t); Same("length", s.Call("lengths", t), (double)t.Length); Same("maybe", s.Call("sendMaybe", t), t);
@@ -82,6 +84,7 @@ static class Program
 		Throws<ArgumentException>("no such function", "exports no function", () => s.Call("other"));
 		Throws<ArgumentException>("too many arguments", "takes 1", () => s.Call("lengths", "a", "b"));
 		Throws<ArgumentException>("a type that does not cross", "not a number", () => s.Call("sendText", 'c'));
+		Throws<ArgumentException>("a long that no double holds", "as a text", () => s.Call("sendNumber", 9007199254740993L)); Same("the last long", s.Call("sendNumber", 1L << 53), 9007199254740992.0);
 		Same("goes on after a mistake of C#", s.Call("lengths", "abc"), 3.0);
 
 		ids.Clear();
@@ -97,8 +100,22 @@ static class Program
 		s.Call("timers"); s.Advance(99); Same("too early", s.Call("state"), "");
 		s.Advance(1); Same("one", s.Call("state"), "i1"); s.Advance(1000); Same("in their order", s.Call("state"), "i1,i2,t,i3"); Same("time", s.Time, 1100.0);
 
+		s.Call("beats");
+		Throws<ScriptException>("an error in a timer", "the second", () => s.Advance(1000));
+		Same("the others run all the same", s.Call("state"), "b1,b2,b3,b4"); Same("and the time is over", s.Time, 2100.0);
+		int unseen = 0;
+		s.Unhandled = e => unseen++; s.Call("beats"); s.Advance(1000); s.Unhandled = null; Same("an error in a timer for Unhandled", (double)unseen, 1.0);
+
+		Script before = make(Game(), null), busy = make(Game(), new Limits { Fuel = 3000000, Bytes = 64 << 20 });
+		ids.Clear(); before.Call("waits"); busy.Call("waits"); busy.Answer(ids[0]);
+		Same("an answer for another script", busy.Call("state"), "");
+		busy.Call("works", 1000);
+		seen.Clear(); busy.Advance(1000);
+		Same("a slow timer takes the steps of a call and not of a thousand", seen.Count > 5 && seen.Count < 900, true); Same("its time", busy.Time, 1000.0); Same("and the script goes on", busy.Call("add", 1, 1, 1), "1|1|1");
+
+		s.Call("timers"); s.Advance(1000);
 		for (int i = 0; i < 4; i++) s.Call("clears", 4000);
-		s.Advance(10); Same("timers that were cleared", s.Call("state"), "i1,i2,t,i3");
+		s.Advance(10); Same("timers that were cleared", ((string)s.Call("state")).Contains("never"), false);
 
 		var log = new List<string>();
 		s.Log = (level, line) => log.Add(level + ": " + line);
@@ -136,12 +153,51 @@ static class Program
 		}
 	}
 
+	// A script that stands still in the middle of a call.
+	static void Waits(Module module)
+	{
+		var asked = new List<string>(); object id = null; JzScript s = null;
+		var game = new Dictionary<string, Func<object[], object>> { ["now"] = a => { object one = s.Wait(); asked.Add((string)a[0]); return id = one; } };
+		Func<JzScript> make = () => s = new JzScript(module, game, new Limits { Fuel = 3000000, Bytes = 32 << 20 }) { MayWait = true };
+		make();
+		Same("it stands still", s.Call("asks"), null); Same("waits", s.IsWaiting, true); Same("asked", string.Join(",", asked), "first");
+		object first = id;
+		Throws<InvalidOperationException>("a wait that nobody asked for", "cannot wait here", () => s.Wait());
+		// Meanwhile the game goes on: calls, timers, and much memory, which must not move what the call holds.
+		s.Call("ticks"); s.Advance(250); for (int i = 0; i < 40; i++) Same("works", s.Call("works", 1000), 1000.0);
+		Same("a second question meanwhile", s.Call("asksWhile"), "caught the script cannot wait here"); Same("not asked", asked.Count + "", "1");
+		s.Answer(first, "größer"); Same("the next question", string.Join(",", asked), "first,second"); Same("state", s.Call("state"), "t,t,größer");
+		s.Answer(first, "again"); Same("an answer counts once", s.IsWaiting, true);
+		s.Answer(id, "end"); Same("it ended", s.IsWaiting, false); Same("a call after it", s.Call("works", 3), 3.0);
+
+		s.Call("asksLater"); Same("in a promise", s.IsWaiting, true);
+		Throws<ScriptException>("an error behind it", "after ", () => s.Answer(id, "c"));
+		s.Call("fails"); int unseen = 0; s.Unhandled = e => unseen++; s.Answer(id, "x"); Same("an error for Unhandled", unseen + "", "1"); s.Unhandled = null;
+		Same("goes on", s.Call("works", 3), 3.0);
+		for (int i = 0; i < 40; i++) { s.Call("asks"); s.Answer(id, "a"); s.Answer(id, "b"); Same("again and again", s.Call("works", 1000), 1000.0); }
+
+		// A function of the game that begins to wait and then does not.
+		Func<object[], object> now = game["now"];
+		game["now"] = a => { s.Wait(); throw new Exception("no window for a dialog"); }; Same("a wait that fails", s.Call("asksWhile"), "caught no window for a dialog"); Same("does not wait", s.IsWaiting, false);
+		game["now"] = a => { s.Wait(); return "at once"; }; Same("a wait that nobody needs", s.Call("twice"), "at onceat once"); Same("does not wait either", s.IsWaiting, false);
+		game["now"] = a => s.Call("asksWhile"); int deep = 0; Func<object[], object> inside = game["now"];
+		game["now"] = a => deep++ == 0 ? inside(a) : now(a); Same("inside of another call", s.Call("asksWhile"), "caught the script cannot wait here"); Same("and not after it", s.IsWaiting, false);
+		game["now"] = now;
+
+		s.Call("asks"); object kept = id; make(); s.Call("asks"); s.Answer(kept, "other"); Same("an answer for the script before", s.IsWaiting, true);
+		Throws<ArgumentException>("an answer that is no value", "not a number", () => s.Answer(id, 'c')); s.Answer(id, "a"); s.Answer(id, "b"); Same("and the right one after it", s.IsWaiting, false);
+		s.Call("endless"); Throws<WasmTrap>("endless after an answer", "fuel", () => s.Answer(id, "a")); Same("broken", s.IsBroken, true);
+		Throws<InvalidOperationException>("a script that broke", "take a new one", () => s.Call("state"));
+		make().MayWait = false; Same("without MayWait", s.Call("asksWhile"), "caught the script cannot wait here"); Same("runs on", s.Call("works", 3), 3.0);
+	}
+
 	static int Main(string[] a)
 	{
 		part = "JZ"; var jz = new Module(File.ReadAllBytes(a[0])); Values((game, limits) => new JzScript(jz, game, limits));
 		part = "evil"; Evil(new Module(File.ReadAllBytes(a[1])));
-		if (a.Length > 2) { part = "scriptc"; var other = new Module(File.ReadAllBytes(a[2])); Values((game, limits) => new ScriptcScript(other, game, limits)); }
-		Console.WriteLine("values: " + right + " right, " + wrong + " wrong" + (a.Length > 2 ? "" : ", scriptc NOT TRIED"));
+		part = "waits"; Waits(new Module(File.ReadAllBytes(a[2])));
+		if (a.Length > 3) { part = "scriptc"; var other = new Module(File.ReadAllBytes(a[3])); Values((game, limits) => new ScriptcScript(other, game, limits)); }
+		Console.WriteLine("values: " + right + " right, " + wrong + " wrong" + (a.Length > 3 ? "" : ", scriptc NOT TRIED"));
 		return wrong == 0 ? 0 : 1;
 	}
 }

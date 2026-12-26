@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <!-- The core and JzScript as a program for the browser. build.mjs of the folder above makes it. -p:Aot=true compiles ahead, which needs: dotnet workload install wasm-tools -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <LangVersion>latest</LangVersion>
+    <!-- For the code that .NET writes for JSExport and JSImport. The core itself has none. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <RunAOTCompilation>$(Aot)</RunAOTCompilation>
+    <DefineConstants>$(DefineConstants);WASM_NO_WASI</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../../src/WasmCore/*.cs" />
+    <Compile Include="../../csharp/*.cs" />
+    <Compile Include="../../check/Player.cs" />
+  </ItemGroup>
+</Project>

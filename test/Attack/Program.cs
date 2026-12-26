@@ -19,6 +19,11 @@ sealed class Tests
 	{
 		if (file == null) return;
 		foreach (string line in File.ReadAllLines(file))
+#if WASM_NO_GC
+			if (line.IndexOf("(only with GC)") < 0)
+#else
+			if (line.IndexOf("(only without GC)") < 0)
+#endif
 			if (line.StartsWith(part + " ") && line.IndexOf("abcd".GetHashCode() == Misbehave.OldHash("abcd") ? "(only .NET)" : "(only il2cpp)") < 0) { int bar = line.IndexOf(" | "); known[line.Substring(part.Length + 1, bar - part.Length - 1)] = line.Substring(bar + 3); }
 	}
 
@@ -44,7 +49,10 @@ static class Program
 	{
 		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 		if (a[0] == "objects") { var o = new Tests(a.Length > 2 ? a[2] : null, "objects"); Objects.All(a[1], o); return o.Done(); }
+		if (a[0] == "lines") { var l = new Tests(a.Length > 2 ? a[2] : null, "lines"); Lines.All(a[1], l); return l.Done(); }
 		if (a[0] == "compiled") { var c = new Tests(a.Length > 2 ? a[2] : null, "compiled"); CompiledModules.All(a[1], c); return c.Done(); }
+		if (a[0] == "repairs") { var r = new Tests(a.Length > 1 ? a[1] : null, "repairs"); Repairs.All(r); return r.Done(); }
+		if (a[0] == "peak") return Repairs.Peak(a[1], int.Parse(a[2]));
 		if (a[0] == "deep") return CompiledModules.Deep(a[1]);
 		if (a[0] == "programs") return Programs.Run(a);
 		if (a[0] == "more") return Smith.More(a[1]);

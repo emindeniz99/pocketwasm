@@ -10,6 +10,25 @@ node check.mjs offer.ts                          # may it go to players?
 
 [samples/scripts](../../samples/scripts) is a whole event: the types of the game's functions, an offer with a timer and a dialog, its tests, and the C# program that runs it. `samples/scripts/run.sh` does everything.
 
+Who writes events? [A programmer](docs/programmer.md), [a designer without code](docs/designer.md), or [an AI with a person who checks](docs/ai.md).
+
+## The panel
+
+A page to write, play, check and save events, on WasmCore itself. It is a folder of plain files for any web server; nothing leaves the browser.
+
+```sh
+npm ci --ignore-scripts --prefix panel           # once
+node panel/build.mjs -o events                   # needs the SDK of .NET 10
+python3 -m http.server 8080 --bind 127.0.0.1 --directory events
+```
+
+- **Your game:** `--game FOLDER` names a folder with `game.d.ts`, `preview.mjs` (what those functions do in the preview), `offer.ts` with its tests as the first example, and `templates/`. [samples/scripts](../../samples/scripts) is one.
+- **A template** has `NAME.ts`, `NAME.test.json` and `NAME.schema.json`, from which the panel makes the form. `panel/build.mjs` stops when a test fails.
+- **The browser's own engine** runs the script only to compare, in a frame without network, storage or the rights of the page.
+- Measured in Chromium on x64: 1.6 MB for the engine with Brotli, 3.6 to 4.3 seconds until all is ready, most of it for the compilers (8.3 MB, 1.8 MB with Brotli).
+
+`mcp/` has the same steps for an AI: see [its page](docs/ai.md).
+
 ## What the author writes
 
 `game.d.ts`, beside the script or in a folder above it, says what the game offers. The team that makes the game writes it once.
@@ -26,7 +45,8 @@ declare module "game" {
 - **A script imports those functions and exports its own,** which the game calls. It can import other files of its folder. There is `console.log`, `setTimeout` and `setInterval`, and no DOM and no Node.
 - **Between script and game go** numbers, texts, booleans, `null`, `Uint8Array`, and lists and objects of these. C# gets and gives lists and objects as JSON. `Map`, `Date` and `bigint` do not go.
 - **An answer that comes later** is a `Promise` in `game.d.ts`, or a function as the last argument, which the game calls once.
-- **An exception in C#** is an `Error` in the script, and the script can catch it.
+- **An exception in C#** is an `Error` in the script, and the script can catch it, also when the function called another module that broke. So is a value that no script can hold, such as a `long` above 2^53: give it as a text.
+- **Names that begin with `glue_`** belong to the code between script and game.
 - **A `.js` file** works too. Say the types of its exported functions in JSDoc: a value without a type arrives in C# only when it is a number, text, boolean, `null` or `Uint8Array`, and lists and objects that the script gives arrive as JSON.
 
 ## What the check does
@@ -49,15 +69,18 @@ Before that, `build.mjs` and `check.mjs` name what JZ does otherwise, with file,
 
 - `toUpperCase` changes only a to z; `localeCompare` compares character codes; there is no `Intl` and no `toLocaleString`.
 - `getHours` and its like mean UTC. There is no `setDate`.
+- `Date.parse` and `new Date(text)` read only the day and lose the time.
 - `Object.freeze` does nothing.
 - `Math.sin`, `Math.pow` and others can differ in the last digits.
 - A regular expression has to be known when the script is compiled.
+
+`check.mjs` runs the text in Node, which keeps nobody in: a script can reach your files there. Check scripts of strangers in the panel or with `mcp/`.
 
 The check sees only what the tests reach. A line that no test runs was only looked at by the rules.
 
 ## In C#
 
-[csharp](csharp) has `Script`, `JzScript` and `ScriptcScript`. Copy the ones that you need beside the core. `JzScript` has no use in a build with `WASM_NO_EXCEPTIONS`, and `ScriptcScript` is not there with `WASM_NO_WASI`.
+[csharp](csharp) has `Script`, `JzScript` and `ScriptcScript`. Copy the ones that you need beside the core, `Utf8.cs` with `ScriptcScript`. `JzScript` has no use in a build with `WASM_NO_EXCEPTIONS`, and `ScriptcScript` is not there with `WASM_NO_WASI`.
 
 ```csharp
 var script = new JzScript(new Module(file), new Dictionary<string, Func<object[], object>>
@@ -71,8 +94,13 @@ script.Advance(Time.deltaTime * 1000);      // in Update
 ```
 
 - **`ask` gets one argument more than `game.d.ts` says**, the last one: give it to `Answer`. In the place of a callback stands the same.
-- **`ScriptException`:** the script threw. It can go on. An error after an `await` goes to `Unhandled`.
-- **`WasmTrap`:** the script reached a limit or broke. Take a new one.
+- **A script can also stand still in the middle of a plain call.** Set `script.MayWait = true`, and let a function that `game.d.ts` shows as `ask(..): number` do this: `object one = script.Wait(); dialog.Show(text, button => script.Answer(one, button)); return one;`
+  The call that brought the script there gives `null`, frames and timers go on, and one question waits at a time. `JzScript` only.
+- **`script.Steps`** says what an event costs: about one step for each instruction, the same number on each device.
+- **An answer fits only the script that asked.** One for the script before it, whose dialog is still open, does nothing.
+- **`ScriptException`:** the script threw. It can go on. An error after an `await` or in a timer goes to `Unhandled`.
+- **`WasmTrap`:** the script reached a limit or broke, or the module is none of these compilers. Take a new one.
+- **All timers of one `Advance` together** get about the steps of one call. The others run in the next one, in their order.
 - **A function of the game that the script needs and that is missing** is a `WasmTrap` when the script is made, not in the middle of an event.
 - **Module and class belong together:** JZ says that its form of values can change with each version. Pin both; `package.json` does it for the module.
 
@@ -82,7 +110,7 @@ script.Advance(Time.deltaTime * 1000);      // in Update
 
 | | JZ | scriptc |
 |---|---|---|
-| installed | 4 MB, and TypeScript | 1.1 GB, and zig |
+| installed | 18 MB, and TypeScript | 1.1 GB, and zig |
 | promises, `async` | yes | no: use callbacks |
 | the game calls the script from inside a function that the script called | yes | no |
 
@@ -94,6 +122,6 @@ node check.mjs gift.ts --module gift.wasm
 
 ## Work on it
 
-`test/run.sh` runs the tests; `IL2CPP=1` runs those of C# as a Unity program too. `conformance/run.mjs` runs JZ's own tests and its part of test262 on WasmCore. Reports are in [docs/research](docs/research).
+`test/run.sh` runs the tests; `IL2CPP=1` runs those of C# as a Unity program too. `conformance/run.mjs` runs JZ's own tests and its part of test262 on WasmCore. `bundle.mjs`, `compile.mjs`, `compare.mjs` and `check/steps.mjs` ask it for nothing and run in a browser too. Reports are in [docs/research](docs/research).
 
 An exception that starts in C# cannot be caught by a module on this core, so the glue gives errors back as a value and throws them itself. When the core learns it, `check` in `glue.mjs` can go.

@@ -29,13 +29,13 @@ namespace WasmCore
 		static readonly string[] Names = ("args_sizes_get ii:i args_get ii:i environ_sizes_get ii:i environ_get ii:i clock_res_get ii:i clock_time_get ili:i random_get ii:i proc_exit i: sched_yield :i " +
 			"fd_write iiii:i fd_read iiii:i fd_fdstat_get ii:i fd_close i:i fd_prestat_get ii:i fd_prestat_dir_name iii:i").Split(' ');
 
-		/// <summary>Gives a module what it imports of WASI.</summary>
+		/// <summary>Gives a module what it imports of WASI. A function of WASI that you gave before stays.</summary>
 		public Imports AddTo(Imports imports, Module module)
 		{
 			string[] names = module.ImportNames;
 			for (int i = 0; i < names.Length; i += 2)
 			{
-				if (names[i] != Name) continue;
+				if (names[i] != Name || imports.Has(Name, names[i + 1])) continue;
 				int which = Names.Length - 2;
 				while (which >= 0 && Names[which] != names[i + 1]) which -= 2;
 				imports.Add(Name, names[i + 1], which < 0 ? null : Names[which + 1], c => Answer(which / 2, c));

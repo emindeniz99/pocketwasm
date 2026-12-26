@@ -1,0 +1,119 @@
+{
+  "title": "Offer in the shop",
+  "description": "Stands in the shop for some time and can get cheaper in the second half. A player can buy it once.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "title": "Name for the game",
+      "description": "Small letters, digits and -. A player who bought this name gets no offer again.",
+      "minLength": 1,
+      "maxLength": 40,
+      "default": "weekend-chest",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "title": {
+      "type": "string",
+      "title": "Title",
+      "minLength": 1,
+      "maxLength": 40,
+      "default": "Weekend chest"
+    },
+    "price": {
+      "type": "integer",
+      "title": "Price in coins",
+      "minimum": 1,
+      "maximum": 1000000,
+      "default": 400
+    },
+    "laterPrice": {
+      "type": "integer",
+      "title": "Price in the second half",
+      "description": "The same number: it does not change.",
+      "minimum": 1,
+      "maximum": 1000000,
+      "default": 300
+    },
+    "items": {
+      "type": "array",
+      "title": "What the player gets",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "title": "Thing",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "What",
+            "enum": [
+              "gem",
+              "gold",
+              "skin"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "title": "How many",
+            "minimum": 1,
+            "maximum": 100000
+          }
+        }
+      },
+      "default": [
+        {
+          "kind": "gem",
+          "count": 50
+        },
+        {
+          "kind": "skin",
+          "count": 1
+        }
+      ]
+    },
+    "minutes": {
+      "type": "integer",
+      "title": "Minutes in the shop",
+      "minimum": 1,
+      "maximum": 10080,
+      "default": 60
+    },
+    "minimumLevel": {
+      "type": "integer",
+      "title": "From which level on",
+      "minimum": 0,
+      "maximum": 1000,
+      "default": 5
+    },
+    "question": {
+      "type": "string",
+      "title": "Question",
+      "description": "{title} and {price} stand for the title and the price.",
+      "minLength": 1,
+      "maxLength": 200,
+      "default": "Buy {title} for {price} coins?"
+    },
+    "buy": {
+      "type": "string",
+      "title": "Button to buy",
+      "minLength": 1,
+      "maxLength": 20,
+      "default": "Buy"
+    },
+    "later": {
+      "type": "string",
+      "title": "Button for later",
+      "minLength": 1,
+      "maxLength": 20,
+      "default": "Later"
+    },
+    "tooFew": {
+      "type": "string",
+      "title": "When there are too few coins",
+      "description": "{price} stands for how many are missing.",
+      "minLength": 1,
+      "maxLength": 200,
+      "default": "You need {price} more coins."
+    }
+  }
+}

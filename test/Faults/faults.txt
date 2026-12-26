@@ -347,8 +347,8 @@ Store.cs
 
 a table that grows beyond the limit of bytes
 Externs.cs
-< || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
-> || was + by > Math.Min(Max, int.MaxValue / 8)) return -1;
+< || !Store.Has(by * 4)) return -1;
+> ) return -1;
 
 a state loses the end of what is not zero
 Snapshot.cs
@@ -436,14 +436,14 @@ KeptFile.cs
 > if (length < 0) return null;
 
 the older of two files
-Loader.cs
-< a != null && versionA > versionB;
-> a != null && versionA < versionB;
+TwoPlaces.cs
+< a != null && versionA > versionB ?
+> a != null && versionA < versionB ?
 
 a new file over the one that works
-Loader.cs
-< KeptFile.Write(Path(name, first ? place : place + 1),
-> KeptFile.Write(Path(name, first ? place + 1 : place),
+TwoPlaces.cs
+< int place = good == 0 ? 1 : 0;
+> int place = good == 0 ? 0 : 1;
 
 the game is not asked
 Loader.cs
@@ -472,13 +472,13 @@ Compiler.cs
 
 exceptions that a module keeps
 Exceptions.cs
-< if (!Take(Size(x))) { Collect(x, used); nextCaught = 0; Take(Size(x), "exceptions"); }
-> 
+< || !Take(Size(x)))
+> )
 
 a table that does not grow costs as much as one that does
 Externs.cs
-< if (by > int.MaxValue / 8 || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;\n\t\t\tif (pay) Store.Spend(was + by >> 2);
-> if (pay) Store.Spend(was + by >> 2);\n\t\t\tif (by > int.MaxValue / 8 || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
+< || !Store.Has(by * 4)) return -1;\n\t\t\tif (pay) Store.Spend(was + by >> 2);
+> ) return -1;\n\t\t\tif (pay) Store.Spend(was + by >> 2);\n\t\t\tif (!Store.Has(by * 4)) return -1;
 
 WASI with other types
 Wasi.cs
@@ -489,6 +489,41 @@ a name that leaves the folder
 Loader.cs
 < foreach (char c in name) if
 > foreach (char c in "") if
+
+two files of one name stay
+TwoPlaces.cs
+< File.Delete(path + "." + (1 - place));
+> 
+
+the state of an old version
+SavedStart.cs
+< if (found != version) return false;
+> 
+
+a saved start that does the first part again
+SavedStart.cs
+< if (WasSaved = instance != null) return instance;
+> if (WasSaved = instance != null) { first(instance); return instance; }
+
+a state from before the first part
+SavedStart.cs
+< first(instance);\n
+> byte[] early = instance.Save(); first(instance); instance = Instance.Continue(early, module, imports, store());\n
+
+a wrong state ends the game
+SavedStart.cs
+< catch (WasmTrap) { return false; }
+> catch (FormatException) { return false; }
+
+only the first place is read
+TwoPlaces.cs
+< for (int i = 0; i < 2; i++)
+> for (int i = 0; i < 1; i++)
+
+WASI in the place of what the game gave
+Wasi.cs
+< if (names[i] != Name || imports.Has(Name, names[i + 1])) continue;
+> if (names[i] != Name) continue;
 
 a comparison takes a constant although a jump brings something else
 Compiler.cs
@@ -519,11 +554,6 @@ the frame of a paused function is free for others
 Pause.cs
 < int r = depth++ * 3;
 > int r = depth * 3;
-
-an older paused call may go on
-Pause.cs
-< if (x.At >= 0 && x != paused)
-> if (x.At >= 0 && paused == null)
 
 a stopped call keeps its registers
 Pause.cs
@@ -567,8 +597,8 @@ Store.cs
 
 what an instruction takes more than a run has ends the call
 Interpreter.cs
-< if (CanStop && (reserve += Fuel) >= 0)
-> if (CanStop && reserve < 0)
+< if (left >= 0) { Fuel = 0; return; }
+> 
 
 a state is saved while a call is paused
 Store.cs
@@ -579,6 +609,21 @@ a deep call that can pause above a paused one
 Pause.cs
 < if (depth > limits.Depth) Fail
 > if (depth > limits.Depth + 5) Fail
+
+a file that cannot be read now
+TwoPlaces.cs
+< catch (Exception e) when (IsOfFiles(e)) { return null; }
+> catch (FormatException) { return null; }
+
+a new file over the one that the game takes
+Loader.cs
+< try { return check == null || check(name, found, old); }
+> try { return true; }
+
+two threads that write
+TwoPlaces.cs
+< lock (turn)\n\t\t\t\tusing (new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
+> 
 
 a joined module that is gone keeps the bytes of its code
 Joiner.cs
@@ -682,12 +727,12 @@ Memory.cs
 
 a memory grows and loses what it takes
 Memory.cs
-< || !Store.Take(by << PageLog)) return -1;
-> ) return -1;
+< if (!Store.Has(more)) return -1;
+> 
 
 a smaller state keeps the count of the larger one
 Memory.cs
-< Store.Take(-Size);
+< Store.Take(-Counted(Size));
 > 
 
 an address of 64 bits loses its upper half
@@ -740,20 +785,10 @@ Snapshot.cs
 < foreach (Extern item in Items[2])\n\t\t\t{
 > foreach (Extern item in Items[2].Length > 0 ? new[] { Items[2][0] } : Items[2])\n\t\t\t{
 
-a state for another version
-Loader.cs
-< if (state != null && kept == version) return state;
-> if (state != null) return state;
-
 a module that nobody checked counts as checked
 Loader.cs
-< (first ? markA : markB) != Checked
-> (first ? markA : markB) != 0 && false
-
-a state takes the place of the module
-Loader.cs
-< { Put(name, 2, version, 0, state); }
-> { Put(name, 0, version, 0, state); }
+< Validate && mark != Checked
+> false
 
 Prepare leaves out a function
 Instance.cs
@@ -915,6 +950,111 @@ Files.cs
 < one.Parent == parent && one.Name == name
 > one.Parent == parent && string.Equals(one.Name, name, StringComparison.OrdinalIgnoreCase)
 
+a number of a C# function without a signature is a function of the store
+Store.cs
+< if (f.Loose) Strict(f.Type, at);
+> 
+
+the same for a result that comes later
+Pause.cs
+< if (p.Loose) Strict(p.Type, p.At);
+> 
+
+a length below zero gives fuel
+Imports.cs
+< if (steps < 0) Fail.Trap("a length below zero");
+> 
+
+fuel wraps around after many that ran out
+Interpreter.cs
+< Fuel = -1;
+> 
+
+the reserve wraps around after many that ran out
+Interpreter.cs
+< reserve = Math.Max(left, 0);
+> reserve = left;
+
+the highest fuel, given by C# that calls back
+Store.cs
+< Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel);
+> if (nesting == 0) Fuel = Math.Min(limits.Fuel, MostFuel);
+
+a result that the module does not have
+Imports.cs
+< if ((uint)i >= (uint)type.Results.Length) Fail
+> if ((uint)i >= (uint)type.Results.Length + 1) Fail
+
+results of a C# function that somebody left there
+Store.cs
+< if (left > 0) Array.Clear(Stack, at + given, left);
+> 
+
+a table that has no fuel to grow stays counted
+Externs.cs
+< if (pay) Store.Spend(was + by >> 2);\n\t\t\tArray.Resize(ref Items, was + (int)by);\n\t\t\tStore.Take(by * 4);
+> Store.Take(by * 4);\n\t\t\tif (pay) Store.Spend(was + by >> 2);\n\t\t\tArray.Resize(ref Items, was + (int)by);
+
+a memory that has no fuel to grow stays counted
+Memory.cs
+< if (pay) Store.Spend(Words.Length);
+> if (pay) { Store.Take(more); Store.Spend(Words.Length); Store.Take(-more); }
+
+a start function above 2^31 is none
+Module.cs
+< if (Start < 0) Fail.Invalid("unknown function");
+> 
+
+the lists of an instance are not counted
+Instance.cs
+< store.Take(lists, "an instance");
+> 
+
+catch clauses are not counted
+Compiler.cs
+< bytes += regionCount * (long)Region.Bytes;
+> 
+
+code that grows is not counted until it is whole
+Compiler.cs
+< store.Room(cn * 32L);
+> 
+
+clauses are not counted until the code is whole
+Exceptions.cs
+< store.Room((clauseCount += count) * (long)Region.Bytes);
+> 
+
+the lists of a joined module stay counted
+Instance.cs
+< store.Making(lists);
+> 
+
+clauses of a joined module stay counted
+Joiner.cs
+< if (f.Code != null) one.Bytes += f.Regions.Length * (long)Region.Bytes;
+> 
+
+the validator works as long for a joined module as for a file
+Joiner.cs
+< store.Rest, 1 << 14);
+> store.Rest, 1 << 28);
+
+callers of one joiner that take turns
+Joiner.cs
+< c.Spend(caller.Module.Exports.Length * 100L);
+> 
+
+a memory with small pages counts less than its pieces
+Memory.cs
+< return size + Piece - 1 >> Log << Log;
+> return size;
+
+bytes that are copied for C# cost nothing
+Imports.cs
+< store.Spend((uint)length >> 4);
+> 
+
 the lanes of a sum of vectors carry into each other
 Simd.cs
 < case 142: case 145: top = unchecked((long)0x8000800080008000); break;
@@ -929,3 +1069,13 @@ a vector loses its upper lanes of floats
 Simd.cs
 < up = Two((float)(Bits.Float(b) - Bits.Float(d))
 > up = Two((float)(Bits.Float(b) + Bits.Float(d))
+
+an older call goes on while a later one is paused
+Pause.cs
+< if (x.IsWaiting || IsBelow(x)) return false;
+> if (x.IsWaiting) return false;
+
+a call that cannot go on yet takes the whole time
+Pause.cs
+< if (IsWaiting || Function.Store.IsBelow(this) || watch.
+> if (IsWaiting || watch.

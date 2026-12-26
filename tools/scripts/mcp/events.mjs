@@ -1,0 +1,90 @@
+// A folder with events: drafts/NAME is what an author or an AI writes, live/NAME.wasm and .json is what a game reads. Only approve.mjs writes there.
+// A draft has event.ts with event.test.json and settings.json, or template.json with { template, settings }.
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { check } from '../check.mjs'
+import { lines } from '../compare.mjs'
+import { build } from '../compile.mjs'
+import { bundle } from '../disk.mjs'
+import { mistakes } from '../settings.mjs'
+
+const most = 200000
+const compiler = 'jz ' + JSON.parse(fs.readFileSync(fileURLToPath(new URL('../node_modules/jz/package.json', import.meta.url)), 'utf8')).version
+const read = (file) => fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
+
+/** root: the folder with drafts and live. game: that with game.d.ts and templates. */
+export function events(root, game) {
+  const templates = Object.fromEntries(fs.readdirSync(path.join(game, 'templates')).filter(f => f.endsWith('.schema.json')).map(f => [f.slice(0, -12), JSON.parse(read(path.join(game, 'templates', f)))]))
+  // A name is never a way to another folder.
+  const place = (name) => { if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(name)) throw new Error('a name has small letters, digits and -, and 40 at most'); return path.join(root, 'drafts', name) }
+  const folders = (where) => fs.existsSync(where) ? fs.readdirSync(where).filter(n => /^[a-z0-9-]+$/.test(n)) : []
+  const live = (name) => { const text = read(path.join(root, 'live', name + '.json')); return text ? JSON.parse(text) : null }
+
+  // Everything of a draft as texts, read once: what was checked is what is saved.
+  const draft = (name) => {
+    const at = place(name), get = (f) => read(path.join(at, f)), template = get('template.json'), script = get('event.ts')
+    if (template === null && script === null) throw new Error(`there is no draft ${name}`)
+    return template !== null ? JSON.parse(template) : { script, tests: get('event.test.json'), settings: JSON.parse(get('settings.json') ?? 'null') }
+  }
+  const put = (name, files) => {
+    for (const text of Object.values(files)) if (Buffer.byteLength(text) > most) throw new Error(`a file takes ${most} bytes at most`)
+    const at = place(name)
+    fs.mkdirSync(at, { recursive: true })
+    // The other kind of draft goes away.
+    for (const f of ['event.ts', 'event.test.json', 'settings.json', 'template.json']) if (files[f] === undefined) fs.rmSync(path.join(at, f), { force: true }); else fs.writeFileSync(path.join(at, f), files[f])
+  }
+
+  return {
+    templates, types: () => read(path.join(game, 'game.d.ts')), draft, live,
+    list: () => ({ drafts: folders(path.join(root, 'drafts')), live: fs.existsSync(path.join(root, 'live')) ? fs.readdirSync(path.join(root, 'live')).filter(f => f.endsWith('.json')).map(f => { const { name, version, begins, ends } = live(f.slice(0, -5)); return { name, version, begins, ends } }) : [] }),
+    writeScript(name, script, tests, settings = null) { put(name, { 'event.ts': String(script), 'event.test.json': String(tests), 'settings.json': JSON.stringify(settings) }) },
+    writeTemplate(name, template, settings) {
+      if (!Object.hasOwn(templates, template)) throw new Error(`there is no template ${String(template).slice(0, 40)}: ${Object.keys(templates).join(', ')}`)
+      const wrong = mistakes(templates[template], settings)
+      if (wrong.length) throw new Error(wrong.join('\n'))
+      put(name, { 'template.json': JSON.stringify({ template, settings }, null, 2) })
+    },
+
+    /** { good, lines, wasm, functions } */
+    async check(d) {
+      const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'event-')), said = []
+      try {
+        const from = d.template ? path.join(game, 'templates', d.template) : null
+        if (from) { const wrong = Object.hasOwn(templates, d.template) ? mistakes(templates[d.template], d.settings) : ['there is no such template']; if (wrong.length) return { good: false, lines: wrong } }
+        const file = path.join(folder, 'event.ts'), types = path.join(folder, 'game.d.ts')
+        fs.writeFileSync(file, from ? read(from + '.ts') : d.script); fs.copyFileSync(path.join(game, 'game.d.ts'), types)
+        let tests
+        try { tests = JSON.parse(from ? read(from + '.test.json') : d.tests ?? '{ "tests": [] }') } catch (e) { return { good: false, lines: ['the tests are no JSON: ' + e.message] } }
+        const show = (list) => { for (const m of list) said.push(`${m.file ? path.basename(m.file) : ''}${m.line ? ':' + m.line : ''} ${m.level}: ${m.text}`) }
+        const got = bundle(file, types)
+        show(got.messages)
+        if (!got.modules) return { good: false, lines: said }
+        const made = build(got)
+        show(made.messages)
+        if (!made.wasm || made.messages.some(m => m.level === 'error')) return { good: false, lines: said }
+        if (!Array.isArray(tests?.tests) || !tests.tests.length || !tests.tests.every(t => Array.isArray(t?.steps))) return { good: false, lines: [...said, 'there is no test: write calls, answers and waiting times with what has to come back'] }
+        // Not in Node: the text may come from anybody.
+        const r = await check(got, made.wasm, tests, { node: false })
+        said.push(...lines(r, r.first ?? 'text'))
+        const good = !r.wrong.length && !r.differences.length
+        if (good) said.push(`${tests.tests.length} tests give what they should on ${Object.keys(r.all).join(', ')}.`)
+        return { good, lines: said, wasm: Buffer.from(made.wasm), functions: got.functions.theirs.map(f => f.name) }
+      } finally { fs.rmSync(folder, { recursive: true }) }
+    },
+
+    /** What the game reads. Only approve.mjs calls it, after a person said yes. */
+    publish(name, d, { wasm, functions }, begins, ends) {
+      place(name)
+      const to = path.join(root, 'live'), version = (live(name)?.version ?? 0) + 1
+      const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: crypto.createHash('sha256').update(wasm).digest('hex'), signed: false, compiler }, functions, ...(d.template ? { template: d.template } : {}), ...(d.settings === null ? {} : { settings: d.settings }) }
+      fs.mkdirSync(to, { recursive: true })
+      // The module first, under a name of its own, and then in one step the file that names it: a game that reads meanwhile gets the old event or the new one.
+      fs.writeFileSync(path.join(to, about.module.file), wasm)
+      fs.writeFileSync(path.join(to, `${name}.json.part`), JSON.stringify(about, null, 2) + '\n'); fs.renameSync(path.join(to, `${name}.json.part`), path.join(to, `${name}.json`))
+      return about
+    },
+  }
+}

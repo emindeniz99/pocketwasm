@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# make.sh OUT: the modules that Program.cs runs: with clang and lld, some byte by byte, and signed ones with a new key.
+# make.sh OUT: the modules that Program.cs runs: with clang and lld, some byte by byte, QuickJS from npm, and signed ones with a new key.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; out="$1"; mkdir -p "$out"
 cc() { local name="$1"; shift; clang --target=wasm32 -O2 -ffreestanding -fno-builtin -nostdlib -Wl,--no-entry -Wl,--strip-all "$@" -o "$out/$name.wasm"; }
@@ -9,6 +9,7 @@ echo 'int g(int n) { if (!n) return 7; __attribute__((musttail)) return g(n - 1)
 printf '\0asm\1\0\0\0\1\4\1\x60\0\0\x0d\3\1\0\0' > "$out/exceptions.wasm"
 # A function that says it gives a number and gives none.
 printf '\0asm\1\0\0\0\1\5\1\x60\0\1\x7f\3\2\1\0\7\5\1\1f\0\0\x0a\4\1\2\0\x0b' > "$out/invalid.wasm"
+cp "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/"
 echo 'this is no module' > "$out/text.wasm"
 node "$here/../../tools/sign.mjs" new-key "$out/key.pem" | sed -n 's/^base64: //p' | tr -d '\n' > "$out/key.txt"
 node "$here/../../tools/sign.mjs" "$out/key.pem" plugin 5 "$out/test.wasm" "$out/signed.wasm"

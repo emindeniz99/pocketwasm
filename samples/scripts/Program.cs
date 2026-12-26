@@ -31,7 +31,7 @@ sealed class Game
 			["pay"] = a =>
 			{
 				var price = (double)a[0];
-				if (price > coins) throw new InvalidOperationException("not enough coins");
+				if (!(price >= 0 && price <= coins)) throw new InvalidOperationException("not enough coins");
 				coins -= price;
 				return null;
 			},

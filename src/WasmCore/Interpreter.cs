@@ -16,8 +16,15 @@ namespace WasmCore
 		{
 #if !WASM_NO_PAUSE
 			// It may be in the middle of something, and stops at the next loop or call.
-			if (CanStop && (reserve += Fuel) >= 0) { Fuel = 0; return; }
+			if (CanStop)
+			{
+				long left = reserve + Fuel;
+				reserve = Math.Max(left, 0);
+				if (left >= 0) { Fuel = 0; return; }
+			}
 #endif
+			// How much is missing says nothing. C# may catch this and go on, and a module that asks for 2^63 again and again must not come out above 0.
+			Fuel = -1;
 			Fail.Limit("out of fuel");
 		}
 
