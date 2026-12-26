@@ -65,3 +65,5 @@ Repaired the same day, points 2, 3 and 6 and three of the smaller ones:
 - Without a key nobody can tell that a player changed the kept file. The README says that now, and the test expects it.
 
 Points 1, 4 and 5 and what is small in `LiveEvent` are still in [known.txt](../../test/AttackWay/known.txt).
+
+Ran on these repairs: `test/check.sh` with 57 of 57, `test/mono.sh`, and `Use`, `Safety` and `Wasi` as IL2CPP code. Not tried in Unity itself: whether a download with `redirectLimit` 0 says in words of its own that the address sends on. On both phones it is `ConnectionError` with code 302.
