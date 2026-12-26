@@ -69,6 +69,7 @@
     (i32.add (if (result i32) (local.get $n) (then (call $deep (i32.sub (local.get $n) (i32.const 1)))) (else (i32.and (call $churn (i32.const 300)) (i32.const 0)))) (struct.get $node $x (local.get $a))))
   ;; An array of so many references.
   (func (export "huge") (param $n i32) (result i32) (array.len (array.new_default $list (local.get $n))))
+  (func (export "throws") (throw $t (ref.null $node)))
   ;; For the game.
   (func (export "give") (param $n i32) (result (ref null $node)) (call $chain (local.get $n)))
   (func (export "take") (param $l (ref null $node)) (result i32) (call $sum (local.get $l)))

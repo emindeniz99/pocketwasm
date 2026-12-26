@@ -163,6 +163,14 @@ impl<'a> Made<'a> {
         f
     }
 
+    /// The trap for an exception that leaves the module. Its name says so among the calls of the trap, for without exceptions no engine can.
+    fn uncaught(&mut self) -> u32 {
+        if let Some(&f) = self.names.get("uncaught_exception") { return f }
+        let f = self.small(&[], &[], &[], vec![I::Unreachable]);
+        self.names.insert("uncaught_exception".to_string(), f);
+        f
+    }
+
     pub fn runtime(&mut self, name: &str) -> u32 {
         if let Some(&f) = self.names.get(name) { return f }
         let f = match name {
@@ -511,13 +519,11 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     if m.plan.escapes.contains(&true) { for t in circle { if let (Some(n), false) = (m.plan.tables[t as usize].to, touched_tables.contains(&t) || t < table_imports || exports.iter().any(|e| e.kind == ExternalKind::Table && e.index == t)) { m.tables.push(Ref::FUNCREF); m.twins.insert(n, m.first_table + m.tables.len() as u32 - 1); } } }
 
     // Globals: a first value that is one number stays, and the rest is counted at the start.
-    let mut late = vec![];
     for (k, (g, host)) in import_globals.iter().enumerate() {
         let low = m.plan.low(g.content_type);
         let to = if low == [*host] { vec![k as u32] } else {
             if g.mutable { fail("an imported global that changes and has a reference is not known here yet") }
             let t = m.global(low[0], true, I::I32Const(-1));
-            late.push(t);
             vec![t]
         };
         m.plan.globals.push(Global { ty: g.content_type, to, imported: true });
@@ -617,9 +623,6 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         m.put(w, plain(&locals, code));
         m.functions[f as usize] = w;
     }
-    for (k, t) in late.iter().enumerate() {
-        let _ = (k, t);
-    }
 
     // What the game calls. It may have other types than the function inside, and an exception that comes out of it is a trap.
     // A function in a table that the game sees is called by the module too, and then the exception goes on. So a global says whether the module runs already. After a trap it still says so, until the game calls an exported function. Neither runs with an exception on the way, so what a trap left of one goes.
@@ -645,7 +648,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
             if throws {
                 c.extend([I::LocalGet(was), I::GlobalSet(inside), I::GlobalGet(tag)]);
                 if table { c.extend([I::I32Eqz, I::LocalGet(was), I::I32Or, I::I32Eqz]) }
-                c.extend([I::If(wasm_encoder::BlockType::Empty), I::I32Const(0), I::GlobalSet(tag), I::Unreachable, I::End]);
+                c.extend([I::If(wasm_encoder::BlockType::Empty), I::I32Const(0), I::GlobalSet(tag), I::Call(m.uncaught()), I::Unreachable, I::End]);
             }
             let mut locals = if throws { vec![V::I32] } else { vec![] };
             let or = flat(m, old.results());
@@ -790,7 +793,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     drop(b);
     let begin = if out.is_empty() { start.map(|s| direct[s as usize]).filter(|_| !m.plan.throws[start.unwrap() as usize]) } else { None }.or_else(|| if out.is_empty() && start.is_none() { None } else {
         let mut c = out;
-        if let Some(s) = start { c.push(I::Call(direct[s as usize])); if m.plan.throws[s as usize] { let t = m.tag(); c.extend([I::GlobalGet(t), I::If(wasm_encoder::BlockType::Empty), I::Unreachable, I::End]) } }
+        if let Some(s) = start { c.push(I::Call(direct[s as usize])); if m.plan.throws[s as usize] { let (t, u) = (m.tag(), m.uncaught()); c.extend([I::GlobalGet(t), I::If(wasm_encoder::BlockType::Empty), I::Call(u), I::Unreachable, I::End]) } }
         Some(m.small(&[], &[], &locals, c))
     });
 
@@ -905,9 +908,10 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     }
     if !block.is_empty() { d.active(0, &ConstExpr::i32_const((m.plan.base + TYPES) as i32), block.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()); }
     out.section(&DataCountSection { count: d.len() }).section(&code).section(&d);
-    if !old_names.is_empty() {
-        let mut names: std::collections::BTreeMap<u32, String> = m.names.iter().map(|(n, &f)| (f, format!("lower.{n}"))).collect();
-        for &(f, n) in &old_names { if let Some(&to) = direct.get(f as usize) { names.insert(to, n.to_string()); if inner[f as usize] != to { names.insert(inner[f as usize], n.to_string()); } } }
+    let mut names: std::collections::BTreeMap<u32, String> = m.names.iter().filter(|(n, _)| !old_names.is_empty() || *n == "uncaught_exception").map(|(n, &f)| (f, format!("lower.{n}"))).collect();
+    if !names.is_empty() || !old_names.is_empty() {
+        let around: HashMap<u32, u32> = m.game.iter().map(|(&(f, _), &w)| (f, w)).collect();
+        for &(f, n) in &old_names { if let Some(&to) = direct.get(f as usize) { names.insert(to, n.to_string()); if inner[f as usize] != to { names.insert(inner[f as usize], n.to_string()); } if let Some(&w) = around.get(&f) { names.insert(w, n.to_string()); } } }
         let mut map = wasm_encoder::NameMap::new();
         for (f, n) in &names { map.append(*f, n) }
         let mut section = wasm_encoder::NameSection::new();

@@ -288,11 +288,26 @@ static class Program
         Is("a table of objects", (int)x.Call("in_table", 100), 100 * 101);
         Is("a million tail calls in a circle", x.Call("even", 1000001), 0);
 
+#if !WASM_NO_TRACES
+        try
+        {
+            x.Call("throws");
+        }
+        catch (WasmTrap e)
+        {
+            Is(
+                "the lines say that it was an exception",
+                e.Report().Contains("at lower.uncaught_exception (") ? 1 : 0,
+                1
+            );
+        }
+#endif
+
         // Values of the game: the places of those that are gone come back.
-        for (int i = 0; i < 200000; i++)
+        for (int i = 0; i < 600000; i++)
             x.Call("text", i, Value(x, i + 1));
         for (int i = 0; i < 1000; i++)
-            Is("a value of the game", Number(x, x.Call("text_at", i)), 199000 + i + 1);
+            Is("a value of the game", Number(x, x.Call("text_at", i)), 599000 + i + 1);
         Is("few places for them", x.Store.BytesUsed < 100 << 20 ? 1 : 0, 1);
 #if WASM_NO_GC && WASM_LOWERED_VALUES
         Is("the others are gone from C#", Few() ? 1 : 0, 1);
@@ -398,6 +413,15 @@ static class Program
     static int Main(string[] a)
     {
         file = File.ReadAllBytes(a[0]);
+        if (a.Length == 2 && a[1] == "pair")
+        {
+            // Two modules as one: pair/a.wat and pair/b.wat.
+            Instance both = Make();
+            Is("no exception", both.Call("try", 5), 5);
+            Is("an exception from one module into the other", both.Call("try", -5), 95);
+            Is("an object from one module in the other", both.Call("get", 7), 7);
+            return wrong == 0 ? 0 : 1;
+        }
         Cut();
         Hold();
         Paused();
