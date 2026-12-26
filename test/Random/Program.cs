@@ -1,4 +1,4 @@
-// Runs what make.js wrote and compares with V8: random FILE [-v | -first]. -first: only until something differs. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something differs.
+// Runs what make.js wrote and compares with V8: random FILE [-v | -first] [-where]. -first: only until something differs. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something differs.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -20,6 +20,46 @@ static class Program
 
     // The words of make.js. V8 says the same for a NaN and for a number that is too large.
     static string Reason(WasmTrap e)
+    {
+        string kind = Kind(e);
+#if !WASM_NO_TRACES
+        if (where && kind != "stack" && kind != "exception")
+            return kind + "@" + Way(e.Calls);
+#endif
+        return kind;
+    }
+
+    // make.js wrote with the part "where" which functions a trap ended.
+    static bool where;
+
+    // "    at name (wasm:wasm-function[12]:0x1a2)" as 12:1a2.
+    static string Way(string calls)
+    {
+        const string mark = "wasm-function[",
+            cut = "    ... ";
+        string r = "";
+        int middle = calls.IndexOf(cut, StringComparison.Ordinal);
+        if (middle >= 0)
+        {
+            int from = middle + cut.Length;
+            return Way(calls.Substring(0, middle))
+                + ",..."
+                + calls.Substring(from, calls.IndexOf(' ', from) - from)
+                + ","
+                + Way(calls.Substring(from));
+        }
+        for (int at = 0; (at = calls.IndexOf(mark, at, StringComparison.Ordinal)) >= 0; )
+        {
+            at += mark.Length;
+            int end = calls.IndexOf(']', at),
+                line = calls.IndexOf('\n', at);
+            string offset = calls.Substring(end + 1, line - end - 1).TrimEnd(')');
+            r += (r == "" ? "" : ",") + calls.Substring(at, end - at) + offset.Replace("0x", "");
+        }
+        return r;
+    }
+
+    static string Kind(WasmTrap e)
     {
         switch (e.Message)
         {
@@ -94,6 +134,7 @@ static class Program
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         first = a.Length > 1 && a[1] == "-first";
+        where = Array.IndexOf(a, "-where") > 0;
         int modules = 0,
             calls = 0,
             others = 0;

@@ -142,6 +142,14 @@ namespace WasmCore.Editor
             },
             new Part
             {
+                Name = "Calls of a trap",
+                Symbol = "WASM_NO_TRACES",
+                Text =
+                    "an error says which functions of the module ran and where each was, also in a finished game. tools/where.mjs of the repository finds the lines of the source",
+                Without = "an error says what went wrong, and not where",
+            },
+            new Part
+            {
                 Name = "Modules from a server",
                 Symbol = "WASM_NO_URL",
                 Text =

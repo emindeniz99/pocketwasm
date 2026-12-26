@@ -62,6 +62,13 @@ namespace EventSample
         public abstract int Coins { get; }
         public abstract string[] Bought { get; }
         public abstract void Pay(int price);
+
+        /// <summary>Put the names of your things in the language of the player here.</summary>
+        public virtual string NameOf(Item[] items)
+        {
+            return string.Join(", ", Array.ConvertAll(items, one => one.count + " " + one.kind));
+        }
+
         public abstract void Give(string giving, Item[] items);
         public abstract void Sold(string offer);
         public abstract void ShowOffer(Offer offer, double secondsLeft);

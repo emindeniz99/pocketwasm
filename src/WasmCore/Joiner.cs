@@ -63,6 +63,9 @@ namespace WasmCore
             {
                 // The fuel above pays for some work of the validator with each byte, and not for the many types that a file of some KB can make it compare.
                 var module = new Module(bytes.ToArray(), true, store.Rest, 1 << 14);
+#if !WASM_NO_TRACES
+                module.Name = (caller.Module.Name ?? "wasm") + "/joined";
+#endif
                 store.Take(module.Lists, "a joined module");
                 one.Bytes += module.Lists;
                 c.Spend(module.Lists);

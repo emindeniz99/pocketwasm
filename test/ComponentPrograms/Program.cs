@@ -104,6 +104,13 @@ static class Program
         foreach (string line in File.ReadAllLines(Path.Combine(a[0], "list.txt")))
             if (line.StartsWith("rust-", StringComparison.Ordinal))
                 files.Add(File.ReadAllBytes(Path.Combine(a[0], line.Split('\t')[0])));
+        if (files.Count == 0)
+        {
+            Console.WriteLine(
+                "NOT TRIED: damaged programs, because rustc or its targets for WASI 0.2 and 0.3 are not there"
+            );
+            return 0;
+        }
         byte[][] plugins = { File.ReadAllBytes(a[1]), File.ReadAllBytes(a[2]) };
         var random = new Random(seed);
         int wrong = 0,

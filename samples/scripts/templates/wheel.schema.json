@@ -1,0 +1,141 @@
+{
+  "title": "Wheel of fortune",
+  "description": "One turn a day. The game draws the prize by its chance, and the player sees all chances before the turn.",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "title": "Title",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "Wheel of fortune"
+    },
+    "text": {
+      "type": "string",
+      "title": "Text before the turn",
+      "description": "{chances} stands for the list of prizes with their chances.",
+      "minLength": 1,
+      "maxLength": 500,
+      "default": "One turn a day is free. The chances:\n{chances}",
+      "forPlayers": true,
+      "pattern": "\\{chances\\}"
+    },
+    "turn": {
+      "type": "string",
+      "title": "Button",
+      "minLength": 1,
+      "maxLength": 20,
+      "default": "Turn"
+    },
+    "won": {
+      "type": "string",
+      "title": "Text after the turn",
+      "description": "{things} stands for the prize.",
+      "minLength": 1,
+      "maxLength": 200,
+      "default": "You get {things}!"
+    },
+    "close": {
+      "type": "string",
+      "title": "Button that closes",
+      "minLength": 1,
+      "maxLength": 20,
+      "default": "Great"
+    },
+    "picture": {
+      "type": "string",
+      "title": "Picture",
+      "description": "A name that the game or its server knows. Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "wheel",
+      "pattern": "^[a-z0-9_-]*$"
+    },
+    "sound": {
+      "type": "string",
+      "title": "Sound when it opens",
+      "description": "Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "coins",
+      "pattern": "^[a-z0-9_-]*$"
+    },
+    "effect": {
+      "type": "string",
+      "title": "Effect when it opens",
+      "description": "Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "sparkle",
+      "pattern": "^[a-z0-9_-]*$"
+    },
+    "prizes": {
+      "type": "array",
+      "title": "Prizes",
+      "description": "Shares: 40 of 100 shares in all is a chance of 40 %.",
+      "minItems": 2,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "title": "Prize",
+        "limits": "MostOfKind",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "What",
+            "enum": [
+              "gem",
+              "gold",
+              "skin"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "title": "How many",
+            "minimum": 1
+          },
+          "shares": {
+            "type": "integer",
+            "title": "Shares",
+            "minimum": 1,
+            "maximum": 1000000
+          }
+        }
+      },
+      "default": [
+        {
+          "kind": "gold",
+          "count": 50,
+          "shares": 40
+        },
+        {
+          "kind": "gold",
+          "count": 100,
+          "shares": 30
+        },
+        {
+          "kind": "gem",
+          "count": 5,
+          "shares": 20
+        },
+        {
+          "kind": "gem",
+          "count": 25,
+          "shares": 9
+        },
+        {
+          "kind": "skin",
+          "count": 1,
+          "shares": 1
+        }
+      ]
+    },
+    "minimumLevel": {
+      "type": "integer",
+      "title": "From which level on",
+      "minimum": 0,
+      "maximum": 1000,
+      "default": 0
+    }
+  }
+}

@@ -28,6 +28,7 @@ namespace WasmCore.Editor
                 case "WASM_NO_LOADER": return isHigh ? 4780 : 2536;
                 case "WASM_SIGNATURES": return isHigh ? 13353 : 8478;
                 case "WEB": return isHigh ? 44918 : 37787;
+                case "WASM_NO_TRACES": return isHigh ? 6037 : 7194;
                 case "WASM_COMPONENTS": return isHigh ? 5798 : 95851;
                 case "WASM_NO_ASYNC": return isHigh ? 331 : 21333;
                 default: return -1;

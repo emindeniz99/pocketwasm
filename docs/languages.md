@@ -1,6 +1,6 @@
 # Which language for a plugin or a mod?
 
-This core runs one small program that 22 tools compiled from 19 languages. Each prints the same text as in Node. The numbers are from 2026-12-26, with the newest release of each tool on that day.
+This core runs one small program that 22 tools compiled from 19 languages. Each prints the same text as in Node. C# makes a [component](#components), and that runs too. The numbers are from 2026-12-26, with the newest release of each tool on that day.
 
 ## Pick one
 
@@ -18,7 +18,7 @@ This core runs one small program that 22 tools compiled from 19 languages. Each 
 
 Leave these for a tool or an editor: Python (32 MB), Ruby (37 MB, 323 MB of memory), PHP (13 MB), Swift with its whole library (7 MB). They run, and they are too large to download into a game. Grain runs and takes about ten times as long as the other compiled languages.
 
-C# as WebAssembly makes a component of 4 MB; the core takes the module in it and cannot start it alone. Write C# for the game itself, or see [tools/to-csharp](../tools/to-csharp/README.md) for the way back.
+C# as a mod is 4 MB (1.2 MB zipped) and quick. It suits a team that wants to replace rules in C# without a new version of the game.
 
 ## The numbers
 
@@ -60,6 +60,21 @@ The program counts 20,000 words in a map, sorts them, throws and catches an erro
 - **J2CL** was not tried, because it needs the build system Bazel. **js2** 0.71 made a module for this program that no engine accepts.
 
 `test/Languages/run.sh` builds and runs all of them; its first lines say how.
+
+## Components
+
+A component is a file with modules in it that says which texts, lists and records its functions take. C# makes nothing else, and Go and Python can. The core runs them with its part for the Component Model and the plugin for WASI 0.2, both of which are still on the branch `feat/csharp-wasm-components`. That part adds some 120 KB to a game's download, zipped. The same program there, measured in the same way:
+
+| | File, KB | Zipped, KB | Time, ms | Memory, MB |
+|---|---:|---:|---:|---:|
+| C#, NativeAOT-LLVM 10.0 rc 1 | 4,020 | 1,208 | 63 | 55 |
+| Go, TinyGo 0.45, `-target=wasip2` | 405 | 141 | 66 | 1.5 |
+| Python 3.15, componentize-py 0.26 | 17,400 | 5,880 | 546 | 16 |
+
+- **C#** takes 55 MB of memory for this small program. Look at that before you give it to a phone.
+- **Python** names functions for sockets, which a game does not give. Set `ComponentImports.MissingFunctionsTrap`, and it runs as long as it does not call them. This way is smaller and twice as fast as `python.wasm` with its library as a file.
+
+`test/LanguageComponents/run.sh` makes and runs the three.
 
 ## Old exceptions
 

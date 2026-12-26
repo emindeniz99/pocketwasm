@@ -25,7 +25,7 @@ var instance = new Instance(new Module(File.ReadAllBytes("plugin.wasm")), import
 long sum = instance.Call("add", 2, 3);
 ```
 
-- **A wrong or hostile module ends in a `WasmTrap`**; its `Kind` says why. `new Store(new Limits { Fuel = ..., Bytes = ... })` says how much it may use. An exception of your own function passes through the module unchanged.
+- **A wrong or hostile module ends in a `WasmTrap`**; its `Kind` says why, and `Calls` says where: `at buy (shop 3:wasm-function[12]:0x1a2)`, as a browser prints it. `Report()` is a short text to log or send home, and `tools/where.mjs` finds [the line of the source](docs/research/2026-12-26-where-a-trap-was.md). `new Store(new Limits { Fuel = ..., Bytes = ... })` says how much it may use. An exception of your own function passes through the module unchanged.
 - **`"ii:"` is the type of a function**: two whole numbers of 32 bits, no result. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
 - **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)`, `Memory.Read` and `Memory.Write` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
 - **Memory exists where somebody wrote to it**, in pieces of 64 KB. QuickJS holds 384 KB of its 1,344 KB after the start. A large event takes more, and `instance.Restore(state)` gives it back. [How it works and what it costs](docs/memory.md).
@@ -118,10 +118,10 @@ test/check.sh            # all tests on .NET, five minutes; the first time it do
 test/il2cpp.sh           # the same as programs of Unity's il2cpp
 test/mono.sh             # the same on Mono, as in the editor
 python3 test/Faults/plant.py   # do the tests notice faults? Ten minutes
-python3 test/Faults/components.py   # the same for components, a minute
 python3 test/Faults/hosts.py   # the same for the files of plugins/languages, plugins/extism and plugins/signatures, half a minute
 test/Languages/run.sh    # one program in many languages
 test/Same/run.sh         # do .NET, Mono, x64 and ARM64 give the same bits?
+python3 test/Faults/components.py   # the same for components, a minute
 bench/size.sh            # what the core adds to a Unity game
 bench/speed.sh           # and how fast it is, beside WaaS and WACS
 ```

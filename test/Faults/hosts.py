@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """hosts.py [-name TEXT]: plants the faults of faults-hosts.txt in copies of plugins/languages, plugins/extism and plugins/signatures and looks whether their tests on .NET notice them. Ends with 1 when one gets through.
 
-Needs what test/Languages/run.sh, its parts hostile and libraries, test/Extism/run.sh and test/Signatures/run.sh have built: run test/check.sh and test/Extism/run.sh first. Two minutes. plant.py does the same for the core.
+Needs what test/Languages/run.sh, its parts hostile and libraries, test/Extism/run.sh and test/Signatures/run.sh have built: run test/check.sh and test/Extism/run.sh first, and not at the same time, because they write these files anew. Half a minute. plant.py does the same for the core.
 """
 from concurrent.futures import ThreadPoolExecutor
 import os
