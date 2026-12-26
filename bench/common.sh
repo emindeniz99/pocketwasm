@@ -62,6 +62,8 @@ il2cpp() {
   [ ! -f "$out/made" ] || return 0
   python3 "$bench/build.py" "$UNITY/il2cpp" "$out/cpp" "$out" "$BENCH/build/libil2cpp-${ARCH:-x64}${OPT:-}" "${ARCH:-x64}" "$BENCH/arm64" > "$out/log" 2>&1 || { grep -m 5 -A 3 'error:' "$out/log" >&2 || tail -5 "$out/log" >&2; return 1; }
   touch "$out/made"
+  # 60 of 75 MB, and a size table makes dozens of builds. KEEP=1 leaves them, to read the C++.
+  [ -n "${KEEP:-}" ] || rm -r "${out:?}/in" "${out:?}/cpp" "${out:?}/obj" "${out:?}/linked"
 }
 
 # run FOLDER ARGUMENTS: runs the program of a folder, with qemu when it is for ARM64.

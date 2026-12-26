@@ -20,9 +20,9 @@ for one in "$@"; do
     *) library "$dll" "" ;;
   esac
   printf '%s\n' "$bench/programs/Loads.cs" "$adaptor" > "$dll/files.rsp"
-  app="$(il2cpp "speed-$name" "$dll" "@$dll/files.rsp" Minimal)"
+  app="$(KEEP=1 il2cpp "speed-$name" "$dll" "@$dll/files.rsp" Minimal)"
   for order in $(seq "$orders"); do
-    [ -f "$app/app-$order" ] || { ORDER=$order python3 "$bench/build.py" "$UNITY/il2cpp" "$app/cpp" "$app" "$BENCH/build/libil2cpp-x64$OPT" x64 > "$app/log" 2>&1; cp "$app/app" "$app/app-$order"; }
+    [ -f "$app/app-$order" ] || { KEEP=1 ORDER=$order python3 "$bench/build.py" "$UNITY/il2cpp" "$app/cpp" "$app" "$BENCH/build/libil2cpp-x64$OPT" x64 > "$app/log" 2>&1; cp "$app/app" "$app/app-$order"; }
   done
   names+=("$name"); apps+=("$app")
 done

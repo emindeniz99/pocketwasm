@@ -309,7 +309,7 @@ static class Program
 		Func<string, string> on = target => PlayerSettings.Defines.TryGetValue(target, out string[] all) ? string.Join(" ", all) : "-";
 		Func<string, bool> shows = line => EditorGUILayout.Shown.Exists(l => l.StartsWith(line));
 		Action<int> choose = k => { EditorGUILayout.Choose = k; page.guiHandler(""); look(); };
-		const string small = "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_PIECES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_URL";
+		const string small = "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_SERVICES WASM_NO_MEMORIES WASM_NO_PIECES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_URL";
 		look();
 		Is("a new project has all but the extra", shows("WebAssembly in the game: Full (") + " " + shows("[x]") + " " + shows("[ ] Signed modules (") + " " + EditorGUILayout.Shown.Count(l => l.StartsWith("[")), "True False True 1");
 		choose(1);
