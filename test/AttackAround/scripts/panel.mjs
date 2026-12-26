@@ -32,6 +32,7 @@ await page.evaluate(() => { document.getElementById('check').click(); const e = 
 end = await ended(); about = await saved()
 t.check('a form that changes while the check runs', end !== 'Passed' || JSON.parse(about.start).text === await value('f-text'), `the page says ${end} beside "${await value('f-text')}" and saves "${about && JSON.parse(about.start).text}"`)
 await page.fill('#f-text', '<img src=x onerror=alert(1)>{day}'); end = await check(); about = await saved(); t.check('signs of HTML stay a text', end === 'Passed' && JSON.parse(about.start).text === '<img src=x onerror=alert(1)>{day}' && !await page.locator('img').count())
+await page.fill('#name', 'a'.repeat(61)); await page.click('#save'); await page.waitForTimeout(300); t.check('a name that the game refuses is not saved', !/^Saved/.test(await text('checked')), `${await text('checked')}, and EventHost takes 60 letters`); await page.fill('#name', 'weekend')
 // The form takes it, the engine has no such limit here, and the game refuses it: see the templates in the part "host".
 await page.selectOption('#template', 'daily'); await page.waitForSelector('#f-rewards-0-count'); await page.fill('#f-rewards-0-count', '5000'); t.check('5,000 gold a day, which the game refuses, does not pass', await check() !== 'Passed', 'Passed')
 await page.selectOption('#template', '')
