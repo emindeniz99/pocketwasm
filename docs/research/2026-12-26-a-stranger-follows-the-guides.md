@@ -6,7 +6,7 @@ Five readers, and later six more, began at the [README](../../README.md) on 2026
 
 ## What is left, worst first
 
-What the first walk found first is repaired: the sizes are measured by one command, `unity/check.sh` tries Tiny, *Use* and the Unity page are split, and four more errors name their limit. The rest goes on here, with what the second and third walk added. The points keep their numbers.
+What the first walk found first is repaired: the sizes are measured by one command, `unity/check.sh` tries Tiny, *Use* and the Unity page are split, and four more errors name their limit. The rest goes on here, with what the second and third walk added. The points keep their numbers; 2 and 3, about the panel, are repaired.
 
 ### New: a component of a stranger can hold the game for ever
 
@@ -15,14 +15,6 @@ What the first walk found first is repaired: the sizes are measured by one comma
 ### 1. Classes of the game for scripts, and Lua with functions of the game
 
 Somebody from MoonSharp or xLua looks for `UserData.RegisterType` or `[LuaCallCSharp]` first. There is nothing of the kind: each thing that a script may do is a function by itself, and an object crosses as a number. For Lua not even functions are ready to copy, only `test/Use` has a start. The work on bindings for guests brings both. [Scripts as text](../scripts.md) says today that they are not there, so it has to change with that work.
-
-### 2. A designer can lock the panel with the first click
-
-Choose a template before the panel is ready, which takes 5 to 15 seconds. **Start** and **Check** stay off, the top says **Compiling**, and nothing ends it. The last line of `tools/scripts/panel/page/page.js` calls `compile()` when the engines are there. `compile()` switches both buttons off, and then returns early because a template is chosen. Three runs of three did it. Repair: call it there only when no template is chosen, and let `panel/test.mjs` choose one at once.
-
-### 3. Tiny shuts out the events of the panel, and the settings page does not say so
-
-All nine templates make modules with exceptions. Tiny has none, so a game that shipped with Tiny cannot show an event later. [The pages](../../unity/settings.md#the-smallest-app) say it now. *Project Settings > WebAssembly* speaks of C++ at *Exceptions*. It should name the panel and JZ.
 
 ### 4. A whole number for a float gives a wrong answer and no error
 
@@ -87,7 +79,7 @@ Three others, after the second.
 | Who | What stood in the way | Now |
 |---|---|---|
 | a server programmer who runs plugins of customers | [the page's server](../net.md#a-server-with-plugins-of-customers) let two calls run at a time, for all customers together. Eight endless ones of one customer held a short one of another for 0.86 s, and more of them would hold it for as long as they come. No page said what a plugin costs, how to switch one off, how it writes to the log, or that a request which nobody waits for goes on | a turn for each customer: the same short call takes 2 to 7 ms. A log with an end, a largest size, 429, and an end when the client goes |
-| somebody from security with one day | `SECURITY.md` in 300 words, and twenty reports behind it. What is open stood in seven files called `known.txt`, which no page named. One sentence was wrong, see the first point above | [a page](../security-check.md) with what is shown, what is not, what is open, and a plan for the day |
+| somebody from security with one day | `SECURITY.md` in 300 words, and twenty reports behind it. What is open stood in files called `known.txt`, which no page named. One sentence was wrong, see the first point above | [a page](../security-check.md) with what is shown, what is not, what is open, and a plan for the day |
 | the author of a plugin in Rust who never saw the game | nothing. The first plugin in Rust came with the C# of a game, and no page had Cargo, a test, or what a panic looks like | [a page](../rust-plugin.md): 6 commands to a tested plugin and a game of 20 lines that plays it |
 
 **A store holds 1.1 MB before a module does anything.** `Limits.Registers` is 2^17 numbers of 8 bytes, stood on no page, and is not in `Limits.Bytes`. With 2^14 the server made 9,300 calls in a second in place of 3,900, and each held 516 KB in place of 1,412. A game with ten components in a scene pays 10 MB for it. A smaller usual value, or a stack that grows, is worth a look by whoever works on the core.

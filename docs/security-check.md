@@ -18,7 +18,7 @@ For somebody who has to say yes or no. It lists what tests show, what the pages 
 
 ## Who attacked it
 
-AI agents that had not written the part before them: one on the core, line by line, one on what stands around it, an independent reader, and more for components, events and signed orders. They found dozens of faults, and the reports say each. [The core](research/2026-12-26-repairs-after-the-attack.md), [around it](research/2026-12-26-attacks-around.md), [the review](research/2026-12-26-review.md), [async components](../test/AttackTasks/2026-12-26-report.md), [signed orders](../test/AttackOrder/2026-12-26-report.md).
+AI agents that had not written the part before them: one on the core, line by line, one on what stands around it, an independent reader, and more for components, events and signed orders. They found dozens of faults, and the reports say each. Most are repaired. [The core](research/2026-12-26-repairs-after-the-attack.md), [around it](research/2026-12-26-attacks-around.md), [the review](research/2026-12-26-review.md), [async components](../test/AttackTasks/2026-12-26-report.md), [signed orders](../test/AttackOrder/2026-12-26-report.md).
 
 **Not yet:** a person, a company, a reward for faults, a fuzzer that runs for weeks, Windows, macOS, and a finished game.
 
@@ -32,8 +32,6 @@ Each folder of attacks has a `known.txt` with the faults that stand. A test fail
 |---|---|
 | **components through the converter** (`plugins/components`), above all async ones | hold the game for ever, take gigabytes that no limit counts, pass an object as one of another type, end in an exception that is no `WasmTrap`. Good components can get wrong data. [33 lines, with causes](../test/AttackTasks/known.txt) |
 | components that call each other, 12 or more, with `ComponentFile` too | fill the stack of a thread, which ends the process. Only you can link so many |
-| signed orders of events | nothing without the key on the phone. But whoever can write in your team's folder of events can get a signature for what nobody approved. [22 lines](../test/AttackOrder/known.txt) |
-| the preview of events on a developer's computer | [read files outside of the folder](../test/AttackTools/known.txt) of a draft |
 | the core | refuse one valid module that no tool writes, only with `WASM_PROPOSALS`. Two stores that call each other through your C# take twice the stack |
 
 ## What `Limits.Bytes` does not count

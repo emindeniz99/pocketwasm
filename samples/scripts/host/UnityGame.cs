@@ -261,13 +261,20 @@ namespace EventSample
                     else
                     {
                         // No event can write there.
-                        string key = name + "/serial";
-                        int.TryParse(Load(key), out int last);
+                        string key = name + "/serial",
+                            sum;
+                        using (var sha = System.Security.Cryptography.SHA256.Create())
+                            sum = Convert.ToBase64String(sha.ComputeHash(json));
+                        string[] had = (Load(key) ?? "").Split(' ');
+                        int.TryParse(had[0], out int last);
                         why = EventOrder.Refusal(about, gameId, channel, last);
+                        // One number is one order: of two that the team signed, the first one stays.
+                        if (why == null && about.serial == last && had.Length > 1 && had[1] != sum)
+                            why = "this phone has followed another order with the number " + last;
                         if (why == null)
                         {
-                            if (about.serial > last)
-                                Remember(key, about.serial + "");
+                            if (about.serial > last || had.Length < 2)
+                                Remember(key, about.serial + " " + sum);
                             return about;
                         }
                     }

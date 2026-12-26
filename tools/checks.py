@@ -14,7 +14,7 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 ASSEMBLIES = ["src/WasmCore"]
 COPIED = ["plugins/**/*.cs", "tools/scripts/csharp/*.cs", "samples/two-engines/QuickJs.cs", "samples/two-engines/IScripts.cs",
-          "samples/scripts/host/DemoGame.cs", "samples/scripts/host/EventBlocks.cs", "samples/scripts/host/EventHost.cs", "samples/scripts/host/EventOrder.cs", "samples/scripts/host/EventOutside.cs", "samples/scripts/host/EventStage.cs", "samples/scripts/host/UnityStage.cs", "samples/scripts/host/UnityGame.cs", "samples/sqlite/Sqlite.cs"]
+          "samples/scripts/host/DemoGame.cs", "samples/scripts/host/EventBlocks.cs", "samples/scripts/host/EventHost.cs", "samples/scripts/host/EventOrder.cs", "samples/scripts/host/EventOutside.cs", "samples/scripts/host/EventStage.cs", "samples/scripts/host/EventViews.cs", "samples/scripts/host/UnityStage.cs", "samples/scripts/host/UnityGame.cs", "samples/sqlite/Sqlite.cs"]
 # The rest of samples/ready are tests.
 COPIED += ["samples/ready/%s.cs" % name for name in ("Embind", "Emscripten", "Layout", "Markdown", "Others", "Physics", "Shaper", "Ways", "Zstd")]
 LEFT_OUT = {"src/WasmCore/Compiled.cs": 1}
