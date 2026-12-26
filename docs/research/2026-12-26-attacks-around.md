@@ -115,4 +115,11 @@ All 18 lines about the files are gone. `known.txt` has 45 lines, 41 of them new.
 - A script that makes the compiler itself work for minutes.
 - `host` on Mono. The files ran there and gave the same.
 
+Four of these were tried later the same day, on `feat/csharp-wasm-scripts`:
+
+- **A store that answers twice or never:** never was a fault, for the event could not sell again until the game started anew. Now the first answer counts, and after ten minutes the purchase failed for the script.
+- **An event with the name of a device of Windows:** the files of the game are safe, because they have numbers for names. `NAME.json` and `NAME.wasm` were not, so the panel and the drafts refuse such a name. Nobody ran it on Windows.
+- **A script that makes the compiler work for minutes:** 300 types of one line took 27 seconds. The server of the drafts stood still meanwhile, and the panel had no end. Both stop after 60 seconds now.
+- **`host` on Mono 6.8:** 27 tests, 0 wrong. `mono.sh` does it from now on. The forms are left out there, because Mono has no `System.Text.Json`.
+
 `tools/scripts/check.mjs` still says NOT TRIED for csharp-js-engine, because the copy beside it is older than the check expects.
