@@ -20,7 +20,7 @@ The other half of [test/Attack](../Attack): the loader, saved states, the glue o
 
 `[PARTS="files host"] ./cut.sh $(./build.sh) [SEED]` ends real programs at each single call that changes the disk, half a write included, and takes the room of the disk away from that call on. Two to four minutes. It prints each case that was wrong.
 
-`./mono.sh` does the states, the scripts, QuickJS and the files on Mono, as in Unity's editor.
+`./mono.sh` does the states, the scripts, QuickJS, the files and the host of events on Mono, as in Unity's editor.
 
 `WASMTIME=PROGRAM ./components.sh $(./build.sh) [SEED]` runs random components here and in wasmtime 52 or newer, or wasm-tools, and prints where they differ: streams, futures and tasks of two instances, threads, values with places that lie, names. One minute.
 

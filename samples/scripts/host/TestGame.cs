@@ -5,51 +5,167 @@ using System.Text.Json;
 
 namespace EventSample
 {
-	public sealed class TestGame : IEventGame
-	{
-		static readonly JsonSerializerOptions fields = new JsonSerializerOptions { IncludeFields = true };
+    public sealed class TestGame : IEventGame
+    {
+        static readonly JsonSerializerOptions fields = new JsonSerializerOptions { IncludeFields = true };
 
-		public readonly List<string> Happened = new List<string>(), Bag = new List<string>(), Sales = new List<string>();
-		public readonly Dictionary<string, string> Kept = new Dictionary<string, string>(), Settings = new Dictionary<string, string>();
-		public Action<int> Window; public Action<bool> Picture; public Action<int, string> Reply; public Action<string> Store;
-		public Offer Shown;
+        public readonly List<string> Happened = new List<string>(),
+            Bag = new List<string>(),
+            Sales = new List<string>();
+        public readonly Dictionary<string, string> Kept = new Dictionary<string, string>(),
+            Settings = new Dictionary<string, string>();
+        public Action<int> Window;
+        public Action<bool> Picture;
+        public Action<int, string> Reply;
+        public Action<string> Store;
+        public Offer Shown;
 
-		public string PlayerName { get { return "Ayşe"; } }
-		public int Level { get; set; } = 12;
-		public int Coins { get; set; } = 1000;
-		public string[] Bought { get { return Sales.ToArray(); } }
+        public string PlayerName
+        {
+            get { return "Ayşe"; }
+        }
+        public int Level { get; set; } = 12;
+        public int Coins { get; set; } = 1000;
+        public string[] Bought
+        {
+            get { return Sales.ToArray(); }
+        }
 
-		/// <summary>What happened since the last look, in one line.</summary>
-		public string Look() { string r = string.Join("; ", Happened); Happened.Clear(); return r; }
+        /// <summary>What happened since the last look, in one line.</summary>
+        public string Look()
+        {
+            string r = string.Join("; ", Happened);
+            Happened.Clear();
+            return r;
+        }
 
-		public void Pay(int price) { Coins -= price; Happened.Add("pays " + price); }
-		/// <summary>The game ends now, before the player has it.</summary>
-		public bool Ends;
-		public readonly HashSet<string> Known = new HashSet<string>();
-		public void Give(string giving, Item[] items)
-		{
-			if (Ends) throw new System.IO.IOException("the game ended");
-			if (!Known.Add(giving)) return;
-			foreach (Item item in items) { Bag.Add(item.count + " " + item.kind); Happened.Add("gets " + item.count + " " + item.kind); }
-		}
-		public void Sold(string offer) { Sales.Add(offer); }
-		public void ShowOffer(Offer offer, double secondsLeft) { Shown = offer; Happened.Add("offer " + offer.id + " for " + offer.price + ", " + secondsLeft + " s"); }
-		public void HideOffer(string id) { Shown = null; Happened.Add("no offer"); }
-		public void ShowBadge(string text, double secondsLeft) { Happened.Add("badge " + text + " " + secondsLeft); }
-		public void HideBadge() { Happened.Add("no badge"); }
-		public void ShowWindow(WindowContent w, Action<int> answer) { Window = answer; Happened.Add("window " + w.title + "|" + w.text + "|" + w.picture + "|" + string.Join(",", w.buttons)); }
-		public string Load(string key) { return Kept.TryGetValue(key, out string text) ? text : null; }
-		public void Save(string key, string text) { Kept[key] = text; }
-		public string Setting(string name) { return Settings.TryGetValue(name, out string value) ? value : null; }
-		public void Request(string path, string body, int most, Action<int, string> answer) { Reply = answer; Happened.Add("asks " + path + " " + body); }
-		public void LoadPicture(string name, Action<bool> answer) { Picture = answer; Happened.Add("loads " + name); }
-		public void DropPicture(string name) { Happened.Add("drops " + name); }
-		public void PlaySound(string name) { Happened.Add("sound " + name); }
-		public void PlayEffect(string name) { Happened.Add("effect " + name); }
-		public void FindProducts(string[] ids, Action<Product[]> answer) { answer(Array.ConvertAll(ids, id => new Product { id = id, title = "Product " + id, price = "₺49,99" })); }
-		public void Buy(string id, Action<string> answer) { Store = answer; Happened.Add("store " + id); }
+        public void Pay(int price)
+        {
+            Coins -= price;
+            Happened.Add("pays " + price);
+        }
 
-		public T Read<T>(string json) { return JsonSerializer.Deserialize<T>(json, fields); }
-		public string Write<T>(T value) { return JsonSerializer.Serialize(value, fields); }
-	}
+        /// <summary>The game ends now, before the player has it.</summary>
+        public bool Ends;
+        public readonly HashSet<string> Known = new HashSet<string>();
+
+        public void Give(string giving, Item[] items)
+        {
+            if (Ends)
+                throw new System.IO.IOException("the game ended");
+            if (!Known.Add(giving))
+                return;
+            foreach (Item item in items)
+            {
+                Bag.Add(item.count + " " + item.kind);
+                Happened.Add("gets " + item.count + " " + item.kind);
+            }
+        }
+
+        public void Sold(string offer)
+        {
+            Sales.Add(offer);
+        }
+
+        public void ShowOffer(Offer offer, double secondsLeft)
+        {
+            Shown = offer;
+            Happened.Add("offer " + offer.id + " for " + offer.price + ", " + secondsLeft + " s");
+        }
+
+        public void HideOffer(string id)
+        {
+            Shown = null;
+            Happened.Add("no offer");
+        }
+
+        public void ShowBadge(string text, double secondsLeft)
+        {
+            Happened.Add("badge " + text + " " + secondsLeft);
+        }
+
+        public void HideBadge()
+        {
+            Happened.Add("no badge");
+        }
+
+        public void ShowWindow(WindowContent w, Action<int> answer)
+        {
+            Window = answer;
+            Happened.Add("window " + w.title + "|" + w.text + "|" + w.picture + "|" + string.Join(",", w.buttons));
+        }
+
+        public string Load(string key)
+        {
+            return Kept.TryGetValue(key, out string text) ? text : null;
+        }
+
+        public void Save(string key, string text)
+        {
+            Kept[key] = text;
+        }
+
+        public string Setting(string name)
+        {
+            return Settings.TryGetValue(name, out string value) ? value : null;
+        }
+
+        public void Request(string path, string body, int most, Action<int, string> answer)
+        {
+            Reply = answer;
+            Happened.Add("asks " + path + " " + body);
+        }
+
+        public void LoadPicture(string name, Action<bool> answer)
+        {
+            Picture = answer;
+            Happened.Add("loads " + name);
+        }
+
+        public void DropPicture(string name)
+        {
+            Happened.Add("drops " + name);
+        }
+
+        public void PlaySound(string name)
+        {
+            Happened.Add("sound " + name);
+        }
+
+        public void PlayEffect(string name)
+        {
+            Happened.Add("effect " + name);
+        }
+
+        /// <summary>The store never says what it has.</summary>
+        public bool IsSilent;
+
+        public void FindProducts(string[] ids, Action<Product[]> answer)
+        {
+            if (IsSilent)
+                return;
+            answer(Array.ConvertAll(ids, id => new Product
+                {
+                    id = id,
+                    title = "Product " + id,
+                    price = "₺49,99",
+                }));
+        }
+
+        public void Buy(string id, Action<string> answer)
+        {
+            Store = answer;
+            Happened.Add("store " + id);
+        }
+
+        public T Read<T>(string json)
+        {
+            return JsonSerializer.Deserialize<T>(json, fields);
+        }
+
+        public string Write<T>(T value)
+        {
+            return JsonSerializer.Serialize(value, fields);
+        }
+    }
 }

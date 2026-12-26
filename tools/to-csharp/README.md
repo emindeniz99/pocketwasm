@@ -1,6 +1,6 @@
 # to-csharp
 
-Turns a WebAssembly module that you know when you build a game into C#. Unity's il2cpp compiles that C# to machine code with the rest of the game, so the module runs about seven times faster than in the interpreter, on iPhones too.
+Turns a WebAssembly module that you know when you build a game into C#. Unity's il2cpp compiles that C# to machine code with the rest of the game, so the module runs 7 to 10 times faster than in the interpreter, on iPhones too.
 When the game later downloads a newer version of the module, the core interprets that one.
 
 ```sh
@@ -21,7 +21,8 @@ You use the instance as before. Two things to set up:
 
 ## Compile the functions that run, not all
 
-All of QuickJS adds more than 1 MB to the download of a game. The 226 functions in which 99 % of the steps ran in nine small games add 372 KB (x64, `-O3`, zipped). With `WASM_NO_PIECES`, which keeps the memory in one array, they add 329 KB and run about 15 % faster.
+All of QuickJS adds more than 1 MB to the download of a game. The 226 functions in which 99 % of the steps ran in nine small games add 342 KB (x64, `-O3`, zipped) and run 8 times as fast as interpreted ones. With `WASM_NO_PIECES`, which keeps the memory in one array, they add 326 KB and run 9.6 times as fast: set it when your game does not need pieces.
+Lua gets 7 to 9 times as fast for 148 KB. Its coroutines do not: a script that yields all the time stays faster in the interpreter. [The numbers](docs/research/2026-12-26-in-the-core.md).
 
 1. Build with `WASM_PROFILE`, play, and write `instance.Profile()` into a file.
 2. `to-csharp quickjs.wasm Quick.cs -class Quick -profile FILE -share 99`
@@ -50,7 +51,7 @@ test/run.sh net limits              # limits, traps, changes between the kinds; 
 test/run.sh net spec 3.0            # the official tests, each module as C#. HALF=1: only every second function or so
 test/run.sh net random 1 2000 ""    # random modules against V8
 test/run.sh il2cpp spec 3.0         # any of them as il2cpp code; ARCH=arm64 with qemu
-test/faults.py                      # do these notice faults? Six minutes
-bench/speed.sh                      # speed, size and time to build
+test/faults.py                      # do these notice faults? Seven minutes
+bench/speed.sh                      # speed, size and time to build; MODULE=lua for Lua
 bench/profile.sh OUT                # the profile of QuickJS that the numbers use
 ```

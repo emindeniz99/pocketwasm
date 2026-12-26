@@ -1,0 +1,5 @@
+(module (import "h" "grow" (func $h)) (memory (export "memory") 1 10)
+ (func (export "far") (i32.store offset=0xFFFFFFFC (i32.const 8) (i32.const 1)))
+ (func (export "grown") (result i32) (drop (i32.load (i32.const 0))) (drop (memory.grow (i32.const 1))) (i32.store (i32.const 65536) (i32.const 7)) (i32.load (i32.const 65536)))
+ (func (export "from_c") (result i32) (drop (i32.load (i32.const 0))) (call $h) (i32.store (i32.const 131072) (i32.const 9)) (i32.load (i32.const 131072)))
+ (func (export "more") (drop (memory.grow (i32.const 1)))))

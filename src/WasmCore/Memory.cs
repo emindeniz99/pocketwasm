@@ -5,327 +5,475 @@ using System.Text;
 
 namespace WasmCore
 {
-	/// <summary>
-	/// The memory of a module. An address is an <see cref="int"/>, as a module gives it to a C# function, and stands for 32 bits without a sign. A place that does not exist is the fault of the module that names it, so it ends in a <see cref="WasmTrap"/>.
-	/// It consists of pieces of 64 KB, each of which exists after somebody wrote to it: docs/memory.md.
-	/// </summary>
-	public sealed class Memory : Extern
-	{
-		public override ExternKind Kind { get { return ExternKind.Memory; } }
+    /// <summary>
+    /// The memory of a module. An address is an <see cref="int"/>, as a module gives it to a C# function, and stands for 32 bits without a sign. A place that does not exist is the fault of the module that names it, so it ends in a <see cref="WasmTrap"/>.
+    /// It consists of pieces of 64 KB, each of which exists after somebody wrote to it: docs/memory.md.
+    /// </summary>
+    public sealed class Memory : Extern
+    {
+        public override ExternKind Kind
+        {
+            get { return ExternKind.Memory; }
+        }
 
-		// Whole words, because an access to one is a single check for .NET. The bytes stand as WebAssembly wants them, the lowest first, on each processor that Unity supports.
-		// The main loop has the list in a register, and calls the static functions with it. Their check of the list is the check of the standard: a memory whose size no piece ends at has another check before.
+        // Whole words, because an access to one is a single check for .NET. The bytes stand as WebAssembly wants them, the lowest first, on each processor that Unity supports.
+        // The main loop has the list in a register, and calls the static functions with it. Their check of the list is the check of the standard: a memory whose size no piece ends at has another check before.
 #if !WASM_NO_PIECES
-		const int Log = 16, Piece = 1 << Log, InWords = (Piece >> 2) - 1;
-		internal int[][] Words = NoWords.List;
+        const int Log = 16,
+            Piece = 1 << Log,
+            InWords = (Piece >> 2) - 1; // Compiled.cs relies on it: each piece has this length.
+        internal int[][] Words = NoWords.List;
 
-		// The word around address e, and the place of it for one who writes.
-		[MethodImpl(MethodImplOptions.AggressiveInlining)] internal static int At(int[][] m, long e) { int[] q = m[(int)(e >> Log)]; return q != null ? q[(int)e >> 2 & InWords] : 0; }
-		[MethodImpl(MethodImplOptions.AggressiveInlining)] internal static ref int To(int[][] m, long e) { return ref (m[(int)(e >> Log)] ?? Make(m, e))[(int)e >> 2 & InWords]; }
-		// The same for 8 bytes.
-		[MethodImpl(MethodImplOptions.AggressiveInlining)] internal static long AtLong(int[][] m, long e)
-		{
-			if ((e & 7) != 0) return Get(m, e, 8);
-			int[] q = m[(int)(e >> Log)];
-			int k = (int)e >> 2 & InWords;
-			return q != null ? (uint)q[k] | (long)q[k + 1] << 32 : 0;
-		}
-		[MethodImpl(MethodImplOptions.AggressiveInlining)] internal static void ToLong(int[][] m, long e, long x)
-		{
-			if ((e & 7) != 0) { Set(m, e, 8, x); return; }
-			int[] q = m[(int)(e >> Log)] ?? Make(m, e);
-			int k = (int)e >> 2 & InWords;
-			q[k + 1] = (int)(x >> 32); q[k] = (int)x;
-		}
-		[MethodImpl(MethodImplOptions.NoInlining)] static int[] Make(int[][] m, long e) { return m[(int)(e >> Log)] = new int[Piece >> 2]; }
+        // The word around address e, and the place of it for one who writes.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static int At(int[][] m, long e)
+        {
+            int[] q = m[(int)(e >> Log)];
+            return q != null ? q[(int)e >> 2 & InWords] : 0;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static ref int To(int[][] m, long e)
+        {
+            return ref (m[(int)(e >> Log)] ?? Make(m, e))[(int)e >> 2 & InWords];
+        }
+
+        // The same for 8 bytes.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static long AtLong(int[][] m, long e)
+        {
+            if ((e & 7) != 0)
+                return Get(m, e, 8);
+            int[] q = m[(int)(e >> Log)];
+            int k = (int)e >> 2 & InWords;
+            return q != null ? (uint)q[k] | (long)q[k + 1] << 32 : 0;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void ToLong(int[][] m, long e, long x)
+        {
+            if ((e & 7) != 0)
+            {
+                Set(m, e, 8, x);
+                return;
+            }
+            int[] q = m[(int)(e >> Log)] ?? Make(m, e);
+            int k = (int)e >> 2 & InWords;
+            q[k + 1] = (int)(x >> 32);
+            q[k] = (int)x;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static int[] Make(int[][] m, long e)
+        {
+            return m[(int)(e >> Log)] = new int[Piece >> 2];
+        }
 #else
-		internal int[] Words = NoWords.List;
+        internal int[] Words = NoWords.List;
 
-		[MethodImpl(MethodImplOptions.AggressiveInlining)] internal static int At(int[] m, long e) { return m[(int)(e >> 2)]; }
-		[MethodImpl(MethodImplOptions.AggressiveInlining)] internal static ref int To(int[] m, long e) { return ref m[(int)(e >> 2)]; }
-		[MethodImpl(MethodImplOptions.AggressiveInlining)] internal static long AtLong(int[] m, long e)
-		{
-			if ((e & 3) != 0) return Get(m, e, 8);
-			int k = (int)(e >> 2);
-			return (uint)m[k] | (long)m[k + 1] << 32;
-		}
-		[MethodImpl(MethodImplOptions.AggressiveInlining)] internal static void ToLong(int[] m, long e, long x)
-		{
-			if ((e & 3) != 0) { Set(m, e, 8, x); return; }
-			int k = (int)(e >> 2);
-			m[k + 1] = (int)(x >> 32); m[k] = (int)x;
-		}
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static int At(int[] m, long e)
+        {
+            return m[(int)(e >> 2)];
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static ref int To(int[] m, long e)
+        {
+            return ref m[(int)(e >> 2)];
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static long AtLong(int[] m, long e)
+        {
+            if ((e & 3) != 0)
+                return Get(m, e, 8);
+            int k = (int)(e >> 2);
+            return (uint)m[k] | (long)m[k + 1] << 32;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void ToLong(int[] m, long e, long x)
+        {
+            if ((e & 3) != 0)
+            {
+                Set(m, e, 8, x);
+                return;
+            }
+            int k = (int)(e >> 2);
+            m[k + 1] = (int)(x >> 32);
+            m[k] = (int)x;
+        }
 #endif
 
-		// The most pages.
-		internal readonly long Max;
-		// How many bytes it had at the start. No module can take one away.
-		internal readonly long Least;
+        // The most pages.
+        internal readonly long Max;
+
+        // How many bytes it had at the start. No module can take one away.
+        internal readonly long Least;
 #if !WASM_NO_MEMORIES
-		// Whether an address has 64 bits. Such a memory stays a page below 4 GB, so that there is an address of 32 bits that it does not have.
-		internal readonly bool Wide;
-		// The logarithm of the size of a page: 16, or 0.
-		internal readonly int PageLog;
+        // Whether an address has 64 bits. Such a memory stays a page below 4 GB, so that there is an address of 32 bits that it does not have.
+        internal readonly bool Wide;
+
+        // The logarithm of the size of a page: 16, or 0.
+        internal readonly int PageLog;
 #else
-		const int PageLog = 16;
+        const int PageLog = 16;
 #endif
 
-		/// <summary>A memory for modules to import.</summary>
-		public Memory(Store store, int pages, int maxPages = 65536) : this(store, (long)pages, maxPages) { }
+        /// <summary>A memory for modules to import.</summary>
+        public Memory(Store store, int pages, int maxPages = 65536)
+            : this(store, (long)pages, maxPages) { }
 
 #if !WASM_NO_MEMORIES
-		internal Memory(Store store, long min, long max, bool wide = false, int pageLog = 16) : base(store)
-		{
-			Wide = wide; PageLog = pageLog;
+        internal Memory(Store store, long min, long max, bool wide = false, int pageLog = 16)
+            : base(store)
+        {
+            Wide = wide;
+            PageLog = pageLog;
 #else
-		internal Memory(Store store, long min, long max) : base(store)
-		{
+        internal Memory(Store store, long min, long max)
+            : base(store)
+        {
 #endif
-			Max = max;
-			if (min < 0 || Grow(min) < 0) Fail.Limit("memory too large");
-			Least = Size;
-		}
+            Max = max;
+            if (min < 0 || Grow(min) < 0)
+                Fail.Limit("memory too large");
+            Least = Size;
+        }
 
 #if !WASM_NO_MEMORIES
-		internal override bool Fits(Item wanted) { return Wide == wanted.Wide && PageLog == wanted.PageLog && Inside(Pages, Max, wanted); }
+        internal override bool Fits(Item wanted)
+        {
+            return Wide == wanted.Wide && PageLog == wanted.PageLog && Inside(Pages, Max, wanted);
+        }
 #else
-		internal override bool Fits(Item wanted) { return Inside(Pages, Max, wanted); }
+        internal override bool Fits(Item wanted)
+        {
+            return Inside(Pages, Max, wanted);
+        }
 #endif
 
-		/// <summary>How many bytes it has.</summary>
-		public long Size { get; private set; }
+        /// <summary>How many bytes it has.</summary>
+        public long Size { get; private set; }
 
-		/// <summary>The size in pages of 65,536 bytes, or in those that the module chose for it.</summary>
-		public long Pages { get { return Size >> PageLog; } }
+        /// <summary>The size in pages of 65,536 bytes, or in those that the module chose for it.</summary>
+        public long Pages
+        {
+            get { return Size >> PageLog; }
+        }
 
-		/// <summary>How many bytes it takes. A part that nobody wrote to takes none, and one that <c>memory.fill</c> cleared does not either.</summary>
-		public long BytesHeld
-		{
-			get
-			{
+        /// <summary>How many bytes it takes. A part that nobody wrote to takes none, and one that <c>memory.fill</c> cleared does not either.</summary>
+        public long BytesHeld
+        {
+            get
+            {
 #if !WASM_NO_PIECES
-				long r = 0;
-				foreach (int[] one in Words) if (one != null) r += Piece;
-				return r;
+                long r = 0;
+                foreach (int[] one in Words)
+                    if (one != null)
+                        r += Piece;
+                return r;
 #else
-				return Size;
+                return Size;
 #endif
-			}
-		}
+            }
+        }
 
-		// What a memory of this size can take: whole pieces, also when its pages have one byte. Otherwise thousands of memories with a byte each would take 64 KB each and count as nothing.
+        // What a memory of this size can take: whole pieces, also when its pages have one byte. Otherwise thousands of memories with a byte each would take 64 KB each and count as nothing.
 #if !WASM_NO_PIECES
-		static long Counted(long size) { return size + Piece - 1 >> Log << Log; }
+        static long Counted(long size)
+        {
+            return size + Piece - 1 >> Log << Log;
+        }
 #else
-		static long Counted(long size) { return size; }
+        static long Counted(long size)
+        {
+            return size;
+        }
 #endif
 
-		// The size before in pages, or -1. pay: a module asks.
-		internal long Grow(long by, bool pay = false)
-		{
-			long was = Pages;
+        // The size before in pages, or -1. pay: a module asks.
+        internal long Grow(long by, bool pay = false)
+        {
+            long was = Pages;
 #if WASM_NO_PIECES
-			// An array of C# has less than 2^31 bytes here.
-			const long most = 32767L << 16;
+            // An array of C# has less than 2^31 bytes here.
+            const long most = 32767L << 16;
 #elif !WASM_NO_MEMORIES
-			long most = Wide || PageLog != 16 ? 65535L << 16 : 1L << 32;
+            long most = Wide || PageLog != 16 ? 65535L << 16 : 1L << 32;
 #else
-			const long most = 1L << 32;
+            const long most = 1L << 32;
 #endif
-			if (by < 0 || by > most >> PageLog || was + by > Math.Min(Max, most >> PageLog)) return -1;
-			if (by == 0) return was;
-			long size = Size + (by << PageLog), more = Counted(size) - Counted(Size);
-			if (!Store.Has(more)) return -1;
+            if (by < 0 || by > most >> PageLog || was + by > Math.Min(Max, most >> PageLog))
+                return -1;
+            if (by == 0)
+                return was;
+            long size = Size + (by << PageLog),
+                more = Counted(size) - Counted(Size);
+            if (!Store.Has(more))
+                return -1;
 #if !WASM_NO_PIECES
-			if (pay) Store.Spend(Words.Length);
-			Array.Resize(ref Words, (int)(size + Piece - 1 >> Log));
+            if (pay)
+                Store.Spend(Words.Length);
+            Array.Resize(ref Words, (int)(size + Piece - 1 >> Log));
 #else
-			if (pay) Store.Spend(size >> 6);
-			try { Array.Resize(ref Words, (int)(size + 3 >> 2)); }
-			catch (OutOfMemoryException) { return -1; }
+            if (pay)
+                Store.Spend(size >> 6);
+            try
+            {
+                Array.Resize(ref Words, (int)(size + 3 >> 2));
+            }
+            catch (OutOfMemoryException)
+            {
+                return -1;
+            }
 #endif
-			Store.Take(more);
-			Size = size;
-			return was;
-		}
+            Store.Take(more);
+            Size = size;
+            return was;
+        }
 
-		// For a state that is smaller: everything is 0 after it, and it has so many bytes.
-		internal void Clear(long size)
-		{
-			Store.Take(-Counted(Size));
-			Words = NoWords.List; Size = 0;
-			if ((size & (1L << PageLog) - 1) != 0) Fail.Malformed("the state is damaged");
-			if (Grow(size >> PageLog) < 0) Fail.Limit("memory too large");
-		}
+        // For a state that is smaller: everything is 0 after it, and it has so many bytes.
+        internal void Clear(long size)
+        {
+            Store.Take(-Counted(Size));
+            Words = NoWords.List;
+            Size = 0;
+            if ((size & (1L << PageLog) - 1) != 0)
+                Fail.Malformed("the state is damaged");
+            if (Grow(size >> PageLog) < 0)
+                Fail.Limit("memory too large");
+        }
 
-		// ---- an address that is not aligned, or a value of which nothing else is known. The compiler of the core does not call these for memory of its own module only.
+        // ---- an address that is not aligned, or a value of which nothing else is known. The compiler of the core does not call these for memory of its own module only.
 
 #if !WASM_NO_PIECES
-		// So many bytes, 1, 2, 4 or 8, in the lowest bits of the result. What is above them is not 0.
-		internal static long Get(int[][] m, long e, int bytes)
+        // So many bytes, 1, 2, 4 or 8, in the lowest bits of the result. What is above them is not 0.
+        internal static long Get(int[][] m, long e, int bytes)
 #else
-		internal static long Get(int[] m, long e, int bytes)
+        internal static long Get(int[] m, long e, int bytes)
 #endif
-		{
-			int k = (int)e << 3 & 31, bits = k + bytes * 8;
-			long r = (uint)At(m, e);
-			if (bits > 32) r |= (long)At(m, e + 4) << 32;
-			if (k == 0) return r;
-			r = (long)((ulong)r >> k);
-			return bits > 64 ? r | (long)At(m, e + 8) << 64 - k : r;
-		}
+        {
+            int k = (int)e << 3 & 31,
+                bits = k + bytes * 8;
+            long r = (uint)At(m, e);
+            if (bits > 32)
+                r |= (long)At(m, e + 4) << 32;
+            if (k == 0)
+                return r;
+            r = (long)((ulong)r >> k);
+            return bits > 64 ? r | (long)At(m, e + 8) << 64 - k : r;
+        }
 
 #if !WASM_NO_PIECES
-		internal static void Set(int[][] m, long e, int bytes, long x)
+        internal static void Set(int[][] m, long e, int bytes, long x)
 #else
-		internal static void Set(int[] m, long e, int bytes, long x)
+        internal static void Set(int[] m, long e, int bytes, long x)
 #endif
-		{
-			int k = (int)e << 3 & 31, bits = k + bytes * 8;
-			// The last byte exists, or nothing changes.
-			if (At(m, e + bytes - 1) == 0) { }
-			long mask = bytes == 8 ? -1 : (1L << bytes * 8) - 1;
-			x &= mask;
-			Put(ref To(m, e), mask << k, x << k);
-			if (bits > 32) Put(ref To(m, e + 4), mask >> 32 - k, x >> 32 - k);
-			if (bits > 64) Put(ref To(m, e + 8), (long)((ulong)mask >> 64 - k), (long)((ulong)x >> 64 - k));
-		}
+        {
+            int k = (int)e << 3 & 31,
+                bits = k + bytes * 8;
+            // The last byte exists, or nothing changes.
+            if (At(m, e + bytes - 1) == 0) { }
+            long mask = bytes == 8 ? -1 : (1L << bytes * 8) - 1;
+            x &= mask;
+            Put(ref To(m, e), mask << k, x << k);
+            if (bits > 32)
+                Put(ref To(m, e + 4), mask >> 32 - k, x >> 32 - k);
+            if (bits > 64)
+                Put(ref To(m, e + 8), (long)((ulong)mask >> 64 - k), (long)((ulong)x >> 64 - k));
+        }
 
-		static void Put(ref int w, long mask, long x) { w = w & ~(int)mask | (int)x; }
+        static void Put(ref int w, long mask, long x)
+        {
+            w = w & ~(int)mask | (int)x;
+        }
 
-		// ---- whole ranges, which the caller has checked
+        // ---- whole ranges, which the caller has checked
 
-		// The bytes of a piece, or none when it is not there. from: where the range starts; it gets the place in the piece, and size how many of them stand there.
+        // The bytes of a piece, or none when it is not there. from: where the range starts; it gets the place in the piece, and size how many of them stand there.
 #if !WASM_NO_PIECES
-		Span<byte> Part(long at, long size, bool make)
-		{
-			int from = (int)at & Piece - 1, n = (int)Math.Min(size, Piece - from);
-			int[] q = Words[(int)(at >> Log)] ?? (make ? Make(Words, at) : null);
-			return q == null ? default : MemoryMarshal.AsBytes(new Span<int>(q)).Slice(from, n);
-		}
+        Span<byte> Part(long at, long size, bool make)
+        {
+            int from = (int)at & Piece - 1,
+                n = (int)Math.Min(size, Piece - from);
+            int[] q = Words[(int)(at >> Log)] ?? (make ? Make(Words, at) : null);
+            return q == null ? default : MemoryMarshal.AsBytes(new Span<int>(q)).Slice(from, n);
+        }
 #endif
 
-		internal void Copy(ReadOnlySpan<byte> from, long to)
-		{
+        internal void Copy(ReadOnlySpan<byte> from, long to)
+        {
 #if !WASM_NO_PIECES
-			while (from.Length > 0)
-			{
-				Span<byte> part = Part(to, from.Length, true);
-				from.Slice(0, part.Length).CopyTo(part);
-				from = from.Slice(part.Length); to += part.Length;
-			}
+            while (from.Length > 0)
+            {
+                Span<byte> part = Part(to, from.Length, true);
+                from.Slice(0, part.Length).CopyTo(part);
+                from = from.Slice(part.Length);
+                to += part.Length;
+            }
 #else
-			from.CopyTo(MemoryMarshal.AsBytes(new Span<int>(Words)).Slice((int)to));
+            from.CopyTo(MemoryMarshal.AsBytes(new Span<int>(Words)).Slice((int)to));
 #endif
-		}
+        }
 
-		// From this one or another one. The ranges may overlap.
-		internal void Copy(Memory other, long from, long to, long size)
-		{
+        // From this one or another one. The ranges may overlap.
+        internal void Copy(Memory other, long from, long to, long size)
+        {
 #if !WASM_NO_PIECES
-			// The end first when it goes to a higher place, so that nothing is read after it was written. What one step takes lies in one piece on both sides.
-			bool back = to > from;
-			while (size > 0)
-			{
-				long a = back ? from + size - 1 : from, b = back ? to + size - 1 : to;
-				int here = (int)a & Piece - 1, there = (int)b & Piece - 1, n = (int)Math.Min(size, back ? Math.Min(here, there) + 1 : Piece - Math.Max(here, there));
-				long x = back ? a - n + 1 : a, y = back ? b - n + 1 : b;
-				Span<byte> part = other.Part(x, n, false);
-				if (part.Length == 0) Fill(y, n, 0); else part.CopyTo(Part(y, n, true));
-				size -= n;
-				if (!back) { from += n; to += n; }
-			}
+            // The end first when it goes to a higher place, so that nothing is read after it was written. What one step takes lies in one piece on both sides.
+            bool back = to > from;
+            while (size > 0)
+            {
+                long a = back ? from + size - 1 : from,
+                    b = back ? to + size - 1 : to;
+                int here = (int)a & Piece - 1,
+                    there = (int)b & Piece - 1,
+                    n = (int)Math.Min(size, back ? Math.Min(here, there) + 1 : Piece - Math.Max(here, there));
+                long x = back ? a - n + 1 : a,
+                    y = back ? b - n + 1 : b;
+                Span<byte> part = other.Part(x, n, false);
+                if (part.Length == 0)
+                    Fill(y, n, 0);
+                else
+                    part.CopyTo(Part(y, n, true));
+                size -= n;
+                if (!back)
+                {
+                    from += n;
+                    to += n;
+                }
+            }
 #else
-			Buffer.BlockCopy(other.Words, (int)from, Words, (int)to, (int)size);
+            Buffer.BlockCopy(other.Words, (int)from, Words, (int)to, (int)size);
 #endif
-		}
+        }
 
-		internal void Fill(long to, long size, byte value)
-		{
+        internal void Fill(long to, long size, byte value)
+        {
 #if !WASM_NO_PIECES
-			while (size > 0)
-			{
-				int n = (int)Math.Min(size, Piece - ((int)to & Piece - 1));
-				// A piece without anything but 0 need not be there.
-				if (value == 0 && n == Piece) Words[(int)(to >> Log)] = null;
-				else if (Part(to, n, value != 0).Length > 0) Fill(Words[(int)(to >> Log)], (int)to & Piece - 1, n, value);
-				to += n; size -= n;
-			}
+            while (size > 0)
+            {
+                int n = (int)Math.Min(size, Piece - ((int)to & Piece - 1));
+                // A piece without anything but 0 need not be there.
+                if (value == 0 && n == Piece)
+                    Words[(int)(to >> Log)] = null;
+                else if (Part(to, n, value != 0).Length > 0)
+                    Fill(Words[(int)(to >> Log)], (int)to & Piece - 1, n, value);
+                to += n;
+                size -= n;
+            }
 #else
-			Fill(Words, (int)to, (int)size, value);
+            Fill(Words, (int)to, (int)size, value);
 #endif
-		}
+        }
 
-		// Span.Fill does the same and is 4 KB of machine code.
-		static void Fill(int[] words, int at, int size, byte value)
-		{
-			int end = at + size, all = value * 0x01010101;
-			while (at < end && ((at & 3) != 0 || end - at < 4)) { int k = at * 8; ref int w = ref words[at++ >> 2]; w = w & ~(0xFF << k) | value << k; }
-			if (at == end) return;
-			if (value == 0) Array.Clear(words, at >> 2, (end >> 2) - (at >> 2));
-			else for (int i = at >> 2; i < end >> 2; i++) words[i] = all;
-			at = end & ~3;
-			if (at < end) Fill(words, at, end - at, value);
-		}
+        // Span.Fill does the same and is 4 KB of machine code.
+        static void Fill(int[] words, int at, int size, byte value)
+        {
+            int end = at + size,
+                all = value * 0x01010101;
+            while (at < end && ((at & 3) != 0 || end - at < 4))
+            {
+                int k = at * 8;
+                ref int w = ref words[at++ >> 2];
+                w = w & ~(0xFF << k) | value << k;
+            }
+            if (at == end)
+                return;
+            if (value == 0)
+                Array.Clear(words, at >> 2, (end >> 2) - (at >> 2));
+            else
+                for (int i = at >> 2; i < end >> 2; i++)
+                    words[i] = all;
+            at = end & ~3;
+            if (at < end)
+                Fill(words, at, end - at, value);
+        }
 
-		// ---- for C#
+        // ---- for C#
 
-		internal long Check(int at, int length)
-		{
-			if ((uint)at + (long)(uint)length > Size) Fail.Trap("out of bounds memory access");
-			return (uint)at;
-		}
+        internal long Check(int at, int length)
+        {
+            if ((uint)at + (long)(uint)length > Size)
+                Fail.Trap("out of bounds memory access");
+            return (uint)at;
+        }
 
-		/// <summary>A part of the bytes, as they are now: use them before the module runs again or somebody writes. Across the edge of two pieces it is a copy.</summary>
-		public ReadOnlySpan<byte> Read(int at, int length)
-		{
-			long e = Check(at, length);
-			if (length == 0) return default;
-			// A module with a memory of 4 GB can say so. No array of .NET has more.
-			if ((uint)length > 0x7FFFFFC7) Fail.Limit("more than 2 GB at a time");
+        /// <summary>A part of the bytes, as they are now: use them before the module runs again or somebody writes. Across the edge of two pieces it is a copy.</summary>
+        public ReadOnlySpan<byte> Read(int at, int length)
+        {
+            long e = Check(at, length);
+            if (length == 0)
+                return default;
+            // A module with a memory of 4 GB can say so. No array of .NET has more.
+            if ((uint)length > 0x7FFFFFC7)
+                Fail.Limit("more than 2 GB at a time");
 #if !WASM_NO_PIECES
-			Span<byte> part = Part(e, length, false);
-			if (part.Length == length) return part;
-			var r = new byte[length];
-			for (int i = 0; i < length;)
-			{
-				part = Part(e + i, length - i, false);
-				part.CopyTo(r.AsSpan(i));
-				i += part.Length > 0 ? part.Length : (int)Math.Min(length - i, Piece - (e + i & Piece - 1));
-			}
-			return r;
+            Span<byte> part = Part(e, length, false);
+            if (part.Length == length)
+                return part;
+            var r = new byte[length];
+            for (int i = 0; i < length; )
+            {
+                part = Part(e + i, length - i, false);
+                part.CopyTo(r.AsSpan(i));
+                i += part.Length > 0 ? part.Length : (int)Math.Min(length - i, Piece - (e + i & Piece - 1));
+            }
+            return r;
 #else
-			return MemoryMarshal.AsBytes(new Span<int>(Words)).Slice((int)e, length);
+            return MemoryMarshal.AsBytes(new Span<int>(Words)).Slice((int)e, length);
 #endif
-		}
+        }
 
-		/// <summary>Writes bytes.</summary>
-		public void Write(int at, ReadOnlySpan<byte> bytes) { Copy(bytes, Check(at, bytes.Length)); }
+        /// <summary>Writes bytes.</summary>
+        public void Write(int at, ReadOnlySpan<byte> bytes)
+        {
+            Copy(bytes, Check(at, bytes.Length));
+        }
 
-		/// <summary>One byte.</summary>
-		public byte this[int at]
-		{
-			get { long e = Check(at, 1); return (byte)Get(Words, e, 1); }
-			set { long e = Check(at, 1); Set(Words, e, 1, value); }
-		}
+        /// <summary>One byte.</summary>
+        public byte this[int at]
+        {
+            get
+            {
+                long e = Check(at, 1);
+                return (byte)Get(Words, e, 1);
+            }
+            set
+            {
+                long e = Check(at, 1);
+                Set(Words, e, 1, value);
+            }
+        }
 
-		/// <summary>A whole number of 32 bits, as <c>i32.load</c> reads it.</summary>
-		public int ReadInt(int at) { return (int)Get(Words, Check(at, 4), 4); }
+        /// <summary>A whole number of 32 bits, as <c>i32.load</c> reads it.</summary>
+        public int ReadInt(int at)
+        {
+            return (int)Get(Words, Check(at, 4), 4);
+        }
 
-		/// <summary>Writes a whole number of 32 bits.</summary>
-		public void WriteInt(int at, int value) { Set(Words, Check(at, 4), 4, value); }
+        /// <summary>Writes a whole number of 32 bits.</summary>
+        public void WriteInt(int at, int value)
+        {
+            Set(Words, Check(at, 4), 4, value);
+        }
 
-		/// <summary>Text as UTF-8, from its place and length.</summary>
-		public string Text(int at, int length) { return Encoding.UTF8.GetString(Read(at, length)); }
-	}
+        /// <summary>Text as UTF-8, from its place and length.</summary>
+        public string Text(int at, int length)
+        {
+            return Encoding.UTF8.GetString(Read(at, length));
+        }
+    }
 
-	// Not in Memory: with a static field that has a value at the start, IL2CPP looks at each access of the main loop whether the class is ready.
-	static class NoWords
-	{
+    // Not in Memory: with a static field that has a value at the start, IL2CPP looks at each access of the main loop whether the class is ready.
+    static class NoWords
+    {
 #if !WASM_NO_PIECES
-		public static readonly int[][] List = new int[0][];
+        public static readonly int[][] List = new int[0][];
 #else
-		public static readonly int[] List = new int[0];
+        public static readonly int[] List = new int[0];
 #endif
-	}
+    }
 }

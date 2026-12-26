@@ -207,8 +207,8 @@ Heap.cs
 
 filling forgets the last elements
 Heap.cs
-< for (int i = 0; i < count; i++) SetElement(h, p, from + i, log, x);\n#if
-> for (int i = 0; i < count - 1; i++) SetElement(h, p, from + i, log, x);\n#if
+< for (int i = 0; i < count; i++) SetElement(h, p, from + i, log, x);\n#if !WASM_NO_SIMD
+> for (int i = 0; i < count - 1; i++) SetElement(h, p, from + i, log, x);\n#if !WASM_NO_SIMD
 
 writing an element of 16 bits changes its neighbour
 Heap.cs

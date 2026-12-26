@@ -7,16 +7,17 @@ import tempfile
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
+sys.path.insert(0, str(here.parent / "tools"))
+from find_code import replace  # noqa: E402
 folder = Path(tempfile.mkdtemp(prefix="wasm-core-profile."))
 for f in (here.parent / "src/WasmCore").glob("*.cs"):
     text = f.read_text()
     if f.name == "Interpreter.cs":
-        text = text.replace("switch (i.Op)\n				{\n					case Op.Unreachable", "Count[i.Op]++; Pairs[(before & 1023) * 1024 + (i.Op & 1023)]++; before = i.Op;\n				switch (i.Op)\n				{\n					case Op.Unreachable")
-        text = text.replace("		void Run(Function to, int at)", "		public static long[] Count = new long[2048], Pairs = new long[1 << 20]; static int before;\n		void Run(Function to, int at)")
-        assert "Count[i.Op]++" in text
+        text = replace(text, "switch (i.Op) { case Op.Unreachable", "Count[i.Op]++; Pairs[(before & 1023) * 1024 + (i.Op & 1023)]++; before = i.Op;\n				switch (i.Op)\n				{\n					case Op.Unreachable")
+        text = replace(text, "void Run(Function to, int at)", "public static long[] Count = new long[2048], Pairs = new long[1 << 20]; static int before;\n		void Run(Function to, int at)")
     (folder / f.name).write_text(text)
 names = {int(v, 0): k for line in (folder / "Operations.cs").read_text().split("\n") for k, v in re.findall(r"(\w+) = (0x[0-9A-F]+)", line)}
-main = (here / "programs/Loads.cs").read_text().replace("		return 0;\n	}\n}", """		for (int i = 0; i < 2048; i++) if (WasmCore.Store.Count[i] > 0) Console.WriteLine("ONE\\t" + i + "\\t" + WasmCore.Store.Count[i]);
+main = replace((here / "programs/Loads.cs").read_text(), "return 0; } }", """		for (int i = 0; i < 2048; i++) if (WasmCore.Store.Count[i] > 0) Console.WriteLine("ONE\\t" + i + "\\t" + WasmCore.Store.Count[i]);
 		for (int i = 0; i < 1 << 20; i++) if (WasmCore.Store.Pairs[i] > 0) Console.WriteLine("TWO\\t" + i + "\\t" + WasmCore.Store.Pairs[i]);
 		return 0;
 	}

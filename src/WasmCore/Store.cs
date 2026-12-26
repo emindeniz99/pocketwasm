@@ -8,333 +8,448 @@ using ValType = System.Byte;
 
 namespace WasmCore
 {
-	/// <summary>Where instances live: they share the limits and the stack, and can import from each other. For one thread at a time. What was made in a store lives as long as the store.</summary>
-	public sealed partial class Store
-	{
-		readonly Limits limits;
+    /// <summary>Where instances live: they share the limits and the stack, and can import from each other. For one thread at a time. What was made in a store lives as long as the store.</summary>
+    public sealed partial class Store
+    {
+        readonly Limits limits;
 #if WASM_NO_FUNCTION_REFERENCES
-		readonly Dictionary<string, FuncType> types = new Dictionary<string, FuncType>(NameHash.Compare);
+        readonly Dictionary<string, FuncType> types = new Dictionary<string, FuncType>(NameHash.Compare);
 #endif
-		// The first one stays empty: 0 is null.
-		internal Function[] Functions = new Function[16];
-		internal long[] Globals = new long[16];
+
+        // The first one stays empty: 0 is null.
+        internal Function[] Functions = new Function[16];
+        internal long[] Globals = new long[16];
 #if !WASM_NO_SIMD
-		internal long[] GlobalsHigh = new long[16];
+        internal long[] GlobalsHigh = new long[16];
 #endif
-		Table[] tables = new Table[4];
-		int functionCount = 1, globalCount, tableCount;
-		long taken;
-		internal readonly Memory NoMemory;
+        Table[] tables = new Table[4];
+        int functionCount = 1,
+            globalCount,
+            tableCount;
+        long taken;
+        internal readonly Memory NoMemory;
 
-		// How many calls from C# are open, whether C# code of the user runs, the first register that nobody uses.
-		int nesting, top, depth;
-		bool inHost;
-		// Registers of all running functions, and where to go on after a call.
-		internal readonly long[] Stack;
-		// Three for each call: the function, its next instruction, its first register.
-		readonly int[] frames;
-		// The number of instructions of the longest function.
-		internal int Longest;
+        // How many calls from C# are open, whether C# code of the user runs, the first register that nobody uses.
+        int nesting,
+            top,
+            depth;
+        bool inHost;
 
-		public Store(Limits limits = null)
-		{
-			this.limits = limits = limits ?? new Limits();
-			Fuel = limits.Fuel;
-			Stack = new long[limits.Registers];
-			frames = new int[limits.Depth * 3 + 3];
-			NoMemory = new Memory(this, 0L, 0L);
+        // Registers of all running functions, and where to go on after a call.
+        internal readonly long[] Stack;
+
+        // Three for each call: the function, its next instruction, its first register.
+        readonly int[] frames;
+
+        // The number of instructions of the longest function.
+        internal int Longest;
+
+        public Store(Limits limits = null)
+        {
+            this.limits = limits = limits ?? new Limits();
+            Fuel = limits.Fuel;
+            Stack = new long[limits.Registers];
+            frames = new int[limits.Depth * 3 + 3];
+            NoMemory = new Memory(this, 0L, 0L);
 #if !WASM_NO_FUNCTION_REFERENCES
-			List.Store = this;
+            List.Store = this;
 #endif
-		}
+        }
 
-		/// <summary>The steps that are left. Each call from outside starts with <see cref="Limits.Fuel"/>; a function of C# may add or take some.</summary>
-		public long Fuel;
+        /// <summary>The steps that are left. Each call from outside starts with <see cref="Limits.Fuel"/>; a function of C# may add or take some.</summary>
+        public long Fuel;
 
-		/// <summary>The bytes that count against <see cref="Limits.Bytes"/>.</summary>
-		public long BytesUsed { get { return taken; } }
+        /// <summary>The bytes that count against <see cref="Limits.Bytes"/>.</summary>
+        public long BytesUsed
+        {
+            get { return taken; }
+        }
 
-		// So that the place in the code can be added: see Run.
-		const long MostFuel = long.MaxValue / 2;
+        // So that the place in the code can be added: see Run.
+        const long MostFuel = long.MaxValue / 2;
 
-		// What C# starts gets the fuel for a call. What a module starts through C# shares its own, which C# may just have changed.
-		internal void Refuel() { Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel); }
+        // What C# starts gets the fuel for a call. What a module starts through C# shares its own, which C# may just have changed.
+        internal void Refuel()
+        {
+            Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel);
+        }
 
-		// Whether the limit allows so many more. What costs fuel or asks .NET for memory asks this first and takes them when it is done: a call that ends between the two would leave them counted for good.
-		internal bool Has(long bytes) { return taken + bytes <= limits.Bytes; }
+        // Whether the limit allows so many more. What costs fuel or asks .NET for memory asks this first and takes them when it is done: a call that ends between the two would leave them counted for good.
+        internal bool Has(long bytes)
+        {
+            return taken + bytes <= limits.Bytes;
+        }
 
-		// False when the limit does not allow it.
-		internal bool Take(long bytes)
-		{
-			if (!Has(bytes)) return false;
-			taken += bytes;
-			return true;
-		}
+        // False when the limit does not allow it.
+        internal bool Take(long bytes)
+        {
+            if (!Has(bytes))
+                return false;
+            taken += bytes;
+            return true;
+        }
 
-		internal void Take(long bytes, string what) { if (!Take(bytes)) Fail.Limit("too much memory: " + what); }
+        internal void Take(long bytes, string what)
+        {
+            if (!Take(bytes))
+                Fail.Limit("too much memory: " + what);
+        }
 
-		// For a list that grows and is counted when it is done.
-		internal void Room(long bytes) { if (taken + bytes > limits.Bytes) Fail.Limit("too much memory: code"); }
+        // For a list that grows and is counted when it is done.
+        internal void Room(long bytes)
+        {
+            if (taken + bytes > limits.Bytes)
+                Fail.Limit("too much memory: code");
+        }
 
-		// Lets the code of a function go, and says what it counted. It is made again at the next call.
-		internal static long Drop(Function f)
-		{
-			if (f.Code == null) return 0;
-			long bytes = f.Code.Length * 16L;
+        // Lets the code of a function go, and says what it counted. It is made again at the next call.
+        internal static long Drop(Function f)
+        {
+            if (f.Code == null)
+                return 0;
+            long bytes = f.Code.Length * 16L;
 #if !WASM_NO_EXCEPTIONS
-			bytes += f.Regions.Length * (long)Region.Bytes;
-			f.Regions = null;
+            bytes += f.Regions.Length * (long)Region.Bytes;
+            f.Regions = null;
 #endif
-			f.Code = null;
-			return bytes;
-		}
+            f.Code = null;
+            return bytes;
+        }
 
-		internal void Idle()
-		{
-			if (nesting > 0) throw new InvalidOperationException("a module of the store is running");
+        internal void Idle()
+        {
+            if (nesting > 0)
+                throw new InvalidOperationException("a module of the store is running");
 #if !WASM_NO_PAUSE
-			if (paused != null) throw new InvalidOperationException("a call into the store is paused");
+            if (paused != null)
+                throw new InvalidOperationException("a call into the store is paused");
 #endif
-		}
+        }
 
 #if WASM_NO_FUNCTION_REFERENCES
-		internal FuncType Intern(FuncType type)
-		{
-			if (!types.TryGetValue(type.Key, out FuncType known))
-			{
-				Take(300 + type.Key.Length * 8L, "types");
-				known = new FuncType(type.Params, type.Results) { Id = types.Count };
-				types.Add(type.Key, known);
-			}
-			return known;
-		}
+        internal FuncType Intern(FuncType type)
+        {
+            if (!types.TryGetValue(type.Key, out FuncType known))
+            {
+                Take(300 + type.Key.Length * 8L, "types");
+                known = new FuncType(type.Params, type.Results) { Id = types.Count };
+                types.Add(type.Key, known);
+            }
+            return known;
+        }
 #endif
 
-		internal void Add(Function f)
-		{
+        internal void Add(Function f)
+        {
 #if !WASM_NO_JOIN
-			if (joining != null && Replaces(f)) return;
+            if (joining != null && Replaces(f))
+                return;
 #endif
-			Take(128, "functions");
-			if (functionCount == Functions.Length) Array.Resize(ref Functions, functionCount * 2);
-			f.Address = functionCount;
-			Functions[functionCount++] = f;
+            Take(128, "functions");
+            if (functionCount == Functions.Length)
+                Array.Resize(ref Functions, functionCount * 2);
+            f.Address = functionCount;
+            Functions[functionCount++] = f;
 #if !WASM_NO_JOIN
-			if (joining != null) Note(f);
+            if (joining != null)
+                Note(f);
 #endif
-		}
+        }
 
-		internal int AddGlobal(long value)
-		{
-			Take(64, "globals");
-			if (globalCount == Globals.Length)
-			{
-				Array.Resize(ref Globals, globalCount * 2);
+        internal int AddGlobal(long value)
+        {
+            Take(64, "globals");
+            if (globalCount == Globals.Length)
+            {
+                Array.Resize(ref Globals, globalCount * 2);
 #if !WASM_NO_SIMD
-				Array.Resize(ref GlobalsHigh, globalCount * 2);
+                Array.Resize(ref GlobalsHigh, globalCount * 2);
 #endif
-			}
-			Globals[globalCount] = value;
-			return globalCount++;
-		}
+            }
+            Globals[globalCount] = value;
+            return globalCount++;
+        }
 
-		internal int AddTable(Table table)
-		{
-			Take(64, "tables");
-			if (tableCount == tables.Length) Array.Resize(ref tables, tableCount * 2);
-			tables[tableCount] = table;
-			return tableCount++;
-		}
+        internal int AddTable(Table table)
+        {
+            Take(64, "tables");
+            if (tableCount == tables.Length)
+                Array.Resize(ref tables, tableCount * 2);
+            tables[tableCount] = table;
+            return tableCount++;
+        }
 
-		// Whether size elements from at are inside length.
-		internal void Within(long at, long size, long length, string message) { if (at + size > length) Fail.Trap(message); }
+        // Whether size elements from at are inside length.
+        internal void Within(long at, long size, long length, string message)
+        {
+            if (at + size > length)
+                Fail.Trap(message);
+        }
 
-		// ---- calls from C#
+        // ---- calls from C#
 
-		internal long Call(Function f, long[] arguments, long[] results)
-		{
-			int at = top, was = depth;
-			bool host = inHost;
-			Refuel();
+        internal long Call(Function f, long[] arguments, long[] results)
+        {
+            int at = top,
+                was = depth;
+            bool host = inHost;
+            Refuel();
 #if WASM_COMPILED
-			if (nesting == 0) room = Room();
-			int had = room, active = compiled;
+            if (nesting == 0)
+                room = Room();
+            int had = room,
+                active = compiled;
 #endif
 #if WASM_PROFILE
-			if (nesting == 0) counted = null;
+            if (nesting == 0)
+                counted = null;
 #endif
-			if (nesting > limits.Nesting) Fail.Limit("C# and the module call each other too deep");
+            if (nesting > limits.Nesting)
+                Fail.Limit("C# and the module call each other too deep");
 #if !WASM_NO_PAUSE
-			if (depth > limits.Depth) Fail.Limit("call stack exhausted");
+            if (depth > limits.Depth)
+                Fail.Limit("call stack exhausted");
 #endif
-			Arguments(f, arguments, at);
+            Arguments(f, arguments, at);
 #if !WASM_NO_PAUSE
-			// What cannot stop does not end where the steps of a frame do.
-			long slice = Fuel, all = 0;
-			bool inside = CanStop;
-			if (inside) { all = Fuel = Math.Min(Fuel + reserve, MostFuel); reserve = 0; }
+            // What cannot stop does not end where the steps of a frame do.
+            long slice = Fuel,
+                all = 0;
+            bool inside = CanStop;
+            if (inside)
+            {
+                all = Fuel = Math.Min(Fuel + reserve, MostFuel);
+                reserve = 0;
+            }
 #endif
-			nesting++; inHost = false;
-			bool ended = false;
-			try { if (f.Host != null) CallHost(f, at, null); else Run(f, at); ended = true; }
-			catch (Exception e) when (!inHost && !(e is WasmTrap)) { throw Converted(e); }
-			finally
-			{
-				// Where it stopped, Fuel may have up to one function too much: see Run.
-				if (!ended) Fuel -= Longest;
-				nesting--; inHost = host; top = at; depth = was;
+            nesting++;
+            inHost = false;
+            bool ended = false;
+            try
+            {
+                if (f.Host != null)
+                    CallHost(f, at, null);
+                else
+                    Run(f, at);
+                ended = true;
+            }
+            catch (Exception e) when (!inHost && !(e is WasmTrap))
+            {
+                throw Converted(e);
+            }
+            finally
+            {
+                // Where it stopped, Fuel may have up to one function too much: see Run.
+                if (!ended)
+                    Fuel -= Longest;
+                nesting--;
+                inHost = host;
+                top = at;
+                depth = was;
 #if WASM_COMPILED
-				room = had; compiled = active;
+                room = had;
+                compiled = active;
 #endif
 #if !WASM_NO_PAUSE
-				if (inside && Fuel > 0) Keep(slice, all);
+                if (inside && Fuel > 0)
+                    Keep(slice, all);
 #endif
-			}
-			return Results(f, at, results);
-		}
+            }
+            return Results(f, at, results);
+        }
 
-		// Puts the arguments into the registers from at on.
-		void Arguments(Function f, long[] arguments, int at)
-		{
-			ValType[] parameters = f.Type.Params;
+        // Puts the arguments into the registers from at on.
+        void Arguments(Function f, long[] arguments, int at)
+        {
+            ValType[] parameters = f.Type.Params;
 #if !WASM_NO_JOIN
-			if (Functions[f.Address] != f) Fail.Trap("the function belongs to a joined module that is gone");
+            if (Functions[f.Address] != f)
+                Fail.Trap("the function belongs to a joined module that is gone");
 #endif
-			if (at + Math.Max(parameters.Length, f.Type.Results.Length) >= Stack.Length) Fail.Limit("call stack exhausted");
-			int n = 0;
-			for (int i = 0; i < parameters.Length; i++)
-			{
+            if (at + Math.Max(parameters.Length, f.Type.Results.Length) >= Stack.Length)
+                Fail.Limit("call stack exhausted");
+            int n = 0;
+            for (int i = 0; i < parameters.Length; i++)
+            {
 #if !WASM_NO_FUNCTION_REFERENCES
-				if (n < arguments.Length && Type.IsReference(parameters[i])) Admit(arguments[n], parameters[i]);
+                if (n < arguments.Length && Type.IsReference(parameters[i]))
+                    Admit(arguments[n], parameters[i]);
 #endif
-				if (n < arguments.Length) Stack[at + i] = arguments[n];
-				n++;
+                if (n < arguments.Length)
+                    Stack[at + i] = arguments[n];
+                n++;
 #if !WASM_NO_SIMD
-				if (parameters[i] == Type.V128) { if (n < arguments.Length) High()[at + i] = arguments[n]; n++; }
+                if (parameters[i] == Type.V128)
+                {
+                    if (n < arguments.Length)
+                        High()[at + i] = arguments[n];
+                    n++;
+                }
 #endif
-			}
-			if (n != arguments.Length) throw new ArgumentException("the function takes " + n + " arguments and got " + arguments.Length);
+            }
+            if (n != arguments.Length)
+                throw new ArgumentException("the function takes " + n + " arguments and got " + arguments.Length);
 #if !WASM_NO_GC
-			// C# may have given out many references since the last call. Only now those that it passes on have a place where the collector sees them.
-			if (crowded && nesting == 0) Collect(at + n);
+            // C# may have given out many references since the last call. Only now those that it passes on have a place where the collector sees them.
+            if (crowded && nesting == 0)
+                Collect(at + n);
 #endif
-		}
+        }
 
-		// Gives the first result, and all of them in a list that may be null.
-		long Results(Function f, int at, long[] results)
-		{
-			ValType[] gives = f.Type.Results;
-			if (results != null)
-			{
-				int n = 0;
-				for (int i = 0; i < gives.Length; i++)
-				{
-					results[n++] = Bits.Clean(Stack[at + i], gives[i]);
+        // Gives the first result, and all of them in a list that may be null.
+        long Results(Function f, int at, long[] results)
+        {
+            ValType[] gives = f.Type.Results;
+            if (results != null)
+            {
+                int n = 0;
+                for (int i = 0; i < gives.Length; i++)
+                {
+                    results[n++] = Bits.Clean(Stack[at + i], gives[i]);
 #if !WASM_NO_SIMD
-					if (gives[i] == Type.V128) results[n++] = High()[at + i];
+                    if (gives[i] == Type.V128)
+                        results[n++] = High()[at + i];
 #endif
-				}
-			}
-			return gives.Length > 0 ? Bits.Clean(Stack[at], gives[0]) : 0;
-		}
+                }
+            }
+            return gives.Length > 0 ? Bits.Clean(Stack[at], gives[0]) : 0;
+        }
 
-		// The arguments stand from at on, and the results go there.
-		void CallHost(Function f, int at, Instance caller)
-		{
+        // The arguments stand from at on, and the results go there.
+        void CallHost(Function f, int at, Instance caller)
+        {
 #if WASM_COMPILED
-			if (f.Native != null) { Enter(f, at); return; }
+            if (f.Native != null)
+            {
+                Enter(f, at);
+                return;
+            }
 #endif
-			int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
-			if (end >= Stack.Length) Fail.Limit("call stack exhausted");
+            int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
+            if (end >= Stack.Length)
+                Fail.Limit("call stack exhausted");
 #if !WASM_NO_GC
-			if (crowded) Collect(end);
+            if (crowded)
+                Collect(end);
 #endif
-			// Results that the function does not give are 0, not what another module left in these registers.
-			int given = f.Type.Params.Length, left = f.Type.Results.Length - given;
-			if (left > 0) Array.Clear(Stack, at + given, left);
+            // Results that the function does not give are 0, not what another module left in these registers.
+            int given = f.Type.Params.Length,
+                left = f.Type.Results.Length - given;
+            if (left > 0)
+                Array.Clear(Stack, at + given, left);
 #if !WASM_NO_SIMD
-			if (left > 0 && f.Type.Wide) Array.Clear(High(), at + given, left);
+            if (left > 0 && f.Type.Wide)
+                Array.Clear(High(), at + given, left);
 #endif
-			top = end; inHost = true;
-			long r = f.Host(new Call(this, caller, f.Type, at));
-			inHost = false;
-			// It may have caught that a call inside ran out of fuel. Without new fuel this call ends too.
-			if (Fuel < 0) Spend(0);
-			Fuel = Math.Min(Fuel, MostFuel);
+            top = end;
+            inHost = true;
+            long r = f.Host(new Call(this, caller, f.Type, at));
+            inHost = false;
+            // It may have caught that a call inside ran out of fuel. Without new fuel this call ends too.
+            if (Fuel < 0)
+                Spend(0);
+            Fuel = Math.Min(Fuel, MostFuel);
 #if !WASM_NO_PAUSE
-			if (Waits) { running.Waits.Loose = f.Loose; return; }
+            if (Waits)
+            {
+                running.Waits.Loose = f.Loose;
+                return;
+            }
 #endif
-			if (f.Type.Results.Length > 0) Stack[at] = r;
-			if (f.Loose) Strict(f.Type, at);
+            if (f.Type.Results.Length > 0)
+                Stack[at] = r;
+            if (f.Loose)
+                Strict(f.Type, at);
 #if !WASM_NO_FUNCTION_REFERENCES
-			Admit(f.Type, at);
+            Admit(f.Type, at);
 #endif
-		}
+        }
 
-		// A number above 0 is a function of the store or an object of a module, whosever it is: the 58 with which Wasi says "not supported" was one. In a build without objects a reference of C# is any number.
-		void Strict(FuncType type, int at)
-		{
-			for (int i = 0; i < type.Results.Length; i++)
-			{
-				int r = (int)Stack[at + i];
+        // A number above 0 is a function of the store or an object of a module, whosever it is: the 58 with which Wasi says "not supported" was one. In a build without objects a reference of C# is any number.
+        void Strict(FuncType type, int at)
+        {
+            for (int i = 0; i < type.Results.Length; i++)
+            {
+                int r = (int)Stack[at + i];
 #if !WASM_NO_GC
-				bool good = r <= 0;
+                bool good = r <= 0;
 #else
-				bool good = r == 0 || (type.Results[i] & 0xFF) == Type.Extern;
+                bool good = r == 0 || (type.Results[i] & 0xFF) == Type.Extern;
 #endif
-				if (!good && Type.IsReference(type.Results[i])) Fail.Trap("a C# function without a signature gave a number where the module wants a reference");
-			}
-		}
+                if (!good && Type.IsReference(type.Results[i]))
+                    Fail.Trap("a C# function without a signature gave a number where the module wants a reference");
+            }
+        }
 
 #if !WASM_NO_FUNCTION_REFERENCES
-		// The references among the results of a C# function.
-		void Admit(FuncType type, int at) { for (int i = 0; i < type.Results.Length; i++) if (Type.IsReference(type.Results[i])) Admit(Stack[at + i], type.Results[i]); }
+        // The references among the results of a C# function.
+        void Admit(FuncType type, int at)
+        {
+            for (int i = 0; i < type.Results.Length; i++)
+                if (Type.IsReference(type.Results[i]))
+                    Admit(Stack[at + i], type.Results[i]);
+        }
 #endif
 
-		// Calls a C# function for function f, which is at pc. False when f does not just go on: a block of the waiting functions caught an exception that came through C#, or the result comes later.
-		bool Called(Function to, int at, Function f, int pc, int fp, int bottom)
-		{
-			Fuel -= pc;
+        // Calls a C# function for function f, which is at pc. False when f does not just go on: a block of the waiting functions caught an exception that came through C#, or the result comes later.
+        bool Called(Function to, int at, Function f, int pc, int fp, int bottom)
+        {
+            Fuel -= pc;
 #if WASM_NO_EXCEPTIONS
-			CallHost(to, at, f.Home);
+            CallHost(to, at, f.Home);
 #else
-			Thrown x;
-			// When a module that C# called throws an exception, and C# lets it through, one of the waiting functions here may catch it.
-			try { CallHost(to, at, f.Home); goto Good; }
-			catch (WasmTrap e) when (e.Thrown != null && e.Thrown.Tag.Store == this)
-			{
-				x = e.Thrown;
+            Thrown x;
+            // When a module that C# called throws an exception, and C# lets it through, one of the waiting functions here may catch it.
+            try
+            {
+                CallHost(to, at, f.Home);
+                goto Good;
+            }
+            catch (WasmTrap e) when (e.Thrown != null && e.Thrown.Tag.Store == this)
+            {
+                x = e.Thrown;
 #if !WASM_NO_GC
-				// Without this, many exceptions would fill the store until .NET's collector comes. A module catches one with objects in it once, whatever C# does with it later.
-				if (e.Held != null) { Forget(e.Held); e.Held = null; e.Thrown = null; }
+                // Without this, many exceptions would fill the store until .NET's collector comes. A module catches one with objects in it once, whatever C# does with it later.
+                if (e.Held != null)
+                {
+                    Forget(e.Held);
+                    e.Held = null;
+                    e.Thrown = null;
+                }
 #endif
-			}
-			inHost = false;
+            }
+            inHost = false;
 #if !WASM_NO_PAUSE
-			if (CanStop) running.Waits = null;
+            if (CanStop)
+                running.Waits = null;
 #endif
-			if (Fuel < 0) Spend(0);
-			Fuel = Math.Min(Fuel, MostFuel) + pc;
-			int r = depth * 3;
-			frames[r] = f.Address; frames[r + 1] = pc; frames[r + 2] = fp;
-			Unwind(x, bottom);
-			return false;
-		Good:
+            if (Fuel < 0)
+                Spend(0);
+            Fuel = Math.Min(Fuel, MostFuel) + pc;
+            int r = depth * 3;
+            frames[r] = f.Address;
+            frames[r + 1] = pc;
+            frames[r + 2] = fp;
+            Unwind(x, bottom);
+            return false;
+            Good:
 #endif
-			Fuel += pc;
+            Fuel += pc;
 #if !WASM_NO_PAUSE
-			return !Waits;
+            return !Waits;
 #else
-			return true;
+            return true;
 #endif
-		}
+        }
 
-		// What the core or .NET throws because of what a module does. The checks of arrays are the checks of the memory.
-		internal static WasmTrap Converted(Exception e)
-		{
-			if (e is IndexOutOfRangeException) return new WasmTrap(TrapKind.Trap, "out of bounds memory access", e);
-			if (e is OutOfMemoryException) return new WasmTrap(TrapKind.Limit, "the device has no more memory", e);
-			return new WasmTrap(TrapKind.Trap, e.Message, e);
-		}
-	}
+        // What the core or .NET throws because of what a module does. The checks of arrays are the checks of the memory.
+        internal static WasmTrap Converted(Exception e)
+        {
+            if (e is IndexOutOfRangeException)
+                return new WasmTrap(TrapKind.Trap, "out of bounds memory access", e);
+            if (e is OutOfMemoryException)
+                return new WasmTrap(TrapKind.Limit, "the device has no more memory", e);
+            return new WasmTrap(TrapKind.Trap, e.Message, e);
+        }
+    }
 }

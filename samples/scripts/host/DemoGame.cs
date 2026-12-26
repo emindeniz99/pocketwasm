@@ -9,114 +9,281 @@ using WasmCore.Scripts;
 
 namespace EventSample
 {
-	/// <summary>What NAME.json says. start: what the function start gets, as text, and startIs what it is: json, string, number, boolean, or nothing.</summary>
-	[Serializable] public sealed class About { public string name = "", begins = "", ends = "", start = "", startIs = ""; public string[] functions = new string[0];
-		public object[] Start() { return string.IsNullOrEmpty(startIs) ? new object[0] : new object[] { startIs == "number" ? double.Parse(start, System.Globalization.CultureInfo.InvariantCulture) : startIs == "boolean" ? start == "true" : (object)start }; }
-	}
+    /// <summary>What NAME.json says. start: what the function start gets, as text, and startIs what it is: json, string, number, boolean, or nothing.</summary>
+    [Serializable]
+    public sealed class About
+    {
+        public string name = "",
+            begins = "",
+            ends = "",
+            start = "",
+            startIs = "";
+        public string[] functions = new string[0];
 
-	/// <summary>What the player has. given: of each event, the last giving that is in here.</summary>
-	[Serializable] public sealed class Owned { public int coins; public string[] bag = new string[0], bought = new string[0], given = new string[0]; }
+        public object[] Start()
+        {
+            return string.IsNullOrEmpty(startIs)
+                ? new object[0]
+                : new object[]
+                {
+                    startIs == "number" ? double.Parse(start, System.Globalization.CultureInfo.InvariantCulture)
+                    : startIs == "boolean" ? start == "true"
+                    : (object)start,
+                };
+        }
+    }
 
-	public sealed class DemoGame : UnityGame
-	{
-		public WasmFile module;
-		public TextAsset about;
-		public string playerName = "Ayşe";
-		public int level = 12, coins = 1000;
+    /// <summary>What the player has. given: of each event, the last giving that is in here.</summary>
+    [Serializable]
+    public sealed class Owned
+    {
+        public int coins;
+        public string[] bag = new string[0],
+            bought = new string[0],
+            given = new string[0];
+    }
 
-		Owned owned = new Owned();
-		bool changed;
-		EventHost host;
-		JzScript script;
-		Offer offer;
-		string badge, wrong;
-		double offerLeft, badgeLeft;
-		WindowContent window;
-		Action<int> answer;
+    public sealed class DemoGame : UnityGame
+    {
+        public WasmFile module;
+        public TextAsset about;
+        public string playerName = "Ayşe";
+        public int level = 12,
+            coins = 1000;
 
-		public override string PlayerName { get { return playerName; } }
-		public override int Level { get { return level; } }
-		public override int Coins { get { return owned.coins; } }
-		public override string[] Bought { get { return owned.bought; } }
-		public override void Pay(int price) { owned.coins -= price; changed = true; }
-		// The things and the name of the giving are saved in one step, with what was paid just before.
-		public override void Give(string giving, Item[] items)
-		{
-			if (Array.IndexOf(owned.given, giving) >= 0) return;
-			var given = new List<string>(owned.given);
-			given.RemoveAll(one => one.StartsWith(giving.Substring(0, giving.IndexOf('/') + 1), StringComparison.Ordinal)); given.Add(giving);
-			owned.given = given.ToArray();
-			foreach (Item item in items) if (item.kind == "gold") owned.coins += item.count; else owned.bag = More(owned.bag, item.count + " " + item.kind);
-			Keep();
-		}
-		public override void Sold(string offer) { owned.bought = More(owned.bought, offer); changed = true; }
-		static string[] More(string[] all, string one) { Array.Resize(ref all, all.Length + 1); all[all.Length - 1] = one; return all; }
-		// No event has a name with a dot.
-		void Keep() { Save("demo.player", Write(owned)); changed = false; }
-		public override void ShowOffer(Offer offer, double secondsLeft) { this.offer = offer; offerLeft = secondsLeft; }
-		public override void HideOffer(string id) { offer = null; }
-		public override void ShowBadge(string text, double secondsLeft) { badge = text; badgeLeft = secondsLeft; }
-		public override void HideBadge() { badge = null; }
-		public override void ShowWindow(WindowContent content, Action<int> answer) { window = content; this.answer = answer; }
+        Owned owned = new Owned();
+        bool changed;
+        EventHost host;
+        JzScript script;
+        Offer offer;
+        string badge,
+            wrong;
+        double offerLeft,
+            badgeLeft;
+        WindowContent window;
+        Action<int> answer;
 
-		void Start()
-		{
-			Try(() =>
-			{
-				string kept = Load("demo.player");
-				if (kept != null) owned = Read<Owned>(kept); else owned.coins = coins;
-				var what = JsonUtility.FromJson<About>(about.text);
-				DateTime now = DateTime.UtcNow;
-				if (!string.IsNullOrEmpty(what.begins) && now < Moment(what.begins) || !string.IsNullOrEmpty(what.ends) && now >= Moment(what.ends)) { wrong = "not now"; return; }
-				var rules = new EventRules { May = what.functions };
-				host = new EventHost(what.name, this, rules);
-				script = new JzScript(new Module(module.Bytes), host.Functions, new Limits { Fuel = rules.Steps, Bytes = rules.Megabytes << 20 });
-				script.Log = (level, line) => Debug.Log(line);
-				script.Unhandled = e => Debug.LogWarning(e.Name + ": " + e.Message);
-				host.Begin(script);
-				script.Call("start", what.Start());
-			});
-		}
-		void OnDestroy() { host?.End(); }
-		static DateTime Moment(string text) { return DateTime.Parse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal); }
+        public override string PlayerName
+        {
+            get { return playerName; }
+        }
+        public override int Level
+        {
+            get { return level; }
+        }
+        public override int Coins
+        {
+            get { return owned.coins; }
+        }
+        public override string[] Bought
+        {
+            get { return owned.bought; }
+        }
 
-		void Update()
-		{
-			if (changed) Try(Keep);
-			if (host == null) return;
-			offerLeft -= Time.unscaledDeltaTime; if (badgeLeft >= 0) badgeLeft = Math.Max(0, badgeLeft - Time.unscaledDeltaTime);
-			Try(() => host.Advance(Time.unscaledDeltaTime * 1000));
-		}
+        public override void Pay(int price)
+        {
+            owned.coins -= price;
+            changed = true;
+        }
 
-		// The event ends and the game goes on.
-		void Try(Action act)
-		{
-			try { act(); }
-			catch (ScriptException e) { Debug.LogWarning(e.Name + ": " + e.Message); }
-			catch (Exception e) when (e is WasmTrap || e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is FormatException || e is InvalidOperationException) { wrong = e.Message; host?.End(); host = null; offer = null; badge = null; window = null; Debug.LogWarning(e.Message); }
-		}
+        // The things and the name of the giving are saved in one step, with what was paid just before.
+        public override void Give(string giving, Item[] items)
+        {
+            if (Array.IndexOf(owned.given, giving) >= 0)
+                return;
+            var given = new List<string>(owned.given);
+            given.RemoveAll(one =>
+                one.StartsWith(giving.Substring(0, giving.IndexOf('/') + 1), StringComparison.Ordinal)
+            );
+            given.Add(giving);
+            owned.given = given.ToArray();
+            foreach (Item item in items)
+                if (item.kind == "gold")
+                    owned.coins += item.count;
+                else
+                    owned.bag = More(owned.bag, item.count + " " + item.kind);
+            Keep();
+        }
 
-		static string Clock(double seconds) { return TimeSpan.FromSeconds(Math.Max(0, Math.Floor(seconds))).ToString("c"); }
+        public override void Sold(string offer)
+        {
+            owned.bought = More(owned.bought, offer);
+            changed = true;
+        }
 
-		void OnGUI()
-		{
-			float scale = Mathf.Max(1, Screen.height / 640f);
-			GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
-			GUILayout.BeginArea(new Rect(10, 40, Screen.width / scale - 20, Screen.height / scale - 50));
-			GUILayout.Label(playerName + ", " + owned.coins + " coins  " + string.Join(", ", owned.bag));
-			if (wrong != null) GUILayout.Label("No event: " + wrong);
-			if (badge != null) GUILayout.Box(badge + (badgeLeft >= 0 ? " " + Clock(badgeLeft) : ""));
-			if (window != null)
-			{
-				WindowContent now = window;
-				if (!string.IsNullOrEmpty(now.picture) && Pictures.TryGetValue(now.picture, out Texture2D picture)) GUILayout.Label(picture, GUILayout.MaxHeight(200));
-				GUILayout.Label(now.title); GUILayout.Label(now.text);
-				for (int i = 0; i <= now.buttons.Length; i++)
-					if (GUILayout.Button(i < now.buttons.Length ? now.buttons[i] : "Close", GUILayout.MinHeight(40))) { window = null; answer(i < now.buttons.Length ? i : -1); break; }
-			}
-			else if (offer != null && host != null && GUILayout.Button(offer.title + ", " + offer.price + " coins  " + Clock(offerLeft), GUILayout.MinHeight(60))) Try(() => script.Call("touched"));
-			GUILayout.EndArea();
-		}
-	}
+        static string[] More(string[] all, string one)
+        {
+            Array.Resize(ref all, all.Length + 1);
+            all[all.Length - 1] = one;
+            return all;
+        }
+
+        // No event has a name with a dot.
+        void Keep()
+        {
+            Save("demo.player", Write(owned));
+            changed = false;
+        }
+
+        public override void ShowOffer(Offer offer, double secondsLeft)
+        {
+            this.offer = offer;
+            offerLeft = secondsLeft;
+        }
+
+        public override void HideOffer(string id)
+        {
+            offer = null;
+        }
+
+        public override void ShowBadge(string text, double secondsLeft)
+        {
+            badge = text;
+            badgeLeft = secondsLeft;
+        }
+
+        public override void HideBadge()
+        {
+            badge = null;
+        }
+
+        public override void ShowWindow(WindowContent content, Action<int> answer)
+        {
+            window = content;
+            this.answer = answer;
+        }
+
+        void Start()
+        {
+            Try(() =>
+            {
+                string kept = Load("demo.player");
+                if (kept != null)
+                    owned = Read<Owned>(kept);
+                else
+                    owned.coins = coins;
+                var what = JsonUtility.FromJson<About>(about.text);
+                DateTime now = DateTime.UtcNow;
+                if (
+                    !string.IsNullOrEmpty(what.begins) && now < Moment(what.begins)
+                    || !string.IsNullOrEmpty(what.ends) && now >= Moment(what.ends)
+                )
+                {
+                    wrong = "not now";
+                    return;
+                }
+                var rules = new EventRules { May = what.functions };
+                host = new EventHost(what.name, this, rules);
+                script = new JzScript(
+                    new Module(module.Bytes),
+                    host.Functions,
+                    new Limits { Fuel = rules.Steps, Bytes = rules.Megabytes << 20 }
+                );
+                script.Log = (level, line) => Debug.Log(line);
+                script.Unhandled = e => Debug.LogWarning(e.Name + ": " + e.Message);
+                host.Begin(script);
+                script.Call("start", what.Start());
+            });
+        }
+
+        void OnDestroy()
+        {
+            host?.End();
+        }
+
+        static DateTime Moment(string text)
+        {
+            return DateTime.Parse(
+                text,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AdjustToUniversal
+                    | System.Globalization.DateTimeStyles.AssumeUniversal
+            );
+        }
+
+        void Update()
+        {
+            if (changed)
+                Try(Keep);
+            if (host == null)
+                return;
+            offerLeft -= Time.unscaledDeltaTime;
+            if (badgeLeft >= 0)
+                badgeLeft = Math.Max(0, badgeLeft - Time.unscaledDeltaTime);
+            Try(() => host.Advance(Time.unscaledDeltaTime * 1000));
+        }
+
+        // The event ends and the game goes on.
+        void Try(Action act)
+        {
+            try
+            {
+                act();
+            }
+            catch (ScriptException e)
+            {
+                Debug.LogWarning(e.Name + ": " + e.Message);
+            }
+            catch (Exception e)
+                when (e is WasmTrap
+                    || e is IOException
+                    || e is UnauthorizedAccessException
+                    || e is ArgumentException
+                    || e is FormatException
+                    || e is InvalidOperationException
+                )
+            {
+                wrong = e.Message;
+                host?.End();
+                host = null;
+                offer = null;
+                badge = null;
+                window = null;
+                Debug.LogWarning(e.Message);
+            }
+        }
+
+        static string Clock(double seconds)
+        {
+            return TimeSpan.FromSeconds(Math.Max(0, Math.Floor(seconds))).ToString("c");
+        }
+
+        void OnGUI()
+        {
+            float scale = Mathf.Max(1, Screen.height / 640f);
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
+            GUILayout.BeginArea(new Rect(10, 40, Screen.width / scale - 20, Screen.height / scale - 50));
+            GUILayout.Label(playerName + ", " + owned.coins + " coins  " + string.Join(", ", owned.bag));
+            if (wrong != null)
+                GUILayout.Label("No event: " + wrong);
+            if (badge != null)
+                GUILayout.Box(badge + (badgeLeft >= 0 ? " " + Clock(badgeLeft) : ""));
+            if (window != null)
+            {
+                WindowContent now = window;
+                if (!string.IsNullOrEmpty(now.picture) && Pictures.TryGetValue(now.picture, out Texture2D picture))
+                    GUILayout.Label(picture, GUILayout.MaxHeight(200));
+                GUILayout.Label(now.title);
+                GUILayout.Label(now.text);
+                for (int i = 0; i <= now.buttons.Length; i++)
+                    if (GUILayout.Button(i < now.buttons.Length ? now.buttons[i] : "Close", GUILayout.MinHeight(40)))
+                    {
+                        window = null;
+                        answer(i < now.buttons.Length ? i : -1);
+                        break;
+                    }
+            }
+            else if (
+                offer != null
+                && host != null
+                && GUILayout.Button(
+                    offer.title + ", " + offer.price + " coins  " + Clock(offerLeft),
+                    GUILayout.MinHeight(60)
+                )
+            )
+                Try(() => script.Call("touched"));
+            GUILayout.EndArea();
+        }
+    }
 }
 #endif

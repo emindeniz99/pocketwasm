@@ -11,14 +11,12 @@ import tempfile
 
 tool = Path(__file__).resolve().parent.parent
 project = tool.parent.parent
+sys.path.insert(0, str(project / "tools"))
+from find_code import find, replace  # noqa: E402
 W, C = "tools/to-csharp/src/Writer.cs", "src/WasmCore/Compiled.cs"
 FAULTS = [
     ("a set does not save the operands that read the old value", W, "if (i != except && stack[i].Reads.Contains(variable)) Settle(i);", ";"),
     ("operands wait across the start of a block", W, "if (!stack[i].Constant || i >= stack.Count - own) Settle(i);", "if (!stack[i].Constant && stack[i].Text[0] != 'a' || i >= stack.Count - own) Settle(i);"),
-    ("the memory is not looked up again after a call", W, "if (w.m.Items[2].Length > 0 && (function >= 0 ? w.grows[function] : w.anyGrows))", "if (false)"),
-    ("a function that calls one that makes the memory grow is not known to", W, "&& !s.Calls.Any(c => grows[c])", ""),
-    ("nor one that calls through a table", W, "&& !s.Indirect &&", "&&"),
-    ("the memory is not looked up again after memory.grow", W, 'Emit("m = Now();"); break;', "break;"),
     ("loops cost nothing", W, 'l.Line = lines.Count - 1; Piece(true);', 'l.Line = lines.Count - 1; Piece(false);'),
     ("calls do not count the stack", W, "if (!leaf) Line(", "if (leaf) Line("),
     ("a jump out of two blocks leaves its operand where it is", W, "if (stack[from + i].Text == slot) continue;", "if (stack[from + i].Text == slot || slots.Contains(slot) && l.Height > 0) continue;"),
@@ -28,8 +26,8 @@ FAULTS = [
     ("a second result goes to the wrong place", W, "r[at + {i}] = {ToBits(", "r[at] = {ToBits("),
     ("a load without sign has one", W, '"(uint)N.L" + a', '"N.L" + a'),
     ("the quieting of a NaN is dropped", W, '$"N.Demote({p})"', '$"(float){p}"'),
-    ("memory that is not aligned is read as if it were", C, "return (e & 3) == 0 ? Memory.At(m.A, e) : (int)Memory.Get(m.A, e, 4);", "return Memory.At(m.A, e);"),
-    ("a store of two bytes forgets the next word", C, "if (k == 24) { Memory.Set(m.A, e, 2, x); return; }", ""),
+    ("memory that is not aligned is read as if it were", C, "return (e & 3) == 0 ? At(m, e) : Load(m, e);", "return At(m, e);"),
+    ("a store of two bytes forgets the next word", C, "if (k == 24) { StoreShort(m, e, x); return; }", ""),
     ("minus one divides without a look at overflow", C, "if (x == int.MinValue) Overflow(); return -x;", "return -x;"),
     ("no look at the type in a call through a table", C, 'if (f.TypeId != type && !TypeList.Is(f.Type, List.All[type])) Fail.Trap("indirect call type mismatch");', ""),
     ("the stack that is left is not brought back", C, "compiled--; room = was;", "compiled--;"),
@@ -45,7 +43,9 @@ FAULTS = [
     ("all small pieces are paid for at the start, whether they run or not", W, "&& payer.Small + pay <= Together)", ")"),
     ("an exception gives steps back", C, "if (!ended) Fuel -= Longest;", ""),
     ("a constant NaN goes through a variable of .NET", W, "(char.IsDigit(x[4]) || x[4] == '-')", "false"),
-    ("a reference from outside cannot make the memory grow", W, "|| shared && (s.Indirect || s.Refused != null)", ""),
+    ("many variables cost nothing", W, "starts[0] += locals.Count + slots.Count >> 3;", ""),
+    ("a place behind the end of a piece", C, "return ref piece[(int)e >> 2 & 16383];", "return ref piece[(int)e >> 2 & 32767];"),
+    ("a piece that nobody wrote to is not made", C, "if (q == null) q = Make(m, e); return ref", "if (q == null) q = new int[16384]; return ref"),
     ("another file is taken for the same", C, "|| Sum(module.Bytes) != sum", ""),
 ]
 if len(sys.argv) > 1:
@@ -70,12 +70,12 @@ def noticed(i):
     copy = home / str(i)
     shutil.copytree(tool, copy / "tools/to-csharp", ignore=shutil.ignore_patterns("bin", "obj"))
     shutil.copytree(project / "src", copy / "src", ignore=shutil.ignore_patterns("bin", "obj"))
-    for shared in ("test", "bench"):
+    for shared in ("test", "bench", "tools/find_code.py"):
         (copy / shared).symlink_to(project / shared)
     text = (copy / file).read_text()
-    if text.count(old) < 1:
+    if not find(text, old):
         return name, "IS NOT THERE"
-    (copy / file).write_text(text.replace(old, new, 1))
+    (copy / file).write_text(replace(text, old, new, once=False))
     for half, test in TESTS:
         # A session of its own, so that a program that does not end can be stopped with all that it started.
         r = subprocess.Popen(command(copy, test), env=environment(half, copy), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
@@ -98,10 +98,16 @@ def noticed(i):
 for half, test in TESTS:
     if subprocess.run(command(project, test), env=environment(half, home) if test[0] == "attack" else dict(os.environ, HALF=half), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
         sys.exit("fails without a fault: %s, HALF=%s" % (" ".join(test), half))
+
+
+def told(i):
+    r = noticed(i)
+    print("%s: %s" % r, flush=True)
+    return r
+
+
 with ThreadPoolExecutor(int(os.environ.get("JOBS", os.cpu_count()))) as pool:
-    results = list(pool.map(noticed, range(len(FAULTS))))
-for name, what in results:
-    print("%s: %s" % (name, what))
+    results = list(pool.map(told, range(len(FAULTS))))
 bad = [r for r in results if not r[1].startswith("noticed")]
 print("%d faults, %d not noticed" % (len(results), len(bad)))
 shutil.rmtree(home)
