@@ -107,6 +107,7 @@ if sys.argv[1:] == ["-sizes"]:
 known = proposals()
 revisions = dict(re.findall(r'"([\w.-]+)": \(?"([0-9a-f]{40})"', (project / "test/Spec/prepare.py").read_text()))
 revisions["jit-interface"] = JIT
+revisions["stack-switching"] = re.search(r"commit=\"?([0-9a-f]{40})", (project / "test/Stacks/proposal.sh").read_text())[1]
 main = tests("3.0")
 special = "|".join(x[3] for x in FEATURES if x[3] and x[3][0] != "/")
 

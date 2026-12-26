@@ -28,6 +28,13 @@ namespace EventSample
             Begun.Add(wasm.ExportNames.Length + " " + about.name);
         }
 
+        public static string Ends;
+
+        public void EndsAt(About about)
+        {
+            Ends = about.ends;
+        }
+
         public Coroutine Download(string address, int most, Action<byte[]> answer)
         {
             UnityWebRequest.Asked++;
@@ -134,6 +141,7 @@ static class Pages
         cases = a[0];
         walk = a[1];
         Directory.CreateDirectory("persistent");
+        Both();
         Runs(Slices());
         Runs(Turns());
         Runs(Later());
@@ -159,11 +167,23 @@ static class Pages
         return new Instance(new Module(Bytes(name)), imports.Add("game", "say", "ii:", c => 0));
     }
 
+    static void Both()
+    {
+        string shown = "";
+        void Show(string text)
+        {
+            shown += text;
+        }
+        var module = new Module(Bytes("plugin.wasm"));
+        //@ docs/use.md: var imports = new Imports().Add("game", "say"
+        Is("use.md, both ways", shown + sum, "adding5");
+    }
+
     static IEnumerator Slices()
     {
         Instance instance = Plugin();
         long script = 1000000;
-        //@ README.md: Execution call = instance.Begin("eval", script);
+        //@ docs/use.md: Execution call = instance.Begin("eval", script);
         Is("README, slices", result, script);
     }
 
@@ -190,7 +210,7 @@ static class Pages
             asked = name;
             started.Add(then);
         }
-        //@ README.md: imports.Add("game", "load"
+        //@ docs/use.md: imports.Add("game", "load"
         Instance instance = Plugin(imports, "later.wasm");
         Execution call = instance.Begin("page");
         while (!call.RunFor(2))
@@ -223,7 +243,7 @@ static class Pages
             count();
             return Task.FromResult(Bytes("plugin.wasm"));
         }
-        //@ README.md: var loader = new Loader(
+        //@ docs/use.md: var loader = new Loader(
         return quickjs;
     }
 
@@ -387,7 +407,7 @@ static class Pages
         }
         void Texts(WasmBehaviour one)
         {
-            //@ unity/README.md: void Greet(WasmBehaviour plugin, string name)
+            //@ unity/first-plugin.md: void Greet(WasmBehaviour plugin, string name)
             Greet(one, "Ayşe");
             Greet(one, new string('x', 300));
         }
@@ -434,7 +454,7 @@ static class Pages
         Is("a call over frames", Debug.Lines.Last(), "84");
         {
             WasmBehaviour plugin = WasmBehaviour.Create(new GameObject(), Asset(Path.Combine(cases, "plugin.wasm")));
-            //@ unity/README.md: new Shop().AddTo(plugin.Imports);
+            //@ unity/first-plugin.md: new Shop().AddTo(plugin.Imports);
         }
         // A saved start.
         Scene.Clear();
@@ -477,6 +497,22 @@ static class Pages
                 "an event of a server " + round,
                 wrong + " " + EventSample.DemoGame.Begun.Count + " " + UnityWebRequest.Asked,
                 new[] { "nothing 1 2", "nothing 2 1", "nothing 2 2" }[round]
+            );
+            // The team takes the event back, and an open game hears of it when it looks again.
+            if (round != 1)
+                continue;
+            UnityWebRequest.Server["https://example.com/events/weekend.json"] = Encoding.UTF8.GetBytes(
+                "{\"name\":\"weekend\",\"version\":2,\"ends\":\"2026-12-26T00:00:00Z\"}"
+            );
+            for (int i = 0; i < 1190; i++)
+                Scene.Frame();
+            string before = UnityWebRequest.Asked + " " + EventSample.DemoGame.Ends;
+            for (int i = 0; i < 20; i++)
+                Scene.Frame();
+            Is(
+                "an event that is taken back",
+                before + ", " + UnityWebRequest.Asked + " " + EventSample.DemoGame.Ends,
+                "1 , 2 2026-12-26T00:00:00Z"
             );
         }
     }

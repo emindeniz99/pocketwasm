@@ -225,7 +225,7 @@ namespace WasmCore
                     return 0;
                 })
                 // Where Lua's random numbers begin.
-                .Add("guest", "seed", ":i", c => System.Diagnostics.Stopwatch.GetTimestamp() >> 4)
+                .Add("guest", "seed", ":i", c => (int)(System.Diagnostics.Stopwatch.GetTimestamp() >> 4))
                 .Add("guest", "print", "ii:", c =>
                 {
                     string line = c.Text(0);

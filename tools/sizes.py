@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""sizes.py [check]: what the engine adds to the download of a game, measured with the il2cpp of Unity 6000.0 for ARM64 with Android's -Os, at the stripping levels Minimal and High, and written into all pages that show it.
+"""sizes.py [check | try SYMBOL[=DEFINES] ...]: what the engine adds to the download of a game, measured with the il2cpp of Unity 6000.0 for ARM64 with Android's -Os, at the stripping levels Minimal and High, and written into all pages that show it.
 
 Without an argument it builds some 60 programs in about ten minutes with 4 cores, the first time twelve, and writes docs/sizes.md, the numbers of docs/features.md, docs/components.md and README.md, unity/Size/README.md
 and unity/Editor/WasmSizes.cs, which the page of settings shows. What it needs and where it builds: bench/README.md. JOBS: builds at one time, one more than the cores without it.
 check: fails when docs/sizes.md is of another core. It compares a hash of the code, in which comments and line breaks do not count, and needs nothing.
+try: prints the size of some builds and writes nothing: FULL, TINY, CORE, a symbol of the page of settings, or a name with the defines behind it. With "ALONE;" in front of them it is the core without the package. LEVELS: Minimal, High, or both without it.
+It also prints the whole game, for FLAGS and LINK, which bench/build.py gives to clang and to the linker.
 Each number is what the program has more than the same game without the engine: machine code and metadata, each zipped. unity/Size/Program.cs is the game; it uses each part that it has.
 """
 import concurrent.futures
@@ -61,8 +63,8 @@ WEB = {"Minimal": 135156, "High": 231151}
 MORE = [("Proposals that can still change", "WASM_PROPOSALS"), ("The instructions of the stack switching proposal", "WASM_SWITCHING"), ("Modules as C#, only the place for them", "WASM_COMPILED"), ("Modules that tools/lower made simple, with objects, on top of Tiny", "WASM_LOWERED")]
 
 
-def measure():
-    """{(symbol, level): bytes that it adds or that a game saves without it}"""
+def totals(symbols, own={}):
+    """{(symbol, level): zipped bytes of the program and of its metadata}. own: names with defines of their own."""
     bash('"$bench/unity.sh"; "$bench/arm64.sh"')
     all_parts = parts()
     of = {p["Symbol"]: p for p in all_parts}
@@ -70,6 +72,8 @@ def measure():
     bash('"$project/unity/stage.sh" "$1/package"', work)
 
     def defines(symbol):
+        if symbol in own:
+            return own[symbol].replace("ALONE;", "")
         if symbol == "TINY":
             return ";".join(p["Symbol"] for p in all_parts if p["Symbol"].startswith("WASM_NO_") and not p["InTiny"] and not p["IsExtra"])
         if symbol == "WASM_LOWERED":
@@ -86,6 +90,9 @@ def measure():
             return ";".join([symbol] + [p["Symbol"] for p in all_parts if p.get("Needs") == symbol and p["Symbol"].startswith("WASM_NO_")])
         return "NONE" if symbol == "FULL" else symbol
 
+    def alone(symbol):
+        return symbol in ("CORE", "CHECKED") or "ALONE" in own.get(symbol, "")
+
     def compiled(symbol):
         folder, empty = work / symbol, symbol == "NONE"  # the game without the engine
         (folder / "engine").mkdir(parents=True)
@@ -93,30 +100,36 @@ def measure():
         bash('for one in CoreModule SharedInternalsModule UnityWebRequestModule; do cp "$UNITY/PlaybackEngines/LinuxStandaloneSupport/Variations/il2cpp/Managed/UnityEngine.$one.dll" "$1/engine/"; done', folder)
         if not empty:
             bash('ONLY=package TICKS="$2" KINDS=player "$project/unity/unity-csc.sh" "$UNITY" "$3/package" "$1/csc" > /dev/null; mv "$1"/csc/player/WasmCore*.dll "$1/"; rm -r "${1:?}/csc"', folder, defines(symbol), work)
-        if symbol in ("CORE", "CHECKED"):
+        if alone(symbol):
             (folder / "WasmCore.Unity.dll").unlink()
-        (work / (symbol + ".rsp")).write_text("-define:%s\n%s%s\n" % ("NONE" if empty else ("ALONE;" if symbol in ("CORE", "CHECKED") else "") + "WASM;" + defines(symbol),
+        (work / (symbol + ".rsp")).write_text("-define:%s\n%s%s\n" % ("NONE" if empty else ("ALONE;" if alone(symbol) else "") + "WASM;" + defines(symbol),
             "-analyzer:%s\n" % (work / "package/Runtime/Analyzers/WasmCore.Guests.Generator.dll") if "WASM_GUESTS" in defines(symbol) else "", project / "unity/Size/Program.cs"))
 
     def built(symbol, level):
         # il2cpp reads all of .NET with Minimal, and four of them side by side are quicker with one thread each.
         out = bash(("export DOTNET_PROCESSOR_COUNT=1 DOTNET_TieredCompilation=0; " if level == "Minimal" else "") + 'out="$(il2cpp "sizes-$1" "$2/$1" "@$2/$1.rsp" "$3")"; size_of "$out"; rm -r "${out:?}"', symbol, work, LEVELS[level]).split()
-        return int(out[2]) + int(out[3])
+        return int(out[2]), int(out[3])
 
-    symbols = ["FULL", "NONE", "TINY", "CORE", "CHECKED", "LEAST"] + [p["Symbol"] for p in all_parts] + [s for _, s in MORE]
-    started, r, total = time.time(), {}, {}
+    started, total = time.time(), {}
     with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("JOBS", (os.cpu_count() or 4) + 1))) as pool:
         # The first program of each level compiles what the others share. Meanwhile the other cores have the C#.
-        compiled("FULL")
-        jobs = {("FULL", level): pool.submit(built, "FULL", level) for level in LEVELS}
-        ready = {s: pool.submit(compiled, s) for s in symbols if s != "FULL"}
+        compiled(symbols[0])
+        jobs = {(symbols[0], level): pool.submit(built, symbols[0], level) for level in LEVELS}
+        ready = {s: pool.submit(compiled, s) for s in symbols[1:]}
         for job in list(jobs.values()) + list(ready.values()):
             job.result()
         jobs.update({(s, level): pool.submit(built, s, level) for s in ready for level in LEVELS})
         for key, job in jobs.items():
             total[key] = job.result()
-            print("%4d s  %s %s: %d" % (time.time() - started, *key, total[key]), flush=True)
+            print("%4d s  %s %s: %d" % (time.time() - started, *key, sum(total[key])), flush=True)
     shutil.rmtree(work)
+    return total
+
+
+def measure():
+    """{(symbol, level): bytes that it adds or that a game saves without it}"""
+    symbols, r = ["FULL", "NONE", "TINY", "CORE", "CHECKED", "LEAST"] + [p["Symbol"] for p in parts()] + [s for _, s in MORE], {}
+    total = {key: sum(both) for key, both in totals(symbols).items()}
     for level in LEVELS:
         none, full = total["NONE", level], total["FULL", level]
         for s in symbols:
@@ -193,6 +206,17 @@ if __name__ == "__main__":
         if not measured or measured[1] != core():
             sys.exit("WRONG: docs/sizes.md, the README and the page of settings show the sizes of the core %s, and this is %s: tools/sizes.py measures them again, in ten minutes" % (measured[1] if measured else "?", core()))
         print("the sizes are those of this core, " + core())
+    elif sys.argv[1:2] == ["try"] and len(sys.argv) > 2:
+        LEVELS = {level: LEVELS[level] for level in os.environ.get("LEVELS", "Minimal High").split()}
+        own = dict(one.split("=", 1) for one in sys.argv[2:] if "=" in one)
+        names = [one.split("=", 1)[0] for one in sys.argv[2:]]
+        total = totals(["NONE"] + names, own)
+        for level in LEVELS:
+            none = total["NONE", level]
+            print("%s, the game without the engine: %d" % (level, sum(none)))
+            for name in names:
+                it = total[name, level]
+                print("%-24s adds %7d, metadata %6d of it" % (name, sum(it) - sum(none), it[1] - none[1]))
     elif len(sys.argv) == 1:
         measured = core()
         write(measure(), measured)

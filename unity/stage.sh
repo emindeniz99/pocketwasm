@@ -6,7 +6,7 @@ case "${1:-}" in ''|-*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; e
 here="$(cd "$(dirname "$0")" && pwd)"; project="$(dirname "$here")"; out="$1"; name=com.emindeniz99.csharp-wasm-core
 if [ -e "$out" ] && ! grep -qs "\"$name\"" "$out/package.json"; then echo "$out is there and is not this package" >&2; exit 1; fi
 rm -rf "$out"; mkdir -p "$out/Runtime" "$out/Tools~"; out="$(cd "$out" && pwd)"
-cp "$here/package.json" "$here/README.md" "$here/THIRD-PARTY-NOTICES.md" "$out/"; cp "$project/LICENSE" "$out/"
+cp "$here/package.json" "$here/README.md" "$here/first-plugin.md" "$here/server.md" "$here/settings.md" "$here/THIRD-PARTY-NOTICES.md" "$out/"; cp "$project/LICENSE" "$out/"
 cp "$project"/src/WasmCore/*.cs "$here/WasmCore.asmdef" "$out/Runtime/"
 # Each assembly asks il2cpp for the checks of arrays by itself, so Checks.cs is in each.
 # Nothing of these files is in a game without the symbol WASM_COMPONENTS.

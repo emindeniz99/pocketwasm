@@ -6,9 +6,11 @@ import { bundle } from '../../bundle.mjs'
 import { plan } from '../../compare.mjs'
 import { build } from '../../compile.mjs'
 import { hostText } from '../../glue.mjs'
+import { lowerer } from '../../lower.mjs'
 import libs from 'typescript-libs'
 
 const read = {}
+const lower = lowerer(await (await fetch('lower.wasm')).arrayBuffer())
 const libFile = (name, target) => read[name] ??= ts.createSourceFile(name, libs[name], target)
 const place = (files, oldest) => ({
   oldest: () => oldest,
@@ -24,7 +26,7 @@ function make({ script, game, tests, oldest }) {
   const got = bundle('/event.ts', '/game.d.ts', place({ '/event.ts': script, '/game.d.ts': game, '/globals.d.ts': globals }, oldest))
   const messages = got.messages.map(m => ({ ...m, file: m.file?.slice(1) }))
   if (!got.modules) return { messages }
-  const made = build(got), modules = { ...got.modules, host: hostText(got.functions) }
+  const made = build(got, { lower }), modules = { ...got.modules, host: hostText(got.functions) }
   messages.push(...made.messages)
   if (!made.wasm || made.messages.some(m => m.level === 'error')) return { messages }
   let asked = null
@@ -34,7 +36,7 @@ function make({ script, game, tests, oldest }) {
   } catch (e) { asked = null; messages.push({ level: 'error', file: 'tests', text: e.message }) }
   // Where each module names another one, for frame.html: it gives them new addresses.
   const imports = Object.fromEntries(Object.entries(modules).map(([name, text]) => [name, ts.preProcessFile(text, true, true).importedFiles.map(f => ({ name: f.fileName, pos: text.indexOf(f.fileName, f.pos) }))]))
-  return { messages, wasm: made.wasm, functions: got.functions, names: got.names.map(n => n.replace(/^\.\//, '')), plan: asked?.wrong.length ? null : asked, modules, imports }
+  return { messages, wasm: made.wasm, own: made.own, functions: got.functions, names: got.names.map(n => n.replace(/^\.\//, '')), plan: asked?.wrong.length ? null : asked, modules, imports }
 }
 
 // ---- for the editor
