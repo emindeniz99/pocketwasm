@@ -11,6 +11,8 @@ static class Around
 #endif
 #if FILES
 		if (a[0] == "keepfile") return FilesPart.KeepOnce(a[1], a[2]);
+		if (a[0] == "filework") return CutPart.Work(a[1], a[2], int.Parse(a[3]));
+		if (a[0] == "filecheck") return CutPart.Check(a[1], a[2], int.Parse(a[3]));
 #endif
 		if (a[0] == "nest") return ScriptsPart.Nest(a[1], int.Parse(a[2]));
 		var tests = new Tests(a[1], a[0]);

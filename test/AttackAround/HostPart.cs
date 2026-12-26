@@ -1,0 +1,237 @@
+// samples/scripts/host, which a game copies: host KNOWN MODULES FOLDER. The game is one of this file, or UnityGame and DemoGame on HostStub.cs. "reward FOLDER ID" gives one reward and ends, for kills.sh.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json;
+using EventSample;
+using UnityEngine;
+using UnityEngine.Networking;
+using WasmCore;
+using WasmCore.Scripts;
+using Item = EventSample.Item;
+using Module = WasmCore.Module;
+
+static class HostPart
+{
+	static Tests t;
+	static string modules;
+	static readonly JsonSerializerOptions fields = new JsonSerializerOptions { IncludeFields = true };
+
+	// Answers at once where a game may, and counts.
+	sealed class Game : IEventGame
+	{
+		public readonly Dictionary<string, string> Kept = new Dictionary<string, string>();
+		public readonly List<string> Bag = new List<string>(), Sales = new List<string>(), Paths = new List<string>();
+		public readonly List<Action<int>> Windows = new List<Action<int>>();
+		public Offer Shown; public double Left; public int Writes, Reads, Finds, Offers;
+		public string PlayerName { get { return "A"; } }
+		public int Level { get { return 12; } }
+		public int Coins { get; set; } = 1000;
+		public string[] Bought { get { return Sales.ToArray(); } }
+		public void Pay(int price) { Coins -= price; }
+		public void Give(Item item) { Bag.Add(item.count + " " + item.kind); }
+		public void Sold(string offer) { Sales.Add(offer); }
+		public void ShowOffer(Offer offer, double secondsLeft) { Shown = offer; Left = secondsLeft; Offers++; }
+		public void HideOffer(string id) { Shown = null; }
+		public void ShowBadge(string text, double secondsLeft) { }
+		public void HideBadge() { }
+		public void ShowWindow(WindowContent content, Action<int> answer) { Windows.Add(answer); }
+		public string Load(string key) { Reads++; return Kept.TryGetValue(key, out string text) ? text : null; }
+		public void Save(string key, string text) { Writes++; Kept[key] = text; }
+		public string Setting(string name) { return null; }
+		public void Request(string path, string body, int most, Action<int, string> answer) { Paths.Add(path); answer(200, ""); }
+		public void LoadPicture(string name, Action<bool> answer) { answer(true); }
+		public void PlaySound(string name) { }
+		public void PlayEffect(string name) { }
+		public void FindProducts(string[] ids, Action<Product[]> answer) { Finds++; answer(Array.ConvertAll(ids, id => new Product { id = id, title = "A product with the name " + id, price = "₺49,99" })); }
+		public void Buy(string id, Action<string> answer) { answer("cancelled"); }
+		public T Read<T>(string json) { return JsonSerializer.Deserialize<T>(json, fields); }
+		public string Write<T>(T value) { return JsonSerializer.Serialize(value, fields); }
+	}
+
+	// The game of UnityGame.cs with windows that nobody sees.
+	sealed class Phone : UnityGame
+	{
+		public readonly List<string> Bag = new List<string>();
+		public override string PlayerName { get { return "A"; } }
+		public override int Level { get { return 12; } }
+		public override int Coins { get { return 1000; } }
+		public override string[] Bought { get { return new string[0]; } }
+		public override void Pay(int price) { }
+		public override void Give(Item item) { Bag.Add(item.count + " " + item.kind); }
+		public override void Sold(string offer) { }
+		public override void ShowOffer(Offer offer, double secondsLeft) { }
+		public override void HideOffer(string id) { }
+		public override void ShowBadge(string text, double secondsLeft) { }
+		public override void HideBadge() { }
+		public override void ShowWindow(WindowContent content, Action<int> answer) { }
+	}
+
+	sealed class Event
+	{
+		public readonly EventHost Host; public readonly JzScript Script;
+		public Event(string module, IEventGame game, string name = "weekend", int day = 20000)
+		{
+			Host = new EventHost(name, game);
+			// As DemoGame makes it.
+			Script = new JzScript(new Module(File.ReadAllBytes(Path.Combine(modules, module + ".wasm"))), Host.Functions, new Limits { Fuel = 20000000, Bytes = 16 << 20 });
+			Script.Clock = () => day * 86400000.0;
+			Host.Begin(Script);
+		}
+		public object Call(string name, params object[] a) { return Script.Call(name, a); }
+		public void Frame(double ms = 16) { Host.Advance(ms); }
+	}
+
+	static void Rewards()
+	{
+		// The first reward: the game ends when the new file is there and nothing in it yet. UnityGame.Load takes the .part for the whole text.
+		string folder = Path.Combine(Application.persistentDataPath, "events"); Directory.CreateDirectory(folder);
+		string part = Path.Combine(folder, "weekend.rewards.txt.part");
+		File.WriteAllText(part, "");
+		var phone = new Phone(); new Event("greedy", phone).Call("reward", "chest"); new Event("greedy", phone).Call("reward", "chest");
+		t.Same("a reward once, after the game ended while it saved the first one", phone.Bag.Count, 1);
+
+		// The game ended between Delete and Move, so only the .part has the list. The next Save begins by emptying it; when the game ends there, or the device has no room, the list is gone.
+		var other = new Phone(); other.Save("a/rewards", "\nchest\n");
+		string whole = Path.Combine(folder, "a.rewards.txt"); File.Move(whole, whole + ".part");
+		t.Same("what stands in .part alone is read", other.Load("a/rewards"), "\nchest\n");
+		// Whoever opens the next .part first moves the good one to its place, or takes another name.
+		var next = System.Threading.Tasks.Task.Run(() => { for (int i = 0; i < 200; i++) { other.Save("a/rewards", "\nchest\nother" + new string('x', 100000) + "\n"); File.Move(whole, whole + ".part"); } });
+		bool lost = false; while (!next.IsCompleted) { try { if (!File.Exists(whole) && new FileInfo(whole + ".part").Length == 0) lost = true; } catch (IOException) { } }
+		t.Check("a list that stands in .part alone is there at each moment of the next Save", !lost, "the only file is empty for a while");
+
+		var game = new Game(); var one = new Event("greedy", game); var two = new Event("greedy", game);
+		t.Same("two events with one name", one.Call("reward", "x") + "" + two.Call("reward", "x"), "truefalse");
+		foreach (string id in new[] { "X", " x", "x ", "x\n", "x\0", "ⅹ", "х", "x\u0301", "x\u200b", "ｘ", "", "\nx", "x\ny" }) one.Call("reward", id);
+		t.Same("other forms of a name give nothing", game.Bag.Count, 1);
+
+		// README: 10 times a day, at most 100 gems at a time.
+		game = new Game(); t.Check("100 gems at a time, and not ten times 100 in one list", (string)new Event("greedy", game).Call("give", 100.0, 10.0) != "ok", string.Join(", ", game.Bag));
+		game = new Game();
+		for (int i = 0; i < 5; i++) new Event("early", game).Call("gives");
+		t.Same("ten times a day, also for a script that gives at its top", game.Bag.Count, 10);
+		var early = new Event("early", new Game()); early.Frame(); early.Frame();
+		t.Same("an answer for what a script asked at its top", early.Call("picture"), true);
+		t.Check("askNow at the top says why it cannot", !((string)early.Call("question")).Contains("Object reference"), (string)early.Call("question"));
+
+		// What DemoGame gives start when NAME.json says start: "\"Ada\"" or "5", as the panel writes them.
+		t.Note("a text and a number that arrive as JSON: " + early.Call("hello", "\"Ada\"") + ", " + Tests.End(() => t.Note("half of the text 5 is " + early.Call("half", "5"))));
+		game = new Game(); var e = new Event("greedy", game); e.Call("offer", 400.0, 60.0); e.Call("buys", 0.0);
+		t.Check("an offer of 400 is not sold for 0", game.Sales.Count == 0, "sold " + string.Join(", ", game.Sales) + ", and the player has " + game.Coins + " coins of 1000");
+		game = new Game(); e = new Event("greedy", game); e.Call("offer", 400.0, 60.0); e.Call("hide", "another"); 
+		t.Check("hiding another offer hides not this one", game.Shown != null || (string)e.Call("buys", 400.0) == "chest", "the game was told to hide it, and pay sells nothing");
+
+		game = new Game(); e = new Event("greedy", game); e.Call("window", "a"); game.Windows[0](0); e.Frame(); e.Call("window", "b"); game.Windows[0](0); e.Call("window", "c");
+		t.Same("a button that is touched twice does not open the way for a second window", game.Windows.Count, 2);
+	}
+	static void Frames()
+	{
+		var clock = Stopwatch.StartNew();
+		long Time(Action act) { clock.Restart(); try { act(); } catch (Exception e) when (e is WasmTrap) { } return clock.ElapsedMilliseconds; }
+		foreach (string what in new[] { "save", "saved", "badge", "offer", "products", "sell" })
+		{
+			var game = new Game(); var e = new Event("greedy", game);
+			if (what == "sell") e.Call("offer", 1.0, 60.0);
+			long ms = Time(() => e.Call("many", what, 1e9));
+			t.Note(what + " in one call: " + (what == "save" ? game.Writes : what == "saved" ? game.Reads : what == "offer" ? game.Offers : what == "products" ? game.Finds : what == "sell" ? game.Sales.Count : 0) + " times, " + ms + " ms");
+			if (what == "save") t.Check("a call writes the file a few times and not thousands", game.Writes <= 100, game.Writes + " times");
+			if (what == "sell") t.Check("a call sells an offer once", game.Sales.Count <= 1, game.Sales.Count + " times");
+			if (what == "products") t.Check("a call asks the store a few times and not thousands", game.Finds <= 100, game.Finds + " times");
+		}
+		// With the real files of UnityGame, which wait for the disk.
+		{
+			var e = new Event("greedy", new Phone(), "disk"); long ms = Time(() => e.Call("many", "save", 200.0));
+			t.Note("200 times with UnityGame: " + ms + " ms on this disk");
+		}
+		{
+			var e = new Event("greedy", new Game()); long one = Time(() => { e.Call("works", 1.0, 500000.0); e.Frame(0); }), before = e.Script.Steps;
+			e.Call("works", 200.0, 500000.0); before = e.Script.Steps; long ms = Time(() => e.Frame(0)); long steps = e.Script.Steps - before;
+			t.Note("a frame with one answer " + one + " ms, with 200 " + ms + " ms and " + steps + " steps");
+			t.Check("the answers of a frame together take about the steps of one call", steps <= 2 * 20000000, steps + " steps, " + ms + " ms, and a call may take 20000000");
+		}
+		{
+			var e = new Event("greedy", new Game()); long before = GC.GetTotalMemory(true); Time(() => e.Call("many", "products", 1e9)); long all = GC.GetTotalMemory(true) - before;
+			GC.KeepAlive(e); t.Check("answers that wait stay within the memory of the script", all < 32 << 20, (all >> 20) + " MB after one call of a script with 16 MB");
+		}
+	}
+
+	static void Pictures()
+	{
+		var png = new byte[64]; png[0] = 0x89; png[19] = 100; png[23] = 100; UnityWebRequest.Server = url => png;
+		var phone = new Phone { server = "https://example.com" }; UnityEngine.Object.Alive = 0;
+		var e = new Event("greedy", phone); e.Call("picture", "chest"); e.Call("picture", "chest"); phone.Step(); e.Frame();
+		t.Same("one picture that is asked for twice", UnityEngine.Object.Alive, 1);
+		UnityEngine.Object.Alive = 0; phone = new Phone { server = "https://example.com" };
+		for (int i = 0; i < 10; i++) { e = new Event("greedy", phone); e.Call("many", "picture", 100.0); phone.Step(); e.Frame(); e.Host.End(); }
+		t.Check("the pictures of an event that is over go", UnityEngine.Object.Alive <= 8, UnityEngine.Object.Alive + " pictures after ten starts of one event with 8, up to 16 MB each");
+
+		UnityWebRequest.Server = url => new byte[3000000]; phone = new Phone { server = "https://example.com" }; int status = -1; string got = null; phone.Request("/events/a", null, 100000, (s, x) => { status = s; got = x; }); phone.Step();
+		t.Same("an answer that is too long", status + got, "0");
+		// Every path that EventHost lets through stays on the server and below /events/, as .NET reads addresses.
+		var random = new System.Random(1); const string signs = "/-_.?=&aZ0@:%\\#;~+ \t\n\0é／．"; var game = new Game(); var host = new EventHost("a", game); int through = 0; string bad = "";
+		for (int i = 0; i < 300000; i++)
+		{
+			var c = new char[random.Next(12)]; for (int k = 0; k < c.Length; k++) c[k] = signs[random.Next(signs.Length)];
+			string path = (i % 3 == 0 ? "" : "/events/") + new string(c); game.Paths.Clear();
+			try { host.Functions["request"](new object[] { path, null, 1.0 }); } catch (ArgumentException) { continue; } catch (InvalidOperationException) { host = new EventHost("a", game); continue; }
+			through++; var uri = new Uri("https://example.com" + path); if (uri.Host != "example.com" || !uri.AbsolutePath.StartsWith("/events/") || uri.UserInfo != "" || uri.Port != 443) bad = path;
+		}
+		t.Note(through + " paths went through"); t.Same("a path leaves the server or its folder", bad, "");
+	}
+
+	static void Demo()
+	{
+		const BindingFlags all = BindingFlags.Instance | BindingFlags.NonPublic;
+		void Do(DemoGame g, string name) { try { typeof(DemoGame).GetMethod(name, all).Invoke(g, null); } catch (TargetInvocationException e) { throw e.InnerException; } }
+		var file = new WasmFile(); typeof(WasmFile).GetField("bytes", all).SetValue(file, File.ReadAllBytes(Path.Combine(modules, "greedy.wasm")));
+		foreach (var (seconds, name) in new[] { (60.0, "a minute"), (1e300, "1e300 seconds"), (double.NaN, "NaN seconds"), (double.PositiveInfinity, "endless seconds") })
+		{
+			var demo = new DemoGame { module = file, about = new TextAsset { text = "{\"name\":\"demo\",\"functions\":[\"" + string.Join("\",\"", new EventHost("a", new Game()).Functions.Keys) + "\"]}" } };
+			Do(demo, "Start"); var script = (JzScript)typeof(DemoGame).GetField("script", all).GetValue(demo);
+			string said = (string)script.Call("offer", 10.0, seconds); Do(demo, "Update"); GUILayout.Drawn.Clear();
+			t.Same("the windows of DemoGame stay after an offer of " + name, said + Tests.End(() => Do(demo, "OnGUI")) + GUILayout.Drawn.Any(x => x.StartsWith("Chest")), "okTrue");
+		}
+	}
+
+	// What the form of the panel lets a designer write, each number at its largest, on the limits of the game.
+	static void Templates()
+	{
+		foreach (string file in Directory.GetFiles(modules, "*.schema.json").OrderBy(f => f, StringComparer.Ordinal))
+		{
+			string name = Path.GetFileName(file).Replace(".schema.json", ""), refused = "";
+			using JsonDocument schema = JsonDocument.Parse(File.ReadAllText(file));
+			var game = new Game(); var host = new EventHost("a", game);
+			void Look(string where, JsonElement s)
+			{
+				string type = s.GetProperty("type").GetString();
+				if (type == "array") { Look(where, s.GetProperty("items")); return; }
+				if (type != "object") return;
+				JsonElement of = s.GetProperty("properties");
+				if (of.TryGetProperty("kind", out JsonElement kind) && of.TryGetProperty("count", out JsonElement count))
+					foreach (JsonElement k in kind.GetProperty("enum").EnumerateArray())
+						try { new EventHost("a", new Game()).Functions["giveItems"](new object[] { "[{\"kind\":\"" + k.GetString() + "\",\"count\":" + count.GetProperty("maximum").GetRawText() + "}]" }); } catch (ArgumentException e) { refused += e.Message.Replace("an event cannot give ", "") + ", "; }
+				foreach (JsonProperty p in of.EnumerateObject()) Look(where + "." + p.Name, p.Value);
+			}
+			Look("", schema.RootElement);
+			t.Check("what the form of " + name + " allows, the game gives", refused == "", "refused: " + refused);
+		}
+	}
+
+	static int Main(string[] a)
+	{
+		if (a[0] == "reward" || a[0] == "offers")
+		{
+			modules = a[1]; Application.persistentDataPath = a[2]; var phone = new Phone();
+			// What the player has is written before the next one, as a careful game does.
+			var e = new Event("greedy", phone, "kills");
+			for (int i = 3; i < a.Length; i++) { e.Call("reward", a[i]); if (phone.Bag.Count > 0) { File.AppendAllText(Path.Combine(a[2], "bag"), a[i] + "\n"); phone.Bag.Clear(); } }
+			return 0;
+		}
+		t = new Tests(a[0], "host"); modules = a[1]; Application.persistentDataPath = a[2];
+		Rewards(); Frames(); Pictures(); Demo(); Templates();
+		return t.Done();
+	}
+}
