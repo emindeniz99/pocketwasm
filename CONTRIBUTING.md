@@ -31,7 +31,7 @@ The part `languages` takes up to 10 GB below `~/.cache/csharp-wasm-core-tests`; 
 | `test/mono.sh` | the same on Mono, as in Unity's editor |
 | `unity/check.sh`, `unity/Trial/check.sh` | the Unity package, and the app that tries everything on a phone |
 | `test/Attack`, `test/AttackAround` | the attacks |
-| `test/Faults/plant.py`, `hosts.py`, `components.py` | do the tests notice faults? One at a time, and nothing beside them, for they change files |
+| `test/Faults/plant.py`, `hosts.py`, `components.py` | do the tests notice faults? The first takes an hour, the second needs go. Nothing beside them, for a slow test looks like one that noticed something |
 | `tools/scripts/test/run.sh` | events in TypeScript and the panel; after `npm ci --ignore-scripts` in `tools/scripts`, and in its `panel` with [Playwright](https://playwright.dev) |
 | `bench/size.sh`, `bench/speed.sh` | what the core adds to a game, and how fast it is |
 
