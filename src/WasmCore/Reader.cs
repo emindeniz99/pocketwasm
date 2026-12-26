@@ -267,6 +267,10 @@ namespace WasmCore
             if (op == 0xD3 || op == 0xFB)
                 Without("WASM_NO_GC");
 #endif
+            if (op == 0x06 || op == 0x07 || op == 0x09 || op == 0x18 || op == 0x19)
+                Fail.Malformed(
+                    "illegal opcode: exceptions from before 3.0. wasm-opt --translate-to-exnref turns them into the new ones"
+                );
             Fail.Malformed("illegal opcode");
         }
 
