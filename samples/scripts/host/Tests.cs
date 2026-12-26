@@ -111,6 +111,14 @@ static class Tests
 
 		var game = new TestGame();
 		foreach (var (day, gets) in new[] { (1, "gets 50 gold"), (2, "gets 100 gold"), (3, "gets 10 gem"), (4, "gets 50 gold"), (6, "gets 50 gold") }) { e = new Event("daily", game, null, day); e.Start("daily"); Same("day " + day, e.Go(() => game.Window(0)), gets); Same("the same day", new Event("daily", game, null, day).Start("daily"), ""); }
+		var few = new EventRules { RewardsInDay = 0 }; game = new TestGame();
+		foreach (string one in new[] { "daily", "message", "offer" })
+		{
+			e = new Event(one, game, few, 9, one); e.Script.Unhandled = x => { }; e.Start(one); if (one == "offer") e.Script.Call("touched"); e.Go(() => game.Window(0));
+			Same(one + " while the game refuses", game.Bag.Count, 0);
+			e = new Event(one, game, null, 10, one); e.Start(one); if (one != "offer") e.Go(() => game.Window(0)); Same(one + " comes the next day", game.Bag.Count > 0, true); game.Bag.Clear();
+			e = new Event(one, game, null, 10, one); e.Start(one); Same(one + " and then no more", game.Bag.Count, 0);
+		}
 		e = new Event("message"); e.Start("message"); Same("message", e.Go(() => e.Game.Window(0)), "gets 5 gem"); Same("once", new Event("message", e.Game).Start("message"), "");
 		e = new Event("countdown", null, null, 20819); Same("countdown", e.Start("countdown"), "badge Tournament begins in 21600"); for (int i = 0; i < 21600; i++) e.Host.Advance(1000); Same("begins", e.Game.Look(), "badge Tournament is on! -1");
 	}

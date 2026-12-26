@@ -89,7 +89,7 @@ errors.length = errors.filter(e => !/Content Security Policy|Fetch API cannot lo
 // The templates.
 await pick('daily', '#f-text')
 await page.click('text="New player"'); await until('dialog', 'Day 1: 50 gold for you')
-await page.click('text="+1 min"'); is('stands still while time goes on', await page.isVisible('#dialog'), 'gone'); await page.click('#dialog >> text=Take'); await until('player', '1,050 coins'); await until('log', 'giveItems')
+await page.click('text="+1 min"'); is('stands still while time goes on', await page.isVisible('#dialog'), 'gone'); await page.click('#dialog >> text=Take'); await until('player', '1,050 coins'); await until('log', 'giveReward')
 await page.click('#start'); await until('log', 'start gives false')
 await page.fill('#f-take', ''); await has('a text that is empty', 'result', 'take: is empty'); is('no save', await page.isDisabled('#save') && await page.isDisabled('#start'), 'can')
 await page.fill('#f-take', 'Mine'); await page.fill('#f-rewards-0-count', '5000'); await has('more than the game gives', 'result', 'the game gives 1000 gold at a time, and this is 5000'); is('no check for it', await page.isDisabled('#check'), 'can'); await page.fill('#f-rewards-0-count', '7'); is('settings', await checked() === 'Passed', await text('result')); await page.fill('#begins', ''); await page.fill('#name', 'daily'); files = await saved(); about = JSON.parse(files['daily.json'])

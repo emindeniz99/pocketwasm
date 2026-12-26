@@ -1,5 +1,5 @@
 {
-  "game": {"level": 12, "coins": 1000, "bought": []},
+  "game": {"level": 12, "coins": 1000, "bought": [], "saved": null, "giveReward": true},
   "tests": [
     {
       "name": "too young",
@@ -16,11 +16,18 @@
       ]
     },
     {
+      "name": "paid, and the game ended before it gave",
+      "game": {"bought": ["weekend-chest"], "saved": "pays weekend-chest"},
+      "steps": [
+        {"call": "start", "with": [{"id": "weekend-chest", "title": "Weekend chest", "price": 400, "laterPrice": 300, "items": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}], "minutes": 60, "minimumLevel": 5, "question": "Buy {title} for {price} coins?", "buy": "Buy", "later": "Later", "tooFew": "You need {price} more coins."}], "gives": false, "game": [["giveReward", "weekend-chest", [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}]]]}
+      ]
+    },
+    {
       "name": "buys",
       "game": {"askNow": 0},
       "steps": [
         {"call": "start", "with": [{"id": "weekend-chest", "title": "Weekend chest", "price": 400, "laterPrice": 300, "items": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}], "minutes": 60, "minimumLevel": 5, "question": "Buy {title} for {price} coins?", "buy": "Buy", "later": "Later", "tooFew": "You need {price} more coins."}], "gives": true, "game": [["showOffer", {"id": "weekend-chest", "title": "Weekend chest", "price": 400, "items": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}]}, 3600]]},
-        {"call": "touched", "game": [["askNow", "Buy Weekend chest for 400 coins?", ["Buy", "Later"]], ["pay", 400], ["giveItems", [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}]], ["hideOffer", "weekend-chest"]]},
+        {"call": "touched", "game": [["askNow", "Buy Weekend chest for 400 coins?", ["Buy", "Later"]], ["save", "pays weekend-chest"], ["pay", 400], ["giveReward", "weekend-chest", [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}]], ["hideOffer", "weekend-chest"]]},
         {"call": "touched"}
       ]
     },
