@@ -184,9 +184,10 @@ while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame
 Show((object[])call.Result);
 ```
 
-- `Limits.Fuel` counts for each slice and not for the whole call. Count the slices of a component that you do not trust, and call `Stop`.
-- `call.IsWaiting` says that nothing can go on before a `Done` comes.
-- Several calls may be open at a time. They take turns, and no thread of the system is needed, so this works in a browser.
+- `Limits.Fuel` counts for each slice and not for the whole call. Count the slices of a component that you do not trust, and call `call.Stop()`. A call that did not begin yet is just gone then. After any other one the component is over, as after an error, because nobody knows in the middle of what it stands.
+- `call.IsWaiting` says that nothing can go on before a `Done` comes, or before the game writes or reads a stream that it has.
+- Arguments go into the component when the call begins to run, not at `Begin`. So a wrong one shows in the first `Run`, and an array must not change before the call is done.
+- Several calls may be open at a time. They take turns, and no thread of the system is needed, so this works in a browser. A component in Rust or C has the variables of all its functions without `async` on one stack: when such a function waits for your `Done`, end the newest call first. The converter keeps to that order by itself.
 - `Call` runs to the end at once. It throws when the plugin has to wait for C#.
 - A plugin can leave work behind when a function returns, such as a stream that it still writes. Any later call does some of it; `plugin.Run(steps)` does only that.
 - For a parameter that is a stream, `plugin.Stream(name, 0, out writer)` makes one. For a result, `c.Stream(-1, out writer)` does in your own function.
@@ -277,7 +278,7 @@ A player can change what is on the device. Keep values that are worth something 
 - **After an error nothing in that store runs any more**, because nobody knows in which state the component stopped. Give each stranger a store of its own; `Start` makes one.
 - The same holds for an exception of your own function, which passes through the component unchanged.
 - `trap.Report()` counts from the module inside of the component. For [the line of the source](net.md#a-server-with-plugins-of-customers), give `addr2line` the `.wasm` from before `wasm-tools component new`.
-- C# and a component can call each other 62 times inside of each other with the usual `Limits.Nesting` of 250, and 12 times in a build with -O0, where it is 50: each time takes about 2 KB of the thread's stack.
+- C# and components can call each other 62 times inside of each other with the usual `Limits.Nesting` of 250, and 12 times in a build with -O0, where it is 50: each time takes about 2 KB of the thread's stack. All components of a thread count together, also those with stores of their own.
 - Types may stand in each other 100 deep, as in wasmtime.
 - What the type of an export leaves out is not there, for C# and for other components.
 - When a function of yours does work whose size the component chose, call `c.Spend(steps)`.

@@ -1,0 +1,36 @@
+package t:mix;
+
+interface host {
+    resource door { number: func() -> u32; }
+    open: func(n: u32) -> door;
+    ask: func(a: string, n: u32) -> string;
+}
+
+interface slow {
+    later: async func(a: string, n: u32) -> string;
+}
+
+interface boxes {
+    resource box {
+        constructor(a: string);
+        text: func() -> string;
+    }
+    gone: func() -> u32;
+}
+
+/// No function of it is async, so the converter makes it without tasks.
+world plain {
+    import host;
+    export boxes;
+    export work: func(texts: list<string>, n: u32) -> list<string>;
+    export chat: func(a: string, n: u32) -> string;
+}
+
+world busy {
+    include plain;
+    import slow;
+    export talk: async func(a: string, n: u32) -> string;
+    export pass: async func(s: stream<u8>) -> stream<u8>;
+    export words: async func(s: stream<string>) -> stream<string>;
+    export soon: async func(s: future<string>, n: u32) -> string;
+}

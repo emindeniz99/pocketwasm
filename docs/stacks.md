@@ -91,6 +91,7 @@ while (!run.Run(100000)) yield return null; // so many steps in each frame, for 
 - A stack begins with a function of a module. For one of C#, write a function that calls it.
 - `resume` and `suspend` cannot go through a C# function that calls the module again, nor through functions that were [compiled to C#](../tools/to-csharp/README.md).
 - A state cannot be saved while a call is paused or a stack stands.
+- **A slice ends anywhere, also in the middle of the module's `malloc`.** `Run` came back, and the module is not at a place that its author chose. A function that C# calls then finds half a list of free blocks. So C# calls such a module only from a function that the module called, or after its scheduler said `wait`. What the game wants at another time it keeps, and the scheduler asks for it between two turns. The [converter for components](../plugins/components/join/tasks.c) does it with an export `wish` that sets one variable, the only thing that may run at any time, and an import `enter` that the scheduler calls when that is set. The same holds for every module that you call while a call of `Begin` stands in a slice, with stacks or without.
 
 ## What it costs
 

@@ -1,0 +1,127 @@
+# For faults.py: a title, the part of run.sh that has to notice it, the file, and what becomes what. tools/find_code.py finds the code, so blanks and lines do not count.
+
+C# goes into the module wherever a slice ended
+mix
+plugins/components/host/ComponentTasks.cs
+< return IsRunning || loop == null || idle != null;
+> return true;
+
+without tasks a call begins while another one stands in the middle
+slices
+plugins/components/host/ConvertedComponent.cs
+< isApart = isDone || now.Code.IsWaiting;
+> isApart = true;
+
+only the last call that ended says so
+results
+plugins/components/host/ComponentTasks.cs
+< for (; !stands && ended != null; ended = ended.Next)
+> if (!stands && ended != null)
+
+a call takes its first way back for the end of the fuel
+results
+plugins/components/host/ConvertedComponent.cs
+< if ((left = all - (tasks.Steps - before)) <= 0)
+> if (true)
+
+the end of a slice is the end of the fuel for C#
+results
+plugins/components/host/ConvertedComponent.cs
+< Store.Spend(steps);
+> if ((Store.Fuel -= steps) < 0) throw Values.Trap("no fuel");
+
+a wrong argument ends the component
+results
+plugins/components/host/ComponentTasks.cs
+< one.Error = e; return 0;
+> throw;
+
+a run inside of a run ends the component
+results
+src/WasmCore.Components/ComponentInstance.cs
+< tasks.MustLive(); tasks.MustNotRun(); return Loop(ref steps, true);
+> tasks.MustLive(); return Loop(ref steps, true);
+
+a stopped call lets the others go on
+results
+plugins/components/host/ComponentTasks.cs
+< if (!tasks.Forget(this)) tasks.Stop();
+> tasks.Forget(this);
+
+the number of a waiting call is free before the component knows of the answer
+mix
+plugins/components/host/ConvertedComponent.cs
+< store.Take(-held, null);
+> store.Take(-held, null); for (int i = 0; i < things.Length; i++) if (things[i] == call) Free(i);
+
+a component that waits for a stream of the game is a deadlock
+mix
+plugins/components/host/ComponentTasks.cs
+< && Open == 0
+>
+
+the loader takes it for a deadlock too
+mix
+src/WasmCore.Components/Tasks.cs
+< outside |= Open > 0;
+> ;
+
+the loader gives its own texts of a stream to the game
+mix
+src/WasmCore.Components/Streams.cs
+< Abi.IsForHost = other.Abi == null;
+> ;
+
+texts for the game cost no fuel
+hogs
+plugins/components/host/ConvertedComponent.cs
+< instance.Store.Spend(bytes >> 4);
+> ;
+
+arguments that wait are not counted
+hogs
+plugins/components/host/ConvertedComponent.cs
+< store.Take(held, "arguments of calls that wait");
+> held = 0;
+
+objects of the game are not counted
+hogs
+plugins/components/host/ConvertedComponent.cs
+< store.Take(i * 100L, "handles");
+> ;
+
+an object of the game has no type
+objects
+plugins/components/host/ConvertedComponent.cs
+< || kinds[i] != kind
+>
+
+an object ends while a function of the game has it
+objects
+plugins/components/host/ConvertedComponent.cs
+< if (next[Check(i, kind)] > 0)
+> if (next[Check(i, kind)] > 1000)
+
+a resource goes into another component
+pairs
+plugins/components/host/ConvertedComponent.cs
+< if (given.Of != one)
+> if (false)
+
+another component ends a resource
+pairs
+plugins/components/host/ConvertedComponent.cs
+< if (resource.Of != this)
+> if (false)
+
+a stream takes more than there is
+lies
+plugins/components/host/ConvertedComponent.cs
+< if ((uint)n > (uint)count || turns == 3)
+> if (turns == 3)
+
+a stream that never takes anything
+lies
+plugins/components/host/ConvertedComponent.cs
+< if ((uint)n > (uint)count || turns == 3)
+> if ((uint)n > (uint)count)
