@@ -1,4 +1,4 @@
-# Faults in what WASM_FUNCTION_REFERENCES and WASM_GC add, in the form of faults.txt: plant.py objects.
+# Faults in what typed references and garbage collection add, in the form of faults.txt: plant.py objects.
 
 a type that comes twice gets two numbers
 References.cs
@@ -7,18 +7,18 @@ References.cs
 
 types outside of a group are compared by their place in the file
 References.cs
-< (n < start ? numbers[n] + 1 << 1
-> (n < start ? n + 1 << 1
+< place = n < start ? numbers[n] :
+> place = n < start ? n :
 
 a type that names itself looks like one that names another
 References.cs
-< n - start + 1 << 1 | 1)
-> n - start + 1 << 1)
+< (n < start ? 1 : 2)
+> 1
 
 null and not null are the same type
 References.cs
-< << 9 | t & Type.NotNull | 1;
-> << 9 | 1;
+< kind = t & Type.NotNull | (n
+> kind = (n
 
 a reference that can be null stands where none may
 References.cs
@@ -349,3 +349,88 @@ a number that the core uses inside is an operation of a file
 Simd.cs
 < else if (own.IndexOf((char)op) >= 0) Fail.Malformed("illegal opcode");
 > 
+
+exceptions of a module do not cross C#
+Exceptions.cs
+< e.Thrown = x;\n#else
+> \n#else
+
+the result of a C# function that waits is what it returned
+Store.cs
+< if (Waits) return;
+> ;
+
+an exception that C# keeps does not keep its objects
+Exceptions.cs
+< { e.Held = Hold(Reference(x, frames[frame + 2])); break; }
+> break;
+
+exceptions that a module caught stay until .NET collects
+Store.cs
+< { Forget(e.Held); e.Held = null; e.Thrown = null; }
+> ;
+
+arguments of another type
+Store.cs
+< if (n < arguments.Length && Type.IsReference(parameters[i])) Admit(arguments[n], parameters[i]);
+> 
+
+a result of C# of another type
+Store.cs
+< if (Type.IsReference(type.Results[i])) Admit(
+> if (false) Admit(
+
+references to C# objects are not collected at a call
+Store.cs
+< if (crowded && nesting == 0) Collect(at + n);
+> 
+
+a type far behind has the key of another
+References.cs
+< .Append((char)(place >> 15 | 0x8000))
+> 
+
+the borrow of a difference of 128 bits
+Interpreter.cs
+< b - d - (a < c ? 1UL : 0)
+> b - d - (a <= c ? 1UL : 0)
+
+the carry of a sum of 128 bits
+Interpreter.cs
+< b + d + (low < a ? 1UL : 0)
+> b + d + (low <= a ? 1UL : 0)
+
+the sign of a product of 128 bits
+Interpreter.cs
+< high -= ((long)a < 0 ? b : 0) + ((long)b < 0 ? a : 0);
+> high -= (long)a < 0 ? b : 0;
+
+a compact import takes the type behind it
+Module.cs
+< if (form == 0x7E) r.P = behind;
+> 
+
+new code is not checked
+NewCode.cs
+< new Validator(module).CheckNew(Module.Types[type]);
+> 
+
+new code sees everything of its maker
+NewCode.cs
+< Items[kind] = new Item[list.Length]; Imported[kind] = list.Length;
+> if (kind != 5) list = new int[outer.Items[kind].Length]; for (int k = 0; k < list.Length; k++) list[k] = k;\n\t\t\t\tItems[kind] = new Item[list.Length]; Imported[kind] = list.Length;
+
+new code costs nothing
+NewCode.cs
+< Store.Take(1000 + length + sees.Count * 16L, "new code");
+> 
+
+an environment names what is not there
+NewCode.cs
+< if ((uint)i >= (uint)(kind == 5 ? Types.Length : Items[kind].Length)) Fail.Invalid("unknown function, table, memory, global, tag or type in an environment");
+> 
+
+a type of an environment is another one
+NewCode.cs
+< Types[i] = outer.Types[at]; Numbers[i] = outer.Numbers[at];
+> Types[i] = outer.Types[i]; Numbers[i] = outer.Numbers[i];

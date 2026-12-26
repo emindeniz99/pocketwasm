@@ -28,6 +28,14 @@ namespace WasmCore
 		public TrapKind Kind { get; }
 		public int Code { get; }
 
+#if !WASM_NO_EXCEPTIONS
+		// The exception of a module that nobody caught yet, and what keeps its values alive.
+		internal Thrown Thrown;
+#if !WASM_NO_GC
+		internal Held Held;
+#endif
+#endif
+
 		public WasmTrap(TrapKind kind, string message, Exception inner = null, int code = 0) : base(message, inner) { Kind = kind; Code = code; }
 	}
 

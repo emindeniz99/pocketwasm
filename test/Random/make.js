@@ -1,5 +1,5 @@
 // make.js SEED COUNT PARTS: makes random WebAssembly modules, runs them in V8 and prints the modules with what V8 did, for Program.cs. The same SEED gives the same modules.
-// PARTS: some of "simd tail exceptions", or nothing. And one of these for another kind of test:
+// PARTS: some of "simd tail exceptions memories", or nothing. memories: three of them, the last one with addresses of 64 bits. And one of these for another kind of test:
 //   operations: each plain operation with all pairs of edge values, each vector operation with COUNT vectors, each memory operation at the ends of the memory.
 //   damage: COUNT modules with random damage, and whether V8 takes them.
 //
@@ -12,7 +12,7 @@
 const fs = require("fs");
 let state = Number(process.argv[2]) || 1;
 const COUNT = Number(process.argv[3]) || 10, PARTS = (process.argv[4] || "").split(/[ ,]+/);
-const SIMD = PARTS.includes("simd"), TAIL = PARTS.includes("tail"), EXCEPTIONS = PARTS.includes("exceptions");
+const SIMD = PARTS.includes("simd"), TAIL = PARTS.includes("tail"), EXCEPTIONS = PARTS.includes("exceptions"), MEMORIES = PARTS.includes("memories");
 
 function random() { // mulberry32
 	state = (state + 0x6D2B79F5) | 0;
@@ -182,15 +182,19 @@ class Body {
 		this.pop(takes.length); this.stack.push(...gives);
 		if (what === "f32" || what === "f64") this.plainLanes(what);
 	}
-	address(base) {
-		this.need([I32], base);
+	// Which memory: mostly the first one.
+	memory() { return MEMORIES && chance(50) ? 1 + below(2) : 0; }
+	address(base, memory = 0) {
+		this.need([memory === 2 ? I64 : I32], base);
+		if (memory === 2) { if (chance(97)) this.put(0x42, s(MEMORY_MASK), 0x83); else if (chance(50)) this.put(0x42, s(65536 - 20 + below(24)), 0x84); return; }
 		if (chance(97)) this.put(0x41, s(MEMORY_MASK), 0x71);
 		else if (chance(50)) this.put(0x41, s(65536 - 20 + below(24)), 0x72);
 	}
 	memoryOperation([code, takes, gives, log, lanes], base) {
-		this.address(base);
+		const memory = this.memory();
+		this.address(base, memory);
 		for (const t of takes) { this.value(t); if (gives.length === 0) this.plain(t); }
-		this.put(code, below(log + 1), u(chance(90) ? below(20) : chance(80) ? below(65536) : random()));
+		this.put(code, below(log + 1) + (memory ? 64 : 0), memory || [], u(chance(90) ? below(20) : chance(80) ? below(65536) : random()));
 		if (lanes) this.put(below(lanes));
 		this.pop(1 + takes.length); this.stack.push(...gives);
 	}
@@ -283,6 +287,7 @@ class Body {
 		this.pop(takes.length); this.stack.push(...gives);
 	}
 	rare(base) {
+		if (MEMORIES && chance(40)) return this.memories(base);
 		const three = (a, b, c) => { this.address(base); this.put(0x41, s(b), 0x41, s(c)); this.pop(1); };
 		switch (below(EXCEPTIONS ? 15 : 12)) {
 			case 0: this.put(0x3F, 0); this.stack.push(I32); break;
@@ -305,6 +310,19 @@ class Body {
 				if (chance(20)) { this.need([EXN], base); this.put(0x0A); } else { this.need(TAGS[tag], base); this.put(0x08, tag); }
 				this.afterJump(base);
 			}
+		}
+	}
+	// Operations on ranges of any memory, or from one to another.
+	memories(base) {
+		// V8 does not know a copy between 32 and 64 bits yet.
+		const to = below(3), from = to === 2 ? 2 : below(2), wide = to === 2, few = () => chance(90) ? below(300) : chance(50) ? 70000 : 0, place = () => chance(80) ? below(65536) : 65536 - below(300);
+		const number = (x, large) => this.put(large ? 0x42 : 0x41, s(x));
+		switch (below(5)) {
+			case 0: this.put(0x3F, to); this.stack.push(wide ? I64 : I32); break;
+			case 1: number(chance(80) ? below(2) : -1, wide); this.put(0x40, to); this.stack.push(wide ? I64 : I32); break;
+			case 2: this.address(base, to); number(below(256)); number(few(), wide); this.pop(1); this.put(0xFC, 11, to); break;
+			case 3: this.address(base, to); number(place(), from === 2); number(few(), wide && from === 2); this.pop(1); this.put(0xFC, 10, to, from); break;
+			default: this.address(base, to); number(below(20)); number(below(40)); this.pop(1); this.put(0xFC, 8, 1, to);
 		}
 	}
 	set(base) {
@@ -365,15 +383,15 @@ function make(other) {
 		...section(2, vec([...functions.slice(0, imports).map((f, i) => [...NAMES(i).flatMap(text), 0, ...u(f.type)]), ...(other ? [[...text("a"), ...text("t0"), 1, FUNC, 0, TABLE], ...[0, 1, 2, 3].map(i => [...text("a"), ...text("g" + i), 3, globals[i], 1])] : [])])),
 		...section(3, vec(functions.slice(imports).map(f => u(f.type)))),
 		...section(4, vec([...(other ? [] : [[FUNC, 0, TABLE]]), [FUNC, 1, TABLE, 20]])),
-		...section(5, vec([[1, PAGES, 3]])),
+		...section(5, vec([[1, PAGES, 3], ...(MEMORIES ? [[1, PAGES, 3], [5, PAGES, 4]] : [])])),
 		...(EXCEPTIONS ? section(13, vec(tagTypes.map(t => [0, ...u(t)]))) : []),
 		...section(6, vec(globals.slice(other ? 4 : 0).map((t, i) => [t, 1, ...(t === FUNC ? refs(-1) : [...constant(t), 0x0B])]))),
-		...section(7, vec([[...text("m"), 2, 0], [...text("t0"), 1, 0], [...text("t1"), 1, 1], ...globals.flatMap((t, i) => crosses(t) ? [[...text("g" + i), 3, ...u(i)]] : []), ...functions.slice(imports).map((f, i) => [...text("f" + (imports + i)), 0, ...u(imports + i)])])),
+		...section(7, vec([[...text("m"), 2, 0], ...(MEMORIES ? [[...text("m1"), 2, 1], [...text("m2"), 2, 2]] : []), [...text("t0"), 1, 0], [...text("t1"), 1, 1], ...globals.flatMap((t, i) => crosses(t) ? [[...text("g" + i), 3, ...u(i)]] : []), ...functions.slice(imports).map((f, i) => [...text("f" + (imports + i)), 0, ...u(imports + i)])])),
 		// All functions stand in the first segment, so that ref.func may name them.
 		...section(9, vec([[3, 0, ...vec(functions.map((f, i) => u(i)))], [5, FUNC, ...vec([0, 1, 2, 3].map(() => refs(chance(80) ? below(functions.length) : -1)))], [4, 0x41, 0, 0x0B, ...vec(slots.map(refs))]])),
-		...section(12, [2]),
+		...section(12, [MEMORIES ? 3 : 2]),
 		...section(10, vec(bodies.map(x => x.bytes))),
-		...section(11, vec([[0, 0x41, ...s(below(60000)), 0x0B, ...vec(data.map(x => [x]))], [1, ...vec(data.slice(0, 32).map(x => [x]))]]))];
+		...section(11, vec([[0, 0x41, ...s(below(60000)), 0x0B, ...vec(data.map(x => [x]))], [1, ...vec(data.slice(0, 32).map(x => [x]))], ...(MEMORIES ? [[2, 2, 0x42, ...s(below(60000)), 0x0B, ...vec(data.map(x => [x]))]] : [])]))];
 	return { bytes: Uint8Array.from(b), visible, types, functions: functions.slice(imports).map((f, i) => ({ takes: types[f.type][0], gives: types[f.type][1], number: imports + i })), all: functions, globals };
 }
 
@@ -426,7 +444,7 @@ function programs() {
 			// Everything that can be seen: the log, the globals, the memories, the tables (which functions are in them, and where nothing is).
 			const globalsNow = pair.map(({ m, e }) => m.globals.flatMap((t, j) => crosses(t) ? [show(t, e["g" + j].value)] : []).join(" ")).join("/");
 			const tables = [a, b].flatMap((_, j) => [pair[j].e.t0, pair[j].e.t1]).map(t => Array.from({ length: t.length }, (_, j) => t.get(j) === null ? "-" : number.get(t.get(j)) || "?").join(" ")).join("/");
-			out.push(["C", "ab"[k] + f, bits.join(" "), r, log.length + ":" + hash(Int32Array.from(Buffer.from(log.join(",")))), globalsNow, pair.map(({ e }) => e.m.buffer.byteLength / 65536 + ":" + hash(new Int32Array(e.m.buffer))).join("/"), tables].join("\t"));
+			out.push(["C", "ab"[k] + f, bits.join(" "), r, log.length + ":" + hash(Int32Array.from(Buffer.from(log.join(",")))), globalsNow, pair.map(({ e }) => [e.m, e.m1, e.m2].filter(m => m).map(m => m.buffer.byteLength / 65536 + ":" + hash(new Int32Array(m.buffer))).join(" ")).join("/"), tables].join("\t"));
 		}
 	}
 }
@@ -504,7 +522,10 @@ function damage() {
 		for (let k = 0; k < 20 && n < COUNT; k++, n++) {
 			const b = Uint8Array.from(m.bytes);
 			for (let i = chance(70) ? 1 : 2; i > 0; i--) { const at = 8 + below(b.length - 8); b[at] = chance(40) ? b[at] ^ 1 << below(8) : chance(50) ? below(256) : pick([0, 1, 0x0B, 0x40, 0x7F, 0x7E, 0x7D, 0x7C, 0x1A, 0x41, 0x20, 0x0F]); }
-			out.push("D\t" + n + "\t" + base64(b) + "\t" + (WebAssembly.validate(b) ? 1 : 0));
+			// "?" when this V8 does not know what the module uses: tables of 64 bits, a copy between 32 and 64 bits.
+			let verdict = 1;
+			try { new WebAssembly.Module(b); } catch (e) { verdict = /table elements limits flags|memories of different type/.test(e.message) ? "?" : 0; }
+			out.push("D\t" + n + "\t" + base64(b) + "\t" + verdict);
 		}
 	}
 }

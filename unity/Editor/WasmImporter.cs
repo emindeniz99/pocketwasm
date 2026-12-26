@@ -1,0 +1,60 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.AssetImporters;
+using UnityEngine;
+
+namespace WasmCore.Editor
+{
+	/// <summary>Imports .wasm files as <see cref="WasmFile"/>, and checks each: what is wrong with it is an error in the Console at once, not when a player starts it.</summary>
+	[ScriptedImporter(1, "wasm")]
+	public sealed class WasmImporter : ScriptedImporter
+	{
+		const string Ticks = "WasmCore/ticks";
+
+		// With another tick a module that was wrong can be right, and the other way round: Unity imports all of them again then.
+		[InitializeOnLoadMethod]
+		static void TellTicks() { AssetDatabase.RegisterCustomDependency(Ticks, Hash128.Compute(WasmSettings.Compiled)); }
+
+		public override void OnImportAsset(AssetImportContext ctx)
+		{
+			ctx.DependsOnCustomDependency(Ticks);
+			var file = ScriptableObject.CreateInstance<WasmFile>();
+			file.bytes = File.ReadAllBytes(ctx.assetPath);
+			try
+			{
+				new Module(file.bytes);
+#if !WASM_NO_VALIDATOR
+				file.isChecked = true;
+#endif
+			}
+			catch (WasmTrap e) { ctx.LogImportError(ctx.assetPath + ": " + e.Kind + ": " + e.Message + WasmBehaviour.Hint(e.Message), file); }
+			// References to the asset hold an id made from this name: it must never change.
+			ctx.AddObjectToAsset("module", file);
+			ctx.SetMainObject(file);
+		}
+	}
+
+	/// <summary>Shows what a module exports and imports.</summary>
+	[CustomEditor(typeof(WasmFile))]
+	sealed class WasmFileInspector : UnityEditor.Editor
+	{
+		string text;
+
+		public override void OnInspectorGUI()
+		{
+			if (text == null) text = Describe((WasmFile)target);
+			EditorGUILayout.LabelField(text, EditorStyles.wordWrappedLabel);
+		}
+
+		internal static string Describe(WasmFile file)
+		{
+			Module m;
+			try { m = new Module(file.Bytes, false); }
+			catch (WasmTrap e) { return e.Kind + ": " + e.Message; }
+			string text = (file.Bytes.Length + 1023) / 1024 + " KB\nExports: " + string.Join(", ", m.ExportNames) + "\nImports: ";
+			string[] names = m.ImportNames;
+			for (int i = 0; i < names.Length; i += 2) text += (i > 0 ? ", " : "") + names[i] + "." + names[i + 1];
+			return names.Length > 0 ? text : text + "none";
+		}
+	}
+}

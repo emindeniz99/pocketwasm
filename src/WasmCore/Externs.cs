@@ -1,6 +1,5 @@
 using System;
-using System.Runtime.InteropServices;
-using System.Text;
+using System.Runtime.CompilerServices;
 #if !WASM_NO_FUNCTION_REFERENCES
 using ValType = System.Int32;
 #else
@@ -26,7 +25,7 @@ namespace WasmCore
 	}
 
 	/// <summary>A function of a module, or one of C# that modules can call.</summary>
-	public sealed class Function : Extern
+	public sealed partial class Function : Extern
 	{
 		public override ExternKind Kind { get { return ExternKind.Function; } }
 		internal readonly FuncType Type;
@@ -62,6 +61,11 @@ namespace WasmCore
 		/// <returns>The first result, or 0.</returns>
 		public long Call(params long[] arguments) { return Store.Call(this, arguments, null); }
 
+#if !WASM_NO_PAUSE
+		/// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
+		public Execution Begin(params long[] arguments) { Store.Check(this, arguments); return new Execution(this, arguments); }
+#endif
+
 		/// <summary>Calls the function without making garbage, and gives all results.</summary>
 		public void Call(long[] arguments, long[] results) { Store.Call(this, arguments, results); }
 	}
@@ -78,19 +82,31 @@ namespace WasmCore
 		/// <param name="type">r: functions. e: numbers that C# gives out, where 0 is null.</param>
 		public Table(Store store, char type, int length, int maxLength = int.MaxValue) : this(store, Letters.Of(type), length, maxLength) { }
 
+#if !WASM_NO_MEMORIES
+		// Whether places in it have 64 bits.
+		internal readonly bool Wide;
+		internal Table(Store store, ValType type, long min, long max, bool wide = false) : base(store)
+		{
+			Wide = wide;
+#else
 		internal Table(Store store, ValType type, long min, long max) : base(store)
 		{
+#endif
 			Type = type; Max = max; Address = store.AddTable(this);
 			if (Grow(min, 0) < 0) Fail.Limit("table too large");
 		}
 
+#if !WASM_NO_MEMORIES
+		internal override bool Fits(Item wanted) { return Type == wanted.Type && Wide == wanted.Wide && Inside(Items.Length, Max, wanted); }
+#else
 		internal override bool Fits(Item wanted) { return Type == wanted.Type && Inside(Items.Length, Max, wanted); }
+#endif
 
 		// The size before, or -1. pay: whether a module asked. It pays for the copy, when there is one.
 		internal int Grow(long by, int value, bool pay = false)
 		{
 			int was = Items.Length;
-			if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
+			if (by > int.MaxValue / 8 || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
 			if (pay) Store.Spend(was + by >> 2);
 			Array.Resize(ref Items, was + (int)by);
 			for (int i = was; value != 0 && i < Items.Length; i++) Items[i] = value;
@@ -108,55 +124,6 @@ namespace WasmCore
 #endif
 	}
 
-	/// <summary>A memory. A page has 65,536 bytes.</summary>
-	public sealed class Memory : Extern
-	{
-		public override ExternKind Kind { get { return ExternKind.Memory; } }
-		internal static readonly int[] None = new int[0];
-		// Whole words, because an access to one is a single check for .NET. The bytes stand as WebAssembly wants them, the lowest first, on each processor that Unity supports.
-		internal int[] Words = None;
-		internal readonly long Max;
-
-		/// <summary>A memory for modules to import.</summary>
-		public Memory(Store store, int pages, int maxPages = 65536) : this(store, (long)pages, maxPages) { }
-
-		internal Memory(Store store, long min, long max) : base(store)
-		{
-			Max = max;
-			if (min < 0 || Grow(min) < 0) Fail.Limit("memory too large");
-		}
-
-		internal override bool Fits(Item wanted) { return Inside(Pages, Max, wanted); }
-
-		// The size before in pages, or -1. An array of C# has less than 2^31 bytes here.
-		internal int Grow(long by, bool pay = false)
-		{
-			int was = Pages;
-			if (was + by > Math.Min(Max, 32767) || !Store.Take(by << 16)) return -1;
-			if (by == 0) return was;
-			if (pay) Store.Spend(was + by << 10);
-			try { Array.Resize(ref Words, (int)(was + by) << 14); }
-			catch (OutOfMemoryException) { Store.Take(-by << 16); return -1; }
-			return was;
-		}
-
-		/// <summary>The size in pages.</summary>
-		public int Pages { get { return Words.Length >> 14; } }
-
-		/// <summary>The bytes. A call into a module can make them move, so ask again after one.</summary>
-		public Span<byte> Bytes { get { return MemoryMarshal.AsBytes(new Span<int>(Words)); } }
-
-		/// <summary>A part of the bytes. When a module names a place that does not exist, that is its fault: a <see cref="WasmTrap"/>, not an exception of .NET.</summary>
-		public Span<byte> Slice(int at, int length)
-		{
-			if ((uint)at + (long)(uint)length > Words.Length * 4L) Fail.Trap("out of bounds memory access");
-			return Bytes.Slice(at, length);
-		}
-
-		/// <summary>Text as UTF-8, from its place and length.</summary>
-		public string Text(int at, int length) { return Encoding.UTF8.GetString(Slice(at, length)); }
-	}
-
 	/// <summary>A variable of a module that others can see.</summary>
 	public sealed class Global : Extern
 	{
@@ -170,7 +137,7 @@ namespace WasmCore
 		/// <param name="type">i, l, f or d: 32 or 64 bits, float or double. r or e: a reference to a function or a number that C# gives out, where 0 is null.</param>
 #if !WASM_NO_FUNCTION_REFERENCES
 		// One that is not null and stays so fits where a module wants a reference that is never null.
-		public Global(Store store, char type, long value, bool mutable = false) : this(store, Letters.Of(type) | (!mutable && value != 0 && WasmCore.Type.IsReference(Letters.Of(type)) ? WasmCore.Type.NotNull : 0), mutable, value) { }
+		public Global(Store store, char type, long value, bool mutable = false) : this(store, Letters.Of(type) | (!mutable && value != 0 && WasmCore.Type.IsReference(Letters.Of(type)) ? WasmCore.Type.NotNull : 0), mutable, value) { if (WasmCore.Type.IsReference(Type)) store.Admit(value, Type); }
 #else
 		public Global(Store store, char type, long value, bool mutable = false) : this(store, Letters.Of(type), mutable, value) { }
 #endif
@@ -188,7 +155,14 @@ namespace WasmCore
 		public long Value
 		{
 			get { return Bits.Clean(Store.Globals[Address], Type); }
-			set { if (!Mutable) throw new InvalidOperationException("the global cannot be changed"); Store.Globals[Address] = value; }
+			set
+			{
+				if (!Mutable) throw new InvalidOperationException("the global cannot be changed");
+#if !WASM_NO_FUNCTION_REFERENCES
+				if (WasmCore.Type.IsReference(Type)) Store.Admit(value, Type);
+#endif
+				Store.Globals[Address] = value;
+			}
 		}
 	}
 
@@ -216,10 +190,11 @@ namespace WasmCore
 	/// <summary>Floating point as the bits that calls and globals take.</summary>
 	public static class Bits
 	{
-		public static long Of(float x) { return BitConverter.SingleToInt32Bits(x); }
-		public static long Of(double x) { return BitConverter.DoubleToInt64Bits(x); }
-		public static float Float(long bits) { return BitConverter.Int32BitsToSingle((int)bits); }
-		public static double Double(long bits) { return BitConverter.Int64BitsToDouble(bits); }
+		// Without the attribute each is a call for IL2CPP, and calls in the main loop also cost the instructions beside them.
+		[MethodImpl(MethodImplOptions.AggressiveInlining)] public static long Of(float x) { return BitConverter.SingleToInt32Bits(x); }
+		[MethodImpl(MethodImplOptions.AggressiveInlining)] public static long Of(double x) { return BitConverter.DoubleToInt64Bits(x); }
+		[MethodImpl(MethodImplOptions.AggressiveInlining)] public static float Float(long bits) { return BitConverter.Int32BitsToSingle((int)bits); }
+		[MethodImpl(MethodImplOptions.AggressiveInlining)] public static double Double(long bits) { return BitConverter.Int64BitsToDouble(bits); }
 
 		// A register of 32 bits can have anything in its upper half.
 		internal static long Clean(long x, ValType type) { return type == Type.I64 || type == Type.F64 || type == Type.V128 ? x : (int)x; }

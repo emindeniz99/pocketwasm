@@ -1,5 +1,6 @@
 // Attacks on the core, by somebody who did not write it: attack hosts|slow|steps|memory [KNOWN]: hand-made modules, each against one promise of the core.
 // attack programs ... and attack smith|more|damage ...: see Programs.cs and Smith.cs. attack signatures FILE: see signatures.mjs.
+// attack objects FOLDER [KNOWN]: see Objects.cs. attack compiled FOLDER [KNOWN], attack deep FILE: see Compiled.cs.
 // Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something is wrong that known.txt does not name, or when a known fault is gone.
 using System;
 using System.Collections.Generic;
@@ -18,7 +19,7 @@ sealed class Tests
 	{
 		if (file == null) return;
 		foreach (string line in File.ReadAllLines(file))
-			if (line.StartsWith(part + " ") && (line.IndexOf("(only il2cpp)") < 0 || "abcd".GetHashCode() == Misbehave.OldHash("abcd"))) { int bar = line.IndexOf(" | "); known[line.Substring(part.Length + 1, bar - part.Length - 1)] = line.Substring(bar + 3); }
+			if (line.StartsWith(part + " ") && line.IndexOf("abcd".GetHashCode() == Misbehave.OldHash("abcd") ? "(only .NET)" : "(only il2cpp)") < 0) { int bar = line.IndexOf(" | "); known[line.Substring(part.Length + 1, bar - part.Length - 1)] = line.Substring(bar + 3); }
 	}
 
 	public void Note(string text) { Console.WriteLine(text); }
@@ -42,6 +43,9 @@ static class Program
 	static int Main(string[] a)
 	{
 		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+		if (a[0] == "objects") { var o = new Tests(a.Length > 2 ? a[2] : null, "objects"); Objects.All(a[1], o); return o.Done(); }
+		if (a[0] == "compiled") { var c = new Tests(a.Length > 2 ? a[2] : null, "compiled"); CompiledModules.All(a[1], c); return c.Done(); }
+		if (a[0] == "deep") return CompiledModules.Deep(a[1]);
 		if (a[0] == "programs") return Programs.Run(a);
 		if (a[0] == "more") return Smith.More(a[1]);
 		if (a[0] == "damage") return Smith.Damage(a);

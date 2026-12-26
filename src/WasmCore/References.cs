@@ -34,6 +34,8 @@ namespace WasmCore
 	{
 		public FuncType[] All = new FuncType[8];
 		int count;
+		// The bytes for them, about.
+		public long Weight;
 		readonly Dictionary<string, FuncType> groups = new Dictionary<string, FuncType>(NameHash.Compare);
 
 		// Takes a group from another list, whose types have the numbers here that numbers says; the group gets them too.
@@ -65,17 +67,18 @@ namespace WasmCore
 				t.Take(from[i], this, numbers);
 #endif
 				All[t.Id] = t;
+				Weight += 200 + 12 * (t.Params.Length + t.Results.Length);
 			}
 			groups.Add(text, All[at]);
 		}
 
-		// A type outside of the group by its number here, one inside by its place in the group. No part is 0.
+		// A type outside of the group by its number here (kind 1), one inside by its place in the group (kind 2). The other kinds are higher. No part is 0.
 		static void Describe(StringBuilder key, int t, int start, int end, int[] numbers)
 		{
-			int n = (t >> 9) - 1;
+			int n = (t >> 9) - 1, kind = t & 0x1FF, place = 0;
 			if (n >= end) Fail.Invalid("unknown type");
-			if (n >= 0) t = (n < start ? numbers[n] + 1 << 1 : n - start + 1 << 1 | 1) << 9 | t & Type.NotNull | 1;
-			key.Append((char)(t & 0x7FFF | 0x8000)).Append((char)(t >> 15 | 0x8000));
+			if (n >= 0) { kind = t & Type.NotNull | (n < start ? 1 : 2); place = n < start ? numbers[n] : n - start; }
+			key.Append((char)(kind | 0x8000)).Append((char)(place & 0x7FFF | 0x8000)).Append((char)(place >> 15 | 0x8000));
 		}
 
 		static int[] Place(int[] types, FuncType[] from, int[] numbers)
@@ -103,6 +106,23 @@ namespace WasmCore
 #if WASM_NO_GC
 		public static bool Is(FuncType t, FuncType want) { return t == want; }
 #endif
+	}
+
+	partial class Store
+	{
+		// A reference that C# gives to a module, or a saved state: a number that stands for something of the type that the module wants. The code of the module does not look again, and the module chose the type.
+		internal void Admit(long reference, int want)
+		{
+			int r = (int)reference;
+			bool good = r == 0 && (want & Type.NotNull) == 0;
+			if (r != 0 && Type.Family(want) == Type.Func) good = (uint)r < (uint)functionCount && (want > 0x1FF ? TypeList.Is(Functions[r].Type, List.All[(want >> 9) - 1]) : (want & 0xFF) == Type.Func);
+#if !WASM_NO_GC
+			else if (r != 0) good = Known(r) && Is(r, want);
+#else
+			else if (r != 0) good = true;
+#endif
+			if (!good) Fail.Trap("not a reference of the type that the module wants; Store.Reference gives one for an object of C#");
+		}
 	}
 
 	partial class Reader
@@ -210,6 +230,7 @@ namespace WasmCore
 		{
 			FuncType[] own = Module.List.All;
 			places = new int[own.Length];
+			long was = Store.List.Weight;
 			for (int i = 0; i < own.Length && own[i] != null;)
 			{
 				int end = i + 1;
@@ -219,6 +240,8 @@ namespace WasmCore
 				Store.List.Add(own, i, end, places);
 				i = end;
 			}
+			Store.Take(Store.List.Weight - was, "types");
+			Store.Spend(own.Length * 100L);
 			Numbers = new int[Types.Length];
 			for (int i = 0; i < Types.Length; i++) Types[i] = Store.List.All[Numbers[i] = places[Module.Types[i].Id]];
 		}
@@ -229,6 +252,9 @@ namespace WasmCore
 			return new Item
 			{
 				Kind = one.Kind, Module = one.Module, Name = one.Name, Mutable = one.Mutable, Min = one.Min, Max = one.Max, At = one.At,
+#if !WASM_NO_MEMORIES
+				Wide = one.Wide, PageLog = one.PageLog,
+#endif
 				Function = one.Function == null ? null : Store.List.All[places[one.Function.Id]], Type = TypeList.Place(one.Type, Module.List.All, places)
 			};
 		}

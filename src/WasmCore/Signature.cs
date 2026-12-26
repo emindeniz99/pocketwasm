@@ -6,34 +6,46 @@ namespace WasmCore
 	/// <summary>Which files a game takes from tools/sign.mjs: those signed with its key, for the name and the version that it asks for. A signed file stays a normal .wasm file.</summary>
 	public static class Signature
 	{
-		/// <summary>For <see cref="Loader"/>. No expert has looked at this code yet; test/Attack compares it with OpenSSL and the vectors of others.</summary>
+		/// <summary>For <see cref="Loader"/>. It takes a file or says in a <see cref="WasmTrap"/> why not. No expert has looked at this code yet; test/Attack compares it with OpenSSL and the vectors of others.</summary>
 		/// <param name="publicKey">The 32 bytes that <c>tools/sign.mjs new-key</c> prints.</param>
 		public static FileCheck Of(byte[] publicKey)
 		{
 			if (publicKey == null || publicKey.Length != 32) throw new ArgumentException("the key has 32 bytes");
-			return (name, version, file) => { try { return Good(publicKey, name, version, file); } catch (WasmTrap) { return false; } };
+			return (name, version, file) =>
+			{
+				// At the end stand a section "about" with the name and the version, and a section "signature" for everything before it: 0, the size, the length of its name, its name, 64 bytes.
+				const string label = "signature";
+				int length = file.Length - (3 + label.Length + 64);
+				var r = new Reader(file, Math.Max(length, 0), file.Length);
+				if (length < 8 || r.Byte() != 0 || r.U() != 1 + label.Length + 64 || r.Name() != label) Fail.Malformed("the module is not signed");
+				var signature = new byte[64];
+				Array.Copy(file, r.P, signature, 0, 64);
+				if (!Ed25519.Check(publicKey, signature, file, length)) Fail.Malformed("the signature is wrong");
+				int signed = About(file, out string about);
+				if (about != name) Fail.Malformed("the module is signed for another name");
+				if (signed != version) Fail.Malformed("the module is signed for version " + signed);
+				return true;
+			};
 		}
 
-		// At the end stand a section "about" with the name and the version, and a section "signature" for everything before it: 0, the size, the length of its name, its name, 64 bytes.
-		static bool Good(byte[] key, string name, int version, byte[] file)
+		/// <summary>The version that a file says it has, or -1. Nobody has checked it here: give it to <see cref="Loader.Keep"/>, whose check does.</summary>
+		public static int VersionOf(byte[] file)
 		{
-			const string label = "signature";
-			int length = file.Length - (3 + label.Length + 64);
-			if (length < 8) return false;
-			var r = new Reader(file, length, file.Length);
-			if (r.Byte() != 0 || r.U() != 1 + label.Length + 64 || r.Name() != label) return false;
-			var signature = new byte[64];
-			Array.Copy(file, r.P, signature, 0, 64);
-			if (!Ed25519.Check(key, signature, file, length)) return false;
-			bool good = false;
-			r = new Reader(file, 8, length);
-			while (r.P < length)
+			try { return About(file, out string name); }
+			catch (WasmTrap) { return -1; }
+		}
+
+		static int About(byte[] file, out string name)
+		{
+			name = null;
+			var r = new Reader(file, Math.Min(8, file.Length), file.Length);
+			while (r.P < file.Length)
 			{
 				int id = r.Byte(), end = r.Count() + r.P;
-				if (id == 0 && r.Name() == "about") { r.End = end; good = r.Name() == name && r.U() == version; r.End = length; }
+				if (id == 0 && r.Name() == "about") { r.End = end; name = r.Name(); return r.U(); }
 				r.P = end;
 			}
-			return good;
+			return -1;
 		}
 	}
 

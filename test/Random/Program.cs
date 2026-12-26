@@ -123,7 +123,7 @@ static class Program
 				if (got != want) Differs("operation " + line, want, got);
 			}
 		}
-		Console.WriteLine(modules + " modules, " + calls + " calls, " + wrong + " differ" + (others > 0 ? "; " + others + " that V8 takes use something that is not in this build" : ""));
+		Console.WriteLine(modules + " modules, " + calls + " calls, " + wrong + " differ" + Slices.Shown + (others > 0 ? "; " + others + " that V8 takes use something that is not in this build" : ""));
 		return wrong > 0 || calls == 0 ? 1 : 0;
 	}
 
@@ -168,7 +168,7 @@ static class Program
 		{
 			string types = f.Signature.Substring(f.Signature.IndexOf(':') + 1);
 			var results = new long[types.Length];
-			f.Call(Numbers(arguments), results);
+			Slices.Call(f, Numbers(arguments), results, 100000000);
 			var shown = new StringBuilder();
 			for (int i = 0; i < results.Length; i++) shown.Append(i == 0 ? "" : " ").Append(Show(TypeOf(types[i]), results[i]));
 			return shown.ToString();
@@ -187,7 +187,12 @@ static class Program
 			Items(a, "t0", numbers) + "/" + Items(a, "t1", numbers) + "/" + Items(b, "t0", numbers) + "/" + Items(b, "t1", numbers));
 	}
 
-	static string Memory(Instance instance) { return instance.Memory.Pages + ":" + Hash(MemoryMarshal.Cast<byte, int>(instance.Memory.Bytes)); }
+	static string Memory(Instance instance)
+	{
+		string r = "";
+		foreach (string name in new[] { "m", "m1", "m2" }) if (instance.Export(name) is Memory m) r += (r == "" ? "" : " ") + m.Pages + ":" + Hash(MemoryMarshal.Cast<byte, int>(m.Read(0, (int)m.Size)));
+		return r;
+	}
 
 	static string Hex(ReadOnlySpan<byte> span)
 	{
@@ -202,29 +207,30 @@ static class Program
 	{
 		Function f = instance.Function("f" + p[1]);
 		if (p[0] == "O") return Call(f, p[2]);
-		Span<byte> m = instance.Memory.Bytes;
+		Memory m = instance.Memory;
 		if (p[0] == "V")
 		{
-			m.Slice(0, 64).Clear();
+			m.Write(0, new byte[64]);
 			for (int i = 0; i < 48; i++) m[i] = (byte)int.Parse(p[4].Substring(i * 2, 2), NumberStyles.HexNumber);
-			string r = Call(f, p[2]), to = Hex(m.Slice(48, 16));
+			string r = Call(f, p[2]), to = Hex(m.Read(48, 16));
 			if (p[5] == "") return r + "\t" + to;
 			int size = p[5] == "f32" ? 4 : 8;
 			var lanes = new string[16 / size];
 			for (int k = 0; k < lanes.Length; k++)
 			{
-				ReadOnlySpan<byte> one = m.Slice(48 + k * size, size);
+				ReadOnlySpan<byte> one = m.Read(48 + k * size, size);
 				lanes[k] = (size == 4 ? float.IsNaN(MemoryMarshal.Read<float>(one)) : double.IsNaN(MemoryMarshal.Read<double>(one))) ? "nan" : Hex(one);
 			}
 			return r + "\t" + string.Join(" ", lanes);
 		}
 		for (int k = 0; k < 64; k++) { m[k] = (byte)(k * 37 + 129); m[65472 + k] = (byte)(k * 73 + 200); }
-		return Call(f, p[2]) + "\t" + Hex(m.Slice(0, 64)) + Hex(m.Slice(65472, 64));
+		return Call(f, p[2]) + "\t" + Hex(m.Read(0, 64)) + Hex(m.Read(65472, 64));
 	}
 
 	// Whether the validator thinks as V8 does. V8 knows more proposals: 1 when that is why it takes what the core refuses.
 	static int Judge(string[] p)
 	{
+		if (p[3] == "?") { try { new Module(Convert.FromBase64String(p[2])); } catch (WasmTrap e) when (e.InnerException == null) { } return 0; }
 		bool good = p[3] == "1";
 		string why = "takes it";
 		bool feature = false;

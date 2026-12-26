@@ -26,8 +26,34 @@ long sum = instance.Call("add", 2, 3);
 
 - **A wrong or hostile module ends in a `WasmTrap`**; its `Kind` says why. `new Store(new Limits { Fuel = ..., Bytes = ... })` says how much it may use. An exception of your own function passes through the module unchanged.
 - **`"ii:"` is the type of a function**: two whole numbers of 32 bits, no result. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
-- **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)` and `Memory.Slice` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
+- **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)`, `Memory.Read` and `Memory.Write` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
+- **Memory exists where somebody wrote to it**, in pieces of 64 KB. QuickJS holds 384 KB of its 1,344 KB after the start. A large event takes more, and `instance.Restore(state)` gives it back. [How it works and what it costs](docs/memory.md).
 - **States.** `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
+
+**A call can take many frames.** `Begin` makes it, and nothing runs before `RunFor` or `Run`:
+
+```csharp
+Execution call = instance.Begin("eval", script);
+while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame; Run(100000) counts steps instead
+long result = call.Result;
+```
+
+A C# function can say that its result comes later. The module sees a plain call, so a script writes `let page = load(url)` and needs no promise:
+
+```csharp
+imports.Add("game", "load", "ii:i", c => { Pending later = c.Wait(); StartDownload(c.Text(0), page => later.Done(page)); return 0; });
+```
+
+It works without a thread, so also in a browser. While a call is paused:
+
+- You may call the same instance; `Done` often needs that, to make a text in the module's memory. A second call that is paused too has to end before the first goes on.
+- `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance.
+- A state cannot be saved.
+- A call that the module makes through C# cannot stop in the middle, because the C# function would have to stop too. It runs to its end on the fuel of `Limits`, and `c.Wait()` in it is a trap.
+
+**A plugin can write code for itself.** With `new Joiner().AddTo(imports)` a module can hand over the bytes of a new module, which is checked like any other and shares the memory and the table of its maker. So a language that comes
+as a plugin can translate its programs instead of walking through them. [samples/joins](samples/joins) has such a language in 300 lines of C: its programs run some 35 times as fast that way. The new code counts against the same
+limits, it can only import what its maker exports, and the maker can let go of it.
 
 The loader keeps downloaded modules in a folder. The game says which files it takes; the last good one stays until the next is written whole:
 
@@ -36,41 +62,33 @@ var loader = new Loader(Application.persistentDataPath, (name, version, file) =>
 Module quickjs = loader.Find("quickjs", 3) ?? loader.Keep("quickjs", 3, await Download("quickjs.wasm"));
 ```
 
-Three ways to decide:
+A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For a start that is ready at once, keep a saved state beside it: `loader.KeepState("quickjs", 3, instance.Save())`, and at the next start `Instance.Continue(loader.FindState("quickjs", 3), module, imports)`.
+`instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. [Why there is no cache of translated code](docs/research/2026-12-26-translated-code.md).
+
+Three ways to decide which files to take:
 
 | The game compares | It protects against | It adds |
 |---|---|---|
 | A SHA-256 that comes with the game's configuration over HTTPS | a file that was changed on its way, on a CDN or on the device. Not against somebody who can change your configuration | .NET's `SHA256` |
-| An RSA signature, with .NET's `RSA` | also against whoever holds your servers but not your key | 294 KB zipped in a game without other cryptography, [measured](../csharp-js-engine/docs/research/2026-12-25-compilers-to-webassembly.md) by another session |
-| An Ed25519 signature, with `Signature.Of(publicKey)` and `WASM_SIGNATURES` | the same. No expert has checked this code yet | about 6 KB |
+| An RSA signature, with .NET's `RSA` | also against whoever holds your servers but not your key | 294 KB zipped in a game without other cryptography, as the maintainers of csharp-js-engine measured; there is no report about it yet |
+| An Ed25519 signature, with `Signature.Of(publicKey)` and `WASM_SIGNATURES` | the same. No expert has checked this code yet | see below |
 
 For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints its public half; `node tools/sign.mjs key.pem quickjs 3 in.wasm out.wasm` signs a module for its name and version. Keep `key.pem` out of the repository.
+
+**Programs with files.** `new Services { Folder = ... }` gives a program one folder, with a limit for what it may fill. A [plugin of 4 KB](plugins/wasi/README.md) makes the interface WASI of it, which programs in Rust, C and Go expect; the game can download it too.
+[samples/files](samples/files) keeps high scores that way.
 
 [samples/two-engines](samples/two-engines) gives one list of C# functions to two engines, [csharp-js-engine](../csharp-js-engine) and QuickJS on this core, and runs the same script on both. `test/Use` runs Lua 5.4 and a plugin in Rust.
 
 ## What it runs, and what each part adds
 
-WebAssembly 2.0, without its text format. The rest is in parts that you tick when you build. "Adds" is what a Unity game grows by, zipped: IL2CPP for ARM64 with `-Os` as Android has it, stripping High.
-[How it was measured](docs/research/2026-12-25-first-version.md), and [for references, garbage collection and relaxed SIMD](docs/research/2026-12-25-garbage-collection.md).
+WebAssembly 3.0 without its text format, and two proposals: pages of 1 byte and `memory.discard`. No threads. With the define `WASM_PROPOSALS` it also has the compact import section, wide arithmetic and `func.new` of the JIT interface, which can still change. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
 
-| Part | Define | Adds |
-|---|---|---:|
-| The core | | 42.0 KB |
-| Validator: refuses wrong modules before they run | on; `WASM_NO_VALIDATOR` takes it out | 5.5 KB |
-| 128-bit SIMD | `WASM_SIMD` | 7.8 KB |
-| The relaxed operations of SIMD; needs the line above | `WASM_RELAXED_SIMD` | 0.7 KB |
-| Exceptions, as version 3.0 has them | `WASM_EXCEPTIONS` | 4.0 KB |
-| Tail calls | `WASM_TAIL_CALLS` | 0.8 KB |
-| Typed references to functions | `WASM_FUNCTION_REFERENCES` | 5.5 KB |
-| Garbage collection: structures, arrays, casts. Needs the line above; [how objects live](docs/objects.md). Not yet in saved states | `WASM_GC` | 15.1 KB |
-| WASI preview 1: arguments, clock, random, standard streams; no files, no network | `WASM_WASI` | 8.8 KB |
-| Loader: a folder of modules | `WASM_LOADER` | 3 KB |
-| Ed25519 signatures | `WASM_SIGNATURES` | 6 KB |
-| Saving and restoring a state | none, it costs only games that call it | 3.5 KB |
+SIZES
 
 Without the validator a wrong module is as harmless as with it, but it fails later or gives a wrong result. Take it out when you only run modules that you checked yourself.
 
-It leaves out threads, 64-bit memory and several memories. [PLAN.md](PLAN.md) has what is decided and what is open.
+[PLAN.md](PLAN.md) has what is decided and what is open.
 
 ## Work on it
 

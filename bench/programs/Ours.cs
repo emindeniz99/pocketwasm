@@ -6,7 +6,7 @@ static partial class Engine
 	static Instance instance;
 
 	static void Open(byte[] b) { instance = new Instance(new Module(b), new Imports { MissingFunctionsTrap = true }); }
-	static void Put(int at, byte[] b) { b.CopyTo(instance.Memory.Bytes.Slice(at)); }
+	static void Put(int at, byte[] b) { instance.Memory.Write(at, b); }
 
 	static double Call(string name, params int[] x)
 	{

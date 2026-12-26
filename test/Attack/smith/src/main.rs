@@ -1,4 +1,4 @@
-// smith SEED COUNT [plain]: random valid modules of wasm-smith with all parts of WebAssembly that the core has, or without the optional ones. One line each: the module in base64, its imports, its exported functions.
+// smith SEED COUNT [plain|objects]: random valid modules of wasm-smith with all parts of WebAssembly that the core has, without the optional ones, or with garbage collection too. One line each: the module in base64, its imports, its exported functions.
 // Imports, with ";" between: f:PARAMS:RESULTS, g:TYPE:MUTABLE, t:TYPE:MIN:MAX, m:MIN:MAX, x:PARAMS. Exports: PARAMS:RESULTS. The letters are those of the core: i l f d v r e x.
 use base64::Engine;
 use wasmparser::*;
@@ -7,7 +7,12 @@ struct Random(u64);
 impl Random { fn next(&mut self) -> u64 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; self.0.wrapping_mul(0x2545F4914F6CDD1D) >> 16 } }
 
 fn letter(t: &ValType) -> char {
-    match t { ValType::I32 => 'i', ValType::I64 => 'l', ValType::F32 => 'f', ValType::F64 => 'd', ValType::V128 => 'v', ValType::Ref(r) => if r.is_func_ref() { 'r' } else if r.is_extern_ref() { 'e' } else if *r == RefType::EXNREF || *r == RefType::EXN { 'x' } else { '?' } }
+    match t { ValType::I32 => 'i', ValType::I64 => 'l', ValType::F32 => 'f', ValType::F64 => 'd', ValType::V128 => 'v', ValType::Ref(r) => if r.is_func_ref() && r.is_nullable() { 'r' } else if r.is_extern_ref() { 'e' } else if *r == RefType::EXNREF || *r == RefType::EXN { 'x' } else { other(r) } }
+}
+// a: anything of garbage collection that null can stand for, n: a reference that is never null, k: one to a function of a type, or one that only null can be.
+fn other(r: &RefType) -> char {
+    if !r.is_nullable() { return 'n'; }
+    match r.heap_type() { HeapType::Abstract { ty: AbstractHeapType::NoFunc | AbstractHeapType::NoExtern | AbstractHeapType::NoExn, .. } => 'k', HeapType::Abstract { .. } => 'a', _ => 'k' }
 }
 fn letters(ts: &[ValType]) -> String { ts.iter().map(letter).collect() }
 
@@ -16,7 +21,7 @@ fn describe(bytes: &[u8]) -> Option<(String, String)> {
     let (mut types, mut functions, mut imports, mut exports, mut names) = (vec![], vec![], vec![], vec![], std::collections::HashSet::new());
     for part in Parser::new(0).parse_all(bytes) {
         match part.unwrap() {
-            Payload::TypeSection(s) => for t in s.into_iter_err_on_gc_types() { types.push(t.unwrap()); },
+            Payload::TypeSection(s) => for group in s { for t in group.unwrap().into_types() { types.push(match t.composite_type.inner { CompositeInnerType::Func(f) => f, _ => FuncType::new([], []) }); } },
             Payload::ImportSection(s) => for i in s.into_imports() {
                 let i = i.unwrap();
                 if !names.insert((i.module.to_string(), i.name.to_string())) { return None; }
@@ -35,20 +40,22 @@ fn describe(bytes: &[u8]) -> Option<(String, String)> {
         }
     }
     let imports = imports.join(";");
-    if imports.contains(|c| c == 'v' || c == '?') || imports.split(';').any(|i| !i.starts_with("x:") && i[1.min(i.len())..].contains('x')) { return None; }
+    if imports.contains(|c| c == 'v' || c == 'n' || c == 'k') || imports.split(';').any(|i| !i.starts_with("x:") && i[1.min(i.len())..].contains('x')) { return None; }
+    if imports.split(';').any(|i| (i.starts_with("x:") || i.starts_with("t:") || i.starts_with("g:")) && i[2..].contains('a')) { return None; }
     Some((imports, exports.join(";")))
 }
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let (seed, count, plain) = (a[1].parse::<u64>().unwrap(), a[2].parse::<usize>().unwrap(), a.len() > 3);
+    let (seed, count, plain) = (a[1].parse::<u64>().unwrap(), a[2].parse::<usize>().unwrap(), a.get(3).map_or(false, |x| x == "plain"));
+    let objects = a.get(3).map_or(false, |x| x == "objects");
     let mut random = Random(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1);
     let mut made = 0;
     while made < count {
         let size = 2000 + random.next() as usize % 20000;
         let bytes: Vec<u8> = (0..size).map(|_| random.next() as u8).collect();
         let c = wasm_smith::Config {
-            simd_enabled: !plain, exceptions_enabled: !plain, tail_call_enabled: !plain, relaxed_simd_enabled: false, threads_enabled: false, memory64_enabled: false, gc_enabled: false, custom_page_sizes_enabled: false,
+            simd_enabled: !plain, exceptions_enabled: !plain, tail_call_enabled: !plain, relaxed_simd_enabled: false, threads_enabled: false, memory64_enabled: false, gc_enabled: objects, custom_page_sizes_enabled: false,
             wide_arithmetic_enabled: false, shared_everything_threads_enabled: false, compact_imports_enabled: false, extended_const_enabled: true, reference_types_enabled: true, multi_value_enabled: true, bulk_memory_enabled: true,
             sign_extension_ops_enabled: true, saturating_float_to_int_enabled: true, canonicalize_nans: true, max_memories: 1, max_memory32_bytes: 1 << 20, memory_max_size_required: true, max_table_elements: 200, table_max_size_required: true,
             max_imports: 8, min_funcs: 4, max_funcs: 16, max_instructions: 3000, export_everything: random.next() % 8 != 0, disallow_traps: random.next() % 2 == 0, ..Default::default()
