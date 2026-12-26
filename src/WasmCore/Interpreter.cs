@@ -33,7 +33,7 @@ namespace WasmCore
 #endif
             // How much is missing says nothing. C# may catch this and go on, and a module that asks for 2^63 again and again must not come out above 0.
             Fuel = -1;
-            Fail.Limit("out of fuel");
+            Fail.Limit(Fail.NoFuel);
         }
 
         // At a loop or a call without fuel. Run returns behind it, and does not ask whether it has to: a call here from which the loop goes on would cost each instruction a sixth of its speed.
@@ -47,7 +47,7 @@ namespace WasmCore
             }
 #endif
             At(f, pc);
-            Fail.Limit("out of fuel");
+            Fail.Limit(Fail.NoFuel);
         }
 
         // The type and the table of an indirect call in one number.

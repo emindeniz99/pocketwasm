@@ -1819,3 +1819,13 @@ a trap that comes through C# finds its stack gone
 Stacks.cs
 < Stacks.One one = group.Look((int)registers[calls[i + 2] - at]);
 > Stacks.One one = group.Find((int)registers[calls[i + 2] - at]);
+
+a missing import says that it has another type
+Imports.cs
+< (found == null ? "unknown import: " : "incompatible import type: ")
+> (found != null ? "unknown import: " : "incompatible import type: ")
+
+a component says no more than another version
+Module.cs
+< version == 0x1000D
+> version == 0x2000D

@@ -324,7 +324,11 @@ static class Host
             c.Spend(1000000);
             return 0u;
         };
-        Same(Error(() => one.Call("add", 1u, 1u)), "Limit: out of fuel", "work of C#");
+        Same(
+            Error(() => one.Call("add", 1u, 1u)),
+            "Limit: out of fuel: more steps than Limits.Fuel. An endless loop?",
+            "work of C#"
+        );
         add = c => (uint)c[0] + (uint)c[1];
 #if !WASM_NO_TRACES
         // An exception of a module becomes a trap at the edge of its component, and still says where it was.

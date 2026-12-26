@@ -10,6 +10,6 @@
     <NoWarn>$(NoWarn);0649;0067;0169;0414</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Blocks.cs;$(Core)/src/WasmCore/*.cs;$(Core)/tools/scripts/csharp/*.cs;$(Core)/samples/scripts/host/EventHost.cs;$(Core)/samples/scripts/host/EventBlocks.cs;$(Core)/samples/scripts/host/EventOrder.cs;$(Core)/samples/scripts/host/TestGame.cs;$(Core)/samples/scripts/host/UnityGame.cs;$(Core)/samples/scripts/host/DemoGame.cs;$(Core)/unity/Components/WasmFile.cs;$(Core)/test/AttackAround/HostStub.cs;$(Core)/test/AttackAround/Tests.cs" />
+    <Compile Include="Blocks.cs;$(Core)/src/WasmCore/*.cs;$(Core)/tools/scripts/csharp/*.cs;$(Core)/samples/scripts/host/Event*.cs;$(Core)/samples/scripts/host/TestGame.cs;$(Core)/samples/scripts/host/UnityGame.cs;$(Core)/samples/scripts/host/DemoGame.cs;$(Core)/unity/Components/WasmFile.cs;$(Core)/test/AttackAround/HostStub.cs;$(Core)/test/AttackAround/Tests.cs" />
   </ItemGroup>
 </Project>

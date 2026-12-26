@@ -1,5 +1,5 @@
 // A script for Blocks.cs, careless or hostile as the test wants. does(JSON) calls functions of the game and says what they gave or why they refused.
-import { ask, bought, buy, changeView, coins, facts, giveDrawn, giveItems, giveReward, group, has, hideOffer, hideView, loadPicture, nameOf, openScreen, pay, playEffect, playerName, playSound, products, remote, request, save, showBadge, showOffer, showView, showWindow, track, type Choice, type Fact, type Happening, type Item, type Offer, type Part, type WindowContent } from "game"
+import { ask, bought, remind, share, showAd, vibrate, put, takeAway, buy, changeView, coins, facts, giveDrawn, giveItems, giveReward, group, has, hideOffer, hideView, loadPicture, nameOf, openScreen, pay, playEffect, playerName, playSound, products, remote, request, save, showBadge, showOffer, showView, showWindow, track, type Choice, type Fact, type Happening, type Item, type Offer, type Part, type WindowContent } from "game"
 
 const heard: string[] = []
 let mode = "", last: Part[] = []
@@ -62,6 +62,12 @@ export function calls(name: string, json: string): string {
     else if (name === "showWindow") showWindow(a[0] as WindowContent).catch(no)
     else if (name === "request") request(a[0] as string, a[1] as string | null).catch(no)
     else if (name === "loadPicture") loadPicture(a[0] as string).catch(no)
+    else if (name === "remind") return String(remind(a[0] as string, a[1] as string, a[2] as number))
+    else if (name === "vibrate") vibrate(a[0] as "light")
+    else if (name === "takeAway") takeAway(a[0] as string)
+    else if (name === "put") put(a[0] as string, a[1] as string, a[2] as string).catch(no)
+    else if (name === "showAd") showAd(a[0] as string).catch(no)
+    else if (name === "share") share(a[0] as string, a[1] as string | null).catch(no)
     else if (name === "products") products(a[0] as string[]).catch(no)
     else return "no " + name
     return "ok"

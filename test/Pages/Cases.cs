@@ -283,7 +283,7 @@ static class Pages
         {
             shown.Add(name + " " + price);
         }
-        //@ docs/components.md: .Add("game:shop/host@1.0.0", "price"
+        //@ docs/components.md: c => { Debug.Log((string)c[0]); return null; }
         Is(
             "a component",
             gold + " " + shown.Count,
