@@ -1,6 +1,7 @@
 // game MODULES compare | edge | costs: what a game does with modules, in the browser's own engine and in the interpreter. For browsers: web.sh.
 //      or MODULES attacks: the modules of test/Browser/attacks. The counter has to stop each of them, and in time.
 //      or MODULES damaged SEED COUNT: damaged ones of random.txt, which test/Random/make.js wrote, without the validator. Each ends in a WasmTrap or in a result, and the page goes on.
+//      or MODULES cut: ends the page.
 //   compare: each thing twice, and both have to say the same; then what only the browser's engine has. edge: C# is never cut off where the stack ends. costs: milliseconds and nanoseconds.
 using System;
 using System.Diagnostics;
@@ -467,6 +468,21 @@ static class Game
         Console.WriteLine(count + " damaged modules, " + ran + " ran in the browser, " + calls + " calls");
     }
 
+    // A function of C# that calls itself without end. The page has to end, as it does without a module: C# that was cut off in its middle may not go on, whatever the module catches.
+    static int Endless(int x)
+    {
+        return x < 0 ? 0 : Endless(x + 1) + Endless(x - 1) + new int[x & 3].Length;
+    }
+
+    static void Cut()
+    {
+        var i = new Instance(
+            Read("game.wasm", true),
+            new Imports { MissingFunctionsTrap = true }.Add("e", "throws", ":", c => Endless(5))
+        );
+        Console.WriteLine("C# goes on: " + End(() => i.Call("holds")));
+    }
+
     // Tells that a page would end: a function of C# right before the end of the stack.
     static void Edge()
     {
@@ -549,6 +565,8 @@ static class Game
         }
         if (a[1] == "edge")
             Edge();
+        if (a[1] == "cut")
+            Cut();
         if (a[1] == "attacks")
             Attacks();
         if (a[1] == "damaged")

@@ -1,4 +1,5 @@
-#if WASM_BROWSER
+// In Unity only for a browser. Outside of it for the tests.
+#if WASM_BROWSER && (!UNITY_5_3_OR_NEWER || UNITY_WEBGL && !UNITY_EDITOR)
 namespace WasmCore
 {
     /// <summary>
@@ -7,12 +8,13 @@ namespace WasmCore
     /// </summary>
     sealed class Glue
     {
-        // The slots: the steps and the bytes that are left, where the free registers begin, the steps at the last look at the stack, and then the variables that the module exports.
+        // The slots: the steps and the bytes that are left, where the free registers begin, the steps at the last look at the stack, how many functions of C# run below the module, and then the variables that the module exports.
         internal const int Steps = 0,
             Left = 1,
             Top = 2,
             Seen = 3,
-            Variables = 4;
+            Inside = 4,
+            Variables = 5;
 
         // Where they are, as the bytes of an instruction have it.
         const string AtLeft = "\u0008",

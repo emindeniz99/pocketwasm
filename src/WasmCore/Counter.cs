@@ -1,4 +1,5 @@
-#if WASM_BROWSER
+// In Unity only for a browser. Outside of it for the tests.
+#if WASM_BROWSER && (!UNITY_5_3_OR_NEWER || UNITY_WEBGL && !UNITY_EDITOR)
 using System;
 using System.Runtime.CompilerServices;
 
@@ -283,6 +284,12 @@ namespace WasmCore
         // What nobody outside of the browser could limit or see.
         void Check()
         {
+            // Without the validator these can be any number.
+            if (m.Start >= m.Items[0].Length)
+                No("its start function is not there");
+            foreach (Item one in m.Exports)
+                if ((uint)one.At >= (uint)m.Items[(int)one.Kind].Length)
+                    No("it exports something that is not there");
             foreach (Item one in m.Imports)
                 if (one.Kind != ExternKind.Function)
                     No("it imports a " + one.Kind.ToString().ToLowerInvariant());
@@ -568,7 +575,6 @@ namespace WasmCore
                 {
                     case 0x02: // block
                     case 0x04: // if
-                    case 0x06: // try
                     case 0x1F: // try_table
                         SkipType();
                         if (op == 0x1F)
@@ -593,14 +599,6 @@ namespace WasmCore
                         plain = false;
                         continue;
                     case 0x05: // else
-                    case 0x19: // catch_all
-                        break;
-                    case 0x07: // catch
-                        Skip();
-                        break;
-                    case 0x18: // delegate
-                        Skip();
-                        Closes();
                         break;
                     case 0x0B: // end
                         if (depth == 0)
@@ -620,7 +618,6 @@ namespace WasmCore
                         Skip();
                         break;
                     case 0x08: // throw
-                    case 0x09: // rethrow
                         Skip();
                         goto case 0x0A;
                     case 0x0A: // throw_ref

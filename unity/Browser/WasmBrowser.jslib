@@ -55,7 +55,7 @@ mergeInto(LibraryManager.library, {
       var outward = new WebAssembly.Instance(made.outward, { e: { m: wasmMemory, a: slots }, g: guest }).exports, calls = [];
       table.set(0, outward.save); table.set(1, outward.load);
       while (outward["c" + calls.length]) calls.push(outward["c" + calls.length]);
-      W.list[number] = { calls: calls, save: outward.save, memory: guest.m, view: [] };
+      W.list[number] = { calls: calls, save: outward.save, memory: guest.m, view: [], inside: slots + 32 >>> 2 };
       return number;
     } catch (e) { return -W.why(e); }
   },
@@ -64,8 +64,13 @@ mergeInto(LibraryManager.library, {
 
   WasmBrowserCall__deps: ["$WasmBrowser"],
   WasmBrowserCall: function (number, k, registers) {
-    var one = WasmBrowser.list[number];
-    try { one.calls[k](registers); return 0; } catch (e) { one.save(); return WasmBrowser.why(e); }
+    // inside: how many functions of C# run below the module. When it is another number than before, C# was cut off where the stack of the browser ends, and nothing of the game can be relied on. So the page ends, as Unity's does then.
+    var one = WasmBrowser.list[number], inside = function () { return new Int32Array(wasmMemory.buffer)[one.inside]; }, before = inside(), error;
+    try { one.calls[k](registers); } catch (e) { error = e; }
+    if (inside() !== before) throw error || new RangeError("a function of C# was cut off where the stack ends");
+    if (!error) return 0;
+    one.save();
+    return WasmBrowser.why(error);
   },
   WasmBrowserSaid__deps: ["$WasmBrowser", "$stringToUTF8"],
   WasmBrowserSaid: function (to, most) { stringToUTF8(WasmBrowser.said, to, most); },

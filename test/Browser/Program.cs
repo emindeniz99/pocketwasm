@@ -497,7 +497,11 @@ static class Program
                 "16",
                 "1D",
                 "27",
-                "06400B",
+                "0640",
+                "0700",
+                "09",
+                "18",
+                "19",
             }
         )
         {
@@ -511,8 +515,8 @@ static class Program
                 .Section(3, new Made(8).Code("\u0001\0"))
                 .Section(10, new Made(16).U(1).Part(code));
             byte[] made = Counter.Write(new Module(m.Whole(), false), out string why);
-            // The old try is one that it knows.
-            if ((made == null) != (op != "06400B") || made == null && !why.Contains("is not known"))
+            // Also not the try, catch and delegate of old browsers, which the core does not know.
+            if (made != null || !why.Contains("is not known"))
                 Wrong("the instruction " + op + ": " + (why ?? "taken"));
         }
     }

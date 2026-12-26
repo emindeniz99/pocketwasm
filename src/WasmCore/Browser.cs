@@ -392,6 +392,8 @@ namespace WasmCore
         static int Back(int instance, int k)
         {
             open[instance].TryGetTarget(out Guest g);
+            // When C# itself comes to the end of the browser's stack, nothing below runs, and this stays one too high. The JavaScript sees it.
+            g.slots[Glue.Inside]++;
             g.Out();
             long before = g.store.Fuel;
             try
@@ -411,6 +413,7 @@ namespace WasmCore
                 // What C# spent says nothing about the depth.
                 g.slots[Glue.Seen] += g.store.Fuel - before;
                 g.In();
+                g.slots[Glue.Inside]--;
             }
         }
 

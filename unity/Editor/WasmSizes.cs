@@ -34,6 +34,7 @@ namespace WasmCore.Editor
                 case "WASM_ATOMICS": return isHigh ? 3291 : 4420;
                 case "WASM_NO_SAVED_START": return isHigh ? 2548 : 2145;
                 case "WASM_NO_STACKS": return isHigh ? 0 : 3141;
+                case "WASM_BROWSER": return isHigh ? 915 : 482;
                 default: return -1;
             }
         }

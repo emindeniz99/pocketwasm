@@ -29,7 +29,9 @@ for part in "$@"; do for how in ${BROWSERS:-chromium jsc}; do
       mkdir -p "$modules/attacks"; for one in "$here"/attacks/*.wat; do wasm-tools parse "$one" -o "$modules/attacks/$(basename "$one" .wat).wasm"; done
       node --experimental-wasm-exnref "$test/Random/make.js" 77 600 "simd tail exceptions alone" > "$modules/random.txt"
       files=(--files "$modules"); app="$(program game "$here/Game.cs" 2> /dev/null)"
-      case $part in costs) what=(costs); plain=() ;; attacks) what=(attacks); plain=() ;; damaged) what=("damaged 5 ${COUNT:-20000}") ;; *) what=(compare edge) ;; esac
+      case $part in costs) what=(costs); plain=() ;; attacks) what=(attacks); plain=() ;; damaged) what=("damaged 5 ${COUNT:-20000}") ;; *) what=(compare edge)
+          # C# that the end of the stack cut off may not go on.
+          said="$(run "$how" "$app" "$modules" cut 2>&1 || true)"; if grep -q "THE PAGE ENDS" <<< "$said" && ! grep -q "goes on" <<< "$said"; then echo "$how: C# that was cut off ends the page"; else code=1; echo "$how: WRONG, C# was cut off: $(head -5 <<< "$said")"; fi ;; esac
       # shellcheck disable=SC2086 # several arguments
       for one in "${what[@]}"; do said="$(run "$how" "$app" "$modules" $one)" || code=1; echo "$how: $said"; done; plain=("${careful[@]}") ;;
     spec) python3 "$test/Spec/prepare.py" > /dev/null; tests="$cache/tests-3.0"; files=(--files "$tests" --files "$test/Spec" --files "$here"); app="$(program spec "$test/Spec/Program.cs" "$test/Slices.cs" "$test/Safety/Build.cs" 2> /dev/null)"
