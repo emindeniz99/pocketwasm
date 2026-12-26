@@ -145,15 +145,15 @@ namespace WasmCore
                     f.SetLength(Math.Min(at, f.Length));
                 return f.Length;
             }
-            catch (Exception e) when (KeptFile.IsOfFiles(e))
+            // Not what a function of the game throws. .NET says with an ArgumentException that a device takes no file of this size.
+            catch (Exception e) when (what > 8 && (KeptFile.IsOfFiles(e) || e is ArgumentException))
             {
                 // After a failed write bytes may wait in the stream: a new one has none.
-                if (what > 8)
-                    Forget(a);
+                Forget(a);
                 return e is FileNotFoundException || e is DirectoryNotFoundException ? -Missing
                     : KeptFile.IsNoRoom(e) ? -NoRoom
-                    : e is IOException ? -Failed
-                    : -Denied;
+                    : e is UnauthorizedAccessException ? -Denied
+                    : -Failed;
             }
         }
 
@@ -233,10 +233,10 @@ namespace WasmCore
             Imports imports = others ?? new Imports();
             imports.MissingFunctionsTrap = true;
             var one = new Instance(program, imports, new Store(limits));
-            Extern memory = one.Export("memory");
+            var memory = one.Export("memory") as Memory;
             if (memory == null)
                 Fail.Unlinkable("the program exports no memory");
-            this.program = (Memory)memory;
+            this.program = memory;
             Open(one.Store);
             one.Link(
                 name,
