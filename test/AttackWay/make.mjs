@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 const [, , core, out] = process.argv, at = (...p) => path.join(core, ...p), load = (...p) => import(pathToFileURL(at(...p)))
-const { build } = await load('tools/scripts/compile.mjs'), { bundle } = await load('tools/scripts/disk.mjs'), { uses, given } = await load('tools/scripts/settings.mjs')
+const { build, bundle } = await load('tools/scripts/disk.mjs'), { uses, given } = await load('tools/scripts/settings.mjs')
 const tool = await load('tools/sign.mjs'), page = await load('tools/scripts/panel/page/sign.js')
 const put = (name, bytes) => fs.writeFileSync(path.join(out, name), bytes), hash = (b) => crypto.createHash('sha256').update(b).digest('hex')
 const { privateKey } = crypto.generateKeyPairSync('ed25519'), pem = privateKey.export({ format: 'pem', type: 'pkcs8' })

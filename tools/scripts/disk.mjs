@@ -5,7 +5,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { bundle as any } from './bundle.mjs'
+import { build as make } from './compile.mjs'
 import { relative, slash } from './glue.mjs'
+import { lowerer } from './lower.mjs'
 
 // Where a file lies when all links are followed, also one that is not there.
 const real = (file) => { try { return slash(fs.realpathSync(file)) } catch { const up = path.dirname(file); return up === file ? slash(file) : slash(path.join(real(up), path.basename(file))) } }
@@ -38,6 +40,10 @@ export function types(script) {
 
 /** bundle() of bundle.mjs for files of the disk. */
 export const bundle = (script, game = types(script), forJz = true, lines = forJz) => any(whole(script), game && whole(game), disk, forJz, lines)
+
+let lower
+/** build() of compile.mjs, for any game: with lower.wasm of this folder. */
+export const build = (got, how) => make(got, { lower: lower ??= lowerer(fs.readFileSync(new URL('lower.wasm', import.meta.url))), ...how })
 
 export function show(messages, folder = process.cwd()) {
   for (const m of messages) console.error(`${m.file ? relative(slash(folder), m.file).replace(/^\.\/(?!\.)/, '') : ''}${m.line ? `:${m.line}:${m.column}` : ''}: ${m.level}: ${m.text}`)

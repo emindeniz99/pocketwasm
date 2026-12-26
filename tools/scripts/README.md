@@ -125,9 +125,17 @@ Before that, `build.mjs` and `check.mjs` name what JZ does otherwise, with file,
 
 The check sees only what the tests reach. A line that no test runs was only looked at by the rules.
 
+## The smallest game
+
+**Each module that `build.mjs`, the panel and `approve.mjs` make runs on *Tiny* too,** the build of the engine without exceptions, and the same file runs on *Full*. As the last step, [lower.mjs](lower.mjs) takes the exceptions out, with the tool of [tools/lower](../lower/README.md). That costs an event 0.7 to 2.4 KB of its download and 6 to 9 % more steps ([measured](../../docs/research/2026-12-26-events-on-tiny.md)).
+
+- `lower.wasm` is in the repository, so nobody needs Rust. After a change in `tools/lower`, run `./lower.sh`; `test/run.sh` says when it is too old.
+- `build.mjs --simd` and `--tail-calls` leave that step out: such a module needs a game with these parts.
+- `check.mjs` plays the module of the game on WasmCore, and the one that JZ made on V8, so a fault of this step shows too.
+
 ## In C#
 
-[csharp](csharp) has `Script`, `JzScript` and `ScriptcScript`. Copy the ones that you need beside the core, `Utf8.cs` with `ScriptcScript`, and in Unity [Checks.cs](../../src/WasmCore/Checks.cs) too. `JzScript` has no use in a build with `WASM_NO_EXCEPTIONS`, and `ScriptcScript` is not there with `WASM_NO_WASI`.
+[csharp](csharp) has `Script`, `JzScript` and `ScriptcScript`. Copy the ones that you need beside the core, `Utf8.cs` with `ScriptcScript`, and in Unity [Checks.cs](../../src/WasmCore/Checks.cs) too. `ScriptcScript` is not there with `WASM_NO_WASI`.
 
 ```csharp
 JzScript script = null;

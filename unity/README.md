@@ -19,7 +19,7 @@ unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core
 
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
-- **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Needs *Exceptions* of the settings, so with *Tiny* the import of its module is an error.
+- **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Runs with *Tiny* too.
 - **JavaScript**: scripts as text, without a build step. QuickJS runs them and comes from an address; the started engine stays on the device.
 - **Wasi**: a program that prints, with the WASI of the core or with a plugin of 4 KB in its place, which can come from a server and gives files too. It needs *Services* of the settings.
 
@@ -224,7 +224,7 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 
 Take *Tiny*. It adds 75 KB to a game at the stripping level High and 122 KB at Minimal, zipped, where *Full* adds 148 and 190 ([measured](Size/README.md)). For a source *Url* add the tick *Modules from a server*.
 
-**What your app does not have on the day it goes to the store, no download brings later.** So look at the last two rows of this table before you choose:
+**What your app does not have on the day it goes to the store, no download brings later.** So look at the last three rows of this table before you choose:
 
 | You want later | With *Tiny*, from a server |
 |---|---|
@@ -233,7 +233,8 @@ Take *Tiny*. It adds 75 KB to a game at the stripping level High and 122 KB at M
 | programs that print, read the clock or keep files (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them |
 | components | yes, with [a converter](../plugins/components/join/README.md) of 28 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 30 to 41 KB in the app |
 | a script engine that is ready at once | yes, as [a started module](../tools/started/README.md) |
-| **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, other scripts by JZ, Lua 5.5, C++ with exceptions | **no: take the tick *Exceptions*** too, 3 to 6 KB |
+| **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, and all that `tools/scripts` makes with JZ | yes: the tools take the exceptions out of each module |
+| Lua 5.5, C++ with exceptions, a module that you made with JZ itself | yes, after [tools/lower](../tools/lower/README.md) on your computer. As they are, no: take the tick *Exceptions*, 3 to 6 KB |
 | Kotlin, Dart, Java, OCaml, and modules with SIMD | **no: take *Objects*, *Typed references*, *Exceptions*, *SIMD***, as [the table of languages](../docs/languages.md#the-numbers) says for each |
 
 A module that needs a part that is not there ends in an error with the name of the part. Nothing else breaks.

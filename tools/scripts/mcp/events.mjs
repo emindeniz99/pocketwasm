@@ -96,7 +96,7 @@ export function events(root, game) {
         tests.tests.forEach((t, i) => { t.name = String(t.name ?? 'test ' + (i + 1)).replace(/\s+/g, ' ') })
         // Not in Node: the text may come from anybody.
         // The tests bring settings of their own. Those that the game gets are tried too.
-        const all = withSettings(tests, d.settings), r = await check(got, made.wasm, all, { node: false, limits: { steps: rules.Steps, megabytes: rules.Megabytes } })
+        const all = withSettings(tests, d.settings), r = await check(got, made.wasm, all, { node: false, own: fs.readFileSync(path.join(folder, 'own.wasm')), limits: { steps: rules.Steps, megabytes: rules.Megabytes } })
         const end = Object.values(r.all ?? {}).flat(3).find(e => e?.[0] === 'breaks' && e[1] === 'Limit')
         if (end) return { good: false, lines: [...said, `The game stops this event: ${end[2]}. It gives ${rules.Steps.toLocaleString('en')} steps for a call and ${rules.Megabytes} MB.`] }
         r.wrong.push(...over(all, r.all?.['JZ on WasmCore'] ?? [], from ? rules : tighter(rules, gifts)))

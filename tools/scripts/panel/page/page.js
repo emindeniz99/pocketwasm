@@ -330,7 +330,7 @@ async function check() {
       if (unknown.length) tell([t('This panel has no picture {names}. The game needs one with this name.', { names: unknown.join(', ') })], 'warn')
       return
     }
-    const mademe = made, job = { plan: mademe.plan, modules: mademe.modules, imports: mademe.imports, wasm: mademe.wasm }
+    const mademe = made, job = { plan: mademe.plan, modules: mademe.modules, imports: mademe.imports, wasm: mademe.own }
     const stop = new AbortController(), beside = inBrowser(job, stop.signal), r = await checker.ask({ do: 'play', plan: mademe.plan, wasm: mademe.wasm, ...limits() })
     if (r.error || r.lines.startsWith('!')) { stop.abort(); return tell([r.error ?? r.lines.slice(1)], 'error') }
     const own = parse(r.lines, mademe.names), tests = JSON.parse(at('tests').value), wrong = [...expectations(tests, own), ...over(tests, own, kit.rules)]

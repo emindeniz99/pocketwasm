@@ -5,7 +5,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../../../bench/common.sh"; "$ben
 work="$(mktemp -d "$BENCH/build/saved-code.XXXX")"; mkdir "$work/core" "$work/dll" "$work/modules"
 cp "$project"/src/WasmCore/*.cs "$here/Trial.cs" "$work/core/"; patch -s "$work/core/Interpreter.cs" "$here/core.patch"
 modules="$("$bench/modules.sh")"; cp "$modules/quickjs.wasm" "$modules/lua.wasm" "$project/unity/Samples/Event/Resources/event.wasm" "$work/modules/"
-scripts="${SCRIPTS:-$HOME/.cache/csharp-wasm-core-tests/scripts}"; mkdir -p "$scripts"; cp "$project"/tools/scripts/{*.mjs,*.d.ts,package.json,package-lock.json} "$scripts/"
+scripts="${SCRIPTS:-$HOME/.cache/csharp-wasm-core-tests/scripts}"; mkdir -p "$scripts"; cp "$project"/tools/scripts/{*.mjs,*.d.ts,lower.wasm,package.json,package-lock.json} "$scripts/"
 [ -f "$scripts/node_modules/jz/index.js" ] || (cd "$scripts" && npm ci --ignore-scripts --no-audit --no-fund > /dev/null)
 node --no-warnings "$scripts/build.mjs" "$project/samples/scripts/gift.ts" --game "$project/samples/scripts/game.d.ts" -o "$work/modules/gift.wasm" > /dev/null
 ticks="WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI"

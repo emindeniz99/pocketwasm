@@ -10,6 +10,10 @@ cp "$here"/../templates/*.schema.json "$out/"
 node -e 'import(process.argv[1] + "/rules.mjs").then(async r => (await import("node:fs")).writeFileSync(process.argv[2], JSON.stringify(r.read((await import("node:fs")).readFileSync(process.argv[1] + "/" + r.from, "utf8")))))' "$(realpath "$here/..")" "$out/rules.json"
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 dotnet "$out/program/host.dll" "$out"
+# A game that shipped with the smallest engine shows the same events.
+tiny="$(python3 "$project/unity/parts.py" tiny)"; [ -n "$tiny" ]
+dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:DefineConstants=\"${tiny//;/%3B}\"" --artifacts-path "$out/work" -o "$out/tiny" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
+echo "with Tiny:"; dotnet "$out/tiny/host.dll" "$out"
 if [ -n "${UNITY:-}" ]; then
   refs=("-r:$UNITY/NetStandard/ref/2.1.0/netstandard.dll"); while read -r dll; do refs+=("-r:$dll"); done < <(find -L "$UNITY/NetStandard/compat/2.1.0/shims" "$UNITY/Managed/UnityEngine" -name '*.dll' ! -name 'UnityEditor*')
   csc() { DOTNET_ROLL_FORWARD=LatestMajor dotnet "$UNITY/DotNetSdkRoslyn/csc.dll" -nologo -noconfig -nostdlib -target:library -langversion:9.0 -warnaserror+ -nowarn:1701,1702 "${refs[@]}" -define:UNITY_5_3_OR_NEWER "$@"; }
