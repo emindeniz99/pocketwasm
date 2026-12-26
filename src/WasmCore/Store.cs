@@ -128,7 +128,7 @@ namespace WasmCore
             if (nesting > 0)
                 throw new InvalidOperationException("a module of the store is running");
 #if !WASM_NO_PAUSE
-            if (paused != null)
+            if (paused != null || apartCount > 0)
                 throw new InvalidOperationException("a call into the store is paused");
 #endif
         }
@@ -213,7 +213,7 @@ namespace WasmCore
                 counted = null;
 #endif
             if (nesting > limits.Nesting)
-                Fail.Limit("C# and the module call each other too deep");
+                Fail.Limit("C# and the module call each other too deep: Limits.Nesting");
 #if !WASM_NO_PAUSE
             if (depth > limits.Depth)
                 Fail.Limit("call stack exhausted");
@@ -243,7 +243,7 @@ namespace WasmCore
                 if (f.Host != null)
                     CallHost(f, at, null);
                 else
-                    Run(f, at);
+                    Turns(f, at);
                 ended = true;
             }
 #if !WASM_NO_TRACES

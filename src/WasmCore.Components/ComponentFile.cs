@@ -43,7 +43,7 @@ namespace WasmCore
                 throw new ArgumentNullException(nameof(bytes));
             try
             {
-                var budget = new Budget(maxBytes, null);
+                var budget = new Budget(bytes.Length, maxBytes, null);
                 Root = new Definition(bytes, 0, bytes.Length, check, budget, 0);
 #if !WASM_NO_VALIDATOR
                 if (check)
@@ -80,15 +80,16 @@ namespace WasmCore
         }
     }
 
-    // What reading and checking may still take. The work of an instance counts for its store.
+    // What reading and checking may still take. The work of an instance counts for its store. Right components take up to 2 steps for each byte, and up to 10,000 when they are small. A step can take 0.2 microseconds.
     sealed class Budget
     {
-        long work = 1L << 28,
+        long work,
             bytes;
         readonly Store store;
 
-        public Budget(long bytes, Store store)
+        public Budget(long size, long bytes, Store store)
         {
+            work = (1 << 20) + size * 32;
             this.bytes = bytes;
             this.store = store;
         }

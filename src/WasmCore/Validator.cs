@@ -73,10 +73,6 @@ namespace WasmCore
             foreach (Item one in tables)
                 if (one.Min > one.Max && one.Max != long.MaxValue)
                     Fail.Invalid("size minimum must not be greater than maximum");
-#if WASM_NO_MEMORIES
-            if (memories.Length > 1)
-                Reader.Without("WASM_NO_MEMORIES");
-#endif
             foreach (Item one in memories)
             {
 #if !WASM_NO_MEMORIES
@@ -855,6 +851,13 @@ namespace WasmCore
 #endif
                     break;
                 default:
+#if WASM_ATOMICS
+                    if (op >= Op.Atomic && op < Op.AtomicEnd)
+                    {
+                        Atomic(op);
+                        break;
+                    }
+#endif
 #if !WASM_NO_SIMD
                     if (op >= Op.FirstSimd)
                     {

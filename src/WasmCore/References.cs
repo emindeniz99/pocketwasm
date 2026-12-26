@@ -191,7 +191,9 @@ namespace WasmCore
                     );
 #if !WASM_NO_GC
             else if (r != 0)
-                good = Known(r) && Is(r, want)
+                good =
+                    Known(r)
+                    && Is(r, want)
 #if !WASM_NO_EXCEPTIONS
                     && (Type.Family(want) != Type.Exn || r < 0 && outside[(r & int.MaxValue) >> 1] is Thrown)
 #endif
@@ -360,6 +362,9 @@ namespace WasmCore
 #if !WASM_NO_MEMORIES
                 Wide = one.Wide,
                 PageLog = one.PageLog,
+#endif
+#if WASM_ATOMICS
+                Shared = one.Shared,
 #endif
                 Function = one.Function == null ? null : Store.List.All[places[one.Function.Id]],
                 Type = TypeList.Place(one.Type, Module.List.All, places),

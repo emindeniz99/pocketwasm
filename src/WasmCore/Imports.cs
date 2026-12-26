@@ -97,6 +97,11 @@ namespace WasmCore
         {
             return store.Wait(type, at);
         }
+
+        internal Pending Wait(Pending again)
+        {
+            return store.Wait(type, at, again);
+        }
 #endif
 
         /// <summary>Gives a second or later result. Read the arguments before.</summary>

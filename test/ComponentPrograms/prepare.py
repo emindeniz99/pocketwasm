@@ -3,7 +3,7 @@
 All after the number is Base64 of UTF-8, with a comma between two. The programs: the official tests of WASI preview 1 behind the official adapter, so they use WASI 0.2; the official tests of WASI 0.3,
 and some of them without the lines about links; and those of the folder rust, when rustc has the targets
 wasm32-wasip2 and wasm32-wasip3."""
-import base64, concurrent.futures, hashlib, io, json, os, re, shutil, subprocess, sys, tarfile, urllib.request
+import base64, concurrent.futures, fcntl, hashlib, io, json, os, re, shutil, subprocess, sys, tarfile, urllib.request
 from pathlib import Path
 
 ADAPTER = ("52.0.1", "143416c0aa4c5dd1cf3b896b9f3858208a7aa24628854959a845a14646a5d786")
@@ -13,6 +13,9 @@ here = Path(__file__).resolve().parent
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
 out = cache / f"component-programs-{ADAPTER[0]}-{THREE[:8]}"
 out.mkdir(parents=True, exist_ok=True)
+# Two at the same time: the second one waits, and finds what the first one made.
+lock = open(out / "lock", "w")
+fcntl.flock(lock, fcntl.LOCK_EX)
 run = lambda *a: subprocess.run([str(x) for x in a], check=True, stdout=subprocess.DEVNULL)
 code = lambda texts: ",".join(base64.b64encode(t.encode()).decode() for t in texts)
 lines, work = [], []

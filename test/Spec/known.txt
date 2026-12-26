@@ -18,3 +18,16 @@
 2.0 elem:175 in 3.0 a constant can read a global of the module itself
 2.0 global:352 in 3.0 a constant can read a global of the module itself
 2.0 global:356 in 3.0 a constant can read a global of the module itself
+threads binary:146 in 3.0 the number of a memory can have more than one byte
+threads binary:166 in 3.0 the number of a memory can have more than one byte
+threads binary:185 in 3.0 the number of a memory can have more than one byte
+threads binary:204 in 3.0 the number of a memory can have more than one byte
+threads binary:243 in 3.0 the number of a memory can have more than one byte
+threads binary:262 in 3.0 the number of a memory can have more than one byte
+threads binary:280 in 3.0 the number of a memory can have more than one byte
+threads binary:298 in 3.0 the number of a memory can have more than one byte
+threads imports:483 in 3.0 a module can have several memories
+threads imports:487 in 3.0 a module can have several memories
+threads imports:491 in 3.0 a module can have several memories
+threads memory:14 in 3.0 a module can have several memories
+threads memory:15 in 3.0 a module can have several memories

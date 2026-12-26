@@ -6,11 +6,11 @@
 ;; The exceptions from before 3.0: try, catch, catch_all, rethrow, delegate. clang, wasi-sdk 35, Emscripten 7, and Rust with panic=unwind still make them by themselves; 22 of 213 published files have them.
 (module (tag $e) (func (export "_start") try throw $e catch_all end))
 
-;; atomics-alone = Malformed: illegal opcode
+;; atomics-alone = Malformed: illegal opcode: atomic instructions need a build with WASM_ATOMICS
 ;; Atomic instructions on a memory that nobody shares, as in the build of FFmpeg for one thread and in ImageMagick: 6 of 213 published files. With one thread they are the plain instructions with a check of the place, memory.atomic.notify gives 0,
-;; and memory.atomic.wait is a trap on a memory that is not shared. So the core could take them without threads.
+;; and memory.atomic.wait is a trap on a memory that is not shared. A build with WASM_ATOMICS takes them.
 (module (memory 1) (func (export "_start") (drop (i32.atomic.rmw.add (i32.const 8) (i32.const 1))) (if (i32.ne (i32.atomic.load (i32.const 8)) (i32.const 1)) (then unreachable))))
 
-;; shared-memory = Malformed: malformed limits flags: shared memory is not known here
-;; A memory for several threads: 28 of 213 published files, such as the ones with "threads" or "mt" in their names. Most packages have a second file for one thread, which the core takes.
+;; shared-memory = Malformed: malformed limits flags: a shared memory needs a build with WASM_ATOMICS
+;; A memory for several threads: 28 of 213 published files, such as the ones with "threads" or "mt" in their names. Most packages have a second file for one thread, which the core takes. A build with WASM_ATOMICS takes these too.
 (module (memory 1 2 shared) (func (export "_start")))

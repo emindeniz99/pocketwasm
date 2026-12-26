@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# il2cpp.sh [spec|random|safety|use|wasi|components|programs|http|more|guests|extism|languages...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all but extism, which needs cargo and go, and languages, which runs what test/Languages/run.sh built.
+# il2cpp.sh [spec|random|safety|stacks|use|wasi|components|programs|http|more|guests|extism|languages...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all but extism, which needs cargo and go, and languages, which runs what test/Languages/run.sh built.
 # What it needs and where it writes: bench/README.md. TICKS: the parts of the core, all of them without it. OPT: -O3 or -Os. ARCH: x64, or arm64, which qemu runs, some 20 times slower.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../bench/common.sh"; "$bench/unity.sh" >&2; [ "${ARCH:-x64}" = x64 ] || "$bench/arm64.sh" >&2
 [ "${ARCH:-x64}" = x64 ] || export SLOWER=20
 cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; export OPT="${OPT:--O3}"
 ticks="${TICKS-WASM_SIGNATURES}"
-[ $# -gt 0 ] || set -- spec random safety use wasi components programs http more guests
+[ $# -gt 0 ] || set -- spec random safety stacks use wasi components programs http more guests
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
 program() { # NAME FOLDER: prints the folder of the program
   { echo "-define:$ticks"; sources "$here/$2" | grep -v /programs/; case $1 in use | wasi) echo "$here/Safety/Build.cs" ;; extism) echo "$here/Safety/Build.cs"; sources "$here/../plugins/extism" ;; languages) echo "$here/Safety/Build.cs"; sources "$here/../plugins/languages" ;; http) echo "$here/Safety/Build.cs"; sources "$here/../plugins/components/host" | grep -v /UnityHttp ;; more) sources "$here/../plugins/components/host" | grep -v /UnityHttp ;; guests) generator ;; random) echo "$here/Slices.cs" ;; spec) echo "$here/Slices.cs"; echo "$here/Safety/Build.cs" ;; esac; } > "$dll/$1.rsp"
@@ -17,19 +17,24 @@ one() { # NAME: one kind of test
   case $1 in
     spec) python3 "$here/Spec/prepare.py"; app="$(program spec Spec)"
       for v in 2.0 3.0 own custom-page-sizes; do run "$app" "$cache/tests-$v" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1; done
+      [[ "$ticks" != *WASM_ATOMICS* ]] || run "$app" "$cache/tests-threads" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1
       SLICES=1 run "$app" "$cache/tests-3.0" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1 ;;
     random) where=where; [[ "$ticks" != *WASM_NO_TRACES* ]] || where=""; app="$(program random Random)"; out="$(mktemp -d "$cache/random.XXXX")"
       for i in 0 1 2 3 4; do parts=("" "$where simd tail exceptions memories" "simd" "tail exceptions" "$where simd operations")
         node --experimental-wasm-exnref "$here/Random/make.js" $((5000 + i)) $((i < 4 ? 3000 : 30)) "${parts[$i]}" > "$out/$i.txt"; [[ "${parts[$i]}" = where* ]] && more=("" -where) || more=(); run "$app" "$out/$i.txt" "${more[@]}" || code=1
       done
+      [[ "$ticks" != *WASM_ATOMICS* ]] || for i in 7 8; do parts[7]="$where simd tail exceptions memories atomics"; parts[8]="$where simd atomics operations"
+        node --experimental-wasm-exnref "$here/Random/make.js" $((5000 + i)) $((i < 8 ? 3000 : 1)) "${parts[$i]}" > "$out/$i.txt"; [[ "${parts[$i]}" = where* ]] && more=("" -where) || more=(); run "$app" "$out/$i.txt" "${more[@]}" || code=1
+      done
       [[ "$ticks" = *WASM_NO_GC* ]] || for i in 5 6; do parts[5]=""; parts[6]="$where simd exceptions"
         node --experimental-wasm-exnref "$here/Random/objects.js" $((5000 + i)) 3000 "${parts[$i]}" > "$out/$i.txt"; [[ "${parts[$i]}" = where* ]] && more=("" -where) || more=(); run "$app" "$out/$i.txt" "${more[@]}" || code=1
       done ;;
     safety) app="$(program safety Safety)"; out="$(mktemp -d "$cache/safety.XXXX")"
-      for part in callbacks edges attacks; do run "$app" $part > "$out/$part.txt" || { code=1; grep WRONG "$out/$part.txt" || tail -3 "$out/$part.txt"; }; echo "$part: $(tail -1 "$out/$part.txt")"; done
+      for part in callbacks edges attacks; do [ $part = callbacks ] && stack=$([ "$OPT" = -O0 ] && echo 512 || echo 256) || stack=""; STACK=$stack run "$app" $part > "$out/$part.txt" || { code=1; grep WRONG "$out/$part.txt" || tail -3 "$out/$part.txt"; }; echo "$part: $(tail -1 "$out/$part.txt")"; done
       node --experimental-wasm-exnref "$here/Random/make.js" 78 2000 "simd tail exceptions" > "$out/modules.txt"
       [[ "$ticks" = *WASM_NO_GC* ]] || node --experimental-wasm-exnref "$here/Random/objects.js" 79 1000 "simd exceptions" | grep ^G >> "$out/modules.txt"
       for off in "" -off; do run "$app" damage 5 10000 "$out/modules.txt" $off | cut -c1-300 || code=1; done ;;
+    stacks) app="$(program stacks Stacks)"; file="$(FILL=1 TICKS="$ticks" "$here/Stacks/run.sh")"; run "$app" "$file" $((100000 / ${SLOWER:-1})) || code=1; run "$app" "$file" $((300000 / ${SLOWER:-1})) time ;;
     use) app="$(program use Use)"; run "$app" "$(FILL=1 "$here/Use/run.sh")" || code=1 ;;
     components | programs | http | more) ticks="$ticks;WASM_COMPONENTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks" ;;&
     guests) ticks="$ticks;WASM_GUESTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; run "$app" "$(FILL=1 "$here/Guests/run.sh" | tail -1)" || code=1 ;;

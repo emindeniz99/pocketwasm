@@ -64,6 +64,7 @@ static class Smith
         return m == "unreachable" ? m
             : m == "integer divide by zero" ? "zero"
             : m == "integer overflow" || m == "invalid conversion to integer" ? "overflow"
+            : m == "unaligned atomic" ? "unaligned"
             : m == "out of bounds memory access" ? "memory"
             : m == "out of bounds table access" || m == "undefined element" ? "table"
             : m == "null structure reference"
@@ -71,12 +72,12 @@ static class Smith
             || m == "null i31 reference"
             || m == "null reference"
             || m == "null function reference"
+            || m == "null exception reference"
                 ? "null"
             : m == "cast failure" ? "cast"
             : m == "out of bounds array access" ? "array"
             : m == "too much memory: an array" ? "large"
-            : m == "uninitialized element" || m == "indirect call type mismatch" || m == "null exception reference"
-                ? "call"
+            : m == "uninitialized element" || m == "indirect call type mismatch" ? "call"
             : m == "call stack exhausted" ? "stack"
             : w.Kind + " " + m;
     }
@@ -258,6 +259,12 @@ static class Smith
         if (world.One != null)
             world.Call(o);
         return world.State(o);
+    }
+
+    // An array of more than a gigabyte: the core and V8 refuse it, each from another size on, and wasmtime often makes it.
+    static bool IsLarge(string ends)
+    {
+        return Array.IndexOf(ends.Split('|'), "large") >= 0;
     }
 
     // What the core promises beyond the standard, on the same modules: attack more FILE.
@@ -503,7 +510,13 @@ static class Smith
             if (got == want)
                 continue;
             // How deep calls go and how much memory there is are each engine's own.
-            if (got.IndexOf("stack") >= 0 || want.IndexOf("stack") >= 0 || got.IndexOf("Limit too much memory") >= 0)
+            if (
+                got.IndexOf("stack") >= 0
+                || want.IndexOf("stack") >= 0
+                || got.IndexOf("Limit too much memory") >= 0
+                || IsLarge(got)
+                || IsLarge(want)
+            )
             {
                 deep++;
                 continue;
@@ -515,9 +528,9 @@ static class Smith
                 parts++;
                 continue;
             }
-            // A type that V8 does not let JavaScript see.
+            // A type that V8 does not let JavaScript see. Or wasmtime made a tag with a type of the module, which C# cannot name.
             if (
-                want.IndexOf("LinkError") >= 0 && got.StartsWith("Unlinkable")
+                (want.IndexOf("LinkError") >= 0 || p[1].IndexOf("x:") >= 0) && got.StartsWith("Unlinkable")
                 || want.StartsWith("refused") && want.IndexOf("TypeError") >= 0 && !got.StartsWith("refused")
             )
             {

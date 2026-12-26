@@ -25,6 +25,7 @@ namespace WasmTrial
                 new Part { Name = "wasi-0.1", Do = Wasi1 },
                 new Part { Name = "components", Do = Components },
                 new Part { Name = "wasi-0.2-and-0.3", Do = Programs },
+                new Part { Name = "converter", Do = Converter },
                 new Part { Name = "http-rules", Do = HttpRules },
                 new Part { Name = "config-values-log", Do = More },
                 new Part { Name = "use", Do = Use },
@@ -40,6 +41,7 @@ namespace WasmTrial
                 new Part { Name = "frames", Do = Frames },
                 new Part { Name = "network", Do = Network },
                 new Part { Name = "speed", Do = Speed },
+                new Part { Name = "ready-code", Do = ReadyStarts },
                 new Part
                 {
                     Name = "stack-calls-main",
@@ -155,6 +157,29 @@ namespace WasmTrial
                 In("plugins/tests.wasm"),
                 New("programs"),
                 "-known",
+                In("programs-known.txt")
+            );
+        }
+
+        // Components that become modules on the device. The times of the first start and of the later ones are in what it says.
+        IEnumerator Converter()
+        {
+            string join = In("plugins/join.wasm"),
+                wasi = In("plugins/wasi2.wasm");
+            yield return Test("the side of C#", ConvertTests.Program.Main, "values", join, In("converter/values"));
+            var files = new List<string> { "files", join, wasi, New("converter"), "20" };
+            foreach (string one in new[] { "shop-component", "go", "c" })
+                if (File.Exists(In("converter/" + one + ".wasm")))
+                    files.Add(In("converter/" + one + ".wasm"));
+            yield return Test("slices, kept and damaged", true, ConvertTests.Program.Main, files.ToArray());
+            yield return Test(
+                "programs",
+                ConvertTests.Program.Main,
+                "programs",
+                join,
+                wasi,
+                In("programs"),
+                New("converted"),
                 In("programs-known.txt")
             );
         }
@@ -367,14 +392,20 @@ namespace WasmTrial
             if (!writer.IsAlive)
                 throw new Exception("the writer ended");
             Say("AGAIN: the app ends itself now, in the middle of saves. Start it again");
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // ForceCrash hangs there: Unity's own handler of the signal does not end.
+            using (var system = new UnityEngine.AndroidJavaClass("android.os.Process"))
+                system.CallStatic("killProcess", system.CallStatic<int>("myPid"));
+#else
             Utils.ForceCrash(ForcedCrashCategory.Abort);
+#endif
             yield return new UnityEngine.WaitForSecondsRealtime(20);
             throw new Exception("the app did not end");
         }
 
         // ---- speed
 
-        // The first five lines are those of the table in csharp-js-engine's report of 2026-12-26 about this engine on both devices.
+        // The first lines are those of a first measurement on a phone and an iPad, which unity/MAC.md has.
         IEnumerator Speed()
         {
             Attached.On = false;
@@ -390,6 +421,16 @@ namespace WasmTrial
                 In("speed/quickjs-alone.wasm"),
                 In("speed/games.js")
             );
+        }
+
+        // How long a start takes, what its steps are, and whether a file with translated code would help: docs/research/2026-12-26-is-our-fast-form-right.md.
+        IEnumerator ReadyStarts()
+        {
+            string temporary = New("ready-code");
+            var lines = new List<string>();
+            yield return OnThread(() => lines.AddRange(StartTests.Starts.Run(In("starts"), temporary, 9)));
+            foreach (string line in lines)
+                Say(line);
         }
 
         IEnumerator Best(string what, int rounds, Func<long> f)

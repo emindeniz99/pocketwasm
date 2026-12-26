@@ -17,7 +17,7 @@ ORDER = [
     ("Memory Memories", "sizes near 2^31 and 2^32, values across two pieces"),
     ("Instance", "the order of what is made, and what a failure in the middle leaves"),
     ("Heap Exceptions", "what the collector sees, and when"),
-    ("Pause Joiner NewCode", "what waits while something else runs or goes"),
+    ("Pause Stacks Atomics Joiner NewCode", "what waits while something else runs or goes"),
     ("Snapshot SavedStart TwoPlaces KeptFile Loader Signature", "files that somebody changed. The curve in `Signature` needs an expert"),
     ("Services Files Wasi", "names and sizes that a program chooses"),
     ("Simd", "much, and simple: one operation after the other"),

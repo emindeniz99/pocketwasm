@@ -160,6 +160,9 @@ namespace EventSample
         /// <summary>The functions of game.d.ts that this event may use. Null: all. A script that needs another one does not start.</summary>
         public string[] May;
 
+        /// <summary>Those of <see cref="May"/> that the script asks for with has(). When this game lacks one, the event starts all the same.</summary>
+        public string[] Optional;
+
         /// <summary>What can be given, and how much of it at a time, all lines of a list together. A kind that is not here is never given.</summary>
         public Dictionary<string, int> MostOfKind = new Dictionary<string, int>
         {
@@ -200,16 +203,35 @@ namespace EventSample
         /// <summary>More of them are dropped without an error: a script that plays too much is no reason to end an event.</summary>
         public int SoundsInSecond = 5,
             EffectsInSecond = 5;
+
+        /// <summary>A view of an event. The game draws it again after a change, so many small ones cost more than their steps.</summary>
+        public int ViewParts = 60,
+            ViewDepth = 8,
+            LettersInView = 10000,
+            LettersInField = 200,
+            ViewChangesInFrame = 20;
+
+        /// <summary>What waits for the script. More is dropped.</summary>
+        public int TouchesWaiting = 20,
+            HappeningsWaiting = 100;
+
+        /// <summary>For the statistics. More in a minute is dropped without an error.</summary>
+        public int TracksInMinute = 30,
+            FactsAtOnce = 10,
+            LettersInFact = 100;
     }
 
     /// <summary>One event: the functions that its script gets, and the limits. Make one, make the script with <see cref="Functions"/>, and give it to <see cref="Begin"/>. Call <see cref="Advance"/> in each frame.</summary>
-    public sealed class EventHost
+    public sealed partial class EventHost
     {
         sealed class Answer
         {
             public object Id,
                 Value;
             public Action Then;
+
+            // Null: an answer. Else a function of the script, and Value has the arguments.
+            public string Function;
         }
 
         readonly string name;
@@ -379,6 +401,7 @@ namespace EventSample
                     return null;
                 },
             };
+            AddBlocks(all);
             if (rules.May == null)
             {
                 Functions = all;
@@ -388,6 +411,9 @@ namespace EventSample
             foreach (string one in rules.May)
                 if (all.TryGetValue(one, out var f))
                     Functions[one] = f;
+                else if (rules.Optional != null && Array.IndexOf(rules.Optional, one) >= 0)
+                    Functions[one] = a =>
+                        throw new NotSupportedException("this game has no " + one + ": ask has() first");
         }
 
         /// <summary>The script that got <see cref="Functions"/>. It may stand still for an answer from now on.</summary>
@@ -446,27 +472,36 @@ namespace EventSample
             if ((minute += milliseconds) >= 60000)
             {
                 minute = 0;
-                asked = found = 0;
+                asked = found = tracked = 0;
             }
             for (int i = waits.Count - 1; i >= 0; i--)
                 if ((waits[i].Left -= milliseconds) <= 0)
                     waits[i].End();
-            saves = letters = 0;
+            saves = letters = changes = 0;
+            passed += milliseconds;
             long begin = script.Steps;
             // All answers together get the steps of one call, and the timers what is left. Those that come meanwhile, and those for which no steps are left, wait for the next frame.
             for (int n = answers.Count; n > 0 && script != null && script.Steps - begin < script.MostSteps; n--)
             {
                 Answer one = answers.Dequeue();
                 one.Then?.Invoke();
-                script.Answer(one.Id, one.Value);
+                if (one.Function == null)
+                    script.Answer(one.Id, one.Value);
+                else
+                    script.Call(one.Function, (object[])one.Value);
             }
             script?.Advance(milliseconds, script.Steps - begin);
+            Redraw();
         }
 
         /// <summary>The event is over. Answers that still come go nowhere.</summary>
         public void End()
         {
             script = null;
+            if (view != null)
+                ((IEventViews)game).ShowView(null, null);
+            view = null;
+            isNew = false;
             answers.Clear();
             waits.Clear();
             foreach (KeyValuePair<string, List<object>> one in pictures)

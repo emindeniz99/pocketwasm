@@ -121,6 +121,9 @@ namespace WasmCore
         public bool Wide;
         public int PageLog = 16;
 #endif
+#if WASM_ATOMICS
+        public bool Shared;
+#endif
 
         // Where the first value of a global stands in the file. An export: the number of what is exported.
         public int At;
@@ -346,6 +349,11 @@ namespace WasmCore
 #if WASM_PROPOSALS && !WASM_NO_GC
             CheckEnvironments();
 #endif
+#if WASM_NO_MEMORIES
+            // Here and not in the validator, because without it the data of the second one would go into the first one.
+            if (Items[2].Length > 1)
+                Reader.Without("WASM_NO_MEMORIES");
+#endif
             if (code != Items[0].Length - Imported[0])
                 Fail.Malformed("function and code section have inconsistent lengths");
             if (DataCount >= 0 && DataCount != Data.Length)
@@ -422,13 +430,28 @@ namespace WasmCore
                             Fail.Malformed("malformed table");
                         item.At = 1;
                     }
+#else
+                    if (item.Module == null && r.P < Bytes.Length && Bytes[r.P] == 0x40)
+                        Reader.Without("WASM_NO_FUNCTION_REFERENCES");
 #endif
                     item.Type = r.ReferenceType();
                 }
                 // 1: a maximum. 2: shared. 4: 64 bits. 8: the size of a page.
                 int flag = r.Byte();
+#if WASM_ATOMICS
+                if (kind == ExternKind.Memory && (flag & 2) != 0)
+                {
+                    if ((flag & 1) == 0)
+                        Fail.Invalid("shared memory must have maximum");
+                    item.Shared = true;
+                    flag &= ~2;
+                }
+                if ((flag & 2) != 0)
+                    Fail.Malformed("malformed limits flags");
+#else
                 if ((flag & 2) != 0 && flag < 16)
-                    Fail.Malformed("malformed limits flags: shared memory is not known here");
+                    Fail.Malformed("malformed limits flags: a shared memory needs a build with WASM_ATOMICS");
+#endif
 #if !WASM_NO_MEMORIES
                 if (flag > (kind == ExternKind.Memory ? 15 : 7))
                     Fail.Malformed("malformed limits flags");
@@ -678,6 +701,10 @@ namespace WasmCore
 #if !WASM_NO_GC
                     case 0xFB:
                         n = r.Object(instance, v, high, n);
+                        break;
+#else
+                    case 0xFB:
+                        Reader.Without("WASM_NO_GC");
                         break;
 #endif
 #if !WASM_NO_SIMD

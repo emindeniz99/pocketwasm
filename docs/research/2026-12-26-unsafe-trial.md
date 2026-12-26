@@ -1,6 +1,6 @@
 # How fast can the interpreter get with unsafe code and Burst?
 
-2026-12-26, core `0b53f73d`. Unity 6000.0.85f1's il2cpp, clang 18, `-O3`, Linux x64, one core of a cloud machine. No phone, no Unity editor, and Burst did not run. `tools/unsafe-trial/run.sh` repeats all of it.
+2026-12-26. Unity 6000.0.85f1's il2cpp, clang 18, `-O3`, Linux x64, one core of a cloud machine. No phone, no Unity editor, and Burst did not run. `tools/unsafe-trial/run.sh` repeats all of it.
 
 ## The answer
 

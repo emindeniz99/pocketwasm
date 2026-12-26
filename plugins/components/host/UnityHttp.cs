@@ -1,5 +1,5 @@
-// The network of WasiHttp.cs in a game of Unity: UnityWebRequest. It has not run on a device yet; it compiles with Unity's assemblies.
-#if UNITY_2021_3_OR_NEWER && WASM_COMPONENTS && !WASM_NO_SERVICES
+// The network of WasiHttp.cs in a game of Unity: UnityWebRequest. Tried on an iPad and a Moto, see docs/research/2026-12-26-phones.md.
+#if UNITY_2021_3_OR_NEWER && !WASM_NO_SERVICES
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -9,7 +9,7 @@ using UnityEngine.Networking;
 
 namespace WasmCore.Components
 {
-    /// <summary>Sends requests and calls <see cref="WasiHttp.Update"/> in each frame. Unity keeps the cookies of all requests of the game together: use a server for plugins that sets none.</summary>
+    /// <summary>Sends requests and calls <see cref="WasiHttp.Update"/> in each frame. Unity keeps the cookies of all requests of the game together, so this forgets those for the URL of a request before and after it. The game's own cookies for that URL go too; those for other servers stay.</summary>
     public sealed class UnityHttp : MonoBehaviour
     {
         /// <summary>The network for one program.</summary>
@@ -17,6 +17,9 @@ namespace WasmCore.Components
 
         /// <summary>Adds what the program must not see, such as a key, to each request before it goes out.</summary>
         public Action<HttpRequest, UnityWebRequest> Before;
+
+        /// <summary>Whether cookies stay as they are. Then a program sends those of the game and of other programs to the servers that it may ask.</summary>
+        public bool KeepsCookies;
 
         /// <summary>Makes the network for one program. It ends with <paramref name="on"/>.</summary>
         public static UnityHttp Make(GameObject on, HttpRules rules)
@@ -46,6 +49,7 @@ namespace WasmCore.Components
                 ask.redirectLimit = 0;
                 if (q.Body != null)
                     ask.uploadHandler = new UploadHandlerRaw(q.Body);
+                Forget(q);
                 UnityWebRequestAsyncOperation sent = Send(q, ask);
                 if (sent == null)
                 {
@@ -53,6 +57,7 @@ namespace WasmCore.Components
                     yield break;
                 }
                 yield return sent;
+                Forget(q);
                 // Unity's documentation says of redirectLimit 0 that a redirect ends "with a system error". It does not say which result and
                 // responseCode that gives, and it was not tried on each platform. So a code of a redirect is an answer, whatever the result is.
                 int code = (int)ask.responseCode;
@@ -70,6 +75,9 @@ namespace WasmCore.Components
                         KeyValuePair<string, string> one in ask.GetResponseHeaders() ?? new Dictionary<string, string>()
                     )
                     {
+                        // Letters outside of ASCII come back as other ones on Android, and end the request on iOS.
+                        if (!IsPlain(one.Value))
+                            continue;
                         headers.Add(one.Key);
                         headers.Add(one.Value);
                     }
@@ -85,7 +93,14 @@ namespace WasmCore.Components
             }
         }
 
-        // Null when Unity refuses it. It throws for headers that the standard allows, such as one without a value, and an exception in the
+        // In a browser this does nothing, for there the cookies are the browser's.
+        void Forget(HttpRequest q)
+        {
+            if (!KeepsCookies)
+                UnityWebRequest.ClearCookieCache(new Uri(q.Url));
+        }
+
+        // Null when Unity refuses it. It throws for headers that the standard allows, such as a parenthesis that does not close, and an exception in the
         // coroutine would leave the program without an answer.
         UnityWebRequestAsyncOperation Send(HttpRequest q, UnityWebRequest ask)
         {
@@ -94,6 +109,9 @@ namespace WasmCore.Components
             {
                 for (int i = 0; i < q.Headers.Length; i += 2)
                 {
+                    // An iPad sends a header without a value and Android does not. So nobody does.
+                    if (q.Headers[i + 1].Length == 0)
+                        continue;
                     at = "the header " + q.Headers[i];
                     ask.SetRequestHeader(q.Headers[i], q.Headers[i + 1]);
                 }
@@ -107,6 +125,14 @@ namespace WasmCore.Components
                 Debug.LogWarning("Unity does not send a request of a plugin, for " + at + ": " + e.Message);
                 return null;
             }
+        }
+
+        static bool IsPlain(string s)
+        {
+            foreach (char c in s)
+                if (c > 126)
+                    return false;
+            return true;
         }
 
         // Stops where the answer is longer than allowed, and does not load the rest.

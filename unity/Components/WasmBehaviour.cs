@@ -62,7 +62,9 @@ namespace WasmCore
         )]
         public string FrameFunction = "";
 
-        [Tooltip("Millions of steps for the start and for each call. A step is about one instruction")]
+        [Tooltip(
+            "Millions of steps for the start and for each call, also for one of the frame function that goes on over many frames. A step is about one instruction"
+        )]
         public float MillionSteps = 500;
 
         [Tooltip("Millions of steps for the function of each frame. A call that needs more goes on in the next frame")]
@@ -85,6 +87,7 @@ namespace WasmCore
         float passed; // since the last call for a frame began
 #if !WASM_NO_PAUSE
         Execution running; // the call for a frame that is not done
+        long left; // the steps that it may still take
 #endif
 
         /// <summary>What the module may import. Add functions of the game before the first frame of this component.</summary>
@@ -375,11 +378,23 @@ namespace WasmCore
                     SetSeconds();
                     running = frame.Begin(frameArguments);
                     passed = 0;
+                    left = Math.Max(Steps(MillionSteps), limits.Fuel);
                 }
                 else
                     passed += Time.deltaTime;
+                // A call that waits takes none of them.
+                Store store = Instance.Store;
+                store.Fuel = limits.Fuel;
                 if (running.Run(limits.Fuel))
                     running = null;
+                else if ((left -= limits.Fuel - Math.Max(0, store.Fuel)) <= 0)
+                {
+                    running.Stop();
+                    throw new WasmTrap(
+                        TrapKind.Limit,
+                        "out of fuel: one call took more than Million Steps. An endless loop?"
+                    );
+                }
 #else
                 passed = Time.deltaTime;
                 SetSeconds();

@@ -1,0 +1,137 @@
+{
+  "title": "Level race",
+  "description": "Win so many levels while the event runs, and get a reward. A bar shows how far the player is. It needs version 2 of the game; on an older one it does not appear.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "title": "Name of the reward",
+      "description": "A player gets a reward with this name once.",
+      "minLength": 1,
+      "maxLength": 40,
+      "default": "level-race",
+      "pattern": "^[a-z0-9-]+$",
+      "says": "only small letters from a to z, digits and -, and at least one"
+    },
+    "title": {
+      "type": "string",
+      "title": "Title",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "Level race"
+    },
+    "second": {
+      "type": "string",
+      "title": "Title for the second half of the players",
+      "description": "Half of the players see this one. Your statistics say which half goes on more often. The same text: no test.",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "Win five, get a chest"
+    },
+    "text": {
+      "type": "string",
+      "title": "Text",
+      "description": "{levels} and {things} stand for how many levels, and for the reward.",
+      "minLength": 1,
+      "maxLength": 300,
+      "default": "Win {levels} levels and get {things}."
+    },
+    "levels": {
+      "type": "integer",
+      "title": "How many levels",
+      "minimum": 1,
+      "maximum": 1000,
+      "default": 5
+    },
+    "until": {
+      "type": "string",
+      "title": "Ends at",
+      "description": "In the time of UTC.",
+      "format": "date-time",
+      "default": "2027-01-04T18:00:00Z"
+    },
+    "play": {
+      "type": "string",
+      "title": "Button to play",
+      "minLength": 1,
+      "maxLength": 20,
+      "default": "Play"
+    },
+    "badge": {
+      "type": "string",
+      "title": "Text on the button of the event",
+      "minLength": 1,
+      "maxLength": 40,
+      "default": "Level race"
+    },
+    "done": {
+      "type": "string",
+      "title": "Text at the end",
+      "description": "{things} stands for what the player gets.",
+      "minLength": 1,
+      "maxLength": 200,
+      "default": "You did it! {things} for you."
+    },
+    "close": {
+      "type": "string",
+      "title": "Button that closes",
+      "minLength": 1,
+      "maxLength": 20,
+      "default": "Great"
+    },
+    "picture": {
+      "type": "string",
+      "title": "Picture",
+      "description": "A name that the game or its server knows. Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "chest",
+      "pattern": "^[a-z0-9_-]*$",
+      "says": "only small letters from a to z, digits, - and _, without .png at the end"
+    },
+    "items": {
+      "type": "array",
+      "title": "What the player gets",
+      "limits": "MostOfKind",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "title": "Thing",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "What",
+            "enum": [
+              "gem",
+              "gold",
+              "skin"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "title": "How many",
+            "minimum": 1
+          }
+        }
+      },
+      "default": [
+        {
+          "kind": "gem",
+          "count": 50
+        },
+        {
+          "kind": "skin",
+          "count": 1
+        }
+      ]
+    },
+    "minimumDays": {
+      "type": "integer",
+      "title": "Days since the first start, at least",
+      "minimum": 0,
+      "maximum": 10000,
+      "default": 0
+    }
+  }
+}

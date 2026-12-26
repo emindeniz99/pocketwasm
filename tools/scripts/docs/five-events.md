@@ -10,10 +10,18 @@ Each one is a template of the panel, with its settings, its tests, its picture, 
 | **Questionnaire** (`questions`)<br>Up to ten questions with buttons, and a gift for the answers. Who closes it goes on with the same question the next time. | ![A window with a questionnaire: three short questions](pictures/event-questions-en.png) | ![The same in Turkish](pictures/event-questions-tr.png) |
 | **Treasure hunt** (`hunt`)<br>One clue a day. The right place brings a find, and the last one the treasure. A clock counts down to the next clue. | ![A window with a map: a clue and three places](pictures/event-hunt-en.png) | ![The same in Turkish](pictures/event-hunt-tr.png) |
 
+## And one for a game of version 2
+
+| Event | English | Turkish |
+|---|---|---|
+| **Level race** (`race`)<br>Win so many levels while the event runs. The bar moves with each level, and at the end there is a reward. Half of the players see another title, and your statistics say which one works. | ![A window with a chest, a bar at 2 of 5, a clock and a button to play](pictures/event-race-en.png) | ![The same in Turkish](pictures/event-race-tr.png) |
+
+It needs a game with the [building blocks](building-blocks.md) of version 2. An older game does not show it.
+
 ## What each one needs from your game
 
 - **All:** the functions of [samples/scripts](../../../samples/scripts), and the pictures of [samples/scripts/pictures](../../../samples/scripts/pictures) in `Assets/Resources/events`. We drew them for this project, and `make.mjs` makes the PNG files of the SVG files. The sound `coins` and the effect `sparkle` are names: put your own there, or leave the field empty.
-- **Names of things:** `NameOf` in your game says "50 gold" in the language of the player. The sample says the English names.
+- **Names of things:** `NameOf` in your game says "50 gold" in the language of the player. In the test game they are fields of **Demo Game**.
 - **The questionnaire** sends the answers to `/events/answers` of your server, as `{"id":"spring-questions","answers":[0,2,1]}`: the place of each button, counted from 0. Without a network it sends them the next time. It sends no name of the player.
 - **Days** are those of UTC, by the clock that you give the script. With the clock of the device a player can turn it on: take the time of your server.
 

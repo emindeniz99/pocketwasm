@@ -16,6 +16,7 @@ Each of the two is a component that stands between a program and the class `Serv
 | `threads.h` | calls that wait and threads, for 0.3 |
 | `http.h` | headers and the parts of a request, for both versions |
 | `http2.c`, `http3.c` | `wasi:http` 0.2 and 0.3 |
+| [`join/`](join/README.md) | makes one ordinary module of a program and these plugins, on the device |
 | `host/` | files of C# to copy into a game: the network with its rules, settings, values, lines for the log |
 
 ## How it differs from an operating system

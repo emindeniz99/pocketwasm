@@ -1,5 +1,5 @@
 // HTTP for programs of WASI, over one function of the game. The plugins wasi2http.wasm and http3.wasm make the interfaces wasi:http of it. Copy this file into your game, change the rules, not the checks.
-#if WASM_COMPONENTS && !WASM_NO_SERVICES
+#if !WASM_NO_SERVICES
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -131,6 +131,7 @@ namespace WasmCore.Components
             this.send = send ?? throw new ArgumentNullException(nameof(send));
         }
 
+#if WASM_COMPONENTS
         /// <summary>As <see cref="ComponentInstance.Start"/>, with the network for the plugins that want it.</summary>
         public ComponentInstance Start(
             Services services,
@@ -152,6 +153,7 @@ namespace WasmCore.Components
                 imports.Add(new ComponentInstance(one, functions, store));
             return new ComponentInstance(program, imports, store);
         }
+#endif
 
         static long Now
         {
@@ -241,7 +243,7 @@ namespace WasmCore.Components
 
         // ---- the functions for the plugins: services.wit
 
-        /// <summary>The functions of app:services/http and async-http, as the module "http". <see cref="Start"/> does this.</summary>
+        /// <summary>The functions of app:services/http and async-http, as the module "http". Start does this. For a component that the converter made a module of, give the imports to its instance.</summary>
         public Imports AddTo(Imports imports)
         {
             // open(): a number for a new request, or -error.
@@ -449,6 +451,12 @@ namespace WasmCore.Components
                     value = lines[i + 1];
                 if (!IsToken(name) || !IsValue(value) || IsOfConnection(name))
                     return HttpError.ProtocolError;
+                // Networks differ: Unity refuses such a letter on iOS and sends other bytes for it on Android.
+                foreach (char x in value)
+                    if (x > 126)
+                        return (HttpError)(
+                            -Refuse("letters outside of ASCII in the header " + name, HttpError.ProtocolError)
+                        );
                 size += name.Length + value.Length + 2;
                 // The body is whole, so its length is known. A program that says another one is wrong.
                 if (string.Equals(name, "content-length", StringComparison.OrdinalIgnoreCase))

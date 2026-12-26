@@ -34,6 +34,8 @@
   #messages button { all: unset; cursor: pointer; text-decoration: underline; }
   .error { color: var(--bad); } .warning, .warn { color: var(--warn); } .good { color: var(--good); }
   fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 .75rem; padding: .5rem .75rem; }
+  .field textarea { font: inherit; } .wrong { color: var(--bad); }
+  #nothing { margin: auto; opacity: .75; text-align: center; }
   .field { margin-bottom: .75rem; } .field > input:not([type=checkbox]), .field > select { width: 100%; }
   .item { display: flex; gap: .5rem; margin: .25rem 0; } .item > * { flex: 1; min-width: 0; } .item > button { flex: none; }
   #phone { border: 1px solid var(--line); border-radius: 18px; background: var(--soft); min-height: 32rem; padding: 1rem; position: relative; display: flex; flex-direction: column; gap: .75rem; }
@@ -45,6 +47,11 @@
   #dialog img { display: block; width: 9rem; margin: .25rem auto; } #dialog p { white-space: pre-line; } .picture { border: 1px dashed var(--line); padding: 1.5rem; text-align: center; margin: .5rem 0; }
   #dialog > div { background: Canvas; border-radius: 10px; padding: 1rem; width: 100%; }
   #log { max-height: 14rem; overflow: auto; }
+  #view { background: Canvas; border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: .5rem; max-height: 34rem; overflow: auto; }
+  #view p, #view progress { margin: 0; width: 100%; } #view img { display: block; width: 7rem; margin: 0 auto; } #view .title { font-size: 1.25rem; font-weight: 600; text-align: center; } #view .small, #view .quiet { font-size: .875rem; } #view .quiet { opacity: .75; }
+  #view button { width: 100%; } #view button.quiet { background: none; } .column { display: flex; flex-direction: column; gap: .5rem; } .lies { display: flex; gap: .5rem; align-items: center; } .lies > * { min-width: 0; } .scrolls { max-height: 12rem; overflow: auto; }
+  @media (prefers-reduced-motion: no-preference) { .fade { animation: fade .4s; } .grow { animation: grow .3s; } .slide { animation: slide .3s; } }
+  @keyframes fade { from { opacity: 0; } } @keyframes grow { from { transform: scale(.6); } } @keyframes slide { from { transform: translateY(2rem); opacity: 0; } }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -52,6 +59,7 @@
 <header>
   <h1>Events</h1>
   <label>Begin with <select id="template"><option value="">a script of your own</option></select></label>
+  <label>Open a saved event, NAME.VERSION.source.json <input id="open" type="file" accept=".json"></label>
   <span id="state" role="status">Loading</span>
   <select id="language" aria-label="Language" style="margin-left:auto"></select>
 </header>
@@ -75,9 +83,11 @@
       <label>Version <input id="version" type="number" min="1" max="999999999" value="1" style="width:6rem"></label>
       <label>Begins (UTC) <input id="begins" type="datetime-local"></label>
       <label>Ends (UTC) <input id="ends" type="datetime-local"></label>
-      <label>Key, to sign <input id="key" type="file" accept=".pem"></label>
+      <label>Key, to sign; may stay empty <input id="key" type="file" accept=".pem"></label>
       <button id="save" type="button" disabled>Save</button>
     </div>
+    <div id="unsaved" class="error" role="alert"></div>
+    <small id="here"></small>
     <small>Two files for the game: the module, and what it is. The third one is the source, which your team keeps to find the line of a failure later. Nothing is sent anywhere: a person puts them where the game looks. Save opens when the check of this very text has passed.</small>
     <details id="phone-failed"><summary>An event failed on a phone</summary>
       <label for="report">The report that the server got</label><textarea id="report" rows="5" spellcheck="false"></textarea>
@@ -88,11 +98,12 @@
   <div>
     <div class="row"><button id="start" class="main" type="button" disabled>Start</button><button data-time="1000" type="button">+1 s</button><button data-time="60000" type="button">+1 min</button><button data-time="3600000" type="button">+1 h</button><button data-time="86400000" type="button">+1 day</button></div>
     <h2>What the player sees</h2>
-    <div id="phone"><p id="player"></p><button id="badge" type="button" hidden></button><button id="shop" type="button" hidden></button><div id="dialog" role="dialog" aria-label="Dialog" hidden><div></div></div></div>
-    <div class="row"><label>Player's level <input id="level" type="number" value="12" min="0" style="width:5rem"></label><label>Coins <input id="coins" type="number" value="1000" min="0" style="width:7rem"></label><button id="again" type="button">New player</button></div>
+    <div id="phone"><p id="player"></p><p id="nothing" hidden>This player sees nothing of the event now.</p><button id="badge" type="button" hidden></button><button id="shop" type="button" hidden></button><div id="view" role="dialog" aria-label="Window of the event" hidden></div><div id="dialog" role="dialog" aria-label="Dialog" hidden><div></div></div></div>
+    <div class="row"><label>Player's level <input id="level" type="number" value="12" min="0" style="width:5rem"></label><label>Coins <input id="coins" type="number" value="1000" min="0" style="width:7rem"></label><label>Days since the first start <input id="days" type="number" value="3" min="0" style="width:5rem"></label><button id="again" type="button">New player</button></div>
+    <div id="happens" class="row" hidden><label>In the game <select id="what"></select></label><label>Value <input id="value" type="number" value="1" style="width:6rem"></label><button id="tell" type="button">It happens</button></div>
     <p id="trouble" class="error" role="alert"></p>
-    <label>Settings of the server, as JSON <input id="remote" value="{}" style="width:100%"></label>
     <details id="inside" open><summary>For programmers</summary>
+    <label>Settings of the server, as JSON <input id="remote" value="{}" style="width:100%"></label>
     <p id="price"></p>
     <div class="row"><label>Steps for a call, in millions <input id="fuel" type="number" value="20" min="1" max="10000" style="width:6rem"></label><label>MB <input id="megabytes" type="number" value="16" min="1" max="256" style="width:5rem"></label></div>
     <h2>What happened</h2>

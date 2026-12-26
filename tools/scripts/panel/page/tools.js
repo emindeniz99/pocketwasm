@@ -10,7 +10,8 @@ import libs from 'typescript-libs'
 
 const read = {}
 const libFile = (name, target) => read[name] ??= ts.createSourceFile(name, libs[name], target)
-const place = (files) => ({
+const place = (files, oldest) => ({
+  oldest: () => oldest,
   globals: '/globals.d.ts', strip: (text) => blank(text),
   host: () => ({
     getSourceFile: (n, target) => libs[n] !== undefined ? libFile(n, target) : files[n] === undefined ? undefined : ts.createSourceFile(n, files[n], target),
@@ -19,8 +20,8 @@ const place = (files) => ({
   }),
 })
 
-function make({ script, game, tests }) {
-  const got = bundle('/event.ts', '/game.d.ts', place({ '/event.ts': script, '/game.d.ts': game, '/globals.d.ts': globals }))
+function make({ script, game, tests, oldest }) {
+  const got = bundle('/event.ts', '/game.d.ts', place({ '/event.ts': script, '/game.d.ts': game, '/globals.d.ts': globals }, oldest))
   const messages = got.messages.map(m => ({ ...m, file: m.file?.slice(1) }))
   if (!got.modules) return { messages }
   const made = build(got), modules = { ...got.modules, host: hostText(got.functions) }
