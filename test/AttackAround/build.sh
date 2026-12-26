@@ -7,7 +7,7 @@ ticks="WASM_SIGNATURES"
 [ ! -f "$core/src/WasmCore/SavedStart.cs" ] || ticks="$ticks;SAVED_START"
 for f in "$here"/modules/*.wat; do wasm-tools parse "$f" -o "$out/modules/$(basename "$f" .wat).wasm"; done
 [ -d "$core/tools/scripts/node_modules/jz" ] || npm ci --prefix "$core/tools/scripts" --ignore-scripts --no-audit --no-fund >&2
-node "$core/tools/scripts/build.mjs" "$here/modules/values.ts" -o "$out/modules/values.wasm" >&2
+for f in values exports; do node "$core/tools/scripts/build.mjs" "$here/modules/$f.ts" -o "$out/modules/$f.wasm" > "$out/$f.txt" 2>&1 || { : > "$out/modules/$f.wasm"; cat "$out/$f.txt" >&2; }; done
 project() { # NAME, the sources
   cat > "$out/$1/$1.csproj" <<P
 <Project Sdk="Microsoft.NET.Sdk">
