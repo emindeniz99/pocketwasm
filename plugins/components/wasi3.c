@@ -1,6 +1,7 @@
 // WASI 0.3 for programs over the functions of Services.cs, as a component: cli, clocks, random and filesystem. A stream has a thread of its own here, which waits for the program; no thread of the system.
 #define OLD 0
 #include "files.h"
+#include "threads.h"
 
 EXPORT("wasi:clocks/system-clock" V, "now") void *systemNow(void) { return now(); }
 EXPORT("wasi:clocks/system-clock" V, "get-resolution") i64 systemResolution(void) { return 1000; }
@@ -10,20 +11,10 @@ EXPORT("wasi:random/insecure-seed" V, "get-insecure-seed") void *seed(void) { re
 // ---- waiting: the call says for what, and gets control again when it is there or the program does not want it any more
 
 #define CLOCK "wasi:clocks/monotonic-clock" V
-#define BUILTIN(name) IMPORT("$root", name)
-BUILTIN("[waitable-set-new]") u32 newSet(void);
-BUILTIN("[waitable-set-drop]") void dropSet(u32 set);
-BUILTIN("[waitable-join]") void join(u32 one, u32 set);
-BUILTIN("[subtask-drop]") void dropCall(u32 call);
-BUILTIN("[subtask-cancel]") int cancelCall(u32 call);
-BUILTIN("[context-get-0]") u32 kept(void);
-BUILTIN("[context-set-0]") void keepIt(u32 it);
-IMPORT("[export]$root", "[task-cancel]") void cancelled(void);
 IMPORT("[export]" CLOCK, "[task-return]wait-for") void waited(void);
 IMPORT("[export]" CLOCK, "[task-return]wait-until") void waitedUntil(void);
 IMPORT("app:services/async-raw", "[async-lower]sleep") u32 sleepAside(i64 nanoseconds);
 
-enum { DONE = 0, WAIT = 2, CANCEL = 6, RETURNED = 2 };
 
 static u32 begin(u64 length, void (*done)(void)) {
 	u32 call = length == 0 ? RETURNED : sleepAside(length > INT64_MAX ? INT64_MAX : length);
@@ -49,8 +40,6 @@ __attribute__((export_name("[callback][async-lift]" CLOCK "#wait-until"))) u32 w
 
 // ---- streams and futures. All streams of bytes have one type, so one set of functions is enough for them.
 
-typedef struct { u32 reads, writes; } Pair;
-#define PAIR(name) static Pair name(void) { u64 both = name##Raw(); return (Pair){both, both >> 32}; }
 #define IN "[export]wasi:cli/stdin" V
 #define OUT "[export]wasi:cli/stdout" V
 #define FILES "[export]" TYPES
@@ -70,10 +59,7 @@ IMPORT(IN, "[future-write-1]read-via-stream") int putProgramEnd(u32 future, void
 IMPORT(IN, "[future-drop-writable-1]read-via-stream") void dropProgramEnd(u32 future);
 PAIR(newBytes) PAIR(newNames) PAIR(newFileEnd) PAIR(newProgramEnd)
 
-// ---- threads. C keeps variables on a stack in memory, and each thread has its own. Before one waits it gives the first stack back, because what runs next takes the place as it finds it.
-
-BUILTIN("[thread-new-indirect-v0]") u32 newThread(void (*start)(void *), void *with);
-BUILTIN("[thread-resume-later]") void later(u32 thread);
+// ---- threads
 
 // A stream and its thread: a page of memory with its stack.
 typedef struct Flow {
@@ -85,10 +71,6 @@ typedef struct Flow {
 } Flow;
 enum { PAGE = 1 << 16, STACK = 2048, ROOM = PAGE - STACK };
 static Flow *freeFlows;
-extern u8 __stack_high;
-
-static void stack(void *top) { __asm__ volatile("local.get %0\nglobal.set __stack_pointer" ::"r"(top)); }
-#define ASIDE(call) (stack(&__stack_high), aside = (call), stack((u8 *)f + STACK), aside)
 #define BUFFER(f) ((u8 *)(f) + STACK)
 
 static Flow *flow(Node *file, int number, i64 at, int error, u32 stream, u32 end, void (*work)(void *)) {

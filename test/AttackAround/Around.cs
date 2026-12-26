@@ -18,6 +18,10 @@ static class Around
             return CutPart.Work(a[1], a[2], int.Parse(a[3]));
         if (a[0] == "filecheck")
             return CutPart.Check(a[1], a[2], int.Parse(a[3]));
+        if (a[0] == "tornwork")
+            return CutPart.Torn(a[1], a[2]);
+        if (a[0] == "torncheck")
+            return CutPart.TornCheck(a[1], a[2]);
 #endif
         if (a[0] == "nest")
             return ScriptsPart.Nest(a[1], int.Parse(a[2]));

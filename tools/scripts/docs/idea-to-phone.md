@@ -7,13 +7,13 @@ An event is two files: `NAME.wasm`, which is what happens, and `NAME.json`, whic
 1. Make the panel and put it where your team can open it. [How](../README.md#the-panel)
 2. Put the package WebAssembly into the Unity project. [How](../../../unity/README.md#install)
 3. Copy into `Assets`: `Script.cs`, `JzScript.cs` and `Utf8.cs` from `tools/scripts/csharp`, and `EventHost.cs`, `UnityGame.cs` and `DemoGame.cs` from `samples/scripts/host`.
-4. Put pictures, sounds and effects for events into `Assets/Resources/events`. Write their names down: small letters, digits, - and _.
+4. Copy the PNG files of `samples/scripts/pictures` into `Assets/Resources/events`. Put your own pictures, sounds and effects for events there too. Write their names down: small letters, digits, - and _.
 5. Make an empty scene with one object and add the component **Demo Game** to it. This is your test game.
 
 ## For each event: 6 to 12
 
 6. **Say it in one sentence.** Who gets it, what do they see, what do they get, and when is it over? "Players from level 5 find a chest this weekend, with 100 gold, once."
-7. **Choose a template** in the panel: offer, daily reward, message, countdown or treasure. None fits? Ask a programmer for a new one.
+7. **Choose a template** in the panel: [offer, seven days of rewards, wheel of fortune, questionnaire, treasure hunt](five-events.md), message, countdown or treasure. None fits? Ask a programmer for a new one.
 8. **Fill in the form.** For pictures, sounds and effects write the names of step 4.
 9. **Play it in the panel** as three players: one who should get it, one who should not, and one who comes a second time.
 10. **Press Check, then Save.** Choose a name and a version. Write when it begins and ends, in UTC.

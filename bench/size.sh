@@ -6,12 +6,12 @@
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
 "$bench/unity.sh"; [ "${ARCH:-x64}" = x64 ] || "$bench/arm64.sh"
-none="WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_WASI;WASM_NO_LOADER;WASM_NO_PAUSE;WASM_NO_JOIN;WASM_NO_SERVICES;WASM_NO_PIECES;WASM_NO_MEMORIES"
+none="WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_WASI;WASM_NO_LOADER;WASM_NO_PAUSE;WASM_NO_JOIN;WASM_NO_SERVICES;WASM_NO_PIECES;WASM_NO_MEMORIES;WASM_NO_TRACES"
 with() { local r="$none;"; for one in "$@"; do r="${r/WASM_NO_$one;/}"; done; echo "${r%;}"; } # the defines that leave only these parts
 if [ $# -eq 0 ]; then v="$(with VALIDATOR)"
   set -- "the core=$none" "with the validator=$v" "and SIMD=$(with VALIDATOR SIMD)" "and relaxed SIMD=$(with VALIDATOR SIMD RELAXED_SIMD)" "and exceptions=$(with VALIDATOR EXCEPTIONS)" "and tail calls=$(with VALIDATOR TAIL_CALLS)" \
     "and typed references=$(with VALIDATOR FUNCTION_REFERENCES)" "and garbage collection=$(with VALIDATOR FUNCTION_REFERENCES GC)" "and saving a state=$v;SNAPSHOT" "and a saved start=$v;SAVED_START" "and WASI=$(with VALIDATOR WASI)" "and objects and proposals=$(with VALIDATOR FUNCTION_REFERENCES GC);WASM_PROPOSALS" "and services=$(with VALIDATOR SERVICES)" "and memory in pieces=$(with VALIDATOR PIECES)" "and other memories=$(with VALIDATOR MEMORIES)" "and pausing=$(with VALIDATOR PAUSE)" "and joining=$(with VALIDATOR JOIN)" "and the loader=$(with VALIDATOR LOADER)" \
-    "and components=$(with VALIDATOR PAUSE);WASM_COMPONENTS" "and components for WASI=$(with VALIDATOR PAUSE SERVICES MEMORIES);WASM_COMPONENTS" "and functions as C#=$v;WASM_COMPILED" "and the loader with signatures=$(with VALIDATOR LOADER);WASM_SIGNATURES" "everything=WASM_SIGNATURES;SNAPSHOT"
+    "and the calls of a trap=$(with VALIDATOR TRACES)" "and components=$(with VALIDATOR PAUSE);WASM_COMPONENTS" "and components for WASI=$(with VALIDATOR PAUSE SERVICES MEMORIES);WASM_COMPONENTS" "and those without async=$(with VALIDATOR PAUSE SERVICES MEMORIES);WASM_COMPONENTS;WASM_NO_ASYNC" "and functions as C#=$v;WASM_COMPILED" "and the loader with signatures=$(with VALIDATOR LOADER);WASM_SIGNATURES" "everything=WASM_SIGNATURES;SNAPSHOT"
   [ -z "${SHORT:-}" ] || set -- "$1" "$2" "${@: -1}"
 fi
 measure() { # TICKS, empty: the columns of size_of
@@ -19,7 +19,7 @@ measure() { # TICKS, empty: the columns of size_of
   if [ -n "${2:-}" ]; then csc "$dll" -target:library "-out:$dll/WasmCore.dll" "${EMPTY:-$bench/programs/Empty.cs}"
   elif [ -n "$from" ]; then (project="$(cd "$from" && pwd)"; library "$dll" "$ticks"); else library "$dll" "$ticks"; fi
   # The program itself only knows these three, so the other lines share one empty program.
-  { echo "-define:NONE;$(tr ';' '\n' <<< "$ticks" | grep -E 'WASI|LOADER|PAUSE|JOIN|SERVICES|SIGNATURES|SNAPSHOT|SAVED_START|COMPONENTS' | tr '\n' ';')"; echo "${MAIN:-$bench/programs/Size.cs}"; } > "$dll/main.rsp"
+  { echo "-define:NONE;$(tr ';' '\n' <<< "$ticks" | grep -E 'WASI|LOADER|PAUSE|JOIN|SERVICES|SIGNATURES|SNAPSHOT|SAVED_START|TRACES|COMPONENTS' | tr '\n' ';')"; echo "${MAIN:-$bench/programs/Size.cs}"; } > "$dll/main.rsp"
   size_of "$(il2cpp size "$dll" "@$dll/main.rsp" "$level")"
 }
 for LEVEL in ${LEVELS:-High}; do case $LEVEL in High) level=Experimental ;; Minimal) level=Minimal ;; *) level=$LEVEL ;; esac

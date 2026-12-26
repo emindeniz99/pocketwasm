@@ -1,5 +1,5 @@
 // Ends the program at one chosen call that changes the disk: clang -shared -fPIC -O1 cut.c -o cut.so -ldl; LD_PRELOAD=cut.so CUT_FOLDER=/x/ CUT_AT=N program.
-// Only calls on files below CUT_FOLDER count. A write that is chosen writes half of its bytes first, or none with CUT_NONE=1. CUT_LOG gets one line for each call. CUT_FULL=1: the device has no room from that call on, and the program goes on.
+// Only calls on files below CUT_FOLDER count. A write that is chosen writes half of its bytes first, or none with CUT_NONE=1, or so many blocks of 4 KB with CUT_BLOCKS. CUT_LOG gets one line for each call. CUT_FULL=1: the device has no room from that call on, and the program goes on.
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
@@ -17,7 +17,7 @@ static int count;
 static int mine(const char *path) { const char *f = getenv("CUT_FOLDER"); return f && path && !strncmp(path, f, strlen(f)); }
 static int open_file(int fd) { char link[64], path[4096]; snprintf(link, 64, "/proc/self/fd/%d", fd); ssize_t n = readlink(link, path, 4095); if (n < 0) return 0; path[n] = 0; return mine(path); }
 static int full(void) { static int is = -1; if (is < 0) is = getenv("CUT_FULL") != 0; return is; }
-static size_t part(size_t n) { return getenv("CUT_NONE") ? 0 : n / 2; }
+static size_t part(size_t n) { const char *b = getenv("CUT_BLOCKS"); size_t blocks = b ? atoi(b) * 4096 : 0; return getenv("CUT_NONE") ? 0 : blocks && blocks < n ? blocks : n / 2; }
 // Whether it is the turn of this call.
 static int turn(const char *what, const char *path) {
   int n = __sync_add_and_fetch(&count, 1); const char *at = getenv("CUT_AT"), *log = getenv("CUT_LOG");

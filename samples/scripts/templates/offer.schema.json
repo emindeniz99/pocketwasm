@@ -19,6 +19,15 @@
       "maxLength": 40,
       "default": "Weekend chest"
     },
+    "picture": {
+      "type": "string",
+      "title": "Picture",
+      "description": "A name that the game or its server knows. Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "chest",
+      "pattern": "^[a-z0-9_-]*$"
+    },
     "price": {
       "type": "integer",
       "title": "Price in coins",

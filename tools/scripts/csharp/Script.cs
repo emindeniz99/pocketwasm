@@ -202,6 +202,9 @@ namespace WasmCore.Scripts
                 throw thrown;
         }
 
+        /// <summary>Whether the script exports a function with this name.</summary>
+        public abstract bool Has(string name);
+
         /// <summary>Runs an export of the module.</summary>
         protected abstract object Run(string name, object[] arguments);
 

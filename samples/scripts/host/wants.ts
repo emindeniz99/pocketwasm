@@ -1,5 +1,5 @@
 // A script that wants what it may not have. Tests.cs calls tries("pay -1") and looks at the answer.
-import { askNow, buy, coins, giveItems, giveReward, hideOffer, loadPicture, pay, playEffect, playSound, products, remote, request, save, saved, showOffer, showWindow, type Item } from "game"
+import { askNow, buy, coins, giveDrawn, giveItems, giveReward, hideOffer, loadPicture, nameOf, pay, playEffect, playSound, products, remote, request, save, saved, showOffer, showWindow, type Item } from "game"
 
 let got = "", bad = ""
 // A function with a Promise tells its mistake through it.
@@ -12,6 +12,9 @@ function does(what: string, first: string, second: string, all: string[]): strin
   if (what === "pay") pay(first === "NaN" ? NaN : Number(first))
   else if (what === "give") giveItems(pairs(all))
   else if (what === "reward") return String(giveReward(first, [{ kind: "gem", count: 1 }]))
+  // draw ID SHARES GEMS SHARES GEMS ..
+  else if (what === "draw") return String(giveDrawn(first, pairs(all.slice(1)).map(p => ({ shares: p.count, items: [{ kind: "gem", count: Number(p.kind) }] }))))
+  else if (what === "name") return nameOf(pairs(all))
   else if (what === "save") save("x".repeat(Number(first)))
   else if (what === "saved") return String(saved())
   else if (what === "remote") return String(remote(first))

@@ -301,6 +301,9 @@ namespace WasmCore
         void Begin(Module module)
         {
             string doing = "start it";
+#if !WASM_NO_TRACES
+            module.Name = ModuleName;
+#endif
             try
             {
                 limits.Fuel = Steps(MillionSteps);
@@ -406,9 +409,19 @@ namespace WasmCore
                             + ": "
                             + trap.Message
                             + (trap.Kind == TrapKind.Exit ? " with " + trap.Code : Hint(trap.Message))
+                            + Calls(trap)
                     : e is IOException || e is InvalidOperationException || e is NotSupportedException ? e.Message
                     : e.ToString()
             );
+        }
+
+        static string Calls(WasmTrap trap)
+        {
+#if !WASM_NO_TRACES
+            return trap.Kind == TrapKind.Exit || trap.Calls == "" ? "" : "\n" + trap.Calls.TrimEnd('\n');
+#else
+            return "";
+#endif
         }
 
         void Fail(string doing, string why)

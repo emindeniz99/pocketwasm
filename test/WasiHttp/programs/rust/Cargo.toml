@@ -1,0 +1,13 @@
+[package]
+name = "asks"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+anyhow = "1"
+wstd = "=0.7.0"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

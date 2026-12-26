@@ -68,8 +68,9 @@ il2cpp() {
 
 # run FOLDER ARGUMENTS: runs the program of a folder, with qemu when it is for ARM64.
 run() {
-  local app="$1/app" how=(); shift
-  [ "${ARCH:-x64}" = x64 ] || how=("$BENCH/arm64/usr/bin/qemu-aarch64" -L "$BENCH/arm64/usr/aarch64-linux-gnu")
+  # BEFORE: a script that runs it.
+  local app="$1/app" how=(${BEFORE:-}); shift
+  [ "${ARCH:-x64}" = x64 ] || how+=("$BENCH/arm64/usr/bin/qemu-aarch64" -L "$BENCH/arm64/usr/aarch64-linux-gnu")
   (cd "$(dirname "$app")" && "${how[@]}" "$app" "$@")
 }
 

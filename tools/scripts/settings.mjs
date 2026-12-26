@@ -1,6 +1,6 @@
 // The settings of a template: a small part of JSON Schema, which is enough for a form. It asks for nothing of Node, so it runs in a browser too.
 // Known: object, array, string, integer, number, boolean, enum, minimum, maximum, minLength, maxLength, minItems, maxItems, pattern, format date-time, default.
-// And one of our own, limits: what a thing { kind, count }, or a list of them together, may have of each kind. The schema names a table of the game there, and limited puts the table in its place.
+// And one of our own, limits: what a thing { kind, count }, or a list of them together, may have of each kind. The schema names a table of the game there, and limited puts the table in its place. forPlayers: a text to translate, though it has a pattern.
 
 /** Puts values into a text: say('{n} left', { n: 3 }). */
 export const say = (text, values = {}) => text.replace(/\{(\w+)\}/g, (all, k) => Object.hasOwn(values, k) ? values[k] : all)
@@ -61,8 +61,11 @@ export const given = (functions, value) => value === null || value === undefined
 export const isName = (name) => typeof name === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(name) && !/^(con|prn|aux|nul|(com|lpt)[0-9])$/.test(name)
 
 // A text that a player reads, and no name, moment or choice.
-const isText = (s) => s.type === 'string' && !s.pattern && !s.format && !s.enum
-/** The texts for players that a template begins with. */
-export const examples = (schema) => Object.values(schema.properties).flatMap(s => isText(s) ? [s.default] : s.type === 'array' && isText(s.items) ? s.default : [])
+const isText = (s) => s.type === 'string' && (s.forPlayers || !s.pattern && !s.format && !s.enum)
+const walk = (s, v, t) => isText(s) ? t(v) : s.type === 'array' ? v.map(x => walk(s.items, x, t)) : s.type === 'object' ? Object.fromEntries(Object.entries(s.properties).map(([k, p]) => [k, walk(p, v[k], t)])) : structuredClone(v)
 /** The settings that a template begins with. t translates the texts for players. */
-export const defaults = (schema, t = (x) => x) => Object.fromEntries(Object.entries(schema.properties).map(([k, s]) => [k, isText(s) ? t(s.default) : s.type === 'array' && isText(s.items) ? s.default.map(x => t(x)) : structuredClone(s.default)]))
+export const defaults = (schema, t = (x) => x) => Object.fromEntries(Object.entries(schema.properties).map(([k, s]) => [k, walk(s, s.default, t)]))
+/** The texts for players that a template begins with. */
+export const examples = (schema) => { const all = []; defaults(schema, x => { all.push(x); return x }); return all }
+/** What a new line of a list begins with. */
+export const empty = (s) => s.enum ? s.enum[0] : s.type === 'object' ? Object.fromEntries(Object.entries(s.properties).map(([k, p]) => [k, empty(p)])) : s.type === 'array' ? Array.from({ length: s.minItems ?? 0 }, () => empty(s.items)) : s.type === 'boolean' ? false : s.type === 'string' ? '' : s.minimum ?? 0

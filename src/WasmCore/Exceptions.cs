@@ -30,6 +30,10 @@ namespace WasmCore
 
         // What a reference to it is, or 0 when there is none.
         public int Number;
+#if !WASM_NO_TRACES
+        // Its way so far, when it crosses C#.
+        public Trace Way;
+#endif
     }
 
     partial class Compiler
@@ -143,6 +147,10 @@ namespace WasmCore
         // Looks for a clause that catches, from the frame at depth down to bottom, and makes its frame go on there.
         void Unwind(Thrown x, int bottom)
         {
+#if !WASM_NO_TRACES
+            int first = depth;
+            where = 0;
+#endif
             for (; ; depth--)
             {
                 int frame = depth * 3;
@@ -163,11 +171,21 @@ namespace WasmCore
                     frames[frame + 1] = one.Pc;
                     if (one.Reference)
                         Stack[to + k] = Reference(x, to + k);
+#if !WASM_NO_TRACES
+                    x.Way = null;
+#endif
                     return;
                 }
                 if (depth == bottom)
                 {
                     var e = new WasmTrap(TrapKind.Exception, "uncaught exception");
+#if !WASM_NO_TRACES
+                    e.Way = x.Way ?? new Trace();
+                    x.Way = null;
+                    e.Way.Border();
+                    for (int d = first; d >= bottom; d--)
+                        e.Way.Add(Functions[frames[d * 3]], frames[d * 3 + 1]);
+#endif
 #if !WASM_NO_GC
                     foreach (int one in x.Tag.Type.Params)
                         if (Type.Followed(one))

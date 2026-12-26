@@ -257,7 +257,14 @@ namespace EventSample
             if (wrong != null)
                 GUILayout.Label("No event: " + wrong);
             if (badge != null)
-                GUILayout.Box(badge + (badgeLeft >= 0 ? " " + Clock(badgeLeft) : ""));
+            {
+                string text = badge + (badgeLeft >= 0 ? " " + Clock(badgeLeft) : "");
+                // Not every event does something when the player touches it.
+                if (window != null || host == null || !script.Has("touched"))
+                    GUILayout.Box(text);
+                else if (GUILayout.Button(text))
+                    Try(() => script.Call("touched"));
+            }
             if (window != null)
             {
                 WindowContent now = window;

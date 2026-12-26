@@ -4,7 +4,15 @@ A module of WebAssembly knows numbers and its own memory. A component is a file 
 
 Take components when plugins come from several languages, when a plugin has more than a few functions, or when a program needs WASI 0.2 or 0.3. A plain module is smaller, starts faster and needs none of this.
 
-Set the define `WASM_COMPONENTS` to have them; in Unity it is the tick *Component Model* in *Project Settings > WebAssembly*. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads some 120 KB more, zipped ([docs/sizes.md](sizes.md)).
+Set the define `WASM_COMPONENTS` to have them; in Unity it is the tick *Component Model* in *Project Settings > WebAssembly*. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 95 KB more, zipped:
+
+| Defines beside `WASM_COMPONENTS` | adds | |
+|---|---:|---|
+| none | 95 KB | everything on this page |
+| `WASM_NO_ASYNC` | 76 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
+| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 61 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
+
+For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
 ## A plugin in Rust
 
@@ -89,7 +97,7 @@ A function has the name of its interface, `#` and its own name; one that stands 
 | `option<T>` | the value or `null`. An `option` in an `option` is a `Case`, "some" or "none" |
 | `variant`, `enum`, `result` | `Case`, with `Name`, `Index` and `Value`. Make one by name, `new Case("sold", 5u)`, or with `Case.Ok(x)` and `Case.Error(x)` |
 | `flags` | `uint`, the first flag is bit 0 |
-| a resource of the component | `ComponentResource`. It is yours until you pass it on as `own` or call `plugin.Drop(it)` |
+| a resource of the component | `ComponentResource`. It is yours until you pass it on as `own` or call `plugin.Drop(it)`, which is an error while a call has it on loan. One that the component only lent you (`borrow`) is good until your function gives its result |
 | a resource of your game | your own object. `imports.AddResource(interface, name, dropped)` tells you when the component lets go of it |
 | `stream`, `future` | `ComponentStream`, with `Read`, `Write` and `Close`; nothing in it waits |
 
@@ -133,7 +141,10 @@ services.Close();
 | `wasi:cli/command@0.2`, up to 0.2.12 | `wasi2.wasm`, 41 KB (11 KB with gzip) | cli, clocks, random, filesystem, io |
 | `wasi:cli/command@0.3`, up to 0.3.3 | `wasi3.wasm`, 34 KB (10 KB) | the same without io, with async and streams |
 | both in one program | both, in one array | a program for 0.3 with a library for 0.2 |
-| `wasi:sockets`, `wasi:http` | nothing yet | give their functions in C#, or set `MissingFunctionsTrap` for a program that names them and does not call them |
+| `wasi:http` 0.2, to ask | `wasi2http.wasm` in place of `wasi2.wasm`, 82 KB (23 KB) | [below](#ask-a-server) |
+| `wasi:http` 0.3, to ask | `http3.wasm` beside `wasi3.wasm`, 37 KB (11 KB) | [below](#ask-a-server) |
+| `wasi:config`, `wasi:keyvalue`, `wasi:logging` | a file of C# each | [below](#settings-values-and-lines-for-the-log) |
+| `wasi:sockets` | nothing. [What it would take](research/2026-12-26-wasi-beyond-files.md#sockets) | set `MissingFunctionsTrap` for a program that names them and does not call them |
 
 There are no links between files, no terminal and no time zone. [The page about files](../plugins/wasi/README.md) says what a program can reach.
 
@@ -146,12 +157,60 @@ ComponentCall run = program.Begin(program.RunName);
 
 A program that ends itself early throws a `WasmTrap` with `Kind == TrapKind.Exit` and the number in `Code`. `RunProgram` does that part for you.
 
+## Ask a server
+
+Libraries such as `wstd` for Rust, and `fetch` in a component that ComponentizeJS made, ask servers through `wasi:http`. Your game says which servers, and sends the requests itself. Copy [WasiHttp.cs](../plugins/components/host/WasiHttp.cs) into the game, and for Unity [UnityHttp.cs](../plugins/components/host/UnityHttp.cs).
+
+```csharp
+UnityHttp net = UnityHttp.Make(gameObject, new HttpRules { Hosts = new[] { "api.example.com" } });
+ComponentInstance program = net.Http.Start(services, new ComponentFile(file), new[] { new ComponentFile(wasi2http) });
+ComponentCall run = program.Begin(program.RunName);
+while (!run.RunFor(2)) yield return null;
+```
+
+- **`Hosts` is a list of whole names**, `"api.example.com"` or `"api.example.com:8443"`. `"http://"` in front allows a server without TLS. No name stands for others, and without a list nothing goes out. `Refused` gets a sentence for your log when a rule stops something.
+- **The other rules** are sizes, seconds, requests at once and in a minute, methods. A program that breaks one gets the matching error of `wasi:http`, such as `HTTP-request-denied`, and goes on.
+- **A redirect is an answer.** The program sees the 302 and asks again, and the rules look at the new server. Your own `send` must not follow redirects.
+- **Keys stay with you.** Add them to the request in `UnityHttp.Before` or in your `send`. The program sees what the server answers, so pick a server that does not repeat them.
+- **Use `Begin` and call `Update` in each frame.** `UnityHttp` does the second. `RunProgram` and `Call` cannot wait for an answer.
+- **Bodies are whole.** A request goes out when its body is finished, and the answer is there as a whole. A stream that goes on for minutes does not work, and trailers are dropped.
+- **Unity takes fewer headers than the standard.** Its documentation asks for a value of at least one letter, and leaves some names to the engine. `UnityHttp` answers such a request with `HTTP-protocol-error` and logs which header it was.
+- A component cannot be a server here.
+
+Outside of Unity, `new WasiHttp(rules, send)` takes your own function. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`.
+
+## Settings, values and lines for the log
+
+These three are drafts and can change, so their files name the version. A program built for another draft does not start, and the error names the interface.
+
+```csharp
+var values = new WasiValues { MostBytes = 64000 };
+values.Load(PlayerPrefs.GetString("shop-plugin", ""));
+var imports = new ComponentImports();
+WasiConfig.AddTo(imports, settings);                                                           // Dictionary<string, string>
+WasiKeyValue.AddTo(imports, new Dictionary<string, WasiValues> { [""] = values });             // by the name that the program opens
+new WasiLogging((level, context, line) => Debug.Log(context + ": " + line)).AddTo(imports);
+ComponentInstance program = ComponentInstance.Start(services, file, plugins, imports);
+if (values.HasChanged) PlayerPrefs.SetString("shop-plugin", values.Save());                    // now and then, not for each change
+```
+
+| File | Interface | Limits |
+|---|---|---|
+| [WasiConfig.cs](../plugins/components/host/WasiConfig.cs) | `wasi:config/store@0.2.0-rc.1` | the program only reads |
+| [WasiKeyValue.cs](../plugins/components/host/WasiKeyValue.cs) | `wasi:keyvalue` `store`, `atomics` and `batch` `@0.2.0-draft2` | keys, bytes, letters in a key; `IsReadOnly` |
+| [WasiLogging.cs](../plugins/components/host/WasiLogging.cs) | `wasi:logging/logging@0.1.0-draft` | the least level, lines in a minute, letters in a line. More is dropped without an error |
+
+A player can change what is on the device. Keep values that are worth something on your server.
+
 ## Strangers' components
 
 - A wrong or damaged file ends in a `WasmTrap`, as with modules. `new ComponentFile(bytes, maxBytes: ...)` limits what the lists of a small file with millions of parts may take.
 - `new Limits { Fuel = ..., Bytes = ... }` in a `Store` counts for all modules, tasks and handles of the components in it. Work that a value makes, such as a copy of a text, takes fuel too.
 - **After an error nothing in that store runs any more**, because nobody knows in which state the component stopped. Give each stranger a store of its own; `Start` makes one.
 - The same holds for an exception of your own function, which passes through the component unchanged.
+- C# and a component can call each other 62 times inside of each other with the usual `Limits.Nesting` of 250: each time takes about 2 KB of the thread's stack.
+- Types may stand in each other 100 deep, as in wasmtime.
+- What the type of an export leaves out is not there, for C# and for other components.
 - When a function of yours does work whose size the component chose, call `c.Spend(steps)`.
 
 ## What is not there

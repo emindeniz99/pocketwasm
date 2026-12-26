@@ -17,7 +17,7 @@ namespace WasmCore
         /// <summary>Whether the last start went on from the file.</summary>
         public bool WasSaved { get; private set; }
 
-        /// <summary>Why the last start could not save the state, such as for a full disk, or null. The module runs all the same.</summary>
+        /// <summary>Why the last start could not save the state, such as for a full disk or because there was no memory to write it, or null. The module runs all the same.</summary>
         public Exception NotSaved { get; private set; }
 
         /// <param name="path">A folder that is there and a name, without an ending: the file is path.0 or path.1.</param>
@@ -59,7 +59,8 @@ namespace WasmCore
             {
                 TwoPlaces.Write(path, version, 0, instance.Save(), (found, mark, state) => false);
             }
-            catch (Exception e) when (KeptFile.IsOfFiles(e) || e is InvalidOperationException)
+            catch (Exception e)
+                when (KeptFile.IsOfFiles(e) || e is InvalidOperationException || e is OutOfMemoryException)
             {
                 NotSaved = e;
             }

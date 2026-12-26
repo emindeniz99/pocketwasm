@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# run.sh android|ios PROJECT OUT: builds the app of make.sh when PROJECT has no build yet, installs it, starts it, starts it again whenever it has ended, and copies its report and pictures into the folder OUT. Ends with 1 when a part is wrong.
+# UNITY: the program of the editor, such as /Applications/Unity/Hub/Editor/6000.3.27f2/Unity.app/Contents/MacOS/Unity. MINUTES: how long it waits, 60 without it.
+# android: SERIAL names the phone, as "adb devices" shows it. Do not run Unity beside it, whose adb cuts the connection.
+# ios: DEVICE and TEAM name the iPad or iPhone and the team that signs, and Xcode has to be signed in.
+set -euo pipefail
+case "${1:-}" in android|ios) ;; *) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
+[ $# = 3 ] || { echo "run.sh $1 PROJECT OUT" >&2; exit 2; }
+kind=$1; project="$(cd "$2" && pwd)"; mkdir -p "$3"; out="$(cd "$3" && pwd)"; app=com.example.wasmtrial; most=$((${MINUTES:-60} * 6)); starts=0
+built="$project/trial.apk"; method=Android; target=Android; [ $kind = android ] || { built="$project/trial-ios"; method=Ios; target=iOS; }
+if [ ! -e "$built" ]; then
+  "${UNITY:?names the program of the editor}" -batchmode -quit -projectPath "$project" -buildTarget $target -executeMethod TrialBuild.$method -logFile "$out/build.log" || { grep -m 20 -E "error CS|TRIAL BUILD|Error" "$out/build.log"; exit 1; }
+  grep "TRIAL BUILD" "$out/build.log"
+fi
+if [ $kind = android ]; then
+  : "${SERIAL:?names the phone}"; phone() { adb -s "$SERIAL" "$@"; }; files="/sdcard/Android/data/$app/files/trial"
+  phone install -r "$built" > /dev/null; phone shell pm clear $app > /dev/null || true; phone logcat -c
+  start() { phone shell am start -n "$(phone shell cmd package resolve-activity --brief $app | tail -1 | tr -d '\r')" > /dev/null; }
+  ended() { [ -z "$(phone shell pidof $app | tr -d '\r')" ]; }
+  state() { phone shell cat "$files/state.txt" 2> /dev/null | tr -d '\r' || true; }
+  fetch() { phone pull "$files" "$out/" > /dev/null 2>&1 && cp "$out"/trial/*.png "$out"/trial/report.txt "$out/" || phone logcat -d -v raw -s Unity | sed -n 's/^TRIAL //p' > "$out/report.txt"; phone logcat -d -s Unity AndroidRuntime DEBUG > "$out/log.txt"; }
+else
+  : "${DEVICE:?names the device}" "${TEAM:?names the team}"
+  # With id=, because the generic destination can sign with a profile that lacks the device.
+  xcodebuild -project "$built/Unity-iPhone.xcodeproj" -scheme Unity-iPhone -configuration Release -destination "id=$DEVICE" -derivedDataPath "$built-build" -allowProvisioningUpdates \
+    CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM" build > "$out/xcode.log" || { tail -30 "$out/xcode.log"; exit 1; }
+  xcrun devicectl device uninstall app --device "$DEVICE" $app > /dev/null 2>&1 || true
+  xcrun devicectl device install app --device "$DEVICE" "$built-build"/Build/Products/Release-iphoneos/*.app > /dev/null
+  copy() { xcrun devicectl device copy from --device "$DEVICE" --domain-type appDataContainer --domain-identifier $app --source "Documents/trial/$1" --destination "$2" > /dev/null 2>&1; }
+  # The first start after another one can fail while the old app still ends.
+  start() { for _ in 1 2 3; do xcrun devicectl device process launch --terminate-existing --device "$DEVICE" $app > /dev/null 2>&1 && return; sleep 3; done; echo "the app does not start" >&2; exit 1; }
+  # It counts in a file as long as it lives.
+  before=""; same=0
+  ended() { local now; copy alive.txt "$out/alive.txt" || true; now="$(cat "$out/alive.txt" 2> /dev/null || true)"; [ "$now" = "$before" ] && same=$((same + 1)) || same=0; before="$now"; [ $same -ge 3 ]; }
+  state() { copy state.txt "$out/state.txt" || true; cat "$out/state.txt" 2> /dev/null || true; }
+  fetch() { copy report.txt "$out/report.txt"; for name in offer-0 offer-1 daily-1 daily-2 daily-3 daily-7 wheel-1 wheel-2 questions-1 questions-2 questions-3 questions-5 hunt-1 hunt-2 hunt-3 hunt-8; do copy $name.png "$out/$name.png" || true; done; }
+fi
+start; echo "started"
+for ((i = 0; i < most; i++)); do
+  sleep 10; now="$(state)"
+  [ "$(tail -1 <<< "$now")" != end ] || { fetch; cat "$out/report.txt"; tail -1 "$out/report.txt" | grep -q ', 0 wrong'; exit; }
+  if ended; then
+    starts=$((starts + 1)); echo "it ended in: $(tail -1 <<< "$now"). Start $((starts + 1))"
+    [ $starts -lt 15 ] || { fetch; echo "it ends too often" >&2; exit 1; }
+    start; same=0; sleep 10
+  fi
+done
+fetch; echo "no end after ${MINUTES:-60} minutes: $out/report.txt" >&2; exit 1

@@ -1,0 +1,520 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using WasmCore;
+using WasmCore.Components;
+
+// What WasiHttp.cs stops, called as a plugin does, but by a module that says anything.
+static partial class Program
+{
+    static int tests,
+        wrong;
+
+    static void Same(string got, string want, string what)
+    {
+        tests++;
+        if (got == want)
+            return;
+        wrong++;
+        if (wrong < 20)
+            Console.WriteLine("WRONG " + what + ": got " + got + ", want " + want);
+    }
+
+    static readonly string[] functions =
+    {
+        "open :i",
+        "write iii:i",
+        "send iiili:i",
+        "state i:i",
+        "read iiiii:i",
+        "close i:",
+        "wait l:",
+        "answer i:",
+    };
+
+    // A module that passes each call on.
+    static byte[] Through()
+    {
+        var b = new Build();
+        for (int i = 0; i < functions.Length; i++)
+        {
+            string[] one = functions[i].Split(' ');
+            b.Type(one[1].Split(':')[0], one[1].Split(':')[1]).Add(2, "http", one[0], 0, i);
+        }
+        for (int i = 0; i < functions.Length; i++)
+        {
+            var code = new List<byte>();
+            for (int k = 0; k < functions[i].Split(' ')[1].IndexOf(':'); k++)
+            {
+                code.Add(0x20);
+                code.Add((byte)k);
+            }
+            code.Add(0x10);
+            code.Add((byte)i);
+            b.Function(i, null, code.ToArray()).Export(functions[i].Split(' ')[0], 0, functions.Length + i);
+        }
+        return b.Add(5, 0, 2).Export("memory", 2, 0).Bytes();
+    }
+
+    sealed class Raw
+    {
+        public readonly List<HttpRequest> Sent = new List<HttpRequest>();
+        public readonly List<Action<HttpAnswer>> Answers = new List<Action<HttpAnswer>>();
+        public readonly List<string> Log = new List<string>();
+        public readonly WasiHttp Http;
+        public readonly Instance I;
+
+        public Raw(Module module, HttpRules rules)
+        {
+            Http = new WasiHttp(rules, (q, answer) =>
+            {
+                Sent.Add(q);
+                Answers.Add(answer);
+            }) { Refused = Log.Add };
+            I = new Instance(module, Http.AddTo(new Imports()), new Store(new Limits { Fuel = 10000000 }));
+        }
+
+        public int Write(long id, int length)
+        {
+            return (int)I.Call("write", id, 1000, length);
+        }
+
+        public int Send(long id, string head, long nanoseconds = long.MaxValue, bool body = false)
+        {
+            byte[] b = Encoding.UTF8.GetBytes(head);
+            I.Memory.Write(0, b);
+            return (int)I.Call("send", id, 0, b.Length, nanoseconds, body ? 1 : 0);
+        }
+
+        // The URL that goes out, or the error.
+        public string Try(string head)
+        {
+            long id = I.Call("open");
+            int before = Sent.Count,
+                r = Send(id, head);
+            I.Call("close", id);
+            return r < 0 ? ((HttpError)(-r)).ToString()
+                : Sent.Count == before + 1 ? Sent[before].Url
+                : "nothing";
+        }
+    }
+
+    static int Rules()
+    {
+        var module = new Module(Through());
+        HttpRules New()
+        {
+            return new HttpRules
+            {
+                Hosts = new[] { "api.example.com", "Api.example.com:8443", "http://localhost:8080", "[::1]:99" },
+                RequestsInMinute = 1000,
+            };
+        }
+        var raw = new Raw(module, New());
+        foreach (
+            string line in new[]
+            {
+                "GET https api.example.com /a?b=c > https://api.example.com/a?b=c",
+                "GET https API.Example.com:443 /a > https://api.example.com/a",
+                "GET https api.example.com:8443 /a > https://api.example.com:8443/a",
+                "GET http localhost:8080 / > http://localhost:8080/",
+                "GET https [::1]:99 / > https://[::1]:99/",
+                "GET https api.example.com ?a > https://api.example.com/?a",
+                "GET https api.example.com /ü > https://api.example.com/%C3%BC",
+                "GET https api.example.com /\"\\^{|}<`> > https://api.example.com/%22%5C%5E%7B%7C%7D%3C%60%3E",
+                // The server stays the one of the list, whatever the path looks like.
+                "GET https api.example.com //evil.com/x > https://api.example.com//evil.com/x",
+                "GET https api.example.com @evil.com/x > https://api.example.com/@evil.com/x",
+                "GET https api.example.com :1/x > https://api.example.com/:1/x",
+                "GET https localhost:8080 / > Denied",
+                "GET http api.example.com / > Denied",
+                "GET http api.example.com:443 / > Denied",
+                "GET https api.example.com:80 / > Denied",
+                "GET https api.example.com:444 / > Denied",
+                "GET https evil.com / > Denied",
+                "GET https api.example.com.evil.com / > Denied",
+                "GET https api.example.com. / > Denied",
+                "GET https xapi.example.com / > Denied",
+                "GET https example.com / > Denied",
+                "GET https me@api.example.com / > Denied",
+                "GET https api.example.com@evil.com / > Denied",
+                "GET https api.example.com:443@evil.com / > Denied",
+                "GET https evil.com/api.example.com / > Denied",
+                "GET https evil.com#api.example.com / > Denied",
+                "GET https evil.com\\api.example.com / > Denied",
+                "GET https api.example.com%00 / > Denied",
+                "GET https ａpi.example.com / > Denied",
+                "GET https http://localhost:8080 / > Denied",
+                "GET https  / > Denied",
+                "GET ftp api.example.com / > Denied",
+                "GET HTTPS api.example.com / > Denied",
+                "GET https api.example.com /a#b > WrongUrl",
+                "GET https api.example.com /a\rb > WrongUrl",
+                "GET https api.example.com /a\0b > WrongUrl",
+                "CONNECT https api.example.com / > WrongMethod",
+                "TRACE https api.example.com / > WrongMethod",
+                "get https api.example.com / > WrongMethod",
+                "GET\r https api.example.com / > WrongMethod",
+                " https api.example.com / > WrongMethod",
+                "GET https api.example.com /" + new string('a', 3000) + " > UrlTooLong",
+            }
+        )
+        {
+            int at = line.LastIndexOf(" > ", StringComparison.Ordinal);
+            string[] p = line.Substring(0, at).Split(' ');
+            Same(
+                raw.Try(p[0] + "\n" + p[1] + "\n" + p[2] + "\n" + p[3] + "\n"),
+                line.Substring(at + 3),
+                line.Substring(0, Math.Min(60, line.Length))
+            );
+        }
+        Same(raw.Try("GET\nhttps\napi.example.com\n/ x\n"), "WrongUrl", "a blank in a path");
+        Same(raw.Try("GET\nhttps\napi.example.com\n"), "ProtocolError", "a head that ends early");
+        Same(raw.Try("GET\nhttps\napi.example.com\n/\nx\n"), "ProtocolError", "a name without a value");
+        const string good = "GET\nhttps\napi.example.com\n/\n",
+            goes = "https://api.example.com/";
+        foreach (
+            string one in new[]
+            {
+                "x-a|b c|" + goes,
+                "x-a||" + goes,
+                "x-a|ü|" + goes,
+                "authorization|Bearer x|" + goes,
+                "content-length|0|" + goes,
+                "content-length|1|RequestTooLong",
+                "Content-Length|00|RequestTooLong",
+                "Host|evil.com|ProtocolError",
+                "Transfer-Encoding|chunked|ProtocolError",
+                "connection|close|ProtocolError",
+                "upgrade|h2c|ProtocolError",
+                "TE|trailers|ProtocolError",
+                "x a|b|ProtocolError",
+                "x:a|b|ProtocolError",
+                "|b|ProtocolError",
+                "x-a\r|b|ProtocolError",
+                "x-a|b\r|ProtocolError",
+                "x-a|b\0|ProtocolError",
+                "x-a|" + new string('b', 9000) + "|HeadersTooLong",
+            }
+        )
+        {
+            string[] p = one.Split('|');
+            Same(raw.Try(good + p[0] + "\n" + p[1] + "\n"), p[2], "the header " + p[0]);
+        }
+
+        // Bodies.
+        raw = new Raw(
+            module,
+            new HttpRules
+            {
+                Hosts = new[] { "api.example.com" },
+                BytesSent = 1000,
+                BytesHeld = 2500,
+            }
+        );
+        long id = raw.I.Call("open");
+        raw.I.Memory.Write(1000, new byte[] { 1, 2, 3 });
+        Same(raw.Write(id, 3) + " " + raw.Write(id, 997) + " " + raw.Write(id, 1), "0 0 -18", "a body to its limit");
+        Same(
+            raw.Send(id, good.Replace("GET", "POST"), 1500000000, true)
+                + " "
+                + raw.Sent[0].Body.Length
+                + raw.Sent[0].Body[1]
+                + " "
+                + raw.Sent[0].Seconds,
+            "0 10002 1.5",
+            "a body goes out"
+        );
+        Same(
+            raw.Write(id, 1) + " " + raw.Send(id, good) + " " + raw.I.Call("state", id),
+            "-36 -36 0",
+            "nothing goes behind it"
+        );
+        long two = raw.I.Call("open"),
+            three = raw.I.Call("open"),
+            four = raw.I.Call("open");
+        Same(
+            raw.Write(two, 1000)
+                + " "
+                + raw.Write(three, 1000)
+                + " "
+                + raw.Write(four, 501)
+                + " "
+                + raw.Write(four, 500),
+            "0 0 -18 0",
+            "bodies together"
+        );
+        raw.I.Call("close", two);
+        Same(raw.Write(four, 500).ToString(), "0", "a closed one is free");
+
+        // Answers.
+        string Answer(HttpAnswer answer, HttpRules rules = null)
+        {
+            var r = new Raw(module, rules ?? New());
+            long k = r.I.Call("open");
+            r.Send(k, good);
+            r.Answers[0](answer);
+            // The second one does not count.
+            r.Answers[0](new HttpAnswer { Status = 299 });
+            r.Http.Update();
+            long s = r.I.Call("state", k);
+            if (s < 0)
+                return ((HttpError)(-s)).ToString();
+            string all = s.ToString();
+            for (int what = 0; what < 2; what++)
+            for (int at = 0, n; (n = (int)r.I.Call("read", k, what, at, 5000, 7)) > 0; at += n)
+                all += (at == 0 ? "|" : "") + r.I.Memory.Text(5000, n);
+            return all.Replace("\n", ";") + "|" + r.I.Call("read", k, 1, 0, 5000, 7);
+        }
+        byte[] body = Encoding.UTF8.GetBytes("0123456789");
+        Same(
+            Answer(
+                new HttpAnswer
+                {
+                    Status = 200,
+                    Headers = new[] { "a", "b", "c", "" },
+                    Body = body,
+                }
+            ),
+            "200|a;b;c;;|0123456789|0",
+            "an answer, once"
+        );
+        Same(
+            Answer(
+                new HttpAnswer
+                {
+                    Status = 204,
+                    Headers = new[] { "a\n", "b", "a", "b\nc", "ü", "x", "y", null, "z" },
+                    Body = null,
+                }
+            ),
+            "204|0",
+            "headers that are none"
+        );
+        Same(
+            Answer(null) + Answer(new HttpAnswer()) + Answer(new HttpAnswer { Status = 1000 }),
+            "InternalErrorProtocolErrorProtocolError",
+            "no answer"
+        );
+        Same(Answer(new HttpAnswer { Error = HttpError.TlsError, Status = 200 }), "TlsError", "an error");
+        Same(
+            Answer(
+                new HttpAnswer { Status = 200, Body = body },
+                new HttpRules { Hosts = New().Hosts, BytesReceived = 9 }
+            )
+                + Answer(
+                    new HttpAnswer { Status = 200, Body = body },
+                    new HttpRules { Hosts = New().Hosts, BytesHeld = 9 }
+                )
+                + Answer(
+                    new HttpAnswer { Status = 200, Headers = new[] { "a", "0123456789" } },
+                    new HttpRules { Hosts = New().Hosts, BytesOfHeaders = 12 }
+                ),
+            "AnswerTooLongAnswerTooLongAnswerHeadersTooLong",
+            "too much"
+        );
+
+        // How many.
+        raw = new Raw(
+            module,
+            new HttpRules
+            {
+                Hosts = New().Hosts,
+                RequestsAtOnce = 2,
+                RequestsInMinute = 4,
+            }
+        );
+        string many = "";
+        for (int i = 0; i < 3; i++)
+            many += raw.Send(raw.I.Call("open"), good) + " ";
+        raw.Answers[0](new HttpAnswer { Status = 200 });
+        raw.Answers[1](new HttpAnswer { Status = 200 });
+        raw.Http.Update();
+        for (int i = 0; i < 3; i++)
+            many += raw.Send(raw.I.Call("open"), good) + " ";
+        for (int i = 2; i < 4; i++)
+            raw.Answers[i](new HttpAnswer { Status = 200 });
+        raw.Http.Update();
+        many += raw.Send(raw.I.Call("open"), good);
+        Same(many, "0 0 -12 0 0 -12 -12", "at once and in a minute");
+        Same(
+            string.Join("; ", raw.Log),
+            "more than 2 requests at once; more than 2 requests at once; more than 4 requests in a minute",
+            "what the log says"
+        );
+        many = "";
+        for (int i = 0; i < 1010; i++)
+            many = raw.I.Call("open").ToString();
+        Same(many, "-12", "requests that nobody closes");
+
+        // Time, another thread, and an answer that nobody waits for any more.
+        raw = new Raw(module, new HttpRules { Hosts = New().Hosts, Seconds = 0.03 });
+        id = raw.I.Call("open");
+        two = raw.I.Call("open");
+        raw.Send(id, good);
+        raw.Send(two, good, 0);
+        System.Threading.Thread.Sleep(5);
+        raw.Http.Update();
+        string times = raw.I.Call("state", id) + " " + raw.I.Call("state", two);
+        System.Threading.Thread.Sleep(40);
+        raw.Http.Update();
+        raw.Answers[0](new HttpAnswer { Status = 200 });
+        raw.Http.Update();
+        Same(times + " " + raw.I.Call("state", id), "0 -10 -10", "times");
+        raw = new Raw(module, New());
+        id = raw.I.Call("open");
+        raw.Send(id, good);
+        Execution wait = raw.I.Begin("answer", id),
+            until = null;
+        bool early = wait.Run(1000);
+        var thread = new System.Threading.Thread(() => raw.Answers[0](new HttpAnswer { Status = 201 }));
+        thread.Start();
+        thread.Join();
+        early |= wait.Run(1000);
+        raw.Http.Update();
+        Same(early + " " + wait.Run(1000) + " " + raw.I.Call("state", id), "False True 201", "waits for one");
+        // The answer came between the question and the wait: the wait must not miss it.
+        Same(raw.I.Begin("wait", long.MaxValue).Run(1000).ToString(), "True", "a wait after an answer");
+        until = raw.I.Begin("wait", 20000000);
+        early = until.Run(1000);
+        raw.Http.Update();
+        early |= until.Run(1000);
+        System.Threading.Thread.Sleep(30);
+        raw.Http.Update();
+        Same(early + " " + until.Run(1000), "False True", "a wait for some time");
+        id = raw.I.Call("open");
+        raw.Send(id, good);
+        raw.I.Call("close", id);
+        raw.Answers[1](new HttpAnswer { Status = 200 });
+        raw.Http.Update();
+        Same(raw.I.Call("open").ToString(), id.ToString(), "a closed one that is answered");
+
+        // Any numbers. It ends in a WasmTrap or goes on, and what goes out has a server of the list.
+        var random = new Random(1);
+        long[] places = { 0, 1, 2, 3, 1000, 65535, 131071, 131072, int.MaxValue, int.MinValue, -1, uint.MaxValue };
+        int all0 = 0;
+        for (int round = 0; round < 300; round++)
+        {
+            raw = new Raw(module, New());
+            raw.I.Memory.Write(0, Encoding.UTF8.GetBytes(good));
+            for (int i = 0; i < 100; i++)
+            {
+                string[] f = functions[random.Next(functions.Length - 2)].Split(' ');
+                var with = new long[f[1].IndexOf(':')];
+                for (int k = 0; k < with.Length; k++)
+                    with[k] = random.Next(3) == 0 ? places[random.Next(places.Length)] : random.Next(40);
+                // The right head now and then, or nothing ever goes out.
+                if (f[0] == "send" && random.Next(2) == 0)
+                    with = new long[] { random.Next(5), 0, good.Length, with[3], with[4] };
+                tests++;
+                try
+                {
+                    raw.I.Call(f[0], with);
+                    if (raw.Answers.Count > 0 && random.Next(3) == 0)
+                        raw.Answers[random.Next(raw.Answers.Count)](
+                            new HttpAnswer { Status = random.Next(1100), Body = new byte[random.Next(100)] }
+                        );
+                    raw.Http.Update();
+                }
+                catch (WasmTrap) { }
+                catch (Exception e)
+                {
+                    wrong++;
+                    Console.WriteLine("WRONG " + f[0] + " " + string.Join(" ", with) + ": " + e);
+                }
+            }
+            all0 += raw.Sent.Count;
+            foreach (HttpRequest q in raw.Sent)
+                Same(q.Url.StartsWith("https://api.example.com/", StringComparison.Ordinal).ToString(), "True", q.Url);
+        }
+        Same((all0 > 20).ToString(), "True", "random calls send something");
+        Console.WriteLine("rules: " + tests + " tests, " + wrong + " wrong");
+        return wrong == 0 ? 0 : 1;
+    }
+
+    // A program and its plugins with some bytes changed: it ends in a WasmTrap or goes on, soon, and asks no other server.
+    static int Damage(string[] a)
+    {
+        int count = int.Parse(a[1]),
+            ends = 0,
+            traps = 0;
+        var random = new Random(int.Parse(a[2]));
+        var files = new List<byte[]>();
+        for (int i = 3; i < a.Length; i++)
+            files.Add(File.ReadAllBytes(a[i]));
+        double slowest = 0;
+        for (int round = 0; round < count; round++)
+        {
+            var some = new List<byte[]>();
+            foreach (byte[] one in files)
+                some.Add((byte[])one.Clone());
+            for (int k = random.Next(1, 4); k > 0; k--)
+            {
+                byte[] target = some[random.Next(some.Count)];
+                target[random.Next(8, target.Length)] = (byte)random.Next(256);
+            }
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var http = new WasiHttp(
+                new HttpRules { Hosts = new[] { "http://127.0.0.1:8080" }, Seconds = 0.05 },
+                (q, answer) =>
+                {
+                    if (!q.Url.StartsWith("http://127.0.0.1:8080/", StringComparison.Ordinal))
+                        throw new Exception("asks " + q.Url);
+                    Fake(q, answer);
+                }
+            );
+            var services = new Services
+            {
+                Arguments = new[] { "asks", "http://127.0.0.1:8080", "http://localhost:8080" },
+                Write = (stream, bytes) => { },
+            };
+            tests++;
+            try
+            {
+                var plugins = new ComponentFile[some.Count - 1];
+                for (int i = 1; i < some.Count; i++)
+                    plugins[i - 1] = new ComponentFile(some[i]);
+                ComponentInstance one = http.Start(
+                    services,
+                    new ComponentFile(some[0]),
+                    plugins,
+                    new ComponentImports { MissingFunctionsTrap = true },
+                    new Limits { Fuel = 20000000, Bytes = 32 << 20 }
+                );
+                ComponentCall run = one.Begin(one.RunName);
+                while (!run.Run(100000) && watch.Elapsed.TotalSeconds < 3)
+                {
+                    Fakes();
+                    http.Update();
+                }
+                ends++;
+            }
+            catch (WasmTrap)
+            {
+                traps++;
+            }
+            catch (Exception e)
+            {
+                wrong++;
+                Console.WriteLine("WRONG " + round + ": " + e);
+            }
+            later.Clear();
+            slowest = Math.Max(slowest, watch.Elapsed.TotalSeconds);
+        }
+        Console.WriteLine(
+            "damaged: "
+                + tests
+                + " tests, "
+                + traps
+                + " stopped, "
+                + ends
+                + " ran, "
+                + wrong
+                + " wrong, the slowest took "
+                + slowest.ToString("F1")
+                + " s"
+        );
+        return wrong == 0 ? 0 : 1;
+    }
+}

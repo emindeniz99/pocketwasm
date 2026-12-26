@@ -15,7 +15,6 @@ import os
 from pathlib import Path
 import random
 import re
-import resource
 import shutil
 import subprocess
 import sys
@@ -40,13 +39,13 @@ def expectations():
     """What V8 does with the random modules, once for each version of make.js."""
     made = []
     if OBJECTS:
-        for i, (parts, count) in enumerate([("simd exceptions", 900), ("", 700), ("simd exceptions damage", 4000)]):
+        for i, (parts, count) in enumerate([("where simd exceptions", 900), ("", 700), ("simd exceptions damage", 4000)]):
             file = cache / ("faults-objects-%d-%d-%d.txt" % (i, count, hash_of(project / "test/Random/objects.js")))
             if not file.exists():
                 file.write_bytes(subprocess.run(["node", "--experimental-wasm-exnref", project / "test/Random/objects.js", str(78000 + i), str(count), parts], check=True, capture_output=True).stdout)
             made.append(file)
         return made
-    for i, (parts, count) in enumerate([("simd operations", 40), ("", 1200), ("simd tail exceptions", 1200), ("simd", 1200), ("tail exceptions", 2000), ("simd tail exceptions damage", 6000)]):
+    for i, (parts, count) in enumerate([("where simd operations", 40), ("", 1200), ("where simd tail exceptions", 1200), ("simd", 1200), ("tail exceptions", 2000), ("simd tail exceptions damage", 6000)]):
         file = cache / ("faults-%d-%d-%d.txt" % (i, count, hash_of(project / "test/Random/make.js")))
         if not file.exists():
             text = subprocess.run(["node", "--experimental-wasm-exnref", project / "test/Random/make.js", str(77000 + i), str(count), parts], check=True, capture_output=True).stdout
@@ -88,9 +87,6 @@ def programs():
     return [x for x in folder.iterdir() if x.suffix in (".dll", ".json") and x.name != "WasmCore.dll"]
 
 
-# As in test/Wasi/run.sh: a file of more than 1 GB is one that finds no room, and the signal for it means nothing.
-resource.setrlimit(resource.RLIMIT_FSIZE, (1 << 30, resource.getrlimit(resource.RLIMIT_FSIZE)[1]))
-
 # A fault can make a program take all memory of the machine.
 LIMITED = {**os.environ, "DOTNET_GCHeapHardLimit": "0x30000000"}
 
@@ -98,7 +94,7 @@ LIMITED = {**os.environ, "DOTNET_GCHeapHardLimit": "0x30000000"}
 def run(*command):
     """True when the test passes."""
     try:
-        return subprocess.run(["dotnet", *map(str, command)], capture_output=True, timeout=60, env=LIMITED, restore_signals=False).returncode == 0
+        return subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=60, env=LIMITED).returncode == 0
     except subprocess.TimeoutExpired:
         # With a fault that never ends this is right. With many of them the machine is too slow, and faults count as noticed that nobody noticed.
         print("  60 seconds: " + " ".join(Path(str(x)).name for x in command), file=sys.stderr, flush=True)
@@ -127,7 +123,7 @@ def judged(folder, name, file, old, new, place=None):
     shutil.copytree(wasi[2], folder / "files", symlinks=True)
     for kind, commands in (
             ("wasi", [("wasi.dll", wasi[0], wasi[1], folder / "files", *wasi[3:])]),
-            ("random", [("random.dll", e, "-first") for e in modules]),
+            ("random", [("random.dll", e, "-first", *(["-where"] if e in WITH_CALLS else [])) for e in modules]),
             ("official", [("spec.dll", cache / ("tests-" + v), "-known", project / "test/Spec/known.txt") for v in ("own", "2.0", "3.0", "custom-page-sizes") + (("compact-import-section", "wide-arithmetic") if OBJECTS else ())]),
             ("safety", [("safety.dll", part) for part in ("callbacks", "edges")]),
             ("use", [("use.dll", files, "short")]),
@@ -184,6 +180,7 @@ arguments = [a for a in sys.argv[1:] if a != "objects"]
 only = arguments[arguments.index("-only") + 1] if "-only" in arguments else None
 named = arguments[arguments.index("-name") + 1] if "-name" in arguments else ""
 modules = expectations()
+WITH_CALLS = {e for e in modules if "@" in e.read_text()}
 made = programs()
 texts = Path(tempfile.mkdtemp(prefix="texts.", dir=cache))
 for f in (project / "test/Attack/programs/objects").glob("*.wat"):
