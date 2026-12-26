@@ -77,6 +77,6 @@ The game gets 234 bytes smaller (ARM64, `-Os`, stripping High, zipped: 135,220 b
 
 ## Checked
 
-`test/check.sh` and `test/il2cpp.sh` on x64 pass. Of 87 planted faults in references and objects the tests notice 86, of the 186 others 181. The six that they miss are not in this work: a compact import, memories and tables of other kinds, joined modules and a function while it is made. The branch `test/csharp-wasm-attack` has tests for the memories and tables.
+`test/check.sh` and `test/il2cpp.sh` on x64 pass. Of 87 planted faults in references and objects the tests notice 86, of the 186 others 181. The six that they miss are not in this work: a compact import, memories and tables of other kinds, joined modules and a function while it is made. The tests for the memories and tables came later the same day.
 
 Not tried: ARM64 under an emulator since this change of the loop (only counted there), a real phone, js2 with Temporal, js2's module for `eval`.

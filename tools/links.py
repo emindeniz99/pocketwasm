@@ -22,7 +22,7 @@ if os.path.exists(LIST):
         stays = next((e["exclude"] for e in json.load(f)["exports"] if e["name"] == "csharp-wasm-core"), [])
 # A report is named by its file alone too.
 NAMED = re.compile(r"(?<![\w-])(%s)" % "|".join(re.escape(s.replace("docs/research/", "").rstrip("/")) for s in stays)) if stays else None
-OUT = re.compile(r"csharp-js-engine/docs|\bplayground\b|\bmonorepo\b|feat/csharp-wasm|\.claude/|scripts/split-repo")
+OUT = re.compile(r"csharp-js-engine/docs|\bplayground\b|\bmonorepo\b|(?:feat|fix|test|review|docs)/csharp-wasm|\.claude/|scripts/split-repo")
 bad, links = [], 0
 
 
