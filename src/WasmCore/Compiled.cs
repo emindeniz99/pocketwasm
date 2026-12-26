@@ -754,7 +754,7 @@ namespace WasmCore
         [MethodImpl(Inline)]
         public static double Quiet(double x)
         {
-            return double.IsNaN(x) ? D(I(x) | 0x8000000000000) : x;
+            return Numerics.Quiet(x);
         }
 
         // The value itself: see Assign in Writer.cs.

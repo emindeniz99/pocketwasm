@@ -1534,3 +1534,8 @@ a function that goes on has the first waiting function of another
 Interpreter.cs
 < floor = bottom;
 > 
+
+the nearest whole number of a signalling NaN is itself
+Numerics.cs
+< if (!(most < large)) return Quiet(x);
+> if (!(most < large)) return x;
