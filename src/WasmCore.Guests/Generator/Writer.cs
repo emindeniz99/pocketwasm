@@ -257,6 +257,9 @@ namespace WasmCore.Guests.Generator
                 {
                     if (c.Root != null)
                         Add(c, hides);
+                    // Most classes with a name are no object of another one.
+                    if (c.Root != null && !IsObject(c))
+                        return;
                     Line(
                         "/// <summary>Adds the functions of an object of this class, which the guest names by a number.</summary>"
                     );
@@ -271,11 +274,9 @@ namespace WasmCore.Guests.Generator
                             + "GuestMemory m)"
                     );
                     Line("{");
-                    Line("string start = \"[method]\" + type + \".\";");
-                    foreach (Member m in c.Members)
-                        Compiled(m, m.Kebab, c);
-                    Line("imports.Add(at, \"[resource-drop]\" + type, \"i:\", c => m.Drop(c.Int(0)));");
+                    Line("m.Add(imports, at, type, " + Quote(ListOf(c, true)) + ", GuestObject);");
                     Line("}");
+                    Code(c, "static long GuestObject", c);
                 });
             });
         }
@@ -303,39 +304,87 @@ namespace WasmCore.Guests.Generator
             Line("{");
             Line("const string at = " + Quote("guest:" + name + "/" + name) + ";");
             Line("var m = (host ?? new " + W + "GuestHost()).Memory;");
-            foreach (Member m in c.Members)
-                Compiled(m, m.Kebab, null);
+            Line("m.Add(imports, at, null, " + Quote(ListOf(c, false)) + ", GuestMembers);");
             foreach ((string code, string name) one in Objects(c))
                 Line(one.code + ".GuestAdd(imports, at, " + Quote(one.name) + ", m);");
             Line("return imports;");
             Line("}");
+            Code(c, "long GuestMembers", null);
         }
 
         /// <summary>The classes that a guest can reach from this one, as resources of its interface.</summary>
         public Func<Class, IEnumerable<(string code, string name)>> Objects;
+
+        /// <summary>Whether a guest can get an object of this class.</summary>
+        public Func<Class, bool> IsObject;
 
         /// <summary>The classes that extend this one.</summary>
         public Func<Class, IEnumerable<string>> Below;
 
         // ---- a member for compiled guests
 
-        void Compiled(Member m, string name, Class self)
+        static string FlatOf(Member m, bool isObject)
         {
-            string flat = (self != null ? "i" : "") + string.Concat(m.Arguments.Select(a => a.Shape.Flat));
-            bool packs = flat.Length > 16;
-            if (packs)
-                flat = "i";
-            // One register comes back as the result; more, and each result<..>, goes to a place that the guest gives.
-            bool isPlaced = m.CanFail || m.Result != null && m.Result.Flat.Length > 1;
-            int offset = m.Result != null && m.CanFail ? Math.Max(4, m.Result.Align) : 4;
-            string signature =
-                flat + (isPlaced ? "i" : "") + ":" + (!isPlaced && m.Result != null ? m.Result.Flat : "");
-            variables = 0;
-            Line(
-                "imports.Add(at, " + (self != null ? "start + " : "") + Quote(name) + ", " + Quote(signature) + ", c =>"
+            return (isObject ? "i" : "") + string.Concat(m.Arguments.Select(a => a.Shape.Flat));
+        }
+
+        // One register comes back as the result; more, and each result<..>, goes to a place that the guest gives.
+        static bool IsPlaced(Member m)
+        {
+            return m.CanFail || m.Result != null && m.Result.Flat.Length > 1;
+        }
+
+        // A line for each member: its name and its registers.
+        static string ListOf(Class c, bool isObject)
+        {
+            return string.Join(
+                "\n",
+                c.Members.Select(m =>
+                {
+                    string flat = FlatOf(m, isObject);
+                    return m.Kebab
+                        + " "
+                        + (flat.Length > 16 ? "i" : flat)
+                        + (IsPlaced(m) ? "i" : "")
+                        + ":"
+                        + (!IsPlaced(m) && m.Result != null ? m.Result.Flat : "");
+                })
             );
+        }
+
+        // One function for all members: IL2CPP makes several times the code of a function for each.
+        void Code(Class c, string head, Class self)
+        {
+            Line(head + "(int member, " + W + "Call c, " + G + "GuestMemory m)");
             Line("{");
-            Line("m.Enter(c);");
+            Line("switch (member)");
+            Line("{");
+            for (int i = 0; i < c.Members.Count; i++)
+            {
+                Line("case " + i + ":");
+                Line("{");
+                Compiled(c.Members[i], self, "GuestEnd" + (self != null ? "Object" : "") + i);
+                Line("}");
+            }
+            Line("default: return 0;");
+            Line("}");
+            Line("}");
+            foreach (string one in ends)
+            foreach (string line in one.Split('\n'))
+                if (line.Length > 0)
+                    Line(line);
+            ends.Clear();
+        }
+
+        // Functions for what a task gives, which stand behind the one that begins it.
+        readonly List<string> ends = new List<string>();
+
+        void Compiled(Member m, Class self, string end)
+        {
+            bool packs = FlatOf(m, self != null).Length > 16,
+                isPlaced = IsPlaced(m);
+            int offset = m.Result != null && m.CanFail ? Math.Max(4, m.Result.Align) : 4;
+            variables = 0;
             int register = self != null ? 1 : 0,
                 at = self != null ? 4 : 0;
             if (packs)
@@ -372,7 +421,7 @@ namespace WasmCore.Guests.Generator
                 at += a.Shape.Size;
             }
             if (isPlaced)
-                Line("int to = c.Int(" + flat.Length + ");");
+                Line("int to = c.Int(" + (packs ? 1 : register) + ");");
             if (m.CanFail)
             {
                 Line("try");
@@ -381,23 +430,45 @@ namespace WasmCore.Guests.Generator
             string call = CallOf(m, on, names);
             if (m.IsLater)
             {
-                Line("return m.Later(c, " + call + (m.IsValueTask ? ".AsTask()" : "") + ", t =>");
-                Line("{");
-                if (m.CanFail)
-                {
-                    Line("try");
-                    Line("{");
-                }
-                Results(m, "((" + TaskOf(m) + ")t).GetAwaiter().GetResult()", isPlaced, offset);
-                if (m.CanFail)
-                    Catch(offset);
-                Line("}, " + (!isPlaced && m.Result != null ? "true" : "false") + ");");
+                Line(
+                    "return m.Later(c, "
+                        + call
+                        + (m.IsValueTask ? ".AsTask()" : "")
+                        + ", "
+                        + end
+                        + ", "
+                        + (isPlaced ? "to" : "0")
+                        + ", "
+                        + (!isPlaced && m.Result != null ? "true" : "false")
+                        + ");"
+                );
+                ends.Add(
+                    Aside(() =>
+                    {
+                        Line(
+                            "static long "
+                                + end
+                                + "("
+                                + G
+                                + "GuestMemory m, global::System.Threading.Tasks.Task t, int to)"
+                        );
+                        Line("{");
+                        if (m.CanFail)
+                        {
+                            Line("try");
+                            Line("{");
+                        }
+                        Results(m, "((" + TaskOf(m) + ")t).GetAwaiter().GetResult()", isPlaced, offset);
+                        if (m.CanFail)
+                            Catch(offset);
+                        Line("}");
+                    })
+                );
             }
             else
                 Results(m, call, isPlaced, offset);
             if (m.CanFail)
                 Catch(offset);
-            Line("});");
         }
 
         void Catch(int offset)

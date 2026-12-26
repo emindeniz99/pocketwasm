@@ -282,6 +282,12 @@ namespace WasmCore.Guests.Generator
                     reason += ", which has no [Guest]";
                 return null;
             }
+            // Its assembly has no functions for objects of it.
+            if (Given(t) != null && !t.Locations.Any(l => l.IsInSource) && t.GetMembers("GuestAdd").IsEmpty)
+            {
+                reason = "guests begin with " + t.Name + " in another assembly, where nothing gives an object of it";
+                return null;
+            }
             if (t.TypeKind == TypeKind.Class)
                 return new Shape
                 {

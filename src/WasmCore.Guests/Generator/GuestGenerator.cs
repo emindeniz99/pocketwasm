@@ -95,6 +95,7 @@ namespace WasmCore.Guests.Generator
 
             var reach = new Reach(classes, shapes);
             writer.Objects = c => reach.From(c).Where(s => s.Kind == Kind.Object).Select(s => (s.Code, c.NameOf(s)));
+            writer.IsObject = c => classes.Any(d => d.Root != null && reach.From(d).Any(s => s.Code == c.Code));
             // A member that gives a Hero can give a Boss.
             writer.Below = c =>
                 classes
