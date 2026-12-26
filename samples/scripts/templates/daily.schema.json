@@ -17,16 +17,18 @@
       "minLength": 0,
       "maxLength": 60,
       "default": "calendar",
-      "pattern": "^[a-z0-9_-]*$"
+      "pattern": "^[a-z0-9_-]*$",
+      "says": "only small letters from a to z, digits, - and _"
     },
     "sound": {
       "type": "string",
-      "title": "Sound when it opens",
+      "title": "Sound for the reward",
       "description": "Empty: none.",
       "minLength": 0,
       "maxLength": 60,
       "default": "coins",
-      "pattern": "^[a-z0-9_-]*$"
+      "pattern": "^[a-z0-9_-]*$",
+      "says": "only small letters from a to z, digits, - and _"
     },
     "rewards": {
       "type": "array",

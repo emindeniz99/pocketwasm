@@ -17,7 +17,8 @@
       "minLength": 0,
       "maxLength": 60,
       "default": "map",
-      "pattern": "^[a-z0-9_-]*$"
+      "pattern": "^[a-z0-9_-]*$",
+      "says": "only small letters from a to z, digits, - and _"
     },
     "clues": {
       "type": "array",
@@ -152,7 +153,8 @@
       "minLength": 0,
       "maxLength": 60,
       "default": "chest",
-      "pattern": "^[a-z0-9_-]*$"
+      "pattern": "^[a-z0-9_-]*$",
+      "says": "only small letters from a to z, digits, - and _"
     },
     "treasure": {
       "type": "array",
@@ -208,21 +210,23 @@
     },
     "sound": {
       "type": "string",
-      "title": "Sound when it opens",
+      "title": "Sound for a find",
       "description": "Empty: none.",
       "minLength": 0,
       "maxLength": 60,
       "default": "coins",
-      "pattern": "^[a-z0-9_-]*$"
+      "pattern": "^[a-z0-9_-]*$",
+      "says": "only small letters from a to z, digits, - and _"
     },
     "effect": {
       "type": "string",
-      "title": "Effect when it opens",
+      "title": "Effect for the treasure",
       "description": "Empty: none.",
       "minLength": 0,
       "maxLength": 60,
       "default": "sparkle",
-      "pattern": "^[a-z0-9_-]*$"
+      "pattern": "^[a-z0-9_-]*$",
+      "says": "only small letters from a to z, digits, - and _"
     },
     "minimumLevel": {
       "type": "integer",

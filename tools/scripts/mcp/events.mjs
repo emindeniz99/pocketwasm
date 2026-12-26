@@ -97,7 +97,7 @@ export function events(root, game) {
       // The source for the team, to find the line of a failure later. It stands outside of live: no game needs it.
       const kept = path.join(root, 'archive')
       fs.mkdirSync(kept, { recursive: true })
-      fs.writeFileSync(path.join(kept, `${name}.${version}.source.json`), archive({ ...about, sha256: about.module.sha256, files: [{ name: (d.template ?? 'event') + '.ts', text: d.template ? read(path.join(game, 'templates', d.template + '.ts')) : d.script ?? '' }] }))
+      fs.writeFileSync(path.join(kept, `${name}.${version}.source.json`), archive({ ...about, sha256: about.module.sha256, tests: d.tests, files: [{ name: (d.template ?? 'event') + '.ts', text: d.template ? read(path.join(game, 'templates', d.template + '.ts')) : d.script ?? '' }] }))
       const part = path.join(to, `${name}.${version}.part`)
       fs.writeFileSync(part, JSON.stringify(about, null, 2) + '\n'); fs.renameSync(part, path.join(to, `${name}.json`))
       return about
