@@ -1,5 +1,7 @@
 # Attacks on the building blocks for events
 
+**All of it is repaired since:** [what was done, and what was decided](2026-12-26-repairs-of-the-building-blocks.md). The text below is the state before.
+
 2026-12-26, against `EventHost.cs`, `EventBlocks.cs`, the preview and the rules at `f9af4062a`, on .NET 10. The code is in [test/AttackBlocks](../../test/AttackBlocks). 63 checks, 32 fail, and each has a line in [known.txt](../../test/AttackBlocks/known.txt) with its place. I changed nothing in the samples or the tools.
 
 ## What broke, worst first
