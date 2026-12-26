@@ -3785,9 +3785,81 @@ static class Program
 #endif
     }
 
+#if !WASM_NO_PAUSE
+    // A call that is paused with nearly all of the stack in use does not take it from others.
+    static void Deep()
+    {
+        // f(n) calls itself n times and runs around at the end: 0 for ever.
+        byte[] file = new Build()
+            .Type("i", "i")
+            .Function(
+                0,
+                Join(1, U(30), 0x7E),
+                0x20,
+                0,
+                0x04,
+                0x7F,
+                0x20,
+                0,
+                0x41,
+                1,
+                0x6B,
+                0x10,
+                0,
+                0x05,
+                0x03,
+                0x40,
+                0x0C,
+                0,
+                0x0B,
+                0x41,
+                7,
+                0x0B
+            )
+            .Function(0, null, 0x20, 0, 0x04, 0x7F, 0x20, 0, 0x41, 1, 0x6B, 0x10, 1, 0x05, 0x41, 7, 0x0B)
+            .Export("lasts", 0, 0)
+            .Export("ends", 0, 1)
+            .Bytes();
+        // Once the functions are used up, and once the registers: 30 for each.
+        foreach (
+            var limits in new[]
+            {
+                new Limits { Depth = 100 },
+                new Limits { Registers = 4000 },
+            }
+        )
+        {
+            var one = new Instance(new Module(file), null, new Store(limits));
+            int most = 0;
+            try
+            {
+                while (true)
+                {
+                    Execution x = one.Begin("lasts", most + 1);
+                    x.Run(100000);
+                    x.Stop();
+                    most++;
+                }
+            }
+            catch (WasmTrap e) when (e.Kind == TrapKind.Limit) { }
+            Check(most > 50 && most < 200, "how deep it goes: " + most);
+            Execution deep = one.Begin("lasts", most);
+            Check(!deep.Run(100000), "a call that stands deep");
+            Check(one.Call("ends", 90) == 7, "a plain call beside it");
+            Execution other = one.Begin("ends", 90);
+            Check(other.Run(100000) && other.Result == 7, "a paused one beside it");
+            Check(!deep.Run(100000) && one.Call("ends", 90) == 7, "it goes on, and another plain call");
+            deep.Stop();
+        }
+    }
+#endif
+
     static void Edges()
     {
         Numbers();
+#if !WASM_NO_PAUSE
+        Deep();
+#endif
         byte[] none = null;
 #if WASM_PROPOSALS
         Proposals();

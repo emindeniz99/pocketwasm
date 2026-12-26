@@ -225,6 +225,9 @@ namespace WasmCore
 
         internal long Call(Function f, long[] arguments, long[] results)
         {
+#if !WASM_NO_PAUSE
+            Aside();
+#endif
             int at = top,
                 was = depth;
             bool host = inHost,

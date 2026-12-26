@@ -605,10 +605,10 @@ Store.cs
 < if (paused != null || apartCount > 0)
 > if (paused != null)
 
-a deep call that can pause above a paused one
+a paused call that stands deep ends others
 Pause.cs
-< if (depth > limits.Depth) Fail
-> if (depth > limits.Depth + 5) Fail
+< if (nesting == 0 && (depth > limits.Depth >> 1 || top > Stack.Length >> 1))
+> if (false)
 
 a file that cannot be read now
 TwoPlaces.cs
@@ -1607,8 +1607,8 @@ Stacks.cs
 
 a turn costs nothing
 Stacks.cs
-< Spend(20);
-> ;
+< Spend(20); if (op == Op.StackResume)
+> if (op == Op.StackResume)
 
 a trap leaves the stacks open
 Trace.cs

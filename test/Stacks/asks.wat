@@ -58,4 +58,10 @@
   (func (export "nobody") (call $wait))
   (func (export "suspends") (call $suspend))
   (func (export "until") (drop (call $resume (call $new (i32.const 0) (i32.const 3)))) (call $wait))
+;; One waits for the game, and one waits like a scheduler, for the same answer.
+  (func (export "waits too") (result i32) (local $a i32) (local $b i32) (local $r i32)
+    (local.set $a (call $new (i32.const 0) (i32.const 4))) (local.set $r (call $resume (local.get $a)))
+    (local.set $b (call $new (i32.const 3) (i32.const 0))) (local.set $r (i32.add (i32.mul (local.get $r) (i32.const 10)) (call $resume (local.get $b))))
+    (call $wait)
+    (i32.add (i32.mul (local.get $r) (i32.const 10)) (call $resume (local.get $b))))
   (func (export "go on") (param i32) (result i32) (call $resume (local.get 0))))
