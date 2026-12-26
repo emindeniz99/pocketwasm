@@ -16,19 +16,25 @@ import { hostText } from './glue.mjs'
 const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(process.env.TESTS ?? path.join(os.homedir(), '.cache/csharp-wasm-core-tests'), 'scripts')
 const run = promisify(execFile)
 
-/** The C# program that plays tests, built when a source is newer. */
+/** The C# program that plays tests, built when a source is newer. missing says why the JavaScript engine is not in it. */
 export function player() {
-  const project = path.join(here, 'check'), out = path.join(cache, 'player'), dll = path.join(out, 'check.dll')
-  const own = path.resolve(process.env.JS_ENGINE ?? path.join(here, '../../../csharp-js-engine/src/JsEngine')), engine = fs.existsSync(own)
+  const project = path.join(here, 'check'), out = path.join(cache, 'player'), dll = path.join(out, 'check.dll'), mark = path.join(out, 'engine.json')
+  const own = path.resolve(process.env.JS_ENGINE ?? path.join(here, '../../../csharp-js-engine/src/JsEngine'))
   const newest = (folder) => Math.max(0, ...fs.readdirSync(folder).filter(f => /\.cs(proj)?$/.test(f)).map(f => fs.statSync(path.join(folder, f)).mtimeMs))
-  const mark = path.join(out, 'engine.txt'), was = fs.existsSync(mark) ? fs.readFileSync(mark, 'utf8') : ''
-  if (!fs.existsSync(dll) || was !== own + engine || fs.statSync(dll).mtimeMs < Math.max(...[project, path.join(here, 'csharp'), path.join(here, '../../src/WasmCore')].map(newest))) {
-    fs.mkdirSync(out, { recursive: true })
-    try { execFileSync('dotnet', ['build', project, '-c', 'Release', '-v', 'q', '-nologo', '-clp:NoSummary', `-p:JsEngine=${own}`, '-o', out], { encoding: 'utf8', stdio: 'pipe' }) }
-    catch (e) { throw new Error('the C# program does not build:\n' + [...new Set((e.stdout ?? e.message).split('\n').filter(l => /error/.test(l)))].slice(0, 5).join('\n')) }
-    fs.writeFileSync(mark, own + engine); fs.utimesSync(dll, new Date(), new Date())
+  const was = fs.existsSync(mark) && fs.existsSync(dll) ? JSON.parse(fs.readFileSync(mark, 'utf8')) : {}
+  if (was.own === own && was.there === fs.existsSync(own) && fs.statSync(mark).mtimeMs >= Math.max(...[project, path.join(here, 'csharp'), path.join(here, '../../src/WasmCore')].map(newest))) return { dll, missing: was.missing }
+  const build = (engine) => {
+    try { execFileSync('dotnet', ['build', project, '-c', 'Release', '-v', 'q', '-nologo', '-clp:NoSummary', `-p:JsEngine=${engine}`, '-o', out], { encoding: 'utf8', stdio: 'pipe' }) }
+    catch (e) { return [...new Set((e.stdout ?? e.message).split('\n').filter(l => /error/.test(l)))].slice(0, 5).join('\n') || 'dotnet build failed' }
   }
-  return { dll, engine }
+  fs.mkdirSync(out, { recursive: true })
+  const there = fs.existsSync(own)
+  let missing = there ? null : 'our JavaScript engine: projects/csharp-js-engine is not beside this project; JS_ENGINE names the folder of its sources', wrong = build(own)
+  // The copy of the engine can be older than this check. The other engines still say much.
+  if (wrong && there) { missing = `our JavaScript engine: ${own} does not fit this check, a newer copy may: ${wrong.split('\n')[0].replace(/^.*?error/, 'error')}`; wrong = build(path.join(out, 'none')) }
+  if (wrong) throw new Error('the C# program does not build:\n' + wrong)
+  fs.writeFileSync(mark, JSON.stringify({ own, there, missing }))
+  return { dll, missing }
 }
 
 /** Plays the tests everywhere. { differences, digits, wrong, times, missing } */
@@ -36,7 +42,7 @@ export async function check(got, wasm, tests) {
   const p = plan(tests, got.functions)
   if (p.wrong.length) return { differences: [], digits: [], wrong: p.wrong, times: {}, missing: [] }
   fs.mkdirSync(cache, { recursive: true })
-  const folder = fs.mkdtempSync(path.join(cache, 'run.')), file = (n) => path.join(folder, n), { dll, engine } = player(), times = {}
+  const folder = fs.mkdtempSync(path.join(cache, 'run.')), file = (n) => path.join(folder, n), { dll, missing } = player(), times = {}
   fs.writeFileSync(file('plan.json'), JSON.stringify(p)); fs.writeFileSync(file('modules.json'), JSON.stringify({ ...got.modules, host: hostText(got.functions) })); fs.writeFileSync(file('script.wasm'), wasm)
   const play = async (name, program, ...a) => {
     const t = performance.now()
@@ -51,10 +57,10 @@ export async function check(got, wasm, tests) {
     play('Node', process.execPath, '--experimental-vm-modules', js, 'text', file('plan.json'), file('modules.json')),
     play(core, 'dotnet', dll, 'core', file('plan.json'), file('script.wasm')),
     ...(jz ? [play('JZ on V8', process.execPath, js, 'jz', file('plan.json'), file('script.wasm'))] : []),
-    ...(engine ? [play('our JavaScript engine', 'dotnet', dll, 'engine', file('plan.json'), file('modules.json'))] : []),
+    ...(missing ? [] : [play('our JavaScript engine', 'dotnet', dll, 'engine', file('plan.json'), file('modules.json'))]),
   ]))
   fs.rmSync(folder, { recursive: true })
-  return { ...compare(p, all), wrong: expectations(tests, all[core]), times, missing: engine ? [] : ['our JavaScript engine: projects/csharp-js-engine is not beside this project; JS_ENGINE names the folder of its sources'], all }
+  return { ...compare(p, all), wrong: expectations(tests, all[core]), times, missing: missing ? [missing] : [], all }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
