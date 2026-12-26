@@ -72,7 +72,7 @@ A first step, if somebody needs it: TCP to connect only, 0.3 only, to the server
 
 ## Not done
 
-- `UnityHttp.cs` compiles with Unity's assemblies and has not run, in no editor and on no phone.
+- `UnityHttp.cs` has not run in an editor or on a phone. [unity/Trial](../../unity/MAC.md) tries it there; with a stand-in for `UnityWebRequest` on Linux it gives the Rust program all 18 lines. Two faults were found by reading Unity's documentation: a header that Unity refuses left the program without an answer, and a redirect came as `DestinationUnavailable`, because Unity ends it "with a system error".
 - The role of a server, `wasi:http/handler`. A game could use it to ask a plugin with a request; functions with types of its own do that better.
 - Bodies in parts, trailers, `between-bytes-timeout`.
 - `wasi:keyvalue/watcher`, with which a program hears of changes.

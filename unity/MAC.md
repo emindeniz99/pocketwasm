@@ -1,39 +1,63 @@
 # To try on a Mac
 
-What only a real editor and a phone can show. Each step says what you should see; note what differs, with the text of the Console. Use an empty project, once with Unity 2022.3 and once with 6000.0 or later. Never commit or upload Unity's
-files or a build.
+Two things: an app that tries the engine on a phone by itself, and a short list for an eye. Never commit or upload Unity's files or a build.
 
-## In the editor
+## The app that tries everything
 
-1. `unity/stage.sh ~/wasm-trial/Packages/com.emindeniz99.csharp-wasm-core` into the project, then open it. **No error and no warning in the Console.** If Unity says that something else imports `.wasm`, note who.
-2. Package Manager > In Project > WebAssembly > Samples: import all. **Five modules, among them `orbit`, `offer` and `event`; the Inspector of `orbit` says 1 KB, its four exports and `game.move`, `game.say`.** Look too whether
-   the `.txt` files with the sources make trouble. They should be texts.
-3. Empty object, add *OrbitSample*, Play. **An orange cube flies along a flower; the Console says "The plugin starts" and after some seconds "Round 1". After Round 9 comes Round 10.** The cube has a shader of its own now: look at it in a build from an empty
-   scene too, with the Built-in and the Universal Render Pipeline.
-4. Another empty object, *OfferSample*, Play. **Three lines: a handful of gems for 100 gold, the welcome back for 49 gold, no offer.**
-5. An empty object, *EventSample*, *Forget* on, Play. **At the top "Ayşe, level 12, 1000 coins"; a blue window "Weekend chest" with the time that runs down from 0:02:00 and a green button "400 coins".** Click it, then *Buy*: **the window goes,
-   and the top says 600 coins, 50 gem, 1 skin, with no error behind it.** Hold the phone, or set the Game view, sideways: **title, items, time, price and the player at the top stay readable.** Play again and wait: **after a minute the button says 300 coins, after two the window goes.** A project with only the new Input System (Unity 6) has another class for the mouse: note whether the
-   buttons work there, and any error of the compiler. Look at the windows in portrait and in landscape.
-6. *Scripts > WebAssembly* on an object: look at the Inspector. **Fields in this order: Source, Asset, Place, Public Key .. Lines Per Frame, with tooltips.** Give it `orbit` without functions, Play. **One red line:
-   "WebAssembly: orbit: could not start it: Unlinkable: unknown import: game.move" or `.say`.** A click on it selects the object.
-   An empty object, *WasiSample*, Play: **"greeting: Hello from greeting, in the year .."**; with *Use Plugin*: **"Hello from the plugin, in the year .."**.
-   An empty object, *JavaScriptSample*, Play, with a network. **"QuickJS starts for the first time", then Ada and Alan join you, Grace stays at home, and a die.** Play again: **"QuickJS goes on from the device", the same lines, and now and then another
-   number of the die.** On a phone too, with the time between the start of the game and the first line for both.
-7. Copy a text file to `Assets/wrong.wasm`. **An import error: "Malformed: magic header not detected".** Delete it.
-8. *Project Settings > WebAssembly*: **the choice says Full with its KB, below it what Small saves, and one tick, Signed modules, that is off.** Choose Small, then Apply. **Unity compiles once; no error.**
-9. `unity/Check/make.sh ~/wasm-modules` (needs `brew install llvm lld`; Apple's clang has no WebAssembly), copy `simd.wasm` into Assets. **An import error that names the tick "SIMD" and the others that are off.** Choose Custom, tick
-   SIMD, Apply. **The error is gone without a new import by hand.** If it stays, note it, and whether *Reimport* helps.
-10. Tick Signed modules, take the validator away, Apply. **No error.** Then Full again, Apply, no error.
-11. *Player > Managed Stripping Level*: High. **The KB on the page change.**
+[Trial](Trial) has 20 parts: the official tests in three ways, WASI 0.1, 0.2 and 0.3, HTTP over `UnityWebRequest`, files while the app dies, saved starts, the five events, frame times, speed, and how deep the stack goes. It needs no hand.
 
-## On a phone, and in a browser
+**1. Build.** You need what `test/check.sh` and `test/il2cpp.sh` need: .NET 10, node, Python 3, clang with lld, `wasm-tools`, and cargo with the targets `wasm32-wasip1`, `wasm32-wasip2`, `wasm32-wasip3` and `wasm32-unknown-unknown`.
 
-1. A scene with Orbit and Offer, and one with Event. Android, IL2CPP, ARM64, *Managed Stripping Level* High, not a development build. **The cube flies; `adb logcat -s Unity` shows the lines of steps 3 and 4 above.** The same with Minimal.
-2. The size: build once without the package's components and samples and once with them, both times High, and compare the size of the APK. The page's table says what C# adds; note the difference.
-3. Modules from a server: tick *Signed modules*. Make a key and sign: `node tools/sign.mjs new-key key.pem`, `node tools/sign.mjs key.pem orbit 1 unity/Samples/Orbit/Resources/orbit.wasm signed.wasm`.
-   Serve it over **https**, for Android and iOS refuse plain http. A component with Source Url, the public key, Signed Name `orbit` and Lowest Version 1, without functions. **The error of step 6 above: so it was loaded and its signature is right.**
-   Turn the network off and start the game again: **the same error, not one of the network.** Change a byte of the file under another name of the server: **"the signature is wrong".**
-4. Put `unity/Samples/Event/Resources/event.wasm` on a web server and its https address into *Address* of the sample Event. **The same event.** Set the clock of the phone a year ahead: **no change.** Put the game into the background for 30
-   seconds: **the time ran on.**
-5. iOS with IL2CPP, the same as 1. WebGL: build and open; **the cube flies.**
-6. Speed: in a development build with the Profiler, `WasmBehaviour.Update` of Orbit. Note the milliseconds and the garbage of a frame, which should be 0 bytes.
+```sh
+unity/Trial/make.sh ~/wasm-trial/project        # a Unity project, 60 MB of tests in it
+```
+
+Without those tools, make the project on another computer and copy the folder. Nothing of Unity is in it.
+
+**2. Start.** With Unity 2022.3 or 6000.0 and later. The first time it also builds the app.
+
+```sh
+export UNITY=/Applications/Unity/Hub/Editor/6000.3.27f2/Unity.app/Contents/MacOS/Unity
+SERIAL=... unity/Trial/run.sh android ~/wasm-trial/project ~/wasm-trial/moto
+DEVICE=... TEAM=... unity/Trial/run.sh ios ~/wasm-trial/project ~/wasm-trial/ipad
+```
+
+- Leave the device on and the app in front.
+- The app ends itself three times in the part `files`, and up to four times in the parts `stack`. `run.sh` starts it again. Without `run.sh` you do: the app goes on where it was.
+- After the last part the same build begins again from the front at its next start.
+- iOS 27 with a project of Unity 2022.3 needs a scene in `Info.plist`; the report of csharp-js-engine about both devices has a script for it.
+
+**3. Read.** `run.sh` prints the report and ends with 0 when each part is right. The folder has `report.txt`, the pictures of the events, and the log. A line with `WRONG` says what came and what should have come. The report is also in the log of the device, each line with `TRIAL` in front, and in `trial/report.txt` of the app's own folder.
+
+These lines are new knowledge, whatever they say. Write them into `docs/research`:
+
+| Line | Question |
+|---|---|
+| a redirect with redirectLimit 0 | what Unity gives on this platform; its documentation does not say |
+| a header without a value, a parenthesis that does not close, the bytes of a letter with dots, the cookie | what Unity does with them |
+| went on from the file | does a saved start help on this device: compare `first-start` with `second-start` |
+| with an event, without | what an event costs in a frame |
+| loop of 1,000,000 to JS 20,000 objects | compare with the table of 2026-12-26: Moto 51.5, 4.5, 168 and 1,008 ms, iPad 7.2, 0.62, 17 and 97 ms. This build has more in it, compiled modules and proposals, so some percent are no news |
+| the app ended between ... calls into C# and back | `Limits.Nesting` is 250. On Linux with 1 MB it goes to 1,500 |
+| the app ended between ... bytes for compiled functions | `Limits.NativeStack` is 512 KB. On Linux with 1 MB it goes to 4.5 million, because the engine counts more than clang takes |
+
+A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on there and nowhere else.
+
+`unity/Trial/check.sh` runs the same app on Linux without Unity, with a stand-in for the engine. All 20 parts are right there. So look first at the phone when one is wrong.
+
+## What an eye has to judge
+
+**The pictures of the events** in the folder of the report: is a text cut off, does a button lie outside, is a picture missing? They are in portrait; turn one event to landscape by hand with the test game of [idea-to-phone.md](../tools/scripts/docs/idea-to-phone.md).
+
+**The package in the editor.** `unity/stage.sh PROJECT/Packages/com.emindeniz99.csharp-wasm-core` into an empty project.
+
+1. No error and no warning in the Console, also after *Package Manager > WebAssembly > Samples*: import all. A project from the command line has no Unity UI, and the Console says that the sample Event needs it.
+2. The Inspector of `orbit` shows its size, four exports and two imports. *Scripts > WebAssembly* on an object has tooltips, and fields in an order that makes sense.
+3. *OrbitSample*, Play: an **orange** cube flies along a flower. In a build from an empty scene too, with the Built-in and the Universal Render Pipeline: pink is wrong.
+4. *EventSample* with *Forget*, Play: a blue window with a time that runs down. Buy it: the window goes, the player has 600 coins, and no error follows. Turn the phone: title, items, time, price and player stay readable. Touch the buttons also in a project with only the new Input System.
+5. *Project Settings > WebAssembly*: is the page clear? Choose Small, Apply: one compile, no error. Then a module with SIMD shows an import error that names the tick, and with the tick it goes.
+6. A component without its functions: one red line that names the missing one, and a click on it selects the object.
+
+**In a browser.** WebGL: the cube flies.
+
+**From a server.** A signed module over https, then without the network, then with a changed byte: it runs, it runs, "the signature is wrong". `tools/sign.mjs` makes the key and signs.

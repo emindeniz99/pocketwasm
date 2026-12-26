@@ -1,0 +1,119 @@
+# files.py WORK CACHE MODULES PROJECT COMMIT TO, for make.sh: all files that the tests of the app read, in one: a line "LENGTH NAME" and the bytes, for each. Also what the events begin with.
+import json, os, re, subprocess, sys
+
+work, cache, modules, project, commit, to = sys.argv[1:]
+pack = open(to + "/Assets/StreamingAssets/trial.pack", "wb")
+count = 0
+
+
+def add(name, data):
+    global count
+    if isinstance(data, str):
+        data = data.encode()
+    pack.write(b"%d %s\n" % (len(data), name.encode()) + data)
+    count += 1
+
+
+def read(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def folder(path, name):
+    for at, _, files in os.walk(path, followlinks=True):
+        for f in sorted(files):
+            add(name + "/" + os.path.relpath(at + "/" + f, path), read(at + "/" + f))
+
+
+def small(path):
+    # Debug information is most of these programs.
+    return subprocess.run(["wasm-tools", "strip", "-a", path], check=True, stdout=subprocess.PIPE).stdout
+
+
+def arguments(test):
+    return open(work + "/" + test).read().split()
+
+
+test = project + "/test/"
+# The official tests, with those of the proposals beside them under names of their own. make.sh turns the same modules into C#.
+os.mkdir(work + "/compile")
+for version, front in (("3.0", ""), ("wide-arithmetic", "wide-arithmetic_"), ("custom-page-sizes", "pages_"), ("compact-import-section", "compact-imports_")):
+    tests = cache + "/tests-" + version
+    for f in sorted(os.listdir(tests)):
+        if not f.endswith(".txt"):
+            continue
+        add("spec/tests-3.0/" + front + f, read(tests + "/" + f))
+        if os.path.isdir(tests + "/" + f[:-4]):
+            folder(tests + "/" + f[:-4], "spec/tests-3.0/" + front + f[:-4])
+            os.symlink(tests + "/" + f[:-4], work + "/compile/" + front + f[:-4])
+os.mkdir(work + "/compile/trial-stack")
+with open(work + "/compile/trial-stack/stack.wasm", "wb") as f:
+    f.write(read(work + "/stack.wasm"))
+add("spec/known.txt", read(test + "Spec/known.txt"))
+
+components = open(work + "/Components").read().split()[-1]
+folder(components, "components")
+folder(components + "-own", "components-own")
+add("components-known.txt", read(test + "Components/known.txt"))
+
+
+def programs(name, tests):
+    # A line of list.txt: the program, the folder that it begins with, and more. That folder can be anywhere.
+    lines, starts = [], {}
+    for line in open(tests + "/list.txt"):
+        p = line.rstrip("\n").split("\t")
+        if p[1]:
+            start = os.path.join(tests, p[1])
+            if start not in starts:
+                starts[start] = "start%d/%s" % (len(starts), os.path.basename(start.rstrip("/")))
+                folder(start, name + "/" + starts[start])
+            p[1] = starts[start]
+        lines.append("\t".join(p) + "\n")
+        add(name + "/" + p[0], small(tests + "/" + p[0]))
+    add(name + "/list.txt", "".join(lines))
+
+
+a = arguments("Wasi")
+programs("wasi", a[0])
+add("plugins/wasi.wasm", read(a[1]))
+add("wasi-known.txt", read(test + "Wasi/known.txt"))
+a = arguments("ComponentPrograms")
+programs("programs", a[0])
+for one, path in zip(("wasi2", "wasi3", "tests"), a[1:]):
+    add("plugins/" + one + ".wasm", read(path))
+add("programs-known.txt", read(test + "ComponentPrograms/known.txt"))
+(a,) = arguments("WasiHttp")
+for one in ("http-fields", "http-request", "http-response", "asks2", "asks3"):
+    add("http/" + one + ".wasm", small(a + "/" + one + ".wasm"))
+for one in ("wasi2http", "http3"):
+    add("plugins/" + one + ".wasm", read(a + "/" + one + ".wasm"))
+add("http/nothing.txt", "")
+add("http/asks.txt", read(test + "WasiHttp/programs/rust/asks.txt"))
+a = arguments("WasiMore")
+for one, path in zip(("keeps.wasm", "keeps.txt", "limits.wasm", "limits.txt"), a[1:]):
+    add("more/" + one, read(path))
+folder(arguments("Use")[0], "use")
+
+for one in ("plain", "quickjs-alone", "jz-fib", "jz-loop", "jz-objects", "jz-text", "jz-event"):
+    if os.path.exists(modules + "/" + one + ".wasm"):
+        add("speed/" + one + ".wasm", read(modules + "/" + one + ".wasm"))
+add("speed/games.js", read(project + "/bench/programs/games.js"))
+add("speed/stack.wasm", read(work + "/stack.wasm"))
+add("about.txt", "engine " + commit)
+
+# What the panel writes beside a module, with the settings that each event begins with.
+templates = project + "/samples/scripts/templates/"
+for event in ("offer", "daily", "wheel", "questions", "hunt"):
+    schema = json.load(open(templates + event + ".schema.json", encoding="utf-8"))
+    imports = re.search(r"import \{([^}]*)\} from \"game\"", open(templates + event + ".ts", encoding="utf-8").read())[1]
+    about = {
+        "name": event,
+        "begins": "",
+        "ends": "",
+        "start": json.dumps({k: v["default"] for k, v in schema["properties"].items()}, ensure_ascii=False),
+        "startIs": "json",
+        "functions": [f.strip() for f in imports.split(",") if not f.strip().startswith("type ")],
+    }
+    with open(to + "/Assets/Resources/trial/" + event + "-about.json", "w", encoding="utf-8") as f:
+        json.dump(about, f, ensure_ascii=False, separators=(",", ":"))
+pack.close()

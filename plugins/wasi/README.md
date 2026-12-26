@@ -19,8 +19,9 @@ services.Close();
 - The game reads and writes the files of the program by name: `services.ReadFile("scores.txt")`, `services.WriteFile("levels/1.txt", bytes)`, `services.FileNames()`.
 - **A file takes the place of another in one step**, so a program that writes a new file, closes it and renames it never leaves half a file, whenever the game ends or the battery dies. `fd_sync` returns when the file is on the disk.
 - **A change that fails did not happen.** When the device has no room, the program gets an error and `WriteFile` an exception, and the old file and its name are still there.
+- **On a full disk a program can still delete files.** `Services` keeps some room for that, `index.room` in the folder.
 - There are no links.
-- `MostBytes` limits what all files in the folder have together, and `MostOpen` how many are open. A file that the program removed counts until it is closed.
+- `MostBytes` limits what all files in the folder take together, and `MostOpen` how many are open. The device gives out blocks, so a file counts as a multiple of 4,096 bytes, and each file or folder 2,048 more for its name: 1,000 files of one byte count 6 MB. A file that the program removed counts until it is closed.
 - Each call for a file takes 5,000 steps of `Limits.Fuel`, and 200,000 for each time that something has to be on the disk, so a program cannot keep the disk busy for long. With the usual ten billion steps it can do that 50,000 times.
 - Each new, renamed or removed file writes the whole index, a step for each byte. That is meant for tens or hundreds of files. Close the services of one program before another one uses the folder.
 - There is no network, and there are no other programs to start.
@@ -28,6 +29,14 @@ services.Close();
 `Sleep` lets a program sleep without holding up the game: `Sleep = (call, nanoseconds) => { Pending later = call.Wait(); After(nanoseconds, () => later.Done()); }` with `program.Begin("_start")`.
 
 A saved state does not hold open files. Save between two runs, or when the program has closed its files.
+
+## Where it differs from WASI preview 1
+
+- A place outside of the memory ends the program with a trap; WASI has the error 21 for it.
+- `fd_allocate` and `fd_filestat_set_size` for a file that is not open for writing give 28 (not valid), and `fd_write` gives 8.
+- The times of the root folder are kept until the services close. All others stay.
+- A time from 2^63 nanoseconds on, the year 2262, is not valid (28).
+- There are no links: `path_link` and `path_symlink` give 58 (not supported).
 
 ## Tests
 
