@@ -167,7 +167,8 @@ static class UnityPart
         UnityWebRequest.Server[url] = File.ReadAllBytes(Path.Combine(game, "signed.wasm"));
         using (
             new FileStream(
-                Path.Combine("persistent", "wasm-plugin.0"),
+                // Its name says the server too.
+                Directory.GetFiles("persistent", "*", SearchOption.AllDirectories).Single(),
                 FileMode.Open,
                 FileAccess.ReadWrite,
                 FileShare.None
@@ -179,11 +180,18 @@ static class UnityPart
         }
         t.Check("a kept file that cannot be read is downloaded", b.Instance != null, b.Error);
         // A place where nobody may write: the module is good and came whole.
+        string kept = Path.GetFileName(Directory.GetFiles("persistent", "*", SearchOption.AllDirectories).First()),
+            name = kept.Substring(0, kept.LastIndexOf('.'));
         Empty(true);
         foreach (int place in new[] { 0, 1 })
-            Directory.CreateDirectory(Path.Combine("persistent", "wasm-plugin." + place));
+            Directory.CreateDirectory(Path.Combine("persistent", name + "." + place));
         b = Signed();
         Frames(3);
+        t.Same(
+            "nothing could be kept",
+            Directory.GetFiles("persistent", name + ".*", SearchOption.AllDirectories).Length,
+            0
+        );
         t.Check("a module that cannot be kept runs", b.Instance != null, b.Error);
     }
 
