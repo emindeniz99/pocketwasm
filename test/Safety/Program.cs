@@ -1179,6 +1179,7 @@ static class Program
         Thrown();
 #endif
         Copies();
+        Grows();
         Engine();
 #if !WASM_NO_TRACES
         Traces();
@@ -1205,6 +1206,60 @@ static class Program
             ) == "Unlinkable",
             "a function of another store"
         );
+    }
+
+    // C# makes a memory larger, as the host of a program of Emscripten has to: also while the module runs, which sees it at once, and never past a limit.
+    static void Grows()
+    {
+        byte[] file = new Build()
+            .Type("i", "i")
+            .Type("ii", "i")
+            .Add(2, "e", "memory", 2, 1, 1, 10)
+            .Add(2, "e", "grow", 0, 0)
+            // go(by, at): asks for so many pages, writes there, and gives the pages of the memory * 1000 and what it reads there.
+            .Function(
+                1,
+                null,
+                new byte[] { 0x20, 0, 0x10, 0, 0x1A, 0x20, 1, 0x41, 7, 0x36, 2, 0, 0x3F, 0, 0x41 },
+                Build.S(1000),
+                new byte[] { 0x6C, 0x20, 1, 0x28, 2, 0, 0x6A }
+            )
+            .Export("go", 0, 1)
+            .Bytes();
+        var limits = new Limits { Bytes = 1 << 20 };
+        var store = new Store(limits);
+        var m = new Memory(store, 1, 10);
+        long answer = 0;
+        var one = new Instance(
+            new Module(file),
+            new Imports().Add("e", "memory", m).Add("e", "grow", "i:i", c => answer = m.Grow(c.Int(0))),
+            store
+        );
+        Check(End(() => one.Call("go", 0, 65536)) == "Trap", "a page that is not there");
+        Check(m.Grow(1) == 1 && m.Pages == 2 && m.Size == 131072, "a page more from C#");
+        Check(one.Call("go", 2, 200000) == 4007 && answer == 2, "two more while the module runs");
+        Check(
+            m.Grow(0) == 4 && m.Grow(-1) == -1 && m.Grow(long.MaxValue) == -1 && m.Pages == 4,
+            "sizes that make no sense"
+        );
+        Check(m.Grow(7) == -1 && m.Pages == 4, "past its own greatest size");
+        long used = store.BytesUsed;
+        limits.Bytes = used + 65536;
+        Check(m.Grow(2) == -1 && store.BytesUsed == used && m.Grow(1) == 4, "past the limit of the store");
+        Check(store.BytesUsed == used + 65536, "a page counts whole: " + (store.BytesUsed - used));
+
+        // The work grows with the memory, so a module pays for it.
+        limits = new Limits { Bytes = 1L << 30, Fuel = 5000 };
+        store = new Store(limits);
+        var large = new Memory(store, 9000);
+        Check(large.Grow(1) == 9000, "C# alone pays nothing");
+        HostFunction asks = c => large.Grow(1);
+        var call = new Instance(
+            new Module(new Build().Type().Add(2, "e", "f", 0, 0).Function(0, null, 0x10, 0).Export("f", 0, 1).Bytes()),
+            new Imports().Add("e", "f", ":", c => asks(c) * 0),
+            store
+        );
+        Check(End(() => call.Call("f")) == "Limit", "a module pays for what C# does for it");
     }
 
     // A C# function may copy what fits beside what the store holds, and a copy is not held.
