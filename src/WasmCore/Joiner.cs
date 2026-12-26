@@ -93,14 +93,14 @@ namespace WasmCore
 			return 0;
 		}
 
-		// Lets go of those whose functions do not run.
+		// Lets go of those whose functions do not run. A joiner can have callers in several stores: those of another one wait for a call from there, because only it knows their numbers and what runs.
 		void Settle(Call c)
 		{
 			if (leaving == 0) return;
 			Store store = c.Caller.Store;
 			c.Spend(all.Length);
 			for (int i = 0; i < all.Length; i++)
-				if (all[i] != null && all[i].Leaves && !store.Runs(all[i])) { store.Part(all[i]); all[i] = null; leaving--; next = Math.Min(next, i); }
+				if (all[i] != null && all[i].Leaves && all[i].Caller.Store == store && !store.Runs(all[i])) { store.Part(all[i]); all[i] = null; leaving--; next = Math.Min(next, i); }
 		}
 	}
 
