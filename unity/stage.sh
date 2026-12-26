@@ -8,6 +8,8 @@ if [ -e "$out" ] && ! grep -qs "\"$name\"" "$out/package.json"; then echo "$out 
 rm -rf "$out"; mkdir -p "$out/Runtime" "$out/Tools~"; out="$(cd "$out" && pwd)"
 cp "$here/package.json" "$here/README.md" "$here/THIRD-PARTY-NOTICES.md" "$out/"; cp "$project/LICENSE" "$out/"
 cp "$project"/src/WasmCore/*.cs "$here/WasmCore.asmdef" "$out/Runtime/"
+# Nothing of these files is in a game without the symbol WASM_COMPONENTS.
+mkdir "$out/Runtime/Components"; cp "$project"/src/WasmCore.Components/*.cs "$out/Runtime/Components/"
 cp -R "$here/Components" "$here/Editor" "$out/"; cp "$project/tools/sign.mjs" "$out/Tools~/"
 # Saved states have no symbol in the core: they are the whole of Snapshot.cs.
 { echo '#if !WASM_NO_SNAPSHOTS'; cat "$out/Runtime/Snapshot.cs"; echo '#endif'; } > "$out/part"; mv "$out/part" "$out/Runtime/Snapshot.cs"
