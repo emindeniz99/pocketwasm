@@ -573,7 +573,8 @@ static class Blocks
         string[] lines = File.ReadAllLines(Path.Combine(folder, "alike.txt"));
         var kinds = new SortedDictionary<string, string>(StringComparer.Ordinal);
         One e = null;
-        int same = 0;
+        int same = 0,
+            asked = 0;
         for (int i = 0; i + 3 < lines.Length; i += 4)
         {
             string name = lines[i],
@@ -586,6 +587,7 @@ static class Blocks
             // From a difference on they have other views, so the rest of the round says nothing.
             if (e == null)
                 continue;
+            asked++;
             string got = e.Calls(name, json);
             // No time passes, or the clocks would count.
             e.Frame(0);
@@ -617,6 +619,7 @@ static class Blocks
                 kinds[kind] = json.Length > 200 ? json.Substring(0, 200) : json;
             e = null;
         }
+        tests.Note("the preview and the game were asked the same " + asked + " times and agreed " + same + " times");
         tests.Check("calls that preview and game see alike", same > 2000, same + "");
         foreach (KeyValuePair<string, string> one in kinds)
             tests.Check("preview and game, " + one.Key, false, one.Value);

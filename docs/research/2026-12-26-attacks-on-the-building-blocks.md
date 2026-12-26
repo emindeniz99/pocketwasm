@@ -45,7 +45,7 @@ These are decisions and no slips, and the pages do not say them loud enough:
 - Wrong views without a pause, with texts of up to a megabyte: the steps end after 70 to 150 ms, and the game goes on without the event.
 - `has` says no to ten questions that make no sense, such as `constructor` and `showView.`.
 - Two tests do not know of each other: 20,000 accounts that count up, five pairs of names, 2 to 100 groups.
-- Beyond names and ids, preview and game agree on 7,200 random calls: the same parts, the same tree, the same limits.
+- Beyond what stands in point 6, preview and game are alike. I asked both 3,974 random calls, and 3,001 agreed on the answer and the tree of parts. All others fall under the eight kinds of differences in known.txt.
 
 ## What I did not try
 
