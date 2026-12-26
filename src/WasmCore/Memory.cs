@@ -16,7 +16,7 @@ namespace WasmCore
 		// Whole words, because an access to one is a single check for .NET. The bytes stand as WebAssembly wants them, the lowest first, on each processor that Unity supports.
 		// The main loop has the list in a register, and calls the static functions with it. Their check of the list is the check of the standard: a memory whose size no piece ends at has another check before.
 #if !WASM_NO_PIECES
-		const int Log = 16, Piece = 1 << Log, InWords = (Piece >> 2) - 1;
+		const int Log = 16, Piece = 1 << Log, InWords = (Piece >> 2) - 1; // Compiled.cs relies on it: each piece has this length.
 		internal int[][] Words = NoWords.List;
 
 		// The word around address e, and the place of it for one who writes.
