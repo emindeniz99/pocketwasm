@@ -79,13 +79,18 @@
     <ul id="result" aria-live="polite"></ul>
     <h2>Save for the game</h2>
     <div class="row">
-      <label>Name <input id="name" value="weekend" size="14" pattern="[a-z0-9][a-z0-9-]*"></label>
+      <label>Name <input id="name" value="weekend" size="14" pattern="[a-z0-9][a-z0-9\-]*"></label>
       <label>Version <input id="version" type="number" min="1" max="999999999" value="1" style="width:6rem"></label>
       <label>Begins (UTC) <input id="begins" type="datetime-local"></label>
       <label>Ends (UTC) <input id="ends" type="datetime-local"></label>
       <label>Key, to sign; may stay empty <input id="key" type="file" accept=".pem"></label>
       <button id="save" type="button" disabled>Save</button>
     </div>
+    <details><summary>Limits, and for whom</summary><div class="row">
+      <label>Most gifts at a time <input id="gifts" placeholder="5 gem, 100 gold" size="18"></label>
+      <label>Gifts in a day <input id="times" inputmode="numeric" size="4"></label>
+      <label>Channel <input id="channel" value="store" size="10"></label>
+    </div><small>Empty: as much as the table of the game allows. Only a build of the game for this channel takes a signed event, so an event for the test server does not reach players.</small></details>
     <div id="unsaved" class="error" role="alert"></div>
     <small id="here"></small>
     <small>Two files for the game: the module, and what it is. The third one is the source, which your team keeps to find the line of a failure later. Nothing is sent anywhere: a person puts them where the game looks. Save opens when the check of this very text has passed.</small>

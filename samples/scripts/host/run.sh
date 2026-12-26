@@ -15,7 +15,9 @@ if [ -n "${UNITY:-}" ]; then
   csc() { DOTNET_ROLL_FORWARD=LatestMajor dotnet "$UNITY/DotNetSdkRoslyn/csc.dll" -nologo -noconfig -nostdlib -target:library -langversion:9.0 -warnaserror+ -nowarn:1701,1702 "${refs[@]}" -define:UNITY_5_3_OR_NEWER "$@"; }
   awk '/^```csharp LiveEvent.cs/ { on = 1; next } /^```/ { on = 0 } on' "$tools/docs/programmer.md" > "$out/LiveEvent.cs"
   # The package, and beside it what idea-to-phone.md copies into a project: that sees only what is public.
-  csc -out:"$out/package.dll" "$project"/src/WasmCore/*.cs "$project/unity/Components/WasmFile.cs"
-  csc -out:"$out/game.dll" -r:"$out/package.dll" "$project/src/WasmCore/Checks.cs" "$tools"/csharp/{Script,JzScript,Utf8}.cs "$here"/{EventHost,EventBlocks,UnityGame,DemoGame}.cs "$out/LiveEvent.cs"
+  for tick in NONE WASM_SIGNATURES; do
+  csc -define:$tick -out:"$out/package.dll" "$project"/src/WasmCore/*.cs "$project/unity/Components/WasmFile.cs"
+  csc -define:$tick -out:"$out/game.dll" -r:"$out/package.dll" "$project/src/WasmCore/Checks.cs" "$tools"/csharp/{Script,JzScript,Utf8}.cs "$here"/{EventHost,EventBlocks,EventOrder,UnityGame,DemoGame}.cs "$out/LiveEvent.cs"
+  done
   echo "the parts for Unity compile with Unity's own compiler and assemblies"
 fi

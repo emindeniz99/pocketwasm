@@ -15,41 +15,6 @@ using WasmCore.Scripts;
 
 namespace EventSample
 {
-    /// <summary>What NAME.json says. start: what the function start gets, as text, and startIs what it is: json, string, number, boolean, or nothing.</summary>
-    [Serializable]
-    public sealed class About
-    {
-        public string name = "",
-            begins = "",
-            ends = "",
-            start = "",
-            startIs = "";
-        public int version;
-        public ModuleFile module = new ModuleFile();
-        public string[] functions = new string[0],
-            optional = new string[0];
-
-        public object[] Start()
-        {
-            return string.IsNullOrEmpty(startIs)
-                ? new object[0]
-                : new object[]
-                {
-                    startIs == "number" ? double.Parse(start, System.Globalization.CultureInfo.InvariantCulture)
-                    : startIs == "boolean" ? start == "true"
-                    : (object)start,
-                };
-        }
-    }
-
-    /// <summary>The module beside NAME.json. sha256: that of the file, in small letters.</summary>
-    [Serializable]
-    public sealed class ModuleFile
-    {
-        public string file = "",
-            sha256 = "";
-    }
-
     /// <summary>What the player has. given: of each event, the last giving that is in here.</summary>
     [Serializable]
     public sealed class Owned
@@ -338,10 +303,15 @@ namespace EventSample
         /// <summary>Begins an event: NAME.VERSION.wasm, and the text of NAME.json.</summary>
         public void Begin(Module wasm, string json)
         {
+            Try(() => Begin(wasm, JsonUtility.FromJson<About>(json)));
+        }
+
+        /// <summary>The same with what <see cref="UnityGame.Follow"/> gave.</summary>
+        public void Begin(Module wasm, About what)
+        {
             Try(() =>
             {
-                var what = JsonUtility.FromJson<About>(json);
-                DateTime now = DateTime.UtcNow;
+                DateTime now = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(Now);
                 if (
                     !anyTime
                     && (
@@ -353,7 +323,7 @@ namespace EventSample
                     wrong = notNow;
                     return;
                 }
-                var rules = new EventRules { May = what.functions, Optional = what.optional };
+                EventRules rules = what.Rules();
                 host = new EventHost(what.name, this, rules) { Version = what.version };
                 script = new JzScript(
                     wasm,
@@ -361,6 +331,8 @@ namespace EventSample
                     new Limits { Fuel = rules.Steps, Bytes = rules.Megabytes << 20 }
                 );
                 script.Log = (level, line) => Debug.Log(line);
+                if (HasServerTime)
+                    script.Clock = () => Now;
                 script.Unhandled = e =>
                 {
                     Say(e);

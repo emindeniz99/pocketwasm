@@ -4,7 +4,7 @@ An AI program that knows the Model Context Protocol can write events. It can wri
 
 ```sh
 node mcp/server.mjs EVENTS                       # the AI's program starts this one
-node mcp/approve.mjs EVENTS weekend --ends 2027-01-04T00:00:00Z
+node mcp/approve.mjs EVENTS weekend --ends 2027-01-04T00:00:00Z --gifts "5 gem" --times 1 --key key.pem
 ```
 
 1. Tell the AI's program to start `node`, with the whole paths of `mcp/server.mjs` and of your folder `EVENTS`.
@@ -12,7 +12,9 @@ node mcp/approve.mjs EVENTS weekend --ends 2027-01-04T00:00:00Z
 3. The AI takes a template or writes a script with tests, and checks it until it is good.
 4. Run `approve.mjs` yourself. It shows the settings, or the whole script with its tests, checks it again, and says last what the event can call. Read it, then type its name.
    A sign that a terminal shows as nothing or as another one stands there as its number, such as `\u{2028}`. Code has no reason for one. Texts in Arabic or Hebrew stand there as numbers too, because a terminal may write them in another order.
-5. The event is in `EVENTS/live`: `NAME.json` and the module that it names. Copy the folder to your server. `EVENTS/archive` has the source of each version, for the day when one fails on a phone; keep it with your team.
+5. The event is in `EVENTS/live`: `NAME.json` and the module that it names. Copy the folder to your server. `EVENTS/archive` has the source of each version, for the day when one fails on a phone, and each order that was given; keep it with your team.
+
+`--gifts` and `--times` say the most that this event may give at a time, and how often in a day. The game holds it to that, whatever the script does. `--key` signs what you just approved, as the last step. When another person has the key, take `--to-sign` in its place. `--again 1` gives version 1 once more. [What a signature is for](programmer.md#sign-what-the-game-does).
 
 **What to look at before you type the name**
 

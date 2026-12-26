@@ -12,13 +12,24 @@ function sections(b) {
   return r
 }
 
-/** pem: the file of `node tools/sign.mjs new-key`. */
+// pem: the file of `node tools/sign.mjs new-key`.
+async function read(pem) {
+  const [begin, end] = ['BEGIN', 'END'].map(word => `-----${word} PRIVATE KEY-----`), inner = pem.split(begin)[1]?.split(end)[0]
+  if (!inner || !/^[A-Za-z0-9+/=\s]+$/.test(inner)) throw new Error('this file is no key of tools/sign.mjs')
+  return crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(inner.replace(/\s/g, '')), c => c.charCodeAt(0)), 'Ed25519', false, ['sign'])
+}
+
+/** An order, as order.mjs writes it, with the signature as its last field. */
+export async function signOrder(pem, order) {
+  const before = order.replace(/\s*\}\s*$/, ''), signature = new Uint8Array(await crypto.subtle.sign('Ed25519', await read(pem), new TextEncoder().encode(before)))
+  return `${before},\n  "signature": "${btoa(String.fromCharCode(...signature))}"\n}\n`
+}
+
+/** A module. */
 export async function sign(pem, name, version, module) {
   if (!/^[a-z0-9-]+$/.test(name)) throw new Error('a name has small letters, digits and -')
   if (!/^\d{1,9}$/.test(String(version))) throw new Error('a version is a whole number')
-  const [begin, end] = ['BEGIN', 'END'].map(word => `-----${word} PRIVATE KEY-----`), inner = pem.split(begin)[1]?.split(end)[0]
-  if (!inner || !/^[A-Za-z0-9+/=\s]+$/.test(inner)) throw new Error('this file is no key of tools/sign.mjs')
-  const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(inner.replace(/\s/g, '')), c => c.charCodeAt(0)), 'Ed25519', false, ['sign'])
+  const key = await read(pem)
   const kept = sections(module).filter(([id, n]) => !(id === 0 && (n === 'about' || n === 'signature' || n === 'signature.ed25519'))).map(([, , from, to]) => module.subarray(from, to))
   const body = join(module.subarray(0, 8), ...kept, section('about', join(text(name), u(Number(version)))))
   return join(body, section('signature.ed25519', new Uint8Array(await crypto.subtle.sign('Ed25519', key, body))))
