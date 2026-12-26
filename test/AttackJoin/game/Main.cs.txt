@@ -1,0 +1,33 @@
+// The game that uses the C# of tools/join-component. A line for each test: tool: name, what it gave.
+using System;
+using System.IO;
+using WasmCore;
+
+class Asks : AsksPlugin.IHost { public string Name() { return "lamp"; } }
+class Program_ : ProgramPlugin.IHost { public string Name() { return "lamp"; } }
+
+static class Game
+{
+    static void Test(string name, string want, Func<string> act)
+    {
+        string got;
+        try { got = act(); }
+        catch (Exception e) { got = e.GetType().Name + ": " + e.Message; }
+        Console.WriteLine(name + "\t" + (got == want ? "" : "got " + got + ", want " + want));
+    }
+
+    static void Main(string[] a)
+    {
+        Func<string, byte[]> file = n => File.ReadAllBytes(Path.Combine(a[0], n));
+        var same = new SamePlugin.Same(file("same.large.wasm"), null);
+        Test("join-component: two records with one name", "7 abc, 7 abc", () => same.Get().Price + " " + same.Get().Name + ", " + same.Find().Price + " " + same.Find().Name);
+        Test("join-component: two enums with one name", "Green Large", () => same.Colour() + " " + same.Size());
+
+        foreach (string tool in new[] { "join-component", "join.wasm" })
+        {
+            string end = tool == "join.wasm" ? ".small.wasm" : ".large.wasm";
+            Test(tool + ": a component that asks for a text and takes none", "10804", () => new AsksPlugin.Asks(file("asks" + end), null, new Asks()).Run() + "");
+            Test(tool + ": a plugin that asks the game for a text", "10804", () => new ProgramPlugin.Program(file("program" + end), null, new Program_()).Run("x") + "");
+        }
+    }
+}
