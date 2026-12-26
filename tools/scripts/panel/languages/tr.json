@@ -39,6 +39,7 @@
   "The event does not begin with its settings: {why}": "Etkinlik kendi ayarlarıyla başlamıyor: {why}",
   "Something changed while the check ran. Check it again.": "Kontrol sürerken bir şey değişti. Yeniden kontrol et.",
   "The game gives an event {n} steps for a call and {mb} MB. Check it with that or less.": "Oyun bir etkinliğe çağrı başına {n} adım ve {mb} MB verir. Bununla ya da daha azıyla kontrol et.",
+  "{n} lines before these are not shown": "Bunlardan önceki {n} satır gösterilmiyor",
   "takes {n} at most": "en çok {n} tane olabilir",
   "number {n}": "{n} numara",
   "has to be true or false": "evet ya da hayır olmalı",

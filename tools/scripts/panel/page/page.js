@@ -47,7 +47,22 @@ let time = 0, begun = 0, last = 0, player, clocks = {}
 const log = (text, level = '', when = time) => {
   // Also where the fold is closed.
   if (level === 'error') at('trouble').textContent = text
-  at('log').append(make('li', { textContent: `${clock(when / 1000)}  ${text}`, className: level })); at('log').scrollTop = 1e9 }
+  unseen.push([`${clock(when / 1000)}  ${text}`, level])
+  if (unseen.length === 1) setTimeout(showLines, 50)
+}
+// A script can write thousands of lines in one call. They come together, and the last ones stay.
+let unseen = [], gone = 0
+const mostLines = 500
+function showLines() {
+  const list = at('log'), all = unseen.slice(-mostLines)
+  gone += unseen.length - all.length; unseen = []
+  list.querySelector('.gone')?.remove()
+  list.append(...all.map(([textContent, className]) => make('li', { textContent, className })))
+  while (list.childElementCount > mostLines) { list.firstElementChild.remove(); gone++ }
+  if (gone) list.prepend(make('li', { className: 'gone', textContent: t('{n} lines before these are not shown', { n: number(gone) }) }))
+  list.scrollTop = 1e9
+}
+function forget() { unseen = []; gone = 0; at('log').replaceChildren() }
 const clock = (s) => { s = Math.max(0, Math.round(s)); const two = (n) => String(n).padStart(2, '0'); return (s >= 86400 ? Math.floor(s / 86400) + 'd ' : '') + two(Math.floor(s / 3600) % 24) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60) }
 const remote = () => { try { return JSON.parse(at('remote').value || '{}') } catch (e) { log(t('the settings of the server are no JSON: {why}', { why: e.message }), 'error') } }
 const fresh = () => { player = { name: 'Ayşe', level: at('level').valueAsNumber || 0, coins: at('coins').valueAsNumber || 0, bought: [], things: [], saved: null, rewards: [], settings: remote() ?? {} } }
@@ -78,7 +93,7 @@ let made = null, now = null
 async function start() {
   const current = chosen ? { wasm: chosen.wasm, functions: chosen.functions } : made, with_ = settings()
   if (!current?.wasm || with_ === undefined) return
-  now = current; time = 0; last = 0; begun = Date.now(); at('log').replaceChildren(); at('trouble').textContent = ''
+  now = current; time = 0; last = 0; begun = Date.now(); forget(); at('trouble').textContent = ''
   if (!player) fresh()
   player.settings = remote() ?? {}
   const r = await engine.ask({ do: 'open', wasm: current.wasm, functions: current.functions, player, rules: kit.rules, now: begun, ...limits() })
