@@ -86,7 +86,8 @@ static class Check
 				foreach (JsonNode one in step["with"].AsArray()) a.Add(Plain(one));
 				Try(() => script.Call((string)step["call"], a.ToArray()));
 			}
-			else if (step["wait"] != null) Try(() => { script.TimersAtOnce = 1000000; script.Advance((double)step["wait"]); return null; });
+			else if (step["wait"] != null) // In steps of a second, as a game does it: what one Advance may take has an end.
+				Try(() => { double end = script.Time + (double)step["wait"]; while (script.Time < end) script.Advance(Math.Min(1000, end - script.Time)); return null; });
 			else if (asked.Count == 0) Write("breaks", "Test", "nobody asked");
 			else Try(() => { script.Answer(asked.Dequeue(), Plain(step["answer"])); return null; });
 		}

@@ -12,7 +12,9 @@ static class Program
 	static int right, wrong;
 	static string part;
 
-	static string Show(object v) { return v == null ? "null" : v is byte[] b ? "bytes " + BitConverter.ToString(b) : v is string s ? "\"" + s + "\"" : v is double d ? d.ToString("R", CultureInfo.InvariantCulture) + (d == 0 && 1 / d < 0 ? " (-0)" : "") : v.ToString(); }
+	static string Show(object v) { return v == null ? "null" : v is byte[] b ? "bytes " + BitConverter.ToString(b) : v is string s ? "\"" + Halves(s) + "\"" : v is double d ? d.ToString("R", CultureInfo.InvariantCulture) + (d == 0 && 1 / d < 0 ? " (-0)" : "") : v.ToString(); }
+	// .NET writes each half of a character as the same sign.
+	static string Halves(string s) { for (int i = 0; i < s.Length; i++) if (char.IsSurrogate(s[i])) { var r = new System.Text.StringBuilder(); foreach (char c in s) r.Append(c < 0xD800 || c > 0xDFFF ? c + "" : "<" + (int)c + ">"); return r.ToString(); } return s; }
 	static string Few(object v) { string s = Show(v); return s.Length > 100 ? s.Substring(0, 100) + "... " + s.Length + " characters" : s; }
 	static void Same(string what, object got, object want)
 	{
@@ -51,7 +53,7 @@ static class Program
 		}
 		Same("int", s.Call("sendNumber", 7), 7.0);
 		var long_ = new string('x', 70000);
-		foreach (string t in new[] { "", "a", "sixsix", "seven77", "ä", "größer", "日本語テキスト", "👍", "a👍b👑", "\0", "a\0b", "line\n\t\"\\", long_, long_ + "ß" })
+		foreach (string t in new[] { "", "a", "sixsix", "seven77", "ä", "größer", "日本語テキスト", "👍", "a👍b👑", "\0", "a\0b", "line\n\t\"\\", "a\uD83D", "\uDC4Db", "ä\uD83D👍\uD83D\uFFFD\uDC4Dß", long_, long_ + "ß" })
 		{
 			seen.Clear();
 			Same("text", s.Call("sendText", t), t); Same("text seen", seen[0], t); Same("length", s.Call("lengths", t), (double)t.Length); Same("maybe", s.Call("sendMaybe", t), t);
@@ -82,6 +84,7 @@ static class Program
 		Throws<ArgumentException>("no such function", "exports no function", () => s.Call("other"));
 		Throws<ArgumentException>("too many arguments", "takes 1", () => s.Call("lengths", "a", "b"));
 		Throws<ArgumentException>("a type that does not cross", "not a number", () => s.Call("sendText", 'c'));
+		Throws<ArgumentException>("a long that no double holds", "as a text", () => s.Call("sendNumber", 9007199254740993L)); Same("the last long", s.Call("sendNumber", 1L << 53), 9007199254740992.0);
 		Same("goes on after a mistake of C#", s.Call("lengths", "abc"), 3.0);
 
 		ids.Clear();
@@ -97,8 +100,22 @@ static class Program
 		s.Call("timers"); s.Advance(99); Same("too early", s.Call("state"), "");
 		s.Advance(1); Same("one", s.Call("state"), "i1"); s.Advance(1000); Same("in their order", s.Call("state"), "i1,i2,t,i3"); Same("time", s.Time, 1100.0);
 
+		s.Call("beats");
+		Throws<ScriptException>("an error in a timer", "the second", () => s.Advance(1000));
+		Same("the others run all the same", s.Call("state"), "b1,b2,b3,b4"); Same("and the time is over", s.Time, 2100.0);
+		int unseen = 0;
+		s.Unhandled = e => unseen++; s.Call("beats"); s.Advance(1000); s.Unhandled = null; Same("an error in a timer for Unhandled", (double)unseen, 1.0);
+
+		Script before = make(Game(), null), busy = make(Game(), new Limits { Fuel = 3000000, Bytes = 64 << 20 });
+		ids.Clear(); before.Call("waits"); busy.Call("waits"); busy.Answer(ids[0]);
+		Same("an answer for another script", busy.Call("state"), "");
+		busy.Call("works", 1000);
+		seen.Clear(); busy.Advance(1000);
+		Same("a slow timer takes the steps of a call and not of a thousand", seen.Count > 5 && seen.Count < 900, true); Same("its time", busy.Time, 1000.0); Same("and the script goes on", busy.Call("add", 1, 1, 1), "1|1|1");
+
+		s.Call("timers"); s.Advance(1000);
 		for (int i = 0; i < 4; i++) s.Call("clears", 4000);
-		s.Advance(10); Same("timers that were cleared", s.Call("state"), "i1,i2,t,i3");
+		s.Advance(10); Same("timers that were cleared", ((string)s.Call("state")).Contains("never"), false);
 
 		var log = new List<string>();
 		s.Log = (level, line) => log.Add(level + ": " + line);
