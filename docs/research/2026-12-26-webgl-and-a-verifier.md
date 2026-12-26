@@ -36,47 +36,47 @@ The 8 are the signalling NaN of [phones.md](2026-12-26-phones.md), the same as o
 
 With the attribute, and the same with *Full Without Stacktrace* where a browser had both.
 
-| Part | Chrome | Safari, Mac | iPad |
+| Part | Chrome | Safari's engine, Mac | iPad |
 |---|---|---|---|
 | spec, spec-slices | 8 wrong | 8 wrong | 8 wrong, in Safari too |
 | spec-compiled | 8 wrong | **the page ends**, see below | **the page ends**, in Safari |
 | wasi-0.1 | right | right | right, in Safari too |
-| components | right | waits | waits |
-| wasi-0.2-and-0.3, config-values-log | right | waits | right |
-| http-rules | 2 wrong, about the test | waits | 2 wrong, the same |
-| use | 1 wrong, and 2 of 10 pieces end the page | waits | the same; the 2 were left out |
-| first-start, second-start, events, frames, speed | right | waits | right |
+| components | right | right | waits |
+| wasi-0.2-and-0.3, config-values-log | right | right | right |
+| http-rules | 2 wrong, about the test | 2 wrong, the same | 2 wrong, the same |
+| use | 1 wrong, and 2 of 10 pieces end the page | the same 1; the 2 were left out | the same 1; the 2 were left out |
+| first-start, second-start, events, frames, speed | right | right | right |
 | samples Orbit and Event | right: the cube flies, bought for 400 coins | right | waits |
 
-"iPad" is the page in Apple's web view in an app of its own, [Web.swift](scripts/web/Web.swift), because of the speed below. Left out: `files`, `network` and the two parts on a thread, for a browser has none of that.
+"Safari's engine, Mac": the specification tests and the samples ran in Safari, and all but the samples in Apple's web view without a visible window, because the Mac was locked. "iPad" is the page in Apple's web view in an app of its own, [Web.swift](scripts/web/Web.swift), because of the speed below. Left out: `files`, `network` and the two parts on a thread, for a browser has none of that.
 
 - **http-rules:** `Thread.Sleep` returns at once in a browser (200 ms took 0), so the test never waits.
 - **The memory of a page is freed only between two frames.** What one frame makes stays until its end, and Unity's page ends at 2 GB with `OOM`. "damaged and endless" as a whole, and `signatures` and `loader` of `use`, make more than that in one frame. With a frame for each case the first is right; the other two were not split further. The wrong line of `use` is the same: 200 instances of QuickJS, opened and dropped in one frame, stay as 586 MB. A game that opens many instances should do so over several frames.
-- **Safari's stack is smaller.** In `spec-compiled`, within the default `NativeStack` of 512 KB, the page ends with `RangeError: Maximum call stack size exceeded`, on the Mac and on the iPad. C# cannot catch it. Which test it is, the log does not say.
+- **Safari's stack is smaller.** In `spec-compiled`, within the default `NativeStack` of 512 KB, the page ends with `RangeError: Maximum call stack size exceeded`, on the Mac and on the iPad. C# cannot catch it. It is `call_indirect.wast:585`, a function that calls itself through a table without end. The same without a table, `call.wast`, goes well, and Chrome gives "call stack exhausted" for both. So in Safari a module that was compiled to C# can end the page. A smaller `NativeStack` for WebGL would leave room; how small was not measured.
 
 | The last step that went well | Chrome | Safari, Mac | iPad, Safari over http |
 |---|---:|---:|---:|
-| Calls into C# and back, `Nesting` allows 250 | 1,033 | waits | waits |
+| Calls into C# and back, `Nesting` allows 250 | 1,033 | 2,943 | waits |
 | Bytes for compiled functions, `NativeStack` allows 524,288 | 1.5 million | 17.8 million | **not even 524,288** |
 
 ### Speed
 
-ms. Chrome: the middle of three runs. The iPad: one run, and its clock has steps of 1 ms. The app is the table of phones.md.
+ms. Chrome and the Mac's web view: the middle of three runs. The iPad: one run. The clock of Safari's engine has steps of 1 ms. The app is the table of phones.md.
 
-| | Chrome, default | with the attribute | *Full* | iPad, web view, attribute | iPad, app |
-|---|---:|---:|---:|---:|---:|
-| Loop of 1,000,000 | 8.4 | 9.0 | 10.3 | 8 | 6.8 |
-| `fib(22)` | 1.0 | 1.1 | 1.1 | 1 | 0.67 |
-| C: loop | 25.6 | 27.1 | 31.3 | 16 | 10.7 |
-| C: fib / sieve | 2.4 / 13.8 | 2.6 / 14.3 | 2.9 / 16.2 | 1 / 8 | 0.97 / 5.3 |
-| C: planets / matrix / checksum | 4.9 / 7.1 / 5.9 | 5.2 / 8.2 / 6.6 | 5.9 / 9.3 / 7.6 | 3 / 5 / 3 | 2.5 / 4.4 / 2.7 |
-| C: sort / particles | 3.8 / 4.2 | 4.2 / 4.5 | 4.4 / 5.1 | 2 / 3 | 1.7 / 2.5 |
-| QuickJS starts | 9.7 | 10.3 | 10.9 | 6 | 6.8 |
-| JS `fib(20)` | 27.5 | 30.7 | 33.8 | 23 | 15.9 |
-| JS, 20,000 objects | 156 | 174 | 189 | 131 | 94 |
-| JS: entities / vectors / particles / path | 6.5 / 5.5 / 3.7 / 6.1 | 7.3 / 6.3 / 4.1 / 6.5 | 7.8 / 6.8 / 4.4 / 7.0 | 5 / 4 / 3 / 4 | 3.8 / 3.4 / 2.1 / 3.5 |
-| JS: events / inventory / results | 11.1 / 4.8 / 4.9 | 11.5 / 5.1 / 5.4 | 12.3 / 5.5 / 5.7 | 7 / 3 / 4 | 5.1 / 2.7 / 2.9 |
-| JS: behaviour / parse | 1.6 / 6.7 | 1.8 / 7.1 | 1.8 / 7.4 | 1 / 5 | 1.0 / 4.0 |
+| | Chrome, default | with the attribute | *Full* | Mac, web view, attribute | iPad, web view, attribute | iPad, app |
+|---|---:|---:|---:|---:|---:|---:|
+| Loop of 1,000,000 | 8.4 | 9.0 | 10.3 | 10 | 8 | 6.8 |
+| `fib(22)` | 1.0 | 1.1 | 1.1 | 1 | 1 | 0.67 |
+| C: loop | 25.6 | 27.1 | 31.3 | 31 | 16 | 10.7 |
+| C: fib / sieve | 2.4 / 13.8 | 2.6 / 14.3 | 2.9 / 16.2 | 3 / 16 | 1 / 8 | 0.97 / 5.3 |
+| C: planets / matrix / checksum | 4.9 / 7.1 / 5.9 | 5.2 / 8.2 / 6.6 | 5.9 / 9.3 / 7.6 | 6 / 9 / 7 | 3 / 5 / 3 | 2.5 / 4.4 / 2.7 |
+| C: sort / particles | 3.8 / 4.2 | 4.2 / 4.5 | 4.4 / 5.1 | 4 / 5 | 2 / 3 | 1.7 / 2.5 |
+| QuickJS starts | 9.7 | 10.3 | 10.9 | 10 | 6 | 6.8 |
+| JS `fib(20)` | 27.5 | 30.7 | 33.8 | 35 | 23 | 15.9 |
+| JS, 20,000 objects | 156 | 174 | 189 | 198 | 131 | 94 |
+| JS: entities / vectors / particles / path | 6.5 / 5.5 / 3.7 / 6.1 | 7.3 / 6.3 / 4.1 / 6.5 | 7.8 / 6.8 / 4.4 / 7.0 | 8 / 7 / 4 / 8 | 5 / 4 / 3 / 4 | 3.8 / 3.4 / 2.1 / 3.5 |
+| JS: events / inventory / results | 11.1 / 4.8 / 4.9 | 11.5 / 5.1 / 5.4 | 12.3 / 5.5 / 5.7 | 13 / 6 / 6 | 7 / 3 / 4 | 5.1 / 2.7 / 2.9 |
+| JS: behaviour / parse | 1.6 / 6.7 | 1.8 / 7.1 | 1.8 / 7.4 | 2 / 8 | 1 / 5 | 1.0 / 4.0 |
 
 **On the iPad the page needs about 1.2 to 1.5 times what the app needs.** Against the default, the attribute costs up to a sixth, *Full* up to a third.
 
@@ -84,7 +84,7 @@ ms. Chrome: the middle of three runs. The iPad: one run, and its clock has steps
 
 QuickJS from its file to the first script in Chrome: 18.4 ms the first time, 5.2 from the saved start.
 
-**Garbage:** 0 bytes in `Update` in 600 frames, twice with an event and twice without, in Chrome and on the iPad. The counter goes in steps of 4,096 bytes, so it is under 7 bytes a frame. `Update` took 0.0 ms in the middle and at most 1; the frames came every 17 ms.
+**Garbage** in `Update`, 600 frames, twice each: 54 and 61 bytes a frame with an event in Chrome, 61 and 61 in the Mac's web view, 0 and 0 without an event in both. That is with `frames` as the only part of the page. After all other parts the same counter says 0 with an event too, on the iPad as well. Probably new objects then fill old pages of the heap, which it does not see. `Update` took 0.0 ms in the middle and at most 1. The frames came every 17 ms in Chrome and on the iPad.
 
 ### Size
 
@@ -126,10 +126,6 @@ What a game with the sample Orbit has more than an empty one, in KB of 1,024 byt
 
 ## What waits
 
-Both screens were locked in the end, and a page stands still behind a lock.
+The iPad is locked and nobody is near it: components, spec-compiled in the web view, the two parts stack, *Full Without Stacktrace* as a whole, and the samples.
 
-- Safari on the Mac: components, use, events, frames, speed, and how deep calls into C# go.
-- The iPad: components, spec-compiled in the web view, the two parts stack, *Full Without Stacktrace* as a whole, and the samples.
-- Which test of `spec-compiled` ends Safari's page.
-
-[WebBuild.cs](scripts/web/WebBuild.cs) builds the trial, [serve.py](scripts/web/serve.py) serves it and keeps what the pages say. The trial's copy for the browser runs what a test does on a thread at once, and gives each heavy case a frame.
+[MacWeb.swift](scripts/web/MacWeb.swift) is the web view on a Mac that needs no open screen. [WebBuild.cs](scripts/web/WebBuild.cs) builds the trial, [serve.py](scripts/web/serve.py) serves it and keeps what the pages say. The trial's copy for the browser runs what a test does on a thread at once, and gives each heavy case a frame.
