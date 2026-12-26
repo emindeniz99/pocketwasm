@@ -110,7 +110,7 @@ namespace EventSample
 				["giveReward"] = a => Reward(Name((string)a[0]), Read<Items>(a[1]).list),
 				["showOffer"] = a => { ShowOffer(game.Read<Offer>((string)a[0]), (double)a[1]); return null; },
 				["hideOffer"] = a => { string id = Name((string)a[0]); if (offer?.id == id) { offer = null; game.HideOffer(id); } return null; },
-				["showBadge"] = a => { game.ShowBadge(Text(a[0]), a[1] == null ? -1 : Math.Max(0, (double)a[1])); return null; },
+				["showBadge"] = a => { game.ShowBadge(Text(a[0]), a[1] == null ? -1 : Seconds((double)a[1])); return null; },
 				["hideBadge"] = a => { game.HideBadge(); return null; },
 				["ask"] = Ask, ["askThen"] = Ask,
 				["askNow"] = a => { Free(); object one = script.Wait(); Window(new WindowContent { text = Text(a[0]), buttons = Buttons(a[1]) }, one); return one; },
@@ -176,7 +176,7 @@ namespace EventSample
 		void ShowOffer(Offer offer, double secondsLeft)
 		{
 			Name(offer.id); Text(offer.title); Price(offer.price, false); Check(offer.items);
-			game.ShowOffer(offer, Math.Max(0, secondsLeft));
+			game.ShowOffer(offer, Seconds(secondsLeft));
 			this.offer = offer; sold = false;
 		}
 
@@ -253,6 +253,8 @@ namespace EventSample
 			return null;
 		}
 
+		// A clock that no window can show would break the game: no number is 0, and no end is a year.
+		static double Seconds(double left) { return left > 0 ? Math.Min(left, 366 * 86400) : 0; }
 		int Price(double price, bool coins = true)
 		{
 			// Also no price below zero, which would give coins, and none that is no number.

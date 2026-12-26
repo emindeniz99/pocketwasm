@@ -72,6 +72,9 @@ static class Tests
 		e = new Event("wants"); e.Try("offer 400 chest"); e.Try("pay 0"); Same("another price buys no offer", e.Game.Bought.Length, 0); e.Try("hide other"); Same("another name hides nothing", e.Game.Shown?.id, "chest");
 		e.Try("pay 400"); e.Try("pay 400"); Same("its price does, once", string.Join(",", e.Game.Bought), "chest"); e.Try("hide chest"); Same("hidden", e.Game.Shown, null); e.Try("offer 100 bag"); e.Try("hide bag"); e.Try("pay 100"); Same("one that is hidden is not sold", e.Game.Bought.Length, 1);
 
+		e = new Event("wants"); foreach (string left in new[] { "NaN", "-5", "1e300", "Infinity" }) e.Try("offer 1 a " + left);
+		Same("seconds that a clock can show", e.Game.Look(), "offer a for 1, 0 s; offer a for 1, 0 s; offer a for 1, 31622400 s; offer a for 1, 31622400 s");
+
 		var game = new TestGame(); int given = 0;
 		for (int i = 0; i < 30; i++) if (new Event("wants", game).Try(i % 2 == 0 ? "reward r" + i : "give 1 gem") != "an event gives 10 times a day at most") given++;
 		Same("ten times a day, whatever starts anew", given, 10); Same("the next day", new Event("wants", game, null, 20001).Try("give 1 gem"), "ok"); Same("another event has its own", new Event("wants", game, null, 20000, "other").Try("reward r0"), "true");
