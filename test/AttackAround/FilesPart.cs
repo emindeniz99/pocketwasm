@@ -37,7 +37,7 @@ static class FilesPart
 	public static int KeepOnce(string where, string folder)
 	{
 		app = new Module(File.ReadAllBytes(Path.Combine(where, "app.wasm"))); var a = new App(folder);
-		a.Put("save", "old"); a.Put("save.new", "new"); a.Change(3, "save.new", "save"); a.Services.Close(); return 0;
+		a.Put("save", "old"); long half = a.Open("save.new", Create | Writes); a.Write(half, "new"); a.Change(1, "between"); a["close", half, -1].ToString(); a.Change(3, "save.new", "save"); a.Services.WriteFile("game", new byte[3]); long sync = a.Open("log", Create | Writes); a.Write(sync, "x"); a["size", sync, -2].ToString(); a.Change(1, "end"); a.Services.Close(); return 0;
 	}
 
 	public static void All(Tests t, string where, string trace)
@@ -52,6 +52,18 @@ static class FilesPart
 		int gone = Array.FindLastIndex(lines, l => l.Contains("unlink(") && l.Contains("/index."));
 		t.Check("strace saw the index", gone >= 0);
 		t.Check("a new index is on the disk before the old one goes", Array.FindLastIndex(lines, Math.Max(gone, 0), l => l.Contains("fsync(") || l.Contains("fdatasync(")) >= 0, "no fsync at all");
+		// The files get the numbers 1, 2, 4 and 5 in the order of KeepOnce. What is in one is on the disk before the index that counts on it: 2 before 1 goes, 4 before its own index, 5 before the folder after it.
+		int Line(int from, Predicate<string> of) { return from < 0 ? -1 : Array.FindIndex(lines, from, of); }
+		foreach (var (file, next) in new[] { (2, "/1\""), (4, "/index."), (5, "/index.") })
+		{
+			int made = Line(0, l => l.Contains("openat(") && l.Contains("/" + file + "\"") && l.Contains("O_CREAT")), end = Line(made, l => l.Contains(next) && (file != 2 || l.Contains("unlink(")));
+			// The index that gives the last one its name does not count on what is in it.
+			if (file == 5) end = Line(end + 1, l => l.Contains("openat(") && l.Contains(next));
+			string number = made < 0 ? "?" : lines[made].Substring(lines[made].LastIndexOf('=') + 1).Trim(); int synced = Line(made + 1, l => l.Contains("sync(" + number + ")") || l.Contains("openat(") && l.EndsWith("= " + number));
+			// The number was closed and belongs to another file.
+			if (synced >= 0 && lines[synced].Contains("openat(")) synced = -1;
+			t.Check("what is in file " + file + " is on the disk first", made >= 0 && synced > made && synced < end, "made " + made + ", on the disk " + synced + ", needed " + end);
+		}
 	}
 
 	// WriteFile writes the content under a new number and then the index. The game ends between.

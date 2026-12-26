@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# smith.sh [COUNT] [SEED]: COUNT modules of wasm-smith for each of four processes, one of them without the optional parts, in V8 and in the core. Needs cargo. KIND=objects: with garbage collection, for a core that has it. BIN: the folder of another build of the program; APP: that of il2cpp.
+# smith.sh [COUNT] [SEED]: COUNT modules of wasm-smith for each of four processes, one of them without the optional parts, in V8 and in the core. Needs cargo. KIND=objects: with garbage collection, KIND=memories: with several memories and addresses of 64 bits too, for a core that has it. BIN: the folder of another build of the program; APP: that of il2cpp.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"; count="${1:-20000}"; seed="${2:-1}"; out="$(mktemp -d "$work/smith.XXXX")"
-NODE=node; flags=(--experimental-wasm-exnref); [ "${KIND:-}" != objects ] || { newnode; flags=(); }
+NODE=node; flags=(--experimental-wasm-exnref); case "${KIND:-}" in objects | memories) newnode; flags=() ;; esac
 export CARGO_TARGET_DIR="$work/smith-target"; cargo build -q --release --manifest-path "$here/smith/Cargo.toml"
 if [ -n "${APP:-}" ]; then core=("$APP/app"); else core=(dotnet "${BIN:-$cache/bin/attack}/attack.dll"); fi
 one() {

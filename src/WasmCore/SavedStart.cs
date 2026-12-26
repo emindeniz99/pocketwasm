@@ -46,7 +46,7 @@ namespace WasmCore
 			first(instance);
 			// None of the files there is of use, so whichever goes is no loss.
 			try { TwoPlaces.Write(path, version, 0, instance.Save(), (found, mark, state) => false); }
-			catch (Exception e) when (TwoPlaces.IsOfFiles(e) || e is InvalidOperationException) { NotSaved = e; }
+			catch (Exception e) when (KeptFile.IsOfFiles(e) || e is InvalidOperationException) { NotSaved = e; }
 			return instance;
 		}
 	}
