@@ -15,6 +15,6 @@ one() { # PARTS
 without() { local s=WASM_SIGNATURES p; for p; do s="$s;WASM_NO_$p"; done; echo "$s"; }
 vectors=(SIMD RELAXED_SIMD) objects=(GC FUNCTION_REFERENCES)
 sets=("" "$(without "${vectors[@]}")" "$(without EXCEPTIONS)" "$(without TAIL_CALLS)" "$(without RELAXED_SIMD)" "$(without GC)" "$(without "${objects[@]}")" "WASM_NO_WASI;WASM_NO_LOADER" "$(without VALIDATOR)"
-  "$(without VALIDATOR "${vectors[@]}" EXCEPTIONS TAIL_CALLS "${objects[@]}")" "$(without "${vectors[@]}" EXCEPTIONS TAIL_CALLS "${objects[@]}")" "$(without EXCEPTIONS "${objects[@]}")" "$(without PIECES)" "$(without MEMORIES)" "$(without JOIN PAUSE SERVICES)" "$(without PIECES MEMORIES)" "WASM_SIGNATURES;WASM_PROPOSALS" ${ALSO:-})
+  "$(without VALIDATOR "${vectors[@]}" EXCEPTIONS TAIL_CALLS "${objects[@]}")" "$(without "${vectors[@]}" EXCEPTIONS TAIL_CALLS "${objects[@]}")" "$(without EXCEPTIONS "${objects[@]}")" "$(without PIECES)" "$(without MEMORIES)" "$(without JOIN PAUSE SERVICES)" "$(without PIECES MEMORIES)" "$(without VALIDATOR MEMORIES)" "WASM_SIGNATURES;WASM_PROPOSALS" ${ALSO:-})
 code=0; for ((i = 0; i < ${#sets[@]}; i += 4)); do pids=(); for s in "${sets[@]:i:4}"; do one "$s" & pids+=($!); done; for p in "${pids[@]}"; do wait "$p" || code=1; done; done
 echo "$out"; exit $code
