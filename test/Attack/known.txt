@@ -1,2 +1,9 @@
 # Faults that stand. A line has: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.
 new a compact group of no imports with an unknown type | Module.ReadImports (Module.cs) reads the type of a group with 0x7E through ReadImport, which looks it up, before it knows that no names follow. A valid module is refused as Invalid; no tool is known to write one. Only with WASM_PROPOSALS.
+stacks the end of 48,000 stacks | Stacks.End (Stacks.cs) calls Remove for each stack, and Remove looks for it from the front (Array.IndexOf). So the time grows with the square: 100,000 stacks take 1.6 s, 400,000 take 42 s, after the steps are used up, and a store with 256 MB has room for them. A stack should know its number.
+stacks to end a stack behind 48,000 | The same search in Stacks.Remove for each end(stack) of a module, and it costs no fuel. Behind 300,000 stacks a million steps take 22 s and not 25 ms.
+stacks a resume that was refused, in slices | Stacks.Ask (Stacks.cs) sets wanted before c.Wait, which can refuse with a trap. When C# catches that trap, wanted stays, and the next Run that uses up its steps opens that stack, though nobody resumed it.
+stacks Stacks.Run below a stack | Stacks.Run in a C# function that a stack called fails, and its finally ends all other stacks. It has to refuse before it touches anything, as Execution.Run does.
+stacks Stacks.Run below a stack, bytes | The same: Stacks.Remove takes a stack out of the list, then Stop throws, and its 300 bytes stay counted.
+stacks Stacks.Stop below a stack | Stacks.Stop there ends all other stacks before it finds that one of them runs.
+stacks Stacks.Stop below a stack, bytes | The same as with Stacks.Run.

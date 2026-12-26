@@ -131,6 +131,14 @@ static class Program
             return Programs.Run(a);
         if (a[0] == "more")
             return Smith.More(a[1]);
+#if !WASM_NO_PAUSE && !WASM_NO_STACKS && !WASM_NO_JOIN
+        if (a[0] == "stacks")
+        {
+            var s = new Tests(a.Length > 2 ? a[2] : null, "stacks");
+            Turns.All(a[1], s);
+            return s.Done();
+        }
+#endif
 #if !WASM_NO_PAUSE
         if (a[0] == "beside")
             return Smith.Beside(a[1]);
