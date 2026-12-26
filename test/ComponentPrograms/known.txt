@@ -1,0 +1,21 @@
+# Programs that fail, each with the reason. The first four end the same way in wasmtime 52.
+1-assemblyscript-args_get-multiple-arguments.wasm the adapter stops itself
+1-assemblyscript-environ_get-multiple-variables.wasm the adapter stops itself
+1-assemblyscript-fd_write-to-invalid-fd.wasm the adapter gives another error
+1-assemblyscript-proc_exit-failure.wasm the adapter knows only 0 and 1 for the number at the end
+1-rust-nofollow_errors.wasm there are no links
+1-rust-path_exists.wasm no links
+1-rust-path_link.wasm no links
+1-rust-path_symlink_trailing_slashes.wasm no links
+1-rust-readlink.wasm no links
+1-rust-symlink_create.wasm no links
+1-rust-symlink_filestat.wasm no links
+3-filesystem-hard-links.wasm no links
+3-filesystem-is-same-object.wasm no links
+3-filesystem-metadata-hash.wasm no links
+3-filesystem-mkdir-rmdir.wasm no links; 3-nolinks-2-mkdir-rmdir is the same without them
+3-filesystem-open-errors.wasm no links; 3-nolinks-2-open-errors is the same without them
+3-filesystem-read-directory.wasm no links; 3-nolinks-2-read-directory is the same without them
+3-filesystem-rename.wasm no links; 3-nolinks-2-rename is the same without them
+3-filesystem-stat.wasm no links; 3-nolinks-2-stat is the same without them
+3-filesystem-unlink-errors.wasm no links; 3-nolinks-2-unlink-errors is the same without them
