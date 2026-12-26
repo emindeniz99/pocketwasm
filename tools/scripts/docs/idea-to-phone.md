@@ -1,0 +1,36 @@
+# From an idea to a phone
+
+An event is two files: `NAME.wasm`, which is what happens, and `NAME.json`, which says what it is. You make them in the panel and give them to the game.
+
+## Once, with a programmer: 1 to 5
+
+1. Make the panel and put it where your team can open it. [How](../README.md#the-panel)
+2. Put the package WebAssembly into the Unity project. [How](../../../unity/README.md#install)
+3. Copy into `Assets`: `Script.cs`, `JzScript.cs` and `Utf8.cs` from `tools/scripts/csharp`, and `EventHost.cs`, `UnityGame.cs` and `DemoGame.cs` from `samples/scripts/host`.
+4. Put pictures, sounds and effects for events into `Assets/Resources/events`. Write their names down: small letters, digits, - and _.
+5. Make an empty scene with one object and add the component **Demo Game** to it. This is your test game.
+
+## For each event: 6 to 12
+
+6. **Say it in one sentence.** Who gets it, what do they see, what do they get, and when is it over? "Players from level 5 find a chest this weekend, with 100 gold, once."
+7. **Choose a template** in the panel: offer, daily reward, message, countdown or treasure. None fits? Ask a programmer for a new one.
+8. **Fill in the form.** For pictures, sounds and effects write the names of step 4.
+9. **Play it in the panel** as three players: one who should get it, one who should not, and one who comes a second time.
+10. **Press Check, then Save.** Choose a name and a version. Write when it begins and ends, in UTC.
+11. **Try it on a phone.** Put both files into `Assets`, pull them onto **Module** and **About** of Demo Game, and press *File > Build And Run* with the phone connected.
+    - Look at long texts, and at the smallest phone that you support.
+    - Switch the network off and begin again.
+    - An event that has not begun or is over shows "not now". For the try, save it once without the two times.
+12. **Give the two files to the person who puts them on the server.** Next time use a higher version.
+
+## When something is wrong
+
+| You see | It means |
+|---|---|
+| No event: not now | The phone's clock is before the beginning or after the end |
+| the script needs a function of the game that is not there | The event is newer than this game: players need an update, or take another template |
+| an event cannot give ... | It gives more than the game allows. A programmer changes `EventRules` |
+| out of fuel | The event works too long in one go. Tell a programmer |
+| The picture is missing | The name is wrong, or there is no network. The event goes on without it |
+
+Nobody has tried this page on a phone yet. The panel and the C# are tested on a computer, and Unity's own compiler takes the parts for Unity.
