@@ -101,7 +101,7 @@ Hello from the plugin
 - **Programs with a `main`** need [six lines of C#](docs/net.md#a-program-with-a-main), and those with files [a plugin of 4 KB](plugins/wasi/README.md).
 - **Scripts of players or of your team:** [QuickJS, Lua and Python as modules](docs/scripts.md), or [TypeScript that becomes a module](tools/scripts/README.md)
 - **Ready programs from npm,** such as SQLite, HarfBuzz, Rapier in 2D and Recast, with 30 to 200 lines of C# that you can copy: [docs/ready-programs.md](docs/ready-programs.md).
-- **Components** take texts, lists and records: [docs/components.md](docs/components.md). The define `WASM_COMPONENTS` adds 59 to 97 KB to a game that has the define, and nothing to others.
+- **Components** take texts, lists and records: [docs/components.md](docs/components.md). The define `WASM_COMPONENTS` adds 61 to 100 KB to a game that has the define, and nothing to others.
 - **Plugins of Extism:** [plugins/extism](plugins/extism/README.md).
 - **Plugins that write code for themselves,** or that keep many tasks: [how](docs/use.md#a-plugin-that-writes-code), [stacks](docs/stacks.md).
 
@@ -120,7 +120,7 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 | Tiny: the package for modules from a server | 130 | 123 |
 | Full: the package with all of WebAssembly 3.0 | 200 | 195 |
 
-The largest parts that a game can leave out: Services (25 KB), Typed references (24 KB), Objects (19 KB), Validator (12 KB), SIMD (12 KB), Pausing (11 KB).
+The largest parts that a game can leave out: Services (25 KB), Typed references (24 KB), Unity components (21 KB), Objects (19 KB), Validator (13 KB), SIMD (12 KB).
 [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.
 SIMD is there for modules that need it: loops with it take about as long as without.
 

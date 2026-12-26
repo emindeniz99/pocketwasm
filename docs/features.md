@@ -7,44 +7,44 @@ The tests are the official ones, without those about the text format.
 
 | Feature | State | Revision | Define | KB, Minimal | KB, High | Tests that pass | |
 |---|---|---|---|---:|---:|---:|---|
-| Core: numbers, control, tables, bulk memory, references | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) |  | 63.0 | 54.3 | 27,802 of 27,802 | always there |
-| Validator | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_VALIDATOR` | 9.7 | 11.6 |  | 8 of the 9 ms that QuickJS takes to read |
-| SIMD | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_SIMD` | 10.4 | 11.7 | 25,481 of 25,481 | for modules that need it, not for speed: loops with it take about as long as without. No use of it, no cost: registers keep 64 bits |
-| Relaxed SIMD | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_RELAXED_SIMD` | 0.1 | 0.5 | 79 of 79 |  |
-| Exceptions | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_EXCEPTIONS` | 3.3 | 5.4 | 126 of 126 |  |
-| Tail calls | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_TAIL_CALLS` | 0.1 | 0.5 | 179 of 179 |  |
-| Typed references to functions | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_FUNCTION_REFERENCES` | 24.2 | 24.3 | 135 of 135 |  |
-| Garbage collection | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_GC` | 18.8 | 19.3 | 834 of 834 | [docs/objects.md](objects.md) |
-| Several memories | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_MEMORIES` | 1.7 | 1.9 | 912 of 912 | all four of these are one part. An access to another memory costs three instructions |
+| Core: numbers, control, tables, bulk memory, references | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) |  | 63.8 | 54.9 | 27,802 of 27,802 | always there |
+| Validator | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_VALIDATOR` | 9.2 | 12.8 |  | 8 of the 9 ms that QuickJS takes to read |
+| SIMD | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_SIMD` | 9.8 | 11.6 | 25,481 of 25,481 | for modules that need it, not for speed: loops with it take about as long as without. No use of it, no cost: registers keep 64 bits |
+| Relaxed SIMD | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_RELAXED_SIMD` | 0.2 | 0.5 | 79 of 79 |  |
+| Exceptions | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_EXCEPTIONS` | 3.7 | 4.9 | 126 of 126 |  |
+| Tail calls | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_TAIL_CALLS` | 0.0 | 0.6 | 179 of 179 |  |
+| Typed references to functions | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_FUNCTION_REFERENCES` | 23.9 | 24.3 | 135 of 135 |  |
+| Garbage collection | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_GC` | 19.1 | 19.4 | 834 of 834 | [docs/objects.md](objects.md) |
+| Several memories | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_MEMORIES` | 2.1 | 1.8 | 912 of 912 | all four of these are one part. An access to another memory costs three instructions |
 | Addresses of 64 bits | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_MEMORIES` | | | 8,703 of 8,703 | up to 4 GB |
 | Pages of 1 byte | phase 3 | [61c873a1](https://github.com/WebAssembly/custom-page-sizes/tree/61c873a1860acad2772539164f284cc5110f1b1b) | `WASM_NO_MEMORIES` | | | 76 of 76 |  |
 | memory.discard | phase 1 | [62fac131](https://github.com/WebAssembly/memory-control/tree/62fac131de7e6406c9c05b493457025c2e42a15c) | `WASM_NO_MEMORIES` | | | none yet | no official tests yet; `test/Spec/own/memories.wast` |
-| Compact import section | phase 4 | [c968af85](https://github.com/WebAssembly/compact-import-section/tree/c968af8596355ad5ba4f78a1d2b291bd136ca249) | `WASM_PROPOSALS` | 3.8 | 3.3 | 67 of 67 | all three of these are one part |
+| Compact import section | phase 4 | [c968af85](https://github.com/WebAssembly/compact-import-section/tree/c968af8596355ad5ba4f78a1d2b291bd136ca249) | `WASM_PROPOSALS` | 4.1 | 3.2 | 67 of 67 | all three of these are one part |
 | Wide arithmetic | phase 4 | [93d0a5a7](https://github.com/WebAssembly/wide-arithmetic/tree/93d0a5a7f5a2e09671fd1a6f1320d6af97a10b0a) | `WASM_PROPOSALS` | | | 109 of 109 |  |
-| Atomic instructions and shared memories, for one agent | phase 4 | [cc535ada](https://github.com/WebAssembly/threads/tree/cc535ada1aa21cfaa3cabf3ac73b89acef78a0a0) | `WASM_ATOMICS` | 4.0 | 2.6 | 914 of 927 | [docs/atomics.md](atomics.md). No thread starts: that is for the game. The other 13 tests expect that a module has one memory at most, which 3.0 dropped |
-| Stack switching | phase 3 | [f0b43efd](https://github.com/WebAssembly/stack-switching/tree/f0b43efd4952e6520592e4d601f2c271ea6cd659) | `WASM_SWITCHING` | 5.2 | 4.8 | all | [six functions](stacks.md) give a plugin the same in each build. The proposal's tests need its own form of the text format, so `test/Stacks/proposal.sh` runs them |
+| Atomic instructions and shared memories, for one agent | phase 4 | [cc535ada](https://github.com/WebAssembly/threads/tree/cc535ada1aa21cfaa3cabf3ac73b89acef78a0a0) | `WASM_ATOMICS` | 3.8 | 2.3 | 914 of 927 | [docs/atomics.md](atomics.md). No thread starts: that is for the game. The other 13 tests expect that a module has one memory at most, which 3.0 dropped |
+| Stack switching | phase 3 | [f0b43efd](https://github.com/WebAssembly/stack-switching/tree/f0b43efd4952e6520592e4d601f2c271ea6cd659) | `WASM_SWITCHING` | 4.7 | 4.2 | all | [six functions](stacks.md) give a plugin the same in each build. The proposal's tests need its own form of the text format, so `test/Stacks/proposal.sh` runs them |
 | JIT interface: func.new | phase 1 | [92ca4e20](https://github.com/WebAssembly/jit-interface/tree/92ca4e20bd8d3c8cc36b5d84af3a638e5451453f) | `WASM_PROPOSALS` | | | none yet | no official tests yet; `test/Safety` |
 
 ## Parts that are not of WebAssembly
 
 | Part | KB, Minimal | KB, High | |
 |---|---:|---:|---|
-| Memory in pieces | 1.6 | 2.3 | memory takes room where it was written; some 2% of time ([docs/memory.md](memory.md)) |
-| Modules that a tool made simple, with objects (`WASM_LOWERED`) | 2.1 | 0.9 | in the place of garbage collection, exceptions and SIMD: [tools/lower](../tools/lower/README.md) |
-| Saved states | 5.8 | 7.1 | with the saved starts |
-| Saved starts | 1.8 | 2.3 |  |
-| Modules as C#, only the place for them (`WASM_COMPILED`) | 7.7 | 2.1 | [tools/to-csharp](../tools/to-csharp/README.md) |
-| Pausing | 5.6 | 5.6 | 2% of time |
-| Stacks for a plugin | 5.8 | 7.8 | many calls of one module by turns: [docs/stacks.md](stacks.md) |
-| Joining | 4.2 | 6.0 |  |
-| The calls of a trap | 3.6 | 3.8 | which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line |
-| Files and the rest for plugins (Services) | 24.3 | 25.1 |  |
-| WASI without files | 3.4 | 4.9 |  |
-| Kept modules (Loader) | 3.3 | 3.7 | programs that already use files get it for almost nothing |
-| Modules from a server, in the component | 3.3 | 3.6 |  |
-| Signatures with Ed25519 | 6.0 | 8.8 | no expert has checked it |
-| Component Model | 98.1 | 91.4 | [docs/components.md](components.md) |
-| **The package with all of it**, without the lines with a define that adds | 199.7 | 194.1 |  |
+| Memory in pieces | 1.1 | 2.1 | memory takes room where it was written; some 2% of time ([docs/memory.md](memory.md)) |
+| Modules that a tool made simple, with objects (`WASM_LOWERED`) | 3.9 | 1.2 | in the place of garbage collection, exceptions and SIMD: [tools/lower](../tools/lower/README.md) |
+| Saved states | 5.3 | 7.3 | with the saved starts |
+| Saved starts | 1.7 | 3.0 |  |
+| Modules as C#, only the place for them (`WASM_COMPILED`) | 7.5 | 1.9 | [tools/to-csharp](../tools/to-csharp/README.md) |
+| Pausing | 5.8 | 6.4 | 2% of time |
+| Stacks for a plugin | 6.3 | 8.3 | many calls of one module by turns: [docs/stacks.md](stacks.md) |
+| Joining | 4.4 | 5.8 |  |
+| The calls of a trap | 3.3 | 3.7 | which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line |
+| Files and the rest for plugins (Services) | 23.8 | 24.7 |  |
+| WASI without files | 3.9 | 5.3 |  |
+| Kept modules (Loader) | 3.4 | 3.6 | programs that already use files get it for almost nothing |
+| Modules from a server, in the component | 3.2 | 3.5 |  |
+| Signatures with Ed25519 | 6.4 | 8.9 | no expert has checked it |
+| Component Model | 99.6 | 92.7 | [docs/components.md](components.md) |
+| **The package with all of it**, without the lines with a define that adds | 200.2 | 194.6 |  |
 
 ## What is not there
 
