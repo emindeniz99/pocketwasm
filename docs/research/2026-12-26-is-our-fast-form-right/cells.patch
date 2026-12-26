@@ -1,9 +1,9 @@
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Cells.cs b/projects/csharp-wasm-core/src/WasmCore/Cells.cs
 new file mode 100644
-index 00000000..9b078a8c
+index 00000000..908e20a4
 --- /dev/null
 +++ b/projects/csharp-wasm-core/src/WasmCore/Cells.cs
-@@ -0,0 +1,312 @@
+@@ -0,0 +1,315 @@
 +using System;
 +using System.Runtime.CompilerServices;
 +
@@ -153,8 +153,11 @@ index 00000000..9b078a8c
 +        void Pack()
 +        {
 +            pn = jumps = 0;
++            // Once and large enough for nearly all, because each doubling is work and garbage.
 +            if (at.Length <= cn)
-+                at = new int[Math.Max(cn + 1, at.Length * 2)];
++                at = new int[cn + 1];
++            if (cells.Length < cn + (cn >> 2))
++                cells = new ulong[cn + (cn >> 2)];
 +            for (int k = 0; k < cn; k++)
 +            {
 +                at[k] = pn;

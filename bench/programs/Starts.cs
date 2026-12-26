@@ -114,5 +114,24 @@ public static class Starts
             yield return line + " | " + bytes / 1024 + " | " + functions + " |";
         }
         Work.Read = name => new Module(Work.File_(name + ".wasm"));
+
+        // Everything at once, as Prepare does behind a loading screen.
+        foreach (string name in new[] { "quickjs-alone", "hunt" })
+        {
+            var module = new Module(Work.File_(name + ".wasm"), false);
+            var all = new List<Round>();
+            for (int i = 0; i < rounds; i++)
+            {
+                var one = new Instance(module, new Imports { MissingFunctionsTrap = true });
+                ReadyCode.Zero();
+                long from = Stopwatch.GetTimestamp();
+                while (!one.Prepare(1000)) { }
+                all.Add(new Round { All = Ms(from) });
+            }
+            double best = double.MaxValue;
+            foreach (Round r in all)
+                best = Math.Min(best, r.All);
+            yield return "translating all " + ReadyCode.Functions + " functions of " + name + ".wasm, " + ReadyCode.Bytes / 1024 + " KB of code: best " + best.ToString("F2") + " ms, middle " + Middle(all, r => r.All).ToString("F2") + " ms";
+        }
     }
 }

@@ -30,6 +30,8 @@ namespace WasmCore
             Functions,
             Bytes;
         static readonly List<Function> made = new List<Function>();
+        // The numbers in front of the code of a function.
+        const int Head = 28;
         static byte[] file;
         static readonly Dictionary<int, int> places = new Dictionary<int, int>();
 
@@ -78,9 +80,20 @@ namespace WasmCore
             f.Frame = Get(at + 12);
             f.Cost = Get(at + 16);
             f.Wide = Get(at + 20) != 0;
-            f.Regions = new Region[0];
             f.Code = New(f.Code, bytes);
-            new ReadOnlySpan<byte>(file, at + 24, bytes).CopyTo(AsBytes(f.Code));
+            new ReadOnlySpan<byte>(file, at + Head, bytes).CopyTo(AsBytes(f.Code));
+            f.Regions = new Region[Get(at + 24)];
+            at += Head + bytes;
+            for (int i = 0; i < f.Regions.Length; i++, at += 24)
+                f.Regions[i] = new Region
+                {
+                    Tag = Get(at) < 0 ? null : (Tag)f.Home.Items[4][Get(at)],
+                    Reference = Get(at + 4) != 0,
+                    Pc = Get(at + 8),
+                    At = Get(at + 12),
+                    From = Get(at + 16),
+                    To = Get(at + 20),
+                };
         }
 
         /// <summary>Writes what was remembered.</summary>
@@ -91,13 +104,13 @@ namespace WasmCore
                 using (var w = new BinaryWriter(s, System.Text.Encoding.UTF8, true))
                     foreach (Function f in made)
                     {
-                        // Blocks that catch belong to the store too. None of these programs has them.
-                        if (f.Regions.Length > 0)
-                            throw new NotSupportedException();
                         byte[] code = AsBytes(f.Code).ToArray();
-                        foreach (int x in new[] { f.Start, code.Length, f.Locals, f.Frame, f.Cost, f.Wide ? 1 : 0 })
+                        foreach (int x in new[] { f.Start, code.Length, f.Locals, f.Frame, f.Cost, f.Wide ? 1 : 0, f.Regions.Length })
                             w.Write(x);
                         w.Write(code);
+                        foreach (Region one in f.Regions)
+                            foreach (int x in new[] { Array.IndexOf(f.Home.Items[4], one.Tag), one.Reference ? 1 : 0, one.Pc, one.At, one.From, one.To })
+                                w.Write(x);
                     }
                 made.Clear();
                 byte[] all = s.ToArray();
@@ -121,7 +134,7 @@ namespace WasmCore
             if (h != Get(0))
                 throw new InvalidDataException("the file is damaged");
             places.Clear();
-            for (int at = 4; at < file.Length; at += 24 + Get(at + 4))
+            for (int at = 4; at < file.Length; at += Head + Get(at + 4) + Get(at + 24) * 24)
                 places[Get(at)] = at;
         }
     }
