@@ -21,7 +21,7 @@ export function events(root, game) {
   const { from: table, read: readRules, over } = createRequire(import.meta.url)(path.join(game, 'rules.mjs')), rules = readRules(read(path.join(game, table)))
   const templates = Object.fromEntries(fs.readdirSync(path.join(game, 'templates')).filter(f => f.endsWith('.schema.json')).map(f => [f.slice(0, -12), limited(JSON.parse(read(path.join(game, 'templates', f))), rules)]))
   // A name is never a way to another folder.
-  const place = (name) => { if (!isName(name)) throw new Error('a name has small letters, digits and -, and 40 at most'); return path.join(root, 'drafts', name) }
+  const place = (name) => { if (!isName(name)) throw new Error('a name has small letters, digits and -, 40 at most, and is no device of Windows'); return path.join(root, 'drafts', name) }
   const folders = (where) => fs.existsSync(where) ? fs.readdirSync(where).filter(n => /^[a-z0-9-]+$/.test(n)) : []
   const live = (name) => { const text = read(path.join(root, 'live', name + '.json')); return text ? JSON.parse(text) : null }
 

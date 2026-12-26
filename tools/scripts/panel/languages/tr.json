@@ -55,7 +55,7 @@
   "does not fit {pattern}": "{pattern} kalıbına uymuyor",
   "has to be a moment such as 2027-01-01T18:00:00Z": "2027-01-01T18:00:00Z gibi bir an olmalı",
   "The script has a mistake": "Script'te bir hata var",
-  "The name needs small letters, digits and -, and 40 at most.": "Adda yalnızca küçük harf (a-z), rakam ve - olabilir, en çok 40 tane.",
+  "The name needs small letters, digits and -, 40 at most, and is no device of Windows such as nul.": "Adda yalnızca küçük harf (a-z), rakam ve - olabilir, en çok 40 tane; nul gibi bir Windows aygıtının adı olamaz.",
   "The version is a whole number.": "Sürüm bir tam sayı olmalı.",
   "The event ends before it begins.": "Etkinlik başlamadan bitiyor.",
   "Events": "Etkinlikler",
