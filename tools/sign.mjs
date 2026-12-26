@@ -5,7 +5,7 @@
 //   node tools/sign.mjs about NAME VERSION IN.wasm OUT.wasm              only writes the name and the version into the file, without a key: a phone sees with them that a server still has an old file. It protects against nobody.
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const u = n => { const r = []; do { r.push(n > 127 ? n & 127 | 128 : n); n >>>= 7; } while (n); return Buffer.from(r); };
 const text = s => Buffer.concat([u(Buffer.byteLength(s)), Buffer.from(s)]);
@@ -37,7 +37,7 @@ function sign(key, name, version, module) {
 }
 
 export { sign, about, publicKey, section, text };
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
 	const a = process.argv.slice(2);
 	if (a[0] === "new-key" && a.length === 2) {
 		const { privateKey } = crypto.generateKeyPairSync("ed25519");
