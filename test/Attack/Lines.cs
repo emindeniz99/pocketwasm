@@ -37,6 +37,33 @@ static class Lines
             Misbehave.End(() => new Module(new Build().Add(2, "e", "t", 1, 0x40, 0, Func, 0, 1).Bytes())),
             "Malformed"
         );
+        // The standard reads an offset as a number of 64 bits for each memory, so it may take ten bytes: 0 here, in six.
+        t.Same(
+            "an offset in six bytes",
+            Misbehave.End(() =>
+                new Module(
+                    new Build()
+                        .Type()
+                        .Add(5, 0, 1)
+                        .Function(0, none, 0x41, 0, 0x28, 2, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 0x1A)
+                        .Bytes()
+                )
+            ),
+            "returned"
+        );
+        t.Same(
+            "an offset of 2^32",
+            Misbehave.End(() =>
+                new Module(
+                    new Build()
+                        .Type()
+                        .Add(5, 0, 1)
+                        .Function(0, none, 0x41, 0, 0x28, 2, 0x80, 0x80, 0x80, 0x80, 0x10, 0x1A)
+                        .Bytes()
+                )
+            ),
+            "Malformed"
+        );
         t.Same(
             "an export 2^32 - 1",
             Misbehave.End(() =>

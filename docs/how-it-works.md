@@ -203,8 +203,8 @@ The hours are an estimate: 680 lines an hour, which is slow reading with this pa
 | 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,108 | 1.6 | files that somebody changed. The curve in `Signature` needs an expert |
 | 11 | `Services`, `Files`, `Wasi` | 1,487 | 2.2 | names and sizes that a program chooses |
 | 12 | `Simd` | 988 | 1.5 | much, and simple: one operation after the other |
-| 13 | `Compiled`, `Profile`, `Writer` | 1,967 | 2.9 | only when the game brings compiled modules |
-| | all | 15,601 | 23 | |
+| 13 | `Compiled`, `Profile`, `Writer` | 2,051 | 3.0 | only when the game brings compiled modules |
+| | all | 15,685 | 23 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.

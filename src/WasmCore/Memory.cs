@@ -21,7 +21,7 @@ namespace WasmCore
 #if !WASM_NO_PIECES
         const int Log = 16,
             Piece = 1 << Log,
-            InWords = (Piece >> 2) - 1;
+            InWords = (Piece >> 2) - 1; // Compiled.cs relies on it: each piece has this length.
         internal int[][] Words = NoWords.List;
 
         // The word around address e, and the place of it for one who writes.

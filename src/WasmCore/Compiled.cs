@@ -280,46 +280,130 @@ namespace WasmCore
     {
         const MethodImplOptions Inline = MethodImplOptions.AggressiveInlining;
 
+        // ---- the pieces. Memory.Make makes all of them with 16,384 words, and the place in one is less than that, so C#'s check of it is left out. The check of the list stays: it is the check of the standard.
+#if !WASM_NO_PIECES
+        const Unity.IL2CPP.CompilerServices.Option Bounds = Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks;
+
+        [Unity.IL2CPP.CompilerServices.Il2CppSetOption(Bounds, false)]
+        [MethodImpl(Inline)]
+        static ref int In(int[] piece, long e)
+        {
+            return ref piece[(int)e >> 2 & 16383];
+        }
+
+        // Writing to a piece that nobody wrote to makes it.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static int[] Make(Memory m, long e)
+        {
+            Memory.To(m.Words, e) = 0;
+            return m.Words[(int)(e >> 16)];
+        }
+
+        [MethodImpl(Inline)]
+        static int At(Memory m, long e)
+        {
+            int[] q = m.Words[(int)(e >> 16)];
+            return q != null ? In(q, e) : 0;
+        }
+
+        [MethodImpl(Inline)]
+        static ref int To(Memory m, long e)
+        {
+            int[] q = m.Words[(int)(e >> 16)];
+            if (q == null)
+                q = Make(m, e);
+            return ref In(q, e);
+        }
+
+        [MethodImpl(Inline)]
+        static long AtLong(Memory m, long e)
+        {
+            if ((e & 7) != 0)
+                return Memory.Get(m.Words, e, 8);
+            int[] q = m.Words[(int)(e >> 16)];
+            return q != null ? (uint)In(q, e) | (long)In(q, e + 4) << 32 : 0;
+        }
+
+        [MethodImpl(Inline)]
+        static void ToLong(Memory m, long e, long x)
+        {
+            if ((e & 7) != 0)
+            {
+                Memory.Set(m.Words, e, 8, x);
+                return;
+            }
+            int[] q = m.Words[(int)(e >> 16)];
+            if (q == null)
+                q = Make(m, e);
+            In(q, e + 4) = (int)(x >> 32);
+            In(q, e) = (int)x;
+        }
+#else
+        [MethodImpl(Inline)]
+        static int At(Memory m, long e)
+        {
+            return Memory.At(m.Words, e);
+        }
+
+        [MethodImpl(Inline)]
+        static ref int To(Memory m, long e)
+        {
+            return ref Memory.To(m.Words, e);
+        }
+
+        [MethodImpl(Inline)]
+        static long AtLong(Memory m, long e)
+        {
+            return Memory.AtLong(m.Words, e);
+        }
+
+        [MethodImpl(Inline)]
+        static void ToLong(Memory m, long e, long x)
+        {
+            Memory.ToLong(m.Words, e, x);
+        }
+#endif
+
         // ---- memory, as the interpreter does it. a: the place, o: the offset.
         [MethodImpl(Inline)]
         public static int L(Memory m, int a, uint o)
         {
             long e = (uint)a + (long)o;
-            return (e & 3) == 0 ? Memory.At(m.Words, e) : Load(m, e);
+            return (e & 3) == 0 ? At(m, e) : Load(m, e);
         }
 
         [MethodImpl(Inline)]
         public static long LL(Memory m, int a, uint o)
         {
-            return Memory.AtLong(m.Words, (uint)a + (long)o);
+            return AtLong(m, (uint)a + (long)o);
         }
 
         [MethodImpl(Inline)]
         public static int B(Memory m, int a, uint o)
         {
             long e = (uint)a + (long)o;
-            return (byte)(Memory.At(m.Words, e) >> ((int)e << 3));
+            return (byte)(At(m, e) >> ((int)e << 3));
         }
 
         [MethodImpl(Inline)]
         public static int SB(Memory m, int a, uint o)
         {
             long e = (uint)a + (long)o;
-            return (sbyte)(Memory.At(m.Words, e) >> ((int)e << 3));
+            return (sbyte)(At(m, e) >> ((int)e << 3));
         }
 
         [MethodImpl(Inline)]
         public static int H(Memory m, int a, uint o)
         {
             long e = (uint)a + (long)o;
-            return (ushort)((e & 3) == 3 ? LoadShort(m, e) : Memory.At(m.Words, e) >> ((int)e << 3));
+            return (ushort)((e & 3) == 3 ? LoadShort(m, e) : At(m, e) >> ((int)e << 3));
         }
 
         [MethodImpl(Inline)]
         public static int SH(Memory m, int a, uint o)
         {
             long e = (uint)a + (long)o;
-            return (short)((e & 3) == 3 ? LoadShort(m, e) : Memory.At(m.Words, e) >> ((int)e << 3));
+            return (short)((e & 3) == 3 ? LoadShort(m, e) : At(m, e) >> ((int)e << 3));
         }
 
         [MethodImpl(Inline)]
@@ -327,7 +411,7 @@ namespace WasmCore
         {
             long e = (uint)a + (long)o;
             if ((e & 3) == 0)
-                Memory.To(m.Words, e) = x;
+                To(m, e) = x;
             else
                 Store(m, e, x);
         }
@@ -335,7 +419,7 @@ namespace WasmCore
         [MethodImpl(Inline)]
         public static void PLL(Memory m, int a, uint o, long x)
         {
-            Memory.ToLong(m.Words, (uint)a + (long)o, x);
+            ToLong(m, (uint)a + (long)o, x);
         }
 
         [MethodImpl(Inline)]
@@ -343,7 +427,7 @@ namespace WasmCore
         {
             long e = (uint)a + (long)o;
             int k = (int)e << 3 & 31;
-            ref int w = ref Memory.To(m.Words, e);
+            ref int w = ref To(m, e);
             w = w & ~(0xFF << k) | (x & 0xFF) << k;
         }
 
@@ -357,7 +441,7 @@ namespace WasmCore
                 StoreShort(m, e, x);
                 return;
             }
-            ref int w = ref Memory.To(m.Words, e);
+            ref int w = ref To(m, e);
             w = w & ~(0xFFFF << k) | (x & 0xFFFF) << k;
         }
 
