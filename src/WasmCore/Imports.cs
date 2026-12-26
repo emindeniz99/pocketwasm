@@ -8,7 +8,7 @@ namespace WasmCore
     public delegate long HostFunction(Call call);
 
     /// <summary>What a function of C# sees of the call. It is valid until the function returns.</summary>
-    public readonly struct Call
+    public readonly partial struct Call
     {
         readonly Store store;
         readonly FuncType type;
@@ -96,11 +96,6 @@ namespace WasmCore
         public Pending Wait()
         {
             return store.Wait(type, at);
-        }
-
-        internal Pending Wait(Pending again)
-        {
-            return store.Wait(type, at, again);
         }
 #endif
 
@@ -205,9 +200,16 @@ namespace WasmCore
                     Fail.Trap("nothing gives the function " + name);
                     return 0;
                 });
-            else
-                Fail.Unlinkable("unknown import: " + name);
-            Fail.Unlinkable("incompatible import type: " + name);
+            Fail.Unlinkable(
+                (found == null ? "unknown import: " : "incompatible import type: ")
+                    + name
+                    + (
+                        wanted.Module == "wasi_snapshot_preview1" ? ". This is WASI: take the class Wasi or Services"
+                        : wanted.Kind == ExternKind.Function
+                            ? ". Imports.Add has to give it as \"" + Letters.Show(wanted.Function) + "\""
+                        : ""
+                    )
+            );
             return null;
         }
     }

@@ -10,8 +10,11 @@ There is no release yet. The first one will have:
 - Limits for steps, memory, depth and the stack. A wrong or hostile module ends in a `WasmTrap`, which says where.
 - Calls over many frames, C# functions whose result comes later, saved states, a tool that starts a module ahead, a loader for downloaded modules, signatures.
 - `Services`: files, time and streams for programs. Its file system is a module, `files.wasm`, that you give to `Services.Files`. `Flush` puts on the disk what a program wrote and did not close; call it when the game goes to the background. Folders from before 2026-12-26 are not read.
+- Stacks: many calls of one module that go on by turns, for plugins that bring tasks, `async` or generators. One that waits for the game does not hold up the others.
 - Programs with files over WASI 0.1, 0.2 and 0.3, and requests over `wasi:http` to servers that you allow.
 - Components, behind a define.
 - A Unity package with a component, an importer, a page of settings that says what each part weighs, and five samples.
+- A tool that changes modules with garbage collection, exceptions or SIMD into ones that an app without these parts runs.
 - C# for ready programs from npm: SQLite, HarfBuzz, Yoga, Rapier, zstd, Markdown. `Memory.Grow` gives a module more memory, which programs of Emscripten ask their host for.
-- Tools beside the core: events in TypeScript with a panel for designers, modules as C#, files for the languages that need something of their host, plugins of Extism.
+- Events in TypeScript, with a panel for designers: windows made of parts, prices on their buttons, things in the scene, ads and reminders behind a touch, and signed orders that nobody on the way can change.
+- Tools beside the core: modules as C#, files for the languages that need something of their host, plugins of Extism.

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // where.mjs FILE.wasm [OFFSET...]: the places in the source for offsets in a module, such as 0x1a2, as a trap prints them (WasmTrap.Calls). Without offsets it reads a report from its input and writes a line of the source under each call.
 // The module needs a source map: the one that its section "sourceMappingURL" names, beside the file, or FILE.wasm.map. AssemblyScript, Emscripten (-gsource-map) and JZ write one. Without a map it gives the names of the functions.
+// When the source is a module itself, because tools/lower translated it, the place there leads on in the same way.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,13 +94,19 @@ function open(file) {
 	const places = [url && !/^[a-z]+:/i.test(url) ? path.resolve(path.dirname(file), decodeURIComponent(url)) : undefined, file + ".map"];
 	const inline = /^data:[^,]*;base64,(.*)$/s.exec(url ?? "");
 	const at = places.find(x => x !== undefined && fs.existsSync(x)), json = inline ? Buffer.from(inline[1], "base64").toString() : at && fs.readFileSync(at, "utf8");
-	return { all: functions(b), map: json ? readMap(json) : [], size: b.length };
+	return { all: functions(b), map: json ? readMap(json) : [], size: b.length, folder: path.dirname(at && !inline ? at : file) };
 }
 
 export function where(module, offset) {
 	if (!(offset >= 0 && offset < module.size)) return "not in this file";
 	const f = module.all.find(([from, end]) => offset >= from && offset < end), entry = find(module.map, module.all, offset);
 	const name = f ? f[3] ?? "wasm-function[" + f[2] + "]" : "outside of the code";
+	if (entry && /\.wasm$/i.test(entry[1])) {
+		const source = path.resolve(module.folder, entry[1]), known = (module.sources ??= new Map());
+		if (!known.has(source)) known.set(source, fs.existsSync(source) ? open(source) : undefined);
+		const old = known.get(source), place = "0x" + (entry[3] - 1).toString(16);
+		return old ? entry[1] + ":" + place + ": " + where(old, entry[3] - 1) : entry[1] + ":" + place + " (" + name + ")";
+	}
 	return entry ? entry[1] + ":" + entry[2] + ":" + entry[3] + " (" + (entry[4] ?? name) + ")" : name + (module.map.length ? ", no line in the map" : ", no source map");
 }
 

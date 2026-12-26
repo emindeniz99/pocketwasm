@@ -144,6 +144,9 @@ static class Program
             var module = new Module(bytes);
             read = Lap();
             var imports = new Imports { MissingFunctionsTrap = true };
+#if WASM_LOWERED
+            Lowered.AddTo(imports);
+#endif
             int code = 0;
             if (plugin != null)
             {

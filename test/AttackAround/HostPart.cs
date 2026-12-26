@@ -60,6 +60,11 @@ static class HostPart
             Coins -= price;
         }
 
+        public void AskToPay(int price, Action<bool> answer)
+        {
+            answer(true);
+        }
+
         public void Give(string giving, Item[] items)
         {
             foreach (Item item in items)
@@ -176,6 +181,8 @@ static class HostPart
 
         public override void Pay(int price) { }
 
+        public override void AskToPay(int price, Action<bool> answer) { }
+
         /// <summary>For cut.sh: what the player has, on the disk, with the name of each giving, as a careful game does.</summary>
         public string Saved;
 
@@ -211,7 +218,7 @@ static class HostPart
 
         public Event(string module, IEventGame game, string name = "weekend", int day = 20000)
         {
-            Host = new EventHost(name, game);
+            Host = new EventHost(name, game, new EventRules { ServerClock = 1 });
             // As DemoGame makes it.
             Script = new JzScript(
                 new Module(File.ReadAllBytes(Path.Combine(modules, module + ".wasm"))),
@@ -517,6 +524,66 @@ static class HostPart
         t.Same("a path leaves the server or its folder", bad, "");
     }
 
+    // The things of events in a scene: a prefab, its places, and what goes while it moves.
+    static void Stage()
+    {
+        Transform At(string name, float x)
+        {
+            return new Transform { name = name, position = new Vector3(x, 0, 0) };
+        }
+        Transform sky = At("sky", 0),
+            sea = At("sea", 10);
+        var stage = new UnityStage { places = new[] { sky, null, sea } };
+        Resources.Things["events/balloon"] = new GameObject { name = "balloon", Animator = new Animator() };
+        string said = "";
+        object one = new object(),
+            two = new object();
+        void Put(object thing, string asset, string place)
+        {
+            stage.Put(thing, asset, place, () => said += "touched ", good => said += good + " ");
+        }
+        Put(one, "moon", "sky");
+        Put(one, "balloon", "moon");
+        stage.Play(one, "wave");
+        stage.Move(one, "sea", 1);
+        stage.TakeAway(one);
+        t.Same("no such asset, no such place, no such thing", said, "False False ");
+        Put(one, "balloon", "sky");
+        var things = (System.Collections.IDictionary)
+            typeof(UnityStage).GetField("things", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(stage);
+        GameObject Object(object thing)
+        {
+            object kept = things[thing];
+            return (GameObject)kept.GetType().GetField("Object").GetValue(kept);
+        }
+        GameObject balloon = Object(one);
+        typeof(EventThing)
+            .GetMethod("OnMouseUpAsButton", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(balloon.Has[0], null);
+        t.Same("a touch", said, "False False True touched ");
+        stage.Move(one, "sea", 1);
+        for (int i = 0; i < 31; i++)
+            stage.Step();
+        t.Check("half of the way", Math.Abs(balloon.transform.position.x - 5) < 0.3, balloon.transform.position.x + "");
+        stage.Move(one, "sky", 0);
+        for (int i = 0; i < 5; i++)
+            stage.Step();
+        t.Same("a second move ends the first", balloon.transform.position.x + " " + stage.Running.Count, "0 0");
+        stage.Play(one, "wave");
+        t.Same("an animation", balloon.Animator.Plays, "wave");
+        stage.Move(one, "sea", 60);
+        stage.TakeAway(one);
+        stage.Step();
+        stage.Step();
+        t.Same("gone while it moves", (balloon == null) + " " + stage.Running.Count, "True 0");
+        Put(two, "balloon", "sky");
+        UnityEngine.Object.Destroy(Object(two));
+        stage.Move(two, "sea", 1);
+        stage.Play(two, "wave");
+        stage.TakeAway(two);
+        t.Same("the scene took it first", things.Count, 0);
+    }
+
     static void Demo()
     {
         const BindingFlags all = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -551,7 +618,8 @@ static class HostPart
                     text =
                         "{\"name\":\"demo\",\"functions\":[\""
                         + string.Join("\",\"", new EventHost("a", new Game()).Functions.Keys)
-                        + "\"]}",
+                        // A game without the clock of a server has no giveItems.
+                        + "\",\"giveItems\"],\"optional\":[\"giveItems\"]}",
                 },
             };
             Do(demo, "Start");
@@ -599,7 +667,7 @@ static class HostPart
         t.Same(
             "each kind of part",
             See(),
-            "Hello|One/Two|field x||box 100|box 100|box 100|box 0|366.00:00:00|More|Close"
+            "Close|Hello|One/Two|field x||box 100|box 100|box 100|box 0|366.00:00:00|More"
         );
         GUILayout.Tab = 0;
         See();
@@ -683,8 +751,8 @@ static class HostPart
                             )[k.GetString()] + "";
                         try
                         {
-                            new EventHost("a", new Game()).Functions["giveItems"](
-                                new object[] { "[{\"kind\":\"" + k.GetString() + "\",\"count\":" + most + "}]" }
+                            new EventHost("a", new Game()).Functions["giveReward"](
+                                new object[] { "a", "[{\"kind\":\"" + k.GetString() + "\",\"count\":" + most + "}]" }
                             );
                         }
                         catch (ArgumentException e)
@@ -721,6 +789,7 @@ static class HostPart
         Pictures();
         Demo();
         Parts();
+        Stage();
 #if !MONO && !IL2CPP
         Templates();
 #endif

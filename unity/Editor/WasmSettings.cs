@@ -139,9 +139,8 @@ namespace WasmCore.Editor
             {
                 Name = "Stacks",
                 Symbol = "WASM_NO_STACKS",
-                Needs = "WASM_NO_PAUSE",
                 Text =
-                    "the class Stacks, with which a plugin keeps many calls that go on by turns, for tasks and async. With the stripping level High it is only in a game that uses it",
+                    "the class Stacks, with which a plugin keeps many calls that go on by turns, for tasks and async",
                 Without = "C# that uses it does not compile",
                 InTiny = true,
             },
@@ -216,7 +215,7 @@ namespace WasmCore.Editor
                 IsExtra = true,
                 Text =
                     "the classes ComponentFile and ComponentInstance: functions with texts, lists and records, and programs of WASI 0.2 and 0.3. "
-                    + "Not in Full, because the component of this package runs modules only. With the stripping level High the size above is for a game that does not use it yet",
+                    + "Not in Full, because the component of this package runs modules only. With the stripping level High it is only in a game that uses it",
                 Without = "components end in an error, and C# that uses these classes does not compile",
             },
             new Part

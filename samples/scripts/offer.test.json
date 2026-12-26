@@ -1,5 +1,5 @@
 {
-  "game": { "playerName": "Ayşe", "level": 12, "coins": 1000, "bought": [] },
+  "game": { "playerName": "Ayşe", "level": 12, "coins": 1000, "bought": [], "giveReward": true },
   "tests": [
     {
       "name": "a new player gets no offer",
@@ -10,8 +10,8 @@
       "name": "buys at once",
       "steps": [
         { "call": "start", "with": [{ "minutes": 60, "discount": 25, "minimumLevel": 5 }], "gives": true, "game": [["showOffer", { "id": "weekend", "title": "Weekend chest", "price": 400, "items": [{ "kind": "gem", "count": 50 }, { "kind": "skin", "count": 1 }] }, 3600]] },
-        { "call": "touched", "game": [["ask", "Ayşe, buy 50 gem, 1 skin for 400 coins?", ["Buy", "Later"]]] },
-        { "answer": 0, "game": [["pay", 400], ["giveItems", [{ "kind": "gem", "count": 50 }, { "kind": "skin", "count": 1 }]], ["hideOffer", "weekend"]] }
+        { "call": "touched", "game": [["showWindow", { "title": "Weekend chest", "text": "Ayşe, buy 50 gem, 1 skin for 400 coins?", "picture": null, "buttons": ["Buy", "Later"], "price": 400 }]] },
+        { "answer": 0, "game": [["pay", 400], ["giveReward", "weekend", [{ "kind": "gem", "count": 50 }, { "kind": "skin", "count": 1 }]], ["hideOffer", "weekend"]] }
       ]
     },
     {
@@ -20,7 +20,7 @@
       "steps": [
         { "call": "start", "with": [{ "minutes": 60, "discount": 25, "minimumLevel": 5 }], "gives": true },
         { "wait": 1800, "game": [["showOffer"]] },
-        { "call": "touched", "game": [["ask", "Ayşe, buy 50 gem, 1 skin for 300 coins?"]] },
+        { "call": "touched", "game": [["showWindow", { "title": "Weekend chest", "text": "Ayşe, buy 50 gem, 1 skin for 300 coins?", "picture": null, "buttons": ["Buy", "Later"], "price": 300 }]] },
         { "answer": null },
         { "call": "touched" },
         { "answer": 0, "game": [["pay", 300], ["ask", "You need 50 more coins.", ["OK"]]] },

@@ -1,0 +1,60 @@
+{
+  "game": {"saved": null, "has": true, "giveReward": true, "nameOf": "50 gold", "remind": true},
+  "tests": [
+    {
+      "name": "catches it, and again for an ad",
+      "steps": [
+        {"call": "start", "with": [{"thing": "balloon", "from": "sky-left", "to": "sky-right", "seconds": 40, "items": [{"kind": "gold", "count": 50}], "title": "You caught it!", "text": "The balloon had {things} on board.", "close": "Great", "more": "Again, for an ad", "twice": "{things} more for you!", "sound": "coins", "remind": "A balloon is over your town again."}], "game": [["put", "balloon", "balloon", "sky-left"]]},
+        {"answer": true, "game": [["move", "balloon", "sky-right", 40]]},
+        {"call": "used", "with": ["balloon"], "game": [["giveReward"], ["save"], ["takeAway", "balloon"], ["vibrate", "light"], ["playSound", "coins"], ["remind", "tomorrow", "A balloon is over your town again.", 86400], ["showWindow", {"title": "You caught it!", "text": "The balloon had 50 gold on board.", "picture": null, "buttons": ["Great", "Again, for an ad"]}]]},
+        {"call": "used", "with": ["balloon"]},
+        {"answer": 1, "game": [["showAd", "balloon"]]},
+        {"answer": "watched", "game": [["giveReward"], ["showWindow", {"title": "You caught it!", "text": "50 gold more for you!", "picture": null, "buttons": ["Great"]}]]},
+        {"answer": 0}
+      ]
+    },
+    {
+      "name": "closes the ad",
+      "steps": [
+        {"call": "start", "with": [{"thing": "balloon", "from": "sky-left", "to": "sky-right", "seconds": 40, "items": [{"kind": "gold", "count": 50}], "title": "You caught it!", "text": "The balloon had {things} on board.", "close": "Great", "more": "Again, for an ad", "twice": "{things} more for you!", "sound": "coins", "remind": "A balloon is over your town again."}]},
+        {"answer": true},
+        {"call": "used", "with": ["balloon"]},
+        {"answer": 1},
+        {"answer": "closed"}
+      ]
+    },
+    {
+      "name": "wants no ad, and has no message",
+      "steps": [
+        {"call": "start", "with": [{"thing": "balloon", "from": "sky-left", "to": "sky-right", "seconds": 40, "items": [{"kind": "gold", "count": 50}], "title": "You caught it!", "text": "The balloon had {things} on board.", "close": "Great", "more": "Again, for an ad", "twice": "{things} more for you!", "sound": "", "remind": ""}]},
+        {"answer": true},
+        {"call": "used", "with": ["balloon"], "game": [["vibrate"], ["showWindow"]]},
+        {"answer": 0}
+      ]
+    },
+    {
+      "name": "an ad that nobody offers",
+      "steps": [
+        {"call": "start", "with": [{"thing": "balloon", "from": "sky-left", "to": "sky-right", "seconds": 40, "items": [{"kind": "gold", "count": 50}], "title": "You caught it!", "text": "The balloon had {things} on board.", "close": "Great", "more": "", "twice": "{things} more for you!", "sound": "coins", "remind": "A balloon is over your town again."}]},
+        {"answer": true},
+        {"call": "used", "with": ["balloon"], "game": [["showWindow", {"title": "You caught it!", "text": "The balloon had 50 gold on board.", "picture": null, "buttons": ["Great"]}]]},
+        {"answer": 0}
+      ]
+    },
+    {
+      "name": "a game without the thing",
+      "steps": [
+        {"call": "start", "with": [{"thing": "balloon", "from": "sky-left", "to": "sky-right", "seconds": 40, "items": [{"kind": "gold", "count": 50}], "title": "You caught it!", "text": "The balloon had {things} on board.", "close": "Great", "more": "Again, for an ad", "twice": "{things} more for you!", "sound": "coins", "remind": "A balloon is over your town again."}]},
+        {"answer": false},
+        {"call": "used", "with": ["balloon"]}
+      ]
+    },
+    {
+      "name": "an older game",
+      "game": {"has": false},
+      "steps": [
+        {"call": "start", "with": [{"thing": "balloon", "from": "sky-left", "to": "sky-right", "seconds": 40, "items": [{"kind": "gold", "count": 50}], "title": "You caught it!", "text": "The balloon had {things} on board.", "close": "Great", "more": "Again, for an ad", "twice": "{things} more for you!", "sound": "coins", "remind": "A balloon is over your town again."}]}
+      ]
+    }
+  ]
+}

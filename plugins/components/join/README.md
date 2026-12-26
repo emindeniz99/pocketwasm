@@ -39,7 +39,7 @@ A phone takes some three to four times as long. That is an estimate; no phone ha
 var game = new ComponentImports()
     .Add("game:shop/host@1.0.0", "price", c => prices[(string)c[0]])
     .Add("game:shop/host@1.0.0", "log", c => { Debug.Log((string)c[0]); return null; });
-var one = new ComponentInstance(shop, game, new Services { Folder = folder + "/shop" });
+var one = new ComponentInstance(shop, game, new Services { Files = new Module(filesFile), Folder = folder + "/shop" });
 var offers = (object[])one.Call("game:shop/shop@1.0.0#offers", 3u);
 ```
 
@@ -67,14 +67,15 @@ Some components need the class after all. `Module.ExportNames` shows it: one nam
 
 ## Async, streams and WASI 0.3
 
-The converter puts the tasks, streams and futures of the standard into the module, as WebAssembly. The app needs one thing for them: [host/ComponentTasks.cs](../host/ComponentTasks.cs), which lets many calls stand still in the middle and go on in turn. The define `WASM_NO_ASYNC` takes it out. Then a component with async functions ends in a reason, and everything else works.
+The converter puts the tasks, streams and futures of the standard into the module, as WebAssembly. The app needs one thing for them: [host/ComponentTasks.cs](../host/ComponentTasks.cs), over the [stacks](../../../docs/stacks.md) of the core. The define `WASM_NO_ASYNC` takes it out, and so do `WASM_NO_STACKS` and `WASM_NO_PAUSE`. Then a component with async functions ends in a reason, and everything else works.
 
 `ComponentInstance` does the rest by itself: `Call`, `Begin` and `ComponentStream` are those of the loader. A program for WASI 0.3, or a function with a few numbers, needs only `ComponentTasks.cs`:
 
 ```csharp
 Imports imports = services.AddTo(new Imports());
-var tasks = new ComponentTasks(imports);
-tasks.Instance = new Instance(new Module(converted), imports);
+var store = new Store();
+var tasks = new ComponentTasks(imports, store);
+tasks.Instance = new Instance(new Module(converted), imports, store);
 TaskCall program = tasks.Begin("wasi:cli/run@0.3.0#run");
 while (!program.Run(100000))
     yield return null;

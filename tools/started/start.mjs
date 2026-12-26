@@ -1,5 +1,5 @@
 // start.mjs MODULE.wasm -o OUT.wasm [--with START.mjs] [--call FUNCTION]... [-- ARGUMENTS]: starts a module here, once, and writes a module that stands where the start ended. README.md beside this file explains it.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -79,7 +79,7 @@ export function wasi(instance) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let o
   try { o = parseArgs({ allowPositionals: true, options: { out: { type: 'string', short: 'o' }, with: { type: 'string' }, call: { type: 'string', multiple: true, default: [] } } }) } catch (e) { console.error(e.message) }
   if (!o?.values.out || !o.positionals.length) { console.error(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n')[0].slice(3)); process.exit(2) }

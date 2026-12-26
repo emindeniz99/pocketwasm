@@ -261,7 +261,7 @@ namespace WasmCore
         {
             var f = Export(name) as Function;
             if (f == null)
-                Fail.Unlinkable("the module exports no function " + name);
+                Fail.Unlinkable("the module exports no function " + name + ". See Module.ExportNames");
             return f;
         }
 

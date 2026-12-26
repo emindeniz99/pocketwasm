@@ -1,5 +1,7 @@
 # Which language for a plugin or a mod?
 
+You have a finished program or a Kotlin module already? [A program with a main](net.md#a-program-with-a-main) runs it with six lines of C#.
+
 This core runs one small program that 22 tools compiled from 19 languages. Each prints the same text as in Node. C# makes a [component](#components), and that runs too. The numbers are from 2026-12-26, with the newest release of each tool on that day.
 
 ## Pick one
@@ -12,7 +14,7 @@ This core runs one small program that 22 tools compiled from 19 languages. Each 
 | Known scripts in JavaScript, fast | **[JZ](../tools/scripts/README.md)** | it compiles the script itself: 42 KB, and the fastest of all here |
 | A language like TypeScript, small files | **AssemblyScript** | 13 KB. Looks like TypeScript and is another language: no closures, for example |
 | Small files and garbage collection | **MoonBit** (12 to 15 KB), **OCaml** (105 KB) | OCaml is quick here, MoonBit is a young language |
-| Code that you share with an app | **Dart** (41 KB), **Kotlin** (195 KB), **Java** by TeaVM (29 KB), **Swift** embedded (247 KB) | they use the garbage collector of the core. Dart and Java need a file of C# from [plugins/languages](../plugins/languages/README.md) |
+| Code that you share with an app | **Dart** (41 KB), **Kotlin** (195 KB), **Java** by TeaVM (29 KB), **Swift** embedded (247 KB) | they use the garbage collector of the core, and Kotlin goes [without it](../tools/lower/README.md) for a small app. Dart and Java need a file of C# from [plugins/languages](../plugins/languages/README.md) |
 | Go | **TinyGo** (330 KB) | Go itself makes 2.5 MB and takes 27 ms to read |
 | Plugins that also run in other programs | **[Extism](../plugins/extism/README.md)** in Rust | one kind of plugin for many hosts |
 
@@ -54,7 +56,7 @@ The program counts 20,000 words in a map, sorts them, throws and catches an erro
 | Python 3.15 | 32,521 | 12,292 | 1,103 | none | its library as a file, 3 to 10 MB |
 | Ruby 4.0 | 37,154 | 12,141 | 2,014 | none | |
 
-- **WASI** is the class `Wasi` of the core for programs that print and read the clock, and [plugins/wasi](../plugins/wasi/README.md) for programs with files.
+- **WASI** is the interface through which a program reaches the system. Here it is the class [`Wasi`](net.md#a-program-with-a-main) of the core for programs that print and read the clock, and [plugins/wasi](../plugins/wasi/README.md) for programs with files.
 - **C is slower than C++** in this table because its program formats each word with `snprintf`. Compare languages by an order of magnitude and not by a factor of two: each library does the work in its own way.
 - **Scala.js** works in the test only. Its compiler writes JavaScript beside each module, so there is no one file of C# for all programs.
 - **J2CL** was not tried, because it needs the build system Bazel. **js2** 0.71 made a module for this program that no engine accepts.
@@ -78,7 +80,7 @@ A component is a file with modules in it that says which texts, lists and record
 
 ## Old exceptions
 
-WebAssembly had another form of exceptions before 3.0 (`try`, `catch`, `rethrow`). Browsers still run it, and the core refuses it with `illegal opcode`. Many tools make it by themselves, so say what you want:
+WebAssembly had another form of exceptions before 3.0 (`try`, `catch`, `rethrow`). Browsers still run it, and the core refuses it with `illegal opcode: exceptions from before 3.0`. Many tools make it by themselves, so say what you want:
 
 | Tool | Say |
 |---|---|
@@ -93,7 +95,9 @@ You have only the finished file? [Binaryen](https://github.com/WebAssembly/binar
 wasm-opt -all --disable-compact-imports --translate-to-exnref old.wasm -o new.wasm
 ```
 
-It did so for eight published files, among them MuPDF, Pyodide and DuckDB, in at most five seconds each, and the core reads all of the results. A program in C++ runs as fast as one that clang made in the new form.
+`node lower.mjs old.wasm new.wasm` of [tools/lower](../tools/lower/README.md) does it as well, and the new file then needs no exceptions in the core at all.
+
+Binaryen translated eight published files, among them MuPDF, Pyodide and DuckDB, in at most five seconds each, and the core reads all of the results. A program in C++ runs as fast as one that clang made in the new form.
 
 ## Files that other people published
 

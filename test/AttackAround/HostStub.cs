@@ -27,7 +27,32 @@ namespace UnityEngine
         public static T Instantiate<T>(T one, Transform parent)
             where T : Object
         {
-            return one;
+            return one is GameObject from
+                ? (T)(Object)new GameObject { name = from.name, Animator = from.Animator }
+                : one;
+        }
+
+        // As Unity: what is destroyed equals null.
+        public static bool operator ==(Object a, Object b)
+        {
+            bool x = a is null || a.gone,
+                y = b is null || b.gone;
+            return x || y ? x && y : ReferenceEquals(a, b);
+        }
+
+        public static bool operator !=(Object a, Object b)
+        {
+            return !(a == b);
+        }
+
+        public override bool Equals(object o)
+        {
+            return ReferenceEquals(this, o);
+        }
+
+        public override int GetHashCode()
+        {
+            return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
         }
     }
 
@@ -39,14 +64,45 @@ namespace UnityEngine
         public Transform transform;
     }
 
-    public class Transform : Component { }
+    public class Transform : Component
+    {
+        public Vector3 position;
+
+        public void SetParent(Transform to, bool stays) { }
+    }
+
+    public class Animator : Component
+    {
+        public string Plays;
+
+        public void Play(string name)
+        {
+            Plays = name;
+        }
+    }
 
     public class GameObject : Object
     {
+        public readonly List<Component> Has = new List<Component>();
+        public Animator Animator;
+        Transform place;
+        public Transform transform
+        {
+            get { return place ?? (place = new Transform()); }
+        }
+
+        public T GetComponentInChildren<T>()
+            where T : Component
+        {
+            return Animator as T;
+        }
+
         public T AddComponent<T>()
             where T : Component, new()
         {
-            return new T();
+            var one = new T();
+            Has.Add(one);
+            return one;
         }
     }
 
@@ -108,7 +164,7 @@ namespace UnityEngine
             where T : Object
         {
             if (path != "files")
-                return null;
+                return Things.TryGetValue(path, out Object one) ? one as T : null;
             object file = new WasmCore.WasmFile();
             typeof(WasmCore.WasmFile)
                 .GetField("bytes", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
@@ -121,6 +177,8 @@ namespace UnityEngine
             return Environment.GetEnvironmentVariable("FILES_WASM")
                 ?? System.IO.Path.Combine(System.IO.Path.GetDirectoryName(here), "../../plugins/files/files.wasm");
         }
+
+        public static readonly Dictionary<string, Object> Things = new Dictionary<string, Object>();
     }
 
     public static class Application
@@ -149,6 +207,7 @@ namespace UnityEngine
     public static class Time
     {
         public static float unscaledDeltaTime = 0.016f,
+            deltaTime = 0.016f,
             realtimeSinceStartup;
     }
 
@@ -168,7 +227,21 @@ namespace UnityEngine
 
     public struct Vector3
     {
-        public Vector3(float x, float y, float z) { }
+        public float x,
+            y,
+            z;
+
+        public Vector3(float x, float y, float z)
+        {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        public static Vector3 Lerp(Vector3 a, Vector3 b, float t)
+        {
+            return new Vector3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+        }
     }
 
     public struct Rect
@@ -234,6 +307,11 @@ namespace UnityEngine
         Android,
         WebGLPlayer,
         LinuxPlayer,
+    }
+
+    public static class GUIUtility
+    {
+        public static string systemCopyBuffer;
     }
 
     public static class GUILayoutUtility
@@ -546,9 +624,21 @@ namespace UnityEngine.Networking
 
         public void SetRequestHeader(string name, string value) { }
 
+        /// <summary>What the server says beside its answer, such as Date.</summary>
+        public static readonly Dictionary<string, string> Headers = new Dictionary<string, string>();
+        public static int LastTimeout,
+            LastRedirects;
+
+        public string GetResponseHeader(string name)
+        {
+            return Headers.TryGetValue(name, out string value) ? value : null;
+        }
+
         public UnityWebRequestAsyncOperation SendWebRequest()
         {
             Asked.Add(url);
+            LastTimeout = timeout;
+            LastRedirects = redirectLimit;
             byte[] got = Server(url);
             responseCode = got == null ? 0 : 200;
             result =

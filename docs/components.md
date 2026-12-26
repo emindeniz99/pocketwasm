@@ -8,9 +8,9 @@ In Unity they are the tick *Component Model* in *Project Settings > WebAssembly*
 
 | Defines beside `WASM_COMPONENTS` | adds | |
 |---|---:|---|
-| none | 95 KB | everything on this page |
-| `WASM_NO_ASYNC` | 76 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
-| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 61 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
+| none | 94 KB | everything on this page |
+| `WASM_NO_ASYNC` | 75 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
+| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 58 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
 
 For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
@@ -61,7 +61,9 @@ world plugin {
 }
 ```
 
-The crate [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) makes Rust types of it. Without the `crate-type` no `.wasm` comes out.
+You need Rust with `rustup target add wasm32-unknown-unknown`, and [wasm-tools](https://github.com/bytecodealliance/wasm-tools/releases): take the finished file for your system, or `cargo install --locked wasm-tools`, which compiles for some minutes.
+
+The crate [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) makes Rust types of the interface. Without the `crate-type` no `.wasm` comes out.
 
 ```sh run
 cargo new --lib shop
@@ -98,9 +100,42 @@ wasm-tools component new shop/target/wasm32-unknown-unknown/release/shop.wasm -o
 
 With this target the plugin needs only what your game gives it. `--target wasm32-wasip2` makes a component in one step, but Rust's library then asks for WASI, so you have to give it that too (below).
 
-In JavaScript: `npm install @bytecodealliance/jco @bytecodealliance/componentize-js`, then `npx jco componentize shop.js --wit wit -n plugin --disable all -o shop.component.wasm`. The package that is called only `jco` is another one. The file is 11 MB (3.8 MB with gzip), because a JavaScript engine is in it. [QuickJS as a module](../README.md) is far smaller when you write the glue yourself.
+In JavaScript: `npm install @bytecodealliance/jco @bytecodealliance/componentize-js`, then `npx jco componentize shop.js --wit wit -n plugin --disable all -o shop.component.wasm`. The package that is called only `jco` is another one. The file is 11 MB (3.8 MB with gzip), because a JavaScript engine is in it. QuickJS as an ordinary module, 551 KB zipped, is far smaller when you write the glue yourself: [QuickJs.cs](../samples/two-engines/QuickJs.cs).
 
 ## Call it from C#
+
+A whole program for .NET, beside the file that you just made. `WASM` is your clone of this repository, as `export WASM=~/csharp-wasm-core`:
+
+```sh run
+dotnet new console -o game
+dotnet add game reference $WASM/src/WasmCore.Components/WasmCore.Components.csproj
+```
+
+```csharp game/Program.cs
+using WasmCore;
+
+var prices = new Dictionary<string, uint> { ["sword"] = 23 };
+var imports = new ComponentImports()
+    .Add("game:shop/host@1.0.0", "log", c => { Console.WriteLine((string)c[0]); return null; })
+    .Add("game:shop/host@1.0.0", "price", c => prices.TryGetValue((string)c[0], out uint price) ? (object)price : null);
+var plugin = new ComponentInstance(new ComponentFile(File.ReadAllBytes("shop.component.wasm")), imports);
+
+foreach (object[] offer in (object[])plugin.Call("game:shop/shop@1.0.0#offers", 3u))
+    Console.WriteLine($"{offer[0]} costs {offer[1]}");
+var answer = (Case)plugin.Call("game:shop/shop@1.0.0#buy", "sword", 30u);
+Console.WriteLine($"{answer.Name} {answer.Value}");
+```
+
+```sh run
+dotnet run --project game
+```
+
+```text
+sword costs 23
+sold 7
+```
+
+In a game the same looks like this:
 
 ```csharp
 using WasmCore;
@@ -131,7 +166,7 @@ A function has the name of its interface, `#` and its own name; one that stands 
 | a resource of your game | your own object. `imports.AddResource(interface, name, dropped)` tells you when the component lets go of it |
 | `stream`, `future` | `ComponentStream`, with `Read`, `Write` and `Close`; nothing in it waits |
 
-When you give a wrong type or too few arguments, you get an `ArgumentException`. The component cannot be called after that, as after every error: make a new one.
+When you give a wrong type or too few arguments, you get an `ArgumentException`. The component cannot be called after that, as after every error: make a new one. Only a name that is not there does no harm: that is a `WasmTrap`, and the component goes on.
 
 ## Functions that take their time
 

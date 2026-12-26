@@ -5,7 +5,8 @@ import { place } from '../../lines.mjs'
 import { defaults, empty, given, isName, mistakes, say, uses } from '../../settings.mjs'
 import { over } from 'rules'
 import { editor } from './editor.js'
-import { sign } from './sign.js'
+import { sign, signOrder } from './sign.js'
+import { gifts, isLabel, order, tighter, times, within } from '../../order.mjs'
 
 const at = (id) => document.getElementById(id), make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
 const kit = await (await fetch('kit.json')).json(), code = await (await fetch('browser.js')).text()
@@ -73,9 +74,11 @@ function tick() {
   for (const c of viewClocks) c.at.textContent = clock(c.left - (time - c.since) / 1000)
   for (const [id, c] of Object.entries(clocks)) if (c) { const place = at(id).querySelector('.clock'); if (place) place.textContent = clock(c.left - (time - c.since) / 1000) }
 }
+// The coin of the preview.
+const priced = (text, price) => price > 0 ? [make('span', { textContent: text }), make('b', { textContent: ` 🪙 ${number(price)}` })] : [text]
 function seconds(id, value, when) { clocks[id] = typeof value?.secondsLeft === 'number' ? { left: value.secondsLeft, since: when } : null; return clocks[id] ? [make('span', { className: 'clock' })] : [] }
 const sees = {
-  log: ({ level, line, place }, when) => place === undefined || level !== 'error' ? log(line, level === 'log' ? '' : level, when) : failed(line, place, when),
+  log: ({ level, line, place, values }, when) => level === 'preview' ? log(t(line, values), 'warn', when) : place === undefined || level !== 'error' ? log(line, level === 'log' ? '' : level, when) : failed(line, place, when),
   call: ({ name, with: a }, when) => log(`${name}(${a.map(v => JSON.stringify(v)).join(', ')})`, '', when),
   player: (p) => { player = p; at('player').textContent = `${p.name}, ${t('level {n}', { n: p.level })}, ${t('{n} coins', { n: number(p.coins) })}${p.things.length ? '. ' + t('Has {things}', { things: p.things.map(thing).join(', ') }) : ''}` },
   shop(v, when) { at('shop').hidden = !v; const left = seconds('shop', v, when); if (v) at('shop').replaceChildren(make('b', { textContent: v.title }), t('{things} for {n} coins', { things: (v.items ?? []).map(thing).join(', '), n: number(v.price) }) + ' ', ...left); tick() },
@@ -99,7 +102,7 @@ const sees = {
       if (p.kind === 'row') return make('div', { className: 'lies' }, ...all.map(x => { const one = make_(x); one.style.flex = `${x.share > 0 ? x.share : 1} 1 0`; return one }))
       if (p.kind === 'tabs') { const open = Math.max(0, Math.min(p.value ?? 0, all.length - 1)); return make('div', { className: 'column' }, make('div', { className: 'lies' }, ...all.map((x, i) => make('button', { type: 'button', textContent: x.text ?? '', className: i === open ? 'main' : '', ariaPressed: i === open, onclick: () => use(p.id, String(i)) }))), ...(all[open] ? [make_(all[open])] : [])) }
       if (p.kind === 'picture') return kit.pictures.includes(p.picture) ? make('img', { src: `pictures/${p.picture}.png`, alt: '' }) : make('div', { className: 'picture', textContent: t('picture: {name}', { name: p.picture ?? '' }) })
-      if (p.kind === 'button') return make('button', { type: 'button', textContent: p.text ?? '', onclick: () => use(p.id, '') })
+      if (p.kind === 'button') return make('button', { type: 'button', onclick: () => use(p.id, '') }, ...priced(p.text ?? '', p.price))
       if (p.kind === 'bar') return make('progress', { value: Math.max(0, Math.min(1, p.value ?? 0)), max: 1 })
       if (p.kind === 'field') {
         // The player may have typed on since the script answered: only a text of the script's own takes the place of that.
@@ -114,10 +117,14 @@ const sees = {
     if (again) { again.focus(); if (from !== undefined && from !== null && again.setSelectionRange) again.setSelectionRange(from, from) }
     tick()
   },
+  things(all) {
+    at('things').hidden = !all?.length
+    at('things').replaceChildren(...(all ?? []).map(one => make('button', { type: 'button', title: one.asset, onclick: () => usePart(one.id, '', true) }, kit.pictures.includes(one.asset) ? make('img', { src: `pictures/${one.asset}.png`, alt: one.asset }) : make('span', { textContent: one.asset }), make('small', { textContent: one.place + (one.animation ? ', ' + one.animation : '') }))))
+  },
   dialog(v) {
     at('dialog').hidden = !v
     if (!v) return
-    at('dialog').firstElementChild.replaceChildren(...(v.title ? [make('h3', { textContent: v.title })] : []), ...(v.picture ? [kit.pictures.includes(v.picture) ? make('img', { src: `pictures/${v.picture}.png`, alt: '' }) : make('div', { className: 'picture', textContent: t('picture: {name}', { name: v.picture }) })] : []), make('p', { textContent: v.text }), make('div', { className: 'row' }, ...(v.buttons ?? []).map((b, i) => make('button', { textContent: b, onclick: () => touch(i) })), make('button', { textContent: '✕', ariaLabel: t('Close'), onclick: () => touch(null) })))
+    at('dialog').firstElementChild.replaceChildren(...(v.title ? [make('h3', { textContent: v.title })] : []), ...(v.picture ? [kit.pictures.includes(v.picture) ? make('img', { src: `pictures/${v.picture}.png`, alt: '' }) : make('div', { className: 'picture', textContent: t('picture: {name}', { name: v.picture }) })] : []), make('p', { textContent: v.text }), make('div', { className: 'row' }, ...(v.buttons ?? []).map((b, i) => make('button', { onclick: () => touch(i) }, ...priced(b, i === 0 ? v.price : 0))), make('button', { textContent: '✕', ariaLabel: t('Close'), onclick: () => touch(null) })))
     at('dialog').querySelector('button').focus()
   },
 }
@@ -129,7 +136,7 @@ function failed(error, note, when = time) {
   if (where) { const mark = { ...where, column: write.first(where.line), level: 'error', text: plainly(error, t) }; write.mark([mark]); write.show(mark) }
 }
 function says(r, what) {
-  at('nothing').hidden = !!r.error || ['shop', 'badge', 'dialog', 'view'].some(id => !at(id).hidden)
+  at('nothing').hidden = !!r.error || ['shop', 'badge', 'dialog', 'view', 'things'].some(id => !at(id).hidden)
   if (r.steps !== undefined) { at('price').textContent = t('This event took {all} steps so far, {what} {last}. A call may take {most}.', { all: number(r.steps), what, last: number(r.steps - last), most: number(limits().fuel) }); last = r.steps }
   if (r.error) failed(r.error, r.place)
   else if (r.gives !== undefined && r.gives !== null) log(t('{what} gives {value}', { what, value: JSON.stringify(r.gives) }))
@@ -137,7 +144,7 @@ function says(r, what) {
 // The clocks of the view, each from the moment at which the script gave it.
 let viewClocks = [], drawnIds = [], given_since = new Map(), typedInto = new Map()
 const clockSince = (p, when) => { const key = p.id ?? 'x' + (p.in ?? ''), old = given_since.get(key); if (old && old.value === p.value) return old.when; given_since.set(key, { value: p.value, when }); return when }
-const usePart = async (id, text) => says(await engine.ask({ do: 'used', id, text, functions: now.functions }), t('the answer'))
+const usePart = async (id, text, isThing = false) => says(await engine.ask({ do: 'used', id, text, isThing, functions: now.functions }), t('the answer'))
 at('tell').onclick = async () => { if (now) says(await engine.ask({ do: 'happen', name: at('what').value, value: at('value').valueAsNumber || 0, functions: now.functions }), 'happened') }
 let made = null, now = null
 async function start() {
@@ -338,7 +345,7 @@ async function check() {
     const first = await begins(mademe.wasm, mademe.functions, value ?? null)
     if (mine !== edits) return
     if (first.error) { const where = place(first.place, mademe.names); return tell([t('The event does not begin with its settings: {why}', { why: (where ? t('Line {n}:', { n: where.line }) + ' ' : '') + plainly(first.error, t) })], 'error') }
-    passed = { wasm: mademe.wasm, functions: mademe.functions, settings: value ?? undefined, tests: at('tests').value, files: [{ name: 'event.ts', text: mademe.text }] }
+    passed = { tests_: tests, own, wasm: mademe.wasm, functions: mademe.functions, settings: value ?? undefined, tests: at('tests').value, files: [{ name: 'event.ts', text: mademe.text }] }
     tell([t(all ? '{n} tests give what they should, in our engine and in this browser.' : '{n} tests give what they should, in our engine.', { n: tests.tests.length }) + ' ' + t('The longest step took {n} steps of {most}.', { n: number(steps), most: number(limits().fuel) })], 'good')
   } catch (e) { tell([String(e?.message ?? e)], 'error') }
   finally {
@@ -361,10 +368,15 @@ at('save').onclick = async () => {
   // No older "Saved" beside it.
   if (bad) { at('checked').textContent = ''; return }
   try {
+    const most = gifts(at('gifts').value, kit.rules), giftsInDay = times(at('times').value.trim(), kit.rules), channel = at('channel').value.trim()
+    const much = passed.template ? mistakes(within(kit.templates[passed.template].schema, most), passed.settings, '', t, true)[0] : over(passed.tests_, passed.own, tighter(kit.rules, most))[0]
+    if (much) throw new Error(much)
+    if (!isLabel(channel)) throw new Error(t('a channel has small letters, digits and .-_'))
     const key = at('key').files[0], wasm = key ? await sign(await key.text(), name, version, passed.wasm) : passed.wasm
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', wasm))].map(b => b.toString(16).padStart(2, '0')).join('')
-    const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, ...uses(passed.functions), ...(passed.template ? { template: passed.template } : {}), ...given(passed.functions, passed.settings) }
-    save(`${name}.${version}.wasm`, wasm, 'application/wasm'); save(name + '.json', JSON.stringify(about, null, 2) + '\n', 'application/json')
+    if (key && !isLabel(kit.id)) throw new Error(t('a signed event says for which game it is: write "game" into apps.json beside game.d.ts, and make this panel again'))
+    const about = { name, version, serial: version, game: kit.id, channel, gifts: most.length ? most : undefined, giftsInDay, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, ...uses(passed.functions), ...(passed.template ? { template: passed.template } : {}), ...given(passed.functions, passed.settings) }
+    save(`${name}.${version}.wasm`, wasm, 'application/wasm'); save(name + '.json', key ? await signOrder(await key.text(), order(about)) : order(about), 'application/json')
     save(`${name}.${version}.source.json`, archive({ ...about, sha256: hash, tests: passed.tests, files: passed.files }), 'application/json')
     at('checked').textContent = t('Saved {name}.{version}.wasm and {name}.json, and {name}.{version}.source.json for your team', { name, version })
   } catch (e) { at('unsaved').textContent = t('Not saved: {why}', { why: e?.message ?? e }) }

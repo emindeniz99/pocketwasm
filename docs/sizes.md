@@ -1,107 +1,54 @@
 # What each part adds to a game
 
-`bench/size.sh` printed this: what the core adds to an IL2CPP program for Linux, less the same program with empty classes, in bytes. Program and metadata are zipped, each alone, as an app store sends them. Each line from the third on is the core with the validator and that part.
-ARM64 with `-Os` is a small Android build. Minimal is Unity's default stripping level for IL2CPP, High removes more. A game that already uses files, cryptography or the like of .NET pays less for the parts that need it.
-[features.md](features.md) has the parts by feature.
-The line "and atomics" came later, on 2026-12-26: what atomics add to pausing in a run of their own, put on top of the line above it.
-The line "and services" is of the same day, after the files went into a module: what it added in a run of its own, on top of the validator. The lines that have it among others, such as "everything", are from before and some 10 to 15 KB too high.
+`tools/sizes.py` measured this and wrote it, for the core `214c4c5c3c1169f5`: `tools/sizes.py check` fails when the code is another one. The numbers are bytes: what a game for ARM64 with Android's `-Os` has more than the same game without the engine, machine code and metadata, each zipped, by the il2cpp of Unity 6000.0.
+Unity's own C++ is not in them. Minimal is Unity's stripping level when nobody chooses, High removes more.
 
-| arm64, -Os, stripping High | adds, zipped | of it metadata | machine code |
-|---|---:|---:|---:|
-| the core | 45290 | 7271 | 64864 |
-| with the validator | 52278 | 8319 | 74348 |
-| and SIMD | 60241 | 9060 | 86756 |
-| and relaxed SIMD | 60592 | 9243 | 88012 |
-| and exceptions | 56826 | 8824 | 81444 |
-| and tail calls | 51570 | 8354 | 75112 |
-| and typed references | 58299 | 9026 | 83104 |
-| and garbage collection | 72416 | 10852 | 104948 |
-| and saving a state | 55669 | 8634 | 80104 |
-| and WASI | 59818 | 10338 | 88456 |
-| and objects and proposals | 77663 | 11188 | 111668 |
-| and services | 62714 | 10346 | 87860 |
-| and memory in pieces | 53682 | 8419 | 77404 |
-| and other memories | 54175 | 8632 | 78360 |
-| and pausing | 57852 | 10198 | 79672 |
-| and atomics | 61011 | 10644 | 84756 |
-| and joining | 60527 | 9392 | 88756 |
-| and the loader | 54944 | 8784 | 78668 |
-| and functions as C# | 53726 | 8578 | 75940 |
-| and the loader with signatures | 62206 | 10423 | 88044 |
-| everything | 146907 | 20118 | 209284 |
+The [game](../unity/Size/Program.cs) uses each part that it has. With High a game that does not use a part does not pay for it either, with or without its tick.
+Read a line as good to about 3 KB: zip packs the whole program again each time. A game that already uses files or cryptography of .NET pays less for the parts that need them.
 
-| arm64, -Os, stripping Minimal | adds, zipped | of it metadata | machine code |
-|---|---:|---:|---:|
-| the core | 54779 | 8991 | 74436 |
-| with the validator | 61333 | 9961 | 83328 |
-| and SIMD | 71824 | 10870 | 95788 |
-| and relaxed SIMD | 73078 | 11116 | 97108 |
-| and exceptions | 67398 | 10493 | 90316 |
-| and tail calls | 61612 | 10010 | 84104 |
-| and typed references | 68863 | 10861 | 92580 |
-| and garbage collection | 85669 | 13324 | 115384 |
-| and saving a state | 61266 | 9961 | 83344 |
-| and WASI | 69090 | 10725 | 93120 |
-| and objects and proposals | 90393 | 13667 | 123580 |
-| and services | 76953 | 12304 | 103696 |
-| and memory in pieces | 63527 | 10114 | 86536 |
-| and other memories | 64338 | 10173 | 87320 |
-| and pausing | 67890 | 10933 | 88872 |
-| and atomics | 70609 | 11498 | 94112 |
-| and joining | 67796 | 10664 | 91228 |
-| and the loader | 66767 | 10642 | 87608 |
-| and functions as C# | 70795 | 12170 | 90584 |
-| and the loader with signatures | 75180 | 12601 | 97260 |
-| everything | 156489 | 23270 | 211732 |
+| The package for Unity, with its component | Symbol | Minimal | High |
+|---|---|---:|---:|
+| **Full**, which a new project has | `FULL` | 182056 | 177325 |
+| **Tiny**, for modules from a server | `TINY` | 116939 | 106420 |
 
-| x64, -O3, stripping High | adds, zipped | of it metadata | machine code |
-|---|---:|---:|---:|
-| the core | 51919 | 7271 | 72096 |
-| with the validator | 58330 | 8319 | 82416 |
-| everything | 170343 | 20118 | 242320 |
+| What a game saves without it | Symbol | Minimal | High |
+|---|---|---:|---:|
+| Validator | `WASM_NO_VALIDATOR` | 8903 | 9905 |
+| SIMD | `WASM_NO_SIMD` | 9452 | 9696 |
+| Relaxed SIMD | `WASM_NO_RELAXED_SIMD` | 186 | 74 |
+| Exceptions | `WASM_NO_EXCEPTIONS` | 4255 | 5737 |
+| Tail calls | `WASM_NO_TAIL_CALLS` | 81 | 81 |
+| Typed references | `WASM_NO_FUNCTION_REFERENCES` | 23273 | 24575 |
+| Objects | `WASM_NO_GC` | 15402 | 17216 |
+| Other memories | `WASM_NO_MEMORIES` | 1906 | 1618 |
+| Memory in pieces | `WASM_NO_PIECES` | 1666 | 1749 |
+| WASI | `WASM_NO_WASI` | 4666 | 5384 |
+| Saved states | `WASM_NO_SNAPSHOTS` | 4975 | 6832 |
+| Saved starts | `WASM_NO_SAVED_START` | 1868 | 2319 |
+| Pausing | `WASM_NO_PAUSE` | 6129 | 8047 |
+| Stacks | `WASM_NO_STACKS` | 6493 | 7328 |
+| Joining | `WASM_NO_JOIN` | 3707 | 6255 |
+| Services | `WASM_NO_SERVICES` | 7564 | 8795 |
+| Calls of a trap | `WASM_NO_TRACES` | 4649 | 3644 |
+| Modules from a server | `WASM_NO_URL` | 2783 | 4158 |
+| Kept modules | `WASM_NO_LOADER` | 4226 | 3306 |
+| Async in components | `WASM_NO_ASYNC` | 23241 | 19435 |
 
-| x64, -O3, stripping Minimal | adds, zipped | of it metadata | machine code |
-|---|---:|---:|---:|
-| the core | 65192 | 8991 | 83808 |
-| with the validator | 73357 | 9961 | 93920 |
-| everything | 178088 | 23270 | 245520 |
+| What it pays for it | Symbol | Minimal | High |
+|---|---|---:|---:|
+| Programs for threads | `WASM_ATOMICS` | 6145 | 3734 |
+| Signed modules | `WASM_SIGNATURES` | 10872 | 13201 |
+| Component Model | `WASM_COMPONENTS` | 99872 | 94266 |
+| Proposals that can still change | `WASM_PROPOSALS` | 7344 | 5799 |
+| The instructions of the stack switching proposal | `WASM_SWITCHING` | 9177 | 7246 |
+| Modules as C#, only the place for them | `WASM_COMPILED` | 11077 | 4706 |
+| Modules that tools/lower made simple, with objects, on top of Tiny | `WASM_LOWERED` | 1408 | 1536 |
 
-| arm64, -O3, stripping High | adds, zipped | of it metadata | machine code |
-|---|---:|---:|---:|
-| the core | 51693 | 7271 | 76676 |
-| with the validator | 58198 | 8319 | 87848 |
-| everything | 163722 | 20118 | 248024 |
+| The core alone, without the package | Symbol | Minimal | High |
+|---|---|---:|---:|
+| Numbers, control, tables, bulk memory, and nothing else | all of `WASM_NO_..` | 63575 | 53789 |
+| The same with the validator | | 68596 | 61431 |
 
-| arm64, -O3, stripping Minimal | adds, zipped | of it metadata | machine code |
-|---|---:|---:|---:|
-| the core | 61959 | 8991 | 88804 |
-| with the validator | 70551 | 9961 | 99672 |
-| everything | 173251 | 23270 | 251532 |
+`UnityWebRequest` adds 135156 bytes with Minimal and 231151 with High to a game that does not use it yet, and Unity's C++ behind it: on a phone 620 KB together.
 
-| x64, -Os, stripping High | adds, zipped | of it metadata | machine code |
-|---|---:|---:|---:|
-| the core | 48918 | 7271 | 59124 |
-| with the validator | 54779 | 8319 | 67509 |
-| everything | 149036 | 20118 | 196192 |
-
-| x64, -Os, stripping Minimal | adds, zipped | of it metadata | machine code |
-|---|---:|---:|---:|
-| the core | 52723 | 8991 | 68111 |
-| with the validator | 60258 | 9961 | 76040 |
-| everything | 155282 | 23270 | 198669 |
-
-## Components
-
-Measured apart from the tables above, before the calls of a trap were there, for ARM64 with `-Os` and the stripping level High. [What is behind the numbers](research/2026-12-26-components.md).
-
-| With `WASM_COMPONENTS`, and without it | adds, zipped | of it metadata | machine code |
-|---|---:|---:|---:|
-| the core with the validator and pausing, without | 58589 | 10274 | 81132 |
-| the same, with | 152156 | 26668 | 204068 |
-| and services and other memories, for WASI, without | 88798 | 14151 | 126260 |
-| the same, with | 184021 | 30789 | 249624 |
-| the same, with `WASM_NO_ASYNC` | 164748 | 26718 | 224816 |
-| that for WASI without the validator, without | 81800 | 13273 | 116720 |
-| the same, with `WASM_NO_ASYNC` | 142645 | 23455 | 196556 |
-| everything, without | 144963 | 19528 | 207856 |
-| everything, with | 240773 | 36896 | 331840 |
+[features.md](features.md) has the parts by feature, with their tests. `bench/size.sh` compares two states of the core, also for x64 and with `-O3`, which made an earlier core some 14% larger.

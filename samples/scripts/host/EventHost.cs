@@ -36,6 +36,9 @@ namespace EventSample
             text = "",
             picture = "";
         public string[] buttons = new string[0];
+
+        /// <summary>The coins that the first button costs, or 0. Draw them on it, with your own coin.</summary>
+        public double price;
     }
 
     [Serializable]
@@ -117,8 +120,11 @@ namespace EventSample
         /// <summary>Things in the language of the player, such as 50 gold, 1 skin.</summary>
         string NameOf(Item[] items);
 
-        /// <summary>The price is checked: a whole number from 0 to what the player has.</summary>
+        /// <summary>The price is checked: a whole number from 0 to what the player has. The player said yes to it.</summary>
         void Pay(int price);
+
+        /// <summary>An event wants coins, and the player touched no button with this price. Ask in a window of your own, with your own words: true for yes. The script has no say in what it shows.</summary>
+        void AskToPay(int price, Action<bool> answer);
 
         /// <summary>Gives things that are checked, and saves the player before it returns. giving: a name that no other one has.
         /// When the game ends in the middle, the same giving comes again at the next start. Save the name with the player, and give nothing for one that you know: then each reward comes once.</summary>
@@ -177,6 +183,16 @@ namespace EventSample
             ["skin"] = 1,
         };
         public int RewardsInDay = 10;
+
+        /// <summary>1: Script.Clock is the clock of your server, and giveItems is there. A gift without a name is a new one each day, and whoever turns the clock of the phone has as many days as they like. 0: only gifts with a name, giveReward and giveDrawn, which come once.</summary>
+        public int ServerClock = 0;
+
+        /// <summary>The coins that the event may take without a question, from its start to its end. pay asks nobody after a touch on a button with that price, once and within so many seconds. For all else the game asks the player.</summary>
+        public int CoinsWithoutAsking = 0,
+            SecondsToPay = 30;
+
+        /// <summary>After the player closed a window, the event opens no other one, no screen and no store by itself for so long. A touch ends it.</summary>
+        public int SecondsAfterClose = 5;
         public int LettersSaved = 4000;
 
         /// <summary>For all calls, answers and timers of one frame together. Each save waits for the disk, and a reward takes two.</summary>
@@ -221,10 +237,59 @@ namespace EventSample
         public int TouchesWaiting = 20,
             HappeningsWaiting = 100;
 
-        /// <summary>For the statistics. More in a minute is dropped without an error.</summary>
+        /// <summary>For the statistics. More is dropped without an error.</summary>
         public int TracksInMinute = 30,
-            FactsAtOnce = 10,
-            LettersInFact = 100;
+            TracksInDay = 300,
+            FactsAtOnce = 10;
+
+        /// <summary>openScreen gives false when an event asks more often.</summary>
+        public int ScreensInMinute = 10;
+
+        /// <summary>Messages on the phone that wait at a time, and how late one may come.</summary>
+        public int Reminders = 3,
+            DaysToReminder = 30,
+            LettersInReminder = 120;
+
+        /// <summary>An ad opens only for a touch. How long the script waits for one, and for a window of the phone.</summary>
+        public int AdsInDay = 10,
+            SecondsForAd = 600,
+            VibrationsInSecond = 5;
+
+        /// <summary>Things in the scene, and how often an event puts, moves or plays one in a frame.</summary>
+        public int Things = 10,
+            StageChangesInFrame = 20;
+
+        /// <summary>The kinds of parts that this game draws: those with others in them, and those without.</summary>
+        public string Holds = "column row scroll tabs",
+            Shows = "text picture button bar field clock";
+
+        /// <summary>What the arguments of a function have to be, from the first on. name: 1 to 60 small letters, digits, - and _; id: the same and points; text: <see cref="LettersInText"/> at most; ?: or null; 1-100: a whole number between them. The host, the preview and the check all read this one list.</summary>
+        public Dictionary<string, string> Takes = new Dictionary<string, string>
+        {
+            ["giveReward"] = "name",
+            ["giveDrawn"] = "name",
+            ["hideOffer"] = "name",
+            ["showBadge"] = "text",
+            ["ask"] = "text",
+            ["askThen"] = "text",
+            ["askNow"] = "text",
+            ["remote"] = "name",
+            ["loadPicture"] = "name",
+            ["playSound"] = "name",
+            ["playEffect"] = "name",
+            ["buy"] = "id",
+            ["group"] = "name 1-100",
+            ["openScreen"] = "name text?",
+            ["track"] = "name",
+            ["remind"] = "name text",
+            ["showAd"] = "name",
+            ["share"] = "text name?",
+            ["vibrate"] = "name",
+            ["put"] = "name name name",
+            ["move"] = "name name",
+            ["play"] = "name name",
+            ["takeAway"] = "name",
+        };
     }
 
     /// <summary>One event: the functions that its script gets, and the limits. Make one, make the script with <see cref="Functions"/>, and give it to <see cref="Begin"/>. Call <see cref="Advance"/> in each frame.</summary>
@@ -238,7 +303,23 @@ namespace EventSample
 
             // Null: an answer. Else a function of the script, and Value has the arguments.
             public string Function;
+
+            // Whether it still counts when it is its turn, and why the script gets an Error in place of the answer.
+            public Func<bool> Still;
+            public Func<string> Refusal;
+
+            // 0 or more: the player touched a button that costs so much. Below: this is no touch.
+            public int Price = -1;
         }
+
+        // Of all games of this app: a purchase goes on when the event that began it has ended.
+        sealed class Store
+        {
+            public IEventGame Game;
+            public DateTime Until;
+        }
+
+        static readonly List<Store> stores = new List<Store>();
 
         readonly string name;
         readonly IEventGame game;
@@ -253,7 +334,17 @@ namespace EventSample
         Offer offer;
         bool sold,
             window,
-            buying;
+            isOver,
+            saidNo;
+
+        // What the player agreed to pay, until when, and what the event took without a question.
+        int agreed = -1,
+            taken;
+        double agreedUntil,
+            restUntil;
+
+        // A window that waits until the player had some peace.
+        Action later;
         int requests,
             asked,
             found,
@@ -290,26 +381,15 @@ namespace EventSample
                 ["level"] = a => game.Level,
                 ["coins"] = a => game.Coins,
                 ["bought"] = a => List(new Texts { list = game.Bought }),
-                ["pay"] = a =>
-                {
-                    Pay(Price((double)a[0]));
-                    return null;
-                },
-                ["giveItems"] = a =>
-                {
-                    Item[] items = Read<Items>(a[0]).list;
-                    Check(items);
-                    Give(Kept(), items);
-                    return null;
-                },
+                ["pay"] = a => Pay(Price((double)a[0])),
                 ["nameOf"] = a =>
                 {
                     Item[] items = Read<Items>(a[0]).list;
                     Check(items);
                     return game.NameOf(items);
                 },
-                ["giveDrawn"] = a => Drawn(Name((string)a[0]), Read<Choices>(a[1]).list),
-                ["giveReward"] = a => Reward(Name((string)a[0]), Read<Items>(a[1]).list),
+                ["giveDrawn"] = a => Drawn((string)a[0], Read<Choices>(a[1]).list),
+                ["giveReward"] = a => Reward((string)a[0], Read<Items>(a[1]).list),
                 ["showOffer"] = a =>
                 {
                     ShowOffer(game.Read<Offer>((string)a[0]), (double)a[1]);
@@ -317,7 +397,7 @@ namespace EventSample
                 },
                 ["hideOffer"] = a =>
                 {
-                    string id = Name((string)a[0]);
+                    string id = (string)a[0];
                     if (offer?.id == id)
                     {
                         offer = null;
@@ -327,7 +407,7 @@ namespace EventSample
                 },
                 ["showBadge"] = a =>
                 {
-                    game.ShowBadge(Text(a[0]), a[1] == null ? -1 : Seconds((double)a[1]));
+                    game.ShowBadge((string)a[0], a[1] == null ? -1 : Seconds((double)a[1]));
                     return null;
                 },
                 ["hideBadge"] = a =>
@@ -341,7 +421,7 @@ namespace EventSample
                 {
                     Free();
                     object one = script.Wait();
-                    Window(new WindowContent { text = Text(a[0]), buttons = Buttons(a[1]) }, one);
+                    Window(new WindowContent { text = (string)a[0], buttons = Buttons(a[1]) }, one);
                     return one;
                 },
                 ["showWindow"] = a =>
@@ -357,21 +437,19 @@ namespace EventSample
                     Save("/saved", (string)a[0]);
                     return null;
                 },
-                ["remote"] = a => game.Setting(Name((string)a[0])),
+                ["remote"] = a => game.Setting((string)a[0]),
                 ["request"] = Request,
                 ["loadPicture"] = LoadPicture,
                 ["playSound"] = a =>
                 {
-                    string sound = Name((string)a[0]);
                     if (sounds++ < rules.SoundsInSecond)
-                        game.PlaySound(sound);
+                        game.PlaySound((string)a[0]);
                     return null;
                 },
                 ["playEffect"] = a =>
                 {
-                    string effect = Name((string)a[0]);
                     if (effects++ < rules.EffectsInSecond)
-                        game.PlayEffect(effect);
+                        game.PlayEffect((string)a[0]);
                     return null;
                 },
                 ["products"] = a =>
@@ -387,44 +465,52 @@ namespace EventSample
                     game.FindProducts(ids, got);
                     return null;
                 },
-                ["buy"] = a =>
-                {
-                    if (buying)
-                        throw new InvalidOperationException("the store is open already");
-                    buying = true;
-                    try
-                    {
-                        Action<string> got = Once<string>(rules.SecondsForBuy, r =>
-                            Later(a[1], r == "bought" || r == "cancelled" ? r : "failed", () => buying = false)
-                        );
-                        game.Buy(Id((string)a[0]), got);
-                    }
-                    catch
-                    {
-                        buying = false;
-                        throw;
-                    }
-                    return null;
-                },
+                ["buy"] = Buy,
             };
+            if (rules.ServerClock != 0)
+                all["giveItems"] = a =>
+                {
+                    Item[] items = Read<Items>(a[0]).list;
+                    Check(items);
+                    Give(Kept(), items);
+                    return null;
+                };
             AddBlocks(all);
-            if (rules.May == null)
-            {
-                Functions = all;
-                return;
-            }
+            AddOutside(all);
+            AddStage(all);
             Functions = new Dictionary<string, Func<object[], object>>();
-            foreach (string one in rules.May)
-                if (all.TryGetValue(one, out var f))
-                    Functions[one] = f;
-                else if (rules.Optional != null && Array.IndexOf(rules.Optional, one) >= 0)
-                    Functions[one] = a =>
-                        throw new NotSupportedException("this game has no " + one + ": ask has() first");
+            if (rules.May == null)
+                foreach (KeyValuePair<string, Func<object[], object>> one in all)
+                    Functions[one.Key] = Checked(one.Key, one.Value);
+            else
+                foreach (string one in rules.May)
+                    if (all.TryGetValue(one, out var f))
+                        Functions[one] = Checked(one, f);
+                    else if (rules.Optional != null && Array.IndexOf(rules.Optional, one) >= 0)
+                        Functions[one] = a =>
+                            throw new NotSupportedException("this game has no " + one + ": ask has() first");
+        }
+
+        // What each function has in common: its arguments are looked at, and the game may still hold a script whose event is over.
+        Func<object[], object> Checked(string name, Func<object[], object> f)
+        {
+            string[] takes = rules.Takes.TryGetValue(name, out string words) ? words.Split(' ') : new string[0];
+            return a =>
+            {
+                if (isOver)
+                    throw new InvalidOperationException("the event is over");
+                Look(takes, a);
+                return f(a);
+            };
         }
 
         /// <summary>The script that got <see cref="Functions"/>. It may stand still for an answer from now on.</summary>
         public void Begin(JzScript script)
         {
+            if (rules.ServerClock != 0 && script.Clock == null)
+                throw new InvalidOperationException(
+                    "EventRules.ServerClock is on: set script.Clock to the time of your server before Begin"
+                );
             this.script = script;
             script.MayWait = true;
             // What was on its way when the game ended.
@@ -433,11 +519,40 @@ namespace EventSample
                 Finish(kept);
         }
 
+        /// <summary>The player touched the badge or the offer of this event: calls touched() of the script, when there is one. After it the event may open a window at once, also when the player has just closed one.</summary>
+        public void Touched()
+        {
+            if (script == null || !script.Has("touched"))
+                return;
+            Touch();
+            script.Call("touched");
+        }
+
+        // The player wants something of the event.
+        void Touch()
+        {
+            restUntil = passed;
+            touchedUntil = passed + rules.SecondsToPay * 1000.0;
+            saidNo = false;
+        }
+
+        // The player wants to go on without the event.
+        void Rest()
+        {
+            restUntil = passed + rules.SecondsAfterClose * 1000.0;
+        }
+
+        bool IsResting
+        {
+            get { return passed < restUntil; }
+        }
+
         /// <summary>Tells the game's server that the event failed, where, and with what: at most once a day for each version. Call it with what a call of the script threw, and from <see cref="Script.Unhandled"/>, before <see cref="End"/>.
         /// It sends the class of the error, the line, and which function of the game refused. It does not send the message, for a script can write the name of a player into it, and nothing of the player or the device.</summary>
         public void Failed(Exception e)
         {
-            if (script == null || !(e is ScriptException || e is WasmTrap))
+            // A player who does not pay is no failure.
+            if (script == null || !(e is ScriptException || e is WasmTrap) || e.Message == no)
                 return;
             string key = name + "/failed",
                 now = Today() + " " + Version;
@@ -460,9 +575,14 @@ namespace EventSample
 
         double Today()
         {
-            double now =
-                script?.Clock != null ? script.Clock() : (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
-            return Math.Floor(now / 86400000);
+            return Math.Floor(Milliseconds() / 86400000);
+        }
+
+        double Milliseconds()
+        {
+            return script?.Clock != null
+                ? script.Clock()
+                : (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
         }
 
         /// <summary>Gives the answers that came since the last frame, and lets time pass.</summary>
@@ -473,28 +593,49 @@ namespace EventSample
             if ((second += milliseconds) >= 1000)
             {
                 second = 0;
-                sounds = effects = 0;
+                sounds = effects = vibrations = 0;
             }
             if ((minute += milliseconds) >= 60000)
             {
                 minute = 0;
-                asked = found = tracked = 0;
+                asked = found = tracked = screens = 0;
             }
             for (int i = waits.Count - 1; i >= 0; i--)
                 if ((waits[i].Left -= milliseconds) <= 0)
                     waits[i].End();
-            saves = letters = changes = 0;
+            saves = letters = changes = staged = 0;
             passed += milliseconds;
+            if (later != null && !IsResting)
+            {
+                Action open = later;
+                later = null;
+                open();
+            }
             long begin = script.Steps;
             // All answers together get the steps of one call, and the timers what is left. Those that come meanwhile, and those for which no steps are left, wait for the next frame.
             for (int n = answers.Count; n > 0 && script != null && script.Steps - begin < script.MostSteps; n--)
             {
                 Answer one = answers.Dequeue();
                 one.Then?.Invoke();
-                if (one.Function == null)
+                if (one.Still != null && !one.Still())
+                    continue;
+                if (one.Price >= 0)
+                {
+                    agreed = one.Price > 0 ? one.Price : -1;
+                    agreedUntil = passed + rules.SecondsToPay * 1000.0;
+                }
+                string why = one.Refusal?.Invoke();
+                if (why != null)
+                    script.Refuse(one.Id, why);
+                else if (one.Function == null)
                     script.Answer(one.Id, one.Value);
                 else
-                    script.Call(one.Function, (object[])one.Value);
+                {
+                    // A script leaves out what it does not need, as in used(id).
+                    var a = (object[])one.Value;
+                    Array.Resize(ref a, Math.Min(a.Length, script.Takes(one.Function)));
+                    script.Call(one.Function, a);
+                }
             }
             script?.Advance(milliseconds, script.Steps - begin);
             Redraw();
@@ -503,11 +644,15 @@ namespace EventSample
         /// <summary>The event is over. Answers that still come go nowhere.</summary>
         public void End()
         {
+            isOver = true;
             script = null;
-            if (view != null)
-                ((IEventViews)game).ShowView(null, null);
+            // Also one that the script or the player closed in this frame.
+            if (isDrawn)
+                ((IEventViews)game).ShowView(name, null, null);
             view = null;
-            isNew = false;
+            isNew = isDrawn = false;
+            later = null;
+            ClearStage();
             answers.Clear();
             waits.Clear();
             foreach (KeyValuePair<string, List<object>> one in pictures)
@@ -540,7 +685,7 @@ namespace EventSample
         }
 
         // An answer never goes into a script that is running: it waits for the next frame.
-        void Later(object id, object value, Action then = null)
+        void Later(object id, object value, int price = -1)
         {
             if (script != null)
                 answers.Enqueue(
@@ -548,14 +693,14 @@ namespace EventSample
                     {
                         Id = id,
                         Value = value,
-                        Then = then,
+                        Price = price,
                     }
                 );
         }
 
         object Ask(object[] a)
         {
-            Window(new WindowContent { text = Text(a[0]), buttons = Buttons(a[1]) }, a[2]);
+            Window(new WindowContent { text = (string)a[0], buttons = Buttons(a[1]) }, a[2]);
             return null;
         }
 
@@ -567,26 +712,130 @@ namespace EventSample
 
         void Window(WindowContent content, object id)
         {
+            Open(
+                answer => game.ShowWindow(content, answer),
+                place => Later(id, place < 0 ? null : (object)place, place == 0 ? (int)content.price : 0)
+            );
+        }
+
+        void Open(Action<Action<int>> show, Action<int> then)
+        {
             Free();
             window = true;
             bool open = true;
-            // Once, however often somebody touches the button: another window can be open by then.
+            Action now = () =>
+            {
+                // Once, however often somebody touches the button: another window can be open by then.
+                try
+                {
+                    show(place =>
+                    {
+                        if (!open)
+                            return;
+                        open = window = false;
+                        if (place < 0)
+                            Rest();
+                        else
+                            Touch();
+                        then(place);
+                    });
+                }
+                catch
+                {
+                    if (open)
+                        open = window = false;
+                    throw;
+                }
+            };
+            if (IsResting)
+                later = now;
+            else
+                now();
+        }
+
+        const string no = "the player does not want to pay";
+
+        // Without a question for what the player just agreed to, once, and for as much as the rules leave to the script.
+        object Pay(int price)
+        {
+            if (price == agreed && passed <= agreedUntil)
+                agreed = -1;
+            else if (price > rules.CoinsWithoutAsking - taken)
+                return AskToPay(price);
+            else
+                taken += price;
+            Take(price);
+            return null;
+        }
+
+        // The script stands still in the line with pay until the player has said it.
+        object AskToPay(int price)
+        {
+            if (saidNo)
+                throw new InvalidOperationException(no);
+            Free();
+            object one = script.Wait();
+            Open(
+                answer => game.AskToPay(price, yes => answer(yes ? 0 : -1)),
+                place =>
+                {
+                    saidNo = place < 0;
+                    if (script != null)
+                        answers.Enqueue(new Answer { Id = one, Refusal = () => Paid(price, place == 0) });
+                }
+            );
+            return one;
+        }
+
+        string Paid(int price, bool yes)
+        {
+            // The player may have spent them meanwhile.
+            if (!yes || price > game.Coins)
+                return yes ? few : no;
+            Take(price);
+            return null;
+        }
+
+        object Buy(object[] a)
+        {
+            DateTime now = DateTime.UtcNow;
+            for (int i = stores.Count - 1; i >= 0; i--)
+                if (stores[i].Until < now)
+                    stores.RemoveAt(i);
+                else if (stores[i].Game == game)
+                    throw new InvalidOperationException("the store is open already");
+            // After a no it opens for a touch, and not for a script that asks again.
+            if (saidNo || IsResting)
+            {
+                Later(a[1], "cancelled");
+                return null;
+            }
+            var store = new Store { Game = game, Until = now.AddSeconds(rules.SecondsForBuy) };
+            stores.Add(store);
             try
             {
-                game.ShowWindow(content, place =>
+                Action<string> got = Once<string>(rules.SecondsForBuy, r =>
                 {
-                    if (!open)
-                        return;
-                    open = window = false;
-                    Later(id, place < 0 ? null : (object)place);
+                    stores.Remove(store);
+                    if (r == "cancelled")
+                    {
+                        saidNo = true;
+                        Rest();
+                    }
+                    Later(a[1], r == "bought" || r == "cancelled" ? r : "failed");
+                });
+                game.Buy((string)a[0], r =>
+                {
+                    stores.Remove(store);
+                    got(r);
                 });
             }
             catch
             {
-                if (open)
-                    open = window = false;
+                stores.Remove(store);
                 throw;
             }
+            return null;
         }
 
         WindowContent Content(WindowContent w)
@@ -594,6 +843,7 @@ namespace EventSample
             Text(w.title);
             Text(w.text);
             Buttons(w.buttons);
+            Price(w.price, false);
             if (!string.IsNullOrEmpty(w.picture) && !Has(w.picture))
                 throw new ArgumentException("load the picture first: " + w.picture);
             return w;
@@ -611,7 +861,7 @@ namespace EventSample
         }
 
         // Who pays the price of the offer that is there has bought it, once.
-        void Pay(int price)
+        void Take(int price)
         {
             game.Pay(price);
             if (offer == null || sold || price != offer.price || Array.IndexOf(game.Bought, offer.id) >= 0)
@@ -668,7 +918,8 @@ namespace EventSample
             if (kept.open.Length > 0)
                 Finish(kept);
             double day = Today();
-            if (kept.day != day)
+            // The clock of a server never goes back, and when it seems to, it is not that clock.
+            if (rules.ServerClock != 0 ? day > kept.day : day != kept.day)
             {
                 kept.day = day;
                 kept.inDay = 0;
@@ -795,7 +1046,7 @@ namespace EventSample
 
         object LoadPicture(object[] a)
         {
-            string picture = Name((string)a[0]);
+            string picture = (string)a[0];
             if (answers.Count >= rules.AnswersWaiting)
                 throw new InvalidOperationException("too many answers wait: go on in the next frame");
             if (pictures.TryGetValue(picture, out List<object> waiting))
@@ -845,21 +1096,51 @@ namespace EventSample
             return left > 0 ? Math.Min(left, 366 * 86400) : 0;
         }
 
+        const string few = "not enough coins";
+
         int Price(double price, bool coins = true)
         {
             // Also no price below zero, which would give coins, and none that is no number.
             if (!(price >= 0 && price <= 1000000000 && price == Math.Floor(price)))
                 throw new ArgumentException("no price: " + price);
             if (coins && price > game.Coins)
-                throw new InvalidOperationException("not enough coins");
+                throw new InvalidOperationException(few);
             return (int)price;
         }
 
-        string Text(object text)
+        void Text(string text)
         {
-            return ((string)text)?.Length <= rules.LettersInText
-                ? (string)text
-                : throw new ArgumentException("a text has " + rules.LettersInText + " letters at most");
+            if (text?.Length > rules.LettersInText)
+                throw new ArgumentException("a text has " + rules.LettersInText + " letters at most");
+        }
+
+        // The arguments, as EventRules.Takes says.
+        void Look(string[] takes, object[] a)
+        {
+            for (int i = 0; i < takes.Length; i++)
+            {
+                object one = i < a.Length ? a[i] : null;
+                string what = takes[i];
+                bool may = what.EndsWith("?", StringComparison.Ordinal);
+                if (may)
+                    what = what.Substring(0, what.Length - 1);
+                if (one == null && may)
+                    continue;
+                if (what == "name")
+                    Name((string)one);
+                else if (what == "id")
+                    Id((string)one);
+                else if (what == "text")
+                {
+                    Text((string)one ?? throw new ArgumentException("a text is missing"));
+                }
+                else
+                {
+                    string[] ends = what.Split('-');
+                    if (!(one is double n && n >= int.Parse(ends[0]) && n <= int.Parse(ends[1]) && n == Math.Floor(n)))
+                        throw new ArgumentException("a whole number from " + ends[0] + " to " + ends[1] + ", please");
+                }
+            }
         }
 
         string[] Buttons(object json)

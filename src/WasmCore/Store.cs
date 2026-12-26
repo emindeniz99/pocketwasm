@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 #if !WASM_NO_FUNCTION_REFERENCES
 using ValType = System.Int32;
 #else
@@ -38,6 +39,9 @@ namespace WasmCore
         // Registers of all running functions, and where to go on after a call.
         internal readonly long[] Stack;
 
+        // From here on they hold what other calls left there. Where stacks of a module take turns that would keep objects, and the stacks that these know, for good: so a function that needs more of them clears them first. The end where nobody asks for that.
+        int clean;
+
         // Three for each call: the function, its next instruction, its first register.
         readonly int[] frames;
 
@@ -48,7 +52,7 @@ namespace WasmCore
         {
             this.limits = limits = limits ?? new Limits();
             Fuel = limits.Fuel;
-            Stack = new long[limits.Registers];
+            Stack = new long[clean = limits.Registers];
             frames = new int[limits.Depth * 3 + 3];
             NoMemory = new Memory(this, 0L, 0L);
 #if !WASM_NO_FUNCTION_REFERENCES
@@ -109,6 +113,20 @@ namespace WasmCore
                 Fail.Limit("too much memory: code");
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void Clean(Function f, int fp)
+        {
+            int end = fp + f.Frame,
+                from = Math.Max(clean, fp + f.Type.Params.Length);
+            if (end > Stack.Length)
+            {
+                At(f, 0);
+                Fail.Limit("call stack exhausted");
+            }
+            clean = Math.Min(end + 64, Stack.Length);
+            Array.Clear(Stack, from, clean - from);
+        }
+
         // Lets the code of a function go, and says what it counted. It is made again at the next call.
         internal static long Drop(Function f)
         {
@@ -149,6 +167,10 @@ namespace WasmCore
         {
             if (nesting > 0)
                 throw new InvalidOperationException("a module of the store is running");
+#if !WASM_NO_STACKS
+            if (stackCount > 0)
+                throw new InvalidOperationException("a module of the store has stacks");
+#endif
 #if !WASM_NO_PAUSE
             if (paused != null || apartCount > 0)
                 throw new InvalidOperationException("a call into the store is paused");
@@ -289,6 +311,11 @@ namespace WasmCore
                 // Where it stopped, Fuel may have up to one function too much: see Run.
                 if (!ended)
                     Fuel -= Longest;
+#if WASM_NO_TRACES && !WASM_NO_STACKS
+                // Otherwise Note did it.
+                if (!ended)
+                    Lost(frames, was * 3, depth * 3, Stack, 0);
+#endif
                 nesting--;
                 inHost = host;
                 top = at;
@@ -491,7 +518,12 @@ namespace WasmCore
 #endif
             Fuel += pc;
 #if !WASM_NO_PAUSE
-            return !Waits;
+            if (!Waits)
+                return true;
+#if !WASM_NO_STACKS
+            Parked(f, pc, fp, bottom);
+#endif
+            return false;
 #else
             return true;
 #endif
