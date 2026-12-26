@@ -11,7 +11,13 @@ namespace EventSample
             IEventHappenings,
             IEventFacts,
             IEventScreens,
-            IEventStatistics
+            IEventStatistics,
+            IEventReminders,
+            IEventAds,
+            IEventSharing,
+            IEventRating,
+            IEventVibration,
+            IEventStage
     {
         static readonly JsonSerializerOptions fields = new JsonSerializerOptions { IncludeFields = true };
 
@@ -193,6 +199,78 @@ namespace EventSample
                     + " "
                     + string.Join(",", Array.ConvertAll(facts, f => f.name + "=" + f.text + f.number))
             );
+        }
+
+        /// <summary>Whether the player allows messages.</summary>
+        public bool Allows = true;
+
+        public bool Remind(string eventName, string id, string text, double seconds)
+        {
+            if (Allows)
+                Happened.Add("reminds " + eventName + "/" + id + " " + text + " in " + seconds);
+            return Allows;
+        }
+
+        public void Forget(string eventName, string id)
+        {
+            Happened.Add("forgets " + eventName + "/" + id);
+        }
+
+        public Action<string> Ad;
+        public Action<bool> Shares;
+
+        public void ShowAd(string place, Action<string> answer)
+        {
+            Ad = answer;
+            Happened.Add("ad " + place);
+        }
+
+        public void Share(string text, string picture, Action<bool> answer)
+        {
+            Shares = answer;
+            Happened.Add("shares " + text + "|" + picture);
+        }
+
+        public void AskForRating()
+        {
+            Happened.Add("rating");
+        }
+
+        public void Vibrate(bool isStrong)
+        {
+            Happened.Add("vibrates " + (isStrong ? "strong" : "light"));
+        }
+
+        /// <summary>The things in the scene, by their asset, and what is on its way.</summary>
+        public readonly Dictionary<object, (string Asset, string Place, Action Touched)> Stage =
+            new Dictionary<object, (string, string, Action)>();
+        public Action<bool> Brings;
+
+        public void Put(object thing, string asset, string place, Action touched, Action<bool> answer)
+        {
+            Happened.Add("puts " + asset + " " + place);
+            Brings = good =>
+            {
+                if (good)
+                    Stage[thing] = (asset, place, touched);
+                answer(good);
+            };
+        }
+
+        public void Move(object thing, string place, double seconds)
+        {
+            Happened.Add("moves " + Stage[thing].Asset + " " + place + " in " + seconds);
+        }
+
+        public void Play(object thing, string animation)
+        {
+            Happened.Add("plays " + Stage[thing].Asset + " " + animation);
+        }
+
+        public void TakeAway(object thing)
+        {
+            if (Stage.Remove(thing, out var one))
+                Happened.Add("takes away " + one.Asset);
         }
 
         public string Load(string key)

@@ -48,6 +48,7 @@
   #dialog > div { background: Canvas; border-radius: 10px; padding: 1rem; width: 100%; }
   #log { max-height: 14rem; overflow: auto; }
   #view { background: Canvas; border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: .5rem; max-height: 34rem; overflow: auto; }
+  #things { display: flex; flex-wrap: wrap; gap: .5rem; } #things button { background: none; border-style: dashed; display: grid; justify-items: center; } #things img { width: 4.5rem; }
   #view p, #view progress { margin: 0; width: 100%; } #view img { display: block; width: 7rem; margin: 0 auto; } #view .title { font-size: 1.25rem; font-weight: 600; text-align: center; } #view .small, #view .quiet { font-size: .875rem; } #view .quiet { opacity: .75; }
   #view button { width: 100%; } #view button.quiet { background: none; } .column { display: flex; flex-direction: column; gap: .5rem; } .lies { display: flex; gap: .5rem; align-items: center; } .lies > * { min-width: 0; } .scrolls { max-height: 12rem; overflow: auto; }
   @media (prefers-reduced-motion: no-preference) { .fade { animation: fade .4s; } .grow { animation: grow .3s; } .slide { animation: slide .3s; } }
@@ -103,7 +104,7 @@
   <div>
     <div class="row"><button id="start" class="main" type="button" disabled>Start</button><button data-time="1000" type="button">+1 s</button><button data-time="60000" type="button">+1 min</button><button data-time="3600000" type="button">+1 h</button><button data-time="86400000" type="button">+1 day</button></div>
     <h2>What the player sees</h2>
-    <div id="phone"><p id="player"></p><p id="nothing" hidden>This player sees nothing of the event now.</p><button id="badge" type="button" hidden></button><button id="shop" type="button" hidden></button><div id="view" role="dialog" aria-label="Window of the event" hidden></div><div id="dialog" role="dialog" aria-label="Dialog" hidden><div></div></div></div>
+    <div id="phone"><p id="player"></p><p id="nothing" hidden>This player sees nothing of the event now.</p><button id="badge" type="button" hidden></button><button id="shop" type="button" hidden></button><div id="things" hidden></div><div id="view" role="dialog" aria-label="Window of the event" hidden></div><div id="dialog" role="dialog" aria-label="Dialog" hidden><div></div></div></div>
     <div class="row"><label>Player's level <input id="level" type="number" value="12" min="0" style="width:5rem"></label><label>Coins <input id="coins" type="number" value="1000" min="0" style="width:7rem"></label><label>Days since the first start <input id="days" type="number" value="3" min="0" style="width:5rem"></label><button id="again" type="button">New player</button></div>
     <div id="happens" class="row" hidden><label>In the game <select id="what"></select></label><label>Value <input id="value" type="number" value="1" style="width:6rem"></label><button id="tell" type="button">It happens</button></div>
     <p id="trouble" class="error" role="alert"></p>
