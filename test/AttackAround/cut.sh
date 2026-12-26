@@ -14,9 +14,10 @@ files() { # AT, SECOND or 0, FULL or nothing
   said="$(dotnet "$around" filecheck "$bin/modules" "$d/files" "$seed" 2>&1)" || echo "$1 $2 ${3:-}: $said"
 }
 host() { # the call of the second reward, that of the third, 1: a write that is cut writes nothing
-  d="$top/host-$1-$2-${3:-}"; [ -z "${3:-}" ] || export CUT_NONE=1; mkdir "$d"; export CUT_FOLDER="$d/events/"; run() { dotnet "$bin/host/bin/host.dll" reward "$bin/host" "$d" "$@" > /dev/null 2>&1; }
+  d="$top/host-$1-$2-${3:-}"; [ -z "${3:-}" ] || export CUT_NONE=1; mkdir "$d"; want=1; [ "$1" = 0 ] || want=3; export CUT_FOLDER="$d/events/"; run() { dotnet "$bin/host/bin/host.dll" reward "$bin/host" "$d" "$@" > /dev/null 2>&1; }
   if [ "$1" = 0 ]; then CUT_AT=$2 LD_PRELOAD="$top/cut.so" run chest; run chest; run chest; else run chest; CUT_AT=$1 LD_PRELOAD="$top/cut.so" run bag; CUT_AT=$2 LD_PRELOAD="$top/cut.so" run cup; run chest bag cup; fi
-  twice="$(sort "$d/bag" | uniq -d | tr '\n' ' ')"; [ -z "$twice" ] || echo "ended at $1 and $2${3:+, before the first byte}: given twice: $twice"
+  # Each reward has its own giving, so one that came twice is a line more, and one that is lost a line less.
+  got=$(sort -u "$d/bag" | grep -c .); [ "$got" = "$want" ] && [ "$(grep -c . "$d/bag")" = "$want" ] || echo "ended at $1 and $2${3:+, before the first byte}: $want rewards, and the player has $(tr '\n' ' ' < "$d/bag")"
 }
 export -f files host
 if [[ "$parts" == *files* && -f "$bin/modules/files.wasm" ]]; then
@@ -25,6 +26,7 @@ if [[ "$parts" == *files* && -f "$bin/modules/files.wasm" ]]; then
   sort -V "$top/files.txt" | head -30 | cut -c1-600; echo "files: $(grep -c . "$top/files.txt") of $((calls * 2 + calls / 3)) wrong"
 fi
 if [[ "$parts" == *host* && -d "$bin/host/bin" ]]; then
-  { for ((n = 1; n <= 10; n++)); do echo "host 0 $n"; echo "host 0 $n 1"; done; for ((n = 1; n <= 12; n++)); do echo "host 12 $n 1"; done; for ((n = 1; n <= 12; n++)); do for ((m = 1; m <= 12; m++)); do echo "host $n $m"; done; done; } | xargs -P 4 -I{} bash -c "{} 2> /dev/null" > "$top/host.txt"
-  sort -V "$top/host.txt" | head -20; echo "host: $(grep -c . "$top/host.txt") of 176 wrong"
+  # The first reward changes the disk 24 times, each other one 20 times, and one that has to finish the one before 30 times.
+  { for ((n = 1; n <= 24; n++)); do echo "host 0 $n"; echo "host 0 $n 1"; done; for ((n = 1; n <= 20; n++)); do echo "host 20 $n 1"; for ((m = n % 4 + 1; m <= 30; m += 4)); do echo "host $n $m"; done; done; } > "$top/hosts"; xargs -P 4 -I{} bash -c "{} 2> /dev/null" < "$top/hosts" > "$top/host.txt"
+  sort -V "$top/host.txt" | head -20; echo "host: $(grep -c . "$top/host.txt") of $(grep -c . "$top/hosts") wrong"
 fi

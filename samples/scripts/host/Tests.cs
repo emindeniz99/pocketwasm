@@ -74,6 +74,12 @@ static class Tests
 		Same("ten times a day, whatever starts anew", given, 10); Same("the next day", new Event("wants", game, null, 20001).Try("give 1 gem"), "ok"); Same("another event has its own", new Event("wants", game, null, 20000, "other").Try("reward r0"), "true");
 		Same("what it saved is its own", new Event("wants", game, null, 20000, "other").Try("saved") + new Event("wants", game).Try("save 5") + new Event("wants", game, null, 20000, "other").Try("saved"), "nullok" + "null");
 
+		// The game ended after the reward was noted, and before the player had it.
+		game = new TestGame { Ends = true }; Same("the end while it gives", new Event("wants", game).Try("reward a"), "the game ended"); game.Ends = false; Same("nothing yet", game.Look(), "");
+		string open = game.Kept["test/given"]; e = new Event("wants", game); Same("the next start gives it", game.Look(), "gets 1 gem"); Same("once", e.Try("reward a") + new Event("wants", game).Try("reward a") + game.Look(), "falsefalse");
+		// And after the player had it, before the note was closed.
+		game.Kept["test/given"] = open; new Event("wants", game); Same("the game knows a giving again", game.Look(), "");
+
 		string end = ""; try { new Event("wants", null, new EventRules { May = new[] { "pay", "coins" } }); } catch (WasmTrap x) { end = x.Kind + ""; } Same("a function that it may not use", end, "Unlinkable");
 		e = new Event("wants"); e.Try("request /events/a"); e.Try("window"); e.Host.End(); e.Game.Reply(200, "late"); e.Game.Window(0); e.Host.Advance(16); Same("answers after the end", e.Script.Call("said"), "");
 	}

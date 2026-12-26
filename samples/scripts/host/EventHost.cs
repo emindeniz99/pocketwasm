@@ -16,6 +16,9 @@ namespace EventSample
 	[Serializable] public sealed class Texts { public string[] list = new string[0]; }
 	[Serializable] public sealed class Products { public Product[] list = new Product[0]; }
 
+	/// <summary>What an event gave so far. giving: how many times; open: what the game was to get when this was saved.</summary>
+	[Serializable] public sealed class Given { public double day; public int inDay, giving; public string[] ids = new string[0]; public Item[] open = new Item[0]; }
+
 	/// <summary>The game behind the script. An answer may come at once, later, or never, and from the main thread. UnityGame.cs is one, TestGame.cs another.</summary>
 	public interface IEventGame
 	{
@@ -25,7 +28,9 @@ namespace EventSample
 		string[] Bought { get; }
 		/// <summary>The price is checked: a whole number from 0 to what the player has.</summary>
 		void Pay(int price);
-		void Give(Item item);
+		/// <summary>Gives things that are checked, and saves the player before it returns. giving: a name that no other one has.
+		/// When the game ends in the middle, the same giving comes again at the next start. Save the name with the player, and give nothing for one that you know: then each reward comes once.</summary>
+		void Give(string giving, Item[] items);
 		void Sold(string offer);
 
 		void ShowOffer(Offer offer, double secondsLeft);
@@ -38,6 +43,7 @@ namespace EventSample
 
 		/// <summary>What the game keeps for this player, or null. A game with a server keeps it there: a player can change what is on the device.</summary>
 		string Load(string key);
+		/// <summary>Has to be whole or not there, whenever the game ends.</summary>
 		void Save(string key, string text);
 
 		string Setting(string name);
@@ -100,7 +106,7 @@ namespace EventSample
 				["playerName"] = a => game.PlayerName, ["level"] = a => game.Level, ["coins"] = a => game.Coins,
 				["bought"] = a => List(new Texts { list = game.Bought }),
 				["pay"] = a => { game.Pay(Price((double)a[0])); if (shown != null) game.Sold(shown); return null; },
-				["giveItems"] = a => { Give(Read<Items>(a[0]).list); return null; },
+				["giveItems"] = a => { Item[] items = Read<Items>(a[0]).list; Check(items); Give(Kept(), items); return null; },
 				["giveReward"] = a => Reward(Name((string)a[0]), Read<Items>(a[1]).list),
 				["showOffer"] = a => { ShowOffer(game.Read<Offer>((string)a[0]), (double)a[1]); return null; },
 				["hideOffer"] = a => { shown = null; game.HideOffer(Name((string)a[0])); return null; },
@@ -125,7 +131,13 @@ namespace EventSample
 		}
 
 		/// <summary>The script that got <see cref="Functions"/>. It may stand still for an answer from now on.</summary>
-		public void Begin(JzScript script) { this.script = script; script.MayWait = true; }
+		public void Begin(JzScript script)
+		{
+			this.script = script; script.MayWait = true;
+			// What was on its way when the game ended.
+			Given kept = Kept();
+			if (kept.open.Length > 0) Finish(kept);
+		}
 
 		/// <summary>Gives the answers that came since the last frame, and lets time pass.</summary>
 		public void Advance(double milliseconds)
@@ -166,30 +178,39 @@ namespace EventSample
 			shown = offer.id;
 		}
 
-		// First kept, then given: when the game ends between, a player misses a reward and does not get two.
 		object Reward(string id, Item[] items)
 		{
 			Check(items);
-			string key = name + "/rewards", kept = game.Load(key) ?? "\n";
-			if (kept.Contains("\n" + id + "\n")) return false;
-			Count();
-			game.Save(key, kept + id + "\n");
-			foreach (Item one in items) game.Give(one);
+			Given kept = Kept();
+			if (Array.IndexOf(kept.ids, id) >= 0) return false;
+			Array.Resize(ref kept.ids, kept.ids.Length + 1); kept.ids[kept.ids.Length - 1] = id;
+			Give(kept, items);
 			return true;
 		}
-		void Give(Item[] items) { Check(items); Count(); foreach (Item one in items) game.Give(one); }
+		// That it is given and what it is stand in one file, which is saved in one step. When the game ends before the player has it, Begin goes on here.
+		void Give(Given kept, Item[] items)
+		{
+			if (kept.open.Length > 0) Finish(kept);
+			double day = Math.Floor((script?.Clock != null ? script.Clock() : (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds) / 86400000);
+			if (kept.day != day) { kept.day = day; kept.inDay = 0; }
+			if (kept.inDay >= rules.RewardsInDay) throw new InvalidOperationException("an event gives " + rules.RewardsInDay + " times a day at most");
+			kept.inDay++; kept.giving++; kept.open = items;
+			game.Save(name + "/given", game.Write(kept));
+			Finish(kept);
+		}
+		void Finish(Given kept)
+		{
+			game.Give(name + "/" + kept.giving, kept.open);
+			kept.open = new Item[0];
+			// The player has it. A note that stays open is closed the next time, and the game knows this giving by then.
+			try { game.Save(name + "/given", game.Write(kept)); } catch (Exception) { }
+		}
+		Given Kept() { string text = game.Load(name + "/given"); return text == null ? new Given() : game.Read<Given>(text); }
 		void Check(Item[] items)
 		{
 			if (items == null || items.Length > 10) throw new ArgumentException("ten things at most");
 			foreach (Item one in items)
 				if (one == null || one.kind == null || !rules.MostOfKind.TryGetValue(one.kind, out int most) || one.count < 1 || one.count > most) throw new ArgumentException("an event cannot give " + (one == null ? "nothing" : one.count + " " + one.kind));
-		}
-		void Count()
-		{
-			string day = Math.Floor(script == null ? 0 : (script.Clock != null ? script.Clock() : (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds) / 86400000) + " ", key = name + "/today", kept = game.Load(key);
-			int count = kept != null && kept.StartsWith(day, StringComparison.Ordinal) ? int.Parse(kept.Substring(day.Length)) : 0;
-			if (count >= rules.RewardsInDay) throw new InvalidOperationException("an event gives " + rules.RewardsInDay + " times a day at most");
-			game.Save(key, day + (count + 1));
 		}
 
 		object Request(object[] a)

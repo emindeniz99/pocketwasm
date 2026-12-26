@@ -32,7 +32,7 @@ static class HostPart
 		public int Coins { get; set; } = 1000;
 		public string[] Bought { get { return Sales.ToArray(); } }
 		public void Pay(int price) { Coins -= price; }
-		public void Give(Item item) { Bag.Add(item.count + " " + item.kind); }
+		public void Give(string giving, Item[] items) { foreach (Item item in items) Bag.Add(item.count + " " + item.kind); }
 		public void Sold(string offer) { Sales.Add(offer); }
 		public void ShowOffer(Offer offer, double secondsLeft) { Shown = offer; Left = secondsLeft; Offers++; }
 		public void HideOffer(string id) { Shown = null; }
@@ -61,7 +61,13 @@ static class HostPart
 		public override int Coins { get { return 1000; } }
 		public override string[] Bought { get { return new string[0]; } }
 		public override void Pay(int price) { }
-		public override void Give(Item item) { Bag.Add(item.count + " " + item.kind); }
+		/// <summary>For cut.sh: what the player has, on the disk, with the name of each giving, as a careful game does.</summary>
+		public string Saved;
+		public override void Give(string giving, Item[] items)
+		{
+			if (Saved != null) { if (File.Exists(Saved) && Array.IndexOf(File.ReadAllLines(Saved), giving) >= 0) return; File.AppendAllText(Saved, giving + "\n"); }
+			foreach (Item item in items) Bag.Add(item.count + " " + item.kind);
+		}
 		public override void Sold(string offer) { }
 		public override void ShowOffer(Offer offer, double secondsLeft) { }
 		public override void HideOffer(string id) { }
@@ -87,21 +93,11 @@ static class HostPart
 
 	static void Rewards()
 	{
-		// The first reward: the game ends when the new file is there and nothing in it yet. UnityGame.Load takes the .part for the whole text.
+		// The first reward: the game ended while the first index of the files was written, half of it. cut.sh ends real programs at each call.
 		string folder = Path.Combine(Application.persistentDataPath, "events"); Directory.CreateDirectory(folder);
-		string part = Path.Combine(folder, "weekend.rewards.txt.part");
-		File.WriteAllText(part, "");
+		File.WriteAllBytes(Path.Combine(folder, "index.0"), new byte[7]); File.WriteAllText(Path.Combine(folder, "1"), "");
 		var phone = new Phone(); new Event("greedy", phone).Call("reward", "chest"); new Event("greedy", phone).Call("reward", "chest");
 		t.Same("a reward once, after the game ended while it saved the first one", phone.Bag.Count, 1);
-
-		// The game ended between Delete and Move, so only the .part has the list. The next Save begins by emptying it; when the game ends there, or the device has no room, the list is gone.
-		var other = new Phone(); other.Save("a/rewards", "\nchest\n");
-		string whole = Path.Combine(folder, "a.rewards.txt"); File.Move(whole, whole + ".part");
-		t.Same("what stands in .part alone is read", other.Load("a/rewards"), "\nchest\n");
-		// Whoever opens the next .part first moves the good one to its place, or takes another name.
-		var next = System.Threading.Tasks.Task.Run(() => { for (int i = 0; i < 200; i++) { other.Save("a/rewards", "\nchest\nother" + new string('x', 100000) + "\n"); File.Move(whole, whole + ".part"); } });
-		bool lost = false; while (!next.IsCompleted) { try { if (!File.Exists(whole) && new FileInfo(whole + ".part").Length == 0) lost = true; } catch (IOException) { } }
-		t.Check("a list that stands in .part alone is there at each moment of the next Save", !lost, "the only file is empty for a while");
 
 		var game = new Game(); var one = new Event("greedy", game); var two = new Event("greedy", game);
 		t.Same("two events with one name", one.Call("reward", "x") + "" + two.Call("reward", "x"), "truefalse");
@@ -224,10 +220,8 @@ static class HostPart
 	{
 		if (a[0] == "reward" || a[0] == "offers")
 		{
-			modules = a[1]; Application.persistentDataPath = a[2]; var phone = new Phone();
-			// What the player has is written before the next one, as a careful game does.
-			var e = new Event("greedy", phone, "kills");
-			for (int i = 3; i < a.Length; i++) { e.Call("reward", a[i]); if (phone.Bag.Count > 0) { File.AppendAllText(Path.Combine(a[2], "bag"), a[i] + "\n"); phone.Bag.Clear(); } }
+			modules = a[1]; Application.persistentDataPath = a[2]; var phone = new Phone { Saved = Path.Combine(a[2], "bag") };
+			var e = new Event("greedy", phone, "kills"); for (int i = 3; i < a.Length; i++) e.Call("reward", a[i]);
 			return 0;
 		}
 		t = new Tests(a[0], "host"); modules = a[1]; Application.persistentDataPath = a[2];

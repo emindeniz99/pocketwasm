@@ -7,6 +7,7 @@ using System.IO;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
+using WasmCore;
 
 namespace EventSample
 {
@@ -41,7 +42,7 @@ namespace EventSample
 		public abstract int Coins { get; }
 		public abstract string[] Bought { get; }
 		public abstract void Pay(int price);
-		public abstract void Give(Item item);
+		public abstract void Give(string giving, Item[] items);
 		public abstract void Sold(string offer);
 		public abstract void ShowOffer(Offer offer, double secondsLeft);
 		public abstract void HideOffer(string id);
@@ -49,23 +50,21 @@ namespace EventSample
 		public abstract void HideBadge();
 		public abstract void ShowWindow(WindowContent content, Action<int> answer);
 
-		// Files of the device, which a player can change. When a reward is worth something, keep it on your server.
-		static string PathOf(string key) { return Path.Combine(Application.persistentDataPath, "events", key.Replace('/', '.') + ".txt"); }
-		public virtual string Load(string key)
+		// The files of the engine: each save is whole or not there, whenever the game ends. A player can change them: when a reward is worth something, keep it on your server.
+		static Services files;
+		static Services Files
 		{
-			string path = PathOf(key);
-			// The one beside it is there when the game ended between the two last steps of Save.
-			return File.Exists(path) ? File.ReadAllText(path) : File.Exists(path + ".part") ? File.ReadAllText(path + ".part") : null;
+			get
+			{
+				if (files != null) return files;
+				string folder = Path.Combine(Application.persistentDataPath, "events");
+				Directory.CreateDirectory(folder);
+				// One for all games of this kind: two for one folder would not know of each other.
+				return files = new Services { Folder = folder };
+			}
 		}
-		public virtual void Save(string key, string text)
-		{
-			string path = PathOf(key);
-			byte[] bytes = Encoding.UTF8.GetBytes(text);
-			Directory.CreateDirectory(Path.GetDirectoryName(path));
-			using (FileStream part = File.Create(path + ".part")) { part.Write(bytes, 0, bytes.Length); part.Flush(true); }
-			if (File.Exists(path)) File.Delete(path);
-			File.Move(path + ".part", path);
-		}
+		public virtual string Load(string key) { byte[] text = Files.ReadFile(key); return text == null ? null : Encoding.UTF8.GetString(text); }
+		public virtual void Save(string key, string text) { Files.WriteFile(key, Encoding.UTF8.GetBytes(text)); }
 
 		public string Setting(string name) { return Settings.TryGetValue(name, out string value) ? value : null; }
 

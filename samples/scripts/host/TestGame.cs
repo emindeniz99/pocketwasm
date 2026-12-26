@@ -23,7 +23,15 @@ namespace EventSample
 		public string Look() { string r = string.Join("; ", Happened); Happened.Clear(); return r; }
 
 		public void Pay(int price) { Coins -= price; Happened.Add("pays " + price); }
-		public void Give(Item item) { Bag.Add(item.count + " " + item.kind); Happened.Add("gets " + item.count + " " + item.kind); }
+		/// <summary>The game ends now, before the player has it.</summary>
+		public bool Ends;
+		public readonly HashSet<string> Known = new HashSet<string>();
+		public void Give(string giving, Item[] items)
+		{
+			if (Ends) throw new System.IO.IOException("the game ended");
+			if (!Known.Add(giving)) return;
+			foreach (Item item in items) { Bag.Add(item.count + " " + item.kind); Happened.Add("gets " + item.count + " " + item.kind); }
+		}
 		public void Sold(string offer) { Sales.Add(offer); }
 		public void ShowOffer(Offer offer, double secondsLeft) { Shown = offer; Happened.Add("offer " + offer.id + " for " + offer.price + ", " + secondsLeft + " s"); }
 		public void HideOffer(string id) { Shown = null; Happened.Add("no offer"); }
