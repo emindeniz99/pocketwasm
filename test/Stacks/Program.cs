@@ -472,7 +472,11 @@ static class Program
         Same(Ends("one", 6, 1), "Trap: the stack runs already", "one that resumes itself");
         Same(Ends("one", 10, 0), "Trap: undefined element", "beyond the table");
         Same(Ends("bomb", 4, 0).Split(':')[0], "Limit", "stacks without number");
-        Same(Ends("bomb", 5, 1000), "Limit: too much memory: a stack", "deep stacks without number");
+        Same(
+            Ends("bomb", 5, 1000),
+            "Limit: too much memory: a stack, above Limits.Bytes",
+            "deep stacks without number"
+        );
         Same(Ends("never"), "no end", "made and ended without end");
         Same(Ends("suspend"), "Trap: nobody resumed this one", "suspend outside");
         Same(Ends("resume", 1), "Trap: no such stack", "no such stack");

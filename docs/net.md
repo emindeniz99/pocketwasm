@@ -200,7 +200,7 @@ Limit: out of steps
   Module plugin = loader.Find("shout", 3) ?? loader.Keep("shout", 3, await http.GetByteArrayAsync(address));
   ```
 - **Where it broke:** `trap.Report()` names the functions, `at run (shout:wasm-function[5]:0x567)`. For Rust, build once more with `-g` in place of `-C strip=debuginfo` and keep that file: `wasm-tools addr2line shout-g.wasm 0x567` says the line. The numbers are the same in both, so ship the small one. In C it is `-g` too. `tools/where.mjs` does it for compilers that write a source map, such as AssemblyScript.
-- **A plugin that gets no more memory** often says only `Trap: unreachable`: Rust ends that way when `Bytes` is reached.
+- **A plugin that gets no more memory** ends in `Trap: unreachable, after Limits.Bytes allowed no more memory`: Rust gives up that way. Raise `Bytes`, or look for what the plugin keeps.
 
 ## More than numbers, and other parts
 

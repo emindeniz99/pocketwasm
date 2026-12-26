@@ -861,6 +861,37 @@ static class Program
         Says("a loop without end", "out of fuel: more steps than Limits.Fuel. An endless loop?", () =>
             good.Call("loop")
         );
+        // give() asks for 1,000 pages and then gives up, as Rust does when it gets none. up() only gives up.
+        byte[] hungry = new Build()
+            .Type("", "")
+            .Function(0, null, 0x41, Build.S(1000), 0x40, 0, 0x1A, 0x00)
+            .Function(0, null, 0x00)
+            .Add(5, 0, 1)
+            .Export("give", 0, 0)
+            .Export("up", 0, 1)
+            .Bytes();
+        var small = new Instance(new Module(hungry), null, new Store(new Limits { Bytes = 1 << 20 }));
+        const string more = "unreachable, after Limits.Bytes allowed no more memory";
+        Says("a module that got no memory", more, () => small.Call("give"));
+        Says("the next call has nothing to do with that", "unreachable", () => small.Call("up"));
+        Says("enough memory", "unreachable", () =>
+            new Instance(new Module(hungry), null, new Store(new Limits { Bytes = 100 << 20 })).Call("give")
+        );
+#if !WASM_NO_PAUSE
+        Execution slices = small.Begin("give");
+        Says("the same in slices", more, () =>
+        {
+            while (!slices.Run(1)) { }
+        });
+#endif
+        // Which list has no room first depends on the parts of the build.
+        string full = Trap(() =>
+            new Instance(new Module(hungry), null, new Store(new Limits { Bytes = 1000 }))
+        ).Message;
+        Check(
+            full.StartsWith("too much memory: ") && full.EndsWith(", above Limits.Bytes"),
+            "no room for the start: " + full
+        );
         const string noModule = "magic header not detected: no .wasm file. A web page, zipped, text?";
         Says("a web page", noModule, () => new Module(System.Text.Encoding.ASCII.GetBytes("<!DOCTYPE html>")));
         Says("an empty file", "unexpected end: the file is empty", () => new Module(new byte[0]));
