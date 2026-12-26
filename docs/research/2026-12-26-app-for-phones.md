@@ -1,13 +1,13 @@
 # One app that tries the engine on a phone
 
-[unity/Trial](../../unity/Trial) is that app, and [unity/MAC.md](../../unity/MAC.md) says how to build, start and read it. **No phone has run it yet.** This note has what it did on Linux on 2026-12-26, with the engine at `3ec2e569f`: Unity 6000.0's il2cpp for x64, `-O3`, stripping level High, a stack of 1 MB, and a stand-in for Unity's engine.
+[unity/Trial](../../unity/Trial) is that app, and [unity/MAC.md](../../unity/MAC.md) says how to build, start and read it. **No phone has run it yet.** This note has what it did on Linux on 2026-12-26, with the engine at `6a613864b`: Unity 6000.0's il2cpp for x64, `-O3`, stripping level High, a stack of 1 MB, and a stand-in for Unity's engine.
 
 **All 20 parts are right**, after seven starts that the app needs because it ends itself.
 
 | Part | On Linux |
 |---|---|
 | The official tests of WebAssembly 3.0 and three proposals: interpreted, in slices, as C# | 64,450 pass each time, 1,315 modules ran as C# |
-| WASI 0.1; components; programs for 0.2 and 0.3 | 700 checks; 1,876 official tests and 50 of ours; 84 programs, and 20 fail for a known reason |
+| WASI 0.1; components; programs for 0.2 and 0.3 | 1,120 checks; 1,876 official tests and 50 of ours; 84 programs, and 20 fail for a known reason |
 | Rules of HTTP; settings, values, log; saved states, loader, QuickJS, Lua | 31,038, 2,005 and 1,004 checks |
 | Files while the app is killed, three times | the file was whole each time and had the number of the last save |
 | QuickJS with a library, first start and a second one from its file | 33 ms and 16 ms, each in a new process |
@@ -29,6 +29,7 @@ The times are of a busy machine and only say that the measurement works.
 
 - `UnityHttp.cs` left a program without an answer when Unity refuses a header, and made `DestinationUnavailable` of a redirect.
 - IL2CPP passes the size that a thread asks for to the system on iOS only (`il2cpp-config.h`). On Android a thread has what the system gives.
+- A new test of files sets a limit for its own process, and Linux ended the app for it. The report named the part. On a phone that test says NOT TRIED.
 
 Five planted faults were noticed: a redirect as an error, an answer without a limit, a refused header, a price that is not paid, and a save that is wrong for 20 ms.
 
