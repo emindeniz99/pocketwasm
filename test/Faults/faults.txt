@@ -827,22 +827,22 @@ Services.cs
 
 writing takes no room
 Services.cs
-< if (!files.Room(from + n - one.Node.Size)) return -NoRoom;
+< if (!files.Fits(one.Node, from + n)) return -NoRoom;
 > 
 
 a longer size takes no room
 Services.cs
-< if (size > Farthest || !files.Room(size - one.Node.Size)) return -NoRoom;
+< if (size > Farthest || !files.Fits(one.Node, size)) return -NoRoom;
 > if (size > Farthest) return -NoRoom;
 
 a new file takes no room
 Services.cs
-< if (!files.Room(1024)) return -NoRoom;\n\t\t\t\t\tc.Spend(files.Cost);\n\t\t\t\t\tone.Node
+< if (!files.Fits(null, 0)) return -NoRoom;\n\t\t\t\t\tc.Spend(files.Cost);\n\t\t\t\t\tone.Node
 > c.Spend(files.Cost); one.Node
 
 a new folder takes no room
 Services.cs
-< if (!files.Room(1024)) return -NoRoom;\n\t\t\t\tc.Spend(files.Cost);\n\t\t\t\tfiles.AddFolder
+< if (!files.Fits(null, 0)) return -NoRoom;\n\t\t\t\tc.Spend(files.Cost);\n\t\t\t\tfiles.AddFolder
 > c.Spend(files.Cost); files.AddFolder
 
 any number of open files
@@ -917,8 +917,8 @@ Files.cs
 
 the older index counts
 Files.cs
-< if (b == null || a != null && versionA > version)
-> if (b == null || a != null && versionA < version)
+< place = b == null || a != null && versionA > version ? 0 : 1;
+> place = b == null || a != null && versionA < version ? 0 : 1;
 
 the index goes over the only good one
 Files.cs
@@ -932,7 +932,7 @@ Files.cs
 
 files that are there take no room
 Files.cs
-< used += 1024 + one.Size;
+< used += Weight(one.Size);
 > 
 
 the numbers begin again
@@ -1072,7 +1072,7 @@ Simd.cs
 
 a change that could not be written stays: a new file or folder
 Files.cs
-< if (isNew) { all.Remove(node); used -= 1024 + node.Size; }
+< if (isNew) { all.Remove(node); used -= Weight(node.Size); }
 > 
 
 a change that could not be written stays: another name
@@ -1097,12 +1097,12 @@ Files.cs
 
 a file that no index names stays
 Files.cs
-< if (all.Count > 0) Delete(folder + "/" + (next + 1));
+< if (all.Count > 0) KeptFile.Delete(folder + "/" + (next + 1));
 > 
 
 a new file whose index could not be written stays on the disk
 Files.cs
-< catch { one.Stream.Dispose(); Delete(Path(one)); throw; }
+< catch { one.Stream.Dispose(); KeptFile.Delete(Path(one)); throw; }
 > catch { one.Stream.Dispose(); next = one.Number; throw; }
 
 a changed file is closed for nothing
@@ -1157,18 +1157,13 @@ Services.cs
 
 a write that half fits is not counted
 Files.cs
-< catch (ArgumentException e) { throw TooLarge(e); }\n\t\t\tfinally { Changed(node); }\n\t\t}\n\n\t\tpublic void Resize
-> catch (ArgumentException e) { throw TooLarge(e); }\n\t\t\tChanged(node);\n\t\t}\n\n\t\tpublic void Resize
+< if (e is ArgumentException) throw KeptFile.TooLarge(e); throw; } finally { Changed(node); }
+> if (e is ArgumentException) throw KeptFile.TooLarge(e); throw; } Changed(node);
 
 a file that is too large ends in an exception of .NET
 Files.cs
-< try { node.Stream.Position = at; node.Stream.Write(bytes); node.Stream.Flush(); }\n\t\t\tcatch (ArgumentException e)
-> try { node.Stream.Position = at; node.Stream.Write(bytes); node.Stream.Flush(); }\n\t\t\tcatch (FormatException e)
-
-bytes that found no room wait for the next write
-Files.cs
-< FileShare.Read, 1);
-> FileShare.Read);
+< if (e is ArgumentException) throw KeptFile.TooLarge(e);
+> 
 
 an index that could not be read once is never read
 Services.cs
@@ -1202,8 +1197,8 @@ Files.cs
 
 names of an index that was changed stay
 Files.cs
-< if (b != null && !Load(b)) { all.Clear(); next = 0; used = 0; }
-> if (b != null && !Load(b)) { }
+< all.Clear(); next = 0; used = 0; return false;
+> return false;
 
 a program without a memory
 Services.cs
@@ -1285,6 +1280,86 @@ Reader.cs
 < if (!wide) Fail.Invalid("offset out of range");
 > 
 
+an index that is no index hides the other one
+Files.cs
+< place = 1 - place; Load(place == 0 ? a : b);
+> 
+
+the first part of a kept file passes as a whole one
+KeptFile.cs
+< if (signed && BitConverter.ToInt32(b, 4) != b.Length) return null;
+> 
+
+an index with something behind its last name
+Files.cs
+< if (at != b.Length) return false;
+> 
+
+the mark of a file without a length counts
+Loader.cs
+< const int Checked = 2;
+> const int Checked = 1;
+
+a kept file of the form before is not read
+KeptFile.cs
+< if (signed && BitConverter.ToInt32(b, 4) != b.Length) return null;
+> if (!signed || BitConverter.ToInt32(b, 4) != b.Length) return null;
+
+a file of one byte counts one
+Files.cs
+< return 2048 + (size + 4095 & ~4095L);
+> return 2048 + size;
+
+the names of a program's files take no room
+Files.cs
+< return 2048 + (size + 4095 & ~4095L);
+> return size + 4095 & ~4095L;
+
+the room for an index is not made again
+Files.cs
+< finally { Keep(last); }
+> finally { }
+
+a longer index takes the room of the next one
+Files.cs
+< when (size <= last && spare > 0 &&
+> when (spare > 0 &&
+
+the room for an index is forgotten at the next start
+Files.cs
+< if (File.Exists(Spare)) spare = (int)Math.Min(new FileInfo(Spare).Length, int.MaxValue);
+> 
+
+a full disk is an error of the device
+Services.cs
+< return KeptFile.IsNoRoom(e) ? -NoRoom : -Failed;
+> return -Failed;
+
+half a kept file stays when it finds no room
+KeptFile.cs
+< Delete(path);
+> 
+
+a kept file that is too long ends in another exception of .NET
+KeptFile.cs
+< if (e is ArgumentException) throw TooLarge(e);
+> 
+
+the room for an index that is too long ends in another exception
+Files.cs
+< when (KeptFile.IsOfFiles(e) || e is ArgumentException) { }
+> when (KeptFile.IsOfFiles(e)) { }
+
+a file is emptied without the right to write
+Services.cs
+< if ((how & (ForWriting | Empty)) == Empty) return -Invalid;
+> 
+
+numbers of files that went are not used again
+Files.cs
+< if (node.Number != next) return; next = 0;
+> return; next = 0;
+
 a trap after a load says the place of the last call
 Interpreter.cs
 < Outside: Trap(f, pc, "out of bounds memory access");
@@ -1309,6 +1384,16 @@ the rare operations do not say their place
 Interpreter.cs
 < long[] s = Stack; At(f, pc);
 > long[] s = Stack;
+
+an empty place in a table says the last place
+Interpreter.cs
+< Trap(caller, pc, "uninitialized element");
+> Fail.Trap("uninitialized element");
+
+a function of another type says the last place
+Interpreter.cs
+< if (f.TypeId != (target & 0xFFFFF)) Trap(caller, pc, "indirect call type mismatch");
+> if (f.TypeId != (target & 0xFFFFF)) Fail.Trap("indirect call type mismatch");
 
 a copy of memory does not say its place
 Interpreter.cs
@@ -1377,8 +1462,8 @@ Trace.cs
 
 a name section that is wrong ends the question
 Trace.cs
-< catch (IndexOutOfRangeException) { }
-> 
+< catch (WasmTrap) { } return null;
+> finally { } return null;
 
 an exception through C# forgets the way before it
 Store.cs
@@ -1389,3 +1474,38 @@ the steps of earlier slices are lost
 Pause.cs
 < x.Used += x.Given - reserve - Fuel;
 > ;
+
+a copy for C# is not measured
+Memory.cs
+< Store.Fits(length);
+> ;
+
+a text for C# is not measured
+Imports.cs
+< store.Fits(bytes.Length * 3L);
+> ;
+
+a copy for C# stays counted
+Store.cs
+< if (!Has(bytes)) Fail.Limit("too much memory: a copy of "
+> if (!Take(bytes)) Fail.Limit("too much memory: a copy of "
+
+a fault of the core looks like one of the module
+Store.cs
+< if (runs && e is IndexOutOfRangeException)
+> if (e is IndexOutOfRangeException)
+
+a stream says that it does not know fd_seek
+Wasi.cs
+< BadFile : NoPlaces
+> BadFile : NotSupported
+
+a longer size costs a call
+Services.cs
+< c.Spend(Math.Max(0, size - one.Node.Size));
+> 
+
+a write behind the end costs its bytes only
+Services.cs
+< c.Spend(Math.Max(0, from - one.Node.Size));
+> 

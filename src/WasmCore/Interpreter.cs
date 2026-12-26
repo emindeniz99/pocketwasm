@@ -84,7 +84,14 @@ namespace WasmCore
             // One that needed much, or that failed, is not kept.
             Compiler c = compiler ?? new Compiler(this);
             compiler = null;
-            c.Compile(f);
+            try
+            {
+                c.Compile(f);
+            }
+            catch (Exception e) when (!(e is WasmTrap))
+            {
+                throw Converted(e);
+            }
             if (!c.IsLarge)
                 compiler = c;
         }
@@ -92,15 +99,8 @@ namespace WasmCore
         internal void Prepare(Function f)
         {
             Refuel();
-            try
-            {
-                if (f.Code == null && f.Host == null)
-                    Compile(f);
-            }
-            catch (Exception e) when (!(e is WasmTrap))
-            {
-                throw Converted(e);
-            }
+            if (f.Code == null && f.Host == null)
+                Compile(f);
         }
 
 #if WASM_PROPOSALS

@@ -176,6 +176,7 @@ while (!run.RunFor(2)) yield return null;
 - **Keys stay with you.** Add them to the request in `UnityHttp.Before` or in your `send`. The program sees what the server answers, so pick a server that does not repeat them.
 - **Use `Begin` and call `Update` in each frame.** `UnityHttp` does the second. `RunProgram` and `Call` cannot wait for an answer.
 - **Bodies are whole.** A request goes out when its body is finished, and the answer is there as a whole. A stream that goes on for minutes does not work, and trailers are dropped.
+- **Unity takes fewer headers than the standard.** Its documentation asks for a value of at least one letter, and leaves some names to the engine. `UnityHttp` answers such a request with `HTTP-protocol-error` and logs which header it was.
 - A component cannot be a server here.
 
 Outside of Unity, `new WasiHttp(rules, send)` takes your own function. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`.
