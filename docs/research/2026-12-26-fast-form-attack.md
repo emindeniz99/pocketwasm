@@ -23,14 +23,14 @@ The lowered path (`tools/lower` → a core with none of 3.0's parts, the cells d
 
 | Part | What it exercises | Result |
 |---|---|---|
-| `test/Lower random` (the cells path) | random modules lowered and run, vs V8 | 0 differ (seeds 301–304 × 3,000 done; 305–306 ongoing) |
+| `test/Lower random` (the cells path) | random modules lowered and run, vs V8 | 0 differ (seeds 301–306 × 3,000) |
 | `test/Random` | register code vs V8 | 0 differ |
 | `test/Random SLICES=1` | a **paused call** resumed step by step | 0 differ |
 | `test/Stacks` | a **waiting stack** suspended and resumed in any order | 25,626 tests, 0 wrong |
 | `test/Compilers js2` | **QuickJS** compiled to wasm, running fib/loop/objects/event/text | all right |
 | `test/Compilers test262` | **QuickJS running the JS conformance suite** (398 modules) vs V8 | 315 pass both places, 398 end as in V8, 0 differ |
 
-Across the seeds run so far the differential is clean in every mode (115 batches, 0 differ, no run over its fuel). The endurance run continues in parts side by side.
+The differential is clean in every mode across all six seeds (162 batches, 0 differ, no run over its fuel), run in parts side by side.
 
 ### Vantage probes, fast form vs V8
 
