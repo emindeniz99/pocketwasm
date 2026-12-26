@@ -51,6 +51,7 @@ static class Lines
             ),
             "returned"
         );
+        // Too large for an address of 32 bits, which the official tests call invalid (address.wast).
         t.Same(
             "an offset of 2^32",
             Misbehave.End(() =>
@@ -62,7 +63,7 @@ static class Lines
                         .Bytes()
                 )
             ),
-            "Malformed"
+            "Invalid"
         );
         t.Same(
             "an export 2^32 - 1",
