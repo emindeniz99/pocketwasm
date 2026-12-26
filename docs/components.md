@@ -4,7 +4,7 @@ A module of WebAssembly knows numbers and its own memory. A component is a file 
 
 Take components when plugins come from several languages, when a plugin has more than a few functions, or when a program needs WASI 0.2 or 0.3. A plain module is smaller, starts faster and needs none of this.
 
-Set the define `WASM_COMPONENTS` to have them; in Unity it is the tick *Component Model* in *Project Settings > WebAssembly*. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 95 KB more, zipped:
+In Unity they are the tick *Component Model* in *Project Settings > WebAssembly*. In .NET, refer to `src/WasmCore.Components/WasmCore.Components.csproj` in place of `WasmCore.csproj`. Both set the define `WASM_COMPONENTS`. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 95 KB more, zipped:
 
 | Defines beside `WASM_COMPONENTS` | adds | |
 |---|---:|---|
@@ -18,9 +18,9 @@ For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
 ## A plugin in Rust
 
-[samples/component](../samples/component) has all of this, and `run.sh` runs it. First write down what the game gives and what the plugin gives, in a file `wit/shop.wit`:
+[samples/component](../samples/component) has a larger one, with a download, and `run.sh` runs it. First write down what the game gives and what the plugin gives, in a file `wit/shop.wit`:
 
-```wit
+```wit wit/shop.wit
 package game:shop@1.0.0;
 
 interface host {
@@ -41,9 +41,15 @@ world plugin {
 }
 ```
 
-The crate [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) makes Rust types of it:
+The crate [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) makes Rust types of it. Without the `crate-type` no `.wasm` comes out.
 
-```rust
+```sh run
+cargo new --lib shop
+cargo add --manifest-path shop/Cargo.toml wit-bindgen@0.57.1
+printf '\n[lib]\ncrate-type = ["cdylib"]\n' >> shop/Cargo.toml
+```
+
+```rust shop/src/lib.rs
 wit_bindgen::generate!({ path: "../wit", world: "plugin" });
 use exports::game::shop::shop::{Answer, Guest, Offer};
 use game::shop::host;
@@ -52,7 +58,9 @@ struct Plugin;
 export!(Plugin);
 
 impl Guest for Plugin {
-    fn offers(level: u32) -> Vec<Offer> { /* ... */ }
+    fn offers(level: u32) -> Vec<Offer> {
+        vec![Offer { name: "sword".to_string(), price: 20 + level, tags: vec!["sharp".to_string()] }]
+    }
     fn buy(name: String, gold: u32) -> Answer {
         match host::price(&name) {
             None => Answer::Refused(format!("no {name} here")),
@@ -63,14 +71,14 @@ impl Guest for Plugin {
 }
 ```
 
-```sh
-cargo build --release --target wasm32-unknown-unknown
-wasm-tools component new target/wasm32-unknown-unknown/release/shop.wasm -o shop.component.wasm
+```sh run
+cargo build --release --target wasm32-unknown-unknown --manifest-path shop/Cargo.toml
+wasm-tools component new shop/target/wasm32-unknown-unknown/release/shop.wasm -o shop.component.wasm
 ```
 
 With this target the plugin needs only what your game gives it. `--target wasm32-wasip2` makes a component in one step, but Rust's library then asks for WASI, so you have to give it that too (below).
 
-In JavaScript: `npx jco componentize shop.js --wit wit -n plugin --disable all -o shop.component.wasm`. The file is 11 MB (3.8 MB with gzip), because a JavaScript engine is in it. [QuickJS as a module](../README.md) is far smaller when you write the glue yourself.
+In JavaScript: `npm install @bytecodealliance/jco @bytecodealliance/componentize-js`, then `npx jco componentize shop.js --wit wit -n plugin --disable all -o shop.component.wasm`. The package that is called only `jco` is another one. The file is 11 MB (3.8 MB with gzip), because a JavaScript engine is in it. [QuickJS as a module](../README.md) is far smaller when you write the glue yourself.
 
 ## Call it from C#
 
@@ -92,7 +100,7 @@ A function has the name of its interface, `#` and its own name; one that stands 
 
 | Type in the interface | In C# |
 |---|---|
-| `bool`, `u8` to `u64`, `s8` to `s64`, `f32`, `f64` | `bool`, `byte` to `ulong`, `sbyte` to `long`, `float`, `double`: exactly this type, so write `3u` for a `u32` |
+| `bool`, `u8` to `u64`, `s8` to `s64`, `f32`, `f64` | `bool`, `byte` to `ulong`, `sbyte` to `long`, `float`, `double`. C# gets exactly this type. A whole number that you give may have another one when it fits |
 | `char`, `string` | `int`, `string` |
 | `list` of numbers | an array such as `byte[]` or `uint[]` |
 | any other `list`, `record`, `tuple` | `object[]`, the fields of a record in the order of the interface |
@@ -103,7 +111,7 @@ A function has the name of its interface, `#` and its own name; one that stands 
 | a resource of your game | your own object. `imports.AddResource(interface, name, dropped)` tells you when the component lets go of it |
 | `stream`, `future` | `ComponentStream`, with `Read`, `Write` and `Close`; nothing in it waits |
 
-When you give a wrong type or too few arguments, you get an `ArgumentException`.
+When you give a wrong type or too few arguments, you get an `ArgumentException`. The component cannot be called after that, as after every error: make a new one.
 
 ## Functions that take their time
 
@@ -121,6 +129,7 @@ while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame
 Show((object[])call.Result);
 ```
 
+- `Limits.Fuel` counts for each slice and not for the whole call. Count the slices of a component that you do not trust, and call `Stop`.
 - `call.IsWaiting` says that nothing can go on before a `Done` comes.
 - Several calls may be open at a time. They take turns, and no thread of the system is needed, so this works in a browser.
 - `Call` runs to the end at once. It throws when the plugin has to wait for C#.
@@ -150,7 +159,7 @@ services.Close();
 
 There are no links between files, no terminal and no time zone. [The page about files](../plugins/wasi/README.md) says what a program can reach.
 
-A sleep ends at once when you give no `Sleep`, because nothing may hold up the game. To let a program sleep, give one and use `Begin`:
+A sleep ends at once when you give no `Sleep`, because nothing may hold up the game. A program in Go looks at the clock and sleeps again until the time has passed, and ends in `Trap: unreachable`: give it one. To let a program sleep, give one and use `Begin`:
 
 ```csharp
 services.Sleep = (call, nanoseconds) => { Pending later = call.Wait(); After(nanoseconds, () => later.Done()); };

@@ -48,6 +48,8 @@ start safety-proposals env TICKS=WASM_PROPOSALS "$here/Safety/run.sh" 1000; wait
 start safety-core env TICKS="${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-core
 start attack attack; wait_for attack
 start review "$here/Review/run.sh"; wait_for review
+# What the pages show, as somebody who copies it.
+start pages python3 "$here/Pages/pages.py"; wait_for pages
 # The same modules as C#, which tools/to-csharp writes.
 compiled="$here/../tools/to-csharp/test/run.sh"
 start compiled-limits "$compiled" net limits; wait_for compiled-limits; start compiled-attack "$here/Attack/compiled.sh"; wait_for compiled-attack

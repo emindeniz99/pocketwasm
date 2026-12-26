@@ -4,11 +4,12 @@ An event is two files: `NAME.wasm`, which is what happens, and `NAME.json`, whic
 
 ## Once, with a programmer: 1 to 5
 
-1. Make the panel and put it where your team can open it. [How](../README.md#the-panel)
+1. Copy the folder `samples/scripts` of the repository and make it yours: put your own pictures as PNG into its `pictures`, 512 by 512 like those that are there. Then make the panel with `--game` and that folder, and put it where your team can open it. [How](../README.md#the-panel)
 2. Put the package WebAssembly into the Unity project. [How](../../../unity/README.md#install)
 3. Copy into `Assets`: `Script.cs`, `JzScript.cs` and `Utf8.cs` from `tools/scripts/csharp`, and `EventHost.cs`, `UnityGame.cs` and `DemoGame.cs` from `samples/scripts/host`.
-4. Copy the PNG files of `samples/scripts/pictures` into `Assets/Resources/events`. Put your own pictures, sounds and effects for events there too. Write their names down: small letters, digits, - and _.
-5. Make an empty scene with one object and add the component **Demo Game** to it. This is your test game.
+4. Copy the PNG files of `pictures` into `Assets/Resources/events`, also your own. Put sounds and effects for events there too. Write their names down: small letters, digits, - and _.
+5. Make an empty scene with one object and add the component **Demo Game** to it. This is your test game. Tick **Any Time**, so that an event can be tried before it begins.
+   Players read `75 gold` in it: write the names in their language into `NameOf` of `DemoGame.cs`. **Server** may stay empty; with an address, `https://` in front, the game asks it for `/events/...` and sends it reports of failures.
 
 ## For each event: 6 to 12
 
@@ -21,18 +22,21 @@ An event is two files: `NAME.wasm`, which is what happens, and `NAME.json`, whic
     - Look at long texts, and at the smallest phone that you support.
     - Switch the network off and begin again.
     - The test game keeps the player and what they got. To begin as a new player, remove the app and install it again.
-    - An event that has not begun or is over shows "not now". For the try, save it once without the two times.
-12. **Give `NAME.wasm` and `NAME.json` to the person who puts them on the server.** Keep `NAME.VERSION.source.json` with your team. Next time use a higher version.
+12. **Give `NAME.wasm` and `NAME.json` to the person who puts them on the server.** They take the place of the version before. Keep `NAME.VERSION.source.json` with your team.
+
+**To change an event**, choose that third file under **Open a saved event**. The form is filled in again, and the version is the next one. A player who had a turn or a reward today does not get another one because the version is new.
+
+**To bring events to players**, your finished game has to download them. That is a programmer's work, once: [how](programmer.md#in-your-own-game).
 
 ## When something is wrong
 
 | You see | It means |
 |---|---|
-| No event: not now | The phone's clock is before the beginning or after the end |
+| No event: not now | The phone's clock is before the beginning or after the end. **Any Time** of Demo Game tries it all the same |
 | the script needs a function of the game that is not there | The event is newer than this game: players need an update, or take another template |
 | an event cannot give ... | It gives more than the game allows. A programmer changes `EventRules` in `EventHost.cs` and makes the panel again |
 | out of fuel | The event works too long in one go. Tell a programmer |
-| The server gets something at `/events/failed` | The event failed on a phone. A programmer pastes it into the panel and sees the line: [how](programmer.md#when-it-fails) |
-| The picture is missing | The name is wrong, or there is no network. The event goes on without it |
+| Your server gets something at `/events/failed` | The event failed on a phone. A programmer pastes it into the panel and sees the line: [how](programmer.md#when-it-fails) |
+| The picture is missing | The name is wrong, the file is not in `Assets/Resources/events`, or there is no network. The event goes on without it |
 
 Nobody has tried this page on a phone yet. The panel and the C# are tested on a computer, and Unity's own compiler takes the parts for Unity.
