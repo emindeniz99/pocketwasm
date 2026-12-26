@@ -339,9 +339,12 @@ static class Host
         }
         Same(
             where.StartsWith("Trap ") + " " + (where.Split(new[] { "at " }, StringSplitOptions.None).Length - 1),
-#if WASM_CONVERTED
+#if WASM_CONVERTED && WASM_NO_ASYNC
             // The function that calls the one of the component is one more.
             "True 3",
+#elif WASM_CONVERTED
+            // Also those of the task: its first function, who resumed it, and the scheduler.
+            "True 6",
 #else
             "True 2",
 #endif

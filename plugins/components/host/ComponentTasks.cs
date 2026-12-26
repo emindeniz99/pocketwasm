@@ -1,5 +1,5 @@
 // Runs the async functions of a module that plugins/components/join made of a component. ConvertedComponent.cs needs this file too, or the define WASM_NO_ASYNC. A game that knows the few functions of a component, or runs programs for WASI 0.3, needs only this one.
-#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
+#if !WASM_NO_PAUSE && !WASM_NO_STACKS && !WASM_NO_ASYNC
 using System;
 
 #if UNITY_5_3_OR_NEWER
@@ -11,28 +11,15 @@ using System;
 namespace WasmCore.Converted
 {
     /// <summary>
-    /// The tasks of a component with async functions. Each call is one, with a stack of its own. The first stack is a function of the module that resumes the others and never ends.
-    /// <para>Make it with the imports of the module, then give it the <see cref="Instance"/>.</para>
+    /// The tasks of a component with async functions. Each call is one, with a stack of its own (<see cref="Stacks"/>). A function of the module resumes them and never ends.
+    /// <para>Make it with the imports and the store of the module, then give it the <see cref="Instance"/>.</para>
     /// </summary>
     public sealed class ComponentTasks
     {
-        // A call that stands still in the middle. Stands: what its own call of resume or suspend waits for.
-        sealed class Stack
-        {
-            public Execution Run;
-            public Pending Stands;
-            public int Number;
-            public bool IsOpen;
-        }
+        readonly Stacks stacks;
 
-        // By their number less 1. Null where none is; no place below free is.
-        Stack[] stacks = new Stack[4];
-        int free;
-
-        // The scheduler, and then who resumed whom. asks: which one goes on next, or the scheduler when one suspends itself.
-        Stack[] open = new Stack[4];
-        int count;
-        Stack asks;
+        // The scheduler, a function of the module that never ends.
+        Execution loop;
         Function worker;
         Pending idle;
         bool isOver,
@@ -53,10 +40,13 @@ namespace WasmCore.Converted
         }
 
         /// <summary>Adds the functions that the tasks need.</summary>
-        public ComponentTasks(Imports imports)
+        public ComponentTasks(Imports imports, Store store)
         {
-            imports.Add("component", "resume", "i:i", Resume);
-            imports.Add("component", "suspend", ":", c => Stand(c, open[0]));
+            stacks = new Stacks(store);
+            stacks.AddTo(imports);
+            imports.Add("component", "new", ":i", c =>
+                stacks.New(worker = worker ?? Instance.Function("task stack"), 0)
+            );
             imports.Add("component", "returned", "iii:", Returned);
             imports.Add("component", "idle", "i:", Idle);
             imports.Add("component", "cancelled", "i:", c =>
@@ -64,86 +54,6 @@ namespace WasmCore.Converted
                 Cancelled?.Invoke(c.Int(0));
                 return 0;
             });
-        }
-
-        long Resume(Call c)
-        {
-            int i = c.Int(0) - 1;
-            if (i == -1)
-            {
-                worker = worker ?? Instance.Function("task stack");
-                for (i = free; i < stacks.Length && stacks[i] != null; i++) { }
-                c.Spend(100 + i - free);
-                if (i == stacks.Length)
-                    Array.Resize(ref stacks, i * 2);
-                stacks[i] = new Stack { Run = worker.Begin(), Number = i + 1 };
-                free = i + 1;
-            }
-            Stack one = (uint)i < (uint)stacks.Length ? stacks[i] : null;
-            if (one == null || one.IsOpen)
-                throw new WasmTrap(TrapKind.Trap, "no such stack, or it runs already");
-            return Stand(c, one);
-        }
-
-        // The call that runs stands still, and Turn goes on with another one.
-        long Stand(Call c, Stack next)
-        {
-            if (!IsRunning || next == open[0] && count == 1)
-                throw new WasmTrap(TrapKind.Trap, "nobody goes on with this stack");
-            open[count - 1].Stands = c.Wait();
-            asks = next;
-            return 0;
-        }
-
-        // Goes on for about so many steps with all stacks.
-        void Turn(long steps)
-        {
-            if (count == 0)
-                open[count++] = new Stack { Run = Instance.Function("task loop").Begin() };
-            while (steps > 0)
-            {
-                Stack one = open[count - 1];
-                long before = one.Run.Steps;
-                one.Run.Run(steps);
-                // To turn costs time too.
-                steps -= one.Run.Steps - before + 50;
-                Stack next = asks;
-                asks = null;
-                if (next != null && next != open[0])
-                {
-                    if (count == open.Length)
-                        Array.Resize(ref open, count * 2);
-                    open[count++] = next;
-                    next.IsOpen = true;
-                    next.Stands?.Done();
-                    next.Stands = null;
-                    continue;
-                }
-                int how =
-                    next != null ? 0
-                    : one.Run.IsDone ? 1
-                    : 2;
-                // Out of steps, or the scheduler waits for the game.
-                if (count == 1 || how == 2 && !one.Run.IsWaiting)
-                    return;
-                if (how == 1)
-                {
-                    stacks[one.Number - 1] = null;
-                    free = Math.Min(free, one.Number - 1);
-                }
-                one.IsOpen = false;
-                open[--count] = null;
-                open[count - 1].Stands.Done(one.Number * 4 + how);
-            }
-        }
-
-        // After an error nothing runs again, and the store gets their memory back.
-        void End()
-        {
-            open[0]?.Run.Stop();
-            foreach (Stack one in stacks)
-                one?.Run.Stop();
-            stacks = open = new Stack[1];
         }
 
         /// <summary>Whether everything stands still until a function of the game gives its result.</summary>
@@ -235,6 +145,8 @@ namespace WasmCore.Converted
         /// <summary>Goes on for about so many steps with all calls, also with what one left behind that is done already.</summary>
         public void Run(long steps)
         {
+            if (IsRunning)
+                throw new InvalidOperationException("the component is running");
             MustLive();
             isOver = IsRunning = true;
             Pending was = idle;
@@ -242,14 +154,15 @@ namespace WasmCore.Converted
             was?.Done();
             try
             {
-                Turn(steps);
+                (loop = loop ?? Instance.Function("task loop").Begin()).Run(steps);
                 isOver = false;
             }
             finally
             {
                 IsRunning = false;
+                // After an error nothing runs again, and the store gets their memory back.
                 if (isOver)
-                    End();
+                    stacks.Stop();
             }
         }
     }
