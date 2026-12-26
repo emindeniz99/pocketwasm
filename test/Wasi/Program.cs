@@ -1069,6 +1069,11 @@ static class Program
         Costs_("all on the disk", 200000, 230000, () => app["size", f, -2]);
         app.Write(f, "x");
         Same(app["size", f, -2], 1, "and it gives the size");
+        var many = new App(new Services { Folder = New() }, limits);
+        for (int i = 0; i < 100; i++)
+            many.Change(1, "many" + (100 + i));
+        // A phone takes twice as long for a change among 1,000 names.
+        Costs_("a folder among 100", 245000, 265000, () => many.Change(1, "folder" + n++));
         Costs_("a write", 5000, 6000, () => app.Write(f, "x", 0));
         // A disk without holes in files writes all that a longer size adds, and what lies before a place behind the end.
         Costs_("a longer size", 1005000, 1007000, () => app["size", f, 0] | app["size", f, 1000000]);
@@ -1105,7 +1110,7 @@ static class Program
         string wide = new string('w', 200);
         for (int i = 0; i < 300; i++)
             app.Change(1, i + wide);
-        Costs_("a change with many names", 260000, 500000, () => app["times", 3, 0, app.Text(0, "folder1"), 1, 1]);
+        Costs_("a change with many names", 700000, 900000, () => app["times", 3, 0, app.Text(0, "folder1"), 1, 1]);
         string turns = "";
         for (int i = 0; i < 350; i++)
             turns += "folder1/../";

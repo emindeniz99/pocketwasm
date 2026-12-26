@@ -1117,7 +1117,7 @@ Services.cs
 
 the names of an index cost nothing
 Files.cs
-< foreach (Node one in all) r += 32 + one.Name.Length * 3L;
+< foreach (Node one in all) r += 400 + one.Name.Length * 6L;
 > 
 
 a new folder costs nothing
@@ -1539,3 +1539,8 @@ the nearest whole number of a signalling NaN is itself
 Numerics.cs
 < if (!(most < large)) return Quiet(x);
 > if (!(most < large)) return x;
+
+a change among many names costs as much as one among few
+Files.cs
+< r += 400 + one.Name.Length * 6L;
+> r += 32 + one.Name.Length * 3L;
