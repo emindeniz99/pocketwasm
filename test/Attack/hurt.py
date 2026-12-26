@@ -91,6 +91,8 @@ def job(n, made):
             appeals = (at / "judged.appeals").read_text()
             # wasm-tools has only the proposals that the core has, so a part that the core lacks is a fault too.
             appeals += "".join("0\t" + x + "\n" for x in (at / "judged.parts").read_text().splitlines())
+            # Every engine has limits of its own, such as for array.new_fixed with 2^31 elements in code that nothing reaches.
+            appeals = "".join(x + "\n" for x in appeals.splitlines() if not re.search(r"\t(too much work to check|more than [^\t]*)$", x))
             good = good and code == 0 and r is not None and not appeals
             said += text + appeals
             if r:
