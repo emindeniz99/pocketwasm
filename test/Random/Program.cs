@@ -144,6 +144,8 @@ static class Program
         Instance[] pair = null;
         string seed = "";
         var numbers = new Dictionary<Function, string>();
+        int inBrowser = 0;
+        var all = new List<Instance>();
         foreach (string line in File.ReadLines(a[0]))
         {
             string[] p = line.Split('\t');
@@ -151,6 +153,11 @@ static class Program
             {
                 modules++;
                 seed = p[1];
+#if WASM_BROWSER
+                foreach (Instance one in all)
+                    one.Dispose();
+                all.Clear();
+#endif
                 pair = null;
                 try
                 {
@@ -161,7 +168,16 @@ static class Program
                     var made = new Instance[p.Length - 2];
                     for (int i = 0; i < made.Length; i++)
                     {
-                        made[i] = new Instance(new Module(Convert.FromBase64String(p[2 + i])), imports, store);
+                        var module = new Module(Convert.FromBase64String(p[2 + i]));
+#if WASM_BROWSER
+                        // The modules of "make.js alone", in the browser's own engine: test/Browser.
+                        if (Browser.Use(module, out string why))
+                            inBrowser++;
+                        else if (wrong == 0)
+                            Differs("seed " + seed, "the browser takes it", why);
+#endif
+                        made[i] = new Instance(module, imports, store);
+                        all.Add(made[i]);
                         imports.Add("a", made[i]);
                         foreach (string name in made[i].Module.ExportNames)
                             if (name[0] == 'f')
@@ -238,6 +254,7 @@ static class Program
                 + wrong
                 + " differ"
                 + Slices.Shown
+                + (inBrowser > 0 ? ", " + inBrowser + " in the browser" : "")
                 + (others > 0 ? "; " + others + " that V8 takes use something that is not in this build" : "")
         );
         return wrong > 0 || calls == 0 ? 1 : 0;
@@ -345,13 +362,15 @@ static class Program
             log.Count + ":" + HashText(string.Join(",", log)),
             Globals(a) + "/" + Globals(b),
             Memory(a) + "/" + Memory(b),
-            Items(a, "t0", numbers)
-                + "/"
-                + Items(a, "t1", numbers)
-                + "/"
-                + Items(b, "t0", numbers)
-                + "/"
-                + Items(b, "t1", numbers)
+            a.Export("t0") == null
+                ? ""
+                : Items(a, "t0", numbers)
+                    + "/"
+                    + Items(a, "t1", numbers)
+                    + "/"
+                    + Items(b, "t0", numbers)
+                    + "/"
+                    + Items(b, "t1", numbers)
         );
     }
 

@@ -1,3 +1,4 @@
+;; What a game gives a module and gets from it: Game.cs, web.sh.
 (module
   (type $none (func)) (type $one (func (param i32) (result i32)))
   (import "e" "say" (func $say (param i32 i32)))
@@ -11,6 +12,8 @@
   (data (i32.const 0) "Hello from the module")
   (table 3 funcref) (elem (i32.const 0) $trap $turn)
   (global $started (mut i32) (i32.const 0))
+  (global $score (export "score") (mut i32) (i32.const 5)) (global $far (export "far") (mut i64) (i64.const -1)) (global $half (export "part") (mut f64) (f64.const 0.5)) (global (export "same") i32 (i32.const 42))
+  (table (export "names") 2 funcref) (elem (table 1) (i32.const 0) func $trap)
   (func $start (global.set $started (i32.const 1)))
   (start $start)
   (func (export "add") (param i32 i32) (result i32) (i32.add (local.get 0) (local.get 1)))
@@ -32,6 +35,11 @@
   (func (export "catches") (result i32) (i32.add (i32.const 1000) (call $catches)))
   (func $turn (export "turn") (param i32) (result i32) (call $again (local.get 0)))
   (func (export "spends") (call $spends) (loop (br 0)))
+  (func (export "scores") (param i32) (result i32) (global.set $score (local.get 0)) (global.set $far (i64.extend_i32_s (local.get 0))) (call $say (i32.const 0) (i32.const 0)) (global.get $score))
+  (func $two (export "two") (param i32) (result i32 i64 f32 f64) (local.get 0) (i64.const -2) (f32.const 1.5) (f64.const 2.5))
+  (func (export "sixteen") (param i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32) (result i32) (i32.sub (local.get 0) (local.get 15)))
+  (func (export "longer") (param i32) (result i32) (table.grow 0 (ref.null func) (local.get 0)))
+  (func (export "read") (param i32) (result i32) (i32.load8_u (local.get 0)))
   (func (export "many") (param i32) (result i32) (local i32)
     (loop (local.set 1 (i32.add (local.get 1) (call $nothing (local.get 0)))) (br_if 0 (local.tee 0 (i32.sub (local.get 0) (i32.const 1)))))
     (local.get 1)))

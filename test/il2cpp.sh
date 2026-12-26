@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# il2cpp.sh [spec|random|safety|stacks|use|wasi|components|programs|http|more|converter|tasks|extism|languages|web...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all but extism, which needs cargo and go, languages, which runs what test/Languages/run.sh built, and web: the official tests of 3.0 in Chromium, built with Unity's own emscripten and without the checks, as a game for WebGL, and the limits of the stack there. It needs Playwright, and for the stack of an iPhone jsc (Ubuntu: libjavascriptcoregtk-bin).
+# il2cpp.sh [spec|random|safety|stacks|use|wasi|components|programs|http|more|converter|tasks|extism|languages|web...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all but extism, which needs cargo and go, languages, which runs what test/Languages/run.sh built, and web: the official tests of 3.0 in Chromium, built with Unity's own emscripten and without the checks, as a game for WebGL, the limits of the stack there, and modules in the browser's own engine (Browser/web.sh). It needs Playwright, and for the stack of an iPhone jsc (Ubuntu: libjavascriptcoregtk-bin).
 # What it needs and where it writes: bench/README.md. TICKS: the parts of the core, all of them without it. OPT: -O3 or -Os. ARCH: x64, or arm64, which qemu runs, some 20 times slower.
 # CHECKS=off: as Unity builds for WebGL when a game leaves "Enable Exceptions" as it is, without the checks of arrays and of null that a class does not ask for. Then a fault is a write outside of an array, so it also looks through the C++.
 set -euo pipefail
@@ -25,7 +25,9 @@ one() { # NAME: one kind of test
       node "$bench/web.mjs" "$app" --files "$cache/tests-3.0" --files "$here/Spec" -- "$cache/tests-3.0" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1
       { read -r app; read -r files; } < <(CHECKS=off "$here/AttackAround/stack.sh" web 2> /dev/null); how=(--with chromium); ! command -v jsc > /dev/null || how+=(--with jsc --stack 1024)
       for one in "${how[*]:0:2}" "${how[*]:2}"; do [ -n "$one" ] || { echo "NOT TRIED: the stack of an iPhone, for there is no jsc"; continue; }; read -ra one <<< "$one"
-        said="$(node "$here/AttackAround/web-stack.mjs" "$app" "$files" --hold 0 0 "${one[@]}")" || { code=1; grep -E "THE PAGE ENDS|FAILED|ended with" <<< "$said"; }; echo "stack, ${one[*]:1}: $(grep -c HELD <<< "$said") ways hold, $(grep -c "THE PAGE ENDS" <<< "$said") end the page"; done ;;
+        said="$(node "$here/AttackAround/web-stack.mjs" "$app" "$files" --hold 0 0 "${one[@]}")" || { code=1; grep -E "THE PAGE ENDS|FAILED|ended with" <<< "$said"; }; echo "stack, ${one[*]:1}: $(grep -c HELD <<< "$said") ways hold, $(grep -c "THE PAGE ENDS" <<< "$said") end the page"; done
+      # Modules in the browser's own engine.
+      "$here/Browser/web.sh" || code=1 ;;
     random) where=where; [[ "$ticks" != *WASM_NO_TRACES* ]] || where=""; app="$(program random Random)"; out="$(mktemp -d "$cache/random.XXXX")"
       for i in 0 1 2 3 4; do parts=("" "$where simd tail exceptions memories" "simd" "tail exceptions" "$where simd operations")
         node --experimental-wasm-exnref "$here/Random/make.js" $((5000 + i)) $((i < 4 ? 3000 : 30)) "${parts[$i]}" > "$out/$i.txt"; [[ "${parts[$i]}" = where* ]] && more=("" -where) || more=(); run "$app" "$out/$i.txt" "${more[@]}" || code=1

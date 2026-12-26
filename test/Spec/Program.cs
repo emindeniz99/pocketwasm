@@ -52,7 +52,8 @@ static class Program
     static int passed,
         failed,
         otherReason,
-        knownFailed;
+        knownFailed,
+        inBrowser;
 
     // By file and line: why it may fail.
     static readonly Dictionary<string, string> known = new Dictionary<string, string>();
@@ -164,6 +165,7 @@ static class Program
                 + Sum()
                 + " left out"
                 + Slices.Shown
+                + (inBrowser > 0 ? ", " + inBrowser + " modules in the browser" : "")
         );
         return failed > 0 ? 1 : 0;
     }
@@ -243,6 +245,24 @@ static class Program
 #endif
         }
 
+        // All of a file, so that no page has too many of them.
+        void Dispose()
+        {
+#if WASM_BROWSER
+            foreach (Instance one in made)
+                one.Dispose();
+#endif
+        }
+
+        readonly List<Instance> made = new List<Instance>();
+
+        Instance New(Module m)
+        {
+            var one = new Instance(m, imports, store);
+            made.Add(one);
+            return one;
+        }
+
         void Fails(string why)
         {
             if (known.Remove(file + ":" + line))
@@ -278,7 +298,15 @@ static class Program
 
         Module Read(string name)
         {
-            return new Module(File.ReadAllBytes(Path.Combine(folder, file, name)));
+            var m = new Module(File.ReadAllBytes(Path.Combine(folder, file, name)));
+#if WASM_BROWSER
+            // Whatever the browser takes runs there: test/Browser.
+            if (Browser.Use(m, out string why))
+                inBrowser++;
+            else if (verbose)
+                Console.WriteLine(file + ":" + line + ": not in the browser: " + why);
+#endif
+            return m;
         }
 
         public void All(string[] lines)
@@ -302,6 +330,7 @@ static class Program
                     Fails(f[0] + " ended in " + e.Kind + ": " + e.Message);
                 }
             }
+            Dispose();
         }
 
         void One(string[] f)
@@ -341,7 +370,7 @@ static class Program
                                 return;
                             }
                         if (f[0] == "module")
-                            instances[""] = instances[name] = new Instance(modules[""], imports, store);
+                            instances[""] = instances[name] = New(modules[""]);
                         passed++;
                     }
                     break;
@@ -355,7 +384,7 @@ static class Program
                             LeaveOut(absent[module]);
                             return;
                         }
-                        instances[""] = instances[name] = new Instance(modules[module], imports, store);
+                        instances[""] = instances[name] = New(modules[module]);
                         passed++;
                     }
                     break;
@@ -369,6 +398,11 @@ static class Program
                             return;
                         }
                         absentImports.Remove(Name(f[2]));
+                        if (instances[name] == null)
+                        {
+                            Fails("no instance");
+                            return;
+                        }
                         imports.Add(Name(f[2]), instances[name]);
                         passed++;
                     }
@@ -515,6 +549,11 @@ static class Program
                         : TrapKind.Exception;
                     if (f[0] == "return" || f[0] == "action")
                         Fails(field + " ended in " + e.Kind + ": " + e.Message);
+#if WASM_BROWSER
+                    // Each browser has words of its own.
+                    else if (e.Kind == kind && kind == TrapKind.Trap && !Alike(e.Message, f[5]))
+                        otherReason++;
+#endif
                     else if (e.Kind != kind || !Alike(e.Message, f[5]))
                         Fails(field + " ended in " + e.Kind + ": " + e.Message + "; expected " + f[0] + " " + f[5]);
                     else
