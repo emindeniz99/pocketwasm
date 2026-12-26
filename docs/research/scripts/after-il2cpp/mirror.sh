@@ -1,0 +1,12 @@
+#!/bin/bash
+# mirror.sh CONTENTS TO: a folder that looks like the il2cpp of an editor (Unity.app/Contents), all links, but for the program il2cpp itself, which is tool.sh. Set UNITY_IL2CPP_PATH to it before a build begins
+H="$(cd "$(dirname "$0")" && pwd)"; E="$1"; I=$E/Resources/Scripting/il2cpp; [ -d $I ] || I=$E/il2cpp; m=$2; mkdir -p $m/build/deploy
+for f in $I/*; do case $(basename $f) in build|external) ;; *) ln -sfn $f $m/$(basename $f);; esac; done; mkdir -p $m/external; for f in $I/external/*; do ln -sfn $f $m/external/$(basename $f); done; for f in $I/build/*; do [ $(basename $f) = deploy ] || ln -sfn $f $m/build/$(basename $f); done; for f in $I/build/deploy/*; do [ $(basename $f) = il2cpp ] || ln -sfn $f $m/build/deploy/$(basename $f); done
+sed "s#REAL#$I/build/deploy/il2cpp#; s#LOG#$m/tool.log#g" $H/tool.sh > $m/build/deploy/il2cpp; chmod +x $m/build/deploy/il2cpp; ls $m $m/build/deploy | wc -l
+# Unity looks for the programs as in its own development folder: NAME/bin/x/y/NAME
+for t in il2cpp UnityLinker Analytics; do mkdir -p $m/$t/bin/x/y; if [ $t = il2cpp ]; then cp $m/build/deploy/il2cpp $m/il2cpp/bin/x/y/il2cpp; else printf '#!/bin/bash\nexec "%s" "$@"\n' $I/build/deploy/$t > $m/$t/bin/x/y/$t; chmod +x $m/$t/bin/x/y/$t; fi; done
+b=$(dirname $I)/BCLExtensions; [ -d $b ] || b=$(find $E -type d -name BCLExtensions | head -1); [ "$b" ] && { mkdir -p $m/build/tests/BCLExtensions; ln -sfn $b $m/build/tests/BCLExtensions/net471; }; echo "BCL: $b"
+[ ! -e $m/external/UnityOptions ] || echo 'external/UnityOptions is a link'; for l in repos/UnityOptions/Unity.Options:netstandard2.0 external/UnityOptions/Unity.Options:netstandard2.0 Unity.Linker.Api:netstandard2.0 Unity.IL2CPP.Api:netstandard2.0 Unity.Api.Attributes:netstandard2.0 Unity.IL2CPP.Bee.IL2CPPExeCompileCppBuildProgram.Data:netstandard2.0 Unity.IL2CPP.Bee.BuildLogic:net6.0 Unity.IL2CPP.Bee.BuildLogic:net8.0 Unity.IL2CPP.Bee.BuildLogic:net9.0 Unity.IL2CPP.Bee.BuildLogic:net10.0; do p=${l%%:*}; n=$(basename $p); mkdir -p $m/$p/bin/x/${l##*:}; ln -sfn $I/build/deploy/$n.dll $m/$p/bin/x/${l##*:}/$n.dll; [ -e $I/build/deploy/$n.dll ] || echo "no $n.dll"; done
+c=$m/il2cpp-compile/bin/x/y; mkdir -p $c; for f in $I/build/deploy/*; do ln -sfn $f $c/$(basename $f); done; [ -e $I/build/deploy/il2cpp-compile ] || echo "no il2cpp-compile"
+# 2022.3 takes the libraries of the build from the folder of the program il2cpp
+c=$m/il2cpp/bin/x/y; for f in $I/build/deploy/*; do [ $(basename $f) = il2cpp ] || ln -sfn $f $c/$(basename $f); done
