@@ -213,10 +213,17 @@ namespace WasmCore
         void Read(Reader r)
         {
             int all = Bytes.Length;
+            if (all == 0)
+                Fail.Malformed("unexpected end: the file is empty");
             if (r.Fixed(4) != 0x6D736100)
-                Fail.Malformed("magic header not detected");
-            if (r.Fixed(4) != 1)
-                Fail.Malformed("unknown binary version");
+                Fail.Malformed(Fail.NoMagic);
+            long version = r.Fixed(4);
+            if (version != 1)
+                Fail.Malformed(
+                    version == 0x1000D
+                        ? "unknown binary version: a component, for ComponentFile and WASM_COMPONENTS"
+                        : "unknown binary version"
+                );
             int before = 0,
                 code = 0;
             while (r.P < all)

@@ -205,9 +205,16 @@ namespace WasmCore
                     Fail.Trap("nothing gives the function " + name);
                     return 0;
                 });
-            else
-                Fail.Unlinkable("unknown import: " + name);
-            Fail.Unlinkable("incompatible import type: " + name);
+            Fail.Unlinkable(
+                (found == null ? "unknown import: " : "incompatible import type: ")
+                    + name
+                    + (
+                        wanted.Module == "wasi_snapshot_preview1" ? ". This is WASI: take the class Wasi or Services"
+                        : wanted.Kind == ExternKind.Function
+                            ? ". Imports.Add has to give it as \"" + Letters.Show(wanted.Function) + "\""
+                        : ""
+                    )
+            );
             return null;
         }
     }

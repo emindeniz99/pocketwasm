@@ -127,7 +127,7 @@ static class Paused
                 if ((used += steps + 1) > fuel)
                 {
                     x.Stop();
-                    throw new WasmTrap(TrapKind.Limit, "out of fuel");
+                    throw new WasmTrap(TrapKind.Limit, "out of fuel: more steps than Limits.Fuel. An endless loop?");
                 }
             }
             if (results != null)

@@ -1654,3 +1654,13 @@ a game that wants one version gets a newer one
 Loader.cs
 < if (found < version || found > last) return false;
 > if (found < version) return false;
+
+a missing import says that it has another type
+Imports.cs
+< (found == null ? "unknown import: " : "incompatible import type: ")
+> (found != null ? "unknown import: " : "incompatible import type: ")
+
+a component says no more than another version
+Module.cs
+< version == 0x1000D
+> version == 0x2000D

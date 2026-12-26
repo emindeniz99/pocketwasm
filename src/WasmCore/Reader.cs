@@ -141,7 +141,7 @@ namespace WasmCore
         {
             int n = U();
             if ((uint)n > (uint)(End - P))
-                Fail.Malformed("unexpected end, length out of bounds");
+                Fail.Malformed("unexpected end, length out of bounds: the file is cut off or damaged");
             return n;
         }
 
