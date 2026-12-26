@@ -1,4 +1,5 @@
 # PAGE | the beginning of the block | why pages.py does not run it, and what does
+docs/atomics.md | sealed class Threads | test/Threads/Threads.cs is the same class, and test/Threads/run.sh plays it
 docs/atomics.md | var store = new Store(); | test/Threads/run.sh runs a program that way
 docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and test/il2cpp.sh compiles it
 docs/how-it-works.md | (func (export "sum") | an example to read, written by hand
@@ -34,3 +35,8 @@ tools/scripts/docs/building-blocks.md | export function openScreen( | the same
 tools/scripts/docs/building-blocks.md | export interface Fact { | the same
 tools/scripts/docs/building-blocks.md | export function remind( | a shape that nobody has built
 tools/scripts/docs/building-blocks.md | export function put( | a shape that nobody has built
+tools/lower/README.md | tools/lower/build.sh out | test/Lower/run.sh module runs both
+tools/lower/README.md | node out/lower.mjs -map | the same
+tools/lower/README.md | Imports imports = Lowered.AddTo | needs WASM_LOWERED; test/Lower/Program.cs does it
+tools/lower/README.md | long hero = plugin.Call("hero") | a module that is not there; Hold in test/Lower/Program.cs does it
+tools/lower/README.md | static byte[] Lower(byte[] tool | test/Lower/Program.cs has the same function, and test/Lower/run.sh module plays it

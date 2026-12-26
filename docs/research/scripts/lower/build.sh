@@ -1,5 +1,5 @@
 set -euo pipefail
-P=$(git rev-parse --show-toplevel); . $P/bench/common.sh; export OPT="${OPT:--O3}"
+P="$(cd "$(dirname "$0")/../../../.." && pwd)"; . $P/bench/common.sh; export OPT="${OPT:--O3}"
 lang="$P/plugins/languages"
 for kind in plain lowered; do
   dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "WASM_LOWERED"

@@ -16,6 +16,8 @@ What is settled and why. Change this page before the code that it describes.
 - **All of WebAssembly 3.0, each part with a define that takes it out.** Real threads are out until somebody needs them; `WASM_ATOMICS` has their instructions for a store that runs one thing at a time.
 - **References are whole numbers:** a function is its number in the store, a reference of C# is a number that C# gives out. So tables and registers hold no objects.
 - **Objects of garbage collection live in one `int[]` of the store**, with a collector of the core. [Why, with numbers](objects.md).
+- **A small app gets modules of 3.0 from a tool that translates them** (2026-12-26). [tools/lower](../tools/lower/README.md) makes a module of Kotlin run 1.3 times as slow as with the core's own collector, with 2 KB in the app in the place of 40. An engine inside of the engine was 58 times slower. The machine that publishes does it; a phone can. [Numbers and how](research/2026-12-26-lowering.md)
+- **The module keeps the list of what the game holds of it**, not C# with weak references: the first version did it there, and cost an app 4.2 KB and not 2.0. The price: the game has to say when it lets go.
 - **Null is 0**, so variables, tables and registers start as null by themselves.
 - **Fuel counts instructions that ran.** The counter holds what is left plus the place in the code, so only jumps change it. Charging a whole loop for each round was wrong by a factor of 1,000 for the main loop of an interpreter.
 - **Exceptions of the module that C# holds a number for** are found again by a collector that takes each number in a register for a reference. It keeps some too long, which does no harm.
