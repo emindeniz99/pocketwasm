@@ -1181,7 +1181,51 @@ static class Program
         }
         app.Services.Close();
         Directory.Delete(folder, true);
+        // A state or a plugin that is larger than what is left: it takes nothing, and what the game saves after it finds its room.
         File.Delete(filler);
+        const int large = 3 << 20;
+        // A memory of 3 MB full of ones, and a section of 3 MB that nobody reads.
+        byte[] Module_(int more)
+        {
+            var b = new Build()
+                .Type()
+                .Add(5, 0, 48)
+                .Function(0, null, 0x41, 0, 0x41, 1, 0x41, 0x80, 0x80, 0xC0, 1, 0xFC, 11, 0);
+            byte[] file = b.Export("fill", 0, 0).Bytes(),
+                r = new byte[file.Length + more];
+            file.CopyTo(r, 0);
+            if (more > 0)
+                for (int k = 0, length = more - 5; k < 4; k++, length >>= 7)
+                    r[file.Length + 1 + k] = (byte)(length & 127 | (k < 3 ? 128 : 0));
+            return r;
+        }
+        bool Room_()
+        {
+            string score = Path.Combine(disk, "score");
+            bool good = EndOf(() => File.WriteAllBytes(score, new byte[1900000])) == "";
+            File.Delete(score);
+            return good && Directory.GetFiles(disk).Length == 0;
+        }
+        var module = new Module(Module_(0));
+        var start = new SavedStart(Path.Combine(disk, "state"), 1);
+        for (int i = 0; i < 2; i++)
+        {
+            Check(
+                start.Start(module, null, () => new Store(), one => one.Call("fill")).Memory[large - 1] == 1
+                    && start.NotSaved is IOException
+                    && Room_(),
+                "a state that finds no room"
+            );
+        }
+        var loader = new Loader(disk, null);
+        loader.Keep("plugin", 1, Module_(1000));
+        Check(EndOf(() => loader.Keep("plugin", 2, Module_(large))) == "IOException", "a plugin that finds no room");
+        Check(
+            loader.Find("plugin", 1) != null && Directory.GetFiles(disk).Length == 1,
+            "and the one before is still there"
+        );
+        File.Delete(Directory.GetFiles(disk)[0]);
+        Check(Room_(), "nothing is left of it");
     }
 
     // What a program can fill, whatever it tries.

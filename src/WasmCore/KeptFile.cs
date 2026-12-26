@@ -56,11 +56,39 @@ namespace WasmCore
             BitConverter.GetBytes(version).CopyTo(b, end);
             BitConverter.GetBytes(mark).CopyTo(b, end + 4);
             BitConverter.GetBytes(Reader.Sum(b, end + 8)).CopyTo(b, end + 8);
-            using (var to = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1))
+            Create(path, b);
+        }
+
+        /// <summary>Writes a whole file or none: one that finds no room would take all that is left.</summary>
+        public static void Create(string path, byte[] bytes)
+        {
+            try
             {
-                to.Write(b, 0, b.Length);
-                // To the disk, and not only to the system: whoever deletes the file before this one needs to know that it is there.
-                to.Flush(true);
+                using (var to = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1))
+                {
+                    to.Write(bytes, 0, bytes.Length);
+                    // To the disk, and not only to the system: whoever deletes the file before this one needs to know that it is there.
+                    to.Flush(true);
+                }
+            }
+            catch
+            {
+                Delete(path);
+                throw;
+            }
+        }
+
+        /// <summary>Whether it is gone. Another program may have it, such as a virus scanner.</summary>
+        public static bool Delete(string path)
+        {
+            try
+            {
+                File.Delete(path);
+                return true;
+            }
+            catch (Exception e) when (IsOfFiles(e))
+            {
+                return false;
             }
         }
     }

@@ -85,7 +85,7 @@ namespace WasmCore
                 if (all[i].IsGone)
                     Forget(all[i]);
             if (all.Count > 0)
-                Delete(folder + "/" + (next + 1));
+                KeptFile.Delete(folder + "/" + (next + 1));
         }
 
         string Index(int place)
@@ -265,38 +265,19 @@ namespace WasmCore
                     KeptFile.Write(to, ++version, Format, b);
                 }
                 // One that is not longer, such as one that says that a file goes, may take the room that is kept. What becomes free then makes it again.
-                catch (Exception e) when (size <= last && spare > 0 && KeptFile.IsNoRoom(e) && Delete(Spare))
+                catch (Exception e) when (size <= last && spare > 0 && KeptFile.IsNoRoom(e) && KeptFile.Delete(Spare))
                 {
                     spare = 0;
                     KeptFile.Write(to, ++version, Format, b);
                 }
                 // From here on it counts, also when the old one cannot go now: its version is lower.
-                Delete(Index(place));
+                KeptFile.Delete(Index(place));
                 place = 1 - place;
                 last = size;
-            }
-            catch
-            {
-                Delete(to);
-                throw;
             }
             finally
             {
                 Keep(last);
-            }
-        }
-
-        // Whether it is gone. Another program may have it, such as a virus scanner.
-        static bool Delete(string path)
-        {
-            try
-            {
-                File.Delete(path);
-                return true;
-            }
-            catch (Exception e) when (KeptFile.IsOfFiles(e))
-            {
-                return false;
             }
         }
 
@@ -436,7 +417,7 @@ namespace WasmCore
             catch
             {
                 one.Stream.Dispose();
-                Delete(Path(one));
+                KeptFile.Delete(Path(one));
                 throw;
             }
             return one;
@@ -445,7 +426,7 @@ namespace WasmCore
         /// <summary>Deletes what is gone, unless somebody has it open. What cannot be deleted now goes at the next start.</summary>
         void Forget(Node node)
         {
-            if (node.Users > 0 || !node.IsFolder && !Delete(Path(node)))
+            if (node.Users > 0 || !node.IsFolder && !KeptFile.Delete(Path(node)))
                 return;
             all.Remove(node);
             used -= Weight(node.Size);
@@ -589,16 +570,12 @@ namespace WasmCore
             one.Size = bytes.Length;
             try
             {
-                using (var to = new FileStream(Path(one), FileMode.Create, FileAccess.Write, FileShare.None, 1))
-                {
-                    to.Write(bytes, 0, bytes.Length);
-                    to.Flush(true);
-                }
+                KeptFile.Create(Path(one), bytes);
                 Change(one, parent, name, Find(parent, name));
             }
             catch
             {
-                Delete(Path(one));
+                KeptFile.Delete(Path(one));
                 throw;
             }
         }

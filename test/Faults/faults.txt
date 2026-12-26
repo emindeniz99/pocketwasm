@@ -1097,12 +1097,12 @@ Files.cs
 
 a file that no index names stays
 Files.cs
-< if (all.Count > 0) Delete(folder + "/" + (next + 1));
+< if (all.Count > 0) KeptFile.Delete(folder + "/" + (next + 1));
 > 
 
 a new file whose index could not be written stays on the disk
 Files.cs
-< catch { one.Stream.Dispose(); Delete(Path(one)); throw; }
+< catch { one.Stream.Dispose(); KeptFile.Delete(Path(one)); throw; }
 > catch { one.Stream.Dispose(); next = one.Number; throw; }
 
 a changed file is closed for nothing
@@ -1334,3 +1334,8 @@ a full disk is an error of the device
 Services.cs
 < return KeptFile.IsNoRoom(e) ? -NoRoom : -Failed;
 > return -Failed;
+
+half a kept file stays when it finds no room
+KeptFile.cs
+< Delete(path);
+> 
