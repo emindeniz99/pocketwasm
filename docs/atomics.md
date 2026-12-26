@@ -46,8 +46,55 @@ Programs that look at the answer go on with one thread. Some do not look: Tensor
 
 ## A host that runs the threads
 
-`Begin` and `Notify` are enough for more, in some 40 lines of C# outside of the core: [test/Threads/Program.cs](../test/Threads/Program.cs). `thread-spawn` puts the thread in a queue. When the main call waits, the host makes another instance with the same memory and runs the thread to its end, and that wakes the main call. Mutexes, channels and `join` of Rust work so.
-It does not work when two threads wait for each other by turns: the older one would have to go on before the newer one is done. A pool whose workers wait for work is such a case. The host sees that everything waits, and says so.
+`Begin` is enough for more, without a change of the core. `thread-spawn` puts the thread in a queue. When the main call waits, the host makes another instance with the same memory and runs the thread to its end, and that wakes the main call. Mutexes, channels and `join` of Rust work so.
+
+```csharp
+sealed class Threads
+{
+    readonly Store store = new Store();
+    readonly Imports imports = new Imports();
+    readonly Module module;
+    readonly Queue<long> waiting = new Queue<long>();
+    readonly Stack<Execution> begun = new Stack<Execution>();
+    int count;
+
+    public Threads(byte[] file, Wasi wasi)
+    {
+        module = new Module(file);
+        imports.Add("env", "memory", store.MemoryFor(module));
+        imports.Add("wasi", "thread-spawn", "i:i", c =>
+        {
+            waiting.Enqueue(c.Int(0));
+            return ++count;
+        });
+        wasi.AddTo(imports, module);
+        begun.Push(new Instance(module, imports, store).Begin("_start"));
+    }
+
+    // Once in each frame. True when the program is done.
+    public bool Update(double milliseconds)
+    {
+        while (begun.Count > 0)
+        {
+            Execution last = begun.Peek();
+            if (last.RunFor(milliseconds))
+                begun.Pop();
+            else if (last.IsWaiting && waiting.Count > 0)
+            {
+                int number = count - waiting.Count + 1;
+                begun.Push(new Instance(module, imports, store).Begin("wasi_thread_start", number, waiting.Dequeue()));
+            }
+            else
+                return false;
+        }
+        return true;
+    }
+}
+```
+
+`Dispose` or a `Stop` of the lowest call is for you to add. [test/Threads](../test/Threads/Threads.cs) runs this class with a program of Rust.
+
+It does not work when two threads wait for each other by turns: the older one would have to go on before the newer one is done. A pool whose workers wait for work is such a case. `Update` returns `false` for ever then; `begun.Peek().IsWaiting` tells you.
 
 ## What it costs
 

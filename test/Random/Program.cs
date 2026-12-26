@@ -441,6 +441,8 @@ static class Program
         {
             if (!good && e.InnerException == null)
                 return 0;
+            // Not a fault of the core either, and too rare for a rule: V8, also that of Node 24, takes the type of what br_on_cast_fail finds where the standard and wasm-tools take the one that the instruction names.
+            // `run.sh 3000 31` has such a module, damaged module 7023 of its objects: "type mismatch" here, and wasm-tools validate says the same.
             // V8 of Node 22 allows this after a jump; the standard and wasm-tools do not.
             if (good && e.Message == "type mismatch: the label takes no reference")
                 return 0;

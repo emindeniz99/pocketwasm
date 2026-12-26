@@ -1,7 +1,6 @@
 // threads PROGRAM: a program of Rust for threads (program.rs), in a store that runs one thing at a time.
-// First as a game gets it: no thread starts, and the program hears an error. Then with a host that runs a thread while the main call waits for it; Host has all that is needed for that.
+// First as a game gets it: no thread starts, and the program hears an error. Then with a host that runs a thread while the main call waits for it: Threads.cs, the sample of docs/atomics.md.
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -46,28 +45,16 @@ static class Program
 
     sealed class Host
     {
-        readonly Store store = new Store();
-        readonly Module module;
-        readonly Imports imports = new Imports();
+        readonly byte[] file;
+        readonly bool starts;
         readonly Wasi wasi = new Wasi();
         readonly StringBuilder said = new StringBuilder();
 
-        // Threads that did not begin yet: what the program gives for each.
-        readonly Queue<long> threads = new Queue<long>();
-        int count;
-
         public Host(byte[] file, bool starts)
         {
-            module = new Module(file);
+            this.file = file;
+            this.starts = starts;
             wasi.Write = (stream, bytes) => said.Append(Encoding.UTF8.GetString(bytes));
-            imports.Add("env", "memory", store.MemoryFor(module));
-            if (starts)
-                imports.Add("wasi", "thread-spawn", "i:i", c =>
-                {
-                    threads.Enqueue(c.Int(0));
-                    return ++count;
-                });
-            wasi.AddTo(imports, module);
         }
 
         string Said
@@ -78,7 +65,16 @@ static class Program
         public string Run(string argument)
         {
             wasi.Arguments = new[] { "main", argument };
-            return Ends(new Instance(module, imports, store).Begin("_start")) ? Said : Said + "everything waits";
+            Func<double, bool> update;
+            if (starts)
+                update = new Threads(file, wasi).Update;
+            else
+                update = One().Begin("_start").RunFor;
+            // A wait with a time ends by itself. A game would come back in the next frame.
+            for (var from = DateTime.UtcNow; !update(2); Thread.Sleep(1))
+                if ((DateTime.UtcNow - from).TotalSeconds > 2)
+                    return Said + "everything waits";
+            return Said;
         }
 
         public string Plain(string argument)
@@ -86,7 +82,7 @@ static class Program
             wasi.Arguments = new[] { "main", argument };
             try
             {
-                Wasi.Run(new Instance(module, imports, store));
+                Wasi.Run(One());
                 return Said;
             }
             catch (WasmTrap e)
@@ -95,31 +91,16 @@ static class Program
             }
         }
 
-        // A thread is another instance with the same memory. It begins when nobody before it can go on.
-        bool Ends(Execution x)
+        // As a game has it that starts no thread.
+        Instance One()
         {
-            var from = DateTime.UtcNow;
-            while (!x.Run(100000))
-            {
-                if (!x.IsWaiting)
-                    continue;
-                if (threads.Count > 0)
-                {
-                    int number = count - threads.Count + 1;
-                    if (
-                        !Ends(
-                            new Instance(module, imports, store).Begin("wasi_thread_start", number, threads.Dequeue())
-                        )
-                    )
-                        return false;
-                }
-                // A wait with a time ends by itself. A game would come back in the next frame.
-                else if ((DateTime.UtcNow - from).TotalSeconds > 2)
-                    return false;
-                else
-                    Thread.Sleep(1);
-            }
-            return true;
+            var store = new Store();
+            var module = new Module(file);
+            return new Instance(
+                module,
+                wasi.AddTo(new Imports().Add("env", "memory", store.MemoryFor(module)), module),
+                store
+            );
         }
     }
 }
