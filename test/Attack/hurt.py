@@ -17,7 +17,7 @@ count, seed = int(sys.argv[1]) if len(sys.argv) > 1 else 10000000, int(sys.argv[
 work = Path(subprocess.run(["bash", "-c", '. "$0/common.sh"; echo "$work"', here], check=True, capture_output=True, text=True).stdout.strip())
 folder = Path(tempfile.mkdtemp(prefix="hurt.", dir=work))
 smith = Path(os.environ.get("SMITH", work / "smith-target/release/smith"))
-ticks = "WASM_SIGNATURES;WASM_PROPOSALS"
+ticks = "WASM_SIGNATURES;WASM_PROPOSALS;WASM_ATOMICS"
 
 
 def run(*arguments, out=None, **env):
@@ -55,7 +55,7 @@ def programs():
 def modules(n, at):
     """Some modules of every maker, one line each with the module in the first column."""
     s = seed * 1000000 + n * 10
-    parts = [(smith, s, 60), (smith, s + 1, 60, "objects"), (smith, s + 2, 60, "memories"), (smith, s + 3, 60, "every"), (sys.executable, here / "casts.py", 5, s, at), (sys.executable, here / "refs.py", 10, s, at), (sys.executable, here / "loops.py", 10, s, at), (sys.executable, here / "loops.py", 10, s + 1, at, "proposals")]
+    parts = [(smith, s, 60), (smith, s + 1, 60, "objects"), (smith, s + 2, 60, "memories"), (smith, s + 3, 60, "every"), (sys.executable, here / "casts.py", 5, s, at), (sys.executable, here / "refs.py", 10, s, at), (sys.executable, here / "loops.py", 10, s, at), (sys.executable, here / "loops.py", 10, s + 1, at, "proposals"), (sys.executable, here / "loops.py", 10, s + 2, at, "atomics")]
     lines = []
     for i, one in enumerate(parts):
         run(*one, out=at / "part")
@@ -89,8 +89,12 @@ def job(n, made):
             code, text = run(*made[name], "damage", at / "judged")
             r = re.search(r"(\d+) damaged modules, (\d+) taken, (\d+) calls, (\d+) use parts that only V8 has, 0 wrong, the slowest took (\d+) ms", text)
             appeals = (at / "judged.appeals").read_text()
-            good = good and code == 0 and r is not None and not appeals and r[4] == "0"
-            said += text + appeals[:3000]
+            # wasm-tools has only the proposals that the core has, so a part that the core lacks is a fault too.
+            appeals += "".join("0\t" + x + "\n" for x in (at / "judged.parts").read_text().splitlines())
+            # Every engine has limits of its own, such as for array.new_fixed with 2^31 elements in code that nothing reaches.
+            appeals = "".join(x + "\n" for x in appeals.splitlines() if not re.search(r"\t(too much work to check|more than [^\t]*)$", x))
+            good = good and code == 0 and r is not None and not appeals
+            said += text + appeals
             if r:
                 all_ = [all_[0] + int(r[1]) - int(r[2]), all_[1] + int(r[2]), all_[2] + int(r[3]), max(all_[3], int(r[5]))]
         numbers = [0, *all_]

@@ -37,3 +37,5 @@ tools/scripts/docs/building-blocks.md | export function openScreen( | the same
 tools/scripts/docs/building-blocks.md | export interface Fact { | the same
 tools/scripts/docs/building-blocks.md | export function remind( | a shape that nobody has built
 tools/scripts/docs/building-blocks.md | export function put( | a shape that nobody has built
+docs/ready-programs.md | string[] wants = | one line with a file that is not there
+samples/sqlite/README.md | Sqlite db = Sqlite.Open( | samples/sqlite/Program.cs does each of these

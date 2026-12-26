@@ -76,6 +76,8 @@ fi
 if part languages; then
   # Programs of 14 languages. The first time downloads their tools, 900 MB.
   start languages "$here/Languages/run.sh"; wait_for languages; for one in known hostile libraries; do start languages-$one "$here/Languages/run.sh" $one; wait_for languages-$one; done
+  # Programs that others published. The database in a file wants the wasi-sdk that languages brought.
+  start ready "$here/../samples/ready/run.sh"; wait_for ready; start sqlite "$here/../samples/sqlite/run.sh"; wait_for sqlite
   start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
 fi
 if part safety; then

@@ -1649,3 +1649,8 @@ a game that wants one version gets a newer one
 Loader.cs
 < if (found < version || found > last) return false;
 > if (found < version) return false;
+
+C# makes a memory larger for a module and nobody pays
+Memory.cs
+< return Grow(pages, Store.IsRunning);
+> return Grow(pages, false);

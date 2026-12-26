@@ -142,6 +142,8 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 **Programs with files.** `new Services { Folder = ... }` gives a program one folder, with a limit for what it may fill. A [plugin of 4 KB](plugins/wasi/README.md) makes the interface WASI of it, which programs in Rust, C and Go expect; the game can download it too.
 [samples/files](samples/files) keeps high scores that way.
 
+**Ready programs from npm.** SQLite, HarfBuzz, Yoga, Rapier, Box2D and others run as they were published, with 30 to 200 lines of C# each that you can copy: [docs/ready-programs.md](docs/ready-programs.md). [samples/sqlite](samples/sqlite/README.md) is a database that a game saves as one file.
+
 **Components.** With the define `WASM_COMPONENTS` a plugin can take and give texts, lists and records, wait for a function of the game, use WASI 0.2 or 0.3, and ask the servers that you allow: [docs/components.md](docs/components.md). That adds 61 to 95 KB to a game that has the define, and nothing to others.
 
 **Many languages.** Rust, C, Go, Kotlin, Dart, Java, Python and others: [docs/languages.md](docs/languages.md) says which to take for a mod, how large and how fast each is, and what to do with files that have old exceptions. Some need a file of [plugins/languages](plugins/languages/README.md) beside the core. Plugins of Extism run with [plugins/extism](plugins/extism/README.md).
