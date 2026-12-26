@@ -11,11 +11,21 @@ namespace WasmCore
         readonly Tasks tasks;
         End end;
         Part part;
+        bool isLeft;
 
         internal ComponentStream(Tasks tasks, End end)
         {
             this.tasks = tasks;
             this.end = end;
+            tasks.Open++;
+        }
+
+        // No component waits for this end any more.
+        void Leave()
+        {
+            if (!isLeft)
+                tasks.Open--;
+            isLeft = true;
         }
 
         // The end that reads, and the other one.
@@ -51,7 +61,10 @@ namespace WasmCore
                 was = part;
                 part = null;
                 if (end.State == EndState.Done)
+                {
                     IsClosed = true;
+                    Leave();
+                }
                 else if (!end.IsReader && was != null && was.Rest > 0)
                     // The component took only some of the values, and gets the others when it reads again.
                     end.Copy(part = was);
@@ -122,6 +135,7 @@ namespace WasmCore
             end.Drop();
             end = null;
             IsClosed = true;
+            Leave();
         }
 
         // To a component.
@@ -133,6 +147,7 @@ namespace WasmCore
                 throw new ArgumentException("not a stream or future of the type that the component wants, or not free");
             End r = end;
             end = null;
+            Leave();
             return r;
         }
     }
