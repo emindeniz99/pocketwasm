@@ -52,7 +52,7 @@ namespace UnityEngine
 	public class Transform : Component
 	{
 		public Vector3 position { get; set; }
-		internal Transform parent;
+		public Transform parent { get; private set; }
 		public void SetParent(Transform parent, bool worldPositionStays) { this.parent = parent; }
 		public bool IsIn(Transform t) { return this == t || parent != null && parent.IsIn(t); }
 	}
