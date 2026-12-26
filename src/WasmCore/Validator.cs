@@ -87,7 +87,7 @@ namespace WasmCore
 				At(memories, one.Target, "unknown memory");
 				P = one.Offset; Constant(Type.I32, globals.Length);
 			}
-			if (m.Start != -1 && At(functions, m.Start, "unknown function").Function.Key != ":") Fail.Invalid("start function");
+			if (m.Start >= 0 && At(functions, m.Start, "unknown function").Function.Key != ":") Fail.Invalid("start function");
 			for (int i = m.Imported[0], k = 0; i < functions.Length; i++, k += 2) Body(functions[i].Function, m.Bodies[k], m.Bodies[k + 1]);
 		}
 

@@ -404,3 +404,13 @@ an exception that is not counted stays in the list
 Exceptions.cs
 < if (!counted) {
 > if (false) {
+
+an import of a table with a first value
+Module.cs
+< if (item.Module == null && r.Peek() == 0x40)
+> if (r.Peek() == 0x40)
+
+the types that return_call_ref compares
+References.cs
+< Work(f.Results.Length);\n
+> 

@@ -1,7 +1,5 @@
 # Faults that stand. Those under "compiled" are in the branch feat/csharp-wasm-to-csharp. A line has: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.
 lines memory: types and segments of an instance | Instance.cs:31, :51-54 and References.cs:212-222: arrays with a place for each type and each segment, and the types in Store.List, count nowhere. A file of 4.5 MB makes 27 MB for each instance, and the store keeps them
-lines a start function 2^32 - 1 | Module.cs:146: the number becomes -1, which means that there is none. V8 refuses the module
-lines an import of a table with a first value | Module.cs:248: item.Module is not set yet when it is asked, so an import may have the form of a table with a first value, without one. V8 refuses the module
 repairs memory: catch clauses of several functions | Compiler.cs:190 and Exceptions.cs:52: a Region for each catch clause, some 72 bytes, is kept with the function and never counted. Only its instruction is, with 16
 repairs imports with one hash code | (only il2cpp) Imports.cs:59: the dictionary of the imports still has the hash code of the class library. Wasi.AddTo puts names into it that the module chose, and Add(name, instance) those that another module exports
 compiled steps in small pieces | branch feat/csharp-wasm-to-csharp, Writer.cs:256: a piece of up to 12 steps is free, so a round of a loop with 1000 ifs of 7 steps costs 1 or 2. Limits.Fuel says nothing about time any more

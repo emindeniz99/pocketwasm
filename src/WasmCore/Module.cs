@@ -146,7 +146,8 @@ namespace WasmCore
 				if (id > 13) Fail.Malformed("malformed section id");
 				if (rank <= before) Fail.Malformed("unexpected content after last section: a section twice or in the wrong order");
 				before = rank;
-				if (id == 8) Start = r.U();
+				// Below 0 means that there is none, so a number above 2^31 must not become one of those.
+				if (id == 8) { Start = r.U(); if (Start < 0) Fail.Invalid("unknown function"); }
 				else if (id == 12) { DataCount = r.U(); if (DataCount < 0) Fail.Malformed("data count and data section have inconsistent lengths"); }
 				else
 				{
@@ -222,9 +223,10 @@ namespace WasmCore
 			return Types[i];
 		}
 
-		Item ReadItem(Reader r, ExternKind kind)
+		// module: where an import comes from, or null.
+		Item ReadItem(Reader r, ExternKind kind, string module = null)
 		{
-			var item = new Item { Kind = kind };
+			var item = new Item { Kind = kind, Module = module };
 			if (kind == ExternKind.Function) item.Function = TypeAt(r.U());
 			else if (kind == ExternKind.Global)
 			{
@@ -268,8 +270,8 @@ namespace WasmCore
 				string module = r.Name(), name = r.Name();
 				int kind = r.Byte();
 				if (kind > 4) Fail.Malformed("malformed import kind");
-				Imports[i] = ReadItem(r, (ExternKind)kind);
-				Imports[i].Module = module; Imports[i].Name = name;
+				Imports[i] = ReadItem(r, (ExternKind)kind, module);
+				Imports[i].Name = name;
 				Imported[kind]++;
 			}
 			for (int kind = 0; kind < 5; kind++)

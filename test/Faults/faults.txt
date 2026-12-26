@@ -659,3 +659,8 @@ a memory that has no fuel to grow stays counted
 Externs.cs
 < if (pay) Store.Spend(was + by << 10);
 > if (pay) { Store.Take(by << 16); Store.Spend(was + by << 10); Store.Take(-by << 16); }
+
+a start function above 2^31 is none
+Module.cs
+< if (Start < 0) Fail.Invalid("unknown function");
+> 
