@@ -65,7 +65,7 @@ static class Objects
 	static void Types(Tests t, Func<string, Module> read)
 	{
 		// A thief with so many types that the number of $big in the store is that of the victim's $small plus 2^20. Its $holder looks like the victim's then, and a cast takes one for the other.
-		var store = new Store();
+		var store = new Store(new Limits { Bytes = 1L << 30 });
 		var victim = new Instance(read("victim"), null, store);
 		victim.Call("make");
 		var b = new Build();

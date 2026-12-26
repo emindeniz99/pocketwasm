@@ -27,12 +27,18 @@ namespace WasmCore
 			Module = module ?? throw new ArgumentNullException(nameof(module));
 			Store = store = store ?? new Store();
 			store.Refuel();
+#if !WASM_NO_JOIN
+			store.Making(this);
+#endif
 			try
 			{
 				// The lists of this instance, and about 500 bytes for itself. What they name counts where it is made.
 				long lists = 500 + module.Types.Length * 20L + module.Data.Length * 4L + module.Elements.Length * 32L;
 				foreach (Item[] one in module.Items) lists += one.Length * 8L;
 				store.Take(lists, "an instance");
+#if !WASM_NO_JOIN
+				store.Making(lists);
+#endif
 				Types = new FuncType[module.Types.Length];
 #if !WASM_NO_FUNCTION_REFERENCES
 				Link();
@@ -62,6 +68,9 @@ namespace WasmCore
 				for (int i = 0; i < Elements.Length; i++)
 				{
 					store.Take(module.Elements[i].Length * 4L, "elements");
+#if !WASM_NO_JOIN
+					store.Making(module.Elements[i].Length * 4L);
+#endif
 					Elements[i] = Segment(module.Elements[i]);
 				}
 				for (int i = 0; i < Elements.Length; i++)
@@ -90,6 +99,9 @@ namespace WasmCore
 			}
 			catch (Exception e) when (!(e is WasmTrap)) { throw Store.Converted(e); }
 			// Outside: an exception of a C# function passes as it is.
+#if !WASM_NO_JOIN
+			store.Starts();
+#endif
 			if (start != null) start.Call();
 		}
 

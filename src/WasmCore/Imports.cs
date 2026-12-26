@@ -78,6 +78,16 @@ namespace WasmCore
 		/// <summary>With this a function that nobody gives is no error until the module calls it.</summary>
 		public bool MissingFunctionsTrap;
 
+		public Imports() { }
+
+		// What another one has.
+		internal Imports(Imports other)
+		{
+			if (other == null) return;
+			foreach (var one in other.items) items.Add(one.Key, one.Value);
+			MissingFunctionsTrap = other.MissingFunctionsTrap;
+		}
+
 		// A zero byte cannot make two names one: each name comes with the length of the first.
 		static string Key(string module, string name) { return module.Length + ":" + module + name; }
 

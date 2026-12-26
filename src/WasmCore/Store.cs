@@ -99,10 +99,16 @@ namespace WasmCore
 
 		internal void Add(Function f)
 		{
+#if !WASM_NO_JOIN
+			if (joining != null && Replaces(f)) return;
+#endif
 			Take(128, "functions");
 			if (functionCount == Functions.Length) Array.Resize(ref Functions, functionCount * 2);
 			f.Address = functionCount;
 			Functions[functionCount++] = f;
+#if !WASM_NO_JOIN
+			if (joining != null) Note(f);
+#endif
 		}
 
 		internal int AddGlobal(long value)
@@ -168,6 +174,9 @@ namespace WasmCore
 		void Arguments(Function f, long[] arguments, int at)
 		{
 			ValType[] parameters = f.Type.Params;
+#if !WASM_NO_JOIN
+			if (Functions[f.Address] != f) Fail.Trap("the function belongs to a joined module that is gone");
+#endif
 			if (at + Math.Max(parameters.Length, f.Type.Results.Length) >= Stack.Length) Fail.Limit("call stack exhausted");
 			int n = 0;
 			for (int i = 0; i < parameters.Length; i++)

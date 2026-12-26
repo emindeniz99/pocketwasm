@@ -245,6 +245,7 @@ namespace WasmCore
 				Store.List.Add(own, i, end, places);
 				i = end;
 			}
+			Store.Spend(own.Length * 100L);
 			Numbers = new int[Types.Length];
 			for (int i = 0; i < Types.Length; i++) Types[i] = Store.List.All[Numbers[i] = places[Module.Types[i].Id]];
 		}

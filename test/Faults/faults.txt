@@ -92,8 +92,8 @@ Interpreter.cs
 
 a memory that grew is not looked at again
 Interpreter.cs
-< s[fp + i.D] = f.Home.Main.Grow((uint)s[fp + i.A], true); m = f.Home.Main.Words;
-> s[fp + i.D] = f.Home.Main.Grow((uint)s[fp + i.A], true);
+< f.Home.Main.Grow((uint)s[fp + i.A], true); m = f.Home.Main.Words; break;
+> f.Home.Main.Grow((uint)s[fp + i.A], true); break;
 
 an address with its offset wraps around at 32 bits
 Interpreter.cs
@@ -136,9 +136,9 @@ Interpreter.cs
 > home.Table(x).Items, target = home.Table(op == Op.TableInit ? y : x).Items
 
 memory.grow says the new size
-Externs.cs
-< Store.Take(by << 16);\n\t\t\treturn was;
-> Store.Take(by << 16);\n\t\t\treturn Pages;
+Interpreter.cs
+< f.Home.Main.Grow((uint)s[fp + i.A], true); m
+> f.Home.Main.Grow((uint)s[fp + i.A], true) + s[fp + i.A]; m
 
 a dropped data segment can still be read
 Interpreter.cs
@@ -352,8 +352,8 @@ Store.cs
 
 an instance is saved while it runs
 Store.cs
-< if (nesting > 0) throw new InvalidOperationException("a module of the store
-> if (nesting > 1) throw new InvalidOperationException("a module of the store
+< if (nesting > 0) throw new InvalidOperationException("a module of the store is running");\n#if
+> if (nesting > 1) throw new InvalidOperationException("a module of the store is running");\n#if
 
 a call of C# leaves the stack higher
 Store.cs
@@ -610,6 +610,61 @@ Pause.cs
 < if (depth > limits.Depth) Fail
 > if (depth > limits.Depth + 5) Fail
 
+a joined module that is gone keeps the bytes of its code
+Joiner.cs
+< if (f.Code != null) one.Bytes += f.Code.Length * 16L;
+> 
+
+a joined module that is gone keeps its places
+Joiner.cs
+< if (free == 0) return false;
+> return false;
+
+a joined module goes while C# stands between its calls
+Joiner.cs
+< if (nesting > 1) return true;
+> 
+
+a joined module goes while it waits
+Joiner.cs
+< if (Functions[frames[i * 3]].Home == one.Made) return true;
+> ;
+
+a joined module of another caller
+Joiner.cs
+< all[id].Caller != c.Caller ||
+> 
+
+a joined module is let go twice
+Joiner.cs
+< || all[id].Leaves) Fail
+> ) Fail
+
+C# calls a function that is gone
+Store.cs
+< if (Functions[f.Address] != f) Fail
+> if (Functions[f.Address] == null) Fail
+
+a refused module stays
+Joiner.cs
+< error = e.Message;\n\t\t\t\tstore.Part(one);
+> error = e.Message;
+
+what a start function makes belongs to the joined module
+Joiner.cs
+< internal void Starts() { joining = null; }
+> internal void Starts() { }
+
+elements of a joined module stay
+Joiner.cs
+< if (joining != null) joining.Bytes += bytes;
+> 
+
+a joined module costs no fuel
+Joiner.cs
+< c.Spend(1000 + bytes.Length * 10L);
+> 
+
 a number of a C# function without a signature is a function of the store
 Store.cs
 < if (f.Loose) Strict(f.Type, at);
@@ -683,4 +738,14 @@ Compiler.cs
 clauses are not counted until the code is whole
 Exceptions.cs
 < store.Room((clauseCount += count) * (long)Region.Bytes);
+> 
+
+the lists of a joined module stay counted
+Instance.cs
+< store.Making(lists);
+> 
+
+clauses of a joined module stay counted
+Joiner.cs
+< if (f.Code != null) one.Bytes += f.Regions.Length * (long)Region.Bytes;
 > 
