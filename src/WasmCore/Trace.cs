@@ -253,7 +253,7 @@ namespace WasmCore
                                 {
                                     int number = r.U(),
                                         length = r.Count();
-                                    if (number == function)
+                                    if (number == function && length > 0)
                                         return Plain(Encoding.UTF8.GetString(Bytes, r.P, Math.Min(length, 200)));
                                     r.P += length;
                                 }
@@ -263,8 +263,6 @@ namespace WasmCore
                 }
             }
             catch (WasmTrap) { }
-            catch (IndexOutOfRangeException) { }
-            catch (ArgumentException) { }
             return null;
         }
 

@@ -240,7 +240,7 @@ static class Misbehave
         t.Same(
             "not-checked-start-that-does-not-exist",
             End(() => Make(new Build().Type().Function(0, none).Add(8, 5).Bytes(), null, null, false)),
-            "Trap"
+            "Engine"
         );
         t.Same(
             "not-checked-start-with-parameters",

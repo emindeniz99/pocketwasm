@@ -89,6 +89,13 @@ namespace WasmCore
             return true;
         }
 
+        // For what is gone again when a call ends, such as a copy for a C# function: it has to fit beside what the store holds, and is not counted.
+        internal void Fits(long bytes)
+        {
+            if (!Has(bytes))
+                Fail.Limit("too much memory: a copy of " + bytes + " bytes");
+        }
+
         internal void Take(long bytes, string what)
         {
             if (!Take(bytes))
@@ -247,7 +254,7 @@ namespace WasmCore
 #endif
             catch (Exception e) when (!inHost && !(e is WasmTrap))
             {
-                WasmTrap trap = Converted(e);
+                WasmTrap trap = Converted(e, true);
                 Note(trap, was, isLast);
                 throw trap;
             }
@@ -468,14 +475,18 @@ namespace WasmCore
 #endif
         }
 
-        // What the core or .NET throws because of what a module does. The checks of arrays are the checks of the memory.
-        internal static WasmTrap Converted(Exception e)
+        // What .NET throws because of what a module does. The checks of arrays are the checks of the memory while a module runs. Nothing else is known to happen, so it is a fault of the core.
+        internal static WasmTrap Converted(Exception e, bool runs = false)
         {
-            if (e is IndexOutOfRangeException)
+            if (runs && e is IndexOutOfRangeException)
                 return new WasmTrap(TrapKind.Trap, "out of bounds memory access", e);
             if (e is OutOfMemoryException)
                 return new WasmTrap(TrapKind.Limit, "the device has no more memory", e);
-            return new WasmTrap(TrapKind.Trap, e.Message, e);
+            return new WasmTrap(
+                TrapKind.Engine,
+                "a fault of the core, or a wrong module that was not checked: " + e.GetType().Name + ": " + e.Message,
+                e
+            );
         }
     }
 }
