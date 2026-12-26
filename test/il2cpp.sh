@@ -38,7 +38,7 @@ one() { # NAME: one kind of test
     programs) app="$(program programs ComponentPrograms)"; read -ra arguments <<< "$(FILL=1 "$here/ComponentPrograms/run.sh")"; run "$app" "${arguments[@]}" || code=1 ;;
     more) app="$(program more WasiMore)"; read -ra arguments <<< "$(FILL=1 "$here/WasiMore/run.sh")"; run "$app" "${arguments[@]}" || code=1 ;;
     http) app="$(program http WasiHttp)"; APP="$app/app" "$here/WasiHttp/each.sh" "$(FILL=1 "$here/WasiHttp/run.sh" | tail -1)" || code=1 ;;
-    wasi) app="$(program wasi Wasi)"; read -ra arguments <<< "$(FILL=1 "$here/Wasi/run.sh")"; run "$app" "${arguments[@]}" || code=1 ;;
+    wasi) app="$(program wasi Wasi)"; read -ra arguments <<< "$(FILL=1 "$here/Wasi/run.sh")"; BEFORE="$here/Wasi/small.sh" run "$app" "${arguments[@]}" || code=1 ;;
     # numbers: double.Parse of Unity is wrong in the last bit for 27 of 20,000 texts, so 54 checks fail.
     languages) app="$(program languages Languages)"; [ "${ARCH:-x64}" = x64 ] || { echo "only for x64"; return 1; }; RUNNER="$app/app" "$here/Languages/run.sh" again || code=1; for part in hostile\ 30 "numbers $cache/languages/work/numbers.txt 60" "libraries $cache/languages/work/side-main.wasm $cache/languages/work/side.wasm $cache/languages/work/parser.wasm $cache/languages/tools/grammars/node_modules/tree-sitter-wasms/out"; do "$app/app" $part || code=1; done ;;
     extism) app="$(program extism Extism)"; read -ra arguments <<< "$(FILL=1 "$here/Extism/run.sh")"; run "$app" "${arguments[@]}" || code=1 ;;
