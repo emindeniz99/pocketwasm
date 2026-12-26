@@ -1,8 +1,9 @@
 ;; The collector that a module gets which has objects. It marks and sweeps and moves nothing.
 ;;
 ;; An object stands at a place A that 8 divides, and a reference to it is A - 1. Null is -1, so that what reads through null reads behind the end of every memory, and that is the trap. A number of 31 bits is itself times two: an even number.
-;; An object begins with the number of its type, 0 in a free cell. Its highest bit is the mark, only while this collects.
-;; The heap is pages of 16 KB. A page has cells of one size, or a large object begins there.
+;; An object begins with the number of its type, 0 in a free cell. The type is written last, after the fields, so that nobody follows an object that is not ready.
+;; The heap is pages of 16 KB. A page has 256 bytes with a mark for each 8 bytes of it, then cells of one size, or a large object begins there.
+;; The game can end everything between two steps, when a call has used up its fuel, and call the module again. So each step leaves the lists whole; at worst a cell is lost until the next collection.
 ;;
 ;; From $base on: 28 lists of free cells, 128: pages in use from the start, 132: pages taken since the last collection, 136: how many until the next, 140: where to look for free pages, 144: the end of the mark stack, 148: whether it was too small, 152: bytes of the whole memory, 1024: 4 bytes for each page: 0 free, 1 + class, 64 + 256 * pages: a large object begins, 65: it goes on.
 ;; $types: 8 bytes for each type: bytes of a struct or how far to shift the index of an array, and where its references are: 0 none, 1 all elements, or a place with their number and offsets.
@@ -10,6 +11,8 @@
 (module
   (import "lower" "roots" (func $roots (param i32 i32 i32 i32 i32) (result i32)))
   (import "own" "globals" (func $globals))
+  (import "lower" "box" (func $box (param i32) (result externref)))
+  (import "lower" "unbox" (func $unbox (param externref) (result i64)))
   (import "own" "base" (global $base i32))
   (import "own" "types" (global $types i32))
   (import "own" "stack" (global $stack i32))
@@ -23,30 +26,29 @@
       (then (i32.shl (i32.add (local.get $class) (i32.const 1)) (i32.const 3)))
       (else (i32.shl (i32.add (i32.and (local.get $class) (i32.const 3)) (i32.const 5)) (i32.add (i32.shr_u (local.get $class) (i32.const 2)) (i32.const 2))))))
 
-  ;; A cell for a type whose class the tool knows.
-  (func $new (export "new") (param $class i32) (param $type i32) (result i32) (local $a i32)
+  ;; A cell from the list at this place.
+  (func $new (export "new") (param $class i32) (result i32) (local $a i32)
     (loop $again
       (if (local.tee $a (i32.load (local.get $class))) (then
         (i32.store (local.get $class) (i32.load offset=4 (local.get $a)))
-        (i32.store (local.get $a) (local.get $type))
         (return (i32.sub (local.get $a) (i32.const 1)))))
       (call $more (local.get $class))
       (br $again))
     (unreachable))
 
-  ;; An array: the type, its length, and how far to shift that for the bytes.
-  (func $array (export "array") (param $type i32) (param $length i32) (param $shift i32) (result i32) (local $n i32) (local $e i32) (local $p i32)
+  ;; An array without its type: its length, and how far to shift that for the bytes.
+  (func $array (export "array") (param $length i32) (param $shift i32) (result i32) (local $n i32) (local $e i32) (local $p i32)
     (if (i32.gt_u (local.get $length) (i32.shr_u (i32.const 0x3fffff00) (local.get $shift))) (then (unreachable)))
     (local.set $n (i32.add (i32.shl (local.get $length) (local.get $shift)) (i32.const 7)))
     ;; $n is one less than the bytes with the 8 of the head.
     (local.set $p
       (if (result i32) (i32.lt_u (local.get $n) (i32.const 64))
-        (then (call $new (i32.add (global.get $base) (i32.shl (i32.shr_u (local.get $n) (i32.const 3)) (i32.const 2))) (local.get $type)))
+        (then (call $new (i32.add (global.get $base) (i32.shl (i32.shr_u (local.get $n) (i32.const 3)) (i32.const 2)))))
         (else (if (result i32) (i32.lt_u (local.get $n) (i32.const 2048))
           (then
             (local.set $e (i32.sub (i32.const 29) (i32.clz (local.get $n))))
-            (call $new (i32.add (global.get $base) (i32.shl (i32.add (i32.shl (local.get $e) (i32.const 2)) (i32.sub (i32.shr_u (local.get $n) (local.get $e)) (i32.const 12))) (i32.const 2))) (local.get $type)))
-          (else (call $large (i32.add (local.get $n) (i32.const 1)) (local.get $type)))))))
+            (call $new (i32.add (global.get $base) (i32.shl (i32.add (i32.shl (local.get $e) (i32.const 2)) (i32.sub (i32.shr_u (local.get $n) (local.get $e)) (i32.const 12))) (i32.const 2)))))
+          (else (call $large (i32.add (local.get $n) (i32.const 1))))))))
     (i32.store offset=5 (local.get $p) (local.get $length))
     (local.get $p))
 
@@ -76,17 +78,18 @@
     (if (i32.eq (local.get $n) (i32.const 1)) (then (i32.store offset=140 (global.get $base) (i32.add (local.get $i) (i32.const 1)))))
     (local.get $i))
 
-  (func $large (param $bytes i32) (param $type i32) (result i32) (local $n i32) (local $i i32) (local $at i32)
-    (local.set $i (call $pages (local.tee $n (i32.shr_u (i32.add (local.get $bytes) (i32.const 0x3fff)) (i32.const 14)))))
+  (func $large (export "large") (param $bytes i32) (result i32) (local $n i32) (local $i i32) (local $at i32) (local $a i32)
+    (local.set $i (call $pages (local.tee $n (i32.shr_u (i32.add (local.get $bytes) (i32.const 0x40ff)) (i32.const 14)))))
     (local.set $at (i32.add (global.get $base) (i32.shl (local.get $i) (i32.const 2))))
-    (i32.store offset=1024 (local.get $at) (i32.or (i32.shl (local.get $n) (i32.const 8)) (i32.const 64)))
+    (local.set $a (i32.add (global.get $heap) (i32.shl (local.get $i) (i32.const 14))))
+    (i32.store offset=256 (local.get $a) (i32.const 0))
+    (local.set $bytes (local.get $n))
     (block $done (loop $next
       (br_if $done (i32.eqz (local.tee $n (i32.sub (local.get $n) (i32.const 1)))))
       (i32.store offset=1024 (i32.add (local.get $at) (i32.shl (local.get $n) (i32.const 2))) (i32.const 65))
       (br $next)))
-    (local.set $at (i32.add (global.get $heap) (i32.shl (local.get $i) (i32.const 14))))
-    (i32.store (local.get $at) (local.get $type))
-    (i32.sub (local.get $at) (i32.const 1)))
+    (i32.store offset=1024 (local.get $at) (i32.or (i32.shl (local.get $bytes) (i32.const 8)) (i32.const 64)))
+    (i32.add (local.get $a) (i32.const 255)))
 
   ;; Another page of cells for a class whose list is empty, or a collection that found some.
   (func $more (param $list i32) (local $i i32) (local $a i32) (local $end i32) (local $size i32) (local $next i32)
@@ -95,26 +98,30 @@
       ;; It is given back.
       (i32.store offset=140 (global.get $base) (select (local.get $i) (i32.load offset=140 (global.get $base)) (i32.lt_u (local.get $i) (i32.load offset=140 (global.get $base)))))
       (return)))
-    (local.set $size (i32.shr_u (i32.sub (local.get $list) (global.get $base)) (i32.const 2)))
-    (i32.store offset=1024 (i32.add (global.get $base) (i32.shl (local.get $i) (i32.const 2))) (i32.add (local.get $size) (i32.const 1)))
-    (local.set $size (call $size (local.get $size)))
-    (local.set $a (i32.add (global.get $heap) (i32.shl (local.get $i) (i32.const 14))))
-    (local.set $end (i32.sub (i32.add (local.get $a) (i32.const 0x4000)) (local.get $size)))
-    (i32.store (local.get $list) (local.get $a))
+    (local.set $size (call $size (i32.shr_u (i32.sub (local.get $list) (global.get $base)) (i32.const 2))))
+    (local.set $a (i32.add (i32.add (global.get $heap) (i32.shl (local.get $i) (i32.const 14))) (i32.const 256)))
+    (local.set $end (i32.sub (i32.add (local.get $a) (i32.const 0x3f00)) (local.get $size)))
     (loop $cell
       (local.set $next (i32.add (local.get $a) (local.get $size)))
       (if (i32.gt_u (local.get $next) (local.get $end)) (then (local.set $next (i32.const 0))))
       (i32.store (local.get $a) (i32.const 0))
       (i32.store offset=4 (local.get $a) (local.get $next))
-      (br_if $cell (local.tee $a (local.get $next)))))
+      (br_if $cell (local.tee $a (local.get $next))))
+    (i32.store offset=1024 (i32.add (global.get $base) (i32.shl (local.get $i) (i32.const 2))) (i32.add (i32.shr_u (i32.sub (local.get $list) (global.get $base)) (i32.const 2)) (i32.const 1)))
+    (i32.store (local.get $list) (i32.add (i32.add (global.get $heap) (i32.shl (local.get $i) (i32.const 14))) (i32.const 256))))
+
+  ;; Where the mark of an object at a place is, and which bit of that byte.
+  (func $where (param $a i32) (result i32) (i32.add (i32.and (local.get $a) (i32.const 0xffffc000)) (i32.shr_u (i32.and (local.get $a) (i32.const 0x3fff)) (i32.const 6))))
+  (func $bit (param $a i32) (result i32) (i32.shl (i32.const 1) (i32.and (i32.shr_u (local.get $a) (i32.const 3)) (i32.const 7))))
 
   ;; A reference that may be null or a number.
-  (func $mark (export "mark") (param $p i32) (local $type i32) (local $to i32)
+  (func $mark (export "mark") (param $p i32) (local $byte i32) (local $bit i32) (local $to i32)
     (if (i32.eqz (i32.and (local.get $p) (i32.const 1))) (then (return)))
     (if (i32.eq (local.get $p) (i32.const -1)) (then (return)))
-    (if (i32.lt_s (local.tee $type (i32.load offset=1 (local.get $p))) (i32.const 0)) (then (return)))
-    (i32.store offset=1 (local.get $p) (i32.or (local.get $type) (i32.const 0x80000000)))
-    (if (i32.eqz (i32.load offset=4 (i32.add (global.get $types) (i32.shl (local.get $type) (i32.const 3))))) (then (return)))
+    (local.set $byte (call $where (i32.add (local.get $p) (i32.const 1))))
+    (if (i32.and (local.tee $to (i32.load8_u (local.get $byte))) (local.tee $bit (call $bit (i32.add (local.get $p) (i32.const 1))))) (then (return)))
+    (i32.store8 (local.get $byte) (i32.or (local.get $to) (local.get $bit)))
+    (if (i32.eqz (i32.load offset=4 (i32.add (global.get $types) (i32.shl (i32.load offset=1 (local.get $p)) (i32.const 3))))) (then (return)))
     (if (i32.eq (local.tee $to (i32.load offset=144 (global.get $base))) (global.get $stack_end))
       (then (i32.store offset=148 (global.get $base) (i32.const 1)) (return)))
     (i32.store (local.get $to) (local.get $p))
@@ -126,13 +133,13 @@
     (if (i32.lt_u (local.tee $a (i32.add (local.get $p) (i32.const 1))) (global.get $heap)) (then (return)))
     (if (i32.ge_u (local.tee $i (i32.shr_u (i32.sub (local.get $a) (global.get $heap)) (i32.const 14))) (i32.load offset=128 (global.get $base))) (then (return)))
     (local.set $i (i32.load offset=1024 (i32.add (global.get $base) (i32.shl (local.get $i) (i32.const 2)))))
-    (local.set $a (i32.and (local.get $a) (i32.const 0x3fff)))
-    (if (i32.eqz (local.get $i)) (then (return)))
+    (local.set $a (i32.sub (i32.and (local.get $a) (i32.const 0x3fff)) (i32.const 256)))
+    (if (i32.or (i32.eqz (local.get $i)) (i32.lt_s (local.get $a) (i32.const 0))) (then (return)))
     (if (i32.lt_u (local.get $i) (i32.const 64))
       (then
         (local.set $size (call $size (i32.sub (local.get $i) (i32.const 1))))
         (if (i32.rem_u (local.get $a) (local.get $size)) (then (return)))
-        (if (i32.gt_u (i32.add (local.get $a) (local.get $size)) (i32.const 0x4000)) (then (return))))
+        (if (i32.gt_u (i32.add (local.get $a) (local.get $size)) (i32.const 0x3f00)) (then (return))))
       (else (if (i32.or (local.get $a) (i32.eq (local.get $i) (i32.const 65))) (then (return)))))
     (if (i32.load offset=1 (local.get $p)) (then (call $mark (local.get $p)))))
 
@@ -145,7 +152,7 @@
 
   ;; Marks what an object refers to.
   (func $scan (param $p i32) (local $list i32) (local $end i32)
-    (local.set $list (i32.load offset=4 (i32.add (global.get $types) (i32.shl (i32.and (i32.load offset=1 (local.get $p)) (i32.const 0x7fffffff)) (i32.const 3)))))
+    (local.set $list (i32.load offset=4 (i32.add (global.get $types) (i32.shl (i32.load offset=1 (local.get $p)) (i32.const 3)))))
     (if (i32.eqz (local.get $list)) (then (return)))
     (if (i32.eq (local.get $list) (i32.const 1))
       (then
@@ -162,52 +169,68 @@
       (call $mark (i32.load offset=1 (i32.add (local.get $p) (i32.load (local.get $list)))))
       (br_if $field (i32.lt_u (local.get $list) (local.get $end)))))
 
-  ;; Goes through all cells. $again: marks once more from those with a mark, when the mark stack was too small. Otherwise it frees those without.
-  (func $cells (param $again i32) (local $i i32) (local $at i32) (local $kind i32) (local $a i32) (local $end i32) (local $size i32) (local $list i32) (local $had i32) (local $live i32) (local $type i32) (local $used i32)
+  ;; Goes through all pages. $what: 0 takes the marks away, 1 marks once more from those with a mark, when the mark stack was too small, 2 frees the cells without.
+  (func $cells (param $what i32) (local $i i32) (local $at i32) (local $kind i32) (local $a i32) (local $end i32) (local $size i32) (local $list i32) (local $had i32) (local $live i32) (local $type i32) (local $used i32)
     (block $done (loop $page
       (br_if $done (i32.ge_u (local.get $i) (i32.load offset=128 (global.get $base))))
       (local.set $at (i32.add (global.get $base) (i32.shl (local.get $i) (i32.const 2))))
       (local.set $a (i32.add (global.get $heap) (i32.shl (local.get $i) (i32.const 14))))
       (local.set $i (i32.add (local.get $i) (i32.const 1)))
       (br_if $page (i32.eqz (local.tee $kind (i32.load offset=1024 (local.get $at)))))
-      (br_if $page (i32.eq (local.get $kind) (i32.const 65)))
+      ;; This goes over the pages of a large object. One that is seen is left of a large object that was not ready.
+      (if (i32.eq (local.get $kind) (i32.const 65)) (then (i32.store offset=1024 (local.get $at) (i32.const 0)) (br $page)))
+      (if (i32.eqz (local.get $what)) (then (memory.fill (local.get $a) (i32.const 0) (i32.const 256))))
       (local.set $live (i32.const 0))
       (if (i32.lt_u (local.get $kind) (i32.const 64))
         (then
           (local.set $size (call $size (i32.sub (local.get $kind) (i32.const 1))))
           (local.set $list (i32.add (global.get $base) (i32.shl (i32.sub (local.get $kind) (i32.const 1)) (i32.const 2))))
           (local.set $had (i32.load (local.get $list)))
-          (local.set $kind (i32.const 256)))
-        (else (local.set $size (i32.const 0x4000)) (local.set $list (i32.const 0))))
+          (local.set $kind (i32.const 1)))
+        (else
+          (local.set $size (i32.const 0x3f00))
+          (local.set $list (i32.const 0))
+          (local.set $kind (i32.shr_u (local.get $kind) (i32.const 8)))
+          (local.set $i (i32.add (local.get $i) (i32.sub (local.get $kind) (i32.const 1))))))
+      (br_if $page (i32.eqz (local.get $what)))
       (local.set $end (i32.sub (i32.add (local.get $a) (i32.const 0x4000)) (local.get $size)))
+      (local.set $a (i32.add (local.get $a) (i32.const 256)))
       (loop $cell
-        (block $free (if (i32.lt_s (local.tee $type (i32.load (local.get $a))) (i32.const 0))
-          (then
+        (block $next
+          (if (i32.and (i32.load8_u (call $where (local.get $a))) (call $bit (local.get $a))) (then
             (local.set $live (i32.const 1))
-            (if (local.get $again)
-              (then (call $scan (i32.sub (local.get $a) (i32.const 1))) (call $follow))
-              (else (i32.store (local.get $a) (i32.and (local.get $type) (i32.const 0x7fffffff))))))
-          (else (if (i32.eqz (local.get $again)) (then
-            (if (i32.or (i32.eq (local.get $type) (i32.const 1)) (i32.eq (local.get $type) (i32.const 4))) (then (local.set $live (i32.const 1)) (call $drop (local.get $a)) (br $free)))
-            (i32.store (local.get $a) (i32.const 0))
-            (if (local.get $list) (then
-              (i32.store offset=4 (local.get $a) (i32.load (local.get $list)))
-              (i32.store (local.get $list) (local.get $a)))))))))
+            (if (i32.eq (local.get $what) (i32.const 1)) (then (call $scan (i32.sub (local.get $a) (i32.const 1))) (call $follow)))
+            (br $next)))
+          (br_if $next (i32.eq (local.get $what) (i32.const 1)))
+          (local.set $type (i32.load (local.get $a)))
+          (if (i32.or (i32.eq (local.get $type) (i32.const 1)) (i32.eq (local.get $type) (i32.const 4))) (then (local.set $live (i32.const 1)) (call $drop (local.get $a)) (br $next)))
+          (i32.store (local.get $a) (i32.const 0))
+          (br_if $next (i32.eqz (local.get $list)))
+          (i32.store offset=4 (local.get $a) (i32.load (local.get $list)))
+          (i32.store (local.get $list) (local.get $a)))
         (br_if $cell (i32.le_u (local.tee $a (i32.add (local.get $a) (local.get $size))) (local.get $end))))
-      (br_if $page (local.get $again))
-      (local.set $kind (i32.shr_u (local.get $kind) (i32.const 8)))
+      (br_if $page (i32.eq (local.get $what) (i32.const 1)))
       (if (local.get $live)
         (then (local.set $used (i32.add (local.get $used) (local.get $kind))))
         (else
           (if (local.get $list) (then (i32.store (local.get $list) (local.get $had))))
           (memory.fill (i32.add (local.get $at) (i32.const 1024)) (i32.const 0) (i32.shl (local.get $kind) (i32.const 2)))))
       (br $page)))
-    (if (i32.eqz (local.get $again)) (then
+    (if (i32.eq (local.get $what) (i32.const 2)) (then
       (i32.store offset=140 (global.get $base) (i32.const 0))
       (i32.store offset=136 (global.get $base) (select (local.get $used) (i32.const 64) (i32.gt_u (local.get $used) (i32.const 64)))))))
 
+  ;; An array that the game wants for a function that takes one: the number of its type, 2 for references and 3 for others, its length and the shift. It is empty: null or 0.
+  (func (export "game_array") (param $type i32) (param $length i32) (param $shift i32) (result i32) (local $p i32)
+    (local.set $p (call $array (local.get $length) (local.get $shift)))
+    (memory.fill (i32.add (local.get $p) (i32.const 9)) (select (i32.const -1) (i32.const 0) (i32.eq (local.get $type) (i32.const 2))) (i32.shl (local.get $length) (local.get $shift)))
+    (i32.store offset=1 (local.get $p) (select (i32.const 2) (i32.const 3) (i32.eq (local.get $type) (i32.const 2))))
+    (local.get $p))
+
   (func $collect (export "collect") (local $from i32) (local $list i32)
     (i32.store offset=132 (global.get $base) (i32.const 0))
+    (i32.store offset=148 (global.get $base) (i32.const 0))
+    (call $cells (i32.const 0))
     (i32.store offset=144 (global.get $base) (global.get $stack))
     ;; What the running functions hold: the game's side reads it from the registers of the engine.
     (loop $part
@@ -231,24 +254,28 @@
     ;; The lists come anew: all that is free is in them after this.
     (memory.fill (global.get $base) (i32.const 0) (i32.const 112))
     (i32.store offset=156 (global.get $base) (i32.const 0))
-    (call $cells (i32.const 0)))
+    (call $cells (i32.const 2)))
 
   ;; Values of the game stand in a table, and an object of type 1 has the place, with 16 bytes. When nothing refers to it any more it becomes one of type 4 with the same place, in the list that begins at 156. 160: how many places were ever used.
   (func $drop (param $a i32)
-    (if (i32.ne (i32.and (i32.load (local.get $a)) (i32.const 0x7fffffff)) (i32.const 4)) (then (table.set $handles (i32.load offset=4 (local.get $a)) (ref.null extern))))
+    (if (i32.ne (i32.load (local.get $a)) (i32.const 4)) (then (table.set $handles (i32.load offset=4 (local.get $a)) (ref.null extern))))
     (i32.store (local.get $a) (i32.const 4))
     (i32.store offset=8 (local.get $a) (i32.load offset=156 (global.get $base)))
     (i32.store offset=156 (global.get $base) (local.get $a)))
 
-  (func $in (export "in") (param $x externref) (result i32) (local $a i32) (local $i i32)
+  (func $in (export "in") (param $x externref) (result i32) (local $a i32) (local $i i32) (local $own i64)
     (if (ref.is_null (local.get $x)) (then (return (i32.const -1))))
+    ;; An object of the module that comes back has 1 above its number. A module that never gives one out does not ask.
+    (local.set $own (call $unbox (local.get $x)))
+    (if (i64.ne (local.get $own) (i64.const 0)) (then (return (i32.wrap_i64 (local.get $own)))))
     (if (i32.eqz (i32.load offset=156 (global.get $base))) (then
       ;; This may collect and find one.
-      (local.set $a (call $new (i32.add (global.get $base) (i32.const 4)) (i32.const 4)))
+      (local.set $a (call $new (i32.add (global.get $base) (i32.const 4))))
       (local.set $i (i32.load offset=160 (global.get $base)))
       (if (i32.eq (local.get $i) (table.size $handles)) (then (if (i32.eq (table.grow $handles (ref.null extern) (i32.add (local.get $i) (i32.const 16))) (i32.const -1)) (then (unreachable)))))
       (i32.store offset=160 (global.get $base) (i32.add (local.get $i) (i32.const 1)))
       (i32.store offset=5 (local.get $a) (local.get $i))
+      (i32.store offset=1 (local.get $a) (i32.const 4))
       (call $drop (i32.add (local.get $a) (i32.const 1)))))
     (local.set $a (i32.load offset=156 (global.get $base)))
     (i32.store offset=156 (global.get $base) (i32.load offset=8 (local.get $a)))
@@ -256,11 +283,11 @@
     (table.set $handles (i32.load offset=4 (local.get $a)) (local.get $x))
     (i32.sub (local.get $a) (i32.const 1)))
 
-  ;; An object of the module has no value for the game.
+  ;; A value of the game, or an object of the module that it can only give back.
   (func $out (export "out") (param $p i32) (result externref)
     (if (i32.eq (local.get $p) (i32.const -1)) (then (return (ref.null extern))))
-    (if (i32.eqz (i32.and (local.get $p) (i32.const 1))) (then (unreachable)))
-    (if (i32.ne (i32.load offset=1 (local.get $p)) (i32.const 1)) (then (unreachable)))
+    (if (i32.eqz (i32.and (local.get $p) (i32.const 1))) (then (return (call $box (local.get $p)))))
+    (if (i32.ne (i32.load offset=1 (local.get $p)) (i32.const 1)) (then (return (call $box (local.get $p)))))
     (table.get $handles (i32.load offset=5 (local.get $p))))
 
   ;; Where the elements from $i on stand, when the array has $n of them there.
@@ -285,8 +312,9 @@
   (func (export "longer") (param $p i32) (param $x i32) (param $n i32) (param $most i32) (result i32) (local $had i32) (local $to i32)
     (local.set $had (i32.load offset=5 (local.get $p)))
     (if (i32.gt_u (local.get $n) (i32.sub (local.get $most) (local.get $had))) (then (return (i32.const -1))))
-    (local.set $to (call $array (i32.load offset=1 (local.get $p)) (i32.add (local.get $had) (local.get $n)) (i32.const 2)))
+    (local.set $to (call $array (i32.add (local.get $had) (local.get $n)) (i32.const 2)))
     (memory.copy (i32.add (local.get $to) (i32.const 9)) (i32.add (local.get $p) (i32.const 9)) (i32.shl (local.get $had) (i32.const 2)))
     (call $fill2 (i32.add (i32.add (local.get $to) (i32.const 9)) (i32.shl (local.get $had) (i32.const 2))) (local.get $x) (local.get $n))
+    (i32.store offset=1 (local.get $to) (i32.load offset=1 (local.get $p)))
     (local.get $to))
 )

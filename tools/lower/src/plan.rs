@@ -40,6 +40,8 @@ pub struct Facts { pub calls: Vec<u32>, pub indirect: Vec<u32>, pub throws: bool
 pub struct Plan {
     pub objects: bool,
     pub functions: bool,
+    /// Whether objects of the module go out as values of the game.
+    pub boxes: bool,
     pub list: Vec<Type>,
     pub function_ids: HashSet<CoreTypeId>,
     /// Of each type that is an object, or of a function: its first number, and how many numbers it and what is derived from it have.

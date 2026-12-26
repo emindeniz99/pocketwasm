@@ -3,30 +3,42 @@ using System;
 
 namespace WasmCore
 {
-    /// <summary>What a module needs from the game that tools/lower has made of one with garbage collection.</summary>
+    /// <summary>What a module wants from the game that tools/lower has made of one with garbage collection. Its objects are numbers: a game that remembers one between two calls keeps it alive with <see cref="Store.Hold"/>.</summary>
     public static class Lowered
     {
-        /// <summary>Its collector asks what the running functions hold. They cannot tell in WebAssembly itself, and here all their variables stand in one array.</summary>
+        /// <summary>Its collector asks what the running functions and C# hold. The module cannot tell in WebAssembly, and here all variables of all calls of a store stand in one array, also of those that are paused. So a module sees numbers of the others in its store when they look like places in its own memory: modules of strangers get a store each, as always.</summary>
         public static Imports AddTo(Imports imports)
         {
-            return imports.Add("lower", "roots", "iiiii:i", c => c.Roots());
+            return imports
+                .Add("lower", "roots", "iiiii:i", c => c.Store.Roots(c))
+                .Add("lower", "box", "i:e", c => c.Store.Box(c.Int(0)))
+                .Add("lower", "unbox", "e:l", c => c.Store.Unbox(c.Long(0)));
         }
     }
 
-    public readonly partial struct Call
+    public sealed partial class Store
     {
-        // The places from..to of the heap, where the numbers go that may be references to there, room for how many with the 0 behind them, and which register is next. Gives the next one, or 0 after the last.
-        internal int Roots()
+        // The places from..to of the heap, where the numbers go that may be references to there, room for how many with the 0 behind them, and which value is next. Gives the next one, or 0 after the last.
+        internal int Roots(Call c)
         {
-            uint from = (uint)Int(0),
-                size = (uint)Int(1) - from;
-            int to = Int(2),
-                end = to + 4 * Int(3) - 4,
-                i = Int(4);
-            Memory memory = Memory;
-            for (; i < at && to < end; i++)
+            uint from = (uint)c.Int(0),
+                size = (uint)c.Int(1) - from;
+            int to = c.Int(2),
+                end = to + 4 * c.Int(3) - 4,
+                i = c.Int(4),
+                registers = c.At,
+                all = registers + heldCount;
+            Memory memory = c.Memory;
+            // A module of strangers may ask for anything.
+            if (i < 0)
+                i = all;
+            Spend(Math.Max(0, all - i) >> 3);
+            for (; i < all && to < end; i++)
             {
-                int x = (int)store.Stack[i];
+                int x =
+                    i < registers ? (int)Stack[i]
+                    : held[i - registers].Target is Held one ? (int)one.Reference
+                    : 0;
                 if ((uint)x - from < size && (x & 7) == 7)
                 {
                     memory.WriteInt(to, x);
@@ -34,8 +46,48 @@ namespace WasmCore
                 }
             }
             memory.WriteInt(to, 0);
-            return i < at ? i : 0;
+            return i < all ? i : 0;
         }
+
+#if !WASM_NO_GC
+        // An object of a module on its way through C#, as an externref. It lives as long as something has the reference.
+        sealed class Boxed
+        {
+            public Held Held;
+        }
+
+        internal long Box(int x)
+        {
+            return Reference(new Boxed { Held = Hold(x) });
+        }
+
+        internal long Unbox(long x)
+        {
+            return Object(x) is Boxed one ? 1L << 32 | (uint)one.Held.Reference : 0;
+        }
+#else
+        // Without objects a reference of C# is any number, and nobody says when it is gone. So such an object lives as long as the store. The highest bits tell it from the numbers of a game.
+        const long Mark = 0x7FF9L << 48;
+        Held[] boxes = new Held[0];
+        int boxCount;
+
+        internal long Box(int x)
+        {
+            Spend(boxCount >> 2);
+            for (int i = 0; i < boxCount; i++)
+                if (boxes[i].Reference == x)
+                    return Mark | (uint)x;
+            if (boxCount == boxes.Length)
+                Array.Resize(ref boxes, Math.Max(16, boxCount * 2));
+            boxes[boxCount++] = Hold(x);
+            return Mark | (uint)x;
+        }
+
+        internal long Unbox(long x)
+        {
+            return x >> 48 == Mark >> 48 ? 1L << 32 | (uint)x : 0;
+        }
+#endif
     }
 }
 #endif

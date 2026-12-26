@@ -205,6 +205,8 @@ impl<'m, 'a> Body<'m, 'a> {
     pub fn is_segment(&self, e: u32) -> bool { self.m.plan.segments.contains_key(&e) }
     /// Whether so many bytes from there on are in a memory from the start.
     pub fn fits(&self, memory: u32, at: Option<u64>, n: u64) -> bool { at.and_then(|at| at.checked_add(n)).is_some_and(|end| end <= self.m.plan.memories[memory as usize].bytes()) }
+    /// An array for a table or a segment at the start, into a global. Its elements follow, and nothing collects before.
+    pub fn list(&mut self, g: u32, number: i32, n: u32) { self.emit(&O::Nop); let p = self.make_array(&I::I32Const(n as i32), 2); self.first(p); self.n(-1); self.n(n as i32); self.function("fill2"); self.ready(p, number); self.i(I::GlobalSet(g)) }
     pub fn segment_global(&self, e: u32) -> u32 { self.m.segment(e) }
     pub fn table_global(&self, t: u32) -> u32 { self.m.plan.tables[t as usize].array.unwrap() }
     pub fn is_reference(&self, t: RefType) -> bool { self.m.plan.is_reference(StorageType::Val(ValType::Ref(t))) }
@@ -457,23 +459,15 @@ impl<'m, 'a> Body<'m, 'a> {
     }
     fn number(&self, t: u32) -> i32 { let p = &self.m.plan; p.ranges[&p.list[t as usize].id].0 as i32 }
 
+    /// Room for a struct or an array. It gets its type when all that is in it is there.
     fn make(&mut self, t: u32) -> u32 {
         let Shape::Struct(_, size) = self.m.plan.list[t as usize].shape else { unreachable!() };
-        let n = self.number(t);
-        self.new_object(size, n)
-    }
-    fn new_object(&mut self, size: u32, number: i32) -> u32 {
-        if size > 2048 { fail("a struct of more than 2 KB is not known here yet") }
-        let at = self.m.plan.base + 4 * class(size);
-        self.n(at as i32);
-        self.n(number);
-        self.function("new");
+        if size > 2048 { self.n(size as i32); self.function("large") } else { let at = self.m.plan.base + 4 * class(size); self.n(at as i32); self.function("new") }
         let p = self.spare(V::I32);
         self.i(I::LocalSet(p));
         p
     }
-    fn make_array(&mut self, number: i32, n: &I<'a>, shift: u32) -> u32 {
-        self.n(number);
+    fn make_array(&mut self, n: &I<'a>, shift: u32) -> u32 {
         self.put(n);
         self.n(shift as i32);
         self.function("array");
@@ -481,6 +475,8 @@ impl<'m, 'a> Body<'m, 'a> {
         self.i(I::LocalSet(p));
         p
     }
+    /// Gives the new object, which is ready now.
+    fn ready(&mut self, p: u32, number: i32) { self.get(p); self.n(number); self.i(I::I32Store(mem(1, 2))); self.get(p) }
     fn first(&mut self, p: u32) { self.get(p); self.n(9); self.i(I::I32Add) }
 
     fn store(&mut self, s: StorageType, t: V, offset: u32) {
@@ -735,7 +731,8 @@ impl<'m, 'a> Body<'m, 'a> {
                     if plan.escapes[self.me as usize] && plan.group[plan.signatures.len() + t as usize] == plan.group[self.me as usize] {
                         match self.table(table_index) {
                             (Some(n), _) if self.m.twins.contains_key(&n) => return self.escape(t, None, Some(n)),
-                            (Some(_), _) => fail("a tail call in a circle through a table that changes is not known here yet"),
+                            // Nobody knows which function stands there, so this one stays on the stack.
+                            (Some(_), _) => {}
                             _ => { self.number_in(t, type_index, table_index); return self.escape(t, None, None) }
                         }
                     }
@@ -775,7 +772,7 @@ impl<'m, 'a> Body<'m, 'a> {
                 self.n(-1); self.i(I::I32Eq)
             }
             O::RefFunc { function_index } => {
-                if self.m.plan.functions { let s = self.m.plan.slots[&function_index]; self.n(s as i32) } else { let f = self.m.functions[function_index as usize]; self.i(I::RefFunc(f)) }
+                if self.m.plan.functions { let s = self.m.plan.slots[&function_index]; self.n(s as i32) } else { let f = self.m.in_tables.get(&function_index).copied().unwrap_or(self.m.functions[function_index as usize]); self.i(I::RefFunc(f)) }
             }
             O::RefEq => self.i(I::I32Eq),
             O::RefAsNonNull => {
@@ -827,13 +824,13 @@ impl<'m, 'a> Body<'m, 'a> {
                 let p = self.make(t);
                 let mut k = 0;
                 for (at, slots, s) in fields { let mut at = at; for t in slots { self.get(p); self.put(&x[k]); self.store(s, t, at + 1); at += bytes(t); k += 1 } }
-                self.get(p);
+                self.ready(p, self.number(t));
             }
             O::StructNewDefault { struct_type_index: t } => {
                 let fields = self.struct_(t);
                 let p = self.make(t);
                 for (at, slots, s) in fields { let mut at = at; let null = matches!(s, StorageType::Val(ValType::Ref(_))) && slots.len() == 1; for t in slots { self.get(p); if null { self.n(-1) } else { self.i(zero(t)) } self.store(s, t, at + 1); at += bytes(t) } }
-                self.get(p);
+                self.ready(p, self.number(t));
             }
             O::StructGet { struct_type_index: t, field_index: f } | O::StructGetS { struct_type_index: t, field_index: f } | O::StructGetU { struct_type_index: t, field_index: f } => {
                 let (mut at, slots, s) = self.struct_(t)[f as usize].clone();
@@ -854,38 +851,38 @@ impl<'m, 'a> Body<'m, 'a> {
                 let n = self.take(V::I32);
                 let x = self.take_all(&low);
                 let k = self.number(t);
-                let p = self.make_array(k, &n, shift);
+                let p = self.make_array(&n, shift);
                 self.first(p);
                 self.fill(low[0], shift, &x, &n);
-                self.get(p);
+                self.ready(p, k);
             }
             O::ArrayNewDefault { array_type_index: t } => {
                 let (s, shift, _) = self.array(t);
                 let n = self.take(V::I32);
                 let k = self.number(t);
-                let p = self.make_array(k, &n, shift);
+                let p = self.make_array(&n, shift);
                 self.fill_first(p, s, shift, &n);
-                self.get(p);
+                self.ready(p, k);
             }
             O::ArrayNewFixed { array_type_index: t, array_size } => {
                 let (s, shift, low) = self.array(t);
                 let x = self.take_all(&low.repeat(array_size as usize));
                 let k = self.number(t);
-                let p = self.make_array(k, &I::I32Const(array_size as i32), shift);
+                let p = self.make_array(&I::I32Const(array_size as i32), shift);
                 for (j, x) in x.iter().enumerate() { self.get(p); self.put(x); self.store(s, low[j % low.len()], 9 + if low.len() > 1 { 8 * j as u32 } else { (j as u32) << shift }) }
-                self.get(p);
+                self.ready(p, k);
             }
             O::ArrayNewData { array_type_index: t, array_data_index: d } => {
                 let (_, shift, _) = self.array(t);
                 let n = self.take(V::I32);
                 let from = self.take(V::I32);
                 let k = self.number(t);
-                let p = self.make_array(k, &n, shift);
+                let p = self.make_array(&n, shift);
                 self.first(p);
                 self.put(&from);
                 self.shifted(&n, shift);
                 self.i(I::MemoryInit { mem: 0, data_index: d });
-                self.get(p);
+                self.ready(p, k);
             }
             O::ArrayNewElem { array_type_index: t, array_elem_index: e } => {
                 let g = self.m.segment(e);
@@ -895,10 +892,10 @@ impl<'m, 'a> Body<'m, 'a> {
                 let a = self.spare(V::I32);
                 self.i(I::LocalSet(a));
                 let k = self.number(t);
-                let p = self.make_array(k, &n, 2);
+                let p = self.make_array(&n, 2);
                 self.first(p); self.get(a); self.shifted(&n, 2);
                 self.i(I::MemoryCopy { src_mem: 0, dst_mem: 0 });
-                self.get(p);
+                self.ready(p, k);
             }
             O::ArrayGet { array_type_index: t } | O::ArrayGetS { array_type_index: t } | O::ArrayGetU { array_type_index: t } => {
                 let (s, shift, low) = self.array(t);
@@ -1013,7 +1010,7 @@ impl<'m, 'a> Body<'m, 'a> {
             },
             O::ElemDrop { elem_index } => {
                 self.i(I::ElemDrop(elem_index + self.m.element_shift));
-                if let Some(&g) = self.m.plan.segments.get(&elem_index) { let p = self.make_array(3, &I::I32Const(0), 2); self.get(p); self.i(I::GlobalSet(g)) }
+                if let Some(&g) = self.m.plan.segments.get(&elem_index) { let p = self.make_array(&I::I32Const(0), 2); self.ready(p, 3); self.i(I::GlobalSet(g)) }
             }
 
             O::MemorySize { mem } => {

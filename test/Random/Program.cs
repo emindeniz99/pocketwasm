@@ -1,4 +1,4 @@
-// Runs what make.js wrote and compares with V8: random FILE [-v | -first] [-where]. -first: only until something differs. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something differs.
+// Runs what make.js wrote and compares with V8: random FILE [-v | -first] [-where] [-lowered]. -first: only until something differs. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something differs.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -22,11 +22,23 @@ static class Program
     static string Reason(WasmTrap e)
     {
         string kind = Kind(e);
+        if (lowered)
+            return Plain(kind);
 #if !WASM_NO_TRACES
         if (where && kind != "stack" && kind != "exception")
             return kind + "@" + Way(e.Calls);
 #endif
         return kind;
+    }
+
+    // The modules went through tools/lower. An exception that nobody catches is a trap then, and traps have other reasons.
+    static bool lowered;
+
+    static string Plain(string kind)
+    {
+        return kind != "" && kind[0] >= 'a' && kind != "stack" && !kind.StartsWith("nan", StringComparison.Ordinal)
+            ? "trap"
+            : kind;
     }
 
     // make.js wrote with the part "where" which functions a trap ended.
@@ -138,9 +150,11 @@ static class Program
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         first = a.Length > 1 && a[1] == "-first";
         where = Array.IndexOf(a, "-where") > 0;
+        lowered = Array.IndexOf(a, "-lowered") > 0;
         int modules = 0,
             calls = 0,
-            others = 0;
+            others = 0,
+            between = 0;
         Instance[] pair = null;
         string seed = "";
         var numbers = new Dictionary<Function, string>();
@@ -193,7 +207,7 @@ static class Program
             if (p[0] == "H")
             {
                 string got = Call(pair[0].Function(p[1]), p[2]);
-                if (got == p[3])
+                if (got == (lowered ? Plain(p[3]) : p[3]))
                     continue;
                 Differs("seed " + seed + ", " + p[1] + "(" + p[2] + ")", p[3], got);
                 pair = null;
@@ -201,10 +215,28 @@ static class Program
             }
             if (p[0] == "C")
             {
+                // An exported function that may throw is not the same one that stands in a table.
+                if (lowered)
+                {
+                    p[6] = "";
+                    p[7] = System.Text.RegularExpressions.Regex.Replace(p[7], "[ab?][0-9]*", "f");
+                }
                 string got = Program1(pair, p, numbers),
-                    want = string.Join("\t", p, 3, p.Length - 3);
+                    want = (lowered ? Plain(p[3]) : p[3]) + "\t" + string.Join("\t", p, 4, p.Length - 4);
                 if (got == want)
                     continue;
+                // An exception of the other module does not come in, so nobody catches it.
+                if (
+                    lowered
+                    && p[1][0] == 'b'
+                    && got.StartsWith("trap\t", StringComparison.Ordinal)
+                    && !want.StartsWith("trap\t", StringComparison.Ordinal)
+                )
+                {
+                    between++;
+                    pair = null;
+                    continue;
+                }
                 string[] g = got.Split('\t'),
                     w = want.Split('\t'),
                     what =  { "result", "log", "globals", "memories", "tables" };
@@ -223,9 +255,10 @@ static class Program
             else
             {
                 string got = Operation(pair[0], p),
-                    want = p[0] == "O" ? p[3]
-                    : p[0] == "V" ? p[3] + "\t" + p[6]
-                    : p[3] + "\t" + p[4];
+                    result = lowered ? Plain(p[3]) : p[3],
+                    want = p[0] == "O" ? result
+                    : p[0] == "V" ? result + "\t" + p[6]
+                    : result + "\t" + p[4];
                 if (got != want)
                     Differs("operation " + line, want, got);
             }
@@ -238,6 +271,7 @@ static class Program
                 + wrong
                 + " differ"
                 + Slices.Shown
+                + (between > 0 ? "; " + between + " where one module catches what another one throws" : "")
                 + (others > 0 ? "; " + others + " that V8 takes use something that is not in this build" : "")
         );
         return wrong > 0 || calls == 0 ? 1 : 0;
@@ -246,18 +280,33 @@ static class Program
     // A module of objects.js. h.c collects, h.e gives a reference to C# back.
     static Instance[] Objects(string module)
     {
-#if !WASM_NO_GC
+#if !WASM_NO_GC || WASM_LOWERED
         try
         {
             var store = new Store(new Limits { Registers = 1 << 18, Fuel = 1000000000 });
+#if !WASM_NO_GC
             var known = new object();
+#endif
             var imports = new Imports()
                 .Add("h", "c", ":", c =>
                 {
+#if WASM_LOWERED
+                    if (c.Caller.Export("lower.collect") is Function collect)
+                        collect.Call();
+#endif
+#if !WASM_NO_GC
                     store.Collect();
                     return 0;
                 })
                 .Add("h", "e", "e:e", c => c.Long(0) == 0 ? store.Reference(known) : c.Long(0));
+#else
+                    return 0;
+                })
+                .Add("h", "e", "e:e", c => c.Long(0) == 0 ? 5 : c.Long(0));
+#endif
+#if WASM_LOWERED
+            Lowered.AddTo(imports);
+#endif
             return new[] { new Instance(new Module(Convert.FromBase64String(module)), imports, store) };
         }
         catch (Exception e)
@@ -271,6 +320,9 @@ static class Program
     static Imports Hosts()
     {
         var imports = new Imports();
+#if WASM_LOWERED
+        Lowered.AddTo(imports);
+#endif
         imports.Add("h", "i", "i:i", c =>
         {
             log.Add("i" + c.Int(0));
@@ -344,7 +396,7 @@ static class Program
             result,
             log.Count + ":" + HashText(string.Join(",", log)),
             Globals(a) + "/" + Globals(b),
-            Memory(a) + "/" + Memory(b),
+            lowered ? "" : Memory(a) + "/" + Memory(b),
             Items(a, "t0", numbers)
                 + "/"
                 + Items(a, "t1", numbers)
@@ -496,6 +548,7 @@ static class Program
             r.Append(i > 0 ? " " : "")
                 .Append(
                     t[i] == null ? "-"
+                    : lowered ? "f"
                     : numbers.TryGetValue(t[i], out string n) ? n
                     : "?"
                 );

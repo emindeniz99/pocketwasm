@@ -6,10 +6,7 @@ lowered-3.0 exceptions_tag:93 a tag that is imported is as good as an own one
 lowered-3.0 exceptions_try_table:411 an exception of another module does not come in
 lowered-3.0 exceptions_try_table:412 an exception of another module does not come in
 lowered-3.0 exceptions_try_table:455 an exception of another module does not come in
-lowered-3.0 gc_extern:42 an object of the module has no value for the game
-lowered-3.0 gc_extern:46 an object of the module has no value for the game
-lowered-3.0 gc_extern:47 an object of the module has no value for the game
-lowered-3.0 gc_extern:48 an object of the module has no value for the game
+lowered-3.0 gc_extern:42 a value of the game cannot come in as an object
 lowered-3.0 gc_type-subtyping:565 types that are different look the same now
 lowered-3.0 gc_type-subtyping:575 types that are different look the same now
 lowered-3.0 gc_type-subtyping:585 types that are different look the same now

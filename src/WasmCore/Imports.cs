@@ -8,7 +8,7 @@ namespace WasmCore
     public delegate long HostFunction(Call call);
 
     /// <summary>What a function of C# sees of the call. It is valid until the function returns.</summary>
-    public readonly partial struct Call
+    public readonly struct Call
     {
         readonly Store store;
         readonly FuncType type;
@@ -24,6 +24,19 @@ namespace WasmCore
             this.type = type;
             this.at = at;
         }
+
+#if WASM_LOWERED
+        internal Store Store
+        {
+            get { return store; }
+        }
+
+        // The first register of the call.
+        internal int At
+        {
+            get { return at; }
+        }
+#endif
 
         // The module says how many there are when the import was added without a signature.
         long Argument(int i)
