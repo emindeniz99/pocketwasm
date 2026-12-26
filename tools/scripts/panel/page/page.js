@@ -115,8 +115,10 @@ function messages(list) {
     return li
   }))
 }
-let turn = 0
+let turn = 0, pause
 async function compile() {
+  // One that waits for the end of the typing is this one.
+  clearTimeout(pause)
   const mine = ++turn
   changed(); at('state').textContent = t('Compiling'); at('start').disabled = at('check').disabled = true
   const r = await tools.ask({ script: write.text, game: kit.game, tests: at('tests').value })
@@ -128,7 +130,6 @@ async function compile() {
   document.documentElement.dataset.compiled = mine
   at('state').textContent = t(made ? 'Ready' : 'The script has a mistake')
 }
-let pause
 const typed = () => { changed(); at('start').disabled = at('check').disabled = true; clearTimeout(pause); pause = setTimeout(compile, 500) }
 at('tests').oninput = typed
 const write = editor(at('script'), t('Script in TypeScript'), typed, (job) => tools.ask({ ...job, game: kit.game }))
@@ -167,7 +168,10 @@ const names = () => { for (const o of at('template').options) if (o.value) o.tex
 for (const name of Object.keys(kit.templates)) at('template').append(make('option', { value: name }))
 names()
 at('language').onchange = () => {
+  // What nobody has changed yet speaks the new language too.
+  const same = chosen && JSON.stringify(filled) === JSON.stringify(defaults(chosen.schema, t))
   language = at('language').value; localStorage.setItem('language', language)
+  if (same) filled = defaults(chosen.schema, t)
   translate(); names(); at('state').textContent = ''; changed()
   if (chosen) form(); else compile()
   if (player) sees.player(player)
@@ -179,7 +183,7 @@ at('template').onchange = async () => {
   if (!name) return compile()
   const one = kit.templates[name], wasm = new Uint8Array(await (await fetch(`templates/${name}.wasm`)).arrayBuffer())
   if (at('template').value !== name) return
-  chosen = { ...one, name, wasm }; filled = defaults(one.schema); at('state').textContent = t('Ready')
+  chosen = { ...one, name, wasm }; filled = defaults(one.schema, t); at('state').textContent = t('Ready')
   form()
 }
 

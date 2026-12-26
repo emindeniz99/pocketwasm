@@ -57,5 +57,19 @@
   "What is in it": "İçindekiler",
   "Double it with this setting": "İki katına çıkaran ayar",
   "A setting of the server: when it says on, the player gets twice as much. Empty: never.": "Sunucudaki bir ayar: değeri on ise oyuncu iki katını alır. Boş: hiçbir zaman.",
-  "Tell the server who took it": "Alanı sunucuya bildir"
+  "Tell the server who took it": "Alanı sunucuya bildir",
+  "Weekend chest": "Hafta sonu sandığı",
+  "Buy {title} for {price} coins?": "{title}, {price} jeton. Alıyor musun?",
+  "Buy": "Satın al",
+  "Later": "Sonra",
+  "You need {price} more coins.": "{price} jetonun eksik.",
+  "Day {day}: {count} {kind} for you": "{day}. gün ödülün: {count} {kind}",
+  "Take": "Al",
+  "Thank you for playing! Here is a gift.": "Oynadığın için teşekkürler! Bu hediye senin.",
+  "Take it": "Hediyeyi al",
+  "Tournament begins in": "Turnuvanın başlamasına",
+  "Tournament is on!": "Turnuva başladı!",
+  "A treasure!": "Bir hazine!",
+  "You found an old chest. Open it?": "Eski bir sandık buldun. Açalım mı?",
+  "Open": "Aç"
 }

@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { examples } from '../settings.mjs'
 const here = path.dirname(fileURLToPath(import.meta.url)), text = (...p) => fs.readFileSync(path.join(...p), 'utf8')
 
 export function languages(game) {
@@ -21,7 +22,7 @@ export function untranslated(game) {
   for (const [, one] of body.matchAll(/>([^<>]*[A-Za-z][^<>]*)</g)) wanted.add(one.trim())
   for (const [, one] of body.matchAll(/aria-label="([^"]+)"/g)) wanted.add(one)
   const schema = (s) => { if (s.title) wanted.add(s.title); if (s.description) wanted.add(s.description); for (const one of [...Object.values(s.properties ?? {}), ...(s.items ? [s.items] : [])]) schema(one); for (const one of s.enum ?? []) wanted.add(one).add(one + 's') }
-  for (const f of fs.readdirSync(path.join(game, 'templates')).filter(f => f.endsWith('.schema.json'))) schema(JSON.parse(text(game, 'templates', f)))
+  for (const f of fs.readdirSync(path.join(game, 'templates')).filter(f => f.endsWith('.schema.json'))) { const one = JSON.parse(text(game, 'templates', f)); schema(one); for (const e of examples(one)) wanted.add(e) }
   // Names that stay as they are.
   for (const same of ['start', 'game.d.ts', 'MB']) wanted.delete(same)
   return Object.fromEntries(Object.entries(languages(game)).filter(([k]) => k !== 'en').map(([k, all]) => [k, [...wanted].filter(w => all[w] === undefined)]))
