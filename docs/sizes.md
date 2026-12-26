@@ -4,6 +4,7 @@
 ARM64 with `-Os` is a small Android build. Minimal is Unity's default stripping level for IL2CPP, High removes more. A game that already uses files, cryptography or the like of .NET pays less for the parts that need it.
 [features.md](features.md) has the parts by feature.
 The line "and atomics" came later, on 2026-12-26: what atomics add to pausing in a run of their own, put on top of the line above it.
+The line "and services" is of the same day, after the files went into a module: what it added in a run of its own, on top of the validator. The lines that have it among others, such as "everything", are from before and some 10 to 15 KB too high.
 
 | arm64, -Os, stripping High | adds, zipped | of it metadata | machine code |
 |---|---:|---:|---:|
@@ -18,7 +19,7 @@ The line "and atomics" came later, on 2026-12-26: what atomics add to pausing in
 | and saving a state | 55669 | 8634 | 80104 |
 | and WASI | 59818 | 10338 | 88456 |
 | and objects and proposals | 77663 | 11188 | 111668 |
-| and services | 78041 | 12806 | 111260 |
+| and services | 62714 | 10346 | 87860 |
 | and memory in pieces | 53682 | 8419 | 77404 |
 | and other memories | 54175 | 8632 | 78360 |
 | and pausing | 57852 | 10198 | 79672 |
@@ -42,7 +43,7 @@ The line "and atomics" came later, on 2026-12-26: what atomics add to pausing in
 | and saving a state | 61266 | 9961 | 83344 |
 | and WASI | 69090 | 10725 | 93120 |
 | and objects and proposals | 90393 | 13667 | 123580 |
-| and services | 88261 | 14073 | 118468 |
+| and services | 76953 | 12304 | 103696 |
 | and memory in pieces | 63527 | 10114 | 86536 |
 | and other memories | 64338 | 10173 | 87320 |
 | and pausing | 67890 | 10933 | 88872 |

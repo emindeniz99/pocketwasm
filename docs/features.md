@@ -35,7 +35,7 @@ The tests are the official ones, without those about the text format.
 | Stacks for a plugin | ? | ? | many calls of one module by turns: [docs/stacks.md](stacks.md) |
 | Joining | 6.5 | 8.2 |  |
 | The calls of a trap | ? | ? | which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line |
-| Files and the rest for plugins (Services) | 26.9 | 25.8 |  |
+| Files and the rest for plugins (Services) | 15.6 | 10.4 |  |
 | WASI without files | 7.8 | 7.5 |  |
 | Loader | 5.4 | 2.7 | programs that already use files get it for almost nothing |
 | Loader with Ed25519 | 13.8 | 9.9 | no expert has checked it |

@@ -139,7 +139,7 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 **A module that you know when you build the game** can run 7 to 10 times faster: [tools/to-csharp](tools/to-csharp/README.md) turns its hot functions into C#, and newer versions that the game downloads are interpreted.
 
-**Programs with files.** `new Services { Folder = ... }` gives a program one folder, with a limit for what it may fill. A [plugin of 4 KB](plugins/wasi/README.md) makes the interface WASI of it, which programs in Rust, C and Go expect; the game can download it too.
+**Programs with files.** `new Services { Files = ..., Folder = ... }` gives a program one folder, with a limit for what it may fill. The [file system](plugins/files/README.md) is a module of 17 KB. A [plugin of 4 KB](plugins/wasi/README.md) makes the interface WASI of it, which programs in Rust, C and Go expect. The game can download both.
 [samples/files](samples/files) keeps high scores that way.
 
 **Ready programs from npm.** SQLite, HarfBuzz, Yoga, Rapier, Box2D and others run as they were published, with 30 to 200 lines of C# each that you can copy: [docs/ready-programs.md](docs/ready-programs.md). [samples/sqlite](samples/sqlite/README.md) is a database that a game saves as one file.
@@ -178,7 +178,7 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 | x64, `-Os` | 53 | 60 | 155 | 49 | 55 | 149 |
 | x64, `-O3` | 65 | 73 | 178 | 52 | 58 | 170 |
 
-The largest parts are the files for plugins (26 KB), garbage collection with its typed references (20), SIMD, joining and WASI without files (8 each). [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) the measurements.
+The largest parts are garbage collection with its typed references (20 KB), the files for plugins (10), SIMD, joining and WASI without files (8 each). [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) the measurements.
 SIMD is there for modules that need it: loops with it take about as long as without.
 
 Without the validator a wrong module is as harmless as with it, but it fails later or gives a wrong result. Take it out when you only run modules that you checked yourself. `Loader.Validate = false` skips it for a file that the loader checked when it came: QuickJS is read in 0.7 ms then instead of 8.

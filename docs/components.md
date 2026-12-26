@@ -161,7 +161,7 @@ Show((object[])call.Result);
 Two plugins of this repository make WASI out of the class `Services`, so your game needs no code for it and can download them: [plugins/components](../plugins/components/README.md).
 
 ```csharp
-var services = new Services { Arguments = new[] { "report", "2026" }, Folder = folder, Write = (stream, bytes) => Show(bytes) };
+var services = new Services { Files = new Module(filesFile), Arguments = new[] { "report", "2026" }, Folder = folder, Write = (stream, bytes) => Show(bytes) };
 ComponentInstance program = ComponentInstance.Start(services, new ComponentFile(file), new[] { new ComponentFile(wasi2) });
 int code = program.RunProgram();
 services.Close();
