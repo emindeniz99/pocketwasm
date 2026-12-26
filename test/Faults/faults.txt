@@ -639,3 +639,13 @@ the highest fuel, given by C# that calls back
 Store.cs
 < Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel);
 > if (nesting == 0) Fuel = Math.Min(limits.Fuel, MostFuel);
+
+a result that the module does not have
+Imports.cs
+< if ((uint)i >= (uint)type.Results.Length) Fail
+> if ((uint)i >= (uint)type.Results.Length + 1) Fail
+
+results of a C# function that somebody left there
+Store.cs
+< if (left > 0) Array.Clear(Stack, at + given, left);
+> 

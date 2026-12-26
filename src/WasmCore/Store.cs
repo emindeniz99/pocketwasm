@@ -207,6 +207,12 @@ namespace WasmCore
 #if !WASM_NO_GC
 			if (crowded) Collect(end);
 #endif
+			// Results that the function does not give are 0, not what another module left in these registers.
+			int given = f.Type.Params.Length, left = f.Type.Results.Length - given;
+			if (left > 0) Array.Clear(Stack, at + given, left);
+#if !WASM_NO_SIMD
+			if (left > 0 && f.Type.Wide) Array.Clear(High(), at + given, left);
+#endif
 			top = end; inHost = true;
 			long r = f.Host(new Call(this, caller, f.Type, at));
 			inHost = false;

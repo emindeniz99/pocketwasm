@@ -259,6 +259,18 @@ static class Program
 		var fewer = new Instance(new Module(new Build().Type("i", "i").Add(2, "e", "h", 0, 0).Function(0, null, 0x20, 0, 0x10, 0).Export("f", 0, 1).Bytes()), new Imports().Add("e", "h", null, c => c.Int(0) == 1 ? c.Int(0) + c.Int(1) : c.Int(0)));
 		Check(fewer.Call("f", 2) == 2 && End(() => fewer.Call("f", 1)) == "Trap", "an argument that the module does not give");
 
+		// The same for results. One that the function does not give is 0, and not what somebody left there.
+		HostFunction answers = null;
+		var three = new Instance(new Module(new Build().Type("i", "iii").Type("", "i").Type("iiiiiiii", "").Add(2, "e", "h", 0, 0).Function(1, null, 0x41, 1, 0x10, 0, 0x0F).Function(2, null).Export("h", 0, 0).Export("f", 0, 1).Export("fill", 0, 2).Bytes()), new Imports().Add("e", "h", null, c => answers(c)));
+		var gave = new long[3];
+		three.Call("fill", 7, 7, 7, 7, 7, 7, 7, 7);
+		answers = c => 5;
+		three.Function("h").Call(new long[] { 1 }, gave);
+		Check(gave[0] == 5 && gave[1] == 0 && gave[2] == 0, "results that C# does not give: " + gave[1] + " and " + gave[2]);
+		answers = c => { c.Result(1, 6); c.Result(2, 8); return 5; };
+		Check(three.Call("f") == 8, "three results");
+		foreach (int i in new[] { 3, -1, int.MaxValue }) { answers = c => { c.Result(i, 6); return 5; }; Check(End(() => three.Call("f")) == "Trap", "result " + i + " of three"); }
+
 		// The module may also say that a reference comes back. A number is none then: 1 is the first function of the store, whosever it is.
 		HostFunction gives = null;
 		var loose = new Instance(new Module(new Build().Type("", "e").Type("", "r").Add(2, "e", "h", 0, 0).Add(2, "e", "g", 0, 1).Export("h", 0, 0).Export("g", 0, 1).Bytes()), new Imports().Add("e", "h", null, c => gives(c)).Add("e", "g", null, c => gives(c)));

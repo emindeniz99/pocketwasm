@@ -61,7 +61,11 @@ namespace WasmCore
 #endif
 
 		/// <summary>Gives a second or later result. Read the arguments before.</summary>
-		public void Result(int i, long value) { store.Stack[at + i] = value; }
+		public void Result(int i, long value)
+		{
+			if ((uint)i >= (uint)type.Results.Length) Fail.Trap("the module takes fewer results than a C# function gives");
+			store.Stack[at + i] = value;
+		}
 	}
 
 	/// <summary>What a module may import.</summary>
