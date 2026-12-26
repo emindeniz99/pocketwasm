@@ -28,7 +28,7 @@ It starts from the beginning and writes the file again when the file
 - is of another module: the state has a sum of the module's bytes;
 - needs more memory than the limits allow.
 
-A new file goes to a second place, and only then the old one is deleted. So a game that ends while it writes finds a whole file or none. When the device has no room, the module runs, and `NotSaved` has the exception.
+A new file goes to a second place and to the disk itself, and only then the old one is deleted. One thread or process writes at a time. So a game that ends while it writes finds a whole file or none. When the device has no room, the module runs, and `NotSaved` has the exception.
 
 ## What a changed file can do
 
