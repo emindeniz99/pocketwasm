@@ -31,6 +31,8 @@ namespace WasmCore
 		public override ExternKind Kind { get { return ExternKind.Function; } }
 		internal readonly FuncType Type;
 		internal readonly HostFunction Host;
+		// A function of C# that was added without a signature: it does not know that the module takes what it gives for a reference.
+		internal bool Loose;
 		// The instance whose memory it uses. Null for a function of C#.
 		internal readonly Instance Home;
 		internal readonly int TypeId;

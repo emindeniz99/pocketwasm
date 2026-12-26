@@ -244,6 +244,30 @@ static class Program
 		var fewer = new Instance(new Module(new Build().Type("i", "i").Add(2, "e", "h", 0, 0).Function(0, null, 0x20, 0, 0x10, 0).Export("f", 0, 1).Bytes()), new Imports().Add("e", "h", null, c => c.Int(0) == 1 ? c.Int(0) + c.Int(1) : c.Int(0)));
 		Check(fewer.Call("f", 2) == 2 && End(() => fewer.Call("f", 1)) == "Trap", "an argument that the module does not give");
 
+		// The module may also say that a reference comes back. A number is none then: 1 is the first function of the store, whosever it is.
+		HostFunction gives = null;
+		var loose = new Instance(new Module(new Build().Type("", "e").Type("", "r").Add(2, "e", "h", 0, 0).Add(2, "e", "g", 0, 1).Export("h", 0, 0).Export("g", 0, 1).Bytes()), new Imports().Add("e", "h", null, c => gives(c)).Add("e", "g", null, c => gives(c)));
+		gives = c => 1;
+#if !WASM_NO_GC
+		Check(End(() => loose.Call("h")) == "Trap", "a number for an object, without a signature");
+		var some = new object();
+		gives = c => loose.Store.Reference(some);
+		Check(loose.Store.Object(loose.Call("h")) == some, "an object of C#, without a signature");
+		gives = c => 1;
+#else
+		Check(loose.Call("h") == 1, "a number of C#, without a signature");
+#endif
+		Check(End(() => loose.Call("g")) == "Trap", "a number for a function, without a signature");
+#if !WASM_NO_PAUSE
+		Pending number = null;
+		gives = c => { number = c.Wait(); return 0; };
+		Execution waits = loose.Begin("g");
+		waits.Run(10); number.Done(1);
+		Check(End(() => waits.Run(10)) == "Trap", "a number for a function that comes later");
+#endif
+		gives = c => 0;
+		Check(loose.Call("g") == 0, "no function, without a signature");
+
 		// The memory moves while the module waits for C#.
 		now = c => { one.Call("grow"); one.Memory.Bytes[c.Int(0)] = 77; return 0; };
 		Check(one.Call("get", 65536) == 77, "memory that grew inside");

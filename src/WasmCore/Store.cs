@@ -214,12 +214,28 @@ namespace WasmCore
 			if (Fuel < 0) Spend(0);
 			Fuel = Math.Min(Fuel, MostFuel);
 #if !WASM_NO_PAUSE
-			if (Waits) return;
+			if (Waits) { running.Waits.Loose = f.Loose; return; }
 #endif
 			if (f.Type.Results.Length > 0) Stack[at] = r;
+			if (f.Loose) Strict(f.Type, at);
 #if !WASM_NO_FUNCTION_REFERENCES
 			Admit(f.Type, at);
 #endif
+		}
+
+		// A number above 0 is a function of the store or an object of a module, whosever it is: the 58 with which Wasi says "not supported" was one. In a build without objects a reference of C# is any number.
+		void Strict(FuncType type, int at)
+		{
+			for (int i = 0; i < type.Results.Length; i++)
+			{
+				int r = (int)Stack[at + i];
+#if !WASM_NO_GC
+				bool good = r <= 0;
+#else
+				bool good = r == 0 || (type.Results[i] & 0xFF) == Type.Extern;
+#endif
+				if (!good && Type.IsReference(type.Results[i])) Fail.Trap("a C# function without a signature gave a number where the module wants a reference");
+			}
 		}
 
 #if !WASM_NO_FUNCTION_REFERENCES

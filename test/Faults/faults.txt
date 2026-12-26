@@ -609,3 +609,13 @@ a deep call that can pause above a paused one
 Pause.cs
 < if (depth > limits.Depth) Fail
 > if (depth > limits.Depth + 5) Fail
+
+a number of a C# function without a signature is a function of the store
+Store.cs
+< if (f.Loose) Strict(f.Type, at);
+> 
+
+the same for a result that comes later
+Pause.cs
+< if (p.Loose) Strict(p.Type, p.At);
+> 

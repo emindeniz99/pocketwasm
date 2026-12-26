@@ -73,7 +73,7 @@ namespace WasmCore
 		static string Key(string module, string name) { return module.Length + ":" + module + name; }
 
 		/// <summary>Gives a function of C#.</summary>
-		/// <param name="signature">Parameters and results, such as "id:l": i, l, f and d for 32 and 64 bits, float and double; r and e for references to functions and numbers that C# gives out, where 0 is null. Null: whatever the module says.</param>
+		/// <param name="signature">Parameters and results, such as "id:l": i, l, f and d for 32 and 64 bits, float and double; r and e for references to functions and numbers that C# gives out, where 0 is null. Null: whatever the module says; as a reference it can then give only 0 and what <c>Store.Reference</c> gave.</param>
 		public Imports Add(string module, string name, string signature, HostFunction function)
 		{
 			items[Key(module, name)] = new Host { Type = signature == null ? null : Letters.Parse(signature), Function = function ?? throw new ArgumentNullException(nameof(function)) };
@@ -96,7 +96,7 @@ namespace WasmCore
 			items.TryGetValue(Key(wanted.Module, wanted.Name), out object found);
 			if (found is Host host)
 			{
-				if (wanted.Kind == ExternKind.Function && (host.Type ?? wanted.Function).Key == wanted.Function.Key) return new Function(store, store.Intern(wanted.Function), null, host.Function);
+				if (wanted.Kind == ExternKind.Function && (host.Type ?? wanted.Function).Key == wanted.Function.Key) return new Function(store, store.Intern(wanted.Function), null, host.Function) { Loose = host.Type == null };
 			}
 			else if (found is Extern item)
 			{
