@@ -97,7 +97,7 @@ if part safety; then
   start attack attack; wait_for attack
   start review "$here/Review/run.sh"; wait_for review
   # From a server to the phone: the loader, the component and the sample.
-  start way "$here/AttackWay/run.sh"; wait_for way; start order "$here/AttackOrder/run.sh"; wait_for order
+  start way "$here/AttackWay/run.sh"; wait_for way; start order "$here/AttackOrder/run.sh"; wait_for order; start tools "$here/AttackTools/run.sh"; wait_for tools
 fi
 if part compiled; then
   # The same modules as C#, which tools/to-csharp writes.
