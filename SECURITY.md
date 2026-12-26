@@ -1,8 +1,6 @@
 # Security
 
-**The engine is made to keep a module in,** and it is new. Nobody from outside has attacked it. AI agents that did not write it did: they found dozens of faults, and those in the core that a module can use are repaired. [What they found](docs/research/2026-12-26-repairs-after-the-attack.md), and [an independent reading](docs/research/2026-12-26-review.md).
-
-**Not repaired: components of strangers through the converter** of `plugins/components`, above all async ones. Such a file can hold the game for ever or take gigabytes. [All that is open](docs/security-check.md#what-is-open).
+**The engine is made to keep a module in,** and it is new. Nobody from outside has attacked it. AI agents that did not write it did: they found dozens of faults, and all that a module can use are repaired. [What still stands](docs/security-check.md#what-is-open). [What they found](docs/research/2026-12-26-repairs-after-the-attack.md), and [an independent reading](docs/research/2026-12-26-review.md).
 
 **You have to decide whether it may go into a product?** [What is shown, what is not, and a plan for a day](docs/security-check.md).
 

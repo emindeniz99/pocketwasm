@@ -18,8 +18,8 @@ For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
 | | [a converter from your server](../plugins/components/join/README.md) | the loader, `WASM_COMPONENTS` |
 |---|---|---|
-| in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 22 to 30 KB for C# that reads any value by itself | 61 to 76 KB |
-| the same with async | 7 KB for programs of WASI 0.3, 41 for functions with any values | 87 to 95 KB |
+| in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 23 to 37 KB for C# that reads any value by itself | 61 to 76 KB |
+| the same with async | 10 KB for programs of WASI 0.3, 52 for functions with any values | 87 to 95 KB |
 | from the server, once | 28 KB, and [the plugins for WASI](#programs-that-need-wasi) as with the loader | the plugins for WASI |
 | first start of a component of 77 KB | 32 ms, of them 25 in slices | 14 ms |
 | later starts | as an ordinary module, 7 ms | 14 ms |
@@ -184,9 +184,10 @@ while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame
 Show((object[])call.Result);
 ```
 
-- `Limits.Fuel` counts for each slice and not for the whole call. Count the slices of a component that you do not trust, and after too many let go of its whole store: a single call cannot be stopped.
-- `call.IsWaiting` says that nothing can go on before a `Done` comes.
-- Several calls may be open at a time. They take turns, and no thread of the system is needed, so this works in a browser.
+- `Limits.Fuel` counts for each slice and not for the whole call. Count the slices of a component that you do not trust, and call `call.Stop()`. A call that did not begin yet is just gone then. After any other one the component is over, as after an error, because nobody knows in the middle of what it stands.
+- `call.IsWaiting` says that nothing can go on before a `Done` comes, or before the game writes or reads a stream that it has.
+- Arguments go into the component when the call begins to run, not at `Begin`. So a wrong one shows in the first `Run`, and an array must not change before the call is done.
+- Several calls may be open at a time. They take turns, and no thread of the system is needed, so this works in a browser. A component in Rust or C has the variables of all its functions without `async` on one stack: when such a function waits for your `Done`, end the newest call first. The converter keeps to that order by itself.
 - `Call` runs to the end at once. It throws when the plugin has to wait for C#.
 - A plugin can leave work behind when a function returns, such as a stream that it still writes. Any later call does some of it; `plugin.Run(steps)` does only that.
 - For a parameter that is a stream, `plugin.Stream(name, 0, out writer)` makes one. For a result, `c.Stream(-1, out writer)` does in your own function.
@@ -272,14 +273,12 @@ A player can change what is on the device. Keep values that are worth something 
 
 ## Strangers' components
 
-**Load them with `ComponentFile`, and not with the converter.** An attack on the converter found ways to hold the game for ever to take memory that no limit counts, and to pass one object of the game as another type. They are open: [the list](../test/AttackTasks/known.txt). `ComponentFile` held in the same tests, but do not link 12 or more components that call each other: that fills the stack of a thread of 1 MB.
-
 - A wrong or damaged file ends in a `WasmTrap`, as with modules. `new ComponentFile(bytes, maxBytes: ...)` limits what the lists of a small file with millions of parts may take.
 - `new Limits { Fuel = ..., Bytes = ... }` in a `Store` counts for all modules, tasks and handles of the components in it. Work that a value makes, such as a copy of a text, takes fuel too.
 - **After an error nothing in that store runs any more**, because nobody knows in which state the component stopped. Give each stranger a store of its own; `Start` makes one.
 - The same holds for an exception of your own function, which passes through the component unchanged.
 - `trap.Report()` counts from the module inside of the component. For [the line of the source](net.md#a-server-with-plugins-of-customers), give `addr2line` the `.wasm` from before `wasm-tools component new`.
-- C# and a component can call each other 62 times inside of each other with the usual `Limits.Nesting` of 250, and 12 times in a build with -O0, where it is 50: each time takes about 2 KB of the thread's stack.
+- C# and components can call each other 62 times inside of each other with the usual `Limits.Nesting` of 250, and 12 times in a build with -O0, where it is 50: each time takes about 2 KB of the thread's stack. All components of a thread count together, also those with stores of their own.
 - Types may stand in each other 100 deep, as in wasmtime.
 - What the type of an export leaves out is not there, for C# and for other components.
 - When a function of yours does work whose size the component chose, call `c.Spend(steps)`.

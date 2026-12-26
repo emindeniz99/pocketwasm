@@ -1,0 +1,22 @@
+[package]
+name = "mix"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+busy = []
+
+[dependencies]
+wit-bindgen = { version = "=0.57.1", features = ["async-spawn"] }
+futures = { version = "=0.3.32", default-features = false, features = ["alloc"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true
+
+[workspace]

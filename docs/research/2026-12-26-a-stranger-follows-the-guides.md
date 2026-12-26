@@ -8,10 +8,6 @@ Five readers, and later six more, began at the [README](../../README.md) on 2026
 
 What the first walk found first is repaired: the sizes are measured by one command, `unity/check.sh` tries Tiny, *Use* and the Unity page are split, and four more errors name their limit. The rest goes on here, with what the second and third walk added. The points keep their numbers; 2 and 3, about the panel, are repaired.
 
-### New: a component of a stranger can hold the game for ever
-
-`SECURITY.md` said that all faults which the attacks showed are repaired. `test/AttackTasks/known.txt` has 33 lines that stand, and the test runs in each check and says "wrong, as known". By the page's own list these are holes: a process that ends, a call without end, gigabytes that no limit counts. They are in the C# of the converter, `ComponentTasks.cs` and `ConvertedComponent.cs`. [The report of the attack](../../test/AttackTasks/2026-12-26-report.md) says how to repair each. The pages say now that the converter is not for strangers. They told people to call `Stop` on a component's call, and no class has it: a repair would add it.
-
 ### 1. Classes of the game for scripts, and Lua with functions of the game
 
 Somebody from MoonSharp or xLua looks for `UserData.RegisterType` or `[LuaCallCSharp]` first. There is nothing of the kind: each thing that a script may do is a function by itself, and an object crosses as a number. For Lua not even functions are ready to copy, only `test/Use` has a start. The work on bindings for guests brings both. [Scripts as text](../scripts.md) says today that they are not there, so it has to change with that work.
@@ -79,7 +75,7 @@ Three others, after the second.
 | Who | What stood in the way | Now |
 |---|---|---|
 | a server programmer who runs plugins of customers | [the page's server](../net.md#a-server-with-plugins-of-customers) let two calls run at a time, for all customers together. Eight endless ones of one customer held a short one of another for 0.86 s, and more of them would hold it for as long as they come. No page said what a plugin costs, how to switch one off, how it writes to the log, or that a request which nobody waits for goes on | a turn for each customer: the same short call takes 2 to 7 ms. A log with an end, a largest size, 429, and an end when the client goes |
-| somebody from security with one day | `SECURITY.md` in 300 words, and twenty reports behind it. What is open stood in files called `known.txt`, which no page named. One sentence was wrong, see the first point above | [a page](../security-check.md) with what is shown, what is not, what is open, and a plan for the day |
+| somebody from security with one day | `SECURITY.md` in 300 words, and twenty reports behind it. What is open stood in files called `known.txt`, which no page named. `SECURITY.md` said that all faults were repaired while 33 lines about async components stood; their repair came the same evening | [a page](../security-check.md) with what is shown, what is not, what is open, and a plan for the day |
 | the author of a plugin in Rust who never saw the game | nothing. The first plugin in Rust came with the C# of a game, and no page had Cargo, a test, or what a panic looks like | [a page](../rust-plugin.md): 6 commands to a tested plugin and a game of 20 lines that plays it |
 
 **A store holds 1.1 MB before a module does anything.** `Limits.Registers` is 2^17 numbers of 8 bytes, stood on no page, and is not in `Limits.Bytes`. With 2^14 the server made 9,300 calls in a second in place of 3,900, and each held 516 KB in place of 1,412. A game with ten components in a scene pays 10 MB for it. A smaller usual value, or a stack that grows, is worth a look by whoever works on the core.
