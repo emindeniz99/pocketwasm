@@ -59,7 +59,7 @@ The host gives the game one tree for each frame in which something changed. Twen
 - **Reminders are counted in the saved data,** because a phone does not say what waits on it. One whose time is over counts no more.
 - **No default does something real** but `UnityStage`: ads, sharing and messages are services that a team chooses. `DemoGame` shows on the screen what would happen.
 
-Tried: 56 checks in `host/run.sh`, among them things that load slowly, are taken away meanwhile or come after the end; `UnityStage` on a stand-in for a scene, with moves that end in the middle; the template *Balloon* on four engines and in the panel; the preview against the host, 7,200 random calls with each of three seeds. **Not tried:** a scene of Unity, a phone, any ad, any message on a phone.
+Tried: 56 checks in `host/run.sh`, among them things that load slowly, are taken away meanwhile or come after the end; `UnityStage` on a stand-in for a scene, with moves that end in the middle; the template *Balloon* on four engines and in the panel; the preview against the host, 7,200 random calls with each of three seeds. The app for phones carries this host and passes its dry run, without a view, an ad or a thing. **Not tried:** a scene of Unity, a phone, any ad, any message on a phone.
 
 ## Found on the way
 
