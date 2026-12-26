@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# il2cpp.sh [spec|random|safety|stacks|use|wasi|components|programs|http|more|guests|extism|languages...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all but extism, which needs cargo and go, and languages, which runs what test/Languages/run.sh built.
+# il2cpp.sh [spec|random|safety|stacks|use|wasi|components|programs|http|more|converter|tasks|guests|extism|languages...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all but extism, which needs cargo and go, and languages, which runs what test/Languages/run.sh built.
 # What it needs and where it writes: bench/README.md. TICKS: the parts of the core, all of them without it. OPT: -O3 or -Os. ARCH: x64, or arm64, which qemu runs, some 20 times slower.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../bench/common.sh"; "$bench/unity.sh" >&2; [ "${ARCH:-x64}" = x64 ] || "$bench/arm64.sh" >&2
 [ "${ARCH:-x64}" = x64 ] || export SLOWER=20
 cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; export OPT="${OPT:--O3}"
 ticks="${TICKS-WASM_SIGNATURES}"
-[ $# -gt 0 ] || set -- spec random safety stacks use wasi components programs http more guests
+[ $# -gt 0 ] || set -- spec random safety stacks use wasi components programs http more converter tasks guests
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
 program() { # NAME FOLDER: prints the folder of the program
   { echo "-define:$ticks"; sources "$here/$2" | grep -v /programs/; case $1 in use | wasi) echo "$here/Safety/Build.cs" ;; extism) echo "$here/Safety/Build.cs"; sources "$here/../plugins/extism" ;; languages) echo "$here/Safety/Build.cs"; sources "$here/../plugins/languages" ;; http) echo "$here/Safety/Build.cs"; sources "$here/../plugins/components/host" | grep -v /UnityHttp ;; more) sources "$here/../plugins/components/host" | grep -v /UnityHttp ;; guests) generator ;; random) echo "$here/Slices.cs" ;; spec) echo "$here/Slices.cs"; echo "$here/Safety/Build.cs" ;; esac; } > "$dll/$1.rsp"
@@ -43,6 +43,7 @@ one() { # NAME: one kind of test
       for steps in "" 7; do SLICES=$steps run "$app" "$tests" -known "$here/Components/known.txt" || code=1; done ;;
     programs) app="$(program programs ComponentPrograms)"; read -ra arguments <<< "$(FILL=1 "$here/ComponentPrograms/run.sh")"; run "$app" "${arguments[@]}" || code=1 ;;
     more) app="$(program more WasiMore)"; read -ra arguments <<< "$(FILL=1 "$here/WasiMore/run.sh")"; run "$app" "${arguments[@]}" || code=1 ;;
+    converter | tasks) [ "${ARCH:-x64}" = x64 ] || { echo "NOT TRIED $1: only for x64"; return 0; }; if [ "$1" = tasks ]; then "$here/ComponentConverter/tasks.sh" il2cpp; else "$here/ComponentConverter/run.sh" il2cpp; fi || code=1 ;;
     http) app="$(program http WasiHttp)"; APP="$app/app" "$here/WasiHttp/each.sh" "$(FILL=1 "$here/WasiHttp/run.sh" | tail -1)" || code=1 ;;
     wasi) app="$(program wasi Wasi)"; read -ra arguments <<< "$(FILL=1 "$here/Wasi/run.sh")"; BEFORE="$here/Wasi/small.sh" run "$app" "${arguments[@]}" || code=1 ;;
     # numbers: double.Parse of Unity is wrong in the last bit for 27 of 20,000 texts, so 54 checks fail.

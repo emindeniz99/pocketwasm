@@ -1,15 +1,13 @@
 // Tasks, streams and futures for runtime.c, which includes this. It follows src/WasmCore.Components/Tasks.cs, Streams.cs and Builtins.cs.
 //
-// Each thread of the Component Model has a stack that the engine keeps: src/WasmCore/Stacks.cs gives new, resume, suspend and end. So code here that has to wait calls block() in the middle, as if it had a thread of the system. One stack at a time runs. tasks() at the end is the first one: the game begins it once, and it resumes whoever can go on.
+// Each thread of the Component Model has a stack that the engine keeps, a paused call of worker(): host/ComponentTasks.cs gives resume and suspend. So code here that has to wait calls block() in the middle, as if it had a thread of the system. One stack at a time runs. tasks() at the end is the first one: the game begins it once, and it resumes whoever can go on.
 //
 // C keeps some variables in memory, below one pointer that all stacks share. So nobody may have any there while another stack runs: alone() ends the module when that is not so.
 
-#define DOOR(name) __attribute__((import_module("stacks-1"), import_name(name))) extern
-DOOR("new") u32 newStack(u32 f, u32 argument);
-// 0: it suspended itself, 1: it ended, 2: it waits for a function of the game.
-DOOR("resume") u32 resumeStack(u32 stack);
-DOOR("suspend") void suspend(void);
 #define GAME(name) __attribute__((import_module("component"), import_name(name))) extern
+// Goes on with a stack, or makes one for 0. Gives its number times 4, and 0: it suspended itself, 1: it ended, 2: it waits for a function of the game.
+GAME("resume") u32 resumeStack(u32 stack);
+GAME("suspend") void suspend(void);
 // The result of a call that the game began: its registers, or where it stands. Not `is`: it was cancelled.
 GAME("returned") void returned(u32 task, u32 registers, u32 is);
 // Nobody can go on: 0, or 1 when somebody waits for the game. 2: a call of the game is done, and it may not want more now.
@@ -110,7 +108,7 @@ static void block(u32 why, void *of) {
 }
 
 // Stacks that ran something and wait for more.
-static u32 spare[8], spares;
+static u32 spare[8], spares, isSpare;
 
 // Runs one until it stops. Not whether: it waits for the game.
 static int go(Thread *t) {
@@ -118,9 +116,12 @@ static int go(Thread *t) {
 	do {
 		instead = 0;
 		wake(t); current = t; contextNow = t->context;
-		if (!t->stack) t->stack = spares ? spare[--spares] : newStack(world()->worker, 0);
+		if (!t->stack && spares) t->stack = spare[--spares];
 		alone();
-		how = resumeStack(t->stack);
+		u32 stack = resumeStack(t->stack);
+		how = stack & 3; stack >>= 2;
+		// A thread that is done is gone.
+		if (isSpare) { isSpare = 0; spare[spares++] = stack; } else if (how != 1) t->stack = stack;
 		if (how == 2) { t->context = contextNow; wait_(t, HOST, 0); }
 		t = instead;
 	} while (t);
@@ -129,13 +130,13 @@ static int go(Thread *t) {
 }
 
 static void runTask(Task *t);
-EXPORT(worker) void worker(u32 unused) {
+EXPORT(worker) void worker(void) {
 	for (;;) {
-		Thread *me = current; u32 stack = me->stack;
+		Thread *me = current;
 		if (me->run) { ((void (*)(u32, u32))me->run)(me->k, me->argument); removeHandle(&inst(me->inst)->threads, me->index); } else runTask(me->task);
 		drop_(me, sizeof *me);
 		if (spares == 8) return;
-		spare[spares++] = stack;
+		isSpare = 1;
 		alone(); suspend();
 	}
 }

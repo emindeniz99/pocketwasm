@@ -4,6 +4,7 @@
 # Brings its tools and sources, each by its hash: tools.sh.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/tools.sh"; work="$(mktemp -d "${TMPDIR:-/tmp}/guests.XXXX")"
+trap 'rm -r "$work"' EXIT
 case "${1:-}" in
   quickjs)
     from="$2" out="$3"
