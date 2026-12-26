@@ -27,7 +27,7 @@ namespace WasmCore.Converted
         /// <summary>Whether a module needs this.</summary>
         public static bool Has(Module module)
         {
-            return Array.IndexOf(module.ExportNames, "tasks") >= 0;
+            return Array.IndexOf(module.ExportNames, "task loop") >= 0;
         }
 
         /// <summary>Adds the functions that the tasks need.</summary>
@@ -134,7 +134,7 @@ namespace WasmCore.Converted
         {
             MustLive();
             isOver = IsRunning = true;
-            scheduler = scheduler ?? Instance.Function("tasks").Begin();
+            scheduler = scheduler ?? Instance.Function("task loop").Begin();
             Pending was = idle;
             idle = null;
             was?.Done();

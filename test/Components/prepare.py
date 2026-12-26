@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 COMMIT = "5a1a972d35f3583bc818577cf787ecf21f8bc0a2"  # main on 2026-12-22
 home = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
@@ -88,6 +89,9 @@ def convert_all(folder, out):
         list(pool.map(lambda f: convert(f, folder, out), sorted(folder.glob("**/*.wast"))))
 
 
+if len(sys.argv) == 3:  # FOLDER OUT: other files of the same kind
+    convert_all(Path(sys.argv[1]), Path(sys.argv[2]))
+    sys.exit()
 out, spec = home / "components", home / "component-model"
 if not (out / "complete").exists():
     if not (spec / ".git").exists():

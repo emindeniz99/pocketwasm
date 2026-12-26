@@ -1545,7 +1545,7 @@ static Out *finish(void) {
 	}
 	u32 exported = 0;
 	if (gamesStreams.n) for (u32 i = 0; i < sizeof flowsOfGame / sizeof *flowsOfGame; i++) { text(&exports, name(flowsOfGame[i][0])); byte(&exports, FUNC); num(&exports, rt(flowsOfGame[i][1])->number); exported++; }
-	if (hasTasks && lifted.n) for (int i = 0; i < 5; i++) { static const char *const its[][2] = {{"task which", "which"}, {"task new", "ofGame"}, {"task room", "room"}, {"task start", "start"}, {"tasks", "tasks"}}; text(&exports, name(its[i][0])); byte(&exports, FUNC); num(&exports, rt(its[i][1])->number); exported++; }
+	if (hasTasks && lifted.n) for (int i = 0; i < 5; i++) { static const char *const its[][2] = {{"task which", "which"}, {"task new", "ofGame"}, {"task room", "room"}, {"task start", "start"}, {"task loop", "tasks"}}; text(&exports, name(its[i][0])); byte(&exports, FUNC); num(&exports, rt(its[i][1])->number); exported++; }
 	// A task cannot be called from outside: ComponentTasks.cs starts it, and wants the place of its words.
 	if (hasTasks) for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; byte(&globals, 0x7F); byte(&globals, 0); constant(&globals, e->words); byte(&globals, END); text(&exports, e->name); byte(&exports, GLOBAL); num(&exports, numbers[GLOBAL]++); exported++; }
 	else for (u32 i = 0; i < lifted.n; i++) {

@@ -19,10 +19,15 @@ for slices in "" 7; do
   CONVERTER="$out/join.wasm" SLICES=$slices dotnet "$out/official/bin/official.dll" "$(python3 "$core/test/Components/prepare.py")" > "$out/official.txt" || code=1; tail -1 "$out/official.txt"
   grep -qE ": 1575 passed, .* 0 failed, .* 5 left out, 296 wrong ones taken" "$out/official.txt" || { echo "WRONG official tests: not 1575, 5 and 296"; code=1; }
 done
+# Programs at random with streams, futures, sets, tasks and threads. What they say comes from the loader. An engine that takes other steps runs out of fuel at another place.
+around="$(ONLY=comp "$core/test/AttackAround/build.sh")"; mkdir "$out/random" "$out/ready"
+for one in both threads; do dotnet "$around/comp/bin/comp.dll" async "$around/components" $one "$out/random/$one.wast" "${SEED:-1}" "${COUNT:-400}" | tail -1; sed -i '/;; WasmTrap Limit/d' "$out/random/$one.wast"; done
+python3 "$core/test/Components/prepare.py" "$out/random" "$out/ready"; CONVERTER="$out/join.wasm" dotnet "$out/official/bin/official.dll" "$out/ready" > "$out/random.txt" || { code=1; head -5 "$out/random.txt" | cut -c1-300; }; echo "at random: $(tail -1 "$out/random.txt")"
 build programs "" "$here/Program.cs" "$here/Values.cs" "$here/Programs.cs" "$here/Hurt.cs"
 dotnet "$out/programs/bin/programs.dll" programs "$out/join.wasm" "$out/wasi2.wasm" "$(python3 "$core/test/ComponentPrograms/prepare.py")" "$out/files" "$core/test/ComponentPrograms/known.txt" "$out/wasi3.wasm" "$out/tests.wasm" || code=1
 # wasi:http 0.2 and 0.3, with the rules of WasiHttp.cs.
 build http WASM_CONVERTED "$core/test/WasiHttp/*.cs" "$core/test/Safety/Build.cs" "$core/plugins/components/host/WasiHttp.cs"
 CONVERTER="$out/join.wasm" APP="dotnet $out/http/bin/http.dll" REAL=real "$core/test/WasiHttp/each.sh" "$(FILL=1 "$core/test/WasiHttp/run.sh" | tail -1)" || code=1
+wasm-tools parse "$here/hogs.wat" -o "$out/hogs.wasm"; dotnet "$out/programs/bin/programs.dll" hogs "$out/join.wasm" "$out/hogs.wasm" || code=1
 (cd "$out"; dotnet "$out/programs/bin/programs.dll" hurt "$out/join.wasm" "$(python3 "$core/test/Components/prepare.py")" 1 3000) || code=1
 exit $code

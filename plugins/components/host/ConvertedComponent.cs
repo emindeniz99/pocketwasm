@@ -539,7 +539,7 @@ namespace WasmCore.Converted
                     },
                 };
 #else
-            if (Array.IndexOf(component.Module.ExportNames, "tasks") >= 0)
+            if (Array.IndexOf(component.Module.ExportNames, "task loop") >= 0)
                 throw new WasmTrap(
                     TrapKind.Unlinkable,
                     "the component has async functions, and this build of the engine has no stacks for them"

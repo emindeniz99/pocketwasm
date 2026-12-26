@@ -39,10 +39,12 @@ static class Program
     static int Main(string[] a)
     {
         byte[] tool = File.ReadAllBytes(a[1]),
-            wasi = a[0] == "values" || a[0] == "hurt" ? null : File.ReadAllBytes(a[2]);
+            wasi = a[0] == "values" || a[0] == "hurt" || a[0] == "hogs" ? null : File.ReadAllBytes(a[2]);
         if (a[0] == "values")
             return ValueTests.Run(tool, a[2]);
 #if WASM_STACKS
+        if (a[0] == "hogs")
+            return Hurt.Hogs(tool, a[2]);
         if (a[0] == "hurt")
             return Hurt.Run(tool, a[2], int.Parse(a[3]), int.Parse(a[4]));
 #endif
