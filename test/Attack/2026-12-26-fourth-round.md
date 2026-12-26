@@ -1,6 +1,6 @@
 # The fourth round: planted faults, and everything together
 
-2026-12-26, on a state of the core that has compiled modules, the faster main loop and all repairs. Linux x64, four cores. The first run of the planted faults was at 3f03a49d2.
+2026-12-26, on the core of that morning, which has compiled modules, the faster main loop and all repairs. Linux x64, four cores. The first run of the planted faults was on a core a little older.
 
 ## Planted faults
 
@@ -10,7 +10,7 @@
 | `test/Faults/faults-objects.txt` | 100 | 100 |
 | `tools/to-csharp/test/faults.py` | 34 | 34 |
 
-At 3f03a49d2, with 245 and 95 faults, one got through: `Instance.Link` that is half done. The test called both functions, so it trapped either way. The session of the core found the same meanwhile, and its line is the one that stands.
+At first, with 245 and 95 faults, one got through: `Instance.Link` that is half done. The test called both functions, so it trapped either way. Another agent found the same meanwhile, and its line is the one that stands.
 
 `plant.py` works in memory now. On the disk the tests of files waited half a minute with four runs at a time, close to the limit of 60 seconds, after which a fault counts as noticed. It names each test that runs into the limit; those were faults that make a program run for ever.
 

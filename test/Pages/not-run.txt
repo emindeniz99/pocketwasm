@@ -8,6 +8,9 @@ docs/how-it-works.md |       Op        D  A  B | the same
 docs/languages.md | wasm-opt -all | needs Binaryen; test/Languages/run.sh translates files with it
 docs/net.md | export WASM= | the test sets it
 docs/net.md | <ProjectReference | nobody runs it: a person built a project with it on 2026-12-26
+plugins/components/join/README.md | using WasmCore; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
+plugins/components/join/README.md | var game = new ComponentImports() | test/ComponentConverter/run.sh talks to a shop that way
+plugins/components/join/README.md | Imports imports = services.AddTo(new Imports()); | needs the class Stacks, which the core does not have yet; test/ComponentConverter/tasks.sh runs the programs for WASI 0.3 that way
 tools/scripts/README.md | node build.mjs ../../samples | samples/scripts/run.sh runs both
 tools/scripts/README.md | node panel/build.mjs -o events | tools/scripts/test/run.sh builds the panel; the server is one of Python
 tools/scripts/README.md | declare module "game" | an example of a list, not a whole one
@@ -18,10 +21,19 @@ tools/to-csharp/README.md | test/run.sh net limits | the project's own tests
 unity/MAC.md | unity/Trial/make.sh | needs a Mac with Unity
 unity/MAC.md | export UNITY=/Applications | needs a Mac with Unity
 unity/README.md | unity/stage.sh MyGame | the first thing that pages.py does
-plugins/components/join/README.md | using WasmCore; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
-plugins/components/join/README.md | var game = new ComponentImports() | test/ComponentConverter/run.sh talks to a shop that way
 tools/started/README.md | tools/started/build.sh out | tools/started/test/run.sh runs each of these
 tools/started/README.md | node out/start.mjs plugin.wasm | the same
 tools/started/README.md | node out/start.mjs quickjs.wasm | the same
 tools/started/README.md | export const imports | an example for a module that is not there
 tools/started/README.md | scripts.Give("log" | the same test plays it, with tools/started/test/Program.cs
+tools/scripts/docs/building-blocks.md | export function has(what: string) | a part of samples/scripts/game.d.ts, with which each template is compiled
+tools/scripts/docs/building-blocks.md | export interface Part { | the same
+tools/scripts/docs/building-blocks.md | export function used(id: string | a script exports it: templates/race.ts
+tools/scripts/docs/building-blocks.md | public interface IEventViews | a part of samples/scripts/host/EventBlocks.cs
+tools/scripts/docs/building-blocks.md | export interface Happening { | a part of game.d.ts, and what a script exports
+tools/scripts/docs/building-blocks.md | host.Tell("levelWon", level); | samples/scripts/host/DemoGame.cs has this line
+tools/scripts/docs/building-blocks.md | export interface Facts { | a part of game.d.ts
+tools/scripts/docs/building-blocks.md | export function openScreen( | the same
+tools/scripts/docs/building-blocks.md | export interface Fact { | the same
+tools/scripts/docs/building-blocks.md | export function remind( | a shape that nobody has built
+tools/scripts/docs/building-blocks.md | export function put( | a shape that nobody has built

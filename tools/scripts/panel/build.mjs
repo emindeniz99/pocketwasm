@@ -39,7 +39,7 @@ const example = { script: text(from, 'offer.ts'), tests: text(from, 'offer.test.
 const drawn = path.join(from, 'pictures'), pictures = fs.existsSync(drawn) ? fs.readdirSync(drawn).filter(f => f.endsWith('.png')) : []
 if (pictures.length) fs.mkdirSync(path.join(out, 'pictures'))
 for (const f of pictures) fs.copyFileSync(path.join(drawn, f), path.join(out, 'pictures', f))
-fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ game: text(from, 'game.d.ts'), example, compiler, rules, pictures: pictures.map(f => f.slice(0, -4)), languages: languages(from), templates: Object.fromEntries(Object.entries(templates).sort(([a], [b]) => a < b ? -1 : 1)) }))
+fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ oldest: fs.existsSync(path.join(from, 'apps.json')) ? JSON.parse(text(from, 'apps.json')).oldest : undefined, game: text(from, 'game.d.ts'), example, compiler, rules, pictures: pictures.map(f => f.slice(0, -4)), languages: languages(from), templates: Object.fromEntries(Object.entries(templates).sort(([a], [b]) => a < b ? -1 : 1)) }))
 
 for (const [name, texts] of Object.entries(untranslated(from))) if (texts.length) console.error(`languages/${name}.json has nothing for: ${texts.map(t => JSON.stringify(t)).join(', ')}`)
 

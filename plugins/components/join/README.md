@@ -1,10 +1,10 @@
 # A component becomes a module, on the device
 
-`join.wasm` makes one ordinary module of a component and the plugins that it needs. It is a plugin itself, 68 KB (23 with gzip), so a game downloads it with its first component. The game needs no define for components, and nothing about them is in the app unless you want [C# that reads their values](#talk-to-it).
+`join.wasm` makes one ordinary module of a component and the plugins that it needs. It is a plugin itself, 71 KB (28 with gzip), so a game downloads it with its first component. The game needs no define for components, and nothing about them is in the app unless you want [C# that reads their values](#talk-to-it).
 
 ## Use it
 
-`./build.sh join.wasm` makes the converter with clang and lld. `../build.sh wasi2 wasi2.wasm` makes the plugin for WASI 0.2. Copy [host/ComponentConverter.cs](../host/ComponentConverter.cs) and [host/ConvertedComponent.cs](../host/ConvertedComponent.cs) into the game.
+`./build.sh join.wasm` makes the converter with clang and lld. `../build.sh wasi2 wasi2.wasm` makes the plugin for WASI 0.2. Copy [host/ComponentConverter.cs](../host/ComponentConverter.cs), [host/ConvertedComponent.cs](../host/ConvertedComponent.cs) and [host/ComponentTasks.cs](../host/ComponentTasks.cs) into the game.
 
 ```csharp
 using WasmCore;
@@ -43,7 +43,7 @@ var one = new ComponentInstance(shop, game, new Services { Folder = folder + "/s
 var offers = (object[])one.Call("game:shop/shop@1.0.0#offers", 3u);
 ```
 
-The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 27 KB to the download of a game, zipped, or 22 without pausing (`WASM_NO_PAUSE`).
+The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 28 KB to the download of a game, zipped, or 22 without pausing (`WASM_NO_PAUSE`). With stacks it is 42.
 
 ### Without this class
 
@@ -57,7 +57,7 @@ A game that knows the functions of a plugin when it is built can go without the 
 | room for what the game gives | `cabi_realloc` |
 | to call after a result was read | `cabi_post_game:shop/shop@1.0.0#buy` |
 
-Values lie as the canonical ABI says, and a handle for an object of the game is the number that the game gave. So a C# class with `[Guest]` gives the imports, and its source generator writes the code for them. `test/ComponentConverter/guests.sh` shows it: guests in Rust and C, made to components and converted, pass all 355 checks of `test/Guests`.
+Values lie as the canonical ABI says, and a handle for an object of the game is the number that the game gave. So a C# class with `[Guest]` can give the imports, and a source generator write the code for them; both are not in this version yet. `test/ComponentConverter/guests.sh` shows it: guests in Rust and C, made to components and converted, pass all 355 checks of that work.
 
 Some components need the class after all. `Module.ExportNames` shows it: one name begins with `handle ` or `base `.
 
@@ -65,11 +65,35 @@ Some components need the class after all. `Module.ExportNames` shows it: one nam
 - **A resource of the component comes to the game.** The game needs the same functions `handle ...` for it.
 - **Two parts with a memory each call the same function of the game.** The second one asks for `price 2`, and its places count from the global `base 1`.
 
+## Async, streams and WASI 0.3
+
+The converter puts the tasks, streams and futures of the standard into the module, as WebAssembly. The app needs one thing for them: the class `Stacks` of the core, which keeps many calls that stand still in the middle. **The core does not have it yet.** `test/ComponentConverter/tasks.sh` makes a copy of the core that does, and the define `WASM_STACKS` switches the code here on. Without it such a component ends in "this build of the engine has no stacks for them", and everything else works.
+
+`ComponentInstance` does the rest by itself: `Call`, `Begin` and `ComponentStream` are those of the loader. A program for WASI 0.3, or a function with a few numbers, needs only [host/ComponentTasks.cs](../host/ComponentTasks.cs):
+
+```csharp
+Imports imports = services.AddTo(new Imports());
+var tasks = new ComponentTasks(imports);
+tasks.Instance = new Instance(new Module(converted), imports);
+TaskCall program = tasks.Begin("wasi:cli/run@0.3.0#run");
+while (!program.Run(100000))
+    yield return null;
+```
+
+| In a small game that already runs a module in slices | adds, zipped |
+|---|---:|
+| a program for WASI 0.3, with `ComponentTasks.cs` | 9 KB, about half of it the stacks |
+| functions with values of any type, with `ConvertedComponent.cs` too | 42 KB |
+| the loader with async, without a validator | 86 KB |
+
+ARM64, `-Os`, stripping level High, measured with `bench/common.sh`.
+
+`WasiHttp.cs`, `UnityHttp.cs`, `WasiConfig.cs`, `WasiKeyValue.cs` and `WasiLogging.cs` work here as well. For HTTP give `http.AddTo(services.AddTo(new Imports()))` to the instance.
+
 ## What it does not know
 
 It ends with a reason, and `Run` throws it as a `WasmTrap`.
 
-- **Async**: `async` functions with a callback, streams, futures, threads, WASI 0.3. A function whose type is async and that is called the plain way works, and the game can give its result later. [What is missing for the rest](../../../docs/research/2026-12-26-door-for-tasks.md).
 - Garbage collection, typed references, memories with 64 bits, shared memories.
 - Modules and components as imports from the game.
 - In a plugin: atomics, and data whose place is no constant.
@@ -107,7 +131,7 @@ There is no wall between a program and its plugins. All parts share one memory, 
 
 The memory of the program starts at 0, so nothing in its code changes and the game sees its places. The other memories stand behind it. Each access of a plugin adds where its memory begins, and it moves when the one in front grows.
 
-`runtime.c` copies values from one component to another and keeps the handles of resources. It reads a description of the types, which `join.c` puts behind its data. It is a part like the others, and only there when something uses it.
+`runtime.c` copies values from one component to another and keeps the handles of resources. `tasks.c` has the tasks, sets, threads, streams and futures: each task has a stack of its own, and a scheduler resumes the one that can go on. The runtime reads a description of the types, which `join.c` puts behind its data. It is a part like the others, and only there when something uses it.
 
 A second description, in a section with the name `component`, tells `ConvertedComponent.cs` the types of all functions between the game and the component.
 
@@ -116,9 +140,17 @@ A second description, in a section with the name `component`, tells `ConvertedCo
 `test/ComponentConverter/run.sh`, some 90 seconds, on .NET or with `il2cpp`:
 
 - 87 checks of the side of C#: every type, resources of both sides, loans of the game's objects between two components, results that come later, mistakes, a module that lies, two components with a memory each, and 15,000 calls of modules whose description is damaged;
-- the official tests of the Component Model: 860 of 1,876 commands pass, 720 need async, 296 wrong components are taken;
+- the official tests of the Component Model: 894 of 1,876 commands pass, 686 need async, 296 wrong components are taken;
 - a shop beside the same game with the loader, with the same output;
 - 62 of 73 programs for WASI 0.2, and one each in Go and C. The loader fails with the same 11;
 - 1,500 damaged components: a reason, or a module that is checked like any other.
+
+`test/ComponentConverter/tasks.sh`, some two minutes, does it with stacks:
+
+- 1,575 of the 1,876 commands pass, in one go and in slices of 7 steps. 5 are left out: garbage collection, 64-bit memories;
+- 84 of 104 programs for WASI 0.2 and 0.3. The loader fails with the same 20;
+- 2,736 programs at random with streams, futures, sets, tasks and threads, against the loader;
+- `wasi:http` 0.2 and 0.3, with the rules and a server;
+- functions that take threads, tasks or streams without end, and 3,000 damaged components and modules.
 
 [test/AttackJoin](../../../test/AttackJoin/README.md) attacks it with odd, large and damaged components, and asks wasmtime who is right.
