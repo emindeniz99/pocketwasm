@@ -131,7 +131,23 @@ Copying values between two memories is the hard part: `wasmtime-environ` has som
 - **Everything that a component chooses takes fuel or memory from the limits of its store**: comparing types, copying texts, tasks, handles, streams.
 - **A WASI plugin names the memory of the game's function.** Its functions take a `list<u8>`, which a plain C# function of the class `Imports` sees as a place and a length. Nothing is copied on the way.
 
-The core's own way to say this would be a `Call` with a chosen memory. Without it the loader makes a module of 18 bytes that only imports the memory, and calls the C# function from there.
+### No doors in the core
+
+A component says for each function whose memory its places mean, while the core asks the module that calls. The loader goes around that: it makes a module of 18 bytes that only imports the memory, and calls the C# function from there. The plan had two doors on a wish list, and both were tried on 2026-12-26:
+
+1. **A `Call` with a memory that somebody names**, a field and a parameter in the core.
+2. **A call of a C# function with that `Call` from other C#.** It needs no door. `Store` is a partial class and the components are compiled into the same library, so `Store.CallRaw` in their own folder does it.
+
+For the first one there is also a way without the core: a constructor of `Instance` in the folder of the components, for an instance with nothing but a memory.
+
+| Bytes of code and metadata, zipped, ARM64, `-Os`, stripping High, over an empty program | now | the door | the constructor |
+|---|---:|---:|---:|
+| smallest core, no components | 46,707 | +306 | 0 |
+| every part, no components | 158,645 | +793 | 0 |
+| components without async and without the check | 143,134 | +15 | +227 |
+| every part and components | 253,201 | +770 | +754 |
+
+The door costs a game without components bytes and saves none for one with them. The constructor saves none either. So the module of 18 bytes stays. Measured with `bench/size.sh NAME=TICKS@FOLDER` on copies of the sources. A zipped size moves by some hundred bytes when only the order of the code changes, but the machine code without components grows too: by 168 and 668 bytes, not zipped.
 
 ## How it was tested
 

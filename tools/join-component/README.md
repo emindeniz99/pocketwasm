@@ -19,7 +19,7 @@ node out/join.mjs -cs Shop.cs shop.wasm out/wasi2.wasm shop.bytes
 
 After the first line the folder `out` needs only Node 22, on any computer. The tool prints which functions the module wants from the game.
 
-For the interface in [test/shop/wit](test/shop/wit/shop.wit) it writes a class `Shop` and an interface `IHost`:
+For the interface in [samples/component/wit](../../samples/component/wit/shop.wit) it writes a class `Shop` and an interface `IHost`:
 
 ```csharp
 class Host : ShopPlugin.IHost
