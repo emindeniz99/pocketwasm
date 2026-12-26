@@ -504,3 +504,13 @@ a jump of a cast does not look at the fuel
 Interpreter.cs
 < go = 0; goto Taken;
 > break;
+
+the objects of a paused call are gone when another one took its place
+Heap.cs
+< Mark((int)x.Registers[k], ref n);
+> ;
+
+the list of paused calls mixes up the last one
+Pause.cs
+< apart[last.Apart = x.Apart] = last;
+> apart[x.Apart] = last;

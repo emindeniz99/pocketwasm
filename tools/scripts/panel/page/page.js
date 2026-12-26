@@ -2,7 +2,7 @@
 import { compare, expectations, lines, parse } from '../../compare.mjs'
 import { archive, find, opened, plainly, report, told } from '../../failures.mjs'
 import { place } from '../../lines.mjs'
-import { defaults, empty, given, isName, mistakes, say } from '../../settings.mjs'
+import { defaults, empty, given, isName, mistakes, say, uses } from '../../settings.mjs'
 import { over } from 'rules'
 import { editor } from './editor.js'
 import { sign } from './sign.js'
@@ -65,24 +65,61 @@ function showLines() {
 function forget() { unseen = []; gone = 0; at('log').replaceChildren() }
 const clock = (s) => { s = Math.max(0, Math.round(s)); const two = (n) => String(n).padStart(2, '0'); return (s >= 86400 ? Math.floor(s / 86400) + 'd ' : '') + two(Math.floor(s / 3600) % 24) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60) }
 const remote = () => { try { return JSON.parse(at('remote').value || '{}') } catch (e) { log(t('the settings of the server are no JSON: {why}', { why: e.message }), 'error') } }
-const fresh = () => { player = { name: 'Ayşe', level: at('level').valueAsNumber || 0, coins: at('coins').valueAsNumber || 0, bought: [], things: [], saved: null, rewards: [], settings: remote() ?? {}, names: thingNames() } }
+const fresh = () => { player = { name: 'Ayşe', level: at('level').valueAsNumber || 0, coins: at('coins').valueAsNumber || 0, bought: [], things: [], saved: null, rewards: [], settings: remote() ?? {}, names: thingNames(), id: String(Math.random()) } }
+const theFacts = () => ({ language, days: at('days').valueAsNumber || 0 })
 const thingNames = () => Object.fromEntries(Object.keys(kit.rules.MostOfKind).map(k => [k, [t(k), t(k + 's')]]))
 const thing = (i) => `${number(i?.count)} ${t(i?.count === 1 ? i.kind : i?.kind + 's')}`
 function tick() {
+  for (const c of viewClocks) c.at.textContent = clock(c.left - (time - c.since) / 1000)
   for (const [id, c] of Object.entries(clocks)) if (c) { const place = at(id).querySelector('.clock'); if (place) place.textContent = clock(c.left - (time - c.since) / 1000) }
 }
+// The coin of the preview.
+const priced = (text, price) => price > 0 ? [make('span', { textContent: text }), make('b', { textContent: ` 🪙 ${number(price)}` })] : [text]
 function seconds(id, value, when) { clocks[id] = typeof value?.secondsLeft === 'number' ? { left: value.secondsLeft, since: when } : null; return clocks[id] ? [make('span', { className: 'clock' })] : [] }
 const sees = {
-  log: ({ level, line, place }, when) => place === undefined || level !== 'error' ? log(line, level === 'log' ? '' : level, when) : failed(line, place, when),
+  log: ({ level, line, place, values }, when) => level === 'preview' ? log(t(line, values), 'warn', when) : place === undefined || level !== 'error' ? log(line, level === 'log' ? '' : level, when) : failed(line, place, when),
   call: ({ name, with: a }, when) => log(`${name}(${a.map(v => JSON.stringify(v)).join(', ')})`, '', when),
   player: (p) => { player = p; at('player').textContent = `${p.name}, ${t('level {n}', { n: p.level })}, ${t('{n} coins', { n: number(p.coins) })}${p.things.length ? '. ' + t('Has {things}', { things: p.things.map(thing).join(', ') }) : ''}` },
   shop(v, when) { at('shop').hidden = !v; const left = seconds('shop', v, when); if (v) at('shop').replaceChildren(make('b', { textContent: v.title }), t('{things} for {n} coins', { things: (v.items ?? []).map(thing).join(', '), n: number(v.price) }) + ' ', ...left); tick() },
   // Not every event does something when the player touches it.
   badge(v, when) { at('badge').hidden = !v; at('badge').disabled = !now?.functions.ours.some(f => f.name === 'touched'); const left = seconds('badge', v, when); if (v) at('badge').replaceChildren(v.text + ' ', ...left); tick() },
+  view(parts, when) {
+    const box = at('view'), wasHidden = box.hidden, before = new Set(drawnIds), focus = document.activeElement?.dataset?.part, from = document.activeElement?.selectionStart, typing = document.activeElement?.value
+    box.hidden = !parts; viewClocks = []; drawnIds = parts?.map(p => p.id) ?? []
+    if (!parts) return
+    const use = (id, text) => usePart(id, text), inside = (id) => parts.filter(p => (p.in ?? '') === id)
+    const make_ = (p) => {
+      const one = drawPart(p)
+      if (p.style) one.classList.add(...['title', 'small', 'main', 'quiet'].filter(s => s === p.style))
+      if (['fade', 'grow', 'slide'].includes(p.move) && (wasHidden || p.id && !before.has(p.id))) one.classList.add(p.move)
+      if (p.id) one.dataset.part = p.id
+      return one
+    }
+    const drawPart = (p) => {
+      const all = p.id ? inside(p.id) : []
+      if (p.kind === 'column' || p.kind === 'scroll') return make('div', { className: p.kind === 'scroll' ? 'column scrolls' : 'column' }, ...all.map(make_))
+      if (p.kind === 'row') return make('div', { className: 'lies' }, ...all.map(x => { const one = make_(x); one.style.flex = `${x.share > 0 ? x.share : 1} 1 0`; return one }))
+      if (p.kind === 'tabs') { const open = Math.max(0, Math.min(p.value ?? 0, all.length - 1)); return make('div', { className: 'column' }, make('div', { className: 'lies' }, ...all.map((x, i) => make('button', { type: 'button', textContent: x.text ?? '', className: i === open ? 'main' : '', ariaPressed: i === open, onclick: () => use(p.id, String(i)) }))), ...(all[open] ? [make_(all[open])] : [])) }
+      if (p.kind === 'picture') return kit.pictures.includes(p.picture) ? make('img', { src: `pictures/${p.picture}.png`, alt: '' }) : make('div', { className: 'picture', textContent: t('picture: {name}', { name: p.picture ?? '' }) })
+      if (p.kind === 'button') return make('button', { type: 'button', onclick: () => use(p.id, '') }, ...priced(p.text ?? '', p.price))
+      if (p.kind === 'bar') return make('progress', { value: Math.max(0, Math.min(1, p.value ?? 0)), max: 1 })
+      if (p.kind === 'field') {
+        // The player may have typed on since the script answered: only a text of the script's own takes the place of that.
+        const mine = p.id === focus && typing !== undefined && (typedInto.get(p.id)?.has(p.text ?? '') ?? true)
+        return make('input', { value: mine ? typing : p.text ?? '', maxLength: kit.rules.LettersInField, oninput() { if (!typedInto.has(p.id)) typedInto.set(p.id, new Set([p.text ?? ''])); typedInto.get(p.id).add(this.value); use(p.id, this.value) } })
+      }
+      if (p.kind === 'clock') { const e = make('p'); viewClocks.push({ at: e, left: p.value ?? 0, since: clockSince(p, when) }); return e }
+      return make('p', { textContent: p.text ?? '', style: 'white-space: pre-line' })
+    }
+    box.replaceChildren(...inside('').map(make_), make('button', { type: 'button', textContent: t('Close'), className: 'quiet', onclick: () => use('close', '') }))
+    const again = focus && box.querySelector(`[data-part="${focus}"]`)
+    if (again) { again.focus(); if (from !== undefined && from !== null && again.setSelectionRange) again.setSelectionRange(from, from) }
+    tick()
+  },
   dialog(v) {
     at('dialog').hidden = !v
     if (!v) return
-    at('dialog').firstElementChild.replaceChildren(...(v.title ? [make('h3', { textContent: v.title })] : []), ...(v.picture ? [kit.pictures.includes(v.picture) ? make('img', { src: `pictures/${v.picture}.png`, alt: '' }) : make('div', { className: 'picture', textContent: t('picture: {name}', { name: v.picture }) })] : []), make('p', { textContent: v.text }), make('div', { className: 'row' }, ...(v.buttons ?? []).map((b, i) => make('button', { textContent: b, onclick: () => touch(i) })), make('button', { textContent: '✕', ariaLabel: t('Close'), onclick: () => touch(null) })))
+    at('dialog').firstElementChild.replaceChildren(...(v.title ? [make('h3', { textContent: v.title })] : []), ...(v.picture ? [kit.pictures.includes(v.picture) ? make('img', { src: `pictures/${v.picture}.png`, alt: '' }) : make('div', { className: 'picture', textContent: t('picture: {name}', { name: v.picture }) })] : []), make('p', { textContent: v.text }), make('div', { className: 'row' }, ...(v.buttons ?? []).map((b, i) => make('button', { onclick: () => touch(i) }, ...priced(b, i === 0 ? v.price : 0))), make('button', { textContent: '✕', ariaLabel: t('Close'), onclick: () => touch(null) })))
     at('dialog').querySelector('button').focus()
   },
 }
@@ -94,11 +131,16 @@ function failed(error, note, when = time) {
   if (where) { const mark = { ...where, column: write.first(where.line), level: 'error', text: plainly(error, t) }; write.mark([mark]); write.show(mark) }
 }
 function says(r, what) {
-  at('nothing').hidden = !!r.error || ['shop', 'badge', 'dialog'].some(id => !at(id).hidden)
+  at('nothing').hidden = !!r.error || ['shop', 'badge', 'dialog', 'view'].some(id => !at(id).hidden)
   if (r.steps !== undefined) { at('price').textContent = t('This event took {all} steps so far, {what} {last}. A call may take {most}.', { all: number(r.steps), what, last: number(r.steps - last), most: number(limits().fuel) }); last = r.steps }
   if (r.error) failed(r.error, r.place)
   else if (r.gives !== undefined && r.gives !== null) log(t('{what} gives {value}', { what, value: JSON.stringify(r.gives) }))
 }
+// The clocks of the view, each from the moment at which the script gave it.
+let viewClocks = [], drawnIds = [], given_since = new Map(), typedInto = new Map()
+const clockSince = (p, when) => { const key = p.id ?? 'x' + (p.in ?? ''), old = given_since.get(key); if (old && old.value === p.value) return old.when; given_since.set(key, { value: p.value, when }); return when }
+const usePart = async (id, text) => says(await engine.ask({ do: 'used', id, text, functions: now.functions }), t('the answer'))
+at('tell').onclick = async () => { if (now) says(await engine.ask({ do: 'happen', name: at('what').value, value: at('value').valueAsNumber || 0, functions: now.functions }), 'happened') }
 let made = null, now = null
 async function start() {
   const current = chosen ? { wasm: chosen.wasm, functions: chosen.functions } : made, with_ = settings()
@@ -107,7 +149,8 @@ async function start() {
   ahead += time
   now = current; time = 0; last = 0; begun = Date.now() + ahead; forget(); at('trouble').textContent = ''
   if (!player) fresh()
-  player.settings = remote() ?? {}; player.names = thingNames()
+  player.settings = remote() ?? {}; player.names = thingNames(); player.facts = theFacts()
+  given_since = new Map(); typedInto = new Map(); at('happens').hidden = !current.functions.ours.some(f => f.name === 'happened')
   const r = await engine.ask({ do: 'open', wasm: current.wasm, functions: current.functions, player, rules: kit.rules, now: begun, ...limits() })
   says(r, t('the beginning'))
   const first = r.error ? r : await call('start', current.functions.ours.find(f => f.name === 'start')?.parameters.length ? [with_] : [])
@@ -156,7 +199,7 @@ async function compile() {
   // A script can keep the compilers busy without end.
   let slow = false
   const late = setTimeout(() => { slow = true; tools.again() }, 60000)
-  const { text } = write, r = await tools.ask({ script: text, game: kit.game, tests: at('tests').value })
+  const { text } = write, r = await tools.ask({ script: text, game: kit.game, tests: at('tests').value, oldest: kit.oldest })
   clearTimeout(late)
   // Another one was too slow, and this one waited behind it.
   if (r.error && !slow) return mine === turn && compile()
@@ -249,7 +292,7 @@ function inBrowser(job, stop) {
 }
 // A player who fits begins the event with its settings.
 async function begins(wasm, functions, value) {
-  const player = { name: 'Test', level: 1000, coins: 1000000, bought: [], things: [], saved: null, rewards: [], settings: {} }, r = await checker.ask({ do: 'open', wasm, functions, player, rules: kit.rules, now: Date.now(), ...limits() })
+  const player = { name: 'Test', level: 1000, coins: 1000000, bought: [], things: [], saved: null, rewards: [], settings: {}, facts: { days: 10000 } }, r = await checker.ask({ do: 'open', wasm, functions, player, rules: kit.rules, now: Date.now(), ...limits() })
   if (r.error) return r
   const start = functions.ours.find(f => f.name === 'start')
   return start ? checker.ask({ do: 'call', name: 'start', with: start.parameters.length ? [value] : [], functions }) : { error: t('the script exports no function {name}', { name: 'start' }) }
@@ -322,7 +365,7 @@ at('save').onclick = async () => {
   try {
     const key = at('key').files[0], wasm = key ? await sign(await key.text(), name, version, passed.wasm) : passed.wasm
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', wasm))].map(b => b.toString(16).padStart(2, '0')).join('')
-    const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, functions: passed.functions.theirs.map(f => f.name), ...(passed.template ? { template: passed.template } : {}), ...given(passed.functions, passed.settings) }
+    const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, ...uses(passed.functions), ...(passed.template ? { template: passed.template } : {}), ...given(passed.functions, passed.settings) }
     save(`${name}.${version}.wasm`, wasm, 'application/wasm'); save(name + '.json', JSON.stringify(about, null, 2) + '\n', 'application/json')
     save(`${name}.${version}.source.json`, archive({ ...about, sha256: hash, tests: passed.tests, files: passed.files }), 'application/json')
     at('checked').textContent = t('Saved {name}.{version}.wasm and {name}.json, and {name}.{version}.source.json for your team', { name, version })
@@ -385,5 +428,5 @@ async function look() {
 write.text = kit.example.script; at('tests').value = kit.example.tests; at('settings').value = kit.example.settings; at('game').value = kit.game
 at('fuel').value = kit.rules.Steps / 1e6; at('megabytes').value = kit.rules.Megabytes
 fresh(); sees.player(player)
-try { await Promise.all([tools.ready, engine.ready, checker.ready]); await compile(); document.documentElement.dataset.ready = 'yes' }
+try { await Promise.all([tools.ready, engine.ready, checker.ready]); at('what').append(...(await engine.ask({ do: 'happenings' })).names.map(n => make('option', { value: n, textContent: n }))); await compile(); document.documentElement.dataset.ready = 'yes' }
 catch (e) { at('state').textContent = e.message }

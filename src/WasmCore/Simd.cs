@@ -972,7 +972,7 @@ namespace WasmCore
                         break;
                     case 105:
                     case 122:
-                        z = Math.Truncate(x);
+                        z = Numerics.Truncate(x);
                         break;
                     default:
                         z = Numerics.Nearest(x);

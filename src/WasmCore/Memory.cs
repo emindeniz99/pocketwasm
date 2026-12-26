@@ -182,7 +182,7 @@ namespace WasmCore
         {
 #endif
             Max = max;
-            if (min < 0 || Grow(min) < 0)
+            if (min < 0 || Grow(min, false) < 0)
                 Fail.Limit("memory too large");
             Least = Size;
         }
@@ -246,8 +246,14 @@ namespace WasmCore
         }
 #endif
 
-        // The size before in pages, or -1. pay: a module asks.
-        internal long Grow(long by, bool pay = false)
+        /// <summary>Makes it larger by so many pages, as <c>memory.grow</c> does, and gives the size before, in pages. -1 when <see cref="Limits.Bytes"/> or its own greatest size does not allow it, and then nothing changed. In a function that a module called it costs fuel.</summary>
+        public long Grow(long pages)
+        {
+            return Grow(pages, Store.IsRunning);
+        }
+
+        // The size before in pages, or -1. pay: a module asks, so its fuel pays for the work.
+        internal long Grow(long by, bool pay)
         {
             long was = Pages;
 #if WASM_NO_PIECES

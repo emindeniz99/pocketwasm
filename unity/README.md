@@ -129,8 +129,9 @@ back. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, an
 | File | a path on the device; without a root it is below `Application.persistentDataPath`. The folder StreamingAssets of an Android game is no folder of files: use an asset |
 | Url | an address. *Modules from a server* of the settings has to be on, as it is in a new project |
 
-**A module of a server stays on the device** under the name in *Signed Name*, also without a key. The next start does not ask the server and works without a network. Raise *Lowest Version* to get a newer module, and put that one on the server first: until it is there, nothing runs. The validator checks a file when
+**A module of a server stays on the device** under the name in *Signed Name*, also without a key. The next start does not ask the server and works without a network. Raise *Lowest Version* to get a newer module, and put that one on the server first: until it is there, nothing runs, and each start asks again. For that the file has to say its version, which `sign.mjs` writes into it, also without a key. The validator checks a file when
 it comes and not at each start. When the device has no room, the module runs, and the Console says that it was not kept.
+A kept module belongs to its server, all before the third slash of the address. So a phone that had the build for your test server asks the real one. An address that sends on to another one is an error.
 
 ```csharp Assets/Download.cs
 using UnityEngine;
@@ -168,7 +169,9 @@ node $SIGN new-key ../secret/key.pem
 node $SIGN ../secret/key.pem coins 2 Assets/coins.wasm ../server/coins.wasm
 ```
 
-Keep the key out of the project and out of the repository. With a public key the component takes only modules that this key signed for *Signed Name*, of *Lowest Version* or a newer one. Needs the tick *Signed modules*; without it a public key is an error, and nothing runs. If you trust your server and use HTTPS, you do not need it.
+Without a key, `node $SIGN about coins 2 IN.wasm OUT.wasm` writes only the name and the version.
+
+Keep the key out of the project and out of the repository. With a public key the component takes only modules that this key signed for *Signed Name*, of *Lowest Version* or a newer one. Needs the tick *Signed modules*; without it a public key is an error, and nothing runs. If you trust your server and use HTTPS, you do not need it for the way of the file. But only a key tells when a player puts another module into the place of the kept one on their own device.
 
 ### Events for a live game
 
@@ -205,10 +208,11 @@ The address 0 is memory like any other, so a null pointer in C is no error.
 
 ## What is in the game
 
-A new project has each finished part of WebAssembly. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Small saves:
+A new project has each finished part of WebAssembly. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Tiny saves:
 
 - **Full**: everything.
-- **Small**: the core with the validator. Without SIMD, exceptions, tail calls, typed references, objects, other memories, memory in pieces, WASI, saved states, pausing, joining, the calls of a trap and modules from a server.
+- **Tiny**: what an app must have from its first day, because no download can bring it later: the core with the validator, kept modules, services (files, time, random numbers), memory in pieces, pausing, and stacks for plugins that bring tasks. The rest can come as plugins or be converted on the way:
+  WASI, joining, a second memory, saved starts. Modules with SIMD, exceptions, tail calls or objects do not run in it. For *Url* take the tick *Modules from a server*.
 - **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
 
 **Programs for threads** has a tick of its own too: atomic instructions and shared memories, so that a module that was built for threads runs on one ([how](../docs/atomics.md)).
@@ -219,7 +223,7 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. For an address with `http://` Unity has a setting of its own, *Allow downloads over HTTP*. If your modules are all assets, take it away.
 
 A module that needs a part that is off gets an error with the symbol of that part, when its file is imported. A finished game says only what failed, so look in the editor. **Apply** writes all changes at once, as scripting define symbols
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, and `WASM_ATOMICS` for programs for threads.
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE` with `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, and `WASM_ATOMICS` for programs for threads.
 
 A module that comes with the game can run as C# of its own, for scripts five to six times as fast: `tools/to-csharp` of the repository writes that file. It needs the symbol `WASM_COMPILED`, which has no tick on the page, and a folder with an Assembly Definition Reference to `WasmCore`.
 
@@ -246,6 +250,15 @@ saved.First = instance => { scripts.First(instance); scripts.Run(library); };
 - The file is in `Application.temporaryCachePath`: the device may delete it, and then the next start is a first one.
 - A player who changes the file changes what the scripts do, as with every file on a device. Let a server decide what is worth money, and keep secrets out of the engine.
 
+## WebGL
+
+It runs in a browser. Unity builds WebGL without checks of arrays as long as *Player Settings > Publishing Settings > Enable Exceptions* says *Explicitly Thrown Exceptions Only*, which it does at first. The package asks for them in its own code, so a module stays inside of its memory with that setting. Know this:
+
+- **Your own functions.** `prices[c.Int(0)]` takes a place that the module chose. Without a check it reads, or writes, whatever lies there in the game. Copy `Runtime/Checks.cs` of the package beside your scripts, once for each assembly that has such functions: Unity then checks each array in that assembly, also in WebGL. A file that you copied from `plugins` or `tools/scripts/csharp` of the repository does not compile without it.
+- **Not *None*.** An error of a module is an exception, and with *None* the first one ends the page.
+- **Less depth.** Safari on a phone has 1 MB for all calls, and at its end the page ends. So the usual limits are smaller here: C# and a module can call each other 100 times deep and not 250, and functions that were compiled with the game get 256 KB and not 512. `Limits` can say other numbers. [What was measured](../docs/research/2026-12-26-stack-in-webgl.md)
+- **More is not needed.** *Full Without Stacktrace* checks the whole game. That is 72 KB more, 16 with Brotli, and up to a fifth slower.
+
 ## Saved states, and pausing
 
 `b.Instance.Save()` gives the state of a module as bytes. To go on from one, set `Make` before the component starts:
@@ -263,7 +276,7 @@ while (!call.RunFor(2)) yield return null; // two milliseconds in each frame
 Debug.Log(call.Result);
 ```
 
-Of two calls that are paused at the same time, the one that began first waits until the other one is done. So a *Frame Function* that was in the middle of its work stands still until `solve` has its result.
+Several calls can be paused at the same time, and they do not wait for each other. A *Frame Function* that is in the middle of its work goes on beside `solve`.
 
 A C# function may give its result later, such as after a download. It says so with `Pending later = c.Wait();`, and `later.Done(result)` lets the module go on in the next frame. The module sees a plain call.
 

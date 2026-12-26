@@ -1,5 +1,5 @@
-// A weekend offer: it stands in the shop for some time, gets cheaper near the end, and asks before it takes coins.
-import { ask, bought, coins, giveItems, hideOffer, level, pay, playerName, showOffer, type Offer } from "game"
+// A weekend offer: it stands in the shop for some time, gets cheaper near the end, and its button says what it costs.
+import { ask, bought, coins, giveReward, hideOffer, level, pay, playerName, showOffer, showWindow, type Offer } from "game"
 
 interface Settings { minutes: number; discount: number; minimumLevel: number }
 
@@ -42,7 +42,8 @@ export function start(settings: Settings): boolean {
 export async function touched(): Promise<void> {
   if (secondsLeft === 0) return
   const things = offer.items.map(item => `${item.count} ${item.kind}`).join(", ")
-  const answer = await ask(`${playerName()}, buy ${things} for ${offer.price} coins?`, ["Buy", "Later"])
+  // The game draws the price on the first button. Whoever touches it is not asked again by pay.
+  const answer = await showWindow({ title: offer.title, text: `${playerName()}, buy ${things} for ${offer.price} coins?`, picture: null, buttons: ["Buy", "Later"], price: offer.price })
   if (answer !== 0 || secondsLeft === 0) return
   try {
     pay(offer.price)
@@ -51,6 +52,6 @@ export async function touched(): Promise<void> {
     await ask(`You need ${offer.price - coins()} more coins.`, ["OK"])
     return
   }
-  giveItems(offer.items)
+  giveReward(offer.id, offer.items)
   end()
 }

@@ -33,8 +33,6 @@ A paused call goes on in the next `Run` after somebody woke it (0), or after its
 
 The time comes from the clock of the device. `store.Now` puts another in its place, in nanoseconds, for a game that plays something again.
 
-Of two paused calls in one store the newer one ends first, as [always](../README.md). So a call that was woken stands still until those that began later are done.
-
 ## What a program hears that starts a thread
 
 | Built with | It calls | Answer | What it makes of that |
@@ -46,8 +44,7 @@ Programs that look at the answer go on with one thread. Some do not look: Tensor
 
 ## A host that runs the threads
 
-`Begin` and `Notify` are enough for more, in some 40 lines of C# outside of the core: [test/Threads/Program.cs](../test/Threads/Program.cs). `thread-spawn` puts the thread in a queue. When the main call waits, the host makes another instance with the same memory and runs the thread to its end, and that wakes the main call. Mutexes, channels and `join` of Rust work so.
-It does not work when two threads wait for each other by turns: the older one would have to go on before the newer one is done. A pool whose workers wait for work is such a case. The host sees that everything waits, and says so.
+`Begin` and `Notify` are enough for more, in some 40 lines of C# outside of the core: [test/Threads/Program.cs](../test/Threads/Program.cs). `thread-spawn` puts the thread in a queue. The host makes another instance with the same memory for it, and all of them take turns until the first call is done. Mutexes, channels and `join` of Rust work so, and threads that wait for each other by turns.
 
 ## What it costs
 

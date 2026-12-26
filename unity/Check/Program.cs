@@ -437,6 +437,7 @@ static class Program
         Frames(3);
         Is("gone while it loads", b.Instance == null, true);
         Is("a time for a download", UnityWebRequest.LastTimeout, 60);
+        Is("and no other server", UnityWebRequest.LastRedirects, 0);
         UnityWebRequest.Slow = true;
         UnityWebRequest.Server["https://example.com/large.wasm"] = new byte[50000000];
         b = From(WasmSource.Url, "https://example.com/large.wasm");
@@ -488,9 +489,14 @@ static class Program
             "3Error: WebAssembly: plugin.wasm: could not load it: Malformed: the signature is wrong"
         );
 #else
-        Is("a newer one is asked for", UnityWebRequest.Asked + Lines(), "2");
+        // Without a key too: the server still has the old file, so nothing runs and nothing is kept.
+        Is(
+            "a newer one is asked for",
+            UnityWebRequest.Asked + Lines(),
+            "2Error: WebAssembly: plugin.wasm: could not load it: it is version 5, and Lowest Version is 6"
+        );
 #endif
-        string kept = Directory.GetFiles("persistent", "wasm-plugin.*").Single();
+        string kept = Directory.GetFiles("persistent", "wasm-plugin-*").Single();
         byte[] whole = File.ReadAllBytes(kept);
         File.WriteAllBytes(kept, whole.Take(300).ToArray());
         UnityWebRequest.Asked = 0;
@@ -498,8 +504,9 @@ static class Program
         Frames(3);
         Is("one that is cut off comes again", (b.Call("frames") > 0) + " " + UnityWebRequest.Asked + Lines(), "True 1");
         // Nobody may write there: the module is good and came whole.
-        foreach (string place in new[] { "wasm-other.0", "wasm-other.1" })
-            Directory.CreateDirectory(Path.Combine("persistent", place));
+        foreach (string place in new[] { ".0", ".1" })
+            Directory.CreateDirectory(Path.ChangeExtension(kept, null).Replace("plugin", "other") + place);
+        UnityWebRequest.Server[url] = File.ReadAllBytes(Path.Combine(modules, "test.wasm"));
         b = From(WasmSource.Url, url, "", "other");
         Frames(3);
         string said = Lines();
@@ -777,8 +784,8 @@ static class Program
             page.guiHandler("");
             look();
         };
-        const string small =
-            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_PIECES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_TRACES WASM_NO_URL";
+        const string tiny =
+            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
             "a new project has all but the three extras",
@@ -799,11 +806,11 @@ static class Program
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");
         apply();
         Is(
-            "Small on all platforms",
+            "Tiny on all platforms",
             on("Android") + "," + on("iPhone") + "," + on("WebGL"),
-            "MINE " + small + "," + small + "," + small
+            "MINE " + tiny + "," + tiny + "," + tiny
         );
-        Is("Small stays chosen", shows("WebAssembly in the game: Small ("), true);
+        Is("Tiny stays chosen", shows("WebAssembly in the game: Tiny ("), true);
         choose(2);
         Is("Custom opens the ticks", shows("[x] Validator (") + " " + shows("[ ] SIMD ("), "True True");
         tick("SIMD");
@@ -811,7 +818,7 @@ static class Program
         tick("WASI");
         tick("Signed modules");
         apply();
-        Is("Custom", on("iPhone"), small.Replace("WASM_NO_SIMD ", "") + " WASM_SIGNATURES");
+        Is("Custom", on("iPhone"), tiny.Replace("WASM_NO_SIMD ", "") + " WASM_SIGNATURES");
         tick("Relaxed SIMD");
         tick("Objects");
         tick("SIMD");
@@ -822,7 +829,7 @@ static class Program
                 .Split(' ')
                 .OrderBy(x => x)
                 .SequenceEqual(
-                    (small.Replace("WASM_NO_FUNCTION_REFERENCES WASM_NO_GC ", "") + " WASM_SIGNATURES")
+                    (tiny.Replace("WASM_NO_FUNCTION_REFERENCES WASM_NO_GC ", "") + " WASM_SIGNATURES")
                         .Split(' ')
                         .OrderBy(x => x)
                 )
@@ -859,15 +866,15 @@ static class Program
         tick("Signed modules");
         apply();
         Is("Full again", on("Android") + "," + on("iPhone"), "MINE,THEIRS");
-        foreach (string symbol in WasmSettings.Parts.Select(p => p.Symbol).Append("FULL").Append("SMALL").Append("WEB"))
+        foreach (string symbol in WasmSettings.Parts.Select(p => p.Symbol).Append("FULL").Append("TINY").Append("WEB"))
             Is(symbol + " is measured", WasmSizes.Of(symbol, true) >= 0 && WasmSizes.Of(symbol, false) >= 0, true);
         PlayerSettings.Stripping = ManagedStrippingLevel.High;
         look();
         Is(
-            "what Small saves, for this project's level",
+            "what Tiny saves, for this project's level",
             shows(
-                "Small saves "
-                    + ((WasmSizes.Of("FULL", true) - WasmSizes.Of("SMALL", true)) / 1000.0).ToString("0.0")
+                "Tiny saves "
+                    + ((WasmSizes.Of("FULL", true) - WasmSizes.Of("TINY", true)) / 1000.0).ToString("0.0")
                     + " KB of download. It leaves out SIMD, Relaxed SIMD, "
             ),
             true
@@ -1041,11 +1048,11 @@ static class Program
             ""
         );
         Touch("400 coins");
-        Is("it asks", Seen().EndsWith("Ayşe, buy 50 gem, 1 skin for 400 coins? | X | Buy | Later"), true);
+        Is("it asks", Seen().EndsWith("Ayşe, buy 50 gem, 1 skin for 400 coins? | X | Buy, 400 coins | Later"), true);
         Touch("Later");
         Is("later", Seen().EndsWith("400 coins"), true);
         Touch("400 coins");
-        Touch("Buy");
+        Touch("Buy, 400 coins");
         Is("bought", Seen() + Lines(), "Ayşe, level 12, 600 coins, 50 gem, 1 skin");
         Frames(3);
         Is("and its clock has stopped", Lines(), "");
@@ -1066,7 +1073,7 @@ static class Program
         e.Forget = true;
         Frames(3);
         Touch("400 coins");
-        Touch("Buy");
+        Touch("Buy, 400 coins");
         Is(
             "too few coins",
             Seen().EndsWith("You need 90 more coins. | X | OK") + Lines(),

@@ -7,6 +7,12 @@ using UnityEngine;
 using WasmCore;
 using WasmCore.Scripts;
 
+#if UNITY_5_3_OR_NEWER
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+#endif
+
 namespace EventSample
 {
     /// <summary>What NAME.json says. start: what the function start gets, as text, and startIs what it is: json, string, number, boolean, or nothing.</summary>
@@ -20,7 +26,8 @@ namespace EventSample
             startIs = "";
         public int version;
         public ModuleFile module = new ModuleFile();
-        public string[] functions = new string[0];
+        public string[] functions = new string[0],
+            optional = new string[0];
 
         public object[] Start()
         {
@@ -53,7 +60,7 @@ namespace EventSample
             given = new string[0];
     }
 
-    public sealed class DemoGame : UnityGame
+    public sealed class DemoGame : UnityGame, IEventViews, IEventHappenings, IEventScreens, IEventStatistics
     {
         public WasmFile module;
         public TextAsset about;
@@ -68,6 +75,7 @@ namespace EventSample
             skins = "skins",
             coinsWord = "coins",
             closeWord = "Close",
+            payWord = "Pay",
             noEvent = "No event",
             notNow = "not now";
         public string playerName = "Ayşe";
@@ -128,6 +136,18 @@ namespace EventSample
         {
             owned.coins -= price;
             changed = true;
+        }
+
+        public override void AskToPay(int price, Action<bool> answer)
+        {
+            var question = new WindowContent { buttons = new[] { payWord }, price = price };
+            ShowWindow(question, place => answer(place == 0));
+        }
+
+        // The coin of the game, which no text of an event can imitate, is a word here.
+        string Priced(string text, double price)
+        {
+            return price > 0 ? text + "  [" + price + " " + coinsWord + "]" : text;
         }
 
         // The things and the name of the giving are saved in one step, with what was paid just before.
@@ -197,6 +217,109 @@ namespace EventSample
             this.answer = answer;
         }
 
+        // ---- version 2: building-blocks.md
+
+        Part view;
+        Action<string, string> used;
+        double viewAt;
+        readonly Dictionary<string, Vector2> scrolled = new Dictionary<string, Vector2>();
+
+        string viewOf;
+
+        public void ShowView(string eventName, Part view, Action<string, string> used)
+        {
+            // Another event is over, and this one's window stays.
+            if (view == null && viewOf != eventName)
+                return;
+            viewOf = eventName;
+            this.view = view;
+            this.used = used;
+            viewAt = Time.realtimeSinceStartup;
+        }
+
+        public string[] Happenings
+        {
+            get { return new[] { "levelWon", "levelLost", "coinsSpent" }; }
+        }
+
+        // A real game goes there.
+        public bool OpenScreen(string name, string data)
+        {
+            wrong = "goes to " + name + " " + data;
+            return true;
+        }
+
+        public void Track(string eventName, int version, string name, Fact[] facts)
+        {
+            Debug.Log("counts " + eventName + " " + version + " " + name + " " + Write(new FactList { list = facts }));
+        }
+
+        // The plainest form of each part. The moves are left out here.
+        void Draw(Part p)
+        {
+            switch (p.kind)
+            {
+                case "column":
+                    GUILayout.BeginVertical();
+                    p.Parts.ForEach(Draw);
+                    GUILayout.EndVertical();
+                    break;
+                case "row":
+                    double all = 0;
+                    foreach (Part one in p.Parts)
+                        all += one.share;
+                    GUILayout.BeginHorizontal();
+                    foreach (Part one in p.Parts)
+                    {
+                        GUILayout.BeginVertical(GUILayout.MaxWidth((float)(one.share / all * width)));
+                        Draw(one);
+                        GUILayout.EndVertical();
+                    }
+                    GUILayout.EndHorizontal();
+                    break;
+                case "scroll":
+                    scrolled.TryGetValue(p.id ?? "", out Vector2 at);
+                    scrolled[p.id ?? ""] = GUILayout.BeginScrollView(at, GUILayout.MaxHeight(250));
+                    p.Parts.ForEach(Draw);
+                    GUILayout.EndScrollView();
+                    break;
+                case "tabs":
+                    int open = Math.Max(0, Math.Min((int)p.value, p.Parts.Count - 1)),
+                        next = GUILayout.Toolbar(open, p.Parts.ConvertAll(one => one.text ?? "").ToArray());
+                    if (next != open && !string.IsNullOrEmpty(p.id))
+                        used(p.id, next + "");
+                    if (open < p.Parts.Count)
+                        Draw(p.Parts[open]);
+                    break;
+                case "text":
+                    GUILayout.Label(p.text);
+                    break;
+                case "picture":
+                    if (Pictures.TryGetValue(p.picture ?? "", out Texture2D picture))
+                        GUILayout.Label(picture, GUILayout.MaxHeight(200));
+                    break;
+                case "button":
+                    if (GUILayout.Button(Priced(p.text, p.price), GUILayout.MinHeight(40)))
+                        used(p.id, "");
+                    break;
+                case "bar":
+                    Rect r = GUILayoutUtility.GetRect(10, 18);
+                    GUI.Box(r, "");
+                    GUI.Box(new Rect(r.x, r.y, r.width * (float)p.value, r.height), "");
+                    break;
+                case "field":
+                    string now = GUILayout.TextField(p.text ?? "", 200);
+                    if (now != (p.text ?? ""))
+                        used(p.id, now);
+                    break;
+                case "clock":
+                    GUILayout.Label(Clock(p.value - (Time.realtimeSinceStartup - viewAt)));
+                    break;
+            }
+        }
+
+        float width;
+
         void Start()
         {
             Try(() =>
@@ -230,7 +353,7 @@ namespace EventSample
                     wrong = notNow;
                     return;
                 }
-                var rules = new EventRules { May = what.functions };
+                var rules = new EventRules { May = what.functions, Optional = what.optional };
                 host = new EventHost(what.name, this, rules) { Version = what.version };
                 script = new JzScript(
                     wasm,
@@ -309,6 +432,7 @@ namespace EventSample
                 offer = null;
                 badge = null;
                 window = null;
+                view = null;
                 if (script != null)
                     Debug.LogWarning(script.Report(e));
                 Debug.LogWarning(e.Message);
@@ -335,9 +459,21 @@ namespace EventSample
                 if (window != null || host == null || !script.Has("touched"))
                     GUILayout.Box(text);
                 else if (GUILayout.Button(text))
-                    Try(() => script.Call("touched"));
+                    Try(host.Touched);
             }
-            if (window != null)
+            // For a try: what the game itself tells.
+            if (host != null && script != null && script.Has("happened") && GUILayout.Button("Win a level"))
+                Try(() => host.Tell("levelWon", level));
+            if (window == null && view != null)
+            {
+                width = Screen.width / scale - 20;
+                Action<string, string> now = used;
+                // Above the parts: below them, many parts push it off the screen.
+                if (GUILayout.Button(closeWord))
+                    now("close", "");
+                Draw(view);
+            }
+            else if (window != null)
             {
                 WindowContent now = window;
                 if (!string.IsNullOrEmpty(now.picture) && Pictures.TryGetValue(now.picture, out Texture2D picture))
@@ -345,7 +481,12 @@ namespace EventSample
                 GUILayout.Label(now.title);
                 GUILayout.Label(now.text);
                 for (int i = 0; i <= now.buttons.Length; i++)
-                    if (GUILayout.Button(i < now.buttons.Length ? now.buttons[i] : closeWord, GUILayout.MinHeight(40)))
+                    if (
+                        GUILayout.Button(
+                            i < now.buttons.Length ? Priced(now.buttons[i], i == 0 ? now.price : 0) : closeWord,
+                            GUILayout.MinHeight(40)
+                        )
+                    )
                     {
                         window = null;
                         answer(i < now.buttons.Length ? i : -1);
@@ -360,7 +501,7 @@ namespace EventSample
                     GUILayout.MinHeight(60)
                 )
             )
-                Try(() => script.Call("touched"));
+                Try(host.Touched);
             GUILayout.EndArea();
         }
     }

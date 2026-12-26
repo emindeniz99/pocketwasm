@@ -127,5 +127,11 @@
   "Ends here: {time}": "Senin saatinle biter: {time}",
   "Saved {name}.{version}.wasm and {name}.json, and {name}.{version}.source.json for your team": "{name}.{version}.wasm ve {name}.json kaydedildi; ekibin için de {name}.{version}.source.json",
   "Something below is not right yet": "Aşağıda düzeltilecek bir şey var",
-  "The name needs small letters from a to z, digits and -, 40 at most. Some short names such as nul or con do not work.": "Ad için a-z küçük harfler, rakam ve - kullan; en çok 40. nul ya da con gibi birkaç kısa ad olmaz."
+  "The name needs small letters from a to z, digits and -, 40 at most. Some short names such as nul or con do not work.": "Ad için a-z küçük harfler, rakam ve - kullan; en çok 40. nul ya da con gibi birkaç kısa ad olmaz.",
+  "Days since the first start": "İlk açılıştan beri geçen gün",
+  "In the game": "Oyunda",
+  "Value": "Değer",
+  "It happens": "Olsun",
+  "Window of the event": "Etkinliğin penceresi",
+  "The player has just closed a window. This one comes after {n} seconds, or at a touch.": "Oyuncu az önce bir pencereyi kapattı. Bu pencere {n} saniye sonra ya da bir dokunuşla gelir."
 }

@@ -16,6 +16,13 @@ sealed class Offer
     public Item[] items { get; set; }
 }
 
+sealed class Window
+{
+    public string text { get; set; }
+    public string[] buttons { get; set; }
+    public double price { get; set; }
+}
+
 sealed class Item
 {
     public string kind { get; set; }
@@ -26,6 +33,7 @@ sealed class Game
 {
     double coins = 350;
     readonly List<string> bought = new List<string>();
+    readonly HashSet<string> given = new HashSet<string>();
 
     // The dialog that is open: what the player can touch, and whom the answer is for.
     string[] buttons;
@@ -48,11 +56,14 @@ sealed class Game
                 coins -= price;
                 return null;
             },
-            ["giveItems"] = a =>
+            // Once for each name.
+            ["giveReward"] = a =>
             {
-                foreach (Item one in JsonSerializer.Deserialize<Item[]>((string)a[0]))
+                if (!given.Add((string)a[0]))
+                    return false;
+                foreach (Item one in JsonSerializer.Deserialize<Item[]>((string)a[1]))
                     Console.WriteLine("  gets " + one.count + " " + one.kind);
-                return null;
+                return true;
             },
             ["showOffer"] = a =>
             {
@@ -74,6 +85,17 @@ sealed class Game
                 buttons = JsonSerializer.Deserialize<string[]>((string)a[1]);
                 question = a[2];
                 Console.WriteLine("  dialog: " + a[0] + " [" + string.Join("] [", buttons) + "]");
+                return null;
+            },
+            // The price stands on the first button, in the words of the game and not of the script.
+            ["showWindow"] = a =>
+            {
+                var window = JsonSerializer.Deserialize<Window>((string)a[0]);
+                buttons = window.buttons;
+                question = a[1];
+                Console.WriteLine(
+                    "  window: " + window.text + " [" + string.Join("] [", buttons) + "], " + window.price + " coins"
+                );
                 return null;
             },
         };

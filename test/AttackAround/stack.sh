@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# stack.sh net|mono|x64|arm64 [-O3|-Os|-O0]: what each way that calls itself, or goes from C# into a module and back, takes of the thread's own stack: at most, and for one turn. x64 and arm64: as Unity's il2cpp makes it, -O0 for a debug build, arm64 with qemu; bench/README.md says what that needs.
+# stack.sh net|mono|x64|arm64|web [-O3|-Os|-O0]: what each way that calls itself, or goes from C# into a module and back, takes of the thread's own stack: at most, and for one turn. x64 and arm64: as Unity's il2cpp makes it, -O0 for a debug build, arm64 with qemu; bench/README.md says what that needs.
+# web: only builds the program for a browser, with WEB=js or wasm, and prints the folders of the program and of the modules; web-stack.mjs beside this file asks it.
 # HOLD=KB: goes along each way as deep as the limits allow on a thread with so much stack, each in a process of its own, and says which ones end the process. NESTING and NATIVE: other values for Limits.Nesting and Limits.NativeStack. WAYS: a part of the names.
 # Without qemu it takes a minute after the first build. The size that new Thread gets does nothing in IL2CPP for Linux, so ulimit -s says it.
 set -euo pipefail
@@ -20,6 +21,8 @@ case $how in
     dotnet build "$work/app" -c Release -v q -nologo -clp:NoSummary -o "$work/bin" > "$work/log.txt" || { grep -m 5 error "$work/log.txt"; exit 1; }; run=(dotnet "$work/bin/app.dll") ;;
   mono) library=/usr/lib/mono/4.5; sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -path '*/Roslyn/bincore/csc.dll' | sort -V | tail -1)"
     dotnet "$csc" -nologo -noconfig -nostdlib -unsafe -optimize+ -langversion:9.0 -warn:0 "-define:MONO;$ticks" -r:$library/mscorlib.dll -r:$library/System.dll -r:$library/System.Core.dll "-out:$work/app.exe" "${sources[@]}" "$here/StackPart.cs"; run=(mono "$work/app.exe") ;;
+  web) export WEB="${WEB:-js}" KEEP=1; . "$core/bench/common.sh"; "$bench/unity.sh" >&2; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; csc "$dll" -target:library "-define:$ticks" "-out:$dll/WasmCore.dll" "${sources[@]}"
+    printf '%s\n' -unsafe "-define:WEB;$ticks" "$here/StackPart.cs" > "$dll/files.rsp"; il2cpp stack "$dll" "@$dll/files.rsp" Experimental; echo "$work/modules"; exit ;;
   x64 | arm64) export ARCH=$how KEEP=1; . "$core/bench/common.sh"; "$bench/unity.sh" >&2; [ $how = x64 ] || "$bench/arm64.sh" >&2
     dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; csc "$dll" -target:library "-define:$ticks" "-out:$dll/WasmCore.dll" "${sources[@]}"
     printf '%s\n' -unsafe "-define:$ticks" "$here/StackPart.cs" > "$dll/files.rsp"; app="$(il2cpp stack "$dll" "@$dll/files.rsp" Experimental)"; echo "$app" >&2; run=("$app/app")
@@ -29,6 +32,6 @@ if [ -z "${HOLD:-}" ]; then ulimit -s 65536; "${run[@]}" measure "${WAYS:-}" "$w
 ulimit -s "$HOLD"; code=0
 while read -r way; do
   [[ "$way" = *"${WAYS:-}"* ]] || continue
-  said="$("${run[@]}" hold "${NESTING:-250}" "${NATIVE:-524288}" "$way" "$work/modules" 2> /dev/null)" && echo "holds on $HOLD KB: $way: ${said#HELD }" || { code=1; echo "ENDS THE PROCESS on $HOLD KB: $way"; }
+  said="$("${run[@]}" hold "${NESTING:-0}" "${NATIVE:-0}" "$way" "$work/modules" 2> /dev/null)" && echo "holds on $HOLD KB: $way: ${said#HELD }" || { code=1; echo "ENDS THE PROCESS on $HOLD KB: $way"; }
 done < <("${run[@]}" names x)
 exit $code

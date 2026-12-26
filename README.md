@@ -101,11 +101,13 @@ imports.Add("game", "load", "ii:i", c => { Pending later = c.Wait(); StartDownlo
 
 It works without a thread, so also in a browser. While a call is paused:
 
-- You may call the same instance; `Done` often needs that, to make a text in the module's memory. A second call that is paused too has to end before the first goes on.
+- You may call the same instance; `Done` often needs that, to make a text in the module's memory. More calls can be paused at the same time, and they go on in any order. Each counts against `Limits.Bytes` with its registers.
 - `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance.
 - A state cannot be saved.
 - **Threads:** a `Module` can serve many at the same time; a `Store` with its instances belongs to one at a time.
 - A call that the module makes through C# cannot stop in the middle, because the C# function would have to stop too. It runs to its end on the fuel of `Limits`, and `c.Wait()` in it is a trap.
+
+**A plugin can keep many calls of its own** that go on by turns, for tasks, `async` or green threads: [docs/stacks.md](docs/stacks.md).
 
 **A plugin can write code for itself.** With `new Joiner().AddTo(imports)` a module can hand over the bytes of a new module, which is checked like any other and shares the memory and the table of its maker. So a language that comes
 as a plugin can translate its programs instead of walking through them. [samples/joins](samples/joins) has such a language in 300 lines of C: its programs run some 35 times as fast that way. The new code counts against the same
@@ -113,7 +115,7 @@ limits, it can only import what its maker exports, and the maker can let go of i
 
 ### Modules from a server
 
-The loader keeps downloaded modules in a folder, which has to be there. The game says which files it takes; the last good one stays until the next is written whole. `Find` gives null when there is none that the game takes, and `Keep` throws a `WasmTrap` for a file that it does not take:
+The loader keeps downloaded modules in a folder, which has to be there. The game says which files it takes; the last good one stays until the next is written whole. `Find` gives null when there is none that the game takes, and `Keep` throws a `WasmTrap` for a file that it does not take. When a newer file is there that the game takes, `Keep` leaves that one, for the slower of two downloads may be the older one:
 
 ```csharp
 var loader = new Loader(Application.persistentDataPath, (name, version, file) => Hash(file) == hashFromMyConfiguration);
@@ -122,6 +124,8 @@ Module quickjs = loader.Find("quickjs", 3) ?? loader.Keep("quickjs", 3, await Do
 
 A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For an engine that is ready at once, keep [a started module](tools/started/README.md).
 `instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. [Why there is no cache of translated code](docs/research/2026-12-26-translated-code.md).
+
+**To take a version back,** say the highest one too: `loader.Find("quickjs", 3, 3) ?? loader.Keep("quickjs", 3, file, 3)` goes from 4 to 3. With a SHA-256 of your configuration that is not needed: the game takes no other file.
 
 Three ways to decide which files to take:
 
@@ -138,6 +142,8 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 **Programs with files.** `new Services { Folder = ... }` gives a program one folder, with a limit for what it may fill. A [plugin of 4 KB](plugins/wasi/README.md) makes the interface WASI of it, which programs in Rust, C and Go expect; the game can download it too.
 [samples/files](samples/files) keeps high scores that way.
 
+**Ready programs from npm.** SQLite, HarfBuzz, Yoga, Rapier, Box2D and others run as they were published, with 30 to 200 lines of C# each that you can copy: [docs/ready-programs.md](docs/ready-programs.md). [samples/sqlite](samples/sqlite/README.md) is a database that a game saves as one file.
+
 **Components.** With the define `WASM_COMPONENTS` a plugin can take and give texts, lists and records, wait for a function of the game, use WASI 0.2 or 0.3, and ask the servers that you allow: [docs/components.md](docs/components.md). That adds 61 to 95 KB to a game that has the define, and nothing to others.
 
 **Many languages.** Rust, C, Go, Kotlin, Dart, Java, Python and others: [docs/languages.md](docs/languages.md) says which to take for a mod, how large and how fast each is, and what to do with files that have old exceptions. Some need a file of [plugins/languages](plugins/languages/README.md) beside the core. Plugins of Extism run with [plugins/extism](plugins/extism/README.md).
@@ -145,6 +151,18 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 [samples/two-engines](samples/two-engines) gives one list of C# functions to two engines, a JavaScript engine in C# that is not public yet and QuickJS on this core, and runs the same script on both. You can read it, and not run it. `test/Use` runs Lua 5.4 and a plugin in Rust.
 
 **A finished program runs unchanged.** `test/Verifier` takes `aprv.wasm` of [apple-purchase-receipt-verifier](https://github.com/emindeniz99/apple-purchase-receipt-verifier): 3 MB of Rust and OpenSSL that verify purchases of Apple's stores. All 764 calls of its tests give the answers of V8, byte for byte, also on a core without any optional part. Its functions stand in the layout of WIT, and the C# class that talks to it has some 50 lines.
+
+## What a thread needs
+
+The engine takes at most so much of the thread's own stack with its usual limits, in KB; the C# functions of your game come on top. An iPhone gives its main thread 1 MB and others 512 KB, Android some 8 MB. An overflow ends the app, and no `catch` sees it.
+
+| | IL2CPP | IL2CPP without optimization | Mono |
+|---|---:|---:|---:|
+| Read a file, run it, save it, however deep its functions go | 25 | 45 | 10 |
+| A module and C# that call each other, 250 times (`Limits.Nesting`), 50 without optimization | 170 to 290 | 260 to 450 | 250 to 490 |
+| Modules as C# (`Limits.NativeStack`, 512 KB) | 512 | interpreted there | up to an exception, which becomes a trap |
+
+Without optimization means Unity's C++ configuration Debug and Xcode's scheme Debug. The engine finds that out at its start. Two stores that call each other need twice as much. [How it was measured](docs/research/2026-12-26-attacks-around.md#fifth-round)
 
 ## What it runs, and what each part adds
 

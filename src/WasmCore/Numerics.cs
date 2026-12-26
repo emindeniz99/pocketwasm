@@ -27,9 +27,21 @@ namespace WasmCore
             const double large = 4503599627370496.0; // 2^52: from here on all are whole, and adding it to less rounds
             double most = Math.Abs(x);
             if (!(most < large))
-                return x + 0.0;
+                return Quiet(x);
             most = most + large - large;
             return Bits.Of(x) < 0 ? -most : most;
+        }
+
+        // Math.Truncate of il2cpp calls modf of the system. That of iOS and Android gives a NaN back as it is.
+        public static double Truncate(double x)
+        {
+            return Quiet(Math.Truncate(x));
+        }
+
+        // Any calculation makes a signalling NaN a quiet one, but x + 0.0 is no calculation for clang where it knows that x is not 0.
+        public static double Quiet(double x)
+        {
+            return double.IsNaN(x) ? Bits.Double(Bits.Of(x) | 0x8000000000000) : x;
         }
 
         public static int LeadingZeros(ulong x)
@@ -221,7 +233,7 @@ namespace WasmCore
                     p = Math.Floor(p);
                     break;
                 case 0x8F:
-                    p = Math.Truncate(p);
+                    p = Truncate(p);
                     break;
                 case 0x90:
                     p = Nearest(p);

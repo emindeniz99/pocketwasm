@@ -129,14 +129,6 @@ namespace WasmCore
         public long Storage;
 #endif
 
-        // Its registers and open calls while another one runs.
-        public long[] Registers,
-            High;
-        public int[] Frames;
-#if !WASM_NO_GC
-        public Table Roots;
-#endif
-
         public Thread(Task task, Inst inst)
         {
             Task = task;
@@ -500,9 +492,12 @@ namespace WasmCore
         void Stop()
         {
             IsDead = true;
+            // After an error: what is paused is gone.
+            Store.Abandon(Current);
+            foreach (Thread one in waiting)
+                Store.Abandon(one);
             Current = null;
             waiting.Clear();
-            Store.Abandon();
         }
 
         Thread Pick(out bool outside)
@@ -544,7 +539,7 @@ namespace WasmCore
                 End();
                 return;
             }
-            bool done = Store.GoOn(me, steps);
+            bool done = Store.Go(me.Run, steps);
             steps = Math.Min(steps, Store.Fuel) - 1;
             if (done)
             {
@@ -868,9 +863,6 @@ namespace WasmCore
     {
         internal Tasks Tasks;
 
-        // The thread whose code stands on the stack.
-        Thread placed;
-
         internal bool MayPause
         {
             get { return CanStop; }
@@ -894,103 +886,17 @@ namespace WasmCore
             get { return limits.Nesting; }
         }
 
-        internal bool GoOn(Thread one, long steps)
-        {
-            if (placed != one)
-            {
-                if (placed != null)
-                    PutAside(placed);
-                placed = one;
-                if (one.Registers != null)
-                    BringBack(one);
-            }
-            bool done = Go(one.Run, steps);
-            if (done)
-                placed = null;
-            return done;
-        }
-
-        void PutAside(Thread one)
-        {
-            Execution x = one.Run;
-            if (x.At < 0)
-                return;
-            if (paused != x)
-                throw new InvalidOperationException("a call into the store that began later is paused");
-            int size = top - x.At,
-                calls = (depth - x.Bottom) * 3;
-            Take(size * 8L + calls * 4L, "paused calls");
-            Array.Copy(Stack, x.At, one.Registers = new long[size], 0, size);
-#if !WASM_NO_SIMD
-            if (high != null)
-                Array.Copy(high, x.At, one.High = new long[size], 0, size);
-#endif
-            Array.Copy(frames, x.Bottom * 3, one.Frames = new int[calls], 0, calls);
-#if !WASM_NO_GC
-            if (heap.Length > 0 || outside.Length > 0)
-            {
-                // Its objects stay alive: the collector looks into tables.
-                if (free.Count == 0)
-                    free.Add(new Table(this, Type.Extern, 0L, long.MaxValue));
-                one.Roots = free[free.Count - 1];
-                free.RemoveAt(free.Count - 1);
-                var roots = new int[size];
-                for (int i = 0; i < size; i++)
-                    roots[i] = (int)one.Registers[i];
-                one.Roots.Items = roots;
-            }
-#endif
-            paused = x.Below;
-            top = x.At;
-            depth = x.Bottom;
-        }
-
-#if !WASM_NO_GC
-        readonly List<Table> free = new List<Table>();
-#endif
-
-        void BringBack(Thread one)
-        {
-            Execution x = one.Run;
-            int size = one.Registers.Length,
-                calls = one.Frames.Length;
-            if (top > x.At)
-                throw new InvalidOperationException("a call into the store that began later is paused");
-            Take(-(size * 8L + calls * 4L));
-            Array.Copy(one.Registers, 0, Stack, x.At, size);
-#if !WASM_NO_SIMD
-            if (one.High != null)
-                Array.Copy(one.High, 0, High(), x.At, size);
-#endif
-            Array.Copy(one.Frames, 0, frames, x.Bottom * 3, calls);
-            x.Below = paused;
-            paused = x;
-            top = x.At + size;
-            depth = x.Bottom + calls / 3;
-            one.Registers = one.High = null;
-            one.Frames = null;
-#if !WASM_NO_GC
-            if (one.Roots != null)
-            {
-                one.Roots.Items = new int[0];
-                free.Add(one.Roots);
-                one.Roots = null;
-            }
-#endif
-        }
-
         // A function of C# for modules in the place of one of a component, with the memory that this one names. It is called first of all, so its registers are the last ones.
         internal long CallRaw(Function f, Instance caller)
         {
             return f.Host(new Call(this, caller, f.Type, top - Math.Max(f.Type.Params.Length, f.Type.Results.Length)));
         }
 
-        // After an error: what was paused is gone.
-        internal void Abandon()
+        internal void Abandon(Thread one)
         {
-            if (placed != null && !placed.Run.IsDone && nesting == 0)
-                Stop(placed.Run);
-            placed = null;
+            Execution x = one == null ? null : one.Run;
+            if (x != null && !x.IsDone && !x.Runs && (nesting == 0 || x.At < 0 || x.Apart >= 0))
+                Stop(x);
         }
 
         // What stands inside of a call for the core, and so has only the fuel that is there. Gives how it was.
@@ -1040,7 +946,6 @@ namespace WasmCore
             public int Nesting;
             public bool InHost;
             public Execution Running;
-            public Thread Placed;
             public long Reserve,
                 Slice,
                 All;
@@ -1062,22 +967,20 @@ namespace WasmCore
                 Nesting = nesting,
                 InHost = inHost,
                 Running = running,
-                Placed = placed,
                 Reserve = reserve,
             };
             nesting = 0;
             inHost = false;
             running = null;
-            placed = null;
             return was;
         }
 
         internal void LeaveInside(Stand was, long steps)
         {
+            MakeRoom(null);
             nesting = was.Nesting;
             inHost = was.InHost;
             running = was.Running;
-            placed = was.Placed;
             Fuel = steps;
             if (was.All == was.Slice)
                 reserve = was.Reserve;

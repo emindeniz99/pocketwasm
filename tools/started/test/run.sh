@@ -22,6 +22,8 @@ for f in "$out"/refuse/*.wat; do wasm-tools parse "$f" -o "${f%.wat}.wasm"; refu
 echo 'log("too early")' > "$out/early.js"; refuses "the library calls log while it loads" "$quickjs" -o "$out/refused.wasm" --with "$out/tool/quickjs.mjs" -- -f log "$out/early.js"
 echo 'a b' > "$out/wrong.js"; refuses "wrong.js: SyntaxError" "$quickjs" -o "$out/refused.wasm" --with "$out/tool/quickjs.mjs" -- "$out/wrong.js"
 [ ! -e "$out/refused.wasm" ] || { echo "WRONG a refusal leaves a file"; code=1; }; echo "refused: $(ls "$out"/refuse/*.wat | wc -l) modules and 2 libraries"
+# A tool that is reached through a link does its work or says what is wrong. It did nothing, and ended with 0.
+ln -s tool "$out/link"; ! node "$out/link/start.mjs" > /dev/null 2>&1 || { echo "WRONG through a link the tool does nothing"; code=1; }
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 dotnet "$out/program/started.dll" "${pairs[@]}" quickjs "$out/quickjs.wasm" || code=1
 exit $code

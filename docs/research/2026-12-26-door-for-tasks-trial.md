@@ -1,6 +1,6 @@
 # The door for tasks: a trial
 
-2026-12-26. The components session wrote [what tasks as a plugin need](2026-12-26-door-for-tasks.md). This is the trial in the core, with numbers. **Nothing of it is in the core yet:** it waits for a yes. The whole change is [scripts/door-for-tasks.patch](scripts/door-for-tasks.patch); `git apply --directory=projects/csharp-wasm-core` takes it.
+2026-12-26. [What tasks as a plugin need](2026-12-26-door-for-tasks.md) came first. This is the trial in the core, with numbers. **Both parts are in the core since the same day.** The module is called `stacks-1` there and its functions `new`, `resume`, `suspend` and `end`: [docs/stacks.md](../stacks.md) is the page for users. What stands below is the trial as it was.
 
 ## What it costs
 
@@ -56,13 +56,8 @@ No released compiler makes these instructions on 2026-12-26, as far as I know, s
 - 16 mistakes and attacks, such as stacks without number, without end, too deep, or a trap in one while another call is paused.
 - The tests of atomics: who waited first is woken first, whichever goes on first.
 - 300 calls of `Function.Begin` in any order, 60,000 turns, and no byte stays counted.
-- Not done: ARM64, Mono, planted faults, and a page for users. They come with the yes.
+- Since then: ARM64, Mono, 28 planted faults, and the page.
 
 ## Found on the way
 
 A call that waited for C# gave the module free steps when C# had the result at once: a loop of such calls had no end. The repair is in the core, with a test.
-
-## Questions
-
-1. **Yes or no to part 1?** I would take it even without tasks as a plugin, for the threads and for games with two long calls.
-2. **The names** `stack.new`, `stack.resume`, `stack.suspend`, `stack.end`: the module sees them, so they are hard to change later.

@@ -401,7 +401,6 @@ namespace UnityEngine
     [AttributeUsage(AttributeTargets.Field)]
     public class HideInInspector : Attribute { }
 
-    [AttributeUsage(AttributeTargets.Field)]
     public class HeaderAttribute : Attribute
     {
         public HeaderAttribute(string header) { }
@@ -665,6 +664,8 @@ namespace UnityEngine.Networking
         public Result result { get; private set; }
         public string error { get; private set; }
         public int timeout { get; set; }
+        public int redirectLimit { get; set; } = 32;
+        public static int LastRedirects;
         public ulong downloadedBytes { get; private set; }
         public static bool Slow; // the answer comes a megabyte in each frame
         public static int LastTimeout;
@@ -710,6 +711,7 @@ namespace UnityEngine.Networking
         {
             Asked++;
             LastTimeout = timeout;
+            LastRedirects = redirectLimit;
             if (Server.TryGetValue(url, out byte[] file))
                 rest = file;
             else

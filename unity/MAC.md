@@ -4,7 +4,7 @@ Two things: an app that tries the engine on a phone by itself, and a short list 
 
 ## The app that tries everything
 
-[Trial](Trial) has 21 parts: the official tests in three ways, WASI 0.1, 0.2 and 0.3, HTTP over `UnityWebRequest`, files while the app dies, saved starts, the five events, frame times, speed, what a start consists of, and how deep the stack goes. It needs no hand.
+[Trial](Trial) has 22 parts: the official tests in three ways, WASI 0.1, 0.2 and 0.3, HTTP over `UnityWebRequest`, files while the app dies, saved starts, the five events, frame times, speed, what a start consists of, and how deep the stack goes. It needs no hand.
 
 **1. Build.** You need [what the tests need](../CONTRIBUTING.md#a-change), and ninja and `llvm-size`, which `brew install ninja llvm` brings. `make.sh` says what is missing.
 
@@ -58,9 +58,9 @@ A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on t
 2. The Inspector of `orbit` shows its size, four exports and two imports. *Scripts > WebAssembly* on an object has tooltips, and fields in an order that makes sense.
 3. *OrbitSample*, Play: an **orange** cube flies along a flower. In a build from an empty scene too, with the Built-in and the Universal Render Pipeline: pink is wrong.
 4. *EventSample* with *Forget*, Play: a blue window with a time that runs down. Buy it: the window goes, the player has 600 coins, and no error follows. Turn the phone: title, items, time, price and player stay readable. Touch the buttons also in a project with only the new Input System.
-5. *Project Settings > WebAssembly*: is the page clear? Choose Small, Apply: one compile. The *event.wasm* of the sample Event is an import error then, because it needs exceptions, and so is a module with SIMD. Each names its tick, and with the tick it goes.
+5. *Project Settings > WebAssembly*: is the page clear? Choose Tiny, Apply: one compile. The *event.wasm* of the sample Event is an import error then, because it needs exceptions, and so is a module with SIMD. Each names its tick, and with the tick it goes.
 6. A component without its functions: one red line that names the missing one, and a click on it selects the object.
 
-**In a browser.** WebGL: the cube flies.
+**In a browser.** WebGL: the cube flies. Leave *Enable Exceptions* as it is, for the official tests of the trial have to be right with it: 0 wrong. If not, the core got no checks of arrays ([why](../docs/research/2026-12-26-checks-in-webgl.md)).
 
 **From a server.** A signed module over https, then without the network, then with a changed byte: it runs, it runs, "the signature is wrong". `tools/sign.mjs` makes the key and signs.

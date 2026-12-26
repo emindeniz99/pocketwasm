@@ -219,3 +219,24 @@ Two tests were wrong for IL2CPP and not the engine. IL2CPP keeps literals of C# 
 - Plugins of Extism, side modules, Dart, Java and MoonBit in turns with C#. They go through the same circle with functions of their own.
 - Components as ARM64 code with -O0, but for their depth. With -Os the parts `borders`, `strangers`, `late` and `pipes` ran and gave the same as on .NET.
 - The table's numbers for ARM64 with -O0 are from the core before 81b3e7f0e. For x64 the newer core takes 4 % more for each turn.
+
+## What became of it
+
+Repaired the same day, in KB on x64, at most with the usual limits:
+
+| | before | now |
+|---|---:|---:|
+| One turn between C# and a module, -O0 | 22.4 | 3.0 |
+| All turns, small functions, -O0 | 5,500 | 260 (50 turns) |
+| All turns, a script of JZ, -O0 | 6,400 | 420 |
+| Modules as C#, both kinds in turns, -O3 on ARM64 | 892 | 359 |
+
+1. From the fifth turn on the main loop is not on the stack while C# runs: it hands the call to `Store.Turns` and is entered again behind it. That costs such a call 25 ns more, 57 and not 32, so the first four go the old way. The main loop runs no more instructions than before.
+2. A build without optimization is found at the start: `Frame` measures how far a variable is from the same one in the call around it. That is 48 bytes with -O1, -O3 and -Os on both processors, and 400 or more with -O0. The define `DEBUG` would say nothing about Xcode's scheme. There `Limits.Nesting` is 50, and modules as C# are interpreted.
+3. A change between compiled and interpreted code pays for the arguments of the widest function. A compiled function pays up to 600 bytes more for its length. All 1,625 functions of QuickJS and 609 of Lua take no more than they pay, on x64 and ARM64. Before, 33 and 19 took more, the worst 2.4 times as much. A recursion in JavaScript gets 330 calls deep and not 520.
+4. Two stores still count for themselves. One count for the thread made a call from C# into a module cost 34 ns and not 23, because IL2CPP looks up the thread each time.
+5. The three tests get their small stack from `ulimit -s` as IL2CPP code, 256 KB and 1 MB, and pass.
+
+Not repaired: item 6, which is a matter of .NET.
+
+In a small game this adds 2.8 KB, zipped, with -Os: 0.8 to find a build without optimization, 1.3 for `Turns`, the rest together. On phones, in a release build and before this repair, 778 turns went well on a thread of 512 KB of an iPad, three times what `Limits.Nesting` allows ([the report](2026-12-26-phones.md)). A debug build was not tried on a phone.

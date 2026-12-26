@@ -60,6 +60,11 @@ static class HostPart
             Coins -= price;
         }
 
+        public void AskToPay(int price, Action<bool> answer)
+        {
+            answer(true);
+        }
+
         public void Give(string giving, Item[] items)
         {
             foreach (Item item in items)
@@ -176,6 +181,8 @@ static class HostPart
 
         public override void Pay(int price) { }
 
+        public override void AskToPay(int price, Action<bool> answer) { }
+
         /// <summary>For cut.sh: what the player has, on the disk, with the name of each giving, as a careful game does.</summary>
         public string Saved;
 
@@ -211,7 +218,7 @@ static class HostPart
 
         public Event(string module, IEventGame game, string name = "weekend", int day = 20000)
         {
-            Host = new EventHost(name, game);
+            Host = new EventHost(name, game, new EventRules { ServerClock = 1 });
             // As DemoGame makes it.
             Script = new JzScript(
                 new Module(File.ReadAllBytes(Path.Combine(modules, module + ".wasm"))),
@@ -551,7 +558,8 @@ static class HostPart
                     text =
                         "{\"name\":\"demo\",\"functions\":[\""
                         + string.Join("\",\"", new EventHost("a", new Game()).Functions.Keys)
-                        + "\"]}",
+                        // A game without the clock of a server has no giveItems.
+                        + "\",\"giveItems\"],\"optional\":[\"giveItems\"]}",
                 },
             };
             Do(demo, "Start");
@@ -565,6 +573,76 @@ static class HostPart
                 "okTrue"
             );
         }
+    }
+
+    // Version 2 on DemoGame: each kind of part, with values that no screen has.
+    static void Parts()
+    {
+        const BindingFlags all = BindingFlags.Instance | BindingFlags.NonPublic;
+        void Do(DemoGame g, string name)
+        {
+            typeof(DemoGame).GetMethod(name, all).Invoke(g, null);
+        }
+        var file = new WasmFile();
+        typeof(WasmFile).GetField("bytes", all).SetValue(file, File.ReadAllBytes(Path.Combine(modules, "parts.wasm")));
+        var demo = new DemoGame { module = file };
+        demo.about = new TextAsset
+        {
+            text =
+                "{\"name\":\"parts\",\"functions\":[\""
+                + string.Join("\",\"", new EventHost("a", demo).Functions.Keys)
+                + "\"]}",
+        };
+        Do(demo, "Start");
+        var script = (JzScript)typeof(DemoGame).GetField("script", all).GetValue(demo);
+        script.Call("shows");
+        string See()
+        {
+            Do(demo, "Update");
+            GUILayout.Drawn.Clear();
+            string end = Tests.End(() => Do(demo, "OnGUI"));
+            Do(demo, "Update");
+            return end + string.Join("|", GUILayout.Drawn.SkipWhile(x => x != "Win a level").Skip(1));
+        }
+        t.Same(
+            "each kind of part",
+            See(),
+            "Close|Hello|One/Two|field x||box 100|box 100|box 100|box 0|366.00:00:00|More"
+        );
+        GUILayout.Tab = 0;
+        See();
+        GUILayout.Tab = -1;
+        t.Same("a tab", script.Call("heard") + "", "t=0");
+        See();
+        GUILayout.Touched = "Win a level";
+        See();
+        t.Same("a level", script.Call("heard") + "", "levelWon 12");
+        GUILayout.Touched = "More";
+        See();
+        GUILayout.Touched = null;
+        t.Same("the script takes a part away", See().Contains("One/Two"), false);
+        GUILayout.Touched = "Close";
+        See();
+        GUILayout.Touched = null;
+        t.Same("closed", script.Call("heard") + See(), "close=");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        t.Same(
+            "as many views as it can",
+            script.Call("greedy") + "",
+            "an event changes its view 20 times in a frame at most"
+        );
+        long greedy = watch.ElapsedMilliseconds;
+        watch.Restart();
+        string longList = Tests.End(() => t.Note("a view of 200,000 parts: " + script.Call("long")));
+        t.Note(
+            "  20 views in a frame: "
+                + greedy
+                + " ms, one of 200,000 parts: "
+                + watch.ElapsedMilliseconds
+                + " ms "
+                + longList
+        );
+        t.Check("a long list is no long frame", watch.ElapsedMilliseconds < 3000, watch.ElapsedMilliseconds + " ms");
     }
 
 #if !MONO && !IL2CPP
@@ -613,8 +691,8 @@ static class HostPart
                             )[k.GetString()] + "";
                         try
                         {
-                            new EventHost("a", new Game()).Functions["giveItems"](
-                                new object[] { "[{\"kind\":\"" + k.GetString() + "\",\"count\":" + most + "}]" }
+                            new EventHost("a", new Game()).Functions["giveReward"](
+                                new object[] { "a", "[{\"kind\":\"" + k.GetString() + "\",\"count\":" + most + "}]" }
                             );
                         }
                         catch (ArgumentException e)
@@ -650,6 +728,7 @@ static class HostPart
         Frames();
         Pictures();
         Demo();
+        Parts();
 #if !MONO && !IL2CPP
         Templates();
 #endif

@@ -17,12 +17,12 @@ services.Close();
 - **One folder**, which it sees as `/`. Without `Folder` it has no files. Give each program its own: two programs with one folder can read each other's files.
 - **No name of the program reaches the system.** `Services` keeps folders and names in an index of its own, and the files on the disk have numbers. So `..`, an absolute path, a link or a Windows name such as `NUL` cannot lead out, and `Save.txt` and `save.txt` are two files on each system.
 - The game reads and writes the files of the program by name: `services.ReadFile("scores.txt")`, `services.WriteFile("levels/1.txt", bytes)`, `services.FileNames()`.
-- **A file takes the place of another in one step**, so a program that writes a new file, closes it and renames it never leaves half a file, whenever the game ends or the battery dies. `fd_sync` returns when the file is on the disk.
+- **A file takes the place of another in one step**, so a program that writes a new file, closes it and renames it never leaves half a file, whenever the game ends. `fd_sync` returns when the system says that the file is on the disk. On iOS that means less: `fsync` there does not wait for the memory chips, and C# cannot ask for more. When the app or the system ends, everything is there; when the power goes in that moment, the last changes may be missing.
 - **A change that fails did not happen.** When the device has no room, the program gets an error and `WriteFile` an exception, and the old file and its name are still there.
 - **On a full disk a program can still delete files.** `Services` keeps some room for that, `index.room` in the folder.
 - There are no links.
 - `MostBytes` limits what all files in the folder take together, and `MostOpen` how many are open. The device gives out blocks, so a file counts as a multiple of 4,096 bytes, and each file or folder 2,048 more for its name: 1,000 files of one byte count 6 MB. A file that the program removed counts until it is closed.
-- Each call for a file takes 5,000 steps of `Limits.Fuel`, and 200,000 for each time that something has to be on the disk, so a program cannot keep the disk busy for long. With the usual ten billion steps it can do that 50,000 times.
+- Each call for a file takes 5,000 steps of `Limits.Fuel`, and 200,000 for each time that something has to be on the disk, with some 400 for each name in the folder, so a program cannot keep the disk busy for long. With the usual ten billion steps it can do that 50,000 times.
 - Each new, renamed or removed file writes the whole index, a step for each byte. That is meant for tens or hundreds of files. Close the services of one program before another one uses the folder.
 - There is no network, and there are no other programs to start.
 

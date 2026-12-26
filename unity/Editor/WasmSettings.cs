@@ -21,7 +21,7 @@ namespace WasmCore.Editor
                 Without,
                 Needs, // Needs: the symbol of a part that this one does not work without
                 Inside; // the symbol of an extra that has this one in it: the page shows it with that one only
-            public bool InSmall,
+            public bool InTiny,
                 IsExtra; // an extra is not in Full
 
             // Whether the symbol leaves the part out, or takes it in.
@@ -38,7 +38,7 @@ namespace WasmCore.Editor
             {
                 Name = "Validator",
                 Symbol = "WASM_NO_VALIDATOR",
-                InSmall = true,
+                InTiny = true,
                 Text = "refuses a wrong module before it runs, in the importer too",
                 Without =
                     "a wrong module can give wrong results or a WasmTrap in the middle. It still cannot reach the game's memory",
@@ -100,6 +100,7 @@ namespace WasmCore.Editor
                 Symbol = "WASM_NO_PIECES",
                 Text = "memory takes room where a module wrote to it, and grows without a copy",
                 Without = "all pages of a module take room from the start. Scripts run some percent faster",
+                InTiny = true,
             },
             new Part
             {
@@ -132,6 +133,17 @@ namespace WasmCore.Editor
                 Symbol = "WASM_NO_PAUSE",
                 Text = "calls that go on in the next frame, and C# functions whose result comes later",
                 Without = "a function of a frame that takes too many steps ends in an error",
+                InTiny = true,
+            },
+            new Part
+            {
+                Name = "Stacks",
+                Symbol = "WASM_NO_STACKS",
+                Needs = "WASM_NO_PAUSE",
+                Text =
+                    "the class Stacks, with which a plugin keeps many calls that go on by turns, for tasks and async. With the stripping level High it is only in a game that uses it",
+                Without = "C# that uses it does not compile",
+                InTiny = true,
             },
             new Part
             {
@@ -148,6 +160,7 @@ namespace WasmCore.Editor
                 Text =
                     "the class Services: files in one folder, the time, random bytes, streams. A plugin makes WASI of them. With the stripping level High it is only in a game that uses it",
                 Without = "C# that uses it does not compile",
+                InTiny = true,
             },
             new Part
             {
@@ -169,7 +182,7 @@ namespace WasmCore.Editor
             {
                 Name = "Kept modules",
                 Symbol = "WASM_NO_LOADER",
-                InSmall = true,
+                InTiny = true,
                 Text =
                     "a module of a server stays on the device, so the next start does not wait for the server and works without a network. Also the class Loader",
                 Without = "each start asks the server, and C# that uses Loader does not compile",
@@ -269,7 +282,7 @@ namespace WasmCore.Editor
             get { return NamedBuildTarget.FromBuildTargetGroup(EditorUserBuildSettings.selectedBuildTargetGroup); }
         }
         static readonly Dictionary<string, bool> changes = new Dictionary<string, bool>(); // ticks that Apply has not written yet, by their symbol
-        static bool isCustom; // chosen, though the ticks are those of Full or Small
+        static bool isCustom; // chosen, though the ticks are those of Full or Tiny
 
         [SettingsProvider]
         internal static SettingsProvider Page()
@@ -291,30 +304,30 @@ namespace WasmCore.Editor
             bool isHigh = PlayerSettings.GetManagedStrippingLevel(Selected) == ManagedStrippingLevel.High;
             Part[] own = Parts.Where(p => !p.IsExtra).ToArray();
             bool isFull = own.All(IsTicked),
-                isSmall = own.All(p => IsTicked(p) == p.InSmall);
+                isTiny = own.All(p => IsTicked(p) == p.InTiny);
             int before =
-                isCustom || !isFull && !isSmall ? 2
+                isCustom || !isFull && !isTiny ? 2
                 : isFull ? 0
                 : 1;
             int full = WasmSizes.Of("FULL", isHigh),
-                small = WasmSizes.Of("SMALL", isHigh);
+                tiny = WasmSizes.Of("TINY", isHigh);
             int choice = EditorGUILayout.Popup(
                 "WebAssembly in the game",
                 before,
-                new[] { "Full (" + KB(full) + ")", "Small (" + KB(small) + ")", "Custom" }
+                new[] { "Full (" + KB(full) + ")", "Tiny (" + KB(tiny) + ")", "Custom" }
             );
             if (choice != before)
             {
                 isCustom = choice == 2;
                 foreach (Part p in own)
                     if (choice < 2)
-                        Tick(p, choice == 0 || p.InSmall);
+                        Tick(p, choice == 0 || p.InTiny);
             }
             Text(
-                "Small saves "
-                    + KB(full - small)
+                "Tiny saves "
+                    + KB(full - tiny)
                     + " of download. It leaves out "
-                    + string.Join(", ", own.Where(p => !p.InSmall).Select(p => p.Name))
+                    + string.Join(", ", own.Where(p => !p.InTiny).Select(p => p.Name))
                     + "."
             );
             Text(

@@ -17,7 +17,7 @@ project() { # NAME, the sources
     <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><InvariantGlobalization>true</InvariantGlobalization><DebugType>none</DebugType>
     <TieredCompilation>false</TieredCompilation><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>\$(NoWarn);0649;0067</NoWarn><DefineConstants>\$(DefineConstants);UNITY_2022_3_OR_NEWER;$ticks</DefineConstants>
   </PropertyGroup>
-  <ItemGroup><Compile Include="$2" /></ItemGroup>
+  <ItemGroup><Compile Include="$2" Exclude="$out/package/Components/Checks.cs;$out/package/Samples~/**/Checks.cs" /></ItemGroup>
 </Project>
 P
   dotnet build "$out/$1" -c Release -v q -nologo -clp:NoSummary -o "$out/$1/bin" > "$out/$1/log.txt" || { grep -m 10 error "$out/$1/log.txt" | sort -u >&2; return 1; }
@@ -32,7 +32,7 @@ fi
 if [ -z "${ONLY:-}" ] && [ -f "$core/samples/scripts/host/EventHost.cs" ]; then
   mkdir -p "$out/host"; cp "$core/samples/scripts/game.d.ts" "$core"/samples/scripts/templates/*.schema.json "$here"/modules/host/*.ts "$out/host/"
   for f in "$here"/modules/host/*.ts; do node "$core/tools/scripts/build.mjs" "$out/host/$(basename "$f")" -o "$out/host/$(basename "$f" .ts).wasm" > "$out/host/log.txt" 2>&1 || { cat "$out/host/log.txt" >&2; exit 1; }; done
-  ticks="$ticks;UNITY_5_3_OR_NEWER"; project host "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$core/unity/Components/WasmFile.cs;$core/samples/scripts/host/EventHost.cs;$core/samples/scripts/host/UnityGame.cs;$core/samples/scripts/host/DemoGame.cs;$here/HostStub.cs;$here/HostPart.cs;$here/Tests.cs" 2> /dev/null || { echo "NOT TRIED: host, for this core has another samples/scripts/host" >&2; [ ! -f "$out/host/bin/host.dll" ] || mv -f "$out/host/bin/host.dll" "$out/host/bin/old.dll"; }
+  ticks="$ticks;UNITY_5_3_OR_NEWER"; project host "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$core/unity/Components/WasmFile.cs;$core/samples/scripts/host/Event*.cs;$core/samples/scripts/host/UnityGame.cs;$core/samples/scripts/host/DemoGame.cs;$here/HostStub.cs;$here/HostPart.cs;$here/Tests.cs" 2> /dev/null || { echo "NOT TRIED: host, for this core has another samples/scripts/host" >&2; [ ! -f "$out/host/bin/host.dll" ] || mv -f "$out/host/bin/host.dll" "$out/host/bin/old.dll"; }
 fi
 if [ -d "$core/src/WasmCore.Components" ]; then
   mkdir -p "$out/comp" "$out/components"; for f in "$here"/modules/components/*.wat; do wasm-tools parse "$f" -o "$out/components/$(basename "$f" .wat).wasm"; done; cp "$here"/modules/components/{both,threads}.wat "$out/components/"

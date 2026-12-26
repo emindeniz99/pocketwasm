@@ -48,7 +48,7 @@ static class Program
         if (a[0] == "bombs")
             return Bombs.Run();
 #endif
-#if !WASM_NO_ASYNC && !WASM_CONVERTED
+#if !WASM_NO_ASYNC
         if (a[0] == "host")
             return Host.Run(File.ReadAllBytes(a[1]));
         if (a[0] == "turns")
@@ -217,6 +217,7 @@ static class Program
                     now = Make(new ComponentFile(Bytes(p[2])));
                     return null;
                 case "define":
+                    components[p[3]] = null;
                     components[p[3]] = new ComponentFile(Bytes(p[2]));
                     return null;
                 case "instance":
