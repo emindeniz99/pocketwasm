@@ -27,7 +27,11 @@ namespace WasmCore
 
 		static byte[] Find(string path, Takes takes, out int place)
 		{
-			byte[] a = Read(path, 0, out int versionA, out int markA), b = Read(path, 1, out int versionB, out int markB);
+			byte[] a, b;
+			int versionA, markA, versionB, markB, looks = 0;
+			// Another process can write the first place after this one looked there, and delete the second before it looks there. So it looks again when both are empty.
+			do { a = Read(path, 0, out versionA, out markA); b = Read(path, 1, out versionB, out markB); }
+			while (a == null && b == null && ++looks < 5);
 			for (int i = 0; i < 2; i++)
 			{
 				place = b == null || a != null && versionA > versionB ? 0 : 1;

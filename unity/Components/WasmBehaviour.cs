@@ -35,7 +35,7 @@ namespace WasmCore
 		[Tooltip("Millions of steps for the start and for each call. A step is about one instruction")] public float MillionSteps = 500;
 		[Tooltip("Millions of steps for the function of each frame. A call that needs more goes on in the next frame")] public float MillionStepsPerFrame = 20;
 		[Tooltip("The most memory that the module may use, with what the engine keeps of it")] public int Megabytes = 64;
-		[Tooltip("The most lines that the module may write into the Console in a frame. Then one line says how many were left out")] public int LinesPerFrame = 100;
+		[Tooltip("The most lines that the module may write into the Console in a frame, where a long one counts as one for each 200 letters. Then one line says how many were left out")] public int LinesPerFrame = 100;
 
 		readonly Limits limits = new Limits();
 		readonly long[] seconds = new long[1], nothing = new long[0];
@@ -299,19 +299,20 @@ namespace WasmCore
 			}
 		}
 
-		int lines;
+		int lines, more;
 
 		void EndLine(int stream)
 		{
 			// Unity writes each line with its stack into a file. A module can make a million of them in a frame.
-			if (++lines <= LinesPerFrame) { if (stream == 2) Debug.LogWarning(ModuleName + ": " + line, this); else Debug.Log(ModuleName + ": " + line, this); }
+			if (lines >= LinesPerFrame) more++;
+			else { lines += 1 + line.Length / 200; if (stream == 2) Debug.LogWarning(ModuleName + ": " + line, this); else Debug.Log(ModuleName + ": " + line, this); }
 			line.Length = 0;
 		}
 
 		void EndFrame()
 		{
-			if (lines > LinesPerFrame) Debug.LogWarning(ModuleName + ": " + (lines - LinesPerFrame) + " more lines in one frame are not shown. Lines Per Frame of the component is the limit", this);
-			lines = 0;
+			if (more > 0) Debug.LogWarning(ModuleName + ": " + more + " more lines in one frame are not shown. Lines Per Frame of the component is the limit", this);
+			lines = more = 0;
 		}
 
 		void OnDisable() { EndFrame(); }

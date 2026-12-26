@@ -33,7 +33,7 @@ namespace WasmCore.Samples
 		public EventGame(Player begin, bool forget, EventWindows windows, Action<object, object> answer)
 		{
 			player = begin;
-			if (!forget) player = Load(path) ?? Load(path + ".part") ?? begin;
+			if (!forget) player = Load() ?? begin;
 			windows.ShowPlayer(player);
 			// The answer comes later: the last argument is what the script waits for.
 			Func<object[], object> ask = a => { windows.Ask((string)a[0], JsonUtility.FromJson<Texts>("{\"list\":" + a[1] + "}").list, place => answer(a[2], place)); return null; };
@@ -70,7 +70,18 @@ namespace WasmCore.Samples
 		// {"list":[..]} without what stands around the list, for JsonUtility writes no list alone.
 		static string List(string json) { return json.Substring(8, json.Length - 9); }
 
-		static Player Load(string path)
+		// The file beside the other one is the only one when the game ended while it was saving. Then it takes that place at once, for the next Save writes over it.
+		Player Load()
+		{
+			Player saved = Read(path);
+			if (saved != null) return saved;
+			saved = Read(path + ".part");
+			if (saved == null) return null;
+			try { Move(); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+			return saved;
+		}
+
+		static Player Read(string path)
 		{
 			try { return File.Exists(path) ? JsonUtility.FromJson<Player>(File.ReadAllText(path)) : null; }
 			catch (Exception e) when (e is IOException || e is ArgumentException) { Debug.LogWarning("The saved player cannot be read: " + e.Message, null); return null; }
@@ -86,6 +97,11 @@ namespace WasmCore.Samples
 				part.Write(text, 0, text.Length);
 				part.Flush(true); // to the disk, before the old one goes: the battery can be empty any time
 			}
+			Move();
+		}
+
+		void Move()
+		{
 			if (File.Exists(path)) File.Delete(path);
 			File.Move(path + ".part", path);
 		}

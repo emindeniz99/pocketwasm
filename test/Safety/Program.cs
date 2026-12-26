@@ -673,7 +673,7 @@ static class Program
 		Check(x.Result == 500500, "a paused call after other calls");
 		x = one.Begin("sum", 1000); x.Run(100);
 		Execution y = one.Begin("sum", 2000), z = one.Begin("sum", 10);
-		Check(!y.Run(100) && End(() => x.Run(100)) == "InvalidOperationException", "the older of two");
+		Check(!y.Run(100) && !x.Run(100000) && !x.RunFor(100000) && !x.IsDone && !x.IsWaiting, "the older of two waits for the younger one");
 		Check(z.Run(1000) && z.Result == 55, "a third one that ends");
 		while (!y.Run(1000)) { }
 		while (!x.Run(1000)) { }

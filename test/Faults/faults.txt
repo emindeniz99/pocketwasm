@@ -560,11 +560,6 @@ Pause.cs
 < int r = depth++ * 3;
 > int r = depth * 3;
 
-an older paused call may go on
-Pause.cs
-< if (x.At >= 0 && x != paused)
-> if (x.At >= 0 && paused == null)
-
 a stopped call keeps its registers
 Pause.cs
 < paused = x.Below; top = x.At;
@@ -591,7 +586,7 @@ Store.cs
 > { all = Fuel; }
 
 a call back gets new fuel each time
-Store.cs
+Pause.cs
 < reserve = Fuel - left; Fuel = left;
 > reserve = limits.Fuel; Fuel = left;
 
@@ -1079,3 +1074,13 @@ a vector loses its upper lanes of floats
 Simd.cs
 < up = Two((float)(Bits.Float(b) - Bits.Float(d))
 > up = Two((float)(Bits.Float(b) + Bits.Float(d))
+
+an older call goes on while a later one is paused
+Pause.cs
+< if (x.IsWaiting || IsBelow(x)) return false;
+> if (x.IsWaiting) return false;
+
+a call that cannot go on yet takes the whole time
+Pause.cs
+< if (IsWaiting || Function.Store.IsBelow(this) || watch.
+> if (IsWaiting || watch.

@@ -8,7 +8,7 @@ modules="$(realpath "$1")"; CORE="$(cd "${CORE:-$here/../..}" && pwd)"; tool="$C
 mkdir "$made/src"; cp "$CORE"/src/WasmCore/*.cs "$made/src/"
 python3 - "$made/src/Module.cs" <<'PY'
 import sys
-text, mark = open(sys.argv[1]).read(), "\t\t\t\tif (check) new Validator(this).Check();\n#endif\n"
+text, mark = open(sys.argv[1]).read(), "\t\t\t\tif (check) new Validator(this, work).Check();\n#endif\n"
 assert text.count(mark) == 1
 open(sys.argv[1], "w").write(text.replace(mark, mark + "\t\t\t\tAttached.To(this);\n"))
 PY
