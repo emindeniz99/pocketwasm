@@ -115,4 +115,49 @@ All 18 lines about the files are gone. `known.txt` has 45 lines, 41 of them new.
 - A script that makes the compiler itself work for minutes.
 - `host` on Mono. The files ran there and gave the same.
 
+Four of these were tried later the same day, on `feat/csharp-wasm-scripts`:
+
+- **A store that answers twice or never:** never was a fault, for the event could not sell again until the game started anew. Now the first answer counts, and after ten minutes the purchase failed for the script.
+- **An event with the name of a device of Windows:** the files of the game are safe, because they have numbers for names. `NAME.json` and `NAME.wasm` were not, so the panel and the drafts refuse such a name. Nobody ran it on Windows.
+- **A script that makes the compiler work for minutes:** 300 types of one line took 27 seconds. The server of the drafts stood still meanwhile, and the panel had no end. Both stop after 60 seconds now.
+- **`host` on Mono 6.8:** 27 tests, 0 wrong. `mono.sh` does it from now on. The forms are left out there, because Mono has no `System.Text.Json`.
+
 `tools/scripts/check.mjs` still says NOT TRIED for csharp-js-engine, because the copy beside it is older than the check expects.
+
+# Fourth round
+
+2026-12-26, morning. The part that reads and runs components, `src/WasmCore.Components` at 2e6f37bb7 of `feat/csharp-wasm-components`, with the plugins for WASI 0.2 and 0.3. The scripts of `feat/csharp-wasm-scripts` at 952225f7c are merged, and all older parts pass on them with one known fault.
+`known.txt` has 18 new lines, all under `comp`. The long random runs were on 5c6db3d65, eight commits before, and a shorter one was repeated on 2e6f37bb7.
+
+## What broke, worst first
+
+1. **A file of 40 KB ends the whole app.** 12,000 lists in each other are enough on a thread of 1 MB, 8,000 on one of 512 KB. The stack overflows while the file is read, and no `catch` sees it. Four places walk types this way, and values for C# too. wasmtime takes 90 lists in each other and refuses 98. (`Names.cs:77`, `Types.cs:373`, `Scope.cs:215`, `Values.cs:269`, `:636`)
+2. **C# and a component that call each other end the app too.** `Limits.Nesting` allows 250, and each one takes about 5 KB of stack in place of some hundred bytes. 1, 2 and 3 MB are too little, 4 MB are enough. (`Tasks.cs:534`)
+3. **Memory beside the limit.** With `Limits.Bytes` at 64 MB, texts of error contexts took 1.5 GB in 0.8 s, and arguments of calls that wait for C# 1.1 GB. (`Builtins.cs:189`, `:642`)
+4. **Small files that take long to read.** 119 KB took 22 s and 560 KB took 55 s, and twice the size takes four times as long or more. Each start function of a component also has all of `Limits.Fuel` for itself. (`Scope.cs:316`, `:340`, `Builtins.cs:366`)
+5. **Work that costs nothing.** Taking something out of a set of 100,000 takes 0.4 ms and some 50 steps. 200,000 single bytes for C# take 6 s when the game asked for all of them at once. (`Streams.cs:46`, `:213`)
+6. **An export that the type leaves out is there all the same.** C# and other components can call it. (`Scope.cs:565`)
+7. **Lent things.** C# can drop a resource while a call still has it, and can give a borrowed one back after its call. The component then reads what is gone, in its own memory. (`Values.cs:794`)
+8. **A task that ends without its result** leaves its caller waiting for ever. The standard and wasmtime trap. (`Tasks.cs:665`)
+9. **A stream of another store is taken**, and its bytes cross. Only the game can do that. (`ComponentStream.cs:128`)
+
+`test/Components/Bombs.cs:69` writes the number of a type from 64 on as another number (`i | 1 << 28`). Those bombs end at "unknown type" and never reach what they are for. `S(i)`, a signed number, is right.
+
+## What held
+
+- 15,000 random programs for two instances with streams, futures, sets, subtasks and cancelling, and 3,100 for four threads of one task: the same numbers, events and traps as wasmtime 52, whole and in slices, but for item 8. wasmtime itself ran out of fibers in four. Two thread programs gave another order. In the one that was followed two threads were ready, and the standard leaves open which goes first; the other one was not followed.
+- 6,500 components with places, lengths and a `realloc` that lie, in three encodings: the same as wasmtime.
+- 160,000 damaged official files with the author's tool and new seeds: no wrong end, the slowest call 0.2 s.
+- 7,000 components with odd names against wasm-tools: only `a:b/c/d` and versions above 2^64 get another answer.
+- 6,000 streams between C# and a component, a quarter of them closed in the middle: each byte once and in its order.
+- Answers of C# from another thread, twice, never, after the call was given up, of a wrong type; an exception of the game. After a trap everything in the store ends in a trap, and late answers do no harm.
+- WASI 0.2 and 0.3: `..`, absolute paths, zeros in names, long names, the names of the index, a file that goes while it is open, places near 2^64. The same as wasmtime, but links are not there and 60 files can be open at once.
+- The count of a store after 500 calls with tasks and streams is where it was.
+
+## What nobody tried
+
+- IL2CPP and Mono with these tests, a phone, Unity.
+- Whether the stack of IL2CPP is enough for item 2. The numbers here are for .NET 10 without tiers.
+- A borrowed thing or a stream that a component gives to a third one in chains of more than two.
+- Sockets and HTTP of WASI, which the plugins do not have.
+- A text behind 4 GB in a memory of 64 bits was heard right. Lists and records there were not tried.
