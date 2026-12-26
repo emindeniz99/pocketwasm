@@ -53,6 +53,8 @@
     (func (export "lent") (param i32) (result i32) (local $d i32) (local.set $d (call $mdoor (i32.const 5))) (drop (call $slow-open (local.get $d) (i32.const 8))) (call $ddoor (local.get $d)) (i32.const 0))
     (func (export "never") (param i32) (result i32) (call $ws (call $set) (i32.const 8)))
     (func (export "breaks") (param i32) (result i32) (unreachable))
+    ;; n doors that nobody drops
+    (func (export "doors") (param $n i32) (result i32) (loop $l (drop (call $mdoor (i32.const 5))) (br_if $l (local.tee $n (i32.sub (local.get $n) (i32.const 1))))) (i32.const 7))
     ;; the game reads n units, of which each is nothing
     (func (export "nothing") (param $n i32) (result i32) (local $s i64) (local.set $s (call $nnew)) (drop (call $nwrite (i32.wrap_i64 (i64.shr_u (local.get $s) (i64.const 32))) (i32.const 0) (local.get $n))) (i32.wrap_i64 (local.get $s))))
   (core instance $i (instantiate $M (with "" (instance (export "m" (memory $m)) (export "wait" (func $wait)) (export "eat" (func $eat)) (export "text" (func $text)) (export "late" (func $late)) (export "add" (func $add)) (export "mdoor" (func $mdoor)) (export "mgun" (func $mgun)) (export "open" (func $open)) (export "fire" (func $fire)) (export "slow-open" (func $slow-open)) (export "ddoor" (func $ddoor)) (export "dgun" (func $dgun))
@@ -64,4 +66,5 @@
   (func (export "add") (param "n" u32) (result u32) (canon lift (core func $i "add"))) (func (export "late") (param "n" u32) (result u32) (canon lift (core func $i "late")))
   (func (export "mixed") (param "n" u32) (result u32) (canon lift (core func $i "mixed"))) (func (export "mixed-end") (param "n" u32) (result u32) (canon lift (core func $i "mixed-end"))) (func (export "lent") async (param "n" u32) (result u32) (canon lift (core func $i "lent")))
   (func (export "never") async (param "n" u32) (result u32) (canon lift (core func $i "never"))) (func (export "breaks") (param "n" u32) (result u32) (canon lift (core func $i "breaks")))
+  (func (export "doors") (param "n" u32) (result u32) (canon lift (core func $i "doors")))
   (func (export "nothing") (param "n" u32) (result $none) (canon lift (core func $i "nothing"))))

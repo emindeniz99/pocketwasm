@@ -305,6 +305,51 @@ static class Tasks_
                 "2 3"
             );
         }
+        // What the game gives up: before it begins that is all, and later the component is over, and the store has its memory back.
+        {
+            const string over = "Trap: cannot enter component instance: an error stopped the components of this store";
+            var w = new World(many);
+            ComponentCall early = w.One.Begin("add", 1u);
+            early.Stop();
+            Same(
+                "a call that stops before it begins",
+                End(() => early.Run(1000)),
+                "NO TRAP, InvalidOperationException: the call was stopped"
+            );
+            ComponentCall[] calls = Enumerable.Range(0, 20).Select(i => w.One.Begin("late", (uint)i)).ToArray();
+            foreach (ComponentCall one in calls)
+                one.Run(20000);
+            Same("the others after it", End(() => w.One.Call("add", 1u)) + " " + w.Waits.Count, "2 20");
+            long before = w.Store.BytesUsed;
+            calls[3].Stop();
+            calls[3].Stop();
+            Same("the memory of what stood still", w.Store.BytesUsed < before ? "given back" : "kept", "given back");
+            Same(
+                "a call that was stopped",
+                End(() => calls[3].Run(1000)),
+                "NO TRAP, InvalidOperationException: the call was stopped"
+            );
+            Same(
+                "the others after a stop",
+                End(() => calls[4].Run(1000)) + End(() => w.One.Call("add", 1u)),
+                over + over
+            );
+            foreach (HostCall c in w.Waits)
+                c.Done(1u);
+            w = new World(many);
+            ComponentCall self = null;
+            w.Add = c =>
+            {
+                self.Stop();
+                return 0u;
+            };
+            self = w.One.Begin("add", 1u);
+            Same(
+                "a call that stops itself",
+                End(() => self.Run(20000)),
+                "NO TRAP, InvalidOperationException: the component is running"
+            );
+        }
         // Never answered: the others go on.
         {
             var w = new World(many);
@@ -367,6 +412,7 @@ static class Tasks_
             {
                 ("calls that nobody answers", "begin", 1000000u, 0u),
                 ("texts of 1 MB that nobody answers", "feed", 1000u, 1u << 20),
+                ("objects of the game that nobody drops", "doors", 10000000u, 0u),
             }
         )
         {
@@ -441,6 +487,51 @@ static class Tasks_
             first = first == "" ? ", the first one: " + end.Substring(0, Math.Min(150, end.Length)) : first;
         }
         Same(name, lost + " of 40" + first, "0 of 40");
+    }
+
+    // The game writes texts into a stream while another function of the component stands in its allocator.
+    static void Texts(byte[] file)
+    {
+        int lost = 0;
+        string first = "";
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var random = new Random(seed);
+            string end = End(() =>
+            {
+                ComponentInstance one = New(file, new ComponentImports(), new Store(new Limits { Fuel = 1L << 40 }));
+                ComponentCall reads = one.Begin("texts", one.Stream("texts", 0, out ComponentStream into)),
+                    works = one.Begin("work", 8u);
+                int written = 0;
+                for (int turn = 0; !reads.IsDone; turn++)
+                {
+                    if (turn == 1000000)
+                        return "no end";
+                    // Not at once, so that the component waits for the next ones by then.
+                    if (random.Next(20) == 0 && !into.IsClosed && !into.IsBusy)
+                    {
+                        if (written >= 60)
+                            into.Close();
+                        else
+                        {
+                            var some = new object[random.Next(1, 4)];
+                            for (int i = 0; i < some.Length; i++)
+                                some[i] = new string((char)(97 + written++ % 26), random.Next(1, 50));
+                            into.Write(some);
+                        }
+                    }
+                    if (works.IsDone)
+                        works = one.Begin("work", 8u);
+                    (random.Next(2) == 0 ? works : reads).Run(random.Next(1, 200));
+                }
+                return (uint)reads.Result == written ? "right" : reads.Result + " of " + written;
+            });
+            if (end == "right")
+                continue;
+            lost++;
+            first = first == "" ? ", the first one: " + end : first;
+        }
+        Same("texts of a stream while the component asks for memory", lost + " of 40" + first, "0 of 40");
     }
 
     // ---- programs that sleep
@@ -644,6 +735,36 @@ static class Tasks_
                 "NO TRAP, InvalidOperationException"
             );
         }
+        // A component that waits for the game's end of a stream, which is no deadlock. And one that the game closed before the call began.
+        {
+            ComponentInstance one = Ring(pair, 1, null)[0];
+            ComponentStream reader = one.Stream("double", 0, out ComponentStream writer),
+                none = one.Stream("double", 0, out ComponentStream closed);
+            ComponentCall call = one.Begin("double", reader),
+                empty = one.Begin("double", none);
+            closed.Close();
+            string end = End(() =>
+            {
+                call.Run(20000);
+                empty.Run(20000);
+                var its = (ComponentStream)call.Result;
+                var nothing = (ComponentStream)empty.Result;
+                for (int i = 0; i < 5; i++)
+                    one.Run(1000);
+                bool isIdle = one.Run(1000);
+                writer.Write(new byte[] { 1, 2 });
+                Array got = its.Read(10);
+                for (int i = 0; i < 5 && got == null; i++, got = its.Read(10))
+                    one.Run(1000);
+                for (int i = 0; i < 5 && !nothing.IsClosed; i++)
+                {
+                    nothing.Read(1);
+                    one.Run(1000);
+                }
+                return isIdle + " " + got.Length + " " + nothing.IsClosed;
+            });
+            Same("a stream that the game writes late, and one that it closes early", end, "True 2 True");
+        }
         foreach (int slice in new[] { 3000, 100, 20000 })
             Streams(pair, slice);
     }
@@ -757,7 +878,6 @@ static class Tasks_
             });
             yield return ("rest", () => Rest(a, 20) + " " + Rest(b, 20));
             yield return ("add", () => one.Call("add", 1u));
-            yield return ("lent", () => one.Call("lent", 1u));
             yield return ("give-up", () => one.Call("give-up", 5u));
             yield return ("nothing", () => units = (ComponentStream)one.Call("nothing", 5u));
             for (int i = 0; i < 3; i++)
@@ -767,6 +887,8 @@ static class Tasks_
                 units?.Close();
                 return null;
             });
+            // This ends the component, so nothing after it would be tried.
+            yield return ("lent", () => one.Call("lent", 1u));
         }
         else if (one.Has("double"))
         {
@@ -935,6 +1057,8 @@ static class Tasks_
                 Slices(name + ", slices of 1 to 100", file(name), 1, 100);
                 Slices(name + ", slices to 2,000", file(name), 100, 2000);
             }
+        if (part == "" || part == "slices")
+            Texts(file("texts"));
         if (part == "" || part == "sleeps")
         {
 #if !WASM_CONVERTED

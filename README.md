@@ -99,7 +99,7 @@ Hello from the plugin
 - **Programs with a `main`** need [six lines of C#](docs/net.md#a-program-with-a-main), and those with files [two modules of 17 and 4 KB](docs/use.md#programs-with-files).
 - **Scripts of players or of your team:** [QuickJS, Lua and Python as modules](docs/scripts.md), or [TypeScript that becomes a module](tools/scripts/README.md)
 - **Ready programs from npm,** such as SQLite, HarfBuzz, Rapier in 2D and Recast, with 30 to 200 lines of C# that you can copy: [docs/ready-programs.md](docs/ready-programs.md).
-- **Components** take texts, lists and records: [docs/components.md](docs/components.md). The define `WASM_COMPONENTS` adds 59 to 99 KB to a game that has the define, and nothing to others.
+- **Components** take texts, lists and records: [docs/components.md](docs/components.md). The define `WASM_COMPONENTS` adds 59 to 100 KB to a game that has the define, and nothing to others.
 - **Plugins of Extism:** [plugins/extism](plugins/extism/README.md).
 - **Plugins that write code for themselves,** or that keep many tasks: [how](docs/use.md#a-plugin-that-writes-code), [stacks](docs/stacks.md).
 

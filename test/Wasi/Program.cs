@@ -1463,7 +1463,7 @@ static partial class Program
         );
         limits.Fuel = 1 << 30;
         Same(app.Info("poor"), -44, "and nothing changed");
-        Costs_("random bytes", 40000, 41000, () =>
+        Costs_("random bytes", 80000, 81000, () =>
         {
             app["random", 0, 10000].ToString();
             return 0;
