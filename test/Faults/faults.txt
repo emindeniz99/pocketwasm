@@ -357,7 +357,7 @@ Snapshot.cs
 
 a state keeps what was in the memory
 Memory.cs
-< Words = None; Size = 0;
+< Words = NoWords.List; Size = 0;
 > Size = 0;
 
 a state keeps functions by their number in the store
@@ -436,14 +436,14 @@ KeptFile.cs
 > if (length < 0) return null;
 
 the older of two files
-Loader.cs
-< a != null && versionA > versionB;
-> a != null && versionA < versionB;
+TwoPlaces.cs
+< a != null && versionA > versionB ?
+> a != null && versionA < versionB ?
 
 a new file over the one that works
-Loader.cs
-< KeptFile.Write(Path(name, first ? place : place + 1),
-> KeptFile.Write(Path(name, first ? place + 1 : place),
+TwoPlaces.cs
+< int place = good == 0 ? 1 : 0;
+> int place = good == 0 ? 0 : 1;
 
 the game is not asked
 Loader.cs
@@ -489,6 +489,41 @@ a name that leaves the folder
 Loader.cs
 < foreach (char c in name) if
 > foreach (char c in "") if
+
+two files of one name stay
+TwoPlaces.cs
+< File.Delete(path + "." + (1 - place));
+> 
+
+the state of an old version
+SavedStart.cs
+< if (found != version) return false;
+> 
+
+a saved start that does the first part again
+SavedStart.cs
+< if (WasSaved = instance != null) return instance;
+> if (WasSaved = instance != null) { first(instance); return instance; }
+
+a state from before the first part
+SavedStart.cs
+< first(instance);\n
+> byte[] early = instance.Save(); first(instance); instance = Instance.Continue(early, module, imports, store());\n
+
+a wrong state ends the game
+SavedStart.cs
+< catch (WasmTrap) { return false; }
+> catch (FormatException) { return false; }
+
+only the first place is read
+TwoPlaces.cs
+< for (int i = 0; i < 2; i++)
+> for (int i = 0; i < 1; i++)
+
+WASI in the place of what the game gave
+Wasi.cs
+< if (names[i] != Name || imports.Has(Name, names[i + 1])) continue;
+> if (names[i] != Name) continue;
 
 a comparison takes a constant although a jump brings something else
 Compiler.cs
@@ -584,6 +619,21 @@ a deep call that can pause above a paused one
 Pause.cs
 < if (depth > limits.Depth) Fail
 > if (depth > limits.Depth + 5) Fail
+
+a file that cannot be read now
+TwoPlaces.cs
+< catch (Exception e) when (IsOfFiles(e)) { return null; }
+> catch (FormatException) { return null; }
+
+a new file over the one that the game takes
+Loader.cs
+< try { return check == null || check(name, found, old); }
+> try { return true; }
+
+two threads that write
+TwoPlaces.cs
+< lock (turn)\n\t\t\t\tusing (new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
+> 
 
 a joined module that is gone keeps the bytes of its code
 Joiner.cs
@@ -745,20 +795,10 @@ Snapshot.cs
 < foreach (Extern item in Items[2])\n\t\t\t{
 > foreach (Extern item in Items[2].Length > 0 ? new[] { Items[2][0] } : Items[2])\n\t\t\t{
 
-a state for another version
-Loader.cs
-< if (state != null && kept == version) return state;
-> if (state != null) return state;
-
 a module that nobody checked counts as checked
 Loader.cs
-< (first ? markA : markB) != Checked
-> (first ? markA : markB) != 0 && false
-
-a state takes the place of the module
-Loader.cs
-< { Put(name, 2, version, 0, state); }
-> { Put(name, 0, version, 0, state); }
+< Validate && mark != Checked
+> false
 
 Prepare leaves out a function
 Instance.cs
@@ -1024,3 +1064,18 @@ bytes that are copied for C# cost nothing
 Imports.cs
 < store.Spend((uint)length >> 4);
 > 
+
+the lanes of a sum of vectors carry into each other
+Simd.cs
+< case 142: case 145: top = unchecked((long)0x8000800080008000); break;
+> case 142: case 145: break;
+
+the upper half of a mean of vectors
+Simd.cs
+< up = (b | d) - (long)((ulong)((b ^ d) & ~one) >> 1); return true;
+> up = (b | d) - ((b ^ d) >> 1); return true;
+
+a vector loses its upper lanes of floats
+Simd.cs
+< up = Two((float)(Bits.Float(b) - Bits.Float(d))
+> up = Two((float)(Bits.Float(b) + Bits.Float(d))

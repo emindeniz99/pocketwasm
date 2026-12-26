@@ -28,10 +28,13 @@ __attribute__((export_name("update"))) void update(float seconds)
 	angle += seconds * speed;
 	if (angle >= 6.2831853f)
 	{
-		static char text[] = "Round 0";
+		// Room for ten digits. They are written from the last one on, and the word comes before them.
+		static char text[] = "      0000000000";
+		int at = sizeof text - 1, n = ++rounds;
 		angle -= 6.2831853f;
-		text[6] = '0' + ++rounds % 10;
-		say(text, 7);
+		do text[--at] = '0' + n % 10; while (n /= 10);
+		for (int i = 5; i >= 0; i--) text[--at] = "Round "[i];
+		say(text + at, sizeof text - 1 - at);
 	}
 	float r = radius * (1 + 0.3f * sine(5 * angle));
 	move(r * sine(angle + 1.5707963f), 0, r * sine(angle));

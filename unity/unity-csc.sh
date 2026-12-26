@@ -22,10 +22,11 @@ for kind in ${KINDS:-editor player}; do
   [ "$kind" != editor ] || csc "$o/WasmCore.Editor.dll" "$package/Editor" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll"
   if [ -d "$ui" ]; then
     [ -f "$o/UnityEngine.UI.dll" ] || csc "$o/UnityEngine.UI.dll" "$ui" "-define:$d;PACKAGE_PHYSICS;PACKAGE_PHYSICS2D;PACKAGE_ANIMATION" "${r[@]}" -unsafe+ -warnaserror- -warn:0
-    csc "$o/Assembly-CSharp.dll" "$package/Samples~" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll" "-r:$o/UnityEngine.UI.dll"
+    csc "$o/Assembly-CSharp.dll" "$package/Samples~" "-define:$d;WASM_SAMPLE_UI" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll" "-r:$o/UnityEngine.UI.dll"
   else
-    echo "NOT COMPILED: the sample Event, for there is no $ui"
-    for sample in Orbit Offer; do csc "$o/$sample.dll" "$package/Samples~/$sample" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll"; done
+    echo "NOT COMPILED: the windows of the sample Event, for there is no $ui"
   fi
+  # As in a project without the package Unity UI.
+  csc "$o/samples-without-ui.dll" "$package/Samples~" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll"
 done
 echo "compiled with $(basename "$data"), ${KINDS:-editor and player}, symbols: ${TICKS:-none}"

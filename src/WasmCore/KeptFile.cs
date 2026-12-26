@@ -28,7 +28,12 @@ namespace WasmCore
 			BitConverter.GetBytes(version).CopyTo(b, bytes.Length);
 			BitConverter.GetBytes(mark).CopyTo(b, bytes.Length + 4);
 			BitConverter.GetBytes(Reader.Sum(b, bytes.Length + 8)).CopyTo(b, bytes.Length + 8);
-			File.WriteAllBytes(path, b);
+			using (var to = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1))
+			{
+				to.Write(b, 0, b.Length);
+				// To the disk, and not only to the system: whoever deletes the file before this one needs to know that it is there.
+				to.Flush(true);
+			}
 		}
 	}
 }

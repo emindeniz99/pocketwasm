@@ -1,0 +1,57 @@
+#if !WASM_NO_LOADER || !WASM_NO_SNAPSHOTS
+using System;
+using System.IO;
+
+namespace WasmCore
+{
+	// A file that is there whole or not at all. It has two places, path.0 and path.1. A new one goes to the free place, and when it is on the disk the other one is deleted. So when the game ends in between, or the battery dies, one of the two is whole.
+	static class TwoPlaces
+	{
+		public delegate bool Takes(int version, int mark, byte[] file);
+
+		// One thread of a game at a time. For another process of the same game see Write.
+		static readonly object turn = new object();
+
+		// Null when there is no whole file, or none that this game may read just now, because a virus scanner or a backup has it.
+		static byte[] Read(string path, int place, out int version, out int mark)
+		{
+			version = mark = 0;
+			try { return KeptFile.Read(path + "." + place, out version, out mark); }
+			catch (Exception e) when (IsOfFiles(e)) { return null; }
+		}
+
+		public static bool IsOfFiles(Exception e) { return e is IOException || e is UnauthorizedAccessException; }
+
+		// The newest file that the caller takes, or null. takes gets the version and the bytes.
+		public static byte[] Find(string path, Takes takes) { lock (turn) return Find(path, takes, out int place); }
+
+		static byte[] Find(string path, Takes takes, out int place)
+		{
+			byte[] a = Read(path, 0, out int versionA, out int markA), b = Read(path, 1, out int versionB, out int markB);
+			for (int i = 0; i < 2; i++)
+			{
+				place = b == null || a != null && versionA > versionB ? 0 : 1;
+				byte[] file = place == 0 ? a : b;
+				if (file == null) break;
+				if (takes(place == 0 ? versionA : versionB, place == 0 ? markA : markB, file)) return file;
+				if (place == 0) a = null; else b = null;
+			}
+			place = -1;
+			return null;
+		}
+
+		// Never over the file that takes would find. An IOException when another process writes this file now.
+		public static void Write(string path, int version, int mark, byte[] file, Takes takes)
+		{
+			lock (turn)
+				using (new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
+				{
+					Find(path, takes, out int good);
+					int place = good == 0 ? 1 : 0;
+					KeptFile.Write(path + "." + place, version, mark, file);
+					File.Delete(path + "." + (1 - place));
+				}
+		}
+	}
+}
+#endif

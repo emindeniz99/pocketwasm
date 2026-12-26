@@ -39,6 +39,7 @@ export function all(s: string, n: number): void { const day = new Date(n);
   say(String([1, , 2])) // ? gap
   say(String([1][-1])) // ? below 0
   say(["1"].map(parseFloat).join()) // ! handed over
+  say(String.raw`a`) // ! raw
   try { throw new Own() } catch (e) {
     if (e instanceof Own) say("own") // ! your own class
     if (e instanceof Error) say(String(e.stack)) // ? only name

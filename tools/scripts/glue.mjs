@@ -88,6 +88,7 @@ export function functions({ checker, main, game, files }, messages) {
     if (f.result.is === 'callback') messages.push(message('error', main, `${f.name}: a script cannot give the game a function`, main))
   }
   for (const f of theirs) for (const p of f.parameters) if (p.is === 'promise') messages.push(message('error', game, `${f.name}: the game cannot take a promise`, game))
+  for (const f of [...theirs, ...ours]) if (f.name.startsWith('glue_')) messages.push(message('error', theirs.includes(f) ? game : main, `${f.name}: names with glue_ belong to the code between the script and the game: take another one`, theirs.includes(f) ? game : main))
   if (ours.length === 0) messages.push(message('error', main, 'the script exports no function, so the game has nothing to call', main))
   const names = ambient ? checker.getExportsOfModule(ambient).map(s => s.name) : []
   return { theirs, ours, unused: names.filter(n => !used.has(n)) }
@@ -107,49 +108,49 @@ function take(k, x) {
 }
 function give(k, x) {
   if (k.is === 'json') return `JSON.stringify(${x} ?? null)`
-  if (k.is === 'any') return `plain(${x})`
+  if (k.is === 'any') return `glue_plain(${x})`
   return k.maybe || k.optional ? `(${x} ?? null)` : x
 }
 
 // What C# always offers, and how many arguments it takes. The number stands in the name of each import, because a module does not say it: JZ adds one where there is none.
-const fixed = [['$after', 2], ['$cancel', 1], ['$error', 0], ['$fail', 2], ['$log', 2]]
+const fixed = [['$after', 2], ['$cancel', 1], ['$error', 0], ['$fail', 2], ['$first', 0], ['$log', 2]]
 const there = (f) => `${f.name}$${f.parameters.length + (f.result.is === 'promise' ? 1 : 0)}`
 export const hostNames = ({ theirs }) => [...fixed.map(([n, count]) => `${n}$${count}`), ...theirs.map(there)]
 
 /** The modules that stand between: "game" is what the script imports, "game:start" goes in front of each file, "game:main" is what C# calls. Their module "host" is C#. */
 export function write({ theirs, ours }, main) {
   const start = `import { ${fixed.map(([n, count]) => `${n}$${count} as ${n}`).join(', ')} } from "host"
-let next = 1
-const waiting = new Map()
-export const put = (run) => { const id = next++; waiting.set(id, run); return id }
-export const setTimeout = (run, ms) => { const id = put(run); $after(id, ms > 0 ? +ms : 0); return id }
-export const setInterval = (run, ms) => { const id = next++, every = ms > 1 ? +ms : 1; const again = () => { waiting.set(id, again); $after(id, every); run() }; waiting.set(id, again); $after(id, every); return id }
-export const clearTimeout = (id) => { if (waiting.delete(id)) $cancel(id) }
+let glue_next = +$first()
+const glue_waiting = new Map()
+export const glue_put = (run) => { const id = glue_next++; glue_waiting.set(id, run); return id }
+export const setTimeout = (run, ms) => { const id = glue_put(run); $after(id, ms > 0 ? +ms : 0); return id }
+export const setInterval = (run, ms) => { const id = glue_next++, every = ms > 1 ? +ms : 1; const again = () => { glue_waiting.set(id, again); $after(id, every); run() }; glue_waiting.set(id, again); $after(id, every); return id }
+export const clearTimeout = (id) => { if (glue_waiting.delete(id)) $cancel(id) }
 export const clearInterval = clearTimeout
-export const answer = (id, value) => { const run = waiting.get(id); if (run) { waiting.delete(id); run(value) } }
-export const plain = (v) => v === undefined ? null : typeof v === 'object' && v !== null && !(v instanceof Uint8Array) ? JSON.stringify(v) : v
-const word = (v) => typeof v === 'string' ? v : typeof v === 'object' && v !== null ? (v instanceof Error ? v.name + ': ' + v.message : '' + JSON.stringify(v)) : '' + v
-const line = (level, all) => { $log(level, all.map(word).join(' ')) }
-export const console = { log: (...all) => line('log', all), warn: (...all) => line('warn', all), error: (...all) => line('error', all) }
-export const failed = (e) => { $fail(e instanceof Error ? '' + e.name : 'Error', e instanceof Error ? '' + e.message : word(e)) }
-export const check = (r) => { if (r === undefined) throw new Error('' + $error()) }
+export const glue_answer = (id, value) => { const run = glue_waiting.get(id); if (run) { glue_waiting.delete(id); run(value) } }
+export const glue_plain = (v) => v === undefined ? null : typeof v === 'object' && v !== null && !(v instanceof Uint8Array) ? JSON.stringify(v) : v
+const glue_word = (v) => typeof v === 'string' ? v : typeof v === 'object' && v !== null ? (v instanceof Error ? v.name + ': ' + v.message : '' + JSON.stringify(v)) : '' + v
+const glue_line = (level, all) => { $log(level, all.map(glue_word).join(' ')) }
+export const console = { log: (...all) => glue_line('log', all), warn: (...all) => glue_line('warn', all), error: (...all) => glue_line('error', all) }
+export const glue_failed = (e) => { $fail(e instanceof Error ? '' + e.name : 'Error', e instanceof Error ? '' + e.message : glue_word(e)) }
+export const glue_check = (r) => { if (r === undefined) throw new Error('' + $error()) }
 `
-  const game = [`import { put, check, plain } from "game:start"`]
-  if (theirs.length) game.push(`import { ${theirs.map(f => `${there(f)} as $${f.name}`).join(', ')} } from "host"`)
+  const game = [`import { glue_put, glue_check, glue_plain } from "game:start"`]
+  if (theirs.length) game.push(`import { ${theirs.map(f => `${there(f)} as glue_host_${f.name}`).join(', ')} } from "host"`)
   for (const f of theirs) {
     const names = letters(f.parameters.length), later = f.result.is === 'promise'
-    const values = f.parameters.map((p, i) => p.is === 'callback' ? `put((v) => { ${names[i]}(${p.of.is === 'void' ? '' : take(p.of, 'v')}) })` : give(p, names[i]))
-    const call = (more) => `$${f.name}(${[...values, ...more].join(', ')})`
-    if (later) game.push(`export const ${f.name} = (${names.join(', ')}) => new Promise((yes) => { check(${call([`put((v) => { yes(${take(f.result.of, 'v')}) })`])}) })`)
-    else game.push(`export const ${f.name} = (${names.join(', ')}) => { const r = ${call([])}; check(r)${f.result.is === 'void' ? '' : `; return ${take(f.result, 'r')}`} }`)
+    const values = f.parameters.map((p, i) => p.is === 'callback' ? `glue_put((v) => { ${names[i]}(${p.of.is === 'void' ? '' : take(p.of, 'v')}) })` : give(p, names[i]))
+    const call = (more) => `glue_host_${f.name}(${[...values, ...more].join(', ')})`
+    if (later) game.push(`export const ${f.name} = (${names.join(', ')}) => new Promise((yes) => { glue_check(${call([`glue_put((v) => { yes(${take(f.result.of, 'v')}) })`])}) })`)
+    else game.push(`export const ${f.name} = (${names.join(', ')}) => { const r = ${call([])}; glue_check(r)${f.result.is === 'void' ? '' : `; return ${take(f.result, 'r')}`} }`)
   }
-  const out = [`import { answer, plain, failed } from "game:start"`, `import { ${ours.map(f => `${f.name} as $${f.name}`).join(', ')} } from ${JSON.stringify(main)}`]
+  const out = [`import { glue_answer, glue_plain, glue_failed } from "game:start"`, `import { ${ours.map(f => `${f.name} as glue_own_${f.name}`).join(', ')} } from ${JSON.stringify(main)}`]
   for (const f of ours) {
-    const names = letters(f.parameters.length), call = `$${f.name}(${f.parameters.map((p, i) => take(p, names[i])).join(', ')})`
-    const does = f.result.is === 'void' ? `${call}; return null` : f.result.is === 'promise' ? `${call}.then(() => {}, failed); return null` : `return ${give(f.result, call)}`
-    out.push(`export const ${f.name} = (${names.join(', ')}) => { try { ${does} } catch (e) { failed(e); return undefined } }`)
+    const names = letters(f.parameters.length), call = `glue_own_${f.name}(${f.parameters.map((p, i) => take(p, names[i])).join(', ')})`
+    const does = f.result.is === 'void' ? `${call}; return null` : f.result.is === 'promise' ? `${call}.then(() => {}, glue_failed); return null` : `return ${give(f.result, call)}`
+    out.push(`export const ${f.name} = (${names.join(', ')}) => { try { ${does} } catch (e) { glue_failed(e); return undefined } }`)
   }
-  out.push('export const $answer = (id, value) => { try { answer(+id, value); return null } catch (e) { failed(e); return undefined } }')
+  out.push('export const $answer = (id, value) => { try { glue_answer(+id, value); return null } catch (e) { glue_failed(e); return undefined } }')
   return { 'game:start': start, game: game.join('\n') + '\n', 'game:main': out.join('\n') + '\n' }
 }
 

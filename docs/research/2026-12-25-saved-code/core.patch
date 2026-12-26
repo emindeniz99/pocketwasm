@@ -1,0 +1,33 @@
+--- a/Interpreter.cs
++++ b/Interpreter.cs
+@@ -30,11 +30,25 @@
+ 
+ 		void Compile(Function f)
+ 		{
+-			// One that needed much, or that failed, is not kept.
+-			Compiler c = compiler ?? new Compiler(this);
+-			compiler = null;
+-			c.Compile(f);
+-			if (!c.IsLarge) compiler = c;
++			long t = System.Diagnostics.Stopwatch.GetTimestamp();
++			if (Trial.Read && Trial.Kept.TryGetValue(f.Address, out var k))
++			{
++				var made = new Ins[k.Length >> 4];
++				if (Trial.Honest) new ReadOnlySpan<byte>(Trial.File, k.At, k.Length).CopyTo(System.Runtime.InteropServices.MemoryMarshal.AsBytes(new Span<Ins>(made)));
++				else k.Code.AsSpan().CopyTo(System.Runtime.InteropServices.MemoryMarshal.AsBytes(new Span<Ins>(made)));
++				if (Trial.Honest) Trial.Check(made, k.Frame, globalCount, functionCount);
++				f.Locals = k.Locals; f.Frame = k.Frame; f.Cost = k.Cost; f.Regions = k.Regions; f.Wide = k.Wide;
++				Longest = Math.Max(Longest, made.Length); Take(made.Length * 16L, "code"); f.Code = made;
++			}
++			else
++			{
++				Compiler c = compiler ?? new Compiler(this);
++				compiler = null;
++				c.Compile(f);
++				if (!c.IsLarge) compiler = c;
++				if (Trial.Write) Trial.Kept[f.Address] = new Trial.One { Length = f.Code.Length * 16, Code = System.Runtime.InteropServices.MemoryMarshal.AsBytes(new Span<Ins>(f.Code)).ToArray(), Locals = f.Locals, Frame = f.Frame, Cost = f.Cost, Regions = f.Regions, Wide = f.Wide };
++			}
++			Trial.Ticks += System.Diagnostics.Stopwatch.GetTimestamp() - t; Trial.Count++; Trial.Ins += f.Code.Length; Trial.Bytes += f.End - f.Start;
+ 		}
+ 
+ 		static int Element(long at, int[] items)

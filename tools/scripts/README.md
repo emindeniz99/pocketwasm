@@ -26,7 +26,8 @@ declare module "game" {
 - **A script imports those functions and exports its own,** which the game calls. It can import other files of its folder. There is `console.log`, `setTimeout` and `setInterval`, and no DOM and no Node.
 - **Between script and game go** numbers, texts, booleans, `null`, `Uint8Array`, and lists and objects of these. C# gets and gives lists and objects as JSON. `Map`, `Date` and `bigint` do not go.
 - **An answer that comes later** is a `Promise` in `game.d.ts`, or a function as the last argument, which the game calls once.
-- **An exception in C#** is an `Error` in the script, and the script can catch it.
+- **An exception in C#** is an `Error` in the script, and the script can catch it, also when the function called another module that broke. So is a value that no script can hold, such as a `long` above 2^53: give it as a text.
+- **Names that begin with `glue_`** belong to the code between script and game.
 - **A `.js` file** works too. Say the types of its exported functions in JSDoc: a value without a type arrives in C# only when it is a number, text, boolean, `null` or `Uint8Array`, and lists and objects that the script gives arrive as JSON.
 
 ## What the check does
@@ -57,7 +58,7 @@ The check sees only what the tests reach. A line that no test runs was only look
 
 ## In C#
 
-[csharp](csharp) has `Script`, `JzScript` and `ScriptcScript`. Copy the ones that you need beside the core. `JzScript` has no use in a build with `WASM_NO_EXCEPTIONS`, and `ScriptcScript` is not there with `WASM_NO_WASI`.
+[csharp](csharp) has `Script`, `JzScript` and `ScriptcScript`. Copy the ones that you need beside the core, `Utf8.cs` with `ScriptcScript`. `JzScript` has no use in a build with `WASM_NO_EXCEPTIONS`, and `ScriptcScript` is not there with `WASM_NO_WASI`.
 
 ```csharp
 var script = new JzScript(new Module(file), new Dictionary<string, Func<object[], object>>
@@ -71,8 +72,10 @@ script.Advance(Time.deltaTime * 1000);      // in Update
 ```
 
 - **`ask` gets one argument more than `game.d.ts` says**, the last one: give it to `Answer`. In the place of a callback stands the same.
-- **`ScriptException`:** the script threw. It can go on. An error after an `await` goes to `Unhandled`.
-- **`WasmTrap`:** the script reached a limit or broke. Take a new one.
+- **An answer fits only the script that asked.** One for the script before it, whose dialog is still open, does nothing.
+- **`ScriptException`:** the script threw. It can go on. An error after an `await` or in a timer goes to `Unhandled`.
+- **`WasmTrap`:** the script reached a limit or broke, or the module is none of these compilers. Take a new one.
+- **All timers of one `Advance` together** get about the steps of one call. The others run in the next one, in their order.
 - **A function of the game that the script needs and that is missing** is a `WasmTrap` when the script is made, not in the middle of an event.
 - **Module and class belong together:** JZ says that its form of values can change with each version. Pin both; `package.json` does it for the module.
 
@@ -82,7 +85,7 @@ script.Advance(Time.deltaTime * 1000);      // in Update
 
 | | JZ | scriptc |
 |---|---|---|
-| installed | 4 MB, and TypeScript | 1.1 GB, and zig |
+| installed | 18 MB, and TypeScript | 1.1 GB, and zig |
 | promises, `async` | yes | no: use callbacks |
 | the game calls the script from inside a function that the script called | yes | no |
 

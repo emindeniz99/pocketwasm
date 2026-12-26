@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 #if !WASM_NO_FUNCTION_REFERENCES
 using ValType = System.Int32;
 #else
@@ -192,10 +193,11 @@ namespace WasmCore
 	/// <summary>Floating point as the bits that calls and globals take.</summary>
 	public static class Bits
 	{
-		public static long Of(float x) { return BitConverter.SingleToInt32Bits(x); }
-		public static long Of(double x) { return BitConverter.DoubleToInt64Bits(x); }
-		public static float Float(long bits) { return BitConverter.Int32BitsToSingle((int)bits); }
-		public static double Double(long bits) { return BitConverter.Int64BitsToDouble(bits); }
+		// Without the attribute each is a call for IL2CPP, and calls in the main loop also cost the instructions beside them.
+		[MethodImpl(MethodImplOptions.AggressiveInlining)] public static long Of(float x) { return BitConverter.SingleToInt32Bits(x); }
+		[MethodImpl(MethodImplOptions.AggressiveInlining)] public static long Of(double x) { return BitConverter.DoubleToInt64Bits(x); }
+		[MethodImpl(MethodImplOptions.AggressiveInlining)] public static float Float(long bits) { return BitConverter.Int32BitsToSingle((int)bits); }
+		[MethodImpl(MethodImplOptions.AggressiveInlining)] public static double Double(long bits) { return BitConverter.Int64BitsToDouble(bits); }
 
 		// A register of 32 bits can have anything in its upper half.
 		internal static long Clean(long x, ValType type) { return type == Type.I64 || type == Type.F64 || type == Type.V128 ? x : (int)x; }

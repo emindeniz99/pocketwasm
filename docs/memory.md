@@ -23,16 +23,17 @@ The trial, which decided. `bench/speed.sh`, IL2CPP for x64 with `-O3`, 20 progra
 |---|---:|---:|---:|---:|
 | all 20 | 1.04 | **1.04** | 1.12 | 1.09 |
 
-As built, four orders of the linker, beside the core before it and beside itself with `WASM_NO_PIECES`:
+As built, three orders of the linker, the time with `WASM_NO_PIECES` beside that with pieces:
 
-| | before | pieces | one array |
-|---|---:|---:|---:|
-| 8 programs in C | 1.00 | 1.04 | 1.00 |
-| QuickJS starts | 1.00 | 0.90 | 1.01 |
-| 11 scripts in QuickJS | 1.00 | 1.11 | 1.03 |
-| all 20 | 1.00 | **1.07** | 1.02 |
+| | pieces | one array |
+|---|---:|---:|
+| 8 programs in C | 1.00 | 0.95 |
+| QuickJS starts | 1.00 | 1.13 |
+| 11 scripts in QuickJS | 1.00 | 0.99 |
+| 5 scripts that JZ compiled | 1.00 | 0.99 |
+| all 25 | **1.00** | **0.98** |
 
-So a script in QuickJS takes some 7 percent more time with pieces than with one array of the same sources. A shorter run with the scripts alone gave 1 percent less than before, so read these as "a few percent, at most ten".
+At first pieces took 7 percent more time. Two thirds of that came from one static field with a start value in the class `Memory`: IL2CPP then asks at each access whether the class is ready. The field stands in a class of its own now.
 
 What QuickJS holds, from `test/Use`:
 
