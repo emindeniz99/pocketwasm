@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # size.sh [NAME=TICKS | NAME=TICKS@FOLDER ...]: what the core adds to an IL2CPP program for Linux with stripping level High (LEVELS: "High Minimal" for both, Minimal is Unity's default for IL2CPP): program and metadata, each zipped (zlib 9), less the same program with empty classes.
-#   Without arguments: the core alone, with the validator, and with each part. -O3 is what il2cpp's release builds take, -Os what a small Android build takes. SHORT=1: only the first two and everything. OPTS: some of "-O3 -Os". ARCH: x64, or arm64 as phones have.
+#   Without arguments: the core alone, with the validator, and with each part. -O3 is what il2cpp's release builds take, -Os what a small Android build takes. SHORT=1: only the first two and the last two: tiny, which is what cannot come from a server later, and everything. OPTS: some of "-O3 -Os". ARCH: x64, or arm64 as phones have.
 # FOLDER: this core from another checkout. A line of the default list is the core with the validator and that part. SNAPSHOT: the program saves and restores a state. SAVED_START: it starts from a file. MAIN: another program than Size.cs, with EMPTY beside it.
 # The first time downloads Unity's files (unity.sh) and compiles the runtime, some minutes. Nothing in $BENCH may be published.
 set -euo pipefail
@@ -11,8 +11,8 @@ with() { local r="$none;"; for one in "$@"; do r="${r/WASM_NO_$one;/}"; done; ec
 if [ $# -eq 0 ]; then v="$(with VALIDATOR)"
   set -- "the core=$none" "with the validator=$v" "and SIMD=$(with VALIDATOR SIMD)" "and relaxed SIMD=$(with VALIDATOR SIMD RELAXED_SIMD)" "and exceptions=$(with VALIDATOR EXCEPTIONS)" "and tail calls=$(with VALIDATOR TAIL_CALLS)" \
     "and typed references=$(with VALIDATOR FUNCTION_REFERENCES)" "and garbage collection=$(with VALIDATOR FUNCTION_REFERENCES GC)" "and saving a state=$(with VALIDATOR SNAPSHOTS);SNAPSHOT" "and a saved start=$(with VALIDATOR SNAPSHOTS);SAVED_START" "and WASI=$(with VALIDATOR WASI)" "and objects and proposals=$(with VALIDATOR FUNCTION_REFERENCES GC);WASM_PROPOSALS" "and services=$(with VALIDATOR SERVICES)" "and memory in pieces=$(with VALIDATOR PIECES)" "and other memories=$(with VALIDATOR MEMORIES)" "and pausing=$(with VALIDATOR PAUSE)" "and atomics=$(with VALIDATOR PAUSE);WASM_ATOMICS" "and joining=$(with VALIDATOR JOIN)" "and the loader=$(with VALIDATOR LOADER)" \
-    "and the calls of a trap=$(with VALIDATOR TRACES)" "and components=$(with VALIDATOR PAUSE);WASM_COMPONENTS" "and components for WASI=$(with VALIDATOR PAUSE SERVICES MEMORIES);WASM_COMPONENTS" "and those without async=$(with VALIDATOR PAUSE SERVICES MEMORIES);WASM_COMPONENTS;WASM_NO_ASYNC" "and functions as C#=$v;WASM_COMPILED" "and the loader with signatures=$(with VALIDATOR LOADER);WASM_SIGNATURES" "everything=WASM_SIGNATURES;SNAPSHOT"
-  [ -z "${SHORT:-}" ] || set -- "$1" "$2" "${@: -1}"
+    "and the calls of a trap=$(with VALIDATOR TRACES)" "and components=$(with VALIDATOR PAUSE);WASM_COMPONENTS" "and components for WASI=$(with VALIDATOR PAUSE SERVICES MEMORIES);WASM_COMPONENTS" "and those without async=$(with VALIDATOR PAUSE SERVICES MEMORIES);WASM_COMPONENTS;WASM_NO_ASYNC" "and functions as C#=$v;WASM_COMPILED" "and the loader with signatures=$(with VALIDATOR LOADER);WASM_SIGNATURES" "tiny=$(with VALIDATOR SERVICES PAUSE LOADER PIECES)" "everything=WASM_SIGNATURES;SNAPSHOT"
+  [ -z "${SHORT:-}" ] || set -- "$1" "$2" "${@: -2}"
 fi
 measure() { # TICKS, empty: the columns of size_of
   local dll ticks="${1%@*}" from=""; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; [[ "$1" != *@* ]] || from="${1#*@}"
