@@ -137,8 +137,13 @@ namespace EventSample
             Happened.Add("effect " + name);
         }
 
+        /// <summary>The store never says what it has.</summary>
+        public bool IsSilent;
+
         public void FindProducts(string[] ids, Action<Product[]> answer)
         {
+            if (IsSilent)
+                return;
             answer(Array.ConvertAll(ids, id => new Product
                 {
                     id = id,

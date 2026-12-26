@@ -1,18 +1,18 @@
 // A folder with events: drafts/NAME is what an author or an AI writes, live/NAME.wasm and .json is what a game reads. Only approve.mjs writes there.
 // A draft has event.ts with event.test.json and settings.json, or template.json with { template, settings }.
+import { execFile } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import { check } from '../check.mjs'
 import { lines, withSettings } from '../compare.mjs'
-import { build } from '../compile.mjs'
-import { bundle } from '../disk.mjs'
 import { given, isName, limited, mistakes } from '../settings.mjs'
 
-const most = 200000
+const most = 200000, seconds = +(process.env.COMPILE_SECONDS ?? 60)
 const compiler = 'jz ' + JSON.parse(fs.readFileSync(fileURLToPath(new URL('../node_modules/jz/package.json', import.meta.url)), 'utf8')).version
 const read = (file) => fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
 
@@ -21,7 +21,7 @@ export function events(root, game) {
   const { from: table, read: readRules, over } = createRequire(import.meta.url)(path.join(game, 'rules.mjs')), rules = readRules(read(path.join(game, table)))
   const templates = Object.fromEntries(fs.readdirSync(path.join(game, 'templates')).filter(f => f.endsWith('.schema.json')).map(f => [f.slice(0, -12), limited(JSON.parse(read(path.join(game, 'templates', f))), rules)]))
   // A name is never a way to another folder.
-  const place = (name) => { if (!isName(name)) throw new Error('a name has small letters, digits and -, and 40 at most'); return path.join(root, 'drafts', name) }
+  const place = (name) => { if (!isName(name)) throw new Error('a name has small letters, digits and -, 40 at most, and is no device of Windows'); return path.join(root, 'drafts', name) }
   const folders = (where) => fs.existsSync(where) ? fs.readdirSync(where).filter(n => /^[a-z0-9-]+$/.test(n)) : []
   const live = (name) => { const text = read(path.join(root, 'live', name + '.json')); return text ? JSON.parse(text) : null }
 
@@ -61,12 +61,12 @@ export function events(root, game) {
         let tests
         try { tests = JSON.parse(from ? read(from + '.test.json') : d.tests ?? '{ "tests": [] }') } catch (e) { return { good: false, lines: ['the tests are no JSON: ' + e.message] } }
         const show = (list) => { for (const m of list) said.push(`${m.file ? path.basename(m.file) : ''}${m.line ? ':' + m.line : ''} ${m.level}: ${m.text}`) }
-        const got = bundle(file, types)
+        try { await promisify(execFile)(process.execPath, [fileURLToPath(new URL('make.mjs', import.meta.url)), folder], { timeout: seconds * 1000, killSignal: 'SIGKILL', maxBuffer: 1 << 28 }) }
+        catch (e) { return { good: false, lines: [e.killed ? `The compilers did not end within ${seconds} seconds. Write it with simpler types and smaller functions.` : `A fault of the compilers: ${(e.stderr || e.message).match(/^\w*Error: .*$/m)?.[0] ?? 'they ended'}`] } }
+        const got = JSON.parse(read(path.join(folder, 'made.json')))
         show(got.messages)
-        if (!got.modules) return { good: false, lines: said }
-        const made = build(got)
-        show(made.messages)
-        if (!made.wasm || made.messages.some(m => m.level === 'error')) return { good: false, lines: said }
+        if (!fs.existsSync(path.join(folder, 'made.wasm'))) return { good: false, lines: said }
+        const made = { wasm: fs.readFileSync(path.join(folder, 'made.wasm')) }
         if (!Array.isArray(tests?.tests) || !tests.tests.length || !tests.tests.every(t => Array.isArray(t?.steps))) return { good: false, lines: [...said, 'there is no test: write calls, answers and waiting times with what has to come back'] }
         // One line for each name, or it could look like a line of ours.
         tests.tests.forEach((t, i) => { t.name = String(t.name ?? 'test ' + (i + 1)).replace(/\s+/g, ' ') })
@@ -79,7 +79,7 @@ export function events(root, game) {
         said.push(...lines(r, r.first ?? 'text'))
         const good = !r.wrong.length && !r.differences.length
         if (good) said.push(`${tests.tests.length} tests give what they should, and the event begins with its settings, on ${Object.keys(r.all).join(', ')}.`)
-        return { good, lines: said, wasm: Buffer.from(made.wasm), functions: got.functions.theirs.map(f => f.name), start: given(got.functions, d.settings) }
+        return { good, lines: said, wasm: made.wasm, functions: got.functions.theirs.map(f => f.name), start: given(got.functions, d.settings) }
       } finally { fs.rmSync(folder, { recursive: true }) }
     },
 

@@ -185,6 +185,33 @@ static class Tests
         Same("products", e.Try("products a.b"), "ok");
         e.Host.Advance(0);
         Same("their price", e.Script.Call("said"), "Product a.b ₺49,99");
+        // A store that answers twice, never, or something of its own.
+        e.Try("buy gems.small");
+        Action<string> before = e.Game.Store;
+        before("bought");
+        e.Host.Advance(0);
+        e.Try("buy gems.large");
+        before("cancelled");
+        e.Host.Advance(0);
+        Same(
+            "a second answer is none for the next purchase",
+            e.Script.Call("said") + ", " + e.Try("buy a"),
+            "bought, the store is open already"
+        );
+        e.Host.Advance(600000);
+        Same("a store that never answers", e.Script.Call("said") + ", " + e.Try("buy a"), "failed, ok");
+        e.Game.Store("bought");
+        e.Host.Advance(0);
+        e.Try("buy a");
+        e.Game.Store("a word of its own");
+        e.Host.Advance(0);
+        Same("another word", e.Script.Call("said"), "failed");
+        e.Game.IsSilent = true;
+        e.Try("products a.b");
+        e.Host.Advance(29000);
+        Same("no products yet", e.Script.Call("said"), "failed");
+        e.Host.Advance(1000);
+        Same("none after half a minute", e.Script.Call("said"), "");
 
         e = new Event("wants");
         e.Try("offer 400 chest");

@@ -2,6 +2,8 @@
 
 You need no code. A template is an event that somebody has written and tested; you fill in what it says and gives.
 
+The whole way in seven pictures: [English](pictures/panel-en.gif), [Turkish](pictures/panel-tr.gif).
+
 1. Open the panel and choose under **Begin with**: an offer, a daily reward, a message or a countdown.
 2. Fill in the form. What cannot be is named in red below it, also more than the game gives at a time.
    The language is at the top right.

@@ -138,7 +138,14 @@ async function compile() {
   clearTimeout(pause)
   const mine = ++turn
   changed(); at('state').textContent = t('Compiling'); at('start').disabled = at('check').disabled = true
+  // A script can keep the compilers busy without end.
+  let slow = false
+  const late = setTimeout(() => { slow = true; tools.again() }, 60000)
   const r = await tools.ask({ script: write.text, game: kit.game, tests: at('tests').value })
+  clearTimeout(late)
+  // Another one was too slow, and this one waited behind it.
+  if (r.error && !slow) return mine === turn && compile()
+  if (slow) r.messages = [{ level: 'error', text: t('The compilers did not end within a minute. Write it with simpler types and smaller functions.') }]
   if (mine !== turn || chosen) return
   made = r.wasm ? r : null
   messages(r.messages)
@@ -273,7 +280,7 @@ at('check').onclick = check
 const save = (name, content, type) => { const a = make('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000) }
 at('save').onclick = async () => {
   const name = at('name').value, version = at('version').valueAsNumber, utc = (id) => at(id).value ? at(id).value.slice(0, 16) + ':00Z' : null, begins = utc('begins'), ends = utc('ends')
-  const bad = !isName(name) ? 'The name needs small letters, digits and -, and 40 at most.' : !(Number.isInteger(version) && version > 0) ? 'The version is a whole number.' : begins && ends && begins >= ends ? 'The event ends before it begins.' : null
+  const bad = !isName(name) ? 'The name needs small letters, digits and -, 40 at most, and is no device of Windows such as nul.' : !(Number.isInteger(version) && version > 0) ? 'The version is a whole number.' : begins && ends && begins >= ends ? 'The event ends before it begins.' : null
   if (bad) { at('checked').textContent = t(bad); return }
   try {
     const key = at('key').files[0], wasm = key ? await sign(await key.text(), name, version, passed.wasm) : passed.wasm
