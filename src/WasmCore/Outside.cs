@@ -29,6 +29,10 @@ namespace WasmCore
                     kept++;
             // When more than half stays, the list grows instead.
             chance = kept * 2 > outside.Length ? int.MaxValue : outside.Length / 4 * 3;
+#if WASM_NO_GC
+            if (outside.Length < room)
+                chance = int.MaxValue;
+#endif
             nextOutside = 0;
             crowded = false;
         }
@@ -43,6 +47,8 @@ namespace WasmCore
                 int size = Math.Max(1024, nextOutside * 2);
 #if !WASM_NO_GC
                 size = Math.Max(size, heap.Length >> 8);
+#else
+                size = Math.Max(size, room);
 #endif
                 Take((size - nextOutside) * 32L, "objects of C#");
                 crowded = nextOutside > 0;
@@ -82,12 +88,19 @@ namespace WasmCore
         // Whether most of them stayed, and the collector of a module may help.
         bool stuck;
 
+        // How many places the list should have, so that a collection of the module costs some 200 steps for each object that came since the last one.
+        int room;
+
         // A number in a register, a variable or a table may be a reference. It keeps some too long, which does no harm. caller: the module that calls C#. What its own collector would find to be gone still stands in a table, so that one comes first.
         void Collect(int used, Instance caller = null)
         {
             crowded = stuck = false;
             if (caller?.Export("lower.collect") is Function f && f.Type.Params.Length == 0)
+            {
+                long before = Fuel;
                 f.Call();
+                room = (int)Math.Min((before - Fuel) / 200, 1 << 20);
+            }
             long all = Numbers(Stack, used) + Numbers(Globals, globalCount);
 #if !WASM_NO_PAUSE
             for (int i = 0; i < apartCount; i++)

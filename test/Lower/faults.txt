@@ -7,7 +7,7 @@ runtime.wat
 
 the lists keep old cells when all free ones are added
 runtime.wat
-< (memory.fill (global.get $base) (i32.const 0) (i32.const 112))
+< (memory.fill (global.get $base) (i32.const 0) (i32.const 116))
 > (memory.fill (global.get $base) (i32.const 0) (i32.const 0))
 
 globals are no roots
@@ -289,3 +289,18 @@ a language does not find what it keeps for its host
 module.rs
 < Payload::CustomSection(c) if !["name"
 > Payload::CustomSection(c) if false && !["name"
+
+nobody says that it was an exception
+module.rs
+< self.names.insert("uncaught_exception".to_string(), f);
+> self.names.insert("uncaught".to_string(), f);
+
+a page with one object is taken for an empty one
+runtime.wat
+< (i32.add (local.get $marks) (i32.const 8))) (i32.const 255)
+> (i32.add (local.get $marks) (i32.const 8))) (i32.const 127)
+
+pages with values of the game are freed with them
+runtime.wat
+< (br_if $some (local.get $values))
+> (nop)

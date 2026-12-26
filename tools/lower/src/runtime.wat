@@ -6,7 +6,7 @@
 ;; The game can end everything between two steps, when a call has used up its fuel, and call the module again. So each step leaves the lists whole; at worst a cell is lost until the next collection.
 ;; The game can also pause a call between two steps and make others meanwhile. So all that is more than a few steps in a row goes through a function of the game that calls it back: "lower.slow". A call inside of a C# function is never paused.
 ;;
-;; From $base on: 28 lists of free cells, 128: pages in use from the start, 132: pages taken since the last collection, 136: how many until the next, 140: where to look for free pages, 144: the end of the mark stack, 148: whether it was too small, 152: bytes of the whole memory, 164 and 176: a list of objects each, those that the game holds and those that went out as values of the game: the array or 0, how many of its places are free (at least), where to look for one, 1024: 4 bytes for each page: 0 free, 1 + class, 64 + 256 * pages: a large object begins, 65: it goes on.
+;; From $base on: 28 lists of free cells and one for those of the game's values, which have pages of their own, 128: pages in use from the start, 132: pages taken since the last collection, 136: how many until the next, 140: where to look for free pages, 144: the end of the mark stack, 148: whether it was too small, 152: bytes of the whole memory, 164 and 176: a list of objects each, those that the game holds and those that went out as values of the game: the array or 0, how many of its places are free (at least), where to look for one, 1024: 4 bytes for each page: 0 free, 1 + class, 64 + 256 * pages: a large object begins, 65: it goes on.
 ;; $types: 8 bytes for each type: bytes of a struct or how far to shift the index of an array, and where its references are: 0 none, 1 all elements, or a place with their number and offsets.
 ;; The imported globals are numbers that the tool knows.
 (module
@@ -24,6 +24,7 @@
   (import "own" "memory" (memory 1))
 
   (func $size (param $class i32) (result i32)
+    (if (i32.eq (local.get $class) (i32.const 28)) (then (return (i32.const 16))))
     (if (result i32) (i32.lt_u (local.get $class) (i32.const 8))
       (then (i32.shl (i32.add (local.get $class) (i32.const 1)) (i32.const 3)))
       (else (i32.shl (i32.add (i32.and (local.get $class) (i32.const 3)) (i32.const 5)) (i32.add (i32.shr_u (local.get $class) (i32.const 2)) (i32.const 2))))))
@@ -184,7 +185,7 @@
       (br_if $field (i32.lt_u (local.get $list) (local.get $end)))))
 
   ;; Goes through all pages. $what: 0 takes the marks away, 1 marks once more from those with a mark, when the mark stack was too small, 2 frees the cells without.
-  (func $cells (param $what i32) (local $i i32) (local $at i32) (local $kind i32) (local $a i32) (local $end i32) (local $size i32) (local $list i32) (local $had i32) (local $live i32) (local $type i32) (local $used i32)
+  (func $cells (param $what i32) (local $i i32) (local $at i32) (local $kind i32) (local $a i32) (local $end i32) (local $size i32) (local $list i32) (local $had i32) (local $live i32) (local $used i32) (local $values i32) (local $marks i32)
     (block $done (loop $page
       (br_if $done (i32.ge_u (local.get $i) (i32.load offset=128 (global.get $base))))
       (local.set $at (i32.add (global.get $base) (i32.shl (local.get $i) (i32.const 2))))
@@ -195,6 +196,7 @@
       (if (i32.eq (local.get $kind) (i32.const 65)) (then (i32.store offset=1024 (local.get $at) (i32.const 0)) (br $page)))
       (if (i32.eqz (local.get $what)) (then (memory.fill (local.get $a) (i32.const 0) (i32.const 256))))
       (local.set $live (i32.const 0))
+      (local.set $values (i32.eq (local.get $kind) (i32.const 29)))
       (if (i32.lt_u (local.get $kind) (i32.const 64))
         (then
           (local.set $size (call $size (i32.sub (local.get $kind) (i32.const 1))))
@@ -207,17 +209,27 @@
           (local.set $kind (i32.shr_u (local.get $kind) (i32.const 8)))
           (local.set $i (i32.add (local.get $i) (i32.sub (local.get $kind) (i32.const 1))))))
       (br_if $page (i32.eqz (local.get $what)))
+      (block $some
+        (br_if $some (local.get $values))
+        ;; Most pages of a program that makes many small objects have no mark, and nobody has to look at their cells.
+        (local.set $marks (local.get $a))
+        (loop $eight
+          (br_if $some (i64.ne (i64.load (local.get $marks)) (i64.const 0)))
+          (br_if $eight (i32.and (local.tee $marks (i32.add (local.get $marks) (i32.const 8))) (i32.const 255))))
+        (if (i32.eq (local.get $what) (i32.const 2)) (then (memory.fill (i32.add (local.get $at) (i32.const 1024)) (i32.const 0) (i32.shl (local.get $kind) (i32.const 2)))))
+        (br $page))
       (local.set $end (i32.sub (i32.add (local.get $a) (i32.const 0x4000)) (local.get $size)))
       (local.set $a (i32.add (local.get $a) (i32.const 256)))
       (loop $cell
         (block $next
-          (if (i32.and (i32.load8_u (call $where (local.get $a))) (call $bit (local.get $a))) (then
+          ;; $where and $bit, without two calls for each cell.
+          (if (i32.and (i32.shr_u (i32.load8_u (i32.add (i32.and (local.get $a) (i32.const 0xffffc000)) (i32.shr_u (i32.and (local.get $a) (i32.const 0x3fff)) (i32.const 6)))) (i32.and (i32.shr_u (local.get $a) (i32.const 3)) (i32.const 7))) (i32.const 1)) (then
             (local.set $live (i32.const 1))
             (if (i32.eq (local.get $what) (i32.const 1)) (then (call $scan (i32.sub (local.get $a) (i32.const 1))) (call $follow)))
             (br $next)))
           (br_if $next (i32.eq (local.get $what) (i32.const 1)))
-          (local.set $type (i32.load (local.get $a)))
-          (if (i32.or (i32.eq (local.get $type) (i32.const 1)) (i32.eq (local.get $type) (i32.const 4))) (then (local.set $live (i32.const 1)) (call $drop (local.get $a)) (br $next)))
+          ;; One that a call cut off before it had its place has no type yet, and is an ordinary free cell.
+          (if (i32.and (local.get $values) (i32.ne (i32.load (local.get $a)) (i32.const 0))) (then (local.set $live (i32.const 1)) (call $drop (local.get $a)) (br $next)))
           (i32.store (local.get $a) (i32.const 0))
           (br_if $next (i32.eqz (local.get $list)))
           (i32.store offset=4 (local.get $a) (i32.load (local.get $list)))
@@ -272,7 +284,7 @@
         (call $cells (i32.const 1))
         (br $again))))
     ;; The lists come anew: all that is free is in them after this.
-    (memory.fill (global.get $base) (i32.const 0) (i32.const 112))
+    (memory.fill (global.get $base) (i32.const 0) (i32.const 116))
     (i32.store offset=156 (global.get $base) (i32.const 0))
     (call $cells (i32.const 2)))
 
@@ -298,7 +310,7 @@
   ;; Some more free places, or a collection that found some.
   (func $place (local $a i32) (local $i i32) (local $n i32)
     (loop $next
-      (local.set $a (call $new (i32.add (global.get $base) (i32.const 4))))
+      (local.set $a (call $new (i32.add (global.get $base) (i32.const 112))))
       (local.set $i (i32.load offset=160 (global.get $base)))
       (if (i32.eq (local.get $i) (table.size $handles)) (then (if (i32.eq (table.grow $handles (ref.null extern) (i32.add (local.get $i) (i32.const 16))) (i32.const -1)) (then (unreachable)))))
       (i32.store offset=160 (global.get $base) (i32.add (local.get $i) (i32.const 1)))
