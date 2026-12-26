@@ -28,25 +28,43 @@ namespace UnityEngine
 		public string name { get; set; } = "";
 		public static void Destroy(Object o)
 		{
+			if (o is Component c) End(c);
+			if (o is GameObject g)
+				foreach (GameObject one in Scene.Made.FindAll(x => x.transform.IsIn(g.transform)))
+				{
+					foreach (Component x in Scene.All.FindAll(x => x.home == one)) End(x);
+					Scene.Made.Remove(one);
+					one.transform.isGone = one.isGone = true;
+				}
 			o.isGone = true;
-			if (o is Component c) { Scene.Send(c, "OnDestroy"); Scene.All.Remove(c); }
-			if (o is GameObject g) foreach (GameObject one in Scene.Made.ToArray()) if (one.transform.IsIn(g.transform)) { Scene.Made.Remove(one); Scene.All.RemoveAll(x => x.gameObject == one); }
 		}
+
+		static void End(Component c) { Scene.Send(c, "OnDisable"); Scene.Send(c, "OnDestroy"); Scene.All.Remove(c); c.isGone = true; }
+
+		// Whatever a destroyed object is asked for is this exception, though it equals null.
+		protected void Alive() { if (isGone) throw new MissingReferenceException("The object of type '" + GetType().Name + "' has been destroyed but you are still trying to access it."); }
 	}
 
+	public class MissingReferenceException : Exception { public MissingReferenceException(string message) : base(message) { } }
 	public class ScriptableObject : Object { public static T CreateInstance<T>() where T : ScriptableObject, new() { return new T(); } }
-	public class Component : Object { public GameObject gameObject; public Transform transform { get { return gameObject.transform; } } }
+	public class Component : Object { public T GetComponent<T>() where T : Component { return (T)Scene.All.Find(c => c is T && c.home == home); } internal GameObject home; public GameObject gameObject { get { Alive(); return home; } } public Transform transform { get { return gameObject.transform; } } }
 	public class Behaviour : Component { }
 	public class Transform : Component
 	{
 		public Vector3 position { get; set; }
-		Transform parent;
+		public Transform parent { get; private set; }
 		public void SetParent(Transform parent, bool worldPositionStays) { this.parent = parent; }
 		public bool IsIn(Transform t) { return this == t || parent != null && parent.IsIn(t); }
 	}
 
 	public class RectTransform : Transform { public Vector2 anchorMin { get; set; } public Vector2 anchorMax { get; set; } public Vector2 offsetMin { get; set; } public Vector2 offsetMax { get; set; } }
 	public class Texture : Object { }
+	public class Mesh : Object { }
+	public class Shader : Object { }
+	public class Material : Object { public Shader shader; public Material(Shader shader) { this.shader = shader; } }
+	public class MeshFilter : Component { public Mesh sharedMesh { get; set; } }
+	public class MeshRenderer : Component { public Material material { get; set; } }
+	public class TextAsset : Object { public string text; }
 	public class Texture2D : Texture { }
 	public class Font : Object { }
 	public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter }
@@ -65,15 +83,16 @@ namespace UnityEngine
 	{
 		public Transform transform { get; }
 		public GameObject() : this("") { }
-		public GameObject(string name, params Type[] components) { this.name = name; transform = components.Contains(typeof(RectTransform)) ? new RectTransform() : new Transform(); transform.gameObject = this; Scene.Made.Add(this); }
-		public T AddComponent<T>() where T : Component, new() { var c = new T { gameObject = this }; Scene.All.Add(c); Scene.Send(c, "Awake"); return c; }
+		public GameObject(string name, params Type[] components) { this.name = name; transform = components.Contains(typeof(RectTransform)) ? new RectTransform() : new Transform(); transform.home = this; Scene.Made.Add(this); }
+		public T AddComponent<T>() where T : Component, new() { var c = new T { home = this }; Scene.All.Add(c); Scene.Send(c, "Awake"); return c; }
 		public static GameObject CreatePrimitive(PrimitiveType type) { return new GameObject(type.ToString()); }
 	}
 
 	public enum PrimitiveType { Sphere, Capsule, Cylinder, Cube }
 
 	public static class Time { public static float deltaTime { get { return 0.25f; } } public static double realtimeSinceStartupAsDouble { get { return Scene.Clock; } } }
-	public static class Application { public static string persistentDataPath { get { return Path.GetFullPath("persistent"); } } }
+	public static class Application { public static string persistentDataPath { get { return Path.GetFullPath("persistent"); } } public static string temporaryCachePath { get { return Path.GetFullPath("cache"); } } }
+	public static class Random { public static float value { get { return 0.99f; } } }
 
 	public static class Debug
 	{
@@ -86,15 +105,19 @@ namespace UnityEngine
 
 	public static class Resources
 	{
-		public static T GetBuiltinResource<T>(string path) where T : Object, new() { return path == "LegacyRuntime.ttf" ? new T() : throw new ArgumentException(path); }
+		public static T GetBuiltinResource<T>(string path) where T : Object, new() { return path == "LegacyRuntime.ttf" || path == "Cube.fbx" ? new T() : throw new ArgumentException(path); }
 		public static T Load<T>(string path) where T : Object
 		{
+			if (typeof(T) == typeof(Shader)) return Directory.GetFiles("Assets", path + ".shader", SearchOption.AllDirectories).Length > 0 ? (T)(Object)new Shader { name = path } : null;
+			if (typeof(T) == typeof(TextAsset)) return (T)(Object)new TextAsset { text = File.ReadAllText(Path.Combine("Assets", path + ".txt")) };
 			string file = Directory.GetFiles("Assets", path + ".*", SearchOption.AllDirectories).First(f => !f.EndsWith(".meta") && !f.EndsWith(".txt"));
 			return (T)(Object)Scene.Import(file);
 		}
 	}
 
 	[AttributeUsage(AttributeTargets.Class)] public class AddComponentMenu : Attribute { public AddComponentMenu(string menuName) { } }
+	[AttributeUsage(AttributeTargets.Class)] public class RequireComponent : Attribute { public RequireComponent(Type type) { } }
+	[AttributeUsage(AttributeTargets.Field)] public class TextAreaAttribute : Attribute { }
 	[AttributeUsage(AttributeTargets.Field)] public class SerializeField : Attribute { }
 	[AttributeUsage(AttributeTargets.Field)] public class HideInInspector : Attribute { }
 	[AttributeUsage(AttributeTargets.Field)] public class TooltipAttribute : Attribute { public TooltipAttribute(string tooltip) { } }
@@ -196,7 +219,7 @@ namespace UnityEngine
 		public static void Frame()
 		{
 			Clock += Time.deltaTime;
-			foreach (AsyncOperation one in Loading.ToArray()) { Loading.Remove(one); one.End(); }
+			foreach (AsyncOperation one in Loading.ToArray()) if (!(one is Networking.UnityWebRequestAsyncOperation web) || web.Of.Next()) { Loading.Remove(one); one.End(); }
 			foreach (Component c in All.ToArray())
 			{
 				if (!(c is MonoBehaviour b)) continue;
@@ -213,7 +236,7 @@ namespace UnityEngine
 
 namespace UnityEngine.Networking
 {
-	public class UnityWebRequestAsyncOperation : AsyncOperation { }
+	public class UnityWebRequestAsyncOperation : AsyncOperation { internal UnityWebRequest Of; }
 	public class DownloadHandler { public byte[] data { get; internal set; } }
 	public static class UnityWebRequestTexture { public static UnityWebRequest GetTexture(string uri) { return UnityWebRequest.Get(uri); } }
 	public static class DownloadHandlerTexture { public static Texture2D GetContent(UnityWebRequest www) { return new Texture2D { name = www.downloadHandler.data.Length + "" }; } }
@@ -228,14 +251,31 @@ namespace UnityEngine.Networking
 		string url;
 		public Result result { get; private set; }
 		public string error { get; private set; }
+		public int timeout { get; set; }
+		public ulong downloadedBytes { get; private set; }
+		public static bool Slow; // the answer comes a megabyte in each frame
+		public static int LastTimeout;
+		byte[] rest;
+		bool isAborted;
+		public void Abort() { isAborted = true; }
+		internal bool Next()
+		{
+			if (isAborted) { result = Result.ConnectionError; error = "Request aborted"; return true; }
+			if (result == Result.ProtocolError) return true;
+			if (rest == null) { result = Result.Success; return true; } // an empty answer
+			downloadedBytes = Slow ? Math.Min(downloadedBytes + 1000000, (ulong)rest.Length) : (ulong)rest.Length;
+			if (downloadedBytes < (ulong)rest.Length) return false;
+			result = Result.Success; downloadHandler.data = rest;
+			return true;
+		}
 		public DownloadHandler downloadHandler { get; } = new DownloadHandler();
 		public static UnityWebRequest Get(string uri) { return new UnityWebRequest { url = uri }; }
 		public UnityWebRequestAsyncOperation SendWebRequest()
 		{
-			Asked++;
-			if (Server.TryGetValue(url, out byte[] file)) { result = Result.Success; downloadHandler.data = file; }
+			Asked++; LastTimeout = timeout;
+			if (Server.TryGetValue(url, out byte[] file)) rest = file;
 			else { result = Result.ProtocolError; error = "HTTP/1.1 404 Not Found"; }
-			var operation = new UnityWebRequestAsyncOperation();
+			var operation = new UnityWebRequestAsyncOperation { Of = this };
 			Scene.Loading.Add(operation);
 			return operation;
 		}
@@ -256,12 +296,12 @@ namespace UnityEngine.Events
 
 namespace UnityEngine.UI
 {
-	public class CanvasScaler : MonoBehaviour { public enum ScaleMode { ConstantPixelSize, ScaleWithScreenSize } public ScaleMode uiScaleMode { get; set; } public Vector2 referenceResolution { get; set; } }
+	public class CanvasScaler : MonoBehaviour { public enum ScaleMode { ConstantPixelSize, ScaleWithScreenSize } public enum ScreenMatchMode { MatchWidthOrHeight, Expand, Shrink } public ScreenMatchMode screenMatchMode { get; set; } public ScaleMode uiScaleMode { get; set; } public Vector2 referenceResolution { get; set; } }
 	public class GraphicRaycaster : MonoBehaviour { }
 	public class Graphic : MonoBehaviour { public Color color { get; set; } public bool raycastTarget { get; set; } }
 	public class Image : Graphic { }
 	public class RawImage : Graphic { public Texture texture { get; set; } }
-	public class Text : Graphic { public string text { get; set; } public Font font { get; set; } public int fontSize { get; set; } public TextAnchor alignment { get; set; } }
+	public class Text : Graphic { string value; public string text { get { Alive(); return value; } set { Alive(); this.value = value; } } public bool resizeTextForBestFit { get; set; } public int resizeTextMinSize { get; set; } public int resizeTextMaxSize { get; set; } public Font font { get; set; } public int fontSize { get; set; } public TextAnchor alignment { get; set; } }
 	public class Button : MonoBehaviour { public Events.UnityEvent onClick { get; } = new Events.UnityEvent(); }
 }
 

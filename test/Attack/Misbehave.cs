@@ -22,9 +22,9 @@ static class Misbehave
 		catch (Exception e) { return e.GetType().Name; }
 	}
 
-	static Build One(byte[] locals, params object[] code) { return new Build().Type().Function(0, locals, code).Export("f", 0, 0); }
+	public static Build One(byte[] locals, params object[] code) { return new Build().Type().Function(0, locals, code).Export("f", 0, 0); }
 
-	static Instance Make(byte[] b, Imports imports = null, Limits limits = null, bool check = true) { return new Instance(new Module(b, check), imports, new Store(limits)); }
+	public static Instance Make(byte[] b, Imports imports = null, Limits limits = null, bool check = true) { return new Instance(new Module(b, check), imports, new Store(limits)); }
 
 	public static void Part(string part, Tests t)
 	{
@@ -136,7 +136,7 @@ static class Misbehave
 
 	// ---- time: nothing in the size of a small file may cost more than the budget of the core allows for all of it
 
-	static long Milliseconds(Action f) { var w = Stopwatch.StartNew(); End(f); return w.ElapsedMilliseconds; }
+	public static long Milliseconds(Action f) { var w = Stopwatch.StartNew(); End(f); return w.ElapsedMilliseconds; }
 
 	static void Slow(Tests t)
 	{
@@ -186,11 +186,10 @@ static class Misbehave
 		return unchecked(a + b * 1566083941);
 	}
 
-	static List<string> SameHash(int count)
+	public static List<string> SameHash(int count, int state = 5381)
 	{
 		// Two letters that follow each other in the same half: after x comes (33 x ^ p) * 33 ^ q. Another p and q with the same result exist for each x, so each step doubles the number of names.
 		var names = new List<string> { "" };
-		int state = 5381;
 		while (names.Count < count)
 		{
 			var pairs = new Dictionary<int, string>(); string one = null, two = null;
@@ -248,7 +247,13 @@ static class Misbehave
 			return ms;
 		};
 		long plain = time(i => { byte[] p = (byte[])same[i].Clone(); for (int k = 0; k < p.Length; k += 2) p[k] = (byte)(0x7F - random.Next(4)); return p; }), equal = time(i => same[i]);
-		t.Check("types with one hash code", equal < 20 * plain + 200, count + " types with " + same[0].Length + " parameters take " + equal + " ms, others " + plain + " ms");
+		t.Check(
+#if !WASM_NO_FUNCTION_REFERENCES
+			"types with one hash code, in groups",
+#else
+			"types with one hash code",
+#endif
+			 equal < 20 * plain + 200, count + " types with " + same[0].Length + " parameters take " + equal + " ms, others " + plain + " ms");
 	}
 
 	static void Names(Tests t)
@@ -343,7 +348,7 @@ static class Misbehave
 
 	// ---- memory: what the store counts against what is really kept
 
-	static long Kept(Func<object> make, out long counted)
+	public static long Kept(Func<object> make, out long counted)
 	{
 		GC.Collect(); GC.WaitForPendingFinalizers();
 		long before = GC.GetTotalMemory(true);
@@ -377,6 +382,15 @@ static class Misbehave
 		// Three instructions of 16 bytes for each byte of the file, and the limit is 32 MB.
 		holds("a jump table of 3 MB", () => One(none, 0x02, I32, 0x41, 1, 0x41, 1, 0x0E, U(3000000), Repeat(3000001, 0), 0x0B, 0x1A).Bytes(), "f");
 		holds("functions", () => { var b = new Build().Type(); for (int i = 0; i < 200000; i++) b.Function(0, none); return b.Export("f", 0, 0).Bytes(); }, "f");
+#if !WASM_NO_MEMORIES
+		// 5000 memories with one byte each, and one is written in each. Then a million that are empty.
+		holds("memories of one byte", () =>
+		{
+			var code = new List<byte[]>(); for (int i = 0; i < 5000; i++) code.Add(Join(0x41, 0, 0x41, 1, 0x3A, 0x40, U(i), 0));
+			var b = One(none, code.ToArray()); for (int i = 0; i < 5000; i++) b.Add(5, 8, 1, 0); return b.Bytes();
+		}, "f");
+		holds("memories of nothing", () => { var b = One(none); for (int i = 0; i < 1000000; i++) b.Add(5, 0, 0); return b.Bytes(); }, "f");
+#endif
 		holds("globals", () => { var b = One(none); for (int i = 0; i < 200000; i++) b.Add(6, I32, 0, 0x41, 0, 0x0B); return b.Bytes(); }, "f");
 	}
 

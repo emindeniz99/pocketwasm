@@ -12,7 +12,8 @@ namespace WasmCore
 	/// <summary>
 	/// The files of a program, in one folder of the game. The folders and names are only in an index, and on the disk each file has a number for a name. So no name that a program chooses reaches the system: none can lead out of the folder,
 	/// all systems have the same names, and a file takes another name or the place of another file in one step. It also does without the listing of folders of .NET, which adds 100 KB to a small game.
-	/// <para>The index is written whole after each change, first to the free one of two places. A file that goes stays in it as gone until it is deleted, so nothing is left over when the game ends in between.</para>
+	/// <para>The index is written whole after each change, first to the free one of two places. A change that cannot be written does not happen here either: the program hears an error, and the next index must not have it.
+	/// The content of a new file is on the disk before the index that names it. A file that goes stays in the index as gone until it is deleted, so nothing is left over when the game ends in between.</para>
 	/// </summary>
 	sealed class FileTree
 	{
@@ -35,26 +36,46 @@ namespace WasmCore
 			if (formatB != Format) b = null;
 			place = 1;
 			if (b == null || a != null && versionA > version) { b = a; version = versionA; place = 0; }
-			if (b != null) Load(b);
-			// Those that were to be deleted when the game ended.
-			if (!isReadOnly) for (int i = all.Count - 1; i >= 0; i--) if (all[i].IsGone) Forget(all[i]);
+			if (b != null && !Load(b)) { all.Clear(); next = 0; used = 0; }
+			if (isReadOnly) return;
+			// Those that were to be deleted when the game ended, and one that the index did not name yet.
+			for (int i = all.Count - 1; i >= 0; i--) if (all[i].IsGone) Forget(all[i]);
+			if (all.Count > 0) Delete(folder + "/" + (next + 1));
 		}
 
 		string Index(int place) { return folder + "/index." + place; }
 		string Path(Node node) { return folder + "/" + node.Number; }
 
-		/// <summary>How much work the next change is, in steps.</summary>
-		public int Work { get { return all.Count * 20; } }
+		/// <summary>How much work it is to look through all names, in steps.</summary>
+		public int Work { get { return all.Count * 4; } }
+
+		/// <summary>The steps for a file that has to be on the disk, which takes some milliseconds.</summary>
+		public const int Flush = 200000;
+
+		/// <summary>The steps for a new index: one for each byte.</summary>
+		public long Cost
+		{
+			get
+			{
+				long r = Flush;
+				foreach (Node one in all) r += 32 + one.Name.Length * 3L;
+				return r;
+			}
+		}
 
 		// ---- the index: number, parent as its place in the list, times, what it is, the name
 
-		void Load(byte[] b)
+		// False when somebody changed the index: it counts as damaged then, whatever its sum says.
+		bool Load(byte[] b)
 		{
-			int count = BitConverter.ToInt32(b, 0);
+			int count = b.Length < 4 ? -1 : BitConverter.ToInt32(b, 0);
+			if (count < 0 || count > b.Length / 32) return false;
 			var parents = new int[count];
 			for (int i = 0, at = 4; i < count; i++)
 			{
+				if (at > b.Length - 32) return false;
 				int what = BitConverter.ToInt32(b, at + 24), length = BitConverter.ToInt32(b, at + 28);
+				if (length < 0 || length > b.Length - 32 - at) return false;
 				var one = new Node { Number = BitConverter.ToInt32(b, at), Read = BitConverter.ToInt64(b, at + 8), Written = BitConverter.ToInt64(b, at + 16), IsGone = (what & Gone) != 0, IsFolder = (what & Folder) != 0, Name = Encoding.UTF8.GetString(b, at + 32, length) };
 				parents[i] = BitConverter.ToInt32(b, at + 4);
 				at += 32 + length;
@@ -63,7 +84,21 @@ namespace WasmCore
 				if (!one.IsFolder && File.Exists(Path(one))) one.Size = new FileInfo(Path(one)).Length;
 				used += 1024 + one.Size;
 			}
-			for (int i = 0; i < count; i++) all[i].Parent = all[i].IsGone ? null : parents[i] < 0 ? Root : all[parents[i]];
+			for (int i = 0; i < count; i++)
+			{
+				int up = parents[i];
+				if (all[i].Number < 1 || all[i].Number == int.MaxValue || up >= count || up >= 0 && (!all[up].IsFolder || all[up].IsGone)) return false;
+				all[i].Parent = all[i].IsGone ? null : up < 0 ? Root : all[up];
+			}
+			// Folders that are in each other would have no end.
+			var ends = new bool[count];
+			for (int i = 0; i < count; i++)
+			{
+				int k, steps = 0;
+				for (k = i; k >= 0 && !ends[k]; k = parents[k]) if (++steps > count) return false;
+				for (k = i; k >= 0 && !ends[k]; k = parents[k]) ends[k] = true;
+			}
+			return true;
 		}
 
 		public void Save()
@@ -85,11 +120,20 @@ namespace WasmCore
 				BitConverter.GetBytes(names[i].Length).CopyTo(b, at + 28);
 				names[i].CopyTo(b, at + 32);
 				at += 32 + names[i].Length;
-				one.IsChanged = false;
 			}
-			KeptFile.Write(Index(1 - place), ++version, Format, b);
-			File.Delete(Index(place));
+			string to = Index(1 - place);
+			try { KeptFile.Write(to, ++version, Format, b); }
+			catch { Delete(to); throw; }
+			// From here on it counts, also when the old one cannot go now: its version is lower.
+			Delete(Index(place));
 			place = 1 - place;
+		}
+
+		// Whether it is gone. Another program may have it, such as a virus scanner.
+		static bool Delete(string path)
+		{
+			try { File.Delete(path); return true; }
+			catch (Exception e) when (KeptFile.IsOfFiles(e)) { return false; }
 		}
 
 		// ---- names
@@ -126,50 +170,98 @@ namespace WasmCore
 
 		public bool Room(long more) { return more <= 0 || used + more <= most; }
 
-		public Node Add(Node parent, string name, bool isFolder)
+		/// <summary>One step on the disk, all of it or nothing: a file or folder, new or not, gets this place, and what goes is deleted, a file or an empty folder. Either may be null.</summary>
+		public void Change(Node node, Node parent, string name, Node gone)
 		{
-			var one = new Node { Parent = parent, Name = name, IsFolder = isFolder, Number = ++next, Read = now(), Written = now() };
-			all.Add(one);
-			used += 1024;
+			Node wasIn = node?.Parent, goneFrom = gone?.Parent;
+			string was = node?.Name;
+			bool isNew = node != null && node.Number > next;
+			if (isNew) { all.Add(node); used += 1024 + node.Size; }
+			if (node != null) { node.Parent = parent; node.Name = name; }
+			if (gone != null) { gone.IsGone = true; gone.Parent = null; }
+			try { Save(); }
+			catch
+			{
+				if (isNew) { all.Remove(node); used -= 1024 + node.Size; }
+				if (node != null) { node.Parent = wasIn; node.Name = was; }
+				if (gone != null) { gone.IsGone = false; gone.Parent = goneFrom; }
+				throw;
+			}
+			if (isNew) next = node.Number;
+			if (gone != null) Forget(gone);
+		}
+
+		// Its number is free again when it gets no place.
+		Node New(bool isFolder) { return new Node { Name = "", IsFolder = isFolder, Number = next + 1, Read = now(), Written = now() }; }
+
+		public Node AddFolder(Node parent, string name) { Node one = New(true); Change(one, parent, name, null); return one; }
+
+		/// <summary>A new file, which is open then.</summary>
+		public Node AddFile(Node parent, string name)
+		{
+			Node one = New(false);
+			// Create: whatever has this number belonged to nobody.
+			Open(one, FileMode.Create);
+			try { Change(one, parent, name, null); }
+			catch { one.Stream.Dispose(); Delete(Path(one)); throw; }
 			return one;
 		}
 
-		/// <summary>Takes a file or an empty folder out. The caller saves the index, and then calls Forget.</summary>
-		public void Remove(Node node) { node.IsGone = true; node.Parent = null; }
-
-		/// <summary>Deletes what is gone, unless somebody has it open.</summary>
-		public void Forget(Node node)
+		/// <summary>Deletes what is gone, unless somebody has it open. What cannot be deleted now goes at the next start.</summary>
+		void Forget(Node node)
 		{
-			if (node.Users > 0) return;
-			if (!node.IsFolder) File.Delete(Path(node));
+			if (node.Users > 0 || !node.IsFolder && !Delete(Path(node))) return;
 			all.Remove(node);
 			used -= 1024 + node.Size;
 		}
 
 		// ---- content
 
-		public void Open(Node node)
+		public void Open(Node node, FileMode mode = FileMode.OpenOrCreate)
 		{
 			if (node.Users == 0)
 			{
-				node.Stream = new FileStream(Path(node), isReadOnly ? FileMode.Open : FileMode.OpenOrCreate, isReadOnly ? FileAccess.Read : FileAccess.ReadWrite, FileShare.Read);
-				Sized(node);
+				// Without a buffer: bytes that found no room would wait in it for the next try.
+				node.Stream = new FileStream(Path(node), isReadOnly ? FileMode.Open : mode, isReadOnly ? FileAccess.Read : FileAccess.ReadWrite, FileShare.Read, 1);
+				if (mode != FileMode.Create) Sized(node);
 			}
 			node.Users++;
 		}
 
+		/// <summary>What the next Close of it is, in steps.</summary>
+		public long CostOfClose(Node node) { return node.Users == 1 && node.IsChanged && !node.IsGone ? Flush + Cost : 0; }
+
 		public void Close(Node node)
 		{
 			if (--node.Users > 0) return;
-			node.Stream.Dispose();
-			node.Stream = null;
+			// To the disk now: the program may give it the name of an older file next, and that one goes then.
+			try { if (node.IsChanged && !node.IsGone) node.Stream.Flush(true); }
+			finally { node.Stream.Dispose(); node.Stream = null; }
 			if (node.IsGone) Forget(node);
-			else if (node.IsChanged) Save();
+			else if (node.IsChanged) { Save(); node.IsChanged = false; }
 		}
 
-		public void Sized(Node node) { long size = node.Stream.Length; used += size - node.Size; node.Size = size; }
+		void Sized(Node node) { long size = node.Stream.Length; used += size - node.Size; node.Size = size; }
 
-		public void Changed(Node node) { Sized(node); node.Written = now(); node.IsChanged = true; }
+		// Some of the bytes may be there when the device has no more room.
+		void Changed(Node node) { Sized(node); node.Written = now(); node.IsChanged = true; }
+
+		public void Write(Node node, long at, ReadOnlySpan<byte> bytes)
+		{
+			try { node.Stream.Position = at; node.Stream.Write(bytes); node.Stream.Flush(); }
+			catch (ArgumentException e) { throw TooLarge(e); }
+			finally { Changed(node); }
+		}
+
+		public void Resize(Node node, long size)
+		{
+			try { node.Stream.SetLength(size); }
+			catch (ArgumentException e) { throw TooLarge(e); }
+			finally { Changed(node); }
+		}
+
+		// .NET says so with an ArgumentOutOfRangeException. A card for a camera takes files of up to 4 GB.
+		static IOException TooLarge(Exception e) { return new IOException("the device takes no file of this size", e); }
 
 		// ---- for the game
 
@@ -185,13 +277,14 @@ namespace WasmCore
 		/// <summary>A new file that takes the place of the old one in one step.</summary>
 		public void Put(Node parent, string name, byte[] bytes)
 		{
-			Node old = Find(parent, name), one = Add(null, name, false);
-			File.WriteAllBytes(Path(one), bytes);
-			one.Size = bytes.Length; used += bytes.Length;
-			one.Parent = parent;
-			if (old != null) Remove(old);
-			Save();
-			if (old != null) Forget(old);
+			Node one = New(false);
+			one.Size = bytes.Length;
+			try
+			{
+				using (var to = new FileStream(Path(one), FileMode.Create, FileAccess.Write, FileShare.None, 1)) { to.Write(bytes, 0, bytes.Length); to.Flush(true); }
+				Change(one, parent, name, Find(parent, name));
+			}
+			catch { Delete(Path(one)); throw; }
 		}
 	}
 }

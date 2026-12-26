@@ -9,37 +9,62 @@ using WasmCore;
 
 static class Program
 {
+	// As js2's runner does it: the script, then what waits for promises, then what it printed.
 	static string Run(byte[] file, out Store store)
 	{
 		store = new Store(new Limits { Fuel = 20000000000 });
-		try
+		var instance = new Instance(new Module(file), null, store);
+		string got = "";
+		foreach (string name in new[] { "__module_init", "__drain_microtasks" })
 		{
-			var instance = new Instance(new Module(file), null, store);
-			if (instance.Export("__module_init") != null) instance.Call("__module_init");
-			Function test = instance.Function("test");
-			long r = test.Call();
-			return (test.Signature.EndsWith("d", StringComparison.Ordinal) ? Bits.Double(r) : r).ToString("R");
+			if (instance.Export(name) == null) continue;
+			try { instance.Call(name); got += "ok "; }
+			catch (WasmTrap e) { got += (e.Kind == TrapKind.Exception ? "exception" : e.Kind == TrapKind.Trap && e.InnerException == null ? "trap" : e.Message == "call stack exhausted" ? "stack" : e.Kind + ": " + e.Message + " " + e.InnerException) + " "; }
 		}
-		catch (WasmTrap e) { return e.Kind == TrapKind.Exception ? "exception" : e.Kind == TrapKind.Trap && e.InnerException == null ? "trap" : e.Message == "call stack exhausted" ? "stack" : e.Kind + ": " + e.Message + " " + e.InnerException; }
+		if (instance.Export("__stdout_prepare") == null) return got;
+		var printed = new StringBuilder(got);
+		for (int i = 0, n = (int)Number(instance, "__stdout_prepare"); i < n; i++) { int c = (int)Number(instance, "__stdout_char", i) & 0xFFFF; if (c >= ' ' && c <= '~' && c != '\\') printed.Append((char)c); else printed.Append('\\').Append(c.ToString("x")); }
+		return printed.ToString();
+	}
+
+	static double Number(Instance instance, string name, params long[] x)
+	{
+		Function f = instance.Function(name);
+		if (x.Length > 0 && f.Signature[0] == 'd') x[0] = Bits.Of((double)x[0]);
+		long r = f.Call(x);
+		return f.Signature.EndsWith("d", StringComparison.Ordinal) ? Bits.Double(r) : r;
 	}
 
 	static int Compare(string folder)
 	{
-		int same = 0, right = 0, differ = 0, none = 0;
+		int same = 0, differ = 0, imports = 0, tests = 0, pass = 0, here = 0, parser = 0;
 		long most = 0, bytes = 0;
 		var w = Stopwatch.StartNew();
 		foreach (string list in Directory.GetFiles(folder, "list-*.txt"))
 			foreach (string line in File.ReadAllLines(list))
 			{
 				string[] p = line.Split('\t');
-				if (p[2].StartsWith("no module", StringComparison.Ordinal)) { none++; continue; }
-				byte[] file = File.ReadAllBytes(Path.Combine(folder, p[0]));
-				bytes += file.Length;
-				string got = Run(file, out Store store);
-				most = Math.Max(most, store.BytesUsed);
-				if (got == p[2]) { same++; if (got == "1") right++; } else { differ++; Console.WriteLine(p[0] + " " + p[1] + ": V8 " + p[2] + ", here " + got); }
+				bool alike = true;
+				if (p[1] == "skip") continue;
+				tests++;
+				for (int i = 2; i < p.Length; i += 2)
+				{
+					if (p[i + 1].StartsWith("imports", StringComparison.Ordinal)) { imports++; alike = false; Console.WriteLine(p[0] + " " + p[1] + " " + p[i + 1]); continue; }
+					byte[] file = File.ReadAllBytes(Path.Combine(folder, p[i]));
+					bytes += file.Length;
+					string got;
+					Store store = null;
+					try { got = Run(file, out store); } catch (WasmTrap e) { got = "does not start: " + e.Message; }
+					if (store != null) most = Math.Max(most, store.BytesUsed);
+					if (got == p[i + 1]) same++; else { differ++; alike = false; Console.WriteLine(p[i] + " " + p[0] + ": V8 " + p[i + 1] + ", here " + got); }
+				}
+				if (p[1] != "pass") continue;
+				pass++;
+				// js2 refuses a wrong program, and that is what the test wants.
+				if (p.Length == 2) parser++;
+				if (alike) here++;
 			}
-		Console.WriteLine(same + differ + " modules of " + bytes / Math.Max(1, same + differ) / 1024 + " KB: " + same + " as in V8, " + right + " of these pass their test, " + differ + " differ; " + none + " without a module; at most " + most / 1024 + " KB in a store; " + (w.ElapsedMilliseconds / Math.Max(1, same + differ)) + " ms each");
+		Console.WriteLine(tests + " tests: " + pass + " pass in js2's runner on V8, " + here + " of them here, " + parser + " because js2 refuses the program; " + (same + differ) + " modules of " + bytes / Math.Max(1, same + differ) / 1024 + " KB, " + same + " end as in V8, " + differ + " differ, " + imports + " more import something; at most " + most / 1024 + " KB in a store; " + (w.ElapsedMilliseconds / Math.Max(1, same + differ)) + " ms each");
 		return differ > 0 || same == 0 ? 1 : 0;
 	}
 
@@ -122,7 +147,9 @@ static class Program
 		imports.Add("wasm:js-string", "compare", null, c => Math.Sign(string.CompareOrdinal(Text(c, 0), Text(c, 1))));
 		imports.Add("wasm:js-string", "length", null, c => Text(c, 0).Length);
 		imports.Add("wasm:js-string", "charCodeAt", null, c => Text(c, 0)[c.Int(1)]);
-		new Instance(module, imports, store).Call("$invokeMain", 0);
+		var instance = new Instance(module, imports, store);
+		// The arguments of main: Dart wants some object, not null, and does not look at it here.
+		instance.Call("$invokeMain", store.Reference(new string[0]));
 	}
 
 	static int Main(string[] a)

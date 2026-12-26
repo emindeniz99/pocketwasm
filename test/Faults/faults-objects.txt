@@ -317,8 +317,8 @@ Module.cs
 
 a cast behind a block is left out because of a jump in front of its end
 Objects.cs
-< if (castPlace != cn || castDepth != ln ||
-> if (castPlace != cn ||
+< if (cn == 0 || target == cn ||
+> if (cn == 0 ||
 
 a cast to another type is left out behind a jump
 Objects.cs
@@ -357,7 +357,7 @@ Exceptions.cs
 
 the result of a C# function that waits is what it returned
 Store.cs
-< if (Waits) return;
+< if (Waits) { running.Waits.Loose = f.Loose; return; }
 > ;
 
 an exception that C# keeps does not keep its objects
@@ -412,7 +412,7 @@ Module.cs
 
 new code is not checked
 NewCode.cs
-< new Validator(module).CheckNew(Module.Types[type]);
+< new Validator(module, 1 << 14).CheckNew(Module.Types[type]);
 > 
 
 new code sees everything of its maker
@@ -434,3 +434,68 @@ a type of an environment is another one
 NewCode.cs
 < Types[i] = outer.Types[at]; Numbers[i] = outer.Numbers[at];
 > Types[i] = outer.Types[i]; Numbers[i] = outer.Numbers[i];
+
+a whole number in a state for a structure
+Snapshot.cs
+< { Store.Admit(number, wanted); return number; }
+> return number;
+
+the place of an exception is a reference to it
+References.cs
+< && (Type.Family(want) != Type.Exn || r < 0 && outside[(r & int.MaxValue) >> 1] is Thrown)
+> 
+
+a heap that has no fuel to grow stays counted
+Heap.cs
+< Spend(size >> 4);
+> Take(more * 33 / 8); Spend(size >> 4); Take(-more * 33 / 8);
+
+an exception that is not counted stays in the list
+Exceptions.cs
+< if (!counted) {
+> if (false) {
+
+an import of a table with a first value
+Module.cs
+< if (item.Module == null && r.Peek() == 0x40)
+> if (r.Peek() == 0x40)
+
+the types that return_call_ref compares
+References.cs
+< Work(f.Results.Length);\n
+> 
+
+an instance that failed has no elements
+Instance.cs
+< for (int i = 0; i < Elements.Length; i++) Elements[i] = new int[0];
+> 
+
+the types of a store are not counted
+References.cs
+< if (Store != null) Store.Take(bytes + text.Length * 8L, "types");
+> 
+
+the objects of states that come back pile up
+Heap.cs
+< quiet += Size(p);
+> 
+
+the objects of joined modules pile up
+Joiner.cs
+< store.Tidy();
+> 
+
+a state comes back with the fuel that the last call left
+Snapshot.cs
+< Store.Refuel();
+> 
+
+a table with a first value has no smallest size
+Instance.cs
+< table.Least = one.Min;
+> 
+
+a joined module is counted before a collection that can end the call
+Joiner.cs
+< store.Tidy();\n#endif\n\t\t\tvar one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };\n\t\t\tstore.Take(one.Bytes, "a joined module");
+> #endif\n\t\t\tvar one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };\n\t\t\tstore.Take(one.Bytes, "a joined module");\n\t\t\tstore.Tidy();

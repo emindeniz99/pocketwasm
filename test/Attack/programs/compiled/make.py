@@ -41,3 +41,16 @@ put("divisions", f"""(module (func $f (export "go") (param i32) (result i32) (lo
   (if (i32.eqz (local.get 0)) (then {sums})) (i32.add (i32.const 1) (call $f (i32.sub (local.get 0) (i32.const 1))))))""")
 put("grown", f"""(module (memory 1 9) (func $f (export "go") (param i32) (result i32) (if (i32.eqz (local.get 0)) (then (return (i32.const 0))))
   {'(if (i32.eqz (local.get 0)) (then (drop (memory.grow (i32.const 0))) (memory.fill (i32.const 0) (i32.const 1) (i32.const 1)))) ' * 1500} (i32.add (i32.const 1) (call $f (i32.sub (local.get 0) (i32.const 1))))))""")
+
+# Two modules that need each other: this one is made first, and gets the function of the other one with Link.
+put("needs", """(module (import "late" "seven" (func $s (result i32))) (memory (export "memory") 1) (func (export "f") (result i32) (call $s)) (func (export "me") (result funcref) (ref.func $s))
+  (table $t 1 funcref) (elem (i32.const 0) func $s) (func (export "through") (result i32) (call_indirect (result i32) (i32.const 0))))""")
+put("late", """(module (func (export "seven") (result i32) (i32.const 7)))""")
+
+# f calls c so many times. c has 4,000 variables that it sets only when its argument is not 0: a call is a few steps, and all variables begin with 0.
+many = 4000
+put("variables", f"""(module (memory 1) (func $c (param i32) (result i32) (local{' i32' * many})
+  (if (local.get 0) (then {' '.join(f'(local.set {i} (i32.load (local.get 0)))' for i in range(1, many + 1))}))
+  (if (i32.eq (local.get 0) (i32.const 2)) (then {' '.join(f'(i32.store (i32.const {i % 1000 * 4}) (local.get {i}))' for i in range(1, many + 1))}))
+  (i32.const 1))
+  (func (export "f") (param i32) (loop $l (drop (call $c (i32.const 0))) (br_if $l (local.tee 0 (i32.sub (local.get 0) (i32.const 1)))))))""")

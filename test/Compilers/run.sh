@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run.sh [js2|test262 COUNT|kotlin|dart|jz]...: programs that other compilers make with garbage collection, on the core. Without a name: js2 kotlin dart.
 #   jz: the compiler JZ, compiled by itself to a module of 41 MB without garbage collection, compiles five scripts, as in V8. The first time takes 20 minutes.
-#   js2: five scripts, against Node. test262: COUNT random official tests of JavaScript, compiled by js2, against V8; some 3 seconds for each on one core.
+#   js2: five scripts, against Node. test262: COUNT random official tests of JavaScript, compiled and judged by js2's own runner, their modules against V8; some 5 seconds for each on one core. Tests of Temporal need a module that js2 makes in minutes and that is not here, so they fail.
 # The first time downloads the compilers: js2 (npm; for test262 its repository, 450 MB), Kotlin (npm, 100 MB, needs Java), Dart (270 MB). They stay in ~/.cache/csharp-wasm-core-tests/compilers.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/compilers"; mkdir -p "$cache"

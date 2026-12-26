@@ -1,0 +1,25 @@
+// The same file as tools/sign.mjs makes, with the browser's own Ed25519. The key stays in the memory of the page.
+const u = (n) => { const r = []; do { r.push(n > 127 ? n & 127 | 128 : n); n >>>= 7 } while (n); return r }
+const join = (...all) => new Uint8Array(all.flatMap(a => [...a]))
+const text = (s) => { const b = new TextEncoder().encode(s); return join(u(b.length), b) }
+const section = (name, content) => { const body = join(text(name), content); return join([0], u(body.length), body) }
+
+function sections(b) {
+  const r = []
+  let p = 8
+  const number = () => { let n = 0, s = 0, x; do { x = b[p++]; n += (x & 127) * 2 ** s; s += 7 } while (x > 127); return n }
+  while (p < b.length) { const start = p, id = b[p++], size = number(), body = p; let name = ''; if (id === 0) { const l = number(); name = new TextDecoder().decode(b.subarray(p, p + l)) } p = body + size; r.push([id, name, start, p]) }
+  return r
+}
+
+/** pem: the file of `node tools/sign.mjs new-key`. */
+export async function sign(pem, name, version, module) {
+  if (!/^[a-z0-9-]+$/.test(name)) throw new Error('a name has small letters, digits and -')
+  if (!/^\d{1,9}$/.test(String(version))) throw new Error('a version is a whole number')
+  const inner = pem.match(/-{5}BEGIN PRIVATE KEY-{5}([A-Za-z0-9+/=\s]+)-{5}END PRIVATE KEY-{5}/)
+  if (!inner) throw new Error('this file is no key of tools/sign.mjs')
+  const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(inner[1].replace(/\s/g, '')), c => c.charCodeAt(0)), 'Ed25519', false, ['sign'])
+  const kept = sections(module).filter(([id, n]) => !(id === 0 && (n === 'about' || n === 'signature'))).map(([, , from, to]) => module.subarray(from, to))
+  const body = join(module.subarray(0, 8), ...kept, section('about', join(text(name), u(Number(version)))))
+  return join(body, section('signature', new Uint8Array(await crypto.subtle.sign('Ed25519', key, body))))
+}

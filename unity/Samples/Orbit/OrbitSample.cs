@@ -10,7 +10,11 @@ namespace WasmCore.Samples
 
 		void Start()
 		{
-			cube = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+			// Not GameObject.CreatePrimitive: it wants a collider and a shader, and Unity leaves both out of a build whose scenes do not use them. The shader is in Resources, so it is in the build.
+			var o = new GameObject("Cube");
+			o.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+			o.AddComponent<MeshRenderer>().material = new Material(Resources.Load<Shader>("orbit-cube"));
+			cube = o.transform;
 			// The same in the Inspector: a component WebAssembly with the file, StartFunction and FrameFunction.
 			plugin = WasmBehaviour.Create(gameObject, Resources.Load<WasmFile>("orbit"));
 			plugin.StartFunction = "start";

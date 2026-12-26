@@ -1,0 +1,1 @@
+(module (import "scriptc" "take" (func (param i32 i32) (result f64))) (memory (export "memory") 1) (func (export "scriptc_alloc") (param i32) (result i32) (i32.const 8)) (func (export "scriptc_free") (param i32)) (func (export "_initialize")) (func (export "script_init")))

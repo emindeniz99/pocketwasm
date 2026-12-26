@@ -1,0 +1,27 @@
+{
+  "game": {},
+  "tests": [
+    {
+      "name": "counts and begins",
+      "steps": [
+        {"call": "start", "with": [{"text": "Tournament begins in", "until": "2027-01-01T18:00:00Z", "now": "Tournament is on!", "minutesAfter": 120}], "gives": true, "game": [["showBadge", "Tournament begins in", 21600]]},
+        {"wait": 21600, "game": [["showBadge", "Tournament is on!", null]]},
+        {"wait": 7200, "game": [["hideBadge"]]}
+      ]
+    },
+    {
+      "name": "comes late",
+      "steps": [
+        {"call": "start", "with": [{"text": "Tournament begins in", "until": "2027-01-01T11:00:00Z", "now": "Tournament is on!", "minutesAfter": 120}], "gives": true, "game": [["showBadge", "Tournament is on!", null]]},
+        {"wait": 3599},
+        {"wait": 1, "game": [["hideBadge"]]}
+      ]
+    },
+    {
+      "name": "much too late",
+      "steps": [
+        {"call": "start", "with": [{"text": "Tournament begins in", "until": "2027-01-01T10:00:00Z", "now": "Tournament is on!", "minutesAfter": 120}], "gives": false}
+      ]
+    }
+  ]
+}

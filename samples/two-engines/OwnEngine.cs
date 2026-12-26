@@ -1,6 +1,7 @@
 // The list of the game for the JavaScript engine in C#: scripts run at once, without a module.
 using System;
 using JsEngine;
+using WasmCore.Samples;
 
 sealed class OwnEngine : IScripts
 {
