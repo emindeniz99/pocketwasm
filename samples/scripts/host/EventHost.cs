@@ -161,6 +161,10 @@ namespace EventSample
             BytesReceived = 100000,
             ProductsInMinute = 10;
 
+        /// <summary>How long a script waits for the store. Then the purchase failed for it, or there are no products. What the store confirms later, the game still gives.</summary>
+        public int SecondsForBuy = 600,
+            SecondsForProducts = 30;
+
         /// <summary>Answers that wait for the next frame.</summary>
         public int AnswersWaiting = 1000;
         public int Pictures = 8;
@@ -303,7 +307,10 @@ namespace EventSample
                         throw new InvalidOperationException(
                             "an event asks the store " + rules.ProductsInMinute + " times a minute at most"
                         );
-                    game.FindProducts(ids, they => Later(a[1], List(new Products { list = they ?? new Product[0] })));
+                    Action<Product[]> got = Once<Product[]>(rules.SecondsForProducts, they =>
+                        Later(a[1], List(new Products { list = they ?? new Product[0] }))
+                    );
+                    game.FindProducts(ids, got);
                     return null;
                 },
                 ["buy"] = a =>
@@ -313,7 +320,10 @@ namespace EventSample
                     buying = true;
                     try
                     {
-                        game.Buy(Id((string)a[0]), r => Later(a[1], r, () => buying = false));
+                        Action<string> got = Once<string>(rules.SecondsForBuy, r =>
+                            Later(a[1], r == "bought" || r == "cancelled" ? r : "failed", () => buying = false)
+                        );
+                        game.Buy(Id((string)a[0]), got);
                     }
                     catch
                     {
@@ -360,6 +370,9 @@ namespace EventSample
                 minute = 0;
                 asked = found = 0;
             }
+            for (int i = waits.Count - 1; i >= 0; i--)
+                if ((waits[i].Left -= milliseconds) <= 0)
+                    waits[i].End();
             saves = letters = 0;
             long begin = script.Steps;
             // All answers together get the steps of one call, and the timers what is left. Those that come meanwhile, and those for which no steps are left, wait for the next frame.
@@ -377,10 +390,34 @@ namespace EventSample
         {
             script = null;
             answers.Clear();
+            waits.Clear();
             foreach (KeyValuePair<string, List<object>> one in pictures)
                 if (one.Value == null)
                     game.DropPicture(one.Key);
             pictures.Clear();
+        }
+
+        sealed class Wait
+        {
+            public double Left;
+            public Action End;
+        }
+
+        readonly List<Wait> waits = new List<Wait>();
+
+        // A store can answer twice, or never. The first answer counts, or none when the time is over.
+        Action<T> Once<T>(int seconds, Action<T> answer)
+            where T : class
+        {
+            var wait = new Wait { Left = seconds * 1000.0 };
+            Action<T> got = value =>
+            {
+                if (waits.Remove(wait))
+                    answer(value);
+            };
+            wait.End = () => got(null);
+            waits.Add(wait);
+            return got;
         }
 
         // An answer never goes into a script that is running: it waits for the next frame.

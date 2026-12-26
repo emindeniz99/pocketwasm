@@ -1,0 +1,106 @@
+# Which language for a plugin or a mod?
+
+This core runs one small program that 22 tools compiled from 19 languages. Each prints the same text as in Node. C# makes a [component](#components), and that runs too. The numbers are from 2026-12-26, with the newest release of each tool on that day.
+
+## Pick one
+
+| You want | Take | Why |
+|---|---|---|
+| Rules, events or a plugin, written by your own team | **Rust** | 82 KB with its library, less without; no garbage collector; exact types. It needs no optional part of the core |
+| The same, and your team writes C or C++ | **C or C++** with [wasi-sdk](https://github.com/WebAssembly/wasi-sdk) or Emscripten | 18 to 30 KB for C, 170 to 280 KB for C++ with exceptions. Read about [old exceptions](#old-exceptions) |
+| Mods from players who know JavaScript or Lua | **QuickJS or Lua as one download**, and scripts as text | 551 KB and 125 KB zipped, once for all scripts. A script starts without a compiler |
+| Known scripts in JavaScript, fast | **[JZ](../tools/scripts/README.md)** | it compiles the script itself: 42 KB, and the fastest of all here |
+| A language like TypeScript, small files | **AssemblyScript** | 13 KB. Looks like TypeScript and is another language: no closures, for example |
+| Small files and garbage collection | **MoonBit** (12 to 15 KB), **OCaml** (105 KB) | OCaml is quick here, MoonBit is a young language |
+| Code that you share with an app | **Dart** (41 KB), **Kotlin** (195 KB), **Java** by TeaVM (29 KB), **Swift** embedded (247 KB) | they use the garbage collector of the core. Dart and Java need a file of C# from [plugins/languages](../plugins/languages/README.md) |
+| Go | **TinyGo** (330 KB) | Go itself makes 2.5 MB and takes 27 ms to read |
+| Plugins that also run in other programs | **[Extism](../plugins/extism/README.md)** in Rust | one kind of plugin for many hosts |
+
+Leave these for a tool or an editor: Python (32 MB), Ruby (37 MB, 323 MB of memory), PHP (13 MB), Swift with its whole library (7 MB). They run, and they are too large to download into a game. Grain runs and takes about ten times as long as the other compiled languages.
+
+C# as a mod is 4 MB (1.2 MB zipped) and quick. It suits a team that wants to replace rules in C# without a new version of the game.
+
+## The numbers
+
+The program counts 20,000 words in a map, sorts them, throws and catches an error and prints some lines with letters outside of ASCII. "Time" is all of it, from reading the file to the last line, as IL2CPP code for x64 with `-O3` on one core of a cloud machine, one run. No phone ran it. The parts are those that the module needs beside the plain core; [features.md](features.md) has the bytes of each.
+
+| | File, KB | Zipped, KB | Time, ms | Parts of the core | Beside WASI |
+|---|---:|---:|---:|---|---|
+| Rust 1.100 | 82 | 34 | 37 | none | |
+| C, wasi-sdk 35 | 30 | 13 | 39 | exceptions, for `setjmp` | |
+| C, Emscripten 7.0 | 18 | 9 | 42 | exceptions, for `setjmp` | |
+| C++, wasi-sdk 35 | 284 | 76 | 22 | exceptions | |
+| C++, Emscripten 7.0 | 172 | 65 | 21 | exceptions | |
+| C++, Emscripten without `-fwasm-exceptions` | 199 | 67 | 61 | none | `Emscripten.cs` |
+| Zig 0.17 | 60 | 25 | 80 | none | [plugins/wasi](../plugins/wasi/README.md) |
+| Go 1.27 | 2,510 | 720 | 131 | none | |
+| TinyGo 0.45 | 330 | 119 | 75 | none | |
+| AssemblyScript 0.28 | 13 | 6 | 122 | none | `AssemblyScript.cs`, or its shim for WASI |
+| Kotlin 2.5 | 195 | 59 | 101 | garbage collection, exceptions, SIMD | |
+| Dart 3.14 | 41 | 15 | 99 | garbage collection, exceptions | `Dart.cs` |
+| Java, TeaVM 0.17 | 29 | 13 | 56 | garbage collection, exceptions | `TeaVm.cs` |
+| Scala.js 1.23 | 197 | 63 | 59 | garbage collection, exceptions, tail calls | functions that it writes in JavaScript for each program |
+| MoonBit 1.0 rc3 | 15 | 7 | 61 | SIMD | |
+| MoonBit, `wasm-gc` | 12 | 5 | 29 | garbage collection | `MoonBit.cs` |
+| Grain 0.7 | 155 | 60 | 782 | tail calls | |
+| OCaml 5.5 | 105 | 49 | 56 | garbage collection, exceptions, tail calls | |
+| Swift 6.4, embedded | 247 | 106 | 42 | none | |
+| Swift 6.4 | 7,227 | 1,925 | 117 | none | |
+| JavaScript, JZ 1.0 | 42 | 20 | 28 | SIMD, exceptions | |
+| JavaScript, Javy 9.1 | 1,359 | 532 | 305 | SIMD | |
+| JavaScript, quickjs-ng 0.19 | 1,586 | 551 | 302 | none | |
+| Lua 5.5 | 338 | 125 | 128 | exceptions | |
+| PHP 8.2 | 13,164 | 4,121 | 517 | none | |
+| Python 3.15 | 32,521 | 12,292 | 1,103 | none | its library as a file, 3 to 10 MB |
+| Ruby 4.0 | 37,154 | 12,141 | 2,014 | none | |
+
+- **WASI** is the class `Wasi` of the core for programs that print and read the clock, and [plugins/wasi](../plugins/wasi/README.md) for programs with files.
+- **C is slower than C++** in this table because its program formats each word with `snprintf`. Compare languages by an order of magnitude and not by a factor of two: each library does the work in its own way.
+- **Scala.js** works in the test only. Its compiler writes JavaScript beside each module, so there is no one file of C# for all programs.
+- **J2CL** was not tried, because it needs the build system Bazel. **js2** 0.71 made a module for this program that no engine accepts.
+
+`test/Languages/run.sh` builds and runs all of them; its first lines say how.
+
+## Components
+
+A component is a file with modules in it that says which texts, lists and records its functions take. C# makes nothing else, and Go and Python can. The core runs them with its part for the Component Model and the plugin for WASI 0.2, both of which are still on the branch `feat/csharp-wasm-components`. That part adds some 120 KB to a game's download, zipped. The same program there, measured in the same way:
+
+| | File, KB | Zipped, KB | Time, ms | Memory, MB |
+|---|---:|---:|---:|---:|
+| C#, NativeAOT-LLVM 10.0 rc 1 | 4,020 | 1,208 | 63 | 55 |
+| Go, TinyGo 0.45, `-target=wasip2` | 405 | 141 | 66 | 1.5 |
+| Python 3.15, componentize-py 0.26 | 17,400 | 5,880 | 546 | 16 |
+
+- **C#** takes 55 MB of memory for this small program. Look at that before you give it to a phone.
+- **Python** names functions for sockets, which a game does not give. Set `ComponentImports.MissingFunctionsTrap`, and it runs as long as it does not call them. This way is smaller and twice as fast as `python.wasm` with its library as a file.
+
+`test/LanguageComponents/run.sh` makes and runs the three.
+
+## Old exceptions
+
+WebAssembly had another form of exceptions before 3.0 (`try`, `catch`, `rethrow`). Browsers still run it, and the core refuses it with `illegal opcode`. Many tools make it by themselves, so say what you want:
+
+| Tool | Say |
+|---|---|
+| clang, wasi-sdk 35 | `-fwasm-exceptions -mllvm -wasm-use-legacy-eh=false`, and `-lunwind` for C++ |
+| the same, for `setjmp` in C | `-mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false -lsetjmp` |
+| Emscripten 7 | `-fwasm-exceptions -sWASM_LEGACY_EXCEPTIONS=0`, and `-sSUPPORT_LONGJMP=wasm` for `setjmp` |
+| Rust | nothing: without `panic=unwind` it makes none |
+
+You have only the finished file? [Binaryen](https://github.com/WebAssembly/binaryen) translates it:
+
+```sh
+wasm-opt -all --disable-compact-imports --translate-to-exnref old.wasm -o new.wasm
+```
+
+It did so for eight published files, among them MuPDF, Pyodide and DuckDB, in at most five seconds each, and the core reads all of the results. A program in C++ runs as fast as one that clang made in the new form.
+
+## Files that other people published
+
+We looked at the 213 `.wasm` files of 83 packages on npm. The core reads 166 of them as they are.
+
+- 13 have old exceptions: translate them.
+- 25 want threads. Most of these packages have a second file for one thread; take that. With the define `WASM_ATOMICS` the core loads these 25 as well: [atomics.md](atomics.md).
+- 9 have both.
+
+A file that the core can read may still want functions of its JavaScript. `new Module(file).ImportNames` lists them.

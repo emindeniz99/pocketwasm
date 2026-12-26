@@ -4,10 +4,11 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$(mktemp -d "$cache/mono.XXXX")"; ticks="${TICKS:-WASM_SIGNATURES}"; library=/usr/lib/mono/4.5
 sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -path '*/Roslyn/bincore/csc.dll' | sort -V | tail -1)"
 program() { # FOLDER
+  local parts=("$here"/../src/WasmCore/*.cs) ticks="$ticks"; [[ "$1" != Component* ]] || { parts+=("$here"/../src/WasmCore.Components/*.cs); ticks+=";WASM_COMPONENTS"; }
   local more=(); case $1 in Use | Wasi) more=("$here/Safety/Build.cs") ;; Random) more=("$here/Slices.cs") ;; Spec) more=("$here/Slices.cs" "$here/Safety/Build.cs") ;; esac
   mkdir -p "$out/$1"
   dotnet "$csc" -nologo -noconfig -nostdlib -optimize+ -langversion:9.0 -warn:0 "-define:$ticks" -r:$library/mscorlib.dll -r:$library/System.dll -r:$library/System.Core.dll \
-    "-out:$out/$1/app.exe" "$here"/../src/WasmCore/*.cs "$here/$1"/*.cs "${more[@]}" >&2 || return 1
+    "-out:$out/$1/app.exe" "${parts[@]}" "$here/$1"/*.cs "${more[@]}" >&2 || return 1
   echo "$out/$1/app.exe"
 }
 code=0
@@ -15,6 +16,9 @@ app="$(program Spec)"; for v in 2.0 3.0 own custom-page-sizes $([[ "$ticks" != *
 app="$(program Safety)"; for part in callbacks edges attacks; do mono "$app" $part > "$out/$part.txt" || { code=1; grep WRONG "$out/$part.txt"; }; echo "$part: $(tail -1 "$out/$part.txt")"; done
 app="$(program Use)"; mono "$app" "$(FILL=1 "$here/Use/run.sh")" || code=1
 app="$(program Wasi)"; read -ra arguments <<< "$(FILL=1 "$here/Wasi/run.sh")"; mono "$app" "${arguments[@]}" || code=1
+app="$(program Components)"; tests="$(python3 "$here/Components/prepare.py")"
+mono "$app" bombs | grep -E "WRONG|did harm" || code=1; mono "$app" host "$tests-own/host.wasm" || code=1; mono "$app" "$tests" -known "$here/Components/known.txt" || code=1
+app="$(program ComponentPrograms)"; read -ra arguments <<< "$(FILL=1 "$here/ComponentPrograms/run.sh")"; mono "$app" "${arguments[@]}" || code=1
 app="$(program Random)"
 for i in 0 1 2; do parts=("simd tail exceptions" "" "simd operations")
   node --experimental-wasm-exnref "$here/Random/make.js" $((8000 + i)) $((i < 2 ? 2000 : 30)) "${parts[$i]}" > "$out/$i.txt"; mono "$app" "$out/$i.txt" || code=1

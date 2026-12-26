@@ -46,7 +46,7 @@ for (let n = 0; n < 300; n++) { const k = crypto.generateKeyPairSync("ed25519"),
 // Files that are signed rightly and have an odd section "about", for the class Loader: the key, then in each line what it is and the file.
 {
 	const { section, text, publicKey } = await import(new URL("../../tools/sign.mjs", import.meta.url)), k = good.privateKey, head = Buffer.from("0061736d01000000", "hex"), files = [Buffer.from(publicKey(k), "base64url").toString("hex")];
-	const add = (what, body) => files.push(what + " " + Buffer.concat([body, section("signature", crypto.sign(null, body, k))]).toString("hex"));
+	const add = (what, body) => files.push(what + " " + Buffer.concat([body, section("signature.ed25519", crypto.sign(null, body, k))]).toString("hex"));
 	// The name, then the version as a number of LEB128.
 	const about = { good: ["plugin", 3], "no-version": ["plugin"], "older": ["plugin", 2], "no-end": ["plugin", 0x83], "large": ["plugin", 0xFF, 0xFF, 0xFF, 0xFF, 0x7F], "other": ["plugins", 3], "nothing": ["", 3], "old-form": ["plugin 3"] };
 	for (const [what, [name, ...version]] of Object.entries(about)) add(what, Buffer.concat([head, section("about", Buffer.concat([text(name), Buffer.from(version)]))]));

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""prepare.py [2.0|3.0|own|PROPOSAL]...: brings the official tests of WebAssembly into the cache and makes files of them that test/Spec/Program.cs reads. Once; without a version, all.
+"""prepare.py [2.0|3.0|own|lime1|PROPOSAL]...: brings the official tests of WebAssembly into the cache and makes files of them that test/Spec/Program.cs reads. Once; without a version, all.
 own: the tests in the folder own beside this file, each time. PROPOSAL: the tests that a proposal adds, such as custom-page-sizes.
 
 Needs git and wasm-tools (cargo install wasm-tools --version 1.264.0 --locked). Nothing of it is committed. TESTS: the folder, ~/.cache/csharp-wasm-core-tests without it.
@@ -26,6 +26,8 @@ MORE = {"custom-page-sizes": ("61c873a1860acad2772539164f284cc5110f1b1b", "custo
         "wide-arithmetic": ("93d0a5a7f5a2e09671fd1a6f1320d6af97a10b0a", "wide-arithmetic.wast"),
         "threads": ("cc535ada1aa21cfaa3cabf3ac73b89acef78a0a0", "threads/*.wast memory.wast exports.wast imports.wast binary.wast"),  # main on 2026-07-30
         "memory-control": ("62fac131de7e6406c9c05b493457025c2e42a15c", "")}  # it has no tests yet, only a text
+# The set of features that compilers of C, C++ and Rust agree on, without garbage collection and vectors: github.com/WebAssembly/tool-conventions, Lime.md. It is no proposal, so it is not in MORE.
+LIME = ("dddb5044c101ea82789825e8e6eb5e3c733eaade", "lime1.wast")
 PROPOSALS = [*MORE, "gc", "function-references", "memory64", "multi-memory", "relaxed-simd", "exceptions", "tail-call", "simd"]
 home = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
 tools = shutil.which("wasm-tools") or str(Path.home() / ".cache/tools/cargo/bin/wasm-tools")
@@ -117,7 +119,7 @@ def convert(source, folder, out):
     (out / (name + ".txt")).write_text("texts\t%d\n" % texts + "".join("\t".join(map(str, one)) + "\n" for one in lines), encoding="utf-8")
 
 
-for version in sys.argv[1:] or [*COMMITS, *(one for one in MORE if MORE[one][1]), "own"]:
+for version in sys.argv[1:] or [*COMMITS, *(one for one in MORE if MORE[one][1]), "lime1", "own"]:
     if version == "own":
         folder, out = Path(__file__).resolve().parent / "own", home / "tests-own"
         out.mkdir(exist_ok=True, parents=True)
@@ -129,10 +131,10 @@ for version in sys.argv[1:] or [*COMMITS, *(one for one in MORE if MORE[one][1])
         continue
     if not (spec / ".git").exists():
         run("git", "init", "-q", spec)
-    commit, tests = MORE.get(version) or (COMMITS[version], "**/*.wast")
-    run("git", "-C", spec, "fetch", "-q", "--depth", "1", "https://github.com/WebAssembly/%s.git" % (version if version in MORE else "spec"), commit)
+    commit, tests = LIME if version == "lime1" else MORE.get(version) or (COMMITS[version], "**/*.wast")
+    run("git", "-C", spec, "fetch", "-q", "--depth", "1", "https://github.com/WebAssembly/%s.git" % ("tool-conventions" if version == "lime1" else version if version in MORE else "spec"), commit)
     run("git", "-C", spec, "checkout", "-q", "--detach", commit)
-    folder = spec / "test/core"
+    folder = spec / ("tests" if version == "lime1" else "test/core")
     out.mkdir(exist_ok=True)
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         list(pool.map(lambda f: convert(f, folder, out), sorted(f for one in tests.split() for f in folder.glob(one))))

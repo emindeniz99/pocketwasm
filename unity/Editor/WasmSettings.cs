@@ -171,6 +171,17 @@ namespace WasmCore.Editor
                     + "No expert has checked this code. Not in Full, because it is no part of WebAssembly, and a game that trusts its server and HTTPS does not need it",
                 Without = "signatures are not in this game",
             },
+            new Part
+            {
+                Name = "Component Model",
+                Symbol = "WASM_COMPONENTS",
+                Needs = "WASM_NO_PAUSE",
+                IsExtra = true,
+                Text =
+                    "the classes ComponentFile and ComponentInstance: functions with texts, lists and records, and programs of WASI 0.2 and 0.3. "
+                    + "Not in Full, because the component of this package runs modules only. With the stripping level High the size above is for a game that does not use it yet",
+                Without = "components end in an error, and C# that uses these classes does not compile",
+            },
         };
 
         /// <summary>The parts that this editor was compiled with.</summary>
@@ -199,6 +210,9 @@ namespace WasmCore.Editor
 #endif
 #if !WASM_NO_GC
                 on += "objects ";
+#endif
+#if WASM_COMPONENTS
+                on += "components ";
 #endif
                 return on;
             }

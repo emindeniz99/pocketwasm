@@ -1,0 +1,91 @@
+# Faults in src/WasmCore.Components that the tests have to notice, in the form of faults.txt. components.py reads this.
+
+a synchronous call does not wait for a function of C# that takes its time
+Tasks.cs
+< else if (Helper(task, false) != null)
+> else if (false)
+
+a text in a future wants a memory where only the future crosses
+Types.cs
+< HasPlace |= one.HasPlace && Kind != Kind.Stream && Kind != Kind.Future;
+> HasPlace |= one.HasPlace;
+
+what a reader leaves of a write is lost
+ComponentStream.cs
+< else if (!end.IsReader && was != null && was.Rest > 0)
+> else if (false)
+
+the result of a call counts after it was cancelled
+Builtins.cs
+< if (sub.IsResolved)
+> if (false)
+
+a component that starts itself has no limit
+Scope.cs
+< if (++inst.Tasks.Deep > Definition.MostDeep)
+> if (false)
+
+a function that runs after a result may call others
+Tasks.cs
+< F.Inst.MayLeave = false;
+> ;
+
+a borrowed handle may stay behind
+Tasks.cs
+< if (Borrows > 0)
+> if (false)
+
+a component goes on after an error
+Tasks.cs
+< IsDead = true;
+> ;
+
+C# does not hear that a component let go of its resource
+Tasks.cs
+< type.Dropped(rep);
+> ;
+
+C# and components call each other without a limit
+Tasks.cs
+< if (level >= Store.MostNested)
+> if (false)
+
+values take no memory of the limits
+Values.cs
+< held += bytes;
+> ;
+
+registers of a paused call are not put aside
+Tasks.cs
+< Array.Copy(Stack, x.At, one.Registers = new long[size], 0, size);
+> one.Registers = new long[size];
+
+the upper halves of vectors of a paused call are not put aside
+Tasks.cs
+< Array.Copy(high, x.At, one.High = new long[size], 0, size);
+> ;
+
+objects in registers of a paused call are not kept
+Tasks.cs
+< one.Roots.Items = roots;
+> ;
+
+versions that work together have different names
+ComponentInstance.cs
+< return name.Substring(0, dot);
+> return name;
+
+a handle that was lent can be given away
+Values.cs
+< if (one.Lends > 0)
+> if (false)
+
+C# in a call that goes on in pieces has only the steps of the piece
+Tasks.cs
+< steps = sliced ? Math.Min(Fuel + reserve, MostFuel) : Fuel;
+> steps = Fuel;
+
+a set of what one waits for can go away
+Builtins.cs
+< if (one.Waiting > 0)
+> if (false)

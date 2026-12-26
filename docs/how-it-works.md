@@ -199,12 +199,12 @@ The hours are an estimate: 400 lines an hour, which is slow reading with this pa
 | 6 | `Memory`, `Memories` | 619 | 0.9 | sizes near 2^31 and 2^32, values across two pieces |
 | 7 | `Instance` | 371 | 0.5 | the order of what is made, and what a failure in the middle leaves |
 | 8 | `Heap`, `Exceptions` | 1,114 | 1.6 | what the collector sees, and when |
-| 9 | `Pause`, `Atomics`, `Joiner`, `NewCode` | 1,085 | 1.6 | what waits while something else runs or goes |
+| 9 | `Pause`, `Atomics`, `Joiner`, `NewCode` | 1,086 | 1.6 | what waits while something else runs or goes |
 | 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,108 | 1.6 | files that somebody changed. The curve in `Signature` needs an expert |
 | 11 | `Services`, `Files`, `Wasi` | 1,492 | 2.2 | names and sizes that a program chooses |
 | 12 | `Simd` | 988 | 1.5 | much, and simple: one operation after the other |
 | 13 | `Compiled`, `Profile`, `Writer` | 2,051 | 3.0 | only when the game brings compiled modules |
-| | all | 16,072 | 24 | |
+| | all | 16,073 | 24 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.
