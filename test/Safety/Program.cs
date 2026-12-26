@@ -1098,6 +1098,8 @@ static class Program
 #if !WASM_NO_EXCEPTIONS
         Thrown();
 #endif
+        Copies();
+        Engine();
 #if !WASM_NO_TRACES
         Traces();
 #endif
@@ -1119,6 +1121,46 @@ static class Program
                 )
             ) == "Unlinkable",
             "a function of another store"
+        );
+    }
+
+    // A C# function may copy what fits beside what the store holds, and a copy is not held.
+    static void Copies()
+    {
+        byte[] file = new Build()
+            .Type("ii", "")
+            .Add(2, "e", "read", 0, 0)
+            .Add(5, 0, 40)
+            .Function(0, null, 0x20, 0, 0x20, 1, 0x10, 0)
+            .Export("run", 0, 1)
+            .Bytes();
+        bool asText = false;
+        long seen = 0;
+        var imports = new Imports().Add("e", "read", "ii:", c =>
+        {
+            seen = asText ? c.Text(0).Length : c.Bytes(0).Length;
+            return 0;
+        });
+        var store = new Store(new Limits { Bytes = 5000000, Fuel = 1 << 30 });
+        var one = new Instance(new Module(file), imports, store);
+        for (int i = 0; i < 5; i++)
+            Check(End(() => one.Call("run", 10, 2 << 20)) == "returned" && seen == 2 << 20, "a copy that fits " + i);
+#if !WASM_NO_PIECES
+        Check(End(() => one.Call("run", 10, 2600000)) == "Limit", "a copy that does not fit");
+#endif
+        asText = true;
+        Check(End(() => one.Call("run", 10, 2 << 20)) == "Limit", "a text of three times as many bytes");
+        Check(End(() => one.Call("run", 10, 700000)) == "returned" && seen == 700000, "a text that fits");
+        Check(End(() => new Instance(new Module(file, false), new Imports(), store)) == "Unlinkable", "still at work");
+    }
+
+    // What cannot come from a module that was checked says so: a phone reports whether the script was wrong or the core.
+    static void Engine()
+    {
+        byte[] file = new Build().Type("", "").Function(0, null, 0x10, 99).Export("run", 0, 0).Bytes();
+        Check(
+            End(() => new Instance(new Module(file, false), new Imports(), new Store()).Call("run")) == "Engine",
+            "a wrong module that nobody checked"
         );
     }
 
@@ -1330,11 +1372,14 @@ static class Program
         string Name(byte[] strange)
         {
             string line = Trap(() => new Instance(new Module(strange), imports).Call("buy", 1)).Calls.Split('\n')[0];
-            return line.Contains(" (") ? line.Substring(7, line.IndexOf(" (", StringComparison.Ordinal) - 7) : "";
+            return line.Contains(" (wasm")
+                ? line.Substring(7, line.LastIndexOf(" (wasm", StringComparison.Ordinal) - 7)
+                : "";
         }
         Is(Name(Named(plain, 1, 8, 1, 1, "a\nb\u0007c")), "a?b?c", "a name with a line break");
         Is(Name(Named(plain, 1, Build.U(1004), 1, 1, new string('x', 1000))).Length.ToString(), "200", "a long name");
         Is(Name(Named(plain, 1, 4, 1, 1, 1, 0xFF)), "\uFFFD", "a name that is no text");
+        Is(Name(Named(plain, 1, 3, 1, 1, 0)), "", "an empty name");
         foreach (
             byte[] wrong in new[]
             {
@@ -1349,6 +1394,18 @@ static class Program
             }
         )
             Is(Name(Named(plain, wrong)), "", "a name section that is wrong");
+        var random = new Random(5);
+        string odd = "";
+        for (int i = 0; i < 2000; i++)
+        {
+            byte[] hurt = { 0, 6, 5, 1, 2, 3, 4, 5, 1, 11, 2, 1, 3, 1, 2, 3, 2, 4, 1, 2, 3, 4 };
+            for (int k = random.Next(1, 5); k > 0; k--)
+                hurt[random.Next(hurt.Length)] = (byte)(random.Next(2) == 0 ? random.Next(25) : random.Next(256));
+            string ends = End(() => Name(Named(plain, hurt)));
+            if (ends != "returned")
+                odd = ends;
+        }
+        Is(odd, "", "damaged name sections");
         // The last section that says it is one counts for nothing when the first one has the name.
         Is(Name(Named(Named(plain, 1, 6, 1, 1, "one"), 1, 6, 1, 1, "two")), "one", "two of them");
 
@@ -1373,6 +1430,24 @@ static class Program
             "an exception through C#"
         );
 #endif
+
+        // An indirect call that finds no function: beyond the end, nothing there, of another type. 7 / 7 notes another place before.
+        byte[] table = new Build()
+            .Type("i", "i")
+            .Type("", "")
+            .Function(0, null, 0x41, 7, 0x41, 7, 0x6D, 0x1A, 0x41, 1, 0x20, 0, 0x11, 0, 0)
+            .Function(1, null)
+            .Add(4, 0x70, 0, 3)
+            .Add(9, 0, 0x41, 1, 0x0B, 1, 1)
+            .Export("run", 0, 0)
+            .Bytes();
+        one = new Instance(new Module(table), new Imports(), new Store());
+        foreach (int item in new[] { 0, 1, 3 })
+            Is(
+                Lines(Trap(() => one.Call("run", item)), table),
+                "at wasm:wasm-function[0] 11",
+                "an indirect call of " + item
+            );
     }
 #endif
 
@@ -3776,14 +3851,14 @@ static class Program
                     catch (WasmTrap e)
                     {
                         trapped++;
-                        Known(e, b, n);
+                        Known(e, b, n, check);
                     }
                 }
             }
             catch (WasmTrap e)
             {
                 refused++;
-                Known(e, b, n);
+                Known(e, b, n, check);
             }
             catch (Exception e)
             {
@@ -3813,8 +3888,10 @@ static class Program
     }
 
     // Without the validator a wrong module meets the checks of .NET in many places. With it only an access to the memory does.
-    static void Known(WasmTrap e, byte[] b, int n)
+    static void Known(WasmTrap e, byte[] b, int n, bool check)
     {
+        if (check && e.Kind == TrapKind.Engine)
+            Bad("a fault of the core: " + e.InnerException, b, n);
         if (
             e.InnerException == null
             || e.InnerException is IndexOutOfRangeException

@@ -1310,6 +1310,16 @@ Interpreter.cs
 < long[] s = Stack; At(f, pc);
 > long[] s = Stack;
 
+an empty place in a table says the last place
+Interpreter.cs
+< Trap(caller, pc, "uninitialized element");
+> Fail.Trap("uninitialized element");
+
+a function of another type says the last place
+Interpreter.cs
+< if (f.TypeId != (target & 0xFFFFF)) Trap(caller, pc, "indirect call type mismatch");
+> if (f.TypeId != (target & 0xFFFFF)) Fail.Trap("indirect call type mismatch");
+
 a copy of memory does not say its place
 Interpreter.cs
 < At(f, pc); Range(
@@ -1377,8 +1387,8 @@ Trace.cs
 
 a name section that is wrong ends the question
 Trace.cs
-< catch (IndexOutOfRangeException) { }
-> 
+< catch (WasmTrap) { } return null;
+> finally { } return null;
 
 an exception through C# forgets the way before it
 Store.cs
@@ -1389,3 +1399,28 @@ the steps of earlier slices are lost
 Pause.cs
 < x.Used += x.Given - reserve - Fuel;
 > ;
+
+a copy for C# is not measured
+Memory.cs
+< Store.Fits(length);
+> ;
+
+a text for C# is not measured
+Imports.cs
+< store.Fits(bytes.Length * 3L);
+> ;
+
+a copy for C# stays counted
+Store.cs
+< if (!Has(bytes)) Fail.Limit("too much memory: a copy of "
+> if (!Take(bytes)) Fail.Limit("too much memory: a copy of "
+
+a fault of the core looks like one of the module
+Store.cs
+< if (runs && e is IndexOutOfRangeException)
+> if (e is IndexOutOfRangeException)
+
+a stream says that it does not know fd_seek
+Wasi.cs
+< BadFile : NoPlaces
+> BadFile : NotSupported
