@@ -1,2 +1,2 @@
-# Faults around the core that stand, found in the night to 2026-12-26 at 4bfefeb. Each line: the part of the program, the name of the test, " | ", file, line and cause, and how bad it is for a game.
+# Faults around the core that stand, found in the night to 2026-12-26. Each line: the part of the program, the name of the test, " | ", file, line and cause, and how bad it is for a game.
 # A line whose test passes makes the program fail: take it out then.

@@ -2,28 +2,57 @@
 
 A small WebAssembly engine in safe C#, for Unity and .NET. A game ships this core and can download the rest as `.wasm` files: QuickJS, Lua, a plugin in Rust or C.
 
-**It is new.** The work began on 2026-12-25, only a first version of its Unity package has run in the editor, on an iPad, on an Android phone and in a browser, and nothing is published. "csharp-wasm-core" and "WasmCore" are working names.
+| | |
+|---|---|
+| **Small** | adds 52 to 73 KB to a game's download with its validator, 147 to 178 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
+| **Complete** | passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them, and all 1,876 of the Component Model. No threads |
+| **Closed** | a module reaches its own memory and the functions that you give it. Time, memory and stack have limits. No `unsafe`, no reflection, no native code |
+| **Slow** | it interprets. A program in C takes about twice as long as on [wasm3](https://github.com/wasm3/wasm3), a fast interpreter in C. [Numbers](docs/research/2026-12-26-speed.md) |
+| **New** | begun on 2026-12-25. No finished game uses it, a first version ran on one Android phone, one iPad and in a browser, and names can still change |
 
 ## Why
 
-- **The download.** Script engines in C# add 0.7 MB and more to a game. This core with its validator adds 52 to 73 KB, zipped, and a script engine then comes as a file when the game needs it.
-- **iPhones.** An app may not make machine code while it runs, and native plugins have to be built for each device. This core is C# that Unity compiles with the game: no native code, no `unsafe`, no reflection.
-- **Strangers' code.** A module reaches its own memory and the functions that you give it. Time, memory and stack have limits.
-- **Existing engines are larger.** In a Unity game [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.08 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 1.94 MB, because they carry the whole standard.
-  [How that was measured](../csharp-js-engine/docs/research/2026-12-25-small-core-download-the-rest.md).
+- **The download.** Script engines in C# add 0.7 MB and more to a game. With this core a script engine comes as a file, when the game needs it.
+- **iPhones.** An app may not make machine code while it runs, and native plugins have to be built for each device. This core is C# that Unity compiles with the game.
+- **Existing engines are larger.** In a Unity game [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.08 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 1.94 MB. WACS runs scripts in QuickJS about a fifth faster than this core. [All numbers](docs/research/2026-12-26-speed.md), of one day and one machine: measure your own game.
 
-It interprets, so it is slow: a script in QuickJS on this core takes 50 to 90 times as long as in [csharp-js-engine](../csharp-js-engine), and a program in C about twice as long as on [wasm3](https://github.com/wasm3/wasm3), a fast interpreter in C ([all numbers](docs/research/2026-12-26-speed.md)). Use it for events, rules and plugins, not for work in each frame.
-A module that you know when you build the game can be part of it as C#, and is then about seven times as fast: [tools/to-csharp](tools/to-csharp/README.md).
+Use it for events, rules and plugins, not for work in each frame. A module that you know when you build the game can be part of it as C#, and is then about seven times as fast: [tools/to-csharp](tools/to-csharp/README.md).
 
-## Use
+**Modules of strangers:** nobody from outside has attacked the engine yet. [SECURITY.md](SECURITY.md) says what was tried and what counts as a hole.
+
+## Try it
+
+There is no package to download yet. You need the [.NET SDK 10](https://dotnet.microsoft.com/download):
+
+```sh
+git clone https://github.com/emindeniz99/csharp-wasm-core
+dotnet new console -o hello
+dotnet add hello reference csharp-wasm-core/src/WasmCore
+```
+
+Put this into `hello/Program.cs`:
 
 ```csharp
+using System;
 using WasmCore;
 
+// A plugin of 109 bytes. Yours is File.ReadAllBytes("plugin.wasm").
+byte[] file = Convert.FromBase64String("AGFzbQEAAAABDAJgAn9/AGACf38BfwIMAQRnYW1lA3NheQAAAwIBAQUDAQABBxACBm1lbW9yeQIAA2FkZAABCg8BDQBBCEEVEAAgACABagsLGwEAQQgLFUhlbGxvIGZyb20gdGhlIHBsdWdpbg==");
 var imports = new Imports().Add("game", "say", "ii:", c => { Console.WriteLine(c.Text(0)); return 0; });
-var instance = new Instance(new Module(File.ReadAllBytes("plugin.wasm")), imports);
-long sum = instance.Call("add", 2, 3);
+var instance = new Instance(new Module(file), imports);
+Console.WriteLine(instance.Call("add", 2, 3));
 ```
+
+`dotnet run --project hello` prints:
+
+```text
+Hello from the plugin
+5
+```
+
+**In Unity**, 2022.3 or 6000.0 and later: close Unity and run `csharp-wasm-core/unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core`. It needs Python 3 on Linux or macOS. [unity/README.md](unity/README.md) goes on from there, with five samples.
+
+## Use
 
 - **A wrong or hostile module ends in a `WasmTrap`**; its `Kind` says why (`Engine` is a fault of this library: please report it), and `Calls` says where: `at buy (shop 3:wasm-function[12]:0x1a2)`, as a browser prints it. `Report()` is a short text to log or send home, and `tools/where.mjs` finds [the line of the source](docs/research/2026-12-26-where-a-trap-was.md). `new Store(new Limits { Fuel = ..., Bytes = ... })` says how much it may use. An exception of your own function passes through the module unchanged.
 - **`"ii:"` is the type of a function**: two whole numbers of 32 bits, no result. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
@@ -73,7 +102,7 @@ Three ways to decide which files to take:
 | The game compares | It protects against | It adds |
 |---|---|---|
 | A SHA-256 that comes with the game's configuration over HTTPS | a file that was changed on its way, on a CDN or on the device. Not against somebody who can change your configuration | .NET's `SHA256` |
-| An RSA signature, with .NET's `RSA` | also against whoever holds your servers but not your key | 294 KB zipped in a game without other cryptography, as the maintainers of csharp-js-engine measured; there is no report about it yet |
+| An RSA signature, with .NET's `RSA` | also against whoever holds your servers but not your key | 294 KB zipped in a game without other cryptography, measured once in another project |
 | An Ed25519 signature, with `Signature.Of(publicKey)` and `WASM_SIGNATURES` | the same. No expert has checked this code yet | see below |
 
 For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints its public half; `node tools/sign.mjs key.pem quickjs 3 in.wasm out.wasm` signs a module for its name and version. Keep `key.pem` out of the repository.
@@ -87,7 +116,7 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 **Many languages.** Rust, C, Go, Kotlin, Dart, Java, Python and others: [docs/languages.md](docs/languages.md) says which to take for a mod, how large and how fast each is, and what to do with files that have old exceptions. Some need a file of [plugins/languages](plugins/languages/README.md) beside the core. Plugins of Extism run with [plugins/extism](plugins/extism/README.md).
 
-[samples/two-engines](samples/two-engines) gives one list of C# functions to two engines, [csharp-js-engine](../csharp-js-engine) and QuickJS on this core, and runs the same script on both. `test/Use` runs Lua 5.4 and a plugin in Rust.
+[samples/two-engines](samples/two-engines) gives one list of C# functions to two engines, a JavaScript engine in C# that is not public yet and QuickJS on this core, and runs the same script on both. You can read it, and not run it. `test/Use` runs Lua 5.4 and a plugin in Rust.
 
 ## What it runs, and what each part adds
 
@@ -108,27 +137,10 @@ SIMD is there for modules that need it: loops with it take about as long as with
 
 Without the validator a wrong module is as harmless as with it, but it fails later or gives a wrong result. Take it out when you only run modules that you checked yourself. `Loader.Validate = false` skips it for a file that the loader checked when it came: QuickJS is read in 0.7 ms then instead of 8.
 
-[PLAN.md](PLAN.md) has what is decided and what is open.
+[docs/decisions.md](docs/decisions.md) has what is decided, why, and what is open. [docs/how-it-works.md](docs/how-it-works.md) is the code explained, for whoever wants to check it.
 
 ## Work on it
 
-```sh
-tools/format.sh          # gives the C# one form, with CSharpier; check.sh looks whether it did
-test/check.sh            # all tests on .NET, five minutes; the first time it downloads the official ones
-test/il2cpp.sh           # the same as programs of Unity's il2cpp
-test/mono.sh             # the same on Mono, as in the editor
-python3 test/Faults/plant.py   # do the tests notice faults? Ten minutes
-python3 test/Faults/hosts.py   # the same for the files of plugins/languages, plugins/extism, plugins/signatures and plugins/components, a minute
-test/Languages/run.sh    # one program in many languages
-test/Same/run.sh         # do .NET, Mono, x64 and ARM64 give the same bits?
-python3 test/Faults/components.py   # the same for components, a minute
-bench/size.sh            # what the core adds to a Unity game
-bench/speed.sh           # and how fast it is, beside WaaS and WACS
-```
+[CONTRIBUTING.md](CONTRIBUTING.md) says what you need and how to test. [CHANGELOG.md](CHANGELOG.md) will have the versions.
 
-You need the .NET SDK 10, Python 3, git, node, rustc with the targets `wasm32-wasip1` and `wasm32-unknown-unknown`, clang with lld, and [wasm-tools](https://github.com/bytecodealliance/wasm-tools); for `bench` and `il2cpp.sh` also ninja and llvm.
-**A branch from before the C# was formatted:** merge the core up to the commit before the one in `.git-blame-ignore-revs`, run `tools/format.sh` and commit. Then `git merge -s ours` that one commit, which changes no file because your branch has the form already, and merge the rest as always.
-
-Read [AGENTS.md](AGENTS.md) first.
-
-`python3 tools/rename.py NAME FOLDER` gives the project another name everywhere.
+MIT licence. [Code and files of others](THIRD-PARTY-NOTICES.md).

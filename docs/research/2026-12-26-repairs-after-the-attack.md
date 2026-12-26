@@ -1,6 +1,6 @@
 # What an attack on the core found, and how it is repaired
 
-2026-12-26. A second session read the source line by line and wrote a module or a program against each promise that looked weak: `test/Attack`, parts `lines` and `repairs`. 22 of them broke the core. All 22 are repaired, each at its cause, and the same thought led to eleven more places.
+2026-12-26. A second AI agent read the source line by line and wrote a module or a program against each promise that looked weak: `test/Attack`, parts `lines` and `repairs`. 22 of them broke the core. All 22 are repaired, each at its cause, and the same thought led to eleven more places.
 
 ## The worst first
 
@@ -111,11 +111,11 @@ One function makes each change now, and takes it back when the index cannot be w
 | All parts, zipped | 154.1 KB | 157.3 KB |
 | Instructions of the main loop: loop, fib, sort | 1 | 1.0000 each |
 
-Before is `fbcb200`. The sizes are for x64 with `-Os` and stripping level High (`bench/size.sh`), the instructions for ARM64 (`bench/count.sh`). So the 3 KB are the files of a program.
+Before is the core of that morning. The sizes are for x64 with `-Os` and stripping level High (`bench/size.sh`), the instructions for ARM64 (`bench/count.sh`). So the 3 KB are the files of a program.
 
 ## What stands
 
-One line in both lists of known faults, about .NET only. Four about the Unity package and one about `Loader.Find` were repaired by the session of the package at the same time.
+One line in both lists of known faults, about .NET only. Four about the Unity package and one about `Loader.Find` were repaired with the package at the same time.
 
 A function that `tools/to-csharp` wrote pays nothing for its variables, which .NET sets to 0 at each call. With 20,000 of them a step takes 530 ns. With IL2CPP it was not measured, because clang needs more than four minutes for such a function.
 

@@ -25,7 +25,7 @@ DEVICE=... TEAM=... unity/Trial/run.sh ios ~/wasm-trial/project ~/wasm-trial/ipa
 - Leave the device on and the app in front.
 - The app ends itself three times in the part `files`, and up to four times in the parts `stack`. `run.sh` starts it again. Without `run.sh` you do: the app goes on where it was.
 - After the last part the same build begins again from the front at its next start.
-- iOS 27 with a project of Unity 2022.3 needs a scene in `Info.plist`; the report of csharp-js-engine about both devices has a script for it.
+- iOS 27 with a project of Unity 2022.3 needs a scene in `Info.plist`, which it does not write. Projects of Unity 6000.3 ran there without a change.
 
 **3. Read.** `run.sh` prints the report and ends with 0 when each part is right. The folder has `report.txt`, the pictures of the events, and the log. A line with `WRONG` says what came and what should have come. The report is also in the log of the device, each line with `TRIAL` in front, and in `trial/report.txt` of the app's own folder.
 
@@ -37,7 +37,7 @@ These lines are new knowledge, whatever they say. Write them into `docs/research
 | a header without a value, a parenthesis that does not close, the bytes of a letter with dots, the cookie | what Unity does with them |
 | went on from the file | does a saved start help on this device: compare `first-start` with `second-start` |
 | with an event, without | what an event costs in a frame |
-| loop of 1,000,000 to JS 20,000 objects | compare with the table of 2026-12-26: Moto 51.5, 4.5, 168 and 1,008 ms, iPad 7.2, 0.62, 17 and 97 ms. This build has more in it, compiled modules and proposals, so some percent are no news |
+| loop of 1,000,000 to JS 20,000 objects | compare with a first measurement of 2026-12-26: a Moto G Play 2024 51.5, 4.5, 168 and 1,008 ms, iPad 7.2, 0.62, 17 and 97 ms. This build has more in it, compiled modules and proposals, so some percent are no news |
 | the app ended between ... calls into C# and back | `Limits.Nesting` is 250. On Linux with 1 MB it goes to 1,500 |
 | the app ended between ... bytes for compiled functions | `Limits.NativeStack` is 512 KB. On Linux with 1 MB it goes to 4.5 million, because the engine counts more than clang takes |
 

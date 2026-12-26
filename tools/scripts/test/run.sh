@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run.sh: the tests of tools/scripts. Needs node 22.13 and the SDK of .NET 10. IL2CPP=1: the values also as a program that Unity's il2cpp makes (bench/README.md says what that needs).
-# scriptc is tried when scriptc/node_modules is there, and zig in the PATH. JS_ENGINE: the sources of csharp-js-engine, when they are not beside this project.
+# scriptc is tried when scriptc/node_modules is there, and zig in the PATH. JS_ENGINE: the sources of our JavaScript engine in C#, which is not public yet.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; scripts="$here/.."; samples="$scripts/../../samples/scripts"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/scripts"; mkdir -p "$cache"
 export NODE_NO_WARNINGS=1; out="$(mktemp -d "$cache/test.XXXX")"; code=0

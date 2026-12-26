@@ -1,6 +1,6 @@
 # js2 on the core, and a main loop that parts do not slow down
 
-2026-12-26, branch `feat/csharp-wasm-gc`, after [garbage collection](2026-12-25-garbage-collection.md). Three answers:
+2026-12-26, after [garbage collection](2026-12-25-garbage-collection.md). Three answers:
 
 - **js2's modules run on the core as they do in V8**, also in js2's own test of itself.
 - **js2's compiler runs on the core too, and is far too slow there:** ten minutes for a script of a few lines.
@@ -28,7 +28,7 @@ No module of this sample imports anything. The report of the day before said tha
 
 `bench/js2.sh`, IL2CPP, x64, `-O3`, stripping Minimal, ms, the median of three runs on a shared machine:
 
-| Script | csharp-js-engine | js2 on the core | JZ on the core |
+| Script | our JavaScript engine | js2 on the core | JZ on the core |
 |---|---:|---:|---:|
 | `fib` | 16.9 | 12.9 | **9.5** |
 | a loop with numbers | **59.4** | 281 | 152 |

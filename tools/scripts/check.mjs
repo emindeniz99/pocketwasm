@@ -29,7 +29,7 @@ export function player() {
   }
   fs.mkdirSync(out, { recursive: true })
   const there = fs.existsSync(own)
-  let missing = there ? null : 'our JavaScript engine: projects/csharp-js-engine is not beside this project; JS_ENGINE names the folder of its sources', wrong = build(own)
+  let missing = there ? null : 'our JavaScript engine in C#, which is not public yet; JS_ENGINE names the folder of its sources', wrong = build(own)
   // The copy of the engine can be older than this check. The other engines still say much.
   if (wrong && there) { missing = `our JavaScript engine: ${own} does not fit this check, a newer copy may: ${wrong.split('\n')[0].replace(/^.*?error/, 'error')}`; wrong = build(path.join(out, 'none')) }
   if (wrong) throw new Error('the C# program does not build:\n' + wrong)

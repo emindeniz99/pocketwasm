@@ -1,6 +1,6 @@
 # Rules for agents: csharp-wasm-core
 
-Read [README.md](README.md), then [PLAN.md](PLAN.md): the steps, what is decided and what is open.
+Read [README.md](README.md), then [docs/decisions.md](docs/decisions.md): what is settled and why. [docs/how-it-works.md](docs/how-it-works.md) explains the code.
 
 ## Code
 
@@ -13,14 +13,17 @@ Read [README.md](README.md), then [PLAN.md](PLAN.md): the steps, what is decided
 ## Tests
 
 - `tools/format.sh` gives all C# one form; `test/check.sh` fails when it did not run. A script that looks for code in a `.cs` file does it with `tools/find_code.py`, never by lines and blanks.
-- `test/check.sh` before each push, a minute. After a change of the core also `test/il2cpp.sh` and `test/mono.sh`: .NET hides faults that a phone or the editor shows. After a change below `unity` or of what `unity/Trial` carries, `unity/check.sh` and `unity/Trial/check.sh`. After a change of the tests, or a new part, `test/Faults/plant.py`.
+- `test/check.sh` before each push, ten minutes; `test/check.sh -help` names its parts. After a change of the core also `test/il2cpp.sh` and `test/mono.sh`: .NET hides faults that a phone or the editor shows. After a change below `unity` or of what `unity/Trial` carries, `unity/check.sh` and `unity/Trial/check.sh`. After a change of the tests, or a new part, `test/Faults/plant.py`.
 - The official tests decide what is right. A test that fails for a reason stands in `test/Spec/known.txt` with that reason.
 - Each behaviour has a test that fails when it breaks: plant the fault and look, and add it to `test/Faults/faults.txt`.
 - The official tests, engines and Unity's files are downloaded into `~/.cache`, never committed. Nothing that holds Unity's code may be published.
 
 ## Work
 
-- Commits: [the rules of the repository](../../AGENTS.md), with the scope `csharp-wasm-core`.
+- Commits: `<type>(<area>): <what it does>`, the area always there, and a body that says why. [CONTRIBUTING.md](CONTRIBUTING.md#commits) has the types and areas. An agent names itself in a `Co-Authored-By:` line.
+- Merge with a merge commit. Never squash, never rebase what is pushed, and never push to `main` by force: the single commits are the record.
 - A number in a document says how it was measured. For size and speed only IL2CPP counts.
-- Reports go to `docs/research/YYYY-MM-DD-<slug>.md`.
-- Do not publish: no release, no package, no tag.
+- Reports go to `docs/research/YYYY-MM-DD-<slug>.md`. Changed a decision? Change [docs/decisions.md](docs/decisions.md) first. Changed what users see? [CHANGELOG.md](CHANGELOG.md).
+- Code taken from others keeps its notice in the file and gets a line in `THIRD-PARTY-NOTICES.md`.
+- No secrets, no names of people, no paths or names of your machine in files or messages.
+- Do not publish: no release, no package, no tag. The maintainer does.

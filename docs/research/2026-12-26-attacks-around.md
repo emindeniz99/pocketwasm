@@ -1,6 +1,6 @@
 # Attacks on what stands around the core
 
-2026-12-26, night. A session that did not write the code attacked the loader, saved states, the glue of scripts and the Unity package at 4bfefeb. Saved starts and the WASI plugin were at 4971c10 of `feat/csharp-wasm-disk`, copied onto that core in a scratch checkout.
+2026-12-26, night. An AI agent that did not write the code attacked the loader, saved states, saved starts, the plugin for WASI, the glue of scripts and the Unity package.
 The tests are in [test/AttackAround](../../test/AttackAround). `known.txt` there has 55 lines with file, line, cause and weight; some lines share a cause. The core itself is the subject of [test/Attack](../../test/Attack).
 
 All runs were on Linux with .NET 10; states, scripts and QuickJS also ran on Mono. Unity's part ran on the stand-in of `unity/Check`.
@@ -11,7 +11,7 @@ All runs were on Linux with .NET 10; states, scripts and QuickJS also ran on Mon
 
 1. **One frame can take minutes, and no limit stops it.** `$cancel` looks through all timers and costs one step. With 9,999 timers, a million steps took 3 s and not 10 ms. The usual limit is 100 million steps, so about five minutes by that measure.
    `Advance` also gives each of 1,000 timers the fuel of a whole call. A slow `setInterval` of 1 ms is enough. (`Script.cs:66`, `:97`)
-2. **The Unity component never keeps a signed module.** Nobody makes the folder `persistentDataPath/wasm`, and the component takes the error for a full disk. Each start asks the server, and without a network the plugin does not run. The disk branch makes the folder. (`WasmBehaviour.cs:122`)
+2. **The Unity component never keeps a signed module.** Nobody makes the folder `persistentDataPath/wasm`, and the component takes the error for a full disk. Each start asks the server, and without a network the plugin does not run. It is made now. (`WasmBehaviour.cs:122`)
 3. **A kept plugin can go for good.**
    - Two writers delete each other's file: one round in seven with two threads, one in fifty with two processes.
    - `Keep` deletes the old file without a flush of the new one, which `strace` shows. If the battery dies then, both can be gone. Nobody cut the power to see it. (`Loader.cs:80-82`)
@@ -43,11 +43,9 @@ All runs were on Linux with .NET 10; states, scripts and QuickJS also ran on Mon
 - **A server that never answers.** `WasmBehaviour` sets no timeout and no largest size for a download; that comes from reading, and the stand-in cannot show it.
 - **An old signed version** is taken when it is not below the version that the game asks for. *Lowest Version* starts at 0, so a game has to set it. That is as README says it.
 
-`tools/scripts/check.mjs` does not build at this commit, because the copy of csharp-js-engine beside it is older than `EngineScript.cs` expects. `unity/check.sh` fails for four parts without a measured size, and for the folder of item 2.
-
 # Second round
 
-The same day, 05:15 UTC, by the same session. It ran on db3e181 of `feat/csharp-wasm-disk-2`, which has the repairs. The files of a program are at 8e139ab of `feat/csharp-wasm-core`: the two branches do not merge without conflicts yet, so that part ran on a checkout of its own.
+The same day, 05:15 UTC, by the same agent, with the repairs of the first round and the files of a program.
 51 of the 55 lines of the first round were gone, and the repairs held against the old tests. `known.txt` has 28 lines now, 24 of them new.
 
 **Repaired since then:** all nine items, and `known.txt` has no line left. A function of a frame that is paused waits now while a call that began later is paused too, and goes on after it.
@@ -74,12 +72,12 @@ The same day, 05:15 UTC, by the same session. It ran on db3e181 of `feat/csharp-
 ## What nobody tried
 
 - A real editor, il2cpp, a phone, Windows, macOS, and a cut of the power.
-- The files of a program on the joined branches, and on Mono.
+- The files of a program on Mono.
 - `Joiner` and `Instance.Link` beyond what the parts above use.
 
 # Third round
 
-The same day, 07:00 to 07:53 UTC, by the same session: the functions for events, the panel, the approval of drafts, the repaired files, and the examples. It ran on 4046df0 of `feat/csharp-wasm-scripts` and again on 1f144b7, which has the repairs of the files and a new panel.
+The same day, 07:00 to 07:53 UTC, by the same agent: the functions for events, the panel, the approval of drafts, the repaired files, and the examples. It ran twice, the second time with the repairs of the files and a new panel.
 All 18 lines about the files are gone. `known.txt` has 45 lines, 41 of them new.
 
 ## What broke, worst first
@@ -115,19 +113,17 @@ All 18 lines about the files are gone. `known.txt` has 45 lines, 41 of them new.
 - A script that makes the compiler itself work for minutes.
 - `host` on Mono. The files ran there and gave the same.
 
-Four of these were tried later the same day, on `feat/csharp-wasm-scripts`:
+Four of these were tried later the same day:
 
 - **A store that answers twice or never:** never was a fault, for the event could not sell again until the game started anew. Now the first answer counts, and after ten minutes the purchase failed for the script.
 - **An event with the name of a device of Windows:** the files of the game are safe, because they have numbers for names. `NAME.json` and `NAME.wasm` were not, so the panel and the drafts refuse such a name. Nobody ran it on Windows.
 - **A script that makes the compiler work for minutes:** 300 types of one line took 27 seconds. The server of the drafts stood still meanwhile, and the panel had no end. Both stop after 60 seconds now.
 - **`host` on Mono 6.8:** 27 tests, 0 wrong. `mono.sh` does it from now on. The forms are left out there, because Mono has no `System.Text.Json`.
 
-`tools/scripts/check.mjs` still says NOT TRIED for csharp-js-engine, because the copy beside it is older than the check expects.
-
 # Fourth round
 
-2026-12-26, morning. The part that reads and runs components, `src/WasmCore.Components` at 2e6f37bb7 of `feat/csharp-wasm-components`, with the plugins for WASI 0.2 and 0.3. The scripts of `feat/csharp-wasm-scripts` at 952225f7c are merged, and all older parts pass on them with one known fault.
-`known.txt` has 18 new lines, all under `comp`. The long random runs were on 5c6db3d65, eight commits before, and a shorter one was repeated on 2e6f37bb7.
+2026-12-26, morning. The part that reads and runs components, `src/WasmCore.Components`, with the plugins for WASI 0.2 and 0.3. All older parts pass with one known fault.
+`known.txt` has 18 new lines, all under `comp`.
 
 ## What broke, worst first
 
@@ -138,7 +134,7 @@ Four of these were tried later the same day, on `feat/csharp-wasm-scripts`:
 5. **Work that costs nothing.** Taking something out of a set of 100,000 takes 0.4 ms and some 50 steps. 200,000 single bytes for C# take 6 s when the game asked for all of them at once. (`Streams.cs:46`, `:213`)
 6. **An export that the type leaves out is there all the same.** C# and other components can call it. (`Scope.cs:565`)
 7. **Lent things.** C# can drop a resource while a call still has it, and can give a borrowed one back after its call. The component then reads what is gone, in its own memory. (`Values.cs:794`)
-8. **A task that ends without its result** leaves its caller waiting for ever. The standard and wasmtime trap. (`Tasks.cs:665`) Corrected the same day by the session of the components: the newest official test, `async/exit-without-resolving.wast`, wants no trap here. Only who waits for the result ends in one. wasmtime 52 follows the older text.
+8. **A task that ends without its result** leaves its caller waiting for ever. The standard and wasmtime trap. (`Tasks.cs:665`) Corrected the same day by the authors of this part: the newest official test, `async/exit-without-resolving.wast`, wants no trap here. Only who waits for the result ends in one. wasmtime 52 follows the older text.
 9. **A stream of another store is taken**, and its bytes cross. Only the game can do that. (`ComponentStream.cs:128`)
 
 `test/Components/Bombs.cs:69` writes the number of a type from 64 on as another number (`i | 1 << 28`). Those bombs end at "unknown type" and never reach what they are for. `S(i)`, a signed number, is right.

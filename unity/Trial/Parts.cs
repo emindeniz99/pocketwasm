@@ -374,7 +374,7 @@ namespace WasmTrial
 
         // ---- speed
 
-        // The first five lines are those of the table in csharp-js-engine's report of 2026-12-26 about this engine on both devices.
+        // The first lines are those of a first measurement on a phone and an iPad, which unity/MAC.md has.
         IEnumerator Speed()
         {
             Attached.On = false;

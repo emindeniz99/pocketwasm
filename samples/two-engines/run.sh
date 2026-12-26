@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh: the sample on .NET. Needs the SDK of .NET 10, node, and projects/csharp-js-engine beside this project.
+# run.sh: the sample on .NET. Needs the SDK of .NET 10, node, and our JavaScript engine in C#, which is not public yet: its folder csharp-js-engine beside this project, or -p:JsEngine in two-engines.csproj.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; project="$here/../.."
 modules="$("$project/bench/modules.sh")"; mkdir -p "$HOME/.cache/csharp-wasm-core-tests"; out="$(mktemp -d "$HOME/.cache/csharp-wasm-core-tests/sample.XXXX")"

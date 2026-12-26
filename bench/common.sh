@@ -1,6 +1,6 @@
 # common.sh, for the other scripts of this folder.
 # BENCH: where downloads and builds go, outside the repository. Nothing in it may be published: it holds Unity's code.
-# From csharp-js-engine's bench/common.sh; new here: a build has a folder named after what it is made of, so nothing is built twice and nothing deleted.
+# A build has a folder named after what it is made of, so nothing is built twice and nothing deleted.
 bench="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; project="$(dirname "$bench")"
 export BENCH="${BENCH:-$HOME/.cache/csharp-wasm-core-bench}"; mkdir -p "$BENCH/build" "$BENCH/nuget"; BENCH="$(cd "$BENCH" && pwd)"
 UNITY="${UNITY:-$BENCH/unity}"

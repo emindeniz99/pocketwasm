@@ -1,0 +1,47 @@
+# Contributing
+
+Thank you for looking. One person maintains this with AI agents, so please open an issue before a change of more than a few lines: it may be in work already.
+
+## A bug
+
+The smallest module that shows it, what you expected, and what V8 or wasmtime says. Tell whether it ran on .NET, on Mono or as IL2CPP code. For a module that gets out of its limits see [SECURITY.md](SECURITY.md).
+
+## A change
+
+You need Linux, or macOS with bash 4 or newer, and:
+
+- the .NET SDK 10, node 22, Python 3, git, curl
+- clang 18 with lld (`apt-get install clang lld`)
+- [wasm-tools](https://github.com/bytecodealliance/wasm-tools/releases) 1.264.0 on the `PATH`
+- Rust with the targets `wasm32-wasip1`, `wasm32-wasip2`, `wasm32-wasip3` and `wasm32-unknown-unknown`
+
+```sh
+test/check.sh                  # everything on .NET, ten minutes with 4 cores; the first time also 1.5 GB of downloads
+test/check.sh core spec        # parts of it: test/check.sh -help
+tools/format.sh                # gives the C# its form; the check looks whether it did
+```
+
+What cannot be built on your machine is NOT TRIED, and the line says what is missing. More, when you touched it:
+
+| | |
+|---|---|
+| `test/il2cpp.sh` | the tests as programs of Unity's il2cpp for Linux: faults that .NET hides. [What it downloads](bench/README.md) |
+| `test/mono.sh` | the same on Mono, as in Unity's editor |
+| `unity/check.sh`, `unity/Trial/check.sh` | the Unity package, and the app that tries everything on a phone |
+| `test/Attack`, `test/AttackAround` | the attacks |
+| `test/Faults/plant.py`, `hosts.py`, `components.py` | do the tests notice faults? One at a time, and nothing beside them, for they change files |
+| `test/Languages/run.sh` | one program in many languages |
+| `bench/size.sh`, `bench/speed.sh` | what the core adds to a game, and how fast it is |
+
+1. Read [AGENTS.md](AGENTS.md). Its rules for code and tests hold for people too, above all: safe C# 9 only, and nothing that makes a game larger without a reason.
+2. Write a test that fails without your change. The official tests decide what is right, then V8.
+3. A change that users notice gets a line in [CHANGELOG.md](CHANGELOG.md) and in the page about it.
+4. Speed and size: numbers of `bench` before and after, from one machine.
+
+Code that you took from somewhere keeps its notice and gets a line in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Never commit files of Unity or a program that was built with them. With a pull request you agree that your work is under the [MIT licence](LICENSE).
+
+## Commits
+
+`<type>(<area>): <what it does>`, as in [Conventional Commits](https://www.conventionalcommits.org), at most 72 characters, such as `fix(validator): refuse a second start function`. Areas: `core`, `components`, `plugins`, `unity`, `scripts`, `to-csharp`, `tests`, `bench`, `docs`, `ci`. The body says why. Name an AI that wrote the commit in a `Co-Authored-By:` line.
+
+Pull requests are merged with a merge commit, never squashed or rebased: the single commits are the record of how a thing was found.

@@ -1,8 +1,8 @@
 # Garbage collection of WebAssembly 3.0
 
-2026-12-25, branch `feat/csharp-wasm-gc`. It adds typed references to functions, garbage collection and relaxed SIMD, each behind a tick. **Programs that js2, Kotlin and Dart compile run on the core** and give the results that they should. How objects live, and why not as objects of C#: [objects.md](../objects.md).
+2026-12-25. This work adds typed references to functions, garbage collection and relaxed SIMD, each behind a tick. **Programs that js2, Kotlin and Dart compile run on the core** and give the results that they should. How objects live, and why not as objects of C#: [objects.md](../objects.md).
 
-The names of the ticks are those of the day's measurements. Since 0394dd9 every part is in a plain build and `WASM_NO_GC` and the like take one out; the sizes and speeds were measured before that.
+The names of the ticks are those of the day's measurements. Since the next day every part is in a plain build and `WASM_NO_GC` and the like take one out; the sizes and speeds were measured before that.
 
 ## What works
 
@@ -35,7 +35,7 @@ A module of test262 has 367 KB on average.
 
 `bench/js2.sh`: IL2CPP, x64, `-O3`, stripping Minimal. Milliseconds, the median of three runs on a shared machine, so differences under 20% say nothing. All three give equal results.
 
-| Script | csharp-js-engine | js2 on the core | JZ on the core |
+| Script | our JavaScript engine | js2 on the core | JZ on the core |
 |---|---:|---:|---:|
 | `fib` | 17.5 | 18 | **10.8** |
 | a loop with numbers | **68** | 430 | 230 |
@@ -53,7 +53,7 @@ What the core adds to a game, zipped bytes, ARM64, `-Os` (`bench/size.sh`, `LEVE
 
 | | High | Minimal |
 |---|---:|---:|
-| before this branch | 47,540 | 54,223 |
+| before this work | 47,540 | 54,223 |
 | now, without a new tick | 47,780 | 54,300 |
 | + `WASM_FUNCTION_REFERENCES` | + 5,521 | + 5,690 |
 | + `WASM_GC`, on top of that | + 15,075 | + 18,510 |
@@ -65,7 +65,7 @@ The machine code without a tick grew by 24 bytes. They are the repair below, not
 
 ## Speed of modules without objects
 
-Milliseconds on a shared machine vary by up to 30%, so `bench/count.sh` counts machine instructions of the main loop, ARM64, against the core before this branch:
+Milliseconds on a shared machine vary by up to 30%, so `bench/count.sh` counts machine instructions of the main loop, ARM64, against the core before this work:
 
 | Ticks | Instructions |
 |---|---:|
@@ -78,7 +78,7 @@ Milliseconds on a shared machine vary by up to 30%, so `bench/count.sh` counts m
 
 ## Found on the way
 
-- **The core gave wrong results, without any tick, since d8262bdb.** An `if` or `br_if` after a comparison went the wrong way when the second operand was a constant on one path and something else on another. A random module found it. bf9d227 repairs it, with a test and a planted fault.
+- **The core gave wrong results, without any tick, for some hours of 2026-12-25.** An `if` or `br_if` after a comparison went the wrong way when the second operand was a constant on one path and something else on another. A random module found it. It is repaired, with a test and a planted fault.
 - The three older ticks slow every module by 5% on ARM64. The cause is probably that the call for rare operations takes too many arguments, as it was for garbage collection. Not looked at further.
 
 ## Open
@@ -94,9 +94,9 @@ Not tried: a real phone, Unity itself, compilers for Java, OCaml or Scheme, js2'
 
 ## After the join
 
-2026-12-26, `fbcb200a0`, with compiled modules, pausing and the repairs of the core in one branch. `bench/count.sh`, against the core without any part:
+2026-12-26, with compiled modules, pausing and the repairs of the core in it. `bench/count.sh`, against the core without any part:
 
-| | ARM64, this branch before the join | ARM64, joined | ARM64, with `WASM_COMPILED` | x64, before and joined |
+| | ARM64, before these were in it | ARM64, joined | ARM64, with `WASM_COMPILED` | x64, before and joined |
 |---|---:|---:|---:|---:|
 | loop | 1.0000 | 1.0000 | 1.0000 | 1.0061 |
 | fib | 1.0096 | 1.0096 | 1.0135 | 0.9951 |

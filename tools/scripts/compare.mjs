@@ -125,7 +125,7 @@ export function verdict(differences) {
   if (core && core === v8) out.push('JZ compiles this otherwise than JavaScript is. Write the line in another way.')
   else if (core || v8) out.push('JZ\'s module does one thing on WasmCore and another on V8: a fault of WasmCore, of csharp/JzScript.cs or of JZ\'s own bridge. Please report it with this script.')
   if (by('scriptc on WasmCore')) out.push('scriptc compiles this otherwise than JavaScript is, or WasmCore or csharp/ScriptcScript.cs has a fault.')
-  if (own) out.push('Our JavaScript engine differs from Node: a fault of csharp-js-engine, or something that the standard leaves open.')
+  if (own) out.push('Our JavaScript engine differs from Node: its fault, or something that the standard leaves open.')
   return out
 }
 

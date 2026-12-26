@@ -1,6 +1,6 @@
 # The third attack: the new parts of the core
 
-2026-12-26, on `fix/csharp-wasm-core-attacks` (d1f6e50), then on `feat/csharp-wasm-disk-2` (56ba92b). Compiled modules: `feat/csharp-wasm-core` (0b53f73). Linux x64, four cores that were busy with other tests, so times are rough. `known.txt` has the file, line and cause of each fault.
+2026-12-26. Linux x64, four cores that were busy with other tests, so times are rough. `known.txt` has the file, line and cause of each fault.
 
 ## Found
 
