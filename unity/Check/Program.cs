@@ -430,6 +430,13 @@ static class Program
             Lines(),
             "Error: WebAssembly: none.wasm: could not load it: HTTP/1.1 404 Not Found: https://example.com/none.wasm"
         );
+        b = From(WasmSource.Url, "http://example.com/plugin.wasm");
+        Frames(1);
+        const string refused =
+            "WebAssembly: plugin.wasm: could not load it: Insecure connection not allowed: http://example.com/plugin.wasm";
+        Is("an address that Unity refuses", Lines() + (b.Error == refused), "Error: " + refused + "True");
+        UnityEngine.Object.Destroy(b);
+        Frames(1);
         b = From(WasmSource.Url, url);
         b.Started += x => Is("gone while it loads", "started", "");
         Frames(1);

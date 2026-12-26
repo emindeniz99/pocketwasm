@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# run.sh FOLDER: engines for scripts as IL2CPP code on one core, best with nothing else running. FOLDER has their files, as the scripts beside this one make them. TIMES: 3. ONLY: a part of the names. OPT: -O3.
+# run.sh FOLDER: engines for scripts as IL2CPP code on one core, best with nothing else running. FOLDER has their files, as the scripts beside this one make them. TIMES: 3. ONLY: a part of the names. OPT: -O3. WEB=wasm: in Chromium, as a game for WebGL, after bench/web.sh.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../../../../bench/common.sh"; "$bench/unity.sh"; export OPT="${OPT:--O3}"; from="$(cd "$1" && pwd)"
 work="$(mktemp -d "$BENCH/engines.XXXX")"; mkdir "$work/none"; "$project/plugins/wasi/build.sh" "$work/wasi.wasm" > /dev/null; library "$work" ""; app="$(il2cpp engines "$work" "$here/Engines.cs" Minimal)"
 { echo -n "const GAMES = "; cat "$bench/programs/games.js" "$here/driver.js"; } > "$work/games.js"
-one() { [[ "$1" == *"${ONLY:-}"* && -f "$2" ]] || return 0; for i in $(seq "${TIMES:-3}"); do taskset -c "$(($(nproc) - 1))" "$app/app" "$@"; done; }
+one() { [[ "$1" == *"${ONLY:-}"* && -f "$2" ]] || return 0; for i in $(seq "${TIMES:-3}"); do play "$@"; done; }
+play() { if [ -n "${WEB:-}" ]; then node "$bench/web.mjs" "$app" --files "$from" --files "$here" --files "$work" -- "$@"; else taskset -c "$(($(nproc) - 1))" "$app/app" "$@"; fi; }
 one micropython "$from/micropython-O2.wasm" "$here/games.py"
 one pocketpy "$from/pocketpy-O2.wasm" "$here/games.py"
 one monty "$from/monty.wasm" "$here/games.py"

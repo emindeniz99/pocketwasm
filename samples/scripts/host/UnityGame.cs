@@ -1,3 +1,4 @@
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 // The game behind events in Unity: what is the same in most games is here; your windows and your player are the abstract parts. DemoGame.cs fills them in with the simplest windows that Unity has.
 using System;

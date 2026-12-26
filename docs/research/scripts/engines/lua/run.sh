@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run.sh FOLDER: the same Lua in the engines that a Unity game can take, as IL2CPP code on one core: MoonSharp in C#, and the Lua in C that xLua brings. FOLDER: checkouts of moonsharp and xLua in folders of these names, and lua-5.5.1 from lua.org; or some of them.
-# ONLY: a part of the names. TIMES: 3. NET=1: MoonSharp on .NET, which counts its garbage. The Lua of plugins/guests: ../run.sh.
+# ONLY: a part of the names. TIMES: 3. WEB=wasm with ONLY=moonsharp: in Chromium, as a game for WebGL, after bench/web.sh. NET=1: MoonSharp on .NET, which counts its garbage. The Lua of plugins/guests: ../run.sh.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../../../../../bench/common.sh"; "$bench/unity.sh"; export OPT="${OPT:--O3}"; from="$(cd "$1" && pwd)"; work="$(mktemp -d "$BENCH/luas.XXXX")"
 want() { [[ "$1" == *"${ONLY:-}"* ]]; }
@@ -34,5 +34,5 @@ for one in "$from"/moonsharp*; do
     mkdir "$work/net-$name"; cp "$here/Luas.cs" "$work/net-$name/"; printf '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><DefineConstants>MOONSHARP</DefineConstants></PropertyGroup><ItemGroup><Reference Include="%s" /></ItemGroup></Project>' "$dlls/MoonSharp.dll" > "$work/net-$name/luas.csproj"
     dotnet build "$work/net-$name" -c Release -v q -nologo -clp:NoSummary -o "$work/net-$name/out" > "$work/$name.txt" || { grep -m 5 error "$work/$name.txt"; exit 1; }; TIMES=1 times dotnet "$work/net-$name/out/luas.dll" "$name" "$here/../games.lua"; continue
   fi
-  printf -- '-define:MOONSHARP\n%s\n' "$here/Luas.cs" > "$work/$name.rsp"; app="$(il2cpp "luas-$name" "$dlls" "@$work/$name.rsp" Minimal)"; times "$app/app" "$name" "$here/../games.lua"
+  printf -- '-define:MOONSHARP\n%s\n' "$here/Luas.cs" > "$work/$name.rsp"; app="$(il2cpp "luas-$name" "$dlls" "@$work/$name.rsp" Minimal)"; if [ -n "${WEB:-}" ]; then for _ in $(seq "${TIMES:-3}"); do node "$bench/web.mjs" "$app" --files "$(cd "$here/.." && pwd)" -- "$name" "$(cd "$here/.." && pwd)/games.lua"; done; else times "$app/app" "$name" "$here/../games.lua"; fi
 done

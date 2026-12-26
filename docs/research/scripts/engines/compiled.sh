@@ -17,7 +17,8 @@ if [ -n "${BRIDGE:-}" ]; then
   cd "$(dirname "$app/app")"; taskset -c "$(($(nproc) - 1))" "$app/app" "$BENCH/build/guests/plugin.wasm" "$BENCH/build/guests/quickjs.wasm" "$work/engine.wasm" "$("$bench/modules.sh")/quickjs.wasm" lua; exit
 fi
 made "$work/dll" WASM_COMPILED "$work/src"; echo "-define:WASM_COMPILED" > "$work/main.rsp"; echo "$here/Engines.cs" >> "$work/main.rsp"
-app="$(OPT=-O3 il2cpp "engines-compiled-$name" "$work/dll" "@$work/main.rsp" Minimal)"; for _ in $(seq "${TIMES:-3}"); do taskset -c "$(($(nproc) - 1))" "$app/app" "$name" "$work/engine.wasm" "$script"; done
+app="$(OPT=-O3 il2cpp "engines-compiled-$name" "$work/dll" "@$work/main.rsp" Minimal)"; for _ in $(seq "${TIMES:-3}"); do if [ -n "${WEB:-}" ]; then node "$bench/web.mjs" "$app" --files "$work/engine.wasm" --files "$script" -- "$name" "$work/engine.wasm" "$script"; else taskset -c "$(($(nproc) - 1))" "$app/app" "$name" "$work/engine.wasm" "$script"; fi; done
+[ -z "${WEB:-}" ] || exit 0
 "$bench/arm64.sh"; echo "public static class Made { public static bool Attach(WasmCore.Module m) { return false; } }" > "$work/plain/Made.cs"; cp "$project"/src/WasmCore/*.cs "$work/plain/"; mkdir "$work/plain-dll"; made "$work/plain-dll" WASM_COMPILED "$work/plain"
 size() { size_of "$(ARCH=arm64 OPT=-Os il2cpp "$1" "$2" "@$work/main.rsp" Minimal)"; }
 paste -d' ' <(size "engines-compiled-$name" "$work/dll") <(size engines-plain "$work/plain-dll") | awk '{ printf "  the C# adds %d KB for ARM64 with -Os, %d KB zipped\n", ($1 - $5 + $2 - $6) / 1024, ($3 - $7 + $4 - $8) / 1024 }'
