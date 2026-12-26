@@ -66,7 +66,7 @@ static class Host
     static ComponentStream writer;
     static Func<HostCall, object> add = c => (uint)c[0] + (uint)c[1];
 
-    static ComponentInstance Make(Component component, Limits limits = null)
+    static ComponentInstance Make(ComponentFile component, Limits limits = null)
     {
         const string host = "test:host/all@1.5.0";
         ComponentImports imports = new ComponentImports()
@@ -111,6 +111,7 @@ static class Host
             5u,
             new Case("text", "t"),
             new object[] { (byte)7, (int)'q' },
+            new ushort[] { 4, 3, 2, 1 },
         };
     }
 
@@ -119,7 +120,7 @@ static class Host
         object[] all = All();
         string want =
             "[Boolean True SByte -5 UInt16 65000 Int64 -9223372036854775808 Single 1.5 Int32 128512 \"a text \u00e9\u4e00\U0001F600\" UInt16[UInt16 1 UInt16 2 UInt16 65535 ] Byte[Byte 0 Byte 255 ] "
-            + "[[\"one\" UInt32 1 ] [\"\" UInt32 4294967295 ] ] [\"x\" \"yz\" ] \"some\" some(null) error(\"why\") high(null) UInt32 5 text(\"t\") [Byte 7 Int32 113 ] ]";
+            + "[[\"one\" UInt32 1 ] [\"\" UInt32 4294967295 ] ] [\"x\" \"yz\" ] \"some\" some(null) error(\"why\") high(null) UInt32 5 text(\"t\") [Byte 7 Int32 113 ] UInt16[UInt16 4 UInt16 3 UInt16 2 UInt16 1 ] ]";
         Same(Show(one.Call("echo", new object[] { all })), want, "values of every type");
         Same(seen, want, "the same in C#");
         all[11] = null;
@@ -157,6 +158,10 @@ static class Host
         slow.Done(20u);
         Same(call.Run(1000) + " " + Show(call.Result), "True UInt32 20", "the result");
         Same(Error(() => slow.Done(1u)), "InvalidOperationException: the result is there already", "a second result");
+        Same(Show(one.Call("give-up")) + " " + slow.IsCancelled, "UInt32 4 True", "a call that the component cancels");
+        slow.Done(99u);
+        one.Run(1000);
+        Same(Show(one.Call("found")), "UInt32 0", "a result that nobody wants any more");
         // Two at a time: a function that waits without a callback lets no other of its component begin, unless it is not async.
         ComponentCall a = one.Begin("slow", 1u),
             b = one.Begin("slow", 2u);
@@ -236,12 +241,19 @@ static class Host
         Same(Show(one.Call("gone")), "UInt32 16", "one that C# gave away");
     }
 
-    static void Mistakes(Component component)
+    static void Mistakes(ComponentFile component)
     {
         ComponentInstance one = Make(component);
         // C# that a component calls, and that calls the component.
         add = c => (uint)c[0] == 0 ? 0u : (uint)one.Call("add", (uint)c[0] - 1, 0u) + 1;
         Same(Show(one.Call("add", 20u, 0u)), "UInt32 20", "calls inside of calls");
+        ComponentCall sliced = one.Begin("add", 20u, 0u);
+        int slices = 0;
+        while (!sliced.Run(7))
+            slices++;
+        Same((slices > 2) + " " + Show(sliced.Result), "True UInt32 20", "the same in slices");
+        ComponentCall waits = one.Begin("slow", 1u);
+        waits.Run(1000);
         Same(
             Error(() => one.Call("add", 100000u, 0u)),
             "Limit: C# and components call each other too deep",
@@ -251,6 +263,12 @@ static class Host
             Error(() => one.Call("gone")),
             "Trap: cannot enter component instance: an error stopped the components of this store",
             "after an error"
+        );
+        slow.Done(1u);
+        Same(
+            Error(() => waits.Run(1000)),
+            "Trap: cannot enter component instance: an error stopped the components of this store",
+            "a call that waited when the error came"
         );
         one = Make(component);
         add = c => throw new InvalidOperationException("mine");
@@ -299,7 +317,16 @@ static class Host
 
     public static int Run(byte[] file)
     {
-        var component = new Component(file);
+        var component = new ComponentFile(file);
+        Same(
+            ComponentFile.Is(file)
+                + " "
+                + ComponentFile.Is(new byte[] { 0, 0x61, 0x73, 0x6D, 1, 0, 0, 0 })
+                + " "
+                + ComponentFile.Is(new byte[8]),
+            "True False False",
+            "what is a component"
+        );
         ComponentInstance one = Make(component);
         Values(one);
         Later(one);

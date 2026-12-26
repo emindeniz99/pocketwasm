@@ -272,7 +272,7 @@ namespace WasmCore
     /// <summary>A component that runs, with its modules. Its functions have names such as "add", or "game:plugin/shop@1.0.0#buy" when an interface has them.</summary>
     public sealed class ComponentInstance
     {
-        public readonly Component Component;
+        public readonly ComponentFile File;
 
         /// <summary>Where it lives. A component that uses another one shares its store.</summary>
         public readonly Store Store;
@@ -280,9 +280,9 @@ namespace WasmCore
         readonly Tasks tasks;
 
         /// <summary>Links a component and starts its modules. After an error of a component nothing of its store runs any more, so give strangers stores of their own.</summary>
-        public ComponentInstance(Component component, ComponentImports imports = null, Store store = null)
+        public ComponentInstance(ComponentFile component, ComponentImports imports = null, Store store = null)
         {
-            Component = component ?? throw new ArgumentNullException(nameof(component));
+            File = component ?? throw new ArgumentNullException(nameof(component));
             Store = store ?? new Store();
             tasks = Tasks.Of(Store);
             tasks.MustLive();
@@ -321,8 +321,8 @@ namespace WasmCore
         /// <param name="imports">What else the program may use. This adds the interfaces to it.</param>
         public static ComponentInstance Start(
             Services services,
-            Component program,
-            Component[] between,
+            ComponentFile program,
+            ComponentFile[] between,
             ComponentImports imports = null,
             Limits limits = null
         )
@@ -333,7 +333,7 @@ namespace WasmCore
                 .Add("app:services/raw", all, "app")
                 .Add("app:services/async-raw", all, "app");
             imports = imports ?? new ComponentImports();
-            foreach (Component one in between)
+            foreach (ComponentFile one in between)
                 imports.Add(new ComponentInstance(one, functions, store));
             return new ComponentInstance(program, imports, store);
         }

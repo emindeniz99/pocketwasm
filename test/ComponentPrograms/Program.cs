@@ -23,9 +23,9 @@ static class Program
     static int Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        var two = new Component(File.ReadAllBytes(a[1]));
-        Component[] usual =  { two, new Component(File.ReadAllBytes(a[2])) },
-            official =  { two, new Component(File.ReadAllBytes(a[3])) };
+        var two = new ComponentFile(File.ReadAllBytes(a[1]));
+        ComponentFile[] usual =  { two, new ComponentFile(File.ReadAllBytes(a[2])) },
+            official =  { two, new ComponentFile(File.ReadAllBytes(a[3])) };
         if (a.Length > 5 && a[5] == "damage")
             return Damage(a, int.Parse(a[6]), int.Parse(a[7]));
         var known = new Dictionary<string, string>();
@@ -47,7 +47,7 @@ static class Program
                 continue;
             string folder = Path.Combine(a[4], p[0]);
             Directory.CreateDirectory(folder);
-            Component[] between = p[0].StartsWith("3-", StringComparison.Ordinal) ? official : usual;
+            ComponentFile[] between = p[0].StartsWith("3-", StringComparison.Ordinal) ? official : usual;
             // Whole, and in small steps.
             string wrong = One(a[0], p, between, Path.Combine(folder, "whole"), 1000000),
                 its = One(a[0], p, between, Path.Combine(folder, "steps"), 997);
@@ -116,8 +116,8 @@ static class Program
                 bool check = random.Next(4) > 0;
                 ComponentInstance one = ComponentInstance.Start(
                     services,
-                    new Component(program, check),
-                    new[] { new Component(plugin, check) },
+                    new ComponentFile(program, check),
+                    new[] { new ComponentFile(plugin, check) },
                     new ComponentImports { MissingFunctionsTrap = true },
                     limits
                 );
@@ -163,7 +163,7 @@ static class Program
         public Pending Call;
     }
 
-    static string One(string from, string[] p, Component[] between, string folder, long steps)
+    static string One(string from, string[] p, ComponentFile[] between, string folder, long steps)
     {
         var said = new StringBuilder();
         var sleepers = new List<Sleeper>();
@@ -202,7 +202,7 @@ static class Program
         int code;
         try
         {
-            var program = new Component(File.ReadAllBytes(Path.Combine(from, p[0])));
+            var program = new ComponentFile(File.ReadAllBytes(Path.Combine(from, p[0])));
             ComponentInstance instance = ComponentInstance.Start(services, program, between);
             ComponentCall call = instance.Begin(instance.RunName);
             while (!call.Run(steps))

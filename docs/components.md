@@ -70,7 +70,7 @@ using WasmCore;
 var imports = new ComponentImports()
     .Add("game:shop/host@1.0.0", "log", c => { Debug.Log((string)c[0]); return null; })
     .Add("game:shop/host@1.0.0", "price", c => prices.TryGetValue((string)c[0], out uint price) ? (object)price : null);
-var plugin = new ComponentInstance(new Component(file), imports);
+var plugin = new ComponentInstance(new ComponentFile(file), imports);
 
 foreach (object[] offer in (object[])plugin.Call("game:shop/shop@1.0.0#offers", 3u))
     Show((string)offer[0], (uint)offer[1]);
@@ -123,7 +123,7 @@ Two plugins of this repository make WASI out of the class `Services`, so your ga
 
 ```csharp
 var services = new Services { Arguments = new[] { "report", "2026" }, Folder = folder, Write = (stream, bytes) => Show(bytes) };
-ComponentInstance program = ComponentInstance.Start(services, new Component(file), new[] { new Component(wasi2) });
+ComponentInstance program = ComponentInstance.Start(services, new ComponentFile(file), new[] { new ComponentFile(wasi2) });
 int code = program.RunProgram();
 services.Close();
 ```
@@ -148,7 +148,7 @@ A program that ends itself early throws a `WasmTrap` with `Kind == TrapKind.Exit
 
 ## Strangers' components
 
-- A wrong or damaged file ends in a `WasmTrap`, as with modules. `new Component(bytes, maxBytes: ...)` limits what the lists of a small file with millions of parts may take.
+- A wrong or damaged file ends in a `WasmTrap`, as with modules. `new ComponentFile(bytes, maxBytes: ...)` limits what the lists of a small file with millions of parts may take.
 - `new Limits { Fuel = ..., Bytes = ... }` in a `Store` counts for all modules, tasks and handles of the components in it. Work that a value makes, such as a copy of a text, takes fuel too.
 - **After an error nothing in that store runs any more**, because nobody knows in which state the component stopped. Give each stranger a store of its own; `Start` makes one.
 - The same holds for an exception of your own function, which passes through the component unchanged.

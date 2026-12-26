@@ -46,9 +46,9 @@ static class Program
 #if WASM_COMPONENTS
 		ComponentImports functions = new ComponentImports().Add("game:host/log", "say", c => { Console.WriteLine((string)c[0]); return null; });
 #if !WASM_NO_SERVICES
-		ComponentInstance component = ComponentInstance.Start(services, new Component(file), new[] { new Component(file) }, functions);
+		ComponentInstance component = ComponentInstance.Start(services, new ComponentFile(file), new[] { new ComponentFile(file) }, functions);
 #else
-		var component = new ComponentInstance(new Component(file), functions);
+		var component = new ComponentInstance(new ComponentFile(file), functions);
 #endif
 		ComponentCall later = component.Begin("run", 41u, "text");
 		while (!later.RunFor(2)) Console.WriteLine(later.IsWaiting);

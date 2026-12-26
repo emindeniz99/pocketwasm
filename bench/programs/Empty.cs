@@ -26,15 +26,15 @@ namespace WasmCore
 	public sealed class Memory { public int Pages; }
 	public sealed class SavedStart { readonly string path; public SavedStart(string path, int version) { this.path = path + version; } public Instance Start(Module module, Imports imports, Func<Store> store, Action<Instance> first) { var i = new Instance(module, imports, store()); if (path != null) first(i); return i; } }
 	public sealed class Execution { public long Result; public bool IsWaiting { get { return Result > 1; } } public bool RunFor(double milliseconds) { return milliseconds > Result; } }
-	public sealed class Component { public byte[] Bytes; public Component(byte[] bytes) { Bytes = bytes; } }
+	public sealed class ComponentFile { public byte[] Bytes; public ComponentFile(byte[] bytes) { Bytes = bytes; } }
 	public sealed class HostCall { public object this[int i] { get { return null; } } }
 	public sealed class ComponentImports { public Func<HostCall, object> Function; public ComponentImports Add(string name, string function, Func<HostCall, object> f) { Function = f; return this; } }
 	public sealed class ComponentCall { public object Result; public bool IsWaiting { get { return Result != null; } } public bool RunFor(double milliseconds) { return milliseconds > 1; } }
 	public sealed class ComponentInstance
 	{
 		readonly ComponentImports imports;
-		public ComponentInstance(Component component, ComponentImports imports) { this.imports = imports; }
-		public static ComponentInstance Start(Services services, Component program, Component[] between, ComponentImports imports) { services.Write(between.Length, program.Bytes); return new ComponentInstance(program, imports); }
+		public ComponentInstance(ComponentFile component, ComponentImports imports) { this.imports = imports; }
+		public static ComponentInstance Start(Services services, ComponentFile program, ComponentFile[] between, ComponentImports imports) { services.Write(between.Length, program.Bytes); return new ComponentInstance(program, imports); }
 		public ComponentCall Begin(string name, params object[] arguments) { return new ComponentCall { Result = imports.Function(null) ?? arguments }; }
 	}
 	public sealed class Instance

@@ -10,7 +10,7 @@ namespace WasmCore
     /// <summary>
     /// A file of the Component Model: modules with their types, such as a compiler for WASI 0.2 or 0.3 makes. It was read and checked, and has no state: <see cref="ComponentInstance"/> has.
     /// </summary>
-    public sealed class Component
+    public sealed class ComponentFile
     {
         internal readonly Definition Root;
 
@@ -33,7 +33,7 @@ namespace WasmCore
         /// <summary>Reads a component.</summary>
         /// <param name="check">Whether to check it and its modules as the standard asks. Without it a wrong component fails later, or gives a wrong result.</param>
         /// <param name="maxBytes">What the lists that it makes may take. A file of a stranger can have millions of parts.</param>
-        public Component(byte[] bytes, bool check = true, long maxBytes = 256 << 20)
+        public ComponentFile(byte[] bytes, bool check = true, long maxBytes = 256 << 20)
         {
             if (bytes == null)
                 throw new ArgumentNullException(nameof(bytes));

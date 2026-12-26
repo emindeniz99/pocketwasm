@@ -89,7 +89,7 @@ namespace WasmCore
     }
 
     // A text on its way from one component to another, with the encoding that it had: 0 UTF-8, 1 UTF-16, 2 Latin-1, 3 UTF-16 where Latin-1 is possible too. The standard says from which one a component is asked for how much memory.
-    sealed class Text
+    sealed class TextValue
     {
         public string Value;
         public int Encoding;
@@ -455,7 +455,7 @@ namespace WasmCore
             }
             if (IsForHost)
                 return s;
-            return new Text
+            return new TextValue
             {
                 Value = s,
                 Encoding = options.Encoding == 2 && encoding == 1 ? 3 : encoding,
@@ -684,9 +684,9 @@ namespace WasmCore
                     break;
                 case Kind.String:
                     {
-                        Text text =
-                            v as Text
-                            ?? new Text
+                        TextValue text =
+                            v as TextValue
+                            ?? new TextValue
                             {
                                 Value = Is<string>(v, type),
                                 Encoding = 1,
@@ -830,7 +830,7 @@ namespace WasmCore
         }
 
         // The standard says how often a module is asked for memory and for how much, because it can see that.
-        long LowerText(Text text, out long units)
+        long LowerText(TextValue text, out long units)
         {
             string s = text.Value;
             Hold(s.Length);

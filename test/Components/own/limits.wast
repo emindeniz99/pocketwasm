@@ -130,3 +130,18 @@
 (component definition
   (import "f" (func $f (param "s" (stream string)) (result (future (result (error string))))))
   (core func (canon lower (func $f))))
+
+;; a loop without end
+(component
+  (core module $M (func (export "run") (loop $l (br $l))))
+  (core instance $m (instantiate $M))
+  (func (export "run") (canon lift (core func $m "run"))))
+(assert_trap (invoke "run") "out of fuel")
+
+;; an argument twice, in two ways to write it
+(assert_invalid
+  (component
+    (component $C)
+    (instance $e)
+    (instance (instantiate $C (with "a-b" (instance $e)) (with "a-B" (instance $e)))))
+  "conflicts with previous")

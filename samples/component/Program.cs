@@ -30,7 +30,7 @@ static class Program
                 downloads.Enqueue(c);
                 return c.Later();
             });
-        var plugin = new ComponentInstance(new Component(File.ReadAllBytes(a[0])), imports);
+        var plugin = new ComponentInstance(new ComponentFile(File.ReadAllBytes(a[0])), imports);
 
         foreach (object[] offer in (object[])plugin.Call(Shop + "offers", 3u))
             Console.WriteLine(offer[0] + " for " + offer[1] + ", " + string.Join(" and ", (object[])offer[2]));

@@ -189,7 +189,7 @@ namespace WasmCore
                             new ErrorContext
                             {
                                 Message = (
-                                    (Text)new Abi(o, inst).Lift(texts, new[] { c.Long(0), c.Long(1) }, 2)[0]
+                                    (TextValue)new Abi(o, inst).Lift(texts, new[] { c.Long(0), c.Long(1) }, 2)[0]
                                 ).Value,
                             }
                         );

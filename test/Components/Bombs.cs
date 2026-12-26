@@ -90,7 +90,7 @@ static class Bombs
             string how;
             try
             {
-                var one = new Component(bytes, check == 1, 64 << 20);
+                var one = new ComponentFile(bytes, check == 1, 64 << 20);
                 new ComponentInstance(one, null, new Store(new Limits { Bytes = 64 << 20, Fuel = 100000000 }));
                 how = "works";
 #if !WASM_NO_VALIDATOR

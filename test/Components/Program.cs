@@ -1,4 +1,4 @@
-// Runs the official tests of the Component Model that prepare.py wrote: components FOLDER [-known LIST] [-v] [FILE...]. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
+// Runs the official tests of the Component Model that prepare.py wrote: components FOLDER [-known LIST] [-v] [-words] [FILE...]. -v shows errors with other words than the tests want, -words also counts them as wrong. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
 // LIST names the tests that may fail, each with the reason. Ends with 1 when another one fails, or when one of the list passes.
 // SLICES in the environment: calls run in pieces of so many steps.
 using System;
@@ -14,7 +14,8 @@ static class Program
         failed,
         otherReason,
         knownFailed;
-    static bool verbose;
+    static bool verbose,
+        words;
     static long slices;
     static readonly Dictionary<string, string> known = new Dictionary<string, string>();
 
@@ -33,6 +34,8 @@ static class Program
         for (int i = 1; i < a.Length; i++)
             if (a[i] == "-v")
                 verbose = true;
+            else if (a[i] == "-words")
+                verbose = words = true;
             else if (a[i] == "-known")
                 foreach (string line in File.ReadAllLines(a[++i]))
                 {
@@ -77,13 +80,13 @@ static class Program
                 + " failed for a known reason"
                 + (slices > 0 ? ", in slices of " + slices : "")
         );
-        return failed > 0 ? 1 : 0;
+        return failed > 0 || words && otherReason > 0 ? 1 : 0;
     }
 
     sealed class Run
     {
         readonly string folder;
-        readonly Dictionary<string, Component> components = new Dictionary<string, Component>();
+        readonly Dictionary<string, ComponentFile> components = new Dictionary<string, ComponentFile>();
         ComponentInstance now;
         string problem;
 
@@ -138,7 +141,7 @@ static class Program
             return File.ReadAllBytes(Path.Combine(folder, file));
         }
 
-        static ComponentInstance Make(Component one)
+        static ComponentInstance Make(ComponentFile one)
         {
             return new ComponentInstance(one, null, new Store(new Limits { Fuel = 100000000 }));
         }
@@ -149,10 +152,10 @@ static class Program
             {
                 case "module":
                     now = null;
-                    now = Make(new Component(Bytes(p[2])));
+                    now = Make(new ComponentFile(Bytes(p[2])));
                     return null;
                 case "define":
-                    components[p[3]] = new Component(Bytes(p[2]));
+                    components[p[3]] = new ComponentFile(Bytes(p[2]));
                     return null;
                 case "instance":
                     now = null;
@@ -161,7 +164,7 @@ static class Program
                 case "refuse":
                     try
                     {
-                        new Component(Bytes(p[2]));
+                        new ComponentFile(Bytes(p[2]));
                     }
                     catch (WasmTrap e) when (e.Kind == TrapKind.Malformed || e.Kind == TrapKind.Invalid)
                     {
@@ -174,7 +177,7 @@ static class Program
                     return "it was not refused: " + p[3];
 #endif
                 case "stop":
-                    var good = new Component(Bytes(p[2]));
+                    var good = new ComponentFile(Bytes(p[2]));
                     try
                     {
                         Make(good);

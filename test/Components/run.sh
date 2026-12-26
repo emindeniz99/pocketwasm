@@ -7,6 +7,6 @@ dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${ticks/
 [ $# -eq 0 ] || { dotnet "$out/components.dll" "$tests" -known "$here/known.txt" "$@"; exit; }
 dotnet "$out/components.dll" bombs | tail -1
 dotnet "$out/components.dll" host "$tests-own/host.wasm"
-dotnet "$out/components.dll" "$tests-own"
+dotnet "$out/components.dll" "$tests-own" -words
 SLICES=7 dotnet "$out/components.dll" "$tests" -known "$here/known.txt"
 dotnet "$out/components.dll" "$tests" -known "$here/known.txt"

@@ -184,7 +184,7 @@ static class Damage
                 string verdict = "1";
                 try
                 {
-                    var component = new Component((byte[])bytes.Clone(), check == 1, 32 << 20);
+                    var component = new ComponentFile((byte[])bytes.Clone(), check == 1, 32 << 20);
                     taken += check;
                     step = "start";
                     var instance = new ComponentInstance(
