@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# run.sh [js2|test262 COUNT|kotlin|dart]...: programs that other compilers make with garbage collection, on the core. Without a name: js2 kotlin dart.
+# run.sh [js2|test262 COUNT|kotlin|dart|jz]...: programs that other compilers make with garbage collection, on the core. Without a name: js2 kotlin dart.
+#   jz: the compiler JZ, compiled by itself to a module of 41 MB without garbage collection, compiles five scripts, as in V8. The first time takes 20 minutes.
 #   js2: five scripts, against Node. test262: COUNT random official tests of JavaScript, compiled and judged by js2's own runner, their modules against V8; some 5 seconds for each on one core. Tests of Temporal need a module that js2 makes in minutes and that is not here, so they fail.
 # The first time downloads the compilers: js2 (npm; for test262 its repository, 450 MB), Kotlin (npm, 100 MB, needs Java), Dart (270 MB). They stay in ~/.cache/csharp-wasm-core-tests/compilers.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/compilers"; mkdir -p "$cache"
-JS2=0.71.0 JS2_COMMIT=d2ee0c1967c2bef5b6b8b8e36ce2c0c9ff3806f2 KOTLIN=2.5.0 DART=3.14.5
+JS2=0.71.0 JS2_COMMIT=d2ee0c1967c2bef5b6b8b8e36ce2c0c9ff3806f2 KOTLIN=2.5.0 DART=3.14.5 JZ=6087703
 [ $# -gt 0 ] || set -- js2 kotlin dart
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary '-p:Ticks="WASM_SIGNATURES"' -o "$cache/bin" > "$cache/build.txt" || { grep -m 10 error "$cache/build.txt" | sort -u; exit 1; }
 core() { dotnet "$cache/bin/compilers.dll" "$@"; }
@@ -36,6 +37,11 @@ while [ $# -gt 0 ]; do
       [ -d dart-sdk ] || { python3 -I -m zipfile -e sdk.zip .; chmod +x dart-sdk/bin/* dart-sdk/bin/utils/*; }
       dart-sdk/bin/dart compile wasm "$here/programs/a.dart" -o a.wasm > log 2>&1
       same "Dart" "$(dart-sdk/bin/dart run "$here/programs/a.dart")" "$(core dart a.wasm)" ;;
+    jz) mkdir -p "$cache/jz"; cd "$cache/jz" # some 20 minutes and 8 GB the first time: the compiler compiles itself
+      [ -s jz-self.wasm ] || { download "https://codeload.github.com/dy/jz/tar.gz/$JZ" jz.tgz 0d253da93f49a956c9ddf9ce06eb8b7afb8ec9145928fa5cea4d4ad4ebad1893; mkdir -p source; tar -xzf jz.tgz -C source --strip-components=1
+        (cd source && npm_config_loglevel=error command npm ci --omit=dev --ignore-scripts --no-audit --no-fund > /dev/null && node --max-old-space-size=8192 scripts/self-compile-build.mjs "$cache/jz/new.wasm"); mv new.wasm jz-self.wasm; }
+      cp "$here"/../../bench/programs/jz/*.js .; node "$here/jz-self.mjs" jz-self.wasm fib.js loop.js objects.js text.js event.js
+      core jz jz-self.wasm fib.js loop.js objects.js text.js event.js || code=1 ;;
     *) echo "no part is called $1"; exit 2 ;;
   esac
   shift

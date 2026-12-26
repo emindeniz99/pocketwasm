@@ -551,7 +551,7 @@ Store.cs
 > { all = Fuel; }
 
 a call back gets new fuel each time
-Store.cs
+Pause.cs
 < reserve = Fuel - left; Fuel = left;
 > reserve = limits.Fuel; Fuel = left;
 
