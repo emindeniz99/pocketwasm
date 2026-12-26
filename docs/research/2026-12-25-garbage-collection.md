@@ -91,3 +91,15 @@ Milliseconds on a shared machine vary by up to 30%, so `bench/count.sh` counts m
 6. Dart shortens the names of its imports, and they change with the program.
 
 Not tried: a real phone, Unity itself, compilers for Java, OCaml or Scheme, js2's module for `eval`, js2's own examples as a whole (five scripts of ours instead), larger programs in Kotlin or Dart.
+
+## After the join
+
+2026-12-26, `fbcb200a0`, with compiled modules, pausing and the repairs of the core in one branch. `bench/count.sh`, against the core without any part:
+
+| | ARM64, this branch before the join | ARM64, joined | ARM64, with `WASM_COMPILED` | x64, before and joined |
+|---|---:|---:|---:|---:|
+| loop | 1.0000 | 1.0000 | 1.0000 | 1.0061 |
+| fib | 1.0096 | 1.0096 | 1.0135 | 0.9951 |
+| sort | 1.0321 | 1.0321 | 1.0350 | 1.0208 |
+
+The join costs no instruction in the main loop. The place for compiled modules, which is off, would cost calls 0.4%.
