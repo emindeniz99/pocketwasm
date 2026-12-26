@@ -1,6 +1,6 @@
 # The fourth round: planted faults, and everything together
 
-2026-12-26, on `feat/csharp-wasm-disk-2` at 1ac6d1c3e, which has compiled modules, the faster main loop and all repairs. Linux x64, four cores. The first run of the planted faults was at 3f03a49d2.
+2026-12-26, on a state of the core that has compiled modules, the faster main loop and all repairs. Linux x64, four cores. The first run of the planted faults was at 3f03a49d2.
 
 ## Planted faults
 

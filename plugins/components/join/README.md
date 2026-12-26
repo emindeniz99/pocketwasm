@@ -57,7 +57,7 @@ A game that knows the functions of a plugin when it is built can go without the 
 | room for what the game gives | `cabi_realloc` |
 | to call after a result was read | `cabi_post_game:shop/shop@1.0.0#buy` |
 
-Values lie as the canonical ABI says, and a handle for an object of the game is the number that the game gave. So a C# class with `[Guest]` from the branch `feat/csharp-wasm-bindings` gives the imports, and the generator there writes the code for them. `test/ComponentConverter/guests.sh` shows it: guests in Rust and C, made to components and converted, pass all 355 checks of that branch.
+Values lie as the canonical ABI says, and a handle for an object of the game is the number that the game gave. So a C# class with `[Guest]` gives the imports, and its source generator writes the code for them. `test/ComponentConverter/guests.sh` shows it: guests in Rust and C, made to components and converted, pass all 355 checks of `test/Guests`.
 
 Some components need the class after all. `Module.ExportNames` shows it: one name begins with `handle ` or `base `.
 
