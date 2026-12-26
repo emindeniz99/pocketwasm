@@ -8,6 +8,7 @@ ticks="WASM_SIGNATURES"
 for f in "$here"/modules/*.wat; do wasm-tools parse "$f" -o "$out/modules/$(basename "$f" .wat).wasm"; done
 [ -d "$core/tools/scripts/node_modules/jz" ] || npm ci --prefix "$core/tools/scripts" --ignore-scripts --no-audit --no-fund >&2
 for f in values exports; do node "$core/tools/scripts/build.mjs" "$here/modules/$f.ts" -o "$out/modules/$f.wasm" > "$out/$f.txt" 2>&1 || { : > "$out/modules/$f.wasm"; cat "$out/$f.txt" >&2; }; done
+ln -sfn "$("$core/bench/modules.sh")" "$out/engines"
 project() { # NAME, the sources
   cat > "$out/$1/$1.csproj" <<P
 <Project Sdk="Microsoft.NET.Sdk">
@@ -20,7 +21,7 @@ project() { # NAME, the sources
 P
   dotnet build "$out/$1" -c Release -v q -nologo -clp:NoSummary -o "$out/$1/bin" > "$out/$1/log.txt" || { grep -m 10 error "$out/$1/log.txt" | sort -u >&2; return 1; }
 }
-project around "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$here/Tests.cs;$here/Around.cs;$here/LoaderPart.cs;$here/StatesPart.cs;$here/ScriptsPart.cs" & one=$!
+project around "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$here/Tests.cs;$here/Around.cs;$here/LoaderPart.cs;$here/StatesPart.cs;$here/ScriptsPart.cs;$here/QuickPart.cs;$core/samples/two-engines/QuickJs.cs;$core/samples/two-engines/Game.cs;$core/samples/two-engines/IScripts*.cs" & one=$!
 if [ -f "$here/UnityPart.cs" ]; then
   "$core/unity/stage.sh" "$out/package" > /dev/null
   # A new folder each time: make.sh writes no key over one that is there.

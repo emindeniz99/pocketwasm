@@ -35,6 +35,13 @@ static class ScriptsPart
 		Evil(t, modules); Texts(t); Deep(t); Numbers(t); Answers(t, modules); Time(t, modules); Inside(t, modules); Scriptc(t, modules);
 	}
 
+	public static int Nest(string modules, int kilobytes)
+	{
+		values = Read(modules, "values"); string end = null;
+		var thread = new System.Threading.Thread(() => { var g = new Game(); end = Gives(() => g.Script.Call("down", 100000)); }, kilobytes << 10); thread.Start(); thread.Join();
+		Console.WriteLine(end); return end == "WasmTrap Limit" ? 0 : 1;
+	}
+
 	static void Evil(Tests t, string modules)
 	{
 		foreach (string file in Directory.GetFiles(modules, "evil-*.wasm").OrderBy(f => f))
