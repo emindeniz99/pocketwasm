@@ -53,9 +53,10 @@ where() { node "$here/where.mjs" "$lower" || code=1; }
 programs() {
   local from="$cache/languages/out"
   program Languages
-  for one in kotlin ocaml; do
+  for one in wasi:kotlin wasi:ocaml wasi:cpp wasi:c wasi:jz moonbit:moonbit-gc; do
+    kind="${one%:*}"; one="${one#*:}"
     [ -f "$from/$one.wasm" ] || { echo "NOT TRIED: $one: test/Languages/run.sh $one builds it"; continue; }
-    "$lower" "$from/$one.wasm" "$out/$one.wasm"; dotnet "$out/Languages/languages.dll" run wasi "$out/$one.wasm" "$here/../Languages/programs/words.txt" || code=1
+    "$lower" "$from/$one.wasm" "$out/$one.wasm"; dotnet "$out/Languages/languages.dll" run $kind "$out/$one.wasm" "$here/../Languages/programs/words.txt" || code=1
   done
 }
 [ $# -gt 0 ] || set -- official random objects damaged module where programs

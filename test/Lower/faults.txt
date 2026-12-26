@@ -180,23 +180,6 @@ module.rs
 <         next = (next + most + 0xffff) >> 16 << 16;
 >         next = (next + first.min(65536) + 0xffff) >> 16 << 16;
 
-what the game holds is no root
-Lowered.cs
-< all = registers + heldCount;
-> all = registers;
-
-an object that went out can go
-Lowered.cs
-< boxes[boxCount++] = Hold(x);
-> boxes[boxCount++] = new Held(x);
-
-a module of strangers reads registers that are not there
-Lowered.cs
-<             if (i < 0)
-<                 i = all;
->             if (i < -1)
->                 i = all;
-
 a module for threads comes out as it is
 module.rs
 < features.remove(WasmFeatures::THREADS);
@@ -216,3 +199,45 @@ an exception that is thrown again is the newest one
 body.rs
 < self.frames[self.frames.len() - 1 - relative_depth as usize].caught.clone()
 > self.frames.iter().rev().find(|f| !f.caught.is_empty()).unwrap().caught.clone()
+
+what the game holds is no root
+runtime.wat
+< (call $mark (i32.load offset=164 (global.get $base)))
+> (nop)
+
+an object that went out can go
+runtime.wat
+< (call $mark (i32.load offset=176 (global.get $base)))
+> (nop)
+
+what the game lets go of stays
+runtime.wat
+< (i32.store offset=9 (local.get $list) (i32.const -1))
+> (nop)
+
+letting go twice makes a place that is not there
+runtime.wat
+< (if (i32.eq (i32.load offset=9 (local.get $list)) (i32.const -1)) (then (return)))
+> (nop)
+
+a longer list of the game forgets the shorter one
+runtime.wat
+< (if (local.get $n) (then (memory.copy
+> (if (i32.const 0) (then (memory.copy
+
+an object goes out in a new place each time
+runtime.wat
+< (if (i32.eq (i32.load offset=9 (i32.add (local.get $list) (i32.shl (local.get $i) (i32.const 2)))) (local.get $p)) (then (return (local.get $i))))
+> (nop)
+
+a module of strangers reads registers that are not there
+Lowered.cs
+<             if (i < 0)
+<                 i = at;
+>             if (i < -1)
+>                 i = at;
+
+another function of the module does the slow steps
+Lowered.cs
+< if (!c.HasTypeOf(f))
+> if (!c.HasTypeOf(f) && n > 2)

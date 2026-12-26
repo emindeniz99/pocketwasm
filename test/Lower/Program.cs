@@ -89,40 +89,58 @@ static class Program
     static void Hold()
     {
         Instance x = Make();
-        var held = new List<Held>();
-        for (int i = 0; i < 40; i++)
-            held.Add(x.Store.Hold(x.Call("give", 30 + i)));
+        var held = new long[100];
+        var numbers = new long[100];
+        for (int i = 0; i < held.Length; i++)
+            numbers[i] = x.Call("lower.hold", held[i] = x.Call("give", 30 + i));
+        // Some go, and others take their places.
+        for (int i = 0; i < held.Length; i += 3)
+            x.Call("lower.release", numbers[i]);
+        for (int i = 0; i < held.Length; i += 3)
+            numbers[i] = x.Call("lower.hold", held[i] = x.Call("give", 30 + i));
         x.Call("churn", 500);
         x.Call("lower.collect");
-        for (int i = 0; i < held.Count; i++)
-            Is("object " + i + " that the game holds", (int)x.Call("take", held[i].Reference), (30 + i) * (31 + i));
-        long any = x.Call("give_any", 25);
+        for (int i = 0; i < held.Length; i++)
+            Is("object " + i + " that the game holds", (int)x.Call("take", held[i]), (30 + i) * (31 + i));
+        Is("the places are used again", Array.TrueForAll(numbers, n => n < 200) ? 1 : 0, 1);
+        // The same one twice is held until both let go. Numbers that nobody got do nothing.
+        long twice = x.Call("lower.hold", held[7]);
+        x.Call("lower.release", numbers[7]);
+        x.Call("lower.release", numbers[7]);
+        x.Call("lower.release", -1);
+        x.Call("lower.release", 100000);
         x.Call("churn", 500);
-#if WASM_NO_GC
+        Is("held twice", (int)x.Call("take", held[7]), 37 * 38);
+        x.Call("lower.release", twice);
+        for (int i = 0; i < 300; i++)
+            x.Call("lower.hold", held[8]);
+
         var many = new long[50];
         for (int i = 0; i < many.Length; i++)
+        {
             many[i] = x.Call("give_any", 20 + i);
+#if !WASM_NO_GC
+            // The value of the game is one of C# here.
+            keep.Add(x.Store.Hold(many[i]));
+#endif
+        }
         x.Call("churn", 2000);
         for (int i = 0; i < many.Length; i++)
+        {
             Is("object " + i + " that went out as a value", (int)x.Call("take_any", many[i]), (20 + i) * (21 + i));
-        Is("an object that went out as a value", (int)x.Call("take_any", any), 25 * 26);
-        Is("and once more", (int)x.Call("take_any", any), 25 * 26);
-#else
-        // Here such a value lives as others of the game do.
-        Held kept = x.Store.Hold(x.Call("give_any", 25));
-        x.Store.Collect();
-        x.Call("churn", 500);
-        Is("an object that went out as a value", (int)x.Call("take_any", kept.Reference), 25 * 26);
-        GC.KeepAlive(kept);
-        Is("null", any == 0 ? 1 : 0, 0);
+            Is("and once more", (int)x.Call("take_any", many[i]), (20 + i) * (21 + i));
+        }
+
+#if WASM_NO_GC
+        x.Call("keep", 5);
+        Is("one object is one value", x.Call("kept_any") == x.Call("kept_any") ? 1 : 0, 1);
 #endif
-        GC.KeepAlive(held);
+
         // Without anybody who holds it a big one goes.
-        held = null;
         x.Call("lower.collect");
         long pages = x.Memory.Pages;
         for (int i = 0; i < 50; i++)
-            Big(x);
+            x.Call("lower.release", x.Call("lower.hold", x.Call("give", 5000)));
         Is(
             "what nobody holds goes: " + (x.Memory.Pages - pages) + " more pages",
             x.Memory.Pages - pages < 200 ? 1 : 0,
@@ -130,13 +148,9 @@ static class Program
         );
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    static void Big(Instance x)
-    {
-        x.Store.Hold(x.Call("give", 5000));
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-    }
+#if !WASM_NO_GC
+    static readonly List<Held> keep = new List<Held>();
+#endif
 
     // Calls that stand still in the middle, of two instances in one store, while others collect.
     static void Paused()
@@ -271,7 +285,6 @@ static class Program
         long[] some = { 0, 1, -1, 7, 8, int.MaxValue, int.MinValue, 65535, 65536, 65532, 1024, 4, -8, 100000 };
         var store = new Store(new Limits { Fuel = 100000 });
         var x = new Instance(new Module(text), Lowered.AddTo(new Imports()), store);
-        store.Hold(7);
         for (int i = 0; i < 20000; i++)
         {
             var a = new long[5];
@@ -288,8 +301,10 @@ static class Program
                 right++;
             }
         }
-        Is("the same object comes back", x.Call("unbox", x.Call("box", 23)), 1L << 32 | 23);
-        Is("another number is none", x.Call("unbox", 0), 0);
+        Is("the same number comes back", x.Call("unbox", x.Call("box", 23)), 23);
+#if !WASM_NO_GC
+        Is("another value is none", x.Call("unbox", store.Reference("text")), 0);
+#endif
         Is("nothing to call back", Traps(() => x.Call("whole", 1), TrapKind.Unlinkable) ? 1 : 0, 1);
         x = new Instance(new Module(Convert.FromBase64String(Other)), Lowered.AddTo(new Imports()), store);
         Is("something else to call back", Traps(() => x.Call("whole"), TrapKind.Unlinkable) ? 1 : 0, 1);
@@ -297,7 +312,7 @@ static class Program
 
     // Imports lower.roots, box, unbox and whole, and exports a function for each that does nothing but call it. One page of memory, and no function "lower.slow".
     const string Stranger =
-        "AGFzbQEAAAABHwVgBX9/f39/AX9gAX8Bb2ABbwF+YAJ/fwF/YAF/AX8CNwQFbG93ZXIFcm9vdHMAAAVsb3dlcgNib3gAAQVsb3dlcgV1bmJveAACBWxvd2VyBXdob2xlAAMDBQQAAQIEBQMBAAEHHwQFcm9vdHMABANib3gABQV1bmJveAAGBXdob2xlAAcKJwQOACAAIAEgAiADIAQQAAsGACAAEAELBgAgABACCwgAIAAgABADCwAUBG5hbWUBDQQAAXIBAWICAXUDAXc=";
+        "AGFzbQEAAAABHwVgBX9/f39/AX9gAX8Bb2ABbwF/YAJ/fwF/YAF/AX8CNwQFbG93ZXIFcm9vdHMAAAVsb3dlcgNib3gAAQVsb3dlcgV1bmJveAACBWxvd2VyBXdob2xlAAMDBQQAAQIEBQMBAAEHHwQFcm9vdHMABANib3gABQV1bmJveAAGBXdob2xlAAcKJwQOACAAIAEgAiADIAQQAAsGACAAEAELBgAgABACCwgAIAAgABADCwAUBG5hbWUBDQQAAXIBAWICAXUDAXc=";
 
     // Its lower.slow takes nothing.
     const string Other =

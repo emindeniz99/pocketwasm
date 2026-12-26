@@ -4,6 +4,18 @@ using System.Runtime.CompilerServices;
 
 namespace WasmCore
 {
+    /// <summary>Keeps an object of a module alive for C#, as long as this one lives. <see cref="Store.Hold"/> makes it.</summary>
+    public sealed class Held
+    {
+        /// <summary>The reference, for calls, globals and tables.</summary>
+        public readonly long Reference;
+
+        internal Held(long reference)
+        {
+            Reference = reference;
+        }
+    }
+
     // The memory of all objects of a store. An object starts at an even place: the number of its type, then its fields, or the length of an array and its elements.
     // A reference: 0 is null, odd is a whole number of 31 bits, below 0 and even is an object of C#, any other is the place of an object.
     // A collection marks what can be reached. New objects then go into the gaps between the marked ones, one behind the other, so there is no list of free places.
@@ -31,6 +43,9 @@ namespace WasmCore
 
         // The place from which on it counts as crowded, so that a collection comes before the list is full.
         int chance;
+
+        WeakReference[] held = new WeakReference[0];
+        int heldCount;
 
         // How many words the objects in constants took since the last collection. While they are made nothing may be collected, so they only let the heap grow. See Tidy.
         long quiet;
@@ -724,6 +739,25 @@ namespace WasmCore
             if (x is Thrown)
                 return null;
 #endif
+            return x;
+        }
+
+        /// <summary>Keeps what a reference means for as long as C# has the result.</summary>
+        public Held Hold(long reference)
+        {
+            var x = new Held(reference);
+            if (heldCount == held.Length)
+            {
+                // Those that C# forgot make room.
+                int n = 0;
+                for (int i = 0; i < heldCount; i++)
+                    if (held[i].IsAlive)
+                        held[n++] = held[i];
+                heldCount = n;
+                if (n * 2 >= held.Length)
+                    Array.Resize(ref held, Math.Max(16, held.Length * 2));
+            }
+            held[heldCount++] = new WeakReference(x);
             return x;
         }
 

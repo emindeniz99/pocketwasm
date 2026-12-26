@@ -6,7 +6,7 @@
 ;; The game can end everything between two steps, when a call has used up its fuel, and call the module again. So each step leaves the lists whole; at worst a cell is lost until the next collection.
 ;; The game can also pause a call between two steps and make others meanwhile. So all that is more than a few steps in a row goes through a function of the game that calls it back: "lower.slow". A call inside of a C# function is never paused.
 ;;
-;; From $base on: 28 lists of free cells, 128: pages in use from the start, 132: pages taken since the last collection, 136: how many until the next, 140: where to look for free pages, 144: the end of the mark stack, 148: whether it was too small, 152: bytes of the whole memory, 1024: 4 bytes for each page: 0 free, 1 + class, 64 + 256 * pages: a large object begins, 65: it goes on.
+;; From $base on: 28 lists of free cells, 128: pages in use from the start, 132: pages taken since the last collection, 136: how many until the next, 140: where to look for free pages, 144: the end of the mark stack, 148: whether it was too small, 152: bytes of the whole memory, 164 and 176: a list of objects each, those that the game holds and those that went out as values of the game: the array or 0, how many of its places are free (at least), where to look for one, 1024: 4 bytes for each page: 0 free, 1 + class, 64 + 256 * pages: a large object begins, 65: it goes on.
 ;; $types: 8 bytes for each type: bytes of a struct or how far to shift the index of an array, and where its references are: 0 none, 1 all elements, or a place with their number and offsets.
 ;; The imported globals are numbers that the tool knows.
 (module
@@ -14,7 +14,7 @@
   (import "own" "globals" (func $globals))
   (import "lower" "whole" (func $whole (param i32 i32) (result i32)))
   (import "lower" "box" (func $box (param i32) (result externref)))
-  (import "lower" "unbox" (func $unbox (param externref) (result i64)))
+  (import "lower" "unbox" (func $unbox (param externref) (result i32)))
   (import "own" "base" (global $base i32))
   (import "own" "types" (global $types i32))
   (import "own" "stack" (global $stack i32))
@@ -87,6 +87,9 @@
     (if (i32.eq (local.get $what) (i32.const 1)) (then (return (call $take (local.get $x)))))
     (if (i32.eq (local.get $what) (i32.const 2)) (then (call $place)))
     (if (i32.eq (local.get $what) (i32.const 3)) (then (call $clean)))
+    (if (i32.eq (local.get $what) (i32.const 4)) (then (return (call $keep (i32.add (global.get $base) (i32.const 164)) (local.get $x)))))
+    (if (i32.eq (local.get $what) (i32.const 5)) (then (call $give (local.get $x))))
+    (if (i32.eq (local.get $what) (i32.const 6)) (then (return (call $once (local.get $x)))))
     (i32.const 0))
 
   (func $take (param $bytes i32) (result i32) (local $n i32) (local $i i32) (local $at i32) (local $a i32)
@@ -258,6 +261,9 @@
         (local.set $list (i32.add (local.get $list) (i32.const 4)))
         (br $next)))
       (br_if $part (local.get $from)))
+    ;; Without a list this is 0, and no reference.
+    (call $mark (i32.load offset=164 (global.get $base)))
+    (call $mark (i32.load offset=176 (global.get $base)))
     (call $globals)
     (call $follow)
     (loop $again
@@ -277,11 +283,11 @@
     (i32.store offset=8 (local.get $a) (i32.load offset=156 (global.get $base)))
     (i32.store offset=156 (global.get $base) (local.get $a)))
 
-  (func $in (export "in") (param $x externref) (result i32) (local $a i32) (local $own i64)
+  (func $in (export "in") (param $x externref) (result i32) (local $a i32)
     (if (ref.is_null (local.get $x)) (then (return (i32.const -1))))
-    ;; An object of the module that comes back has 1 above its number. A module that never gives one out does not ask.
-    (local.set $own (call $unbox (local.get $x)))
-    (if (i64.ne (local.get $own) (i64.const 0)) (then (return (i32.wrap_i64 (local.get $own)))))
+    ;; An object of the module that comes back. A module that never gives one out does not ask.
+    (if (i32.lt_u (local.tee $a (i32.xor (call $unbox (local.get $x)) (i32.const 0x80000000))) (call $places (i32.load offset=176 (global.get $base)))) (then
+      (if (i32.ne (local.tee $a (i32.load offset=9 (i32.add (i32.load offset=176 (global.get $base)) (i32.shl (local.get $a) (i32.const 2))))) (i32.const -1)) (then (return (local.get $a))))))
     (if (i32.eqz (i32.load offset=156 (global.get $base))) (then (drop (call $whole (i32.const 2) (i32.const 0)))))
     (local.set $a (i32.load offset=156 (global.get $base)))
     (i32.store offset=156 (global.get $base) (i32.load offset=8 (local.get $a)))
@@ -299,12 +305,56 @@
       (i32.store offset=1 (local.get $a) (i32.const 4))
       (call $drop (i32.add (local.get $a) (i32.const 1))))
 
-  ;; A value of the game, or an object of the module that it can only give back.
+  ;; A value of the game, or an object of the module that it can only give back: the lowest numbers of all are for them.
   (func $out (export "out") (param $p i32) (result externref)
     (if (i32.eq (local.get $p) (i32.const -1)) (then (return (ref.null extern))))
-    (if (i32.eqz (i32.and (local.get $p) (i32.const 1))) (then (return (call $box (local.get $p)))))
-    (if (i32.ne (i32.load offset=1 (local.get $p)) (i32.const 1)) (then (return (call $box (local.get $p)))))
+    (if (if (result i32) (i32.and (local.get $p) (i32.const 1)) (then (i32.ne (i32.load offset=1 (local.get $p)) (i32.const 1))) (else (i32.const 1)))
+      (then (return (call $box (i32.xor (call $whole (i32.const 6) (local.get $p)) (i32.const 0x80000000))))))
     (table.get $handles (i32.load offset=5 (local.get $p))))
+
+  ;; What the game remembers between two calls it gives to "lower.hold", and later the number that it got to "lower.release".
+  (func (export "hold") (param $p i32) (result i32) (call $whole (i32.const 4) (local.get $p)))
+  (func (export "release") (param $i i32) (drop (call $whole (i32.const 5) (local.get $i))))
+
+  (func $places (param $list i32) (result i32) (if (result i32) (local.get $list) (then (i32.load offset=5 (local.get $list))) (else (i32.const 0))))
+
+  ;; Into a free place of a list. When a call was cut off there may be more free ones than the count says, and never fewer.
+  (func $keep (param $at i32) (param $p i32) (result i32) (local $list i32) (local $i i32) (local $n i32) (local $to i32)
+    (local.set $n (call $places (local.tee $list (i32.load (local.get $at)))))
+    (if (i32.eqz (i32.load offset=4 (local.get $at))) (then
+      (local.set $to (call $array (i32.add (i32.shl (local.get $n) (i32.const 1)) (i32.const 16)) (i32.const 2)))
+      (if (local.get $n) (then (memory.copy (i32.add (local.get $to) (i32.const 9)) (i32.add (local.get $list) (i32.const 9)) (i32.shl (local.get $n) (i32.const 2)))))
+      (memory.fill (i32.add (i32.add (local.get $to) (i32.const 9)) (i32.shl (local.get $n) (i32.const 2))) (i32.const -1) (i32.shl (i32.add (local.get $n) (i32.const 16)) (i32.const 2)))
+      (i32.store offset=1 (local.get $to) (i32.const 2))
+      (i32.store (local.get $at) (local.tee $list (local.get $to)))
+      (i32.store offset=8 (local.get $at) (local.get $n))
+      (i32.store offset=4 (local.get $at) (local.tee $n (i32.add (local.get $n) (i32.const 16))))
+      (local.set $n (call $places (local.get $list)))))
+    (local.set $i (i32.load offset=8 (local.get $at)))
+    (loop $next
+      (if (i32.ge_u (local.get $i) (local.get $n)) (then (local.set $i (i32.const 0))))
+      (if (i32.ne (i32.load offset=9 (i32.add (local.get $list) (i32.shl (local.get $i) (i32.const 2)))) (i32.const -1)) (then (local.set $i (i32.add (local.get $i) (i32.const 1))) (br $next))))
+    (i32.store offset=4 (local.get $at) (i32.sub (i32.load offset=4 (local.get $at)) (i32.const 1)))
+    (i32.store offset=8 (local.get $at) (i32.add (local.get $i) (i32.const 1)))
+    (i32.store offset=9 (i32.add (local.get $list) (i32.shl (local.get $i) (i32.const 2))) (local.get $p))
+    (local.get $i))
+
+  (func $give (param $i i32) (local $list i32)
+    (if (i32.ge_u (local.get $i) (call $places (local.tee $list (i32.load offset=164 (global.get $base))))) (then (return)))
+    (local.set $list (i32.add (local.get $list) (i32.shl (local.get $i) (i32.const 2))))
+    (if (i32.eq (i32.load offset=9 (local.get $list)) (i32.const -1)) (then (return)))
+    (i32.store offset=9 (local.get $list) (i32.const -1))
+    (i32.store offset=168 (global.get $base) (i32.add (i32.load offset=168 (global.get $base)) (i32.const 1))))
+
+  ;; Where an object is in the list of those that went out. Nobody says when the game forgets one, so it stays there, and once is enough.
+  (func $once (param $p i32) (result i32) (local $list i32) (local $i i32) (local $n i32)
+    (local.set $n (call $places (local.tee $list (i32.load offset=176 (global.get $base)))))
+    (block $none (loop $next
+      (br_if $none (i32.eq (local.get $i) (local.get $n)))
+      (if (i32.eq (i32.load offset=9 (i32.add (local.get $list) (i32.shl (local.get $i) (i32.const 2)))) (local.get $p)) (then (return (local.get $i))))
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br $next)))
+    (call $keep (i32.add (global.get $base) (i32.const 176)) (local.get $p)))
 
   ;; Where the elements from $i on stand, when the array has $n of them there.
   (func $range (export "range") (param $p i32) (param $i i32) (param $n i32) (param $shift i32) (result i32) (local $length i32)

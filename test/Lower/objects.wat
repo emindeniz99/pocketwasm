@@ -73,6 +73,7 @@
   (func (export "give") (param $n i32) (result (ref null $node)) (call $chain (local.get $n)))
   (func (export "take") (param $l (ref null $node)) (result i32) (call $sum (local.get $l)))
   (func (export "give_any") (param $n i32) (result externref) (extern.convert_any (call $chain (local.get $n))))
+  (func (export "kept_any") (result externref) (extern.convert_any (global.get $kept)))
   (func (export "take_any") (param $l externref) (result i32) (call $sum (ref.cast (ref null $node) (any.convert_extern (local.get $l)))))
   ;; Values of the game, of which those with an even place are thrown away.
   (func (export "text") (param $i i32) (param $x externref)

@@ -19,7 +19,7 @@ namespace WasmCore.Languages
             if (bytes) { var said = new StringBuilder(); foreach (byte b in c.Memory.Read(p + 9 + from, count)) said.Append((char)b); return said.ToString(); }
             return new string(MemoryMarshal.Cast<byte, char>(c.Memory.Read(p + 9 + from * 2, count * 2)));
         }
-        public Held List(string[] texts) { return helper.Store.Hold(Of_.Call("lower.array", 2, texts.Length, 2)); }
+        public Held List(string[] texts) { long a = Of_.Call("lower.array", 2, texts.Length, 2); Of_.Call("lower.hold", a); return helper.Store.Hold(a); }
         public void Write(long array, int to, string text)
         {
             int p = (int)array;

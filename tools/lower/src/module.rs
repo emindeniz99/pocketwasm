@@ -211,7 +211,7 @@ impl<'a> Made<'a> {
                 match op.unwrap() {
                     // Without a way out for objects nothing has to come back.
                     O::Call { function_index: 3 } if !self.plan.boxes => { f.instruction(&I::Unreachable); }
-                    O::Call { function_index: 4 } if !self.plan.boxes => { f.instruction(&I::Drop).instruction(&I::I64Const(0)); }
+                    O::Call { function_index: 4 } if !self.plan.boxes => { f.instruction(&I::Drop).instruction(&I::I32Const(0)); }
                     O::GlobalGet { global_index } => { f.instruction(&I::I32Const(constants[global_index as usize] as i32)); } op => { f.instruction(&moves.instruction(op).unwrap()); } }
             }
             let to = moves.functions[5 + k];
@@ -460,7 +460,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     }
     let table_imports = m.plan.tables.len() as u32;
     if objects { let t = m.plan.add_type(vec![V::I32; 5], vec![V::I32]); section.push(("lower", "roots", EntityType::Function(t))); let t = m.plan.add_type(vec![V::I32; 2], vec![V::I32]); section.push(("lower", "whole", EntityType::Function(t))); }
-    if m.plan.boxes { let (a, b) = (m.plan.add_type(vec![V::I32], vec![V::Ref(Ref::EXTERNREF)]), m.plan.add_type(vec![V::Ref(Ref::EXTERNREF)], vec![V::I64])); section.push(("lower", "box", EntityType::Function(a))); section.push(("lower", "unbox", EntityType::Function(b))); }
+    if m.plan.boxes { let (a, b) = (m.plan.add_type(vec![V::I32], vec![V::Ref(Ref::EXTERNREF)]), m.plan.add_type(vec![V::Ref(Ref::EXTERNREF)], vec![V::I32])); section.push(("lower", "box", EntityType::Function(a))); section.push(("lower", "unbox", EntityType::Function(b))); }
 
     // One memory for all. The one that the game sees comes first, so that its places stay as they are. Behind each is room for what it may grow to, and at the end stand the objects. Without them the last memory grows as before.
     m.first_global = import_globals.len() as u32;
@@ -821,7 +821,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     let game = m.plan.slot_list.clone();
     let game: Option<Vec<u32>> = m.table_names.contains_key("shown").then(|| game.iter().map(|&f| wrap(&mut m, f, true)).collect());
 
-    if objects { export_section.export("lower.collect", ExportKind::Func, m.names["collect"]); export_section.export("lower.slow", ExportKind::Func, m.names["slow"]); }
+    if objects { for one in ["collect", "slow", "hold", "release"] { export_section.export(&format!("lower.{one}"), ExportKind::Func, m.names[one]); } }
 
     // Everything is known now.
     let mut out = Module::new();
