@@ -18,20 +18,21 @@ For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
 | | [a converter from your server](../plugins/components/join/README.md) | the loader, `WASM_COMPONENTS` |
 |---|---|---|
-| in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 22 to 28 KB for C# that reads any value by itself | 61 to 95 KB |
-| the same with async | 9 KB for programs of WASI 0.3, 42 for functions with any values | 86 to 95 KB |
+| in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 22 to 30 KB for C# that reads any value by itself | 61 to 76 KB |
+| the same with async | 7 KB for programs of WASI 0.3, 41 for functions with any values | 87 to 95 KB |
 | from the server, once | 28 KB, and [the plugins for WASI](#programs-that-need-wasi) as with the loader | the plugins for WASI |
 | first start of a component of 77 KB | 32 ms, of them 25 in slices | 14 ms |
 | later starts | as an ordinary module, 7 ms | 14 ms |
 | first start of a program for WASI 0.3, 318 KB | 60 ms, of them 54 in slices | 14 ms |
 | later starts of it | 6 ms | 14 ms |
-| async, streams, WASI 0.3 | works, and [waits for a class in the core](../plugins/components/join/README.md#async-streams-and-wasi-03) | yes |
-| a call with two numbers that calls C# once | 7.4 µs with tasks | 6.4 µs |
+| [async, streams, WASI 0.3](../plugins/components/join/README.md#async-streams-and-wasi-03) | yes | yes |
+| a task gives way to another one | 1.1 µs | 1.0 µs |
+| official tests, of 1,876 | 1,575, and 296 wrong components that it takes. 5 need garbage collection or 64-bit memories | all |
 | a component and its WASI plugin | share one memory, so a fault in one can harm the other | have a memory each |
 | wrong components | types are checked, names are not | all rules of the standard |
 | resources, several components, UTF-16 | yes | yes |
 
-Times are for IL2CPP on x64. A game that needs no async takes the converter now, and one that does will. **Leave the define off** also when all your plugins are plain modules, and when the few functions of a plugin take only numbers and bytes.
+Times are for IL2CPP on x64. A game takes the converter, unless its first start must not wait or it has to refuse each wrong component. **Leave the define off** also when all your plugins are plain modules, and when the few functions of a plugin take only numbers and bytes.
 
 The rest of this page is about the loader. The C# of the converter has the same names in another namespace.
 
@@ -189,7 +190,7 @@ A program that ends itself early throws a `WasmTrap` with `Kind == TrapKind.Exit
 
 ## Ask a server
 
-Libraries such as `wstd` for Rust, and `fetch` in a component that ComponentizeJS made, ask servers through `wasi:http`. Your game says which servers, and sends the requests itself. Copy [WasiHttp.cs](../plugins/components/host/WasiHttp.cs) into the game, and for Unity [UnityHttp.cs](../plugins/components/host/UnityHttp.cs).
+Libraries such as `wstd` for Rust, and `fetch` in a component that ComponentizeJS made, ask servers through `wasi:http`. Your game says which servers, and sends the requests itself. Copy [WasiHttp.cs](../plugins/components/host/WasiHttp.cs) into the game, and for Unity [UnityHttp.cs](../plugins/components/host/UnityHttp.cs) and [Checks.cs](../src/WasmCore/Checks.cs).
 
 ```csharp
 UnityHttp net = UnityHttp.Make(gameObject, new HttpRules { Hosts = new[] { "api.example.com" } });

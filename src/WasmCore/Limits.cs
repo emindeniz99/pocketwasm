@@ -16,14 +16,21 @@ namespace WasmCore
         public int Depth = 1 << 13;
 
         /// <summary>How often a C# function that a module called may call into a module again. Each time takes 600 bytes of the thread's own stack as IL2CPP code, and what the C# function takes; the smallest thread of iOS has 512 KB. Lua needs one for each pcall inside a pcall, and allows 200 itself.
-        /// <para>50 in a build that clang did not optimize (Unity's C++ configuration Debug, Xcode's scheme Debug): there each time takes 3 to 7 KB. Each store counts its own.</para></summary>
-#if ENABLE_IL2CPP
+        /// <para>50 in a build that clang did not optimize (Unity's C++ configuration Debug, Xcode's scheme Debug): there each time takes 3 to 7 KB. Each store counts its own.</para>
+        /// <para>100 in a browser: Safari on a phone has 1 MB for all calls, and each time takes 2 to 4 KB of it. C# cannot catch the end of that stack, so it ends the page.</para></summary>
+#if UNITY_WEBGL && !UNITY_EDITOR
+        public int Nesting = 100;
+#elif ENABLE_IL2CPP
         public int Nesting = Frame.IsLarge ? 50 : 250;
 #else
         public int Nesting = 250;
 #endif
 
-        /// <summary>Bytes of the thread's own stack that functions may take which were compiled with the game. Also there without WASM_COMPILED: Unity refuses a player whose fields are others than those of its editor.</summary>
+        /// <summary>Bytes of the thread's own stack that functions may take which were compiled with the game. Also there without WASM_COMPILED: Unity refuses a player whose fields are others than those of its editor. 512 KB, and 256 in a browser.</summary>
+#if UNITY_WEBGL && !UNITY_EDITOR
+        public int NativeStack = 1 << 18;
+#else
         public int NativeStack = 1 << 19;
+#endif
     }
 }

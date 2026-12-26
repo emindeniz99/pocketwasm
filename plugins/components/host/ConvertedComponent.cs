@@ -6,6 +6,12 @@ using System.Text;
 using System.Diagnostics;
 #endif
 
+#if UNITY_5_3_OR_NEWER
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+#endif
+
 namespace WasmCore.Converted
 {
     /// <summary>A value that is one of several cases: a variant, an enum, a result (0 ok, 1 error), and an option inside of another option.</summary>
@@ -87,7 +93,7 @@ namespace WasmCore.Converted
         public bool IsCancelled { get; internal set; }
         internal HostCall Next;
 #endif
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
         internal ComponentInstance One;
         internal Type Gives;
         internal int Task;
@@ -484,7 +490,7 @@ namespace WasmCore.Converted
             }
         }
 #endif
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
 
         // When a component has functions that are async, each call is a task.
         readonly ComponentTasks tasks;
@@ -528,7 +534,7 @@ namespace WasmCore.Converted
             RuntimeMemory = component.RuntimeMemory;
             functions = component.Functions;
             Instance one = null;
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
             if (ComponentTasks.Has(component.Module))
                 tasks = new ComponentTasks(raw)
                 {
@@ -542,7 +548,7 @@ namespace WasmCore.Converted
             if (Array.IndexOf(component.Module.ExportNames, "task loop") >= 0)
                 throw new WasmTrap(
                     TrapKind.Unlinkable,
-                    "the component has async functions, and this build of the engine has no stacks for them"
+                    "the component has async functions, and WASM_NO_ASYNC took them out of this build"
                 );
 #endif
             foreach (Told told in functions)
@@ -573,7 +579,7 @@ namespace WasmCore.Converted
             }
             // Its start functions may call C# already, before the constructor is through.
             Instance = one = new Instance(component.Module, raw, store);
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
             if (tasks != null)
                 tasks.Instance = one;
 #endif
@@ -595,7 +601,7 @@ namespace WasmCore.Converted
                 registers[i] = c.Long(i);
             int to = told.HasPlace ? c.Int(count) : 0;
             var call = new HostCall { Arguments = v.LiftAll(registers), Store = c.Caller.Store };
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
             call.One = this;
             call.Gives = told.Gives;
             if (told.IsAsync)
@@ -659,7 +665,7 @@ namespace WasmCore.Converted
         /// <returns>The result, or null when there is none.</returns>
         public object Call(string name, params object[] arguments)
         {
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
             if (tasks != null)
             {
                 bool isHere = tasks.IsRunning;
@@ -679,7 +685,7 @@ namespace WasmCore.Converted
         /// <summary>A call that can take many frames. Nothing runs before <see cref="ComponentCall.Run"/>. One that began later has to end first.</summary>
         public ComponentCall Begin(string name, params object[] arguments)
         {
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
             return Begin(name, arguments, false);
         }
 
@@ -717,7 +723,7 @@ namespace WasmCore.Converted
             return Of(told, Instance);
         }
 
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
         /// <summary>Goes on for about so many steps with what calls left behind that are done already, such as a task that still writes. Says whether nothing is left that could go on now. A call does this too while it runs.</summary>
         public bool Run(long steps)
         {
@@ -818,14 +824,14 @@ namespace WasmCore.Converted
         {
             get
             {
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
                 if (task != null && !task.IsWaiting)
                     return false;
 #endif
                 for (HostCall wait = one.Waits; wait != null; wait = wait.Next)
                     if (wait.IsDone)
                         return false;
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
                 if (task != null)
                     return true;
 #endif
@@ -839,7 +845,7 @@ namespace WasmCore.Converted
             Values = values;
             this.run = run;
         }
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
 
         readonly TaskCall task;
 
@@ -857,7 +863,7 @@ namespace WasmCore.Converted
         {
             if (IsDone)
                 return true;
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
             if (task != null)
                 return IsDone = one.Go(task, steps);
 #endif
@@ -882,7 +888,7 @@ namespace WasmCore.Converted
     }
 #endif
 
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
     /// <summary>
     /// C#'s end of a stream or a future of a component: one reads, or one writes. Nothing here waits. Ask again in the next frame, after the component had time to run.
     /// </summary>
@@ -1166,7 +1172,7 @@ namespace WasmCore.Converted
                 if (!loans.IsOver)
                     one.Free(loans.At);
         }
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
 
         // The result of a task: its registers stand in memory, at a place that does not depend on the component.
         public object TakeAt(int at)
@@ -1270,7 +1276,7 @@ namespace WasmCore.Converted
                 memory.WriteInt(Base + at + 4, (int)(x >> 32));
         }
 
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
 
         // The values of a stream, in the memory of the module that keeps them.
         public int Room(Type t, int count)
@@ -1406,7 +1412,7 @@ namespace WasmCore.Converted
                 case Own:
                 case Borrow:
                     return LiftHandle(t, (int)Get(r, at, 4));
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
                 case Stream:
                 case Future:
                     return new ComponentStream(
@@ -1650,7 +1656,7 @@ namespace WasmCore.Converted
                 case Borrow:
                     Put(r, at, 4, LowerHandle(t, v));
                     break;
-#if WASM_STACKS
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
                 case Stream:
                 case Future:
                     Put(r, at, 4, (v as ComponentStream ?? throw Not("a ComponentStream", v)).Give(one, told.Inst, t));

@@ -17,6 +17,16 @@ The functions of version 1 are in [What a game offers to events](../README.md#wh
 
 **A game takes only what it wants.** Each group is a small interface in C#. A game that does not implement it changes nothing, and `has` says no to its functions.
 
+## What a studio has to know
+
+Read these three before the first release. No limit makes the decision for you.
+
+1. **An event can take coins.** A touch on a button with a price pays that price, once. For any other `pay` the game asks the player in a window of its own. `CoinsWithoutAsking` in `EventRules` lets an event take coins without a question: it is 0, and with 1,000 there **one wrong line takes 1,000 coins of each player at each start.**
+2. **What a player writes can leave the phone.** A field and `request` are enough, and so are `playerName` and `request`. The text goes to your own server, so it belongs on your privacy page. `track` takes only names, with no sentence in them, because statistics are often those of another company. To forbid it, leave `request` or `showView.field` out: `EventRules.May` and `EventRules.Shows`.
+3. **`openScreen` opens every name that your game takes, with 1,000 letters of the script's choice.** A screen for testers, one that opens web addresses and one that spends something do not belong into the list.
+
+And one that belongs to them: **a gift without a name needs the clock of your server.** Whoever turns the clock of the phone has as many days as they like. So `giveItems` is there only with `ServerClock = 1`, and `Begin` then insists on `script.Clock`. `giveReward` works everywhere, because each name counts once. A name made of the day, as in the wheel of fortune, is as good as the clock behind `Date.now()`: give your server's time to `script.Clock` there too.
+
 ## 1. Which game is this?
 
 ```ts
@@ -42,6 +52,7 @@ export interface Part {
   text?: string      // of a text and a button; what stands in a field; of a part in tabs, the name of its tab
   picture?: string   // one that loadPicture has brought
   style?: string     // a name of the game: "title", "small", "main", "quiet"
+  price?: number     // of a button: the coins that it costs. The game draws them on it
   value?: number     // of a bar 0 to 1, of a clock the seconds left, of tabs which one is open, from 0
   share?: number     // in a row: 2 is twice as wide as 1
   move?: string      // how it comes: "fade", "grow", "slide"
@@ -59,6 +70,12 @@ The script exports what the game calls:
 /** A button was touched, a field was changed (text: what is in it now), or a tab was opened (text: which one). "close": the player closed the window, and it is gone. */
 export function used(id: string, text: string): void
 ```
+
+**A price belongs to the button that says it.** The game draws the price with its own coin beside the text, so no text of an event can say something else. `pay(100)` goes through without a question only after a touch on a button that costs 100, once, within 30 seconds. `showWindow` has the same `price`, for its first button. In every other case the script stands still in the line with `pay`, and the game asks. When the player says no, `pay` throws, nothing behind that line runs, and the next question needs a touch first.
+
+**A touch belongs to the view that the player saw.** Two quick touches on "Buy" pay once. When the script changes the view between the touch and the answer, the touch is dropped: the button could say something else by then. What is written into a field still comes.
+
+**Whoever closes a window can play.** For five seconds after it (`SecondsAfterClose`) the event opens no window, no screen and no store by itself. A window comes when they are over, `openScreen` says `false`, and `buy` says `"cancelled"`. A touch on the badge or on another part ends the five seconds. After a no in the store, it opens again only for a touch. So the game calls `host.Touched()` when the player touches the badge or the offer.
 
 **Ten kinds, and why these.** We compared three lists on 2026-12-26: the elements that [Adaptive Cards](https://adaptivecards.io/explorer/) 3.0.6 registers, what React Native 0.89.1 exports, and the elements of Unity's UI Toolkit.
 
@@ -87,14 +104,14 @@ export function used(id: string, text: string): void
 ```csharp
 public interface IEventViews
 {
-    /// <summary>The whole view, after each change of a frame together. Draw it, and call used. Null: it is gone.</summary>
-    void ShowView(View view, Action<string, string> used);
+    /// <summary>The whole view of one event, after each change of a frame together. Draw it, and call used. Null: it is gone.</summary>
+    void ShowView(string eventName, Part view, Action<string, string> used);
 }
 ```
 
-`View` has the parts as a tree, checked. The game may draw all of it anew each time, or compare. `DemoGame.cs` draws it with `OnGUI` in some 60 lines. For a real game this is the table to write once: column and row are a `VisualElement` with its direction, or a `VerticalLayoutGroup` and a `HorizontalLayoutGroup`; a style is a class of USS, or a prefab.
+`view` is a column, and `Parts` of each part has what stands in it, checked. The game may draw all of it anew each time, or compare. `eventName` says whose window it is, for a game with several events at a time: the end of one leaves the window of the other. The functions of version 1 do not say it, so give each event an `IEventGame` of its own there. `DemoGame.cs` draws the parts with `OnGUI` in some 60 lines and leaves the moves out. Its button that closes stands above the parts, where no part can push it off the screen. For a real game this is the table to write once: column and row are a `VisualElement` with its direction, or a `VerticalLayoutGroup` and a `HorizontalLayoutGroup`; a style is a class of USS, or a prefab.
 
-**Limits:** 60 parts, 8 deep, 1,000 letters in a part and 10,000 in all, 200 in a field, 20 changes in a frame. The player can always close the window: the game draws that button, not the script.
+**Limits:** 60 parts, 8 deep, 1,000 letters in a part and 10,000 in all, 200 in a field, 20 changes in a frame. The player can always close the window: the game draws that button, not the script. `EventRules.Holds` and `Shows` have the kinds; take out what your game does not draw, and `has` says no to it.
 
 ## 3. What happens in the game
 
@@ -137,7 +154,9 @@ export function group(test: string, groups: number): number
 
 For "only for new players", "only on Android", or two texts of which one sells better.
 
-- `group` draws nothing. It mixes a number that the host saved once with the name of the test, so two tests do not have the same players in group 0. A game with accounts gives `IEventFacts.Player` in its place, and then the group is the same on a second phone.
+- `group` draws nothing. It mixes a number that the host saved once with the name of the test, so two tests do not have the same players in group 0. A game with accounts gives `IEventFacts.Player`, and then the group is the same on a second phone.
+- **An account that comes later keeps its group.** The host saves the first number that it gets, so whoever plays first and logs in then stays in the group of before. A second phone that knows the account from the start can have another group. Keep `Load` and `Save` of the player on your server, and it has the same one.
+- **`IEventFacts.Secret` goes with `Player`:** 16 letters or more that only your team knows. Without it, a script that asks for forty groups finds the number of the account in a second. The host does not start with an account and no secret. Your server finds the group of a player with `EventHost.GroupOf`.
 - None of this leaves the phone by itself. A script can send it with `request` or `track`, so your privacy page has to say it.
 
 ## 5. Go to a place in the game
@@ -147,17 +166,17 @@ For "only for new players", "only on Android", or two texts of which one sells b
 export function openScreen(name: string, data: string | null): boolean
 ```
 
-`IEventScreens.OpenScreen(name, data)`. The game decides: a script that asks for the shop in the middle of a fight gets `false`. Take each screen of your game into the list, also those that no event needs today.
+`IEventScreens.OpenScreen(name, data)`. The game decides: a script that asks for the shop in the middle of a fight gets `false`. So does one that asks more than ten times a minute, or just after the player closed a window. Take each screen for players into the list, also those that no event needs today, and [no other one](#what-a-studio-has-to-know).
 
 ## 6. Counting
 
 ```ts
-export interface Fact { name: string; text?: string; number?: number }
+export interface Fact { name: string; text?: string; number?: number }   // text: a name, no sentence
 /** Into the game's own statistics, with the name of the event. */
 export function track(name: string, facts: Fact[]): void
 ```
 
-`IEventStatistics.Track(eventName, version, name, facts)`. At most 30 a minute with 10 facts each and 100 letters in one; more are dropped without an error, because counting is no reason to end an event.
+`IEventStatistics.Track(eventName, version, name, facts)`. At most 30 a minute and 300 a day, with 10 facts each; more are dropped without an error, because counting is no reason to end an event.
 
 ## 7. Outside of the game
 
@@ -193,7 +212,7 @@ Places are names too (`"square"`, `"sky"`), so a new version of the scene does n
 
 ## What it costs
 
-**10 to 15 KB in the download of a game**, for all six groups together and also when a game implements none of them, because the host asks for them while it runs. A game that never wants them leaves `EventBlocks.cs` away, and takes out the few lines of `EventHost.cs` that the compiler then names. Your own drawing of the parts comes on top. [How that was measured](../../../docs/research/2026-12-26-building-blocks.md).
+**17 to 23 KB in the download of a game**, for all six groups together and also when a game implements none of them, because the host asks for them while it runs. A game that never wants them leaves `EventBlocks.cs` away, and takes out the few lines of `EventHost.cs` that the compiler then names. Your own drawing of the parts comes on top. [How that was measured](../../../docs/research/2026-12-26-building-blocks.md).
 
 ## An event that uses 1 to 6
 

@@ -7,7 +7,7 @@ cat > "$out/convert/convert.csproj" <<P
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><InvariantGlobalization>true</InvariantGlobalization><DebugType>none</DebugType>
-    <EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>\$(NoWarn);0649;0067</NoWarn><DefineConstants>\$(DefineConstants);WASM_COMPONENTS</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>\$(NoWarn);0649;0067</NoWarn><DefineConstants>\$(DefineConstants);WASM_COMPONENTS;WASM_NO_ASYNC</DefineConstants>
   </PropertyGroup>
   <ItemGroup><Compile Include="$core/src/WasmCore/*.cs;$core/src/WasmCore.Components/*.cs;$core/plugins/components/host/ConvertedComponent.cs;$core/plugins/components/host/ComponentConverter.cs;$here/*.cs" /></ItemGroup>
 </Project>

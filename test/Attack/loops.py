@@ -82,7 +82,7 @@ def module(number):
         if t == "i32" and r.random() < .2:
             # The time is 0: a call that nobody can wake may not wait.
             o, at = whole(m, 8)
-            if "shared" not in text or r.random() < .3: return f"(memory.atomic.notify $m{m} {whole(m, 4)[0]} {whole(m, 4)[1]} (call $edge))"
+            if "shared" not in text or r.random() < .3: o, at = whole(m, 4); return f"(memory.atomic.notify $m{m} {o} {at} (call $edge))"
             return f"(memory.atomic.wait32 $m{m} {o} {at} {r.choice(['(call $edge)', f'(i32.load $m{m} {at_(m, 4)})', '(i32.const 0)'])} (i64.const 0))" if r.random() < .5 else f"(memory.atomic.wait64 $m{m} {o} {at} {number_('i64', 0)} (i64.const 0))"
         part, bytes_ = r.choice(ATOMICS[t]); o, at = whole(m, bytes_); u = "_u" if part else ""
         k = r.random()

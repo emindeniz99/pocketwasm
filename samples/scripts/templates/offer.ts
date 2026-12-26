@@ -1,4 +1,4 @@
-// Template: an offer in the shop for some time. It asks before it takes coins, and one player can buy it once.
+// Template: an offer in the shop for some time. The first button of its window has the price, so a touch on it pays, and one player can buy it once.
 import { bought, coins, giveReward, hideOffer, level, loadPicture, pay, save, saved, showOffer, showWindow, type Item, type Offer } from "game"
 
 interface Settings { id: string; title: string; picture: string; price: number; laterPrice: number; items: Item[]; minutes: number; minimumLevel: number; question: string; buy: string; later: string; tooFew: string }
@@ -49,7 +49,7 @@ export async function touched(): Promise<void> {
   const price = offer.price, items = offer.items
   // The clock of the offer goes on while the player thinks, so it can be over then.
   asking = true
-  const answer = await showWindow({ title: settings.title, text: fill(settings.question, price), picture, buttons: [settings.buy, settings.later] })
+  const answer = await showWindow({ title: settings.title, text: fill(settings.question, price), picture, buttons: [settings.buy, settings.later], price })
   if (answer === 0 && offer !== null) {
     if (coins() < price) await showWindow({ title: settings.title, text: fill(settings.tooFew, price - coins()), picture: null, buttons: ["OK"] })
     else {

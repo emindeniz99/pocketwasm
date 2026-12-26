@@ -54,7 +54,7 @@ function end(): void {
 export function touched(): void { if (settings !== null && !isOpen) open(settings) }
 
 /** The game calls it when the player touches a part of the view. */
-export function used(id: string, _text: string): void {
+export function used(id: string): void {
   if (id === "close") isOpen = false
   if (id === "play" && openScreen("levels", null)) { hideView(); isOpen = false }
 }
