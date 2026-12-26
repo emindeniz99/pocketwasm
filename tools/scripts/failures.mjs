@@ -30,6 +30,19 @@ export function report(text) {
   return { name: typeof about.name === 'string' ? about.name : of('event'), version: Number(about.version ?? of('version')) || null, error: of('error'), note: of('line'), call: of('call'), steps: Number(of('steps')) || null, calls: [...text.matchAll(/^ +at .+$/gm)].map(m => m[0].trim()) }
 }
 
+/** Many of them, one in each line, as a server wrote them down: { all, wrong: lines that are none, groups: [{ name, version, error, call, note, count }] }, the most frequent first. */
+export function grouped(text) {
+  const groups = new Map(), lines = text.split('\n').filter(l => l.trim())
+  let wrong = 0
+  for (const line of lines) {
+    const one = line.trim().startsWith('{') ? report(line) : null
+    if (!one) { wrong++; continue }
+    const { name, version, error, call, note } = one, key = JSON.stringify([name, version, error, call, note]), had = groups.get(key)
+    if (had) had.count++; else groups.set(key, { name, version, error, call, note, count: 1 })
+  }
+  return { all: lines.length, wrong, groups: [...groups.values()].sort((a, b) => b.count - a.count) }
+}
+
 /** The same in plain words. It has no message, because a script can write the name of a player into one. */
 export function told({ error, call }, t = say) {
   if (call) return t('The game refused "{call}".', { call })

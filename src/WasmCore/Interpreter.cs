@@ -379,7 +379,7 @@ namespace WasmCore
                 switch ((byte)i)
                 {
                     case Op.Unreachable:
-                        Trap(f, pc, "unreachable");
+                        Trap(f, pc, Dead());
                         return;
                     case Op.Br:
                         go = (int)(i >> 32);

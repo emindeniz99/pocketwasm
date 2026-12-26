@@ -1,6 +1,6 @@
 # What each part adds to a game
 
-`tools/sizes.py` measured this and wrote it, for the core `2bbe9246557488ee`: `tools/sizes.py check` fails when the code is another one. The numbers are bytes: what a game for ARM64 with Android's `-Os` has more than the same game without the engine, machine code and metadata, each zipped, by the il2cpp of Unity 6000.0.
+`tools/sizes.py` measured this and wrote it, for the core `0930b66de77ac6e2`: `tools/sizes.py check` fails when the code is another one. The numbers are bytes: what a game for ARM64 with Android's `-Os` has more than the same game without the engine, machine code and metadata, each zipped, by the il2cpp of Unity 6000.0.
 Unity's own C++ is not in them. Minimal is Unity's stripping level when nobody chooses, High removes more.
 
 The [game](../unity/Size/Program.cs) uses each part that it has. With High a game that does not use a part does not pay for it either, with or without its tick.
@@ -8,45 +8,47 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 
 | The package for Unity, with its component | Symbol | Minimal | High |
 |---|---|---:|---:|
-| **Full**, which a new project has | `FULL` | 195636 | 189168 |
-| **Tiny**, for modules from a server | `TINY` | 126539 | 117723 |
+| **Full**, which a new project has | `FULL` | 199689 | 194122 |
+| **Tiny**, for modules from a server | `TINY` | 129856 | 122106 |
 
 | What a game saves without it | Symbol | Minimal | High |
 |---|---|---:|---:|
-| Validator | `WASM_NO_VALIDATOR` | 13819 | 13885 |
-| SIMD | `WASM_NO_SIMD` | 12956 | 13069 |
-| Relaxed SIMD | `WASM_NO_RELAXED_SIMD` | 1542 | 736 |
-| Exceptions | `WASM_NO_EXCEPTIONS` | 5074 | 6454 |
-| Tail calls | `WASM_NO_TAIL_CALLS` | 1042 | 325 |
-| Typed references | `WASM_NO_FUNCTION_REFERENCES` | 24587 | 24045 |
-| Objects | `WASM_NO_GC` | 19207 | 18146 |
-| Other memories | `WASM_NO_MEMORIES` | 2704 | 2891 |
-| Memory in pieces | `WASM_NO_PIECES` | 2535 | 2356 |
-| WASI | `WASM_NO_WASI` | 7033 | 5574 |
-| Saved states | `WASM_NO_SNAPSHOTS` | 8982 | 9645 |
-| Saved starts | `WASM_NO_SAVED_START` | 3460 | 3256 |
-| Pausing | `WASM_NO_PAUSE` | 12021 | 10924 |
-| Stacks | `WASM_NO_STACKS` | 4058 | 5672 |
-| Joining | `WASM_NO_JOIN` | 5260 | 8196 |
-| Services | `WASM_NO_SERVICES` | 26415 | 25317 |
-| Calls of a trap | `WASM_NO_TRACES` | 6588 | 6464 |
-| Modules from a server | `WASM_NO_URL` | 4174 | 5145 |
-| Kept modules | `WASM_NO_LOADER` | 5151 | 4911 |
-| Async in components | `WASM_NO_ASYNC` | 22277 | 22490 |
+| Validator | `WASM_NO_VALIDATOR` | 9748 | 11617 |
+| SIMD | `WASM_NO_SIMD` | 10415 | 11678 |
+| Relaxed SIMD | `WASM_NO_RELAXED_SIMD` | 78 | 545 |
+| Exceptions | `WASM_NO_EXCEPTIONS` | 3306 | 5383 |
+| Tail calls | `WASM_NO_TAIL_CALLS` | 147 | 457 |
+| Typed references | `WASM_NO_FUNCTION_REFERENCES` | 24189 | 24276 |
+| Objects | `WASM_NO_GC` | 18783 | 19297 |
+| Other memories | `WASM_NO_MEMORIES` | 1724 | 1900 |
+| Memory in pieces | `WASM_NO_PIECES` | 1563 | 2285 |
+| WASI | `WASM_NO_WASI` | 3419 | 4902 |
+| Saved states | `WASM_NO_SNAPSHOTS` | 5822 | 7144 |
+| Saved starts | `WASM_NO_SAVED_START` | 1834 | 2268 |
+| Pausing | `WASM_NO_PAUSE` | 5578 | 5576 |
+| Stacks | `WASM_NO_STACKS` | 5799 | 7790 |
+| Joining | `WASM_NO_JOIN` | 4221 | 6041 |
+| Services | `WASM_NO_SERVICES` | 24262 | 25094 |
+| Calls of a trap | `WASM_NO_TRACES` | 3617 | 3770 |
+| Unity components | `WASM_NO_BEHAVIOUR` | 18428 | 21146 |
+| Modules from a server | `WASM_NO_URL` | 3271 | 3592 |
+| Kept modules | `WASM_NO_LOADER` | 3260 | 3730 |
+| Async in components | `WASM_NO_ASYNC` | 20880 | 19567 |
 
 | What it pays for it | Symbol | Minimal | High |
 |---|---|---:|---:|
-| Programs for threads | `WASM_ATOMICS` | 2926 | 3273 |
-| Signed modules | `WASM_SIGNATURES` | 5935 | 8595 |
-| Component Model | `WASM_COMPONENTS` | 94575 | 91912 |
-| Proposals that can still change | `WASM_PROPOSALS` | 3010 | 3805 |
-| Modules as C#, only the place for them | `WASM_COMPILED` | 7269 | 3046 |
-| Modules that tools/lower made simple, with objects, on top of Tiny | `WASM_LOWERED` | 1037 | 683 |
+| Programs for threads | `WASM_ATOMICS` | 4017 | 2639 |
+| Signed modules | `WASM_SIGNATURES` | 5969 | 8806 |
+| Component Model | `WASM_COMPONENTS` | 98134 | 91398 |
+| Proposals that can still change | `WASM_PROPOSALS` | 3817 | 3279 |
+| The instructions of the stack switching proposal | `WASM_SWITCHING` | 5195 | 4767 |
+| Modules as C#, only the place for them | `WASM_COMPILED` | 7650 | 2108 |
+| Modules that tools/lower made simple, with objects, on top of Tiny | `WASM_LOWERED` | 2075 | 863 |
 
 | The core alone, without the package | Symbol | Minimal | High |
 |---|---|---:|---:|
-| Numbers, control, tables, bulk memory, and nothing else | all of `WASM_NO_..` | 62072 | 52812 |
-| The same with the validator | | 68676 | 59367 |
+| Numbers, control, tables, bulk memory, and nothing else | all of `WASM_NO_..` | 63031 | 54270 |
+| The same with the validator | | 68152 | 61576 |
 
 `UnityWebRequest` adds 135156 bytes with Minimal and 231151 with High to a game that does not use it yet, and Unity's C++ behind it: on a phone 620 KB together.
 

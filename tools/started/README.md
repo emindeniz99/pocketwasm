@@ -23,7 +23,7 @@ For a module with functions of its own that do the start:
 node out/start.mjs plugin.wasm -o started.wasm --call prepare
 ```
 
-The tool calls `_initialize` when the module has it, then each function that you name with `--call`. The new module has everything but `_initialize`.
+The tool calls `_initialize` when the module has it, then each function that you name with `--call`. It ends with an error when that takes more than 60 seconds; `--seconds` says another number. The new module has everything but `_initialize`.
 
 For QuickJS, `quickjs.wasm` of the package [quickjs-wasi](https://www.npmjs.com/package/quickjs-wasi) 3.11:
 

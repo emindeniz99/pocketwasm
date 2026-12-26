@@ -36,6 +36,14 @@ namespace WasmCore
             depth;
         bool inHost;
 
+        // Whether this call asked for memory that Limits.Bytes did not allow. Rust and others end themselves then, and say no more than "unreachable".
+        internal bool Refused;
+
+        string Dead()
+        {
+            return Refused ? "unreachable, after Limits.Bytes allowed no more memory" : "unreachable";
+        }
+
         // Registers of all running functions, and where to go on after a call. The main loop looks at 4096 of them at once, so there are as many more than the limit allows: it is limits.Registers that everybody compares with.
         internal readonly long[] Stack;
 
@@ -82,6 +90,7 @@ namespace WasmCore
         // What C# starts gets the fuel for a call. What a module starts through C# shares its own, which C# may just have changed.
         internal void Refuel()
         {
+            Refused &= nesting > 0;
             Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel);
         }
 
@@ -104,20 +113,20 @@ namespace WasmCore
         internal void Fits(long bytes)
         {
             if (!Has(bytes))
-                Fail.Limit("too much memory: a copy of " + bytes + " bytes");
+                Fail.Memory("a copy of " + bytes + " bytes");
         }
 
         internal void Take(long bytes, string what)
         {
             if (!Take(bytes))
-                Fail.Limit("too much memory: " + what);
+                Fail.Memory(what);
         }
 
         // For a list that grows and is counted when it is done.
         internal void Room(long bytes)
         {
             if (taken + bytes > limits.Bytes)
-                Fail.Limit("too much memory: code");
+                Fail.Memory("code");
         }
 
         // The start of a function that has no code yet, or needs registers that hold something: what the main loop does at Enter for the others. It goes on at Resume. False when it is out of fuel.
@@ -250,6 +259,9 @@ namespace WasmCore
 
         internal long Call(Function f, long[] arguments, long[] results)
         {
+#if !WASM_NO_PAUSE
+            Aside();
+#endif
             int at = top,
                 was = depth;
             bool host = inHost,
@@ -357,9 +369,23 @@ namespace WasmCore
 #if !WASM_NO_FUNCTION_REFERENCES
                 if (n < arguments.Length && Type.IsReference(parameters[i]))
                     Admit(arguments[n], parameters[i]);
+#elif WASM_LOWERED
+                // C# got it from a module, which may have named a number as this type: Bridge.cs in plugins/languages.
+                if (n < arguments.Length && parameters[i] == Type.Func && (ulong)arguments[n] >= (ulong)functionCount)
+                    Fail.Trap("not a reference to a function");
 #endif
                 if (n < arguments.Length)
+                {
+                    if (!Bits.Fits(arguments[n], parameters[i]))
+                    {
+                        string why = "argument " + n + " is " + arguments[n] + ", and the function takes 32 bits there";
+                        // In a C# function that a module called, the number can be one of the module.
+                        if (nesting > 0)
+                            Fail.Trap(why);
+                        throw new ArgumentException(why);
+                    }
                     Stack[at + i] = arguments[n];
+                }
                 n++;
 #if !WASM_NO_SIMD
                 if (parameters[i] == Type.V128)
@@ -376,6 +402,9 @@ namespace WasmCore
             // C# may have given out many references since the last call. Only now those that it passes on have a place where the collector sees them.
             if (crowded && nesting == 0)
                 Collect(at + n);
+#elif WASM_LOWERED
+            if (untilSweep < 0 && nesting == 0)
+                Sweep(at + n);
 #endif
         }
 
@@ -414,6 +443,9 @@ namespace WasmCore
 #if !WASM_NO_GC
             if (crowded)
                 Collect(end);
+#elif WASM_LOWERED
+            if (untilSweep < 0)
+                Sweep(end);
 #endif
             // Results that the function does not give are 0, not what another module left in these registers.
             int given = f.Type.Params.Length,
@@ -440,7 +472,11 @@ namespace WasmCore
             }
 #endif
             if (f.Type.Results.Length > 0)
+            {
+                if (!Bits.Fits(r, f.Type.Results[0]))
+                    Bits.TooLarge(r);
                 Stack[at] = r;
+            }
             if (f.Loose)
                 Strict(f.Type, at);
 #if !WASM_NO_FUNCTION_REFERENCES

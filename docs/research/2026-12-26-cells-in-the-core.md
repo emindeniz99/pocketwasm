@@ -150,7 +150,7 @@ The core has a list of the places without a check (`tools/checks.py`, `bench/unc
 - **A function without code, or one that meets old registers, starts in `Store.Begin`** and then goes on as after a call. A function without code says that it needs 2^30 registers, so one comparison finds both.
 - **A deep call ends a little earlier** when the function has a loop, because of those 8 registers.
 - **A function with more than about 4,080 registers takes a slower way.** None of the modules here has one. `test/Random` makes them now.
-- **`Limits.Registers` is the only length of the stack.** The array is 4,096 longer. A new comparison with the length of the array would let a function use 4,096 too many; the merges had five of those.
+- **`Limits.Registers` is the only length of the stack.** The array is 4,096 longer. A new comparison with the length of the array would let a function use 4,096 too many; the merges had six of those.
 
 ## The fault that got through
 

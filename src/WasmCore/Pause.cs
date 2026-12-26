@@ -141,6 +141,9 @@ namespace WasmCore
                 throw new ArgumentException(
                     "the function gives " + Type.Results.Length + " results and got " + results.Length
                 );
+            for (int i = 0; i < results.Length; i++)
+                if (!Bits.Fits(results[i], Type.Results[i]))
+                    throw new ArgumentException("result " + i + " is more than 32 bits: " + results[i]);
             if (Results != null)
                 throw new InvalidOperationException("the results are there already");
             Results = results;
@@ -210,9 +213,15 @@ namespace WasmCore
         // The arguments stand above what is used, where the call begins.
         internal void Check(Function f, long[] arguments)
         {
-            if (depth > limits.Depth)
-                Fail.Limit("call stack exhausted");
+            Aside();
             Arguments(f, arguments, top);
+        }
+
+        // A paused call that takes much of the stack moves away, so that it does not end others.
+        void Aside()
+        {
+            if (nesting == 0 && (depth > limits.Depth >> 1 || top > limits.Registers >> 1))
+                MakeRoom(null);
         }
 
         // Makes room for x where the stack ends: at most one paused call lies there, so each one begins at the same place, or above a C# function that a running one called.

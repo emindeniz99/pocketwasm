@@ -268,6 +268,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     let (mut imports, mut defined, mut tables, mut memories, mut globals, mut exports, mut start, mut elements, mut data) = (vec![], vec![], vec![], vec![], vec![], vec![], None, vec![], vec![]);
     let mut tags: Vec<u32> = vec![];
     let mut old_names: Vec<(u32, &str)> = vec![];
+    let mut notes = vec![];
     let mut allocations = wasmparser::FuncValidatorAllocations::default();
     let mut end = None;
     for p in Parser::new(0).parse_all(wasm) {
@@ -294,6 +295,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
             Payload::ElementSection(r) => for t in r { elements.push(t.unwrap()) },
             Payload::DataSection(r) => for t in r { data.push(t.unwrap()) },
             // Names may be damaged, and then there are none.
+            Payload::CustomSection(c) if NOTES.iter().any(|n| c.name().starts_with(n)) => notes.push(c),
             Payload::CustomSection(c) => if let wasmparser::KnownCustom::Name(r) = c.as_known() { for n in r { if let Ok(wasmparser::Name::Function(n)) = n { old_names.extend(n.into_iter().filter_map(|n| n.ok()).map(|n| (n.index, n.name))) } } }
             _ => {}
         }
@@ -911,6 +913,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         section.functions(&map);
         out.section(&section);
     }
+    for n in notes { out.section(&wasm_encoder::CustomSection { name: n.name().into(), data: n.data().into() }); }
     let wasm = out.finish();
     let mut places = vec![];
     let mut f = m.functions_before_code();
@@ -920,6 +923,9 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     } }
     Some(Lowered { wasm, places })
 }
+
+/// Notes of a compiler that its part of the game reads, so they stay. Others may name places in the code, which are elsewhere now.
+const NOTES: [&str; 1] = ["teavm."];
 
 fn plan_imports(m: &Made) -> u32 { m.plan.imported + own_imports(&m.plan) }
 /// The functions that the collector wants from the game.
