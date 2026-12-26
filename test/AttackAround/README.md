@@ -12,4 +12,6 @@ The other half of [test/Attack](../Attack): the loader, saved states, the glue o
 | `quick` | `samples/two-engines/QuickJs.cs`, which games copy: 19 scripts that end badly, each followed by one that has to run; values at the edges; prices that no shop has |
 | `unity` | The component on the stand-in of `unity/Check`: modules of a server that are kept, broken, locked or have no place; the object goes meanwhile; two components with one file; what a module prints; and the saved player of the sample Event, cut between any two steps |
 
+`./mono.sh` does the states, the scripts and QuickJS on Mono, as in Unity's editor.
+
 You need what `test/check.sh` needs, and strace. Linux only.

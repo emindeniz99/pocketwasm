@@ -32,7 +32,7 @@ static class ScriptsPart
 	public static void All(Tests t, string modules)
 	{
 		values = Read(modules, "values");
-		Evil(t, modules); Texts(t); Deep(t); Numbers(t); Answers(t, modules); Time(t, modules); Inside(t, modules); Scriptc(t, modules);
+		Evil(t, modules); Texts(t); Deep(t); Numbers(t); Answers(t, modules); Time(t, modules); Inside(t, modules); Scriptc(t, modules); Wasi(t, modules);
 	}
 
 	public static int Nest(string modules, int kilobytes)
@@ -171,5 +171,20 @@ static class ScriptsPart
 		t.Same("scriptc: half a character", Gives(() => make().Call("echo", "a\uD83D")), "\"a\\ud83d\"");
 		foreach (string name in new[] { "letters", "high", "none" }) { string end = Gives(() => make().Call(name)); t.Check("scriptc says " + name, end.StartsWith("WasmTrap") || end.Contains("\u221E") || end == "Infinity", end); }
 		string made = Tests.End(() => new ScriptcScript(Read(modules, "scriptc-import-without-count"), none)); t.Check("scriptc-import-without-count", made.StartsWith("WasmTrap"), made);
+	}
+
+	// WASI of the core, and where there is one that of samples/wasi, for a program without a memory, which the module or C# asks.
+	static void Wasi(Tests t, string modules)
+	{
+		Module m = Read(modules, "wasi-without-memory");
+		foreach (string name in new[] { "run", "again" })
+		{
+			var arguments = name == "run" ? new long[0] : new long[] { 1, 0, 1, 0 };
+			t.Same("WASI without a memory: " + name, Tests.End(() => new Instance(m, new WasmCore.Wasi().AddTo(new Imports(), m)).Call(name, arguments)), "WasmTrap Trap");
+#if WASI_PLUGIN
+			string end = Tests.End(() => new Instance(m, new WasmCore.Samples.WasiPlugin(Read(modules, "wasi")).AddTo(new Imports(), m)).Call(name, arguments));
+			t.Check("the plugin for WASI without a memory: " + name, end.StartsWith("WasmTrap"), end);
+#endif
+		}
 	}
 }

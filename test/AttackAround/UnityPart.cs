@@ -44,6 +44,9 @@ static class UnityPart
 		t = new Tests(a[0], "unity"); game = a[2]; ours = a[3];
 		Empty(false); typeof(WasmImporter).GetMethod("TellTicks", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, null);
 		Kept(); Gone(); Many(); Prints(); None(); Saves(a[1]);
+#if SAVED_START
+		Starts();
+#endif
 		return t.Done();
 	}
 
@@ -125,4 +128,27 @@ static class UnityPart
 		File.Delete(path); int got = coins(); if (got != 55) bad += "the old one is deleted: " + got + " coins; ";
 		t.Same("the saved player of the sample Event", bad, "");
 	}
+
+#if SAVED_START
+	static WasmBehaviour Started(WasmFile file, string function, string name = "")
+	{
+		WasmBehaviour b = Make(file); var saved = b.gameObject.AddComponent<WasmSavedStart>(); saved.Functions = new[] { function }; saved.FileName = name;
+		return b;
+	}
+
+	static void Starts()
+	{
+		string folder = Path.Combine(Application.temporaryCachePath, "wasm");
+		Empty(true); if (Directory.Exists(folder)) Directory.Move(folder, folder + Guid.NewGuid().ToString("N"));
+		WasmFile file = Asset(Path.Combine(game, "test.wasm"));
+		WasmBehaviour a = Started(file, "start"); Frames(1); WasmBehaviour b = Started(file, "start"); Frames(1);
+		t.Same("a saved start", a.Call("begun") + " " + b.Call("begun") + " " + b.GetComponent<WasmSavedStart>().WasSaved + Lines(), "101 101 True");
+		// The device has no place for the folder: a file has its name. A module that cannot be saved still runs.
+		Directory.Move(folder, folder + Guid.NewGuid().ToString("N")); File.WriteAllText(folder, "a file");
+		b = Started(file, "start"); Frames(1); t.Check("a saved start without a place for its folder", b.Instance != null, b.Error); Lines();
+		File.Delete(folder);
+		// An error at the first start is not saved, and the next one tries again.
+		b = Started(Asset(Path.Combine(ours, "lastwords.wasm")), "start"); Frames(1); t.Check("a first start that fails", b.Instance == null && b.Error.Contains("unreachable"), b.Error); t.Same("and saves nothing", Directory.GetFiles(folder).Length, 0);
+	}
+#endif
 }

@@ -12,6 +12,14 @@ sealed class Tests
 	public Tests(string file, string part)
 	{
 		foreach (string line in File.ReadAllLines(file))
+#if MONO
+			if (line.IndexOf("(only .NET)") < 0)
+#else
+			if (line.IndexOf("(only Mono)") < 0)
+#endif
+#if !WASI_PLUGIN
+			if (line.IndexOf("(only with samples/wasi)") < 0)
+#endif
 #if SAVED_START
 			if (line.IndexOf("(only without saved starts)") < 0)
 #else

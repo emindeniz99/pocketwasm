@@ -36,6 +36,7 @@ scripts evil-import-without-name | Script.cs:84: function[0] of an empty name
 scripts evil-text-without-memory | JzScript.cs:175 and :191: wasm.Memory is null for a module without one
 scripts scriptc: half a character | ScriptcScript.cs:56 and :70: texts go through UTF-8, which has no half characters: U+FFFD stands there without a word. Small: a text that was cut in the middle of an emoji
 scripts scriptc says letters | ScriptcScript.cs:137: double.Parse of what the module says: FormatException
+scripts scriptc says high | (only Mono) ScriptcScript.cs:137: 1e999 is an OverflowException there, Infinity in .NET 10
 scripts scriptc says none | ScriptcScript.cs:53: a function without parameters has -1 arguments
 scripts scriptc-import-without-count | ScriptcScript.cs:35, as in JzScript.cs
 unity a signed module of a server stays on the device | unity/Components/WasmBehaviour.cs:122: nobody makes the folder persistentDataPath/wasm, which Loader says has to be there. Keep ends in a DirectoryNotFoundException, and line 155 takes it for a full disk. Bad: the package never keeps a module, so each start asks the server, and without a network the plugin does not run. README promises the opposite
@@ -49,3 +50,6 @@ quick quick pay(-1000) in the sample | samples/two-engines/Game.cs:30: "price > 
 quick quick pay(NaN) in the sample | the same line: NaN > gold is false, and gold is NaN from then on, also in what the game saves
 quick quick text with half a character | samples/two-engines/QuickJs.cs:121: the module gives the half as three bytes, and UTF-8 of .NET makes three U+FFFD of them. Small
 quick quick text with half a character from C# | QuickJs.cs:102: UTF-8 again, in the other direction. Small
+unity a saved start without a place for its folder | (only with saved starts) feat/csharp-wasm-disk, unity/Components/WasmSavedStart.cs, CreateDirectory in Make: it stands outside of what SavedStart catches, so a device where the folder cannot be made does not start the module at all, though the text says "could not save its start, so the next one takes as long". Middle, rare
+scripts the plugin for WASI without a memory: run | (only with samples/wasi) feat/csharp-wasm-disk, samples/wasi/WasiPlugin.cs, AddTo: Caller.Memory is null for a program without a memory, and Imports.Add throws an ArgumentNullException at the game. Small, for modules of strangers; the WASI of the core ends in a WasmTrap
+scripts the plugin for WASI without a memory: again | (only with samples/wasi) the same place: Caller is null when C# calls the import that a module exports again: a NullReferenceException
