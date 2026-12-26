@@ -245,6 +245,20 @@ namespace EventSample
         /// <summary>openScreen gives false when an event asks more often.</summary>
         public int ScreensInMinute = 10;
 
+        /// <summary>Messages on the phone that wait at a time, and how late one may come.</summary>
+        public int Reminders = 3,
+            DaysToReminder = 30,
+            LettersInReminder = 120;
+
+        /// <summary>An ad opens only for a touch. How long the script waits for one, and for a window of the phone.</summary>
+        public int AdsInDay = 10,
+            SecondsForAd = 600,
+            VibrationsInSecond = 5;
+
+        /// <summary>Things in the scene, and how often an event puts, moves or plays one in a frame.</summary>
+        public int Things = 10,
+            StageChangesInFrame = 20;
+
         /// <summary>The kinds of parts that this game draws: those with others in them, and those without.</summary>
         public string Holds = "column row scroll tabs",
             Shows = "text picture button bar field clock";
@@ -267,6 +281,14 @@ namespace EventSample
             ["group"] = "name 1-100",
             ["openScreen"] = "name text?",
             ["track"] = "name",
+            ["remind"] = "name text",
+            ["showAd"] = "name",
+            ["share"] = "text name?",
+            ["vibrate"] = "name",
+            ["put"] = "name name name",
+            ["move"] = "name name",
+            ["play"] = "name name",
+            ["takeAway"] = "name",
         };
     }
 
@@ -454,6 +476,8 @@ namespace EventSample
                     return null;
                 };
             AddBlocks(all);
+            AddOutside(all);
+            AddStage(all);
             Functions = new Dictionary<string, Func<object[], object>>();
             if (rules.May == null)
                 foreach (KeyValuePair<string, Func<object[], object>> one in all)
@@ -508,6 +532,7 @@ namespace EventSample
         void Touch()
         {
             restUntil = passed;
+            touchedUntil = passed + rules.SecondsToPay * 1000.0;
             saidNo = false;
         }
 
@@ -550,9 +575,14 @@ namespace EventSample
 
         double Today()
         {
-            double now =
-                script?.Clock != null ? script.Clock() : (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
-            return Math.Floor(now / 86400000);
+            return Math.Floor(Milliseconds() / 86400000);
+        }
+
+        double Milliseconds()
+        {
+            return script?.Clock != null
+                ? script.Clock()
+                : (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
         }
 
         /// <summary>Gives the answers that came since the last frame, and lets time pass.</summary>
@@ -563,7 +593,7 @@ namespace EventSample
             if ((second += milliseconds) >= 1000)
             {
                 second = 0;
-                sounds = effects = 0;
+                sounds = effects = vibrations = 0;
             }
             if ((minute += milliseconds) >= 60000)
             {
@@ -573,7 +603,7 @@ namespace EventSample
             for (int i = waits.Count - 1; i >= 0; i--)
                 if ((waits[i].Left -= milliseconds) <= 0)
                     waits[i].End();
-            saves = letters = changes = 0;
+            saves = letters = changes = staged = 0;
             passed += milliseconds;
             if (later != null && !IsResting)
             {
@@ -622,6 +652,7 @@ namespace EventSample
             view = null;
             isNew = isDrawn = false;
             later = null;
+            ClearStage();
             answers.Clear();
             waits.Clear();
             foreach (KeyValuePair<string, List<object>> one in pictures)

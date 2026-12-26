@@ -114,6 +114,10 @@ namespace WasmCore
             throw new WasmTrap(TrapKind.Trap, message);
         }
 
+        // The official tests compare the beginning of a message. What to do next stands behind it.
+        public const string NoFuel = "out of fuel: more steps than Limits.Fuel. An endless loop?",
+            NoMagic = "magic header not detected: no .wasm file. A web page, zipped, text?";
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static void Limit(string message)
         {

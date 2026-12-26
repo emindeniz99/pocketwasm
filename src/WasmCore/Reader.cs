@@ -141,7 +141,7 @@ namespace WasmCore
         {
             int n = U();
             if ((uint)n > (uint)(End - P))
-                Fail.Malformed("unexpected end, length out of bounds");
+                Fail.Malformed("unexpected end, length out of bounds: the file is cut off or damaged");
             return n;
         }
 
@@ -415,6 +415,16 @@ namespace WasmCore
                     break;
                 case 0xFB:
                     return Object();
+#if WASM_SWITCHING
+                case 0xE0:
+                case 0xE1:
+                case 0xE2:
+                case 0xE3:
+                case 0xE4:
+                case 0xE5:
+                case 0xE6:
+                    return Switching(op);
+#endif
 #endif
                 case 0xFC:
                     op = U();

@@ -433,6 +433,10 @@ namespace WasmCore
                         else if (op >= Op.FirstSimd)
                             Simd(op);
 #endif
+#if WASM_SWITCHING
+                        else if (op >= Op.ContNew && op <= Op.Switch)
+                            Switching(op);
+#endif
 #if !WASM_NO_GC
                         else if (op >= Op.StructNew)
                             Objects(op);

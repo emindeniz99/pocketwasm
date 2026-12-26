@@ -456,7 +456,7 @@ namespace WasmCore
                             ended = true;
                             return false;
                         }
-                        Fail.Limit("out of fuel");
+                        Fail.Limit(Fail.NoFuel);
                     }
                     Step(ref steps, reserve);
                 }
@@ -530,7 +530,7 @@ namespace WasmCore
                 Store.Refill(steps + reserve);
                 then();
                 if (Store.Fuel < 0)
-                    Fail.Limit("out of fuel");
+                    Fail.Limit(Fail.NoFuel);
                 steps = Math.Max(0, Store.Fuel - reserve) - 100;
                 return;
             }
