@@ -72,6 +72,8 @@ namespace WasmCore
 		public void Restore(byte[] state)
 		{
 			Store.Idle();
+			// The last call may have left no fuel, such as an endless one, after which a game brings back a state.
+			Store.Refuel();
 			try
 			{
 				var r = new Reader(state, 0, state.Length);
