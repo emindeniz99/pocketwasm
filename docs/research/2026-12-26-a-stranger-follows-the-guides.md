@@ -113,3 +113,7 @@ A small program made each mistake. The official tests compare the beginning of a
 **Added later that day:** `too much memory: types, above Limits.Bytes`; `unreachable, after Limits.Bytes allowed no more memory`, when a growth was refused in the same call; `make the folder first: there is none for ...` of the loader and of saved starts; and `ComponentImports.Add has to give it` behind the missing function of a component, in the loader and in the converter.
 
 `Texts` in `test/Safety/Program.cs` holds the texts of the core.
+
+## What was run after the third walk
+
+`test/check.sh core spec components pages safety compiled` on the merged tree: 58 parts, none failed. `unity/check.sh` with a compiler of Unity: `PACKAGE_PASS`, but the windows of the sample *Event*, whose package was not there. **Not run:** `test/il2cpp.sh`, `test/mono.sh`, the parts `languages` and `lower`, an editor and a phone. The tables of sizes are of an older core, as `test/check.sh` notes: `tools/sizes.py` runs once before a release.
