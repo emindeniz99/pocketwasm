@@ -1,0 +1,70 @@
+#if WASM_GUESTS
+using System;
+
+namespace WasmCore
+{
+    /// <summary>
+    /// Guests may use this type: compiled plugins and scripts. A source generator writes the code for it, so the type has to be partial.
+    /// <para>On a class with a name it is what guests begin with, such as "game". On a class without one: an object of it stays in C#, and a guest gets a number for it. On a struct: it is copied, with its public fields.</para>
+    /// <para>On a member it gives another name, as scripts write it.</para>
+    /// </summary>
+    [AttributeUsage(
+        AttributeTargets.Class
+            | AttributeTargets.Struct
+            | AttributeTargets.Method
+            | AttributeTargets.Property
+            | AttributeTargets.Field,
+        Inherited = false
+    )]
+    public sealed class GuestAttribute : Attribute
+    {
+        public GuestAttribute(string name = null) { }
+    }
+
+    /// <summary>A public member that no guest sees.</summary>
+    [AttributeUsage(AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Field)]
+    public sealed class GuestHiddenAttribute : Attribute { }
+
+    /// <summary>An exception of this method is an answer for compiled guests: the function gives a result with the message in place of the value. Without it the exception passes through the module and reaches the game. Scripts get an error either way.</summary>
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class GuestCanFailAttribute : Attribute { }
+}
+
+// Only generated code uses what is in here.
+namespace WasmCore.Generated
+{
+    /// <summary>What the generator writes for a class with [Guest].</summary>
+    public interface IGuest
+    {
+        GuestType Type { get; }
+
+        /// <summary>A script uses a member: its arguments are in the values, and what it gives goes there.</summary>
+        void Call(int member, Packed p);
+    }
+
+    /// <summary>What a script engine has to know of a type: a line for each member.</summary>
+    public sealed class GuestType
+    {
+        /// <summary>The name for scripts of a class that they begin with, or null.</summary>
+        public readonly string Root;
+
+        /// <summary>"c Hero", or "r Offer" for one that is copied, and a line for each member: g reads, s sets, m is a method, a one whose answer comes later, f a field.</summary>
+        public readonly string Text;
+
+        // The types that its members use. A function, because two types can use each other.
+        readonly Func<GuestType[]> uses;
+
+        public GuestType(string root, string text, Func<GuestType[]> uses)
+        {
+            Root = root;
+            Text = text;
+            this.uses = uses;
+        }
+
+        public GuestType[] Uses()
+        {
+            return uses();
+        }
+    }
+}
+#endif

@@ -1,0 +1,113 @@
+// Made from Kinds in C#. Change it there.
+package kinds:kinds;
+
+/// Gives back what it gets.
+interface kinds {
+    /// How rare a thing is.
+    enum rarity-value {
+        common,
+        rare,
+        very-rare,
+    }
+
+    enum side-value {
+        left,
+        right,
+        middle,
+    }
+
+    record point-value {
+        x: f32,
+        y: f32,
+    }
+
+    record price-value {
+        gold: f64,
+    }
+
+    /// A thing with everything in it.
+    record thing-value {
+        tiny: u8,
+        /// What players read.
+        name: string,
+        large: s64,
+        rarity: rarity-value,
+        at: option<point-value>,
+        note: option<string>,
+        path: list<point-value>,
+        is-open: bool,
+    }
+
+    /// Somebody of the game.
+    resource hero {
+        name: func() -> string;
+        set-name: func(value: string);
+        hp: func() -> s32;
+        /// Takes some points.
+        hit: func(damage: s32) -> s32;
+        friend: func(other: borrow<hero>) -> hero;
+    }
+
+    resource item {
+        name: func() -> string;
+        set-name: func(value: string);
+    }
+
+    gold: func() -> f64;
+    set-gold: func(value: f64);
+    count: func() -> s32;
+    best: func() -> rarity-value;
+    set-best: func(value: rarity-value);
+    %bool: func(x: bool) -> bool;
+    %u8: func(x: u8) -> u8;
+    %s8: func(x: s8) -> s8;
+    %u16: func(x: u16) -> u16;
+    %s16: func(x: s16) -> s16;
+    %u32: func(x: u32) -> u32;
+    %s32: func(x: s32) -> s32;
+    %u64: func(x: u64) -> u64;
+    %s64: func(x: s64) -> s64;
+    %f32: func(x: f32) -> f32;
+    %f64: func(x: f64) -> f64;
+    text: func(x: string) -> string;
+    bytes: func(x: list<u8>) -> list<u8>;
+    rarity: func(x: rarity-value) -> rarity-value;
+    side: func(x: side-value) -> side-value;
+    maybe: func(x: option<s32>) -> option<s32>;
+    maybe-text: func(x: option<string>) -> option<string>;
+    point: func(x: point-value) -> point-value;
+    price: func(x: price-value) -> price-value;
+    thing: func(x: thing-value) -> thing-value;
+    maybe-thing: func(x: option<thing-value>) -> option<thing-value>;
+    things: func(x: list<thing-value>) -> list<thing-value>;
+    texts: func(x: list<string>) -> list<string>;
+    lists: func(x: list<list<s32>>) -> list<list<s32>>;
+    holes: func(x: list<option<string>>) -> list<option<string>>;
+    rarities: func(x: list<rarity-value>) -> list<rarity-value>;
+    sides: func(x: list<side-value>) -> list<side-value>;
+    say: func(text: string);
+    many: func(a: string, b: s64, c: thing-value, d: bool, e: option<string>, f: f64) -> string;
+    pay: func(price: f64) -> result<f64, string>;
+    check: func(good: bool) -> result<_, string>;
+    broken: func() -> s32;
+    nothing: func() -> string;
+    find: func(name: string) -> option<hero>;
+    make: func(name: string) -> hero;
+    all: func() -> list<hero>;
+    sword: func() -> item;
+    %use: func(item: borrow<item>) -> string;
+    strength: func(team: list<borrow<hero>>, last: option<borrow<hero>>) -> s32;
+    /// The answer can take a while, and the caller waits.
+    ask: func(text: string, buttons: list<string>) -> option<s32>;
+    /// The answer can take a while, and the caller waits.
+    load: func(name: string) -> string;
+    /// The answer can take a while, and the caller waits.
+    get: func(name: string) -> result<string, string>;
+    /// The answer can take a while, and the caller waits.
+    later: func();
+    optional: func(a: string, b: s32, c: option<string>, d: rarity-value, e: f32) -> string;
+}
+
+world guest {
+    import kinds;
+}

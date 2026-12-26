@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# il2cpp.sh [spec|random|safety|use|wasi|components|programs|http|more|extism|languages...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all but extism, which needs cargo and go, and languages, which runs what test/Languages/run.sh built.
+# il2cpp.sh [spec|random|safety|use|wasi|components|programs|http|more|guests|extism|languages...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all but extism, which needs cargo and go, and languages, which runs what test/Languages/run.sh built.
 # What it needs and where it writes: bench/README.md. TICKS: the parts of the core, all of them without it. OPT: -O3 or -Os. ARCH: x64, or arm64, which qemu runs, some 20 times slower.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../bench/common.sh"; "$bench/unity.sh" >&2; [ "${ARCH:-x64}" = x64 ] || "$bench/arm64.sh" >&2
 [ "${ARCH:-x64}" = x64 ] || export SLOWER=20
 cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; export OPT="${OPT:--O3}"
 ticks="${TICKS-WASM_SIGNATURES}"
-[ $# -gt 0 ] || set -- spec random safety use wasi components programs http more
+[ $# -gt 0 ] || set -- spec random safety use wasi components programs http more guests
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
 program() { # NAME FOLDER: prints the folder of the program
-  { echo "-define:$ticks"; sources "$here/$2" | grep -v /programs/; case $1 in use | wasi) echo "$here/Safety/Build.cs" ;; extism) echo "$here/Safety/Build.cs"; sources "$here/../plugins/extism" ;; languages) echo "$here/Safety/Build.cs"; sources "$here/../plugins/languages" ;; http) echo "$here/Safety/Build.cs"; sources "$here/../plugins/components/host" | grep -v /UnityHttp ;; more) sources "$here/../plugins/components/host" | grep -v /UnityHttp ;; random) echo "$here/Slices.cs" ;; spec) echo "$here/Slices.cs"; echo "$here/Safety/Build.cs" ;; esac; } > "$dll/$1.rsp"
+  { echo "-define:$ticks"; sources "$here/$2" | grep -v /programs/; case $1 in use | wasi) echo "$here/Safety/Build.cs" ;; extism) echo "$here/Safety/Build.cs"; sources "$here/../plugins/extism" ;; languages) echo "$here/Safety/Build.cs"; sources "$here/../plugins/languages" ;; http) echo "$here/Safety/Build.cs"; sources "$here/../plugins/components/host" | grep -v /UnityHttp ;; more) sources "$here/../plugins/components/host" | grep -v /UnityHttp ;; guests) generator ;; random) echo "$here/Slices.cs" ;; spec) echo "$here/Slices.cs"; echo "$here/Safety/Build.cs" ;; esac; } > "$dll/$1.rsp"
   il2cpp "test-$1" "$dll" "@$dll/$1.rsp" Experimental
 }
 one() { # NAME: one kind of test
@@ -32,6 +32,7 @@ one() { # NAME: one kind of test
       for off in "" -off; do run "$app" damage 5 10000 "$out/modules.txt" $off | cut -c1-300 || code=1; done ;;
     use) app="$(program use Use)"; run "$app" "$(FILL=1 "$here/Use/run.sh")" || code=1 ;;
     components | programs | http | more) ticks="$ticks;WASM_COMPONENTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks" ;;&
+    guests) ticks="$ticks;WASM_GUESTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; run "$app" "$(FILL=1 "$here/Guests/run.sh" | tail -1)" || code=1 ;;
     components) tests="$(python3 "$here/Components/prepare.py")"; app="$(program components Components)"
       run "$app" bombs | grep -E "WRONG|did harm" || code=1; run "$app" host "$tests-own/host.wasm" || code=1; run "$app" "$tests-own" -words || code=1
       for steps in "" 7; do SLICES=$steps run "$app" "$tests" -known "$here/Components/known.txt" || code=1; done ;;

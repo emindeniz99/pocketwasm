@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# run.sh: one class of C# for every guest: plugins in Rust and C with what wit-bindgen makes of the generated .wit, a guest that lies, and scripts. UPDATE=1 writes the folder expected anew.
+# FILL=1: only fills the folder that the program reads, and prints it. Needs cargo with the target wasm32-unknown-unknown; brings wasi-sdk, wasm-tools and wit-bindgen, each by its hash.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/guests.XXXX")"
+. "$here/../../plugins/guests/tools.sh"
+build() { dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-NONE}\"" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; return 1; }; }
+if [ -z "${FILL:-}" ]; then
+  build
+  # What the generator writes for who makes guests, against what stands in the repository.
+  mkdir "$out/files"; dotnet "$out/program/guests.dll" files "$out/files"
+  [ -z "${UPDATE:-}" ] || cp "$out"/files/kinds.* "$here/expected/"
+  diff -r "$here/expected" "$out/files" || { echo "WRONG the files for guests are others than in $here/expected"; exit 1; }
+fi
+wit="$here/expected/kinds.wit"; "$WASM_TOOLS" component wit "$wit" > /dev/null
+CARGO_TARGET_DIR="$cache/guests-rust" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$here/rust/Cargo.toml" >&2
+cp "$cache/guests-rust/wasm32-unknown-unknown/release/guest.wasm" "$out/rust.wasm"
+"$WIT_BINDGEN" c "$wit" -w guest --out-dir "$out/c" > "$out/c.txt" 2>&1 || { cat "$out/c.txt"; exit 1; }
+"$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -I "$out/c" "$here/c/plugin.c" "$out/c/guest.c" "$out/c/guest_component_type.o" -o "$out/c.wasm"
+"$WASM_TOOLS" parse "$here/lies.wat" -o "$out/lies.wasm"
+[ -z "${FILL:-}" ] || { echo "$out"; exit 0; }
+dotnet "$out/program/guests.dll" "$out"

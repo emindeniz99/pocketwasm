@@ -1,0 +1,435 @@
+#if WASM_GUESTS
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Threading.Tasks;
+using WasmCore.Generated;
+
+namespace WasmCore
+{
+    /// <summary>A script threw an error that it does not catch, or it was stopped at a limit. <see cref="Exception.InnerException"/> is the exception of C# or the trap that caused it.</summary>
+    public sealed class ScriptError : Exception
+    {
+        /// <summary>Where in the script, as the engine prints its calls. Can be empty.</summary>
+        public readonly string Calls;
+
+        public ScriptError(string message, string calls = "", Exception inner = null)
+            : base(message, inner)
+        {
+            Calls = calls;
+        }
+    }
+
+    /// <summary>
+    /// Scripts in an engine that comes as WebAssembly: QuickJS, Lua, or another one that has the functions of plugins/guests/guest.h. C# is the same for all.
+    /// <para><see cref="Give"/> what scripts may use, make the instance with the imports of <see cref="AddTo"/>, then <see cref="First"/>. In each frame call <see cref="GuestHost.Update"/>.</para>
+    /// </summary>
+    public sealed class Scripts : GuestHost
+    {
+        readonly List<IGuest> roots = new List<IGuest>();
+
+        // The number of a type for the engine is its place here.
+        readonly List<GuestType> types = new List<GuestType>();
+
+        // Which number an object has, so that a script gets the same one again.
+        readonly Dictionary<object, int> places = new Dictionary<object, int>(new Same());
+        readonly Packed packed;
+        Instance engine;
+        Function room,
+            run,
+            call,
+            done,
+            collect;
+        readonly long[] two = new long[2],
+            three = new long[3],
+            one = new long[1];
+        int depth,
+            nextTask;
+        bool isStopped,
+            collects;
+        Exception last;
+
+        // The values that "answer" gives: packed, except while the engine collects.
+        Packed answering;
+#if !WASM_NO_SNAPSHOTS
+        byte[] state;
+        Action objects;
+#endif
+
+        sealed class Same : IEqualityComparer<object>
+        {
+            bool IEqualityComparer<object>.Equals(object a, object b)
+            {
+                return ReferenceEquals(a, b);
+            }
+
+            int IEqualityComparer<object>.GetHashCode(object o)
+            {
+                return RuntimeHelpers.GetHashCode(o);
+            }
+        }
+
+        public Scripts()
+        {
+            answering = packed = new Packed(this);
+        }
+
+        /// <summary>An error that no call of C# can throw: in a script that went on after an answer came, or in a promise that nobody looks at.</summary>
+        public event Action<ScriptError> Failed;
+
+        /// <summary>Gives scripts an object of a class with [Guest("name")] under this name. Before <see cref="First"/>.</summary>
+        public Scripts Give(object root)
+        {
+            var guest = root as IGuest;
+            if (guest == null || guest.Type.Root == null)
+                throw new ArgumentException(
+                    "scripts begin with an object of a class with [Guest(\"name\")]",
+                    nameof(root)
+                );
+            if (engine != null)
+                throw new InvalidOperationException("give it before the engine starts");
+            foreach (IGuest other in roots)
+                if (other.Type.Root == guest.Type.Root)
+                    throw new ArgumentException("scripts have " + guest.Type.Root + " already", nameof(root));
+            roots.Add(guest);
+            Know(guest.Type);
+            // The first numbers belong to these, so they are the same after a saved start.
+            places.Add(guest, Keep(guest));
+            return this;
+        }
+
+        void Know(GuestType type)
+        {
+            if (types.Contains(type))
+                return;
+            types.Add(type);
+            foreach (GuestType other in type.Uses())
+                Know(other);
+        }
+
+        internal int NumberOf(GuestType type)
+        {
+            for (int i = 0; i < types.Count; i++)
+                if (types[i] == type)
+                    return i;
+            throw new InvalidOperationException(
+                "scripts do not know "
+                    + type.Text.Split('\n')[0].Substring(2)
+                    + ": no member that they can use names this type"
+            );
+        }
+
+        internal int PlaceOf(IGuest o)
+        {
+            if (places.TryGetValue(o, out int number))
+                return number;
+            number = Keep(o);
+            places.Add(o, number);
+            return number;
+        }
+
+        internal override void Full()
+        {
+            // The engine may not know yet that scripts forgot some.
+            if (collect != null && !collects)
+            {
+                collects = true;
+                try
+                {
+                    collect.Call();
+                }
+                finally
+                {
+                    collects = false;
+                }
+            }
+            if (Objects >= MostObjects)
+                throw new InvalidOperationException(
+                    "scripts hold " + MostObjects + " objects of the game and let none go"
+                );
+        }
+
+        /// <summary>Adds the functions that an engine needs.</summary>
+        public Imports AddTo(Imports imports)
+        {
+            return imports
+                .Add("guest", "call", "iiiii:i", Called)
+                .Add("guest", "answer", "i:", c =>
+                {
+                    c.Memory.Write(c.Int(0), new ReadOnlySpan<byte>(answering.Goes, 0, answering.Length));
+                    answering.Clear();
+                    return 0;
+                })
+                .Add("guest", "drop", "i:", c =>
+                {
+                    int number = c.Int(0);
+                    if (Find(number) is object o && number > roots.Count)
+                    {
+                        places.Remove(o);
+                        Drop(number);
+                    }
+                    return 0;
+                })
+                .Add("guest", "failed", "ii:", c =>
+                {
+                    ScriptError e = Error(c.Text(0));
+                    if (Failed == null)
+                        throw e;
+                    Failed(e);
+                    return 0;
+                });
+        }
+
+        // A script uses a member: the object, the member, the arguments, where the answer goes and how much fits there. Gives the length of the answer; when that is more, the engine asks for it again.
+        long Called(Call c)
+        {
+            // A script can have a function that runs when its table is collected. A value for the engine is half written then.
+            Packed p = answering = collects ? new Packed(this) : packed;
+            int length = c.Int(3);
+            c.Spend(20 + ((uint)length >> 2));
+            if ((uint)length > (uint)MostBytes)
+                throw new WasmTrap(TrapKind.Limit, "the arguments take more than " + MostBytes + " bytes");
+            p.Clear();
+            p.Load(c.Memory.Read(c.Int(2), length));
+            try
+            {
+                var o = Find(c.Int(0)) as IGuest;
+                if (o == null)
+                    throw new InvalidOperationException("the game has let go of this object");
+                o.Call(c.Int(1), p);
+            }
+            catch (Exception e) when (!(e is WasmTrap))
+            {
+                last = e;
+                p.Fail(e);
+            }
+            int size = p.Length;
+            if (size > c.Int(4))
+                return size;
+            c.Memory.Write(c.Int(2), new ReadOnlySpan<byte>(p.Goes, 0, size));
+            p.Clear();
+            return size;
+        }
+
+        /// <summary>Starts the engine in a new instance and tells it what was given. When the module has a function _initialize, call that before.</summary>
+        public void First(Instance instance)
+        {
+            Take(instance);
+            var text = new StringBuilder();
+            foreach (GuestType type in types)
+                text.Append(type.Text).Append('\n');
+            foreach (IGuest root in roots)
+                text.Append("o ").Append(root.Type.Root).Append(' ').Append(types.IndexOf(root.Type)).Append('\n');
+            byte[] bytes = Encoding.UTF8.GetBytes(text.ToString());
+            Begin();
+            try
+            {
+                two[0] = Put(bytes, bytes.Length);
+                two[1] = bytes.Length;
+                if (instance.Function("guest_start").Call(two) == 0)
+                    throw new WasmTrap(TrapKind.Limit, "the script engine has too little memory to start");
+            }
+            finally
+            {
+                End();
+            }
+        }
+
+        /// <summary>Takes an instance that goes on from a saved state, in which the same things were given in the same order. Objects of the game that scripts held then are gone.</summary>
+        public void Use(Instance instance)
+        {
+            Take(instance);
+            instance.Function("guest_forget").Call();
+        }
+
+        void Take(Instance instance)
+        {
+            if (engine != null)
+                throw new InvalidOperationException("these scripts have an engine; make a new object for another one");
+            room = instance.Function("guest_room");
+            run = instance.Function("guest_run");
+            call = instance.Function("guest_call");
+            done = instance.Function("guest_done");
+            collect = instance.Function("guest_collect");
+            engine = instance;
+        }
+
+#if !WASM_NO_SNAPSHOTS
+        /// <summary>Remembers the engine as it is now. When a script has to be stopped at a limit, everything goes back to this moment, and the next script can run. Without it no script runs any more after that. Takes about a millisecond and as much memory as the engine has.</summary>
+        public void Remember()
+        {
+            Ready();
+            state = engine.Save();
+            objects = Copied();
+        }
+#endif
+
+        void Ready()
+        {
+            if (engine == null)
+                throw new InvalidOperationException("the engine has not started: call First or Use");
+            if (isStopped)
+                throw new InvalidOperationException("a script was stopped before, and Remember was never called");
+        }
+
+        void Begin()
+        {
+            depth++;
+        }
+
+        void End()
+        {
+            depth--;
+            packed.Clear();
+        }
+
+        long Put(byte[] bytes, int length)
+        {
+            one[0] = length;
+            long to = room.Call(one);
+            if (to == 0)
+                throw new WasmTrap(TrapKind.Limit, "the script engine has no memory for " + length + " bytes");
+            engine.Memory.Write((int)to, new ReadOnlySpan<byte>(bytes, 0, length));
+            return to;
+        }
+
+        /// <summary>Runs a script and gives the value of its last expression in JavaScript, or what it returns in Lua: null, bool, double, string, byte[], object[], a dictionary, or an object of the game. A script that waits gives null and goes on in <see cref="GuestHost.Update"/>.</summary>
+        /// <param name="name">For messages, such as "shop.js".</param>
+        /// <exception cref="ScriptError"/>
+        public object Run(string code, string name = "script")
+        {
+            return Ask(run, name, code, null);
+        }
+
+        /// <summary>Calls a global function of the scripts. Arguments: null, bool, numbers, string, byte[], arrays, Dictionary&lt;string, object&gt;, and types with [Guest].</summary>
+        /// <exception cref="ScriptError"/>
+        public object Call(string function, params object[] arguments)
+        {
+            return Ask(call, function, null, arguments);
+        }
+
+        object Ask(Function f, string name, string code, object[] arguments)
+        {
+            Ready();
+            if (packed.Length != 1)
+                throw new InvalidOperationException("a script cannot run while a value for another one is written");
+            Begin();
+            // Not in the filter: .NET runs it before the finally of the calls inside, IL2CPP after it.
+            bool isOutermost = depth == 1;
+            last = null;
+            try
+            {
+                packed.Give(name);
+                if (code != null)
+                    packed.Give(code);
+                if (arguments != null)
+                    foreach (object x in arguments)
+                        packed.GiveAny(x);
+                byte[] bytes = packed.Goes;
+                int length = packed.Length;
+                two[0] = Put(bytes, length);
+                two[1] = length;
+                packed.Clear();
+                return Answer((int)f.Call(two));
+            }
+            catch (WasmTrap e) when (isOutermost)
+            {
+                throw Stopped(e);
+            }
+            finally
+            {
+                End();
+            }
+        }
+
+        // The place of an answer: its length, and then as C# gives its own.
+        object Answer(int at)
+        {
+            Memory memory = engine.Memory;
+            int length = memory.ReadInt(at);
+            if ((uint)length > (uint)MostBytes)
+                throw new WasmTrap(TrapKind.Limit, "the answer takes more than " + MostBytes + " bytes");
+            packed.Load(memory.Read(at + 4, length));
+            if (packed.Status() == Packed.Good)
+                return packed.Any();
+            throw Error(packed.Text());
+        }
+
+        // The message, and in further lines the calls.
+        ScriptError Error(string text)
+        {
+            int line = text.IndexOf('\n');
+            string message = line < 0 ? text : text.Substring(0, line),
+                calls = line < 0 ? "" : text.Substring(line + 1);
+            Exception cause = last != null && message.EndsWith(last.Message, StringComparison.Ordinal) ? last : null;
+            last = null;
+            return new ScriptError(message, calls, cause);
+        }
+
+        // The engine stands in the middle of its work.
+        ScriptError Stopped(WasmTrap e)
+        {
+            ForgetTasks();
+#if !WASM_NO_SNAPSHOTS
+            if (state != null)
+            {
+                engine.Restore(state);
+                objects();
+                places.Clear();
+                for (int i = 1; i <= Highest; i++)
+                    if (Find(i) is object o)
+                        places.Add(o, i);
+            }
+            else
+#endif
+                isStopped = true;
+            return new ScriptError(
+                e.Kind == TrapKind.Limit ? "the script was stopped: " + e.Message : e.Message,
+                "",
+                e
+            );
+        }
+
+        // ---- answers that come later
+
+        internal int Await(Task task, Action<Packed, Task> end)
+        {
+            int number = ++nextTask;
+            Wait(task, t =>
+            {
+                Begin();
+                bool isOutermost = depth == 1;
+                try
+                {
+                    try
+                    {
+                        end(packed, t);
+                    }
+                    catch (Exception e) when (!(e is WasmTrap))
+                    {
+                        last = e;
+                        packed.Fail(e);
+                    }
+                    byte[] bytes = packed.Goes;
+                    int length = packed.Length;
+                    three[1] = Put(bytes, length);
+                    three[0] = number;
+                    three[2] = length;
+                    packed.Clear();
+                    done.Call(three);
+                }
+                catch (WasmTrap e) when (isOutermost)
+                {
+                    throw Stopped(e);
+                }
+                finally
+                {
+                    End();
+                }
+            });
+            return number;
+        }
+    }
+}
+#endif
