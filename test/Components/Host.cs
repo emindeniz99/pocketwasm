@@ -160,6 +160,56 @@ static class Host
         Same(Show(one.Call("add", 2u, 3u)), "UInt32 5", "numbers");
     }
 
+    // A call that is given up ends all of them, and what the game gives after that does nothing.
+    static void GivesUp(ComponentFile file)
+    {
+        var store = new Store();
+        ComponentInstance one = New(
+            file,
+            new ComponentImports { MissingFunctionsTrap = true }.Add("test:host/all@1.5.0", "slow", c =>
+            {
+                slow = c.Later();
+                return null;
+            })
+        );
+        ComponentCall never = one.Begin("slow", 1u);
+        never.Stop();
+        ComponentCall call = null;
+        Same(
+            never.IsDone + " " + (never.Result == null) + " " + Error(() => one.Begin("slow", 1u)),
+            "True True Trap: " + Entered,
+            "a call that never ran is given up"
+        );
+        one = New(file, new ComponentImports { MissingFunctionsTrap = true }.Add("test:host/all@1.5.0", "slow", c =>
+            {
+                slow = c.Later();
+                Same(
+                    Error(call.Stop),
+                    "InvalidOperationException: the component is running",
+                    "a call that runs is not given up"
+                );
+                return null;
+            }), store);
+        call = one.Begin("slow", 1u);
+        ComponentCall other = null;
+        for (uint i = 0; i < 100; i++)
+            other = one.Begin("slow", i);
+        call.Run(1000000);
+#if WASM_CONVERTED
+        long most = store.BytesUsed;
+#endif
+        call.Stop();
+        call.Stop();
+        slow.Done(5u);
+        Same(call.Run(1000) + " " + (call.Result == null), "True True", "a call that waits is given up");
+        Same(Error(() => other.Run(1000)), "Trap: " + Entered, "and the others with it");
+#if WASM_CONVERTED
+        Same((most - store.BytesUsed > 20000).ToString(), "True", "their registers are gone");
+#endif
+    }
+
+    const string Entered = "cannot enter component instance: an error stopped the components of this store";
+
     static void Later(ComponentInstance one)
     {
         ComponentCall call = one.Begin("slow", 1u);
@@ -401,6 +451,7 @@ static class Host
         ComponentInstance one = Make(component);
         Values(one);
         Later(one);
+        GivesUp(component);
         Streams(one);
         Resources(one);
         Mistakes(component);

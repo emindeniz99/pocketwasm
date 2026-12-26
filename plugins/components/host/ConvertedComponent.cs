@@ -712,8 +712,13 @@ namespace WasmCore.Converted
             return new WasmTrap(TrapKind.Unlinkable, "the component exports no function " + name);
         }
 
+        // A call without tasks was given up.
+        internal bool IsOver;
+
         Values Start(string name, out Function f)
         {
+            if (IsOver)
+                throw Values.Trap("cannot enter component instance: a call was given up");
             Told told = Find(name) ?? throw Missing(name);
             f = Instance.Function(told.Core);
             string own = f.Signature;
@@ -884,6 +889,23 @@ namespace WasmCore.Converted
                 if (IsWaiting || watch.Elapsed.TotalMilliseconds >= milliseconds)
                     return false;
             return true;
+        }
+
+        /// <summary>Gives it up, such as one that takes too long. The component stays in the middle of its work, so its other calls end too and nothing can call it again: go on with a new instance.</summary>
+        public void Stop()
+        {
+            if (IsDone)
+                return;
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
+            if (task != null)
+                task.Stop();
+            else
+#endif
+            {
+                run.Stop();
+                one.IsOver = true;
+            }
+            IsDone = true;
         }
     }
 #endif

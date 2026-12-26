@@ -516,6 +516,17 @@ namespace WasmCore
             return true;
         }
 
+        /// <summary>Gives it up, such as one that takes too long. The component stays in the middle of its work, so its other calls end too and nothing can call it again: go on with a new instance.</summary>
+        public void Stop()
+        {
+            if (IsDone)
+                return;
+            if (tasks.Store.IsBusy)
+                throw new InvalidOperationException("the component is running");
+            tasks.Stop();
+            IsDone = true;
+        }
+
         // To the end, on the fuel for one call.
         internal void Finish()
         {

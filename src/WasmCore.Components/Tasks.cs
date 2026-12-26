@@ -489,10 +489,10 @@ namespace WasmCore
             get { return Current == null && Pick(out _) == null; }
         }
 
-        void Stop()
+        // After an error, or when a call is given up: what is paused is gone.
+        public void Stop()
         {
             IsDead = true;
-            // After an error: what is paused is gone.
             Store.Abandon(Current);
             foreach (Thread one in waiting)
                 Store.Abandon(one);

@@ -195,6 +195,22 @@ static class ValueTests
         Same(Error(() => slow.Done(1u)), "InvalidOperationException: the result is there already", "a second result");
     }
 
+    // Last: nothing can call it after that.
+    static void GivesUp(ComponentInstance one)
+    {
+        ComponentCall call = one.Begin("slow", 1u);
+        call.Run(1000);
+        call.Stop();
+        call.Stop();
+        slow.Done(5u);
+        Same(call.Run(1000) + " " + (call.Result == null), "True True", "a call that waits is given up");
+        Same(
+            Error(() => one.Call("add", 2u, 3u)),
+            "Trap: cannot enter component instance: a call was given up",
+            "and nothing calls it again"
+        );
+    }
+
     static void Resources(ComponentInstance one)
     {
         dropped = "";
@@ -407,6 +423,7 @@ static class ValueTests
         one = Make(component);
         Later(one);
         Resources(one);
+        GivesUp(one);
         Mistakes(component);
         Lies(Get("bad"));
         Same(

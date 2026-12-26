@@ -196,6 +196,15 @@ namespace WasmCore.Converted
             stands = false;
         }
 
+        /// <summary>Gives up all calls, such as those that take too long. The component stays in the middle of its work, and nothing can call it again: go on with a new instance.</summary>
+        public void Stop()
+        {
+            if (IsRunning)
+                throw new InvalidOperationException("the component is running");
+            isOver = true;
+            End();
+        }
+
         internal void MustLive()
         {
             if (isOver && !IsRunning)
@@ -281,6 +290,14 @@ namespace WasmCore.Converted
         {
             this.tasks = tasks;
             Id = id;
+        }
+
+        /// <summary>As <see cref="ComponentTasks.Stop"/>, when it is not done.</summary>
+        public void Stop()
+        {
+            if (!IsDone)
+                tasks.Stop();
+            IsDone = true;
         }
 
         /// <summary>Goes on for about so many steps, and says whether it is done.</summary>

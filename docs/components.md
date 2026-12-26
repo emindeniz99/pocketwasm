@@ -149,7 +149,7 @@ while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame
 Show((object[])call.Result);
 ```
 
-- `Limits.Fuel` counts for each slice and not for the whole call. Count the slices of a component that you do not trust, and call `Stop`.
+- `Limits.Fuel` counts for each slice and not for the whole call. Count the slices of a component that you do not trust, and call `call.Stop()`. That ends its other calls too, and nothing can call it again: go on with a new instance in a new store.
 - `call.IsWaiting` says that nothing can go on before a `Done` comes.
 - Several calls may be open at a time. They take turns, and no thread of the system is needed, so this works in a browser.
 - `Call` runs to the end at once. It throws when the plugin has to wait for C#.
