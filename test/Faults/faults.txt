@@ -612,7 +612,7 @@ Pause.cs
 
 a file that cannot be read now
 TwoPlaces.cs
-< catch (Exception e) when (IsOfFiles(e)) { return null; }
+< catch (Exception e) when (KeptFile.IsOfFiles(e)) { return null; }
 > catch (FormatException) { return null; }
 
 a new file over the one that the game takes
@@ -626,9 +626,9 @@ TwoPlaces.cs
 > 
 
 a joined module that is gone keeps the bytes of its code
-Joiner.cs
-< if (f.Code != null) one.Bytes += f.Code.Length * 16L;
-> 
+Store.cs
+< long bytes = f.Code.Length * 16L;
+> long bytes = 0;
 
 a joined module that is gone keeps its places
 Joiner.cs
@@ -797,8 +797,8 @@ Instance.cs
 
 a link of functions that is half done
 Instance.cs
-< if (pass == 1) { if (here.Host
-> if (pass >= 0) { if (here.Host
+< if (pass == 0) continue;
+> 
 
 .. leads out of the folder that is open
 Services.cs
@@ -837,13 +837,13 @@ Services.cs
 
 a new file takes no room
 Services.cs
-< if (!files.Room(1024)) return -NoRoom;\n\t\t\t\t\tone.Node
-> one.Node
+< if (!files.Room(1024)) return -NoRoom;\n\t\t\t\t\tc.Spend(files.Cost);\n\t\t\t\t\tone.Node
+> c.Spend(files.Cost); one.Node
 
 a new folder takes no room
 Services.cs
-< if (!files.Room(1024)) return -NoRoom;\n\t\t\t\tfiles.Add
-> files.Add
+< if (!files.Room(1024)) return -NoRoom;\n\t\t\t\tc.Spend(files.Cost);\n\t\t\t\tfiles.Add
+> c.Spend(files.Cost); files.Add
 
 any number of open files
 Services.cs
@@ -912,8 +912,8 @@ Files.cs
 
 a removed file that is open gives its room back
 Files.cs
-< if (node.Users > 0) return;
-> if (node.Users > 0) { used -= 1024 + node.Size; node.Size = -1024; return; }
+< if (node.Users > 0 ||
+> if (node.Users > 0) { used -= 1024 + node.Size; node.Size = -1024; return; }\n\t\t\tif (
 
 the older index counts
 Files.cs
@@ -922,8 +922,8 @@ Files.cs
 
 the index goes over the only good one
 Files.cs
-< KeptFile.Write(Index(1 - place), ++version
-> KeptFile.Write(Index(place), ++version
+< string to = Index(1 - place);
+> string to = Index(place);
 
 times are lost
 Files.cs
@@ -942,8 +942,8 @@ Files.cs
 
 a file is deleted before the index says so
 Files.cs
-< if (old != null) Remove(old);\n\t\t\tSave();
-> if (old != null) { Remove(old); Forget(old); old = null; }
+< try { Save(); }
+> if (gone != null) Forget(gone);\n\t\t\ttry { Save(); }
 
 two names are one
 Files.cs
@@ -1031,8 +1031,8 @@ Instance.cs
 > 
 
 clauses of a joined module stay counted
-Joiner.cs
-< if (f.Code != null) one.Bytes += f.Regions.Length * (long)Region.Bytes;
+Store.cs
+< bytes += f.Regions.Length * (long)Region.Bytes;
 > 
 
 the validator works as long for a joined module as for a file
@@ -1069,6 +1069,206 @@ a vector loses its upper lanes of floats
 Simd.cs
 < up = Two((float)(Bits.Float(b) - Bits.Float(d))
 > up = Two((float)(Bits.Float(b) + Bits.Float(d))
+
+a change that could not be written stays: a new file or folder
+Files.cs
+< if (isNew) { all.Remove(node); used -= 1024 + node.Size; }
+> 
+
+a change that could not be written stays: another name
+Files.cs
+< if (node != null) { node.Parent = wasIn; node.Name = was; }
+> 
+
+a change that could not be written stays: a file that goes
+Files.cs
+< if (gone != null) { gone.IsGone = false; gone.Parent = goneFrom; }
+> 
+
+times that could not be written stay
+Services.cs
+< catch { node.Read = read; node.Written = written; throw; }
+> catch { throw; }
+
+a new file begins with what is there
+Files.cs
+< Open(one, FileMode.Create);
+> Open(one);
+
+a file that no index names stays
+Files.cs
+< if (all.Count > 0) Delete(folder + "/" + (next + 1));
+> 
+
+a new file whose index could not be written stays on the disk
+Files.cs
+< catch { one.Stream.Dispose(); Delete(Path(one)); throw; }
+> catch { one.Stream.Dispose(); next = one.Number; throw; }
+
+a changed file is closed for nothing
+Files.cs
+< return node.Users == 1 && node.IsChanged && !node.IsGone ? Flush + Cost : 0;
+> return 0;
+
+only the file that is closed by its own number costs steps
+Services.cs
+< Open goes = to == -1 ? one : open[to];\n\t\t\t\tif (IsFile(goes))
+> Open goes = to == -1 ? one : open[to];\n\t\t\t\tif (to == -1 && IsFile(goes))
+
+the names of an index cost nothing
+Files.cs
+< foreach (Node one in all) r += 32 + one.Name.Length * 3L;
+> 
+
+a new folder costs nothing
+Services.cs
+< c.Spend(files.Cost);\n\t\t\t\tfiles.AddFolder
+> files.AddFolder
+
+a new file costs nothing
+Services.cs
+< c.Spend(files.Cost);\n\t\t\t\t\tone.Node
+> one.Node
+
+times cost nothing
+Services.cs
+< c.Spend(files.Cost);\n\t\t\t\tlong read
+> long read
+
+another name costs nothing
+Services.cs
+< c.Spend(files.Cost);\n\t\t\tfiles.Change
+> files.Change
+
+only one part of a path costs steps
+Services.cs
+< if (b == '/') parts++;
+> 
+
+random bytes cost a step each
+Services.cs
+< c.Spend(length * 4L);
+> c.Spend(length);
+
+fd_sync costs nothing
+Services.cs
+< c.Spend(FileTree.Flush); one.Node.Stream.Flush(true);
+> one.Node.Stream.Flush(true);
+
+a write that half fits is not counted
+Files.cs
+< catch (ArgumentException e) { throw TooLarge(e); }\n\t\t\tfinally { Changed(node); }\n\t\t}\n\n\t\tpublic void Resize
+> catch (ArgumentException e) { throw TooLarge(e); }\n\t\t\tChanged(node);\n\t\t}\n\n\t\tpublic void Resize
+
+a file that is too large ends in an exception of .NET
+Files.cs
+< try { node.Stream.Position = at; node.Stream.Write(bytes); node.Stream.Flush(); }\n\t\t\tcatch (ArgumentException e)
+> try { node.Stream.Position = at; node.Stream.Write(bytes); node.Stream.Flush(); }\n\t\t\tcatch (FormatException e)
+
+bytes that found no room wait for the next write
+Files.cs
+< FileShare.Read, 1);
+> FileShare.Read);
+
+an index that could not be read once is never read
+Services.cs
+< FileTree tree = Folder == null ? null : new FileTree(Folder, IsReadOnly, MostBytes, Time);\n\t\t\topen = new Open[8];
+> open = new Open[8];\n\t\t\tFileTree tree = Folder == null ? null : new FileTree(Folder, IsReadOnly, MostBytes, Time);
+
+Close ends at the first file that fails
+Services.cs
+< catch (Exception e) when (KeptFile.IsOfFiles(e)) { first = first ?? e; }
+> catch (FormatException e) { first = first ?? e; }
+
+an index with folders in each other
+Files.cs
+< if (++steps > count) return false;
+> if (++steps > count) break;
+
+an index with a parent that is no folder
+Files.cs
+< (!all[up].IsFolder || all[up].IsGone)
+> (all[up].IsGone)
+
+an index with a parent that is gone
+Files.cs
+< (!all[up].IsFolder || all[up].IsGone)
+> (!all[up].IsFolder)
+
+an index with a name over its end
+Files.cs
+< if (length < 0 || length > b.Length - 32 - at) return false;
+> 
+
+names of an index that was changed stay
+Files.cs
+< if (b != null && !Load(b)) { all.Clear(); next = 0; used = 0; }
+> if (b != null && !Load(b)) { }
+
+a program without a memory
+Services.cs
+< if (memory == null) Fail.Unlinkable("the program exports no memory");
+> 
+
+_start with arguments
+Instance.cs
+< if (start.Type.Params.Length != 0) Fail.Unlinkable("_start takes no arguments");
+> 
+
+a link leaves code that was made before
+Instance.cs
+< again |= here.Address != mine[at];
+> 
+
+a link changes a function that others import too
+Instance.cs
+< if (made) mine[i] = found.Address;
+> mine[i] = found.Address;
+
+a link leaves references to the missing function
+Instance.cs
+< if (mine[at] != 0) Store.Functions[mine[at]] = f;
+> 
+
+the code of a link stays counted
+Instance.cs
+< Store.Take(-Store.Drop((Function)Items[0][i]));
+> Store.Drop((Function)Items[0][i]);
+
+a state after a link does not know the missing function
+Snapshot.cs
+< || mine[i] == reference
+> 
+
+a joiner lets a module of another store go
+Joiner.cs
+< && all[i].Caller.Store == store
+> 
+
+Prepare stays at a function that it cannot translate
+Instance.cs
+< Store.Prepare((Function)Items[0][prepared++]);
+> { Store.Prepare((Function)Items[0][prepared]); prepared++; }
+
+more than 2 GB of a memory at a time
+Memory.cs
+< if ((uint)length > 0x7FFFFFC7) Fail.Limit("more than 2 GB at a time");
+> 
+
+a restored state gives the function that a link brought
+Snapshot.cs
+< mine[number - 1] != 0 ? mine[number - 1] : Items
+> false ? 0 : Items
+
+a state with less than the smallest table
+Snapshot.cs
+< if (length < t.Least) Fail.Malformed("the state is damaged");
+> 
+
+a state with less than the smallest memory
+Snapshot.cs
+< if (size < memory.Least) Fail.Malformed("the state is damaged");
+> if (size < 0) Fail.Malformed("the state is damaged");
 
 an older call goes on while a later one is paused
 Pause.cs

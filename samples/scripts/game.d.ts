@@ -27,4 +27,32 @@ declare module "game" {
   /** What this event kept for this player with save, also after the game was closed. */
   export function saved(): string | null
   export function save(text: string): void
+
+  // ---- more windows
+  /** picture: one that loadPicture has brought, or null. */
+  export interface WindowContent { title: string; text: string; picture: string | null; buttons: string[] }
+  /** A window of its own. The answer is the place of the button, or null when the player closes it. */
+  export function showWindow(content: WindowContent): Promise<number | null>
+
+  // ---- rewards
+  /** Gives things once for each id, for this player and this event, also after the game was closed. False: they were given before. */
+  export function giveReward(id: string, items: Item[]): boolean
+
+  // ---- the game's server
+  /** A setting that the team can change on its server, or null. */
+  export function remote(name: string): string | null
+  export interface Reply { status: number; text: string }
+  /** Asks the game's server. A path such as "/events/list"; body: what to send, or null to only read. The status is 0 without a network. */
+  export function request(path: string, body: string | null): Promise<Reply>
+
+  // ---- pictures, sounds, effects: names that the game or its server knows
+  /** False: there is none, or no network. Then show the window without it. */
+  export function loadPicture(name: string): Promise<boolean>
+  export function playSound(name: string): void
+  export function playEffect(name: string): void
+
+  // ---- purchases with real money. The store asks the player, and the game gives what was bought, never the script.
+  export interface Product { id: string; title: string; price: string }
+  export function products(ids: string[]): Promise<Product[]>
+  export function buy(id: string): Promise<"bought" | "cancelled" | "failed">
 }

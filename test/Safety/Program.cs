@@ -199,6 +199,7 @@ static class Program
 
 	static void Callbacks()
 	{
+		States();
 		// A module with the import h and the functions: call(i) = h(i) + 1; loop() for ever; bad() has an unreachable; grow() grows the memory; get(at) reads a byte; deep(n) calls itself n times, then h.
 		byte[] b = new Build().Type("i", "i").Type("", "").Add(2, "e", "h", 0, 0)
 			.Function(0, null, 0x20, 0, 0x10, 0, 0x41, 1, 0x6A).Function(1, null, 0x03, 0x40, 0x0C, 0, 0x0B).Function(1, null, 0x00).Function(1, null, 0x41, 1, 0x40, 0, 0x1A)
@@ -393,6 +394,12 @@ static class Program
 		sets = new Instance(new Module(new Build().Type().Type("i", "").Type("", "i").Add(2, "e", "h", 0, 0).Add(13, 0, 0).Function(1, null, 0x20, 0, 0x24, 0, 0x08, 0).Function(2, null, 0x02, 0x40, 0x1F, 0x40, 1, 2, 0, 0x10, 0, 0x0B, 0x0B, 0x23, 0)
 			.Add(6, I32, 1, 0x41, 55, 0x0B).Export("set", 0, 1).Export("get", 0, 2).Bytes()), new Imports().Add("e", "h", ":", c => { for (int i = 0; i < 1000; i++) new Instance(module, imports, store); sets.Call("set", 66); return 0; }), store);
 		Check(sets.Call("get") == 66, "a global that changed after the store grew");
+		// What it writes then goes to the new list of the store.
+		var writes = new Instance(new Module(new Build().Type("i", "i").Type().Add(2, "e", "h", 0, 0).Function(1, null, 0x02, 0x40, 0x1F, 0x40, 1, 2, 0, 0x41, 0, 0x10, 0, 0x1A, 0x0B, 0x0B, 0x41, 7, 0x24, 0)
+			.Add(6, I32, 1, 0x41, 1, 0x0B).Export("f", 0, 1).Export("g", 3, 0).Bytes()), imports, store);
+		now = c => { for (int i = 0; i < 1000; i++) new Global(store, 'i', i); return one.Call("throw", 9); };
+		writes.Call("f");
+		Check(((Global)writes.Export("g")).Value == 7, "a global that is set after the store grew");
 		now = c => c.Int(0) == 0 ? one.Call("throw", 77) : one.Call("call", c.Int(0) - 1);
 		Check(one.Call("catch", 5) == 77, "through six calls into each other");
 		now = c => { try { one.Call("throw", 5); } catch (WasmTrap) { } return 3; };
@@ -849,6 +856,47 @@ static class Program
 		one.Call("keep", 0);
 	}
 #endif
+
+	// ---- states that come back
+
+	static void States()
+	{
+#if !WASM_NO_SNAPSHOTS
+		byte[] none = null;
+		// A table of 3 and a memory of 1 that grow to 5 and 2. No module can make them smaller than they were at the start, so a state that says so is damaged. One between the two is good.
+		var module = new Module(new Build().Type().Add(4, 0x70, 0, 3).Add(5, 0, 1).Function(0, none, 0x41, 1, 0x40, 0, 0x1A).Export("grow", 0, 0).Export("t", 1, 0).Export("m", 2, 0).Bytes());
+		var one = new Instance(module); byte[] small = one.Save(); one.Call("grow"); byte[] large = one.Save();
+		one.Restore(small); Check(one.Memory.Pages == 1, "a state from before"); one.Restore(large); Check(one.Memory.Pages == 2, "and the later one");
+		// At 8 the length of the table, its places behind it, then the size of the memory in 8 bytes.
+		byte[] less = new byte[small.Length - 4]; Array.Copy(small, 0, less, 0, 8); less[8] = 2; Array.Copy(small, 16, less, 12, small.Length - 16);
+		Check(End(() => one.Restore(less)) == "Malformed" && ((Table)one.Export("t")).Length == 3, "a table that is smaller than at the start");
+		less = (byte[])small.Clone(); Check(BitConverter.ToInt32(less, 24) == 65536, "where the size of the memory stands"); BitConverter.GetBytes(0).CopyTo(less, 24); BitConverter.GetBytes(0).CopyTo(less, 32);
+		Check(End(() => one.Restore(less)) == "Malformed" && one.Memory.Pages == 2, "a memory that is smaller than at the start");
+#if !WASM_NO_GC
+		// A segment with an array of 3000 numbers, which each state brings back anew: elem.drop, a loop without an end, and the first number of the array.
+		byte[] array = { 0x5E, 0x7F, 1 };
+		module = new Module(new Build().Add(1, array).Type().Type("", "i").Add(4, 0x6A, 0, 1).Function(1, none, 0xFC, 13, 0).Function(1, none, 0x03, 0x40, 0x0C, 0, 0x0B)
+			.Function(2, none, 0x41, 0, 0x41, 0, 0x41, 1, 0xFC, 12, 0, 0, 0x41, 0, 0x25, 0, 0xFB, 0x16, 0, 0x41, 0, 0xFB, 11, 0).Export("drop", 0, 0).Export("forever", 0, 1).Export("first", 0, 2)
+			.Add(9, 5, 0x6A, 1, 0x41, 5, 0x41, S(3000), 0xFB, 6, 0, 0x0B).Bytes());
+		var limits = new Limits { Bytes = 2 << 20, Fuel = 20000 }; one = new Instance(module, null, new Store(limits)); byte[] state = one.Save(); string end = ""; int n = 0;
+		for (; n < 2000 && end == ""; n++) { one.Call("drop"); if (End(() => one.Call("forever")) != "Limit") end = "it ended"; else try { one.Restore(state); } catch (WasmTrap e) { end = e.Message; } }
+		Check(end == "" && one.Call("first") == 5, "a state after a call without fuel, " + n + " times with objects: " + end);
+#if !WASM_NO_JOIN
+		// The same with modules that are joined and let go. Each has a segment with such an array; variables stay in the store and count.
+		byte[] with = new Build().Add(1, array).Add(9, 5, 0x6A, 1, 0x41, S(3000), 0xFB, 7, 0, 0x0B).Bytes();
+		one = new Instance(new Module(new Build().Type("ii", "i").Type("i", "").Type("ii", "").Add(2, "wasm", "join", 0, 0).Add(2, "wasm", "leave", 0, 1).Add(5, 0, 1).Function(2, none, 0x20, 0, 0x20, 1, 0x10, 0, 0x10, 1).Export("both", 0, 2).Bytes()), new Joiner().AddTo(new Imports()), new Store(new Limits { Bytes = 2 << 20 }));
+		one.Memory.Write(0, with); end = ""; for (n = 0; n < 2000 && end == ""; n++) try { one.Call("both", 0, with.Length); } catch (WasmTrap e) { end = e.Message; }
+		Check(end == "", "modules with objects that come and go, " + n + " times: " + end);
+		// Whatever fuel there is, a call that ends in the middle leaves nothing counted: also not when the collection takes the last of it.
+		var few = new Limits { Bytes = 2 << 20 }; one = new Instance(one.Module, new Joiner().AddTo(new Imports()), new Store(few)); one.Memory.Write(0, with); for (int i = 0; i < 200; i++) one.Call("both", 0, with.Length);
+		// Every second join collects, so one before each try with little fuel.
+		// More than 500 bytes are an instance: that module was joined, and the fuel ended before it could leave.
+		string leaks = ""; for (long fuel = 1000; fuel < 3000 && leaks == ""; fuel++) { one.Call("both", 0, with.Length); long before = one.Store.BytesUsed; few.Fuel = fuel; string how = End(() => one.Call("both", 0, with.Length)); few.Fuel = 1 << 30; if (how == "Limit" && one.Store.BytesUsed - before > 0 && one.Store.BytesUsed - before < 500) leaks = "with " + fuel + " steps " + (one.Store.BytesUsed - before) + " bytes"; }
+		Check(leaks == "", "joining without enough fuel keeps bytes: " + leaks);
+#endif
+#endif
+#endif
+	}
 
 	// ---- edges
 

@@ -260,13 +260,13 @@ static class LoaderPart
 		t.Same("random files and their version", bad, "");
 	}
 
-	// The game downloads into one array again and again. Functions are read at their first call, long after the check.
+	// The game downloads into one array again and again. Functions are read at their first call, long after the check, so the text of Module and Loader asks for a copy then. The file on the disk is a copy of its own.
 	static void Changed(Tests t)
 	{
 		byte[] room = File_(1);
 		string f = New();
-		var i = new Instance(new Loader(f, null).Keep("plugin", 1, room));
+		var i = new Instance(new Loader(f, null).Keep("plugin", 1, (byte[])room.Clone()));
 		File_(2).CopyTo(room, 0);
-		t.Same("the array of a download is used again", i.Call("which"), 1);
+		t.Same("the array of a download is used again", i.Call("which") + " " + new Instance(new Loader(f, null).Find("plugin")).Call("which"), "1 1");
 	}
 }

@@ -14,12 +14,12 @@ static partial class Exports
 
 	static void Main() { }
 
-	/// <summary>Asks the game of the preview: the name of a function and its arguments. Gives {"gives": value} or {"error": text}.</summary>
+	/// <summary>Asks the game of the preview: the name of a function and its arguments. time: how long the script has lived, in milliseconds. Gives {"gives": value} or {"error": text}.</summary>
 	[JSImport("globalThis.game")]
-	private static partial string Game(string name, string arguments);
+	private static partial string Game(string name, string arguments, double time);
 
 	[JSImport("globalThis.log")]
-	private static partial void Log(string level, string line);
+	private static partial void Log(string level, string line, double time);
 
 	static Limits Limits(double fuel, double bytes) => new() { Fuel = (long)fuel, Bytes = (long)bytes };
 
@@ -50,12 +50,12 @@ static partial class Exports
 					var all = new JsonArray();
 					foreach (object one in a) all.Add(Node(one));
 					if (stands) { string id = "q" + questions.Count; questions.Add(id, question); all.Add((JsonNode)id); }
-					JsonNode r = JsonNode.Parse(Game(name, all.ToJsonString()));
+					JsonNode r = JsonNode.Parse(Game(name, all.ToJsonString(), script?.Time ?? 0));
 					if (r["error"] != null) throw new InvalidOperationException((string)r["error"]);
 					return stands ? question : Value(r["gives"]);
 				};
 			}
-			script = new JzScript(new Module(file), game, Limits(fuel, bytes)) { MayWait = true, Log = Log, Unhandled = e => Log("error", e.Name + ": " + e.Message) };
+			script = new JzScript(new Module(file), game, Limits(fuel, bytes)) { MayWait = true, Log = (level, line) => Log(level, line, script?.Time ?? 0), Unhandled = e => Log("error", e.Name + ": " + e.Message, script?.Time ?? 0) };
 			script.Clock = () => clock + (script?.Time ?? 0);
 			return null;
 		});

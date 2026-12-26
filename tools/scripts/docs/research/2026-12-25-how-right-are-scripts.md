@@ -76,3 +76,18 @@ A trap of this kind stood in our own way. JZ makes a parameter of which only num
 - JZ's module in a player of Unity. The C# classes ran as programs of Unity's il2cpp for Linux with stripping level High.
 - `optimize: true` and SIMD for scripts beyond JZ's own tests. The build takes the small form without both, `--fast` and `--simd` give them.
 - Scripts that run for days. The longest had 1,200 calls with 5 MB alive.
+
+## After the repairs of the core, 2026-12-26
+
+The 22 files with those 46 tests ran again on the core with both repairs. 15 of the 46 pass now, and one more fails. The other 31 are no fault of the core:
+
+| | Why |
+|---:|---|
+| 19 | Threads: shared memory and `Atomics`, which the core leaves out |
+| 4 | They want more than 2 GB of memory |
+| 7 | The stand-in for V8's `WebAssembly`: its memory is no real `WebAssembly.Memory`, and it has no debugger |
+| 1 | 20 billion steps are not enough for it; V8 has no such limit |
+
+The one that is new is `charCodeAt: runtime correctness` in `optimizer`. The core now takes a reference from C# only when `Store.Reference` gave it, and `conformance/Addon.cs` still makes up its own numbers. That is open; `JzScript` gives no references.
+
+The whole suite did not run again: it takes more than 28 minutes here, and the two repairs touch only what these files showed.

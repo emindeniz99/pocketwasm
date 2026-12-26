@@ -10,7 +10,7 @@ node check.mjs offer.ts                          # may it go to players?
 
 [samples/scripts](../../samples/scripts) is a whole event: the types of the game's functions, an offer with a timer and a dialog, its tests, and the C# program that runs it. `samples/scripts/run.sh` does everything.
 
-Who writes events? [A programmer](docs/programmer.md), [a designer without code](docs/designer.md), or [an AI with a person who checks](docs/ai.md).
+Who writes events? [A programmer](docs/programmer.md), [a designer without code](docs/designer.md), or [an AI with a person who checks](docs/ai.md). [From an idea to a phone](docs/idea-to-phone.md) is the whole way in one page.
 
 ## The panel
 
@@ -22,12 +22,38 @@ node panel/build.mjs -o events                   # needs the SDK of .NET 10
 python3 -m http.server 8080 --bind 127.0.0.1 --directory events
 ```
 
-- **Your game:** `--game FOLDER` names a folder with `game.d.ts`, `preview.mjs` (what those functions do in the preview), `offer.ts` with its tests as the first example, and `templates/`. [samples/scripts](../../samples/scripts) is one.
+- **Your game:** `--game FOLDER` names a folder with `game.d.ts`, `preview.mjs` (what those functions do in the preview), `offer.ts` with its tests as the first example, `templates/` and `languages/`. [samples/scripts](../../samples/scripts) is one.
+- **The editor** proposes the functions of `game.d.ts`, brings their import, says what a word is, and marks mistakes where they are. It is CodeMirror, with TypeScript itself behind it.
 - **A template** has `NAME.ts`, `NAME.test.json` and `NAME.schema.json`, from which the panel makes the form. `panel/build.mjs` stops when a test fails.
+- **Languages:** `panel/languages/tr.json` is Turkish, and `samples/scripts/languages/tr.json` has the texts of the templates. Copy both under another name for the next language: the English text is the key, and `panel/build.mjs` says what is missing. What the compilers say stays English.
 - **The browser's own engine** runs the script only to compare, in a frame without network, storage or the rights of the page.
-- Measured in Chromium on x64: 1.6 MB for the engine with Brotli, 3.6 to 4.3 seconds until all is ready, most of it for the compilers (8.3 MB, 1.8 MB with Brotli).
+- **Compiled ahead:** `--aot` is worth it for a panel that a team uses each day. It needs `dotnet workload install wasm-tools` once and takes a minute to build. `panel/speed.mjs` measures both; here in Chromium on x64, the best of three:
+
+  | | usual | `--aot` |
+  |---|---:|---:|
+  | the engine, with Brotli | 1.05 MB; 1.55 MB without that workload | 1.94 MB |
+  | until all is ready, most of it for the compilers (1.8 MB) | 4.0 s | 3.7 s |
+  | the check of the sample offer | 225 ms | 122 ms |
+  | 10 million rounds with numbers | 4,051 ms | 443 ms |
+  | 20,000 objects with texts | 853 ms | 108 ms |
 
 `mcp/` has the same steps for an AI: see [its page](docs/ai.md).
+
+## What a game offers to events
+
+[samples/scripts](../../samples/scripts) has a list to begin with: `game.d.ts` for the authors, and `host/` for the game. Copy both and make them yours. `host/run.sh` tests each limit with a script that wants more.
+
+| Group | Functions | Limits in `EventRules`, for one event |
+|---|---|---|
+| Windows and offers | `showWindow`, `ask`, `askNow`, `showOffer`, `showBadge` | one window at a time, 1,000 letters, 4 buttons |
+| Rewards and saved data | `giveReward`, `giveItems`, `pay`, `save`, `saved` | a reward counts once for its name; 10 times a day; at most 100 gems, 1,000 gold or 1 skin at a time; no price below 0; 4,000 letters saved |
+| The game's server | `request`, `remote` | paths below `/events/` only; 2 at once, 10 a minute; 4,000 letters out, 100,000 bytes in |
+| Pictures, sounds, effects | `loadPicture`, `playSound`, `playEffect` | 8 pictures; 5 sounds and 5 effects a second, more are dropped |
+| Purchases | `products`, `buy` | one at a time; the store asks, and the game gives what it confirms, never the script |
+
+- `EventHost.cs` has the limits and knows nothing of Unity. `EventRules.May` takes the list `functions` of `NAME.json`: a script that needs another one does not start.
+- `UnityGame.cs` does saved data, requests, pictures, sounds and effects in Unity. `DemoGame.cs` is a whole small game with the simplest windows. `StandInShop` sells nothing: put Unity IAP or another store behind `IShop`.
+- What a device keeps, a player can change. When a reward is worth something, let your server count it: `Load` and `Save` are virtual.
 
 ## What the author writes
 

@@ -123,6 +123,7 @@ namespace WasmCore
 #endif
 
 		/// <summary>Reads a module.</summary>
+		/// <param name="bytes">The file. The module keeps this array and reads each function out of it at its first call, long after the check. So do not change it: when the next download goes into the same array, give a copy.</param>
 		/// <param name="maxBytes">What the lists that it makes may take, about 100 bytes for each function, import, export and so on. A file of a stranger can have millions of them.</param>
 		/// <param name="check">Whether to check it as the standard asks. Without it a wrong module can disturb other modules of its store, though never C#:
 		/// for modules that were checked on the machine that built them and are signed.</param>

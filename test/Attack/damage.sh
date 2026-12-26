@@ -27,7 +27,7 @@ wrong = all = 0
 for f in sys.argv[1:]:
     for line in open(f):
         verdict, n, module, why = line.rstrip("\n").split("\t"); all += 1
-        r = subprocess.run(["wasm-tools", "validate", "--features=all,-custom-descriptors,-relaxed-simd,-threads,-memory64,-multi-memory,-custom-page-sizes,-wide-arithmetic"], input=base64.b64decode(module), capture_output=True)
+        r = subprocess.run(["wasm-tools", "validate", "--features=all,-custom-descriptors,-threads,-shared-everything-threads,-stack-switching,-wide-arithmetic"], input=base64.b64decode(module), capture_output=True)
         if (r.returncode == 0) != (verdict == "1"): wrong += 1; print("WRONG", f, "module", n, "the core", "takes it" if verdict == "1" else "says " + why, "| V8 and wasm-tools do not:", r.stderr.decode()[:300].replace("\n", " "))
 print(all, "verdicts differ from V8's,", wrong, "of them from wasm-tools' too"); sys.exit(wrong > 0)
 PY

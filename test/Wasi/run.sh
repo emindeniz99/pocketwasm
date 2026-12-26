@@ -7,4 +7,6 @@ tests="$(python3 "$here/prepare.py")"; out="$(mktemp -d "$cache/wasi.XXXX")"; mk
 arguments=("$tests" "$out/wasi.wasm" "$out/files" -known "$here/known.txt")
 [ -z "${FILL:-}" ] || { echo "${arguments[*]}"; exit 0; }
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
+# A file of more than 1 GB is one that finds no room. The runtime must be told that the signal for it means nothing.
+trap '' XFSZ; ulimit -f 1048576
 dotnet "$out/program/wasi.dll" "${arguments[@]}"

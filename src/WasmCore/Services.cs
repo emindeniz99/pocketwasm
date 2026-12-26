@@ -64,7 +64,8 @@ namespace WasmCore
 			Add(imports, "random", "ii:", c =>
 			{
 				int length = c.Bytes(0).Length;
-				c.Spend(length);
+				// A new GUID takes a while.
+				c.Spend(length * 4L);
 				var b = new byte[length];
 				if (Random != null) Random(b);
 				// Of the 16 bytes of a GUID, 7 and 8 have fixed bits, so take the first six.
@@ -93,9 +94,10 @@ namespace WasmCore
 				Open one = One(i);
 				if (one == null || to != -1 && One(to) == null) return -BadFile;
 				if (to == i) return 0;
-				if (files != null) c.Spend(files.Work);
+				Open goes = to == -1 ? one : open[to];
+				if (IsFile(goes)) c.Spend(files.Work + files.CostOfClose(goes.Node));
 				open[i] = null;
-				if (to != -1) { Open other = open[to]; open[to] = one; one = other; }
+				if (to != -1) { open[to] = one; one = goes; }
 				if (IsFile(one)) files.Close(one.Node);
 				return 0;
 			});
@@ -120,17 +122,17 @@ namespace WasmCore
 				if (c.Long(1) > Farthest || to < 0 || to > Farthest) return -Invalid;
 				return one.Place = to;
 			});
-			// size(file, new): the size in bytes. new: what it becomes, or -1.
+			// size(file, new): the size in bytes. new: what it becomes, or -1, or -2: all of it is on the disk when this ends.
 			File(imports, "size", "il:l", c =>
 			{
 				Open one = One(c.Int(0));
 				long size = c.Long(1);
 				if (one == null || !IsFile(one)) return -BadFile;
+				if (size == -2 && !IsReadOnly) { c.Spend(FileTree.Flush); one.Node.Stream.Flush(true); }
 				if (size < 0) return one.Node.Size;
 				if (!one.Writes) return -Invalid;
 				if (size > Farthest || !files.Room(size - one.Node.Size)) return -NoRoom;
-				one.Node.Stream.SetLength(size);
-				files.Changed(one.Node);
+				files.Resize(one.Node, size);
 				return size;
 			});
 			// change(what, folder, path, length, folder2, path2, length2): removes a file (0), makes a folder (1), removes one (2), gives a file or folder another name (3).
@@ -171,10 +173,12 @@ namespace WasmCore
 				int error = Named(c, out Node node);
 				if (error != 0 || node == null) return -(error != 0 ? error : BadFile);
 				if (IsReadOnly) return -ReadOnly;
+				c.Spend(files.Cost);
+				long read = node.Read, written = node.Written;
 				if (c.Long(3) >= 0) node.Read = c.Long(3);
 				if (c.Long(4) >= 0) node.Written = c.Long(4);
-				c.Spend(files.Work);
-				files.Save();
+				try { files.Save(); }
+				catch { node.Read = read; node.Written = written; throw; }
 				return 0;
 			});
 			return imports;
@@ -187,40 +191,47 @@ namespace WasmCore
 			Imports imports = others ?? new Imports();
 			imports.MissingFunctionsTrap = true;
 			var one = new Instance(program, imports, new Store(limits));
-			one.Link(name, new Instance(between, AddTo(new Imports().Add("env", "memory", one.Export("memory"))), one.Store));
+			Extern memory = one.Export("memory");
+			if (memory == null) Fail.Unlinkable("the program exports no memory");
+			one.Link(name, new Instance(between, AddTo(new Imports().Add("env", "memory", memory)), one.Store));
 			return one;
 		}
 
 		/// <summary>Runs a program: its function _start. Gives the number that it ends with.</summary>
-		public static int Run(Instance instance)
-		{
-			try { instance.Call("_start"); return 0; }
-			catch (WasmTrap e) when (e.Kind == TrapKind.Exit) { return e.Code; }
-		}
+		public static int Run(Instance instance) { return instance.Run(); }
 
 		/// <summary>Closes all files. Call it when the program is not used any more, and before anybody else uses the folder.</summary>
 		public void Close()
 		{
-			if (open != null) foreach (Open one in open) if (one != null && IsFile(one)) files.Close(one.Node);
+			Open[] all = open;
+			FileTree of = files;
+			Exception first = null;
 			open = null; files = null;
+			if (all == null) return;
+			foreach (Open one in all)
+				try { if (one != null && IsFile(one)) of.Close(one.Node); }
+				catch (Exception e) when (KeptFile.IsOfFiles(e)) { first = first ?? e; }
+			// The others are closed all the same.
+			if (first != null) throw new IOException("a file could not be closed", first);
 		}
 
 		// ---- for the game
 
 		/// <summary>The files that are there, with / between the names of folders.</summary>
-		public string[] FileNames() { Start(); return files.Names(); }
+		public string[] FileNames() { Start(); return files == null ? new string[0] : files.Names(); }
 
 		/// <summary>What a file has, or null when there is none of this name.</summary>
 		public byte[] ReadFile(string path)
 		{
 			Start();
-			return Resolve(files.Root, path, out _, out _, out Node node, out _) == 0 && node != null && !node.IsFolder ? files.Get(node) : null;
+			return files != null && Resolve(files.Root, path, out _, out _, out Node node, out _) == 0 && node != null && !node.IsFolder ? files.Get(node) : null;
 		}
 
 		/// <summary>Makes a file, with the folders before it, or puts the new content in the place of the old one, in one step. The limits of the program do not count here.</summary>
 		public void WriteFile(string path, byte[] bytes)
 		{
 			Start();
+			if (files == null) throw new InvalidOperationException("the services have no Folder");
 			Node at = files.Root;
 			string[] parts = path.Split('/');
 			for (int i = 0; i < parts.Length; i++)
@@ -228,7 +239,7 @@ namespace WasmCore
 				if (parts[i].Length == 0 || parts[i] == "." || parts[i] == ".." || parts[i].IndexOf('\0') >= 0) throw new ArgumentException("a path has names with / between them");
 				Node node = files.Find(at, parts[i]);
 				if (node != null && node.IsFolder != i < parts.Length - 1) throw new ArgumentException("a file has the name of a folder: " + path);
-				if (i < parts.Length - 1) at = node ?? files.Add(at, parts[i], true);
+				if (i < parts.Length - 1) at = node ?? files.AddFolder(at, parts[i]);
 			}
 			files.Put(at, parts[parts.Length - 1], bytes);
 		}
@@ -236,10 +247,12 @@ namespace WasmCore
 		void Start()
 		{
 			if (open != null) return;
+			// First what can fail: the next call tries it again.
+			FileTree tree = Folder == null ? null : new FileTree(Folder, IsReadOnly, MostBytes, Time);
 			open = new Open[8];
 			for (int k = 0; k < 3; k++) open[k] = new Open { Number = k, Reads = k == 0, Writes = k > 0 };
-			if (Folder == null) return;
-			files = new FileTree(Folder, IsReadOnly, MostBytes, Time);
+			if (tree == null) return;
+			files = tree;
 			open[3] = new Open { Node = files.Root };
 		}
 
@@ -285,8 +298,10 @@ namespace WasmCore
 			if (from.Node == null || !from.Node.IsFolder) return NoFolder;
 			ReadOnlySpan<byte> bytes = c.Bytes(i + 1);
 			if (bytes.Length > 4096) return LongName;
-			// Each part may look through all names.
-			c.Spend(bytes.Length + files.Work);
+			// Each part looks through all names.
+			long parts = 1;
+			foreach (byte b in bytes) if (b == '/') parts++;
+			c.Spend(bytes.Length + parts * files.Work);
 			string path;
 			try { path = new UTF8Encoding(false, true).GetString(bytes); }
 			catch (ArgumentException) { return NoText; }
@@ -351,12 +366,12 @@ namespace WasmCore
 				if (node == null)
 				{
 					if (!files.Room(1024)) return -NoRoom;
-					one.Node = files.Add(parent, name, false);
-					files.Save();
+					c.Spend(files.Cost);
+					one.Node = files.AddFile(parent, name);
 				}
-				files.Open(one.Node);
+				else files.Open(node);
 				one.Reads = (how & ForReading) != 0; one.Writes = (how & ForWriting) != 0;
-				if ((how & Empty) != 0 && one.Node.Size > 0) { one.Node.Stream.SetLength(0); files.Changed(one.Node); }
+				if ((how & Empty) != 0 && one.Node.Size > 0) files.Resize(one.Node, 0);
 			}
 			if (i == open.Length) Array.Resize(ref open, i * 2);
 			open[i] = one;
@@ -384,23 +399,20 @@ namespace WasmCore
 			}
 			if (at < -2 || at > Farthest) return -Invalid;
 			long from = at == -1 ? one.Place : at == -2 ? one.Node.Size : at;
-			FileStream s = one.Node.Stream;
 			int n = bytes.Length;
 			if (write)
 			{
 				if (n > 0)
 				{
 					if (!files.Room(from + n - one.Node.Size)) return -NoRoom;
-					s.Position = from;
-					s.Write(bytes); s.Flush();
-					files.Changed(one.Node);
+					files.Write(one.Node, from, bytes);
 				}
 			}
 			else
 			{
 				var b = new byte[Math.Max(0, Math.Min(n, one.Node.Size - from))];
-				s.Position = from;
-				n = s.Read(b, 0, b.Length);
+				one.Node.Stream.Position = from;
+				n = one.Node.Stream.Read(b, 0, b.Length);
 				c.Memory.Write(c.Int(1), b.AsSpan(0, n));
 			}
 			if (at < 0) one.Place = from + n;
@@ -413,37 +425,34 @@ namespace WasmCore
 			if (error != 0) return -error;
 			if (IsReadOnly) return -ReadOnly;
 			if ((uint)what > 3 || name == null) return -Invalid;
-			Node gone = null;
+			Node gone = null, toParent = null;
+			string toName = null;
 			if (what == 1)
 			{
 				if (node != null) return -Exists;
 				if (!files.Room(1024)) return -NoRoom;
-				files.Add(parent, name, true);
+				c.Spend(files.Cost);
+				files.AddFolder(parent, name);
+				return 0;
 			}
+			if (node == null) return -Missing;
+			if (what == 0 && node.IsFolder) return -IsFolder;
+			if (!node.IsFolder && (isFolder || what == 2)) return -NoFolder;
+			if (what < 3) { gone = node; node = null; }
 			else
 			{
-				if (node == null) return -Missing;
-				if (what == 0 && node.IsFolder) return -IsFolder;
-				if (!node.IsFolder && (isFolder || what == 2)) return -NoFolder;
-				if (what < 3) gone = node;
-				else
-				{
-					error = Resolve(c, 4, out Node toParent, out string toName, out gone, out isFolder);
-					if (error != 0) return -error;
-					if (isFolder && !node.IsFolder) return -NoFolder;
-					if (gone == node) return 0;
-					if (toName == null) return -Invalid;
-					for (Node up = toParent; up != null; up = up.Parent) if (up == node) return -Invalid;
-					if (gone != null && gone.IsFolder != node.IsFolder) return node.IsFolder ? -NoFolder : -IsFolder;
-					if (gone != null && gone.IsFolder && files.In(gone).Length > 0) return -NotEmpty;
-					node.Parent = toParent; node.Name = toName;
-				}
-				if (what == 2 && files.In(gone).Length > 0) return -NotEmpty;
-				if (gone != null) files.Remove(gone);
+				error = Resolve(c, 4, out toParent, out toName, out gone, out isFolder);
+				if (error != 0) return -error;
+				if (isFolder && !node.IsFolder) return -NoFolder;
+				if (gone == node) return 0;
+				if (toName == null) return -Invalid;
+				for (Node up = toParent; up != null; up = up.Parent) if (up == node) return -Invalid;
+				if (gone != null && gone.IsFolder != node.IsFolder) return node.IsFolder ? -NoFolder : -IsFolder;
+				if (gone != null && gone.IsFolder && files.In(gone).Length > 0) return -NotEmpty;
 			}
-			// One step on the disk, whatever changes.
-			files.Save();
-			if (gone != null) files.Forget(gone);
+			if (what == 2 && files.In(gone).Length > 0) return -NotEmpty;
+			c.Spend(files.Cost);
+			files.Change(node, toParent, toName, gone);
 			return 0;
 		}
 	}

@@ -17,11 +17,12 @@ services.Close();
 - **One folder**, which it sees as `/`. Without `Folder` it has no files. Give each program its own: two programs with one folder can read each other's files.
 - **No name of the program reaches the system.** `Services` keeps folders and names in an index of its own, and the files on the disk have numbers. So `..`, an absolute path, a link or a Windows name such as `NUL` cannot lead out, and `Save.txt` and `save.txt` are two files on each system.
 - The game reads and writes the files of the program by name: `services.ReadFile("scores.txt")`, `services.WriteFile("levels/1.txt", bytes)`, `services.FileNames()`.
-- **A file takes the place of another in one step**, so a program that writes a new file and renames it never leaves half a file, whenever the game ends.
+- **A file takes the place of another in one step**, so a program that writes a new file, closes it and renames it never leaves half a file, whenever the game ends or the battery dies. `fd_sync` returns when the file is on the disk.
+- **A change that fails did not happen.** When the device has no room, the program gets an error and `WriteFile` an exception, and the old file and its name are still there.
 - There are no links.
 - `MostBytes` limits what all files in the folder have together, and `MostOpen` how many are open. A file that the program removed counts until it is closed.
-- Each call for a file takes 5,000 steps of `Limits.Fuel`, and more with many files, so a program cannot keep the disk busy for long.
-- Each new, renamed or removed file writes the whole index. That is meant for tens or hundreds of files. Close the services of one program before another one uses the folder.
+- Each call for a file takes 5,000 steps of `Limits.Fuel`, and 200,000 for each time that something has to be on the disk, so a program cannot keep the disk busy for long. With the usual ten billion steps it can do that 50,000 times.
+- Each new, renamed or removed file writes the whole index, a step for each byte. That is meant for tens or hundreds of files. Close the services of one program before another one uses the folder.
 - There is no network, and there are no other programs to start.
 
 `Sleep` lets a program sleep without holding up the game: `Sleep = (call, nanoseconds) => { Pending later = call.Wait(); After(nanoseconds, () => later.Done()); }` with `program.Begin("_start")`.
@@ -37,7 +38,7 @@ A saved state does not hold open files. Save between two runs, or when the progr
 | ARM64, `-Os`, zipped, in a game with | High | Minimal |
 |---|---:|---:|
 | `Wasi`: arguments, time, random numbers, streams | 8 KB | 7 KB |
-| `Services`: the same and files, for this plugin | 25 KB | 27 KB |
+| `Services`: the same and files, for this plugin | 26 KB | 27 KB |
 
 A program that needs no files runs with `Wasi` and without the plugin. Take the other one out with `WASM_NO_WASI` or `WASM_NO_SERVICES`; stripping level High does it for you when nothing uses it.
 

@@ -22,7 +22,12 @@
   button:disabled { opacity: .5; cursor: default; }
   :focus-visible { outline: 2px solid var(--main); outline-offset: 1px; }
   textarea { width: 100%; resize: vertical; font: 14px/1.5 ui-monospace, Consolas, monospace; tab-size: 2; }
-  #script { height: 26rem; white-space: pre; }
+  #script { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .cm-editor { height: 26rem; font-size: 14px; } .cm-editor .cm-scroller { font-family: ui-monospace, Consolas, monospace; line-height: 1.5; }
+  .cm-editor .cm-gutters { background: var(--soft); color: inherit; border-color: var(--line); } .cm-editor .cm-content { caret-color: CanvasText; } .cm-editor .cm-cursor { border-left-color: CanvasText; }
+  .cm-editor .cm-tooltip { background: Canvas; color: CanvasText; border: 1px solid var(--line); } .cm-editor .cm-tooltip-autocomplete ul li[aria-selected] { background: var(--main); color: Canvas; }
+  .say { padding: .3rem .5rem; max-width: 34rem; white-space: pre-wrap; font: 13px/1.4 ui-monospace, Consolas, monospace; }
+  .tok-keyword { color: light-dark(#8b1a89, #d9a0e8); } .tok-string { color: light-dark(#96451a, #e6b088); } .tok-comment { color: light-dark(#4d6b3c, #93b580); } .tok-number, .tok-bool { color: light-dark(#0b6b52, #8fd6c0); } .tok-typeName { color: light-dark(#1c5f8a, #8cc7ea); }
   label { display: block; }
   small { display: block; opacity: .75; }
   #messages, #result, #log { list-style: none; margin: .5rem 0; padding: 0; font: 13px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
@@ -36,6 +41,7 @@
   #badge { align-self: flex-end; border-radius: 999px; background: var(--main); color: Canvas; padding: .15rem .75rem; }
   #shop { text-align: left; background: Canvas; padding: .75rem; } #shop b { display: block; }
   #dialog { position: absolute; inset: 0; border-radius: 18px; background: #0008; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+  #dialog h3 { margin: 0; } .picture { border: 1px dashed var(--line); padding: 1.5rem; text-align: center; margin: .5rem 0; }
   #dialog > div { background: Canvas; border-radius: 10px; padding: 1rem; width: 100%; }
   #log { max-height: 14rem; overflow: auto; }
   [hidden] { display: none !important; }
@@ -46,12 +52,13 @@
   <h1>Events</h1>
   <label>Begin with <select id="template"><option value="">a script of your own</option></select></label>
   <span id="state" role="status">Loading</span>
+  <select id="language" aria-label="Language" style="margin-left:auto"></select>
 </header>
 <main>
   <div>
     <section id="write">
-      <label for="script">Script in TypeScript</label>
-      <textarea id="script" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <div>Script in TypeScript <small>Ctrl+Space proposes, and the mouse over a word says what it is.</small></div>
+      <div id="script"></div>
       <ul id="messages" aria-live="polite"></ul>
       <details><summary>Tests</summary><label for="tests">Calls, answers and waiting times: README.md says how</label><textarea id="tests" rows="12" spellcheck="false"></textarea></details>
       <details><summary>What the game offers</summary><textarea id="game" rows="16" readonly aria-label="game.d.ts"></textarea></details>
@@ -76,11 +83,15 @@
     <div class="row"><button id="start" class="main" type="button" disabled>Start</button><button data-time="1000" type="button">+1 s</button><button data-time="60000" type="button">+1 min</button><button data-time="3600000" type="button">+1 h</button><button data-time="86400000" type="button">+1 day</button></div>
     <h2>What the player sees</h2>
     <div id="phone"><p id="player"></p><div id="badge" hidden></div><button id="shop" type="button" hidden></button><div id="dialog" role="dialog" aria-label="Dialog" hidden><div></div></div></div>
-    <p id="price"></p>
     <div class="row"><label>Player's level <input id="level" type="number" value="12" min="0" style="width:5rem"></label><label>Coins <input id="coins" type="number" value="1000" min="0" style="width:7rem"></label><button id="again" type="button">New player</button></div>
+    <p id="trouble" class="error" role="alert"></p>
+    <label>Settings of the server, as JSON <input id="remote" value="{}" style="width:100%"></label>
+    <details id="inside" open><summary>For programmers</summary>
+    <p id="price"></p>
     <div class="row"><label>Steps for a call, in millions <input id="fuel" type="number" value="20" min="1" max="10000" style="width:6rem"></label><label>MB <input id="megabytes" type="number" value="16" min="1" max="256" style="width:5rem"></label></div>
     <h2>What happened</h2>
     <ul id="log"></ul>
+    </details>
   </div>
 </main>
 <script type="module" src="page.js"></script>
