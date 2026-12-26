@@ -187,16 +187,14 @@ namespace WasmCore
 			Imports imports = others ?? new Imports();
 			imports.MissingFunctionsTrap = true;
 			var one = new Instance(program, imports, new Store(limits));
-			one.Link(name, new Instance(between, AddTo(new Imports().Add("env", "memory", one.Export("memory"))), one.Store));
+			Extern memory = one.Export("memory");
+			if (memory == null) Fail.Unlinkable("the program exports no memory");
+			one.Link(name, new Instance(between, AddTo(new Imports().Add("env", "memory", memory)), one.Store));
 			return one;
 		}
 
 		/// <summary>Runs a program: its function _start. Gives the number that it ends with.</summary>
-		public static int Run(Instance instance)
-		{
-			try { instance.Call("_start"); return 0; }
-			catch (WasmTrap e) when (e.Kind == TrapKind.Exit) { return e.Code; }
-		}
+		public static int Run(Instance instance) { return instance.Run(); }
 
 		/// <summary>Closes all files. Call it when the program is not used any more, and before anybody else uses the folder.</summary>
 		public void Close()
