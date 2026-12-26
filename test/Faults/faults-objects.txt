@@ -317,8 +317,8 @@ Module.cs
 
 a cast behind a block is left out because of a jump in front of its end
 Objects.cs
-< if (castPlace != cn || castDepth != ln ||
-> if (castPlace != cn ||
+< if (cn == 0 || target == cn ||
+> if (cn == 0 ||
 
 a cast to another type is left out behind a jump
 Objects.cs
