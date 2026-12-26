@@ -251,12 +251,18 @@ pub struct Options { pub room: u64, pub hide: bool }
 /// The new module, and for places in its file those in the old one: the second is where each new instruction comes from.
 pub struct Lowered { pub wasm: Vec<u8>, pub places: Vec<(u64, u64)> }
 
-pub fn lower(wasm: &[u8], options: &Options) -> Lowered { make(wasm, options, false).or_else(|| make(wasm, options, true)).unwrap() }
+/// A module that needs nothing comes back as it is, and then there are no places.
+pub fn lower(wasm: &[u8], options: &Options) -> Lowered {
+    let least = WasmFeatures::LIME1 | WasmFeatures::REFERENCE_TYPES | WasmFeatures::BULK_MEMORY;
+    if Validator::new_with_features(least).validate_all(wasm).is_ok() { return Lowered { wasm: wasm.to_vec(), places: vec![] } }
+    make(wasm, options, false).or_else(|| make(wasm, options, true)).unwrap()
+}
 
 /// None when it turns out that functions need their types while the module runs, for which there has to be a heap: objects.
 fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered> {
     let mut features = WasmFeatures::default();
     features.insert(WasmFeatures::LEGACY_EXCEPTIONS | WasmFeatures::CUSTOM_PAGE_SIZES | WasmFeatures::WIDE_ARITHMETIC | WasmFeatures::COMPACT_IMPORTS);
+    features.remove(WasmFeatures::THREADS); // they would come out as they are, and need more than this promises
     let mut validator = Validator::new_with_features(features);
     let mut bodies: Vec<(FuncToValidate<ValidatorResources>, FunctionBody)> = vec![];
     let (mut imports, mut defined, mut tables, mut memories, mut globals, mut exports, mut start, mut elements, mut data) = (vec![], vec![], vec![], vec![], vec![], vec![], None, vec![], vec![]);

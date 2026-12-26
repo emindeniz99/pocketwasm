@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# run.sh [official|random|objects|damaged|where|programs]...: modules that tools/lower has translated, on a core that has none of the parts of 3.0. Without arguments all.
+# run.sh [official|random|objects|damaged|module|where|programs]...: modules that tools/lower has translated, on a core that has none of the parts of 3.0. Without arguments all.
 #   official: the tests of 3.0 and of three proposals. known.txt says which may fail, and why. random: modules of test/Random, against V8. objects: what a game can do to the collector (Program.cs). damaged: the tool says no and does not crash.
-#   where: a trap leads back to the module before. programs: those of test/Languages that need objects, when they were built.
+#   module: the tool in Node and on the smallest core makes the same file. where: a trap leads back to the module before. programs: those of test/Languages that need objects, when they were built.
 # COUNT: how many random modules of each kind, SEED. Planted faults: faults.py.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; "$here/../needs.sh" cargo; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/lower"; count="${COUNT:-500}"; seed="${SEED:-1}"
@@ -39,6 +39,16 @@ damaged() {
   node --experimental-wasm-exnref "$here/../Random/make.js" $((seed * 1000 + 801)) $((count * 4)) "simd tail exceptions damage" > "$out/damaged2.txt"
   python3 "$here/damaged.py" "$lower" "$out/damaged.txt" "$out/damaged2.txt" || code=1
 }
+# The same tool as a module, in Node and on a core without any part.
+module() {
+  "$here/../../tools/lower/build.sh" "$out/tool"; wasm-tools parse "$here/objects.wat" -o "$out/objects.wasm"; "$lower" "$out/objects.wasm" "$out/objects-lowered.wasm"; "$lower" -hide -room 1 -map "$out/want.map" "$out/objects.wasm" "$out/want.wasm"
+  node "$out/tool/lower.mjs" -hide -room 1 -map "$out/objects.wasm" "$out/node.wasm"; cmp "$out/want.wasm" "$out/node.wasm" || code=1; cmp "$out/want.map" "$out/node.wasm.map" || code=1
+  # A module that needs nothing stays as it is, and one for threads is refused.
+  echo '(module (memory (export "m") 1) (func (export "f") (result i32) (i32.load8_s (i32.const 9))))' | wasm-tools parse - -o "$out/least.wasm"; node "$out/tool/lower.mjs" -map "$out/least.wasm" "$out/same.wasm" > "$out/said.txt"; cmp "$out/least.wasm" "$out/same.wasm" && grep -q "needs nothing" "$out/said.txt" && [ ! -e "$out/same.wasm.map" ] || { echo "WRONG a module that needs nothing"; code=1; }
+  echo '(module (memory 1 1 shared) (func (drop (i32.atomic.load (i32.const 0)))))' | wasm-tools parse - -o "$out/threads.wasm"; ! "$lower" "$out/threads.wasm" "$out/x.wasm" 2> "$out/said.txt" && grep -q threads "$out/said.txt" || { echo "WRONG a module for threads: $(cat "$out/said.txt")"; code=1; }
+  head -c 300 "$out/objects.wasm" > "$out/half.wasm"; ! node "$out/tool/lower.mjs" "$out/half.wasm" "$out/node.wasm" 2> "$out/said.txt" || { echo "WRONG half a module: no error"; code=1; }; grep -q "half.wasm: unexpected end" "$out/said.txt" || { echo "WRONG half a module: $(cat "$out/said.txt")"; code=1; }
+  ticks="$ticks;WASM_NO_WASI;WASM_NO_LOADER;WASM_NO_JOIN;WASM_NO_SERVICES;WASM_NO_TRACES;WASM_NO_SNAPSHOTS" program Lower; dotnet "$out/Lower/lower.dll" "$out/objects-lowered.wasm" "$out/tool/lower.wasm" "$out/objects.wasm" "$out/objects-lowered.wasm" || code=1
+}
 where() { node "$here/where.mjs" "$lower" || code=1; }
 programs() {
   local from="$cache/languages/out"
@@ -48,6 +58,6 @@ programs() {
     "$lower" "$from/$one.wasm" "$out/$one.wasm"; dotnet "$out/Languages/languages.dll" run wasi "$out/$one.wasm" "$here/../Languages/programs/words.txt" || code=1
   done
 }
-[ $# -gt 0 ] || set -- official random objects damaged where programs
+[ $# -gt 0 ] || set -- official random objects damaged module where programs
 for part in "$@"; do "$part"; done
 exit $code

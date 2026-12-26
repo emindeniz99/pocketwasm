@@ -5,7 +5,7 @@ import collections, os, re, subprocess, sys
 lower, source, to = sys.argv[1:4]
 names = sys.argv[4:] or sorted(n[:-4] for n in os.listdir(source) if n.endswith(".txt"))
 why = collections.Counter()
-features = "--features=mvp,mutable-global,sign-extension,saturating-float-to-int,multi-value,bulk-memory,reference-types"
+features = "--features=mvp,mutable-global,sign-extension,saturating-float-to-int,multi-value,bulk-memory,reference-types,extended-const"
 wrong = 0
 for name in names:
     folder = os.path.join(to, name)

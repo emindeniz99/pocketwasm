@@ -1258,7 +1258,7 @@ impl<'m, 'a> Body<'m, 'a> {
     }
 
     fn plain(&mut self, op: &O<'a>) {
-        let i = RoundtripReencoder.instruction(op.clone()).unwrap_or_else(|_| fail(&format!("{op:?} is not known here")));
+        let i = RoundtripReencoder.instruction(op.clone()).unwrap_or_else(|_| fail("an instruction is not known here: atomic ones and stack switching stay as they are"));
         self.i(i);
     }
 }

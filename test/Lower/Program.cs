@@ -1,4 +1,4 @@
-// lower OBJECTS.wasm: a module of tools/lower with objects (objects.wat), and all that can happen to its collector from the side of the game. Ends with 1 when something is wrong. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
+// lower OBJECTS.wasm [TOOL.wasm IN.wasm OUT.wasm...]: a module of tools/lower with objects (objects.wat), and all that can happen to its collector from the side of the game. Ends with 1 when something is wrong. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -227,6 +227,42 @@ static class Program
         Is("room again", (int)x.Call("wide_sum"), unchecked((int)(50000L * 49999 / 2)));
     }
 
+    // The tool as a module on this core, which needs no import and no part.
+    static void Device(byte[] tool, byte[] module, byte[] want)
+    {
+        byte[] got = Lower(tool, module);
+        Is("made on the device", got.AsSpan().SequenceEqual(want) ? 1 : 0, 1);
+        try
+        {
+            Lower(tool, module.AsSpan(0, module.Length / 2).ToArray());
+            Is("half a module", 0, 1);
+        }
+        catch (WasmTrap e)
+        {
+            Is("half a module: " + e.Message, e.Message.Contains("unexpected end") ? 1 : 0, 1);
+        }
+    }
+
+    static byte[] Lower(byte[] tool, byte[] module)
+    {
+        var one = new Instance(
+            new Module(tool),
+            null,
+            new Store(new Limits { Bytes = 256 << 20, Fuel = 50000000 + 3000L * module.Length })
+        );
+        ReadOnlySpan<byte> At(long two) =>
+            one.Memory.Read(one.Memory.ReadInt((int)two), one.Memory.ReadInt((int)two + 4));
+        try
+        {
+            one.Memory.Write((int)one.Call("room", module.Length), module);
+            return At(one.Call("lower", module.Length, 512, 0, 0)).ToArray();
+        }
+        catch (WasmTrap e) when (e.Kind == TrapKind.Trap)
+        {
+            throw new WasmTrap(e.Kind, System.Text.Encoding.UTF8.GetString(At(one.Call("said"))), e);
+        }
+    }
+
     // A module of strangers that calls what only a collector should.
     static void Hostile()
     {
@@ -275,6 +311,8 @@ static class Program
         Paused();
         Rest();
         Hostile();
+        for (int i = 2; i + 1 < a.Length; i += 2)
+            Device(File.ReadAllBytes(a[1]), File.ReadAllBytes(a[i]), File.ReadAllBytes(a[i + 1]));
         Console.WriteLine("a collector from the side of the game: " + right + " right, " + wrong + " wrong");
         return wrong == 0 ? 0 : 1;
     }

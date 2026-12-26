@@ -34,6 +34,7 @@ static class Program
                 Action<Instance> go;
                 Action<string> print = s => said.Append(s).Append('\n');
                 if (p[0] == "pipe") { byte[] input = File.ReadAllBytes(p[2]); int at = 0; var made = new MemoryStream(); var wasi = new Wasi { Arguments = new[] { "x" }, Write = (s, b) => { made.Write(b); if (s == 2 || b.Length < 100) said.Append(Encoding.UTF8.GetString(b)); }, Read = n => { n = Math.Min(n, input.Length - at); byte[] r = input.AsSpan(at, n).ToArray(); at += n; return r; } }; wasi.AddTo(imports, module); go = x => { Wasi.Run(x); said.Append(made.Length); }; }
+                else if (p[0] == "lower") { byte[] input = File.ReadAllBytes(p[2]); go = x => { x.Memory.Write((int)x.Call("room", input.Length), input); int at = (int)x.Call("lower", input.Length, 512, 0, 0); said.Append(x.Memory.ReadInt(at + 4)); }; }
                 else if (p[0] == "wasi") { var wasi = new Wasi { Arguments = new[] { "x" }, Write = (s, b) => said.Append(Encoding.UTF8.GetString(b)) }; wasi.AddTo(imports, module); go = x => Wasi.Run(x); }
                 else if (p[0] == "dart") { var dart = new Dart(limits) { Print = print }; store = dart.Store; dart.AddTo(imports, module); go = x => { dart.Run(x); while (dart.IsWaiting) dart.Update(); }; }
                 else if (p[0] == "teavm") { var java = new TeaVm(store) { Print = (s, e) => print(s) }; java.AddTo(imports, module, File.ReadAllBytes("csharp-wasm-core-tests/languages/out/teavm.wasm"));

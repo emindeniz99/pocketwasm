@@ -196,3 +196,13 @@ Lowered.cs
 <                 i = all;
 >             if (i < -1)
 >                 i = all;
+
+a module for threads comes out as it is
+module.rs
+< features.remove(WasmFeatures::THREADS);
+> 
+
+a module that needs nothing is made anew
+module.rs
+< .validate_all(wasm).is_ok()
+> .validate_all(wasm).is_err()

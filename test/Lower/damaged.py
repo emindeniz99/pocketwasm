@@ -3,7 +3,7 @@
 import base64, collections, concurrent.futures, subprocess, sys
 
 lower, files = sys.argv[1], sys.argv[2:]
-features = "--features=mvp,mutable-global,sign-extension,saturating-float-to-int,multi-value,bulk-memory,reference-types"
+features = "--features=mvp,mutable-global,sign-extension,saturating-float-to-int,multi-value,bulk-memory,reference-types,extended-const"
 
 
 def one(line):
