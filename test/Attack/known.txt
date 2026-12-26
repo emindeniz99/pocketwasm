@@ -1,1 +1,2 @@
 # Faults that stand. A line has: the part of the program, the name of the test, " | ", the cause. A line whose test passes makes the program fail: take it out then.
+new a compact group of no imports with an unknown type | Module.ReadImports (Module.cs) reads the type of a group with 0x7E through ReadImport, which looks it up, before it knows that no names follow. A valid module is refused as Invalid; no tool is known to write one. Only with WASM_PROPOSALS.
