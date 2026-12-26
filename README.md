@@ -30,6 +30,8 @@ To see it work first, go to [Try it](#try-it): five minutes, with .NET alone.
 | somebody with a program in Rust, C, Go or Kotlin that has a `main` | [A program with a main](docs/net.md#a-program-with-a-main) |
 | somebody with a component, a `.wasm` file whose functions take texts, lists and records | [Components](docs/components.md) |
 | looking for the right language for plugins | [Which language](docs/languages.md) |
+| the author of a plugin in Rust, for a game that others make | [A plugin without the game](docs/rust-plugin.md) |
+| somebody who decides whether it is safe enough for a product | [A day for security](docs/security-check.md) |
 
 ## Try it
 

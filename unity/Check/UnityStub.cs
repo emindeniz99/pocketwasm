@@ -734,6 +734,9 @@ namespace UnityEngine.Networking
 
         public UnityWebRequestAsyncOperation SendWebRequest()
         {
+            // As Unity does where "Allow downloads over HTTP" says no.
+            if (url.StartsWith("http://", StringComparison.Ordinal))
+                throw new InvalidOperationException("Insecure connection not allowed");
             Asked++;
             LastTimeout = timeout;
             LastRedirects = redirectLimit;
