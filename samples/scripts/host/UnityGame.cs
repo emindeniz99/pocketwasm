@@ -130,7 +130,13 @@ namespace EventSample
                 string folder = Path.Combine(Application.persistentDataPath, "events");
                 Directory.CreateDirectory(folder);
                 // One for all games of this kind: two for one folder would not know of each other.
-                return files = new Services { Folder = folder };
+                // files.wasm of the package, in a folder Resources of the game.
+                WasmFile system = Resources.Load<WasmFile>("files");
+                return files = new Services
+                {
+                    Files = system != null ? new Module(system.Bytes) : null,
+                    Folder = folder,
+                };
             }
         }
 

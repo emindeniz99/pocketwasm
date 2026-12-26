@@ -132,6 +132,11 @@ namespace WasmTrial
             return r;
         }
 
+        static Module FileSystem()
+        {
+            return new Module(File.ReadAllBytes(In("plugins/files.wasm")));
+        }
+
         // Also what a program that fills its folder up to Services.MostBytes gets, and saves that end in the middle.
         IEnumerator Wasi1()
         {
@@ -141,6 +146,7 @@ namespace WasmTrial
                 In("wasi"),
                 In("plugins/wasi.wasm"),
                 New("wasi"),
+                In("plugins/files.wasm"),
                 "-known",
                 In("wasi-known.txt")
             );
@@ -352,7 +358,7 @@ namespace WasmTrial
                     last = BitConverter.ToInt32(b, 0);
                 }
                 var watch = Stopwatch.StartNew();
-                var services = new Services { Folder = folder };
+                var services = new Services { Files = FileSystem(), Folder = folder };
                 int found = Number(services.ReadFile("save"));
                 double ms = watch.Elapsed.TotalMilliseconds;
                 for (int i = 0; i < 3; i++)
@@ -378,7 +384,7 @@ namespace WasmTrial
                 yield break;
             var writer = new System.Threading.Thread(() =>
             {
-                var services = new Services { Folder = folder };
+                var services = new Services { Files = FileSystem(), Folder = folder };
                 using (var s = new FileStream(acknowledged, FileMode.Append, FileAccess.Write, FileShare.Read))
                     for (int n = last + 1; ; n++)
                     {

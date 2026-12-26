@@ -158,7 +158,7 @@ namespace WasmCore.Editor
                 Name = "Services",
                 Symbol = "WASM_NO_SERVICES",
                 Text =
-                    "the class Services: files in one folder, the time, random bytes, streams. A plugin makes WASI of them. With the stripping level High it is only in a game that uses it",
+                    "the class Services: files in one folder, the time, random bytes, streams. A plugin makes WASI of them. It needs Files/files.wasm of the package, in the game or from your server. With the stripping level High it is only in a game that uses it",
                 Without = "C# that uses it does not compile",
                 InTiny = true,
             },

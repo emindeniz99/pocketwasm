@@ -17,6 +17,8 @@ cp -R "$here/Samples" "$out/Samples~"; rm "$out/Samples~/build.sh"
 mkdir "$out/Samples~/Event/Script"; cp "$project/tools/scripts/csharp/Script.cs" "$project/tools/scripts/csharp/JzScript.cs" "$project/src/WasmCore/Checks.cs" "$out/Samples~/Event/Script/"
 for file in offer.ts game.d.ts; do cp "$project/samples/scripts/$file" "$out/Samples~/Event/$file.txt"; done
 cp "$project/plugins/wasi/wasi.c" "$out/Samples~/Wasi/wasi.c.txt"
+# The file system of the class Services: a game that uses it takes this file along, or loads it from a server.
+mkdir "$out/Files"; cp "$project/plugins/files/files.wasm" "$out/Files/"; cp "$project/plugins/files/files.wasm" "$out/Samples~/Wasi/Resources/"
 # What C# has to know of QuickJS.
 cp "$project/tools/scripts/csharp/Utf8.cs" "$project/samples/two-engines/QuickJs.cs" "$project/samples/two-engines/IScripts.cs" "$project/src/WasmCore/Checks.cs" "$out/Samples~/JavaScript/"
 python3 -I "$here/meta.py" "$out" "$name" "${2:-}"

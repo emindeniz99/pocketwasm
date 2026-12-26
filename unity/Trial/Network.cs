@@ -248,6 +248,7 @@ namespace WasmTrial
             Pending sleeps = null;
             var services = new Services
             {
+                Files = FileSystem(),
                 Arguments = new[] { "asks", home, home.Replace("127.0.0.1", "localhost") },
                 Write = (stream, bytes) => said.Append(Encoding.UTF8.GetString(bytes)),
                 Sleep = (call, time) =>

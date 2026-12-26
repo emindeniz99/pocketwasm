@@ -121,6 +121,21 @@ A module that wants functions of the game gets them in C#, in an `Awake` as abov
 `"iif:"` says two whole numbers, a float and no result. The letters are `i` and `l` for 32 and 64 bits, `f` for float and `d` for double. A call takes and gives `long`; `Bits.Of` and `Bits.Float` or `Bits.Double` turn floating point into it and
 back. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, and `new Instance(new Module(file.Bytes), imports)` without the component.
 
+### Files of a program
+
+The class `Services` gives a program files in one folder, and your game `ReadFile` and `WriteFile`. Its file system is a module of 17 KB (8 KB zipped), `Files/files.wasm` of the package. Unity does not put it into the game by itself: pull it onto a field of type `WasmFile`, copy it into a folder `Resources`, or put it on your server.
+
+```csharp
+var services = new Services { Files = new Module(filesAsset.Bytes), Folder = folder };
+services.WriteFile("save", bytes);
+```
+
+**What a program wrote and neither closed nor flushed is gone when the system ends the app.** So call `Flush` when the game goes to the background:
+
+```csharp
+void OnApplicationPause(bool pauses) { if (pauses) services.Flush(); }
+```
+
 ### From a file or a server
 
 | *Source* | *Place* |
