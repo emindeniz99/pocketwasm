@@ -385,7 +385,7 @@ function reason(e) {
 	const m = String(e.message);
 	if (e instanceof RangeError) return "stack";
 	for (const [part, name] of [["unreachable", "unreachable"], ["divide by zero", "zero"], ["remainder by zero", "zero"], ["divide result", "overflow"], ["float unrepresentable", "overflow"], ["memory access", "memory"],
-		["function signature mismatch", "call"], ["table index is out of bounds", "table"], ["table access", "table"], ["element segment", "table"], ["dereferencing a null", "null"], ["rethrowing null", "null"], ["data segment", "memory"]]) if (m.includes(part)) return name;
+		["function signature mismatch", "call"], ["table index is out of bounds", "table"], ["table access", "table"], ["element segment", "table"], ["dereferencing a null", "null"], ["illegal cast", "cast"], ["array element access", "array"], ["array index", "array"], ["array is too large", "?"], ["rethrowing null", "null"], ["data segment", "memory"]]) if (m.includes(part)) return name;
 	return "?" + m;
 }
 function hash(words) { let h = 17; for (let i = 0; i < words.length; i++) h = Math.imul(h ^ words[i], 0x01000193) + (h >>> 15) | 0; return h; }
@@ -509,5 +509,8 @@ function damage() {
 	}
 }
 
-if (PARTS.includes("operations")) operations(); else if (PARTS.includes("damage")) damage(); else programs();
-process.stdout.write(out.join("\n") + "\n");
+if (require.main !== module) module.exports = { below, chance, pick, int, long, float, plainNaN, u, s, text, vec, section, bytes32, bytes64, f32bits, f64bits, show, give, reason, compiled, base64, COUNT, SIMD, EXCEPTIONS, DAMAGE: PARTS.includes("damage"), seed: () => state };
+else {
+	if (PARTS.includes("operations")) operations(); else if (PARTS.includes("damage")) damage(); else programs();
+	process.stdout.write(out.join("\n") + "\n");
+}

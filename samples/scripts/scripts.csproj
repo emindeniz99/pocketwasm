@@ -4,8 +4,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>9.0</LangVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <!-- What a module of JZ needs of the core: WASM_EXCEPTIONS, and nothing else. -->
-    <DefineConstants>$(DefineConstants);WASM_EXCEPTIONS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/WasmCore/*.cs" />

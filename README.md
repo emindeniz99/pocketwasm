@@ -2,17 +2,17 @@
 
 A small WebAssembly engine in safe C#, for Unity and .NET. A game ships this core and can download the rest as `.wasm` files: QuickJS, Lua, a plugin in Rust or C.
 
-**It is new and unfinished.** The work began on 2026-12-25. "csharp-wasm-core" and "WasmCore" are working names, and nothing is published.
+**It is new.** The work began on 2026-12-25, it has not run on a phone or in Unity's editor, and nothing is published. "csharp-wasm-core" and "WasmCore" are working names.
 
 ## Why
 
-- **The download.** Script engines in C# add 0.7 MB and more to a game. This core should add well below 0.1 MB, and a script engine then comes as a file when the game needs it.
+- **The download.** Script engines in C# add 0.7 MB and more to a game. This core adds 42 to 81 KB, zipped, and a script engine then comes as a file when the game needs it.
 - **iPhones.** An app may not make machine code while it runs, and native plugins have to be built for each device. This core is C# that Unity compiles with the game: no native code, no `unsafe`, no reflection.
 - **Strangers' code.** A module reaches its own memory and the functions that you give it. Time, memory and stack have limits.
 - **Existing engines are larger.** In a Unity game [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.08 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 1.94 MB, because they carry the whole standard.
   [How that was measured](../csharp-js-engine/docs/research/2026-12-25-small-core-download-the-rest.md).
 
-It interprets, so it is slow: a script in QuickJS on this core takes some dozens of times as long as in [csharp-js-engine](../csharp-js-engine). Use it for events, rules and plugins, not for work in each frame.
+It interprets, so it is slow: a script in QuickJS on this core takes some 30 times as long as in [csharp-js-engine](../csharp-js-engine). Use it for events, rules and plugins, not for work in each frame.
 
 ## Use
 
@@ -24,29 +24,73 @@ var instance = new Instance(new Module(File.ReadAllBytes("plugin.wasm")), import
 long sum = instance.Call("add", 2, 3);
 ```
 
-A wrong or hostile module ends in a `WasmTrap`; its `Kind` says why.
+- **A wrong or hostile module ends in a `WasmTrap`**; its `Kind` says why. `new Store(new Limits { Fuel = ..., Bytes = ... })` says how much it may use. An exception of your own function passes through the module unchanged.
+- **`"ii:"` is the type of a function**: two whole numbers of 32 bits, no result. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
+- **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)` and `Memory.Slice` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
+- **States.** `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
 
-## What it runs
+**A call can take many frames.** `Begin` makes it, and nothing runs before `RunFor` or `Run`:
 
-WebAssembly 2.0, without its text format. The rest is in parts that you tick when you build:
+```csharp
+Execution call = instance.Begin("eval", script);
+while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame; Run(100000) counts steps instead
+long result = call.Result;
+```
 
-| Part | Define | State |
+A C# function can say that its result comes later. The module sees a plain call, so a script writes `let page = load(url)` and needs no promise:
+
+```csharp
+imports.Add("game", "load", "ii:i", c => { Pending later = c.Wait(); StartDownload(c.Text(0), page => later.Done(page)); return 0; });
+```
+
+It works without a thread, so also in a browser. While a call is paused:
+
+- You may call the same instance; `Done` often needs that, to make a text in the module's memory. A second call that is paused too has to end before the first goes on.
+- `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance.
+- A state cannot be saved.
+- A call that the module makes through C# cannot stop in the middle, because the C# function would have to stop too. It runs to its end on the fuel of `Limits`, and `c.Wait()` in it is a trap.
+
+The loader keeps downloaded modules in a folder. The game says which files it takes; the last good one stays until the next is written whole:
+
+```csharp
+var loader = new Loader(Application.persistentDataPath, (name, version, file) => Hash(file) == hashFromMyConfiguration);
+Module quickjs = loader.Find("quickjs", 3) ?? loader.Keep("quickjs", 3, await Download("quickjs.wasm"));
+```
+
+Three ways to decide:
+
+| The game compares | It protects against | It adds |
 |---|---|---|
-| Validator: refuses wrong modules before they run | on; `WASM_NO_VALIDATOR` takes it out | done |
-| 128-bit SIMD, without the relaxed operations | `WASM_SIMD` | done |
-| Exceptions, as version 3.0 has them | `WASM_EXCEPTIONS` | done |
-| Tail calls | `WASM_TAIL_CALLS` | done |
-| WASI preview 1 | `WASM_WASI` | to do |
+| A SHA-256 that comes with the game's configuration over HTTPS | a file that was changed on its way, on a CDN or on the device. Not against somebody who can change your configuration | .NET's `SHA256` |
+| An RSA signature, with .NET's `RSA` | also against whoever holds your servers but not your key | 294 KB zipped in a game without other cryptography, as the maintainers of csharp-js-engine measured; there is no report about it yet |
+| An Ed25519 signature, with `Signature.Of(publicKey)` and `WASM_SIGNATURES` | the same. No expert has checked this code yet | see below |
 
-It leaves out threads, 64-bit memory, several memories and garbage collection. [PLAN.md](PLAN.md) has the steps and their state.
+For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints its public half; `node tools/sign.mjs key.pem quickjs 3 in.wasm out.wasm` signs a module for its name and version. Keep `key.pem` out of the repository.
+
+[samples/two-engines](samples/two-engines) gives one list of C# functions to two engines, [csharp-js-engine](../csharp-js-engine) and QuickJS on this core, and runs the same script on both. `test/Use` runs Lua 5.4 and a plugin in Rust.
+
+## What it runs, and what each part adds
+
+WebAssembly 3.0 without its text format, threads, 64-bit memory and several memories. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
+
+SIZES
+
+Without the validator a wrong module is as harmless as with it, but it fails later or gives a wrong result. Take it out when you only run modules that you checked yourself.
+
+[PLAN.md](PLAN.md) has what is decided and what is open.
 
 ## Work on it
 
 ```sh
-test/Spec/run.sh 3.0     # the official tests; the first time it downloads them
+test/check.sh            # all tests on .NET, about a minute; the first time it downloads the official ones
+test/il2cpp.sh           # the same as programs of Unity's il2cpp
+test/mono.sh             # the same on Mono, as in the editor
+python3 test/Faults/plant.py   # do the tests notice faults? Ten minutes
 bench/size.sh            # what the core adds to a Unity game
+bench/speed.sh           # and how fast it is, beside WaaS and WACS
 ```
 
-You need the .NET SDK 10, Python 3, git and [wasm-tools](https://github.com/bytecodealliance/wasm-tools); for `bench` also clang, lld, ninja and llvm. Read [AGENTS.md](AGENTS.md) first.
+You need the .NET SDK 10, Python 3, git, node, rustc with the targets `wasm32-wasip1` and `wasm32-unknown-unknown`, clang with lld, and [wasm-tools](https://github.com/bytecodealliance/wasm-tools); for `bench` and `il2cpp.sh` also ninja and llvm.
+Read [AGENTS.md](AGENTS.md) first.
 
 `python3 tools/rename.py NAME FOLDER` gives the project another name everywhere.

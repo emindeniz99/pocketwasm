@@ -1,0 +1,63 @@
+"""meta.py PACKAGE NAME [ZIP]: writes a .meta file for everything in a Unity package, as Unity would, takes the links out of its pages that point into this repository, and
+packs it as a zip with one folder, NAME, if ZIP is there.
+
+The GUID of a file is made from the name of the package and the path in it, so it is the same each time and in every copy: Unity finds a script on a component by it.
+Moving or renaming a file that games refer to breaks them.
+"""
+import hashlib
+import os
+import re
+import sys
+import zipfile
+
+package, name, target = (sys.argv + [""])[1:4]
+END = "  userData:\n  assetBundleName:\n  assetBundleVariant:\n"
+SCRIPTED = "ScriptedImporter:\n  internalIDToNameTable: []\n  externalObjects: {}\n  serializedVersion: 2\n" + END + "  script: {fileID: 11500000, guid: %s, type: 3}\n"
+
+
+def guid(kind, path):
+    return hashlib.sha1(("%s:%s:%s" % (kind, name, path)).encode()).hexdigest()[:32]
+
+
+def importer(path):
+    end = os.path.splitext(path)[1]
+    if end == ".cs":
+        return "MonoImporter:\n  externalObjects: {}\n  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n  icon: {instanceID: 0}\n" + END
+    if end == ".asmdef":
+        return "AssemblyDefinitionImporter:\n  externalObjects: {}\n" + END
+    if end == ".wasm":
+        return SCRIPTED % guid("file", "Editor/WasmImporter.cs")
+    if end == ".txt":
+        return "TextScriptImporter:\n  externalObjects: {}\n" + END
+    return "DefaultImporter:\n  externalObjects: {}\n" + END
+
+
+def write(path, kind, text):
+    with open(os.path.join(package, path) + ".meta", "w", encoding="utf-8", newline="\n") as f:
+        f.write("fileFormatVersion: 2\nguid: %s\n%s" % (guid(kind, path), text))
+
+
+for folder, folders, files in os.walk(package):
+    here = os.path.relpath(folder, package).replace(os.sep, "/")
+    path = lambda one: one if here == "." else here + "/" + one
+    for one in folders:
+        if not one.endswith("~"):  # Unity does not import such a folder, and warns about a .meta file of it
+            write(path(one), "dir", "folderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n" + END)
+    for one in files:
+        if not one.endswith(".meta"):
+            write(path(one), "file", importer(path(one)))
+
+with open(os.path.join(package, "README.md"), encoding="utf-8") as f:
+    text = f.read()
+with open(os.path.join(package, "README.md"), "w", encoding="utf-8", newline="\n") as f:
+    f.write(re.sub(r"\[([^\]]*)\]\((?!https?:|#)[^)]*\)", r"\1", text))
+
+if target:
+    paths = [os.path.relpath(os.path.join(folder, one), package).replace(os.sep, "/") for folder, _, files in os.walk(package) for one in files]
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
+        for path in sorted(paths):
+            entry = zipfile.ZipInfo(name + "/" + path, (2026, 1, 1, 0, 0, 0))  # the same files give the same zip
+            entry.compress_type, entry.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+            with open(os.path.join(package, path), "rb") as f:
+                z.writestr(entry, f.read())
+    print(target, os.path.getsize(target), "bytes")

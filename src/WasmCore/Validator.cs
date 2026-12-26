@@ -1,6 +1,11 @@
 #if !WASM_NO_VALIDATOR
 using System;
 using System.Runtime.CompilerServices;
+#if !WASM_NO_FUNCTION_REFERENCES
+using ValType = System.Int32;
+#else
+using ValType = System.Byte;
+#endif
 
 namespace WasmCore
 {
@@ -12,25 +17,35 @@ namespace WasmCore
 			public int Op, Height;
 			// After a jump the operands can be of any type, until the block ends.
 			public bool Dead;
-			public byte[] In, Out;
-			public byte[] Takes { get { return Op == WasmCore.Op.Loop ? In : Out; } }
+#if !WASM_NO_FUNCTION_REFERENCES
+			public int Writes;
+#endif
+			public ValType[] In, Out;
+			public ValType[] Takes { get { return Op == WasmCore.Op.Loop ? In : Out; } }
 		}
 
-		const byte Any = 0;
+		const ValType Any = 0;
 
 		readonly Module m;
-		byte[] types = new byte[64];
+		ValType[] types = new ValType[64];
 		int n, cn;
 		Control[] controls = new Control[16];
 		// The variables of a function: its parameters, and then groups of the same type. until: the number of the first variable after a group.
-		byte[] parameters;
+		ValType[] parameters;
 		int[] until = new int[16];
-		byte[] group = new byte[16];
+		ValType[] group = new ValType[16];
 		int groups;
 		// What the lists of types of blocks and calls cost. A small file can name long lists often.
 		long work;
 
-		public Validator(Module module) : base(module.Bytes, 0, module.Bytes.Length) { m = module; work = (1L << 28) + module.Bytes.Length * 16L; }
+		public Validator(Module module) : base(module.Bytes, 0, module.Bytes.Length)
+		{
+			m = module;
+#if !WASM_NO_FUNCTION_REFERENCES
+			Known = module.List; Numbers = module.Numbers;
+#endif
+			work = (1L << 28) + module.Bytes.Length * 16L;
+		}
 
 		[MethodImpl(MethodImplOptions.NoInlining)] static void Mismatch() { Fail.Invalid("type mismatch"); }
 
@@ -45,12 +60,22 @@ namespace WasmCore
 				if (one.Min > one.Max) Fail.Invalid("size minimum must not be greater than maximum");
 			}
 			foreach (Item one in m.Items[4]) if (one.Function.Results.Length > 0) Fail.Invalid("non-empty tag result type");
+#if !WASM_NO_FUNCTION_REFERENCES
+#if !WASM_NO_GC
+			m.List.Check();
+#endif
+			Tables();
+#endif
 			for (int i = m.Imported[3]; i < globals.Length; i++) { P = globals[i].At; Constant(globals[i].Type, i); }
 			foreach (Segment one in m.Elements)
 			{
 				if (one.Active)
 				{
+#if !WASM_NO_FUNCTION_REFERENCES
+					if (!Fits(one.Type, At(tables, one.Target, "unknown table").Type)) Mismatch();
+#else
 					if (At(tables, one.Target, "unknown table").Type != one.Type) Mismatch();
+#endif
 					P = one.Offset; Constant(Type.I32, globals.Length);
 				}
 				P = one.Start;
@@ -74,7 +99,7 @@ namespace WasmCore
 
 		// ---- the stacks
 
-		void Push(byte t)
+		void Push(ValType t)
 		{
 			if (n == types.Length)
 			{
@@ -85,9 +110,9 @@ namespace WasmCore
 			types[n++] = t;
 		}
 
-		void Push(byte[] ts) { Work(ts.Length); foreach (byte t in ts) Push(t); }
+		void Push(ValType[] ts) { Work(ts.Length); foreach (ValType t in ts) Push(t); }
 
-		byte Pop()
+		ValType Pop()
 		{
 			Control c = controls[cn - 1];
 			if (n > c.Height) return types[--n];
@@ -95,17 +120,24 @@ namespace WasmCore
 			return Any;
 		}
 
+#if !WASM_NO_FUNCTION_REFERENCES
+		void Pop(int want) { if (!Fits(Pop(), want)) Mismatch(); }
+#else
 		void Pop(byte want) { byte t = Pop(); if (t != want && t != Any && want != Any) Mismatch(); }
-		void Pop(byte[] ts) { Work(ts.Length); for (int i = ts.Length - 1; i >= 0; i--) Pop(ts[i]); }
+#endif
+		void Pop(ValType[] ts) { Work(ts.Length); for (int i = ts.Length - 1; i >= 0; i--) Pop(ts[i]); }
 
 		[MethodImpl(MethodImplOptions.NoInlining)] void Work(int steps) { if ((work -= steps) < 0) Fail.Limit("too much work to check"); }
 
-		[MethodImpl(MethodImplOptions.NoInlining)] void Open(int op, byte[] takes, byte[] gives)
+		[MethodImpl(MethodImplOptions.NoInlining)] void Open(int op, ValType[] takes, ValType[] gives)
 		{
 			if (cn == controls.Length) Array.Resize(ref controls, cn * 2);
 			Control c = controls[cn] ?? (controls[cn] = new Control());
 			cn++;
 			c.Op = op; c.In = takes; c.Out = gives; c.Height = n; c.Dead = false;
+#if !WASM_NO_FUNCTION_REFERENCES
+			c.Writes = writes;
+#endif
 			Push(takes);
 		}
 
@@ -119,34 +151,46 @@ namespace WasmCore
 
 		[MethodImpl(MethodImplOptions.NoInlining)] void Dead() { Control c = controls[cn - 1]; n = c.Height; c.Dead = true; }
 
-		[MethodImpl(MethodImplOptions.NoInlining)] byte[] LabelAt(int i)
+		[MethodImpl(MethodImplOptions.NoInlining)] ValType[] LabelAt(int i)
 		{
 			if ((uint)i >= (uint)cn) Fail.Invalid("unknown label");
 			return controls[cn - 1 - i].Takes;
 		}
 
+#if !WASM_NO_FUNCTION_REFERENCES
+		bool Same(int[] x, int[] y)
+#else
 		static bool Same(byte[] x, byte[] y)
+#endif
 		{
 			if (x.Length != y.Length) return false;
+#if !WASM_NO_FUNCTION_REFERENCES
+			for (int i = 0; i < x.Length; i++) if (!Fits(x[i], y[i])) return false;
+#else
 			for (int i = 0; i < x.Length; i++) if (x[i] != y[i]) return false;
+#endif
 			return true;
 		}
 
 		// ---- constants. Only globals before the given one may be read.
 
-		void Constant(byte want, int before)
+		void Constant(ValType want, int before)
 		{
 			n = cn = 0;
-			Open(Op.Nop, new byte[0], new[] { want });
+			Open(Op.Nop, new ValType[0], new[] { want });
 			for (; ; )
 			{
 				int op = Next(m);
 				switch (op)
 				{
 					case Op.End: Finish(); return;
-					case Op.I32Const: case Op.I64Const: case Op.F32Const: case Op.F64Const: Push((byte)(Type.I32 - (op - Op.I32Const))); break;
-					case Op.RefNull: Push((byte)Y); break;
+					case Op.I32Const: case Op.I64Const: case Op.F32Const: case Op.F64Const: Push((ValType)(Type.I32 - (op - Op.I32Const))); break;
+					case Op.RefNull: Push((ValType)Y); break;
+#if !WASM_NO_FUNCTION_REFERENCES
+					case Op.RefFunc: Push(m.Items[0][X].Function.Reference | Type.NotNull); break;
+#else
 					case Op.RefFunc: Push(Type.Func); break;
+#endif
 					case Op.GlobalGet:
 						{
 							if ((uint)X >= (uint)before) Fail.Invalid("unknown global");
@@ -155,8 +199,11 @@ namespace WasmCore
 							Push(one.Type);
 						}
 						break;
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 					case Op.FirstSimd + 12: Push(Type.V128); break;
+#endif
+#if !WASM_NO_GC
+					case Op.StructNew: case Op.StructNewDefault: case Op.ArrayNew: case Op.ArrayNewDefault: case Op.ArrayNewFixed: case Op.ConvertAny: case Op.ConvertExtern: case Op.RefI31: Objects(op); break;
 #endif
 					// The reader refused what else is no constant.
 					default: Plain(Op.Signature(op)); break;
@@ -166,15 +213,15 @@ namespace WasmCore
 
 		void Plain(int signature)
 		{
-			byte takes = (byte)(Type.I32 - (signature & 3));
+			ValType takes = (ValType)(Type.I32 - (signature & 3));
 			Pop(takes);
 			if ((signature & 16) != 0) Pop(takes);
-			Push((byte)(Type.I32 - (signature >> 2 & 3)));
+			Push((ValType)(Type.I32 - (signature >> 2 & 3)));
 		}
 
 		// ---- functions
 
-		byte Variable(int i)
+		ValType Variable(int i)
 		{
 			if ((uint)i < (uint)parameters.Length) return parameters[i];
 			int low = 0, high = groups;
@@ -184,8 +231,8 @@ namespace WasmCore
 		}
 
 		void Memory() { if (m.Items[2].Length == 0) Fail.Invalid("unknown memory"); }
-		byte Table(int i) { return At(m.Items[1], i, "unknown table").Type; }
-		byte Elements(int i)
+		ValType Table(int i) { return At(m.Items[1], i, "unknown table").Type; }
+		ValType Elements(int i)
 		{
 			if ((uint)i >= (uint)m.Elements.Length) Fail.Invalid("unknown elem segment");
 			return m.Elements[i].Type;
@@ -199,10 +246,18 @@ namespace WasmCore
 
 		FuncType Indirect()
 		{
+#if !WASM_NO_FUNCTION_REFERENCES
+			if (!Fits(Table(Y), Type.Func)) Mismatch();
+#else
 			if (Table(Y) != Type.Func) Mismatch();
+#endif
 			if ((uint)X >= (uint)m.Types.Length) Fail.Invalid("unknown type");
 			Pop(Type.I32);
+#if !WASM_NO_FUNCTION_REFERENCES
+			return FunctionType(X);
+#else
 			return m.Types[X];
+#endif
 		}
 
 		void Body(FuncType type, int start, int end)
@@ -220,7 +275,7 @@ namespace WasmCore
 			}
 			if (all > 50000) Fail.Limit("more than 50,000 variables");
 			n = cn = 0;
-			Open(Op.Nop, new byte[0], type.Results);
+			Open(Op.Nop, new ValType[0], type.Results);
 			while (cn > 0) One(Next(m));
 			if (P != End) Fail.Malformed("unexpected content after the end of a function");
 		}
@@ -238,6 +293,9 @@ namespace WasmCore
 						if (controls[cn - 1].Op != Op.If) Fail.Malformed("else without if");
 						Finish();
 						Control c = controls[--cn];
+#if !WASM_NO_FUNCTION_REFERENCES
+						Forget(c);
+#endif
 						Open(op, c.In, c.Out);
 					}
 					break;
@@ -245,12 +303,15 @@ namespace WasmCore
 					{
 						Finish();
 						Control c = controls[--cn];
+#if !WASM_NO_FUNCTION_REFERENCES
+						Forget(c);
+#endif
 						if (c.Op == Op.If && !Same(c.In, c.Out)) Mismatch();
 						if (cn > 0) Push(c.Out);
 					}
 					break;
 				case Op.Br: Pop(LabelAt(X)); Dead(); break;
-				case Op.BrIf: { byte[] takes = LabelAt(X); Pop(Type.I32); Pop(takes); Push(takes); } break;
+				case Op.BrIf: { ValType[] takes = LabelAt(X); Pop(Type.I32); Pop(takes); Push(takes); } break;
 				case Op.BrTable:
 					{
 						int count = Y, after = P;
@@ -261,7 +322,7 @@ namespace WasmCore
 						P = X;
 						for (int i = 0; i <= count; i++)
 						{
-							byte[] takes = LabelAt(U());
+							ValType[] takes = LabelAt(U());
 							if (takes.Length != arity) Mismatch();
 							Work(arity);
 							Control c = controls[cn - 1];
@@ -269,7 +330,11 @@ namespace WasmCore
 							{
 								int at = n - arity + k;
 								if (at < c.Height) { if (!c.Dead) Mismatch(); }
+#if !WASM_NO_FUNCTION_REFERENCES
+								else if (!Fits(types[at], takes[k])) Mismatch();
+#else
 								else if (types[at] != takes[k] && types[at] != Any) Mismatch();
+#endif
 							}
 						}
 						P = after;
@@ -279,16 +344,17 @@ namespace WasmCore
 				case Op.Return: Pop(controls[0].Out); Dead(); break;
 				case Op.Call: { FuncType f = At(m.Items[0], X, "unknown function").Function; Pop(f.Params); Push(f.Results); } break;
 				case Op.CallIndirect: { FuncType f = Indirect(); Pop(f.Params); Push(f.Results); } break;
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 				case Op.ReturnCall: case Op.ReturnCallIndirect:
 					{
 						FuncType f = op == Op.ReturnCall ? At(m.Items[0], X, "unknown function").Function : Indirect();
+						Work(f.Results.Length);
 						if (!Same(f.Results, controls[0].Out)) Mismatch();
 						Pop(f.Params); Dead();
 					}
 					break;
 #endif
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 				case Op.Throw: Pop(At(m.Items[4], X, "unknown tag").Function.Params); Dead(); break;
 				case Op.ThrowRef: Pop(Type.Exn); Dead(); break;
 				case Op.TryTable:
@@ -299,11 +365,19 @@ namespace WasmCore
 						for (int i = 0; i < count; i++)
 						{
 							int kind = Byte();
-							byte[] gives = kind < 2 ? At(m.Items[4], U(), "unknown tag").Function.Params : new byte[0], takes = LabelAt(U());
+							ValType[] gives = kind < 2 ? At(m.Items[4], U(), "unknown tag").Function.Params : new ValType[0], takes = LabelAt(U());
 							int extra = kind & 1;
+#if !WASM_NO_FUNCTION_REFERENCES
+							if (takes.Length != gives.Length + extra || extra == 1 && !Fits(Caught, takes[gives.Length])) Mismatch();
+#else
 							if (takes.Length != gives.Length + extra || extra == 1 && takes[gives.Length] != Type.Exn) Mismatch();
+#endif
 							Work(gives.Length);
+#if !WASM_NO_FUNCTION_REFERENCES
+							for (int k = 0; k < gives.Length; k++) if (!Fits(gives[k], takes[k])) Mismatch();
+#else
 							for (int k = 0; k < gives.Length; k++) if (gives[k] != takes[k]) Mismatch();
+#endif
 						}
 						P = after;
 						Open(op, Block.Params, Block.Results);
@@ -314,15 +388,22 @@ namespace WasmCore
 				case Op.Select:
 					{
 						Pop(Type.I32);
-						byte x = Pop(), y = Pop();
+						ValType x = Pop(), y = Pop();
 						if (x != Any && Type.IsReference(x) || y != Any && Type.IsReference(y) || x != y && x != Any && y != Any) Mismatch();
 						Push(x == Any ? y : x);
 					}
 					break;
-				case Op.SelectTyped: { byte t = (byte)Y; Pop(Type.I32); Pop(t); Pop(t); Push(t); } break;
+				case Op.SelectTyped: { ValType t = (ValType)Y; Pop(Type.I32); Pop(t); Pop(t); Push(t); } break;
+#if !WASM_NO_FUNCTION_REFERENCES
+				case Op.LocalGet: Push(Read(X)); break;
+				case Op.LocalSet: Pop(Write(X)); break;
+				case Op.LocalTee: { int t = Write(X); Pop(t); Push(t); } break;
+				case Op.CallRef: case Op.ReturnCallRef: case Op.RefAsNonNull: case Op.BrOnNull: case Op.BrOnNonNull: References(op); break;
+#else
 				case Op.LocalGet: Push(Variable(X)); break;
 				case Op.LocalSet: Pop(Variable(X)); break;
-				case Op.LocalTee: { byte t = Variable(X); Pop(t); Push(t); } break;
+				case Op.LocalTee: { ValType t = Variable(X); Pop(t); Push(t); } break;
+#endif
 				case Op.GlobalGet: Push(At(m.Items[3], X, "unknown global").Type); break;
 				case Op.GlobalSet:
 					{
@@ -331,34 +412,46 @@ namespace WasmCore
 						Pop(one.Type);
 					}
 					break;
-				case Op.TableGet: { byte t = Table(X); Pop(Type.I32); Push(t); } break;
-				case Op.TableSet: { byte t = Table(X); Pop(t); Pop(Type.I32); } break;
+				case Op.TableGet: { ValType t = Table(X); Pop(Type.I32); Push(t); } break;
+				case Op.TableSet: { ValType t = Table(X); Pop(t); Pop(Type.I32); } break;
 				case Op.TableSize: Table(X); Push(Type.I32); break;
-				case Op.TableGrow: { byte t = Table(X); Pop(Type.I32); Pop(t); Push(Type.I32); } break;
-				case Op.TableFill: { byte t = Table(X); Pop(Type.I32); Pop(t); Pop(Type.I32); } break;
+				case Op.TableGrow: { ValType t = Table(X); Pop(Type.I32); Pop(t); Push(Type.I32); } break;
+				case Op.TableFill: { ValType t = Table(X); Pop(Type.I32); Pop(t); Pop(Type.I32); } break;
+#if !WASM_NO_FUNCTION_REFERENCES
+				case Op.TableInit: { int t = Table(Y); if (!Fits(Elements(X), t)) Mismatch(); Three(); } break;
+				case Op.TableCopy: if (!Fits(Table(Y), Table(X))) Mismatch(); Three(); break;
+#else
 				case Op.TableInit: if (Table(Y) != Elements(X)) Mismatch(); Three(); break;
 				case Op.TableCopy: if (Table(X) != Table(Y)) Mismatch(); Three(); break;
+#endif
 				case Op.ElemDrop: Elements(X); break;
 				case Op.MemorySize: Memory(); Push(Type.I32); break;
 				case Op.MemoryGrow: Memory(); Pop(Type.I32); Push(Type.I32); break;
 				case Op.MemoryInit: Memory(); DataSegment(X); Three(); break;
 				case Op.DataDrop: DataSegment(X); break;
 				case Op.MemoryCopy: case Op.MemoryFill: Memory(); Three(); break;
-				case Op.I32Const: case Op.I64Const: case Op.F32Const: case Op.F64Const: Push((byte)(Type.I32 - (op - Op.I32Const))); break;
-				case Op.RefNull: Push((byte)Y); break;
-				case Op.RefIsNull: { byte t = Pop(); if (t != Any && !Type.IsReference(t)) Mismatch(); Push(Type.I32); } break;
+				case Op.I32Const: case Op.I64Const: case Op.F32Const: case Op.F64Const: Push((ValType)(Type.I32 - (op - Op.I32Const))); break;
+				case Op.RefNull: Push((ValType)Y); break;
+				case Op.RefIsNull: { ValType t = Pop(); if (t != Any && !Type.IsReference(t)) Mismatch(); Push(Type.I32); } break;
 				case Op.RefFunc:
 					if (!At(m.Items[0], X, "unknown function").Named) Fail.Invalid("undeclared function reference");
+#if !WASM_NO_FUNCTION_REFERENCES
+					Push(m.Items[0][X].Function.Reference | Type.NotNull);
+#else
 					Push(Type.Func);
+#endif
 					break;
 				default:
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 					if (op >= Op.FirstSimd) { Simd(op); break; }
+#endif
+#if !WASM_NO_GC
+					if (op == Op.RefEq || op >= Op.StructNew) { Objects(op); break; }
 #endif
 					if (op >= Op.FirstLoad && op <= Op.LastStore)
 					{
 						int access = Op.Access(op);
-						byte t = (byte)(Type.I32 - (access & 3));
+						ValType t = (ValType)(Type.I32 - (access & 3));
 						Memory();
 						if (Y > access >> 2) Fail.Invalid("alignment must not be larger than natural");
 						if (op >= Op.FirstStore) Pop(t);

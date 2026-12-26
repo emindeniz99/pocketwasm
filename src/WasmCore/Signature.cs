@@ -1,13 +1,59 @@
-#if WASM_LOADER
+#if WASM_SIGNATURES
 using System;
 
 namespace WasmCore
 {
+	/// <summary>Which files a game takes from tools/sign.mjs: those signed with its key, for the name and the version that it asks for. A signed file stays a normal .wasm file.</summary>
+	public static class Signature
+	{
+		/// <summary>For <see cref="Loader"/>. It takes a file or says in a <see cref="WasmTrap"/> why not. No expert has looked at this code yet; test/Attack compares it with OpenSSL and the vectors of others.</summary>
+		/// <param name="publicKey">The 32 bytes that <c>tools/sign.mjs new-key</c> prints.</param>
+		public static FileCheck Of(byte[] publicKey)
+		{
+			if (publicKey == null || publicKey.Length != 32) throw new ArgumentException("the key has 32 bytes");
+			return (name, version, file) =>
+			{
+				// At the end stand a section "about" with the name and the version, and a section "signature" for everything before it: 0, the size, the length of its name, its name, 64 bytes.
+				const string label = "signature";
+				int length = file.Length - (3 + label.Length + 64);
+				var r = new Reader(file, Math.Max(length, 0), file.Length);
+				if (length < 8 || r.Byte() != 0 || r.U() != 1 + label.Length + 64 || r.Name() != label) Fail.Malformed("the module is not signed");
+				var signature = new byte[64];
+				Array.Copy(file, r.P, signature, 0, 64);
+				if (!Ed25519.Check(publicKey, signature, file, length)) Fail.Malformed("the signature is wrong");
+				int signed = About(file, out string about);
+				if (about != name) Fail.Malformed("the module is signed for another name");
+				if (signed != version) Fail.Malformed("the module is signed for version " + signed);
+				return true;
+			};
+		}
+
+		/// <summary>The version that a file says it has, or -1. Nobody has checked it here: give it to <see cref="Loader.Keep"/>, whose check does.</summary>
+		public static int VersionOf(byte[] file)
+		{
+			try { return About(file, out string name); }
+			catch (WasmTrap) { return -1; }
+		}
+
+		static int About(byte[] file, out string name)
+		{
+			name = null;
+			var r = new Reader(file, Math.Min(8, file.Length), file.Length);
+			while (r.P < file.Length)
+			{
+				int id = r.Byte(), end = r.Count() + r.P;
+				if (id == 0 && r.Name() == "about") { r.End = end; name = r.Name(); return r.U(); }
+				r.P = end;
+			}
+			return -1;
+		}
+	}
+
 	/// <summary>Checks signatures of Ed25519 (RFC 8032). It only checks: there is no secret here that time could tell.</summary>
 	public static class Ed25519
 	{
 		// After TweetNaCl by Daniel J. Bernstein and others, which is in the public domain: a number modulo 2^255 - 19 is 16 parts of 16 bits, with room above for sums. Small, and fast enough for one check:
-		// some milliseconds. New here: S has to be less than the order of the group, and a key may not be of small order.
+		// some milliseconds. New here: S has to be less than the order of the group, and a key may not be of small order. Left out: the refusal of a key whose number is not less than the prime, as the key is the game's own.
 
 		/// <summary>Whether the signature of 64 bytes is that of the key of 32 bytes for these bytes of the data.</summary>
 		public static bool Check(byte[] key, byte[] signature, byte[] data, int length)
@@ -121,23 +167,13 @@ namespace WasmCore
 			var y = new long[16];
 			for (int i = 0; i < 16; i++) y[i] = key[2 * i] + ((long)key[2 * i + 1] << 8);
 			y[15] &= 0x7fff;
-			// y as RFC 8032 wants it: less than the prime.
-			byte[] back = Bytes(y);
-			for (int i = 0; i < 32; i++) if (back[i] != (i == 31 ? key[i] & 0x7F : key[i])) return null;
 			long[] one = One(), square = Times(y, y), num = Minus(square, one), den = Plus(one, Times(square, D()));
 			long[] den2 = Times(den, den), den4 = Times(den2, den2), den6 = Times(den4, den2);
 			long[] t = Power(Times(Times(den6, num), den), false);
 			long[] x = Times(Times(Times(Times(t, num), den), den), den);
 			if (!Same(Times(Times(x, x), den), num)) x = Times(x, Number(0xc4ee1b274a0ea0b0, 0x2f431806ad2fe478, 0x2b4d00993dfbd7a7, 0x2b8324804fc1df0b));
 			if (!Same(Times(Times(x, x), den), num)) return null;
-			int sign = key[31] >> 7;
-			if ((Bytes(x)[0] & 1) == sign)
-			{
-				// 0 has no sign.
-				if (sign == 0 && Same(x, new long[16])) return new[] { x, y, one, Times(x, y) };
-				x = Minus(new long[16], x);
-			}
-			else if (Same(x, new long[16])) return null;
+			if ((Bytes(x)[0] & 1) == key[31] >> 7) x = Minus(new long[16], x);
 			return new[] { x, y, one, Times(x, y) };
 		}
 

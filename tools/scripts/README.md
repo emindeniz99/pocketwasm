@@ -57,7 +57,7 @@ The check sees only what the tests reach. A line that no test runs was only look
 
 ## In C#
 
-[csharp](csharp) has `Script`, `JzScript` and `ScriptcScript`. Copy the ones that you need beside the core. `JzScript` needs the tick `WASM_EXCEPTIONS`, `ScriptcScript` needs `WASM_WASI`.
+[csharp](csharp) has `Script`, `JzScript` and `ScriptcScript`. Copy the ones that you need beside the core. `JzScript` has no use in a build with `WASM_NO_EXCEPTIONS`, and `ScriptcScript` is not there with `WASM_NO_WASI`.
 
 ```csharp
 var script = new JzScript(new Module(file), new Dictionary<string, Func<object[], object>>

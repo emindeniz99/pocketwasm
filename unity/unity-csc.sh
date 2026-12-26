@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# unity-csc.sh DATA PACKAGE OUT: compiles the staged package as the editor whose folder Editor/Data is DATA does: with its own compiler, its reference assemblies, and the defines of the editor and then of a
+# player. A warning is an error. The DLLs are in OUT. TICKS: symbols of the page of settings. KINDS: editor, player or both. bench/unity.sh brings one DATA.
+set -euo pipefail
+data="$1"; package="$2"; out="$3"
+refs=(-r:"$data/NetStandard/ref/2.1.0/netstandard.dll"); while read -r dll; do refs+=(-r:"$dll"); done < <(find "$data/NetStandard/compat/2.1.0/shims" -name '*.dll')
+engine=(); while read -r dll; do engine+=(-r:"$dll"); done < <(find "$data/Managed/UnityEngine" -name 'UnityEngine*.dll')
+editor=("${engine[@]}"); while read -r dll; do editor+=(-r:"$dll"); done < <(find "$data/Managed/UnityEngine" -name 'UnityEditor*.dll')
+csc() { # NAME FOLDER OPTIONS
+  local name="$1" folder="$2"; shift 2
+  # shellcheck disable=SC2046 # one argument per file
+  DOTNET_ROLL_FORWARD=LatestMajor dotnet "$data/DotNetSdkRoslyn/csc.dll" -nologo -noconfig -nostdlib -target:library -langversion:9.0 -optimize+ -warnaserror+ -nowarn:1701,1702 -deterministic \
+    "${refs[@]}" -out:"$name" "$@" $(find "$folder" -name '*.cs' | LC_ALL=C sort)
+}
+# The sample Event uses Unity UI, which an editor has as sources.
+ui="$data/Resources/PackageManager/BuiltInPackages/com.unity.ugui/Runtime"; [ ! -d "$ui/UGUI" ] || ui="$ui/UGUI"
+for kind in ${KINDS:-editor player}; do
+  d="UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_2022_3_OR_NEWER;${TICKS:-NONE}"; r=("${engine[@]}"); [ "$kind" = player ] && d="$d;ENABLE_IL2CPP" || { d="$d;UNITY_EDITOR"; r=("${editor[@]}"); }
+  o="$out/$kind"; mkdir -p "$o"
+  csc "$o/WasmCore.dll" "$package/Runtime" "-define:$d"
+  csc "$o/WasmCore.Unity.dll" "$package/Components" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll"
+  [ "$kind" != editor ] || csc "$o/WasmCore.Editor.dll" "$package/Editor" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll"
+  if [ -d "$ui" ]; then
+    [ -f "$o/UnityEngine.UI.dll" ] || csc "$o/UnityEngine.UI.dll" "$ui" "-define:$d;PACKAGE_PHYSICS;PACKAGE_PHYSICS2D;PACKAGE_ANIMATION" "${r[@]}" -unsafe+ -warnaserror- -warn:0
+    csc "$o/Assembly-CSharp.dll" "$package/Samples~" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll" "-r:$o/UnityEngine.UI.dll"
+  else
+    echo "NOT COMPILED: the sample Event, for there is no $ui"
+    for sample in Orbit Offer; do csc "$o/$sample.dll" "$package/Samples~/$sample" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll"; done
+  fi
+done
+echo "compiled with $(basename "$data"), ${KINDS:-editor and player}, symbols: ${TICKS:-none}"

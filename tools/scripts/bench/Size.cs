@@ -10,7 +10,7 @@ static class Program
 	{
 		if (a.Length == 0) return;
 		var module = new Module(File.ReadAllBytes(a[0]));
-#if WASM_WASI
+#if !WASM_NO_WASI
 		var imports = new Wasi { Write = (stream, bytes) => Console.WriteLine(bytes.Length), Now = () => 5 }.AddTo(new Imports(), module);
 #else
 		var imports = new Imports();

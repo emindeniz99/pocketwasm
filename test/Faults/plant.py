@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""plant.py [random COUNT [SEED]] [-only PART]: plants faults in copies of the core and looks whether the tests notice them.
+"""plant.py [objects] [random COUNT [SEED]] [-only PART] [-name TEXT]: plants faults in copies of the core and looks whether the tests notice them.
 
-Without "random": the faults of faults.txt, all of which both kinds of tests together have to notice; ends with 1 when one gets through.
+objects: with typed references to functions and garbage collection in the build, and the faults of faults-objects.txt.
+-name: only the faults of the list whose name has this text.
+Without "random": the faults of faults.txt, all of which the tests together have to notice; ends with 1 when one gets through.
 random COUNT: so many small changes at places chosen by SEED: another comparison, sign, number or a statement less. It prints those that nobody noticed: some change nothing that can be seen, the others show
 what no test covers.
-A fault is noticed when the official tests, with those of test/Spec/own, or the random modules (test/Random, made once) fail, or end in no time. Needs what those tests need. Uses all cores.
+A fault is noticed when the official tests, with those of test/Spec/own, the random modules (test/Random, made once) or the tests of test/Safety (without attacks and damage), test/Use and test/Attack (misbehave) fail or do not end.
+-only PART: only faults in that file, such as Compiler. Needs what those tests need. Uses all cores.
 """
 from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import random
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,13 +25,21 @@ cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-test
 dotnet = Path(os.path.realpath(subprocess.run(["which", "dotnet"], check=True, capture_output=True, text=True).stdout.strip())).parent
 csc = sorted(dotnet.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
 references = sorted(dotnet.glob("packs/Microsoft.NETCore.App.Ref/*/ref/net10.0"))[-1]
-TICKS = "WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS"
+OBJECTS = "objects" in sys.argv
+TICKS = "WASM_SIGNATURES" + ("" if OBJECTS else ";WASM_NO_RELAXED_SIMD;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC")
 CORE = {f.name: f.read_text() for f in sorted((project / "src/WasmCore").glob("*.cs"))}  # as it is now, whatever changes meanwhile
 
 
 def expectations():
     """What V8 does with the random modules, once for each version of make.js."""
     made = []
+    if OBJECTS:
+        for i, (parts, count) in enumerate([("simd exceptions", 900), ("", 700), ("simd exceptions damage", 4000)]):
+            file = cache / ("faults-objects-%d-%d-%d.txt" % (i, count, hash_of(project / "test/Random/objects.js")))
+            if not file.exists():
+                file.write_bytes(subprocess.run(["node", "--experimental-wasm-exnref", project / "test/Random/objects.js", str(78000 + i), str(count), parts], check=True, capture_output=True).stdout)
+            made.append(file)
+        return made
     for i, (parts, count) in enumerate([("simd operations", 40), ("", 1200), ("simd tail exceptions", 1200), ("simd", 1200), ("tail exceptions", 2000), ("simd tail exceptions damage", 6000)]):
         file = cache / ("faults-%d-%d-%d.txt" % (i, count, hash_of(project / "test/Random/make.js")))
         if not file.exists():
@@ -42,51 +54,75 @@ def hash_of(file):
     return zlib.crc32(file.read_bytes())
 
 
-def build(folder, sources, program, name):
+def build(out, sources, *arguments):
     """None, or what the compiler says."""
-    config = folder / (name + ".runtimeconfig.json")
-    config.write_text('{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
-    r = subprocess.run(["dotnet", csc, "-nologo", "-optimize+", "-langversion:9.0", "-warn:0", "-define:" + TICKS, "-out:%s" % (folder / (name + ".dll")), program,
-                        *["-r:%s" % d for d in references.glob("*.dll")], *sources], capture_output=True, text=True)
+    r = subprocess.run(["dotnet", csc, "-nologo", "-optimize+", "-langversion:9.0", "-warn:0", "-define:" + TICKS, "-out:%s" % out, *arguments, *["-r:%s" % d for d in references.glob("*.dll")], *sources],
+                       capture_output=True, text=True)
     return r.stdout.strip().split("\n")[0] if r.returncode else None
+
+
+def core(folder, file=None, change=None):
+    """The core as WasmCore.dll, with a changed file. None, or what the compiler says."""
+    sources = []
+    for name, text in CORE.items():
+        (folder / name).write_text(change if name == file else text)
+        sources.append(folder / name)
+    return build(folder / "WasmCore.dll", sources, "-target:library")
+
+
+def programs():
+    """The test programs, made once. Only the core beside them changes with a fault."""
+    folder = Path(tempfile.mkdtemp(prefix="programs.", dir=cache))
+    assert core(folder) is None
+    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs"), ("safety", "Safety/Program.cs", "Safety/Build.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs")):
+        (folder / (name + ".runtimeconfig.json")).write_text(
+            '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
+        problem = build(folder / (name + ".dll"), [project / "test" / x for x in sources], "-r:%s" % (folder / "WasmCore.dll"))
+        assert problem is None, problem
+    return [x for x in folder.iterdir() if x.suffix in (".dll", ".json") and x.name != "WasmCore.dll"]
+
+
+# A fault can make a program take all memory of the machine.
+LIMITED = {**os.environ, "DOTNET_GCHeapHardLimit": "0x30000000"}
 
 
 def run(*command):
     """True when the test passes."""
     try:
-        return subprocess.run(["dotnet", *map(str, command)], capture_output=True, timeout=60).returncode == 0
+        return subprocess.run(["dotnet", *map(str, command)], capture_output=True, timeout=60, env=LIMITED).returncode == 0
     except subprocess.TimeoutExpired:
         return False
 
 
 def judge(name, file, old, new, place=None):
     """Which tests notice it: a set, or None when it does not compile."""
-    folder = Path(tempfile.mkdtemp(prefix="fault.", dir=cache))
-    sources = []
-    for core, text in CORE.items():
-        if core == file:
-            at = text.index(old) if place is None else place
-            assert text[at:at + len(old)] == old
-            text = text[:at] + new + text[at + len(old):]
-        (folder / core).write_text(text)
-        sources.append(folder / core)
-    if build(folder, sources, project / "test/Random/Program.cs", "random"):
+    folder, change = Path(tempfile.mkdtemp(prefix="fault.", dir=cache)), None
+    if file:
+        text = CORE[file]
+        at = text.index(old) if place is None else place
+        assert text[at:at + len(old)] == old
+        change = text[:at] + new + text[at + len(old):]
+    if core(folder, file, change):
         return None
+    for one in made:
+        shutil.copy(one, folder)
     noticed = set()
-    if not all(run(folder / "random.dll", e, "-first") for e in modules):
-        noticed.add("random")
-    if noticed and not both:
-        return noticed
-    if build(folder, sources, project / "test/Spec/Program.cs", "spec"):
-        return None
-    if not all(run(folder / "spec.dll", cache / ("tests-" + v), "-known", project / "test/Spec/known.txt") for v in ("own", "2.0", "3.0")):
-        noticed.add("official")
+    for kind, commands in (
+            ("random", [("random.dll", e, "-first") for e in modules]),
+            ("official", [("spec.dll", cache / ("tests-" + v), "-known", project / "test/Spec/known.txt") for v in ("own", "2.0", "3.0")]),
+            ("safety", [("safety.dll", part) for part in ("callbacks", "edges")]),
+            ("use", [("use.dll", files, "short")]),
+            ("attack", [("attack.dll", part, project / "test/Attack/known.txt") for part in ("hosts", "slow", "memory")])):
+        if not all(run(folder / command[0], *command[1:]) for command in commands):
+            noticed.add(kind)
+            if not every:
+                break
     return noticed
 
 
 def listed():
     r = []
-    for block in (here / "faults.txt").read_text().split("\n\n"):
+    for block in (here / ("faults-objects.txt" if OBJECTS else "faults.txt")).read_text().split("\n\n"):
         lines = [x for x in block.split("\n") if x and not x.startswith("#")]
         if lines:
             assert len(lines) == 4, block
@@ -119,27 +155,30 @@ def chosen(count, only):
     return random.sample(places, min(count, len(places)))
 
 
-arguments = sys.argv[1:]
+arguments = [a for a in sys.argv[1:] if a != "objects"]
 only = arguments[arguments.index("-only") + 1] if "-only" in arguments else None
+named = arguments[arguments.index("-name") + 1] if "-name" in arguments else ""
 modules = expectations()
-both = arguments[:1] != ["random"]  # to look for gaps, one kind of test that notices is enough
+made = programs()
+every = arguments[:1] != ["random"]  # to look for gaps, one kind of test that notices is enough
+files = subprocess.run([project / "test/Use/run.sh"], check=True, capture_output=True, text=True, env={**os.environ, "FILL": "1"}).stdout.strip()
 if arguments[:1] == ["random"]:
     random.seed(int(arguments[2]) if len(arguments) > 2 and arguments[2].isdigit() else 1)
     faults = [("%s:%d: %s -> %s in: %s" % (f, CORE[f].count("\n", 0, at) + 1, o, n, line), f, o, n, at) for f, o, n, at, line in chosen(int(arguments[1]), only)]
 else:
-    faults = [(*x, None) for x in listed()]
+    faults = [(*x, None) for x in listed() if only in (None, x[1][:-3]) and named in x[0]]
     assert judge("nothing", "", "", "") == set(), "the tests fail without a fault"
 with ThreadPoolExecutor(os.cpu_count()) as pool:
     results = list(pool.map(lambda x: judge(*x), faults))
 compiled = [(x, r) for x, r in zip(faults, results) if r is not None]
 missed = [x[0] for x, r in compiled if not r]
 for x, r in compiled:
-    if arguments[:1] != ["random"] and r != {"random", "official"}:
-        print("noticed only by the %s tests: %s" % (" ".join(r), x[0]) if r else "NOT NOTICED: " + x[0])
+    if every:
+        print("%-28s %s" % (" ".join(sorted(r)) or "NOT NOTICED", x[0]))
 if arguments[:1] == ["random"]:
     print("\n".join("not noticed: " + m for m in missed))
 elif len(compiled) < len(faults):
     print("do not compile: " + "; ".join(x[0] for x, r in zip(faults, results) if r is None))
-print("%d faults: %d noticed, by the random modules %d, by the official tests %d%s; %d not noticed; %d do not compile" % (
-    len(faults), len(compiled) - len(missed), sum("random" in r for _, r in compiled), sum("official" in r for _, r in compiled), "" if both else " of the rest", len(missed), len(faults) - len(compiled)))
+print("%d faults: %d noticed, by the random modules %d, by the official tests %d, by those of Safety %d, of Use %d and of Attack %d%s; %d not noticed; %d do not compile" % (
+    len(faults), len(compiled) - len(missed), *(sum(kind in r for _, r in compiled) for kind in ("random", "official", "safety", "use", "attack")), "" if every else ", each of what was left", len(missed), len(faults) - len(compiled)))
 sys.exit(1 if arguments[:1] != ["random"] and (missed or len(compiled) < len(faults)) else 0)

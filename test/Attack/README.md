@@ -1,0 +1,25 @@
+# Attacks
+
+Tests of the core by somebody who did not write it. The question of each: does a module end in a `WasmTrap` within its limits, and does it compute what V8 computes?
+
+| Script | What it does |
+|---|---|
+| `misbehave.sh` | Hand-made modules, each against one promise: C# functions, WASI, limits, time, memory, snapshots, many instances |
+| `torture.sh c\|more\|cpp` | GCC's own tests that run, C and C++ with exceptions |
+| `csmith.sh COUNT SEED` | Random C programs |
+| `libraries.sh` | Lua and its tests, SQLite with its fuzz databases and speedtest1, zlib, PCRE2 and its tests |
+| `rust.sh` | The tests of ten Rust libraries, among them `regex`, `hashbrown` and `num-bigint` |
+| `smith.sh COUNT SEED` | Modules of wasm-smith; and save, continue, little fuel and threads on the same modules |
+| `damage.sh COUNT SEED` | Damaged modules: the validator's verdict against V8's, beside a neighbour that must not change |
+| `objects.sh` | Garbage collection and typed references by hand: objects that go from one module to another, the collector against a model in C# |
+| `compiled.sh`, `bulk.sh` | Modules that `tools/to-csharp` writes as C#: by hand, and wasm-smith and programs against V8. `tocsharp.sh` builds such a program |
+| `ticks.sh COUNT` | Builds with fewer parts |
+| `signatures.sh SEED COUNT` | Ed25519 against vectors of others, OpenSSL and a second checker; the loader's own section |
+
+`KIND=objects` gives `smith.sh` and `damage.sh` modules with garbage collection.
+
+Run `build.sh` first. It takes the core of another checkout with `CORE=FOLDER`, other parts with `TICKS=`, and prints the folder for `BIN=`: `BIN=$(CORE=../../../gc TICKS="WASM_NO_SIMD;WASM_NO_RELAXED_SIMD" ./build.sh) KIND=objects ./smith.sh`. For il2cpp: `APP=$(./il2cpp.sh) ./smith.sh`, and `ARCH=arm64 ./il2cpp.sh` for ARM64. Never publish what that builds.
+
+`known.txt` names each fault that stands, with its file, line and cause. Repair one and its test says so: take the line out then.
+
+You need the SDK of .NET 10, Node 22, cargo with the target `wasm32-wasip1`, wasm-tools and csmith. The scripts bring the C compiler and all sources into `~/.cache/csharp-wasm-core-tests/attack`.

@@ -28,7 +28,9 @@ static class Program
 			case "out of bounds memory access": return "memory";
 			case "out of bounds table access": case "undefined element": return "table";
 			case "uninitialized element": case "indirect call type mismatch": return "call";
-			case "null exception reference": return "null";
+			case "null exception reference": case "null reference": case "null structure reference": case "null array reference": case "null i31 reference": case "null function reference": return "null";
+			case "cast failure": return "cast";
+			case "out of bounds array access": return "array";
 			case "uncaught exception": return "exception";
 			case "call stack exhausted": return "stack";
 			default: return "?" + e.Message;
@@ -94,7 +96,16 @@ static class Program
 			}
 			calls++;
 			if (p[0] == "D") { others += Judge(p); continue; }
+			if (p[0] == "G") { modules++; seed = p[1]; pair = Objects(p[2]); continue; }
 			if (pair == null) continue;
+			if (p[0] == "H")
+			{
+				string got = Call(pair[0].Function(p[1]), p[2]);
+				if (got == p[3]) continue;
+				Differs("seed " + seed + ", " + p[1] + "(" + p[2] + ")", p[3], got);
+				pair = null;
+				continue;
+			}
 			if (p[0] == "C")
 			{
 				string got = Program1(pair, p, numbers), want = string.Join("\t", p, 3, p.Length - 3);
@@ -112,8 +123,24 @@ static class Program
 				if (got != want) Differs("operation " + line, want, got);
 			}
 		}
-		Console.WriteLine(modules + " modules, " + calls + " calls, " + wrong + " differ" + (others > 0 ? "; " + others + " that V8 takes use something that is not in this build" : ""));
+		Console.WriteLine(modules + " modules, " + calls + " calls, " + wrong + " differ" + Slices.Shown + (others > 0 ? "; " + others + " that V8 takes use something that is not in this build" : ""));
 		return wrong > 0 || calls == 0 ? 1 : 0;
+	}
+
+	// A module of objects.js. h.c collects, h.e gives a reference to C# back.
+	static Instance[] Objects(string module)
+	{
+#if !WASM_NO_GC
+		try
+		{
+			var store = new Store(new Limits { Registers = 1 << 18, Fuel = 1000000000 });
+			var known = new object();
+			var imports = new Imports().Add("h", "c", ":", c => { store.Collect(); return 0; }).Add("h", "e", "e:e", c => c.Long(0) == 0 ? store.Reference(known) : c.Long(0));
+			return new[] { new Instance(new Module(Convert.FromBase64String(module)), imports, store) };
+		}
+		catch (Exception e) { Differs("objects", "takes it", e.ToString()); }
+#endif
+		return null;
 	}
 
 	static Imports Hosts()
@@ -141,7 +168,7 @@ static class Program
 		{
 			string types = f.Signature.Substring(f.Signature.IndexOf(':') + 1);
 			var results = new long[types.Length];
-			f.Call(Numbers(arguments), results);
+			Slices.Call(f, Numbers(arguments), results, 100000000);
 			var shown = new StringBuilder();
 			for (int i = 0; i < results.Length; i++) shown.Append(i == 0 ? "" : " ").Append(Show(TypeOf(types[i]), results[i]));
 			return shown.ToString();
@@ -162,8 +189,10 @@ static class Program
 
 	static string Memory(Instance instance) { return instance.Memory.Pages + ":" + Hash(MemoryMarshal.Cast<byte, int>(instance.Memory.Bytes)); }
 
-	static string Hex(ReadOnlySpan<byte> bytes)
+	static string Hex(ReadOnlySpan<byte> span)
 	{
+		// The compiler cannot index a ReadOnlySpan of Mono 6.8.
+		byte[] bytes = span.ToArray();
 		var r = new char[bytes.Length * 2];
 		for (int i = 0; i < bytes.Length; i++) { r[i * 2] = "0123456789abcdef"[bytes[i] >> 4]; r[i * 2 + 1] = "0123456789abcdef"[bytes[i] & 15]; }
 		return new string(r);
@@ -203,8 +232,10 @@ static class Program
 		catch (WasmTrap e)
 		{
 			if (!good && e.InnerException == null) return 0;
+			// V8 of Node 22 allows this after a jump; the standard and wasm-tools do not.
+			if (good && e.Message == "type mismatch: the label takes no reference") return 0;
 			why = e.Message + (e.InnerException == null ? "" : " by " + e.InnerException);
-			feature = why.Contains("only ") || why == "malformed memop flags" || why == "illegal opcode" || why == "malformed value type" || why == "malformed reference type";
+			feature = why.Contains("only ") || why.Contains(" took out ") || why == "malformed memop flags" || why == "illegal opcode" || why == "malformed value type" || why == "malformed reference type";
 		}
 		catch (Exception e) { why = e.ToString(); }
 		if (feature) return 1;

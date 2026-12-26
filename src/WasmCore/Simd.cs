@@ -1,5 +1,10 @@
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 using System;
+#if !WASM_NO_FUNCTION_REFERENCES
+using ValType = System.Int32;
+#else
+using ValType = System.Byte;
+#endif
 
 namespace WasmCore
 {
@@ -10,7 +15,12 @@ namespace WasmCore
 	{
 		// A letter for each operation. u, b, t: one, two, three vectors. s: a vector and a count. q: a vector, gives i32. p: a number for all lanes. e, r: one lane out, in.
 		// l, w: load and store. m, n: load and store of one lane. c: a constant. h: a shuffle. -: there is none. tools/tables.py writes the text.
+#if !WASM_NO_RELAXED_SIMD
+		// With letters for the six relaxed operations that are like no other one. They stand where the standard has no operation.
+		const string Signatures = "lllllllllllwchbppppppeereerererererbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbubbbbtqmmmmnnnnlluuuuuqqbbuuuusssbbbbbbuubbbbubuuuuuubqqbbuuuusssbbbbbbubbbbb-bbbbbuutqqttuuuusssbtbbt--bbbbbb-bbbbuu-qq--uuuusssb--b---bbbbbbbbbbbuu-ubbbbbbbbuu-ubbbbbbbbuuuuuuuu";
+#else
 		const string Signatures = "lllllllllllwchbppppppeereerererererbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbubbbbtqmmmmnnnnlluuuuuqqbbuuuusssbbbbbbuubbbbubuuuuuubqqbbuuuusssbbbbbbubbbbb-bbbbbuu-qq--uuuusssb--b---bbbbbb-bbbbuu-qq--uuuusssb--b---bbbbbbbbbbbuu-ubbbbbbbbuu-ubbbbbbbbuuuuuuuu";
+#endif
 
 		public static char Signature(int op) { return Signatures[op - Op.FirstSimd]; }
 
@@ -22,12 +32,12 @@ namespace WasmCore
 		}
 
 		// The type of one lane, for operations with letters p, e and r; and how many lanes there are.
-		public static byte Lane(int op, out int count)
+		public static ValType Lane(int op, out int count)
 		{
 			op -= Op.FirstSimd;
 			int shape = op < 21 ? op - 15 : op < 24 ? 0 : op < 27 ? 1 : (op - 23) / 2;
 			count = shape < 4 ? 16 >> shape : 8 >> shape - 3;
-			return shape < 3 ? Type.I32 : (byte)(Type.I32 - (shape - 2));
+			return shape < 3 ? Type.I32 : (ValType)(Type.I32 - (shape - 2));
 		}
 
 		public static long Get(long low, long high, int bits, int lane, bool unsigned)
@@ -59,6 +69,14 @@ namespace WasmCore
 		int Simd()
 		{
 			int op = U();
+#if !WASM_NO_RELAXED_SIMD
+			// The relaxed operations from 0x100 on may do different things at the edges, one of which is what an old operation does: that one stands here.
+			const string relaxed = "\x000E\x00F8\x00F9\x00FC\x00FD\x00A2\x00A5\x00A6\x00AF\x0052\x0052\x0052\x0052\x00E8\x00E9\x00F4\x00F5\x0082\x00B0\x00B2", own = "\x00A2\x00A5\x00A6\x00AF\x00B0\x00B2";
+			if (op >= 0x100 && op < 0x100 + relaxed.Length) op = relaxed[op - 0x100];
+			else if (own.IndexOf((char)op) >= 0) Fail.Malformed("illegal opcode");
+#else
+			if (op >= 0x100 && op < 0x114) Without("WASM_NO_RELAXED_SIMD");
+#endif
 			if ((uint)op > 255) Fail.Malformed("illegal opcode");
 			op += Op.FirstSimd;
 			switch (Vector.Signature(op))
@@ -91,7 +109,7 @@ namespace WasmCore
 					break;
 				case 'p': case 'e': case 'r':
 					{
-						byte lane = Vector.Lane(op, out int count);
+						ValType lane = Vector.Lane(op, out int count);
 						if (s != 'p' && X >= count) Fail.Invalid("invalid lane index");
 						if (s != 'e') Pop(lane);
 						if (s != 'p') Pop(Type.V128);
@@ -181,6 +199,8 @@ namespace WasmCore
 				case Op.GlobalGetWide: s[fp + i.D] = Globals[i.A]; h[fp + i.D] = GlobalsHigh[i.A]; return;
 				case Op.GlobalSetWide: Globals[i.D] = s[fp + i.A]; GlobalsHigh[i.D] = h[fp + i.A]; return;
 			}
+			// Up to 16 lanes, one after the other: some 100 ns.
+			Fuel -= 8;
 			long low = 0, up = 0;
 			char kind = Vector.Signature(op);
 			int log = Vector.Access(op);
@@ -274,6 +294,10 @@ namespace WasmCore
 				case 81: low = a ^ c; up = b ^ d; return;
 				case 82: { long m = Stack[fp + more.A], n = high[fp + more.A]; low = a & m | c & ~m; up = b & n | d & ~n; } return;
 				case 83: low = (a | b) != 0 ? 1 : 0; return;
+#if !WASM_NO_RELAXED_SIMD
+				case 162: case 165: case 166: case 175: Multiply(op, a, b, c, d, Stack[fp + more.A], high[fp + more.A], out low, out up); return;
+				case 176: case 178: Dot(op == 178, a, b, c, d, Stack[fp + more.A], high[fp + more.A], out low, out up); return;
+#endif
 				case 124: case 125: case 126: case 127:
 					{
 						int bits = op < 126 ? 8 : 16;
@@ -287,6 +311,37 @@ namespace WasmCore
 			if (op < 96 || op >= 224 || op >= 103 && op < 107 || op == 116 || op == 117 || op == 122 || op == 148) { Floats(op, a, b, c, d, out low, out up); return; }
 			Whole(op - 96 & 31, 8 << (op - 96 >> 5), a, b, c, d, (int)Stack[fp + i.B], out low, out up);
 		}
+
+#if !WASM_NO_RELAXED_SIMD
+		// Two factors, the first one with the other sign for 165 and 175, and what is added. It rounds twice, which gives the same on each device.
+		static void Multiply(int op, long a, long b, long c, long d, long e, long f, out long low, out long up)
+		{
+			low = up = 0;
+			bool small = op < 166, minus = op == 165 || op == 175;
+			for (int k = 0; k < (small ? 4 : 2); k++)
+			{
+				int bits = small ? 32 : 64;
+				long x = Vector.Get(a, b, bits, k, false), y = Vector.Get(c, d, bits, k, false), z = Vector.Get(e, f, bits, k, false);
+				if (small) { float r = (float)(Bits.Float(x) * Bits.Float(y)); r = (float)((minus ? -r : r) + Bits.Float(z)); x = Bits.Of(r); }
+				else { double r = (double)(Bits.Double(x) * Bits.Double(y)); r = (double)((minus ? -r : r) + Bits.Double(z)); x = Bits.Of(r); }
+				Vector.Put(ref low, ref up, bits, k, x);
+			}
+		}
+
+		// Products of 8 bits, two of them added to 16 bits; or four of them to 32 bits, and a number of 32 bits.
+		static void Dot(bool wide, long a, long b, long c, long d, long e, long f, out long low, out long up)
+		{
+			low = up = 0;
+			int each = wide ? 4 : 2;
+			for (int k = 0; k < 16 / each; k++)
+			{
+				long sum = wide ? Vector.Get(e, f, 32, k, false) : 0;
+				for (int i = k * each; i < (k + 1) * each; i += 2)
+					sum += (short)(Vector.Get(a, b, 8, i, false) * Vector.Get(c, d, 8, i, false) + Vector.Get(a, b, 8, i + 1, false) * Vector.Get(c, d, 8, i + 1, false));
+				Vector.Put(ref low, ref up, each * 8, k, sum);
+			}
+		}
+#endif
 
 		// The kinds are in the order eq ne lt_s lt_u gt_s gt_u le_s le_u ge_s ge_u.
 		static void Compare(int kind, int bits, long a, long b, long c, long d, out long low, out long up)

@@ -13,19 +13,28 @@ static class Program
 {
 	static readonly HashSet<string> Has = new HashSet<string>
 	{
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 		"simd",
 #endif
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 		"exceptions",
 #endif
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 		"tail-call",
+#endif
+#if !WASM_NO_RELAXED_SIMD
+		"relaxed-simd",
+#endif
+#if !WASM_NO_FUNCTION_REFERENCES
+		"function-references",
+#endif
+#if !WASM_NO_GC
+		"gc",
 #endif
 	};
 
 	static string folder;
-	static bool verbose;
+	static bool verbose, table;
 	static int passed, failed, otherReason, knownFailed;
 	// By file and line: why it may fail.
 	static readonly Dictionary<string, string> known = new Dictionary<string, string>();
@@ -36,12 +45,13 @@ static class Program
 		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 		folder = a[0];
 		var files = new List<string>();
-		for (int i = 1; i < a.Length; i++) if (a[i] == "-v") verbose = true; else if (a[i] == "-known") Known(a[++i]); else files.Add(Path.Combine(folder, a[i] + ".txt"));
+		for (int i = 1; i < a.Length; i++) if (a[i] == "-v") verbose = true; else if (a[i] == "-table") table = true; else if (a[i] == "-known") Known(a[++i]); else files.Add(Path.Combine(folder, a[i] + ".txt"));
 		if (files.Count == 0) { files.AddRange(Directory.GetFiles(folder, "*.txt")); files.Sort(StringComparer.Ordinal); }
 		int all = 0, clean = 0;
 		foreach (string file in files)
 		{
-			int p = passed, f = failed, o = otherReason;
+			int p = passed, f = failed, o = otherReason, k = knownFailed;
+			var before = new Dictionary<string, int>(leftOut);
 			int left = Sum();
 			string name = Path.GetFileNameWithoutExtension(file);
 			try { new Run(name).All(File.ReadAllLines(file)); }
@@ -49,11 +59,17 @@ static class Program
 			all++;
 			left = Sum() - left;
 			if (failed == f && left == 0) clean++;
+			if (table)
+			{
+				var why = new List<string>();
+				foreach (var one in leftOut) { before.TryGetValue(one.Key, out int n); if (one.Value > n) why.Add(one.Value - n + " " + one.Key); }
+				Console.WriteLine("| " + name + " | " + (passed - p) + " | " + (otherReason - o) + " | " + (knownFailed - k) + " | " + (failed - f) + " | " + string.Join(", ", why) + " |");
+			}
 			if (verbose || failed > f) Console.WriteLine(name + ": " + (passed - p) + " passed, " + (failed - f) + " failed, " + left + " left out, " + (otherReason - o) + " refused with other words");
 		}
 		if (all > 1) foreach (var one in known) { failed++; Console.WriteLine(one.Key + ": passes, but the list says it fails: " + one.Value); }
 		foreach (var one in leftOut) Console.WriteLine("left out, " + one.Key + ": " + one.Value);
-		Console.WriteLine(all + " files, " + clean + " of them complete: " + passed + " passed, " + otherReason + " refused with other words, " + failed + " failed, " + knownFailed + " failed for a known reason, " + Sum() + " left out");
+		Console.WriteLine(all + " files, " + clean + " of them complete: " + passed + " passed, " + otherReason + " refused with other words, " + failed + " failed, " + knownFailed + " failed for a known reason, " + Sum() + " left out" + Slices.Shown);
 		return failed > 0 ? 1 : 0;
 	}
 
@@ -132,6 +148,8 @@ static class Program
 						string name = Name(f[3]), missing = "";
 						foreach (string need in f[4].Split(',')) if (need != "" && !Has.Contains(need)) missing += (missing == "" ? "" : ", ") + need;
 						if (f[0] == "module") { instances[""] = null; if (name != "") instances[name] = null; }
+						// wasm-tools does not say so.
+						if (file == "return_call_ref" && !Has.Contains("tail-call")) missing = "tail-call";
 						absent[""] = absent[name] = missing;
 						if (missing != "") { LeaveOut(missing); return; }
 						Module module = modules[""] = modules[name] = Read(f[2]);
@@ -203,7 +221,7 @@ static class Program
 			{
 				var given = new List<long>();
 				foreach (string one in arguments) given.AddRange(Value(one));
-				try { instance.Function(field).Call(given.ToArray(), results); }
+				try { Slices.Call(instance.Function(field), given.ToArray(), results, 10000000000); }
 				catch (WasmTrap e)
 				{
 					TrapKind kind = f[0] == "trap" ? TrapKind.Trap : f[0] == "exhaustion" ? TrapKind.Limit : TrapKind.Exception;
@@ -225,7 +243,7 @@ static class Program
 			passed++;
 		}
 
-		static long[] Value(string text)
+		long[] Value(string text)
 		{
 			string[] p = text.Split(':');
 			if (p[0] != "v") return new[] { Number(p[0], p[1]) };
@@ -241,16 +259,20 @@ static class Program
 			return r;
 		}
 
-		static long Number(string type, string text)
+		long Number(string type, string text)
 		{
-			if (text == "null") return 0;
+			if (text == "null" || type.StartsWith("null", StringComparison.Ordinal)) return 0;
 			// 0 is null, so the numbers of the tests move by one.
+#if !WASM_NO_GC
+			if (type == "externref" || type == "anyref") return store.Reference(text);
+#else
 			if (type == "externref") return long.Parse(text) + 1;
+#endif
 			if (type == "i64" || type == "f64") return text[0] == '-' ? long.Parse(text) : (long)ulong.Parse(text);
 			return text[0] == '-' ? int.Parse(text) : (int)uint.Parse(text);
 		}
 
-		static bool Matches(string want, long low, long high)
+		bool Matches(string want, long low, long high)
 		{
 			string[] p = want.Split(':');
 			if (p[0] != "v") return One(p[0], p[1], low);
@@ -267,8 +289,14 @@ static class Program
 			return true;
 		}
 
-		static bool One(string type, string want, long got)
+		bool One(string type, string want, long got)
 		{
+#if !WASM_NO_GC
+			if (type.EndsWith("ref", StringComparison.Ordinal) && want != "any" && want != "null") return (string)store.Object(got) == want;
+			if (type == "i31ref") return (got & 1) != 0;
+			if (type == "structref" || type == "arrayref") return (int)got > 0 && (got & 1) == 0;
+#endif
+			if (type == "refnull" || type.StartsWith("null", StringComparison.Ordinal)) return got == 0;
 			switch (want)
 			{
 				case "any": return got != 0 || !type.EndsWith("ref", StringComparison.Ordinal);

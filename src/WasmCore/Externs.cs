@@ -1,6 +1,11 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
+#if !WASM_NO_FUNCTION_REFERENCES
+using ValType = System.Int32;
+#else
+using ValType = System.Byte;
+#endif
 
 namespace WasmCore
 {
@@ -34,16 +39,20 @@ namespace WasmCore
 		// After the first call: the code, how many of its registers are variables, how many it needs, what a call costs.
 		internal Ins[] Code;
 		internal int Locals, Frame, Cost;
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 		internal bool Wide;
 #endif
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 		internal Region[] Regions;
 #endif
 
 		internal Function(Store store, FuncType type, Instance home, HostFunction host) : base(store) { Type = type; TypeId = type.Id; Home = home; Host = host; store.Add(this); }
 
+#if !WASM_NO_FUNCTION_REFERENCES
+		internal override bool Fits(Item wanted) { return TypeList.Is(Type, wanted.Function); }
+#else
 		internal override bool Fits(Item wanted) { return Type.Key == wanted.Function.Key; }
+#endif
 
 		/// <summary>The type as <see cref="Imports.Add(string, string, string, HostFunction)"/> takes it, such as "il:d".</summary>
 		public string Signature { get { return Letters.Show(Type); } }
@@ -53,6 +62,11 @@ namespace WasmCore
 		/// <returns>The first result, or 0.</returns>
 		public long Call(params long[] arguments) { return Store.Call(this, arguments, null); }
 
+#if !WASM_NO_PAUSE
+		/// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
+		public Execution Begin(params long[] arguments) { Store.Check(this, arguments); return new Execution(this, arguments); }
+#endif
+
 		/// <summary>Calls the function without making garbage, and gives all results.</summary>
 		public void Call(long[] arguments, long[] results) { Store.Call(this, arguments, results); }
 	}
@@ -61,7 +75,7 @@ namespace WasmCore
 	public sealed class Table : Extern
 	{
 		public override ExternKind Kind { get { return ExternKind.Table; } }
-		internal readonly byte Type;
+		internal readonly ValType Type;
 		internal readonly long Max;
 		internal int[] Items = new int[0];
 
@@ -69,7 +83,7 @@ namespace WasmCore
 		/// <param name="type">r: functions. e: numbers that C# gives out, where 0 is null.</param>
 		public Table(Store store, char type, int length, int maxLength = int.MaxValue) : this(store, Letters.Of(type), length, maxLength) { }
 
-		internal Table(Store store, byte type, long min, long max) : base(store)
+		internal Table(Store store, ValType type, long min, long max) : base(store)
 		{
 			Type = type; Max = max; Address = store.AddTable(this);
 			if (Grow(min, 0) < 0) Fail.Limit("table too large");
@@ -77,11 +91,12 @@ namespace WasmCore
 
 		internal override bool Fits(Item wanted) { return Type == wanted.Type && Inside(Items.Length, Max, wanted); }
 
-		// The size before, or -1.
-		internal int Grow(long by, int value)
+		// The size before, or -1. pay: whether a module asked. It pays for the copy, when there is one.
+		internal int Grow(long by, int value, bool pay = false)
 		{
 			int was = Items.Length;
 			if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
+			if (pay) Store.Spend(was + by >> 2);
 			Array.Resize(ref Items, was + (int)by);
 			for (int i = was; value != 0 && i < Items.Length; i++) Items[i] = value;
 			return was;
@@ -91,7 +106,11 @@ namespace WasmCore
 		public int Length { get { return Items.Length; } }
 
 		/// <summary>An element: the function there, or null.</summary>
+#if !WASM_NO_FUNCTION_REFERENCES
+		public Function this[int i] { get { return WasmCore.Type.Family(Type) == WasmCore.Type.Func ? Store.Functions[Items[i]] : null; } }
+#else
 		public Function this[int i] { get { return Type == WasmCore.Type.Func ? Store.Functions[Items[i]] : null; } }
+#endif
 	}
 
 	/// <summary>A memory. A page has 65,536 bytes.</summary>
@@ -115,11 +134,12 @@ namespace WasmCore
 		internal override bool Fits(Item wanted) { return Inside(Pages, Max, wanted); }
 
 		// The size before in pages, or -1. An array of C# has less than 2^31 bytes here.
-		internal int Grow(long by)
+		internal int Grow(long by, bool pay = false)
 		{
 			int was = Pages;
 			if (was + by > Math.Min(Max, 32767) || !Store.Take(by << 16)) return -1;
 			if (by == 0) return was;
+			if (pay) Store.Spend(was + by << 10);
 			try { Array.Resize(ref Words, (int)(was + by) << 14); }
 			catch (OutOfMemoryException) { Store.Take(-by << 16); return -1; }
 			return was;
@@ -146,16 +166,25 @@ namespace WasmCore
 	public sealed class Global : Extern
 	{
 		public override ExternKind Kind { get { return ExternKind.Global; } }
-		internal readonly byte Type;
+		internal readonly ValType Type;
 		internal readonly bool Mutable;
 
-		internal Global(Store store, byte type, bool mutable, long value) : base(store) { Type = type; Mutable = mutable; Address = store.AddGlobal(value); }
+		internal Global(Store store, ValType type, bool mutable, long value) : base(store) { Type = type; Mutable = mutable; Address = store.AddGlobal(value); }
 
 		/// <summary>A global for modules to import.</summary>
 		/// <param name="type">i, l, f or d: 32 or 64 bits, float or double. r or e: a reference to a function or a number that C# gives out, where 0 is null.</param>
+#if !WASM_NO_FUNCTION_REFERENCES
+		// One that is not null and stays so fits where a module wants a reference that is never null.
+		public Global(Store store, char type, long value, bool mutable = false) : this(store, Letters.Of(type) | (!mutable && value != 0 && WasmCore.Type.IsReference(Letters.Of(type)) ? WasmCore.Type.NotNull : 0), mutable, value) { if (WasmCore.Type.IsReference(Type)) store.Admit(value, Type); }
+#else
 		public Global(Store store, char type, long value, bool mutable = false) : this(store, Letters.Of(type), mutable, value) { }
+#endif
 
+#if !WASM_NO_FUNCTION_REFERENCES
+		internal override bool Fits(Item wanted) { return Mutable == wanted.Mutable && (Mutable ? Type == wanted.Type : Store.List.Fits(Type, wanted.Type)); }
+#else
 		internal override bool Fits(Item wanted) { return Type == wanted.Type && Mutable == wanted.Mutable; }
+#endif
 
 		/// <summary>The type: i, l, f, d, r or e.</summary>
 		public char TypeName { get { return Letters.Show(Type); } }
@@ -164,20 +193,35 @@ namespace WasmCore
 		public long Value
 		{
 			get { return Bits.Clean(Store.Globals[Address], Type); }
-			set { if (!Mutable) throw new InvalidOperationException("the global cannot be changed"); Store.Globals[Address] = value; }
+			set
+			{
+				if (!Mutable) throw new InvalidOperationException("the global cannot be changed");
+#if !WASM_NO_FUNCTION_REFERENCES
+				if (WasmCore.Type.IsReference(Type)) Store.Admit(value, Type);
+#endif
+				Store.Globals[Address] = value;
+			}
 		}
 	}
 
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 	/// <summary>A kind of exception.</summary>
 	public sealed class Tag : Extern
 	{
 		public override ExternKind Kind { get { return ExternKind.Tag; } }
 		internal readonly FuncType Type;
 
+		/// <summary>A tag for modules to import.</summary>
+		/// <param name="signature">What an exception of this kind has with it, such as "il:" for a number of 32 bits and one of 64.</param>
+		public Tag(Store store, string signature) : this(store, store.Intern(Letters.Parse(signature))) { }
+
 		internal Tag(Store store, FuncType type) : base(store) { Type = type; store.Take(64, "tags"); }
 
+#if !WASM_NO_FUNCTION_REFERENCES
+		internal override bool Fits(Item wanted) { return Type == wanted.Function; }
+#else
 		internal override bool Fits(Item wanted) { return Type.Key == wanted.Function.Key; }
+#endif
 	}
 #endif
 
@@ -190,7 +234,7 @@ namespace WasmCore
 		public static double Double(long bits) { return BitConverter.Int64BitsToDouble(bits); }
 
 		// A register of 32 bits can have anything in its upper half.
-		internal static long Clean(long x, byte type) { return type == Type.I64 || type == Type.F64 || type == Type.V128 ? x : (int)x; }
+		internal static long Clean(long x, ValType type) { return type == Type.I64 || type == Type.F64 || type == Type.V128 ? x : (int)x; }
 	}
 
 	static class Letters
@@ -203,29 +247,39 @@ namespace WasmCore
 			return new FuncType(Of(text, 0, colon), Of(text, colon + 1, text.Length));
 		}
 
-		static byte[] Of(string text, int from, int to)
+		static ValType[] Of(string text, int from, int to)
 		{
-			var r = new byte[to - from];
+			var r = new ValType[to - from];
 			for (int i = from; i < to; i++) r[i - from] = Of(text[i]);
 			return r;
 		}
 
 		// Letters and the types that they mean.
+#if !WASM_NO_GC
+		const string Names = "ilfdvrexa", Types = "\x7F\x7E\x7D\x7C\x7B\x70\x6F\x69\x6E";
+#else
 		const string Names = "ilfdvrex", Types = "\x7F\x7E\x7D\x7C\x7B\x70\x6F\x69";
+#endif
 
-		public static byte Of(char c)
+		public static ValType Of(char c)
 		{
 			int i = Names.IndexOf(c);
 			if (i < 0) throw new ArgumentException("no type is called " + c);
-			return (byte)Types[i];
+			return (ValType)Types[i];
 		}
 
-		public static char Show(byte type) { return Names[Types.IndexOf((char)type)]; }
+		public static char Show(ValType type)
+		{
+#if !WASM_NO_FUNCTION_REFERENCES
+			type = Type.Family(type);
+#endif
+			return Names[Types.IndexOf((char)type)];
+		}
 
 		public static string Show(FuncType type)
 		{
 			var r = new char[type.Key.Length];
-			for (int i = 0; i < r.Length; i++) r[i] = type.Key[i] == ':' ? ':' : Show((byte)type.Key[i]);
+			for (int i = 0; i < r.Length; i++) r[i] = type.Key[i] == ':' ? ':' : Show((ValType)type.Key[i]);
 			return new string(r);
 		}
 	}

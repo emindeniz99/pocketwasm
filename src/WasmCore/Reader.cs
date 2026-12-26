@@ -1,15 +1,38 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Text;
+#if !WASM_NO_FUNCTION_REFERENCES
+using ValType = System.Int32;
+#else
+using ValType = System.Byte;
+#endif
 
 namespace WasmCore
 {
+	// The hash code of names that modules choose. That of .NET has a secret for each process, but that of Unity's class library is the same everywhere: a file could bring 60,000 names of one code, which take 24 s to read.
+	sealed class NameHash : IEqualityComparer<string>
+	{
+		public static readonly NameHash Compare = new NameHash();
+
+		readonly ulong secret = (ulong)Guid.NewGuid().GetHashCode() << 32 | (uint)Guid.NewGuid().GetHashCode() | 1;
+
+		public bool Equals(string x, string y) { return string.Equals(x, y); }
+
+		public int GetHashCode(string s)
+		{
+			ulong h = secret;
+			foreach (char c in s) { h = (h ^ c) * secret; h ^= h >> 29; }
+			return (int)(h >> 32);
+		}
+	}
+
 	// Reads the binary format. Nothing is read beyond End, whatever a length in the file says.
 	partial class Reader
 	{
 		protected byte[] b;
 		public int P, End;
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 		// The upper half of the last constant of 128 bits.
 		public long High;
 #endif
@@ -22,7 +45,20 @@ namespace WasmCore
 			return b[P++];
 		}
 
+#if !WASM_NO_FUNCTION_REFERENCES
+		// The next byte, which stays, or -1.
+		public int Peek() { return P < End ? b[P] : -1; }
+#endif
+
 		// 32 bits without sign; an int above 2^31 is negative.
+		// Two files with the same number are the same, as far as mistakes go. It says nothing against somebody who wants to make another file with it: that needs a signature.
+		public static int Sum(byte[] bytes, int length)
+		{
+			int h = length;
+			for (int i = 0; i < length; i++) h = (h ^ bytes[i]) * 0x01000193;
+			return h;
+		}
+
 		[MethodImpl(MethodImplOptions.NoInlining)] public int U()
 		{
 			int r = 0;
@@ -86,32 +122,67 @@ namespace WasmCore
 		}
 
 		// A type of a value, as the byte in the file. 0 is no type.
-		[MethodImpl(MethodImplOptions.NoInlining)] public byte ValueType()
+		[MethodImpl(MethodImplOptions.NoInlining)] public ValType ValueType()
 		{
 			int t = Byte();
-			if (t >= 0x7C && t <= 0x7F || t == Type.Func || t == Type.Extern) return (byte)t;
-#if WASM_SIMD
-			if (t == Type.V128) return (byte)t;
+			if (t >= 0x7C && t <= 0x7F || t == Type.Func || t == Type.Extern) return (ValType)t;
+#if !WASM_NO_SIMD
+			if (t == Type.V128) return (ValType)t;
 #endif
-#if WASM_EXCEPTIONS
-			if (t == Type.Exn) return (byte)t;
+#if !WASM_NO_EXCEPTIONS
+			if (t == Type.Exn) return (ValType)t;
 #endif
+#if WASM_NO_SIMD
+			if (t == 0x7B) Without("WASM_NO_SIMD");
+#endif
+#if WASM_NO_EXCEPTIONS
+			if (t == 0x69) Without("WASM_NO_EXCEPTIONS");
+#endif
+#if !WASM_NO_FUNCTION_REFERENCES
+			return Reference(t);
+#else
+			if (t == 0x63 || t == 0x64) Without("WASM_NO_FUNCTION_REFERENCES");
+			if (t > 0x69 && t < 0x78) Without("WASM_NO_GC");
 			Fail.Malformed("malformed value type");
 			return 0;
+#endif
 		}
 
-		[MethodImpl(MethodImplOptions.NoInlining)] public byte ReferenceType()
+		[MethodImpl(MethodImplOptions.NoInlining)] public ValType ReferenceType()
 		{
-			byte t = ValueType();
+			ValType t = ValueType();
 			if (!Type.IsReference(t)) Fail.Malformed("malformed reference type");
 			return t;
 		}
 
-		public byte[] Types()
+		public ValType[] Types()
 		{
-			var r = new byte[Count()];
+			var r = new ValType[Count()];
 			for (int i = 0; i < r.Length; i++) r[i] = ValueType();
 			return r;
+		}
+
+		// A module that needs a part which is not in this build: the error names the define that took it out.
+		public static void Without(string define) { Fail.Malformed("the module needs a part that " + define + " took out of this build"); }
+
+		static void Unknown(int op)
+		{
+#if WASM_NO_SIMD
+			if (op == 0xFD) Without("WASM_NO_SIMD");
+#endif
+#if WASM_NO_EXCEPTIONS
+			if (op == 0x08 || op == 0x0A || op == 0x1F) Without("WASM_NO_EXCEPTIONS");
+#endif
+#if WASM_NO_TAIL_CALLS
+			if (op == 0x12 || op == 0x13) Without("WASM_NO_TAIL_CALLS");
+#endif
+#if WASM_NO_FUNCTION_REFERENCES
+			if (op == 0x14 || op == 0x15 || op >= 0xD4 && op <= 0xD6) Without("WASM_NO_FUNCTION_REFERENCES");
+#endif
+#if WASM_NO_GC
+			if (op == 0xD3 || op == 0xFB) Without("WASM_NO_GC");
+#endif
+			Fail.Malformed("illegal opcode");
 		}
 
 		// ---- operations: the next one, and what stands behind it
@@ -137,7 +208,7 @@ namespace WasmCore
 				case Op.BrTable: Y = Count(); X = P; for (int i = 0; i <= Y; i++) U(); break;
 				case Op.SelectTyped:
 					{
-						byte[] t = Types();
+						ValType[] t = Types();
 						if (t.Length != 1) Fail.Invalid("invalid result arity");
 						Y = t[0];
 					}
@@ -147,12 +218,21 @@ namespace WasmCore
 				case Op.F32Const: W = (int)Fixed(4); break;
 				case Op.F64Const: W = Fixed(8); break;
 				case Op.MemorySize: case Op.MemoryGrow: OnlyMemory(); break;
+#if !WASM_NO_FUNCTION_REFERENCES
+				case Op.RefNull: Y = HeapType(); break;
+				case Op.CallRef: case Op.BrOnNull: case Op.BrOnNonNull: X = U(); break;
+				case Op.RefAsNonNull: break;
+#if !WASM_NO_TAIL_CALLS
+				case Op.ReturnCallRef: X = U(); break;
+#endif
+#else
 				case Op.RefNull: Y = ReferenceType(); break;
-#if WASM_TAIL_CALLS
+#endif
+#if !WASM_NO_TAIL_CALLS
 				case Op.ReturnCall: X = U(); break;
 				case Op.ReturnCallIndirect: X = U(); Y = U(); break;
 #endif
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 				case Op.Throw: X = U(); break;
 				case Op.ThrowRef: break;
 				// X: where the clauses stand. Y: how many.
@@ -168,6 +248,10 @@ namespace WasmCore
 					}
 					break;
 #endif
+#if !WASM_NO_GC
+				case Op.RefEq: break;
+				case 0xFB: return Object();
+#endif
 				case 0xFC:
 					op = U();
 					if ((uint)op > 17) Fail.Malformed("illegal opcode");
@@ -179,11 +263,11 @@ namespace WasmCore
 					if (op == Op.MemoryInit) OnlyMemory();
 					else if (op == Op.TableInit || op == Op.TableCopy) Y = U();
 					break;
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 				case 0xFD: return Simd();
 #endif
 				default:
-					if (op > Op.RefIsNull || op > Op.LastPlain && op < Op.RefNull || op > Op.Return && op < Op.Drop || op > Op.Select && op < Op.LocalGet || op > Op.Else && op < Op.End || op == 0x27) Fail.Malformed("illegal opcode");
+					if (op > Op.RefIsNull || op > Op.LastPlain && op < Op.RefNull || op > Op.Return && op < Op.Drop || op > Op.Select && op < Op.LocalGet || op > Op.Else && op < Op.End || op == 0x27) Unknown(op);
 					break;
 			}
 			return op;
@@ -210,9 +294,15 @@ namespace WasmCore
 				if (i < 0) Fail.Malformed("malformed block type");
 				if (i >= m.Types.Length) Fail.Invalid("unknown type");
 				Block = m.Types[(int)i];
+#if !WASM_NO_GC
+				if (Block.Form != Type.Func) Fail.Invalid("type mismatch: a block of no type of functions");
+#endif
 				return;
 			}
-			Block = single[t] ?? (single[t] = new FuncType(new byte[0], t == 0 ? new byte[0] : new[] { (byte)t }));
+#if !WASM_NO_FUNCTION_REFERENCES
+			if (t >= single.Length) { Block = new FuncType(new ValType[0], new[] { t }); return; }
+#endif
+			Block = single[t] ?? (single[t] = new FuncType(new ValType[0], t == 0 ? new ValType[0] : new[] { (ValType)t }));
 		}
 	}
 }
