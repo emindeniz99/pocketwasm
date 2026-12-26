@@ -367,7 +367,7 @@ Externs.cs
 
 a table that grows beyond the limit of bytes
 Externs.cs
-< if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
+< if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Has(by * 4)) return -1;
 > if (was + by > Math.Min(Max, int.MaxValue / 8)) return -1;
 
 a state loses the end of what is not zero
@@ -497,13 +497,13 @@ Compiler.cs
 
 exceptions that a module keeps
 Exceptions.cs
-< if (!Take(Size(x))) { Collect(x, used); nextCaught = 0; Take(Size(x), "exceptions"); }
-> 
+< || !Take(Size(x)))
+> )
 
 a table that does not grow costs as much as one that does
 Externs.cs
-< if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;\n\t\t\tif (pay) Store.Spend(was + by >> 2);
-> if (pay) Store.Spend(was + by >> 2);\n\t\t\tif (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
+< if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Has(by * 4)) return -1;\n\t\t\tif (pay) Store.Spend(was + by >> 2);
+> if (pay) Store.Spend(was + by >> 2);\n\t\t\tif (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Has(by * 4)) return -1;
 
 WASI with other types
 Wasi.cs
@@ -649,3 +649,13 @@ results of a C# function that somebody left there
 Store.cs
 < if (left > 0) Array.Clear(Stack, at + given, left);
 > 
+
+a table that has no fuel to grow stays counted
+Externs.cs
+< if (pay) Store.Spend(was + by >> 2);\n\t\t\tArray.Resize(ref Items, was + (int)by);\n\t\t\tStore.Take(by * 4);
+> Store.Take(by * 4);\n\t\t\tif (pay) Store.Spend(was + by >> 2);\n\t\t\tArray.Resize(ref Items, was + (int)by);
+
+a memory that has no fuel to grow stays counted
+Externs.cs
+< if (pay) Store.Spend(was + by << 10);
+> if (pay) { Store.Take(by << 16); Store.Spend(was + by << 10); Store.Take(-by << 16); }

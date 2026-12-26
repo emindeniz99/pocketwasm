@@ -96,13 +96,13 @@ namespace WasmCore
 			// 4 bytes for each word, and an eighth of a byte for the two bits.
 			more = Math.Min(Math.Max(more + 63 & ~63, (1 << 14) - heap.Length), Math.Min((limits.Bytes - taken) * 8 / 33 & ~63, (1 << 28) - heap.Length));
 			if (more <= 0 || more < least) return false;
-			Take(more * 33 / 8, "objects");
 			long size = heap.Length + more;
 			Spend(size >> 4);
 			int[] all = heap, first = starts;
 			Array.Resize(ref all, (int)size); Array.Resize(ref first, (int)size >> 6);
 			marks = new int[(int)size >> 6];
 			heap = all; starts = first;
+			Take(more * 33 / 8);
 			return true;
 		}
 

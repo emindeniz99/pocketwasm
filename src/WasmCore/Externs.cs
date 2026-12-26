@@ -97,9 +97,10 @@ namespace WasmCore
 		internal int Grow(long by, int value, bool pay = false)
 		{
 			int was = Items.Length;
-			if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Take(by * 4)) return -1;
+			if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Has(by * 4)) return -1;
 			if (pay) Store.Spend(was + by >> 2);
 			Array.Resize(ref Items, was + (int)by);
+			Store.Take(by * 4);
 			for (int i = was; value != 0 && i < Items.Length; i++) Items[i] = value;
 			return was;
 		}
@@ -139,11 +140,12 @@ namespace WasmCore
 		internal int Grow(long by, bool pay = false)
 		{
 			int was = Pages;
-			if (was + by > Math.Min(Max, 32767) || !Store.Take(by << 16)) return -1;
+			if (was + by > Math.Min(Max, 32767) || !Store.Has(by << 16)) return -1;
 			if (by == 0) return was;
 			if (pay) Store.Spend(was + by << 10);
 			try { Array.Resize(ref Words, (int)(was + by) << 14); }
-			catch (OutOfMemoryException) { Store.Take(-by << 16); return -1; }
+			catch (OutOfMemoryException) { return -1; }
+			Store.Take(by << 16);
 			return was;
 		}
 

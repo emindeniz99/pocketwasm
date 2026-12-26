@@ -394,3 +394,13 @@ the place of an exception is a reference to it
 References.cs
 < && (Type.Family(want) != Type.Exn || r < 0 && outside[(r & int.MaxValue) >> 1] is Thrown)
 > 
+
+a heap that has no fuel to grow stays counted
+Heap.cs
+< Spend(size >> 4);
+> Take(more * 33 / 8); Spend(size >> 4); Take(-more * 33 / 8);
+
+an exception that is not counted stays in the list
+Exceptions.cs
+< if (!counted) {
+> if (false) {

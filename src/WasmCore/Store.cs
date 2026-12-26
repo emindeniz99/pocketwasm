@@ -57,10 +57,13 @@ namespace WasmCore
 		// What C# starts gets the fuel for a call. What a module starts through C# shares its own, which C# may just have changed.
 		internal void Refuel() { Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel); }
 
+		// Whether the limit allows so many more. What costs fuel or asks .NET for memory asks this first and takes them when it is done: a call that ends between the two would leave them counted for good.
+		internal bool Has(long bytes) { return taken + bytes <= limits.Bytes; }
+
 		// False when the limit does not allow it.
 		internal bool Take(long bytes)
 		{
-			if (taken + bytes > limits.Bytes) return false;
+			if (!Has(bytes)) return false;
 			taken += bytes;
 			return true;
 		}
