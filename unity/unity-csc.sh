@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # unity-csc.sh DATA PACKAGE OUT: compiles the staged package as the editor whose folder Editor/Data is DATA does: with its own compiler, its reference assemblies, and the defines of the editor and then of a
-# player. A warning is an error. The DLLs are in OUT. TICKS: symbols of the page of settings. KINDS: editor, player or both. bench/unity.sh brings one DATA.
+# player. A warning is an error. The DLLs are in OUT. TICKS: symbols of the page of settings. KINDS: editor, player or both. ONLY=package: without the samples. bench/unity.sh brings one DATA.
 set -euo pipefail
 data="$1"; package="$2"; out="$3"
 refs=(-r:"$data/NetStandard/ref/2.1.0/netstandard.dll"); while read -r dll; do refs+=(-r:"$dll"); done < <(find "$data/NetStandard/compat/2.1.0/shims" -name '*.dll')
@@ -21,6 +21,7 @@ for kind in ${KINDS:-editor player}; do
   csc "$o/WasmCore.dll" "$package/Runtime" "-define:$d"
   csc "$o/WasmCore.Unity.dll" "$package/Components" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll"
   [ "$kind" != editor ] || csc "$o/WasmCore.Editor.dll" "$package/Editor" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll"
+  [ "${ONLY:-}" != package ] || continue
   if [ -d "$ui" ]; then
     [ -f "$o/UnityEngine.UI.dll" ] || csc "$o/UnityEngine.UI.dll" "$ui" "-define:$d;PACKAGE_PHYSICS;PACKAGE_PHYSICS2D;PACKAGE_ANIMATION" "${r[@]}" -unsafe+ -warnaserror- -warn:0
     csc "$o/Assembly-CSharp.dll" "$package/Samples~" "-define:$d;WASM_SAMPLE_UI" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll" "-r:$o/UnityEngine.UI.dll"
