@@ -1098,6 +1098,9 @@ static class Program
 #if !WASM_NO_EXCEPTIONS
         Thrown();
 #endif
+#if !WASM_NO_TRACES
+        Traces();
+#endif
 #if !WASM_NO_PAUSE
         Pauses();
 #endif
@@ -1118,6 +1121,260 @@ static class Program
             "a function of another store"
         );
     }
+
+#if !WASM_NO_TRACES
+    static WasmTrap Trap(Action a)
+    {
+        try
+        {
+            a();
+        }
+        catch (WasmTrap e)
+        {
+            return e;
+        }
+        return new WasmTrap(TrapKind.Exit, "nothing happened");
+    }
+
+    // The custom section "name" with these bytes in it, behind the last section.
+    static byte[] Named(byte[] file, params object[] parts)
+    {
+        byte[] body = Build.Join("name", Build.Join(parts));
+        return Build.Join(file, 0, Build.U(body.Length), body);
+    }
+
+    // The lines of the calls. An offset becomes the byte that stands there in the file, so 0 is unreachable and 10 a call.
+    static string Lines(WasmTrap e, byte[] file)
+    {
+        var r = new System.Text.StringBuilder();
+        foreach (string line in e.Calls.Split('\n'))
+        {
+            string one = line.Trim();
+            int at = one.IndexOf(":0x", StringComparison.Ordinal);
+            if (at >= 0)
+            {
+                int end = one.Length - (one.EndsWith(")", StringComparison.Ordinal) ? 1 : 0),
+                    offset = Convert.ToInt32(one.Substring(at + 3, end - at - 3), 16);
+                one = one.Substring(0, at) + " " + file[offset].ToString("x") + one.Substring(end);
+            }
+            if (one != "")
+                r.Append(one).Append('\n');
+        }
+        return r.ToString().TrimEnd('\n');
+    }
+
+    static void Is(string got, string want, string name)
+    {
+        if (got != want)
+            Console.WriteLine("got " + got + "\nwant " + want);
+        Check(got == want, name);
+    }
+
+    // Where a trap was. test/Random compares the calls of thousands of traps with V8; here is what V8 does not have.
+    static void Traces()
+    {
+        // buy(i) calls pay(i), which calls h(i) and then traps. deep calls itself for ever, loop runs for ever. twice(i) calls buy.
+        byte[] plain = new Build()
+            .Type("i", "i")
+            .Type("", "")
+            .Add(2, "e", "h", 0, 0)
+            .Function(0, null, 0x20, 0, 0x10, 0, 0x1A, 0x00)
+            .Function(0, null, 0x20, 0, 0x10, 1)
+            .Function(1, null, 0x10, 3)
+            .Function(1, null, 0x03, 0x40, 0x0C, 0, 0x0B)
+            .Export("buy", 0, 2)
+            .Export("deep", 0, 3)
+            .Export("loop", 0, 4)
+            .Bytes();
+        byte[] file = Named(plain, 0, 6, "event", 1, 11, 2, 1, "pay", 2, "buy!");
+        // The names of this map have 1 + 2 * (1 + 1) + 3 + 4 bytes.
+        file = Named(plain, 0, 6, "event", 1, 12, 2, 1, "pay", 2, "buy!");
+        HostFunction now = c => 0;
+        var imports = new Imports().Add("e", "h", "i:i", c => now(c));
+        var store = new Store(new Limits { Fuel = 100000 });
+        var one = new Instance(new Module(file), imports, store);
+        const string direct = "at pay (wasm:wasm-function[1] 0)\nat buy! (wasm:wasm-function[2] 10)";
+        Is(Lines(Trap(() => one.Call("buy", 1)), file), direct, "the calls of a trap with their names");
+        one.Module.Name = "event 3";
+        Is(
+            Lines(Trap(() => one.Call("buy", 1)), file),
+            direct.Replace("(wasm", "(event 3"),
+            "and the name of the module"
+        );
+        Is(Trap(() => new Module(new byte[] { 1 })).Calls, "", "no calls");
+
+        // C# between: h calls buy again, once.
+        now = c => c.Int(0) == 0 ? 0 : one.Call("buy", 0);
+        string twice = Lines(Trap(() => one.Call("buy", 1)), file);
+        Is(
+            twice,
+            (
+                direct + "\nat a function of C#\nat pay (wasm:wasm-function[1] 10)\nat buy! (wasm:wasm-function[2] 10)"
+            ).Replace("(wasm", "(event 3"),
+            "calls through C#"
+        );
+        // One that C# throws itself, and one that it kept: the way of the first time stays, and the new one comes behind.
+        now = c => throw new WasmTrap(TrapKind.Trap, "mine");
+        Is(
+            Lines(Trap(() => one.Call("buy", 1)), file),
+            "at pay (event 3:wasm-function[1] 10)\nat buy! (event 3:wasm-function[2] 10)",
+            "a trap of C#"
+        );
+        now = c => 0;
+        WasmTrap kept = Trap(() => one.Call("buy", 1));
+        now = c => throw kept;
+        Check(Trap(() => one.Call("buy", 1)) == kept && kept.Calls.Split('\n').Length == 6, "one that C# kept");
+        now = c =>
+        {
+            Trap(() => one.Call("buy", 1));
+            return 0;
+        };
+        int inner = 0;
+        now = c =>
+        {
+            if (inner++ == 0)
+                Trap(() => one.Call("buy", 1));
+            return 0;
+        };
+        Is(
+            Lines(Trap(() => one.Call("buy", 1)), file),
+            direct.Replace("(wasm", "(event 3"),
+            "a trap that C# caught leaves nothing"
+        );
+
+        // Limits.
+        now = c => 0;
+        WasmTrap end = Trap(() => one.Call("loop"));
+        Is(Lines(end, file), "at event 3:wasm-function[4] 3", "a loop without end");
+        string report = end.Report();
+        Check(
+            report.StartsWith("Limit: out of fuel\nmodule: event 3\nsteps: 100000\nbytes: ", StringComparison.Ordinal)
+                && report.EndsWith("\n" + end.Calls, StringComparison.Ordinal),
+            "a report"
+        );
+        end = Trap(() => one.Call("deep"));
+        string[] deep = end.Calls.TrimEnd('\n').Split('\n');
+        Check(
+            end.Message == "call stack exhausted"
+                && deep.Length == 65
+                && deep[40].StartsWith("    ... ", StringComparison.Ordinal)
+                && deep[39] == deep[41],
+            "a long way is cut"
+        );
+        Check(end.ToString().Contains("wasm-function[3]"), "and is in the text for a log");
+
+        // To ask costs the module nothing, and what it is asked for later is the same.
+        long fuel = store.Fuel,
+            used = store.BytesUsed;
+        end = Trap(() => one.Call("buy", 1));
+        fuel = store.Fuel;
+        used = store.BytesUsed;
+        string calls = end.Calls;
+        Check(store.Fuel == fuel && store.BytesUsed == used && calls == end.Calls, "to ask costs nothing");
+        // Without fuel and with a full store too.
+        var small = new Store(new Limits { Fuel = 1000 });
+        var poor = new Instance(new Module(file), imports, small);
+        Is(Lines(Trap(() => poor.Call("loop")), file), "at wasm:wasm-function[4] 3", "a store without fuel");
+
+        // The function that a new instance starts with, made by C# that a module called.
+        byte[] starts = new Build().Type().Function(0, null, 0x00).Add(8, 0).Bytes();
+        starts = Build.Join(new Build().Type().Function(0, null, 0x00).Export("f", 0, 0).Bytes());
+        now = c =>
+        {
+            new Instance(new Module(starts), null, store).Call("f");
+            return 0;
+        };
+        Is(
+            Lines(Trap(() => one.Call("buy", 1)), file).Split('\n').Length.ToString(),
+            "4",
+            "an instance made on the way"
+        );
+
+#if !WASM_NO_PAUSE
+        // Slices: the steps of all of them, and the calls that waited since an earlier one.
+        now = c => 0;
+        Execution x = one.Begin("loop");
+        for (int i = 0; i < 10; i++)
+            x.Run(1000);
+        x.Stop();
+        Pending later = null;
+        now = c =>
+        {
+            later = c.Wait();
+            return 0;
+        };
+        x = one.Begin("buy", 1);
+        x.Run(1000);
+        later.Done(7);
+        end = Trap(() => x.Run(1000));
+        Is(Lines(end, file), direct.Replace("(wasm", "(event 3"), "after a pause");
+        // count(i) runs i rounds and traps.
+        byte[] counts = new Build()
+            .Type("i", "")
+            .Function(0, null, 0x03, 0x40, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B, 0x00)
+            .Export("count", 0, 0)
+            .Bytes();
+        x = new Instance(new Module(counts)).Begin("count", 5000);
+        end = Trap(() =>
+        {
+            while (!x.Run(1000)) { }
+        });
+        string steps = end.Report();
+        int at = steps.IndexOf("steps: ", StringComparison.Ordinal) + 7;
+        long said = long.Parse(steps.Substring(at, steps.IndexOf('\n', at) - at));
+        Check(said > 10000 && said < 25000, "the steps of all slices: " + said);
+#endif
+
+        // Names of a stranger: cut, without line breaks, and nothing but a missing name when the section is wrong.
+        now = c => 0;
+        string Name(byte[] strange)
+        {
+            string line = Trap(() => new Instance(new Module(strange), imports).Call("buy", 1)).Calls.Split('\n')[0];
+            return line.Contains(" (") ? line.Substring(7, line.IndexOf(" (", StringComparison.Ordinal) - 7) : "";
+        }
+        Is(Name(Named(plain, 1, 8, 1, 1, "a\nb\u0007c")), "a?b?c", "a name with a line break");
+        Is(Name(Named(plain, 1, Build.U(1004), 1, 1, new string('x', 1000))).Length.ToString(), "200", "a long name");
+        Is(Name(Named(plain, 1, 4, 1, 1, 1, 0xFF)), "\uFFFD", "a name that is no text");
+        foreach (
+            byte[] wrong in new[]
+            {
+                new byte[] { 1 },
+                new byte[] { 1, 100 },
+                new byte[] { 1, 2, 1, 1 },
+                Build.Join(1, 6, Build.U(uint.MaxValue), 1),
+                Build.Join(1, 3, 1, 1, 100),
+                Build.Join(1, 5, 1, 1, 0xFF, 0xFF, 0xFF),
+                new byte[] { 0x80 },
+                Build.Join(7, Build.U(uint.MaxValue)),
+            }
+        )
+            Is(Name(Named(plain, wrong)), "", "a name section that is wrong");
+        // The last section that says it is one counts for nothing when the first one has the name.
+        Is(Name(Named(Named(plain, 1, 6, 1, 1, "one"), 1, 6, 1, 1, "two")), "one", "two of them");
+
+#if !WASM_NO_EXCEPTIONS
+        // An exception that crosses C# keeps the way before it, and one that was caught begins anew.
+        byte[] throws = new Build()
+            .Type("i", "i")
+            .Type("i", "")
+            .Add(2, "e", "h", 0, 0)
+            .Add(13, 0, 1)
+            .Function(1, null, 0x20, 0, 0x08, 0)
+            .Function(0, null, 0x20, 0, 0x10, 0)
+            .Export("throw", 0, 1)
+            .Export("call", 0, 2)
+            .Bytes();
+        var two = new Instance(new Module(throws), imports, store);
+        now = c => two.Call("throw", 5);
+        end = Trap(() => two.Call("call", 1));
+        Is(
+            end.Kind + "\n" + Lines(end, throws),
+            "Exception\nat wasm:wasm-function[1] 8\nat a function of C#\nat wasm:wasm-function[2] 10",
+            "an exception through C#"
+        );
+#endif
+    }
+#endif
 
 #if !WASM_NO_EXCEPTIONS
     // Exceptions of a module that cross a function of C#.

@@ -388,6 +388,10 @@ static class Program
             catch (WasmTrap e)
             {
                 Console.WriteLine(e.Kind + ": " + e.Message + " " + e.InnerException);
+#if !WASM_NO_TRACES
+                Console.Write(e.Calls);
+#endif
+                break;
             }
         }
         return 0;

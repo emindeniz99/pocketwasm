@@ -42,6 +42,40 @@ namespace WasmCore
 #endif
 #endif
 
+#if !WASM_NO_TRACES
+        internal Trace Way;
+
+        /// <summary>The calls that the trap ended, the innermost first, as browsers print them: "at buy (event:wasm-function[12]:0x1a2)", the last being the offset of the instruction in the file. "" when no function ran.
+        /// tools/where.mjs of the repository finds the lines of the source for it. The text is made when you ask for the first time, which takes as long as the first call of these functions did. Ask on the thread of the store.
+        /// Until the trap is forgotten, it keeps the instances.</summary>
+        public string Calls
+        {
+            get { return Way == null ? "" : Way.ToString(); }
+        }
+
+        /// <summary>What a game can log or send home: the trap, the module, about how many steps it ran, how much memory its store held, and the calls. Nothing of what the module worked with, but the message of an exception of your own C# is in it.</summary>
+        public string Report()
+        {
+            var r = new System.Text.StringBuilder();
+            r.Append(Kind).Append(": ").Append(Message).Append('\n');
+            if (Way != null)
+            {
+                Module module = Way.Outermost;
+                if (module != null && module.Name != null)
+                    r.Append("module: ").Append(module.Name).Append('\n');
+                if (Way.Steps >= 0)
+                    r.Append("steps: ").Append(Way.Steps).Append('\n');
+                r.Append("bytes: ").Append(Way.Bytes).Append('\n').Append(Calls);
+            }
+            return r.ToString();
+        }
+
+        public override string ToString()
+        {
+            return Way == null ? base.ToString() : base.ToString() + "\n" + Calls;
+        }
+#endif
+
         public WasmTrap(TrapKind kind, string message, Exception inner = null, int code = 0)
             : base(message, inner)
         {

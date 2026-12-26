@@ -21,6 +21,7 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | Pausing | 3.1 | 4.3 |
 | Joining | 3.7 | 1.8 |
 | Services | 22.6 | 0.0 |
+| Calls of a trap | 7.2 | 6.0 |
 | Modules from a server | 2.0 | 5.9 |
 | Kept modules | 2.5 | 4.8 |
 | Signed modules | 8.5 | 13.4 |

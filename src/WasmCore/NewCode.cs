@@ -70,7 +70,7 @@ namespace WasmCore
                         if ((uint)i >= (uint)(kind == 5 ? Types.Length : Items[kind].Length))
                             Fail.Invalid("unknown function, table, memory, global, tag or type in an environment");
                         if (kind == 0)
-                            Name(i);
+                            Refer(i);
                     }
         }
 
@@ -78,6 +78,9 @@ namespace WasmCore
         internal Module(Module outer, Environment sees, byte[] code)
         {
             Bytes = code;
+#if !WASM_NO_TRACES
+            Name = (outer.Name ?? "wasm") + "/new";
+#endif
             List = outer.List;
             int[] types = sees.Lists[5];
             Types = new FuncType[types.Length];
