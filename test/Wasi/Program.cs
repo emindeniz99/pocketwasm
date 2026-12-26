@@ -1070,6 +1070,10 @@ static class Program
         app.Write(f, "x");
         Same(app["size", f, -2], 1, "and it gives the size");
         Costs_("a write", 5000, 6000, () => app.Write(f, "x", 0));
+        // A disk without holes in files writes all that a longer size adds, and what lies before a place behind the end.
+        Costs_("a longer size", 1005000, 1007000, () => app["size", f, 0] | app["size", f, 1000000]);
+        Costs_("a write behind the end", 1005000, 1007000, () => app["size", f, 0] | app.Write(f, "x", 1000000));
+        app["size", f, 1].ToString();
         Costs_("a file that did not change", 5000, 12000, () =>
         {
             long g = app.Open("a", Reads);

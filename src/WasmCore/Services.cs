@@ -229,6 +229,8 @@ namespace WasmCore
                     return -Invalid;
                 if (size > Farthest || !files.Fits(one.Node, size))
                     return -NoRoom;
+                // Some devices have no holes in files and write each byte that a longer size adds, such as a card with FAT.
+                c.Spend(Math.Max(0, size - one.Node.Size));
                 files.Resize(one.Node, size);
                 return size;
             });
@@ -688,6 +690,8 @@ namespace WasmCore
                 {
                     if (!files.Fits(one.Node, from + n))
                         return -NoRoom;
+                    // As for a longer size: what lies between the end and this place.
+                    c.Spend(Math.Max(0, from - one.Node.Size));
                     files.Write(one.Node, from, bytes);
                 }
             }
