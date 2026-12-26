@@ -86,7 +86,7 @@ An object begins with the number of its type, an array has its length next, then
 
 ## What nobody checks again
 
-This is the list to audit. Each line is something that one part relies on and does not look at. "If not" says what goes wrong when the promise is broken. The core is safe C#, so it is never a write outside of an array of .NET, [also as WebGL](#what-il2cpp-has-to-write): at worst a module gets a wrong result, changes registers or objects of other modules in the same store, calls their functions, or hands C# an object that it never got.
+This is the list to audit. Each line is something that one part relies on and does not look at. "If not" says what goes wrong when the promise is broken. The core is safe C#, so it is never a write outside of an array of .NET, also as WebGL ([from il2cpp to everybody](#what-nobody-checks-again) below): at worst a module gets a wrong result, changes registers or objects of other modules in the same store, calls their functions, or hands C# an object that it never got.
 
 **From the validator to everybody behind it** (all of it falls away with `check: false` and `WASM_NO_VALIDATOR`)
 
@@ -116,7 +116,7 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 | A function with a vector is marked | `wide` in `Compiler.Compile` | copies of registers take the upper halves only then | half a vector |
 | The code belongs to this store and these imports | `Compiler.Compile` writes numbers of the store into it | `Instance.Link` throws old code away with `Store.Drop` | calls the old function |
 
-**From il2cpp to everybody.** <a id="what-il2cpp-has-to-write"></a> Whatever stands in an array is safe only as long as il2cpp writes the check of it. For WebGL it does not, unless a game changes *Enable Exceptions*, and then a module wrote outside of its memory. So `Checks.cs` asks for the checks of arrays and of null for the whole assembly, in each build.
+**From il2cpp to everybody.** Whatever stands in an array is safe only as long as il2cpp writes the check of it. For WebGL it does not, unless a game changes *Enable Exceptions*, and then a module wrote outside of its memory. So `Checks.cs` asks for the checks of arrays and of null for the whole assembly, in each build.
 
 - The lines stand on the assembly, because an attribute on a class does not reach a class in it, a lambda or an iterator. The il2cpp of Unity 2021.3 to 6000.6 takes them there.
 - `Compiled.cs` takes them away in two places, with the reason: null for `N`, and the place inside of a piece in `N.In`.

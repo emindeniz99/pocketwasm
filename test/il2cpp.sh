@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# il2cpp.sh [spec|random|safety|use|wasi|components|programs|http|more|extism|languages...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all but extism, which needs cargo and go, and languages, which runs what test/Languages/run.sh built.
+# il2cpp.sh [spec|random|safety|use|wasi|components|programs|http|more|extism|languages|web...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all but extism, which needs cargo and go, languages, which runs what test/Languages/run.sh built, and web: the official tests of 3.0 in Chromium, built with Unity's own emscripten and without the checks, as a game for WebGL. It needs Playwright.
 # What it needs and where it writes: bench/README.md. TICKS: the parts of the core, all of them without it. OPT: -O3 or -Os. ARCH: x64, or arm64, which qemu runs, some 20 times slower.
 # CHECKS=off: as Unity builds for WebGL when a game leaves "Enable Exceptions" as it is, without the checks of arrays and of null that a class does not ask for. Then a fault is a write outside of an array, so it also looks through the C++.
 set -euo pipefail
@@ -20,6 +20,8 @@ one() { # NAME: one kind of test
       for v in 2.0 3.0 own custom-page-sizes; do run "$app" "$cache/tests-$v" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1; done
       [[ "$ticks" != *WASM_ATOMICS* ]] || run "$app" "$cache/tests-threads" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1
       SLICES=1 run "$app" "$cache/tests-3.0" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1 ;;
+    web) "$bench/web.sh" >&2; python3 "$here/Spec/prepare.py" > /dev/null; app="$(WEB="${WEB:-js}" CHECKS=off KEEP=1 program spec Spec)"
+      node "$bench/web.mjs" "$app" --files "$cache/tests-3.0" --files "$here/Spec" -- "$cache/tests-3.0" -known "$here/Spec/known.txt" -known "$here/Spec/known-web.txt" | grep -v '^left out' || code=1 ;;
     random) where=where; [[ "$ticks" != *WASM_NO_TRACES* ]] || where=""; app="$(program random Random)"; out="$(mktemp -d "$cache/random.XXXX")"
       for i in 0 1 2 3 4; do parts=("" "$where simd tail exceptions memories" "simd" "tail exceptions" "$where simd operations")
         node --experimental-wasm-exnref "$here/Random/make.js" $((5000 + i)) $((i < 4 ? 3000 : 30)) "${parts[$i]}" > "$out/$i.txt"; [[ "${parts[$i]}" = where* ]] && more=("" -where) || more=(); run "$app" "$out/$i.txt" "${more[@]}" || code=1
