@@ -53,3 +53,15 @@
 - Unity's own downloads: redirects, compressed answers, caches. For redirects I looked whether the code sets a limit.
 - A real phone with a full disk. A folder in the place of the lock stood for it.
 - The mathematics of the curve, which waits for an expert.
+
+## What became of it
+
+Repaired the same day, points 2, 3 and 6 and three of the smaller ones:
+
+- **2.** A file says its name and version, also without a key: `node tools/sign.mjs about coins 2 IN.wasm OUT.wasm`. With *Lowest Version* above 0 the component takes no file that says a lower one, another name or nothing. It keeps nothing then and asks again at the next start.
+- **3.** `loader.Find("gift", 1, 1)` takes version 1 and no other, and `Keep` with the same end puts it in the place of 2. The script of `programmer.md` has to ask that way.
+- **6.** `Keep` leaves a newer file that the game takes. The module of the older file is still given back, so this start runs it.
+- A kept module of the component belongs to its server. It follows no redirect.
+- Without a key nobody can tell that a player changed the kept file. The README says that now, and the test expects it.
+
+Points 1, 4 and 5 and what is small in `LiveEvent` are still in [known.txt](../../test/AttackWay/known.txt).
