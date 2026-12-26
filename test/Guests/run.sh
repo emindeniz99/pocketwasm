@@ -11,6 +11,10 @@ if [ -z "${FILL:-}" ]; then
   mkdir "$out/files"; dotnet "$out/program/guests.dll" files "$out/files"
   [ -z "${UPDATE:-}" ] || cp "$out"/files/kinds.* "$here/expected/"
   diff -r "$here/expected" "$out/files" || { echo "WRONG the files for guests are others than in $here/expected"; exit 1; }
+  # What it says of types and members that no guest can have.
+  dotnet build "$here/wrong" -c Release -v q -nologo -clp:NoSummary -o "$out/wrong" | sed -nE 's/.*(error|warning) (GUEST[0-9]+: .*) \[.*/\2/p' | LC_ALL=C sort -u > "$out/wrong.txt" || true
+  [ -z "${UPDATE:-}" ] || cp "$out/wrong.txt" "$here/wrong/expected.txt"
+  diff "$here/wrong/expected.txt" "$out/wrong.txt" || { echo "WRONG the generator says something else of $here/wrong/Wrong.cs"; exit 1; }
 fi
 wit="$here/expected/kinds.wit"; "$WASM_TOOLS" component wit "$wit" > /dev/null
 CARGO_TARGET_DIR="$cache/guests-rust" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$here/rust/Cargo.toml" >&2

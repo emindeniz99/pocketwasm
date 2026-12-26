@@ -1,0 +1,20 @@
+GUEST001: 'Generic<T>' cannot be given to guests: it is generic
+GUEST001: 'NoFields' cannot be given to guests: the struct NoFields has no public fields that can be set
+GUEST001: 'NotPartial' cannot be given to guests: it has to be partial, because its other part is generated
+GUEST001: 'One' cannot be given to guests: two classes have the name same for guests
+GUEST001: 'Outside.Inside' cannot be given to guests: it stands inside of another type; put it outside
+GUEST001: 'RootStruct' cannot be given to guests: a struct is copied, so guests cannot begin with it: [Guest] without a name
+GUEST001: 'Two' cannot be given to guests: two classes have the name same for guests
+GUEST001: 'Umlaut' cannot be given to guests: guests cannot write its name
+GUEST001: 'WrongField' cannot be given to guests: in the struct WrongField is When: guests cannot have the type System.DateTime
+GUEST002: 'Good.Count' is not there for guests: it is static, and guests have objects only; [GuestHidden] says that this is meant
+GUEST002: 'Good.Died' is not there for guests: guests can use fields, properties and methods only; [GuestHidden] says that this is meant
+GUEST002: 'Good.Flags' is not there for guests: the enum Many has [Flags]: give a guest a bool for each; [GuestHidden] says that this is meant
+GUEST002: 'Good.Later()' is not there for guests: its result: guests cannot have the type System.Action; [GuestHidden] says that this is meant
+GUEST002: 'Good.Map' is not there for guests: guests cannot have the type System.Collections.Generic.Dictionary<string, int>; [GuestHidden] says that this is meant
+GUEST002: 'Good.Of<T>()' is not there for guests: it is generic; [GuestHidden] says that this is meant
+GUEST002: 'Good.Other' is not there for guests: guests cannot have the type Plain, which has no [Guest]; [GuestHidden] says that this is meant
+GUEST002: 'Good.Over(string)' is not there for guests: guests have over already; give another name with [Guest("...")]; [GuestHidden] says that this is meant
+GUEST002: 'Good.Ref(ref int)' is not there for guests: its parameter x is ref, out or in; [GuestHidden] says that this is meant
+GUEST002: 'Good.Table' is not there for guests: an array with more than one dimension; [GuestHidden] says that this is meant
+GUEST002: 'Good.this[int]' is not there for guests: it is an indexer; give guests a method; [GuestHidden] says that this is meant

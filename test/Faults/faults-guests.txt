@@ -157,8 +157,8 @@ src/WasmCore.Guests/Generator/Writer.cs
 
 17 registers
 src/WasmCore.Guests/Generator/Writer.cs
-- bool packs = flat.Length > 16;
-+ bool packs = flat.Length > 17;
+- return flat.Length > 16;
++ return flat.Length > 17;
 
 an enum that does not count from 0
 src/WasmCore.Guests/Generator/Shapes.cs

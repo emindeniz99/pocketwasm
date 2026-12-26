@@ -328,6 +328,12 @@ namespace WasmCore.Guests.Generator
             return (isObject ? "i" : "") + string.Concat(m.Arguments.Select(a => a.Shape.Flat));
         }
 
+        // More arguments than that stand at one place in the memory of the guest.
+        static bool Packs(string flat)
+        {
+            return flat.Length > 16;
+        }
+
         // One register comes back as the result; more, and each result<..>, goes to a place that the guest gives.
         static bool IsPlaced(Member m)
         {
@@ -344,7 +350,7 @@ namespace WasmCore.Guests.Generator
                     string flat = FlatOf(m, isObject);
                     return m.Kebab
                         + " "
-                        + (flat.Length > 16 ? "i" : flat)
+                        + (Packs(flat) ? "i" : flat)
                         + (IsPlaced(m) ? "i" : "")
                         + ":"
                         + (!IsPlaced(m) && m.Result != null ? m.Result.Flat : "");
@@ -381,7 +387,7 @@ namespace WasmCore.Guests.Generator
 
         void Compiled(Member m, Class self, string end)
         {
-            bool packs = FlatOf(m, self != null).Length > 16,
+            bool packs = Packs(FlatOf(m, self != null)),
                 isPlaced = IsPlaced(m);
             int offset = m.Result != null && m.CanFail ? Math.Max(4, m.Result.Align) : 4;
             variables = 0;
