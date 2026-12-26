@@ -15,6 +15,7 @@ else echo "NOT TRIED: scriptc (npm ci --prefix tools/scripts/scriptc --ignore-sc
 wait $one $two $three
 node "$here/rules.mjs" || code=1
 node "$here/build.mjs" || code=1
+node "$here/lines.mjs" || code=1
 dotnet build "$here/values" -c Release -v q -nologo -clp:NoSummary -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 dotnet "$out/program/values.dll" "${files[@]}" || code=1
 if [ -n "${IL2CPP:-}" ]; then

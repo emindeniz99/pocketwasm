@@ -71,6 +71,13 @@ sealed class Player
         lines.Add(all.ToJsonString());
     }
 
+    // Where the script was: compare.mjs knows the names of the files.
+    void Where(string place)
+    {
+        if (place != null)
+            Write("where", place);
+    }
+
     /// <summary>Plays all tests and gives the lines.</summary>
     /// <param name="start">Makes a new script for these functions of the game.</param>
     public static string Play(JsonNode plan, Func<Dictionary<string, Func<object[], object>>, Script> start)
@@ -122,10 +129,12 @@ sealed class Player
             catch (ScriptException e)
             {
                 Write("throws", e.Name, e.Message);
+                Where(e.Place);
             }
             catch (WasmTrap e)
             {
                 Write("breaks", e.Kind.ToString(), e.Message);
+                Where(script?.Place);
             }
             catch (InvalidOperationException e)
             {
@@ -141,7 +150,11 @@ sealed class Player
         {
             Script one = start(game);
             one.Log = (level, line) => Write("log", level, line);
-            one.Unhandled = e => Write("unhandled", e.Name, e.Message);
+            one.Unhandled = e =>
+            {
+                Write("unhandled", e.Name, e.Message);
+                Where(e.Place);
+            };
             one.Clock = () => clock + one.Time;
             one.Start();
             script = one;

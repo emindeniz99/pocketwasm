@@ -1,0 +1,36 @@
+;; What join-component refuses, with a word of what it says. test/run.sh cuts this into files at each line that starts with ;;;.
+;;; async: async
+(component
+  (core module $m (func (export "f") (result i32) i32.const 0) (func (export "g") (param i32 i32 i32) (result i32) i32.const 0))
+  (core instance $i (instantiate $m))
+  (func (export "f") async (canon lift (core func $i "f") async (callback (core func $i "g")))))
+;;; resource: a resource
+(component
+  (import "r" (type $r (sub resource)))
+  (import "make" (func $make (result (own $r))))
+  (core func $make (canon lower (func $make)))
+  (core module $m (import "" "make" (func (result i32))) (func (export "f") call 0 drop))
+  (core instance $i (instantiate $m (with "" (instance (export "make" (func $make))))))
+  (func (export "f") (canon lift (core func $i "f"))))
+;;; memories: exports of two memories
+(component
+  (core module $m (memory (export "m") 1) (func (export "f") (result i32) i32.const 0))
+  (core instance $a (instantiate $m)) (core instance $b (instantiate $m))
+  (func (export "a") (result string) (canon lift (core func $a "f") (memory (core memory $a "m"))))
+  (func (export "b") (result string) (canon lift (core func $b "f") (memory (core memory $b "m")))))
+;;; options: an option in an option
+(component
+  (core module $m (memory (export "m") 1) (func (export "f") (result i32) i32.const 0))
+  (core instance $a (instantiate $m))
+  (func (export "a") (result (option (option u8))) (canon lift (core func $a "f") (memory (core memory $a "m")))))
+;;; exceptions: exceptions
+(component
+  (core module $m (tag $t) (func (export "f") (throw $t)))
+  (core instance $a (instantiate $m))
+  (func (export "a") (canon lift (core func $a "f"))))
+;;; stream: async
+(component
+  (core module $m (func (export "f") (result i32) i32.const 0))
+  (core instance $a (instantiate $m))
+  (type $s (stream u8))
+  (func (export "a") (result $s) (canon lift (core func $a "f"))))

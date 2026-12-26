@@ -7,7 +7,7 @@ You write an event in TypeScript, and it reaches players without a new version o
 3. Export `start(settings)`, which the game calls when the event begins, and `touched()` for a touch on your offer.
 4. Write tests: calls, answers and waiting times, and what has to happen. [How](../README.md#what-the-check-does)
 5. Press **Check**. Read the yellow messages: they name what this compiler does otherwise than JavaScript.
-6. Press **Save**. You get `NAME.wasm` and `NAME.json`. Somebody of the team puts both where the game looks.
+6. Press **Save**. You get `NAME.wasm` and `NAME.json`, and a source file to keep. Somebody of the team puts both where the game looks.
 
 ```ts
 import { askNow, giveReward, save, saved } from "game"
@@ -20,6 +20,13 @@ export function start(): void {
   save("taken")
 }
 ```
+
+## When it fails
+
+- **In the panel** the line is marked, and the reason stands in plain words below the phone. `check.mjs` says the line too, such as `at event.ts:12`.
+- **On a phone** the game sends a report to its server: the event, its version, the class of the error, the line, and which function of the game refused. It does so once a day for each event and version on a phone. It never sends the message, because a script can write the name of a player into it.
+- **To find the line**, open **An event failed on a phone** in the panel, paste what the server got, and choose `NAME.VERSION.source.json`. The editor shows the text of that version at the line.
+- **Keep the source file of each version.** The panel saves it beside the two files, and `approve.mjs` puts it into `EVENTS/archive`. It is for your team; do not put it on the server for games.
 
 **What to know**
 

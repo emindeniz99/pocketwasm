@@ -6,4 +6,4 @@ import { bundle } from '../disk.mjs'
 
 const folder = process.argv[2], got = bundle(path.join(folder, 'event.ts'), path.join(folder, 'game.d.ts')), made = got.modules ? build(got) : { messages: [] }, messages = [...got.messages, ...made.messages]
 if (made.wasm && !messages.some(m => m.level === 'error')) fs.writeFileSync(path.join(folder, 'made.wasm'), made.wasm)
-fs.writeFileSync(path.join(folder, 'made.json'), JSON.stringify({ messages, functions: got.functions, modules: got.modules }))
+fs.writeFileSync(path.join(folder, 'made.json'), JSON.stringify({ messages, functions: got.functions, modules: got.modules, names: got.names }))

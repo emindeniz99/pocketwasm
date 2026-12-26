@@ -1,11 +1,12 @@
-//! join-component COMPONENT.wasm RUNTIME.wasm OUT.wasm (see ../run.sh): makes one ordinary module of a component without async, for a game without a loader for components. A trial: docs/research/2026-12-26-components.md#the-tool-on-top-a-trial.
+//! join-component [-cs FILE.cs] PROGRAM.wasm [PLUGIN.wasm...] OUT.wasm: makes one ordinary module of a component without async and the plugins that it needs, such as plugins/components for WASI 0.2, for a game without a loader for components. -cs: also the C# between the game and the module. README.md has the rest.
 //!
 //! wasmtime's library takes the component apart into core modules and writes the glue between their memories. This joins them: one list of functions, one table after the other, and one memory. The memory of the program starts at 0, so the game sees its places as they are. Those of the plugins stand behind it and move when it grows.
+mod csharp;
 use std::collections::HashMap;
 use wasm_encoder::reencode::{Error, Reencode};
 use wasm_encoder::{BlockType, CodeSection, ConstExpr, DataSection, ElementSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, GlobalSection, GlobalType, ImportSection, Instruction as I, MemorySection, MemoryType, Module, StartSection, TableSection, TypeSection, ValType};
 use wasmparser::{ExternalKind, FuncType, MemArgTarget, Operator as O, Parser, Payload, TypeRef};
-use wasmtime_environ::component::{CanonicalOptionsDataModel, Component, ComponentTypes, ComponentTypesBuilder, CoreDef, CoreExport, Export, ExportItem, GlobalInitializer, InstantiateModule, InterfaceType, Trampoline, Translator, Transcode, FixedEncoding, TypeResourceTable, UnsafeIntrinsic};
+use wasmtime_environ::component::{CanonicalOptionsDataModel, Component, ComponentTypes, ComponentTypesBuilder, CoreDef, CoreExport, Export, ExportItem, GlobalInitializer, InstantiateModule, InterfaceType, Trampoline, Translator, TypeDef, Transcode, FixedEncoding, TypeResourceTable, UnsafeIntrinsic};
 use wasmtime_environ::{EntityIndex, EntityRef, ScopeVec, Tunables};
 
 /// A core module of the component, once for each instance, and where its parts are in the joined one.
@@ -191,11 +192,28 @@ fn places(types: &ComponentTypes, name: &str, f: &wasmtime_environ::component::T
     r
 }
 
+/// The program with the plugins that give what it needs, as one component.
+fn compose(files: &[String]) -> Vec<u8> {
+    let bytes = |f: &String| std::fs::read(f).unwrap_or_else(|e| fail(&format!("{f}: {e}")));
+    if files.len() == 1 { return bytes(&files[0]) }
+    let mut graph = wac_graph::CompositionGraph::new();
+    let mut all = files.iter().enumerate().map(|(i, f)| {
+        let one = wac_graph::types::Package::from_bytes(&format!("part:p{i}"), None, bytes(f), graph.types_mut()).unwrap_or_else(|e| fail(&format!("{f}: {e:#}")));
+        graph.register_package(one).unwrap()
+    }).collect::<Vec<_>>();
+    let program = all.remove(0);
+    // A program that needs nothing of the plugins stays as it is.
+    match wac_graph::plug(&mut graph, all, program) { Ok(()) => {} Err(wac_graph::PlugError::NoPlugHappened) => return bytes(&files[0]), Err(e) => fail(&format!("{e:?}")) }
+    graph.encode(Default::default()).unwrap_or_else(|e| fail(&format!("{e:?}")))
+}
+
 fn main() {
-    let a: Vec<String> = std::env::args().collect();
-    if a.len() != 4 { fail("COMPONENT.wasm RUNTIME.wasm OUT.wasm") }
-    let file = std::fs::read(&a[1]).unwrap_or_else(|e| fail(&format!("{}: {e}", a[1])));
-    let runtime = std::fs::read(&a[2]).unwrap_or_else(|e| fail(&format!("{}: {e}", a[2])));
+    let mut a: Vec<String> = std::env::args().skip(1).collect();
+    let cs = if a.first().is_some_and(|x| x == "-cs") && a.len() > 2 { a.remove(0); Some(a.remove(0)) } else { None };
+    if a.len() < 2 { fail("[-cs FILE.cs] PROGRAM.wasm [PLUGIN.wasm...] OUT.wasm") }
+    let to = a.pop().unwrap();
+    let file = compose(&a);
+    let runtime = wat::parse_str(include_str!("runtime.wat")).unwrap();
     let tunables = Tunables::default_u32();
     let mut validator = wasmparser::Validator::new_with_features(wasmparser::WasmFeatures::all());
     let mut builder = ComponentTypesBuilder::new(&validator);
@@ -240,12 +258,19 @@ fn main() {
 
     // ---- which memory is the first one: that of the exports
     let memory_of = |o: wasmtime_environ::component::OptionsIndex| match component.options[o].data_model { CanonicalOptionsDataModel::LinearMemory(m) => m, _ => fail("objects of garbage collection") };
-    let mut lifted = vec![];
+    let (mut lifted, mut gives, mut names) = (vec![], vec![], HashMap::new());
+    for (_, (_, one)) in component.import_types.iter() {
+        if let TypeDef::ComponentInstance(i) = one.ty { for (name, one) in types[i].exports.iter() { if let TypeDef::Interface(t) = one.ty { names.entry(t).or_insert(name.to_string()); } } }
+    }
     for (name, (index, _)) in component.exports.raw_iter() {
         match &component.export_items[*index] {
-            Export::LiftedFunction { func, options, .. } => lifted.push((name.to_string(), target(func), *options)),
+            Export::LiftedFunction { ty, func, options } => { lifted.push((name.to_string(), target(func), *options)); gives.push(csharp::Outside { interface: String::new(), name: name.to_string(), ty: *ty, letters: String::new(), done: component.options[*options].post_return.is_some() }) }
             Export::Instance { exports, .. } => for (inner, (index, _)) in exports.raw_iter() {
-                if let Export::LiftedFunction { func, options, .. } = &component.export_items[*index] { lifted.push((format!("{name}#{inner}"), target(func), *options)) }
+                match &component.export_items[*index] {
+                    Export::LiftedFunction { ty, func, options } => { lifted.push((format!("{name}#{inner}"), target(func), *options)); gives.push(csharp::Outside { interface: name.to_string(), name: inner.to_string(), ty: *ty, letters: String::new(), done: component.options[*options].post_return.is_some() }) }
+                    Export::Type(TypeDef::Interface(t)) => { names.entry(*t).or_insert(inner.to_string()); }
+                    _ => {}
+                }
             },
             _ => {}
         }
@@ -302,6 +327,7 @@ fn main() {
         // The game gives the functions of Services under this name.
         let module = if interface == "app:services/raw" { "app".to_string() } else if path.is_empty() { String::new() } else { interface.clone() };
         let name = path.last().map_or(interface.clone(), |p| p.to_string());
+        let interface = if path.is_empty() { String::new() } else { interface };
         import_section.import(&module, &name, EntityType::Function(ty(&mut type_section, t)));
         seen.push(format!("{interface}#{name}"));
     }
@@ -350,7 +376,7 @@ fn main() {
             // wasmtime counts copies with it. The engine counts the instructions of the copy itself.
             Trampoline::HostcallFuel => { f.instruction(&I::I64Const(i64::MAX)); }
             Trampoline::Trap(_) => { f.instruction(&I::Unreachable); }
-            other => fail(&format!("this trial does not know {other:?}")),
+            other => fail(&format!("not known here: {other:?}")),
         }
         f.instruction(&I::End);
         code.function(&f);
@@ -455,6 +481,18 @@ fn main() {
     if data_base > 0 { out.section(&wasm_encoder::DataCountSection { count: data_base }); }
     out.section(&code).section(&data);
     let out = out.finish();
-    std::fs::write(&a[3], &out).unwrap();
+    if let Some(cs) = cs {
+        let file = |f: &str| f.rsplit(['/', '\\']).next().unwrap().to_string();
+        let class: String = file(&cs).trim_end_matches(".cs").to_string();
+        let wants: Vec<_> = imports.iter().zip(&seen).filter(|(_, s)| !s.starts_with("app:services/")).map(|(i, s)| {
+            let (interface, name) = s.rsplit_once('#').unwrap();
+            let letters = |t: &[wasmparser::ValType]| t.iter().map(|t| match t { wasmparser::ValType::I32 => 'i', wasmparser::ValType::I64 => 'l', wasmparser::ValType::F32 => 'f', _ => 'd' }).collect::<String>();
+            csharp::Outside { interface: interface.into(), name: name.into(), ty: i.2, letters: format!("{}:{}", letters(i.4.params()), letters(i.4.results())), done: false }
+        }).collect();
+        let text = csharp::Writer::new(&types, names).write_all(&class, &file(&a[0]), &wants, &gives);
+        std::fs::write(&cs, text).unwrap_or_else(|e| fail(&format!("{cs}: {e}")));
+    }
+    // Last, so that a refusal leaves no file.
+    std::fs::write(&to, &out).unwrap_or_else(|e| fail(&format!("{to}: {e}")));
     println!("{} modules and {} memories in one of {} bytes; the game gives {}", j.parts.len(), j.regions.len(), out.len(), seen.join(", "));
 }

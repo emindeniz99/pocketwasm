@@ -1,5 +1,4 @@
 // A game with the shop: game FILE.wasm FOLDER [COUNT]. FILE is the joined module, which needs nothing about components in the game, or with WASM_COMPONENTS the component itself. Both print the same. COUNT: so many calls, and how long one took.
-// What stands under "the glue" is what a tool would write for a studio: the layout of the types in shop.wit.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -101,75 +100,41 @@ static class Game
         }
     }
 #else
-    // ---- the glue
-    sealed class Shop
+    // The C# that join-component wrote does all but this.
+    sealed class Shop : ShopPlugin.IHost
     {
-        readonly Memory memory;
-        readonly Function offers,
-            offersDone,
-            buy,
-            buyDone,
-            realloc;
+        readonly ShopPlugin.Shop one;
 
         public Shop(byte[] file, Services services)
         {
-            Imports imports = services
-                .AddTo(new Imports())
-                .Add("game:shop/host@1.0.0", "log", "ii:", c =>
-                {
-                    Log(c.Text(0));
-                    return 0;
-                })
-                .Add("game:shop/host@1.0.0", "price", "iii:", c =>
-                {
-                    uint? price = Price(c.Text(0));
-                    int to = c.Int(2);
-                    c.Memory.WriteInt(to, price.HasValue ? 1 : 0);
-                    c.Memory.WriteInt(to + 4, (int)price.GetValueOrDefault());
-                    return 0;
-                });
-            var one = new Instance(new Module(file), imports);
-            memory = one.Memory;
-            offers = one.Function("game:shop/shop@1.0.0#offers");
-            offersDone = one.Function("cabi_post_game:shop/shop@1.0.0#offers");
-            buy = one.Function("game:shop/shop@1.0.0#buy");
-            buyDone = one.Function("cabi_post_game:shop/shop@1.0.0#buy");
-            realloc = one.Function("cabi_realloc");
+            one = new ShopPlugin.Shop(file, services.AddTo(new Imports()), this);
         }
 
-        string Text(int at)
+        void ShopPlugin.IHost.Log(string text)
         {
-            return memory.Text(memory.ReadInt(at), memory.ReadInt(at + 4));
+            Game.Log(text);
+        }
+
+        uint? ShopPlugin.IHost.Price(string item)
+        {
+            return Game.Price(item);
         }
 
         public Offer[] Offers(uint level)
         {
-            int result = (int)offers.Call(level),
-                at = memory.ReadInt(result);
-            var r = new Offer[memory.ReadInt(result + 4)];
-            for (int i = 0; i < r.Length; i++, at += 20)
+            return Array.ConvertAll(one.Offers(level), x => new Offer
             {
-                r[i].Name = Text(at);
-                r[i].Price = (uint)memory.ReadInt(at + 8);
-                r[i].Tags = new string[memory.ReadInt(at + 16)];
-                for (int k = 0; k < r[i].Tags.Length; k++)
-                    r[i].Tags[k] = Text(memory.ReadInt(at + 12) + k * 8);
-            }
-            offersDone.Call(result);
-            return r;
+                Name = x.Name,
+                Price = x.Price,
+                Tags = x.Tags,
+            });
         }
 
         public string Buy(string name, uint gold, out uint left)
         {
-            byte[] bytes = Encoding.UTF8.GetBytes(name);
-            int place = (int)realloc.Call(0, 0, 1, bytes.Length);
-            memory.Write(place, bytes);
-            int result = (int)buy.Call(place, bytes.Length, gold);
-            bool isSold = (memory.ReadInt(result) & 255) == 0;
-            left = isSold ? (uint)memory.ReadInt(result + 4) : 0;
-            string why = isSold ? null : Text(result + 4);
-            buyDone.Call(result);
-            return why;
+            ShopPlugin.Answer answer = one.Buy(name, gold);
+            left = answer.Sold;
+            return answer.Refused;
         }
     }
 #endif
