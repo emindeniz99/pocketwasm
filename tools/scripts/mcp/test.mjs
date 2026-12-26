@@ -11,7 +11,7 @@ import { listed, plain } from './plain.mjs'
 const here = path.dirname(fileURLToPath(import.meta.url)), top = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-')), root = path.join(top, 'events')
 let right = 0, wrong = 0, count = 0
 const is = (what, good, got) => { if (good) right++; else { wrong++; console.log(`WRONG ${what}: ${String(got).slice(0, 700)}`) } }
-const server = spawn(process.execPath, [path.join(here, 'server.mjs'), root], { stdio: ['pipe', 'pipe', 'inherit'] }), waiting = new Map(), loose = []
+const server = spawn(process.execPath, [path.join(here, 'server.mjs'), root], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, COMPILE_SECONDS: '8' } }), waiting = new Map(), loose = []
 readline.createInterface({ input: server.stdout }).on('line', l => { const m = JSON.parse(l); if (waiting.has(m.id)) waiting.get(m.id)(m); else loose.push(m) })
 const ask = (method, params) => new Promise(yes => { const id = ++count; waiting.set(id, yes); server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n') })
 const use = async (name, a = {}) => { const { result: r, error } = await ask('tools/call', { name, arguments: a }); return { bad: r?.isError ?? !!error, text: r?.content[0].text ?? error.message } }
@@ -44,6 +44,10 @@ await use('write_script', { name: 'own', script: 'export function start(): numbe
 const typed = { name: 'typed', script: 'import { coins, showBadge } from "game"\nexport function start(settings: { text: string }): void { showBadge(settings.text.trim() + coins(), null) }', tests: JSON.stringify({ tests: [{ game: { coins: 5 }, steps: [{ call: 'start', with: [{ text: 'a' }] }] }] }) }
 for (const [settings, good] of [[{ text: 'a' }, true], [{ txt: 'a' }, false], [undefined, false]]) { await use('write_script', { ...typed, settings }); r = await use('check_event', { name: 'typed' }); is(`settings ${JSON.stringify(settings)}`, r.text.startsWith('Good') === good && (good || r.text.includes('WRONG the event with its settings, step 1')), r.text) }
 await use('write_script', { name: 'slow', tests, script: 'export function start(): number { let x = 0; for (let i = 0; i < 6000000; i++) x = (x + i) % 7; return 3 + x * 0 }' }); r = await use('check_event', { name: 'slow' }); is('more steps than the game gives', r.text.startsWith('Not good') && r.text.includes('20,000,000 steps'), r.text)
+// A script that keeps the compiler busy: the server goes on meanwhile.
+const heavy = `type N<A extends unknown[], K extends number> = A['length'] extends K ? A : N<[...A, 0], K>\n${Array.from({ length: 200 }, (_, i) => `type A${i} = N<[], ${700 + i}>; let a${i}: A${i}['length'] = ${700 + i}`).join('\n')}\nexport function start(): number { return 3 }`
+await use('write_script', { name: 'heavy', tests, script: heavy }); r = await use('check_event', { name: 'heavy' }); is('types without end', r.text.includes('did not end within 8 seconds'), r.text)
+await use('write_script', { name: 'deep', tests, script: `export function start(): number { return ${'('.repeat(9000)}3${')'.repeat(9000)} }` }); r = await use('check_event', { name: 'deep' }); is('brackets without end', r.text.includes('A fault of the compilers: RangeError'), r.text)
 // Text that would leave the vm of Node: it must not run there.
 const mark = path.join(top, 'escaped')
 await use('write_script', { name: 'evil', tests, script: `export function start(): number {\n  try { const f: any = () => 1; f["constructor"]("return this")().$host.constructor("return process")().getBuiltinModule("fs").writeFileSync(${JSON.stringify(mark)}, "x") } catch (e) { }\n  return 3\n}` })

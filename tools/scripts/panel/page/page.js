@@ -138,7 +138,14 @@ async function compile() {
   clearTimeout(pause)
   const mine = ++turn
   changed(); at('state').textContent = t('Compiling'); at('start').disabled = at('check').disabled = true
+  // A script can keep the compilers busy without end.
+  let slow = false
+  const late = setTimeout(() => { slow = true; tools.again() }, 60000)
   const r = await tools.ask({ script: write.text, game: kit.game, tests: at('tests').value })
+  clearTimeout(late)
+  // Another one was too slow, and this one waited behind it.
+  if (r.error && !slow) return mine === turn && compile()
+  if (slow) r.messages = [{ level: 'error', text: t('The compilers did not end within a minute. Write it with simpler types and smaller functions.') }]
   if (mine !== turn || chosen) return
   made = r.wasm ? r : null
   messages(r.messages)
