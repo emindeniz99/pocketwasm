@@ -43,8 +43,8 @@ namespace WasmCore
 		string Index(int place) { return folder + "/index." + place; }
 		string Path(Node node) { return folder + "/" + node.Number; }
 
-		/// <summary>How much work the next change is, in steps.</summary>
-		public int Work { get { return all.Count * 20; } }
+		/// <summary>How much work it is to look through all names, in steps.</summary>
+		public int Work { get { return all.Count * 4; } }
 
 		// ---- the index: number, parent as its place in the list, times, what it is, the name
 

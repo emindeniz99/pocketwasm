@@ -64,7 +64,8 @@ namespace WasmCore
 			Add(imports, "random", "ii:", c =>
 			{
 				int length = c.Bytes(0).Length;
-				c.Spend(length);
+				// A new GUID takes a while.
+				c.Spend(length * 4L);
 				var b = new byte[length];
 				if (Random != null) Random(b);
 				// Of the 16 bytes of a GUID, 7 and 8 have fixed bits, so take the first six.
@@ -294,8 +295,10 @@ namespace WasmCore
 			if (from.Node == null || !from.Node.IsFolder) return NoFolder;
 			ReadOnlySpan<byte> bytes = c.Bytes(i + 1);
 			if (bytes.Length > 4096) return LongName;
-			// Each part may look through all names.
-			c.Spend(bytes.Length + files.Work);
+			// Each part looks through all names.
+			long parts = 1;
+			foreach (byte b in bytes) if (b == '/') parts++;
+			c.Spend(bytes.Length + parts * files.Work);
 			string path;
 			try { path = new UTF8Encoding(false, true).GetString(bytes); }
 			catch (ArgumentException) { return NoText; }
