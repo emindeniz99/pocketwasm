@@ -22,9 +22,9 @@ static class Misbehave
 		catch (Exception e) { return e.GetType().Name; }
 	}
 
-	static Build One(byte[] locals, params object[] code) { return new Build().Type().Function(0, locals, code).Export("f", 0, 0); }
+	public static Build One(byte[] locals, params object[] code) { return new Build().Type().Function(0, locals, code).Export("f", 0, 0); }
 
-	static Instance Make(byte[] b, Imports imports = null, Limits limits = null, bool check = true) { return new Instance(new Module(b, check), imports, new Store(limits)); }
+	public static Instance Make(byte[] b, Imports imports = null, Limits limits = null, bool check = true) { return new Instance(new Module(b, check), imports, new Store(limits)); }
 
 	public static void Part(string part, Tests t)
 	{
@@ -136,7 +136,7 @@ static class Misbehave
 
 	// ---- time: nothing in the size of a small file may cost more than the budget of the core allows for all of it
 
-	static long Milliseconds(Action f) { var w = Stopwatch.StartNew(); End(f); return w.ElapsedMilliseconds; }
+	public static long Milliseconds(Action f) { var w = Stopwatch.StartNew(); End(f); return w.ElapsedMilliseconds; }
 
 	static void Slow(Tests t)
 	{
@@ -186,11 +186,10 @@ static class Misbehave
 		return unchecked(a + b * 1566083941);
 	}
 
-	static List<string> SameHash(int count)
+	public static List<string> SameHash(int count, int state = 5381)
 	{
 		// Two letters that follow each other in the same half: after x comes (33 x ^ p) * 33 ^ q. Another p and q with the same result exist for each x, so each step doubles the number of names.
 		var names = new List<string> { "" };
-		int state = 5381;
 		while (names.Count < count)
 		{
 			var pairs = new Dictionary<int, string>(); string one = null, two = null;
@@ -248,7 +247,13 @@ static class Misbehave
 			return ms;
 		};
 		long plain = time(i => { byte[] p = (byte[])same[i].Clone(); for (int k = 0; k < p.Length; k += 2) p[k] = (byte)(0x7F - random.Next(4)); return p; }), equal = time(i => same[i]);
-		t.Check("types with one hash code", equal < 20 * plain + 200, count + " types with " + same[0].Length + " parameters take " + equal + " ms, others " + plain + " ms");
+		t.Check(
+#if !WASM_NO_FUNCTION_REFERENCES
+			"types with one hash code, in groups",
+#else
+			"types with one hash code",
+#endif
+			 equal < 20 * plain + 200, count + " types with " + same[0].Length + " parameters take " + equal + " ms, others " + plain + " ms");
 	}
 
 	static void Names(Tests t)
@@ -343,7 +348,7 @@ static class Misbehave
 
 	// ---- memory: what the store counts against what is really kept
 
-	static long Kept(Func<object> make, out long counted)
+	public static long Kept(Func<object> make, out long counted)
 	{
 		GC.Collect(); GC.WaitForPendingFinalizers();
 		long before = GC.GetTotalMemory(true);
@@ -377,6 +382,15 @@ static class Misbehave
 		// Three instructions of 16 bytes for each byte of the file, and the limit is 32 MB.
 		holds("a jump table of 3 MB", () => One(none, 0x02, I32, 0x41, 1, 0x41, 1, 0x0E, U(3000000), Repeat(3000001, 0), 0x0B, 0x1A).Bytes(), "f");
 		holds("functions", () => { var b = new Build().Type(); for (int i = 0; i < 200000; i++) b.Function(0, none); return b.Export("f", 0, 0).Bytes(); }, "f");
+#if !WASM_NO_MEMORIES
+		// 5000 memories with one byte each, and one is written in each. Then a million that are empty.
+		holds("memories of one byte", () =>
+		{
+			var code = new List<byte[]>(); for (int i = 0; i < 5000; i++) code.Add(Join(0x41, 0, 0x41, 1, 0x3A, 0x40, U(i), 0));
+			var b = One(none, code.ToArray()); for (int i = 0; i < 5000; i++) b.Add(5, 8, 1, 0); return b.Bytes();
+		}, "f");
+		holds("memories of nothing", () => { var b = One(none); for (int i = 0; i < 1000000; i++) b.Add(5, 0, 0); return b.Bytes(); }, "f");
+#endif
 		holds("globals", () => { var b = One(none); for (int i = 0; i < 200000; i++) b.Add(6, I32, 0, 0x41, 0, 0x0B); return b.Bytes(); }, "f");
 	}
 
@@ -400,9 +414,9 @@ static class Misbehave
 #endif
 			.Export("m", 2, 0).Export("t", 1, 0).Export("u", 1, 1).Bytes();
 		var one = Make(b);
-		for (int i = 0; i < 65536; i++) one.Memory.Bytes[i] = (byte)(i * 7 + 3);
+		for (int i = 0; i < 65536; i++) one.Memory[i] = (byte)(i * 7 + 3);
 		one.Call("tinit", 2, 0, 3);
-		Func<string> state = () => { int h = 0; foreach (byte x in one.Memory.Bytes) h = unchecked(h * 31 + x); var s = new StringBuilder(h + " "); foreach (string n in new[] { "t", "u" }) { var x = (Table)one.Export(n); for (int i = 0; i < x.Length; i++) s.Append(x[i] == null ? "-" : "f"); } return s.ToString(); };
+		Func<string> state = () => { int h = 0; foreach (byte x in one.Memory.Read(0, (int)one.Memory.Size)) h = unchecked(h * 31 + x); var s = new StringBuilder(h + " "); foreach (string n in new[] { "t", "u" }) { var x = (Table)one.Export(n); for (int i = 0; i < x.Length; i++) s.Append(x[i] == null ? "-" : "f"); } return s.ToString(); };
 		string before = state(), bad = "";
 		uint[] edges = { 0, 1, 9, 10, 11, 100, 65500, 65529, 65533, 65535, 65536, 65537, 0x7FFFFFFF, 0x80000000, 0xFFFF0000, 0xFFFFFFF0, 0xFFFFFFFF };
 		int traps = 0;
@@ -433,7 +447,7 @@ static class Misbehave
 		var module = new Module(b);
 		var imports = new Imports().Add("e", "h", "i:i", c => c.Int(0) + 1);
 		var first = new Instance(module, imports);
-		first.Memory.Bytes[100] = 1; first.Memory.Bytes[60000] = 2;
+		first.Memory[100] = 1; first.Memory[60000] = 2;
 		byte[] state = first.Save();
 		int[] values = { 0, 1, 2, 3, 4, 9, 10, -1, -2, int.MaxValue, int.MinValue, 16383, 16384, 16385, 32768, 65536, 0x40000000, 0x7FFFC000, unchecked((int)0xFFFFC000) };
 		string bad = ""; int works = 0, refused = 0;
@@ -461,9 +475,9 @@ static class Misbehave
 		for (int i = 8; i + 8 < state.Length; i += 8) if (state[i] == 9 && state[i + 1] == 0) { index = i; break; }
 		// Going on in a store that others use leaves them alone.
 		var store = new Store();
-		var neighbour = new Instance(module, imports, store); neighbour.Memory.Bytes[5] = 77;
-		var second = Instance.Continue(state, module, imports, store); second.Memory.Bytes[5] = 1; second.Call("g");
-		t.Same("state-beside-others", neighbour.Memory.Bytes[5] + " " + End(() => neighbour.Call("f", 1)) + " " + index, "77 Limit 16");
+		var neighbour = new Instance(module, imports, store); neighbour.Memory[5] = 77;
+		var second = Instance.Continue(state, module, imports, store); second.Memory[5] = 1; second.Call("g");
+		t.Same("state-beside-others", neighbour.Memory[5] + " " + End(() => neighbour.Call("f", 1)) + " " + index, "77 Limit 16");
 	}
 
 	// ---- many instances in one store

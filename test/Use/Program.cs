@@ -38,7 +38,7 @@ static class Program
 	{
 		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 		folder = a[0]; rounds = a.Length > 1 ? 1000 : 20000;
-		foreach (var part in new (string, Action)[] { ("snapshots", Snapshots), ("damaged states", Damaged), ("plugin", Plugin), ("WASI", Program_), ("hostile WASI", Hostile), ("signatures", Signatures), ("loader", Loading), ("QuickJS", QuickJs), ("Lua", Lua) })
+		foreach (var part in new (string, Action)[] { ("snapshots", Snapshots), ("damaged states", Damaged), ("saved starts", SavedStarts), ("plugin", Plugin), ("WASI", () => Program_(false)), ("WASI as a plugin", () => Program_(true)), ("hostile WASI", () => Hostile(false)), ("hostile WASI as a plugin", () => Hostile(true)), ("signatures", Signatures), ("loader", Loading), ("QuickJS", QuickJs), ("Lua", Lua) })
 		{
 			int before = tests, bad = wrong;
 			var w = Stopwatch.StartNew();
@@ -87,6 +87,18 @@ static class Program
 		one.Call("longer", 3); one.Call("hold");
 		byte[] state = one.Save();
 		Check(state.Length < 300, "zeros take no room: " + state.Length + " bytes for 3 pages");
+
+#if !WASM_NO_MEMORIES
+		// Three memories: the first one, one with addresses of 64 bits, one whose size is no whole number of words. put(k, x) writes x at 5 in each.
+		var several = new Module(new Build().Type("i").Add(5, 0, 1).Add(5, 4, 2).Add(5, 8, Build.U(70001), 0).Function(0, null, 0x41, 5, 0x20, 0, 0x36, 0, 0, 0x42, 5, 0x20, 0, 0x36, 64, 1, 0, 0x41, 0xF0, 0xA2, 4, 0x20, 0, 0x3A, 64, 2, 0)
+			.Export("put", 0, 0).Export("a", 2, 0).Export("b", 2, 1).Export("c", 2, 2).Bytes());
+		var first3 = new Instance(several);
+		first3.Call("put", 77);
+		var second3 = Instance.Continue(first3.Save(), several);
+		first3.Call("put", 78);
+		Func<Instance, string> all3 = x => { string r = ""; foreach (string n in new[] { "a", "b", "c" }) { var m = (Memory)x.Export(n); r += m.Size + ":" + (n == "c" ? m[70000] : m.ReadInt(5)) + " "; } return r; };
+		Same(all3(second3) + all3(first3), "65536:77 131072:77 70001:77 65536:78 131072:78 70001:78 ", "a state with three memories");
+#endif
 
 		Action<Instance, string> right = (x, what) =>
 		{
@@ -166,7 +178,7 @@ static class Program
 		// The start function has run already.
 		var starts = new Module(new Build().Type("", "").Add(5, 0, 1).Add(8, 0).Function(0, null, 0x41, 0, 0x41, 0, 0x28, 2, 0, 0x41, 1, 0x6A, 0x36, 2, 0).Export("m", 2, 0).Bytes());
 		var first = new Instance(starts);
-		Same(first.Memory.Bytes[0] + " " + Instance.Continue(first.Save(), starts, null, null).Memory.Bytes[0], "1 1", "the start function runs once");
+		Same(first.Memory[0] + " " + Instance.Continue(first.Save(), starts, null, null).Memory[0], "1 1", "the start function runs once");
 		int calls = 0;
 		var tells = new Module(new Build().Type("", "").Add(2, "e", "f", 0, 0).Add(8, 1).Function(0, null, 0x10, 0).Bytes());
 		var count = new Imports().Add("e", "f", ":", c => ++calls);
@@ -213,7 +225,7 @@ static class Program
 		{
 			byte[] text = Encoding.UTF8.GetBytes(name);
 			int at = (int)plugin.Call("room", text.Length);
-			text.CopyTo(plugin.Memory.Slice(at, text.Length));
+			plugin.Memory.Write(at, text);
 			return plugin.Call("score", at, text.Length, points);
 		};
 		score("Ada", 10); byte[] state = plugin.Save(); score("Grüße", 20);
@@ -225,7 +237,16 @@ static class Program
 
 	// ---- WASI
 
-	static void Program_()
+	// Gives a program WASI: that of the core, or the plugin of samples/wasi with the same functions of the game. All tests have to come out the same.
+	static Imports Link(Wasi wasi, Module program, bool asPlugin)
+	{
+		if (!asPlugin) return wasi.AddTo(new Imports(), program);
+		var other = new WasmCore.Samples.WasiPlugin(new Module(Bytes("wasi.wasm"))) { Arguments = wasi.Arguments, Environment = wasi.Environment, Write = wasi.Write, Read = wasi.Read };
+		if (wasi.Now != null) other.Now = wasi.Now;
+		return other.AddTo(new Imports(), program);
+	}
+
+	static void Program_(bool asPlugin)
 	{
 		var module = new Module(Bytes("hello.wasm"));
 		Func<string[], string> run = arguments =>
@@ -240,7 +261,7 @@ static class Program
 				Read = most => { var r = new byte[Math.Min(Math.Min(most, 3), input.Length - at)]; Array.Copy(input, at, r, 0, r.Length); at += r.Length; return r; }
 			};
 			int code = -1;
-			string end = End(() => code = Wasi.Run(new Instance(module, wasi.AddTo(new Imports(), module))));
+			string end = End(() => code = Wasi.Run(new Instance(module, Link(wasi, module, asPlugin))));
 			return Encoding.UTF8.GetString(outputs[1].ToArray()) + "+" + Encoding.UTF8.GetString(outputs[2].ToArray()) + "+" + code + end;
 		};
 		Same(run(new[] { "hello", "wörld" }), "hello wörld, LANG = tr\n[(\"a\", 3), (\"b\", 2), (\"c\", 1), (\"é\", 1)]\nnow 1700000000123\nfile: true\n+an error 1.414\n+7", "a program in Rust");
@@ -251,7 +272,7 @@ static class Program
 	static readonly string[] wasiCalls = { "args_sizes_get ii", "args_get ii", "environ_sizes_get ii", "environ_get ii", "clock_res_get ii", "clock_time_get ili", "random_get ii", "sched_yield ", "fd_write iiii", "fd_read iiii", "fd_close i", "fd_prestat_get ii", "fd_prestat_dir_name iii", "fd_fdstat_get ii", "path_open iiiiillii", "proc_exit i" };
 
 	// Each function of WASI with every mix of edge values: an answer or a WasmTrap, no matter where the module points, and never more than its limits.
-	static void Hostile()
+	static void Hostile(bool asPlugin)
 	{
 		var b = new Build();
 		for (int i = 0; i < wasiCalls.Length; i++) b.Type(wasiCalls[i].Split(' ')[1], i == wasiCalls.Length - 1 ? "" : "i").Add(2, "wasi_snapshot_preview1", wasiCalls[i].Split(' ')[0], 0, i);
@@ -267,9 +288,9 @@ static class Program
 		var module = new Module(b.Bytes());
 		long written = 0;
 		var wasi = new Wasi { Environment = new[] { "A=b" }, Write = (s, x) => written += x.Length, Read = most => new byte[Math.Min(most, 100)] };
-		var one = new Instance(module, wasi.AddTo(new Imports(), module), new Store(new Limits { Fuel = 1000000 }));
+		var one = new Instance(module, Link(wasi, module, asPlugin), new Store(new Limits { Fuel = 1000000 }));
 		// Lists of buffers at 1,000: 100 with the whole memory, and one that points outside.
-		Action<int, int> word = (at, x) => BitConverter.GetBytes(x).CopyTo(one.Memory.Slice(at, 4));
+		Action<int, int> word = (at, x) => one.Memory.Write(at, BitConverter.GetBytes(x));
 		for (int i = 0; i < 100; i++) { word(1000 + i * 8, 0); word(1004 + i * 8, 65536); }
 		word(1800, 65530); word(1804, 7);
 		long[] edges = { 0, 1, 2, 1000, 1800, 65532, 65535, 65536, 0x7FFFFFFF, -1, -2147483648 };
@@ -296,23 +317,24 @@ static class Program
 		Same(End(() => one.Call("fd_write", 1, 1000, 100, 0)) + " " + (written < 1100000), "Limit True", "a hundred times the whole memory costs fuel");
 		Same(End(() => one.Call("fd_write", 1, 0, -1, 0)), "Trap", "a negative count is a very large one");
 		Same(End(() => one.Call("random_get", 0, 65536)) + (one.Store.Fuel < 1000000 - 65536), "True", "random bytes, and what they cost");
-		Check(one.Memory.Slice(0, 65536).ToArray().AsSpan().IndexOf(new byte[12]) < 0, "random bytes are not 0");
+		Check(one.Memory.Read(0, 65536).ToArray().AsSpan().IndexOf(new byte[12]) < 0, "random bytes are not 0");
 		Same(End(() => one.Call("random_get", 0, 65537)), "Trap", "random bytes outside");
 		var other = new Module(new Build().Type("", "i").Add(2, "wasi_snapshot_preview1", "fd_write", 0, 0).Bytes());
-		Same(End(() => new Instance(other, new Wasi().AddTo(new Imports(), other))), "Unlinkable", "a function of WASI with another type");
+		Same(End(() => new Instance(other, Link(new Wasi(), other, asPlugin))), "Unlinkable", "a function of WASI with another type");
+		if (!asPlugin) Same(new Instance(module, new Wasi().AddTo(new Imports().Add("wasi_snapshot_preview1", "sched_yield", ":i", c => 5), module)).Call("sched_yield") + "", "5", "a function of the game in the place of WASI's");
 		// The answers by the numbers of the standard: 8 no such stream, 28 a wrong argument, 58 not supported.
 		Same(one.Call("fd_write", 3, 0, 0, 0) + " " + one.Call("fd_read", 1, 0, 0, 0) + " " + one.Call("fd_fdstat_get", 3, 0) + " " + one.Call("fd_prestat_get", 3, 0) + " " + one.Call("clock_time_get", 4, 0, 0) + " " + one.Call("path_open", 0, 0, 0, 0, 0, 0, 0, 0, 0), "8 8 8 8 28 58", "answers");
-		Func<int, int> number = at => BitConverter.ToInt32(one.Memory.Slice(at, 4));
+		Func<int, int> number = at => one.Memory.ReadInt(at);
 		one.Call("environ_sizes_get", 0, 4); one.Call("environ_get", 8, 100);
 		Same(number(0) + " " + number(4) + " " + number(8) + " " + one.Memory.Text(100, 4), "1 4 100 A=b\0", "the environment");
 		one.Call("fd_fdstat_get", 1, 200);
 		Same(number(200) + " " + number(208) + " " + number(212) + " " + number(216) + " " + number(220), "2 66 0 0 0", "what is known of a stream");
 		// Read gives more than it was asked for.
 		var greedy = new Wasi { Read = most => new byte[] { 1, 2, 3, 4 } };
-		var reader = new Instance(module, greedy.AddTo(new Imports(), module));
-		BitConverter.GetBytes(100).CopyTo(reader.Memory.Slice(0, 4)); BitConverter.GetBytes(2).CopyTo(reader.Memory.Slice(4, 4));
+		var reader = new Instance(module, Link(greedy, module, asPlugin));
+		reader.Memory.Write(0, BitConverter.GetBytes(100)); reader.Memory.Write(4, BitConverter.GetBytes(2));
 		reader.Call("fd_read", 0, 0, 1, 8);
-		Same(reader.Memory.Bytes[8] + " " + reader.Memory.Bytes[101] + " " + reader.Memory.Bytes[102], "2 2 0", "too much to read");
+		Same(reader.Memory[8] + " " + reader.Memory[101] + " " + reader.Memory[102], "2 2 0", "too much to read");
 	}
 
 	// ---- the loader
@@ -375,7 +397,7 @@ static class Program
 		// The game ends at any time: whatever stands in the two places, the newest whole one is found, and the next Keep repairs the rest. Which version of the two places?
 		string first = Path.Combine(cache, "plugin.0"), second = Path.Combine(cache, "plugin.1");
 		int asked = 0;
-		var open = new Loader(cache, (name, version, file) => { asked = version; return file.Length + 8 == (version == 5 ? five : six).Length; });
+		var open = new Loader(cache, (name, version, file) => { asked = version; return file.Length + 12 == (version == 5 ? five : six).Length; });
 		byte[] half = new byte[six.Length / 2], zeros = new byte[six.Length], end = (byte[])six.Clone(), oneByte = (byte[])six.Clone();
 		Array.Copy(six, half, half.Length); Array.Clear(end, six.Length - 8, 8); oneByte[100] ^= 1;
 		foreach (var (a, b, want) in new (byte[], byte[], int)[] { (five, null, 5), (null, five, 5), (five, six, 6), (six, five, 6), (five, half, 5), (half, five, 5), (five, zeros, 5), (zeros, five, 5), (five, end, 5), (five, oneByte, 5), (oneByte, five, 5), (five, new byte[0], 5), (half, zeros, 0), (null, null, 0), (new byte[7], new byte[8], 0) })
@@ -394,11 +416,120 @@ static class Program
 		Check(new Loader(cache, (name, version, file) => version == 5).Find("plugin") != null && new Loader(cache, (name, version, file) => false).Find("plugin") == null, "the game says no");
 		Check(new Loader(cache, null).Find("plugin", 6) != null, "without a check");
 
+		// The newer one is whole and the game takes it no longer: the next one goes over it, and not over the good one.
+		File.WriteAllBytes(first, five); File.WriteAllBytes(second, six);
+		string during = null;
+		var picky = new Loader(cache, (name, version, file) => version != 6);
+		using (new FileStream(second, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+		{
+			Check(new Loader(cache, signed).Find("plugin", 5) != null, "one that another program has open counts as none");
+			during = End(() => picky.Keep("plugin", 7, good));
+		}
+		Same(during + File.Exists(first), "IOExceptionTrue", "the place of the refused one is taken, and the good one stays");
+		picky.Keep("plugin", 7, good);
+		Check(!File.Exists(first) && File.Exists(second), "a new one goes over the refused one");
+		Same(End(() => loader.Find("nul")) + End(() => loader.Find("com1")) + End(() => loader.Find("comb")), "ArgumentExceptionArgumentException", "names that Windows keeps for devices");
+		// Two threads that keep at once: one file stays.
+		var race = new Loader(cache, null); int gone = 0;
+		for (int round = 0; round < 80; round++)
+		{
+			int number = 10 + round; string failed = "";
+			var threads = new System.Threading.Thread[2];
+			for (int i = 0; i < 2; i++) { int k = i; threads[i] = new System.Threading.Thread(() => { string end = End(() => race.Keep("race", number + k, good)); if (end != "") failed = end; }); threads[i].Start(); }
+			foreach (var one in threads) one.Join();
+			if (failed != "" || race.Find("race", number) == null) gone++;
+		}
+		Same(gone + "", "0", "two threads that keep at once");
+
+		loader.Keep("plugin", 6, newer);
+
 		// A module that is signed and wrong: the validator still looks, unless the game says no.
 		Same(End(() => loader.Read("wrong", 1, Bytes("wrong.wasm"))), "Invalid", "a wrong module that is signed");
 		loader.Validate = false;
 		Check(loader.Read("wrong", 1, Bytes("wrong.wasm")) != null, "without the validator");
+		// What was kept without the validator is checked by a loader that has it.
+		loader.Keep("wrong", 1, Bytes("wrong.wasm"));
+		Check(loader.Find("wrong") != null && new Loader(cache, signed).Find("wrong") == null, "a module that nobody checked is checked when it is found");
+		Check(BitConverter.ToInt32(five, five.Length - 8) == 1 && BitConverter.ToInt32(File.ReadAllBytes(Path.Combine(cache, "wrong.0")), Bytes("wrong.wasm").Length + 4) == 0, "the mark of a checked module");
 	}
+
+	// ---- saved starts
+
+	static void SavedStarts()
+	{
+		string cache = Path.Combine(folder, "starts-" + Guid.NewGuid().ToString("N")), path = Path.Combine(cache, "plugin");
+		Directory.CreateDirectory(cache);
+		var module = new Module(State().Bytes());
+		int firsts = 0, stores = 0;
+		// What it does shows whether the first part ran, and how often one went on: count() gives 7 both ways.
+		Func<SavedStart, Module, Instance> go = (s, m) => s.Start(m, null, () => { stores++; return new Store(new Limits { Bytes = 1 << 20 }); }, x => { firsts++; x.Call("count"); x.Call("put", 8, 5); });
+		Func<SavedStart, Module, string> run = (s, m) =>
+		{
+			firsts = stores = 0;
+			Instance x = go(s, m);
+			return x.Call("count") + " " + x.Call("get", 8) + " " + firsts + " " + s.WasSaved + " " + (s.NotSaved == null ? "" : s.NotSaved.GetType().Name) + Directory.GetFiles(cache).Length;
+		};
+		const string anew = "7 5 1 False 1", on = "7 5 0 True 1";
+		var one = new SavedStart(path, 3);
+		Same(run(one, module), anew, "the first start");
+		Same(run(one, module) + stores, on + "1", "the second");
+		Same(run(new SavedStart(path, 3), new Module(State().Bytes())), on, "after the game was closed");
+		byte[] good = File.ReadAllBytes(Directory.GetFiles(cache)[0]);
+		Same(run(new SavedStart(path, 4), module) + run(new SavedStart(path, 4), module), anew + on, "a newer version");
+		Same(run(one, module), anew, "an older version");
+		byte[] changed = State().Bytes();
+		for (int i = 0; i < changed.Length - 2; i++) if (changed[i] == 0x41 && changed[i + 1] == 0xCD) changed[i + 1]++;
+		var other = new Module(changed);
+		Same(run(one, other) + run(one, other), anew + on, "a changed module");
+		Same(run(one, module) + stores, anew + "2", "and back: another store after the wrong file");
+
+		// Whatever stands in the two places.
+		string first = path + ".0", second = path + ".1";
+		Action<byte[], byte[]> put = (a, b) => { foreach (var (to, bytes) in new[] { (first, a), (second, b) }) if (bytes == null) File.Delete(to); else File.WriteAllBytes(to, bytes); };
+		for (int length = 0; length < good.Length; length++)
+		{
+			byte[] cut = new byte[length], full = new byte[good.Length], flipped = (byte[])good.Clone();
+			Array.Copy(good, cut, length); Array.Copy(good, full, length); flipped[length] ^= 1;
+			foreach (byte[] bad in new[] { cut, full, flipped })
+			{
+				if (bad == full && good[good.Length - 1] == 0 && length == good.Length - 1) continue; // the same file
+				put(bad, null);
+				string got = run(one, module);
+				if (got != anew) Same(got, anew, "a file that is wrong from byte " + length + " on");
+			}
+		}
+		put(new byte[good.Length], good); Same(run(one, module).Substring(0, 11), on.Substring(0, 11), "a wrong one and a good one");
+		put(good, new byte[3]); Same(run(one, module).Substring(0, 11), on.Substring(0, 11), "a good one and a wrong one");
+		put(null, null); Same(run(one, module), anew, "files that are gone");
+
+		// Somebody changes the file and knows the sum: it goes on, or begins anew, and never more than that.
+		var random = new Random(5); int went = 0;
+		for (int i = 0; i < rounds / 10; i++)
+		{
+			byte[] bad = (byte[])good.Clone();
+			for (int k = random.Next(4); k >= 0; k--) bad[random.Next(bad.Length - 8)] = (byte)random.Next(256);
+			BitConverter.GetBytes(Reader_Sum(bad)).CopyTo(bad, bad.Length - 4);
+			put(bad, null);
+			string end = End(() => { if (go(one, module).Memory.Pages > 16) throw new Exception("too much memory"); });
+			if (one.WasSaved) went++;
+			if (end != "") Check(false, "a changed state with the right sum: " + end);
+		}
+		Check(went > 0 && went < rounds / 10, "some go on and some do not: " + went);
+
+		// What fails.
+		put(null, null);
+		Same(End(() => one.Start(module, null, () => new Store(), x => throw new FormatException())) + Directory.GetFiles(cache).Length, "FormatException0", "an exception of the first part");
+		Same(End(() => one.Start(module, null, () => new Store(), x => x.Call("call", 0))) + Directory.GetFiles(cache).Length, "Trap0", "a trap in the first part");
+		Same(run(new SavedStart(Path.Combine(cache, "none", "plugin"), 1), module), "7 5 1 False DirectoryNotFoundException0", "a folder that is not there");
+		var outside = new Module(new Build().Type("", "i").Add(4, 0x70, 1, 1, 9).Function(0, null, 0x41, 7).Export("t", 1, 0).Bytes());
+		byte[] puts = new Build().Type("", "i").Add(9, 3, 0, 1, 0).Add(2, "e", "t", 1, 0x70, 0, 1).Function(0, null, 0x41, 7).Function(0, null, 0x41, 0, 0xD2, 0, 0x26, 0, 0x41, 1).Export("put", 0, 1).Bytes();
+		Instance refers = one.Start(outside, null, () => new Store(), x => new Instance(new Module(puts), new Imports().Add("e", "t", x.Export("t")), x.Store).Call("put"));
+		Same(one.NotSaved?.GetType().Name + ((Table)refers.Export("t"))[0].Call(), "InvalidOperationException7", "a state that cannot be saved");
+		Same(End(() => new SavedStart(null, 1)), "ArgumentNullException", "no path");
+	}
+
+	// As Reader.Sum of the core, over all but the last four bytes.
+	static int Reader_Sum(byte[] b) { int h = b.Length - 4; for (int i = 0; i < b.Length - 4; i++) h = (h ^ b[i]) * 0x01000193; return h; }
 
 	// ---- QuickJS
 
@@ -406,7 +537,7 @@ static class Program
 	{
 		byte[] u = Encoding.UTF8.GetBytes(s + "\0");
 		int m = (int)js.Call("wasm_malloc", u.Length);
-		u.CopyTo(js.Memory.Slice(m, u.Length));
+		js.Memory.Write(m, u);
 		return Bits.Double(js.Call("qjs_get_float64", js.Call("qjs_eval", m, u.Length - 1, m + u.Length - 1, 0)));
 	}
 
@@ -431,10 +562,69 @@ static class Program
 		double first = Eval(two, "f(12) + ++counter + words.length");
 		double call = w.Elapsed.TotalMilliseconds;
 		Same(first + " " + Eval(one, "++counter") + " " + Eval(two, "++counter"), "187 41 42", "QuickJS from a snapshot");
+		// The game's own library belongs to the first start. So does the seed of Math.random: each start draws the same numbers, until the game gives another function.
+		var library = new SavedStart(Path.Combine(folder, "quickjs-" + Guid.NewGuid().ToString("N")), 1);
+		int loaded = 0;
+		Func<Instance> game = () => library.Start(module, wasi.AddTo(imports(), module), () => new Store(), x => { loaded++; x.Call("_initialize"); x.Call("qjs_init"); Eval(x, "class Hero { constructor() { this.gold = 5; } } var heroes = [new Hero(), new Hero()]; 0"); });
+		Instance day1 = game(), day2 = game(), day3 = game();
+		Same(Eval(day1, "heroes.length + heroes[1].gold + new Hero().gold") + " " + Eval(day2, "heroes.length + heroes[1].gold + new Hero().gold") + " " + loaded + library.WasSaved, "12 12 1True", "QuickJS with a library from a saved start");
+		Check(Eval(day2, "Math.random()") == Eval(day3, "Math.random()"), "two starts from one state draw the same random numbers");
+		// Translated ahead of time, in slices.
+		var ready = Instance.Continue(state, module, wasi.AddTo(imports(), module), null);
+		int slices = 1;
+		w.Restart();
+		while (!ready.Prepare(0.3)) slices++;
+		double prepared = w.Elapsed.TotalMilliseconds; w.Restart();
+		double afterwards = Eval(ready, "f(12) + ++counter + words.length");
+		Check(afterwards == 187 && slices > 3 && ready.Prepare(), "QuickJS after Prepare: " + afterwards + ", " + slices + " slices");
+		Console.WriteLine("all functions translated in " + prepared.ToString("F1") + " ms, then the first script " + w.Elapsed.TotalMilliseconds.ToString("F1") + " ms, " + ready.Store.BytesUsed / 1024 + " KB counted, without " + two.Store.BytesUsed / 1024);
+		// What it takes after a large event, and how that comes back.
+		Func<Instance, string> takes = i => (i.Memory.BytesHeld / 1024) + " of " + (i.Memory.Size / 1024) + " KB";
+		var large = Instance.Continue(state, module, wasi.AddTo(imports(), module), null);
+		string atStart = takes(large);
+		Eval(large, "var big = []; for (let i = 0; i < 100000; i++) big.push({ id: i, name: 'item ' + i }); big.length");
+		string atMost = takes(large);
+		Eval(large, "big = null; 0"); large.Call("qjs_run_gc");
+		string freed = takes(large);
+		large.Restore(state);
+		Console.WriteLine("memory: started " + atStart + ", with 100,000 objects " + atMost + ", freed " + freed + ", after Restore " + takes(large));
+		Check(large.Memory.Size == one.Memory.Size && Eval(large, "counter") == 40, "a state after a large event");
+		LetGo(module, state);
 #if !WASM_NO_PAUSE
 		Frames(module, state);
 #endif
 		Console.WriteLine("read " + read.ToString("F1") + " ms (without validator " + fast.ToString("F1") + "), start " + start.ToString("F1") + ", save " + save.ToString("F1") + " (" + state.Length + " bytes), start from it " + again.ToString("F1") + ", first script " + call.ToString("F1") + " ms");
+	}
+
+	// What a game drops is gone: nothing in the core or in the module remembers an instance. Each of these holds 400 KB and more.
+	static void LetGo(Module module, byte[] state)
+	{
+		var w = Stopwatch.StartNew();
+		long after100 = 0, after = 0;
+		int rounds = Program.rounds < 20000 ? 200 : 1000;
+		for (int i = 0; i < rounds; i++)
+		{
+			OneOfMany(module, state, i);
+			if (i == 99) after100 = GC.GetTotalMemory(true);
+		}
+		after = GC.GetTotalMemory(true);
+		Console.WriteLine(rounds + " instances of QuickJS opened and dropped: " + after100 / 1024 + " KB after 100, " + after / 1024 + " KB after all, " + w.ElapsedMilliseconds + " ms");
+		Check(after - after100 < 8 << 20, "instances that were dropped: " + (after - after100) / 1024 + " KB more");
+	}
+
+	[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+	static void OneOfMany(Module module, byte[] state, int i)
+	{
+		// The function of the game holds the instance, and the instance the function.
+		Instance js = null;
+		var imports = new Imports { MissingFunctionsTrap = true };
+		js = Instance.Continue(state, module, new Wasi { Write = (stream, bytes) => js.Memory.Read(0, 1) }.AddTo(imports, module), new Store(new Limits { Fuel = i % 4 == 1 ? 20000 : 1L << 40 }));
+		// Some end in the middle of their work: out of fuel, or paused and never finished.
+		if (i % 4 == 1) End(() => Eval(js, "f(20)"));
+#if !WASM_NO_PAUSE
+		else if (i % 4 == 2) js.Begin("qjs_run_gc").Run(100);
+#endif
+		else Eval(js, "f(5)");
 	}
 
 #if !WASM_NO_PAUSE
@@ -445,13 +635,13 @@ static class Program
 		Instance js = null;
 		var imports = new Imports { MissingFunctionsTrap = true }.Add("env", "host_call", null, c =>
 		{
-			asked = Bits.Double(js.Call("qjs_get_float64", BitConverter.ToInt32(c.Memory.Slice(c.Int(4), 4))));
+			asked = Bits.Double(js.Call("qjs_get_float64", c.Memory.ReadInt(c.Int(4))));
 			later = c.Wait();
 			return 0;
 		});
 		new Wasi().AddTo(imports, module);
 		js = Instance.Continue(state, module, imports, null);
-		Func<string, int> put = s => { byte[] u = Encoding.UTF8.GetBytes(s + "\0"); int at = (int)js.Call("wasm_malloc", u.Length); u.CopyTo(js.Memory.Slice(at, u.Length)); return at; };
+		Func<string, int> put = s => { byte[] u = Encoding.UTF8.GetBytes(s + "\0"); int at = (int)js.Call("wasm_malloc", u.Length); js.Memory.Write(at, u); return at; };
 		int name = put("ask");
 		js.Call("qjs_set_prop_string", js.Call("qjs_get_global"), name, js.Call("qjs_new_host_function", name, 3, 0));
 		Func<string, Execution> begin = s => js.Begin("qjs_eval", put(s), s.Length, put("a.js"), 0);
@@ -530,11 +720,11 @@ static class Program
 		{
 			byte[] b = Encoding.UTF8.GetBytes(code + "\0");
 			int at = (int)lua.Call("malloc", b.Length);
-			b.CopyTo(lua.Memory.Slice(at, b.Length));
+			lua.Memory.Write(at, b);
 			if (lua.Call("luaL_loadstring", state, at) == 0) lua.Call("lua_pcallk", state, 0, 1, 0, 0, 0);
 			long text = lua.Call("lua_tolstring", state, -1, 0);
 			int length = 0;
-			while (lua.Memory.Bytes[(int)text + length] != 0) length++;
+			while (lua.Memory[(int)text + length] != 0) length++;
 			string r = lua.Memory.Text((int)text, length);
 			lua.Call("lua_settop", state, 0); lua.Call("free", at);
 			return r;

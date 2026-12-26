@@ -8,16 +8,21 @@ namespace WasmCore
 			LocalGet = 0x20, LocalSet = 0x21, LocalTee = 0x22, GlobalGet = 0x23, GlobalSet = 0x24, TableGet = 0x25, TableSet = 0x26, FirstLoad = 0x28, FirstStore = 0x36, LastStore = 0x3E,
 			MemorySize = 0x3F, MemoryGrow = 0x40, I32Const = 0x41, I64Const = 0x42, F32Const = 0x43, F64Const = 0x44, I32Eqz = 0x45, I32Eq = 0x46, I32GeU = 0x4F, LastPlain = 0xC4,
 			RefNull = 0xD0, RefIsNull = 0xD1, RefFunc = 0xD2, RefEq = 0xD3, RefAsNonNull = 0xD4, BrOnNull = 0xD5, BrOnNonNull = 0xD6,
-			Saturate = 0x100, MemoryInit = 0x108, DataDrop = 0x109, MemoryCopy = 0x10A, MemoryFill = 0x10B, TableInit = 0x10C, ElemDrop = 0x10D, TableCopy = 0x10E, TableGrow = 0x10F, TableSize = 0x110, TableFill = 0x111,
+			Saturate = 0x100, MemoryInit = 0x108, DataDrop = 0x109, MemoryCopy = 0x10A, MemoryFill = 0x10B, TableInit = 0x10C, ElemDrop = 0x10D, TableCopy = 0x10E, TableGrow = 0x10F, TableSize = 0x110, TableFill = 0x111, MemoryDiscard = 0x112,
+#if WASM_PROPOSALS
+			Add128 = 0x113, Sub128 = 0x114, MulWideS = 0x115, MulWideU = 0x116,
+#endif
 			// Of the register code only.
 			BrIfNot = 0x05, Copy = 0x20, CopyRange = 0x21, Const = 0x41,
 			// Joined: a comparison of 32 bits and a jump, with two registers or with a register and a constant; arithmetic with a constant.
 			BrIfCompare = 0x120, BrIfCompareConst = 0x12A, AddConst = 0x134, ShlConst = 0x135, ShrSConst = 0x136, ShrUConst = 0x137, AndConst = 0x138,
+			// For memories of another kind: see Memories.cs.
+			Narrow = 0x139, CheckPlace = 0x13A, UseMemory = 0x13B,
 #if !WASM_NO_GC
 			// Those after 0xFB from here on. Some have a second one behind them, with sign and without, or for null too.
 			StructNew = 0x140, StructNewDefault = 0x141, StructGet = 0x142, StructSet = 0x145, ArrayNew = 0x146, ArrayNewDefault = 0x147, ArrayNewFixed = 0x148, ArrayNewData = 0x149, ArrayNewElem = 0x14A,
 			ArrayGet = 0x14B, ArraySet = 0x14E, ArrayLen = 0x14F, ArrayFill = 0x150, ArrayCopy = 0x151, ArrayInitData = 0x152, ArrayInitElem = 0x153, RefTest = 0x154, RefCast = 0x156, BrOnCast = 0x158, BrOnCastFail = 0x159,
-			ConvertExtern = 0x15A, ConvertAny = 0x15B, RefI31 = 0x15C, I31GetS = 0x15D, I31GetU = 0x15E,
+			ConvertExtern = 0x15A, ConvertAny = 0x15B, RefI31 = 0x15C, I31GetS = 0x15D, I31GetU = 0x15E, FuncNew = 0x15F,
 			// Of the register code only: a field or element of 8 bits with sign, without, 16 bits with sign, without, 32, 64, 128; writing a field of up to 32, 64, 128 bits, an element of 8, 16, 32, 64, 128.
 			FieldGet = 0x160, FieldSet = 0x168, ElementGet = 0x170, ElementSet = 0x178,
 #endif

@@ -96,13 +96,13 @@ namespace WasmCore
 			// 4 bytes for each word, and an eighth of a byte for the two bits.
 			more = Math.Min(Math.Max(more + 63 & ~63, (1 << 14) - heap.Length), Math.Min((limits.Bytes - taken) * 8 / 33 & ~63, (1 << 28) - heap.Length));
 			if (more <= 0 || more < least) return false;
-			Take(more * 33 / 8, "objects");
 			long size = heap.Length + more;
 			Spend(size >> 4);
 			int[] all = heap, first = starts;
 			Array.Resize(ref all, (int)size); Array.Resize(ref first, (int)size >> 6);
 			marks = new int[(int)size >> 6];
 			heap = all; starts = first;
+			Take(more * 33 / 8);
 			return true;
 		}
 
@@ -261,6 +261,9 @@ namespace WasmCore
 					SetElement(h, Array_(s[fp + i.D], s[fp + i.A], h), (int)s[fp + i.A], i.Op - Op.ElementSet, s[fp + i.B]);
 					break;
 				case Op.ArrayLen: { int p = (int)s[fp + i.A]; if (p == 0) Fail.Trap("null array reference"); s[fp + i.D] = h[p + 1]; } break;
+#if WASM_PROPOSALS
+				case Op.FuncNew: s[fp + i.D] = f.Home.NewFunction(i.B, s[fp + i.A], s[fp + i.A + 1]); break;
+#endif
 				case Op.RefI31: s[fp + i.D] = (int)s[fp + i.A] << 1 | 1; break;
 				case Op.I31GetS: case Op.I31GetU:
 					{

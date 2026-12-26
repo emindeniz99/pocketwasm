@@ -5,6 +5,8 @@ The tests are in [test/AttackAround](../../test/AttackAround). `known.txt` there
 
 All runs were on Linux with .NET 10; states, scripts and QuickJS also ran on Mono. Unity's part ran on the stand-in of `unity/Check`.
 
+**Repaired since then:** items 1 to 9, the last words, the windows of the sample, errors in timers and half characters of item 10, and a timeout and a largest size for downloads. `known.txt` has what still stands.
+
 ## What broke, worst first
 
 1. **One frame can take minutes, and no limit stops it.** `$cancel` looks through all timers and costs one step. With 9,999 timers, a million steps took 3 s and not 10 ms. The usual limit is 100 million steps, so about five minutes by that measure.

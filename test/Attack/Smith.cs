@@ -94,7 +94,7 @@ static class Smith
 		public string State(List<string> o)
 		{
 			foreach (Extern x in All)
-				if (x is Memory m) { int h = 17; foreach (int w in MemoryMarshal.Cast<byte, int>(m.Bytes)) h = unchecked((h ^ w) * 0x01000193 + (int)((uint)h >> 15)); o.Add("m" + m.Pages + ":" + h); }
+				if (x is Memory m) { int h = 17; foreach (int w in MemoryMarshal.Cast<byte, int>(m.Read(0, (int)m.Size))) h = unchecked((h ^ w) * 0x01000193 + (int)((uint)h >> 15)); o.Add("m" + m.Pages + ":" + h); }
 				else if (x is Table t) o.Add("t" + t.Length);
 				else if (x is Global g) o.Add(Global(g.TypeName, g.Value));
 			o.Add("c" + Calls);
@@ -233,7 +233,7 @@ static class Smith
 					taken++;
 					var store = new Store(new Limits { Fuel = 100000, Bytes = 16 << 20, Registers = 1 << 14, Depth = 500 });
 					var other = new Instance(neighbour, null, store);
-					for (int i = 0; i < 65536; i += 977) other.Memory.Bytes[i] = (byte)i;
+					for (int i = 0; i < 65536; i += 977) other.Memory[i] = (byte)i;
 					var imports = new Imports { MissingFunctionsTrap = true };
 					Instance one = null;
 					try { one = new Instance(module, imports, store); } catch (WasmTrap) { }
@@ -250,7 +250,7 @@ static class Smith
 					{
 						var t = (Table)other.Export("t");
 						bool same = other.Memory.Pages == 1 && t.Length == 4 && t[0] == null && t[2] == null && t[1] == other.Function("f") && other.Call("f", 5) == 12;
-						for (int i = 0; i < 65536; i++) if (other.Memory.Bytes[i] != (i % 977 == 0 ? (byte)i : 0)) same = false;
+						for (int i = 0; i < 65536; i++) if (other.Memory[i] != (i % 977 == 0 ? (byte)i : 0)) same = false;
 						if (!same) bad = "the neighbour changed";
 						if (store.BytesUsed > 16 << 20) bad = "more memory than the limit";
 					}

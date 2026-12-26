@@ -3,7 +3,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/around"
 out="$cache/$(echo "$core" | sha256sum | cut -c1-10)"; mkdir -p "$out/around" "$out/unity" "$out/modules"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 NODE_NO_WARNINGS=1
-ticks="WASM_SIGNATURES"
+ticks="WASM_SIGNATURES;WASM_SAMPLE_UI"
 [ ! -f "$core/src/WasmCore/SavedStart.cs" ] || ticks="$ticks;SAVED_START"
 plugin="$core/samples/wasi/WasiPlugin.cs"; if [ -f "$plugin" ]; then ticks="$ticks;WASI_PLUGIN"; cp "$core/unity/Samples/Wasi/Resources/wasi.wasm" "$out/modules/"; fi
 for f in "$here"/modules/*.wat; do wasm-tools parse "$f" -o "$out/modules/$(basename "$f" .wat).wasm"; done

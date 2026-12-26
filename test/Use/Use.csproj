@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Safety/Build.cs" />
+    <Compile Include="../../samples/wasi/WasiPlugin.cs" />
     <ProjectReference Include="../../src/WasmCore/WasmCore.csproj" />
   </ItemGroup>
 </Project>

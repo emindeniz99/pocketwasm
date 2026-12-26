@@ -8,7 +8,7 @@ namespace WasmCore
 	public struct Call { public string Text(int i) { return ""; } }
 	public delegate long HostFunction(Call call);
 	public sealed class Module { public byte[] Bytes; public Module(byte[] bytes) { Bytes = bytes; } }
-	public sealed class Imports { public HostFunction Function; public Imports Add(string module, string name, string signature, HostFunction function) { Function = function; return this; } }
+	public sealed class Imports { public HostFunction Function; public bool MissingFunctionsTrap; public Imports Add(string module, string name, string signature, HostFunction function) { Function = function; return this; } }
 	public sealed class Wasi { public string[] Arguments; public Action<int, byte[]> Write; public Imports AddTo(Imports imports, Module module) { Write(1, module.Bytes); return imports; } }
 	public delegate bool FileCheck(string name, int version, byte[] file);
 	public static class Signature { public static FileCheck Of(byte[] key) { return (name, version, file) => file == key; } }
@@ -19,9 +19,12 @@ namespace WasmCore
 		public Module Find(string name, int version) { return check(folder, version, null) ? new Module(null) : null; }
 		public Module Keep(string name, int version, byte[] file) { return check(name, version, file) ? new Module(file) : null; }
 	}
+	public sealed class Services { public string[] Arguments; public string Folder; public Action<int, byte[]> Write; public Imports AddTo(Imports imports) { Write(1, null); return imports; } }
+	public sealed class Joiner { public Imports AddTo(Imports imports) { return imports.Add("wasm", "join", "", c => 0); } }
 	public sealed class Limits { public long Fuel; }
 	public sealed class Store { public Limits Limits; public Store(Limits limits) { Limits = limits; } }
 	public sealed class Memory { public int Pages; }
+	public sealed class SavedStart { readonly string path; public SavedStart(string path, int version) { this.path = path + version; } public Instance Start(Module module, Imports imports, Func<Store> store, Action<Instance> first) { var i = new Instance(module, imports, store()); if (path != null) first(i); return i; } }
 	public sealed class Execution { public long Result; public bool IsWaiting { get { return Result > 1; } } public bool RunFor(double milliseconds) { return milliseconds > Result; } }
 	public sealed class Instance
 	{

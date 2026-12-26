@@ -1,3 +1,5 @@
+// The .asmdef beside this file sets WASM_SAMPLE_UI when the project has the package Unity UI. A project that was made from the command line has none.
+#if WASM_SAMPLE_UI
 using System;
 using System.Collections;
 using System.Globalization;
@@ -51,6 +53,9 @@ namespace WasmCore.Samples
 			});
 		}
 
+		// The windows stand beside this object, not below it.
+		void OnDestroy() { windows?.Destroy(); }
+
 		void Update()
 		{
 			if (script == null || hasEnded) return;
@@ -83,3 +88,13 @@ namespace WasmCore.Samples
 		}
 	}
 }
+#else
+namespace WasmCore.Samples
+{
+	/// <summary>The sample Event without the package that its windows need.</summary>
+	public sealed class EventSample : UnityEngine.MonoBehaviour
+	{
+		void Start() { UnityEngine.Debug.LogError("The sample Event needs the package Unity UI (com.unity.ugui). Install it with Window > Package Manager > Unity Registry", this); }
+	}
+}
+#endif

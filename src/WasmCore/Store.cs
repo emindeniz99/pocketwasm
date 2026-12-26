@@ -43,6 +43,9 @@ namespace WasmCore
 			Stack = new long[limits.Registers];
 			frames = new int[limits.Depth * 3 + 3];
 			NoMemory = new Memory(this, 0L, 0L);
+#if !WASM_NO_FUNCTION_REFERENCES
+			List.Store = this;
+#endif
 		}
 
 		/// <summary>The steps that are left. Each call from outside starts with <see cref="Limits.Fuel"/>; a function of C# may add or take some.</summary>
@@ -54,13 +57,16 @@ namespace WasmCore
 		// So that the place in the code can be added: see Run.
 		const long MostFuel = long.MaxValue / 2;
 
-		// What C# starts gets the fuel for a call. What a module starts through C# shares its own.
-		internal void Refuel() { if (nesting == 0) Fuel = Math.Min(limits.Fuel, MostFuel); }
+		// What C# starts gets the fuel for a call. What a module starts through C# shares its own, which C# may just have changed.
+		internal void Refuel() { Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel); }
+
+		// Whether the limit allows so many more. What costs fuel or asks .NET for memory asks this first and takes them when it is done: a call that ends between the two would leave them counted for good.
+		internal bool Has(long bytes) { return taken + bytes <= limits.Bytes; }
 
 		// False when the limit does not allow it.
 		internal bool Take(long bytes)
 		{
-			if (taken + bytes > limits.Bytes) return false;
+			if (!Has(bytes)) return false;
 			taken += bytes;
 			return true;
 		}
@@ -83,6 +89,7 @@ namespace WasmCore
 		{
 			if (!types.TryGetValue(type.Key, out FuncType known))
 			{
+				Take(300 + type.Key.Length * 8L, "types");
 				known = new FuncType(type.Params, type.Results) { Id = types.Count };
 				types.Add(type.Key, known);
 			}
@@ -92,10 +99,16 @@ namespace WasmCore
 
 		internal void Add(Function f)
 		{
+#if !WASM_NO_JOIN
+			if (joining != null && Replaces(f)) return;
+#endif
 			Take(128, "functions");
 			if (functionCount == Functions.Length) Array.Resize(ref Functions, functionCount * 2);
 			f.Address = functionCount;
 			Functions[functionCount++] = f;
+#if !WASM_NO_JOIN
+			if (joining != null) Note(f);
+#endif
 		}
 
 		internal int AddGlobal(long value)
@@ -161,6 +174,9 @@ namespace WasmCore
 		void Arguments(Function f, long[] arguments, int at)
 		{
 			ValType[] parameters = f.Type.Params;
+#if !WASM_NO_JOIN
+			if (Functions[f.Address] != f) Fail.Trap("the function belongs to a joined module that is gone");
+#endif
 			if (at + Math.Max(parameters.Length, f.Type.Results.Length) >= Stack.Length) Fail.Limit("call stack exhausted");
 			int n = 0;
 			for (int i = 0; i < parameters.Length; i++)
@@ -207,6 +223,12 @@ namespace WasmCore
 #if !WASM_NO_GC
 			if (crowded) Collect(end);
 #endif
+			// Results that the function does not give are 0, not what another module left in these registers.
+			int given = f.Type.Params.Length, left = f.Type.Results.Length - given;
+			if (left > 0) Array.Clear(Stack, at + given, left);
+#if !WASM_NO_SIMD
+			if (left > 0 && f.Type.Wide) Array.Clear(High(), at + given, left);
+#endif
 			top = end; inHost = true;
 			long r = f.Host(new Call(this, caller, f.Type, at));
 			inHost = false;
@@ -214,12 +236,28 @@ namespace WasmCore
 			if (Fuel < 0) Spend(0);
 			Fuel = Math.Min(Fuel, MostFuel);
 #if !WASM_NO_PAUSE
-			if (Waits) return;
+			if (Waits) { running.Waits.Loose = f.Loose; return; }
 #endif
 			if (f.Type.Results.Length > 0) Stack[at] = r;
+			if (f.Loose) Strict(f.Type, at);
 #if !WASM_NO_FUNCTION_REFERENCES
 			Admit(f.Type, at);
 #endif
+		}
+
+		// A number above 0 is a function of the store or an object of a module, whosever it is: the 58 with which Wasi says "not supported" was one. In a build without objects a reference of C# is any number.
+		void Strict(FuncType type, int at)
+		{
+			for (int i = 0; i < type.Results.Length; i++)
+			{
+				int r = (int)Stack[at + i];
+#if !WASM_NO_GC
+				bool good = r <= 0;
+#else
+				bool good = r == 0 || (type.Results[i] & 0xFF) == Type.Extern;
+#endif
+				if (!good && Type.IsReference(type.Results[i])) Fail.Trap("a C# function without a signature gave a number where the module wants a reference");
+			}
 		}
 
 #if !WASM_NO_FUNCTION_REFERENCES

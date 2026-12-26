@@ -27,6 +27,8 @@ def importer(path):
         return "AssemblyDefinitionImporter:\n  externalObjects: {}\n" + END
     if end == ".wasm":
         return SCRIPTED % guid("file", "Editor/WasmImporter.cs")
+    if end == ".shader":
+        return "ShaderImporter:\n  externalObjects: {}\n  defaultTextures: []\n  nonModifiableTextures: []\n  preprocessorOverride: 0\n" + END
     if end == ".txt":
         return "TextScriptImporter:\n  externalObjects: {}\n" + END
     return "DefaultImporter:\n  externalObjects: {}\n" + END

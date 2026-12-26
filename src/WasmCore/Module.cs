@@ -49,10 +49,14 @@ namespace WasmCore
 			for (int i = 0; i < results.Length; i++) if (results[i] > 0x1FF) key[parameters.Length + 1 + i] = (char)(results[i] & 0x1FF | 0x200);
 #endif
 			Key = new string(key);
+#if !WASM_NO_SIMD
+			Wide = Key.IndexOf((char)Type.V128) >= 0;
+#endif
 		}
 
 #if !WASM_NO_SIMD
-		public bool Wide { get { return Key.IndexOf((char)Type.V128) >= 0; } }
+		// Whether a vector is in it. The compiler asks at each operation on a structure, which can have 10,000 fields.
+		public readonly bool Wide;
 #endif
 	}
 
@@ -75,6 +79,11 @@ namespace WasmCore
 		public bool Named;
 		// Pages or elements. No maximum: long.MaxValue.
 		public long Min, Max;
+#if !WASM_NO_MEMORIES
+		// Of a memory or table: whether addresses have 64 bits, and the logarithm of the size of a page.
+		public bool Wide;
+		public int PageLog = 16;
+#endif
 		// Where the first value of a global stands in the file. An export: the number of what is exported.
 		public int At;
 	}
@@ -113,21 +122,27 @@ namespace WasmCore
 		/// <param name="maxBytes">What the lists that it makes may take, about 100 bytes for each function, import, export and so on. A file of a stranger can have millions of them.</param>
 		/// <param name="check">Whether to check it as the standard asks. Without it a wrong module can disturb other modules of its store, though never C#:
 		/// for modules that were checked on the machine that built them and are signed.</param>
-		public Module(byte[] bytes, bool check = true, long maxBytes = 256 << 20)
+		public Module(byte[] bytes, bool check = true, long maxBytes = 256 << 20) : this(bytes, check, maxBytes, 1L << 28) { }
+
+		// work: how much the validator may do besides what the length of the file allows.
+		internal Module(byte[] bytes, bool check, long maxBytes, long work)
 		{
 			Bytes = bytes ?? throw new ArgumentNullException(nameof(bytes));
 			left = maxBytes;
 			try
 			{
 				Read(new Reader(bytes, 0, bytes.Length));
+				Lists = maxBytes - left;
 #if !WASM_NO_VALIDATOR
-				if (check) new Validator(this).Check();
+				if (check) new Validator(this, work).Check();
 #endif
 			}
 			catch (Exception e) when (!(e is WasmTrap)) { throw Store.Converted(e); }
 		}
 
 		long left;
+		// What the lists take, as maxBytes counts it.
+		internal readonly long Lists;
 
 		void Read(Reader r)
 		{
@@ -141,12 +156,16 @@ namespace WasmCore
 				int id = r.Byte(), size = r.Count(), end = r.P + size;
 				r.End = end;
 				if (id == 0) { r.Name(); r.P = end; continue; }
+#if WASM_PROPOSALS && !WASM_NO_GC
+				if (id == 14) { ReadEnvironment(r); if (r.P != end) Fail.Malformed("section size mismatch"); continue; }
+#endif
 				// Tags stand between memories and globals, the number of data segments before the code.
 				int rank = id == 13 ? 11 : id == 12 ? 19 : id * 2;
 				if (id > 13) Fail.Malformed("malformed section id");
 				if (rank <= before) Fail.Malformed("unexpected content after last section: a section twice or in the wrong order");
 				before = rank;
-				if (id == 8) Start = r.U();
+				// Below 0 means that there is none, so a number above 2^31 must not become one of those.
+				if (id == 8) { Start = r.U(); if (Start < 0) Fail.Invalid("unknown function"); }
 				else if (id == 12) { DataCount = r.U(); if (DataCount < 0) Fail.Malformed("data count and data section have inconsistent lengths"); }
 				else
 				{
@@ -191,6 +210,9 @@ namespace WasmCore
 				}
 				if (r.P != end) Fail.Malformed("section size mismatch");
 			}
+#if WASM_PROPOSALS && !WASM_NO_GC
+			CheckEnvironments();
+#endif
 			if (code != Items[0].Length - Imported[0]) Fail.Malformed("function and code section have inconsistent lengths");
 			if (DataCount >= 0 && DataCount != Data.Length) Fail.Malformed("data count and data section have inconsistent lengths");
 		}
@@ -222,9 +244,10 @@ namespace WasmCore
 			return Types[i];
 		}
 
-		Item ReadItem(Reader r, ExternKind kind)
+		// module: where an import comes from, or null.
+		Item ReadItem(Reader r, ExternKind kind, string module = null)
 		{
-			var item = new Item { Kind = kind };
+			var item = new Item { Kind = kind, Module = module };
 			if (kind == ExternKind.Function) item.Function = TypeAt(r.U());
 			else if (kind == ExternKind.Global)
 			{
@@ -252,26 +275,80 @@ namespace WasmCore
 #endif
 					item.Type = r.ReferenceType();
 				}
+				// 1: a maximum. 2: shared. 4: 64 bits. 8: the size of a page.
 				int flag = r.Byte();
-				if (flag > 1) Fail.Malformed("malformed limits flags: only memory of 32 bits without threads is known here");
+				if ((flag & 2) != 0 && flag < 16) Fail.Malformed("malformed limits flags: shared memory is not known here");
+#if !WASM_NO_MEMORIES
+				if (flag > (kind == ExternKind.Memory ? 15 : 7)) Fail.Malformed("malformed limits flags");
+				item.Wide = (flag & 4) != 0;
+				item.Min = Limit(r, item.Wide);
+				item.Max = (flag & 1) != 0 ? Limit(r, item.Wide) : long.MaxValue;
+				if ((flag & 8) != 0) item.PageLog = r.U();
+#else
+				if (flag >= 4 && flag < 16) Reader.Without("WASM_NO_MEMORIES");
+				if (flag > 1) Fail.Malformed("malformed limits flags");
 				item.Min = (uint)r.U();
 				item.Max = flag == 1 ? (uint)r.U() : long.MaxValue;
+#endif
 			}
 			return item;
 		}
 
+#if !WASM_NO_MEMORIES
+		// What is larger than anything possible stays that.
+		static long Limit(Reader r, bool wide)
+		{
+			long x = wide ? r.Large() : (uint)r.U();
+			return x < 0 || x == long.MaxValue ? long.MaxValue - 1 : x;
+		}
+#endif
+
+		Item ReadImport(Reader r)
+		{
+			int kind = r.Byte();
+#if !WASM_PROPOSALS
+			if (kind == 0x7F || kind == 0x7E) Reader.Proposal();
+#endif
+			if (kind > 4) Fail.Malformed("malformed import kind");
+			// The names come later.
+			return ReadItem(r, (ExternKind)kind, "");
+		}
+
 		void ReadImports(Reader r, int count)
 		{
-			Imports = new Item[count];
+			var all = new List<Item>();
 			for (int i = 0; i < count; i++)
 			{
 				string module = r.Name(), name = r.Name();
-				int kind = r.Byte();
-				if (kind > 4) Fail.Malformed("malformed import kind");
-				Imports[i] = ReadItem(r, (ExternKind)kind);
-				Imports[i].Module = module; Imports[i].Name = name;
-				Imported[kind]++;
+#if WASM_PROPOSALS
+				// Compact import section: one module name for many, and with 0x7E also one type.
+				int form = r.End > r.P ? Bytes[r.P] : 0;
+				if (name.Length == 0 && (form == 0x7F || form == 0x7E))
+				{
+					r.P++;
+					int type = r.P;
+					if (form == 0x7E) ReadImport(r);
+					int many = r.Count();
+					if ((left -= many * 100L) < 0) Fail.Limit("the module has too many parts");
+					for (int k = many; k > 0; k--)
+					{
+						string inner = r.Name();
+						int behind = r.P;
+						if (form == 0x7E) r.P = type;
+						Item one = ReadImport(r);
+						if (form == 0x7E) r.P = behind;
+						one.Module = module; one.Name = inner;
+						all.Add(one);
+					}
+					continue;
+				}
+#endif
+				Item item = ReadImport(r);
+				item.Module = module; item.Name = name;
+				all.Add(item);
 			}
+			Imports = all.ToArray();
+			foreach (Item one in Imports) Imported[(int)one.Kind]++;
 			for (int kind = 0; kind < 5; kind++)
 			{
 				Item[] items = More((ExternKind)kind, 0);

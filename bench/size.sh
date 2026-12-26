@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # size.sh [NAME=TICKS | NAME=TICKS@FOLDER ...]: what the core adds to an IL2CPP program for Linux with stripping level High (LEVELS: "High Minimal" for both, Minimal is Unity's default for IL2CPP): program and metadata, each zipped (zlib 9), less the same program with empty classes.
 #   Without arguments: the core alone, with the validator, and with each part. -O3 is what il2cpp's release builds take, -Os what a small Android build takes. OPTS: some of "-O3 -Os". ARCH: x64, or arm64 as phones have.
-# FOLDER: this core from another checkout. A line of the default list is the core with the validator and that part. SNAPSHOT: the program saves and restores a state. MAIN: another program than Size.cs, with EMPTY beside it.
+# FOLDER: this core from another checkout. A line of the default list is the core with the validator and that part. SNAPSHOT: the program saves and restores a state. SAVED_START: it starts from a file. MAIN: another program than Size.cs, with EMPTY beside it.
 # The first time downloads Unity's files (unity.sh) and compiles the runtime, some minutes. Nothing in $BENCH may be published.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
 "$bench/unity.sh"; [ "${ARCH:-x64}" = x64 ] || "$bench/arm64.sh"
-none="WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_WASI;WASM_NO_LOADER;WASM_NO_PAUSE"
+none="WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_WASI;WASM_NO_LOADER;WASM_NO_PAUSE;WASM_NO_JOIN;WASM_NO_SERVICES;WASM_NO_PIECES;WASM_NO_MEMORIES"
 with() { local r="$none;"; for one in "$@"; do r="${r/WASM_NO_$one;/}"; done; echo "${r%;}"; } # the defines that leave only these parts
 if [ $# -eq 0 ]; then v="$(with VALIDATOR)"
   set -- "the core=$none" "with the validator=$v" "and SIMD=$(with VALIDATOR SIMD)" "and relaxed SIMD=$(with VALIDATOR SIMD RELAXED_SIMD)" "and exceptions=$(with VALIDATOR EXCEPTIONS)" "and tail calls=$(with VALIDATOR TAIL_CALLS)" \
-    "and typed references=$(with VALIDATOR FUNCTION_REFERENCES)" "and garbage collection=$(with VALIDATOR FUNCTION_REFERENCES GC)" "and saving a state=$v;SNAPSHOT" "and WASI=$(with VALIDATOR WASI)" "and pausing=$(with VALIDATOR PAUSE)" "and the loader=$(with VALIDATOR LOADER)" \
+    "and typed references=$(with VALIDATOR FUNCTION_REFERENCES)" "and garbage collection=$(with VALIDATOR FUNCTION_REFERENCES GC)" "and saving a state=$v;SNAPSHOT" "and a saved start=$v;SAVED_START" "and WASI=$(with VALIDATOR WASI)" "and objects and proposals=$(with VALIDATOR FUNCTION_REFERENCES GC);WASM_PROPOSALS" "and services=$(with VALIDATOR SERVICES)" "and memory in pieces=$(with VALIDATOR PIECES)" "and other memories=$(with VALIDATOR MEMORIES)" "and pausing=$(with VALIDATOR PAUSE)" "and joining=$(with VALIDATOR JOIN)" "and the loader=$(with VALIDATOR LOADER)" \
     "and the loader with signatures=$(with VALIDATOR LOADER);WASM_SIGNATURES" "everything=WASM_SIGNATURES;SNAPSHOT"
 fi
 measure() { # TICKS, empty: the columns of size_of
@@ -18,7 +18,7 @@ measure() { # TICKS, empty: the columns of size_of
   if [ -n "${2:-}" ]; then csc "$dll" -target:library "-out:$dll/WasmCore.dll" "${EMPTY:-$bench/programs/Empty.cs}"
   elif [ -n "$from" ]; then (project="$(cd "$from" && pwd)"; library "$dll" "$ticks"); else library "$dll" "$ticks"; fi
   # The program itself only knows these three, so the other lines share one empty program.
-  { echo "-define:NONE;$(tr ';' '\n' <<< "$ticks" | grep -E 'WASI|LOADER|PAUSE|SIGNATURES|SNAPSHOT' | tr '\n' ';')"; echo "${MAIN:-$bench/programs/Size.cs}"; } > "$dll/main.rsp"
+  { echo "-define:NONE;$(tr ';' '\n' <<< "$ticks" | grep -E 'WASI|LOADER|PAUSE|JOIN|SERVICES|SIGNATURES|SNAPSHOT|SAVED_START' | tr '\n' ';')"; echo "${MAIN:-$bench/programs/Size.cs}"; } > "$dll/main.rsp"
   size_of "$(il2cpp size "$dll" "@$dll/main.rsp" "$level")"
 }
 for LEVEL in ${LEVELS:-High}; do case $LEVEL in High) level=Experimental ;; Minimal) level=Minimal ;; *) level=$LEVEL ;; esac

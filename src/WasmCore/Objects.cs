@@ -106,6 +106,15 @@ namespace WasmCore
 		int Object()
 		{
 			int op = U();
+			if (op == 39)
+			{
+#if WASM_PROPOSALS
+				NewFunction();
+				return Op.FuncNew;
+#else
+				Proposal();
+#endif
+			}
 			if ((uint)op >= (uint)Behind.Length) Fail.Malformed("illegal opcode");
 			char what = Behind[op];
 			if (what == 't') Y = HeapType() | ((op & 1) == 0 ? Type.NotNull : 0);
@@ -286,6 +295,9 @@ namespace WasmCore
 					}
 					break;
 				case Op.RefI31: Pop(Type.I32); Push(Type.I31 | Type.NotNull); break;
+#if WASM_PROPOSALS
+				case Op.FuncNew: NewFunction(); break;
+#endif
 				default: Pop(Type.I31); Push(Type.I32); break;
 			}
 		}
@@ -303,9 +315,6 @@ namespace WasmCore
 #endif
 			return first + (size < 2 ? size * 2 + (kind >> 1) : size + 2);
 		}
-
-		// Behind the last jump that goes on with a reference of its type: how many instructions there were, and how many blocks.
-		int castPlace = -1, castDepth;
 
 		void Objects(int op)
 		{
@@ -332,20 +341,31 @@ namespace WasmCore
 				case Op.ArrayInitData: case Op.ArrayInitElem: Take(4); Emit(op, t.Id, L + n, Y); break;
 				case Op.RefTest: case Op.RefTest + 1: Give(Op.RefTest, Pop(), Y); break;
 				case Op.RefCast: case Op.RefCast + 1:
-					// Compilers like to cast again what a jump just found to be of the type. Then nothing jumps here: the same blocks are open and no instruction came since.
-					if (castPlace != cn || castDepth != ln || code[cn - 1].Op != Op.BrOnCastFail || code[cn - 1].A != Top() || code[cn - 1].B != Y) Emit(Op.RefCast, 0, Top(), Y);
+					{
+						// Compilers like to cast again what a jump just found to be of the type. That counts only when no other jump comes here: one that does has tested nothing.
+						int r = Top();
+						if (cn == 0 || target == cn || code[cn - 1].Op != Op.BrOnCastFail || code[cn - 1].A != r || code[cn - 1].B != Y) Emit(Op.RefCast, 0, r, Y);
+					}
 					break;
 				case Op.BrOnCast: case Op.BrOnCastFail:
 					{
 						Label l = labels[ln - 1 - X];
 						Ready(l);
 						jump = op; jumpA = Top(); jumpB = Y;
-						if (Still(l) && op == Op.BrOnCastFail) { castPlace = cn + 1; castDepth = ln; }
 						Leave(l);
 					}
 					break;
 				// A reference is the same number on both sides.
 				case Op.ConvertAny: case Op.ConvertExtern: break;
+#if WASM_PROPOSALS
+				case Op.FuncNew:
+					Take(2);
+#if !WASM_NO_MEMORIES
+					Narrow(op);
+#endif
+					Give(op, L + n, NewAt);
+					break;
+#endif
 				default: Give(op, Pop(), 0); break;
 			}
 		}

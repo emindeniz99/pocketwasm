@@ -72,10 +72,10 @@ static class UnityPart
 		}
 		// Another program has the kept file open. The server has it too.
 		UnityWebRequest.Server[url] = File.ReadAllBytes(Path.Combine(game, "signed.wasm"));
-		using (new FileStream(Path.Combine("persistent", "wasm", "plugin.0"), FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { b = Signed(); Frames(3); }
+		using (new FileStream(Path.Combine("persistent", "wasm-plugin.0"), FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { b = Signed(); Frames(3); }
 		t.Check("a kept file that cannot be read is downloaded", b.Instance != null, b.Error);
 		// A place where nobody may write: the module is good and came whole.
-		Empty(true); Directory.CreateDirectory(Path.Combine("persistent", "wasm", "plugin.0")); b = Signed(); Frames(3);
+		Empty(true); foreach (int place in new[] { 0, 1 }) Directory.CreateDirectory(Path.Combine("persistent", "wasm-plugin." + place)); b = Signed(); Frames(3);
 		t.Check("a module that cannot be kept runs", b.Instance != null, b.Error);
 	}
 
@@ -96,7 +96,7 @@ static class UnityPart
 		WasmBehaviour a = Make(file, "frame_third"), b = Make(file, "frame"); Frames(10);
 		t.Same("one breaks and the other with the same file does not", b.Call("frames") + " " + (a.Error != null) + " " + Debug.Lines.Count(l => l.StartsWith("Error")), "10 True 1");
 		t.Same("the asset is as it was", bytes.SequenceEqual(file.Bytes), true);
-		a = Make(file, "forever"); a.MillionStepsPerFrame = 1; var clock = System.Diagnostics.Stopwatch.StartNew(); Frames(100); t.Check("one that never ends costs one frame", clock.ElapsedMilliseconds < 1000 && a.Error.Contains("out of fuel"), a.Error);
+		a = Make(file, "forever"); a.MillionStepsPerFrame = 1; var clock = System.Diagnostics.Stopwatch.StartNew(); Frames(100); t.Check("one that never ends takes its steps in each frame and no more", clock.ElapsedMilliseconds < 2000 && a.Error == null, clock.ElapsedMilliseconds + " ms " + a.Error);
 	}
 
 	static void Prints()
@@ -158,15 +158,15 @@ static class UnityPart
 
 	static void Starts()
 	{
-		string folder = Path.Combine(Application.temporaryCachePath, "wasm");
-		Empty(true); if (Directory.Exists(folder)) Directory.Move(folder, folder + Guid.NewGuid().ToString("N"));
+		string folder = Application.temporaryCachePath;
+		Empty(true); if (Directory.Exists(folder)) Directory.Move(folder, folder + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
 		WasmFile file = Asset(Path.Combine(game, "test.wasm"));
 		WasmBehaviour a = Started(file, "start"); Frames(1); WasmBehaviour b = Started(file, "start"); Frames(1);
 		t.Same("a saved start", a.Call("begun") + " " + b.Call("begun") + " " + b.GetComponent<WasmSavedStart>().WasSaved + Lines(), "101 101 True");
 		// The device has no place for the folder: a file has its name. A module that cannot be saved still runs.
 		Directory.Move(folder, folder + Guid.NewGuid().ToString("N")); File.WriteAllText(folder, "a file");
 		b = Started(file, "start"); Frames(1); t.Check("a saved start without a place for its folder", b.Instance != null, b.Error); Lines();
-		File.Delete(folder);
+		File.Delete(folder); Directory.CreateDirectory(folder);
 		// An error at the first start is not saved, and the next one tries again.
 		b = Started(Asset(Path.Combine(ours, "lastwords.wasm")), "start"); Frames(1); t.Check("a first start that fails", b.Instance == null && b.Error.Contains("unreachable"), b.Error); t.Same("and saves nothing", Directory.GetFiles(folder).Length, 0);
 	}

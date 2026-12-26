@@ -36,6 +36,7 @@ sealed class Tests
 		count++;
 		bool isKnown = known.Remove(name);
 		if (good && !isKnown) return;
+		what = what ?? "null";
 		if (what.Length > 300) what = what.Substring(0, 300) + "...";
 		if (good) { wrong++; Console.WriteLine("REPAIRED " + name + ": take it out of known.txt"); }
 		else if (isKnown) { expected++; Console.WriteLine("known " + name + ": " + what); }

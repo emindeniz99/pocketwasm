@@ -1,0 +1,289 @@
+// Ways around the repairs of the first faults: what stays counted after a call that failed, what is looked at only when a call goes well, and the same mistakes in other places.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using WasmCore;
+using static Build;
+
+static class Repairs
+{
+	static readonly byte[] none = null;
+	const string WASI = "wasi_snapshot_preview1";
+
+	public static void All(Tests t)
+	{
+		Growing(t); Fuel(t); References(t); Results(t); Kept(t);
+#if !WASM_NO_EXCEPTIONS
+		Exceptions(t);
+#endif
+#if !WASM_NO_LOADER && WASM_SIGNATURES
+		Files(t);
+#endif
+	}
+
+	// ---- memory.grow and table.grow that have no fuel for the copy: the bytes were taken before
+
+	static void Growing(Tests t)
+	{
+		foreach (bool table in new[] { false, true })
+		{
+			byte[] grow = table ? Join(0xD0, Func, 0x20, 0, 0xFC, 15, 0) : Join(0x20, 0, 0x40, 0);
+			var one = Misbehave.Make(new Build().Type("i", "i").Function(0, none, grow).Add(4, Func, 0, 1).Add(5, 0, 1).Export("f", 0, 0).Bytes(), null, new Limits { Bytes = 32 << 20, Fuel = 10000 });
+			long before = one.Store.BytesUsed; string ends = "";
+			for (int i = 0; i < 20; i++) ends = Misbehave.End(() => one.Call("f", table ? 1000000 : 100));
+			string name = table ? "table.grow" : "memory.grow";
+			// With pieces a memory grows without a copy, so little fuel is enough. Then what counts has to be there.
+			long there = table ? 0 : one.Memory.Pages - 1 << 16;
+			t.Check(name + " without fuel takes nothing", (ends == "Limit" || there > 0) && one.Store.BytesUsed - before - there < 1 << 16, "after 20 calls that failed (" + ends + ") " + (one.Store.BytesUsed - before >> 10) + " KB more count, and growing by one gives " + one.Call("f", 1));
+		}
+	}
+
+	// ---- fuel that a module gets back, or that C# gives
+
+	static void Fuel(Tests t)
+	{
+		// C# gives all the fuel there is, and calls the module again before it returns.
+		Instance one = null;
+		var imports = new Imports().Add("e", "h", ":", c => { c.Caller.Store.Fuel = long.MaxValue; one.Call("g"); return 0; });
+		one = Misbehave.Make(new Build().Type().Add(2, "e", "h", 0, 0).Function(0, none, 0x10, 0).Function(0, none, 0x02, 0x40, 0x23, 0, 0x45, 0x0D, 0, Repeat(50, 0x41, 1, 0x24, 0), 0x0B, 0x03, 0x40, 0x0B).Add(6, I32, 1, 0x41, 0, 0x0B).Export("f", 0, 1).Export("g", 0, 2).Bytes(), imports);
+		one.Call("g");
+		t.Same("fuel-highest-inside", Misbehave.End(() => one.Call("f")), "returned");
+
+		// A module that catches traps through C#, as Lua's pcall does. What fails inside must not give fuel.
+		foreach (string how in new[] { "random_get", "readme" })
+		{
+			int calls = 0; Instance two = null;
+			byte[] b = new Build().Type().Type("ii", "i").Add(2, "e", "try", 0, 0).Add(2, how == "readme" ? "e" : WASI, how, 0, 1).Add(5, 0, 1)
+				.Function(0, none, 0x03, 0x40, 0x10, 0, 0x0C, 0, 0x0B).Function(0, none, 0x41, 0, 0x41, S(int.MinValue), 0x10, 1, 0x1A).Export("f", 0, 2).Export("g", 0, 3).Bytes();
+			var module = new Module(b);
+			// The way that README.md shows: "take fuel for it: c.Spend(length)".
+			var gives = new Imports().Add("e", "readme", "ii:i", c => { c.Spend(c.Int(1)); c.Bytes(0); return 0; });
+#if !WASM_NO_WASI
+			new Wasi().AddTo(gives, module);
+#else
+			if (how != "readme") continue;
+#endif
+			gives.Add("e", "try", ":", c => { if (++calls > 100000) throw new InvalidOperationException(); try { two.Call("g"); } catch (WasmTrap e) when (e.Kind == TrapKind.Trap) { } return 0; });
+			two = new Instance(module, gives, new Store(new Limits { Fuel = 100000 }));
+			string end = Misbehave.End(() => two.Call("f"));
+			t.Check("a length below zero gives no fuel: " + how, end == "Limit", "with 100,000 steps still running after " + calls + " calls that trap: " + end);
+		}
+	}
+
+	// ---- a function of C# whose type the module chooses gives a number, and the module says that it is a function
+
+	static void References(Tests t)
+	{
+#if !WASM_NO_WASI
+		var store = new Store();
+		// Another module in the store. It gives nothing away.
+		var secret = new Build().Type("", "i"); for (int i = 0; i < 70; i++) secret.Function(0, none, 0x41, S(4242));
+		new Instance(new Module(secret.Bytes()), null, store);
+		string end = "";
+		string how = Misbehave.End(() =>
+		{
+			var thief = new Module(new Build().Type("", "i").Type("", "r").Add(2, WASI, "sock_shutdown", 0, 1).Add(4, Func, 0, 1).Function(0, none, 0x41, 0, 0x10, 0, 0x26, 0, 0x41, 0, 0x11, 0, 0).Export("f", 0, 1).Bytes());
+			end = "gives " + new Instance(thief, new Wasi().AddTo(new Imports(), thief), store).Call("f");
+		});
+		t.Check("a number is no function", end != "gives 4242", "a module calls a function of another module that nobody gave it, and gets its 4242");
+#endif
+	}
+
+	// ---- a third result that the module does not have
+
+	static void Results(Tests t)
+	{
+		var imports = new Imports().Add("e", "h", null, c => { c.Result(1, 7); c.Result(2, 8); return 6; });
+		const int registers = 1000;
+		string bad = "";
+		// The call stands at each of the last places of the stack.
+		for (int variables = registers - 30; variables < registers; variables++)
+		{
+			byte[] b = new Build().Type().Type("", "i").Add(2, "e", "h", 0, 1).Function(0, Join(1, U(variables), I32), 0x10, 0, 0x1A).Export("f", 0, 1).Bytes();
+			string end = Misbehave.End(() => Misbehave.Make(b, imports, new Limits { Registers = registers }).Call("f"));
+			if (end != "returned" && end != "Limit" && end != "Trap") bad = variables + " variables: " + end;
+		}
+		t.Same("a result that the module does not have", bad, "");
+	}
+
+	// ---- lists that a module makes long
+
+	static void Kept(Tests t)
+	{
+#if !WASM_NO_EXCEPTIONS
+		const long limit = 32 << 20;
+		var b = new Build().Type();
+		const int functions = 8;
+		for (int i = 0; i < functions; i++) b.Function(0, none, 0x1F, 0x40, U(200000), Repeat(200000, 2, 0), 0x0B).Export("f" + i, 0, i);
+		byte[] file = b.Bytes(); string end = "";
+		long kept = Misbehave.Kept(() => { Instance one = null; end = Misbehave.End(() => { one = Misbehave.Make(file, null, new Limits { Bytes = limit }); for (int i = 0; i < functions; i++) one.Call("f" + i); }); return one; }, out long counted);
+		t.Note("  catch clauses, a file of " + (file.Length >> 10) + " KB: keeps " + (kept >> 20) + " MB, counts " + (counted >> 20) + " MB, limit " + (limit >> 20) + " MB: " + end);
+		t.Check("memory: catch clauses of several functions", kept < limit * 2 + file.Length, "keeps " + (kept >> 20) + " MB, and the limit is " + (limit >> 20) + " MB");
+#endif
+#if !WASM_NO_WASI
+		// The names that a module wants of WASI go into the game's own dictionary, and the names that it exports too when another one gets them.
+		const string prefix = "22:" + WASI;
+		int state = 5381;
+		for (int i = 1; i < prefix.Length; i += 2) state = unchecked(state * 33 ^ prefix[i]);
+		List<string> same = Misbehave.SameHash(12000, state);
+		string padding = new string('-', same[0].Length - 5);
+		t.Note("  names of imports with the old hash code: " + same.Count + ", " + (Misbehave.OldHash(prefix + same[0]) == Misbehave.OldHash(prefix + same[same.Count - 1]) ? "equal" : "NOT EQUAL"));
+		Func<Func<int, string>, long> time = name =>
+		{
+			var m = new Build().Type(); for (int i = 0; i < 12000; i++) m.Add(2, WASI, name(i), 0, 0);
+			var module = new Module(m.Bytes()); long ms = 0;
+			for (int i = 0; i < 2; i++) ms = Misbehave.Milliseconds(() => new Wasi().AddTo(new Imports(), module));
+			return ms;
+		};
+		long plain = time(i => padding + (10000 + i)), equal = time(i => same[i]);
+		t.Check("imports with one hash code", equal < 20 * plain + 200, "12,000 names take " + equal + " ms, others " + plain + " ms");
+#endif
+	}
+
+#if !WASM_NO_EXCEPTIONS
+	static byte[] Module()
+	{
+		// make: keeps an exception with 42 in a global. get: throws it again and gives the 42. fill: for ever new exceptions. many(n): so many exceptions of 1000 values into the table, then for ever new ones. clear: empties the table.
+		byte[] drop = Join(0x02, Exn, 0x1F, 0x40, 1, 3, 0, 0x08, 1, 0x0B, 0x00, 0x0B, 0x1A);
+		return new Build().Type().Type("i", "").Type("", "i").Type(Types(1000, I64), U(0)).Add(13, 0, 1).Add(13, 0, 0).Add(13, 0, 3).Add(6, Exn, 1, 0xD0, Exn, 0x0B).Add(4, Exn, 0, U(3000))
+			.Function(0, none, 0x02, Exn, 0x1F, 0x40, 1, 3, 0, 0x41, 42, 0x08, 0, 0x0B, 0x00, 0x0B, 0x24, 0).Export("make", 0, 0)
+			.Function(2, none, 0x02, I32, 0x1F, 0x40, 1, 0, 0, 0, 0x23, 0, 0x0A, 0x0B, 0x00, 0x0B).Export("get", 0, 1)
+			.Function(0, none, 0x03, 0x40, drop, 0x0C, 0, 0x0B).Export("fill", 0, 2)
+			.Function(1, none, 0x03, 0x40, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x02, Exn, 0x1F, 0x40, 1, 3, 0, Repeat(1000, 0x42, 1), 0x08, 2, 0x0B, 0x00, 0x0B, 0x26, 0, 0x20, 0, 0x0D, 0, 0x0B, 0x03, 0x40, drop, 0x0C, 0, 0x0B).Export("many", 0, 3)
+			.Function(0, none, 0x41, 0, 0xD0, Exn, 0x41, S(3000), 0xFC, 17, 0).Export("clear", 0, 4)
+			// small(n): exceptions without values into the places from n on, until the memory is full. hole(n): one place is free again, and then for ever new ones.
+			.Function(1, none, 0x03, 0x40, 0x20, 0, 0x02, Exn, 0x1F, 0x40, 1, 3, 0, 0x08, 1, 0x0B, 0x00, 0x0B, 0x26, 0, 0x20, 0, 0x41, 1, 0x6A, 0x21, 0, 0x0C, 0, 0x0B).Export("small", 0, 5)
+			.Function(1, none, 0x20, 0, 0xD0, Exn, 0x26, 0, 0x03, 0x40, drop, 0x0C, 0, 0x0B).Export("hole", 0, 6)
+			.Function(1, none, 0x03, 0x40, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x02, Exn, 0x1F, 0x40, 1, 3, 0, Repeat(1000, 0x42, 1), 0x08, 2, 0x0B, 0x00, 0x0B, 0x26, 0, 0x20, 0, 0x0D, 0, 0x0B).Export("big", 0, 7).Bytes();
+	}
+
+	static void Exceptions(Tests t)
+	{
+		// The fuel ends at each place, also in the middle of the collector. What a global holds has to be there afterwards.
+		byte[] b = Module(); var module = new Module(b);
+		string bad = ""; int lost = 0;
+		for (int fuel = 1000; fuel < 6000; fuel++)
+		{
+			var one = new Instance(module, null, new Store(new Limits { Fuel = fuel }));
+			one.Call("make");
+			Misbehave.End(() => one.Call("fill"));
+			string end = ""; long got = 0;
+			end = Misbehave.End(() => got = one.Call("get"));
+			if (end != "returned" || got != 42) { if (lost++ == 0) bad = "with " + fuel + " steps the global has lost its exception: " + end + " " + got; }
+		}
+		t.Check("a collection without fuel loses nothing", lost == 0, bad + ", " + lost + " of 5000 times");
+
+		// Calls that end by a limit, for ever: what they left is garbage and must not count for good.
+		string counts = "";
+		foreach (int fuel in new[] { 40000, 3000000 })
+		{
+			var two = new Instance(module, null, new Store(new Limits { Fuel = fuel, Bytes = 8 << 20 }));
+			long first = 0, most = 0;
+			for (int i = 0; i < 3000; i++)
+			{
+				string end = Misbehave.End(() => two.Call(i % 2 == 0 || fuel < 100000 ? "fill" : "many", i % 2 == 0 ? new long[0] : fuel < 100000 ? new long[0] : new long[] { 2000 }));
+				Misbehave.End(() => two.Call("clear"));
+				if (i == 100) first = two.Store.BytesUsed; most = Math.Max(most, two.Store.BytesUsed);
+				if (fuel > 100000 && i > 60) break;
+			}
+			counts += fuel + " steps: " + (first >> 10) + " KB after 100 calls, " + (two.Store.BytesUsed >> 10) + " KB at the end; ";
+			string make = Misbehave.End(() => two.Call("make"));
+			if (make != "returned") counts += "then make: " + make + "; ";
+		}
+		t.Note("  exceptions of calls that failed: " + counts);
+		t.Check("exceptions of calls that failed", counts.IndexOf("make") < 0, counts);
+
+		// The memory is full of exceptions that are in use, so each new one makes the collector look at all of them.
+		const long steps = 3000000, size = 27 << 20;
+		var three = new Instance(module, null, new Store(new Limits { Fuel = steps * 10, Bytes = size }));
+		// The code has to be there before the memory is full.
+		Misbehave.End(() => three.Call("hole", 0)); Misbehave.End(() => three.Call("small", 0)); Misbehave.End(() => three.Call("clear")); Misbehave.End(() => three.Call("hole", 0));
+		string first3 = Misbehave.End(() => three.Call("big", 2000)), then = Misbehave.End(() => three.Call("small", 2100));
+		var four = Stopwatch.StartNew(); string last = Misbehave.End(() => three.Call("hole", 2100)); four.Stop();
+		double ns = four.Elapsed.TotalMilliseconds * 1e6 / (steps * 10);
+		t.Note("  exceptions of 1000 values and small ones fill 27 MB (" + first3 + ", " + then + "), then new ones: " + last + " after " + four.ElapsedMilliseconds + " ms");
+		t.Check("step: exceptions when the memory is full", ns < 50, ns.ToString("0.0") + " ns, so ten billion steps are " + (int)(ns * 10) + " s");
+	}
+#endif
+
+#if !WASM_NO_LOADER && WASM_SIGNATURES
+	// ---- the game ends while the loader writes
+
+	static void Files(Tests t)
+	{
+		string folder = Path.Combine(Path.GetTempPath(), "attack-loader-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
+		try
+		{
+			Func<int, byte[]> file = v => new Build().Type("", "i").Function(0, none, 0x41, S(v)).Export("v", 0, 0).Bytes();
+			Func<Loader, int, string> find = (l, least) => { string r = "none"; string end = Misbehave.End(() => { Module m = l.Find("p", least); if (m != null) r = "" + new Instance(m).Call("v"); }); return end == "returned" ? r : end; };
+			var loader = new Loader(folder, null);
+			string bad = ""; int tried = 0;
+			// Version old lies there whole. Of the new one each beginning is written, or zeros, or rubbish; then the game starts again, looks, and keeps the next one.
+			foreach (int turn in new[] { 0, 1 })
+			{
+				byte[] whole = null; string place = null;
+				for (int cut = 0; whole == null || cut <= whole.Length + 2; cut++)
+				{
+					foreach (string f in Directory.GetFiles(folder)) File.Delete(f);
+					if (turn == 1) loader.Keep("p", 1, file(1));
+					loader.Keep("p", 2, file(2));
+					string old = Directory.GetFiles(folder)[0]; byte[] kept = File.ReadAllBytes(old);
+					loader.Keep("p", 3, file(3));
+					place = Directory.GetFiles(folder)[0]; whole = File.ReadAllBytes(place);
+					if (Directory.GetFiles(folder).Length != 1 || place == old) { bad = "places: " + place; break; }
+					File.WriteAllBytes(old, kept);
+					byte[] part = (byte[])whole.Clone(); bool isWhole = cut >= whole.Length;
+					if (!isWhole) { if (cut % 2 == 0) Array.Resize(ref part, cut); else for (int i = cut; i < part.Length; i++) part[i] = 0; }
+					File.WriteAllBytes(place, part);
+					string got = find(loader, 0), want = isWhole ? "3" : "2";
+					// Zeros behind the last byte that is not zero: whole.
+					if (got == "3" && !isWhole) { bool equal = part.Length == whole.Length; for (int i = 0; equal && i < whole.Length; i++) equal = part[i] == whole[i]; if (equal) want = "3"; }
+					if (got != want) bad = "cut at " + cut + ": " + got + ", want " + want;
+					if (find(loader, 3) != (want == "3" ? "3" : "none")) bad = "cut at " + cut + ", from 3 on: " + find(loader, 3);
+					// The next one, and it too is cut before the old one goes.
+					loader.Keep("p", 4, file(4));
+					if (find(loader, 0) != "4") bad = "after cut " + cut + ", 4 was kept: " + find(loader, 0);
+					tried++;
+				}
+			}
+			t.Same("loader-cut", bad, "");
+			t.Note("  a file cut at " + tried + " places");
+			// Files that somebody put there.
+			bad = "";
+			var random = new Random(5);
+			for (int i = 0; i < 3000; i++)
+			{
+				for (int k = 0; k < 2; k++) { byte[] b = file(k); if (random.Next(3) == 0) Array.Resize(ref b, random.Next(b.Length)); else b[random.Next(b.Length)] = (byte)random.Next(256); if (random.Next(2) == 0) File.WriteAllBytes(folder + "/p." + k, b); else { File.Delete(folder + "/p." + k); loader.Keep("p", random.Next(-3, 3), file(k)); } }
+				string end = find(loader, random.Next(-3, 3));
+				if (end != "none" && end != "0" && end != "1") bad = end;
+			}
+			t.Same("loader-rubbish", bad, "");
+			// The lowest and highest versions, and an older one that the game wants back.
+			foreach (int v in new[] { int.MaxValue, int.MinValue, 0, -1, 5 }) { loader.Keep("p", v, file(9)); if (find(loader, v) != "9") bad = v + ": " + find(loader, v); }
+			t.Same("loader-versions", bad, "");
+		}
+		finally { Directory.Delete(folder, true); }
+	}
+#endif
+
+	// ---- the most memory that this process ever had, for one module that is only read and called once. PEAK what megabytes
+
+	public static int Peak(string what, int megabytes)
+	{
+		int n = megabytes << 20;
+		byte[] b = what == "constants" ? Misbehave.One(none, Repeat(n / 3, 0x41, 0), Repeat(n / 3, 0x1A)).Bytes()
+			: what == "blocks" ? Misbehave.One(none, Repeat(n / 3, 0x02, 0x40), Repeat(n / 3, 0x0B)).Bytes()
+			: what == "ifs" ? Misbehave.One(none, Repeat(n / 5, 0x41, 0, 0x04, 0x40), Repeat(n / 5, 0x0B)).Bytes()
+			: what == "clauses" ? Misbehave.One(none, 0x1F, 0x40, U(n / 2), Repeat(n / 2, 2, 0), 0x0B).Bytes()
+			: Misbehave.One(none, Repeat(n, 0x01)).Bytes();
+		GC.Collect();
+		long start = Status("VmRSS"); Module module = null; Instance one = null;
+		string read = Misbehave.End(() => module = new Module(b)); long afterRead = Status("VmHWM");
+		string call = module == null ? "" : Misbehave.End(() => { one = new Instance(module, null, new Store(new Limits { Bytes = 32 << 20 })); one.Call("f"); });
+		Console.WriteLine(what + ", " + megabytes + " MB: before " + start + " MB, most while it is read " + afterRead + " MB (" + read + "), most in all " + Status("VmHWM") + " MB (" + call + "), counts " + (one == null ? 0 : one.Store.BytesUsed >> 20) + " MB of 32");
+		return 0;
+	}
+
+	static long Status(string name) { foreach (string line in File.ReadAllLines("/proc/self/status")) if (line.StartsWith(name + ":")) return long.Parse(line.Substring(name.Length + 1).Replace("kB", "").Trim()) >> 10; return 0; }
+}

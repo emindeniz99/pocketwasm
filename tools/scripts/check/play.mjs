@@ -34,6 +34,7 @@ for (const test of plan.tests) {
       case '$after': timers.push({ id: a[0], due: time + a[1] }); return null
       case '$cancel': { const i = timers.findIndex(t => t.id === a[0]); if (i >= 0) timers.splice(i, 1); return null }
       case '$error': return error
+      case '$first': return 1
       case '$fail': failed ??= a; return null
       case '$log': write('log', ...a); return null
     }

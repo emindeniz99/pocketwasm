@@ -1,0 +1,27 @@
+// A program for WASI, as compilers make them for C, Rust and others: it begins at _start, and prints, asks the clock and ends by calls of wasi_snapshot_preview1. Samples/build.sh compiles it.
+#define WASI(name) __attribute__((import_module("wasi_snapshot_preview1"), import_name(#name))) extern
+typedef struct { const char *at; int size; } Part;
+WASI(args_sizes_get) int args_sizes_get(int *count, int *bytes);
+WASI(args_get) int args_get(char **places, char *to);
+WASI(clock_time_get) int clock_time_get(int which, long long precision, unsigned long long *nanoseconds);
+WASI(fd_write) int fd_write(int stream, const Part *parts, int count, int *written);
+WASI(proc_exit) void proc_exit(int code);
+
+static int length(const char *s) { int n = 0; while (s[n]) n++; return n; }
+
+__attribute__((export_name("_start"))) void start(void)
+{
+	static char *names[8], texts[256];
+	int count, bytes, written;
+	args_sizes_get(&count, &bytes);
+	if (count > 8 || bytes > 256) proc_exit(1);
+	args_get(names, texts);
+	unsigned long long now;
+	clock_time_get(0, 1, &now);
+	char year[4];
+	// Good enough for a greeting: a year of 365.2425 days.
+	for (int i = 3, y = 1970 + now / 31556952000000000ull; i >= 0; i--, y /= 10) year[i] = '0' + y % 10;
+	Part line[] = { { "Hello from ", 11 }, { names[0], length(names[0]) }, { ", in the year ", 14 }, { year, 4 }, { "\n", 1 } };
+	fd_write(1, line, 5, &written);
+	proc_exit(0);
+}

@@ -65,7 +65,7 @@ static class Objects
 	static void Types(Tests t, Func<string, Module> read)
 	{
 		// A thief with so many types that the number of $big in the store is that of the victim's $small plus 2^20. Its $holder looks like the victim's then, and a cast takes one for the other.
-		var store = new Store();
+		var store = new Store(new Limits { Bytes = 1L << 30 });
 		var victim = new Instance(read("victim"), null, store);
 		victim.Call("make");
 		var b = new Build();
@@ -113,9 +113,11 @@ static class Objects
 	{
 		var random = new Random(3);
 		string bad = "";
-		for (int round = 0; round < 30 && bad == ""; round++)
+		int full = 0;
+		for (int round = 0; round < 60 && bad == ""; round++)
 		{
-			var store = new Store(new Limits { Bytes = 1 << 20 });
+			// In every second round there is so little memory that calls end at the limit, some of them in the middle of a collection. What the model knows has to be there afterwards.
+			var store = new Store(new Limits { Bytes = round % 2 == 0 ? 1 << 20 : 80000 + round * 3000 });
 			var one = new Instance(read("shares"), null, store);
 			var held = new List<KeyValuePair<Held, Node>>(); var table = new Node[64];
 			Func<Node, long, string> same = null;
@@ -129,9 +131,10 @@ static class Objects
 				if (depth > 6) return null;
 				depth++; string s = same(n.Next, one.Call("next", r)) ?? same(n.More, one.Call("more", r)); depth--; return s;
 			};
-			try
+			for (int step = 0; step < 1500 && bad == ""; step++)
 			{
-				for (int step = 0; step < 1500 && bad == ""; step++)
+				try
+				{
 					switch (random.Next(8))
 					{
 						case 0: case 1:
@@ -155,12 +158,19 @@ static class Objects
 							}
 							break;
 					}
+				}
+				catch (WasmTrap e)
+				{
+					if (e.Kind != TrapKind.Limit) bad = e.ToString();
+					else { full++; held.RemoveRange(0, held.Count / 2); }
+				}
+				catch (Exception e) { bad = e.ToString(); }
+				if (store.BytesUsed > 1 << 20) bad = "more memory than the limit";
 			}
-			catch (WasmTrap e) { if (e.Kind != TrapKind.Limit) bad = e.ToString(); }
-			catch (Exception e) { bad = e.ToString(); }
 			if (bad != "") bad = "round " + round + ": " + bad;
 		}
 		t.Same("objects that C# and a module share", bad, "");
+		t.Note("  " + full + " calls ended at the limit of the memory in between");
 	}
 #endif
 }

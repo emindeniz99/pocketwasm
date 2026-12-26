@@ -9,6 +9,8 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <OptimizationPreference>Speed</OptimizationPreference>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- JavaScript sees the memory as one buffer. -->
+    <DefineConstants>$(DefineConstants);WASM_NO_PIECES</DefineConstants>
   </PropertyGroup>
   <ItemGroup><Compile Include="$(Core)/*.cs" /></ItemGroup>
 </Project>
