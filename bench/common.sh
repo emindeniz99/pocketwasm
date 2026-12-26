@@ -42,13 +42,17 @@ library() {
 
 # il2cpp NAME DLLS MAIN LEVEL [link.xml]: a program of a C# file and a folder of DLLs, by Unity's linker and il2cpp. Prints the folder: app and Data. ARCH: x64 (without it) or arm64, which needs arm64.sh.
 # LEVEL: the linker's name of the stripping level, Minimal (IL2CPP's default) to Experimental (High). OPT: -O3 (without it) or Android's -Os.
+# The program gets Checks.cs of the core, as a game that copied files of plugins has it, unless MAIN names one.
+# CHECKS=off: without il2cpp's switches for null and for the bounds of arrays, as Unity builds for WebGL when a game leaves "Enable Exceptions" as it is. Then only code that asks for the checks has them: src/WasmCore/Checks.cs.
 il2cpp() {
-  local dlls="$2" main="$3" level="$4" xml="${5:-}" dll args hash out
-  hash="$({ cat "$dlls"/*.dll "${main#@}" $xml "$bench/build.py"; [ "${main#@}" = "$main" ] || grep "^/" "${main#@}" | xargs cat; echo "$level ${OPT:-} ${ARCH:-x64}"; } | sha256sum | cut -c1-12)"
+  local dlls="$2" main="$3" level="$4" xml="${5:-}" dll args hash out checks=(--emit-null-checks --enable-array-bounds-check)
+  [ "${CHECKS:-on}" = on ] || checks=()
+  hash="$({ cat "$dlls"/*.dll "$project/src/WasmCore/Checks.cs" "${main#@}" $xml "$bench/build.py"; [ "${main#@}" = "$main" ] || grep "^/" "${main#@}" | xargs cat; echo "$level ${OPT:-} ${ARCH:-x64}"; [ ${#checks[@]} -gt 0 ] || echo off; } | sha256sum | cut -c1-12)"
   out="$BENCH/build/$1-$hash"; echo "$out"
   if [ ! -f "$out/made" ]; then
     mkdir -p "$out/in"
-    csc "$dlls" -target:exe "-out:$out/in/app.exe" "$main" > "$out/log" || { head -5 "$out/log" >&2; return 1; }
+    local own=("$project/src/WasmCore/Checks.cs"); ! grep -qs '/Checks\.cs$' "${main#@}" || own=()
+    csc "$dlls" -target:exe "-out:$out/in/app.exe" "$main" "${own[@]}" > "$out/log" || { head -5 "$out/log" >&2; return 1; }
     args=(--out="$out/linked" --search-directory="$out/in" --include-directory="$out/in" --dotnetruntime=il2cpp --dotnetprofile=unityaot-linux --use-editor-options
       --rule-set="$level" --platform=Linux --architecture=x64 --include-link-xml="$out/app.xml" --include-unity-root-assembly="$out/in/app.exe")
     echo '<linker><assembly fullname="app" preserve="all"/></linker>' > "$out/app.xml"
@@ -59,7 +63,8 @@ il2cpp() {
     for dll in "$out"/in/*; do args+=(--allowed-assembly="$dll"); done
     unity UnityLinker "${args[@]}" > "$out/log" 2>&1 || { tail -20 "$out/log" >&2; return 1; }
     unity il2cpp --convert-to-cpp --directory="$out/linked" --generatedcppdir="$out/cpp" --data-folder="$out/Data" \
-      --dotnetprofile=unityaot-linux --platform=Linux --architecture="${ARCH:-x64}" --emit-null-checks --enable-array-bounds-check > "$out/log" 2>&1 || { tail -20 "$out/log" >&2; return 1; }
+      --dotnetprofile=unityaot-linux --platform=Linux --architecture="${ARCH:-x64}" "${checks[@]}" > "$out/log" 2>&1 || { tail -20 "$out/log" >&2; return 1; }
+    [ ${#checks[@]} -gt 0 ] || python3 -I "$bench/unchecked.py" "$out/cpp" >&2 || return 1
   fi
   [ ! -f "$out/made" ] || return 0
   python3 "$bench/build.py" "$UNITY/il2cpp" "$out/cpp" "$out" "$BENCH/build/libil2cpp-${ARCH:-x64}${OPT:-}" "${ARCH:-x64}" "$BENCH/arm64" > "$out/log" 2>&1 || { grep -m 5 -A 3 'error:' "$out/log" >&2 || tail -5 "$out/log" >&2; return 1; }

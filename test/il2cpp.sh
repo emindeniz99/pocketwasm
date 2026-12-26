@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # il2cpp.sh [spec|random|safety|use|wasi|components|programs|http|more|extism|languages...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all but extism, which needs cargo and go, and languages, which runs what test/Languages/run.sh built.
 # What it needs and where it writes: bench/README.md. TICKS: the parts of the core, all of them without it. OPT: -O3 or -Os. ARCH: x64, or arm64, which qemu runs, some 20 times slower.
+# CHECKS=off: as Unity builds for WebGL when a game leaves "Enable Exceptions" as it is, without the checks of arrays and of null that a class does not ask for. Then a fault is a write outside of an array, so it also looks through the C++.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../bench/common.sh"; "$bench/unity.sh" >&2; [ "${ARCH:-x64}" = x64 ] || "$bench/arm64.sh" >&2
 [ "${ARCH:-x64}" = x64 ] || export SLOWER=20

@@ -14,6 +14,7 @@ What is settled and why. Change this page before the code that it describes.
 - **No cache of translated code.** [It would save 3 ms](research/2026-12-26-translated-code.md).
 - **Memory is a list of `int[]`, one for each 64 KB that somebody wrote to.** [Why, with numbers](memory.md). The check of .NET is also the check of the standard. Bytes in one word need a shift; a value across two words takes a slower way. C# functions see bytes through `MemoryMarshal.AsBytes`, the one use of that class: it cannot leave the array.
 - **All of WebAssembly 3.0, each part with a define that takes it out.** Real threads are out until somebody needs them; `WASM_ATOMICS` has their instructions for a store that runs one thing at a time.
+- **The core asks il2cpp for the checks of arrays and of null itself, on the assembly** (2026-12-26). For WebGL Unity leaves them out unless a game changes a setting, and a module wrote outside of its memory. An attribute on each class misses its lambdas and the classes in it. On other platforms it changes not a byte of C++. The attribute is not public, because games have one of the same name, so a game that copies `plugins` also copies `Checks.cs`.
 - **References are whole numbers:** a function is its number in the store, a reference of C# is a number that C# gives out. So tables and registers hold no objects.
 - **Objects of garbage collection live in one `int[]` of the store**, with a collector of the core. [Why, with numbers](objects.md).
 - **Null is 0**, so variables, tables and registers start as null by themselves.
