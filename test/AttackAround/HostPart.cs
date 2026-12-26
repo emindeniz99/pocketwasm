@@ -16,7 +16,6 @@ using Module = WasmCore.Module;
 using System.Text.Json;
 #endif
 
-
 static class HostPart
 {
     static Tests t;
@@ -40,6 +39,12 @@ static class HostPart
         {
             get { return "A"; }
         }
+
+        public string NameOf(Item[] items)
+        {
+            return string.Join(", ", Array.ConvertAll(items, one => one.count + " " + one.kind));
+        }
+
         public int Level
         {
             get { return 12; }
