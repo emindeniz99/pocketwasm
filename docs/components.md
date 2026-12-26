@@ -2,7 +2,7 @@
 
 A module of WebAssembly knows numbers and its own memory. A component is a file with modules in it that also says which types its functions take: texts, lists, records, results, resources, streams. The [Component Model](https://github.com/WebAssembly/component-model) is the standard for it, and compilers for WASI 0.2 and 0.3 make such files.
 
-Take components when plugins come from several languages, when a plugin has more than a few functions, or when a program needs WASI 0.2 or 0.3. A plain module is smaller, starts faster and needs none of this.
+Take components when plugins come from several languages, when a plugin has more than a few functions, or when a program needs WASI 0.2 or 0.3. A plain module is smaller, starts faster and needs none of this. When only your game runs the plugins, [a class with `[Guest]`](guests.md) gives plain modules the same types, and scripts too.
 
 Set the define `WASM_COMPONENTS` to have them; in Unity it is the tick *Component Model* in *Project Settings > WebAssembly*. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 95 KB more, zipped:
 

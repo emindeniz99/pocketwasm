@@ -2,7 +2,7 @@
 
 2026-12-26. The question: xLua and moonsharp have helpers in C# that make bindings easy. What do we have, by which schema do host and guest talk, and what changes when somebody takes Lua in place of JavaScript?
 
-**Answer today:** four ways, each by hand, and none for Lua. **Answer after this work:** you write one class and mark it with `[Guest]`. A source generator makes the rest while the game compiles. The schema for compiled plugins is WIT, the interface language of the Component Model. All script engines share one small protocol, so Lua and JavaScript see the same functions with the same names.
+**Answer before this work:** four ways, each by hand, and none for Lua. **Answer now:** you write one class and mark it with `[Guest]`. A source generator makes the rest while the game compiles. The schema for compiled plugins is WIT, the interface language of the Component Model. All script engines share one small protocol, so Lua and JavaScript see the same functions with the same names. [docs/guests.md](../guests.md) says how to use it.
 
 ## What you write
 
@@ -42,9 +42,9 @@ let n: Option<i32> = game::ask("Buy?", &["yes".into(), "no".into()]);
 
 ```csharp
 var game = new Game();
-var plugin = new Instance(module, game.AddTo(new Imports()));   // Rust, C, C++, Go ...
+var plugin = new Instance(module, game.AddTo(new Imports()));   // Rust, C, C++, Go
 
-var scripts = new Scripts().Give(game);                         // QuickJS, Lua and other engines
+var scripts = new ScriptHost().Give(game);                         // QuickJS, Lua and other engines
 scripts.First(new Instance(engine, scripts.AddTo(imports)));
 scripts.Run(File.ReadAllText("shop.lua"), "shop.lua");
 ```
@@ -76,7 +76,7 @@ The generator writes two things of the class: the functions as `Imports`, and th
 |---|---|---|
 | `bool`, `byte` to `ulong`, `float`, `double`, `string` | `bool`, `u8` to `s64`, `f32`, `f64`, `string` | |
 | `T[]`, `List<T>` | `list<T>` | |
-| `T?`, and `string?` or `Hero?` where nullable annotations are on | `option<T>` | without the annotation, a null for a compiled guest is an exception that names the member |
+| `T?`, and `string?` or `Hero?` where nullable annotations are on | `option<T>` | without the annotation, a null for a compiled guest is an exception |
 | a struct with `[Guest]` | `record` | copied |
 | an `enum` | `enum` | a number that has no name ends in a trap |
 | a class with `[Guest]` | `resource` | a number for the guest, the object stays in C# |
@@ -95,7 +95,7 @@ A script engine needs four things: call a member, get an answer, let go of an ob
 | A list of ten records | some 60 calls between C# and module | one | one |
 | Whole numbers of 64 bits, bytes, NaN, objects | yes | needs rules on top | yes |
 
-The sample [two-engines](../../samples/two-engines) works with handles. A call with one number took 12 µs there on .NET, with the loop of the script around it. **We choose packed bytes.** [Numbers](#measured) will follow with the build, and they decide whether the choice stands.
+The sample [two-engines](../../samples/two-engines) works with handles. A call with one number took 12 µs there on .NET, with the loop of the script around it. **We choose packed bytes.** [The measurements](#measured) confirm the choice.
 
 **QuickJS stays as npm has it.** `quickjs-wasi` exports the C functions of QuickJS. So our file in C becomes a module of a few KB that imports them, and `wasm-merge` of Binaryen makes one file of the two. Nobody compiles QuickJS. One file also keeps saved states, signatures and `WasmBehaviour` as they are, which two instances side by side would not.
 
@@ -104,17 +104,37 @@ The sample [two-engines](../../samples/two-engines) works with handles. A call w
 ## Objects of C#, and guests that lie
 
 - A guest holds a number. C# keeps a list of objects for each guest, and the number is a place in it. A guest can only reach objects that it was given and has not let go of. Each use compares the type.
-- When a script forgets an object, its engine's collector tells C#. When the list is full, C# asks the engine to collect, and then the call fails with an error for the script.
+- When a script forgets an object, its engine's collector tells C#. C# may send the same object again at that moment. So C# counts how often it sent each one, and the engine says how many it got when it lets go. When the list is full, C# asks the engine to collect, and then the call fails with an error for the script.
 - Only members of classes with `[Guest]` exist for a guest. A member whose type cannot cross is a warning while you compile.
 - Lengths, counts and places from a guest are checked, take fuel, and count against a limit for one call.
 
 ## The same class for csharp-js-engine
 
-Its side can be one more "engine file", in C#: it takes the same generated code and the same packed bytes, and makes values of the JavaScript engine of them. That needs no change over there. A faster way needs its generator: it could read `[Guest]` as it reads `[JsExport]`. The proposal comes with the measurements.
+**One class can have both attributes today**, and each generator writes its own half:
+
+```csharp
+[Guest("game"), JsExport] public sealed partial class Game { /* ... */ }
+```
+
+We tried this with the class of `samples/one-game` in copies of both projects, on .NET. Properties, an exception, an object, a list of texts and a `Task` worked in a script of that engine, with the same names. Three things differ:
+
+| | `[Guest]` | `[JsExport]` |
+|---|---|---|
+| a struct with a text or an enum in it | a copy | an error of the generator: only fields that are numbers. So `Offer` and `Offers()` stay away from its scripts |
+| an enum | its name, `"rare"` | a number |
+| `long` above 2^53 | bigint | an error |
+
+**Proposal for that project**, in this order. Nothing was changed there.
+
+1. Its generator treats `WasmCore.GuestAttribute` as `[JsExport]` and `GuestHiddenAttribute` as `[JsHidden]`, found by their names. Then neither project refers to the other. `Types.Attribute` is the one place that looks for attributes.
+2. A struct with fields of any exported kind becomes a plain object, member by member. Structs of numbers keep their fast way.
+3. For classes with `[Guest]`, an enum crosses as its name. A game that moves from one engine to the other then keeps its scripts and its `.d.ts`.
+
+The other way needs no change over there: a file in C# that speaks our packed bytes, as `quickjs.c` does. We advise against it. That engine calls C# in 39 ns, and packing the values would take that away.
 
 ## Order of work
 
-1. Compiled guests: attribute, generator, `.wit`. Verified with Rust and C from wit-bindgen, and a module that lies.
+1. Compiled guests: attribute, generator, `.wit`. Verified with Rust, C, C++ and Go from wit-bindgen, and a module that lies.
 2. The protocol with QuickJS, then Lua. `samples/one-game` runs `shop.js` and `shop.lua` on one class.
 3. `.d.ts` and annotations for LuaLS.
 4. Objects as numbers.

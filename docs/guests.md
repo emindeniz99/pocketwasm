@@ -1,0 +1,172 @@
+# One class for every guest
+
+You write a class of the game once and mark it with `[Guest]`. Plugins in Rust, C, C++ and Go can use it, and so can scripts in JavaScript and Lua. A source generator writes the code while the game compiles, so nothing here uses reflection.
+
+[samples/one-game](../samples/one-game) does the same thing with five guests on one class: `shop.js`, `shop.lua`, and plugins in Rust, C++ and Go. All five print the same lines. [The research page](research/2026-12-26-one-binding-for-all.md) says why it is built this way and what it costs.
+
+## Turn it on
+
+- **Unity:** tick *One class for all guests* in *Project Settings > WebAssembly*. The generator is in the package.
+- **.NET:** reference `src/WasmCore.Guests` in place of `src/WasmCore`, and the generator as `samples/one-game/one-game.csproj` does.
+
+Both set the define `WASM_GUESTS`. A game without it has nothing of this. With `WASM_NO_GUEST_PLUGINS` a game leaves out the half for compiled plugins, and with `WASM_NO_GUEST_SCRIPTS` the half for scripts.
+
+## Write the class
+
+```csharp
+[Guest("game")]                              // what guests begin with
+public sealed partial class Game
+{
+	public int Gold { get; private set; } = 100;
+	[GuestCanFail] public void Pay(int price) { /* may throw */ }
+	public Offer[] Offers() { /* ... */ }
+	public Hero Find(string name) { /* ... */ }
+	public Task<int?> Ask(string text, string[] buttons) { /* answers later */ }
+}
+
+[Guest] public partial struct Offer { public string Name; public int Price; }     // a struct is copied
+[Guest] public sealed partial class Hero { public int Hp { get; } public int Heal(int points) { /* ... */ } }   // a class stays in C#
+```
+
+| Attribute | |
+|---|---|
+| `[Guest("game")]` on a class | guests begin with an object of it, under this name |
+| `[Guest]` on a class or struct | guests get it from members of others |
+| `[Guest("name")]` on a member | another name. Without it `HpMax` is `hpMax` in scripts and `hp-max` in the `.wit` file |
+| `[GuestHidden]` on a member | no guest sees it. Members that are not public are hidden anyway |
+| `[GuestCanFail]` on a method | an exception is an answer for compiled guests: `Result` in Rust. Scripts always get an error |
+
+A type with `[Guest]` is `partial`, stands in no other type and is not generic. When a member cannot be given, the compiler warns with `GUEST002` and says why, and the other members work.
+
+| C# | Compiled guests (WIT) | JavaScript | Lua |
+|---|---|---|---|
+| `bool` | `bool` | boolean | boolean |
+| `sbyte` to `uint` | `s8` to `u32` | number | integer |
+| `long`, `ulong` (for scripts up to the largest `long`) | `s64`, `u64` | number up to 2^53, above that bigint | integer |
+| `float`, `double` | `f32`, `f64` | number | number |
+| `string` | `string` | string | string |
+| `byte[]` | `list<u8>` | Uint8Array | string |
+| `T[]`, `List<T>` | `list<T>` | array | table from 1 on |
+| `int?`, and `string?` with `#nullable enable` | `option<T>` | null | nil |
+| an enum | `enum` | its name: `"veryRare"` | its name |
+| a struct with `[Guest]` | `record` | object, a copy | table, a copy |
+| a class with `[Guest]` | `resource` | object of the game | userdata of the game |
+| `Task<T>`, `ValueTask<T>` | the plain `T`, and the plugin waits | promise | the line waits |
+
+**Not there:** delegates and events, dictionaries, `Span`, static members, generics, `ref` and `out`, indexers, and enums with `[Flags]`. For an event, give guests a method that asks, or call a function of the script from C#.
+
+## Give it to a compiled plugin
+
+```csharp
+var host = new GuestHost();                                       // what C# keeps for this plugin
+var plugin = new Instance(module, game.AddTo(new Imports(), host));
+plugin.Call("shop");
+```
+
+A function that answers later needs `Begin` in place of `Call`, and `host.Update()` in each frame:
+
+```csharp
+Execution call = plugin.Begin("shop");
+while (!call.RunFor(2)) { host.Update(); yield return null; }
+```
+
+**The files for who writes the plugin.** *Tools > WebAssembly > Write Files For Guests* in Unity writes `game.wit`, `game.d.ts` and `game.d.lua`. Elsewhere set the define `GUEST_FILES` and call `WasmCore.Generated.GuestFiles.Write(folder)`. No finished game has them.
+
+[wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) 0.58 makes the guest's side of `game.wit`:
+
+| Language | |
+|---|---|
+| Rust | `wit_bindgen::generate!({ path: "game.wit", world: "guest" });` |
+| C | `wit-bindgen c game.wit`, then compile the files with wasi-sdk |
+| C++ | `wit-bindgen cpp game.wit`, C++23 |
+| Go | `wit-bindgen go game.wit`, then `go build -buildmode=c-shared "-ldflags=-checklinkname=0"` for `wasip1`. The plugin of the sample has 2.5 MB; Rust's has 21 KB, and C++'s 37 KB |
+| C#, D, Zig, MoonBit | wit-bindgen has or names generators. Not tried here |
+| AssemblyScript, JZ | no generator. A function that takes and gives only numbers works with an import by hand, from module `guest:game/game`. For texts and lists write the script for QuickJS |
+
+The result runs as a plain module, without `WASM_COMPONENTS`. `wasm-tools component new` makes a component of the same file.
+
+In C the names are long, such as `guest_game_game_pay`. A `#define` for each function that you use is friendlier than one more generator.
+
+## Give it to scripts
+
+```csharp
+var scripts = new ScriptHost().Give(game);
+Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), module);   // QuickJS asks WASI for the time
+var engine = new Instance(module, imports);
+engine.Call("_initialize");
+scripts.First(engine);
+
+scripts.Run(File.ReadAllText("shop.lua"), "shop.lua");
+object answer = scripts.Call("onHit", hero, 5);       // a global function of the script
+scripts.Update();                                     // in each frame: answers that came
+```
+
+`Run` gives the last value of the script, `Call` what the function returns. A script's error is a `ScriptError` with the place in the script. The events `Printed` and `Failed` tell what a script prints, and errors after an `await`.
+
+`plugins/guests/build.sh` makes the two engines:
+
+| | JavaScript | Lua |
+|---|---|---|
+| Engine | QuickJS-ng 0.18, as `quickjs-wasi` 3.11 on npm has it, with our 18 KB joined to it | Lua 5.5.1 from lua.org |
+| File | 618 KB, 277 zipped | 295 KB, 107 zipped. `LUA_OPT=-Os` makes 235, 96 zipped |
+| Needs | WASI | the part *Exceptions* |
+| Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts |
+
+**In an editor** `game.d.ts` types JavaScript and TypeScript, and `game.d.lua` works with [LuaLS](https://luals.github.io). A wrong name or a missing check for null is a warning while you type. TypeScript takes any object with the same members for an object of the game; the call says what is wrong then.
+
+**After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded: a stopped script takes the engine back to that moment, and the next one runs.
+
+## What a guest cannot do
+
+A guest is not trusted. It can call the members of the class and nothing else.
+
+- **An object of the game is a number.** C# keeps a table for each guest and compares the type at each use. A number that the guest does not hold ends in a trap or, for scripts, in an error.
+- **A script that forgets an object lets it go:** the engine's collector tells C#. C# counts how often it sent an object, so one that comes back at that moment stays. When the table is full, C# asks the engine to collect. If that does not help, the call fails. `MostObjects` is 10,000.
+- **What the arguments of a call take in C# is limited** by `MostBytes`, 16 MB. Lengths and places are checked before C# makes anything, and copies cost fuel.
+- **A wrong value is an error with its place:** `pay: argument 1 should be a whole number from -2147483648 to 2147483647 and is a text`.
+
+These stay your work:
+
+- **Check numbers as if they came from the network.** `Pay(-5)` reaches your method.
+- **The message of your exception reaches the script.** Put no paths or keys into it.
+- **The time that your method takes costs no fuel.** A method with a count as an argument needs a limit of its own.
+- **Give an object only to the guest that may use all of it.** There are no rights within a class. Make a second class for scripts of players.
+
+## The bytes between C# and a script engine
+
+You need this for another engine, such as Python. C# stays as it is; the engine gets a file in C like [lua.c](../plugins/guests/lua.c), which includes [guest.h](../plugins/guests/guest.h).
+
+A value is a byte for its kind, and then its content. Numbers have their lowest byte first.
+
+| Kind | | Content |
+|---|---|---|
+| 0, 1, 2 | null, false, true | |
+| 3 | whole number | 4 bytes |
+| 4 | whole number | 8 bytes |
+| 5 | number | 8 bytes, a double |
+| 6, 7 | text in UTF-8, bytes | length in 4 bytes, then the bytes |
+| 8 | list | count in 4 bytes, then the values |
+| 9 | object with names | count in 4 bytes, then a text without its kind and a value for each |
+| 10 | record of a known type | the type's number in 4 bytes, then a value for each field in order |
+| 11 | object of the game | its number and its type's number, 4 bytes each |
+
+An answer begins with one more byte: 0 a value follows, 1 the text of an error, 2 the number of an answer that comes later, 3 the text of an error about a wrong argument.
+
+| The engine exports | |
+|---|---|
+| `guest_start(at, length)` | the names of all types and members, as text. guest.h reads it |
+| `guest_room(length)` | gives the place where C# may write so many bytes |
+| `guest_run(at, length)`, `guest_call(at, length)` | runs a script, calls a function. Gives the place of the answer, with its length before it |
+| `guest_done(number, at, length)` | an answer that came later |
+| `guest_collect()` | collects, so that forgotten objects go |
+| `guest_forget()` | the engine goes on from a saved state: the objects that it held are gone |
+
+| It imports from `guest` | |
+|---|---|
+| `call(object, member, at, length, room)` | uses a member. The answer stands in the place of the arguments. A length below zero: the engine makes room for so many bytes and fetches the answer with `answer(at)` |
+| `drop(object, times)` | the engine lets go of an object that it got so many times. C# keeps it when it has sent it more often: then it is on its way again |
+| `print`, `failed`, `seed` | a line, an error that no call of C# can give, a beginning for random numbers |
+
+## Tests
+
+`test/Guests/run.sh` sends each type both ways through Rust, C, JavaScript and Lua, with modules that lie and 50,000 damaged values. `test/Guests/types/run.sh` asks TypeScript and LuaLS. `test/Faults/guests.py` plants mistakes in the code and looks whether the tests find them.

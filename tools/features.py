@@ -163,7 +163,7 @@ The tests are the official ones, without those about the text format.
 for name, why in LATER.items():
     if why is not None:
         text += "| [%s](https://github.com/WebAssembly/%s) | %s | %s |\n" % (name, name, phase(name), why)
-text += "\nProposals about JavaScript, the web and the text format have no place in this core. The Component Model is a part of its own, off without the define `WASM_COMPONENTS`: [components.md](components.md).\n"
+text += "\nProposals about JavaScript, the web and the text format have no place in this core. The Component Model is a part of its own, off without the define `WASM_COMPONENTS`: [components.md](components.md). So are classes with `[Guest]` for plugins and scripts, with the define `WASM_GUESTS`: [guests.md](guests.md).\n"
 (project / "docs/features.md").write_text(text)
 print(text)
 if problems:
