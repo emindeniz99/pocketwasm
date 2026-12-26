@@ -114,7 +114,9 @@ imports.Add("game", "load", "ii:i", c => { Pending later = c.Wait(); StartDownlo
 
 It works without a thread, so also in a browser. While a call is paused:
 
-- You may call the same instance; `Done` often needs that, to make a text in the module's memory. More calls can be paused at the same time, and they go on in any order. Each counts against `Limits.Bytes` with its registers.
+- More calls can be paused at the same time, and they go on in any order. Each counts against `Limits.Bytes` with its registers.
+- **For a module in C, C++, Rust or Zig, give each of them an instance of its own.** Such a module has one heap and one stack in its memory, and a slice can end anywhere, also in the middle of `malloc`. Four calls of one small C program by turns ended in a trap within a second.
+- You may call an instance whose call waits for a C# function (`call.IsWaiting`), and `Done` often needs that, to make a text in the module's memory. Let that call end before the other goes on.
 - `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance.
 - A state cannot be saved.
 - **Threads:** a `Module` can serve many at the same time; a `Store` with its instances belongs to one at a time.

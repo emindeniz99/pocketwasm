@@ -78,6 +78,8 @@ while (!run.Run(100000)) yield return null; // so many steps in each frame, for 
 
 **C, C++ and Rust need one thing more.** They keep some variables in memory, on a stack of their own whose end is the global `__stack_pointer`. Each task needs its own part of the memory for it, and the scheduler has to set that global before and after each `resume`. The tasks above have only variables that fit into registers.
 
+Tasks change their turn only where they say so, in `suspend` and where they ask the game. So `malloc` and other code of the module is never left in the middle, and tasks of C can share a heap. That holds against other tasks. The steps of a frame can end anywhere, so C# still has to wait until the call as a whole is done or waits, before it calls into the module.
+
 ## What holds
 
 - **Every call can use stacks**: one with `Begin` and `Run`, a plain `Call`, and a call that a C# function makes. A stack that one call left can go on in the next. Only `c.Wait()` still needs `Begin`.
