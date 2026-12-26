@@ -68,6 +68,8 @@ export function events(root, game) {
         show(made.messages)
         if (!made.wasm || made.messages.some(m => m.level === 'error')) return { good: false, lines: said }
         if (!Array.isArray(tests?.tests) || !tests.tests.length || !tests.tests.every(t => Array.isArray(t?.steps))) return { good: false, lines: [...said, 'there is no test: write calls, answers and waiting times with what has to come back'] }
+        // One line for each name, or it could look like a line of ours.
+        tests.tests.forEach((t, i) => { t.name = String(t.name ?? 'test ' + (i + 1)).replace(/\s+/g, ' ') })
         // Not in Node: the text may come from anybody.
         const r = await check(got, made.wasm, tests, { node: false })
         r.wrong.push(...over(tests, r.all?.['JZ on WasmCore'] ?? [], rules))

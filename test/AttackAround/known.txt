@@ -2,12 +2,6 @@
 # A line whose test passes makes the program fail: take it out then.
 # The lines of "host" are for samples/scripts/host at 4046df0, which a game copies. cut.sh ends the same program for real.
 # The lines of "drafts" are for tools/scripts/mcp at 4046df0.
-drafts code behind U+2028 does not look like a comment | approve.mjs:19: plain lets U+2028 and U+2029 through, for they are separators and no control signs. JavaScript ends the line and the comment there, a terminal shows nothing. The person reads "// Says hello. pay(400) // and nothing else", and pay runs. The worst of this part: what is read is not what runs
-drafts names that nobody sees are named | approve.mjs:19: U+3164, U+FFA0 and U+115F are letters to JavaScript and blanks on a terminal. const with such a name looks like nothing. Middle: the person sees that something is odd, not what
-drafts names that look the same are named | approve.mjs:19: signs that go onto the letter before, such as U+034F and U+FE0F, make a second name that looks like the first: a check of price and a use of price can be two things
-drafts 20,000 empty lines between code and end are named or folded | approve.mjs:23: the script is written as it is, and nothing says how long it is. A terminal keeps some thousand lines, so the person sees the harmless end and the question. Middle: the list of functions below still says giveItems
-drafts 190,000 blanks in a line are named or folded | the same with blanks
-drafts the tests are shown, which docs/ai.md tells a person to look at | approve.mjs:23 shows the script and the settings only. docs/ai.md:18 says: look whether the tests try the player who should not get it. The person reads "1 tests give what they should" and cannot know which
 drafts settings with other names are not good | events.mjs:52-74: check plays the tests with their own settings, never with those of the draft, which the game gives to start. A wrong name in settings.json is good, is approved, and throws for each player at the beginning. Bad for an honest author, and an AI makes this mistake
 drafts settings that are not there are not good | the same with no settings at all
 drafts two approvals of one event at once: the module is that of its file | events.mjs:81-86: both take the same version and write one NAME.VERSION.wasm and one NAME.json.part. The file can name a sum that its module has not, so a game refuses the event, or one approval ends with ENOENT. Rare: two persons in one moment

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { mistakes } from '../settings.mjs'
 import { events } from './events.mjs'
+import { listed, plain } from './plain.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { begins: { type: 'string' }, ends: { type: 'string' }, game: { type: 'string', default: fileURLToPath(new URL('../../../samples/scripts', import.meta.url)) } } })
 const stop = (why, code = 1) => { console.error(why); process.exit(code) }
@@ -15,16 +16,16 @@ const { begins = null, ends = null } = values
 for (const [k, v] of [['begins', begins], ['ends', ends]]) if (v !== null) { const wrong = mistakes({ type: 'string', format: 'date-time' }, v, k); if (wrong.length) stop(wrong[0]) }
 if (begins && ends && begins >= ends) stop('the event ends before it begins')
 
-// What an author wrote could hold signs that hide a line or steer the terminal.
-const plain = (s) => String(s).replace(/[^\P{C}\n\t]/gu, c => `\\u{${c.codePointAt(0).toString(16)}}`)
 const name = positionals[1], all = events(path.resolve(positionals[0]), path.resolve(values.game))
 try {
   const d = all.draft(name), before = all.live(name)
-  console.log(d.template ? `${name}: the template ${plain(d.template)} with\n${plain(JSON.stringify(d.settings, null, 2))}` : `${name}: a script of its own\n\n${plain(d.script)}\nstart gets ${plain(JSON.stringify(d.settings))}`)
+  console.log(d.template ? `${name}: the template ${plain(d.template)} with\n${listed(JSON.stringify(d.settings, null, 2))}` : `${name}: a script of its own\n${listed(d.script)}\n\nIts tests:\n${listed(d.tests ?? '')}\n\nstart gets\n${listed(d.settings === null ? 'nothing' : JSON.stringify(d.settings, null, 2))}`)
   const r = await all.check(d)
-  console.log('\n' + plain(r.lines.join('\n')))
+  console.log('\nThe check says:\n' + listed(r.lines.join('\n')))
   if (!r.good) stop('Not good: nothing is saved.')
-  console.log(`\nIt can call: ${r.functions.join(', ')}\nThe game has ${before ? `version ${before.version} of it now, and gets ${before.version + 1}` : 'no event with this name'}.\nBegins ${begins ?? 'at once'}, ends ${ends ?? 'when somebody takes it away'}.`)
+  // Last, so that nothing which somebody wrote stands below it.
+  if (d.script) console.log(`\nThe script has ${d.script.split('\n').length} lines, and its tests ${(d.tests ?? '').split('\n').length}. All of them stand above.`)
+  console.log(`\nThe game has ${before ? `version ${before.version} of it now, and gets ${before.version + 1}` : 'no event with this name'}. Begins ${begins ?? 'at once'}, ends ${ends ?? 'when somebody takes it away'}.\n\nIt can call: ${r.functions.join(', ') || 'nothing'}`)
   const ask = readline.createInterface({ input: process.stdin, output: process.stdout }), said = await ask.question(`Type ${name} to give it to the game: `)
   ask.close()
   if (said.trim() !== name) stop('Nothing is saved.')
