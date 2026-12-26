@@ -171,6 +171,9 @@ namespace WasmCore
         public int Deep;
         int level;
 
+        // Whether the call goes on in pieces. Then C# in it that calls a component has more steps than the piece, as in the core.
+        bool isSliced;
+
         public Tasks(Store store)
         {
             Store = store;
@@ -411,6 +414,7 @@ namespace WasmCore
         public bool Loop(Func<bool> done, ref long steps, bool sliced)
         {
             long reserve = sliced ? Store.MostSteps : 0;
+            isSliced = sliced;
             steps = Math.Min(steps, Store.MostSteps);
             try
             {
@@ -499,7 +503,7 @@ namespace WasmCore
             {
                 Action then = me.Then;
                 me.Then = null;
-                Store.Fuel = steps + reserve;
+                Store.Refill(steps + reserve);
                 then();
                 if (Store.Fuel < 0)
                     Fail.Limit("out of fuel");
@@ -529,9 +533,9 @@ namespace WasmCore
         {
             if (level >= Store.MostNested)
                 Fail.Limit("C# and components call each other too deep");
-            var was = Store.EnterInside();
+            var was = Store.EnterInside(isSliced, out long steps);
             level++;
-            long steps = Store.Fuel;
+            bool wasSliced = isSliced;
             try
             {
                 if (!Loop(done, ref steps, false))
@@ -540,6 +544,7 @@ namespace WasmCore
             finally
             {
                 level--;
+                isSliced = wasSliced;
                 Store.LeaveInside(was, steps);
             }
         }
@@ -941,13 +946,24 @@ namespace WasmCore
             public bool InHost;
             public Execution Running;
             public Thread Placed;
-            public long Reserve;
+            public long Reserve,
+                Slice,
+                All;
         }
 
-        internal Stand EnterInside()
+        internal void Refill(long steps)
         {
+            Fuel = steps;
+            reserve = 0;
+        }
+
+        internal Stand EnterInside(bool sliced, out long steps)
+        {
+            steps = sliced ? Math.Min(Fuel + reserve, MostFuel) : Fuel;
             var was = new Stand
             {
+                Slice = Fuel,
+                All = steps,
                 Nesting = nesting,
                 InHost = inHost,
                 Running = running,
@@ -967,8 +983,11 @@ namespace WasmCore
             inHost = was.InHost;
             running = was.Running;
             placed = was.Placed;
-            reserve = was.Reserve;
             Fuel = steps;
+            if (was.All == was.Slice)
+                reserve = was.Reserve;
+            else
+                Keep(was.Slice, was.All);
         }
     }
 }
