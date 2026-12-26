@@ -9,7 +9,7 @@ namespace WasmCore
     /// The memory of a module. An address is an <see cref="int"/>, as a module gives it to a C# function, and stands for 32 bits without a sign. A place that does not exist is the fault of the module that names it, so it ends in a <see cref="WasmTrap"/>.
     /// It consists of pieces of 64 KB, each of which exists after somebody wrote to it: docs/memory.md.
     /// </summary>
-    public sealed class Memory : Extern
+    public sealed partial class Memory : Extern
     {
         public override ExternKind Kind
         {
@@ -178,6 +178,7 @@ namespace WasmCore
 #if !WASM_NO_MEMORIES
         internal override bool Fits(Item wanted)
         {
+            Stays();
 #if WASM_ATOMICS
             if (Shared != wanted.Shared)
                 return false;
@@ -187,6 +188,7 @@ namespace WasmCore
 #else
         internal override bool Fits(Item wanted)
         {
+            Stays();
 #if WASM_ATOMICS
             if (Shared != wanted.Shared)
                 return false;
@@ -194,6 +196,9 @@ namespace WasmCore
             return Inside(Pages, Max, wanted);
         }
 #endif
+
+        // For a memory that lies in the browser: an error, because only its module and C# can reach it. Without WASM_BROWSER there is no such thing, and this call neither.
+        partial void Stays();
 
         /// <summary>How many bytes it has.</summary>
         public long Size { get; private set; }
@@ -260,6 +265,10 @@ namespace WasmCore
                 more = Counted(size) - Counted(Size);
             if (!Store.Has(more))
                 return -1;
+#if WASM_BROWSER && UNITY_WEBGL && !UNITY_EDITOR
+            if (Away != null)
+                return Away.Grow(this, by) ? was : -1;
+#endif
 #if !WASM_NO_PIECES
             if (pay)
                 Store.Spend(Words.Length);
@@ -352,6 +361,13 @@ namespace WasmCore
 
         internal void Copy(ReadOnlySpan<byte> from, long to)
         {
+#if WASM_BROWSER && UNITY_WEBGL && !UNITY_EDITOR
+            if (Away != null)
+            {
+                Away.Write(from, to);
+                return;
+            }
+#endif
 #if !WASM_NO_PIECES
             while (from.Length > 0)
             {
@@ -457,6 +473,10 @@ namespace WasmCore
             // A module with a memory of 4 GB can say so. No array of .NET has more.
             if ((uint)length > 0x7FFFFFC7)
                 Fail.Limit("more than 2 GB at a time");
+#if WASM_BROWSER && UNITY_WEBGL && !UNITY_EDITOR
+            if (Away != null)
+                return Away.Read(e, length);
+#endif
 #if !WASM_NO_PIECES
             Span<byte> part = Part(e, length, false);
             if (part.Length == length)
@@ -487,11 +507,22 @@ namespace WasmCore
             get
             {
                 long e = Check(at, 1);
+#if WASM_BROWSER && UNITY_WEBGL && !UNITY_EDITOR
+                if (Away != null)
+                    return (byte)Away.Get(e, 1);
+#endif
                 return (byte)Get(Words, e, 1);
             }
             set
             {
                 long e = Check(at, 1);
+#if WASM_BROWSER && UNITY_WEBGL && !UNITY_EDITOR
+                if (Away != null)
+                {
+                    Away.Set(e, 1, value);
+                    return;
+                }
+#endif
                 Set(Words, e, 1, value);
             }
         }
@@ -499,12 +530,23 @@ namespace WasmCore
         /// <summary>A whole number of 32 bits, as <c>i32.load</c> reads it.</summary>
         public int ReadInt(int at)
         {
+#if WASM_BROWSER && UNITY_WEBGL && !UNITY_EDITOR
+            if (Away != null)
+                return Away.Get(Check(at, 4), 4);
+#endif
             return (int)Get(Words, Check(at, 4), 4);
         }
 
         /// <summary>Writes a whole number of 32 bits.</summary>
         public void WriteInt(int at, int value)
         {
+#if WASM_BROWSER && UNITY_WEBGL && !UNITY_EDITOR
+            if (Away != null)
+            {
+                Away.Set(Check(at, 4), 4, value);
+                return;
+            }
+#endif
             Set(Words, Check(at, 4), 4, value);
         }
 
