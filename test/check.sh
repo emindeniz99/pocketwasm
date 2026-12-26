@@ -8,7 +8,7 @@ start() { local name="$1"; shift; "$@" > "$out/$name" 2>&1 & pids[$name]=$!; all
 # The builds share folders, so each kind of test builds once before the next starts.
 wait_for() { local name="$1"; if wait "${pids[$name]}"; then echo "ok     $name: $(grep -v "^/" "$out/$name" | tail -1)"; else echo "FAILED $name:"; grep -m 5 "WRONG" "$out/$name"; tail -5 "$out/$name"; code=1; fi; }
 code=0
-none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS"
+none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS WASM_NO_STACKS"
 # Every part that is on or off alone compiles.
 without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # And each alone, with what it needs.
@@ -20,6 +20,7 @@ without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_PROFILE WASM_COMPILED WA
   echo "52 builds, each part taken out alone and left in alone"; }
 start format "$here/../tools/format.sh" -check; wait_for format
 start without without; wait_for without
+start grows "$here/grows.sh"; wait_for grows
 start spec-2.0 "$here/Spec/run.sh" 2.0; wait_for spec-2.0
 start spec-own "$here/Spec/run.sh" own; wait_for spec-own; start spec-pages "$here/Spec/run.sh" custom-page-sizes; wait_for spec-pages
 for one in compact-import-section wide-arithmetic; do start spec-$one env TICKS=WASM_PROPOSALS "$here/Spec/run.sh" $one; wait_for spec-$one; done
@@ -53,6 +54,7 @@ start safety-proposals env TICKS=WASM_PROPOSALS "$here/Safety/run.sh" 1000; wait
 start safety-atomics env TICKS="WASM_ATOMICS;${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-atomics
 start safety-core env TICKS="${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-core
 start attack attack; wait_for attack
+start stacks "$here/Stacks/run.sh"; wait_for stacks
 start review "$here/Review/run.sh"; wait_for review
 # What the pages show, as somebody who copies it.
 start pages python3 "$here/Pages/pages.py"; wait_for pages

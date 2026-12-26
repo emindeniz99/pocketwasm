@@ -560,15 +560,10 @@ Pause.cs
 < paused = x.Below; top = x.At;
 > paused = x.Below;
 
-a stopped call keeps its place among the open calls
+a call that ends keeps its place among the open calls
 Pause.cs
-< depth = x.Bottom; x.Waits
-> x.Waits
-
-the newer ones stay when an older call stops
-Pause.cs
-< while (paused != x) Leave(paused);
-> while (paused != x) paused = paused.Below;
+< depth = x.Bottom; }
+> }
 
 waiting where nobody can go on
 Pause.cs
@@ -602,8 +597,13 @@ Interpreter.cs
 
 a state is saved while a call is paused
 Store.cs
-< if (paused != null) throw
-> if (false) throw
+< if (paused != null || apartCount > 0)
+> if (apartCount > 0)
+
+a state is saved while a call is paused whose place another one took
+Store.cs
+< if (paused != null || apartCount > 0)
+> if (paused != null)
 
 a deep call that can pause above a paused one
 Pause.cs
@@ -957,7 +957,7 @@ Store.cs
 
 the same for a result that comes later
 Pause.cs
-< if (p.Loose) Strict(p.Type, p.At);
+< if (p.Loose) Strict(p.Type, at);
 > 
 
 a length below zero gives fuel
@@ -1265,16 +1265,6 @@ Snapshot.cs
 < if (size < memory.Least) Fail.Malformed("the state is damaged");
 > if (size < 0) Fail.Malformed("the state is damaged");
 
-an older call goes on while a later one is paused
-Pause.cs
-< if (x.IsWaiting || IsBelow(x)) return false;
-> if (x.IsWaiting) return false;
-
-a call that cannot go on yet takes the whole time
-Pause.cs
-< if (IsWaiting || Function.Store.IsBelow(this) || watch.
-> if (IsWaiting || watch.
-
 an offset of 33 bits loses the highest
 Reader.cs
 < if (!wide) Fail.Invalid("offset out of range");
@@ -1514,3 +1504,103 @@ waiting gives the steps back
 Pause.cs
 < Fuel -= pc;
 > ;
+
+a paused call stays where another one runs
+Pause.cs
+< if (y != null && y != x && !y.Runs)
+> if (y != null && y != x && y.Runs)
+
+the registers of a paused call do not come back
+Pause.cs
+< Array.Copy(x.Registers, 0, Stack, top, x.Size);
+> ;
+
+the vectors of a paused call do not come back
+Pause.cs
+< Array.Copy(x.High, 0, High(), top, x.Size);
+> ;
+
+a paused call that grew keeps the array that is too short
+Pause.cs
+< if (y.Frames == null || y.Registers.Length < y.Size || y.Frames.Length < y.Calls)
+> if (y.Frames == null)
+
+a paused call does not count
+Pause.cs
+< Take(bytes - x.Held, "a paused call");
+> ;
+
+a paused call counts for ever
+Pause.cs
+< taken -= x.Held;
+> ;
+
+a stopped call stays in the list
+Pause.cs
+< if (x.Apart >= 0) Together(x);
+> ;
+
+the code of a joined module goes while a call of it is paused whose place another one took
+Joiner.cs
+< if (Functions[apart[i].Frames[k]].Home == one.Made) return true;
+> ;
+
+the result of a wait goes to the wrong register
+Pause.cs
+< new Pending(type, at - running.At)
+> new Pending(type, 0)
+
+a stack runs in itself
+Stacks.cs
+< if (one == null || one.IsOpen)
+> if (one == null)
+
+the type of a function is not looked at
+Stacks.cs
+< Fail.Trap("indirect call type mismatch");
+> ;
+
+a stack counts nothing when it is made
+Stacks.cs
+< store.Take(Bytes, "a stack");
+> ;
+
+a turn costs nothing
+Stacks.cs
+< - before + 50;
+> - before;
+
+a trap leaves the stacks open
+Stacks.cs
+< if (!stays) End();
+> ;
+
+the first call suspends itself
+Stacks.cs
+< if (what == 1 && count == 1)
+> if (false)
+
+resume says 0 at the end too
+Stacks.cs
+< Answer(done ? 1 : 0);
+> Answer(0);
+
+a waiting stack goes on with its old result
+Pause.cs
+< again.Results = null;
+> ;
+
+the stacks of a call stay after its end
+Stacks.cs
+< if (one != null) Remove(one);
+> ;
+
+a call without Stacks.Run makes a stack
+Stacks.cs
+< if (count == 0 || !open[count - 1].Run.Runs)
+> if (false)
+
+a call that comes back at another place finds its functions at the old one
+Pause.cs
+< x.Frames[i + 2] - x.At + top;
+> x.Frames[i + 2];

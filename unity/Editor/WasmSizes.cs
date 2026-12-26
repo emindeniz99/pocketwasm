@@ -9,7 +9,7 @@ namespace WasmCore.Editor
             switch (symbol)
             {
                 case "FULL": return isHigh ? 137422 : 173889;
-                case "SMALL": return isHigh ? 65081 : 80292;
+                case "TINY": return isHigh ? 65081 : 80292;
                 case "WASM_NO_VALIDATOR": return isHigh ? 8495 : 10123;
                 case "WASM_NO_SIMD": return isHigh ? 9932 : 10396;
                 case "WASM_NO_RELAXED_SIMD": return isHigh ? 75 : 1251;

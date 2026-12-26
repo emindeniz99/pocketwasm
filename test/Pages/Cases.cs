@@ -123,6 +123,7 @@ static class Pages
         Directory.CreateDirectory("persistent");
         First();
         Runs(Slices());
+        Runs(Turns());
         Runs(Later());
         Loads().GetAwaiter().GetResult();
         Hashes().GetAwaiter().GetResult();
@@ -161,6 +162,19 @@ static class Pages
         long script = 1000000;
         //@ README.md: Execution call = instance.Begin("eval", script);
         Is("README, slices", result, script);
+    }
+
+    static IEnumerator Turns()
+    {
+        string said = "";
+        var imports = new Imports().Add("game", "say", "i:", c =>
+        {
+            said += c.Int(0) + " ";
+            return 0;
+        });
+        byte[] file = Bytes("stacks.wasm");
+        //@ docs/stacks.md: var stacks = new Stacks();
+        Is("stacks.md, two tasks", said + run.Result, "10 20 11 21 12 22 4");
     }
 
     static IEnumerator Later()

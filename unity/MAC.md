@@ -55,7 +55,7 @@ A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on t
 2. The Inspector of `orbit` shows its size, four exports and two imports. *Scripts > WebAssembly* on an object has tooltips, and fields in an order that makes sense.
 3. *OrbitSample*, Play: an **orange** cube flies along a flower. In a build from an empty scene too, with the Built-in and the Universal Render Pipeline: pink is wrong.
 4. *EventSample* with *Forget*, Play: a blue window with a time that runs down. Buy it: the window goes, the player has 600 coins, and no error follows. Turn the phone: title, items, time, price and player stay readable. Touch the buttons also in a project with only the new Input System.
-5. *Project Settings > WebAssembly*: is the page clear? Choose Small, Apply: one compile, no error. Then a module with SIMD shows an import error that names the tick, and with the tick it goes.
+5. *Project Settings > WebAssembly*: is the page clear? Choose Tiny, Apply: one compile, no error. Then a module with SIMD shows an import error that names the tick, and with the tick it goes.
 6. A component without its functions: one red line that names the missing one, and a click on it selects the object.
 
 **In a browser.** WebGL: the cube flies.

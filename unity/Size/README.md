@@ -6,7 +6,7 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | Part | Minimal | High |
 |---|---:|---:|
 | **Full**, which a new project has | 173.9 | 137.4 |
-| **Small** | 80.3 | 65.1 |
+| **Tiny** | 80.3 | 65.1 |
 | Validator | 10.1 | 8.5 |
 | SIMD | 10.4 | 9.9 |
 | Relaxed SIMD | 1.3 | 0.1 |
@@ -30,7 +30,7 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | Async in components | 21.3 | 0.3 |
 | `UnityWebRequest`, for a game that does not use it yet | 37.8 | 44.9 |
 
-Full and Small are what the package adds, the component included. A line of a part is what a game saves without it, and for signed modules and components what it pays for them. A game that uses components pays 61 to 95 KB at High too: [docs/sizes.md](../../docs/sizes.md#components). The game uses
+Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for signed modules and components what it pays for them. A game that uses components pays 61 to 95 KB at High too: [docs/sizes.md](../../docs/sizes.md#components). The game uses
 `UnityWebRequest` by itself, as most games do. One that does not also pays the last line for modules from a server, and Unity's C++ behind it: on a phone 620 KB together.
 
 Read a line as good to about 3 KB: zip packs the whole program again each time. In a trial with another game around it the exceptions weighed 4 KB and not 1.

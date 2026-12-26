@@ -199,6 +199,15 @@ namespace WasmCore
             for (int i = 0; i < depth; i++)
                 if (Functions[frames[i * 3]].Home == one.Made)
                     return true;
+#if !WASM_NO_PAUSE
+            for (int i = 0; i < apartCount; i++)
+            {
+                Spend(apart[i].Calls);
+                for (int k = 0; k < apart[i].Calls; k += 3)
+                    if (Functions[apart[i].Frames[k]].Home == one.Made)
+                        return true;
+            }
+#endif
             return false;
         }
 
