@@ -8,10 +8,11 @@
 #   lower       modules that tools/lower made simple before: official tests, random, damaged and hostile ones, two languages
 #   safety      damaged and hostile modules
 #   compiled    modules as C#, which tools/to-csharp writes
+#   sizes       fails when the tables of sizes are of another core. Only when it is named: a full run says it in a note, because tools/sizes.py takes ten minutes and one run before a release does for many changes
 # Not here: test/il2cpp.sh, test/mono.sh, test/AttackAround, test/Faults/plant.py and test/Lower/faults.py, which take longer.
 set -uo pipefail
 case "${1:-}" in -*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
-for one in "$@"; do case $one in core | spec | components | pages | languages | lower | safety | compiled) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
+for one in "$@"; do case $one in core | spec | components | pages | languages | lower | safety | compiled | sizes) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
 "$(dirname "$0")/needs.sh" || exit 2
 parts=" ${*:-core spec components pages languages lower safety compiled} "; part() { [[ "$parts" = *" $1 "* ]]; }
 here="$(cd "$(dirname "$0")" && pwd)"; out="$(mktemp -d "${TMPDIR:-/tmp}/check.XXXX")"
@@ -37,6 +38,7 @@ if part core; then
   start without without; wait_for without
   start checks python3 "$here/../tools/checks.py"; wait_for checks
   start grows "$here/grows.sh"; wait_for grows
+  python3 "$here/../tools/sizes.py" check > "$out/sizes" 2>&1 || echo "note   $(sed 's/^WRONG: //' "$out/sizes")"
   start links python3 "$here/../tools/links.py"; wait_for links
   start where node "$here/Where/where.mjs"; wait_for where
   start wasi "$here/Wasi/run.sh"; wait_for wasi
@@ -50,6 +52,7 @@ if part core; then
   start stacks "$here/Stacks/run.sh"; wait_for stacks
   start random-slices env SLICES=1 "$here/Random/run.sh" 300 7; wait_for random-slices
 fi
+if part sizes; then start sizes python3 "$here/../tools/sizes.py" check; wait_for sizes; fi
 if part spec; then
   start spec-2.0 "$here/Spec/run.sh" 2.0; wait_for spec-2.0
   start spec-own "$here/Spec/run.sh" own; wait_for spec-own; start spec-pages "$here/Spec/run.sh" custom-page-sizes; wait_for spec-pages
