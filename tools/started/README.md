@@ -35,7 +35,7 @@ node out/start.mjs quickjs.wasm -o started.wasm --with out/quickjs.mjs -- -f log
 
 ```csharp
 scripts.Give("log", x => { Debug.Log(x[0]); return null; });
-Imports imports = scripts.AddTo(new Imports { MissingFunctionsTrap = true });
+Imports imports = scripts.AddTo(new Imports());
 new Wasi().AddTo(imports, started);
 scripts.Use(new Instance(started, imports));
 ```
