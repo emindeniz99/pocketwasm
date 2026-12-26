@@ -1,6 +1,6 @@
 # What other languages want of their host
 
-Most languages make programs for WASI, and those run with the class `Wasi` or [plugins/wasi](../wasi/README.md) and nothing from here. Some want functions of their own, because they were made for JavaScript. Each file here gives them to one language. Copy those that your game needs, and in Unity [Checks.cs](../../src/WasmCore/Checks.cs) with them, once: [why](../../unity/README.md#webgl). Nothing in `src` knows them.
+Most languages make programs for WASI, and those run with the class `Wasi` or [plugins/wasi](../wasi/README.md) and nothing from here. Some want functions of their own, because they were made for JavaScript. Each file here gives them to one language. Copy those that your game needs, and in Unity [Checks.cs](../../src/WasmCore/Checks.cs) with them, once: [why](../../unity/settings.md#webgl). Nothing in `src` knows them.
 
 | File | For | With |
 |---|---|---|

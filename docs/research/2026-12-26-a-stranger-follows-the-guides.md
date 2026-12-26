@@ -39,7 +39,7 @@ Repair: write `tiny`, and end the script when `parts.py` fails.
 
 ### 4. Tiny shuts out the events of the panel, and the settings page does not say so
 
-All nine templates make modules with exceptions. Tiny has none, so a game that shipped with Tiny can never show an event, and no download changes that. The pages say it now ([the smallest app](../../unity/README.md#the-smallest-app)). *Project Settings > WebAssembly* does not: the text of *Exceptions* there speaks of C++. It should name the panel, JZ and Lua.
+All nine templates make modules with exceptions. Tiny has none, so a game that shipped with Tiny can never show an event, and no download changes that. The pages say it now ([the smallest app](../../unity/settings.md#the-smallest-app)). *Project Settings > WebAssembly* does not: the text of *Exceptions* there speaks of C++. It should name the panel, JZ and Lua.
 
 Whether *Exceptions* belongs into Tiny is a decision: it costs 3 to 6 KB.
 

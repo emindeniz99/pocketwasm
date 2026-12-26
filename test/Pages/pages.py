@@ -134,7 +134,8 @@ if only in "unity":
     r = run(["unity/stage.sh", package])
     tell("unity/stage.sh", None if r.returncode == 0 else r.stdout[-800:])
     os.makedirs(os.path.join(folder, "Assets"))
-    key = re.search(r"base64: (\S+)", "".join(walk("unity/README.md", folder)))
+    said = [walk("unity/%s.md" % page, folder) for page in ("first-plugin", "server")]
+    key = re.search(r"base64: (\S+)", "".join(said[1]))
     open(os.path.join(folder, "key.txt"), "w").write(key[1] if key else "")
 
 if not only:

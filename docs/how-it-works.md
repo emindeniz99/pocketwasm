@@ -121,7 +121,7 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 - The lines stand on the assembly, because an attribute on a class does not reach a class in it, a lambda or an iterator. The il2cpp of Unity 2021.3 to 6000.6 takes them there.
 - `Compiled.cs` takes them away in two places, with the reason: null for `N`, and the place inside of a piece in `N.In`.
 - The rest does not depend on that setting. A division looks for 0 by itself, for no build of Unity checks that. A `Span`, a `string` and a `List` look at the index in code of .NET, and so do casts and arrays of objects.
-- **A game's own functions are not covered.** `prices[c.Int(0)]` in a WebGL build reads what a module chose. So files of `plugins` have the same lines, and [unity/README.md](../unity/README.md#webgl) says what a game does.
+- **A game's own functions are not covered.** `prices[c.Int(0)]` in a WebGL build reads what a module chose. So files of `plugins` have the same lines, and [unity/README.md](../unity/settings.md#webgl) says what a game does.
 - *Enable Exceptions: None* cannot work: a trap would end the page.
 
 `tools/checks.py` looks for the lines, and `CHECKS=off test/il2cpp.sh` runs the tests in such a build and looks through the C++.

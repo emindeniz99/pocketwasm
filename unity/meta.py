@@ -49,10 +49,13 @@ for folder, folders, files in os.walk(package):
         if not one.endswith(".meta"):
             write(path(one), "file", importer(path(one)))
 
-with open(os.path.join(package, "README.md"), encoding="utf-8") as f:
-    text = f.read()
-with open(os.path.join(package, "README.md"), "w", encoding="utf-8", newline="\n") as f:
-    f.write(re.sub(r"\[([^\]]*)\]\((?!https?:|#)[^)]*\)", r"\1", text))
+pages = [one for one in os.listdir(package) if one.endswith(".md")]
+for page in pages:
+    with open(os.path.join(package, page), encoding="utf-8") as f:
+        text = f.read()
+    with open(os.path.join(package, page), "w", encoding="utf-8", newline="\n") as f:
+        # A link from one page of the package to another stays.
+        f.write(re.sub(r"\[([^\]]*)\]\((?!https?:|#)([^)#]*)[^)]*\)", lambda m: m[0] if m[2] in pages else m[1], text))
 
 if target:
     paths = [os.path.relpath(os.path.join(folder, one), package).replace(os.sep, "/") for folder, _, files in os.walk(package) for one in files]
