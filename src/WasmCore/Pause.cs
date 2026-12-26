@@ -77,14 +77,20 @@ namespace WasmCore
 		long reserve;
 
 		// Whether the code that runs now may stop: no C# function stands between it and Go.
+#if WASM_COMPILED
+		bool CanStop { get { return nesting == 1 && running != null && compiled == 0; } }
+#else
 		bool CanStop { get { return nesting == 1 && running != null; } }
+#endif
+		// After a call inside that had all the fuel of a call: what is left of the slice, and the rest for the next one.
+		void Keep(long slice, long all) { long left = Math.Min(Fuel, Math.Max(0, slice - (all - Fuel))); reserve = Fuel - left; Fuel = left; }
 
 		// Whether a C# function just said that its result comes later.
 		bool Waits { get { return CanStop && running.Waits != null; } }
 
 		internal Pending Wait(FuncType type, int at)
 		{
-			if (!CanStop) Fail.Trap("a C# function can only wait in a call that Begin made, and not inside of another C# function");
+			if (!CanStop) Fail.Trap("a C# function can only wait in a call that Begin made, and not inside of another C# function or one that was compiled to C#");
 			return running.Waits = running.Waits ?? new Pending(type, at);
 		}
 
@@ -124,6 +130,9 @@ namespace WasmCore
 			Fuel = Math.Max(0, Math.Min(steps, MostFuel));
 			reserve = Math.Min(limits.Fuel, MostFuel);
 			nesting = 1; running = x;
+#if WASM_COMPILED
+			room = Room();
+#endif
 			try
 			{
 				for (; ; )

@@ -12,7 +12,7 @@ sealed class Writer
 	// By the module's number: is it written as C#, why not, can something outside call it, can it make the memory grow (or call something that can).
 	readonly bool[] compiled, outside, grows;
 	public readonly Dictionary<int, string> Left = [];
-	readonly Dictionary<string, int> types = [];
+	readonly Dictionary<int, int> types = [];
 	readonly int[] typeOf;
 	readonly SortedSet<int> usedImports = [], usedTables = [], usedGlobals = [], usedTypes = [], outTypes = [], targets = [];
 	readonly StringBuilder all = new();
@@ -28,8 +28,8 @@ sealed class Writer
 		compiled = new bool[functions.Length]; outside = new bool[functions.Length]; grows = new bool[functions.Length];
 		// The first type of several that are the same.
 		typeOf = new int[functions.Length];
-		for (int i = 0; i < m.Types.Length; i++) types.TryAdd(m.Types[i].Key, i);
-		for (int i = 0; i < typeOf.Length; i++) typeOf[i] = types[functions[i].Function.Key];
+		for (int i = 0; i < m.Types.Length; i++) types.TryAdd(m.Types[i].Id, i);
+		for (int i = 0; i < typeOf.Length; i++) typeOf[i] = types[functions[i].Function.Id];
 
 		var scans = new Scan?[functions.Length];
 		for (int i = imported; i < functions.Length; i++)
@@ -39,8 +39,9 @@ sealed class Writer
 			if (scan.Refused != null) Left[i] = scan.Refused; else compiled[i] = true;
 		}
 		// Nothing makes it grow when no function does and nobody else has it.
-		bool shared = m.Imported[2] > 0 || m.Exports.Any(e => e.Kind == ExternKind.Memory), any = shared && (m.Imports.Any(i => i.Kind == ExternKind.Function) || m.Imported[1] > 0 || m.Exports.Any(e => e.Kind == ExternKind.Table));
-		for (int i = imported; i < functions.Length; i++) any |= (scans[i] ?? new Scan(m, i)).Grows;
+		bool shared = m.Imported[2] > 0 || m.Exports.Any(e => e.Kind == ExternKind.Memory), any = shared && m.Imports.Any(i => i.Kind == ExternKind.Function);
+		// A reference that is called may be of another module, whatever way it came.
+		for (int i = imported; i < functions.Length; i++) { Scan s = scans[i] ?? new Scan(m, i); any |= s.Grows || shared && (s.Indirect || s.Refused != null); }
 		for (bool more = any; more;)
 		{
 			more = false;
@@ -55,7 +56,8 @@ sealed class Writer
 		anyGrows = any;
 		for (int i = imported; i < functions.Length; i++)
 		{
-			outside[i] = functions[i].Named;
+			// An interpreted function before it may have marked it already.
+			outside[i] |= functions[i].Named;
 			if (compiled[i]) continue;
 			foreach (int c in (scans[i] ?? new Scan(m, i)).Calls) outside[c] = true;
 		}
@@ -73,7 +75,11 @@ sealed class Writer
 
 		public Scan(Module m, int i) : base(m.Bytes, m.Bodies[(i - m.Imported[0]) * 2], m.Bodies[(i - m.Imported[0]) * 2 + 1])
 		{
-			bool Bad(byte[] ts) => ts.Any(t => t is Type.V128 or Type.Exn);
+			Known = m.List; Numbers = m.Numbers;
+			// A reference to an object may stand only where the collector of the core sees it.
+			bool Bad(int[] ts) => ts.Any(t => t == Type.V128 || Type.Followed(t));
+			bool Other(int i) => i != 0 || m.Items[2][0].Wide || m.Items[2][0].PageLog != 16;
+			bool Large(int i) => m.Items[1][i].Wide;
 			bool wide = Bad(m.Items[0][i].Function.Params) || Bad(m.Items[0][i].Function.Results);
 			for (int k = U(); k > 0; k--) { U(); wide |= Bad([ValueType()]); }
 			for (int depth = 1; depth > 0;)
@@ -84,24 +90,28 @@ sealed class Writer
 				else if (op is Op.Call or Op.ReturnCall) { Calls.Add(X); wide |= Bad(m.Items[0][X].Function.Params) || Bad(m.Items[0][X].Function.Results); }
 				else if (op is Op.CallIndirect or Op.ReturnCallIndirect) { Indirect = true; wide |= Bad(m.Types[X].Params) || Bad(m.Types[X].Results); }
 				else if (op == Op.MemoryGrow) Grows = true;
-				else if (op is Op.GlobalGet or Op.GlobalSet) wide |= Bad([m.Items[3][X].Type]);
+				else if (op is Op.CallRef or Op.BrOnNull or Op.BrOnNonNull or Op.RefAsNonNull or Op.ReturnCallRef || op == Op.RefEq || op >= Op.StructNew && op < Op.FirstSimd) Refused ??= "typed references and objects";
+				if (op is >= Op.FirstLoad and <= Op.LastStore ? Other(M) : op is Op.MemorySize or Op.MemoryGrow or Op.MemoryFill ? Other(X) : op == Op.MemoryCopy ? Other(X) || Other(Y) : op == Op.MemoryInit ? Other(Y) : op == Op.MemoryDiscard) Refused ??= "another kind of memory";
+				if (op is Op.TableGet or Op.TableSet or Op.TableSize or Op.TableGrow or Op.TableFill ? Large(X) : op == Op.TableCopy ? Large(X) || Large(Y) : op is Op.TableInit or Op.CallIndirect && Large(Y)) Refused ??= "a table with addresses of 64 bits";
+				if (op is Op.GlobalGet or Op.GlobalSet) wide |= Bad([m.Items[3][X].Type]);
 				else if (op is Op.TableGet or Op.TableSet or Op.TableGrow or Op.TableFill) wide |= Bad([m.Items[1][X].Type]);
-				else if (op == Op.RefNull) wide |= Bad([(byte)Y]);
+				else if (op == Op.RefNull) wide |= Bad([Y]);
 				if (op >= Op.FirstSimd) wide = true;
 				if (op is Op.ReturnCall or Op.ReturnCallIndirect) Refused ??= "tail call";
 				if (op is Op.TryTable or Op.Throw or Op.ThrowRef) Refused ??= "exceptions";
 			}
-			if (wide) Refused ??= "vectors or references to exceptions";
+			if (wide) Refused ??= "vectors, or references that the collector follows";
 		}
 	}
 
 	// ---- names and types of C#
 
-	static char Letter(byte t) => t switch { Type.I64 => 'l', Type.F32 => 'f', Type.F64 => 'd', _ => 'i' };
+	static char Letter(int t) => t switch { Type.I64 => 'l', Type.F32 => 'f', Type.F64 => 'd', _ => 'i' };
 	static string Sharp(char t) => t switch { 'l' => "long", 'f' => "float", 'd' => "double", _ => "int" };
 	static string Returns(FuncType f) => f.Results.Length == 0 ? "void" : Sharp(Letter(f.Results[0]));
 	static string Parameters(FuncType f) => string.Concat(f.Params.Select((t, i) => $", {Sharp(Letter(t))} a{i}"));
-	static string ToBits(char t, string x) => t switch { 'f' => $"N.I({x})", 'd' => $"N.I({x})", _ => x };
+	// The bits of a constant NaN stay a number: .NET may make a quiet NaN of a signalling one.
+	static string ToBits(char t, string x) => t is not ('f' or 'd') ? x : (x.StartsWith("N.F(") || x.StartsWith("N.D(")) && x.IndexOf(')') == x.Length - 1 && (char.IsDigit(x[4]) || x[4] == '-') ? x[4..^1] : $"N.I({x})";
 	static string FromBits(char t, string x) => t switch { 'i' => $"(int){x}", 'f' => $"N.F((int){x})", 'd' => $"N.D({x})", _ => x };
 
 	string Global(int i)
@@ -111,7 +121,7 @@ sealed class Writer
 		return $"s.Globals[g{i}]";
 	}
 
-	int TypeNumber(FuncType f) { int i = types[f.Key]; return i; }
+	int TypeNumber(FuncType f) => types[f.Id];
 
 	/// <summary>The whole file.</summary>
 	public string Write(string space)
@@ -188,6 +198,8 @@ sealed class Writer
 			public bool Used, Else;
 			// A loop: the line for its label and what a round costs.
 			public int Line;
+			// A loop or the function: the number of its own payment, and how many instructions of small pieces are in it.
+			public int Paid, Small;
 			public char[] Takes => Kind == Op.Loop ? Params : Results;
 		}
 
@@ -203,6 +215,9 @@ sealed class Writer
 		int next;
 		// Where the fuel for the instructions of this piece is paid, and how many there are.
 		int payAt, pay;
+		// The loop or function around the piece, and what each start of one costs.
+		Label payer = null!;
+		readonly List<int> starts = [];
 		bool payChecks, memory, calls, loops;
 		int total;
 
@@ -211,8 +226,9 @@ sealed class Writer
 		// Behind what throws, so that C++ knows that nothing follows.
 		string Leave => type.Results.Length == 0 ? "return;" : "return 0;";
 
-		// A function that calls nothing and has no loop is free up to so many instructions, and so is a piece of a function without a loop's start. Each such payment is 8 bytes of machine code.
-		const int Free = 24, Small = 12;
+		// A function that calls nothing and has no loop is free up to so many instructions, that is all. Each payment is 8 bytes of machine code.
+		// So a small piece is paid for where the loop or function around it starts, whether it runs or not. When there are many of them, the others are paid for where they stand: a round of the loop of QuickJS runs one out of hundreds.
+		const int Free = 24, Small = 12, Together = 24;
 		// The most characters of an operand that waits.
 		const int Longest = 160;
 		// The most operations in one expression, over all variables that it goes through.
@@ -222,11 +238,13 @@ sealed class Writer
 		public Body(Writer w, int number) : base(w.m.Bytes, w.m.Bodies[(number - w.imported) * 2], w.m.Bodies[(number - w.imported) * 2 + 1])
 		{
 			this.w = w;
+			Known = w.m.List; Numbers = w.m.Numbers;
 			type = w.m.Items[0][number].Function;
-			foreach (byte t in type.Params) locals.Add(Letter(t));
+			foreach (int t in type.Params) locals.Add(Letter(t));
 			for (int i = U(); i > 0; i--) { int n = U(); char t = Letter(ValueType()); for (; n > 0; n--) locals.Add(t); }
-			lines.Add(""); Piece(true);
+			lines.Add("");
 			labels.Add(new Label { Kind = Op.Nop, Results = type.Results.Select(Letter).ToArray() });
+			Piece(true);
 			All();
 			Pay();
 
@@ -238,22 +256,33 @@ sealed class Writer
 			Line("Store s = S;");
 			if (!leaf) Line($"if ((o -= {frame}) < 0) {{ s.Deep(); {Leave} }}");
 			else lines[0] = "";
-			if (memory) Line("int[] m = M.Words;"); else foreach (int i in reload) lines[i] = "";
+			if (memory) Line("Words m = Now();"); else foreach (int i in reload) lines[i] = "";
 			foreach (var group in Enumerable.Range(type.Params.Length, locals.Count - type.Params.Length).GroupBy(i => locals[i])) Line($"{Sharp(group.Key)} {string.Join(", ", group.Select(i => $"a{i} = 0"))};");
 			foreach (var group in slots.GroupBy(x => x[0])) Line($"{Sharp("ilfd"["jkuv".IndexOf(group.Key)])} {string.Join(", ", group)};");
-			foreach (string x in lines) Line(x);
+			foreach (string x in lines) Line(Start.Replace(x, m => starts[int.Parse(m.Groups[1].Value)].ToString()));
 			r.Append("\t\t\t}\n\t\t}\n");
 			Text = r.ToString();
 		}
 
 		// ---- fuel: the instructions from here to the next label, all at once
 
-		void Piece(bool checks) { payAt = lines.Count - 1; payChecks = checks; pay = checks ? 1 : 0; }
+		// What a start costs is known at the end of the loop.
+		static readonly System.Text.RegularExpressions.Regex Start = new("#(\\d+)#");
+
+		// checks: the start of the loop or function that stands last in labels.
+		void Piece(bool checks)
+		{
+			payAt = lines.Count - 1; payChecks = checks; pay = checks ? 1 : 0;
+			if (checks) { labels[^1].Paid = starts.Count; starts.Add(0); }
+			payer = labels.Last(l => l.Kind == Op.Loop || l == labels[0]);
+		}
 
 		void Pay()
 		{
 			total += pay;
-			if (payChecks || pay > Small) lines[payAt] += payChecks ? $" if ((s.Fuel -= {pay}) < 0) {{ s.Dry(); {Leave} }}" : $" s.Fuel -= {pay};";
+			if (payChecks) { starts[payer.Paid] += pay; lines[payAt] += $" if ((s.Fuel -= #{payer.Paid}#) < 0) {{ s.Dry(); {Leave} }}"; }
+			else if (pay <= Small && payer.Small + pay <= Together) { starts[payer.Paid] += pay; payer.Small += pay; }
+			else lines[payAt] += $" s.Fuel -= {pay};";
 			lines[payAt] = lines[payAt].Trim();
 			pay = 0;
 		}
@@ -444,10 +473,10 @@ sealed class Writer
 					case Op.TableGet: w.usedTables.Add(X); Now('i', $"s.Get(b{X}, {Pop().Text})"); break;
 					case Op.TableSet: { w.usedTables.Add(X); Entry e = Pop(), at = Pop(); Emit($"s.Set(b{X}, {at.Text}, {e.Text});"); } break;
 					case Op.TableSize: w.usedTables.Add(X); Now('i', $"b{X}.Length"); break;
-					case Op.MemorySize: memory = true; Now('i', "m.Length >> 14"); break;
-					case Op.MemoryGrow: memory = true; Now('i', $"s.Grow(M, {Pop().Text})"); Emit("m = M.Words;"); break;
+					case Op.MemorySize: memory = true; Now('i', "(int)M.Pages"); break;
+					case Op.MemoryGrow: memory = true; Now('i', $"s.Grow(I, {Pop().Text})"); Emit("m = Now();"); break;
 					case Op.DataDrop: Emit($"I.DataLengths[{X}] = 0;"); break;
-					case Op.ElemDrop: Emit($"I.Elements[{X}] = Memory.None;"); break;
+					case Op.ElemDrop: Emit($"I.Elements[{X}] = new int[0];"); break;
 					case Op.TableGrow: { Entry b = Pop(), a = Pop(); Now('i', $"s.Bulk({op}, {X}, 0, {a.Text}, {b.Text}, 0, I)"); } break;
 					case Op.MemoryInit: case Op.MemoryCopy: case Op.MemoryFill: case Op.TableInit: case Op.TableCopy: case Op.TableFill:
 						{ Entry c = Pop(), b = Pop(), a = Pop(); Emit($"s.Bulk({op}, {X}, {Y}, {a.Text}, {b.Text}, {c.Text}, I);"); }
@@ -492,7 +521,7 @@ sealed class Writer
 			else { w.outTypes.Add(t); w.usedImports.Add(function); call = $"o{t}{list}, i{function})"; }
 			if (f.Results.Length == 0) Emit(call + ";"); else Now(Letter(f.Results[0]), call);
 			for (int i = 1; i < f.Results.Length; i++) { char c = Letter(f.Results[i]); Now(c, FromBits(c, $"s.Stack[s.Top + {i}]")); }
-			if (w.m.Items[2].Length > 0 && (function >= 0 ? w.grows[function] : w.anyGrows)) { reload.Add(lines.Count); Emit("m = M.Words;"); }
+			if (w.m.Items[2].Length > 0 && (function >= 0 ? w.grows[function] : w.anyGrows)) { reload.Add(lines.Count); Emit("m = Now();"); }
 		}
 
 
@@ -577,7 +606,7 @@ sealed class Writer
 				0xA7 => $"(int){p}", 0xAC => $"(long){p}", 0xAD => $"(long)(uint){p}",
 				0xB2 or 0xB4 => $"(float){p}", 0xB3 => $"(float)(long)(uint){p}", 0xB5 => $"Numerics.ToFloat({p})", 0xB6 => $"N.Demote({p})",
 				0xB7 or 0xB9 => $"(double){p}", 0xB8 => $"(double)(uint){p}", 0xBA => $"Numerics.ToDouble({p})", 0xBB => $"(double){p}",
-				0xBC or 0xBD => $"N.I({p})", 0xBE => $"N.F({p})", 0xBF => $"N.D({p})",
+				0xBC or 0xBD => ToBits(x.Type, p), 0xBE => $"N.F({p})", 0xBF => $"N.D({p})",
 				0xC0 => $"(int)(sbyte){p}", 0xC1 => $"(int)(short){p}", 0xC2 => $"(long)(sbyte){p}", 0xC3 => $"(long)(short){p}", 0xC4 => $"(long)(int){p}",
 				0x100 or 0x102 => $"N.IntSat({p})", 0x101 or 0x103 => $"N.IntUSat({p})", 0x104 or 0x106 => $"N.LongSat({p})", 0x105 or 0x107 => $"N.LongUSat({p})",
 				_ => throw new NotSupportedException($"operation {op:X}")

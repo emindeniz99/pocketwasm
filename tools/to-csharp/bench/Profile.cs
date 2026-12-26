@@ -13,7 +13,7 @@ static class Program
 		{
 			byte[] u = Encoding.UTF8.GetBytes(s + "\0");
 			int m = (int)i.Call("wasm_malloc", u.Length);
-			u.CopyTo(i.Memory.Bytes.Slice(m));
+			i.Memory.Write(m, u);
 			i.Call("qjs_eval", m, u.Length - 1, m + u.Length - 1, 0);
 		}
 		i.Call("_initialize"); i.Call("qjs_init");

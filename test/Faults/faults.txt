@@ -357,7 +357,7 @@ Snapshot.cs
 
 a state keeps what was in the memory
 Memory.cs
-< Words = None; Size = 0;
+< Words = NoWords.List; Size = 0;
 > Size = 0;
 
 a state keeps functions by their number in the store

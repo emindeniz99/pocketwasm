@@ -5,8 +5,9 @@ def put(name, text): open(f"{to}/{name}.wat", "w").write(text)
 
 # A loop with 1000 small ifs: each has fewer steps than what the writer thinks worth counting.
 small = "(if (local.get 1) (then (local.set 2 (i32.xor (i32.mul (i32.add (local.get 2) (i32.const 3)) (i32.const 5)) (local.get 0)))))\n"
-put("pieces", f"""(module (func (export "f") (param i32 i32) (result i32) (local i32)
-  (loop $l {small * 1000} (br_if $l (local.tee 0 (i32.sub (local.get 0) (i32.const 1))))) (local.get 2)))""")
+for name, count in ("pieces", 1000), ("few", 3):
+    put(name, f"""(module (func (export "f") (param i32 i32) (result i32) (local i32)
+  (loop $l {small * count} (br_if $l (local.tee 0 (i32.sub (local.get 0) (i32.const 1))))) (local.get 2)))""")
 
 # go throws from far behind a jump, below a function that is written as C#; what it jumped over is no fuel to give back.
 long = "(global.set $g (i32.add (global.get $g) (i32.const 1)))\n" * 3000

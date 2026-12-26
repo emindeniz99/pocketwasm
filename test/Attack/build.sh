@@ -4,7 +4,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; core="$(cd "${CORE:-$here/../..}" && pwd)"; src="${SRC:-$core/src/WasmCore}"
 ticks="${TICKS-WASM_SIGNATURES}"
 name=attack; [ -z "${CORE:-}${SRC:-}${TICKS+x}" ] || name="attack-$(echo "$core $src $ticks" | sha256sum | cut -c1-10)"
-mkdir -p "$cache/bin" "$cache/projects/$name"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+cache="${ATTACK:-$cache}"; mkdir -p "$cache/bin" "$cache/projects/$name"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 cat > "$cache/projects/$name/attack.csproj" <<X
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>

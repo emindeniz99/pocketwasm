@@ -195,6 +195,9 @@ namespace WasmCore
 		Enter:
 			f = to; fp = at; Fuel -= pc; pc = 0;
 			if (f.Code == null) Compile(f);
+#if WASM_PROFILE
+			Count(f, Fuel);
+#endif
 			c = f.Code;
 			if (fp + f.Frame > s.Length) Fail.Limit("call stack exhausted");
 			for (int k = f.Type.Params.Length; k < f.Locals; k++) s[fp + k] = 0;
@@ -232,7 +235,14 @@ namespace WasmCore
 					case Op.BrTable: { uint k = (uint)s[fp + i.A]; int go = c[pc + (int)(k < (uint)i.B ? k : (uint)i.B)].D; Fuel += go - pc; pc = go; } break;
 					case Op.Return:
 						s[fp] = s[fp + i.A];
-						if (depth == bottom) { Fuel -= pc; return; }
+						if (depth == bottom)
+						{
+							Fuel -= pc;
+#if WASM_PROFILE
+							Count(null, Fuel);
+#endif
+							return;
+						}
 						depth--;
 						goto Resume;
 					Resume:
@@ -240,6 +250,9 @@ namespace WasmCore
 							int r = depth * 3;
 							f = Functions[frames[r]]; Fuel += frames[r + 1] - pc; pc = frames[r + 1]; fp = frames[r + 2];
 							c = f.Code; m = f.Home.Main.Words;
+#if WASM_PROFILE
+							Count(f, Fuel - pc);
+#endif
 						}
 						break;
 					case Op.CallIndirect: to = Indirect(i.D, s[fp + i.B]); goto Call;

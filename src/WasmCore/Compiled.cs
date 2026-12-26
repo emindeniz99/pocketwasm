@@ -1,3 +1,4 @@
+#if WASM_COMPILED
 using System;
 using System.Runtime.CompilerServices;
 
@@ -17,7 +18,8 @@ namespace Unity.IL2CPP.CompilerServices
 
 namespace WasmCore
 {
-	/// <summary>Functions of a module that tools/to-csharp wrote as C#. One object for each instance.</summary>
+	/// <summary>Functions of a module that tools/to-csharp wrote as C#. One object for each instance.
+	/// Their variables lie on the stack of C#, where the collector of the core does not look, so none of them holds a reference to an object.</summary>
 	public abstract class Compiled
 	{
 		internal readonly Store S;
@@ -48,6 +50,7 @@ namespace WasmCore
 		internal abstract void Enter(int shape, int address, int at, int o);
 
 		internal Function Import(int i) { return (Function)I.Items[0][i]; }
+		[MethodImpl(MethodImplOptions.AggressiveInlining)] internal Words Now() { Words r; r.A = M.Words; return r; }
 		internal Table Table(int i) { return I.Table(i); }
 		internal int GlobalAt(int i) { return I.Items[3][i].Address; }
 		internal int TypeId(int i) { return I.Types[i].Id; }
@@ -69,24 +72,17 @@ namespace WasmCore
 		}
 	}
 
-#if WASM_EXCEPTIONS
-	// An exception of a module on its way through compiled functions, which lie on the stack of C#.
-	sealed class Passing : Exception
-	{
-		public readonly Thrown Thrown;
-		public Passing(Thrown thrown) { Thrown = thrown; }
-	}
-#endif
-
 	public sealed partial class Store
 	{
 		// Stands in Function.Host of a compiled function, so that the interpreter has to ask only once.
 		internal static readonly HostFunction Native = call => 0;
 
+		// How many compiled functions that something else called are running. While there is one, nothing can pause: their variables are on the stack of C#.
+		int compiled;
 		// About how many bytes of the thread's stack compiled functions may still take. They hand the number on from call to call; here it stands while something else runs.
 		int room;
-		// What a change between compiled and interpreted code or C# takes: 576 bytes of clang on x64, by bench/stack.py.
-		const int Change = 768;
+		// What a change between compiled and interpreted code or C# takes. Out and back again is 816 bytes of clang on x64 and pays twice this. .NET takes more before it optimizes, and would end the process.
+		const int Change = 1024;
 		// No function takes less, so as many calls fit as Limits.Depth says.
 		internal const int Least = 128;
 
@@ -98,26 +94,30 @@ namespace WasmCore
 		[MethodImpl(MethodImplOptions.NoInlining)] internal void Dry() { Fail.Limit("out of fuel"); }
 		[MethodImpl(MethodImplOptions.NoInlining)] internal void Unreachable() { Fail.Trap("unreachable"); }
 
-		// From outside into a compiled function.
+		// From outside into a compiled function. An exception of a module goes through it, and what changes here comes back also then.
 		void Enter(Function f, int at)
 		{
 			int was = room, results = f.Type.Results.Length, end = at + Math.Max(f.Type.Params.Length, results);
 			if (end + f.Native.Most + 3 >= Stack.Length || room < Change) Deep();
-			top = end;
-			f.Native.Enter(f.Shape, f.Address, at, room - Change);
-			for (int i = 1; i < results; i++) Stack[at + i] = Stack[end + i];
-			room = was;
-		}
-
-#if WASM_EXCEPTIONS
-		// The same as CallHost, for the interpreter: an exception of a module that came through compiled code goes on in it.
-		Thrown CallOutside(Function f, int at, Instance caller)
-		{
-			int was = room;
-			try { CallHost(f, at, caller); return null; }
-			catch (Passing e) { room = was; return e.Thrown; }
-		}
+#if !WASM_NO_PAUSE
+			long slice = Fuel, all = 0;
+			bool inside = CanStop;
+			if (inside) { all = Fuel = Math.Min(Fuel + reserve, MostFuel); reserve = 0; }
 #endif
+			top = end; compiled++;
+			bool ended = false;
+			try { f.Native.Enter(f.Shape, f.Address, at, room - Change); ended = true; }
+			finally
+			{
+				// As in Call: an interpreted function that it called may have stopped with too much.
+				if (!ended) Fuel -= Longest;
+				compiled--; room = was;
+#if !WASM_NO_PAUSE
+				if (inside && Fuel > 0) Keep(slice, all);
+#endif
+			}
+			for (int i = 1; i < results; i++) Stack[at + i] = Stack[end + i];
+		}
 
 		// From a compiled function to a function that is not: the arguments stand in the registers from Top on, and the results go there.
 		internal void Out(Function f, int o, Instance home)
@@ -148,13 +148,17 @@ namespace WasmCore
 		{
 			Function f = Functions[address];
 			if (f == null) Fail.Trap("uninitialized element");
+#if !WASM_NO_GC
+			if (f.TypeId != type && !TypeList.Is(f.Type, List.All[type])) Fail.Trap("indirect call type mismatch");
+#else
 			if (f.TypeId != type) Fail.Trap("indirect call type mismatch");
+#endif
 			return f;
 		}
 
 		internal int Get(Table table, int i) { return table.Items[Element((uint)i, table.Items)]; }
 		internal void Set(Table table, int i, int value) { table.Items[Element((uint)i, table.Items)] = value; }
-		internal int Grow(Memory memory, int pages) { return (int)Grow(memory, (uint)pages); }
+		internal int Grow(Instance home, int pages) { return (int)Grow(home, 0, pages); }
 
 		internal int Bulk(int op, int x, int y, int p, int q, int r, Instance home)
 		{
@@ -165,32 +169,15 @@ namespace WasmCore
 		}
 	}
 
-#if WASM_PROFILE
-	// Which functions are worth compiling: play the game with this, and give the list to to-csharp.
-	public sealed partial class Store
+	// The words of a memory in either shape, so that the functions below stand here once.
+	struct Words
 	{
-		Function counted;
-		long before;
-
-		void Count(Function f, long left)
-		{
-			if (counted != null) counted.Steps += before - left;
-			counted = f; before = left;
-			if (f != null) f.Steps += 10;
-		}
-	}
-
-	public sealed partial class Instance
-	{
-		/// <summary>For each function that ran interpreted a line: its number in the module, and about how many steps ran in it.</summary>
-		public string Profile()
-		{
-			var r = new System.Text.StringBuilder();
-			for (int i = Module.Imported[0]; i < Items[0].Length; i++) { long n = ((Function)Items[0][i]).Steps; if (n > 0) r.Append(i).Append(' ').Append(n).Append('\n'); }
-			return r.ToString();
-		}
-	}
+#if !WASM_NO_PIECES
+		public int[][] A;
+#else
+		public int[] A;
 #endif
+	}
 
 	// What compiled functions do at each step. il2cpp writes these in the place where they are used.
 	[Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]
@@ -199,42 +186,24 @@ namespace WasmCore
 		const MethodImplOptions Inline = MethodImplOptions.AggressiveInlining;
 
 		// ---- memory, as the interpreter does it. a: the place, o: the offset.
-		[MethodImpl(Inline)] public static int L(int[] m, int a, uint o) { long e = (uint)a + (long)o; return (e & 3) == 0 ? m[(int)(e >> 2)] : Load(m, e); }
-		[MethodImpl(Inline)] public static long LL(int[] m, int a, uint o)
-		{
-			long e = (uint)a + (long)o;
-			if ((e & 3) != 0) return LoadLong(m, e);
-			int k = (int)(e >> 2);
-			return (uint)m[k] | (long)m[k + 1] << 32;
-		}
-		[MethodImpl(Inline)] public static int B(int[] m, int a, uint o) { long e = (uint)a + (long)o; return (byte)(m[(int)(e >> 2)] >> ((int)e << 3)); }
-		[MethodImpl(Inline)] public static int SB(int[] m, int a, uint o) { long e = (uint)a + (long)o; return (sbyte)(m[(int)(e >> 2)] >> ((int)e << 3)); }
-		[MethodImpl(Inline)] public static int H(int[] m, int a, uint o) { long e = (uint)a + (long)o; return (ushort)((e & 3) == 3 ? LoadShort(m, e) : m[(int)(e >> 2)] >> ((int)e << 3)); }
-		[MethodImpl(Inline)] public static int SH(int[] m, int a, uint o) { long e = (uint)a + (long)o; return (short)((e & 3) == 3 ? LoadShort(m, e) : m[(int)(e >> 2)] >> ((int)e << 3)); }
+		[MethodImpl(Inline)] public static int L(Words m, int a, uint o) { long e = (uint)a + (long)o; return (e & 3) == 0 ? Memory.At(m.A, e) : (int)Memory.Get(m.A, e, 4); }
+		[MethodImpl(Inline)] public static long LL(Words m, int a, uint o) { return Memory.AtLong(m.A, (uint)a + (long)o); }
+		[MethodImpl(Inline)] public static int B(Words m, int a, uint o) { long e = (uint)a + (long)o; return (byte)(Memory.At(m.A, e) >> ((int)e << 3)); }
+		[MethodImpl(Inline)] public static int SB(Words m, int a, uint o) { long e = (uint)a + (long)o; return (sbyte)(Memory.At(m.A, e) >> ((int)e << 3)); }
+		[MethodImpl(Inline)] public static int H(Words m, int a, uint o) { long e = (uint)a + (long)o; return (ushort)((e & 3) == 3 ? (int)Memory.Get(m.A, e, 2) : Memory.At(m.A, e) >> ((int)e << 3)); }
+		[MethodImpl(Inline)] public static int SH(Words m, int a, uint o) { long e = (uint)a + (long)o; return (short)((e & 3) == 3 ? (int)Memory.Get(m.A, e, 2) : Memory.At(m.A, e) >> ((int)e << 3)); }
 
-		[MethodImpl(Inline)] public static void PL(int[] m, int a, uint o, int x) { long e = (uint)a + (long)o; if ((e & 3) == 0) m[(int)(e >> 2)] = x; else Store(m, e, x); }
-		[MethodImpl(Inline)] public static void PLL(int[] m, int a, uint o, long x)
+		[MethodImpl(Inline)] public static void PL(Words m, int a, uint o, int x) { long e = (uint)a + (long)o; if ((e & 3) == 0) Memory.To(m.A, e) = x; else Memory.Set(m.A, e, 4, x); }
+		[MethodImpl(Inline)] public static void PLL(Words m, int a, uint o, long x) { Memory.ToLong(m.A, (uint)a + (long)o, x); }
+		[MethodImpl(Inline)] public static void PB(Words m, int a, uint o, int x) { long e = (uint)a + (long)o; int k = (int)e << 3 & 31; ref int w = ref Memory.To(m.A, e); w = w & ~(0xFF << k) | (x & 0xFF) << k; }
+		[MethodImpl(Inline)] public static void PH(Words m, int a, uint o, int x)
 		{
 			long e = (uint)a + (long)o;
-			if ((e & 3) != 0) { StoreLong(m, e, x); return; }
-			int k = (int)(e >> 2);
-			m[k + 1] = (int)(x >> 32); m[k] = (int)x;
+			int k = (int)e << 3 & 31;
+			if (k == 24) { Memory.Set(m.A, e, 2, x); return; }
+			ref int w = ref Memory.To(m.A, e);
+			w = w & ~(0xFFFF << k) | (x & 0xFFFF) << k;
 		}
-		[MethodImpl(Inline)] public static void PB(int[] m, int a, uint o, int x) { long e = (uint)a + (long)o; int k = (int)e << 3 & 31, i = (int)(e >> 2); m[i] = m[i] & ~(0xFF << k) | (x & 0xFF) << k; }
-		[MethodImpl(Inline)] public static void PH(int[] m, int a, uint o, int x)
-		{
-			long e = (uint)a + (long)o;
-			int k = (int)e << 3 & 31, i = (int)(e >> 2);
-			if (k == 24) { StoreShort(m, e, x); return; }
-			m[i] = m[i] & ~(0xFFFF << k) | (x & 0xFFFF) << k;
-		}
-
-		[MethodImpl(MethodImplOptions.NoInlining)] static int Load(int[] m, long e) { return Numerics.Load(m, e); }
-		[MethodImpl(MethodImplOptions.NoInlining)] static long LoadLong(int[] m, long e) { return Numerics.LoadLong(m, e); }
-		[MethodImpl(MethodImplOptions.NoInlining)] static int LoadShort(int[] m, long e) { return Numerics.LoadShort(m, e); }
-		[MethodImpl(MethodImplOptions.NoInlining)] static void Store(int[] m, long e, int x) { Numerics.Store(m, e, x); }
-		[MethodImpl(MethodImplOptions.NoInlining)] static void StoreLong(int[] m, long e, long x) { Numerics.StoreLong(m, e, x); }
-		[MethodImpl(MethodImplOptions.NoInlining)] static void StoreShort(int[] m, long e, int x) { Numerics.StoreShort(m, e, x); }
 
 		// ---- floating point as bits
 		[MethodImpl(Inline)] public static float F(int x) { return BitConverter.Int32BitsToSingle(x); }
@@ -276,8 +245,8 @@ namespace WasmCore
 		public static long LongUSat(double x) { return x > -1.0 && x < 9223372036854775808.0 ? (long)x : Numerics.Whole(x, 3, true); }
 		// Compilers leave out a float that becomes a double and a float again, and with it that a signalling NaN becomes a quiet one.
 		[MethodImpl(Inline)] public static float Demote(double x) { return Quiet((float)x); }
-		[MethodImpl(Inline)] public static float Quiet(float x) { return x == x ? x : F(I(x) | 0x400000); }
-		[MethodImpl(Inline)] public static double Quiet(double x) { return x == x ? x : D(I(x) | 0x8000000000000); }
+		[MethodImpl(Inline)] public static float Quiet(float x) { return float.IsNaN(x) ? F(I(x) | 0x400000) : x; }
+		[MethodImpl(Inline)] public static double Quiet(double x) { return double.IsNaN(x) ? D(I(x) | 0x8000000000000) : x; }
 		// The value itself: see Assign in Writer.cs.
 		[MethodImpl(Inline)] public static int Keep(int x) { return x; }
 		[MethodImpl(Inline)] public static long Keep(long x) { return x; }
@@ -291,3 +260,4 @@ namespace WasmCore
 		[MethodImpl(Inline)] public static double Abs(double x) { return D(I(x) & long.MaxValue); }
 	}
 }
+#endif

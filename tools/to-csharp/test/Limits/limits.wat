@@ -79,4 +79,25 @@
   (func $never (export "never") (result f32) (unreachable))
   ;; 300 variables that are all needed at the end, so each call takes much of the stack
   (func $wide (export "wide") (param i32) (result i32) LOCALS)
+  ;; many calls of the neighbour, which calls C#: the stack and the slice are the same after each
+  (func $many (export "many") (param i32) (result i32) (local i32)
+    (loop $l (local.set 1 (i32.add (local.get 1) (call $many_b (local.get 0)))) (br_if $l (local.tee 0 (i32.sub (local.get 0) (i32.const 1)))))
+    (local.get 1))
+  (func $many_b (param i32) (result i32) (i32.ne (call $again (i32.const 8)) (i32.const 0)))
+  ;; so that the next pair has the other parity
+  (func $pad (param i32) (result i32) (local.get 0))
+  (func $many_c (export "many_c") (param i32) (result i32) (local i32)
+    (loop $l (local.set 1 (i32.add (local.get 1) (call $many_d (local.get 0)))) (br_if $l (local.tee 0 (i32.sub (local.get 0) (i32.const 1)))))
+    (local.get 1))
+  (func $many_d (param i32) (result i32) (i32.ne (call $again (i32.const 8)) (i32.const 0)))
+  ;; the neighbour behind it calls C#, which waits
+  (func $asks (export "asks") (param i32) (result i32) (i32.add (i32.const 1) (call $asks_b (local.get 0))))
+  (func $asks_b (param i32) (result i32) (i32.add (i32.const 1) (call $again (local.get 0))))
+  ;; an object in a variable, while others fill the heap
+  (type $box (struct (field i32)))
+  (func $boxed (param i32) (result (ref null $box)) (struct.new $box (local.get 0)))
+  (func $unboxed (param (ref null $box)) (result i32) (struct.get $box 0 (local.get 0)))
+  (func $fill (loop $l (global.set $g (i32.add (global.get $g) (i32.const 1))) (drop (call $boxed (global.get $g))) (br_if $l (i32.and (global.get $g) (i32.const 0x3FFFF)))))
+  (func $holds (export "holds") (param i32) (result i32) (local (ref null $box))
+    (local.set 1 (call $boxed (local.get 0))) (call $fill) (call $unboxed (local.get 1)))
 )
