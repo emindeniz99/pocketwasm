@@ -2332,6 +2332,23 @@ static class Program
             x.Stop();
         }
         Check(one.Call("sum", 4) == 10, "many that were given up");
+        // C# that says "later" and has the result at once gives no steps for it: 1000 instructions stand before the call.
+        byte[] waits = new Build()
+            .Type("", "")
+            .Add(2, "e", "h", 0, 0)
+            .Function(0, null, Build.Repeat(500, 0x41, 1, 0x1A), 0x03, 0x40, 0x10, 0, 0x0C, 0, 0x0B)
+            .Export("run", 0, 1)
+            .Bytes();
+        int calls = 0;
+        var at = new Instance(new Module(waits), new Imports().Add("e", "h", ":", c =>
+            {
+                if (calls++ < 100000)
+                    c.Wait().Done();
+                return 0;
+            }), new Store());
+        x = at.Begin("run");
+        Check(!x.Run(10000) && calls > 1000 && calls < 10000, "steps of a loop that waits: " + calls + " calls");
+        x.Stop();
         // As deep as the limits allow.
         x = one.Begin("wide", 1);
         string end = "returned";

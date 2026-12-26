@@ -162,6 +162,8 @@ namespace WasmCore
             frames[r + 1] = pc;
             frames[r + 2] = fp;
             top = fp + f.Frame;
+            // As whoever leaves the main loop.
+            Fuel -= pc;
         }
 
         // The arguments stand above what is used, where the call begins.
