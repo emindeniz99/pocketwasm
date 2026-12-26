@@ -33,7 +33,7 @@ namespace WasmCore
 		[Tooltip("A function to call when the module is there. Empty: none. _initialize is called by itself")] public string StartFunction = "";
 		[Tooltip("A function to call in each frame. Empty: none. It may take the seconds since the last frame, as float or double")] public string FrameFunction = "";
 		[Tooltip("Millions of steps for the start and for each call. A step is about one instruction")] public float MillionSteps = 500;
-		[Tooltip("Millions of steps for the function of each frame")] public float MillionStepsPerFrame = 20;
+		[Tooltip("Millions of steps for the function of each frame. A call that needs more goes on in the next frame")] public float MillionStepsPerFrame = 20;
 		[Tooltip("The most memory that the module may use, with what the engine keeps of it")] public int Megabytes = 64;
 		[Tooltip("The most lines that the module may write into the Console in a frame. Then one line says how many were left out")] public int LinesPerFrame = 100;
 
@@ -42,6 +42,10 @@ namespace WasmCore
 		Function frame;
 		long[] frameArguments;
 		bool isDouble;
+		float passed; // since the last call for a frame began
+#if !WASM_NO_PAUSE
+		Execution running; // the call for a frame that is not done
+#endif
 
 		/// <summary>What the module may import. Add functions of the game before the first frame of this component.</summary>
 		public Imports Imports { get; private set; } = new Imports();
@@ -231,12 +235,23 @@ namespace WasmCore
 			if (download != null && (long)download.downloadedBytes > MostBytes) download.Abort();
 #endif
 			if (frame == null) return;
-			seconds[0] = isDouble ? Bits.Of((double)Time.deltaTime) : Bits.Of(Time.deltaTime);
 			limits.Fuel = Steps(MillionStepsPerFrame);
-			// When the core can pause a call, the rest of a long one goes on here in the next frame.
-			try { frame.Call(frameArguments); }
+			try
+			{
+#if !WASM_NO_PAUSE
+				// The rest of a long call goes on in the next frame.
+				if (running == null) { passed += Time.deltaTime; SetSeconds(); running = frame.Begin(frameArguments); passed = 0; }
+				else passed += Time.deltaTime;
+				if (running.Run(limits.Fuel)) running = null;
+#else
+				passed = Time.deltaTime; SetSeconds();
+				frame.Call(frameArguments);
+#endif
+			}
 			catch (Exception e) { frame = null; Fail("call " + FrameFunction + ", which is not called any more", e); }
 		}
+
+		void SetSeconds() { seconds[0] = isDouble ? Bits.Of((double)passed) : Bits.Of(passed); }
 
 		void Fail(string doing, Exception e)
 		{

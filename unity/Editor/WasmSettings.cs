@@ -35,6 +35,8 @@ namespace WasmCore.Editor
 				Without = "Unlinkable: unknown import: wasi_snapshot_preview1.fd_write" },
 			new Part { Name = "Saved states", Symbol = "WASM_NO_SNAPSHOTS", Text = "the component WebAssembly Saved Start, with which an engine such as QuickJS is ready at once, and Instance.Save, Restore and Continue",
 				Without = "each start is a first one, and C# that uses a state does not compile" },
+			new Part { Name = "Pausing", Symbol = "WASM_NO_PAUSE", Text = "calls that go on in the next frame, and C# functions whose result comes later",
+				Without = "a function of a frame that takes too many steps ends in an error" },
 			new Part { Name = "Modules from a server", Symbol = "WASM_NO_URL", Text = "the source Url of the component. If nothing else in the game uses UnityWebRequest, a phone downloads some 620 KB more, most of it Unity's own C++",
 				Without = "modules from a server are not in this game" },
 			new Part { Name = "Kept modules", Symbol = "WASM_NO_LOADER", InSmall = true, Text = "a module of a server stays on the device, so the next start does not wait for the server and works without a network. Also the class Loader", Without = "each start asks the server, and C# that uses Loader does not compile" },

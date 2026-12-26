@@ -62,6 +62,11 @@ namespace WasmCore
 		/// <returns>The first result, or 0.</returns>
 		public long Call(params long[] arguments) { return Store.Call(this, arguments, null); }
 
+#if !WASM_NO_PAUSE
+		/// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
+		public Execution Begin(params long[] arguments) { Store.Check(this, arguments); return new Execution(this, arguments); }
+#endif
+
 		/// <summary>Calls the function without making garbage, and gives all results.</summary>
 		public void Call(long[] arguments, long[] results) { Store.Call(this, arguments, results); }
 	}

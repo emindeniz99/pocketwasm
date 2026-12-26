@@ -69,7 +69,7 @@ static class Program
 		}
 		if (all > 1) foreach (var one in known) { failed++; Console.WriteLine(one.Key + ": passes, but the list says it fails: " + one.Value); }
 		foreach (var one in leftOut) Console.WriteLine("left out, " + one.Key + ": " + one.Value);
-		Console.WriteLine(all + " files, " + clean + " of them complete: " + passed + " passed, " + otherReason + " refused with other words, " + failed + " failed, " + knownFailed + " failed for a known reason, " + Sum() + " left out");
+		Console.WriteLine(all + " files, " + clean + " of them complete: " + passed + " passed, " + otherReason + " refused with other words, " + failed + " failed, " + knownFailed + " failed for a known reason, " + Sum() + " left out" + Slices.Shown);
 		return failed > 0 ? 1 : 0;
 	}
 
@@ -221,7 +221,7 @@ static class Program
 			{
 				var given = new List<long>();
 				foreach (string one in arguments) given.AddRange(Value(one));
-				try { instance.Function(field).Call(given.ToArray(), results); }
+				try { Slices.Call(instance.Function(field), given.ToArray(), results, 10000000000); }
 				catch (WasmTrap e)
 				{
 					TrapKind kind = f[0] == "trap" ? TrapKind.Trap : f[0] == "exhaustion" ? TrapKind.Limit : TrapKind.Exception;

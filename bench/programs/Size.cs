@@ -1,5 +1,5 @@
 // What a game does with the core, for size.sh: a module from bytes, a function of C# for it, a call, its memory. The same with Empty.cs in the place of the core.
-// It uses WASI and the loader when they are there, and with SNAPSHOT or SAVED_START saved states, because the linker throws away what nobody uses.
+// It uses WASI, pausing and the loader when they are there, and with SNAPSHOT or SAVED_START saved states, because the linker throws away what nobody uses.
 using System;
 using System.IO;
 using WasmCore;
@@ -30,6 +30,11 @@ static class Program
 		var instance = Instance.Continue(new Instance(module, imports).Save(), module, imports, new Store(new Limits { Fuel = 1000000 }));
 #else
 		var instance = new Instance(module, imports, new Store(new Limits { Fuel = 1000000 }));
+#endif
+#if !WASM_NO_PAUSE
+		Execution call = instance.Begin("run", 41);
+		while (!call.RunFor(2)) Console.WriteLine(call.IsWaiting);
+		Console.WriteLine(call.Result);
 #endif
 		try { Console.WriteLine(instance.Call("run", 41) + " " + instance.Memory.Pages); }
 		catch (WasmTrap e) { Console.WriteLine(e.Kind + " " + e.Message); }

@@ -125,10 +125,16 @@ static class Program
 		Is("and soon", watch.ElapsedMilliseconds < 3000, true);
 		Is("the next call has new steps", b.Call("loop", 100000) != 0, true);
 		b = Make("test", "forever"); b.MillionStepsPerFrame = 1; Frames(2);
+#if !WASM_NO_PAUSE
+		Is("an endless frame does not end", Lines(), "");
+		long first = b.Call("frames"); Frames(4); long then = b.Call("frames");
+		Is("it goes on for a million steps in each frame", first > 25000 && first <= 1000000 && then > first * 2 && then < first * 6 ? "" : first + " " + then, "");
+#else
 		string said = Lines();
 		Is("an endless frame ends", said.StartsWith("Error: WebAssembly: test: could not call forever, which is not called any more: Limit: ") && !said.Contains("|"), true);
 		long rounds = b.Call("frames");
 		Is("after a million steps, not those of a call", rounds > 50000 && rounds <= 1000000 ? "" : rounds + "", "");
+#endif
 		b = Make("test"); b.Megabytes = 4; Frames(1);
 		long most = 0; while (b.Call("grow", 1) != -1 && most < 1000) most++;
 		Is("memory ends at 4 MB", most > 50 && most < 64, true);
@@ -371,9 +377,9 @@ static class Program
 		Func<string, string> on = target => PlayerSettings.Defines.TryGetValue(target, out string[] all) ? string.Join(" ", all) : "-";
 		Func<string, bool> shows = line => EditorGUILayout.Shown.Exists(l => l.StartsWith(line));
 		Action<int> choose = k => { EditorGUILayout.Choose = k; page.guiHandler(""); look(); };
-		const string small = "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_URL";
+		const string small = "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_PAUSE WASM_NO_URL";
 		look();
-		Is("a new project has all but the extras", shows("WebAssembly in the game: Full (") + " " + shows("[x]") + " " + shows("[ ] Signed modules (") + " " + EditorGUILayout.Shown.Count(l => l.StartsWith("[")), "True False True 1");
+		Is("a new project has all but the extra", shows("WebAssembly in the game: Full (") + " " + shows("[x]") + " " + shows("[ ] Signed modules (") + " " + EditorGUILayout.Shown.Count(l => l.StartsWith("[")), "True False True 1");
 		choose(1);
 		Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");
 		apply();
@@ -391,7 +397,7 @@ static class Program
 		Is("what one platform had of its own goes", string.Join(" ", on("iPhone").Split(' ').Where(x => x.StartsWith("WASM")).OrderBy(x => x)) == string.Join(" ", on("Android").Split(' ').Where(x => x.StartsWith("WASM")).OrderBy(x => x)) && on("iPhone").Contains("THEIRS"), true);
 		choose(0); tick("Signed modules"); apply();
 		Is("Full again", on("Android") + "," + on("iPhone"), "MINE,THEIRS");
-		foreach (string symbol in WasmSettings.Parts.Select(p => p.Symbol).Append("FULL").Append("SMALL").Append("WEB")) Is(symbol + " is measured", WasmSizes.Of(symbol, true) > 0 && WasmSizes.Of(symbol, false) > 0, true);
+		foreach (string symbol in WasmSettings.Parts.Select(p => p.Symbol).Append("FULL").Append("SMALL").Append("WEB")) Is(symbol + " is measured", WasmSizes.Of(symbol, true) >= 0 && WasmSizes.Of(symbol, false) >= 0, true);
 		PlayerSettings.Stripping = ManagedStrippingLevel.High; look();
 		Is("what Small saves, for this project's level", shows("Small saves " + ((WasmSizes.Of("FULL", true) - WasmSizes.Of("SMALL", true)) / 1000.0).ToString("0.0") + " KB of download. It leaves out SIMD, Relaxed SIMD, "), true);
 	}

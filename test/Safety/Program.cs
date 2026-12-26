@@ -272,6 +272,9 @@ static class Program
 #if !WASM_NO_EXCEPTIONS
 		Thrown();
 #endif
+#if !WASM_NO_PAUSE
+		Pauses();
+#endif
 
 		// Two stores do not see each other.
 		var alone = new Instance(module, imports, new Store());
@@ -291,6 +294,8 @@ static class Program
 			.Function(2, null, 0x20, 0, 0x08, 1).Function(3, null, 0x02, Build.Extern, 0x1F, 0x40, 1, 0, 1, 0, 0x20, 0, 0x10, 1, 0x0F, 0x0B, 0x00, 0x0B)
 #if !WASM_NO_TAIL_CALLS
 			.Function(0, null, 0x20, 0, 0x12, 0).Function(0, null, take, 9, after).Export("tail", 0, 10)
+			// left(i) ends in h(i) inside of a block that catches all.
+			.Function(0, null, 0x02, 0x40, 0x1F, 0x40, 1, 2, 0, 0x20, 0, 0x12, 0, 0x0B, 0x0B, 0x41, 1).Export("left", 0, 11)
 #endif
 			.Add(6, I32, 0, 0x41, 55, 0x0B).Export("throw", 0, 2).Export("call", 0, 3).Export("catch", 0, 4).Export("all", 0, 5).Export("again", 0, 6).Export("throwE", 0, 7).Export("catchE", 0, 8);
 		var module = new Module(build.Bytes());
@@ -305,6 +310,7 @@ static class Program
 #if !WASM_NO_TAIL_CALLS
 		Check(one.Call("tail", 5) == 6, "one behind a tail call");
 		Check(one.Call("tail", 7) == 8, "and again");
+		Check(End(() => one.Call("left", 5)) == "Exception", "a block that a tail call left");
 #endif
 		Check(End(() => one.Call("call", 1)) == "Exception", "one that nobody catches");
 		now = c => { for (int i = 0; i < 100; i++) new Instance(module, imports, store); return one.Call("throw", 9); };
@@ -336,12 +342,195 @@ static class Program
 		now = c => one.Call("throwE", c.Long(0));
 		for (int i = 0; i < 100000; i++) one.Call("catchE", store.Reference(mine));
 		Check(store.Object(one.Call("catchE", store.Reference(mine))) == mine, "many exceptions with objects");
+#if !WASM_NO_PAUSE
+		Pending later = null;
+		now = c => { later = c.Wait(); return 8; };
+		Execution x = one.Begin("catchE", 0);
+		x.Run(100); later.Done(store.Reference(mine));
+		Check(x.Run(100) && store.Object(x.Result) == mine, "an object that comes later");
+		x = one.Begin("catchE", 0);
+		x.Run(100); later.Done(8);
+		Check(End(() => x.Run(100)) == "Trap" && x.IsDone, "a number that comes later and is no object");
+#endif
 #endif
 		now = c => one.Call("throw", c.Int(0) + 1);
 		Check(End(() => one.Call("again", 1)) == "Limit", "exceptions through C# for ever");
 		for (int i = 0; i < 20; i++) End(() => one.Call("again", 1));
 		Check(one.Call("catch", 5) == 6 && store.BytesUsed < 8 << 20, "and after many");
 	}
+#endif
+
+#if !WASM_NO_PAUSE
+	// Calls that stop in the middle and go on later.
+	static void Pauses()
+	{
+		// sum(n) is n + (n-1) + .. 1. ask(n) is h(n) + 1, deep(n) is h(5) + n behind n calls, bad(n) counts n down and traps, fill(n) fills 64 KB n times and gives a byte of it, wide(n) calls itself without end.
+		// tail(n) ends in h(n), and more(n) is tail(n) + 1. three(n) is h(h(h(n))). try(n) gives h(n) + 100 through an exception that it throws after h.
+#if WASM_NO_EXCEPTIONS
+		const bool exceptions = false;
+#else
+		const bool exceptions = true;
+#endif
+		var build = new Build().Type("i", "i").Type("i", "").Add(2, "e", "h", 0, 0).Add(5, 0, 1).Add(13, 0, 1)
+			.Function(0, Join(1, 1, I32), 0x03, 0x40, 0x20, 0, 0x20, 1, 0x6A, 0x21, 1, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B, 0x20, 1)
+			.Function(0, null, 0x20, 0, 0x10, 0, 0x41, 1, 0x6A)
+			.Function(0, null, 0x20, 0, 0x04, I32, 0x20, 0, 0x41, 1, 0x6B, 0x10, 3, 0x41, 1, 0x6A, 0x05, 0x41, 5, 0x10, 0, 0x0B)
+			.Function(0, null, 0x03, 0x40, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B, 0x00)
+			.Function(0, null, 0x03, 0x40, 0x41, 0, 0x20, 0, 0x41, 0x80, 0x80, 0x04, 0xFC, 11, 0, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B, 0x41, 9, 0x2D, 0, 0)
+			.Function(0, null, 0x20, 0, 0x10, 6)
+#if !WASM_NO_TAIL_CALLS
+			.Function(0, null, 0x20, 0, 0x12, 0).Function(0, null, 0x20, 0, 0x10, 7, 0x41, 1, 0x6A).Export("tail", 0, 7).Export("more", 0, 8)
+#else
+			.Function(1, null).Function(1, null)
+#endif
+#if !WASM_NO_EXCEPTIONS
+			.Function(0, null, 0x02, I32, 0x1F, 0x40, 1, 0, 0, 0, 0x20, 0, 0x10, 0, 0x08, 0, 0x0B, 0x00, 0x0B, 0x41, 0xE4, 0, 0x6A).Export("try", 0, 9)
+#endif
+			.Function(0, null, 0x20, 0, 0x10, 0, 0x10, 0, 0x10, 0).Export("three", 0, exceptions ? 10 : 9)
+			.Export("m", 2, 0).Export("h", 0, 0).Export("sum", 0, 1).Export("ask", 0, 2).Export("deep", 0, 3).Export("bad", 0, 4).Export("fill", 0, 5).Export("wide", 0, 6);
+#if WASM_NO_EXCEPTIONS
+		var module = new Module(Without(build.Bytes(), 13));
+#else
+		var module = new Module(build.Bytes());
+#endif
+		HostFunction now = null;
+		var store = new Store(new Limits { Fuel = 5000000, Depth = 1000 });
+		var one = new Instance(module, new Imports().Add("e", "h", "i:i", c => now(c)), store);
+
+		// Steps.
+		Execution x = one.Begin("sum", 1000);
+		int runs = 1;
+		while (!x.Run(100)) runs++;
+		Check(x.Result == 500500 && runs > 20 && runs < 100, "a loop of 1000 rounds in runs of 100 steps: " + x.Result + " after " + runs);
+		Check(x.IsDone && x.Run(1) && x.Results.Length == 1, "a call that is done");
+		Check(one.Begin("sum", 100000).Run(long.MaxValue), "all steps there are");
+		x = one.Begin("sum", 1000000000);
+		Check(!x.RunFor(1) && !x.IsDone && !x.IsWaiting, "one millisecond");
+		x.Stop();
+		Check(x.IsDone && x.Results == null && End(() => x.Run(1)) == "InvalidOperationException", "a call that was stopped");
+		Check(End(() => one.Begin("sum")) == "ArgumentException" && End(() => one.Begin("sum", 1, 2)) == "ArgumentException", "arguments that do not fit");
+		x = one.Begin("fill", 7); runs = 1;
+		while (!x.Run(1)) runs++;
+		Check(x.Result == 1 && (runs == 7 || runs == 8), "an instruction with more steps than a run has: " + runs);
+		x = one.Begin("bad", 50);
+		Check(End(() => { while (!x.Run(20)) { } }) == "Trap" && x.IsDone && End(() => x.Run(1)) == "InvalidOperationException", "a trap after some runs");
+		x = one.Begin("wide", 1);
+		Check(End(() => { while (!x.Run(20)) { } }) == "Limit" && one.Call("sum", 3) == 6, "a call without end after some runs");
+
+		// Other calls while one is paused.
+		x = one.Begin("sum", 1000);
+		for (int i = 1; !x.Run(100); i++) if (one.Call("sum", i) != i * (i + 1) / 2 || i % 10 == 0 && End(() => one.Call("wide", 1)) != "Limit") Check(false, "a call while another one is paused");
+		Check(x.Result == 500500, "a paused call after other calls");
+		x = one.Begin("sum", 1000); x.Run(100);
+		Execution y = one.Begin("sum", 2000), z = one.Begin("sum", 10);
+		Check(!y.Run(100) && End(() => x.Run(100)) == "InvalidOperationException", "the older of two");
+		Check(z.Run(1000) && z.Result == 55, "a third one that ends");
+		while (!y.Run(1000)) { }
+		while (!x.Run(1000)) { }
+		Check(y.Result == 2001000 && x.Result == 500500, "one after the other");
+		x = one.Begin("sum", 1000); x.Run(100); y = one.Begin("sum", 2000); y.Run(100);
+		x.Stop();
+		Check(y.IsDone && one.Call("sum", 4) == 10, "with the older one the newer one stops too");
+		x = one.Begin("sum", 1000); x.Run(100);
+		Check(End(() => one.Save()) == "InvalidOperationException", "a state while a call is paused");
+		x.Stop();
+		one.Save();
+		for (int i = 0; i < 300000; i++) { x = one.Begin("sum", 1000); x.Run(1); x.Stop(); }
+		Check(one.Call("sum", 4) == 10, "many that were given up");
+		// As deep as the limits allow.
+		x = one.Begin("wide", 1);
+		string end = "returned";
+		while (end == "returned") { end = End(() => x.Run(0)); if (end == "returned") { string other = End(() => one.Call("wide", 1)); if (other != "Limit") { end = other; } other = End(() => { Execution top = one.Begin("wide", 1); while (!top.Run(100000)) { } }); if (other != "Limit") { end = other; } } }
+		Check(end == "Limit", "a call on top of a deep one: " + end);
+
+		// C# whose result comes later.
+		Pending later = null;
+		now = c => { later = c.Wait(); return 12345; };
+		x = one.Begin("ask", 1);
+		Check(!x.Run(1000) && x.IsWaiting && !x.Run(1000) && !x.RunFor(1000), "a result that is not there yet");
+		Check(End(() => later.Done()) == "ArgumentException" && End(() => later.Done(1, 2)) == "ArgumentException", "results that do not fit");
+		Check(one.Call("sum", 4) == 10, "a call while another one waits");
+		later.Done(41);
+		Check(!x.IsWaiting && !x.IsDone && End(() => later.Done(41)) == "InvalidOperationException", "the result twice");
+		Check(x.Run(1000) && x.Result == 42, "the result");
+		x = one.Begin("deep", 100); while (!x.Run(7) && !x.IsWaiting) { }
+		later.Done(1000);
+		while (!x.Run(7)) { }
+		Check(x.Result == 1100, "behind a hundred calls");
+		x = one.Begin("h", 5); x.Run(10); later.Done(77);
+		Check(x.Run(10) && x.Result == 77, "a C# function alone");
+		now = c => { later = c.Wait(); later.Done(8); return 0; };
+		x = one.Begin("ask", 1);
+		Check(x.Run(1000) && x.Result == 9, "a result that comes before the function ends");
+		now = c => { Pending mine = c.Wait(); var t = new Thread(() => { Thread.Sleep(5); mine.Done(c.Caller == null ? 0 : 6); }); t.Start(); return 0; };
+		x = one.Begin("ask", 1);
+		while (!x.Run(1000)) Thread.Sleep(1);
+		Check(x.Result == 7, "from another thread");
+#if !WASM_NO_TAIL_CALLS
+		now = c => { later = c.Wait(); return 0; };
+		x = one.Begin("tail", 1); x.Run(1000); later.Done(3);
+		Check(x.Run(1000) && x.Result == 3, "at the end of a function");
+		x = one.Begin("more", 1); x.Run(1000); later.Done(3);
+		Check(x.Run(1000) && x.Result == 4, "at the end of a function that another one called");
+#endif
+#if !WASM_NO_EXCEPTIONS
+		now = c => { later = c.Wait(); return 0; };
+		x = one.Begin("try", 1); x.Run(1000); later.Done(3);
+		Check(x.Run(1000) && x.Result == 103, "an exception after that");
+#endif
+		now = c => { later = c.Wait(); throw new InvalidOperationException("mine"); };
+		x = one.Begin("ask", 1);
+		Check(End(() => x.Run(1000)) == "InvalidOperationException" && x.IsDone && !x.IsWaiting, "a C# function that waits and throws");
+		now = c => { c.Wait(); return 0; };
+		Check(End(() => one.Call("ask", 1)) == "Trap", "waiting in a call that cannot stop");
+		x = one.Begin("ask", 1); x.Run(1000); x.Stop();
+		Check(one.Call("sum", 4) == 10, "one that waits is given up");
+
+		// What a C# function calls cannot stop. It takes from the fuel of a call, not only from the steps of the run.
+		now = c => c.Int(0) == 5 ? one.Call("sum", 1000) : one.Call("ask", 5);
+		x = one.Begin("ask", 5);
+		Check(x.Run(10) && x.Result == 500501 || x.Run(10) && x.Result == 500501, "a call back that is longer than the run");
+		x = one.Begin("ask", 6);
+		Check(End(() => { while (!x.Run(10)) { } }) == "returned" && x.Result == 500502, "two of them");
+		now = c => one.Call("sum", 1000000000);
+		x = one.Begin("ask", 5);
+		Check(End(() => { while (!x.Run(10)) { } }) == "Limit", "a call back without end");
+		now = c => { one.Call("sum", 600000); return 1; };
+		x = one.Begin("ask", 5);
+		Check(End(() => { while (!x.Run(10)) { } }) == "returned" && x.Result == 2, "a call back that takes half of the fuel");
+		x = one.Begin("three", 5);
+		Check(End(() => { while (!x.Run(10)) { } }) == "Limit", "three call backs share the fuel of one call");
+		now = c => { if (c.Int(0) == 5) return one.Call("ask", 6); c.Wait(); return 0; };
+		x = one.Begin("ask", 5);
+		Check(End(() => { while (!x.Run(10)) { } }) == "Trap", "waiting inside of a call back");
+		now = c => { x.Run(10); return 0; };
+		x = one.Begin("ask", 5);
+		Check(End(() => { while (!x.Run(10)) { } }) == "InvalidOperationException", "a run inside of the same call");
+		now = c => { one.Begin("sum", 5).Run(10); return 0; };
+		x = one.Begin("ask", 5);
+		Check(End(() => { while (!x.Run(10)) { } }) == "InvalidOperationException", "a run inside of another call");
+		now = c => { x.Stop(); return 0; };
+		x = one.Begin("ask", 5);
+		Check(End(() => { while (!x.Run(10)) { } }) == "InvalidOperationException", "a call that stops itself");
+		Check(one.Call("sum", 4) == 10, "after all that");
+	}
+
+#if WASM_NO_EXCEPTIONS
+	// The module without one of its sections.
+	static byte[] Without(byte[] module, int section)
+	{
+		var r = new List<byte>();
+		for (int i = 0; i < 8; i++) r.Add(module[i]);
+		for (int p = 8; p < module.Length;)
+		{
+			int from = p, id = module[p++], size = 0, shift = 0;
+			do size |= (module[p] & 127) << shift; while ((module[p++] & 128) != 0 && (shift += 7) > 0);
+			p += size;
+			if (id != section) for (int i = from; i < p; i++) r.Add(module[i]);
+		}
+		return r.ToArray();
+	}
+#endif
 #endif
 
 #if !WASM_NO_GC
@@ -385,6 +574,9 @@ static class Program
 		now = c => { long r = c.Long(0); one.Call("waste", 1000000); store.Collect(); one.Call("keep", r); one.Call("waste", 1000000); return 0; };
 		long asked = one.Call("ask", store.Reference(mine));
 		Check(asked == 33 && store.Object(one.Call("other", one.Call("kept"))) == mine, "an object that is an argument while C# calls back");
+
+		for (int i = 0; i < 300000; i++) one.Call("keep", store.Reference(new object()));
+		Check(store.BytesUsed < 4 << 20, "a new object of C# for each of 300,000 calls");
 
 		// Numbers that are no references.
 		Check(End(() => one.Call("keep", 8)) == "Trap" && End(() => one.Call("keep", int.MinValue | 1000 << 1)) == "Trap", "a number that C# made up");

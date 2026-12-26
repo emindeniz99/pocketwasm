@@ -23,6 +23,7 @@ namespace WasmCore
 	public sealed class Store { public Limits Limits; public Store(Limits limits) { Limits = limits; } }
 	public sealed class Memory { public int Pages; }
 	public sealed class SavedStart { readonly string path; public SavedStart(string path, int version) { this.path = path + version; } public Instance Start(Module module, Imports imports, Func<Store> store, Action<Instance> first) { var i = new Instance(module, imports, store()); if (path != null) first(i); return i; } }
+	public sealed class Execution { public long Result; public bool IsWaiting { get { return Result > 1; } } public bool RunFor(double milliseconds) { return milliseconds > Result; } }
 	public sealed class Instance
 	{
 		public Imports Imports; public Memory Memory = new Memory();
@@ -30,6 +31,7 @@ namespace WasmCore
 		public Instance(Module module, Imports imports, Store store = null) { Imports = imports; }
 		public static Instance Continue(byte[] state, Module module, Imports imports, Store store) { return new Instance(module, imports, store) { State = state }; }
 		public byte[] Save() { return State; }
+		public Execution Begin(string name, params long[] arguments) { return new Execution { Result = arguments.Length }; }
 		public long Call(string name, params long[] arguments) { return Imports.Function(new Call()) + arguments.Length; }
 	}
 }

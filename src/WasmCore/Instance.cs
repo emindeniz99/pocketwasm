@@ -161,6 +161,11 @@ namespace WasmCore
 		/// <summary>Calls an exported function, for example <c>Call("add", 2, 3)</c>.</summary>
 		public long Call(string name, params long[] arguments) { return Function(name).Call(arguments); }
 
+#if !WASM_NO_PAUSE
+		/// <summary>A call of an exported function that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
+		public Execution Begin(string name, params long[] arguments) { return Function(name).Begin(arguments); }
+#endif
+
 		/// <summary>The memory of the module, or null.</summary>
 		public Memory Memory { get { return Items[2].Length > 0 ? (Memory)Items[2][0] : null; } }
 	}

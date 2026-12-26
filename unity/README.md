@@ -87,13 +87,13 @@ that function is not called any more; `Error` of the component has the text. `Ca
 A new project has each finished part of WebAssembly. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Small saves:
 
 - **Full**: everything.
-- **Small**: the core with the validator. Without SIMD, exceptions, tail calls, typed references, objects, WASI, saved states and modules from a server.
+- **Small**: the core with the validator. Without SIMD, exceptions, tail calls, typed references, objects, WASI, saved states, pausing and modules from a server.
 - **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
 
 **Kept modules** and **Signed modules** have ticks of their own and are in neither, because they are no part of WebAssembly.
 
 A module that needs a part that is off gets an error with the symbol of that part, when its file is imported. A finished game says only what failed, so look in the editor. **Apply** writes all changes at once, as scripting define symbols
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS`, `WASM_NO_URL`, and `WASM_SIGNATURES` for signed modules.
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS`, `WASM_NO_PAUSE`, `WASM_NO_URL`, and `WASM_SIGNATURES` for signed modules.
 
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 
@@ -124,7 +124,16 @@ saved.First = instance => { scripts.First(instance); scripts.Run(library); };
 b.Make = (module, imports, store) => Instance.Continue(state, module, imports, store);
 ```
 
-The core cannot pause a call yet. When it can, a long call for a frame will go on in the next one.
+A call of *Frame Function* that needs more than *Million Steps Per Frame* goes on in the next frame, and the function is called again after its end, with the seconds since the last call. The game draws and plays meanwhile. `Call` of the
+component still ends in an error at its limit. For a call of your own that takes several frames, ask the engine:
+
+```csharp
+Execution call = b.Instance.Begin("solve", 42);
+while (!call.RunFor(2)) yield return null; // two milliseconds in each frame
+Debug.Log(call.Result);
+```
+
+A C# function may give its result later, such as after a download. It says so with `Pending later = c.Wait();`, and `later.Done(result)` lets the module go on in the next frame. The module sees a plain call.
 
 ## What was tried
 
