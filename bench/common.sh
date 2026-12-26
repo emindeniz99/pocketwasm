@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # common.sh, for the other scripts of this folder.
 # BENCH: where downloads and builds go, outside the repository. Nothing in it may be published: it holds Unity's code.
 # A build has a folder named after what it is made of, so nothing is built twice and nothing deleted.
