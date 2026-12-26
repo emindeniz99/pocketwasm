@@ -11,6 +11,8 @@ An app can leave out garbage collection, exceptions, SIMD and the like, and its 
 | Dart | 84 | 143 | 1.7 |
 | 2 million small objects and nothing else | 157 | 378 | 2.4 |
 
+**On a cheap phone Kotlin is 1.5 times as slow, and it stops for longer.** On a Moto G Play 2024 the longest pause for the collector was 35 ms with 1,000 objects that stay, and 143 ms with 10,000; the core's own took 0.7 and 7.7. A frame has 16.7. So translate plugins that are called now and then, and give the core its own objects when a plugin makes many in each frame. [How a frame looks there](../../docs/research/2026-12-26-what-a-frame-holds.md#kotlin-the-cores-own-collector-and-toolslower).
+
 Each language ran the same program, which counts and sorts words. The numbers are the best of 30 runs on 2026-12-26. [How it works, vectors, and the other way that we tried](../../docs/research/2026-12-26-lowering.md).
 
 ## Do you need it?
@@ -68,7 +70,7 @@ An object that a module turned into an `externref` lives as long as its instance
 
 ### On the phone
 
-`lower.wasm` runs on the smallest core too, for a game that lets its players load modules. It is 296 KB zipped, and takes 160 to 840 ms for a file of 30 to 200 KB on the machine of the table above. A phone will need some three to four times as long; none has run it yet.
+`lower.wasm` runs on the smallest core too, for a game that lets its players load modules. It is 296 KB zipped, and takes 160 to 840 ms for a file of 30 to 200 KB on the machine of the table above. A Moto G Play 2024 takes 0.8 s for 119 KB and 1.3 s for 194 KB, and makes the same file.
 
 ```csharp
 static byte[] Lower(byte[] tool, byte[] module)
