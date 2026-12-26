@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""prepare.py [2.0|3.0|own]...: brings the official tests of WebAssembly into the cache and makes files of them that test/Spec/Program.cs reads. Once; without a version, all.
-own: the tests in the folder own beside this file, each time.
+"""prepare.py [2.0|3.0|own|PROPOSAL]...: brings the official tests of WebAssembly into the cache and makes files of them that test/Spec/Program.cs reads. Once; without a version, all.
+own: the tests in the folder own beside this file, each time. PROPOSAL: the tests that a proposal adds, such as custom-page-sizes.
 
 Needs git and wasm-tools (cargo install wasm-tools --version 1.264.0 --locked). Nothing of it is committed. TESTS: the folder, ~/.cache/csharp-wasm-core-tests without it.
 
@@ -19,7 +19,12 @@ import subprocess
 import sys
 
 COMMITS = {"2.0": "fffc6e12fa454e475455a7b58d3b5dc343980c10", "3.0": "7296ef2a49f97948933a429d754ef3beb4a132ac"}  # the tag wg-2.0, and main on 2026-12-21
-PROPOSALS = ["gc", "function-references", "memory64", "multi-memory", "relaxed-simd", "exceptions", "tail-call", "simd"]
+# Proposals that are not in 3.0: the revision, and the tests in test/core that they add.
+MORE = {"custom-page-sizes": ("61c873a1860acad2772539164f284cc5110f1b1b", "custom-page-sizes/*.wast"),
+        "compact-import-section": ("c968af8596355ad5ba4f78a1d2b291bd136ca249", "compact-import-section/*.wast"),
+        "wide-arithmetic": ("93d0a5a7f5a2e09671fd1a6f1320d6af97a10b0a", "wide-arithmetic.wast"),
+        "memory-control": ("62fac131de7e6406c9c05b493457025c2e42a15c", "")}  # it has no tests yet, only a text
+PROPOSALS = [*MORE, "gc", "function-references", "memory64", "multi-memory", "relaxed-simd", "exceptions", "tail-call", "simd"]
 home = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
 tools = shutil.which("wasm-tools") or str(Path.home() / ".cache/tools/cargo/bin/wasm-tools")
 
@@ -28,13 +33,16 @@ def run(*command, **more):
     return subprocess.run([str(c) for c in command], check=True, **more)
 
 
+NAMES = {"compact-import-section": "compact-imports"}  # where wasm-tools has another name for a proposal
+
+
 def valid(file, without):
-    features = ",".join(["wasm3"] + ["-" + w for w in without])
+    features = ",".join(["wasm3"] + [NAMES.get(one, one) for one in MORE if one not in without] + ["-" + w for w in without if w not in MORE])
     return subprocess.run([tools, "validate", "--features=" + features, str(file)], capture_output=True).returncode == 0
 
 
 def needs(file):
-    """The proposals of 3.0 that a module needs."""
+    """The proposals that a module needs."""
     if valid(file, PROPOSALS):
         return ""
     assert valid(file, []), "%s is no valid module" % file
@@ -94,7 +102,7 @@ def convert(source, folder, out):
     (out / (name + ".txt")).write_text("texts\t%d\n" % texts + "".join("\t".join(map(str, one)) + "\n" for one in lines), encoding="utf-8")
 
 
-for version in sys.argv[1:] or [*COMMITS, "own"]:
+for version in sys.argv[1:] or [*COMMITS, *(one for one in MORE if MORE[one][1]), "own"]:
     if version == "own":
         folder, out = Path(__file__).resolve().parent / "own", home / "tests-own"
         out.mkdir(exist_ok=True, parents=True)
@@ -106,11 +114,12 @@ for version in sys.argv[1:] or [*COMMITS, "own"]:
         continue
     if not (spec / ".git").exists():
         run("git", "init", "-q", spec)
-    run("git", "-C", spec, "fetch", "-q", "--depth", "1", "https://github.com/WebAssembly/spec.git", COMMITS[version])
-    run("git", "-C", spec, "checkout", "-q", "--detach", COMMITS[version])
+    commit, tests = MORE.get(version) or (COMMITS[version], "**/*.wast")
+    run("git", "-C", spec, "fetch", "-q", "--depth", "1", "https://github.com/WebAssembly/%s.git" % (version if version in MORE else "spec"), commit)
+    run("git", "-C", spec, "checkout", "-q", "--detach", commit)
     folder = spec / "test/core"
     out.mkdir(exist_ok=True)
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        list(pool.map(lambda f: convert(f, folder, out), sorted(folder.rglob("*.wast"))))
+        list(pool.map(lambda f: convert(f, folder, out), sorted(folder.glob(tests))))
     (out / "complete").touch()
     print("%s: %d files in %s" % (version, len(list(out.glob("*.txt"))), out))

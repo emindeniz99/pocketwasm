@@ -41,7 +41,7 @@ static partial class Engine
 			return 0;
 		});
 		foreach (string name in module.ImportNames) if (name == "emscripten_date_now") imports.Add("env", name, null, c => Bits.Of(0.0));
-		imports.Add("wasi_snapshot_preview1", "environ_sizes_get", null, c => { c.Memory.Slice(c.Int(0), 4).Clear(); c.Memory.Slice(c.Int(1), 4).Clear(); return 0; }).Add("wasi_snapshot_preview1", "environ_get", null, c => 0);
+		imports.Add("wasi_snapshot_preview1", "environ_sizes_get", null, c => { c.Memory.WriteInt(c.Int(0), 0); c.Memory.WriteInt(c.Int(1), 0); return 0; }).Add("wasi_snapshot_preview1", "environ_get", null, c => 0);
 		lua = new Instance(module, imports);
 		lua.Call("__wasm_call_ctors");
 		long state = lua.Call("luaL_newstate");
@@ -50,7 +50,7 @@ static partial class Engine
 		{
 			byte[] b = Encoding.UTF8.GetBytes(Programs[p + 1] + "\0");
 			int at = (int)lua.Call("malloc", b.Length);
-			b.CopyTo(lua.Memory.Slice(at, b.Length));
+			lua.Memory.Write(at, b);
 			double best = 1e9;
 			string result = "";
 			for (int i = 0; i < (a.Length > 1 ? 1 : 7); i++)
@@ -61,7 +61,7 @@ static partial class Engine
 				best = Math.Min(best, w.Elapsed.TotalMilliseconds);
 				long text = lua.Call("lua_tolstring", state, -1, 0);
 				int length = 0;
-				while (lua.Memory.Bytes[(int)text + length] != 0) length++;
+				while (lua.Memory[(int)text + length] != 0) length++;
 				result = lua.Memory.Text((int)text, length);
 			}
 			Console.WriteLine("Lua " + Programs[p] + "\t" + best.ToString("F3") + "\t" + result);

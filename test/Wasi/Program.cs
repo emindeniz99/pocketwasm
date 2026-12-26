@@ -1,0 +1,371 @@
+// The plugin for WASI and the functions below it: wasi TESTS PLUGIN.wasm FOLDER [-known FILE]. TESTS is what prepare.py prints: the official tests. FOLDER is an empty one that this may fill.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using WasmCore;
+
+static class Program
+{
+	static int tests, wrong;
+	static string folder;
+	static int folders;
+
+	static void Check(bool good, string what) { tests++; if (!good) { wrong++; Console.WriteLine("WRONG " + what); } }
+	static void Same(long got, long want, string what) { Check(got == want, what + ": " + got + ", want " + want); }
+
+	static string New() { string r = Path.Combine(folder, "f" + folders++); Directory.CreateDirectory(r); return r; }
+
+	static string[] Texts(string s) { if (s.Length == 0) return new string[0]; string[] r = s.Split(','); for (int i = 0; i < r.Length; i++) r[i] = Encoding.UTF8.GetString(Convert.FromBase64String(r[i])); return r; }
+
+	static int Main(string[] a)
+	{
+		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+		folder = a[2];
+		var plugin = new Module(File.ReadAllBytes(a[1]));
+		Official(a[0], plugin, a.Length > 4 ? a[4] : null);
+		Console.WriteLine("official: " + tests + " tests, " + wrong + " wrong");
+		Paths(); Files(); Ends(); Room(); Streams(plugin); Linking();
+		Console.WriteLine(tests + " tests, " + wrong + " wrong");
+		return wrong == 0 ? 0 : 1;
+	}
+
+	static void Official(string from, Module plugin, string list)
+	{
+		var known = new Dictionary<string, string>();
+		if (list != null) foreach (string line in File.ReadAllLines(list)) if (line.Length > 0 && line[0] != '#') known.Add(line.Split(' ')[0], line);
+		foreach (string line in File.ReadAllLines(Path.Combine(from, "list.txt")))
+		{
+			string[] p = line.Split('\t');
+			var said = new StringBuilder();
+			var services = new Services
+			{
+				Arguments = Texts(p[4]), Environment = Texts(p[5]), Folder = p[1].Length > 0 ? New() : null,
+				Write = (stream, bytes) => said.Append(stream == 1 ? "" : "2:").Append(Encoding.UTF8.GetString(bytes)),
+			};
+			if (p[1].Length > 0)
+			{
+				string start = Path.Combine(from, p[1]);
+				foreach (string one in Directory.GetFiles(start, "*", SearchOption.AllDirectories)) services.WriteFile(one.Substring(start.Length + 1).Replace('\\', '/'), File.ReadAllBytes(one));
+			}
+			string got;
+			try
+			{
+				int code = Services.Run(services.Start(new Module(File.ReadAllBytes(Path.Combine(from, p[0]))), plugin));
+				string want = p[3].Length == 0 ? "" : Texts(p[3])[0];
+				got = code != int.Parse(p[2]) ? "ends with " + code + ": " + said : want.Length > 0 && said.ToString() != want ? "says " + said : null;
+			}
+			catch (WasmTrap e) { got = e.Kind + " " + e.Message + ": " + said; }
+			services.Close();
+			string name = p[0].Substring(6).Replace("/testsuite/wasm32-wasip1", "").Replace(".wasm", "");
+			if (known.Remove(name)) Check(got != null, name + " passes, but the list says it fails");
+			else Check(got == null, name + " " + got);
+		}
+		foreach (var one in known) Check(false, "no such test: " + one.Key);
+	}
+
+	// ---- the functions without the plugin: a module that gives out what it imports
+
+	sealed class App
+	{
+		public readonly Services Services;
+		public readonly Instance Instance;
+		readonly string[] names = { "text iiii i", "time i l", "random ii ", "sleep l ", "exit i ", "kind i i", "open iiii i", "close ii i", "note il l", "move iiiil i", "seek ili l", "size il l", "change iiiiiii i", "entry iiii i", "info iiii i", "times iiill i" };
+
+		public App(Services services, Limits limits = null)
+		{
+			Services = services;
+			var b = new Build();
+			// Called from the module, because the memory is that of the caller.
+			for (int i = 0; i < names.Length; i++)
+			{
+				string[] p = names[i].Split(' ');
+				var code = new List<object>();
+				for (int k = 0; k < p[1].Length; k++) { code.Add(0x20); code.Add(k); }
+				code.Add(0x10); code.Add(i);
+				b.Type(p[1], p[2]).Add(2, "app", p[0], 0, i).Function(i, null, code.ToArray()).Export(p[0], 0, names.Length + i);
+			}
+			b.Add(5, 0, 2).Export("memory", 2, 0);
+			Instance = new Instance(new Module(b.Bytes()), services.AddTo(new Imports()), new Store(limits));
+		}
+
+		public long this[string name, params long[] values] { get { return Instance.Call(name, values); } }
+		public int Text(int at, string s) { byte[] b = Encoding.UTF8.GetBytes(s); Instance.Memory.Write(at, b); return b.Length; }
+		public long Open(string path, int how, int from = 3) { return this["open", from, 0, Text(0, path), how]; }
+		public long Change(int what, string path, string to = "") { return this["change", what, 3, 0, Text(0, path), 3, 5000, Text(5000, to)]; }
+		public long Write(long file, string s, long offset = -1) { return this["move", file, 10000, Text(10000, s), 1, offset]; }
+		public string Read(long file, int length, long offset = -1) { long n = this["move", file, 20000, length, 0, offset]; return n < 0 ? n.ToString() : Encoding.UTF8.GetString(Instance.Memory.Read(20000, (int)n).ToArray()); }
+		public long Info(string path) { return this["info", 3, 0, Text(0, path), 30000]; }
+	}
+
+	const int Create = 1, IsFolder = 2, Only = 4, Empty = 8, Reads = 16, Writes = 32;
+
+	// What is on the disk are numbers and the index, whatever a program calls its files. So nothing outside the folder can be named.
+	static string Disk(string folder)
+	{
+		var r = new List<string>();
+		foreach (string one in Directory.GetFileSystemEntries(folder)) { string name = Path.GetFileName(one); r.Add(name.StartsWith("index.", StringComparison.Ordinal) ? "index" : name); }
+		r.Sort(StringComparer.Ordinal);
+		return string.Join(" ", r);
+	}
+
+	static void Paths()
+	{
+		string outer = New(), inner = Path.Combine(outer, "in");
+		Directory.CreateDirectory(inner);
+		File.WriteAllText(Path.Combine(outer, "secret"), "secret");
+		var services = new Services { Folder = inner };
+		services.WriteFile("a/f", Encoding.UTF8.GetBytes("inside")); services.WriteFile("a/b/x", new byte[3]);
+		var app = new App(services);
+		foreach (string path in new[] { "../secret", "a/../../secret", "a/b/../../../secret", "..", "../in/a/f", "/a/f", "/", "//a", outer + "/secret", "a/../..", "a/./../../secret" })
+		{
+			foreach (int how in new[] { 0, Reads, Create | Writes, IsFolder }) Same(app.Open(path, how), -76, "open " + path + " with " + how);
+			for (int what = 0; what < 4; what++) Same(app.Change(what, path, "new"), -76, "change " + what + " " + path);
+			Same(app.Change(3, "a/f", path), -76, "move to " + path); Same(app.Info(path), -76, "info of " + path); Same(app["times", 3, 0, app.Text(0, path), 0, 0], -76, "times of " + path);
+			Check(services.ReadFile(path) == null, "the game reads " + path);
+			Check(EndOf(() => services.WriteFile(path, new byte[1])) == "ArgumentException", "the game writes " + path);
+		}
+		Same(app.Open("x/../../secret", 0), -44, "through nothing and up");
+		// Names that some system reads as more than a name, or as the name of another file.
+		string[] odd = { "a\\f", "..\\secret", "C:", "NUL", "con.txt", "a:stream", "index.0", "1", "...", "a.", "a ", " ", "\n", "A", "é", "e\u0301", "~", "*", new string('x', 255) };
+		foreach (string path in odd) { long f = app.Open(path, Create | Only | Writes); Check(f > 3 && app.Write(f, path.Substring(0, 1)) > 0 && app["close", f, -1] == 0, "make '" + path + "': " + f); }
+		foreach (string path in odd) Check(Encoding.UTF8.GetString(services.ReadFile(path)) == path.Substring(0, 1), "'" + path + "' has its own content");
+		Check(Disk(outer) == "in secret" && Disk(inner).Replace("index ", "").Replace(" index", "").Split(' ').Length == 2 + odd.Length && Array.TrueForAll(Directory.GetFiles(inner), x => Path.GetFileName(x) == "index.0" || Path.GetFileName(x) == "index.1" || int.TryParse(Path.GetFileName(x), out _)), "the disk has numbers: " + Disk(inner));
+		Same(app.Open(new string('x', 256), Create), -37, "a long name"); Same(app.Open("a\0b", Create), -28, "a name with a 0"); Same(app.Open("", Create), -44, "no name");
+		// A name that is no UTF-8, one that is too long, one that lies outside the memory.
+		app.Instance.Memory.Write(0, new byte[] { 0x61, 0xC0, 0x80 });
+		Same(app["open", 3, 0, 3, Create], -25, "bad UTF-8"); Same(app["open", 3, 0, 5000, Create], -37, "a long path");
+		Check(End(() => app["open", 3, 131071, 2, 0].ToString()).StartsWith("Trap", StringComparison.Ordinal), "a name outside the memory");
+		foreach (long from in new long[] { -1, 4, 99, int.MaxValue, int.MinValue }) Same(app["open", from, 0, app.Text(0, "a/f"), 0], -8, "open from " + from);
+		Same(app["open", 1, 0, app.Text(0, "a/f"), 0], -54, "open from a stream");
+
+		// From a folder that is open the same rules hold.
+		long b = app.Open("a/b", IsFolder);
+		foreach (string path in new[] { "..", "../f", "../b", "../../../secret", "../..", "x/../.." }) Check(app.Open(path, 0, (int)b) < 0, "out of a folder that is open: " + path);
+		Check(app.Read(app.Open("b/../f", Reads, (int)app.Open("a", IsFolder)), 99) == "inside", "up and down within it");
+		Same(app.Open("x", 0, (int)app.Open("a/f", Reads)), -54, "from a file"); Same(app.Open("a/f/x", Create), -54, "through a file"); Same(app.Open("none/x", Create), -44, "through nothing");
+		services.Close();
+	}
+
+	static string EndOf(Action run) { try { run(); return ""; } catch (Exception e) when (!(e is OutOfMemoryException)) { return e.GetType().Name; } }
+
+	static void Files()
+	{
+		string root = New();
+		var app = new App(new Services { Folder = root });
+		long f = app.Open("a", Create | Reads | Writes);
+		Same(f, 4, "the first number");
+		Same(app.Write(f, "hello"), 5, "write"); Same(app["seek", f, 0, 1], 5, "where it is"); Same(app["seek", f, -2, 2], 3, "from the end");
+		Check(app.Read(f, 9) == "lo" && app.Read(f, 9) == "" && app.Read(f, 3, 1) == "ell" && app["seek", f, 0, 1] == 5, "read, at the end, at an offset");
+		Same(app.Write(f, "J", 0), 1, "write at an offset"); Same(app.Write(f, "!", -2), 1, "write at the end"); Check(Encoding.UTF8.GetString(app.Services.ReadFile("a")) == "Jello!", "what the file has");
+		foreach (long at in new[] { -3, long.MinValue, long.MaxValue, (1L << 60) + 1 }) { Same(app.Write(f, "x", at), -28, "write at " + at); Check(app.Read(f, 1, at) == "-28", "read at " + at); }
+		Same(app["seek", f, -1, 0], -28, "before the start"); Same(app["seek", f, 0, 3], -28, "from nowhere"); Same(app["seek", f, long.MaxValue, 1], -28, "too far");
+		Same(app["seek", f, 1L << 60, 0], 1L << 60, "far"); Same(app["seek", f, 1L << 60, 1], -28, "farther"); Same(app.Write(f, "x"), -51, "write far away"); Same(app["seek", f, 0, 0], 0, "and back");
+		Same(app["size", f, 3], 3, "shorter"); Same(app["size", f, -1], 3, "the size"); Same(app["size", f, long.MaxValue], -51, "far too long"); Same(app["size", f, 65 << 20], -51, "too long");
+		Same(app["note", f, 7], 0, "the first note"); Same(app["note", f, -1], 7, "the note"); Same(app["note", f, -1], 7, "the note is still there");
+		long r = app.Open("a", Reads);
+		Same(app.Write(r, "x"), -8, "write into a file for reading"); Same(app["size", r, 0], -28, "its size"); Same(app["kind", r], 4 + Reads, "its kind"); Same(app["kind", f], 4 + Reads + Writes, "the other kind");
+		long w = app.Open("w", Create | Writes);
+		Check(app.Read(w, 1) == "-8", "read from a file for writing");
+		Same(app.Open("a", Create | Only), -20, "make one that is there"); Same(app.Open("none", Reads), -44, "one that is not there"); Same(app.Open("a", IsFolder), -54, "a file as a folder"); Same(app.Open("a/", 0), -54, "a/");
+		Same(app.Change(1, "d"), 0, "a folder"); Same(app.Change(1, "d"), -20, "again"); Same(app.Open("d", Writes), -31, "write into a folder"); Same(app.Change(0, "d"), -31, "remove it as a file"); Same(app.Change(2, "a"), -54, "remove a file as a folder");
+		long d = app.Open("d", IsFolder);
+		Same(app["kind", d], 3, "the kind of a folder"); Same(app.Write(d, "x"), -31, "write into an open folder"); Same(app["seek", d, 0, 0], -8, "move in a folder"); Same(app["size", d, -1], -8, "the size of a folder");
+		app["close", app.Open("d/x", Create | Writes), -1].ToString();
+		Same(app.Change(2, "d"), -55, "remove a folder that is not empty"); Same(app.Change(3, "d", "d/e"), -28, "a folder into itself"); Same(app.Change(3, "a", "d"), -31, "a file over a folder"); Same(app.Change(3, "d", "a"), -54, "a folder over a file");
+		Same(app.Change(1, "empty"), 0, "one more folder"); Same(app.Change(3, "empty", "d"), -55, "over a folder that is not empty"); Same(app.Change(3, "d", "empty"), 0, "over an empty folder"); Check(app.Services.ReadFile("empty/x") != null, "it came with what is in it");
+		Check(app["open", d, 0, app.Text(0, "x"), Reads] > 0, "a folder that is open moves along");
+		Same(app.Change(1, "z"), 0, "a folder"); long z = app.Open("z", IsFolder); Same(app.Change(2, "z"), 0, "removed while it is open"); Same(app.Open("n", Create, (int)z), -44, "a file in a folder that is gone"); Same(app["info", z, 0, -1, 30000], 0, "it still says what it is");
+		foreach (string path in new[] { ".", "empty/.." }) for (int what = 0; what < 4; what++) Check(app.Change(what, path, "z") < 0, "change " + what + " the root");
+		Same(app.Change(3, "a", "a"), 0, "onto itself"); Same(app.Change(3, "a", "w"), 0, "over another file"); Check(Encoding.UTF8.GetString(app.Services.ReadFile("w")) == "Jel" && app.Services.ReadFile("a") == null, "the new content");
+		Same(app.Change(4, "w"), -28, "no such change");
+
+		// Names in a folder: . and .., then each once, also when the program removes some meanwhile.
+		Same(app["entry", 3, 0, 40000, 100], 25, "the first name"); Same(app.Instance.Memory[40020], 3, "its kind"); Same(app.Instance.Memory[40024], '.', "its letter");
+		string Names(Action between) { var seen = new List<string>(); for (int i = 0; app["entry", 3, i, 40000, 200] is long n && n > 0; i++) { seen.Add(Encoding.UTF8.GetString(app.Instance.Memory.Read(40024, (int)n - 24).ToArray())); between(); } seen.Sort(StringComparer.Ordinal); return string.Join(" ", seen); }
+		Check(Names(() => { }) == ". .. empty w", "the names: " + Names(() => { }));
+		app["close", app.Open("t1", Create), -1].ToString(); app["close", app.Open("t2", Create), -1].ToString();
+		Check(Names(() => { app.Change(0, "t1"); app.Change(0, "t2"); }) == ". .. empty t1 t2 w", "while they are removed");
+		Same(app["entry", 3, 2, 40000, 20], app["entry", 3, 2, 40000, 100], "a part of a name"); Same(app["entry", 3, 9, 40000, 100], -1, "behind the last"); Same(app["entry", 3, -1, 40000, 100], -1, "before the first"); Same(app["entry", f, 0, 0, 9], -54, "in a file");
+
+		// Times.
+		Same(app["times", 3, 0, app.Text(0, "w"), 1000000000, 2000000100], 0, "times"); Same(app["times", 3, 0, app.Text(0, "w"), -1, -1], 0, "none"); Same(app.Info("w"), 0, "info");
+		Check(BitConverter.ToInt64(app.Instance.Memory.Read(30040, 8)) == 1000000000 && BitConverter.ToInt64(app.Instance.Memory.Read(30048, 8)) == 2000000100, "the times");
+
+		// Numbers of files: closed ones are free again, one takes the place of another.
+		Same(app["close", f, -1], 0, "close"); Same(app["close", f, -1], -8, "close again"); Same(app.Write(f, "x"), -8, "write into a closed one");
+		Same(app["close", w, r], 0, "the number of another"); Same(app.Write(r, "new"), 3, "which is now for writing"); Same(app["close", w, -1], -8, "the old number");
+		Same(app["close", r, r], 0, "the same number"); Same(app["kind", r], 4 + Writes, "it stays open");
+		foreach (long i in new long[] { -1, 1000, int.MinValue }) { Same(app["close", i, -1], -8, "close " + i); Same(app["kind", i], -8, "kind " + i); Same(app["close", r, i == -1 ? 1000 : i], -8, "as " + i); }
+		Same(app["close", 3, -1], 0, "close the root"); Same(app.Open("w", Reads), -8, "without a root"); 
+		app.Services.Close();
+		Check(app["kind", 3] == 3, "after Close all is as at the start");
+		app.Services.Close();
+
+		var reader = new App(new Services { Folder = root, IsReadOnly = true });
+		Check(reader.Read(reader.Open("empty/x", Reads), 9) == "", "read only: reading");
+		foreach (int how in new[] { Writes, Create, Empty }) Same(reader.Open(how == Create ? "new" : "w", how), -69, "read only: open with " + how);
+		for (int what = 0; what < 4; what++) Same(reader.Change(what, "w", "v"), -69, "read only: change " + what);
+		Same(reader["times", 3, 0, reader.Text(0, "w"), 0, 0], -69, "read only: times"); Check(reader.Services.ReadFile("new") == null, "read only: nothing new");
+		reader.Services.Close();
+		var none = new App(new Services());
+		Same(none["kind", 3], -8, "without a folder"); Same(none.Open("x", Create), -8, "open without a folder");
+		var gone = new App(new Services { Folder = Path.Combine(root, "gone") });
+		Check(gone.Open("x", Create | Writes) < 0, "a folder that is not there");
+	}
+
+	// The game can end between any two steps on the disk. After each start there is the old or the new state, and nothing is left over.
+	static void Ends()
+	{
+		string root = New(), copy = null;
+		byte[] Text(string x) { return Encoding.UTF8.GetBytes(x); }
+		void Keep() { copy = New(); foreach (string one in Directory.GetFiles(root)) File.Copy(one, Path.Combine(copy, Path.GetFileName(one))); }
+		string Has(string at) { var x = new Services { Folder = at }; string r = ""; foreach (string n in x.FileNames()) r += n + "=" + Encoding.UTF8.GetString(x.ReadFile(n)) + " "; x.Close(); return r; }
+		var app = new App(new Services { Folder = root });
+		app.Services.WriteFile("save", Text("old")); app.Services.WriteFile("d/e/f", Text("deep"));
+		// A file that the program removed while it is open, and the end of the game.
+		long f = app.Open("save", Reads), g = app.Open("new", Create | Writes);
+		app.Write(g, "content"); Same(app.Change(3, "new", "save"), 0, "over a file that is open");
+		Check(app.Read(f, 9) == "old", "the old one can still be read");
+		Keep(); int before = Directory.GetFiles(copy).Length;
+		Check(Has(copy) == "d/e/f=deep save=content " && Directory.GetFiles(copy).Length == before - 1, "the end of the game: " + Has(copy) + Disk(copy));
+		Same(app["times", 3, 0, app.Text(0, "d/e/f"), 5, 6], 0, "times");
+		app.Services.Close(); Same(app.Info("d/e/f"), 0, "info after a new start"); Check(app.Instance.Memory.ReadInt(30040) == 5 && app.Instance.Memory.ReadInt(30048) == 6, "times after a new start"); app.Services.Close();
+		Check(Has(root) == "d/e/f=deep save=content " && Disk(root) == "4 5 index", "closed: " + Has(root) + Disk(root));
+		// Both places of the index: the newer one that is whole counts.
+		string[] places = { Path.Combine(root, "index.0"), Path.Combine(root, "index.1") };
+		int at = File.Exists(places[0]) ? 0 : 1;
+		byte[] old = File.ReadAllBytes(places[at]);
+		var next = new Services { Folder = root }; next.WriteFile("d/more", Text("m")); next.Close();
+		byte[] newer = File.ReadAllBytes(places[1 - at]); Check(!File.Exists(places[at]), "the older index is gone");
+		string both = "d/e/f=deep d/more=m save=content ", one_ = "d/e/f=deep save=content ";
+		byte[] half = new byte[newer.Length / 2], bit = (byte[])newer.Clone(); Array.Copy(newer, half, half.Length); bit[8] ^= 1;
+		foreach (var (x, y, want) in new[] { (old, newer, both), (old, half, one_), (old, bit, one_), (old, null, one_), (null, newer, both), (half, half, ""), (new byte[0], newer, both) })
+			for (int swap = 0; swap < 2; swap++)
+			{
+				string here = New(); foreach (string file in Directory.GetFiles(root)) if (!file.Contains("index")) File.Copy(file, Path.Combine(here, Path.GetFileName(file)));
+				if (x != null) File.WriteAllBytes(Path.Combine(here, "index." + swap), x); if (y != null) File.WriteAllBytes(Path.Combine(here, "index." + (1 - swap)), y);
+				Check(Has(here) == want, "an index of " + (x == null ? -1 : x.Length) + " and " + (y == null ? -1 : y.Length) + ": " + Has(here));
+				var again = new Services { Folder = here }; again.WriteFile("z", Text("z")); again.Close(); Check(Has(here) == want + "z=z ", "and it goes on: " + Has(here));
+			}
+		// A file whose content is not there any more is empty.
+		File.Delete(Path.Combine(root, "4")); Check(Has(root) == "d/e/f= d/more=m save=content ", "a file is missing: " + Has(root));
+		Check(EndOf(() => next.WriteFile("save/x", old)) == "ArgumentException" && EndOf(() => next.WriteFile("d", old)) == "ArgumentException" && next.ReadFile("d") == null && next.ReadFile("none") == null, "a file as a folder, and the other way round");
+		next.Close();
+	}
+
+	// What a program can fill, whatever it tries.
+	static long Size(string root) { long n = 0; foreach (string f in Directory.GetFiles(root, "*", SearchOption.AllDirectories)) n += new FileInfo(f).Length; return n; }
+
+	static void Room()
+	{
+		string root = New();
+		var services = new Services { Folder = root, MostBytes = 50000, MostOpen = 10 };
+		services.WriteFile("old", new byte[10000]); services.Close();
+		var app = new App(services);
+		long f = app.Open("a", Create | Reads | Writes);
+		Same(app["move", f, 0, 30000, 1, -1], 30000, "within the limit"); Same(app["move", f, 0, 30000, 1, -1], -51, "over it, with what was there");
+		Same(app["seek", f, 0, 1], 30000, "nothing was written"); Same(app["move", f, 0, 30000, 1, 0], 30000, "over what is there"); Same(app["size", f, 45000], -51, "as a size"); Same(app["move", f, 0, 1, 1, 1L << 59], -51, "far away");
+		Same(app["size", f, 0], 0, "empty"); Same(app["move", f, 0, 30000, 1, 0], 30000, "its room is back");
+		// Removed while it is open: the room is back when it is closed.
+		Same(app.Change(0, "a"), 0, "remove an open file"); long g = app.Open("b", Create | Writes); Same(app["move", g, 0, 30000, 1, -1], -51, "it still takes its room"); Same(app["move", f, 0, 100, 0, 0], 100, "and can be read");
+		Same(app["close", f, -1], 0, "close it"); Same(app["move", g, 0, 30000, 1, -1], 30000, "now there is room");
+		// The same with another file over it.
+		Same(app["close", app.Open("c", Create | Writes), -1], 0, "an empty file"); Same(app.Change(3, "c", "b"), 0, "over an open one"); long h = app.Open("e", Create | Writes); Same(app["move", h, 0, 30000, 1, -1], -51, "the old one takes its room"); Same(app["close", g, -1], 0, "close"); Same(app["move", h, 0, 30000, 1, -1], 30000, "room again");
+		for (int i = 0; i < 100; i++) { app.Change(3, "e", "E"); app.Change(3, "E", "e"); }
+		Same(app["move", h, 0, 30000, 1, 30000], -51, "other names give no room");
+		int made = 0;
+		while (made < 1000 && app.Change(1, "folder" + made) == 0) made++;
+		Check(made > 0 && made < 50, "folders take room too: " + made);
+		Same(app.Open("x", Create | Writes), -51, "and new files");
+		Check(Size(root) <= 52000, "what is on the disk: " + Size(root));
+		// Open files.
+		int open = 0;
+		while (open < 1000 && app.Open("old", Reads) > 0) open++;
+		Check(open > 0 && open < 10, "files open: " + open); Same(app.Open("old", Reads), -33, "too many");
+		app.Services.Close();
+		// Anything at random stays within the folder, the limit, and errors.
+		var random = new Random(1);
+		string outer = New(), inner = Path.Combine(outer, "in");
+		Directory.CreateDirectory(inner);
+		app = new App(new Services { Folder = inner, MostBytes = 200000, MostOpen = 12 });
+		string[] names = { "a", "b", "A", "d", "d/a", "d/b", "d/e", "d/e/f", "..", "../x", "d/..", "d/../a", ".", "d/", "a/", "", "/a", "d/e/../../b", "é", "a.", "a~1" };
+		var results = new HashSet<long>();
+		for (int i = 0; i < 20000; i++)
+		{
+			string name = names[random.Next(names.Length)];
+			long file = random.Next(-1, 14), number = random.Next(4) == 0 ? random.Next() * (long)random.Next() * (random.Next(2) * 2 - 1) : random.Next(-3, 70000);
+			long got;
+			switch (random.Next(10))
+			{
+				case 0: case 1: got = app.Open(name, random.Next(64), random.Next(5) == 0 ? (int)file : 3); break;
+				case 2: got = app["close", file, random.Next(8) == 0 ? random.Next(14) : -1]; break;
+				case 3: case 4: got = app["move", file, 0, random.Next(60000), random.Next(2), number]; break;
+				case 5: got = app["seek", file, number, random.Next(-1, 4)]; break;
+				case 6: got = app["size", file, number]; break;
+				case 7: case 8: got = app.Change(random.Next(5), name, names[random.Next(names.Length)]); break;
+				default: got = random.Next(3) == 0 ? app.Info(name) : random.Next(2) == 0 ? app["times", file, 0, random.Next(-1, 3), number, number] : app["entry", file, random.Next(5), 0, random.Next(60)]; break;
+			}
+			if (got < 0) results.Add(got);
+			// The root is closed at some point.
+			if (i % 100 == 0) { app.Services.Close(); int on = Directory.GetFiles(inner).Length, known = app.Services.FileNames().Length; if (on > known + 1) { Check(false, "step " + i + ": " + on + " files on the disk, " + known + " known"); break; } }
+			if (i % 500 == 0 && Size(inner) > 202000) { Check(false, "step " + i + " made " + Size(inner) + " bytes"); break; }
+		}
+		Same(Directory.GetFileSystemEntries(outer).Length, 1, "at random: nothing outside"); Check(results.Count > 12, "kinds of errors: " + string.Join(" ", results)); Check(Size(inner) <= 202000, "at random: " + Size(inner) + " bytes");
+		app.Services.Close();
+	}
+
+	static void Streams(Module plugin)
+	{
+		var said = new List<string>();
+		var app = new App(new Services { Arguments = new[] { "p", "ü" }, Environment = new[] { "a=b" }, Write = (s, b) => said.Add(s + Encoding.UTF8.GetString(b)), Read = n => Encoding.UTF8.GetBytes("input longer than wanted"), Now = () => 77, Random = b => { for (int i = 0; i < b.Length; i++) b[i] = 9; } });
+		Same(app["text", 0, 1, 0, 1], 2, "a text and its length"); Same(app.Instance.Memory[1], 0, "no more than there is room"); Same(app["text", 0, 2, 0, 9], -1, "behind the last"); Same(app["text", 1, 0, 0, 9], 3, "a variable"); Same(app["text", 0, -1, 0, 9], -1, "before the first");
+		Same(app["time", 0], 77, "the time of the game"); long since = app["time", 1]; Check(since > 0 && app["time", 1] >= since, "the time that never goes back");
+		app["random", 100, 3].ToString(); Check(app.Instance.Memory.ReadInt(100) == 0x090909, "random bytes of the game");
+		Same(app.Write(1, "out"), 3, "output"); Same(app.Write(2, "err"), 3, "errors"); Same(app.Write(1, ""), 0, "nothing"); Check(string.Join(",", said) == "1out,2err", "what the game gets: " + string.Join(",", said));
+		Same(app.Write(0, "x"), -8, "write into the input"); Check(app.Read(1, 5) == "-8", "read from the output"); Check(app.Read(0, 5) == "input", "input, no longer than wanted"); Same(app.Write(1, "x", 0), -70, "at an offset"); Same(app["seek", 1, 0, 0], -70, "move in a stream");
+		Same(app["kind", 0], 2 + Reads, "kind of the input"); Same(app["kind", 1], 2 + Writes, "of the output"); Same(app["close", 1, -1], 0, "close the output"); Same(app.Write(1, "x"), -8, "closed");
+		try { app["exit", 5].ToString(); Check(false, "exit"); } catch (WasmTrap e) { Check(e.Kind == TrapKind.Exit && e.Code == 5, "exit: " + e.Kind + " " + e.Code); }
+		var plain = new App(new Services());
+		plain["random", 0, 1000].ToString(); var seen = new HashSet<byte>(plain.Instance.Memory.Read(0, 1000).ToArray()); Check(seen.Count > 200, "random bytes: " + seen.Count + " kinds"); Same(plain.Read(0, 5).Length, 0, "no input"); Same(plain.Write(1, "x"), 1, "output to nobody");
+		Check(Math.Abs(plain["time", 0] / 1000000000 - DateTimeOffset.UtcNow.ToUnixTimeSeconds()) < 5, "the time of the system");
+		// Work outside costs fuel, so that a loop of calls ends.
+		int calls = 0;
+		var loop = new Instance(new Module(new Build().Type("iiiil", "i").Type("", "").Add(2, "app", "move", 0, 0).Add(5, 0, 1).Export("go", 0, 1).Function(1, null, 0x03, 0x40, 0x41, 1, 0x41, 0, 0x41, 1, 0x41, 1, 0x42, 0x7F, 0x10, 0, 0x1A, 0x0C, 0, 0x0B).Bytes()),
+			new Services { Write = (s, b) => calls++ }.AddTo(new Imports()), new Store(new Limits { Fuel = 100000 }));
+		Check(End(() => loop.Call("go")).Contains("fuel") && calls > 5 && calls <= 20, "a loop of calls: " + calls + " " + End(() => loop.Call("go")));
+#if !WASM_NO_PAUSE
+		// A program that sleeps gives the frame back.
+		var b = new Build().Type("iiii", "i").Type("", "i").Add(2, "wasi_snapshot_preview1", "poll_oneoff", 0, 0).Add(5, 0, 1).Export("memory", 2, 0).Export("go", 0, 1)
+			.Function(1, null, 0x41, 0, 0x42, Build.S(5000000), 0x37, 3, 24, 0x41, 0, 0x41, Build.S(100), 0x41, 1, 0x41, Build.S(200), 0x10, 0);
+		long nanoseconds = 0; Pending later = null;
+		var sleeper = new Services { Sleep = (call, n) => { nanoseconds = n; later = call.Wait(); } }.Start(new Module(b.Bytes()), plugin);
+		Execution run = sleeper.Begin("go");
+		Check(!run.Run(1000000) && run.IsWaiting && nanoseconds == 5000000, "a program that sleeps: " + nanoseconds);
+		Check(!run.Run(1000000), "still asleep");
+		later.Done();
+		Check(run.Run(1000000) && run.Result == 0 && sleeper.Memory.ReadInt(200) == 1, "it wakes up");
+#endif
+	}
+
+	static string End(Action run) { try { run(); return ""; } catch (WasmTrap e) { return e.Kind + ": " + e.Message; } }
+
+	// Two modules that need each other.
+	static void Linking()
+	{
+		Module user = new Module(new Build().Type("", "i").Type("i", "i").Add(2, "m", "one", 0, 0).Add(2, "m", "two", 0, 1).Add(2, "n", "other", 0, 0).Add(4, 0x70, 0, 1).Add(9, 0, 0x41, 0, 0x0B, 1, 0).Export("again", 0, 0)
+			.Function(0, null, 0x10, 0, 0x10, 1).Function(0, null, 0x41, 0, 0x11, 0, 0).Export("go", 0, 3).Export("table", 0, 4).Bytes());
+		Module good = new Module(new Build().Type("", "i").Type("i", "i").Function(0, null, 0x41, 20).Function(1, null, 0x20, 0, 0x41, 1, 0x6A).Export("one", 0, 0).Export("two", 0, 1).Bytes());
+		Module lacks = new Module(new Build().Type("", "i").Function(0, null, 0x41, 20).Export("one", 0, 0).Bytes());
+		Module other = new Module(new Build().Type("", "i").Function(0, null, 0x41, 20).Export("one", 0, 0).Export("two", 0, 0).Bytes());
+		var one = new Instance(user, new Imports { MissingFunctionsTrap = true });
+		Check(End(() => one.Call("go")).StartsWith("Trap", StringComparison.Ordinal), "before the link");
+		Check(End(() => one.Link("m", new Instance(lacks, null, one.Store))).StartsWith("Unlinkable: unknown import", StringComparison.Ordinal), "a function is missing");
+		Check(End(() => one.Link("m", new Instance(other, null, one.Store))).StartsWith("Unlinkable: incompatible import type", StringComparison.Ordinal), "another type");
+		Check(End(() => one.Link("m", new Instance(good))).StartsWith("Unlinkable", StringComparison.Ordinal), "another store");
+		Check(End(() => one.Call("go")).StartsWith("Trap", StringComparison.Ordinal), "a link that failed changes nothing");
+		one.Link("m", new Instance(good, null, one.Store));
+		Same(one.Call("go"), 21, "after the link"); Same(one.Call("table"), 20, "through a table that had the function before"); Same(one.Call("again"), 20, "an import that is exported");
+	}
+}

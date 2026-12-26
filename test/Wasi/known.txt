@@ -1,0 +1,8 @@
+# Official tests of WASI that fail, each with the reason.
+rust/nofollow_errors there are no links
+rust/path_exists no links
+rust/path_link no links
+rust/path_symlink_trailing_slashes no links
+rust/readlink no links
+rust/symlink_create no links
+rust/symlink_filestat no links

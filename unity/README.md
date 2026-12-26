@@ -1,0 +1,120 @@
+# WebAssembly in Unity
+
+Runs `.wasm` modules in a Unity game, in C# only: with Mono and IL2CPP, on phones too. A plugin in C or Rust, a script engine, or rules of the shop can come as a file, also after the game is in the store. A module reaches its
+own memory and the functions that you give it, nothing else. For Unity 2022.3 and 6000.0 and later.
+
+It interprets, so it is for events, rules and small work in a frame, not for heavy work in each frame.
+
+## Install
+
+Unpack the zip into the folder `Packages` of your project, so that `Packages/com.emindeniz99.csharp-wasm-core/package.json` is there. In the repository `unity/stage.sh OUT ZIP` makes both.
+
+*Window > Package Manager > In Project > WebAssembly > Samples* has three samples. Import one, add its component to an empty object and press Play:
+
+- **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
+- **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
+- **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which most projects have.
+
+## Use
+
+1. Put a `.wasm` file below `Assets`. Unity imports it, and an error in it is in the Console at once. The Inspector shows what it exports and imports.
+2. Add the component *Scripts > WebAssembly* to an object and give it the file.
+3. Write the name of a function in *Start Function* or *Frame Function*. The function of each frame may take the seconds since the last one.
+
+A module that wants functions of the game gets them in C#, in an `Awake`, because the module starts in `Start`:
+
+```csharp
+using UnityEngine;
+using WasmCore;
+
+public class Game : MonoBehaviour
+{
+	void Awake()
+	{
+		var plugin = GetComponent<WasmBehaviour>();
+		plugin.Imports.Add("game", "say", "ii:", c => { Debug.Log(c.Text(0)); return 0; });
+		plugin.Started += p => Debug.Log(p.Call("add", 2, 3));
+	}
+}
+```
+
+`"ii:"` says two whole numbers and no result. The letters are `i` and `l` for 32 and 64 bits, `f` for float and `d` for double. A call takes and gives `long`; `Bits.Of` and `Bits.Float` or `Bits.Double` turn floating point into it and
+back. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, and `new Instance(new Module(file.Bytes), imports)` without the component.
+
+### From a file or a server
+
+| Source | Place |
+|---|---|
+| Asset | none: the `.wasm` file of the project |
+| File | a path on the device; without a root it is below `Application.persistentDataPath`. The folder StreamingAssets of an Android game is no folder of files: use an asset |
+| Url | an address. *Modules from a server* of the settings has to be on, as it is in a new project |
+
+**Sign what comes from outside.** `node Tools~/sign.mjs new-key KEY.pem` makes a key and prints its public half for *Public Key*. `node Tools~/sign.mjs KEY.pem NAME VERSION in.wasm out.wasm` signs a module for a name and a version. With a public
+key the component takes only modules that this key signed, for *Signed Name* and at least *Lowest Version*, and keeps those of a server on the device: the next start does not ask the server. Raise *Lowest Version* to get a newer one. Needs
+the tick *Signed modules*; without it a public key is an error, and nothing runs.
+
+### Events for a live game
+
+The sample Event shows how a team can give players a new event without a new game. `offer.ts.txt` is the script; `game.d.ts.txt` lists the functions of the game that it may call, and `EventGame.cs` has them. `EventSample.cs` loads the
+module from the *Address*, a plain web address, or without one from the project. It keeps the time that the server says in its answer, because a player can change the clock of the device. `EventWindows.cs` makes the windows
+in code and loads pictures from their address.
+
+`tools/scripts/build.mjs` in the repository turns a script into a module and says what is wrong with it; `check.mjs` beside it plays a list of tests before players get it. The classes `Script` and `JzScript` of the sample carry texts,
+lists and objects between C# and the script. The sample trusts the device with coins and items. A real game asks its server.
+
+### Limits
+
+| Field | What it limits |
+|---|---|
+| Million Steps | the start, and each `Call` |
+| Million Steps Per Frame | the function of each frame |
+| Megabytes | the memory of the module, with what the engine keeps of it |
+
+A step is about one instruction. On a server's processor a million steps took 2 ms as IL2CPP code; no phone was measured. The core counts steps and not time, so the same call ends at the same place on each device. A
+module that reaches a limit ends in an error, and the game goes on.
+
+### When something is wrong
+
+The Console says the name of the module, what the component wanted to do and why it could not: `WebAssembly: shop: could not call update, which is not called any more: Trap: unreachable`. After an error in the function of a frame
+that function is not called any more; `Error` of the component has the text. `Call` gives the `WasmTrap` to you.
+
+## What is in the game
+
+A new project has each finished part of WebAssembly. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Small saves:
+
+- **Full**: everything.
+- **Small**: the core with the validator. Without SIMD, exceptions, tail calls, typed references, objects, other memories, memory in pieces, WASI, saved states, pausing, joining and modules from a server.
+- **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
+
+**Signed modules** has a tick of its own and is in neither: it is no part of WebAssembly, and a game that checks its files itself does not need it.
+
+A module that needs a part that is off gets an error with the symbol of that part, when its file is imported. A finished game says only what failed, so look in the editor. **Apply** writes all changes at once, as scripting define symbols
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS`, `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_URL`, and `WASM_SIGNATURES` for signed modules.
+
+The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
+
+All stripping levels work, Minimal to High, and no `link.xml` is needed: nothing here is found by its name at run time but the messages of Unity.
+
+## Saved states, and pausing
+
+`b.Instance.Save()` gives the state of a module as bytes. To go on from one, set `Make` before the component starts:
+
+```csharp
+b.Make = (module, imports, store) => Instance.Continue(state, module, imports, store);
+```
+
+A call of *Frame Function* that needs more than *Million Steps Per Frame* goes on in the next frame, and the function is called again after its end, with the seconds since the last call. The game draws and plays meanwhile. `Call` of the
+component still ends in an error at its limit. For a call of your own that takes several frames, ask the engine:
+
+```csharp
+Execution call = b.Instance.Begin("solve", 42);
+while (!call.RunFor(2)) yield return null; // two milliseconds in each frame
+Debug.Log(call.Result);
+```
+
+A C# function may give its result later, such as after a download. It says so with `Pending later = c.Wait();`, and `later.Done(result)` lets the module go on in the next frame. The module sees a plain call.
+
+## What was tried
+
+`unity/check.sh` compiles the package with the compilers of Unity 2022.3 and 6000.0, with and without the ticks, and plays the component, the importer, the page and the samples on a stand-in for Unity. `unity/il2cpp.sh` does it with Unity's
+own linker and il2cpp at all four stripping levels. **Not tried: a real editor, a phone, WebGL.** [MAC.md](MAC.md) has the steps for that.

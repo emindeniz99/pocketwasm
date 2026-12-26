@@ -30,6 +30,9 @@ static class Program
 				case 3: return i.Call("host", 3);
 				case 4: i.Call("endless"); return 0;
 				case 6: try { i.Call("deep", 1000000); return 0; } catch (WasmTrap e) { return e.Message == "call stack exhausted" ? 16 : -1; }
+#if !WASM_NO_PAUSE
+				case 7: c.Wait(); return 0;
+#endif
 				default: return ++turn;
 			}
 		});
@@ -68,11 +71,11 @@ static class Program
 		Instance flat = Make(new Limits { Depth = 1000 });
 		foreach (string f in new[] { "deep", "deep2", "deep3" }) { Is(f + " 40 of 1000", Try(flat, f, 40), "40"); Is(f + " 2000 of 1000", Try(flat, f, 2000), stack); }
 
-		Is("grows", Try(i, "grows", 2), "1077"); Is("pages", i.Memory.Pages, 3);
+		Is("grows", Try(i, "grows", 2), "1077"); Is("pages", i.Memory.Pages, 3L);
 		Is("grows2", Try(Make(), "grows2", 1), "5");
 		Is("grows3", Try(Make(), "grows3", 1), "6"); Is("grows4", Try(Make(), "grows4", 1), "7");
 		Is("too large", Try(i, "grow", 1000), "-1");
-		Is("C# makes it grow", Try(i, "host", 0), "4"); Is("pages", i.Memory.Pages, 4);
+		Is("C# makes it grow", Try(i, "host", 0), "4"); Is("pages", i.Memory.Pages, 4L);
 
 		var results = new long[3];
 		i.Function("two_b").Call(new long[] { 3, 4 }, results);
@@ -93,6 +96,16 @@ static class Program
 		Is("stack inside C#", Try(i, "host", 6), "17");
 		Is("twice", Try(i, "host2", 1), "14");
 		Is("arguments for C#", Try(i, "says", 4), (4 - 9000000000 + 3 + 1).ToString());
+#if !WASM_NO_PAUSE
+		// Only a call without a compiled function in it can wait.
+		string end = "";
+		Execution x = i.Begin("host2", 7);
+		try { x.Run(1000); end = x.IsWaiting ? "waits" : "goes on"; x.Stop(); } catch (WasmTrap e) { end = e.Message.Substring(0, 30); }
+		Is("wait", end, way == "interpreted" ? "waits" : "a C# function can only wait in ");
+		x = i.Begin("deep2", 100);
+		while (!x.Run(3)) { }
+		Is("in slices", x.Result, 100L);
+#endif
 		((Global)i.Export("g")).Value = 0;
 		Is("divide", Try(i, "divide", 7, 0), "Trap: integer divide by zero"); Is("global before the trap", ((Global)i.Export("g")).Value, 1L);
 		Is("divide", Try(i, "divide", int.MinValue, -1), "Trap: integer overflow");
@@ -123,6 +136,11 @@ static class Program
 		Instance k = new Instance(keeps, null, both), g = new Instance(new Module(File.ReadAllBytes(a[3])), new Imports().Add("keeps", k), both);
 		k.Call("set", g.Call("me"));
 		Is("read behind the old end", Try(k, "f"), "99"); Is("written after it grew", Try(k, "at8"), "55");
+		way = "linked late";
+		var late = new Module(File.ReadAllBytes(a[4]));
+		Is("attached", Late.Attach(late), true);
+		Instance l = new Instance(late, new Imports { MissingFunctionsTrap = true }, both);
+		Is("before", Try(l, "f"), "Trap: nothing gives the function x.g"); l.Link("x", g); Is("after", Try(l, "f"), "7");
 		way = "another file";
 		var changed = (byte[])file.Clone(); changed[changed.Length - 1] ^= 1;
 		Is("attached", Whole.Attach(new Module(changed, false)), false);

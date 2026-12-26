@@ -1,0 +1,22 @@
+// What the game offers to scripts. The C# program that belongs to it is Program.cs.
+declare module "game" {
+  /** A thing that a player can buy. */
+  export interface Offer { id: string; title: string; price: number; items: Item[] }
+  export interface Item { kind: "gem" | "gold" | "skin"; count: number }
+
+  export function playerName(): string
+  export function level(): number
+  export function coins(): number
+  /** What was sold before. */
+  export function bought(): string[]
+  /** Takes coins from the player. An error when there are too few. */
+  export function pay(price: number): void
+  export function giveItems(items: Item[]): void
+  /** Shows an offer in the shop until hideOffer. */
+  export function showOffer(offer: Offer, secondsLeft: number): void
+  export function hideOffer(id: string): void
+  /** Asks the player. The answer comes when a button is touched: its place in the list, or null when the player closes the dialog. */
+  export function ask(text: string, buttons: string[]): Promise<number | null>
+  /** The same for a script without promises: the game calls answer later. */
+  export function askThen(text: string, buttons: string[], answer: (button: number | null) => void): void
+}

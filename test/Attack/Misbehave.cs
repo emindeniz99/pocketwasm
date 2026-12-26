@@ -15,7 +15,7 @@ static class Misbehave
 	const string WASI = "wasi_snapshot_preview1";
 
 	// How it ends: "returned", the kind of the trap, or the name of an exception of .NET, which no module may cause.
-	static string End(Action f)
+	public static string End(Action f)
 	{
 		try { f(); return "returned"; }
 		catch (WasmTrap e) { return e.Kind + (e.InnerException == null || e.InnerException is IndexOutOfRangeException ? "" : " by " + e.InnerException.GetType().Name); }
@@ -29,7 +29,7 @@ static class Misbehave
 	public static void Part(string part, Tests t)
 	{
 		if (part == "hosts") { Hosts(t); NotChecked(t); Wasi_(t); Limits_(t); Middle(t); States(t); Many(t); }
-		else if (part == "slow") { Slow(t); Names(t); Free(t); }
+		else if (part == "slow") { Slow(t); Names(t); TypesWithOneHash(t); Free(t); }
 		else if (part == "steps") Steps(t);
 		else Memory_(t);
 	}
@@ -208,6 +208,49 @@ static class Misbehave
 		return names;
 	}
 
+	// The same for the parameters of a type, of which there are few kinds: rows of 24, where each second one is an i32, whose others lead to the same number. Found by chance, which 2^17 tries allow.
+	static List<byte[]> SameTypes(int count, int state, byte other)
+	{
+#if !WASM_NO_FUNCTION_REFERENCES
+		// Two letters for each parameter there, of which the first one differs: TypeList.Describe in References.cs. So all letters that differ are in one half, and no i32 is needed between.
+		const int step = 1, more = 0x8000;
+#else
+		const int step = 2, more = 0;
+#endif
+		var random = new Random(1); byte[] kinds = { 0x7F, 0x7E, 0x7D, 0x7C, 0x70, 0x6F };
+		var types = new List<byte[]> { new byte[0] };
+		while (types.Count < count)
+		{
+			var seen = new Dictionary<int, byte[]>(); byte[] one = null, two = null;
+			while (two == null)
+			{
+				var row = new byte[24]; int h = state;
+				for (int i = 0; i < 24; i += step) { row[i] = kinds[random.Next(kinds.Length)]; if (step == 2) row[i + 1] = other; h = unchecked(h * 33 ^ (row[i] | more)); }
+				if (seen.TryGetValue(h, out one)) { bool same = true; for (int i = 0; i < 24; i++) same &= one[i] == row[i]; if (!same) { two = row; state = h; } } else seen[h] = row;
+			}
+			var next = new List<byte[]>();
+			foreach (byte[] n in types) { next.Add(Join(n, one)); next.Add(Join(n, two)); }
+			types = next;
+		}
+		return types;
+	}
+
+	static void TypesWithOneHash(Tests t)
+	{
+		const int count = 16000;
+		List<byte[]> same = SameTypes(count, 5381, I32);
+		var random = new Random(2);
+		Func<Func<int, byte[]>, long> time = type =>
+		{
+			var b = One(none); for (int i = 0; i < count; i++) { byte[] p = type(i); b.Add(1, 0x60, U(p.Length), p, 0); }
+			byte[] file = b.Bytes(); long ms = 0;
+			for (int i = 0; i < 2; i++) ms = Milliseconds(() => new Instance(new Module(file)));
+			return ms;
+		};
+		long plain = time(i => { byte[] p = (byte[])same[i].Clone(); for (int k = 0; k < p.Length; k += 2) p[k] = (byte)(0x7F - random.Next(4)); return p; }), equal = time(i => same[i]);
+		t.Check("types with one hash code", equal < 20 * plain + 200, count + " types with " + same[0].Length + " parameters take " + equal + " ms, others " + plain + " ms");
+	}
+
 	static void Names(Tests t)
 	{
 		List<string> same = SameHash(20000);
@@ -357,9 +400,9 @@ static class Misbehave
 #endif
 			.Export("m", 2, 0).Export("t", 1, 0).Export("u", 1, 1).Bytes();
 		var one = Make(b);
-		for (int i = 0; i < 65536; i++) one.Memory.Bytes[i] = (byte)(i * 7 + 3);
+		for (int i = 0; i < 65536; i++) one.Memory[i] = (byte)(i * 7 + 3);
 		one.Call("tinit", 2, 0, 3);
-		Func<string> state = () => { int h = 0; foreach (byte x in one.Memory.Bytes) h = unchecked(h * 31 + x); var s = new StringBuilder(h + " "); foreach (string n in new[] { "t", "u" }) { var x = (Table)one.Export(n); for (int i = 0; i < x.Length; i++) s.Append(x[i] == null ? "-" : "f"); } return s.ToString(); };
+		Func<string> state = () => { int h = 0; foreach (byte x in one.Memory.Read(0, (int)one.Memory.Size)) h = unchecked(h * 31 + x); var s = new StringBuilder(h + " "); foreach (string n in new[] { "t", "u" }) { var x = (Table)one.Export(n); for (int i = 0; i < x.Length; i++) s.Append(x[i] == null ? "-" : "f"); } return s.ToString(); };
 		string before = state(), bad = "";
 		uint[] edges = { 0, 1, 9, 10, 11, 100, 65500, 65529, 65533, 65535, 65536, 65537, 0x7FFFFFFF, 0x80000000, 0xFFFF0000, 0xFFFFFFF0, 0xFFFFFFFF };
 		int traps = 0;
@@ -390,7 +433,7 @@ static class Misbehave
 		var module = new Module(b);
 		var imports = new Imports().Add("e", "h", "i:i", c => c.Int(0) + 1);
 		var first = new Instance(module, imports);
-		first.Memory.Bytes[100] = 1; first.Memory.Bytes[60000] = 2;
+		first.Memory[100] = 1; first.Memory[60000] = 2;
 		byte[] state = first.Save();
 		int[] values = { 0, 1, 2, 3, 4, 9, 10, -1, -2, int.MaxValue, int.MinValue, 16383, 16384, 16385, 32768, 65536, 0x40000000, 0x7FFFC000, unchecked((int)0xFFFFC000) };
 		string bad = ""; int works = 0, refused = 0;
@@ -418,9 +461,9 @@ static class Misbehave
 		for (int i = 8; i + 8 < state.Length; i += 8) if (state[i] == 9 && state[i + 1] == 0) { index = i; break; }
 		// Going on in a store that others use leaves them alone.
 		var store = new Store();
-		var neighbour = new Instance(module, imports, store); neighbour.Memory.Bytes[5] = 77;
-		var second = Instance.Continue(state, module, imports, store); second.Memory.Bytes[5] = 1; second.Call("g");
-		t.Same("state-beside-others", neighbour.Memory.Bytes[5] + " " + End(() => neighbour.Call("f", 1)) + " " + index, "77 Limit 16");
+		var neighbour = new Instance(module, imports, store); neighbour.Memory[5] = 77;
+		var second = Instance.Continue(state, module, imports, store); second.Memory[5] = 1; second.Call("g");
+		t.Same("state-beside-others", neighbour.Memory[5] + " " + End(() => neighbour.Call("f", 1)) + " " + index, "77 Limit 16");
 	}
 
 	// ---- many instances in one store

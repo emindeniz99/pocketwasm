@@ -53,10 +53,18 @@ namespace WasmCore
 		{
 			Item[] functions = m.Items[0], tables = m.Items[1], memories = m.Items[2], globals = m.Items[3];
 			foreach (Item one in tables) if (one.Min > one.Max && one.Max != long.MaxValue) Fail.Invalid("size minimum must not be greater than maximum");
-			if (memories.Length > 1) Fail.Invalid("multiple memories");
+#if WASM_NO_MEMORIES
+			if (memories.Length > 1) Reader.Without("WASM_NO_MEMORIES");
+#endif
 			foreach (Item one in memories)
 			{
-				if (one.Min > 65536 || one.Max > 65536 && one.Max != long.MaxValue) Fail.Invalid("memory size must be at most 65536 pages (4GiB)");
+#if !WASM_NO_MEMORIES
+				if (one.PageLog != 16 && one.PageLog != 0) Fail.Invalid("invalid custom page size");
+				long most = one.Wide ? one.PageLog == 0 ? long.MaxValue : 1L << 48 : 1L << 32 - one.PageLog;
+#else
+				const long most = 65536;
+#endif
+				if (one.Min > most || one.Max > most && one.Max != long.MaxValue) Fail.Invalid("memory size must be at most 65536 pages (4GiB)");
 				if (one.Min > one.Max) Fail.Invalid("size minimum must not be greater than maximum");
 			}
 			foreach (Item one in m.Items[4]) if (one.Function.Results.Length > 0) Fail.Invalid("non-empty tag result type");
@@ -76,7 +84,7 @@ namespace WasmCore
 #else
 					if (At(tables, one.Target, "unknown table").Type != one.Type) Mismatch();
 #endif
-					P = one.Offset; Constant(Type.I32, globals.Length);
+					P = one.Offset; Constant(Place(tables[one.Target]), globals.Length);
 				}
 				P = one.Start;
 				if (one.Constants) for (int i = 0; i < one.Length; i++) Constant(one.Type, globals.Length);
@@ -84,8 +92,8 @@ namespace WasmCore
 			foreach (Segment one in m.Data)
 			{
 				if (!one.Active) continue;
-				At(memories, one.Target, "unknown memory");
-				P = one.Offset; Constant(Type.I32, globals.Length);
+				Item to = At(memories, one.Target, "unknown memory");
+				P = one.Offset; Constant(Place(to), globals.Length);
 			}
 			if (m.Start != -1 && At(functions, m.Start, "unknown function").Function.Key != ":") Fail.Invalid("start function");
 			for (int i = m.Imported[0], k = 0; i < functions.Length; i++, k += 2) Body(functions[i].Function, m.Bodies[k], m.Bodies[k + 1]);
@@ -230,7 +238,17 @@ namespace WasmCore
 			return group[low];
 		}
 
-		void Memory() { if (m.Items[2].Length == 0) Fail.Invalid("unknown memory"); }
+		// The type of an address in it.
+#if !WASM_NO_MEMORIES
+		static ValType Place(Item one) { return one.Wide ? Type.I64 : Type.I32; }
+		ValType Address() { return Memory(M); }
+#else
+		static ValType Place(Item one) { return Type.I32; }
+		ValType Address() { return Memory(0); }
+#endif
+		ValType Memory(int i) { return Place(At(m.Items[2], i, "unknown memory")); }
+		// Of the shorter of two ranges.
+		static ValType Lower(ValType x, ValType y) { return x == y ? x : (ValType)Type.I32; }
 		ValType Table(int i) { return At(m.Items[1], i, "unknown table").Type; }
 		ValType Elements(int i)
 		{
@@ -252,7 +270,7 @@ namespace WasmCore
 			if (Table(Y) != Type.Func) Mismatch();
 #endif
 			if ((uint)X >= (uint)m.Types.Length) Fail.Invalid("unknown type");
-			Pop(Type.I32);
+			Pop(Place(m.Items[1][Y]));
 #if !WASM_NO_FUNCTION_REFERENCES
 			return FunctionType(X);
 #else
@@ -412,24 +430,32 @@ namespace WasmCore
 						Pop(one.Type);
 					}
 					break;
-				case Op.TableGet: { ValType t = Table(X); Pop(Type.I32); Push(t); } break;
-				case Op.TableSet: { ValType t = Table(X); Pop(t); Pop(Type.I32); } break;
-				case Op.TableSize: Table(X); Push(Type.I32); break;
-				case Op.TableGrow: { ValType t = Table(X); Pop(Type.I32); Pop(t); Push(Type.I32); } break;
-				case Op.TableFill: { ValType t = Table(X); Pop(Type.I32); Pop(t); Pop(Type.I32); } break;
+				case Op.TableGet: { ValType t = Table(X); Pop(Place(m.Items[1][X])); Push(t); } break;
+				case Op.TableSet: { ValType t = Table(X); Pop(t); Pop(Place(m.Items[1][X])); } break;
+				case Op.TableSize: Table(X); Push(Place(m.Items[1][X])); break;
+				case Op.TableGrow: { ValType t = Table(X), at = Place(m.Items[1][X]); Pop(at); Pop(t); Push(at); } break;
+				case Op.TableFill: { ValType t = Table(X), at = Place(m.Items[1][X]); Pop(at); Pop(t); Pop(at); } break;
 #if !WASM_NO_FUNCTION_REFERENCES
-				case Op.TableInit: { int t = Table(Y); if (!Fits(Elements(X), t)) Mismatch(); Three(); } break;
-				case Op.TableCopy: if (!Fits(Table(Y), Table(X))) Mismatch(); Three(); break;
+				case Op.TableInit: { int t = Table(Y); if (!Fits(Elements(X), t)) Mismatch(); Three(Place(m.Items[1][Y]), Type.I32, Type.I32); } break;
+				case Op.TableCopy: if (!Fits(Table(Y), Table(X))) Mismatch(); Copies(Place(m.Items[1][X]), Place(m.Items[1][Y])); break;
 #else
-				case Op.TableInit: if (Table(Y) != Elements(X)) Mismatch(); Three(); break;
-				case Op.TableCopy: if (Table(X) != Table(Y)) Mismatch(); Three(); break;
+				case Op.TableInit: if (Table(Y) != Elements(X)) Mismatch(); Three(Place(m.Items[1][Y]), Type.I32, Type.I32); break;
+				case Op.TableCopy: if (Table(X) != Table(Y)) Mismatch(); Copies(Place(m.Items[1][X]), Place(m.Items[1][Y])); break;
 #endif
 				case Op.ElemDrop: Elements(X); break;
-				case Op.MemorySize: Memory(); Push(Type.I32); break;
-				case Op.MemoryGrow: Memory(); Pop(Type.I32); Push(Type.I32); break;
-				case Op.MemoryInit: Memory(); DataSegment(X); Three(); break;
+				case Op.MemorySize: Push(Memory(X)); break;
+				case Op.MemoryGrow: Pop(Memory(X)); Push(Memory(X)); break;
+				case Op.MemoryInit: { ValType at = Memory(Y); DataSegment(X); Three(at, Type.I32, Type.I32); } break;
 				case Op.DataDrop: DataSegment(X); break;
-				case Op.MemoryCopy: case Op.MemoryFill: Memory(); Three(); break;
+				case Op.MemoryCopy: Copies(Memory(X), Memory(Y)); break;
+				case Op.MemoryFill: Three(Memory(X), Type.I32, Memory(X)); break;
+#if WASM_PROPOSALS
+				case Op.Add128: case Op.Sub128: Pop(Type.I64); Pop(Type.I64); goto case Op.MulWideS;
+				case Op.MulWideS: case Op.MulWideU: Pop(Type.I64); Pop(Type.I64); Push(Type.I64); Push(Type.I64); break;
+#endif
+#if !WASM_NO_MEMORIES
+				case Op.MemoryDiscard: Pop(Memory(X)); Pop(Memory(X)); break;
+#endif
 				case Op.I32Const: case Op.I64Const: case Op.F32Const: case Op.F64Const: Push((ValType)(Type.I32 - (op - Op.I32Const))); break;
 				case Op.RefNull: Push((ValType)Y); break;
 				case Op.RefIsNull: { ValType t = Pop(); if (t != Any && !Type.IsReference(t)) Mismatch(); Push(Type.I32); } break;
@@ -452,10 +478,10 @@ namespace WasmCore
 					{
 						int access = Op.Access(op);
 						ValType t = (ValType)(Type.I32 - (access & 3));
-						Memory();
+						ValType at = Address();
 						if (Y > access >> 2) Fail.Invalid("alignment must not be larger than natural");
 						if (op >= Op.FirstStore) Pop(t);
-						Pop(Type.I32);
+						Pop(at);
 						if (op < Op.FirstStore) Push(t);
 					}
 					else Plain(Op.Signature(op));
@@ -463,7 +489,8 @@ namespace WasmCore
 			}
 		}
 
-		void Three() { Pop(Type.I32); Pop(Type.I32); Pop(Type.I32); }
+		void Three(ValType x, ValType y, ValType z) { Pop(z); Pop(y); Pop(x); }
+		void Copies(ValType to, ValType from) { Three(to, from, Lower(to, from)); }
 	}
 }
 #endif

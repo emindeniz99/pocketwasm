@@ -9,8 +9,8 @@ sealed class Writer
 	readonly Module m;
 	readonly string name;
 	readonly int imported;
-	// By the module's number: is it written as C#, why not, can something outside call it, can it make the memory grow (or call something that can).
-	readonly bool[] compiled, outside, grows;
+	// By the module's number: is it written as C#, why not, can something outside call it.
+	readonly bool[] compiled, outside;
 	public readonly Dictionary<int, string> Left = [];
 	readonly Dictionary<FuncType, int> types = [];
 	readonly int[] typeOf;
@@ -25,7 +25,7 @@ sealed class Writer
 		m = module; this.name = name;
 		Item[] functions = m.Items[0];
 		imported = m.Imported[0];
-		compiled = new bool[functions.Length]; outside = new bool[functions.Length]; grows = new bool[functions.Length];
+		compiled = new bool[functions.Length]; outside = new bool[functions.Length];
 		// The first type of several that are the same.
 		typeOf = new int[functions.Length];
 		for (int i = 0; i < m.Types.Length; i++) types.TryAdd(m.Types[i], i);
@@ -38,22 +38,6 @@ sealed class Writer
 			var scan = scans[i] = new Scan(m, i);
 			if (scan.Refused != null) Left[i] = scan.Refused; else compiled[i] = true;
 		}
-		// Nothing makes it grow when no function does and nobody else has it.
-		// Somebody else can also be a function that C# hands over as a reference, so any call through a table counts then.
-		bool any = m.Imported[2] > 0 || m.Exports.Any(e => e.Kind == ExternKind.Memory);
-		for (int i = imported; i < functions.Length; i++) any |= (scans[i] ?? new Scan(m, i)).Grows;
-		for (bool more = any; more;)
-		{
-			more = false;
-			for (int i = 0; i < functions.Length; i++)
-			{
-				if (grows[i]) continue;
-				Scan? s = scans[i];
-				if (compiled[i] && !s!.Grows && !s.Indirect && !s.Calls.Any(c => grows[c])) continue;
-				grows[i] = more = true;
-			}
-		}
-		anyGrows = any;
 		for (int i = imported; i < functions.Length; i++)
 		{
 			outside[i] = functions[i].Named;
@@ -63,8 +47,6 @@ sealed class Writer
 		if (m.Start >= 0) outside[m.Start] = true;
 	}
 
-	readonly bool anyGrows;
-
 	// il2cpp makes one file of C++ of a class, and clang compiles a file with one core. So a new class begins after so many bytes of WebAssembly.
 	static readonly int Part = int.Parse(Environment.GetEnvironmentVariable("PART") ?? "50000");
 
@@ -72,7 +54,6 @@ sealed class Writer
 	sealed class Scan : Reader
 	{
 		public readonly HashSet<int> Calls = [];
-		public readonly bool Grows, Indirect;
 		public readonly string? Refused;
 
 		public Scan(Module m, int i) : base(m.Bytes, m.Bodies[(i - m.Imported[0]) * 2], m.Bodies[(i - m.Imported[0]) * 2 + 1])
@@ -88,8 +69,7 @@ sealed class Writer
 				if (op is Op.Block or Op.Loop or Op.If or Op.TryTable) { depth++; wide |= Bad(Block.Params) || Bad(Block.Results); }
 				else if (op == Op.End) depth--;
 				else if (op is Op.Call or Op.ReturnCall) { Calls.Add(X); wide |= Bad(m.Items[0][X].Function.Params) || Bad(m.Items[0][X].Function.Results); }
-				else if (op is Op.CallIndirect or Op.ReturnCallIndirect) { Indirect = true; wide |= Bad(m.Types[X].Params) || Bad(m.Types[X].Results); }
-				else if (op == Op.MemoryGrow) Grows = true;
+				else if (op is Op.CallIndirect or Op.ReturnCallIndirect) { wide |= Bad(m.Types[X].Params) || Bad(m.Types[X].Results); }
 				else if (op is Op.GlobalGet or Op.GlobalSet) wide |= Bad([m.Items[3][X].Type]);
 				else if (op is Op.TableGet or Op.TableSet or Op.TableGrow or Op.TableFill) wide |= Bad([m.Items[1][X].Type]);
 				else if (op == Op.RefNull) wide |= Bad([Y]);
@@ -97,6 +77,11 @@ sealed class Writer
 				if (op is Op.ReturnCall or Op.ReturnCallIndirect) Refused ??= "tail call";
 				if (op is Op.TryTable or Op.Throw or Op.ThrowRef) Refused ??= "exceptions";
 				if (op is Op.CallRef or Op.ReturnCallRef or >= Op.RefEq and <= Op.BrOnNonNull or >= Op.StructNew and < Op.FirstSimd) Refused ??= "objects or typed references";
+				else if (op is > Op.TableFill and < Op.StructNew) Refused ??= "proposals";
+				bool Other(int kind, int item) => m.Items[kind][item] is var one && (one.Wide || kind == 2 && (item != 0 || one.PageLog != 16));
+				if (op is >= Op.FirstLoad and <= Op.LastStore ? Other(2, M) : op is Op.MemorySize or Op.MemoryGrow or Op.MemoryFill ? Other(2, X) : op == Op.MemoryCopy ? Other(2, X) || Other(2, Y) : op == Op.MemoryInit ? Other(2, Y) :
+					op is Op.TableGet or Op.TableSet or Op.TableSize or Op.TableGrow or Op.TableFill ? Other(1, X) : op == Op.TableCopy ? Other(1, X) || Other(1, Y) : op is Op.TableInit or Op.CallIndirect && Other(1, Y))
+					Refused ??= "a second memory, or addresses of 64 bits";
 			}
 			if (wide) Refused ??= "vectors or references to objects";
 		}
@@ -169,7 +154,7 @@ sealed class Writer
 		all.Append($"\t[Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]\n\tpublic sealed class {name} : Compiled\n\t{{\n");
 		all.Append($"\t\t/// <summary>Makes instances of the module use the functions here, if it is the file that they were made from: {m.Bytes.Length} bytes. Otherwise they are interpreted, and this returns false.</summary>\n");
 		all.Append($"\t\tpublic static bool Attach(Module module) {{ return Use(module, {m.Bytes.Length}, 0x{Compiled.Sum(m.Bytes):X}, i => new {name}(i)); }}\n\n");
-		foreach (int i in usedImports) all.Append($"\t\tinternal readonly Function i{i};\n");
+		foreach (int i in usedImports) all.Append($"\t\tinternal readonly int i{i};\n");
 		foreach (int i in usedTables) all.Append($"\t\tinternal readonly Table b{i};\n");
 		foreach (int i in usedGlobals) all.Append($"\t\tinternal readonly int g{i};\n");
 		foreach (int i in usedTypes) all.Append($"\t\treadonly int t{i};\n");
@@ -213,8 +198,6 @@ sealed class Writer
 		readonly List<Label> labels = [];
 		readonly List<char> locals = [];
 		readonly HashSet<string> slots = [];
-		// The lines that look for the memory again after a call.
-		readonly List<int> reload = [];
 		readonly FuncType type;
 		int next;
 		// Where the fuel for the instructions of this piece is paid, and how many there are.
@@ -254,7 +237,7 @@ sealed class Writer
 			Line("Store s = q.S;");
 			if (!leaf) Line($"if ((o -= {frame}) < 0) {{ s.Deep(); {Leave} }}");
 			else lines[0] = "";
-			if (memory) Line("int[] m = q.M.Words;"); else foreach (int i in reload) lines[i] = "";
+			if (memory) Line("Memory m = q.M;");
 			foreach (var group in Enumerable.Range(type.Params.Length, locals.Count - type.Params.Length).GroupBy(i => locals[i])) Line($"{Sharp(group.Key)} {string.Join(", ", group.Select(i => $"a{i} = 0"))};");
 			foreach (var group in slots.GroupBy(x => x[0])) Line($"{Sharp("ilfd"["jkuv".IndexOf(group.Key)])} {string.Join(", ", group)};");
 			foreach (string x in lines) Line(x);
@@ -458,15 +441,15 @@ sealed class Writer
 					case Op.F32Const: { float x = BitConverter.Int32BitsToSingle((int)W); Constant('f', float.IsFinite(x) && (int)W != int.MinValue ? $"({x.ToString("R", CultureInfo.InvariantCulture)}f)" : $"N.F({((int)W == int.MinValue ? "int.MinValue" : ((int)W).ToString(CultureInfo.InvariantCulture))})"); } break;
 					case Op.F64Const: { double x = BitConverter.Int64BitsToDouble(W); Constant('d', double.IsFinite(x) && W != long.MinValue ? $"({x.ToString("R", CultureInfo.InvariantCulture)}d)" : $"N.D({(W == long.MinValue ? "long.MinValue" : W.ToString(CultureInfo.InvariantCulture) + "L")})"); } break;
 					case Op.RefNull: Constant('i', "0"); break;
-					case Op.RefFunc: if (X < w.imported) { w.usedImports.Add(X); Push('i', $"q.i{X}.Address"); } else Push('i', $"(q.F0 + {X})"); break;
+					case Op.RefFunc: if (X < w.imported) { w.usedImports.Add(X); Push('i', $"q.i{X}"); } else Push('i', $"(q.F0 + {X})"); break;
 					case Op.RefIsNull: { Entry e = Pop(); Test($"{e.Text} == 0", e); } break;
 					case Op.TableGet: w.usedTables.Add(X); Now('i', $"s.Get(q.b{X}, {Pop().Text})"); break;
 					case Op.TableSet: { w.usedTables.Add(X); Entry e = Pop(), at = Pop(); Emit($"s.Set(q.b{X}, {at.Text}, {e.Text});"); } break;
 					case Op.TableSize: w.usedTables.Add(X); Now('i', $"q.b{X}.Length"); break;
-					case Op.MemorySize: memory = true; Now('i', "m.Length >> 14"); break;
-					case Op.MemoryGrow: memory = true; Now('i', $"s.Grow(q.M, {Pop().Text})"); Emit("m = q.M.Words;"); break;
+					case Op.MemorySize: memory = true; Now('i', "(int)m.Pages"); break;
+					case Op.MemoryGrow: memory = true; Now('i', $"s.Grow(q.I, {Pop().Text})"); break;
 					case Op.DataDrop: Emit($"q.I.DataLengths[{X}] = 0;"); break;
-					case Op.ElemDrop: Emit($"q.I.Elements[{X}] = Memory.None;"); break;
+					case Op.ElemDrop: Emit($"q.I.Elements[{X}] = new int[0];"); break;
 					case Op.TableGrow: { Entry b = Pop(), a = Pop(); Now('i', $"s.Bulk({op}, {X}, 0, {a.Text}, {b.Text}, 0, q.I)"); } break;
 					case Op.MemoryInit: case Op.MemoryCopy: case Op.MemoryFill: case Op.TableInit: case Op.TableCopy: case Op.TableFill:
 						{ Entry c = Pop(), b = Pop(), a = Pop(); Emit($"s.Bulk({op}, {X}, {Y}, {a.Text}, {b.Text}, {c.Text}, q.I);"); }
@@ -508,10 +491,9 @@ sealed class Writer
 			int t = w.TypeNumber(f);
 			if (address != null) { w.targets.Add(t); call = $"q.d{t}(o{list}, {address})"; }
 			else if (w.compiled[function]) call = $"f{function}(q, o{list})";
-			else { w.outTypes.Add(t); w.usedImports.Add(function); call = $"q.o{t}(o{list}, q.i{function})"; }
+			else { w.outTypes.Add(t); w.usedImports.Add(function); call = $"q.o{t}(o{list}, s.Functions[q.i{function}])"; }
 			if (f.Results.Length == 0) Emit(call + ";"); else Now(Letter(f.Results[0]), call);
 			for (int i = 1; i < f.Results.Length; i++) { char c = Letter(f.Results[i]); Now(c, FromBits(c, $"s.Stack[s.Top + {i}]")); }
-			if (w.m.Items[2].Length > 0 && (function >= 0 ? w.grows[function] : w.anyGrows)) { reload.Add(lines.Count); Emit("m = q.M.Words;"); }
 		}
 
 

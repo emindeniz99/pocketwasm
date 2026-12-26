@@ -30,6 +30,8 @@ namespace WasmCore
 		object[] outside = new object[0], spare = new object[0];
 		int nextOutside;
 		bool crowded;
+		// The place from which on it counts as crowded, so that a collection comes before the list is full.
+		int chance;
 
 		WeakReference[] held = new WeakReference[0];
 		int heldCount;
@@ -259,6 +261,9 @@ namespace WasmCore
 					SetElement(h, Array_(s[fp + i.D], s[fp + i.A], h), (int)s[fp + i.A], i.Op - Op.ElementSet, s[fp + i.B]);
 					break;
 				case Op.ArrayLen: { int p = (int)s[fp + i.A]; if (p == 0) Fail.Trap("null array reference"); s[fp + i.D] = h[p + 1]; } break;
+#if WASM_PROPOSALS
+				case Op.FuncNew: s[fp + i.D] = f.Home.NewFunction(i.B, s[fp + i.A], s[fp + i.A + 1]); break;
+#endif
 				case Op.RefI31: s[fp + i.D] = (int)s[fp + i.A] << 1 | 1; break;
 				case Op.I31GetS: case Op.I31GetU:
 					{
@@ -413,6 +418,10 @@ namespace WasmCore
 			object[] before = outside; outside = spare; spare = before;
 			// C#'s collector may have what is only there.
 			Array.Clear(spare, 0, spare.Length);
+			int kept = 0;
+			foreach (object x in outside) if (x != null) kept++;
+			// When more than half stays, the list grows instead.
+			chance = kept * 2 > outside.Length ? int.MaxValue : outside.Length / 4 * 3;
 			nextOutside = 0;
 			crowded = false;
 			cursor = end = 2;
@@ -428,9 +437,11 @@ namespace WasmCore
 				int size = Math.Max(Math.Max(1024, nextOutside * 2), heap.Length >> 8);
 				Take((size - nextOutside) * 32L, "objects of C#");
 				crowded = nextOutside > 0;
+				chance = size / 4 * 3;
 				Array.Resize(ref outside, size);
 				spare = new object[size];
 			}
+			if (nextOutside >= chance) { crowded = true; chance = int.MaxValue; }
 			outside[nextOutside] = x;
 			return int.MinValue | nextOutside++ << 1;
 		}
@@ -467,15 +478,22 @@ namespace WasmCore
 			return x;
 		}
 
-		/// <summary>Frees the objects that nobody can reach. It happens by itself when room is needed; a game can choose a better time, such as while it loads.</summary>
-		public void Collect() { Collect(top); }
+		void Forget(Held x) { for (int i = heldCount - 1; i >= 0; i--) if (held[i].Target == x) { held[i] = held[--heldCount]; return; } }
 
-		// Whether C# may give this number as a reference.
-		void Known(long reference)
+		/// <summary>Frees the objects that nobody can reach. It happens by itself when room is needed; a game can choose a better time, such as while it loads.</summary>
+		public void Collect()
 		{
-			int r = (int)reference;
-			if (r == 0 || r > 0 && ((r & 1) != 0 || r < heap.Length && (starts[r >> 6] & 1 << (r >> 1)) != 0) || r < 0 && ((r & 1) != 0 || (r & int.MaxValue) >> 1 < outside.Length && outside[(r & int.MaxValue) >> 1] != null)) return;
-			throw new ArgumentException("not a reference: Store.Reference gives one for an object of C#");
+			// Only a module that asks for it through C# pays. Between calls there may be no fuel left.
+			long was = Fuel;
+			if (nesting == 0) Fuel = MostFuel;
+			try { Collect(top); }
+			finally { if (nesting == 0) Fuel = was; }
+		}
+
+		// Whether something stands behind this number.
+		bool Known(int r)
+		{
+			return r == 0 || r > 0 && ((r & 1) != 0 || r < heap.Length && (starts[r >> 6] & 1 << (r >> 1)) != 0) || r < 0 && ((r & 1) != 0 || (r & int.MaxValue) >> 1 < outside.Length && outside[(r & int.MaxValue) >> 1] != null);
 		}
 	}
 }

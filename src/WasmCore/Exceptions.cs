@@ -134,11 +134,21 @@ namespace WasmCore
 					if (one.Reference) Stack[to + k] = Reference(x, to + k);
 					return;
 				}
+				if (depth == bottom)
+				{
 #if WASM_COMPILED
-				if (depth == bottom) { Fuel -= pc; throw new Passing(x); }
-#else
-				if (depth == bottom) throw new WasmTrap(TrapKind.Exception, "uncaught exception");
+					Fuel -= pc;
 #endif
+					var e = new WasmTrap(TrapKind.Exception, "uncaught exception");
+#if !WASM_NO_GC
+					foreach (int one in x.Tag.Type.Params) if (Type.Followed(one)) { e.Held = Hold(Reference(x, frames[frame + 2])); break; }
+					e.Thrown = x;
+#else
+					// A reference to another exception would have to be kept alive while C# has this one. Such an exception ends at the C# function.
+					if (Array.IndexOf(x.Tag.Type.Params, Type.Exn) < 0) e.Thrown = x;
+#endif
+					throw e;
+				}
 			}
 		}
 

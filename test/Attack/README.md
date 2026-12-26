@@ -11,9 +11,14 @@ Tests of the core by somebody who did not write it. The question of each: does a
 | `rust.sh` | The tests of ten Rust libraries, among them `regex`, `hashbrown` and `num-bigint` |
 | `smith.sh COUNT SEED` | Modules of wasm-smith; and save, continue, little fuel and threads on the same modules |
 | `damage.sh COUNT SEED` | Damaged modules: the validator's verdict against V8's, beside a neighbour that must not change |
+| `objects.sh` | Garbage collection and typed references by hand: objects that go from one module to another, the collector against a model in C# |
+| `compiled.sh`, `bulk.sh` | Modules that `tools/to-csharp` writes as C#: by hand, and wasm-smith and programs against V8. `tocsharp.sh` builds such a program |
+| `ticks.sh COUNT` | Builds with fewer parts |
 | `signatures.sh SEED COUNT` | Ed25519 against vectors of others, OpenSSL and a second checker; the loader's own section |
 
-Run `build.sh` first. For il2cpp: `APP=$(./il2cpp.sh) ./smith.sh`, and `ARCH=arm64 ./il2cpp.sh` for ARM64. Never publish what that builds.
+`KIND=objects` gives `smith.sh` and `damage.sh` modules with garbage collection.
+
+Run `build.sh` first. It takes the core of another checkout with `CORE=FOLDER`, other parts with `TICKS=`, and prints the folder for `BIN=`: `BIN=$(CORE=../../../gc TICKS="WASM_NO_SIMD;WASM_NO_RELAXED_SIMD" ./build.sh) KIND=objects ./smith.sh`. For il2cpp: `APP=$(./il2cpp.sh) ./smith.sh`, and `ARCH=arm64 ./il2cpp.sh` for ARM64. Never publish what that builds.
 
 `known.txt` names each fault that stands, with its file, line and cause. Repair one and its test says so: take the line out then.
 
