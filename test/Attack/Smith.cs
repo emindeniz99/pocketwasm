@@ -39,9 +39,9 @@ static class Smith
 	}
 
 	// An instance with everything that it imports, made anew. calls counts the calls of C# functions, whose results depend on it.
-	sealed class World
+	public sealed class World
 	{
-		public Store Store; public Module Module; public Instance One; public List<Extern> All = new List<Extern>(); public int Calls; public string Start; readonly long limit;
+		public Store Store; public Module Module; public Instance One; public List<Extern> All = new List<Extern>(); public int Calls; public string Start; public Func<Function, Function> Swap; readonly long limit;
 		// The letters of smith/, which know more than Function.Signature: n is a reference that is never null.
 		readonly string[] exports;
 
@@ -81,7 +81,7 @@ static class Smith
 			foreach (string name in Module.ExportNames)
 			{
 				if (!(One.Export(name) is Function f)) continue;
-				k++;
+				k++; if (Swap != null) f = Swap(f);
 				string s = f.Signature; int colon = s.IndexOf(':');
 				if (s.IndexOf('v') >= 0 || s.IndexOf('x') >= 0 || exports[k - 1].Split(':')[0].IndexOf('n') >= 0) { o.Add("-"); continue; }
 				var takes = new long[colon]; var results = new long[s.Length - colon - 1];
@@ -95,7 +95,7 @@ static class Smith
 		public string State(List<string> o)
 		{
 			foreach (Extern x in All)
-				if (x is Memory m) { int h = 17; foreach (int w in MemoryMarshal.Cast<byte, int>(m.Read(0, (int)m.Size))) h = unchecked((h ^ w) * 0x01000193 + (int)((uint)h >> 15)); o.Add("m" + m.Pages + ":" + h); }
+				if (x is Memory m) { int h = 17; foreach (int w in MemoryMarshal.Cast<byte, int>(m.Read(0, (int)m.Size))) h = unchecked((h ^ w) * 0x01000193 + (int)((uint)h >> 15)); o.Add("m" + (m.Size >> 16) + ":" + h); }
 				else if (x is Table t) o.Add("t" + t.Length);
 				else if (x is Global g) o.Add(Global(g.TypeName, g.Value));
 			o.Add("c" + Calls);
@@ -127,7 +127,7 @@ static class Smith
 			string[] p = line.Split('\t');
 			modules++;
 			Module module;
-			try { module = new Module(Convert.FromBase64String(p[0])); } catch (WasmTrap) when (Environment.GetEnvironmentVariable("MISSING") != null) { continue; }
+			try { module = new Module(Convert.FromBase64String(p[0])); } catch (WasmTrap) when (System.Environment.GetEnvironmentVariable("MISSING") != null) { continue; }
 			var world = new World(p, Wide, module, null);
 			if (world.One == null) continue;
 			var first = new List<string>(); world.Call(first);
@@ -181,7 +181,7 @@ static class Smith
 
 	public static int Main(string file)
 	{
-		int modules = 0, wrong = 0, calls = 0, deep = 0, other = 0, parts = 0; bool missing = Environment.GetEnvironmentVariable("MISSING") != null; var ends = new SortedDictionary<string, int>();
+		int modules = 0, wrong = 0, calls = 0, deep = 0, other = 0, parts = 0; bool missing = System.Environment.GetEnvironmentVariable("MISSING") != null; var ends = new SortedDictionary<string, int>();
 		foreach (string line in File.ReadLines(file))
 		{
 			string[] p = line.Split('\t');
@@ -218,7 +218,7 @@ static class Smith
 			string bad = null;
 			watch.Restart();
 			// A loop that nothing stops would hang here, so say where.
-			var clock = new System.Threading.Timer(x => { Console.WriteLine("ENDLESS module " + x + ": " + p[0]); Environment.Exit(3); }, modules, 20000, -1);
+			var clock = new System.Threading.Timer(x => { Console.WriteLine("ENDLESS module " + x + ": " + p[0]); System.Environment.Exit(3); }, modules, 20000, -1);
 			try
 			{
 				Module module = null;
@@ -271,5 +271,5 @@ static class Smith
 		return wrong > 0 || modules == 0 ? 1 : 0;
 	}
 
-	static string Cut(string s) { return s.Length > 600 ? s.Substring(0, 600) + "..." : s; }
+	public static string Cut(string s) { return s.Length > 600 ? s.Substring(0, 600) + "..." : s; }
 }

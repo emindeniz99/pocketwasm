@@ -21,7 +21,7 @@ static class New
 		Model(t);
 #endif
 #if !WASM_NO_SERVICES
-		Files_(t);
+		Programs_(t); Files_(t);
 #endif
 	}
 
@@ -98,12 +98,48 @@ static class New
 		}
 	}
 
+	// ---- operations on vectors, against what vectors.mjs found in V8
+
+	static ulong Clean(int kind, ulong x)
+	{
+		if (kind == 2) return (x & 0x7FFFFFFFFFFFFFFF) > 0x7FF0000000000000 ? 0x7FF8000000000000 : x;
+		if (kind == 0) return x;
+		ulong low = x & 0xFFFFFFFF, high = x >> 32;
+		return ((high & 0x7FFFFFFF) > 0x7F800000 ? 0x7FC00000 : high) << 32 | ((low & 0x7FFFFFFF) > 0x7F800000 ? 0x7FC00000 : low);
+	}
+
+	public static int Vectors(string file)
+	{
+		int wrong = 0, all = 0;
+#if !WASM_NO_SIMD
+		string[] lines = File.ReadAllLines(file); string[] head = lines[0].Split(' '), texts = head[1].Split(',');
+		int count = int.Parse(head[0]); var halves = new ulong[texts.Length]; for (int i = 0; i < halves.Length; i++) halves[i] = ulong.Parse(texts[i]);
+		var a = new long[6]; var r = new long[2];
+		for (int n = 1; n < lines.Length; n++)
+		{
+			string[] p = lines[n].Split(' '); int op = int.Parse(p[0]), kind = int.Parse(p[2]); all++;
+			Function f = new Instance(new Module(Convert.FromBase64String(p[3]))).Function("f");
+			ulong s = unchecked((ulong)op * 0x9E3779B97F4A7C15) | 1, h = 17;
+			Func<ulong> next = () => { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return s; };
+			for (int i = 0; i < count; i++)
+			{
+				for (int k = 0; k < 6; k++) { ulong x = next(); a[k] = (long)(x % 3 != 0 ? halves[(int)(x >> 8 & 0xFFFF) % halves.Length] : next()); }
+				f.Call(a, r);
+				for (int k = 0; k < 2; k++) h = unchecked((h ^ Clean(kind, (ulong)r[k])) * 0x100000001B3 + 7);
+			}
+			if (h.ToString() != p[4]) { wrong++; Console.WriteLine("DIFFERS operation " + op + " " + p[1]); }
+		}
+#endif
+		Console.WriteLine(all + " operations on vectors, " + wrong + " differ");
+		return wrong > 0 || all == 0 ? 1 : 0;
+	}
+
 	// ---- lengths of 2^31 and more
 
 	static void Lengths(Tests t)
 	{
+#if !WASM_NO_PIECES
 		// The memory has 4 GB, of which nothing is there.
-		var store = new Store(new Limits { Bytes = 1L << 33 });
 		string bad = "";
 		foreach (string what in new[] { "bytes", "text", "read", "write" })
 			foreach (uint length in new[] { 1U << 31, (1U << 31) + 5, uint.MaxValue - 65536, uint.MaxValue })
@@ -115,6 +151,7 @@ static class New
 					if (end != "Trap" && end != "Limit" && end != "returned") bad += what + " " + length + ": " + end + "; ";
 				}
 		t.Same("a length above 2^31 in a memory of 4 GB", bad.Length > 300 ? bad.Substring(0, 300) : bad, "");
+#endif
 	}
 
 #if !WASM_NO_MEMORIES
@@ -123,8 +160,7 @@ static class New
 	static void Model(Tests t)
 	{
 		// Memory 0 has pages of 64 KB, 1 the same with addresses of 64 bits, 2 pages of one byte. For each one: load and store of each width, fill, discard, grow, size; and copies between each two.
-		const byte v = 0x7B;
-		var b = new Build().Type("i", "l").Type("il").Type("iii").Type("ii").Type("i", "i").Add(1, 0x60, Types(1, I32), Types(1, v)).Add(1, 0x60, Types(1, I32), Types(1, I64))
+		var b = new Build().Type("i", "l").Type("il").Type("iii").Type("ii").Type("i", "i")
 			.Add(5, 1, 3, 8).Add(5, 5, 3, 8).Add(5, 9, U(150001), U(300000), 0).Add(12, 1).Add(11, 1, U(200), Repeat(20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10));
 		int n = 0; Action<string, int, object[]> f = (name, type, code) => { b.Function(type, none, code).Export(name, 0, n++); };
 		int[] sizes = { 1, 2, 4, 8 }; int[] loads = { 0x31, 0x33, 0x35, 0x29 }, stores = { 0x3C, 0x3D, 0x3E, 0x37 };
@@ -215,6 +251,163 @@ static class New
 #endif
 
 #if !WASM_NO_SERVICES
+	// ---- the files of a program against a model of them: what is open, what was removed while it is open, names that go up and down
+
+	sealed class Entry { public bool IsFolder; public Entry Parent; public string Name; public Dictionary<string, Entry> Names = new Dictionary<string, Entry>(); public byte[] Bytes = new byte[0]; }
+	sealed class Handle { public Entry Of; public long Place; public bool Reads, Writes; }
+
+	// 0: found, or not there and a place for it (parent). Otherwise an error.
+	static bool Walk(Entry from, string path, out Entry parent, out string name, out Entry found, out bool folder)
+	{
+		parent = from; name = null; found = null; folder = false;
+		if (path == "" || path[0] == '/' || from.Parent == null && from.Name != "") return false;
+		int depth = 0;
+		foreach (string part in path.Split('/'))
+		{
+			folder = part == "" || part == "." || part == "..";
+			if (part == "" || part == ".") continue;
+			if (name != null) { if (!parent.Names.TryGetValue(name, out Entry next) || !next.IsFolder) return false; parent = next; name = null; depth++; }
+			if (part == "..") { if (depth-- == 0) return false; parent = parent.Parent; } else name = part;
+		}
+		found = name == null ? parent : parent.Names.TryGetValue(name, out Entry e) ? e : null;
+		return true;
+	}
+
+	// With 1024 for each name, and what is removed and still open.
+	static long Used(Entry root, Dictionary<int, Handle> open)
+	{
+		long all = -1024; var todo = new Stack<Entry>(); todo.Push(root); var gone = new HashSet<Entry>();
+		foreach (Handle h in open.Values) if (h.Of.Parent == null && h.Of != root && !h.Of.IsFolder && gone.Add(h.Of)) todo.Push(h.Of);
+		while (todo.Count > 0) { Entry e = todo.Pop(); all += 1024 + e.Bytes.Length; foreach (Entry x in e.Names.Values) todo.Push(x); }
+		return all;
+	}
+
+	static void All_(Entry e, string before, SortedDictionary<string, byte[]> into) { foreach (var one in e.Names) if (one.Value.IsFolder) All_(one.Value, before + one.Key + "/", into); else into[before + one.Key] = one.Value.Bytes; }
+
+	static void Programs_(Tests t)
+	{
+		string folder = Path.Combine(Path.GetTempPath(), "attack-model-" + Guid.NewGuid().ToString("N")), copy = folder + "-copy"; Directory.CreateDirectory(folder);
+		var random = new Random(21); string bad = ""; int worked = 0, refused = 0, opened = 0;
+		try
+		{
+			string[][] functions = { new[] { "open", "iiii:i" }, new[] { "close", "ii:i" }, new[] { "move", "iiiil:i" }, new[] { "seek", "ili:l" }, new[] { "size", "il:l" }, new[] { "change", "iiiiiii:i" }, new[] { "entry", "iiii:i" }, new[] { "info", "iiii:i" } };
+			var b = new Build(); int n = functions.Length;
+			for (int i = 0; i < n; i++) { string[] p = functions[i][1].Split(':'); b.Type(p[0], p[1]); b.Add(2, "app", functions[i][0], 0, i); }
+			for (int i = 0; i < n; i++) { var code = new List<object>(); for (int k = 0; k < functions[i][1].IndexOf(':'); k++) { code.Add(0x20); code.Add(k); } code.Add(0x10); code.Add(i); b.Function(i, none, code.ToArray()).Export(functions[i][0], 0, n + i); }
+			var module = new Module(b.Add(5, 0, 4).Export("m", 2, 0).Bytes());
+			const long most = 60000;
+			Services services = null; Instance one = null;
+			Action start = () => { services?.Close(); services = new Services { Folder = folder, MostBytes = most }; one = new Instance(module, services.AddTo(new Imports()), new Store()); };
+			start();
+			var root = new Entry { IsFolder = true, Name = "" };
+			var open = new Dictionary<int, Handle> { { 3, new Handle { Of = root } } };
+			string[] parts = { "a", "b", "c", "..", ".", "", "d\u0130\u0131", "A" };
+			Func<string> path = () => { var s = new List<string>(); for (int k = random.Next(1, 5); k > 0; k--) s.Add(parts[random.Next(random.Next(3) == 0 ? parts.Length : 3)]); return string.Join("/", s); };
+			Func<int, string, int> put = (at, text) => { byte[] x = Encoding.UTF8.GetBytes(text); one.Memory.Write(at, x); return x.Length; };
+			for (int i = 0; i < 20000 && bad == ""; i++)
+			{
+				var numbers = new List<int>(open.Keys); int f = numbers[random.Next(numbers.Count)]; Handle h = open[f];
+				string what = ""; long got = 0, want = 0; bool any = false;
+				switch (random.Next(12))
+				{
+					case 0: case 1: case 2:
+						{
+							int dir = random.Next(4) == 0 ? f : 3, how = random.Next(64) & (random.Next(3) > 0 ? ~2 : ~0) | (random.Next(2) == 0 ? 49 : 0); string name = path(); Entry d = open[dir].Of;
+							what = "open(" + dir + ", " + name + ", " + how + ")"; got = one.Call("open", dir, 100, put(100, name), how);
+							bool good = d.IsFolder && Walk(d, name, out Entry parent, out string last, out Entry e, out bool isFolder) | false; parent = null; last = null; e = null; isFolder = false;
+							if (d.IsFolder) good = Walk(d, name, out parent, out last, out e, out isFolder);
+							if (good && open.Count + 2 >= 60) good = false;
+							if (good) good = e != null ? (how & 5) != 5 : (how & 1) != 0;
+							if (good && (isFolder || (how & 2) != 0) && (e == null || !e.IsFolder)) good = false;
+							if (good && e != null && e.IsFolder && (how & 41) != 0) good = false;
+							want = good ? 1 : -1; any = true;
+							// No room is another reason.
+							if (good && got == -51 && e == null) { if (Used(root, open) + 1024 <= most) bad = "no room at " + Used(root, open) + " bytes: " + what; want = -1; break; }
+							if (good && got >= 0) { if (e == null) { e = new Entry { Parent = parent, Name = last }; parent.Names.Add(last, e); } if (!e.IsFolder && (how & 8) != 0) e.Bytes = new byte[0]; open[(int)got] = new Handle { Of = e, Reads = !e.IsFolder && (how & 16) != 0, Writes = !e.IsFolder && (how & 32) != 0 }; opened++; }
+						}
+						break;
+					case 3: if (f == 3) continue; what = "close(" + f + ")"; got = one.Call("close", f, -1); open.Remove(f); break;
+					case 4: case 5: case 6:
+						{
+							bool write = random.Next(2) == 0; int length = random.Next(3) == 0 ? random.Next(9000) : random.Next(50); long at = random.Next(3) == 0 ? -1 : random.Next(4) == 0 ? -2 : random.Next(12000);
+							what = "move(" + f + ", " + length + ", " + write + ", " + at + ")";
+							var data = new byte[length]; random.NextBytes(data); if (write) one.Memory.Write(5000, data);
+							got = one.Call("move", f, 5000, length, write ? 1 : 0, at);
+							if (h.Of.IsFolder || !(write ? h.Writes : h.Reads)) { want = -1; any = true; break; }
+							long from = at == -1 ? h.Place : at == -2 ? h.Of.Bytes.Length : at;
+							if (write)
+							{
+								if (got == -51) { if (Used(root, open) + from + length - h.Of.Bytes.Length <= most) bad = "no room at " + Used(root, open) + " bytes: " + what; want = got; break; }
+								want = length; if (length > 0 && from + length > h.Of.Bytes.Length) Array.Resize(ref h.Of.Bytes, (int)(from + length)); data.CopyTo(h.Of.Bytes, length > 0 ? (int)from : 0);
+							}
+							else { want = Math.Max(0, Math.Min(length, h.Of.Bytes.Length - from)); if (got == want && !one.Memory.Read(5000, (int)want).SequenceEqual(new ReadOnlySpan<byte>(h.Of.Bytes, want > 0 ? (int)from : 0, (int)want))) bad = what + ": other bytes"; }
+							if (at < 0) h.Place = from + want;
+						}
+						break;
+					case 7:
+						{
+							int by = random.Next(3); long to = random.Next(-3000, 9000); what = "seek(" + f + ", " + to + ", " + by + ")"; got = one.Call("seek", f, to, by); any = h.Of.IsFolder; if (any) { want = -1; break; }
+							want = to + (by == 0 ? 0 : by == 1 ? h.Place : h.Of.Bytes.Length); if (want < 0) { want = -1; any = true; } else h.Place = want;
+						}
+						break;
+					case 8:
+						{
+							long to = random.Next(-1, 9000); what = "size(" + f + ", " + to + ")"; got = one.Call("size", f, to); any = h.Of.IsFolder || to >= 0 && !h.Writes; if (any) { want = -1; break; }
+							if (got == -51) { if (Used(root, open) + to - h.Of.Bytes.Length <= most) bad = "no room at " + Used(root, open) + " bytes: " + what; want = got; break; }
+							want = to < 0 ? h.Of.Bytes.Length : to; if (to >= 0) Array.Resize(ref h.Of.Bytes, (int)to);
+						}
+						break;
+					case 9: case 10:
+						{
+							int kind = random.Next(4); string x = path(), y = path(); Entry d = open[3].Of; what = "change(" + kind + ", " + x + ", " + y + ")";
+							int m = put(100, x), l = put(600, y); got = one.Call("change", kind, 3, 100, m, 3, 600, l); any = true; want = -1;
+							if (!Walk(d, x, out Entry parent, out string last, out Entry e, out bool isFolder) || last == null) break;
+							if (kind == 1) { if (e == null) { if (got == -51) break; want = 1; parent.Names.Add(last, new Entry { IsFolder = true, Parent = parent, Name = last }); } }
+							else if (e == null) { }
+							else if (kind == 0) { if (!e.IsFolder && !isFolder) { want = 1; parent.Names.Remove(last); e.Parent = null; } }
+							else if (kind == 2) { if (e.IsFolder && e.Names.Count == 0) { want = 1; parent.Names.Remove(last); e.Parent = null; } }
+							else if (e.IsFolder || !isFolder)
+							{
+								if (!Walk(d, y, out Entry to, out string next, out Entry other, out isFolder) || isFolder && !e.IsFolder) break;
+								if (other == e) { want = 1; break; }
+								if (next == null) break;
+								bool inside = false; for (Entry up = to; up != null; up = up.Parent) inside |= up == e;
+								if (inside || other != null && (other.IsFolder != e.IsFolder || other.Names.Count > 0)) break;
+								want = 1; if (other != null) { to.Names.Remove(next); other.Parent = null; }
+								parent.Names.Remove(last); e.Parent = to; e.Name = next; to.Names.Add(next, e);
+							}
+						}
+						break;
+					default:
+						{
+							what = "entry(" + f + ")"; if (!h.Of.IsFolder) { got = one.Call("entry", f, 0, 9000, 500); want = -1; any = true; break; }
+							var seen = new SortedSet<string>(StringComparer.Ordinal); for (int k = 0; ; k++) { long size = one.Call("entry", f, k, 9000, 500); if (size < 0) break; if (k > 1) seen.Add(one.Memory.Text(9024, one.Memory.ReadInt(9016))); }
+							var names = new SortedSet<string>(h.Of.Names.Keys, StringComparer.Ordinal); if (!seen.SetEquals(names)) bad = what + ": " + string.Join(",", seen) + ", want " + string.Join(",", names);
+						}
+						break;
+				}
+				if (bad == "" && (any ? got >= 0 != want >= 0 : got != want)) bad = "step " + i + ", " + what + ": " + got + ", want " + (any ? want >= 0 ? "it works" : "an error" : want + "");
+				if (bad == "" && Used(root, open) > most) bad = "step " + i + ", " + what + ": " + Used(root, open) + " bytes, more than the limit";
+				if (got >= 0) worked++; else refused++;
+				if (bad == "" && i % 200 == 199)
+				{
+					// The game ends without a word: what is on the disk goes to another folder.
+					Directory.CreateDirectory(copy); foreach (string x in Directory.GetFiles(folder)) File.Copy(x, Path.Combine(copy, Path.GetFileName(x)));
+					var again = new Services { Folder = copy, MostBytes = most }; var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal); All_(root, "", files);
+					if (string.Join("|", again.FileNames()) != string.Join("|", files.Keys)) bad = "step " + i + ", after an end: " + string.Join("|", again.FileNames()) + ", want " + string.Join("|", files.Keys);
+					else foreach (var x in files) if (!new ReadOnlySpan<byte>(again.ReadFile(x.Key)).SequenceEqual(x.Value)) bad = "step " + i + ", after an end: other bytes in " + x.Key;
+					again.Close(); if (bad == "" && Directory.GetFiles(copy).Length > files.Count + 1) { int left = Directory.GetFiles(copy).Length - files.Count - 1; bad = "step " + i + ": " + left + " files stay for ever"; }
+					Directory.Delete(copy, true);
+				}
+				if (i % 1000 == 999) { start(); open.Clear(); open[3] = new Handle { Of = root }; }
+			}
+			services.Close();
+			t.Same("files against a model", bad, "");
+			t.Note("  " + worked + " operations on files worked, " + refused + " were refused, " + opened + " files opened");
+		}
+		finally { Directory.Delete(folder, true); if (Directory.Exists(copy)) Directory.Delete(copy, true); }
+	}
+
 	// ---- Services.cs, Files.cs
 
 	static void Files_(Tests t)

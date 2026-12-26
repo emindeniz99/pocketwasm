@@ -12,7 +12,7 @@ cat > "$cache/projects/$name/attack.csproj" <<X
   <PropertyGroup>
     <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><AssemblyName>attack</AssemblyName><InvariantGlobalization>true</InvariantGlobalization><DebugType>none</DebugType>
     <!-- Times count here, and code that .NET has not optimized yet says nothing. -->
-    <TieredCompilation>false</TieredCompilation><EnableDefaultCompileItems>false</EnableDefaultCompileItems><DefineConstants>\$(DefineConstants);$ticks</DefineConstants>
+    <TieredCompilation>false</TieredCompilation><EnableDefaultCompileItems>false</EnableDefaultCompileItems><DefineConstants>\$(DefineConstants);INSIDE;$ticks</DefineConstants>
   </PropertyGroup>
   <ItemGroup><Compile Include="$src/**/*.cs" Exclude="$src/obj/**;$src/bin/**" /><Compile Include="$here/*.cs;$core/test/Safety/Build.cs" /></ItemGroup>
 </Project>

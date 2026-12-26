@@ -15,6 +15,9 @@ Tests of the core by somebody who did not write it. The question of each: does a
 | `objects.sh` | Garbage collection and typed references by hand: objects that go from one module to another, the collector against a model in C# |
 | `objects.sh`, second part | What a reading of the source line by line put into question: `Lines.cs` |
 | `compiled.sh`, `bulk.sh` | Modules that `tools/to-csharp` writes as C#: by hand, and wasm-smith and programs against V8. `tocsharp.sh` builds such a program |
+| `KIND=memories ./smith.sh` | With several memories and addresses of 64 bits |
+| `vectors.mjs FILE`, then `attack vectors FILE` | Each operation on vectors, on values at the edges, against V8 |
+| `attack inside FILE` | With `TICKS="WASM_SIGNATURES;WASM_PROPOSALS"`: `func.new` makes the functions of the modules of `smith.sh` anew; FILE is one of its `.v8` files |
 | `ticks.sh COUNT` | Builds with fewer parts |
 | `signatures.sh SEED COUNT` | Ed25519 against vectors of others, OpenSSL and a second checker; the loader's own section |
 

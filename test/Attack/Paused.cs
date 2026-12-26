@@ -7,7 +7,7 @@ using static Build;
 
 static class Paused
 {
-	static readonly bool on = Environment.GetEnvironmentVariable("PAUSE") == "1";
+	static readonly bool on = System.Environment.GetEnvironmentVariable("PAUSE") == "1";
 	[ThreadStatic] static Random random;
 	[ThreadStatic] static bool may;
 	static long pauses, waits;
@@ -33,7 +33,9 @@ static class Paused
 		// Only at the end of the limits of the store there is no room for it.
 		try
 		{
+#if !WASM_NO_GC
 			if (random.Next(4) == 0) store.Collect();
+#endif
 			if (random.Next(4) > 0) return;
 			if (!noise.TryGetValue(store, out Noise n)) noise.Add(store, n = new Noise { One = new Instance(module ?? (module = Junk()), null, store) });
 			if (random.Next(2) == 0) { if (n.One.Call("junk", 9) != 9) throw new Exception("the call between two slices is wrong"); return; }
