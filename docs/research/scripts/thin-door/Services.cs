@@ -54,10 +54,8 @@ namespace WasmCore
                         if ((ulong)at >= (ulong)list.Length)
                             return -1;
                         string s = list[at];
-                        b = new byte[Math.Min(n, 2 * s.Length)];
-                        for (int i = 0; i < b.Length; i++)
-                            b[i] = (byte)(s[i >> 1] >> (i & 1) * 8);
-                        m.Write(p, b);
+                        if (n > 0)
+                            m.Write(p, Letters(s));
                         return s.Length;
                     case 1:
                         return a == 0 ? Time()
@@ -261,6 +259,15 @@ namespace WasmCore
 
         // ---- for the game
 
+        // A text as C# has it. The encoders of .NET would bring those for five other sorts of text.
+        static byte[] Letters(string s)
+        {
+            var b = new byte[2 * s.Length];
+            for (int i = 0; i < b.Length; i++)
+                b[i] = (byte)(s[i >> 1] >> (i & 1) * 8);
+            return b;
+        }
+
         // Bytes for the file system, in its memory.
         int Put(byte[] b)
         {
@@ -292,14 +299,14 @@ namespace WasmCore
 
         public byte[] ReadFile(string path)
         {
-            byte[] name = Encoding.UTF8.GetBytes(path),
+            byte[] name = Letters(path),
                 r = null;
             int at = Put(name);
-            long size = files.Call("get", at, name.Length, 0);
+            long size = files.Call("get", at, path.Length, 0);
             if (size >= 0)
             {
                 int to = (int)files.Call("room", size + 1);
-                if (files.Call("get", at, name.Length, to) >= 0)
+                if (files.Call("get", at, path.Length, to) >= 0)
                     r = Copy(files.Memory, to, (int)size);
                 files.Call("free", to, size + 1);
             }
@@ -311,14 +318,14 @@ namespace WasmCore
         {
             if (Folder == null)
                 throw new InvalidOperationException("the services have no Folder");
-            byte[] name = Encoding.UTF8.GetBytes(path);
+            byte[] name = Letters(path);
             int at = Put(name),
                 from = Put(bytes);
             long r;
             isGame = true;
             try
             {
-                r = files.Call("put", at, name.Length, from, bytes.Length);
+                r = files.Call("put", at, path.Length, from, bytes.Length);
             }
             finally
             {

@@ -486,11 +486,9 @@ GIVES(times) int times(int folder, const void *at, u32 length, i64 read, i64 wri
 
 // ---- texts, time, random bytes. C# gives a text as it has it, two bytes a letter
 
-GIVES(text) int text(int which, int i, u32 to, u32 room) {
-	int n = door(TEXT, which, i, 0, 0, 0);
-	if (n < 0) return n;
-	u16 *s = take(2 * n + 2); u8 *b = take(3 * n + 1), *p = b;
-	door(TEXT, which, i, s, 2 * n, 0);
+// UTF-8 of n letters, for whoever drops 3 * n + 1 bytes.
+static u8 *narrow(const u16 *s, int n, u32 *length) {
+	u8 *b = take(3 * n + 1), *p = b;
 	for (int k = 0; k < n; k++) {
 		u32 c = s[k];
 		if (c >= 0xD800 && c < 0xDC00 && k + 1 < n && s[k + 1] >> 10 == 0x37) c = 0x10000 + ((c & 0x3FF) << 10) + (s[++k] & 0x3FF);
@@ -502,8 +500,16 @@ GIVES(text) int text(int which, int i, u32 to, u32 room) {
 			*p++ = 0x80 | (c & 63);
 		}
 	}
-	int length = p - b;
-	if (room) d_copy((void *)to, b, room < (u32)length ? room : length, 1);
+	*length = p - b;
+	return b;
+}
+GIVES(text) int text(int which, int i, u32 to, u32 room) {
+	int n = door(TEXT, which, i, 0, 0, 0);
+	if (n < 0) return n;
+	u16 *s = take(2 * n + 2); u32 length;
+	door(TEXT, which, i, s, 2 * n, 0);
+	u8 *b = narrow(s, n, &length);
+	if (room) d_copy((void *)to, b, room < length ? room : length, 1);
 	drop(s, 2 * n + 2); drop(b, 3 * n + 1);
 	return length;
 }
@@ -541,15 +547,16 @@ GIVES(name) void *name(int i) {
 }
 
 // The size of a file, or -1. to: a place for its bytes, or 0.
-GIVES(get) i64 get_(u8 *path, u32 length, u32 to) {
+static i64 getOf(u8 *path, u32 length, u32 to) {
 	Path p; start();
 	if (!limit(2) || resolve(&root, path, length, &p) || !p.node || p.node->folder) return -1;
 	if (to) { int r = transfer(p.node, 0, to, p.node->size, 0, 0); if (r < 0) return r; }
 	return p.node->size;
 }
+GIVES(get) i64 get_(const u16 *letters, u32 n, u32 to) { u32 length; u8 *path = narrow(letters, n, &length); i64 r = getOf(path, length, to); drop(path, 3 * n + 1); return r; }
 
 // Puts a file in the place of the old one in one step, with the folders before it. 1: a name that cannot be. The limits do not count.
-GIVES(put) int put_(u8 *path, u32 length, u32 from, u32 size) {
+static int putOf(u8 *path, u32 length, u32 from, u32 size) {
 	start();
 	Node *at = &root, *n;
 	for (u32 i = 0; i <= length; ) {
@@ -574,3 +581,4 @@ GIVES(put) int put_(u8 *path, u32 length, u32 from, u32 size) {
 	}
 	return 1;
 }
+GIVES(put) int put_(const u16 *letters, u32 n, u32 from, u32 size) { u32 length; u8 *path = narrow(letters, n, &length); int r = putOf(path, length, from, size); drop(path, 3 * n + 1); return r; }
