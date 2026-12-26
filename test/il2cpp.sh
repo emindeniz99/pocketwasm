@@ -9,14 +9,15 @@ ticks="${TICKS-WASM_SIGNATURES}"
 [ $# -gt 0 ] || set -- spec random safety use
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
 program() { # NAME FOLDER: prints the folder of the program
-  { echo "-define:$ticks"; sources "$here/$2"; [ "$1" != use ] || echo "$here/Safety/Build.cs"; } > "$dll/$1.rsp"
+  { echo "-define:$ticks"; sources "$here/$2"; case $1 in use) echo "$here/Safety/Build.cs" ;; spec|random) echo "$here/Slices.cs" ;; esac; } > "$dll/$1.rsp"
   il2cpp "test-$1" "$dll" "@$dll/$1.rsp" Experimental
 }
 code=0
 for test in "$@"; do
   case $test in
     spec) python3 "$here/Spec/prepare.py"; app="$(program spec Spec)"
-      for v in 2.0 3.0 own; do run "$app" "$cache/tests-$v" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1; done ;;
+      for v in 2.0 3.0 own; do run "$app" "$cache/tests-$v" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1; done
+      SLICES=1 run "$app" "$cache/tests-3.0" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1 ;;
     random) app="$(program random Random)"; out="$(mktemp -d "$cache/random.XXXX")"
       for i in 0 1 2 3 4; do parts=("" "simd tail exceptions" "simd" "tail exceptions" "simd operations")
         node --experimental-wasm-exnref "$here/Random/make.js" $((5000 + i)) $((i < 4 ? 3000 : 30)) "${parts[$i]}" > "$out/$i.txt"; run "$app" "$out/$i.txt" || code=1
