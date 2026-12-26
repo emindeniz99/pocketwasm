@@ -1,0 +1,84 @@
+# All settings
+
+| | |
+|---|---|
+| [Limits](#limits) | how much time and memory a module may take: the component in the Inspector |
+| [What is in the game](#what-is-in-the-game) | which parts of the engine your app has: *Project Settings > WebAssembly* |
+| [The smallest app](#the-smallest-app) | what a server can bring later, and what not |
+| [Other ticks](#other-ticks) | threads, signatures, names for a build script |
+| [WebGL](#webgl) | what a browser changes |
+
+## Limits
+
+| Field | At first | What it limits |
+|---|---:|---|
+| Million Steps | 500 | the start, and each `Call`. Also one call of the frame function, in all its frames together. An error that names `Limits.Fuel` means this field |
+| Million Steps Per Frame | 20 | what the frame function takes of one frame. A call that needs more goes on in the next one |
+| Megabytes | 64 | the memory of the module, with what the engine keeps of it |
+| Lines Per Frame | 100 | what the module may print into the Console in a frame; one more line says how many were left out |
+
+**Set them much lower for a small plugin**, as [your first plugin](first-plugin.md) does: at first an endless loop holds the game up for a second. A step is about one instruction. On a server's processor a million steps took 2 ms as IL2CPP code. `WasmBehaviour.Update` of the sample Orbit took 0.006 ms on an iPad and 0.035 ms on a Moto. The core counts steps and not time, so the same call ends at the same place on each device. A
+module that reaches a limit ends in an error, and the game goes on.
+
+## What is in the game
+
+A new project has each finished part of WebAssembly. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Tiny saves:
+
+- **Full**: everything.
+- **Tiny**: the core with the validator, kept modules, services (files, time, random numbers), memory in pieces, pausing, and stacks for plugins that bring tasks. [What a server can bring later, and what not](#the-smallest-app).
+- **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
+
+## The smallest app
+
+Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A game that makes its modules in C# can take the tick *Unity components* away too. For a source *Url* add the tick *Modules from a server*.
+
+**What your app does not have on the day it goes to the store, no download brings later.** So look at the rows with **no** before you choose:
+
+| You want later | With *Tiny*, from a server |
+|---|---|
+| plugins in Rust or C without exceptions, rules, offers | yes, as they are |
+| [scripts as text](../docs/scripts.md) | QuickJS, 303 KB zipped: yes, it needs no optional part |
+| programs that print, read the clock or keep files (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them |
+| components | yes, with [a converter](../plugins/components/join/README.md) of 28 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 37 to 52 KB in the app |
+| a script engine that is ready at once | yes, as [a started module](../tools/started/README.md) |
+| **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, and all that `tools/scripts` makes with JZ | yes: the tools take the exceptions out of each module |
+| plugins in Kotlin, Java, Dart, OCaml or C++ with exceptions, Lua 5.5, modules with SIMD, a module that you made with JZ itself | yes, when you [translate them](../tools/lower/README.md) before you publish them. Those with objects, all but C++ and Lua, need the symbol `WASM_LOWERED` in the app |
+
+A module that needs a part that is not there ends in an error with the name of the part. Nothing else breaks.
+
+## A smaller game for Android
+
+The tick *Smaller code for Android* is not about this engine. It builds all C++ of the game with two more flags, that of Unity's il2cpp too: a small game had 2.51 MB of code to download in place of 2.72, [more than Tiny adds](../docs/research/2026-12-26-what-tiny-weighs.md#flags-for-the-whole-game). It is off, because nobody has tried it on a phone yet.
+
+- The flags are `-fno-asynchronous-unwind-tables` for clang and `--pack-dyn-relocs=android` for the linker. Exceptions work as before. A crash report can have fewer lines.
+- Android reads the second one since version 6 (API 23). If your game allows older ones, it gets the first flag only, about a third of what both save.
+- The package puts them into `PlayerSettings.SetAdditionalIl2CppArgs` when a build for Android begins, and takes them out when it ends. Unity gives these arguments to all platforms, and Xcode would stop at the second one. If your project has compiler or linker flags of its own there, the Console names the two, and you add them.
+
+## Other ticks
+
+**Programs for threads** has a tick of its own too: atomic instructions and shared memories, so that a module that was built for threads runs on one ([how](../docs/atomics.md)).
+
+**Signed modules** has a tick of its own and is in neither, because it is no part of WebAssembly and no expert has checked its code.
+
+**Modules from a server can cost much more than the page says for them.** They use `UnityWebRequest`. If nothing else in the game does, a phone downloads some 620 KB more, about 400 of them Unity's own C++. The tick is on all the same: a game
+with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. For an address with `http://` Unity has a setting of its own, *Allow downloads over HTTP*. If your modules are all assets, take it away.
+
+A module that needs a part that is off gets an error with the symbol of that part, when its file is imported. A finished game names the symbol too, and not where its tick is. **Apply** writes all changes at once, as scripting define symbols
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_URL`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, and `WASM_ATOMICS` for programs for threads.
+
+A module that comes with the game can run as C# of its own, for scripts five to six times as fast: `tools/to-csharp` of the repository writes that file. It needs the symbol `WASM_COMPILED`, which has no tick on the page (nor have `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md)), and a folder with an Assembly Definition Reference to `WasmCore`.
+
+A game with *Tiny* can run plugins in Kotlin, Java, Dart, OCaml, MoonBit or C++ that `tools/lower` of the repository translated before. Those with objects need the symbol `WASM_LOWERED`, which has no tick either, and *Memory in pieces*. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
+
+The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
+
+All stripping levels work, Minimal to High, and no `link.xml` is needed: nothing here is found by its name at run time but the messages of Unity.
+
+## WebGL
+
+It runs in a browser. Unity builds WebGL without checks of arrays as long as *Player Settings > Publishing Settings > Enable Exceptions* says *Explicitly Thrown Exceptions Only*, which it does at first. The package asks for them in its own code, so a module stays inside of its memory with that setting. Know this:
+
+- **Your own functions.** `prices[c.Int(0)]` takes a place that the module chose. Without a check it reads, or writes, whatever lies there in the game. Copy `Runtime/Checks.cs` of the package beside your scripts, once for each assembly that has such functions: Unity then checks each array in that assembly, also in WebGL. A file that you copied from `plugins` or `tools/scripts/csharp` of the repository does not compile without it.
+- **Not *None*.** An error of a module is an exception, and with *None* the first one ends the page.
+- **Less depth.** Safari on a phone has 1 MB for all calls, and at its end the page ends. So the usual limits are smaller here: C# and a module can call each other 100 times deep and not 250, and functions that were compiled with the game get 256 KB and not 512. `Limits` can say other numbers. [What was measured](../docs/research/2026-12-26-stack-in-webgl.md)
+- **More is not needed.** *Full Without Stacktrace* checks the whole game. That is 72 KB more, 16 with Brotli, and up to a fifth slower.

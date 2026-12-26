@@ -67,7 +67,7 @@ done
 - **What does it save?** The last line of each, in bytes. The page says 7 %, from a small game that [Linux compiled](../docs/research/2026-12-26-what-tiny-weighs.md).
 - **Is it gone after the build?** `grep additionalIl2CppArgs ~/wasm-trial/project/ProjectSettings/ProjectSettings.asset` shows nothing behind the colon.
 
-If all of that is right, take "Not tried on a phone yet" out of `Show` in [Editor/WasmSettings.cs](Editor/WasmSettings.cs) and of [README.md](README.md#a-smaller-game-for-android).
+If all of that is right, take "Not tried on a phone yet" out of `Show` in [Editor/WasmSettings.cs](Editor/WasmSettings.cs) and of [settings.md](settings.md#a-smaller-game-for-android).
 
 ## What an eye has to judge
 

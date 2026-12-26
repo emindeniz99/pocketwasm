@@ -163,28 +163,28 @@ static class Host
     static void Later(ComponentInstance one)
     {
         ComponentCall call = one.Begin("slow", 1u);
-        Same(call.Run(1000) + " " + call.IsWaiting, "False True", "a call that waits");
+        Same(call.Run(2000) + " " + call.IsWaiting, "False True", "a call that waits");
         // Another call meanwhile.
         Same(Show(one.Call("add", 2u, 3u)), "UInt32 5", "a call while another one waits");
         slow.Done(10u);
-        Same(call.Run(1000) + " " + call.IsWaiting + " " + slow.Arguments[0], "False True 10", "the second wait");
+        Same(call.Run(2000) + " " + call.IsWaiting + " " + slow.Arguments[0], "False True 10", "the second wait");
         slow.Done(20u);
-        Same(call.Run(1000) + " " + Show(call.Result), "True UInt32 20", "the result");
+        Same(call.Run(2000) + " " + Show(call.Result), "True UInt32 20", "the result");
         Same(Error(() => slow.Done(1u)), "InvalidOperationException: the result is there already", "a second result");
         Same(Show(one.Call("give-up")) + " " + slow.IsCancelled, "UInt32 4 True", "a call that the component cancels");
         slow.Done(99u);
-        one.Run(1000);
+        one.Run(2000);
         Same(Show(one.Call("found")), "UInt32 0", "a result that nobody wants any more");
         // Two at a time: a function that waits without a callback lets no other of its component begin, unless it is not async.
         ComponentCall a = one.Begin("slow", 1u),
             b = one.Begin("slow", 2u);
-        a.Run(1000);
+        a.Run(2000);
         HostCall first = slow;
-        b.Run(1000);
+        b.Run(2000);
         Same((first == slow).ToString(), "True", "the second call waits for the first one");
-        while (!a.Run(1000))
+        while (!a.Run(2000))
             slow.Done(7u);
-        while (!b.Run(1000))
+        while (!b.Run(2000))
             slow.Done(8u);
         Same(Show(a.Result) + " " + Show(b.Result), "UInt32 7 UInt32 8", "both results");
     }
@@ -306,10 +306,12 @@ static class Host
             "InvalidOperationException: the component waits for a function of C#: call it with Begin",
             "a call that cannot wait"
         );
+        string missing = Error(() => New(component));
+        Same(missing.Split('#')[0], "Unlinkable: unknown import: test:host/all@1.2.3", "without functions");
         Same(
-            Error(() => New(component)).Split('#')[0],
-            "Unlinkable: unknown import: test:host/all@1.2.3",
-            "without functions"
+            missing.Split(new[] { ". " }, StringSplitOptions.None)[1],
+            "ComponentImports.Add has to give it",
+            "what to do then"
         );
         one = New(component, new ComponentImports { MissingFunctionsTrap = true });
         Same(

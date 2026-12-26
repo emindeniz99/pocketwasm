@@ -70,25 +70,32 @@ namespace WasmCore
         // Never over the file that takes would find. That one stays, and this one is not written, when it is newer and its version is up to last. An IOException when another process writes this file now.
         public static void Write(string path, int version, int mark, byte[] file, Takes takes, int last = int.MinValue)
         {
-            lock (turn)
-                using (
-                    new FileStream(
-                        path + ".lock",
-                        FileMode.OpenOrCreate,
-                        FileAccess.ReadWrite,
-                        FileShare.None,
-                        1,
-                        FileOptions.DeleteOnClose
+            try
+            {
+                lock (turn)
+                    using (
+                        new FileStream(
+                            path + ".lock",
+                            FileMode.OpenOrCreate,
+                            FileAccess.ReadWrite,
+                            FileShare.None,
+                            1,
+                            FileOptions.DeleteOnClose
+                        )
                     )
-                )
-                {
-                    Find(path, takes, out int good, out int there);
-                    if (good >= 0 && there > version && there <= last)
-                        return;
-                    int place = good == 0 ? 1 : 0;
-                    KeptFile.Write(path + "." + place, version, mark, file);
-                    File.Delete(path + "." + (1 - place));
-                }
+                    {
+                        Find(path, takes, out int good, out int there);
+                        if (good >= 0 && there > version && there <= last)
+                            return;
+                        int place = good == 0 ? 1 : 0;
+                        KeptFile.Write(path + "." + place, version, mark, file);
+                        File.Delete(path + "." + (1 - place));
+                    }
+            }
+            catch (DirectoryNotFoundException e)
+            {
+                throw new DirectoryNotFoundException("make the folder first: there is none for " + path, e);
+            }
         }
     }
 }

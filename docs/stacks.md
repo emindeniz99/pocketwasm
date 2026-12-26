@@ -1,7 +1,7 @@
 # Stacks: many calls of one module by turns
 
 A module can have calls of its own functions that stand still in the middle, and go on with them in any order. With that a **plugin** can bring what otherwise the engine has to have: tasks, `async`, generators, green threads.
-You need this page when you write such a plugin. A game that only wants its own calls to take many frames uses [`Begin` and `Run`](../README.md#use), and those of one store wait for each other.
+You need this page when you write such a plugin. A game that only wants its own calls to take many frames uses [`Begin` and `Run`](use.md#calls-over-many-frames), and those of one store wait for each other.
 
 ## The six functions
 
@@ -18,7 +18,7 @@ The module imports them from `stacks-1`. The class `Stacks` gives them to it.
 
 A stack is a number from 1 on, so 0 can stand for none. A stack can make and resume others. Values go through the memory of the module.
 
-**2 is why one slow answer does not hold up the others.** The game says [`c.Wait()`](../README.md#use) in a function that a stack called. The stack then stands still like one that suspended itself, and the scheduler goes on with the rest. It resumes the waiting one again whenever it likes: that costs 20 steps and gives 2 until the answer is there. When every stack that is left says 2, call `wait`. Without it the scheduler asks in a circle until the steps of the frame are used up.
+**2 is why one slow answer does not hold up the others.** The game says [`c.Wait()`](use.md#calls-over-many-frames) in a function that a stack called. The stack then stands still like one that suspended itself, and the scheduler goes on with the rest. It resumes the waiting one again whenever it likes: that costs 20 steps and gives 2 until the answer is there. When every stack that is left says 2, call `wait`. Without it the scheduler asks in a circle until the steps of the frame are used up.
 
 `own` is for languages with garbage collection, whose programs drop a generator in the middle and do not say so. The owner is some object of the module, such as the generator, by `extern.convert_any`. The registers of the stack may know their own owner, or that of another stack: a circle that nobody else reaches goes as a whole. C and Rust call `end`, and do not import `own`.
 
@@ -78,7 +78,7 @@ while (!run.Run(100000)) yield return null; // so many steps in each frame, for 
 
 **C, C++ and Rust need one thing more.** They keep some variables in memory, on a stack of their own whose end is the global `__stack_pointer`. Each task needs its own part of the memory for it, and the scheduler has to set that global before and after each `resume`. The tasks above have only variables that fit into registers.
 
-Tasks change their turn only where they say so, in `suspend` and where they ask the game. So `malloc` and other code of the module is never left in the middle, and tasks of C can share a heap. That holds against other tasks. The steps of a frame can end anywhere, so the engine lets C# into the module only when the call as a whole is done or waits. A plugin that knows better, because its module has a function that may run at any time, sets `store.AnyOrder`.
+Tasks change their turn only where they say so, in `suspend` and where they ask the game. So `malloc` and other code of the module is never left in the middle, and tasks of C can share a heap. That holds against other tasks. The steps of a frame can end anywhere, so the engine lets C# into the module only when the call as a whole is done or waits.
 
 ## What holds
 
@@ -93,6 +93,7 @@ Tasks change their turn only where they say so, in `suspend` and where they ask 
 - A stack begins with a function of a module. For one of C#, write a function that calls it.
 - `resume` and `suspend` cannot go through a C# function that calls the module again, nor through functions that were [compiled to C#](../tools/to-csharp/README.md).
 - A state cannot be saved while a call is paused or a stack stands.
+- **A slice ends anywhere, also in the middle of the module's `malloc`.** `Run` came back, and the module is not at a place that its author chose. A function that C# calls then finds half a list of free blocks. So the engine takes a call from C# only then: from a function that the module called, or after its scheduler said `wait`. What the game wants at another time it keeps, and the scheduler asks for it between two turns. The [converter for components](../plugins/components/join/tasks.c) does it with an export `wish` that sets one variable, the only thing that may run at any time, with `store.AnyOrder`, and an import `enter` that the scheduler calls when that is set. The same holds for every module that you call while a call of `Begin` stands in a slice, with stacks or without.
 
 ## What it costs
 

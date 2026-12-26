@@ -795,6 +795,16 @@ static class Program
         byte[] good = Bytes("good.wasm"),
             newer = Bytes("signed-twice.wasm");
         Check(loader.Find("plugin") == null, "nothing there yet");
+        string says = "";
+        try
+        {
+            new Loader(cache + "-no", signed).Keep("plugin", 5, good);
+        }
+        catch (DirectoryNotFoundException e)
+        {
+            says = e.Message;
+        }
+        Check(says == "make the folder first: there is none for " + cache + "-no/plugin", "no folder: " + says);
         Check(loader.Keep("plugin", 5, good) != null && Directory.GetFiles(cache).Length == 1, "kept");
         Check(
             loader.Find("plugin", 5) != null && new Loader(cache, signed).Find("plugin").ExportNames.Length > 0,

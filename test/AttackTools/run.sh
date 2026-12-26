@@ -45,6 +45,12 @@ if [ "${STARTED:-}" = 1 ]; then
   echo "== started: a module whose start never ends"
   out="$cache/started"; "$core/tools/started/build.sh" "$out" >&2
   printf '(module (func (export "_initialize") (loop br 0)))' > "$cache/loop.wat"; wasm-tools parse "$cache/loop.wat" -o "$cache/loop.wasm"
-  if timeout 8 node "$out/start.mjs" "$cache/loop.wasm" -o "$cache/loop.out.wasm" > /dev/null 2>&1; then echo "started: an endless _initialize ended on its own"; else echo "known started has no timeout: an endless _initialize or --call hangs it until it is killed"; fi
+  # It ends itself with a signal, and pipefail would take that for a fault.
+  timeout 20 node "$out/start.mjs" "$cache/loop.wasm" -o "$cache/loop.out.wasm" --seconds 2 > "$cache/loop.txt" 2>&1 && ended=0 || ended=$?
+  if [ "$ended" = 137 ] && grep -q '_initialize ran longer than 2 seconds' "$cache/loop.txt"; then
+    echo "started: an endless _initialize is stopped, with its name (holds)"
+  else
+    echo "WRONG started: an endless _initialize hangs it, or ends without a word"; code=1
+  fi
 fi
 exit $code

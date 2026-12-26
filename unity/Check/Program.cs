@@ -127,7 +127,7 @@ static class Program
         {
             Is("JavaScript", e, "no exception");
         }
-#if !WASM_NO_EXCEPTIONS
+        // Also with Tiny: the tools take exceptions out of an event.
         foreach (Action test in new Action[] { Event, EventFromServer })
             try
             {
@@ -137,7 +137,6 @@ static class Program
             {
                 Is(test.Method.Name, e, "no exception");
             }
-#endif
         Speed();
         Console.WriteLine((bad == 0 ? "PASS: " : "FAIL: ") + good + " good, " + bad + " bad");
         return bad == 0 ? 0 : 1;
@@ -704,7 +703,7 @@ static class Program
             start(1, "none/test")
                 .StartsWith(
                     first
-                        + "Warning: WebAssembly: test: could not save its start, so the next one takes as long: Could not find "
+                        + "Warning: WebAssembly: test: could not save its start, so the next one takes as long: make the folder first: there is none for "
                 ),
             true
         );

@@ -43,7 +43,7 @@ var one = new ComponentInstance(shop, game, new Services { Folder = folder + "/s
 var offers = (object[])one.Call("game:shop/shop@1.0.0#offers", 3u);
 ```
 
-The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 41 KB to the download of a game, zipped, or 30 without async (`WASM_NO_ASYNC`), or 22 without pausing too (`WASM_NO_PAUSE`).
+The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 52 KB to the download of a game, zipped, or 37 without async (`WASM_NO_ASYNC`), or 23 without pausing too (`WASM_NO_PAUSE`).
 
 ### Without this class
 
@@ -69,7 +69,7 @@ Some components need the class after all. `Module.ExportNames` shows it: one nam
 
 The converter puts the tasks, streams and futures of the standard into the module, as WebAssembly. The app needs one thing for them: [host/ComponentTasks.cs](../host/ComponentTasks.cs), over the [stacks](../../../docs/stacks.md) of the core. The define `WASM_NO_ASYNC` takes it out, and so do `WASM_NO_STACKS` and `WASM_NO_PAUSE`. Then a component with async functions ends in a reason, and everything else works.
 
-`ComponentInstance` does the rest by itself: `Call`, `Begin` and `ComponentStream` are those of the loader. A program for WASI 0.3, or a function with a few numbers, needs only `ComponentTasks.cs`:
+`ComponentInstance` does the rest by itself: `Call`, `Begin`, `Stop` and `ComponentStream` are those of the loader. The converter and these files belong together: a module that another version of `join.wasm` made ends in a reason that says so. A program for WASI 0.3, or a function with a few numbers, needs only `ComponentTasks.cs`:
 
 ```csharp
 Imports imports = services.AddTo(new Imports());
@@ -83,9 +83,9 @@ while (!program.Run(100000))
 
 | In a small game that already runs a module in slices | adds, zipped |
 |---|---:|
-| a program for WASI 0.3, with `ComponentTasks.cs` | 7 KB |
-| functions with values of any type, with `ConvertedComponent.cs` too | 41 KB |
-| the loader with async, without a validator | 87 KB |
+| a program for WASI 0.3, with `ComponentTasks.cs` | 10 KB |
+| functions with values of any type, with `ConvertedComponent.cs` too | 52 KB |
+| the loader with async, without a validator | 88 KB |
 
 ARM64, `-Os`, stripping level High, measured with `bench/common.sh`.
 
@@ -110,7 +110,10 @@ A component ends in a reason, in a module that the core refuses, or in a module 
 - A value of more than 64 MB, or many lists that lie in the same place.
 - A file that takes for ever: `MostSteps`, by its size.
 - An exception that leaves a component, data outside of its memory.
-- A module that no converter made, with a description of types that is damaged. `ComponentModule` checks it.
+- A module that no converter made, with a description of types that is damaged, or with helper functions that lie. `ComponentModule` checks the first, `ComponentInstance` the types of the second, and a stream never takes or gives more than was asked for.
+- An object of the game in the place of another type, or one that ends while a function of the game still has it. A resource of one component in another one.
+- Work and memory in C#: texts and lists for the game cost fuel, and the arguments of calls that wait and the objects that a component holds count against `Limits.Bytes`.
+- Components that call each other through C#, each a few times: all of a thread share 62 turns.
 
 Of the wrong components in the official tests 296 are still taken. They break these rules, and what they do to a game is nothing:
 
@@ -134,6 +137,8 @@ The memory of the program starts at 0, so nothing in its code changes and the ga
 
 `runtime.c` copies values from one component to another and keeps the handles of resources. `tasks.c` has the tasks, sets, threads, streams and futures: each task has a stack of its own, and a scheduler resumes the one that can go on. The runtime reads a description of the types, which `join.c` puts behind its data. It is a part like the others, and only there when something uses it.
 
+C# goes into the module only where no call stands in the middle of something, for a slice can end inside of a component's allocator. With tasks the scheduler lets it in between two turns, and what the game wants at another time waits for that: a new call, the values of a stream, an answer, the end of a resource. Without tasks the newest call goes on until it is done or waits for the game, and then the next one begins. Arguments go in when a call begins.
+
 A second description, in a section with the name `component`, tells `ConvertedComponent.cs` the types of all functions between the game and the component.
 
 ## Test it
@@ -154,4 +159,4 @@ A second description, in a section with the name `component`, tells `ConvertedCo
 - `wasi:http` 0.2 and 0.3, with the rules and a server;
 - functions that take threads, tasks or streams without end, and 3,000 damaged components and modules.
 
-[test/AttackJoin](../../../test/AttackJoin/README.md) attacks it with odd, large and damaged components, and asks wasmtime who is right.
+[test/AttackJoin](../../../test/AttackJoin/README.md) attacks it with odd, large and damaged components, and asks wasmtime who is right. [test/AttackTasks](../../../test/AttackTasks/README.md) attacks the side of C#: answers in any order, slices of any size, many calls, streams and components at a time, with the loader as judge.

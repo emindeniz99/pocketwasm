@@ -36,6 +36,14 @@ namespace WasmCore
             depth;
         bool inHost;
 
+        // Whether this call asked for memory that Limits.Bytes did not allow. Rust and others end themselves then, and say no more than "unreachable".
+        internal bool Refused;
+
+        string Dead()
+        {
+            return Refused ? "unreachable, after Limits.Bytes allowed no more memory" : "unreachable";
+        }
+
         // Registers of all running functions, and where to go on after a call.
         internal readonly long[] Stack;
 
@@ -63,6 +71,12 @@ namespace WasmCore
         /// <summary>The steps that are left. Each call from outside starts with <see cref="Limits.Fuel"/>; a function of C# may add or take some.</summary>
         public long Fuel;
 
+        /// <summary>Whether a module of this store runs now, so that C# works for a call.</summary>
+        public bool IsBusy
+        {
+            get { return nesting > 0; }
+        }
+
         /// <summary>The bytes that count against <see cref="Limits.Bytes"/>.</summary>
         public long BytesUsed
         {
@@ -72,9 +86,16 @@ namespace WasmCore
         // So that the place in the code can be added: see Run.
         const long MostFuel = long.MaxValue / 2;
 
+        /// <summary>What <see cref="Limits.Fuel"/> gives to a call from outside.</summary>
+        public long MostSteps
+        {
+            get { return Math.Min(limits.Fuel, MostFuel / 2); }
+        }
+
         // What C# starts gets the fuel for a call. What a module starts through C# shares its own, which C# may just have changed.
         internal void Refuel()
         {
+            Refused &= nesting > 0;
             Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel);
         }
 
@@ -97,20 +118,21 @@ namespace WasmCore
         internal void Fits(long bytes)
         {
             if (!Has(bytes))
-                Fail.Limit("too much memory: a copy of " + bytes + " bytes");
+                Fail.Memory("a copy of " + bytes + " bytes");
         }
 
-        internal void Take(long bytes, string what)
+        /// <summary>Counts bytes that C# keeps for a module against <see cref="Limits.Bytes"/>, or ends in a <see cref="WasmTrap"/> that names <paramref name="what"/>. Less than 0 gives them back.</summary>
+        public void Take(long bytes, string what)
         {
             if (!Take(bytes))
-                Fail.Limit("too much memory: " + what);
+                Fail.Memory(what);
         }
 
         // For a list that grows and is counted when it is done.
         internal void Room(long bytes)
         {
             if (taken + bytes > limits.Bytes)
-                Fail.Limit("too much memory: code");
+                Fail.Memory("code");
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

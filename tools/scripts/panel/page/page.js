@@ -1,12 +1,12 @@
 // The page: what a person writes or fills in, the preview, the check, and the files to save. The compilers and the engine are in workers.
 import { compare, expectations, lines, parse } from '../../compare.mjs'
-import { archive, find, opened, plainly, report, told } from '../../failures.mjs'
+import { archive, find, grouped, opened, plainly, report, told } from '../../failures.mjs'
 import { place } from '../../lines.mjs'
 import { defaults, empty, given, isName, mistakes, say, uses } from '../../settings.mjs'
 import { over } from 'rules'
 import { editor } from './editor.js'
-import { sign, signOrder } from './sign.js'
-import { gifts, isLabel, order, tighter, times, within } from '../../order.mjs'
+import { isSigned, sign, signOrder } from './sign.js'
+import { gifts, isLabel, isNumber, next as number_, order, tighter, times, within } from '../../order.mjs'
 
 const at = (id) => document.getElementById(id), make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
 const kit = await (await fetch('kit.json')).json(), code = await (await fetch('browser.js')).text()
@@ -199,6 +199,8 @@ let turn = 0, pause
 async function compile() {
   // One that waits for the end of the typing is this one.
   clearTimeout(pause)
+  // Somebody chose a template while this one waited, or before the page was ready: that has its buttons already.
+  if (at('template').value) return
   const mine = ++turn
   changed(); at('state').textContent = t('Compiling'); at('start').disabled = at('check').disabled = true
   // A script can keep the compilers busy without end.
@@ -328,7 +330,7 @@ async function check() {
       if (unknown.length) tell([t('This panel has no picture {names}. The game needs one with this name.', { names: unknown.join(', ') })], 'warn')
       return
     }
-    const mademe = made, job = { plan: mademe.plan, modules: mademe.modules, imports: mademe.imports, wasm: mademe.wasm }
+    const mademe = made, job = { plan: mademe.plan, modules: mademe.modules, imports: mademe.imports, wasm: mademe.own }
     const stop = new AbortController(), beside = inBrowser(job, stop.signal), r = await checker.ask({ do: 'play', plan: mademe.plan, wasm: mademe.wasm, ...limits() })
     if (r.error || r.lines.startsWith('!')) { stop.abort(); return tell([r.error ?? r.lines.slice(1)], 'error') }
     const own = parse(r.lines, mademe.names), tests = JSON.parse(at('tests').value), wrong = [...expectations(tests, own), ...over(tests, own, kit.rules)]
@@ -375,10 +377,31 @@ at('save').onclick = async () => {
     const key = at('key').files[0], wasm = key ? await sign(await key.text(), name, version, passed.wasm) : passed.wasm
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', wasm))].map(b => b.toString(16).padStart(2, '0')).join('')
     if (key && !isLabel(kit.id)) throw new Error(t('a signed event says for which game it is: write "game" into apps.json beside game.d.ts, and make this panel again'))
-    const about = { name, version, serial: version, game: kit.id, channel, gifts: most.length ? most : undefined, giftsInDay, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, ...uses(passed.functions), ...(passed.template ? { template: passed.template } : {}), ...given(passed.functions, passed.settings) }
+    // The number of an order has to grow, and only the last order says how far it is.
+    const last = at('last').files[0], old = last && await last.text(), before = old && JSON.parse(old)
+    if (key && version > 1 && !last) throw new Error(t('choose the NAME.json that your server has now: the number of a signed event has to be higher than the last one'))
+    if (last && !(before?.name === name && isNumber(before.serial))) throw new Error(t('the last NAME.json is of another event'))
+    if (key && before?.signature && !await isSigned(await key.text(), old)) throw new Error(t('the last NAME.json is not signed with this key: somebody changed it'))
+    const about = { name, version, serial: number_(before?.serial ?? 0, version - 1), game: kit.id, channel, gifts: most.length ? most : undefined, giftsInDay, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, ...uses(passed.functions), ...(passed.template ? { template: passed.template } : {}), ...given(passed.functions, passed.settings) }
     save(`${name}.${version}.wasm`, wasm, 'application/wasm'); save(name + '.json', key ? await signOrder(await key.text(), order(about)) : order(about), 'application/json')
     save(`${name}.${version}.source.json`, archive({ ...about, sha256: hash, tests: passed.tests, files: passed.files }), 'application/json')
     at('checked').textContent = t('Saved {name}.{version}.wasm and {name}.json, and {name}.{version}.source.json for your team', { name, version })
+    // It is not the last one any more.
+    at('last').value = ''
+  } catch (e) { at('unsaved').textContent = t('Not saved: {why}', { why: e?.message ?? e }) }
+}
+
+at('stop').onclick = async () => {
+  at('unsaved').textContent = ''
+  try {
+    const last = at('last').files[0], key = at('key').files[0], old = last && await last.text(), before = old && JSON.parse(old)
+    if (!before) throw new Error(t('choose the NAME.json that your server has now'))
+    if (!isName(before.name) || !isNumber(before.version) || !isNumber(before.serial)) throw new Error(t('this is no NAME.json of an event'))
+    if (before.signature && !key) throw new Error(t('the event is signed: choose the key too'))
+    if (key && before.signature && !await isSigned(await key.text(), old)) throw new Error(t('the last NAME.json is not signed with this key: somebody changed it'))
+    const now = new Date().toISOString().slice(0, 19) + 'Z', text = order({ ...before, serial: number_(before.serial), begins: before.begins && before.begins < now ? before.begins : null, ends: now })
+    save(before.name + '.json', key ? await signOrder(await key.text(), text) : text, 'application/json')
+    at('stopped').textContent = t('Saved {name}.json, number {n}. Put it on your server now: no game begins this event after it.', { name: before.name, n: before.serial + 1 }); at('last').value = ''
   } catch (e) { at('unsaved').textContent = t('Not saved: {why}', { why: e?.message ?? e }) }
 }
 
@@ -408,8 +431,11 @@ let kept = null
 at('source').onchange = async () => { const f = at('source').files[0]; kept = f ? opened(await f.text()) : null; if (f && !kept) at('found').textContent = t('This is no source file of the panel.'); else look() }
 at('report').oninput = look
 async function look() {
-  const one = report(at('report').value), out = at('found')
+  const out = at('found'), { groups, all } = grouped(at('report').value)
   out.textContent = ''
+  // Many, as the server wrote them down: one in each line. The editor shows the line of the first kind.
+  if (all > 1 && groups.length) out.append(...groups.slice(0, 20).map(g => make('p', { textContent: t('{n} times: event {name}, version {version}.', { n: number(g.count), name: g.name ?? '?', version: g.version ?? '?' }) + ' ' + told(g, t) })))
+  const one = all > 1 && groups.length ? report(at('report').value.split('\n').find(l => { const r = report(l), g = groups[0]; return r && r.name === g.name && r.version === g.version && r.error === g.error && r.call === g.call && r.note === g.note })) : report(at('report').value)
   if (!at('report').value.trim()) return
   if (!one) { out.textContent = t('This is no report of an event.'); return }
   const found_ = [told(one, t)], says = (text, values) => found_.push(t(text, values))

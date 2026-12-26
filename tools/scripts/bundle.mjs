@@ -1,14 +1,14 @@
 // Reads a script and gives the JavaScript that each engine and compiler gets: the files without types, on their old lines, and the glue.
 // It asks for nothing of Node, so it runs in a browser too: place says where files are. disk.mjs has the place for the disk of this computer.
 import ts from 'typescript'
-import { folder, front, functions, message, read, relative, slash, write } from './glue.mjs'
+import { folder, front, functions, message, outside, read, relative, slash, write } from './glue.mjs'
 import { notes } from './lines.mjs'
 import { rules } from './rules.mjs'
 
 /** { messages, modules: name -> text, functions, files: name -> path, names: of the files, in the order of the notes, edits: name -> what stands in the text that is not the author's }. With an error among the messages there are no modules. script and game are whole paths. forJz: say what JZ does otherwise. lines: the script notes which line runs, for reports; it takes up to 4 % more steps in an event, and 40 % in a loop that only counts.
  * place: { host, globals } as for read() in glue.mjs, oldest: the version of the game that some players still have, from the path of game.d.ts, and strip: takes the types out of a text and leaves each line where it is. */
 export function bundle(script, game, place, forJz = true, lines = forJz) {
-  const all = read(script, game, place), { messages, checker } = all, root = folder(script), modules = {}, files = {}, options = all.program.getCompilerOptions(), host = place.host(options)
+  const all = read(script, game, place), { messages, checker } = all, root = folder(script), modules = {}, files = {}, options = all.program.getCompilerOptions(), host = all.host
   const found = functions(all, messages, place.oldest?.(game)), main = relative(root, script)
   found.lines = lines
   // The script itself is the first one.
@@ -21,7 +21,7 @@ export function bundle(script, game, place, forJz = true, lines = forJz) {
       if (!from || node.isTypeOnly || node.importClause?.isTypeOnly) return
       const target = ts.resolveModuleName(from.text, file.fileName, options, host).resolvedModule
       if (from.text === 'game') return
-      if (!target) messages.push(message('error', from, `there is no ${from.text}; a script can import "game" and its own files`))
+      if (!target) messages.push(message('error', from, host.isOutside?.(from.text, file.fileName) ? outside(from.text) : `there is no ${from.text}; a script can import "game" and its own files`))
       else if (target.isExternalLibraryImport) messages.push(message('error', from, `${from.text} is a package: copy what you need into a file of yours`))
       else edits.push([from.getStart(file) + 1, from.end - 1, relative(root, slash(target.resolvedFileName))])
     })

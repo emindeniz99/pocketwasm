@@ -34,9 +34,8 @@ namespace EventSample
         }
 
         readonly Dictionary<string, Thing> things = new Dictionary<string, Thing>();
-        int staged;
 
-        void AddStage(Dictionary<string, Func<object[], object>> all)
+        partial void AddStage(Dictionary<string, Func<object[], object>> all)
         {
             if (!(game is IEventStage stage))
                 return;
@@ -124,7 +123,7 @@ namespace EventSample
             stage.TakeAway(thing);
         }
 
-        void ClearStage()
+        partial void ClearStage()
         {
             foreach (KeyValuePair<string, Thing> one in things)
                 ((IEventStage)game).TakeAway(one.Value);

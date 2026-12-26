@@ -7,8 +7,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { build as esbuild } from 'esbuild'
-import { build } from '../compile.mjs'
-import { bundle, show } from '../disk.mjs'
+import { build, bundle, show } from '../disk.mjs'
 import { check, player } from '../check.mjs'
 import { defaults, limited, mistakes } from '../settings.mjs'
 import { languages, untranslated } from './languages.mjs'
@@ -28,7 +27,7 @@ await Promise.all(fs.readdirSync(path.join(from, 'templates')).filter(f => f.end
   const made = got.modules && build(got), wrong = mistakes(schema, defaults(schema))
   if (wrong.length) stop(`${name}: the settings that it begins with: ${wrong.join('; ')}`)
   if (!made?.wasm || made.messages.some(m => m.level === 'error')) stop(`${name} does not compile`)
-  const r = await check(got, made.wasm, tests)
+  const r = await check(got, made.wasm, tests, { own: made.own })
   r.wrong.push(...over(tests, r.all?.['JZ on WasmCore'] ?? [], rules))
   if (r.wrong.length || r.differences.length) stop(`${name} does not pass its tests, and node check.mjs says more: ${r.wrong.join('; ')}`)
   fs.writeFileSync(path.join(out, 'templates', name + '.wasm'), made.wasm)
@@ -59,6 +58,7 @@ await esbuild({
     })
   } }],
 })
+fs.copyFileSync(path.join(here, '../lower.wasm'), path.join(out, 'lower.wasm'))
 for (const f of ['index.html', 'frame.html']) fs.copyFileSync(path.join(here, 'page', f), path.join(out, f))
 // A folder of its own for each build: one that compiles ahead takes the code out of the files that the next one would find.
 const made = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR ?? '/tmp'), 'panel-'))
