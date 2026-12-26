@@ -29,7 +29,7 @@ fn collatz(n) { most = 0; while (n > 1) { x = n; steps = 0; while (x != 1) { if 
 	static string Read(string text)
 	{
 		byte[] u = Encoding.UTF8.GetBytes(text + "\0");
-		u.CopyTo(tiny.Memory.Slice((int)tiny.Call("text"), u.Length));
+		tiny.Memory.Write((int)tiny.Call("text"), u);
 		return Text(tiny.Call("read"));
 	}
 
@@ -37,7 +37,7 @@ fn collatz(n) { most = 0; while (n > 1) { x = n; steps = 0; while (x != 1) { if 
 	{
 		if (at == 0) return null;
 		int length = 0;
-		while (tiny.Memory.Bytes[(int)at + length] != 0) length++;
+		while (tiny.Memory[(int)at + length] != 0) length++;
 		return tiny.Memory.Text((int)at, length);
 	}
 

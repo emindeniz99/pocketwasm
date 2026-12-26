@@ -75,6 +75,11 @@ namespace WasmCore
 		public bool Named;
 		// Pages or elements. No maximum: long.MaxValue.
 		public long Min, Max;
+#if !WASM_NO_MEMORIES
+		// Of a memory or table: whether addresses have 64 bits, and the logarithm of the size of a page.
+		public bool Wide;
+		public int PageLog = 16;
+#endif
 		// Where the first value of a global stands in the file. An export: the number of what is exported.
 		public int At;
 	}
@@ -260,13 +265,33 @@ namespace WasmCore
 #endif
 					item.Type = r.ReferenceType();
 				}
+				// 1: a maximum. 2: shared. 4: 64 bits. 8: the size of a page.
 				int flag = r.Byte();
-				if (flag > 1) Fail.Malformed("malformed limits flags: only memory of 32 bits without threads is known here");
+				if ((flag & 2) != 0 && flag < 16) Fail.Malformed("malformed limits flags: shared memory is not known here");
+#if !WASM_NO_MEMORIES
+				if (flag > (kind == ExternKind.Memory ? 15 : 7)) Fail.Malformed("malformed limits flags");
+				item.Wide = (flag & 4) != 0;
+				item.Min = Limit(r, item.Wide);
+				item.Max = (flag & 1) != 0 ? Limit(r, item.Wide) : long.MaxValue;
+				if ((flag & 8) != 0) item.PageLog = r.U();
+#else
+				if (flag >= 4 && flag < 16) Reader.Without("WASM_NO_MEMORIES");
+				if (flag > 1) Fail.Malformed("malformed limits flags");
 				item.Min = (uint)r.U();
 				item.Max = flag == 1 ? (uint)r.U() : long.MaxValue;
+#endif
 			}
 			return item;
 		}
+
+#if !WASM_NO_MEMORIES
+		// What is larger than anything possible stays that.
+		static long Limit(Reader r, bool wide)
+		{
+			long x = wide ? r.Large() : (uint)r.U();
+			return x < 0 || x == long.MaxValue ? long.MaxValue - 1 : x;
+		}
+#endif
 
 		void ReadImports(Reader r, int count)
 		{

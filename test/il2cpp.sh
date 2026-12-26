@@ -9,17 +9,17 @@ ticks="${TICKS-WASM_SIGNATURES}"
 [ $# -gt 0 ] || set -- spec random safety use
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
 program() { # NAME FOLDER: prints the folder of the program
-  { echo "-define:$ticks"; sources "$here/$2"; case $1 in use) echo "$here/Safety/Build.cs" ;; spec|random) echo "$here/Slices.cs" ;; esac; } > "$dll/$1.rsp"
+  { echo "-define:$ticks"; sources "$here/$2"; case $1 in use) echo "$here/Safety/Build.cs" ;; random) echo "$here/Slices.cs" ;; spec) echo "$here/Slices.cs"; echo "$here/Safety/Build.cs" ;; esac; } > "$dll/$1.rsp"
   il2cpp "test-$1" "$dll" "@$dll/$1.rsp" Experimental
 }
-code=0
-for test in "$@"; do
-  case $test in
+one() { # NAME: one kind of test
+  code=0
+  case $1 in
     spec) python3 "$here/Spec/prepare.py"; app="$(program spec Spec)"
-      for v in 2.0 3.0 own; do run "$app" "$cache/tests-$v" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1; done
+      for v in 2.0 3.0 own custom-page-sizes; do run "$app" "$cache/tests-$v" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1; done
       SLICES=1 run "$app" "$cache/tests-3.0" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1 ;;
     random) app="$(program random Random)"; out="$(mktemp -d "$cache/random.XXXX")"
-      for i in 0 1 2 3 4; do parts=("" "simd tail exceptions" "simd" "tail exceptions" "simd operations")
+      for i in 0 1 2 3 4; do parts=("" "simd tail exceptions memories" "simd" "tail exceptions" "simd operations")
         node --experimental-wasm-exnref "$here/Random/make.js" $((5000 + i)) $((i < 4 ? 3000 : 30)) "${parts[$i]}" > "$out/$i.txt"; run "$app" "$out/$i.txt" || code=1
       done
       [[ "$ticks" = *WASM_NO_GC* ]] || for i in 5 6; do parts[5]=""; parts[6]="simd exceptions"
@@ -32,5 +32,10 @@ for test in "$@"; do
       for off in "" -off; do run "$app" damage 5 10000 "$out/modules.txt" $off | cut -c1-300 || code=1; done ;;
     use) app="$(program use Use)"; run "$app" "$(FILL=1 "$here/Use/run.sh")" || code=1 ;;
   esac
-done
+  return $code
+}
+# Side by side; what each says comes in order.
+said="$(mktemp -d "$BENCH/build/said.XXXX")"; declare -A pids
+for test in "$@"; do one "$test" > "$said/$test" 2>&1 & pids[$test]=$!; done
+code=0; for test in "$@"; do wait "${pids[$test]}" || code=1; cat "$said/$test"; done
 exit $code

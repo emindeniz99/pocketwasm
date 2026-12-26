@@ -26,7 +26,8 @@ long sum = instance.Call("add", 2, 3);
 
 - **A wrong or hostile module ends in a `WasmTrap`**; its `Kind` says why. `new Store(new Limits { Fuel = ..., Bytes = ... })` says how much it may use. An exception of your own function passes through the module unchanged.
 - **`"ii:"` is the type of a function**: two whole numbers of 32 bits, no result. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
-- **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)` and `Memory.Slice` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
+- **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)`, `Memory.Read` and `Memory.Write` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
+- **Memory exists where somebody wrote to it**, in pieces of 64 KB. QuickJS holds 384 KB of its 1,344 KB after the start. A large event takes more, and `instance.Restore(state)` gives it back. [How it works and what it costs](docs/memory.md).
 - **States.** `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
 
 **A call can take many frames.** `Begin` makes it, and nothing runs before `RunFor` or `Run`:
@@ -75,7 +76,7 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 ## What it runs, and what each part adds
 
-WebAssembly 3.0 without its text format, threads, 64-bit memory and several memories. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
+WebAssembly 3.0 without its text format, and two proposals: pages of 1 byte and `memory.discard`. No threads. A plain build has every part; a define takes one out. A module that needs a part which is not there ends in an error that names the define.
 
 SIZES
 

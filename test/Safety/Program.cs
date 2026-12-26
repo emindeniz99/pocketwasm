@@ -106,6 +106,16 @@ static class Program
 		Attack("large memory", limit, () => One(none).Add(5, 0, U(65536)).Bytes());
 		Attack("large table", limit, () => One(none).Add(4, Func, 0, U(uint.MaxValue)).Bytes());
 		Attack("many tables", limit, () => One(none).Add(4, Repeat(1, Func, 0, U(10000000))).Add(4, Func, 0, U(10000000)).Bytes());
+#if !WASM_NO_MEMORIES
+		Attack("discarding memory in a loop", limit, () => One(none, 0x03, 0x40, 0x41, 0, 0x41, S(50 << 20), 0xFC, 18, 0, 0x0C, 0, 0x0B).Add(5, 0, U(800)).Bytes());
+		Attack("growing a memory byte by byte", limit, () => One(none, 0x03, 0x40, 0x41, 1, 0x40, 0, 0x1A, 0x0C, 0, 0x0B).Add(5, 8, 1, 0).Bytes());
+		Attack("copying between memories in a loop", limit, () => One(none, 0x03, 0x40, 0x41, 0, 0x41, 1, 0x41, S(50000000), 0xFC, 10, 0, 1, 0x0C, 0, 0x0B).Add(5, 0, U(800)).Add(5, 0, U(800)).Bytes());
+		Attack("many memories", limit, () => { var b = One(none); for (int i = 0; i < 100000; i++) b.Add(5, 0, 1); return b.Bytes(); });
+		Attack("a memory of 2^48 pages", limit, () => One(none).Add(5, 4, U(1L << 48)).Bytes());
+		Attack("one of 2^63 bytes", limit, () => One(none).Add(5, 12, new byte[] { 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x40 }, 0).Bytes());
+		Attack("a table of 2^40 places", limit, () => One(none).Add(4, Func, 4, U(1L << 40)).Bytes());
+		Attack("growing by 2^63 pages", null, () => One(none, 0x42, 1, 0x40, 0, 0x1A, 0x42, S(long.MinValue), 0x40, 0, 0x1A, 0x42, S(-1L), 0x40, 0, 0x1A, 0x42, S(1L << 47), 0x40, 0, 0x1A).Add(5, 4, 1).Bytes());
+#endif
 		Attack("growing memory at once", null, () => One(none, 0x41, S(65535), 0x40, 0, 0x1A, 0x41, S(-1), 0x40, 0, 0x1A).Add(5, 0, 1).Bytes());
 		Attack("a count of 2^32 - 1 types", TrapKind.Malformed, () => Join(new Build().Bytes(), 1, 5, U(uint.MaxValue)));
 		Attack("a count of 2^31 variables", limit, () => One(Join(1, U(1L << 31), I32)).Bytes());
@@ -296,7 +306,7 @@ static class Program
 		Check(loose.Call("g") == 0, "no function, without a signature");
 
 		// The memory moves while the module waits for C#.
-		now = c => { one.Call("grow"); one.Memory.Bytes[c.Int(0)] = 77; return 0; };
+		now = c => { one.Call("grow"); one.Memory[c.Int(0)] = 77; return 0; };
 		Check(one.Call("get", 65536) == 77, "memory that grew inside");
 		// New instances in the same store while a function runs: all arrays of the store move.
 		var others = new List<Instance>();
@@ -466,7 +476,7 @@ static class Program
 		Func<Store, Instance> make = s => new Instance(module, new Joiner().AddTo(new Imports().Add("e", "h", "ii:i", c => now(c))), s);
 		var store = new Store(new Limits { Fuel = 20000000, Bytes = 8 << 20 });
 		Instance one = make(store);
-		Func<Instance, byte[], long> join = (to, m) => { m.CopyTo(to.Memory.Slice(1000, m.Length)); return to.Call("join", 1000, m.Length); };
+		Func<Instance, byte[], long> join = (to, m) => { to.Memory.Write(1000, m); return to.Call("join", 1000, m.Length); };
 		Func<string> error = () => { int n = (int)one.Call("error", 100, 200); return one.Memory.Text(100, Math.Min(n, 200)); };
 
 		long id = join(one, Adds(5, 3));
@@ -501,9 +511,9 @@ static class Program
 		Check(store.BytesUsed - before < 500, "bytes that refused modules left: " + (store.BytesUsed - before));
 
 		// A start function; it runs once.
-		one.Memory.Bytes[60] = 0;
+		one.Memory[60] = 0;
 		id = join(one, Adds(5, 3, "add", true));
-		Check(one.Memory.Bytes[60] == 1 && one.Call("call", 3, 1) == 6, "a start function");
+		Check(one.Memory[60] == 1 && one.Call("call", 3, 1) == 6, "a start function");
 		one.Call("leave", id);
 
 		// An instance that C# makes while the start function runs does not go with the joined module.
@@ -529,7 +539,7 @@ static class Program
 		Check(store.BytesUsed - before < 5000, "bytes that 1,000 modules with catch clauses left: " + (store.BytesUsed - before));
 #endif
 		byte[] m1 = Adds(5, 7);
-		m1.CopyTo(one.Memory.Slice(1000, m1.Length));
+		one.Memory.Write(1000, m1);
 		var clock = System.Diagnostics.Stopwatch.StartNew();
 		Check(End(() => one.Call("twice", 1000, m1.Length, 7)) == "Limit", "a module that joins without end");
 		Check(clock.ElapsedMilliseconds < 3000, "and it takes no longer than its fuel: " + clock.ElapsedMilliseconds + " ms");
@@ -843,6 +853,85 @@ static class Program
 		return 1000000 - store.Fuel;
 	}
 
+	// Memory consists of pieces of 64 KB. What crosses from one to the next is the same as in an array.
+	static void Borders()
+	{
+		// Loads 0x28 to 0x35 as l40 to l53, stores 0x36 to 0x3E as s54 to s62; fill, copy, init; set(at, x) and grow.
+		var b = new Build().Type("i", "i").Type("i", "l").Type("i", "f").Type("i", "d").Type("ii").Type("il").Type("if").Type("id").Type("iii").Add(5, 1, 4, 6).Add(12, 1);
+		const string loads = "01230000111111", stores = "456744555";
+		for (int i = 0; i < 14; i++) b.Function(loads[i] - '0', null, 0x20, 0, 0x28 + i, 0, 3);
+		for (int i = 0; i < 9; i++) b.Function(stores[i] - '0', null, 0x20, 0, 0x20, 1, 0x36 + i, 0, 3);
+		b.Function(8, null, 0x20, 0, 0x20, 1, 0x20, 2, 0xFC, 11, 0).Function(8, null, 0x20, 0, 0x20, 1, 0x20, 2, 0xFC, 10, 0, 0).Function(8, null, 0x20, 0, 0x20, 1, 0x20, 2, 0xFC, 8, 0, 0).Function(0, null, 0x20, 0, 0x40, 0);
+		var data = new byte[70000];
+		var random = new Random(11);
+		random.NextBytes(data);
+		b.Add(11, 1, U(data.Length), data);
+		for (int i = 0; i < 23; i++) b.Export("m" + i, 0, i);
+		b.Export("fill", 0, 23).Export("copy", 0, 24).Export("init", 0, 25).Export("grow", 0, 26).Export("memory", 2, 0);
+		var one = new Instance(new Module(b.Bytes()));
+		Memory m = one.Memory;
+		var model = new byte[4 << 16];
+		Func<bool> same = () => m.Read(0, model.Length).SequenceEqual(model);
+		Check(m.Size == 4 << 16 && m.Pages == 4 && same(), "a new memory");
+#if !WASM_NO_PIECES
+		Check(m.BytesHeld == 0, "a memory that nobody touched takes nothing: " + m.BytesHeld);
+		one.Call("m4", 70000); Check(m.BytesHeld == 0, "reading makes nothing");
+		m[70000] = 1; Check(m.BytesHeld == 65536, "one piece"); m[70000] = 0;
+		one.Call("fill", 65536, 0, 65536); Check(m.BytesHeld == 0, "a piece that was cleared is gone");
+#endif
+		int[] sizes = { 4, 8, 4, 8, 1, 1, 2, 2, 1, 1, 2, 2, 4, 4, 4, 8, 4, 8, 1, 2, 1, 2, 4 };
+		int wrongs = 0;
+		for (int round = 0; round < 30000; round++)
+		{
+			int k = random.Next(23), size = sizes[k], at = random.Next(1, 4) * 65536 + random.Next(-12, 9);
+			if (round % 50 == 0) at = random.Next(model.Length - 40);
+			// The instruction adds 3.
+			if (k >= 14)
+			{
+				long x = (long)random.Next() << 33 ^ random.Next();
+				one.Call("m" + k, at - 3, x);
+				for (int i = 0; i < size; i++) model[at + i] = (byte)(x >> i * 8);
+			}
+			else
+			{
+				long want = 0;
+				for (int i = 0; i < size; i++) want |= (long)model[at + i] << i * 8;
+				// 8 and 16 bits with a sign, and 32 in 64.
+				if (k == 4 || k == 8) want = (sbyte)want; else if (k == 6 || k == 10) want = (short)want; else if (k == 12) want = (int)want;
+				long got = one.Call("m" + k, at - 3);
+				if (sizes[k] <= 4 && k < 8 ? (int)got != (int)want : got != want) wrongs++;
+			}
+			if (round % 1000 == 0 && !same()) wrongs++;
+		}
+		Check(wrongs == 0 && same(), "loads and stores across pieces: " + wrongs + " wrong");
+		Check(End(() => one.Call("m1", 4 * 65536 - 7 - 3)) == "Trap" && one.Call("m1", 4 * 65536 - 8 - 3) == BitConverter.ToInt64(model, model.Length - 8), "the last 8 bytes");
+		byte[] before = (byte[])model.Clone();
+		Check(End(() => one.Call("m15", 4 * 65536 - 4 - 3, -1)) == "Trap" && End(() => one.Call("m14", 4 * 65536 - 1 - 3, -1)) == "Trap" && End(() => one.Call("m19", 4 * 65536 - 1 - 3, -1)) == "Trap" && same(), "a store that does not fit changes nothing");
+		for (int round = 0; round < 2000; round++)
+		{
+			int kind = random.Next(4), length = random.Next(3) == 0 ? random.Next(200) : random.Next(140000);
+			int to = random.Next(model.Length - length + 1), from = random.Next(model.Length - length + 1);
+			if (random.Next(4) == 0) to = Math.Min(to & ~65535, model.Length - length);
+			if (kind == 0) { byte x = (byte)(random.Next(2) * random.Next(256)); one.Call("fill", to, x, length); model.AsSpan(to, length).Fill(x); }
+			else if (kind == 1) { if (random.Next(2) == 0) from = Math.Min(Math.Max(0, to + random.Next(-70000, 70000)), model.Length - length); one.Call("copy", to, from, length); Buffer.BlockCopy(model, from, model, to, length); }
+			else if (kind == 2) { length = Math.Min(length, data.Length); from = random.Next(data.Length - length + 1); one.Call("init", to, from, length); Buffer.BlockCopy(data, from, model, to, length); }
+			else { byte[] bytes = m.Read(from, length).ToArray(); m.Write(to, bytes); Buffer.BlockCopy(model, from, model, to, length); }
+			if (!same()) { wrongs++; model = m.Read(0, model.Length).ToArray(); }
+		}
+		Check(wrongs == 0, "whole ranges across pieces: " + wrongs + " wrong");
+		byte[] state = one.Save();
+		var again = Instance.Continue(state, one.Module);
+		Check(again.Memory.Read(0, model.Length).SequenceEqual(model), "a state across pieces");
+		Check(one.Call("grow", 2) == 4 && m.Size == 6 << 16 && m.Read(0, model.Length).SequenceEqual(model) && m.Read(4 << 16, 2 << 16).IndexOf(new byte[1]) == 0, "after it grew");
+		one.Restore(state);
+		Check(m.Size == 4 << 16 && same(), "back to a smaller state");
+		// What C# reads and writes is checked too.
+		Check(End(() => m.Read(4 * 65536 - 3, 4)) == "Trap" && End(() => m.Read(-1, 1)) == "Trap" && End(() => m.Read(0, -1)) == "Trap" && End(() => m.Write(4 * 65536, new byte[1])) == "Trap" && m.Read(4 * 65536, 0).Length == 0
+			&& End(() => m[4 * 65536] = 1) == "Trap" && End(() => m.ReadInt(4 * 65536 - 3)) == "Trap" && End(() => m.WriteInt(-4, 1)) == "Trap", "places that do not exist");
+		m.WriteInt(65533, 0x04030201);
+		Check(m[65533] == 1 && m[65536] == 4 && m.ReadInt(65533) == 0x04030201, "a number across two pieces");
+	}
+
 	static void Edges()
 	{
 		byte[] none = null;
@@ -911,10 +1000,18 @@ static class Program
 		long table = Cost(One(Join(cases, 0x0B, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B)).Add(6, I32, 1, 0x41, 0, 0x0B).Bytes());
 		Check(table > 2000 && table < 2200, "20 rounds of one case of 100 instructions cost " + table);
 
+		Borders();
+
 		// Wrong modules.
 		Check(Start(One(none, 0x23, 0, 0x1A).Bytes()) == "Invalid", "a global that does not exist");
 		Check(Start(One(none, 0x41, 0, 0x28, 2, 0, 0x1A).Bytes()) == "Invalid", "a load without a memory");
-		Check(Start(One(none).Add(5, 0, 1).Add(5, 0, 1).Bytes()) == "Invalid", "two memories");
+		#if !WASM_NO_MEMORIES
+		Check(Start(One(none).Add(5, 0, 1).Add(5, 0, 1).Bytes()) == "returned", "two memories");
+		Check(Start(One(none, 0x41, 0, 0x28, 66, 1, 0, 0x1A).Add(5, 0, 1).Bytes()) == "Invalid" && Start(One(none, 0x3F, 1, 0x1A).Add(5, 0, 1).Bytes()) == "Invalid", "the second memory of a module with one");
+		Check(Start(One(none).Add(5, 8, 1, 3).Bytes()) == "Invalid", "pages of 8 bytes");
+#else
+		Check(Start(One(none).Add(5, 0, 1).Add(5, 0, 1).Bytes()) == "Malformed", "two memories");
+#endif
 #if !WASM_NO_FUNCTION_REFERENCES
 		// 40,000 types, each with the one before. The last two take a reference to number 5 and to number 5 + 32,768: a function that gives one for the other is wrong.
 		foreach (int other in new[] { 5, 5 + 32768 })

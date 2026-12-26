@@ -69,7 +69,7 @@ sealed class QuickJs : IScripts
 		int count = c.Int(3), list = c.Int(4);
 		var a = new object[count];
 		string name = c.Text(0);
-		for (int i = 0; i < count; i++) a[i] = Plain(BitConverter.ToInt32(c.Memory.Slice(list + i * 4, 4)), false);
+		for (int i = 0; i < count; i++) a[i] = Plain(c.Memory.ReadInt(list + i * 4), false);
 		try
 		{
 			object r = given[name](a);
@@ -99,12 +99,10 @@ sealed class QuickJs : IScripts
 	// Text with a 0 behind it, in memory that QuickJS manages.
 	long Put(string s, out int length)
 	{
-		byte[] b = Encoding.UTF8.GetBytes(s);
-		length = b.Length;
-		long at = take.Call(length + 1);
-		Span<byte> to = wasm.Memory.Slice((int)at, length + 1);
-		b.CopyTo(to);
-		to[length] = 0;
+		byte[] b = Encoding.UTF8.GetBytes(s + "\0");
+		length = b.Length - 1;
+		long at = take.Call(b.Length);
+		wasm.Memory.Write((int)at, b);
 		return at;
 	}
 
@@ -118,7 +116,7 @@ sealed class QuickJs : IScripts
 	string Text(long value, bool mine = true)
 	{
 		long room = take.Call(4), at = text.Call(value, room);
-		string r = wasm.Memory.Text((int)at, BitConverter.ToInt32(wasm.Memory.Slice((int)room, 4)));
+		string r = wasm.Memory.Text((int)at, wasm.Memory.ReadInt((int)room));
 		wasm.Call("qjs_free_cstring", at);
 		give.Call(room);
 		if (mine) free.Call(value);

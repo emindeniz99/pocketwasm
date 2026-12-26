@@ -33,7 +33,9 @@ static class Repairs
 			long before = one.Store.BytesUsed; string ends = "";
 			for (int i = 0; i < 20; i++) ends = Misbehave.End(() => one.Call("f", table ? 1000000 : 100));
 			string name = table ? "table.grow" : "memory.grow";
-			t.Check(name + " without fuel takes nothing", ends == "Limit" && one.Store.BytesUsed - before < 1 << 16, "after 20 calls that failed (" + ends + ") " + (one.Store.BytesUsed - before >> 10) + " KB more count, and growing by one gives " + one.Call("f", 1));
+			// With pieces a memory grows without a copy, so little fuel is enough. Then what counts has to be there.
+			long there = table ? 0 : one.Memory.Pages - 1 << 16;
+			t.Check(name + " without fuel takes nothing", (ends == "Limit" || there > 0) && one.Store.BytesUsed - before - there < 1 << 16, "after 20 calls that failed (" + ends + ") " + (one.Store.BytesUsed - before >> 10) + " KB more count, and growing by one gives " + one.Call("f", 1));
 		}
 	}
 

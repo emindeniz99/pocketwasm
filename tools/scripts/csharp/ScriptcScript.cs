@@ -62,7 +62,7 @@ namespace WasmCore.Scripts
 				for (int i = 0; i < count; i++)
 				{
 					a[2 * i] = Allocate(bytes[i].Length); a[2 * i + 1] = bytes[i].Length;
-					bytes[i].CopyTo(wasm.Memory.Slice((int)a[2 * i], bytes[i].Length));
+					wasm.Memory.Write((int)a[2 * i], bytes[i]);
 				}
 				int slots = Allocate(8);
 				a[2 * count] = slots; a[2 * count + 1] = slots + 4;
@@ -82,7 +82,7 @@ namespace WasmCore.Scripts
 			return at;
 		}
 
-		int Get(int at) { Span<byte> b = wasm.Memory.Slice(at, 4); return b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24; }
+		int Get(int at) { return wasm.Memory.ReadInt(at); }
 
 		// The length of what the game gave, or -1 for an error.
 		int Called(string name, int count, Call c)

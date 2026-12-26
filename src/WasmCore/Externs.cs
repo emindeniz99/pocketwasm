@@ -1,6 +1,4 @@
 using System;
-using System.Runtime.InteropServices;
-using System.Text;
 #if !WASM_NO_FUNCTION_REFERENCES
 using ValType = System.Int32;
 #else
@@ -85,19 +83,31 @@ namespace WasmCore
 		/// <param name="type">r: functions. e: numbers that C# gives out, where 0 is null.</param>
 		public Table(Store store, char type, int length, int maxLength = int.MaxValue) : this(store, Letters.Of(type), length, maxLength) { }
 
+#if !WASM_NO_MEMORIES
+		// Whether places in it have 64 bits.
+		internal readonly bool Wide;
+		internal Table(Store store, ValType type, long min, long max, bool wide = false) : base(store)
+		{
+			Wide = wide;
+#else
 		internal Table(Store store, ValType type, long min, long max) : base(store)
 		{
+#endif
 			Type = type; Max = max; Address = store.AddTable(this);
 			if (Grow(min, 0) < 0) Fail.Limit("table too large");
 		}
 
+#if !WASM_NO_MEMORIES
+		internal override bool Fits(Item wanted) { return Type == wanted.Type && Wide == wanted.Wide && Inside(Items.Length, Max, wanted); }
+#else
 		internal override bool Fits(Item wanted) { return Type == wanted.Type && Inside(Items.Length, Max, wanted); }
+#endif
 
 		// The size before, or -1. pay: whether a module asked. It pays for the copy, when there is one.
 		internal int Grow(long by, int value, bool pay = false)
 		{
 			int was = Items.Length;
-			if (was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Has(by * 4)) return -1;
+			if (by > int.MaxValue / 8 || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Has(by * 4)) return -1;
 			if (pay) Store.Spend(was + by >> 2);
 			Array.Resize(ref Items, was + (int)by);
 			Store.Take(by * 4);
@@ -114,56 +124,6 @@ namespace WasmCore
 #else
 		public Function this[int i] { get { return Type == WasmCore.Type.Func ? Store.Functions[Items[i]] : null; } }
 #endif
-	}
-
-	/// <summary>A memory. A page has 65,536 bytes.</summary>
-	public sealed class Memory : Extern
-	{
-		public override ExternKind Kind { get { return ExternKind.Memory; } }
-		internal static readonly int[] None = new int[0];
-		// Whole words, because an access to one is a single check for .NET. The bytes stand as WebAssembly wants them, the lowest first, on each processor that Unity supports.
-		internal int[] Words = None;
-		internal readonly long Max;
-
-		/// <summary>A memory for modules to import.</summary>
-		public Memory(Store store, int pages, int maxPages = 65536) : this(store, (long)pages, maxPages) { }
-
-		internal Memory(Store store, long min, long max) : base(store)
-		{
-			Max = max;
-			if (min < 0 || Grow(min) < 0) Fail.Limit("memory too large");
-		}
-
-		internal override bool Fits(Item wanted) { return Inside(Pages, Max, wanted); }
-
-		// The size before in pages, or -1. An array of C# has less than 2^31 bytes here.
-		internal int Grow(long by, bool pay = false)
-		{
-			int was = Pages;
-			if (was + by > Math.Min(Max, 32767) || !Store.Has(by << 16)) return -1;
-			if (by == 0) return was;
-			if (pay) Store.Spend(was + by << 10);
-			try { Array.Resize(ref Words, (int)(was + by) << 14); }
-			catch (OutOfMemoryException) { return -1; }
-			Store.Take(by << 16);
-			return was;
-		}
-
-		/// <summary>The size in pages.</summary>
-		public int Pages { get { return Words.Length >> 14; } }
-
-		/// <summary>The bytes. A call into a module can make them move, so ask again after one.</summary>
-		public Span<byte> Bytes { get { return MemoryMarshal.AsBytes(new Span<int>(Words)); } }
-
-		/// <summary>A part of the bytes. When a module names a place that does not exist, that is its fault: a <see cref="WasmTrap"/>, not an exception of .NET.</summary>
-		public Span<byte> Slice(int at, int length)
-		{
-			if ((uint)at + (long)(uint)length > Words.Length * 4L) Fail.Trap("out of bounds memory access");
-			return Bytes.Slice(at, length);
-		}
-
-		/// <summary>Text as UTF-8, from its place and length.</summary>
-		public string Text(int at, int length) { return Encoding.UTF8.GetString(Slice(at, length)); }
 	}
 
 	/// <summary>A variable of a module that others can see.</summary>

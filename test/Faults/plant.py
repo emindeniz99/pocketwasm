@@ -74,7 +74,7 @@ def programs():
     """The test programs, made once. Only the core beside them changes with a fault."""
     folder = Path(tempfile.mkdtemp(prefix="programs.", dir=cache))
     assert core(folder) is None
-    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs"), ("safety", "Safety/Program.cs", "Safety/Build.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs")):
+    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Build.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs")):
         (folder / (name + ".runtimeconfig.json")).write_text(
             '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
         problem = build(folder / (name + ".dll"), [project / "test" / x for x in sources], "-r:%s" % (folder / "WasmCore.dll"))
@@ -177,7 +177,8 @@ if arguments[:1] == ["random"]:
     faults = [("%s:%d: %s -> %s in: %s" % (f, CORE[f].count("\n", 0, at) + 1, o, n, line), f, o, n, at) for f, o, n, at, line in chosen(int(arguments[1]), only)]
 else:
     faults = [(*x, None) for x in listed() if only in (None, x[1][:-3]) and named in x[0]]
-    assert judge("nothing", "", "", "") == set(), "the tests fail without a fault"
+    alone = judge("nothing", "", "", "")
+    assert alone == set(), "tests fail without a fault: %s" % alone
 with ThreadPoolExecutor(os.cpu_count()) as pool:
     results = list(pool.map(lambda x: judge(*x), faults))
 compiled = [(x, r) for x, r in zip(faults, results) if r is not None]

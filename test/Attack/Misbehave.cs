@@ -405,9 +405,9 @@ static class Misbehave
 #endif
 			.Export("m", 2, 0).Export("t", 1, 0).Export("u", 1, 1).Bytes();
 		var one = Make(b);
-		for (int i = 0; i < 65536; i++) one.Memory.Bytes[i] = (byte)(i * 7 + 3);
+		for (int i = 0; i < 65536; i++) one.Memory[i] = (byte)(i * 7 + 3);
 		one.Call("tinit", 2, 0, 3);
-		Func<string> state = () => { int h = 0; foreach (byte x in one.Memory.Bytes) h = unchecked(h * 31 + x); var s = new StringBuilder(h + " "); foreach (string n in new[] { "t", "u" }) { var x = (Table)one.Export(n); for (int i = 0; i < x.Length; i++) s.Append(x[i] == null ? "-" : "f"); } return s.ToString(); };
+		Func<string> state = () => { int h = 0; foreach (byte x in one.Memory.Read(0, (int)one.Memory.Size)) h = unchecked(h * 31 + x); var s = new StringBuilder(h + " "); foreach (string n in new[] { "t", "u" }) { var x = (Table)one.Export(n); for (int i = 0; i < x.Length; i++) s.Append(x[i] == null ? "-" : "f"); } return s.ToString(); };
 		string before = state(), bad = "";
 		uint[] edges = { 0, 1, 9, 10, 11, 100, 65500, 65529, 65533, 65535, 65536, 65537, 0x7FFFFFFF, 0x80000000, 0xFFFF0000, 0xFFFFFFF0, 0xFFFFFFFF };
 		int traps = 0;
@@ -438,7 +438,7 @@ static class Misbehave
 		var module = new Module(b);
 		var imports = new Imports().Add("e", "h", "i:i", c => c.Int(0) + 1);
 		var first = new Instance(module, imports);
-		first.Memory.Bytes[100] = 1; first.Memory.Bytes[60000] = 2;
+		first.Memory[100] = 1; first.Memory[60000] = 2;
 		byte[] state = first.Save();
 		int[] values = { 0, 1, 2, 3, 4, 9, 10, -1, -2, int.MaxValue, int.MinValue, 16383, 16384, 16385, 32768, 65536, 0x40000000, 0x7FFFC000, unchecked((int)0xFFFFC000) };
 		string bad = ""; int works = 0, refused = 0;
@@ -466,9 +466,9 @@ static class Misbehave
 		for (int i = 8; i + 8 < state.Length; i += 8) if (state[i] == 9 && state[i + 1] == 0) { index = i; break; }
 		// Going on in a store that others use leaves them alone.
 		var store = new Store();
-		var neighbour = new Instance(module, imports, store); neighbour.Memory.Bytes[5] = 77;
-		var second = Instance.Continue(state, module, imports, store); second.Memory.Bytes[5] = 1; second.Call("g");
-		t.Same("state-beside-others", neighbour.Memory.Bytes[5] + " " + End(() => neighbour.Call("f", 1)) + " " + index, "77 Limit 16");
+		var neighbour = new Instance(module, imports, store); neighbour.Memory[5] = 77;
+		var second = Instance.Continue(state, module, imports, store); second.Memory[5] = 1; second.Call("g");
+		t.Same("state-beside-others", neighbour.Memory[5] + " " + End(() => neighbour.Call("f", 1)) + " " + index, "77 Limit 16");
 	}
 
 	// ---- many instances in one store

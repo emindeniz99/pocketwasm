@@ -31,6 +31,8 @@ namespace WasmCore.Editor
 			new Part { Name = "Tail calls", Symbol = "WASM_NO_TAIL_CALLS", Text = "calls that end a function without taking stack, for functional languages and some interpreters", Without = "Malformed: the module needs a part that WASM_NO_TAIL_CALLS took out of this build" },
 			new Part { Name = "Typed references", Symbol = "WASM_NO_FUNCTION_REFERENCES", Text = "references to functions of one type, which some compilers use", Without = "Malformed: the module needs a part that WASM_NO_FUNCTION_REFERENCES took out of this build" },
 			new Part { Name = "Objects", Symbol = "WASM_NO_GC", Needs = "WASM_NO_FUNCTION_REFERENCES", Text = "objects that the engine frees by itself (WasmGC), for Kotlin, Dart, Java and others", Without = "Malformed: the module needs a part that WASM_NO_GC took out of this build" },
+			new Part { Name = "Other memories", Symbol = "WASM_NO_MEMORIES", Text = "several memories in a module, addresses of 64 bits, pages of 1 byte, memory.discard", Without = "Malformed: the module needs a part that WASM_NO_MEMORIES took out of this build" },
+			new Part { Name = "Memory in pieces", Symbol = "WASM_NO_PIECES", Text = "memory takes room where a module wrote to it, and grows without a copy", Without = "all pages of a module take room from the start. Scripts run some percent faster" },
 			new Part { Name = "WASI", Symbol = "WASM_NO_WASI", Text = "what programs of C, Rust and others need to start and to print: the Console gets their text. No files and no network",
 				Without = "Unlinkable: unknown import: wasi_snapshot_preview1.fd_write" },
 			new Part { Name = "Saved states", Symbol = "WASM_NO_SNAPSHOTS", Text = "Instance.Save, Restore and Continue. With the stripping level High they are only in a game that uses them",

@@ -256,6 +256,9 @@ namespace WasmCore
 			return new Item
 			{
 				Kind = one.Kind, Module = one.Module, Name = one.Name, Mutable = one.Mutable, Min = one.Min, Max = one.Max, At = one.At,
+#if !WASM_NO_MEMORIES
+				Wide = one.Wide, PageLog = one.PageLog,
+#endif
 				Function = one.Function == null ? null : Store.List.All[places[one.Function.Id]], Type = TypeList.Place(one.Type, Module.List.All, places)
 			};
 		}

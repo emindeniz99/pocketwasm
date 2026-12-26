@@ -33,7 +33,7 @@ namespace WasmCore
 			{
 				byte[] text = Encoding.UTF8.GetBytes(error);
 				c.Spend(text.Length);
-				text.AsSpan(0, Math.Min(text.Length, Math.Max(c.Int(1), 0))).CopyTo(c.Bytes(0));
+				c.Memory.Write(c.Int(0), text.AsSpan(0, Math.Min(text.Length, Math.Max(c.Int(1), 0))));
 				return text.Length;
 			});
 		}
@@ -45,7 +45,7 @@ namespace WasmCore
 			Store store = caller.Store;
 			Settle(c);
 			// To read and check a byte takes as long as some instructions.
-			Span<byte> bytes = c.Bytes(0);
+			ReadOnlySpan<byte> bytes = c.Bytes(0);
 			c.Spend(1000 + bytes.Length * 10L);
 			var one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };
 			store.Take(one.Bytes, "a joined module");
