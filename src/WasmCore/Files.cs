@@ -430,6 +430,12 @@ namespace WasmCore
                 return;
             all.Remove(node);
             used -= Weight(node.Size);
+            // The next file gets the first number after all that are there. So one that the game's end leaves without a name is found at the next start, behind the last number.
+            if (node.Number != next)
+                return;
+            next = 0;
+            foreach (Node one in all)
+                next = Math.Max(next, one.Number);
         }
 
         // ---- content

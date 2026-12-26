@@ -1354,3 +1354,8 @@ a file is emptied without the right to write
 Services.cs
 < if ((how & (ForWriting | Empty)) == Empty) return -Invalid;
 > 
+
+numbers of files that went are not used again
+Files.cs
+< if (node.Number != next) return; next = 0;
+> return; next = 0;

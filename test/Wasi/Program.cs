@@ -756,6 +756,14 @@ static class Program
         first.Services.FileNames();
         Check(Disk(left) == "1 2 index", "one that the index does not name goes: " + Disk(left));
         first.Services.Close();
+        // Also when files with higher numbers went before, in one run of the game: the next one gets the first number after those that are there.
+        foreach (string file in new[] { "c", "d", "e" })
+            first.Services.WriteFile(file, new byte[1]);
+        foreach (string file in new[] { "c", "d", "e" })
+            Same(first.Change(0, file), 0, "remove " + file);
+        first.Services.WriteFile("f", new byte[1]);
+        Check(Disk(left) == "1 2 3 index", "the next number: " + Disk(left));
+        first.Services.Close();
 
         // Bytes that found no place do not come later. small.sh sets a limit of 1 GB for a file; without one the system takes everything here.
         const long over = 1L << 31;
