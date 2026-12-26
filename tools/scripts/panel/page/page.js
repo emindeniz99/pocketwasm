@@ -201,6 +201,7 @@ function form() {
     let isWrong = false
     for (const [k, s] of Object.entries(chosen.schema.properties)) { const wrong = mistakes(s, filled[k], t(s.title), t, true); at('wrong-' + k).textContent = wrong.join('\n'); isWrong ||= wrong.length > 0 }
     at('start').disabled = at('check').disabled = isWrong
+    at('state').textContent = t(isWrong ? 'Something below is not right yet' : 'Ready')
   }
   at('about').textContent = t(chosen.schema.description)
   at('form').replaceChildren(...Object.entries(chosen.schema.properties).map(([k, s]) => make('div', { className: 'field' }, make('label', { htmlFor: 'f-' + k, textContent: t(s.title) }), field(s, filled[k], (v) => { filled[k] = v; show() }, 'f-' + k), make('div', { id: 'wrong-' + k, className: 'wrong', role: 'status', style: 'white-space: pre-line' }), ...(s.description ? [make('small', { textContent: t(s.description) })] : []))))
@@ -314,16 +315,18 @@ at('check').onclick = check
 const save = (name, content, type) => { const a = make('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000) }
 at('save').onclick = async () => {
   const name = at('name').value, version = at('version').valueAsNumber, utc = (id) => at(id).value ? at(id).value.slice(0, 16) + ':00Z' : null, begins = utc('begins'), ends = utc('ends')
-  const bad = !isName(name) ? 'The name needs small letters, digits and -, 40 at most, and is no device of Windows such as nul.' : !(Number.isInteger(version) && version > 0) ? 'The version is a whole number.' : begins && ends && begins >= ends ? 'The event ends before it begins.' : null
-  if (bad) { at('checked').textContent = t(bad); return }
+  const bad = !isName(name) ? 'The name needs small letters from a to z, digits and -, 40 at most. Some short names such as nul or con do not work.' : !(Number.isInteger(version) && version > 0) ? 'The version is a whole number.' : begins && ends && begins >= ends ? 'The event ends before it begins.' : null
+  at('unsaved').textContent = bad ? t(bad) : ''
+  // No older "Saved" beside it.
+  if (bad) { at('checked').textContent = ''; return }
   try {
     const key = at('key').files[0], wasm = key ? await sign(await key.text(), name, version, passed.wasm) : passed.wasm
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', wasm))].map(b => b.toString(16).padStart(2, '0')).join('')
-    const about = { name, version, begins, ends, module: { file: name + '.wasm', bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, functions: passed.functions.theirs.map(f => f.name), ...(passed.template ? { template: passed.template } : {}), ...given(passed.functions, passed.settings) }
-    save(name + '.wasm', wasm, 'application/wasm'); save(name + '.json', JSON.stringify(about, null, 2) + '\n', 'application/json')
+    const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, functions: passed.functions.theirs.map(f => f.name), ...(passed.template ? { template: passed.template } : {}), ...given(passed.functions, passed.settings) }
+    save(`${name}.${version}.wasm`, wasm, 'application/wasm'); save(name + '.json', JSON.stringify(about, null, 2) + '\n', 'application/json')
     save(`${name}.${version}.source.json`, archive({ ...about, sha256: hash, tests: passed.tests, files: passed.files }), 'application/json')
-    at('checked').textContent = t('Saved {name}.wasm and {name}.json, and {name}.{version}.source.json for your team', { name, version })
-  } catch (e) { at('checked').textContent = t('Not saved: {why}', { why: e?.message ?? e }) }
+    at('checked').textContent = t('Saved {name}.{version}.wasm and {name}.json, and {name}.{version}.source.json for your team', { name, version })
+  } catch (e) { at('unsaved').textContent = t('Not saved: {why}', { why: e?.message ?? e }) }
 }
 
 // ---- an event that was saved before
@@ -337,10 +340,12 @@ at('open').onchange = async () => {
   // A setting that is new since then keeps its first value.
   if (one.template) { filled = { ...filled, ...Object.fromEntries(Object.entries(JSON.parse(one.start)).filter(([k]) => k in filled)) }; form() }
   else { write.text = one.files[0].text; at('tests').value = one.tests ?? '{ "tests": [] }'; at('settings').value = settingsOf(one); await compile() }
-  at('name').value = one.name; at('version').value = one.version + 1
+  next(one)
   for (const id of ['begins', 'ends']) at(id).value = one[id]?.slice(0, 16) ?? ''
   here(); at('state').textContent = t('Opened. The next version is {n}.', { n: one.version + 1 }); at('open').value = ''
 }
+// What is saved now takes the place of this one.
+const next = (one) => { at('name').value = one.name; at('version').value = one.version + 1 }
 const here = () => { at('here').textContent = ['begins', 'ends'].filter(id => at(id).value).map(id => t(id === 'begins' ? 'Begins here: {time}' : 'Ends here: {time}', { time: new Date(at(id).value + 'Z').toLocaleString(language, { dateStyle: 'full', timeStyle: 'short' }) })).join('. ') }
 at('begins').oninput = at('ends').oninput = here
 
@@ -367,6 +372,7 @@ async function look() {
     if (at('template').value) { at('template').value = ''; await at('template').onchange() }
     // Its tests and settings belong to it: those of another script would only be wrong.
     if (write.text !== found.text) { write.text = found.text; at('tests').value = kept?.tests ?? '{ "tests": [] }'; at('settings').value = settingsOf(kept); await compile() }
+    if (kept) next(kept)
     const mark = { line: found.line, column: write.first(found.line), level: 'error', text: told(one, t) }
     write.mark([mark]); write.show(mark)
     says('Line {n}: {text}', { n: found.line, text: found.text.split('\n')[found.line - 1]?.trim() ?? '' })

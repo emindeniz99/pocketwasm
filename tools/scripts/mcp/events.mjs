@@ -1,4 +1,4 @@
-// A folder with events: drafts/NAME is what an author or an AI writes, live/NAME.wasm and .json is what a game reads. Only approve.mjs writes there.
+// A folder with events: drafts/NAME is what an author or an AI writes, live/NAME.VERSION.wasm and NAME.json is what a game reads. Only approve.mjs writes there.
 // A draft has event.ts with event.test.json and settings.json, or template.json with { template, settings }.
 import { execFile } from 'node:child_process'
 import crypto from 'node:crypto'

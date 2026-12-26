@@ -74,7 +74,6 @@
   "Day {day} of {days}: {things}": "{days} günün {day}. günü: {things}",
   "{day}, {days} and {things} stand for the day, for how many there are, and for its reward.": "{day}, {days} ve {things} günün, toplam gün sayısının ve o günün ödülünün yerini tutar.",
   "Wheel of fortune": "Şans çarkı",
-  "One turn a day. The game draws the prize by its chance, and the player sees all chances before the turn.": "Günde bir kez çevrilir. Ödülü oyun, olasılığına göre çeker; oyuncu çevirmeden önce bütün olasılıkları görür.",
   "Text before the turn": "Çevirmeden önceki yazı",
   "One turn a day is free. The chances:\n{chances}": "Günde bir çevirme bedava. Olasılıklar:\n{chances}",
   "{chances} stands for the list of prizes with their chances.": "{chances} ödüllerin ve olasılıklarının listesinin yerini tutar.",
@@ -144,7 +143,6 @@
   "The treasure": "Hazine",
   "Text for the treasure": "Hazinenin yazısı",
   "The treasure is yours: {things}!": "Hazine senin: {things}!",
-  "only small letters from a to z, digits, - and _": "yalnızca a-z küçük harfler, rakam, - ve _ (ç, ğ, ı, ö, ş, ü olmaz)",
   "only small letters from a to z, digits and -, and at least one": "yalnızca a-z küçük harfler, rakam ve -; en az bir tane (ç, ğ, ı, ö, ş, ü olmaz)",
   "{chances} has to stand somewhere in this text": "bu yazının bir yerinde {chances} bulunmalı",
   "{chance} has to stand somewhere in this text": "bu yazının bir yerinde {chance} bulunmalı",
@@ -155,5 +153,8 @@
   "Effect for the treasure": "Hazine bulununca görünen efekt",
   "One line of the list": "Listenin bir satırı",
   "{things} stands for the prize, and {chance} for its chance.": "{things} ödülün, {chance} olasılığının yerini tutar.",
-  "{things}: {chance} %": "{things}: %{chance}"
+  "{things}: {chance} %": "{things}: %{chance}",
+  "One turn a day, and a new day begins at 00:00 UTC. The game draws the prize by its chance, and the player sees all chances before the turn.": "Günde bir kez çevrilir; yeni gün UTC ile 00:00'da başlar (Türkiye'de 03:00). Ödülü, olasılıklara göre oyun belirler; oyuncu çevirmeden önce bütün olasılıkları görür.",
+  "only small letters from a to z, digits, - and _, without .png at the end": "yalnızca a-z küçük harfler, rakam, - ve _; .png gibi bir son olmadan (ç, ğ, ı, ö, ş, ü olmaz)",
+  "only small letters from a to z, digits, - and _": "yalnızca a-z küçük harfler, rakam, - ve _ (ç, ğ, ı, ö, ş, ü olmaz)"
 }

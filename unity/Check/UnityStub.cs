@@ -343,7 +343,7 @@ namespace UnityEngine
             Lines.Add(message + "");
         }
 
-        public static void LogWarning(object message, Object context)
+        public static void LogWarning(object message, Object context = null)
         {
             Lines.Add("Warning: " + message);
         }

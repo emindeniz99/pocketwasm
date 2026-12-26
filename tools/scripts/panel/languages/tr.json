@@ -54,7 +54,6 @@
   "does not fit {pattern}": "{pattern} kalıbına uymuyor",
   "has to be a moment such as 2027-01-01T18:00:00Z": "2027-01-01T18:00:00Z gibi bir an olmalı",
   "The script has a mistake": "Script'te bir hata var",
-  "The name needs small letters, digits and -, 40 at most, and is no device of Windows such as nul.": "Adda yalnızca küçük harf (a-z), rakam ve - olabilir, en çok 40 tane; nul gibi bir Windows aygıtının adı olamaz.",
   "The version is a whole number.": "Sürüm bir tam sayı olmalı.",
   "The event ends before it begins.": "Etkinlik başlamadan bitiyor.",
   "Events": "Etkinlikler",
@@ -92,7 +91,6 @@
   "Dialog": "Pencere",
   "Line {n}:": "{n}. satır:",
   "It is about the setting \"{name}\".": "Sorun \"{name}\" ayarında.",
-  "Saved {name}.wasm and {name}.json, and {name}.{version}.source.json for your team": "{name}.wasm ve {name}.json kaydedildi; ekibin için de {name}.{version}.source.json",
   "This is no source file of the panel.": "Bu, panelin kaydettiği bir kaynak dosyası değil.",
   "This is no report of an event.": "Bu, bir etkinlik raporu değil.",
   "Event {name}, version {version}.": "Etkinlik {name}, sürüm {version}.",
@@ -126,5 +124,8 @@
   "This panel does not have the template of this event.": "Bu etkinliğin şablonu bu panelde yok.",
   "Opened. The next version is {n}.": "Açıldı. Sıradaki sürüm: {n}.",
   "Begins here: {time}": "Senin saatinle başlar: {time}",
-  "Ends here: {time}": "Senin saatinle biter: {time}"
+  "Ends here: {time}": "Senin saatinle biter: {time}",
+  "Saved {name}.{version}.wasm and {name}.json, and {name}.{version}.source.json for your team": "{name}.{version}.wasm ve {name}.json kaydedildi; ekibin için de {name}.{version}.source.json",
+  "Something below is not right yet": "Aşağıda düzeltilecek bir şey var",
+  "The name needs small letters from a to z, digits and -, 40 at most. Some short names such as nul or con do not work.": "Ad için a-z küçük harfler, rakam ve - kullan; en çok 40. nul ya da con gibi birkaç kısa ad olmaz."
 }

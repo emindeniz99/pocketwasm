@@ -1,5 +1,5 @@
 #if UNITY_5_3_OR_NEWER
-// A whole small game for one event: put it on an object, give it NAME.wasm and NAME.json as the panel saved them. Windows and buttons are those of OnGUI, for a first try on a phone.
+// A whole small game for one event: put it on an object, give it NAME.VERSION.wasm and NAME.json as the panel saved them. Windows and buttons are those of OnGUI, for a first try on a phone.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -60,6 +60,17 @@ namespace EventSample
 
         [Tooltip("For a try: also before the event begins and after its end")]
         public bool anyTime;
+
+        [Header("What the player reads")]
+        public string gem = "gem";
+        public string gems = "gems",
+            gold = "gold",
+            skin = "skin",
+            skins = "skins",
+            coinsWord = "coins",
+            closeWord = "Close",
+            noEvent = "No event",
+            notNow = "not now";
         public string playerName = "Ayşe";
         public int level = 12,
             coins = 1000;
@@ -91,6 +102,27 @@ namespace EventSample
         public override string[] Bought
         {
             get { return owned.bought; }
+        }
+
+        public override string NameOf(Item[] items)
+        {
+            return string.Join(
+                ", ",
+                Array.ConvertAll(items, one =>
+                    one.count
+                    + " "
+                    + (
+                        one.kind == "gold" ? gold
+                        : one.kind == "gem"
+                            ? one.count == 1 ? gem
+                                : gems
+                        : one.kind == "skin"
+                            ? one.count == 1 ? skin
+                                : skins
+                        : one.kind
+                    )
+                )
+            );
         }
 
         public override void Pay(int price)
@@ -181,7 +213,7 @@ namespace EventSample
                 Try(() => Begin(new Module(module.Bytes), about.text));
         }
 
-        /// <summary>Begins an event: NAME.wasm, and the text of NAME.json.</summary>
+        /// <summary>Begins an event: NAME.VERSION.wasm, and the text of NAME.json.</summary>
         public void Begin(Module wasm, string json)
         {
             Try(() =>
@@ -196,7 +228,7 @@ namespace EventSample
                     )
                 )
                 {
-                    wrong = "not now";
+                    wrong = notNow;
                     return;
                 }
                 var rules = new EventRules { May = what.functions };
@@ -209,8 +241,7 @@ namespace EventSample
                 script.Log = (level, line) => Debug.Log(line);
                 script.Unhandled = e =>
                 {
-                    Debug.LogWarning(e.Name + ": " + e.Message);
-                    host?.Failed(e);
+                    Say(e);
                 };
                 host.Begin(script);
                 script.Call("start", what.Start());
@@ -244,6 +275,14 @@ namespace EventSample
             Try(() => host.Advance(Time.unscaledDeltaTime * 1000));
         }
 
+        // For the person who tries it: on the screen, and in the Console what the server gets. The panel finds the line with it. The event goes on.
+        void Say(ScriptException e)
+        {
+            wrong = e.Message;
+            Debug.LogWarning(e.Name + ": " + e.Message + "\n" + script.Report(e));
+            host?.Failed(e);
+        }
+
         // The event ends and the game goes on.
         void Try(Action act)
         {
@@ -253,8 +292,7 @@ namespace EventSample
             }
             catch (ScriptException e)
             {
-                Debug.LogWarning(e.Name + ": " + e.Message);
-                host?.Failed(e);
+                Say(e);
             }
             catch (Exception e)
                 when (e is WasmTrap
@@ -272,6 +310,8 @@ namespace EventSample
                 offer = null;
                 badge = null;
                 window = null;
+                if (script != null)
+                    Debug.LogWarning(script.Report(e));
                 Debug.LogWarning(e.Message);
             }
         }
@@ -286,9 +326,9 @@ namespace EventSample
             float scale = Mathf.Max(1, Screen.height / 640f);
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             GUILayout.BeginArea(new Rect(10, 40, Screen.width / scale - 20, Screen.height / scale - 50));
-            GUILayout.Label(playerName + ", " + owned.coins + " coins  " + string.Join(", ", owned.bag));
+            GUILayout.Label(playerName + ", " + owned.coins + " " + coinsWord + "  " + string.Join(", ", owned.bag));
             if (wrong != null)
-                GUILayout.Label("No event: " + wrong);
+                GUILayout.Label((host == null ? noEvent + ": " : "") + wrong);
             if (badge != null)
             {
                 string text = badge + (badgeLeft >= 0 ? " " + Clock(badgeLeft) : "");
@@ -306,7 +346,7 @@ namespace EventSample
                 GUILayout.Label(now.title);
                 GUILayout.Label(now.text);
                 for (int i = 0; i <= now.buttons.Length; i++)
-                    if (GUILayout.Button(i < now.buttons.Length ? now.buttons[i] : "Close", GUILayout.MinHeight(40)))
+                    if (GUILayout.Button(i < now.buttons.Length ? now.buttons[i] : closeWord, GUILayout.MinHeight(40)))
                     {
                         window = null;
                         answer(i < now.buttons.Length ? i : -1);
@@ -317,7 +357,7 @@ namespace EventSample
                 offer != null
                 && host != null
                 && GUILayout.Button(
-                    offer.title + ", " + offer.price + " coins  " + Clock(offerLeft),
+                    offer.title + ", " + offer.price + " " + coinsWord + "  " + Clock(offerLeft),
                     GUILayout.MinHeight(60)
                 )
             )

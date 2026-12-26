@@ -7,7 +7,7 @@ You write an event in TypeScript, and it reaches players without a new version o
 3. Export `start(settings)`, which the game calls when the event begins, and `touched()` for a touch on your offer.
 4. Write tests: calls, answers and waiting times, and what has to happen. [How](../README.md#what-the-check-does)
 5. Press **Check**. Read the yellow messages: they name what this compiler does otherwise than JavaScript.
-6. Press **Save**. You get `NAME.wasm` and `NAME.json`, and a source file to keep. Somebody of the team puts both where the game looks.
+6. Press **Save**. You get `NAME.VERSION.wasm` and `NAME.json`, and a source file to keep. Somebody of the team puts both where the game looks.
 
 ```ts
 import { askNow, giveReward, save, saved } from "game"
@@ -23,7 +23,7 @@ export function start(): void {
 
 ## In your own game
 
-`DemoGame.cs` has the windows, the player and the start of an event. Make a class like it for your game, on `UnityGame`. This script brings it an event from your server, keeps the module on the device, and asks for the newest `NAME.json` at each start:
+`DemoGame.cs` has the windows, the player and the start of an event. Make a class like it for your game, on `UnityGame`. Put this script on the same object, leave **Module** and **About** of the game empty, and write the name of the event into **Event Name**. A new event under another name needs a list of names on your server. The script brings it an event from your server, keeps the module on the device, and asks for the newest `NAME.json` at each start:
 
 ```csharp LiveEvent.cs
 using System;
@@ -53,7 +53,9 @@ public class LiveEvent : MonoBehaviour
 			using var module = UnityWebRequest.Get(address + about.module.file);
 			yield return module.SendWebRequest();
 			if (module.result != UnityWebRequest.Result.Success) yield break;
-			wasm = loader.Keep(about.name, about.version, module.downloadHandler.data);
+			// Not the file that NAME.json names, such as in the middle of an upload.
+			try { wasm = loader.Keep(about.name, about.version, module.downloadHandler.data); }
+			catch (WasmTrap e) { Debug.LogWarning(e.Message); yield break; }
 		}
 		GetComponent<DemoGame>().Begin(wasm, text);
 	}
@@ -66,7 +68,7 @@ public class LiveEvent : MonoBehaviour
 }
 ```
 
-Whoever can change `NAME.json` on your server can change the event. A key prevents that: [signed modules](../../../README.md#modules-from-a-server).
+Put the module on the server first and `NAME.json` last. Whoever can change `NAME.json` on your server can change the event. A key prevents that: [signed modules](../../../README.md#modules-from-a-server).
 
 ## When it fails
 

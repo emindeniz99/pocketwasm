@@ -1,6 +1,8 @@
 # Events for designers
 
-You need no code. A template is an event that somebody has written and tested; you fill in what it says and gives.
+You need no code. The names of the buttons here are the English ones; at the top right the panel speaks other languages too: in Turkish **Begin with** is *Şablon*, **Start** *Başlat*, **New player** *Yeni oyuncu*, **Check** *Denetle*, **Save** *Kaydet*.
+
+ A template is an event that somebody has written and tested; you fill in what it says and gives.
 
 The whole way in seven pictures: [English](pictures/panel-en.gif), [Turkish](pictures/panel-tr.gif).
 
@@ -11,7 +13,7 @@ The whole way in seven pictures: [English](pictures/panel-en.gif), [Turkish](pic
    What goes wrong stands in red below the phone.
 4. Try a player who should not get it: change the level or the coins, then **New player**.
 5. Press **Check**, choose a name, a version and when it begins and ends, then **Save**. After any change, check again: only what was checked can be saved.
-6. Give `NAME.wasm` and `NAME.json` to the person who puts them where the game looks, and keep the third file, the source. To change the event later, choose that file under **Open a saved event**.
+6. Give `NAME.VERSION.wasm` and `NAME.json` to the person who puts them where the game looks, and keep the third file, the source. To change the event later, choose that file under **Open a saved event**.
 
 All times are UTC; below them stands the time where you are. A preview is no phone: look at long texts once in the real game.
 

@@ -223,7 +223,10 @@ static class Pages
     {
         var http = new Client();
         string address = "plugin.wasm";
-        var hashes = new Dictionary<string, string> { ["shout"] = Convert.ToHexString(SHA256.HashData(Bytes(address))) };
+        var hashes = new Dictionary<string, string>
+        {
+            ["shout"] = Convert.ToHexString(SHA256.HashData(Bytes(address))),
+        };
         async System.Threading.Tasks.Task<string> Get()
         {
             //@ docs/net.md: Directory.CreateDirectory("plugins");
@@ -424,7 +427,7 @@ static class Pages
             Is(
                 "an event of a server " + round,
                 wrong + " " + EventSample.DemoGame.Begun.Count + " " + UnityWebRequest.Asked,
-                new[] { "nothing 1 2", "nothing 2 1", "WasmTrap 2 2" }[round]
+                new[] { "nothing 1 2", "nothing 2 1", "nothing 2 2" }[round]
             );
         }
     }

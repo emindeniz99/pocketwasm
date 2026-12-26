@@ -13,7 +13,7 @@ Each one is a template of the panel, with its settings, its tests, its picture, 
 ## What each one needs from your game
 
 - **All:** the functions of [samples/scripts](../../../samples/scripts), and the pictures of [samples/scripts/pictures](../../../samples/scripts/pictures) in `Assets/Resources/events`. We drew them for this project, and `make.mjs` makes the PNG files of the SVG files. The sound `coins` and the effect `sparkle` are names: put your own there, or leave the field empty.
-- **Names of things:** `NameOf` in your game says "50 gold" in the language of the player. The sample says the English names.
+- **Names of things:** `NameOf` in your game says "50 gold" in the language of the player. In the test game they are fields of **Demo Game**.
 - **The questionnaire** sends the answers to `/events/answers` of your server, as `{"id":"spring-questions","answers":[0,2,1]}`: the place of each button, counted from 0. Without a network it sends them the next time. It sends no name of the player.
 - **Days** are those of UTC, by the clock that you give the script. With the clock of the device a player can turn it on: take the time of your server.
 

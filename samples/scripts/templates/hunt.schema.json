@@ -18,7 +18,7 @@
       "maxLength": 60,
       "default": "map",
       "pattern": "^[a-z0-9_-]*$",
-      "says": "only small letters from a to z, digits, - and _"
+      "says": "only small letters from a to z, digits, - and _, without .png at the end"
     },
     "clues": {
       "type": "array",
@@ -154,7 +154,7 @@
       "maxLength": 60,
       "default": "chest",
       "pattern": "^[a-z0-9_-]*$",
-      "says": "only small letters from a to z, digits, - and _"
+      "says": "only small letters from a to z, digits, - and _, without .png at the end"
     },
     "treasure": {
       "type": "array",
