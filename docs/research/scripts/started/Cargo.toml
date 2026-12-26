@@ -1,0 +1,18 @@
+[package]
+name = "started"
+version = "0.0.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasmtime-wizer = { version = "=52.0.1", default-features = false }
+
+[workspace]
+
+[profile.release]
+strip = true
+opt-level = "s"
+lto = true
+codegen-units = 1
