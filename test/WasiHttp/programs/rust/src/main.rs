@@ -33,7 +33,8 @@ async fn main() -> Result<()> {
     let client = Client::new();
     let get = |path: &str| ask(&client, Method::GET, format!("{home}{path}"), &[], vec![]);
     show("get", get("/scores?level=3").await);
-    show("post", ask(&client, Method::POST, format!("{home}/echo"), &[("x-key", "ü 1"), ("content-type", "text/plain")], "Grüße".into()).await);
+    show("post", ask(&client, Method::POST, format!("{home}/echo"), &[("x-key", "u 1"), ("content-type", "text/plain")], "Grüße".into()).await);
+    show("letters in a header", ask(&client, Method::POST, format!("{home}/echo"), &[("x-key", "ü 1")], vec![]).await);
     show("missing", get("/nothing").await);
     show("large", get("/large/300000").await);
     show("too large", get("/large/2000000").await);

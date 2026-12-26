@@ -1,4 +1,4 @@
-;; A module that lies: what it gives the game is too long, lies outside its memory or is no such value. Each ends in a WasmTrap. test/Types.cs calls all of it.
+;; A module that lies: what it gives the game is too long, lies outside its memory or is no such value. Each ends in a WasmTrap. Values.cs calls all of it.
 (component
   (type $kinds (instance (type $c (enum "red" "blue")) (export "color" (type (eq $c)))))
   (import "test:bad/kinds" (instance $kinds (type $kinds)))

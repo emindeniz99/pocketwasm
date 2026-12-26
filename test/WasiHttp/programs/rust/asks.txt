@@ -1,5 +1,6 @@
 get: 200 [x-level=3] 340 Grace
-post: 200 [] POST content-type=text/plain x-key=ü 1 Grüße
+post: 200 [] POST content-type=text/plain x-key=u 1 Grüße
+letters in a header: error ErrorCode::HttpProtocolError
 missing: 404 [] 
 large: 200 [] 300000 bytes, sum 37494610
 too large: error ErrorCode::HttpResponseBodySize
@@ -13,6 +14,7 @@ at once: true
 hasty: error ErrorCode::ConnectionReadTimeout
 given up: true
 after that: 200 [x-level=all] 340 Grace
+refused: letters outside of ASCII in the header x-key
 refused: a body of more than 16000 bytes
 refused: the server http://localhost
 refused: the server http://me@HOST

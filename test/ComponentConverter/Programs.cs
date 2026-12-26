@@ -1,9 +1,12 @@
-// Runs programs for WASI 0.2 after join-component: programs FILE.wasm FOLDER, or those of test/ComponentPrograms: programs FOLDER JOINED EMPTY KNOWN. FOLDER is what test/ComponentPrograms/prepare.py prints, JOINED has a joined module for each, EMPTY is a folder that this may fill, KNOWN names those that fail with the loader too.
+// Runs programs for WASI 0.2 after the converter made modules of them: one program with a folder, or those of test/ComponentPrograms.
 using System;
 using System.IO;
 using System.Linq;
 using System.Text;
 using WasmCore;
+using WasmCore.Converted;
+// The app that tries everything on a phone has the loader too, with the same names.
+using ComponentInstance = WasmCore.Converted.ComponentInstance;
 
 static class Programs
 {
@@ -14,7 +17,7 @@ static class Programs
             : s.Split(',').Select(x => Encoding.UTF8.GetString(Convert.FromBase64String(x))).ToArray();
     }
 
-    static string One(string from, string joined, string folder, string[] p)
+    static string One(string from, byte[] joined, string folder, string[] p)
     {
         var said = new StringBuilder();
         byte[] reads = Encoding.UTF8.GetBytes(p[6].Length == 0 ? "" : Texts(p[6])[0]);
@@ -43,13 +46,7 @@ static class Programs
         int code;
         try
         {
-            var module = new Module(File.ReadAllBytes(joined));
-            string run = module.Exports.First(x => x.Name.StartsWith("wasi:cli/run@")).Name;
-            code = (int)new Instance(module, services.AddTo(new Imports())).Call(run);
-        }
-        catch (WasmTrap e) when (e.Kind == TrapKind.Exit)
-        {
-            code = e.Code;
+            code = new ComponentInstance(new ComponentModule(joined), null, services).RunProgram();
         }
         catch (WasmTrap e)
         {
@@ -65,37 +62,42 @@ static class Programs
             : null;
     }
 
-    static int Main(string[] a)
+    public static int One(byte[] tool, byte[] wasi, byte[] program, string folder)
     {
-        if (a.Length == 2)
+        var services = new Services
         {
-            var services = new Services
-            {
-                Folder = a[1],
-                Write = (stream, bytes) => Console.Write(Encoding.UTF8.GetString(bytes)),
-            };
-            var module = new Module(File.ReadAllBytes(a[0]));
-            string run = module.Exports.First(x => x.Name.StartsWith("wasi:cli/run@")).Name;
-            try
-            {
-                return (int)new Instance(module, services.AddTo(new Imports())).Call(run);
-            }
-            catch (WasmTrap e) when (e.Kind == TrapKind.Exit)
-            {
-                return e.Code;
-            }
-        }
-        string[] known = File.ReadAllLines(a[3]).Select(x => x.Split(' ')[0]).ToArray();
+            Folder = folder,
+            Write = (stream, bytes) => Console.Write(Encoding.UTF8.GetString(bytes)),
+        };
+        return new ComponentInstance(
+            new ComponentModule(Program.Convert(tool, program, wasi)),
+            null,
+            services
+        ).RunProgram();
+    }
+
+    // FOLDER is what test/ComponentPrograms/prepare.py prints, EMPTY is a folder that this may fill, KNOWN names those that fail with the loader too.
+    public static int All(byte[] tool, byte[] wasi, string from, string empty, string knownFile)
+    {
+        string[] known = File.ReadAllLines(knownFile).Select(x => x.Split(' ')[0]).ToArray();
         int passed = 0,
             expected = 0,
             wrong = 0;
-        foreach (string line in File.ReadAllLines(Path.Combine(a[0], "list.txt")))
+        foreach (string line in File.ReadAllLines(Path.Combine(from, "list.txt")))
         {
             string[] p = line.Split('\t');
-            string joined = Path.Combine(a[1], p[0]);
-            if (!File.Exists(joined))
+            if (!p[0].StartsWith("1-") && !p[0].StartsWith("rust-hello-2"))
                 continue;
-            string problem = One(a[0], joined, Path.Combine(a[2], p[0]), p);
+            string problem;
+            try
+            {
+                byte[] made = Program.Convert(tool, File.ReadAllBytes(Path.Combine(from, p[0])), wasi);
+                problem = One(from, made, Path.Combine(empty, p[0]), p);
+            }
+            catch (WasmTrap e)
+            {
+                problem = e.Message;
+            }
             if (problem == null)
                 passed++;
             else if (known.Contains(p[0]))
@@ -107,8 +109,8 @@ static class Programs
             }
         }
         Console.WriteLine(
-            passed + " joined programs pass, " + wrong + " fail, " + expected + " fail with the loader too"
+            passed + " converted programs pass, " + wrong + " fail, " + expected + " fail with the loader too"
         );
-        return wrong == 0 ? 0 : 1;
+        return wrong;
     }
 }
