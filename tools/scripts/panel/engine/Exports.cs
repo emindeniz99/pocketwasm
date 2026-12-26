@@ -19,7 +19,7 @@ static partial class Exports
     private static partial string Game(string name, string arguments, double time);
 
     [JSImport("globalThis.log")]
-    private static partial void Log(string level, string line, double time);
+    private static partial void Log(string level, string line, double time, string place);
 
     static Limits Limits(double fuel, double bytes) => new() { Fuel = (long)fuel, Bytes = (long)bytes };
 
@@ -73,8 +73,8 @@ static partial class Exports
             script = new JzScript(new Module(file), game, Limits(fuel, bytes))
             {
                 MayWait = true,
-                Log = (level, line) => Log(level, line, script?.Time ?? 0),
-                Unhandled = e => Log("error", e.Name + ": " + e.Message, script?.Time ?? 0),
+                Log = (level, line) => Log(level, line, script?.Time ?? 0, null),
+                Unhandled = e => Log("error", e.Name + ": " + e.Message, script?.Time ?? 0, e.Place),
             };
             script.Clock = () => clock + (script?.Time ?? 0);
             script.Start();
@@ -126,10 +126,12 @@ static partial class Exports
         catch (ScriptException e)
         {
             r["error"] = e.Name + ": " + e.Message;
+            r["place"] = e.Place;
         }
         catch (WasmTrap e)
         {
             r["error"] = e.Kind + ": " + e.Message;
+            r["place"] = script?.Place;
         }
         catch (ArgumentException e)
         {

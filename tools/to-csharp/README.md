@@ -17,7 +17,7 @@ var instance = new Instance(module, imports);
 You use the instance as before. Two things to set up:
 
 1. Add `WASM_COMPILED` to the scripting define symbols. Without it the core has no place for such functions.
-2. Put `Quick.cs` into the assembly of the core: in Unity, into a folder with an Assembly Definition Reference to it.
+2. Put `Quick.cs` into the assembly of the core: in Unity, into a folder with an Assembly Definition Reference to it. In .NET, compile the files of `src/WasmCore` and `Quick.cs` in one project, with the define `WASM_COMPILED`, and leave out the reference to the engine.
 
 ## Compile the functions that run, not all
 
@@ -34,7 +34,7 @@ Lua gets 7 to 9 times as fast for 148 KB. Its coroutines do not: a script that y
 | | |
 |---|---|
 | Results, traps, memory, tables, variables, saved states | the same |
-| Fuel | paid at each call, each round of a loop and longer pieces between. Eight test programs took 0.6 to 1.1 times what the interpreter takes |
+| Fuel | paid at each call, each round of a loop and longer pieces between. The test programs took 0.6 to 1.6 times what the interpreter takes |
 | Depth | compiled functions lie on the thread's own stack. Each pays its part of `Limits.NativeStack`, 512 KB, before it runs, and takes no more than it paid. A recursion in JavaScript gets some 330 calls deep, 2,300 when interpreted; with more `NativeStack` on a larger thread it goes deeper |
 | Debug builds | in a build that clang did not optimize (Unity's C++ configuration Debug, Xcode's scheme Debug) `Attach` gives false and everything is interpreted. A function takes up to 100 times as much of the stack there |
 | Always interpreted | functions with vectors, with a tail call, or that throw or catch; with objects or calls of typed references; that use another memory than the first, one with addresses of 64 bits, or one with small pages. An exception passes through compiled functions |

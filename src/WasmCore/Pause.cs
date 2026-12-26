@@ -39,7 +39,11 @@ namespace WasmCore
         /// <summary>Whether a C# function has not given its result yet. <see cref="Run"/> does nothing then.</summary>
         public bool IsWaiting
         {
-            get { return Waits != null && Waits.Results == null; }
+            get {
+#if WASM_ATOMICS
+                Function.Store.Look(Waits);
+#endif
+                return Waits != null && Waits.Results == null; }
         }
 
         /// <summary>All results, when the function came to its end. Null before, and after an exception.</summary>
@@ -84,6 +88,13 @@ namespace WasmCore
 
         // Of a function without a signature, see Function.
         internal bool Loose;
+
+#if WASM_ATOMICS
+        // Of memory.atomic.wait: where it waits, and until when.
+        internal Memory Memory;
+        internal long Place,
+            Until;
+#endif
 
         // Another thread may give them.
         internal volatile long[] Results;

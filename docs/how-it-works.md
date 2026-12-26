@@ -183,7 +183,7 @@ A count that is taken first and a check that throws after it was the most common
 | `WASM_NO_MEMORIES` | one memory, 32 bits, pages of 64 KB: `Memories.cs` goes |
 | `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_SERVICES`, `WASM_NO_WASI`, `WASM_NO_LOADER`, `WASM_NO_SNAPSHOTS`, `WASM_NO_TRACES` | their files, and a few lines in `Store.cs` and `Interpreter.cs` |
 | `WASM_NO_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_RELAXED_SIMD` | their operations |
-| `WASM_PROPOSALS`, `WASM_COMPILED`, `WASM_SIGNATURES`, `WASM_PROFILE` | add something: `NewCode.cs` and more, `Compiled.cs`, `Signature.cs`, `Profile.cs` |
+| `WASM_PROPOSALS`, `WASM_ATOMICS`, `WASM_COMPILED`, `WASM_SIGNATURES`, `WASM_PROFILE` | add something: `NewCode.cs` and more, `Atomics.cs`, `Compiled.cs`, `Signature.cs`, `Profile.cs` |
 
 ## Read in this order
 
@@ -193,19 +193,19 @@ The hours are an estimate: 400 lines an hour, which is slow reading with this pa
 | | Files | Lines | Hours | Look for |
 |---:|---|---:|---:|---|
 | 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports` | 951 | 1.4 | the words that all others use: `Ins`, `Function`, `Call` |
-| 2 | `Reader`, `Module` | 1,295 | 1.9 | nothing is read beyond the end, no list is longer than the file |
-| 3 | `Validator`, `References`, `Objects` | 2,137 | 3.1 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
-| 4 | `Compiler` | 1,026 | 1.5 | the second table above. Take your time with `last`, `target`, `copies` and `clean` |
-| 5 | `Interpreter`, `Store`, `Numerics`, `Trace` | 2,231 | 3.3 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
-| 6 | `Memory`, `Memories` | 635 | 0.9 | sizes near 2^31 and 2^32, values across two pieces |
-| 7 | `Instance` | 367 | 0.5 | the order of what is made, and what a failure in the middle leaves |
+| 2 | `Reader`, `Module` | 1,318 | 1.9 | nothing is read beyond the end, no list is longer than the file |
+| 3 | `Validator`, `References`, `Objects` | 2,149 | 3.2 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
+| 4 | `Compiler` | 1,030 | 1.5 | the second table above. Take your time with `last`, `target`, `copies` and `clean` |
+| 5 | `Interpreter`, `Store`, `Numerics`, `Trace` | 2,238 | 3.3 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
+| 6 | `Memory`, `Memories` | 648 | 1.0 | sizes near 2^31 and 2^32, values across two pieces |
+| 7 | `Instance` | 371 | 0.5 | the order of what is made, and what a failure in the middle leaves |
 | 8 | `Heap`, `Exceptions` | 1,132 | 1.7 | what the collector sees, and when |
-| 9 | `Pause`, `Joiner`, `NewCode` | 791 | 1.2 | what waits while something else runs or goes |
+| 9 | `Pause`, `Atomics`, `Joiner`, `NewCode` | 1,113 | 1.6 | what waits while something else runs or goes |
 | 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,172 | 1.7 | files that somebody changed. The curve in `Signature` needs an expert |
-| 11 | `Services`, `Files`, `Wasi` | 1,568 | 2.3 | names and sizes that a program chooses |
+| 11 | `Services`, `Files`, `Wasi` | 1,573 | 2.3 | names and sizes that a program chooses |
 | 12 | `Simd` | 988 | 1.5 | much, and simple: one operation after the other |
 | 13 | `Compiled`, `Profile`, `Writer` | 2,073 | 3.0 | only when the game brings compiled modules |
-| | all | 16,366 | 24 | |
+| | all | 16,756 | 25 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.

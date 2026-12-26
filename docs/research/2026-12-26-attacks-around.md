@@ -212,7 +212,7 @@ The components at 2e6f37bb7 ended the app too: their types at 249 levels with -O
 - The usual limits on 512 KB in each optimized build, for all ways without modules as C#: small functions, texts, exceptions of modules that each turn catches and throws, slices, `invoke` of Emscripten, scripts of JZ, modules whose start makes the next one.
 - Release builds for ARM64 take as much as those for x64, within a tenth, but for the `Enter` above.
 - Mono: an overflow becomes a trap, and the program goes on.
-- `loader`, `states`, `scripts`, `quick`, `files` and `host` as IL2CPP code for x64 with -O3 and with -O0: the same as on .NET, with the one known fault in `files`. `comp` with -O3 finds the same faults as on .NET.
+- `loader`, `states`, `scripts`, `quick`, `files` and `host` as IL2CPP code for x64 with -O3 and with -O0, and for ARM64 with -Os in qemu, there with 300 damaged states: the same as on .NET, with the one known fault in `files`. One time limit of 5 s was missed by 0.1 s in qemu. `comp` with -O3 finds the same faults as on .NET.
 
 Two tests were wrong for IL2CPP and not the engine. IL2CPP keeps literals of C# as UTF-8, so half a character in one is lost before the program starts. "Sharing violation" also came once for a new file, after a test had left files to the collector. Read, not proven: `File::Close` lets the file go before it forgets it (`os/Posix/File.cpp:801`), and a second thread that makes a file in this moment can get the same number of the disk.
 
@@ -221,7 +221,8 @@ Two tests were wrong for IL2CPP and not the engine. IL2CPP keeps literals of C# 
 - A phone, Unity itself, Xcode's or Android's own compiler, Windows. All runs were clang 18 on Linux with the flags of `bench/build.py`. That Unity's debug builds use -O0 was read from its toolchain and not from a build.
 - How much of the stack Unity has taken when it calls `Update`.
 - Plugins of Extism, side modules, Dart, Java and MoonBit in turns with C#. They go through the same circle with functions of their own.
-- Components as ARM64 code with -O0, but for their depth.
+- Components as ARM64 code with -O0, but for their depth. With -Os the parts `borders`, `strangers`, `late` and `pipes` ran and gave the same as on .NET.
+- The table's numbers for ARM64 with -O0 are from the core before 81b3e7f0e. For x64 the newer core takes 4 % more for each turn.
 
 ## What became of it
 

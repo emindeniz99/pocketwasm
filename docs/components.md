@@ -4,7 +4,7 @@ A module of WebAssembly knows numbers and its own memory. A component is a file 
 
 Take components when plugins come from several languages, when a plugin has more than a few functions, or when a program needs WASI 0.2 or 0.3. A plain module is smaller, starts faster and needs none of this.
 
-Set the define `WASM_COMPONENTS` to have them; in Unity it is the tick *Component Model* in *Project Settings > WebAssembly*. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 95 KB more, zipped:
+In Unity they are the tick *Component Model* in *Project Settings > WebAssembly*. In .NET, refer to `src/WasmCore.Components/WasmCore.Components.csproj` in place of `WasmCore.csproj`. Both set the define `WASM_COMPONENTS`. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 95 KB more, zipped:
 
 | Defines beside `WASM_COMPONENTS` | adds | |
 |---|---:|---|
@@ -14,11 +14,28 @@ Set the define `WASM_COMPONENTS` to have them; in Unity it is the tick *Componen
 
 For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
+## Two ways to run them
+
+| | [a converter from your server](../plugins/components/join/README.md) | the loader, `WASM_COMPONENTS` |
+|---|---|---|
+| in the app | 0. 22 to 27 KB with C# that reads any value by itself | 61 to 95 KB |
+| from the server, once | 23 KB | 0 |
+| first start of a component of 77 KB | 32 ms, of them 25 in slices | 14 ms |
+| later starts | as an ordinary module, 7 ms | 14 ms |
+| async, streams, WASI 0.3 | not yet | yes |
+| a component and its WASI plugin | share one memory, so a fault in one can harm the other | have a memory each |
+| wrong components | types are checked, names are not | all rules of the standard |
+| resources, several components, UTF-16 | yes | yes |
+
+Times are for IL2CPP on x64. A game that needs no async takes the converter. **Leave the define off** also when all your plugins are plain modules, and when the few functions of a plugin take only numbers and bytes.
+
+The rest of this page is about the loader. The C# of the converter has the same names in another namespace.
+
 ## A plugin in Rust
 
-[samples/component](../samples/component) has all of this, and `run.sh` runs it. First write down what the game gives and what the plugin gives, in a file `wit/shop.wit`:
+[samples/component](../samples/component) has a larger one, with a download, and `run.sh` runs it. First write down what the game gives and what the plugin gives, in a file `wit/shop.wit`:
 
-```wit
+```wit wit/shop.wit
 package game:shop@1.0.0;
 
 interface host {
@@ -39,9 +56,15 @@ world plugin {
 }
 ```
 
-The crate [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) makes Rust types of it:
+The crate [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) makes Rust types of it. Without the `crate-type` no `.wasm` comes out.
 
-```rust
+```sh run
+cargo new --lib shop
+cargo add --manifest-path shop/Cargo.toml wit-bindgen@0.57.1
+printf '\n[lib]\ncrate-type = ["cdylib"]\n' >> shop/Cargo.toml
+```
+
+```rust shop/src/lib.rs
 wit_bindgen::generate!({ path: "../wit", world: "plugin" });
 use exports::game::shop::shop::{Answer, Guest, Offer};
 use game::shop::host;
@@ -50,7 +73,9 @@ struct Plugin;
 export!(Plugin);
 
 impl Guest for Plugin {
-    fn offers(level: u32) -> Vec<Offer> { /* ... */ }
+    fn offers(level: u32) -> Vec<Offer> {
+        vec![Offer { name: "sword".to_string(), price: 20 + level, tags: vec!["sharp".to_string()] }]
+    }
     fn buy(name: String, gold: u32) -> Answer {
         match host::price(&name) {
             None => Answer::Refused(format!("no {name} here")),
@@ -61,14 +86,14 @@ impl Guest for Plugin {
 }
 ```
 
-```sh
-cargo build --release --target wasm32-unknown-unknown
-wasm-tools component new target/wasm32-unknown-unknown/release/shop.wasm -o shop.component.wasm
+```sh run
+cargo build --release --target wasm32-unknown-unknown --manifest-path shop/Cargo.toml
+wasm-tools component new shop/target/wasm32-unknown-unknown/release/shop.wasm -o shop.component.wasm
 ```
 
 With this target the plugin needs only what your game gives it. `--target wasm32-wasip2` makes a component in one step, but Rust's library then asks for WASI, so you have to give it that too (below).
 
-In JavaScript: `npx jco componentize shop.js --wit wit -n plugin --disable all -o shop.component.wasm`. The file is 11 MB (3.8 MB with gzip), because a JavaScript engine is in it. [QuickJS as a module](../README.md) is far smaller when you write the glue yourself.
+In JavaScript: `npm install @bytecodealliance/jco @bytecodealliance/componentize-js`, then `npx jco componentize shop.js --wit wit -n plugin --disable all -o shop.component.wasm`. The package that is called only `jco` is another one. The file is 11 MB (3.8 MB with gzip), because a JavaScript engine is in it. [QuickJS as a module](../README.md) is far smaller when you write the glue yourself.
 
 ## Call it from C#
 
@@ -90,7 +115,7 @@ A function has the name of its interface, `#` and its own name; one that stands 
 
 | Type in the interface | In C# |
 |---|---|
-| `bool`, `u8` to `u64`, `s8` to `s64`, `f32`, `f64` | `bool`, `byte` to `ulong`, `sbyte` to `long`, `float`, `double`: exactly this type, so write `3u` for a `u32` |
+| `bool`, `u8` to `u64`, `s8` to `s64`, `f32`, `f64` | `bool`, `byte` to `ulong`, `sbyte` to `long`, `float`, `double`. C# gets exactly this type. A whole number that you give may have another one when it fits |
 | `char`, `string` | `int`, `string` |
 | `list` of numbers | an array such as `byte[]` or `uint[]` |
 | any other `list`, `record`, `tuple` | `object[]`, the fields of a record in the order of the interface |
@@ -101,7 +126,7 @@ A function has the name of its interface, `#` and its own name; one that stands 
 | a resource of your game | your own object. `imports.AddResource(interface, name, dropped)` tells you when the component lets go of it |
 | `stream`, `future` | `ComponentStream`, with `Read`, `Write` and `Close`; nothing in it waits |
 
-When you give a wrong type or too few arguments, you get an `ArgumentException`.
+When you give a wrong type or too few arguments, you get an `ArgumentException`. The component cannot be called after that, as after every error: make a new one.
 
 ## Functions that take their time
 
@@ -119,6 +144,7 @@ while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame
 Show((object[])call.Result);
 ```
 
+- `Limits.Fuel` counts for each slice and not for the whole call. Count the slices of a component that you do not trust, and call `Stop`.
 - `call.IsWaiting` says that nothing can go on before a `Done` comes.
 - Several calls may be open at a time. They take turns, and no thread of the system is needed, so this works in a browser.
 - `Call` runs to the end at once. It throws when the plugin has to wait for C#.
@@ -148,7 +174,7 @@ services.Close();
 
 There are no links between files, no terminal and no time zone. [The page about files](../plugins/wasi/README.md) says what a program can reach.
 
-A sleep ends at once when you give no `Sleep`, because nothing may hold up the game. To let a program sleep, give one and use `Begin`:
+A sleep ends at once when you give no `Sleep`, because nothing may hold up the game. A program in Go looks at the clock and sleeps again until the time has passed, and ends in `Trap: unreachable`: give it one. To let a program sleep, give one and use `Begin`:
 
 ```csharp
 services.Sleep = (call, nanoseconds) => { Pending later = call.Wait(); After(nanoseconds, () => later.Done()); };
@@ -174,7 +200,9 @@ while (!run.RunFor(2)) yield return null;
 - **Keys stay with you.** Add them to the request in `UnityHttp.Before` or in your `send`. The program sees what the server answers, so pick a server that does not repeat them.
 - **Use `Begin` and call `Update` in each frame.** `UnityHttp` does the second. `RunProgram` and `Call` cannot wait for an answer.
 - **Bodies are whole.** A request goes out when its body is finished, and the answer is there as a whole. A stream that goes on for minutes does not work, and trailers are dropped.
-- **Unity takes fewer headers than the standard.** Its documentation asks for a value of at least one letter, and leaves some names to the engine. `UnityHttp` answers such a request with `HTTP-protocol-error` and logs which header it was.
+- **Unity takes fewer headers than the standard.** A value with a parenthesis that does not close ends in `HTTP-protocol-error`, and `UnityHttp` logs which header it was. A header without a value is left out.
+- **Values of headers are ASCII**, in `WasiHttp` for every network. An iPad refuses `ü` and Android sends other bytes for it, so a request with it ends in `HTTP-protocol-error` everywhere. In an answer Android leaves such a header out for the program, and an iPad ends the request.
+- **A program gets no cookies.** Unity has one store of cookies for all requests of a game. `UnityHttp` forgets those for the URL of a request before it goes out and after the answer, so nothing leaks from the game or from another plugin. The game's own cookies for that URL are gone too, and it keeps those for other servers. A cookie that the answer sets for another path of the server stays until somebody asks there. `KeepsCookies` turns this off, and in a browser it does nothing.
 - A component cannot be a server here.
 
 Outside of Unity, `new WasiHttp(rules, send)` takes your own function. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`.
@@ -208,6 +236,7 @@ A player can change what is on the device. Keep values that are worth something 
 - `new Limits { Fuel = ..., Bytes = ... }` in a `Store` counts for all modules, tasks and handles of the components in it. Work that a value makes, such as a copy of a text, takes fuel too.
 - **After an error nothing in that store runs any more**, because nobody knows in which state the component stopped. Give each stranger a store of its own; `Start` makes one.
 - The same holds for an exception of your own function, which passes through the component unchanged.
+- `trap.Report()` counts from the module inside of the component. For [the line of the source](net.md#a-server-with-plugins-of-customers), give `addr2line` the `.wasm` from before `wasm-tools component new`.
 - C# and a component can call each other 62 times inside of each other with the usual `Limits.Nesting` of 250, and 12 times in a build with -O0, where it is 50: each time takes about 2 KB of the thread's stack.
 - Types may stand in each other 100 deep, as in wasmtime.
 - What the type of an export leaves out is not there, for C# and for other components.

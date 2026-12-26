@@ -1,4 +1,4 @@
-// A folder with events: drafts/NAME is what an author or an AI writes, live/NAME.wasm and .json is what a game reads. Only approve.mjs writes there.
+// A folder with events: drafts/NAME is what an author or an AI writes, live/NAME.VERSION.wasm and NAME.json is what a game reads. Only approve.mjs writes there.
 // A draft has event.ts with event.test.json and settings.json, or template.json with { template, settings }.
 import { execFile } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { check } from '../check.mjs'
 import { lines, withSettings } from '../compare.mjs'
+import { archive } from '../failures.mjs'
 import { given, isName, limited, mistakes } from '../settings.mjs'
 
 const most = 200000, seconds = +(process.env.COMPILE_SECONDS ?? 60)
@@ -93,6 +94,10 @@ export function events(root, game) {
       for (; ; version++) try { fs.writeFileSync(path.join(to, `${name}.${version}.wasm`), wasm, { flag: 'wx' }); break } catch (e) { if (e.code !== 'EEXIST') throw e }
       const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: crypto.createHash('sha256').update(wasm).digest('hex'), signed: false, compiler }, functions, ...(d.template ? { template: d.template } : {}), ...start }
       // The module is there. Now in one step the file that names it: a game that reads meanwhile gets the old event or the new one.
+      // The source for the team, to find the line of a failure later. It stands outside of live: no game needs it.
+      const kept = path.join(root, 'archive')
+      fs.mkdirSync(kept, { recursive: true })
+      fs.writeFileSync(path.join(kept, `${name}.${version}.source.json`), archive({ ...about, sha256: about.module.sha256, tests: d.tests, files: [{ name: (d.template ?? 'event') + '.ts', text: d.template ? read(path.join(game, 'templates', d.template + '.ts')) : d.script ?? '' }] }))
       const part = path.join(to, `${name}.${version}.part`)
       fs.writeFileSync(part, JSON.stringify(about, null, 2) + '\n'); fs.renameSync(part, path.join(to, `${name}.json`))
       return about

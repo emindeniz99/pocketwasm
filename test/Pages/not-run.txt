@@ -1,0 +1,22 @@
+# PAGE | the beginning of the block | why pages.py does not run it, and what does
+README.md | tools/format.sh | the project's own tests: test/check.sh runs most of them
+docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and test/il2cpp.sh compiles it
+docs/how-it-works.md | (func (export "sum") | an example to read, written by hand
+docs/how-it-works.md | 20 02 | the same
+docs/how-it-works.md | local.get $s    [i32] | the same
+docs/how-it-works.md |       Op        D  A  B | the same
+docs/languages.md | wasm-opt -all | needs Binaryen; test/Languages/run.sh translates files with it
+docs/net.md | export WASM= | the test sets it
+docs/net.md | <ProjectReference | nobody runs it: a person built a project with it on 2026-12-26
+tools/join-component/README.md | tools/join-component/build.sh out | tools/join-component/test runs these
+tools/join-component/README.md | class Host : ShopPlugin.IHost | test/Game.cs there plays such a class
+tools/scripts/README.md | node build.mjs ../../samples | samples/scripts/run.sh runs both
+tools/scripts/README.md | node panel/build.mjs -o events | tools/scripts/test/run.sh builds the panel; the server is one of Python
+tools/scripts/README.md | declare module "game" | an example of a list, not a whole one
+tools/scripts/README.md | node scriptc/build.mjs | needs scriptc, 1.1 GB
+tools/scripts/docs/ai.md | node mcp/server.mjs | mcp/test.mjs starts both; approve.mjs asks at a terminal
+tools/to-csharp/README.md | dotnet build -c Release | pages.py runs both with another module
+tools/to-csharp/README.md | test/run.sh net limits | the project's own tests
+unity/MAC.md | unity/Trial/make.sh | needs a Mac with Unity
+unity/MAC.md | export UNITY=/Applications | needs a Mac with Unity
+unity/README.md | unity/stage.sh MyGame | the first thing that pages.py does

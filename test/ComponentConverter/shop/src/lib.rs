@@ -1,5 +1,5 @@
 // The shop of samples/component without its part that waits, and with something for WASI: it reads a file and prints.
-wit_bindgen::generate!({ path: "../../../../../samples/component/wit", world: "plugin", generate_all });
+wit_bindgen::generate!({ path: "../../../samples/component/wit", world: "plugin", generate_all });
 
 use exports::game::shop::shop;
 use game::shop::host;

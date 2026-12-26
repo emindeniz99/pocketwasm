@@ -1269,6 +1269,13 @@ namespace WasmCore
                     break;
 #endif
                 default:
+#if WASM_ATOMICS
+                    if (i.Op >= Op.Atomic && i.Op < Op.AtomicEnd)
+                    {
+                        Atomic(ref i, fp, f.Home, m);
+                        break;
+                    }
+#endif
 #if !WASM_NO_GC
                     if (i.Op >= Op.StructNew && i.Op < Op.FirstSimd)
                         return pc + Objects(c, pc, fp, f);

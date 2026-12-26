@@ -1,5 +1,7 @@
 // The page: what a person writes or fills in, the preview, the check, and the files to save. The compilers and the engine are in workers.
 import { compare, expectations, lines, parse } from '../../compare.mjs'
+import { archive, find, opened, plainly, report, told } from '../../failures.mjs'
+import { place } from '../../lines.mjs'
 import { defaults, empty, given, isName, mistakes, say } from '../../settings.mjs'
 import { over } from 'rules'
 import { editor } from './editor.js'
@@ -19,7 +21,7 @@ function translate() {
   document.documentElement.lang = language
   for (const [n, text] of still) if (n.nodeType === 3) n.data = n.data.replace(n.data.trim(), () => t(text)); else n.ariaLabel = t(text)
 }
-at('language').append(...[['en', 'English'], ...Object.entries(kit.languages).map(([k, all]) => [k, all['']])].map(([value, textContent]) => make('option', { value, textContent, selected: value === language })))
+at('language').append(...[['en', 'English'], ...Object.entries(kit.languages).filter(([k]) => k !== 'en').map(([k, all]) => [k, all['']])].map(([value, textContent]) => make('option', { value, textContent, selected: value === language })))
 translate()
 
 // ---- workers
@@ -43,10 +45,8 @@ const limits = () => ({ fuel: at('fuel').valueAsNumber * 1e6, bytes: at('megabyt
 
 // ---- the preview
 
-let time = 0, begun = 0, last = 0, player, clocks = {}
+let time = 0, begun = 0, last = 0, ahead = 0, player, clocks = {}
 const log = (text, level = '', when = time) => {
-  // Also where the fold is closed.
-  if (level === 'error') at('trouble').textContent = text
   unseen.push([`${clock(when / 1000)}  ${text}`, level])
   if (unseen.length === 1) setTimeout(showLines, 50)
 }
@@ -73,7 +73,7 @@ function tick() {
 }
 function seconds(id, value, when) { clocks[id] = typeof value?.secondsLeft === 'number' ? { left: value.secondsLeft, since: when } : null; return clocks[id] ? [make('span', { className: 'clock' })] : [] }
 const sees = {
-  log: ({ level, line }, when) => log(line, level === 'log' ? '' : level, when),
+  log: ({ level, line, place }, when) => place === undefined || level !== 'error' ? log(line, level === 'log' ? '' : level, when) : failed(line, place, when),
   call: ({ name, with: a }, when) => log(`${name}(${a.map(v => JSON.stringify(v)).join(', ')})`, '', when),
   player: (p) => { player = p; at('player').textContent = `${p.name}, ${t('level {n}', { n: p.level })}, ${t('{n} coins', { n: number(p.coins) })}${p.things.length ? '. ' + t('Has {things}', { things: p.things.map(thing).join(', ') }) : ''}` },
   shop(v, when) { at('shop').hidden = !v; const left = seconds('shop', v, when); if (v) at('shop').replaceChildren(make('b', { textContent: v.title }), t('{things} for {n} coins', { things: (v.items ?? []).map(thing).join(', '), n: number(v.price) }) + ' ', ...left); tick() },
@@ -86,30 +86,43 @@ const sees = {
     at('dialog').querySelector('button').focus()
   },
 }
+// A failure in plain words, also where the fold of the log is closed, with the line in the editor when the script stands there.
+function failed(error, note, when = time) {
+  log(error, 'error', when)
+  const where = now && !chosen && place(note, now.names ?? [])
+  at('trouble').textContent = (where ? t('Line {n}:', { n: where.line }) + ' ' : '') + plainly(error, t)
+  if (where) { const mark = { ...where, column: write.first(where.line), level: 'error', text: plainly(error, t) }; write.mark([mark]); write.show(mark) }
+}
 function says(r, what) {
+  at('nothing').hidden = !!r.error || ['shop', 'badge', 'dialog'].some(id => !at(id).hidden)
   if (r.steps !== undefined) { at('price').textContent = t('This event took {all} steps so far, {what} {last}. A call may take {most}.', { all: number(r.steps), what, last: number(r.steps - last), most: number(limits().fuel) }); last = r.steps }
-  if (r.error) log(r.error, 'error')
+  if (r.error) failed(r.error, r.place)
   else if (r.gives !== undefined && r.gives !== null) log(t('{what} gives {value}', { what, value: JSON.stringify(r.gives) }))
 }
 let made = null, now = null
 async function start() {
   const current = chosen ? { wasm: chosen.wasm, functions: chosen.functions } : made, with_ = settings()
   if (!current?.wasm || with_ === undefined) return
-  now = current; time = 0; last = 0; begun = Date.now(); forget(); at('trouble').textContent = ''
+  // The days that passed stay passed, until a new player comes.
+  ahead += time
+  now = current; time = 0; last = 0; begun = Date.now() + ahead; forget(); at('trouble').textContent = ''
   if (!player) fresh()
   player.settings = remote() ?? {}; player.names = thingNames()
   const r = await engine.ask({ do: 'open', wasm: current.wasm, functions: current.functions, player, rules: kit.rules, now: begun, ...limits() })
   says(r, t('the beginning'))
-  if (!r.error) await call('start', current.functions.ours.find(f => f.name === 'start')?.parameters.length ? [with_] : [])
+  const first = r.error ? r : await call('start', current.functions.ours.find(f => f.name === 'start')?.parameters.length ? [with_] : [])
+  if (first?.error && chosen) { const which = await culprit(current.wasm, current.functions, with_); if (which && now === current) at('trouble').textContent += ' ' + t('It is about the setting "{name}".', { name: which }) }
 }
 async function call(name, a = []) {
   if (!now?.functions.ours.some(f => f.name === name)) { log(t('the script exports no function {name}', { name }), 'error'); return }
-  says(await engine.ask({ do: 'call', name, with: a, functions: now.functions }), name)
+  const r = await engine.ask({ do: 'call', name, with: a, functions: now.functions })
+  says(r, name)
+  return r
 }
 const touch = async (button) => says(await engine.ask({ do: 'touch', button }), t('the answer'))
 at('shop').onclick = at('badge').onclick = () => call('touched')
 at('start').onclick = start
-at('again').onclick = () => { fresh(); sees.player(player); start() }
+at('again').onclick = () => { fresh(); ahead = time = 0; sees.player(player); start() }
 for (const b of document.querySelectorAll('[data-time]')) b.onclick = async () => {
   if (!now) return
   const ms = +b.dataset.time, r = await engine.ask({ do: 'advance', milliseconds: ms })
@@ -143,13 +156,13 @@ async function compile() {
   // A script can keep the compilers busy without end.
   let slow = false
   const late = setTimeout(() => { slow = true; tools.again() }, 60000)
-  const r = await tools.ask({ script: write.text, game: kit.game, tests: at('tests').value })
+  const { text } = write, r = await tools.ask({ script: text, game: kit.game, tests: at('tests').value })
   clearTimeout(late)
   // Another one was too slow, and this one waited behind it.
   if (r.error && !slow) return mine === turn && compile()
   if (slow) r.messages = [{ level: 'error', text: t('The compilers did not end within a minute. Write it with simpler types and smaller functions.') }]
   if (mine !== turn || chosen) return
-  made = r.wasm ? r : null
+  made = r.wasm ? { ...r, text } : null
   messages(r.messages)
   at('start').disabled = !made; at('check').disabled = !made?.plan
   // For test.mjs.
@@ -167,6 +180,8 @@ function field(schema, value, set, id) {
   if (schema.enum) return make('select', { id, onchange() { set(this.value) } }, ...schema.enum.map(v => make('option', { value: v, textContent: t(v), selected: v === value })))
   if (schema.type === 'integer' || schema.type === 'number') return make('input', { id, type: 'number', min: schema.minimum ?? '', max: schema.maximum ?? '', step: schema.type === 'integer' ? 1 : 'any', value, oninput() { set(this.valueAsNumber) } })
   if (schema.format === 'date-time') return make('input', { id, type: 'datetime-local', step: 1, value: value.slice(0, 19), oninput() { set(this.value ? this.value.padEnd(19, ':00') + 'Z' : '') } })
+  // A long text can have more than one line.
+  if (schema.type === 'string' && schema.maxLength >= 200) return make('textarea', { id, value, rows: 3, maxLength: schema.maxLength, oninput() { set(this.value) } })
   if (schema.type === 'string') return make('input', { id, value, maxLength: schema.maxLength ?? 1000, oninput() { set(this.value) } })
   // More than two parts have their names beside them, and those with a text or a list a line of their own.
   if (schema.type === 'object' && Object.keys(schema.properties).length > 2) return make('div', { className: Object.values(schema.properties).some(s => s.type === 'array' || s.type === 'string' && !s.enum) ? 'item parts' : 'item' }, ...Object.entries(schema.properties).map(([k, s]) => { const name = `${id}-${k}`; return make('div', {}, make('label', { htmlFor: name, textContent: t(s.title) }), field(s, value[k], (v) => { value[k] = v; set(value) }, name)) }))
@@ -183,12 +198,13 @@ function field(schema, value, set, id) {
 function form() {
   const show = () => {
     changed()
-    const wrong = mistakes(chosen.schema, filled, '', t)
-    at('result').replaceChildren(...wrong.map(w => make('li', { className: 'error', textContent: w })))
-    at('start').disabled = at('check').disabled = wrong.length > 0
+    let isWrong = false
+    for (const [k, s] of Object.entries(chosen.schema.properties)) { const wrong = mistakes(s, filled[k], t(s.title), t, true); at('wrong-' + k).textContent = wrong.join('\n'); isWrong ||= wrong.length > 0 }
+    at('start').disabled = at('check').disabled = isWrong
+    at('state').textContent = t(isWrong ? 'Something below is not right yet' : 'Ready')
   }
   at('about').textContent = t(chosen.schema.description)
-  at('form').replaceChildren(...Object.entries(chosen.schema.properties).map(([k, s]) => make('div', { className: 'field' }, make('label', { htmlFor: 'f-' + k, textContent: t(s.title) }), field(s, filled[k], (v) => { filled[k] = v; show() }, 'f-' + k), ...(s.description ? [make('small', { textContent: t(s.description) })] : []))))
+  at('form').replaceChildren(...Object.entries(chosen.schema.properties).map(([k, s]) => make('div', { className: 'field' }, make('label', { htmlFor: 'f-' + k, textContent: t(s.title) }), field(s, filled[k], (v) => { filled[k] = v; show() }, 'f-' + k), make('div', { id: 'wrong-' + k, className: 'wrong', role: 'status', style: 'white-space: pre-line' }), ...(s.description ? [make('small', { textContent: t(s.description) })] : []))))
   show()
 }
 at('form').onsubmit = (e) => e.preventDefault()
@@ -200,15 +216,18 @@ at('language').onchange = () => {
   const same = chosen && JSON.stringify(filled) === JSON.stringify(defaults(chosen.schema, t))
   language = at('language').value; localStorage.setItem('language', language)
   if (same) filled = defaults(chosen.schema, t)
-  translate(); names(); at('state').textContent = ''; changed()
+  translate(); names(); here(); at('state').textContent = ''; changed()
   if (chosen) form(); else compile()
   if (player) sees.player(player)
 }
+// The name that the page chose itself.
+let named = at('name').value
 at('template').onchange = async () => {
   const name = at('template').value
-  ++turn; changed(); chosen = null; now = null
+  ++turn; changed(); chosen = null; now = null; ahead = time = 0; at('nothing').hidden = true
   at('write').hidden = !!name; at('fill').hidden = !name; at('inside').open = !name
   if (!name) return compile()
+  if (at('name').value === named) at('name').value = named = name
   const one = kit.templates[name], wasm = new Uint8Array(await (await fetch(`templates/${name}.wasm`)).arrayBuffer())
   if (at('template').value !== name) return
   chosen = { ...one, name, wasm }; filled = defaults(one.schema, t); at('state').textContent = t('Ready')
@@ -235,6 +254,16 @@ async function begins(wasm, functions, value) {
   const start = functions.ours.find(f => f.name === 'start')
   return start ? checker.ask({ do: 'call', name: 'start', with: start.parameters.length ? [value] : [], functions }) : { error: t('the script exports no function {name}', { name: 'start' }) }
 }
+// The setting for which a template does not begin: the one that lets it begin when it has its first value again. Null: none, or not one alone.
+async function culprit(wasm, functions, value) {
+  const { schema } = chosen, first = defaults(schema, t)
+  if (!(await begins(wasm, functions, value)).error) return null
+  for (const [k, s] of Object.entries(schema.properties)) {
+    if (JSON.stringify(value[k]) === JSON.stringify(first[k])) continue
+    if (!(await begins(wasm, functions, { ...value, [k]: first[k] })).error) return t(s.title)
+  }
+  return null
+}
 async function check() {
   changed(); at('check').disabled = true; at('checked').textContent = t('Checking')
   const tell = (list, className) => at('result').append(...list.map(textContent => make('li', { className, textContent }))), mine = edits, value = structuredClone(settings()), late = setTimeout(() => checker.again(), 60000)
@@ -244,19 +273,21 @@ async function check() {
     if (chosen) {
       // The script of a template was tested when this panel was built. Here the settings are what is new.
       const { wasm, functions } = chosen, r = await begins(wasm, functions, value)
-      if (r.error) return tell([r.error], 'error')
+      if (r.error) { const which = await culprit(wasm, functions, value); return tell([plainly(r.error, t) + (which ? ' ' + t('It is about the setting "{name}".', { name: which }) : '')], 'error') }
       if (mine !== edits) return
-      passed = { wasm, functions, settings: value, template: chosen.name }; tell([t('The event begins with these settings and takes {n} steps.', { n: number(r.steps) })], 'good')
+      passed = { wasm, functions, settings: value, template: chosen.name, files: [{ name: chosen.name + '.ts', text: chosen.text }] }; tell([t('The event begins with these settings and takes {n} steps.', { n: number(r.steps) })], 'good')
+      const unknown = Object.entries(value).filter(([k, v]) => /picture$/i.test(k) && v && !kit.pictures.includes(v)).map(([, v]) => v)
+      if (unknown.length) tell([t('This panel has no picture {names}. The game needs one with this name.', { names: unknown.join(', ') })], 'warn')
       return
     }
     const mademe = made, job = { plan: mademe.plan, modules: mademe.modules, imports: mademe.imports, wasm: mademe.wasm }
     const stop = new AbortController(), beside = inBrowser(job, stop.signal), r = await checker.ask({ do: 'play', plan: mademe.plan, wasm: mademe.wasm, ...limits() })
     if (r.error || r.lines.startsWith('!')) { stop.abort(); return tell([r.error ?? r.lines.slice(1)], 'error') }
-    const own = parse(r.lines), tests = JSON.parse(at('tests').value), wrong = [...expectations(tests, own), ...over(tests, own, kit.rules)]
+    const own = parse(r.lines, mademe.names), tests = JSON.parse(at('tests').value), wrong = [...expectations(tests, own), ...over(tests, own, kit.rules)]
     // Here it may run without end.
     if (own.flat().some(step => step.some(e => e[0] === 'breaks'))) stop.abort()
     const other = await beside
-    const all = other.error ? null : { 'this browser': parse(other.text), 'JZ on WasmCore': own, 'JZ on V8': parse(other.jz) }, found = all ? compare(mademe.plan, all, 'this browser') : { differences: [], digits: [] }
+    const all = other.error ? null : { 'this browser': parse(other.text, mademe.names), 'JZ on WasmCore': own, 'JZ on V8': parse(other.jz, mademe.names) }, found = all ? compare(mademe.plan, all, 'this browser') : { differences: [], digits: [] }
     if (mine !== edits) return
     const steps = Math.max(0, ...own.flat().map(s => s.steps ?? 0))
     tell(lines({ ...found, wrong, missing: other.error ? ['this browser: ' + other.error] : [] }, 'this browser'), wrong.length || found.differences.length ? 'error' : 'warn')
@@ -265,8 +296,8 @@ async function check() {
     // The tests bring settings of their own. Those that the game gets are tried too.
     const first = await begins(mademe.wasm, mademe.functions, value ?? null)
     if (mine !== edits) return
-    if (first.error) return tell([t('The event does not begin with its settings: {why}', { why: first.error })], 'error')
-    passed = { wasm: mademe.wasm, functions: mademe.functions, settings: value ?? undefined }
+    if (first.error) { const where = place(first.place, mademe.names); return tell([t('The event does not begin with its settings: {why}', { why: (where ? t('Line {n}:', { n: where.line }) + ' ' : '') + plainly(first.error, t) })], 'error') }
+    passed = { wasm: mademe.wasm, functions: mademe.functions, settings: value ?? undefined, tests: at('tests').value, files: [{ name: 'event.ts', text: mademe.text }] }
     tell([t(all ? '{n} tests give what they should, in our engine and in this browser.' : '{n} tests give what they should, in our engine.', { n: tests.tests.length }) + ' ' + t('The longest step took {n} steps of {most}.', { n: number(steps), most: number(limits().fuel) })], 'good')
   } catch (e) { tell([String(e?.message ?? e)], 'error') }
   finally {
@@ -284,15 +315,69 @@ at('check').onclick = check
 const save = (name, content, type) => { const a = make('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000) }
 at('save').onclick = async () => {
   const name = at('name').value, version = at('version').valueAsNumber, utc = (id) => at(id).value ? at(id).value.slice(0, 16) + ':00Z' : null, begins = utc('begins'), ends = utc('ends')
-  const bad = !isName(name) ? 'The name needs small letters, digits and -, 40 at most, and is no device of Windows such as nul.' : !(Number.isInteger(version) && version > 0) ? 'The version is a whole number.' : begins && ends && begins >= ends ? 'The event ends before it begins.' : null
-  if (bad) { at('checked').textContent = t(bad); return }
+  const bad = !isName(name) ? 'The name needs small letters from a to z, digits and -, 40 at most. Some short names such as nul or con do not work.' : !(Number.isInteger(version) && version > 0) ? 'The version is a whole number.' : begins && ends && begins >= ends ? 'The event ends before it begins.' : null
+  at('unsaved').textContent = bad ? t(bad) : ''
+  // No older "Saved" beside it.
+  if (bad) { at('checked').textContent = ''; return }
   try {
     const key = at('key').files[0], wasm = key ? await sign(await key.text(), name, version, passed.wasm) : passed.wasm
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', wasm))].map(b => b.toString(16).padStart(2, '0')).join('')
-    const about = { name, version, begins, ends, module: { file: name + '.wasm', bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, functions: passed.functions.theirs.map(f => f.name), ...(passed.template ? { template: passed.template } : {}), ...given(passed.functions, passed.settings) }
-    save(name + '.wasm', wasm, 'application/wasm'); save(name + '.json', JSON.stringify(about, null, 2) + '\n', 'application/json')
-    at('checked').textContent = t('Saved {name}.wasm and {name}.json', { name })
-  } catch (e) { at('checked').textContent = t('Not saved: {why}', { why: e?.message ?? e }) }
+    const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, functions: passed.functions.theirs.map(f => f.name), ...(passed.template ? { template: passed.template } : {}), ...given(passed.functions, passed.settings) }
+    save(`${name}.${version}.wasm`, wasm, 'application/wasm'); save(name + '.json', JSON.stringify(about, null, 2) + '\n', 'application/json')
+    save(`${name}.${version}.source.json`, archive({ ...about, sha256: hash, tests: passed.tests, files: passed.files }), 'application/json')
+    at('checked').textContent = t('Saved {name}.{version}.wasm and {name}.json, and {name}.{version}.source.json for your team', { name, version })
+  } catch (e) { at('unsaved').textContent = t('Not saved: {why}', { why: e?.message ?? e }) }
+}
+
+// ---- an event that was saved before
+
+const settingsOf = (one) => one?.start === undefined ? '' : one.startIs === 'string' ? JSON.stringify(one.start) : one.start
+at('open').onchange = async () => {
+  const f = at('open').files[0], one = f && opened(await f.text())
+  if (!f) return
+  if (!one || one.template && !kit.templates[one.template]) { at('state').textContent = t(one ? 'This panel does not have the template of this event.' : 'This is no source file of the panel.'); return }
+  at('template').value = one.template ?? ''; await at('template').onchange()
+  // A setting that is new since then keeps its first value.
+  if (one.template) { filled = { ...filled, ...Object.fromEntries(Object.entries(JSON.parse(one.start)).filter(([k]) => k in filled)) }; form() }
+  else { write.text = one.files[0].text; at('tests').value = one.tests ?? '{ "tests": [] }'; at('settings').value = settingsOf(one); await compile() }
+  next(one)
+  for (const id of ['begins', 'ends']) at(id).value = one[id]?.slice(0, 16) ?? ''
+  here(); at('state').textContent = t('Opened. The next version is {n}.', { n: one.version + 1 }); at('open').value = ''
+}
+// What is saved now takes the place of this one.
+const next = (one) => { at('name').value = one.name; at('version').value = one.version + 1 }
+const here = () => { at('here').textContent = ['begins', 'ends'].filter(id => at(id).value).map(id => t(id === 'begins' ? 'Begins here: {time}' : 'Ends here: {time}', { time: new Date(at(id).value + 'Z').toLocaleString(language, { dateStyle: 'full', timeStyle: 'short' }) })).join('. ') }
+at('begins').oninput = at('ends').oninput = here
+
+// ---- a report from a phone
+
+let kept = null
+at('source').onchange = async () => { const f = at('source').files[0]; kept = f ? opened(await f.text()) : null; if (f && !kept) at('found').textContent = t('This is no source file of the panel.'); else look() }
+at('report').oninput = look
+async function look() {
+  const one = report(at('report').value), out = at('found')
+  out.textContent = ''
+  if (!at('report').value.trim()) return
+  if (!one) { out.textContent = t('This is no report of an event.'); return }
+  const found_ = [told(one, t)], says = (text, values) => found_.push(t(text, values))
+  if (one.name) says('Event {name}, version {version}.', { name: one.name, version: one.version ?? '?' })
+  const other = kept && (one.name && one.name !== kept.name || one.version && one.version !== kept.version)
+  if (other) says('The source file is that of {name}, version {version}: take the right one.', { name: kept.name, version: kept.version })
+  const from = other ? null : kept ?? (chosen ? { files: [{ name: chosen.name + '.ts', text: chosen.text }] } : { files: [{ name: 'event.ts', text: write.text }] }), found = from && one.note && find(one.note, from)
+  if (!one.note) says('It does not say a line.')
+  else if (!found && !other) says('Its line is in another file or another version. Choose the source file of this version.')
+  if (found) {
+    if (!kept) says('Without its source file, this is the line in what stands here now.')
+    // The text of that version, and also that of a template, opens in the editor.
+    if (at('template').value) { at('template').value = ''; await at('template').onchange() }
+    // Its tests and settings belong to it: those of another script would only be wrong.
+    if (write.text !== found.text) { write.text = found.text; at('tests').value = kept?.tests ?? '{ "tests": [] }'; at('settings').value = settingsOf(kept); await compile() }
+    if (kept) next(kept)
+    const mark = { line: found.line, column: write.first(found.line), level: 'error', text: told(one, t) }
+    write.mark([mark]); write.show(mark)
+    says('Line {n}: {text}', { n: found.line, text: found.text.split('\n')[found.line - 1]?.trim() ?? '' })
+  }
+  out.append(...found_.map(x => make('p', { textContent: x })), ...(one.calls.length ? [make('pre', { textContent: one.calls.join('\n') })] : []))
 }
 
 // ---- the beginning

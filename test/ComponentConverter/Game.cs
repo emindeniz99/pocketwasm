@@ -1,11 +1,13 @@
-// A game with the shop: game FILE.wasm FOLDER [COUNT]. FILE is the joined module, which needs nothing about components in the game, or with WASM_COMPONENTS the component itself. Both print the same. COUNT: so many calls, and how long one took.
-// What stands under "the glue" is what a tool would write for a studio: the layout of the types in shop.wit.
+// A game with the shop: game FILE.wasm FOLDER [COUNT]. FILE is the module that the converter made, or with WASM_COMPONENTS the component itself. Both print the same. COUNT: so many calls, and how long one took.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
 using WasmCore;
+#if !WASM_COMPONENTS && !BARE
+using WasmCore.Converted;
+#endif
 
 static class Game
 {
@@ -30,54 +32,7 @@ static class Game
         return prices.TryGetValue(name, out uint price) ? price : (uint?)null;
     }
 
-#if WASM_COMPONENTS
-    sealed class Shop
-    {
-        const string Host = "game:shop/host@1.0.0",
-            Its = "game:shop/shop@1.0.0#";
-        readonly ComponentInstance one;
-
-        public Shop(byte[] file, Services services)
-        {
-            var store = new Store();
-            Imports raw = services.AddTo(new Imports());
-            one = new ComponentInstance(
-                new ComponentFile(file),
-                new ComponentImports()
-                    .Add("app:services/raw", raw, "app")
-                    .Add(Host, "log", c =>
-                    {
-                        Log((string)c[0]);
-                        return null;
-                    })
-                    .Add(Host, "price", c => Price((string)c[0])),
-                store
-            );
-        }
-
-        public Offer[] Offers(uint level)
-        {
-            var all = (object[])one.Call(Its + "offers", level);
-            var r = new Offer[all.Length];
-            for (int i = 0; i < r.Length; i++)
-            {
-                var its = (object[])all[i];
-                r[i].Name = (string)its[0];
-                r[i].Price = (uint)its[1];
-                r[i].Tags = Array.ConvertAll((object[])its[2], x => (string)x);
-            }
-            return r;
-        }
-
-        // Null and a rest, or why not.
-        public string Buy(string name, uint gold, out uint left)
-        {
-            var answer = (Case)one.Call(Its + "buy", name, gold);
-            left = answer.Index == 0 ? (uint)answer.Value : 0;
-            return answer.Index == 0 ? null : (string)answer.Value;
-        }
-    }
-#elif BARE
+#if BARE
     // For the size of the rest: it starts the module and calls nothing.
     sealed class Shop
     {
@@ -101,75 +56,60 @@ static class Game
         }
     }
 #else
-    // ---- the glue
     sealed class Shop
     {
-        readonly Memory memory;
-        readonly Function offers,
-            offersDone,
-            buy,
-            buyDone,
-            realloc;
+        const string Host = "game:shop/host@1.0.0",
+            Its = "game:shop/shop@1.0.0#";
+        readonly ComponentInstance one;
 
         public Shop(byte[] file, Services services)
         {
-            Imports imports = services
-                .AddTo(new Imports())
-                .Add("game:shop/host@1.0.0", "log", "ii:", c =>
-                {
-                    Log(c.Text(0));
-                    return 0;
-                })
-                .Add("game:shop/host@1.0.0", "price", "iii:", c =>
-                {
-                    uint? price = Price(c.Text(0));
-                    int to = c.Int(2);
-                    c.Memory.WriteInt(to, price.HasValue ? 1 : 0);
-                    c.Memory.WriteInt(to + 4, (int)price.GetValueOrDefault());
-                    return 0;
-                });
-            var one = new Instance(new Module(file), imports);
-            memory = one.Memory;
-            offers = one.Function("game:shop/shop@1.0.0#offers");
-            offersDone = one.Function("cabi_post_game:shop/shop@1.0.0#offers");
-            buy = one.Function("game:shop/shop@1.0.0#buy");
-            buyDone = one.Function("cabi_post_game:shop/shop@1.0.0#buy");
-            realloc = one.Function("cabi_realloc");
-        }
-
-        string Text(int at)
-        {
-            return memory.Text(memory.ReadInt(at), memory.ReadInt(at + 4));
+            Imports raw = services.AddTo(new Imports());
+            one = new ComponentInstance(
+#if WASM_COMPONENTS
+                new ComponentFile(file),
+                new ComponentImports()
+                    .Add("app:services/raw", raw, "app")
+#else
+                new ComponentModule(file),
+                new ComponentImports()
+#endif
+                    .Add(Host, "log", c =>
+                    {
+                        Log((string)c[0]);
+                        return null;
+                    })
+                    .Add(Host, "price", c => Price((string)c[0]))
+#if !WASM_COMPONENTS
+                ,
+                raw
+#endif
+            );
         }
 
         public Offer[] Offers(uint level)
         {
-            int result = (int)offers.Call(level),
-                at = memory.ReadInt(result);
-            var r = new Offer[memory.ReadInt(result + 4)];
-            for (int i = 0; i < r.Length; i++, at += 20)
+            var all = (object[])one.Call(Its + "offers", level);
+            var r = new Offer[all.Length];
+            for (int i = 0; i < r.Length; i++)
             {
-                r[i].Name = Text(at);
-                r[i].Price = (uint)memory.ReadInt(at + 8);
-                r[i].Tags = new string[memory.ReadInt(at + 16)];
-                for (int k = 0; k < r[i].Tags.Length; k++)
-                    r[i].Tags[k] = Text(memory.ReadInt(at + 12) + k * 8);
+                var its = (object[])all[i];
+                r[i].Name = (string)its[0];
+                r[i].Price = (uint)its[1];
+                var tags = (object[])its[2];
+                r[i].Tags = new string[tags.Length];
+                for (int k = 0; k < tags.Length; k++)
+                    r[i].Tags[k] = (string)tags[k];
             }
-            offersDone.Call(result);
             return r;
         }
 
+        // Null and a rest, or why not.
         public string Buy(string name, uint gold, out uint left)
         {
-            byte[] bytes = Encoding.UTF8.GetBytes(name);
-            int place = (int)realloc.Call(0, 0, 1, bytes.Length);
-            memory.Write(place, bytes);
-            int result = (int)buy.Call(place, bytes.Length, gold);
-            bool isSold = (memory.ReadInt(result) & 255) == 0;
-            left = isSold ? (uint)memory.ReadInt(result + 4) : 0;
-            string why = isSold ? null : Text(result + 4);
-            buyDone.Call(result);
-            return why;
+            var answer = (Case)one.Call(Its + "buy", name, gold);
+            left = answer.Index == 0 ? (uint)answer.Value : 0;
+            return answer.Index == 0 ? null : (string)answer.Value;
         }
     }
 #endif

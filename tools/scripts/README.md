@@ -4,8 +4,8 @@ A game's team writes an event in TypeScript or JavaScript. One command makes a m
 
 ```sh
 npm ci --ignore-scripts                          # once, in this folder
-node build.mjs offer.ts -o offer.wasm            # the module
-node check.mjs offer.ts                          # may it go to players?
+node build.mjs ../../samples/scripts/offer.ts -o offer.wasm    # the module
+node check.mjs ../../samples/scripts/offer.ts                  # may it go to players?
 ```
 
 [samples/scripts](../../samples/scripts) is a whole event: the types of the game's functions, an offer with a timer and a dialog, its tests, and the C# program that runs it. `samples/scripts/run.sh` does everything.
@@ -17,6 +17,7 @@ Who writes events? [A programmer](docs/programmer.md), [a designer without code]
 A page to write, play, check and save events, on WasmCore itself. It is a folder of plain files for any web server; nothing leaves the browser.
 
 ```sh
+npm ci --ignore-scripts                          # once, in this folder
 npm ci --ignore-scripts --prefix panel           # once
 node panel/build.mjs -o events                   # needs the SDK of .NET 10
 python3 -m http.server 8080 --bind 127.0.0.1 --directory events
@@ -58,6 +59,7 @@ The same [in Turkish](docs/pictures/panel-tr.gif). `node panel/film.mjs events d
 - **One table:** `EventRules` in `EventHost.cs`. `rules.mjs` reads its text, so the forms, the preview and both checks refuse what the game refuses. Make the panel again when you change it.
 - **A frame** gives all answers and timers together the steps of one call, 20 million. The rest waits for the next frame.
 - **A reward comes once,** whenever the game ends. The host saves the reward with the note that it is given, calls `Give(giving, items)`, and closes the note. After a start it gives what is still noted. Save the name `giving` with your player and give nothing for one that you know, as `DemoGame` does.
+- **A failure goes home:** `host.Failed(e)` sends the report with the name and version of the event to `/events/failed`, once a day for each version. It has nothing of the player. What your server sees of a request, such as the address and cookies, it sees here too: decide what it keeps.
 - `EventHost.cs` has the limits and knows nothing of Unity. `EventRules.May` takes the list `functions` of `NAME.json`: a script that needs another one does not start.
 - `UnityGame.cs` does saved data with the files of the engine (`Services`, so not with `WASM_NO_SERVICES`), requests, pictures, sounds and effects in Unity. `DemoGame.cs` is a whole small game with the simplest windows. `StandInShop` sells nothing: put Unity IAP or another store behind `IShop`.
 - What a device keeps, a player can change. When a reward is worth something, let your server count it: `Load` and `Save` are virtual.
@@ -96,7 +98,7 @@ declare module "game" {
 
 In `"game"` at the top or in one test, a function has a value, `{ "each": [1, 2] }` for one after the other, or `{ "error": "text" }`.
 
-The tests run on four engines: JZ's module on WasmCore as players get it, the text in Node, the text on [csharp-js-engine](../../../csharp-js-engine), and JZ's module on V8. When WasmCore and V8 agree against Node, JZ compiles that line otherwise than JavaScript is. When only WasmCore is alone, the fault is ours. The check ends with 1 for any difference, and for a test that does not give what it says.
+The tests run on four engines, or on three when the project csharp-js-engine is not beside this one; the check says so: JZ's module on WasmCore as players get it, the text in Node, the text on [csharp-js-engine](../../../csharp-js-engine), and JZ's module on V8. When WasmCore and V8 agree against Node, JZ compiles that line otherwise than JavaScript is. When only WasmCore is alone, the fault is ours. The check ends with 1 for any difference, and for a test that does not give what it says.
 
 Before that, `build.mjs` and `check.mjs` name what JZ does otherwise, with file, line and what to do. [test/rules/differences.ts](test/rules/differences.ts) has a line for each of these messages. The most likely ones in an event:
 
@@ -130,10 +132,13 @@ script.Advance(Time.deltaTime * 1000);      // in Update
 - **`ask` gets one argument more than `game.d.ts` says**, the last one: give it to `Answer`. In the place of a callback stands the same.
 - **A script can also stand still in the middle of a plain call.** Set `script.MayWait = true`, and let a function that `game.d.ts` shows as `ask(..): number` do this: `object one = script.Wait(); dialog.Show(text, button => script.Answer(one, button)); return one;`
   The call that brought the script there gives `null`, frames and timers go on, and one question waits at a time. `JzScript` only.
+- **Where it failed:** `ScriptException.Place` is the line of the script, such as `42`, or `1:42` for the second file, and `script.Place` says it after a limit. `script.Report(e)` is a text to send home: the class, the line, which function of the game refused, the steps and, for a trap, its calls. It leaves the message out, because a script can write anything into one.
+  The script notes its line as it runs. That costs the sample events up to 4 % more steps and up to 1.4 % more bytes, and a loop that only counts 40 % more steps ([measured](../../docs/research/2026-12-26-line-of-a-script.md)). `build.mjs --fast` leaves it out.
+  JZ has source maps too, but only without its optimizer: such a module is 35 % larger, frees no memory between calls, and does not say where an error came from that the script threw.
 - **`script.Steps`** says what an event costs: about one step for each instruction, the same number on each device.
 - **The code at the top of a script** runs with the first call, or when you call `Start()`. By then the script has its `Log` and `Clock`, and your functions know it.
 - **An answer fits only the script that asked.** One for the script before it, whose dialog is still open, does nothing.
-- **`ScriptException`:** the script threw. It can go on. An error after an `await` or in a timer goes to `Unhandled`.
+- **`ScriptException`:** the script threw. It can go on. An error after an `await`, in a timer or in a promise that nobody waits for goes to `Unhandled`. Set it: without it, the call in which such an error happens throws.
 - **`WasmTrap`:** the script reached a limit or broke, or the module is none of these compilers. Take a new one.
 - **All timers of one `Advance` together** get about the steps of one call. The others run in the next one, in their order.
 - **A function of the game that the script needs and that is missing** is a `WasmTrap` when the script is made, not in the middle of an event.

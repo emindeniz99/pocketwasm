@@ -5,6 +5,7 @@ bench="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; project="$(dirname "$benc
 export BENCH="${BENCH:-$HOME/.cache/csharp-wasm-core-bench}"; mkdir -p "$BENCH/build" "$BENCH/nuget"; BENCH="$(cd "$BENCH" && pwd)"
 UNITY="${UNITY:-$BENCH/unity}"
 export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
+command -v sha256sum > /dev/null || sha256sum() { shasum -a 256 "$@"; }  # macOS
 for tool in dotnet clang ld.lld ninja llvm-strip llvm-size curl python3; do command -v $tool > /dev/null || { echo "$tool is missing (the SDK of .NET 10; Ubuntu: apt-get install clang lld ninja-build llvm)" >&2; exit 2; }; done
 
 package() { # NuGet name, version, sha256: prints its folder

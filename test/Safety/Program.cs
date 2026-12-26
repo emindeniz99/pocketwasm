@@ -1186,6 +1186,9 @@ static class Program
 #if !WASM_NO_PAUSE
         Pauses();
 #endif
+#if WASM_ATOMICS
+        Atomics.All(Check);
+#endif
 #if !WASM_NO_JOIN
         Joins();
 #endif

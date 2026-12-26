@@ -179,7 +179,6 @@ static partial class Program
             {
                 "x-a|b c|" + goes,
                 "x-a||" + goes,
-                "x-a|ü|" + goes,
                 "authorization|Bearer x|" + goes,
                 "content-length|0|" + goes,
                 "content-length|1|RequestTooLong",
@@ -195,6 +194,7 @@ static partial class Program
                 "x-a\r|b|ProtocolError",
                 "x-a|b\r|ProtocolError",
                 "x-a|b\0|ProtocolError",
+                "x-a|\u00C3\u00BC|ProtocolError",
                 "x-a|" + new string('b', 9000) + "|HeadersTooLong",
             }
         )

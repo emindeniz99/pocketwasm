@@ -25,6 +25,7 @@ namespace WasmTrial
                 new Part { Name = "wasi-0.1", Do = Wasi1 },
                 new Part { Name = "components", Do = Components },
                 new Part { Name = "wasi-0.2-and-0.3", Do = Programs },
+                new Part { Name = "converter", Do = Converter },
                 new Part { Name = "http-rules", Do = HttpRules },
                 new Part { Name = "config-values-log", Do = More },
                 new Part { Name = "use", Do = Use },
@@ -155,6 +156,29 @@ namespace WasmTrial
                 In("plugins/tests.wasm"),
                 New("programs"),
                 "-known",
+                In("programs-known.txt")
+            );
+        }
+
+        // Components that become modules on the device. The times of the first start and of the later ones are in what it says.
+        IEnumerator Converter()
+        {
+            string join = In("plugins/join.wasm"),
+                wasi = In("plugins/wasi2.wasm");
+            yield return Test("the side of C#", ConvertTests.Program.Main, "values", join, In("converter/values"));
+            var files = new List<string> { "files", join, wasi, New("converter"), "20" };
+            foreach (string one in new[] { "shop-component", "go", "c" })
+                if (File.Exists(In("converter/" + one + ".wasm")))
+                    files.Add(In("converter/" + one + ".wasm"));
+            yield return Test("slices, kept and damaged", true, ConvertTests.Program.Main, files.ToArray());
+            yield return Test(
+                "programs",
+                ConvertTests.Program.Main,
+                "programs",
+                join,
+                wasi,
+                In("programs"),
+                New("converted"),
                 In("programs-known.txt")
             );
         }

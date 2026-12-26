@@ -63,7 +63,7 @@ The program counts 20,000 words in a map, sorts them, throws and catches an erro
 
 ## Components
 
-A component is a file with modules in it that says which texts, lists and records its functions take. C# makes nothing else, and Go and Python can. The core runs them with [its part for the Component Model](components.md) and the plugin for WASI 0.2. That part adds some 120 KB to a game's download, zipped. The same program there, measured in the same way:
+A component is a file with modules in it that says which texts, lists and records its functions take. C# makes nothing else, and Go and Python can. The core runs them with [its part for the Component Model](components.md) and the plugin for WASI 0.2. That part adds 95 KB to a game's download, zipped, 76 without async and 61 without the check too. The same program there, measured in the same way:
 
 | | File, KB | Zipped, KB | Time, ms | Memory, MB |
 |---|---:|---:|---:|---:|
@@ -100,7 +100,7 @@ It did so for eight published files, among them MuPDF, Pyodide and DuckDB, in at
 We looked at the 213 `.wasm` files of 83 packages on npm. The core reads 166 of them as they are.
 
 - 13 have old exceptions: translate them.
-- 25 want threads. Most of these packages have a second file for one thread; take that.
-- 9 have both.
+- 25 want threads. Most of these packages have a second file for one thread; take that. With the define `WASM_ATOMICS` the core loads these 25 as well: [atomics.md](atomics.md).
+- 9 have both. Translated, they load with `WASM_ATOMICS`.
 
 A file that the core can read may still want functions of its JavaScript. `new Module(file).ImportNames` lists them.
