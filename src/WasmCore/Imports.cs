@@ -33,8 +33,14 @@ namespace WasmCore
 		/// <summary>The memory of the caller. When it has none, or C# is the caller, a memory of 0 bytes: whatever the module names in it ends in a <see cref="WasmTrap"/>.</summary>
 		public Memory Memory { get { return Caller != null ? Caller.Main : store.NoMemory; } }
 
-		/// <summary>Bytes in the memory of the caller: the arguments i and i + 1 are their place and how many they are. Use them before anything writes there. To write: <c>Memory.Write(Int(i), bytes)</c>.</summary>
-		public ReadOnlySpan<byte> Bytes(int i) { return Memory.Read(Int(i), Int(i + 1)); }
+		/// <summary>Bytes in the memory of the caller: the arguments i and i + 1 are their place and how many they are. Use them before anything writes there. To write: <c>Memory.Write(Int(i), bytes)</c>. It costs some fuel for their length, because they may be a copy.</summary>
+		public ReadOnlySpan<byte> Bytes(int i)
+		{
+			int at = Int(i), length = Int(i + 1);
+			Memory.Check(at, length);
+			store.Spend((uint)length >> 4);
+			return Memory.Read(at, length);
+		}
 
 		/// <summary>Takes fuel for work of the C# function whose size the module chose, about one for four bytes. Without it a module can make C# work for nothing.</summary>
 		public void Spend(long steps)

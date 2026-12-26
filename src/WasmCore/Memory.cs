@@ -257,7 +257,7 @@ namespace WasmCore
 
 		// ---- for C#
 
-		long Check(int at, int length)
+		internal long Check(int at, int length)
 		{
 			if ((uint)at + (long)(uint)length > Size) Fail.Trap("out of bounds memory access");
 			return (uint)at;

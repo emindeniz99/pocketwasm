@@ -305,6 +305,12 @@ static class Program
 		gives = c => 0;
 		Check(loose.Call("g") == 0, "no function, without a signature");
 
+		// Bytes that lie in two pieces of the memory are a copy, whose length the module chose.
+		byte[] reads = new Build().Type("ii", "").Type("", "").Add(2, "e", "h", 0, 0).Function(1, null, 0x03, 0x40, 0x41, 0, 0x41, S(100 << 16), 0x10, 0, 0x0C, 0, 0x0B).Add(5, 0, U(100)).Export("f", 0, 1).Bytes();
+		int copies = 0;
+		var reader = new Instance(new Module(reads), new Imports().Add("e", "h", "ii:", c => { copies++; return c.Bytes(0).Length; }), new Store(new Limits { Fuel = 20000000 }));
+		Check(End(() => reader.Call("f")) == "Limit" && copies < 100, "6 MB for C# again and again: " + copies + " times");
+
 		// The memory moves while the module waits for C#.
 		now = c => { one.Call("grow"); one.Memory[c.Int(0)] = 77; return 0; };
 		Check(one.Call("get", 65536) == 77, "memory that grew inside");
