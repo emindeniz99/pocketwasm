@@ -113,7 +113,7 @@ def judge(name, file, old, new, place=None):
     for kind, commands in (
             ("wasi", [("wasi.dll", wasi[0], wasi[1], folder / "files", *wasi[3:])]),
             ("random", [("random.dll", e, "-first") for e in modules]),
-            ("official", [("spec.dll", cache / ("tests-" + v), "-known", project / "test/Spec/known.txt") for v in ("own", "2.0", "3.0")]),
+            ("official", [("spec.dll", cache / ("tests-" + v), "-known", project / "test/Spec/known.txt") for v in ("own", "2.0", "3.0", "custom-page-sizes") + (("compact-import-section", "wide-arithmetic") if OBJECTS else ())]),
             ("safety", [("safety.dll", part) for part in ("callbacks", "edges")]),
             ("use", [("use.dll", files, "short")]),
             ("attack", [("attack.dll", part, project / "test/Attack/known.txt") for part in ("hosts", "slow", "memory")])):
