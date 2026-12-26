@@ -1,0 +1,10 @@
+;; Calls that take several frames, and ones whose result comes later.
+(module (import "game" "wait" (func $wait (param i32) (result i32))) (import "game" "back" (func $back (param i32) (result i32)))
+  (global $rounds (mut i32) (i32.const 0)) (global $sum (mut i32) (i32.const 0)) (global $got (mut i32) (i32.const 0))
+  (func $work (param i32) (result i32) (local $i i32) (loop $l (br_if $l (i32.lt_u (local.tee $i (i32.add (local.get $i) (i32.const 1))) (local.get 0)))) (local.get $i))
+  (func (export "solve") (param i32) (result i32) (call $work (local.get 0)))
+  (func (export "slow") (global.set $sum (i32.add (global.get $sum) (call $work (i32.const 1000000)))) (global.set $rounds (i32.add (global.get $rounds) (i32.const 1))))
+  (func (export "waits") (global.set $got (i32.add (global.get $got) (call $wait (i32.const 7)))) (global.set $rounds (i32.add (global.get $rounds) (i32.const 1))))
+  (func (export "calls back") (global.set $got (call $back (call $work (i32.const 500000)))) (global.set $rounds (i32.add (global.get $rounds) (i32.const 1))))
+  (func (export "breaks") (drop (call $work (i32.const 1000000))) (unreachable))
+  (func (export "rounds") (result i32) (global.get $rounds)) (func (export "got") (result i32) (global.get $got)) (func (export "sum") (result i32) (global.get $sum)))

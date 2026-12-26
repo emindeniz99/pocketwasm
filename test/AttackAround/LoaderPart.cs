@@ -41,6 +41,26 @@ static class LoaderPart
 		if (delete) File.Delete(Place(folder, 1 - to));
 	}
 
+	// Another process of the same game, which keeps a new version again and again.
+	public static int KeepMany(string folder)
+	{
+		var clock = System.Diagnostics.Stopwatch.StartNew(); var l = new Loader(folder, null); byte[] file = File_(5);
+		for (int i = 2; clock.ElapsedMilliseconds < 8000; i++) try { l.Keep("plugin", i, file); } catch (IOException) { }
+		return 0;
+	}
+
+	static void Other(Tests t)
+	{
+		string f = New(), end = ""; new Loader(f, null).Keep("plugin", 1, File_(5)); int none = 0, rounds = 0;
+		using (var other = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath, "\"" + typeof(LoaderPart).Assembly.Location + "\" keepmany \"" + f + "\"")))
+		{
+			var l = new Loader(f, null);
+			while (!other.HasExited) { rounds++; try { if (l.Find("plugin") == null) none++; } catch (Exception e) { end = e.GetType().Name; } }
+		}
+		t.Same("find while another process keeps: exceptions", end, "");
+		t.Check("find while another process keeps", none == 0, none + " of " + rounds + " times nothing, and there was a good file all the time");
+	}
+
 	public static int KeepOnce(string folder)
 	{
 		var l = new Loader(folder, null);
@@ -52,7 +72,7 @@ static class LoaderPart
 	public static void All(Tests t, string trace)
 	{
 		if (trace != null) Synced(t, File.ReadAllLines(trace));
-		Damaged(t); Ends(t); Device(t); Names(t); Two(t); Versions(t); Signed(t); Changed(t);
+		Damaged(t); Ends(t); Device(t); Names(t); Two(t); Other(t); Versions(t); Signed(t); Changed(t);
 	}
 
 	// The old file may go only when the new one is on the disk. Without fsync, or fdatasync, a file system may write the deletion first, and a battery that dies between leaves an empty new file and no old one.

@@ -44,7 +44,7 @@ static class UnityPart
 	{
 		t = new Tests(a[0], "unity"); game = a[2]; ours = a[3];
 		Empty(false); typeof(WasmImporter).GetMethod("TellTicks", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, null);
-		Kept(); Gone(); Many(); Prints(); None(); Saves(a[1]); Left(a[1]); Settings();
+		Kept(); Gone(); Many(); Prints(); None(); Saves(a[1]); Left(a[1]); Settings(); Paused(); Wide(); Twice(a[1]); Noisy();
 #if SAVED_START
 		Starts();
 #endif
@@ -123,6 +123,67 @@ static class UnityPart
 		var o = new GameObject("game"); o.AddComponent<EventSample>(); Frames(5);
 		bool there = Scene.Made.Exists(x => x.name == "Event"); UnityEngine.Object.Destroy(o); string end = Tests.End(() => Frames(5));
 		t.Same("the windows of the sample Event go with it", there + " " + Scene.Made.Exists(x => x.name == "Event") + end + Lines(), "True False");
+	}
+
+	static WasmBehaviour Slow(string frame, Func<Call, long> wait = null, Func<Call, long> back = null)
+	{
+		WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Asset(Path.Combine(ours, "pause.wasm")));
+		b.Imports.Add("game", "wait", "i:i", c => wait == null ? 0 : wait(c)).Add("game", "back", "i:i", c => back == null ? 0 : back(c));
+		b.FrameFunction = frame; b.MillionStepsPerFrame = 1; return b;
+	}
+
+	// The function of a frame takes several frames, and the game does something else meanwhile.
+	static void Paused()
+	{
+#if !WASM_NO_PAUSE
+		Empty(true); WasmBehaviour b = Slow("slow"); Frames(40); long rounds = b.Call("rounds");
+		t.Check("a slow function of a frame goes on", b.Error == null && rounds > 5 && rounds < 30 && b.Call("sum") == rounds * 1000000, b.Error + rounds);
+		t.Same("a call of the game meanwhile", b.Call("solve", 1000), 1000);
+		// What unity/README.md shows, while the function of the frame is not at its end.
+		b = Slow("slow"); Frames(1); Execution solve = b.Instance.Begin("solve", 5000000); string end = "";
+		for (int i = 0; i < 60 && end == ""; i++) { end = Tests.End(() => { if (!solve.IsDone) solve.Run(300000); }); Frames(1); }
+		rounds = b.Instance.Call("rounds"); t.Check("a long call of the game beside a slow function of the frame", b.Error == null && rounds > 5, b.Error + " " + rounds + " rounds, " + end);
+		t.Check("and that call comes to its end", solve.IsDone && end == "", end);
+
+		Lines(); Scene.Clear();
+		// An answer that comes after the object is gone, from another thread, twice, or never.
+		Pending later = null; b = Slow("waits", c => { later = c.Wait(); return 0; }); Frames(3); t.Same("it waits", b.Error + b.Call("rounds"), "0");
+		later.Done(5); Frames(1); t.Same("the answer", b.Call("got") + " " + b.Call("rounds"), "5 1"); Frames(1); Pending second = later;
+		System.Threading.Tasks.Task.Run(() => second.Done(6)).Wait(); Frames(1); t.Same("the answer of another thread", b.Call("got"), 11);
+		t.Check("an answer twice", Tests.End(() => second.Done(6)).StartsWith("InvalidOperationException")); Frames(1); second = later;
+		UnityEngine.Object.Destroy(b.gameObject); end = Tests.End(() => { Frames(2); second.Done(1); Frames(2); }); t.Same("the answer after the object is gone", end + Lines(), "");
+		b = Slow("waits", c => { later = c.Wait(); return 0; }); Frames(50); t.Same("an answer that never comes", b.Error + b.Call("solve", 10), "10");
+		t.Check("no state while it waits", Tests.End(() => b.Instance.Save()).StartsWith("InvalidOperationException"));
+		// In a C# function that a function of the frame called: it cannot stop there, and must not wait.
+		WasmBehaviour deep = null; deep = Slow("calls back", null, c => deep.Call("solve", 100000)); Frames(20); t.Check("a call back in a later frame", deep.Error == null && deep.Call("got") == 100000, deep.Error + deep.Call("got"));
+		deep = Slow("calls back", c => { c.Wait(); return 0; }, c => { deep.Instance.Call("waits"); return 1; }); Frames(5); t.Check("waiting inside a call back is an error of the module", deep.Error != null && deep.Error.Contains("Trap"), deep.Error);
+		b = Slow("breaks"); Frames(20); t.Same("one that breaks in a later frame", Debug.Lines.Count(l => l.Contains("could not call breaks")), 1); Lines();
+#endif
+	}
+
+	// Lines Per Frame counts lines. One line has up to 10,000 letters.
+	static void Wide()
+	{
+		Empty(true); Make(Asset(Path.Combine(ours, "prints-wide.wasm")), "frame"); Frames(1); Lines(); Frames(10);
+		int letters = Debug.Lines.Sum(l => l.Length); Lines(); t.Check("what a module prints in a frame has an end, in letters too", letters < 10 * 100000, letters / 10 + " letters in each frame");
+	}
+
+	// The game ends between deleting and moving, begins anew, and ends in the first write.
+	static void Twice(string package)
+	{
+		Empty(true); string path = Path.Combine("persistent", "event-sample.json"); const string saved = "{\"name\":\"A\",\"level\":3,\"coins\":55,\"bought\":[],\"things\":[]}";
+		Func<int> coins = () => { Scene.Clear(); var windows = new EventWindows(new GameObject().AddComponent<WasmBehaviour>()); return (int)new EventGame(new Player { coins = 1000 }, false, windows, (x, y) => { }).Functions["coins"](null); };
+		File.WriteAllText(path + ".part", saved); int first = coins();
+		// Save makes the file beside new, and has not written it.
+		File.WriteAllText(path + ".part", ""); t.Same("the saved player after two ends", first + " " + coins(), "55 55");
+	}
+
+	// An event of the server that writes lines without end.
+	static void Noisy()
+	{
+		Empty(true); UnityWebRequest.Server["https://example.com/event.wasm"] = File.ReadAllBytes(Path.Combine(ours, "noisy.wasm"));
+		var o = new GameObject("game"); o.AddComponent<EventSample>().Address = "https://example.com/event.wasm"; Frames(3); Lines(); Frames(1);
+		int lines = Debug.Lines.Count; Lines(); UnityEngine.Object.Destroy(o); t.Check("what the script of the sample Event prints in a frame has an end", lines < 1000, lines + " lines in one frame");
 	}
 
 	// The page says that the ticks are for all platforms. A symbol that only another platform has is not seen.

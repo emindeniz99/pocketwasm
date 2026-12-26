@@ -6,7 +6,7 @@ sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -p
 ticks="$(sed -n 's/.*UNITY_2022_3_OR_NEWER;\(.*\)<.DefineConstants>.*/\1/p' "$bin/around/around.csproj")"
 shopt -s nullglob
 dotnet "$csc" -nologo -noconfig -nostdlib -optimize+ -langversion:9.0 -warn:0 "-define:MONO;$ticks" -r:$library/mscorlib.dll -r:$library/System.dll -r:$library/System.Core.dll "-out:$bin/mono/around.exe" \
-  "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs "$here"/{Tests,Around,StatesPart,ScriptsPart,QuickPart}.cs "$core"/samples/two-engines/{QuickJs,Game}.cs "$core"/samples/two-engines/IScripts*.cs "$core"/samples/wasi/WasiPlugin*.cs || exit 1
+  "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs "$here"/{Tests,Around,StatesPart,ScriptsPart,QuickPart,FilesPart}.cs "$core"/samples/two-engines/{QuickJs,Game}.cs "$core"/samples/two-engines/IScripts*.cs "$core"/samples/wasi/WasiPlugin*.cs || exit 1
 run() { timeout 300 mono "$bin/mono/around.exe" "$@" > "$bin/mono/$1.txt" 2>&1 & pids+=($!); }
 run states "$here/known.txt" "$bin/modules" "${1:-1}" "${2:-3000}"; run scripts "$here/known.txt" "$bin/modules"; run quick "$here/known.txt" "$bin/engines/quickjs.wasm"
 for p in "${pids[@]}"; do wait "$p" || code=1; done
