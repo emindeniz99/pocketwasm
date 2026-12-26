@@ -13,7 +13,6 @@ namespace Unity.IL2CPP.CompilerServices
     {
         NullChecks = 1,
         ArrayBoundsChecks = 2,
-        DivideByZeroChecks = 3,
     }
 
     [AttributeUsage(
@@ -22,13 +21,6 @@ namespace Unity.IL2CPP.CompilerServices
     )]
     sealed class Il2CppSetOptionAttribute : Attribute
     {
-        public Option Option { get; }
-        public object Value { get; }
-
-        public Il2CppSetOptionAttribute(Option option, object value)
-        {
-            Option = option;
-            Value = value;
-        }
+        public Il2CppSetOptionAttribute(Option option, object value) { }
     }
 }

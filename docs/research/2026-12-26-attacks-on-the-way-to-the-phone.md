@@ -1,5 +1,7 @@
 # Attacks on the way of a file from a server to the phone
 
+**Faults 1, 4, 5 and the smaller ones of `LiveEvent` are repaired since:** [signed orders](2026-12-26-signed-orders.md).
+
 2026-12-26, against `f9af4062a`, on .NET 10 with stand-ins for Unity and its downloads. The code is in [test/AttackWay](../../test/AttackWay). 51 checks, 15 fail, and each has a line in [known.txt](../../test/AttackWay/known.txt) with its place. I changed nothing in `src`, the samples or the tools.
 
 ## What the pages promise, and whether it holds

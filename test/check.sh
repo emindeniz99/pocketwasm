@@ -5,14 +5,16 @@
 #   components  the Component Model, its programs and attacks, wasi:http and the like
 #   pages       what the pages show, as somebody who copies it
 #   languages   programs of 14 languages. The first time downloads their tools, 900 MB
+#   lower       modules that tools/lower made simple before: official tests, random, damaged and hostile ones, two languages
 #   safety      damaged and hostile modules
 #   compiled    modules as C#, which tools/to-csharp writes
-# Not here: test/il2cpp.sh, test/mono.sh, test/AttackAround and test/Faults/plant.py, which take longer.
+#   sizes       fails when the tables of sizes are of another core. Only when it is named: a full run says it in a note, because tools/sizes.py takes ten minutes and one run before a release does for many changes
+# Not here: test/il2cpp.sh, test/mono.sh, test/AttackAround, test/Faults/plant.py and test/Lower/faults.py, which take longer.
 set -uo pipefail
 case "${1:-}" in -*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
-for one in "$@"; do case $one in core | spec | components | pages | languages | safety | compiled) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
+for one in "$@"; do case $one in core | spec | components | pages | languages | lower | safety | compiled | sizes) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
 "$(dirname "$0")/needs.sh" || exit 2
-parts=" ${*:-core spec components pages languages safety compiled} "; part() { [[ "$parts" = *" $1 "* ]]; }
+parts=" ${*:-core spec components pages languages lower safety compiled} "; part() { [[ "$parts" = *" $1 "* ]]; }
 here="$(cd "$(dirname "$0")" && pwd)"; out="$(mktemp -d "${TMPDIR:-/tmp}/check.XXXX")"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 declare -A pids; all=()
@@ -22,19 +24,21 @@ wait_for() { local name="$1"; if wait "${pids[$name]}"; then echo "ok     $name:
 code=0
 none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS WASM_NO_STACKS"
 # Every part that is on or off alone compiles.
-without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_SWITCHING WASM_NO_SAVED_START WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
+without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_SWITCHING WASM_LOWERED WASM_NO_SAVED_START WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # And each alone, with what it needs.
   for one in WASM_NO_VALIDATOR $none; do more=" $none WASM_NO_VALIDATOR "; more="${more/ $one / }"; case $one in WASM_NO_RELAXED_SIMD) more="${more/ WASM_NO_SIMD / }" ;; WASM_NO_GC) more="${more/ WASM_NO_FUNCTION_REFERENCES / }" ;; esac; more="${more# }"; more="${more% }"
     dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_ATOMICS;WASM_COMPILED;WASM_PROFILE;WASM_NO_VALIDATOR;${none// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
+  more="${none/WASM_NO_PIECES /}"; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_LOWERED;WASM_NO_VALIDATOR;${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
   # The Component Model beside each part. It needs pausing.
   for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR ${none/WASM_NO_PAUSE /}; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore.Components" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
-  echo "58 builds, each part taken out alone and left in alone"; }
+  echo "61 builds, each part taken out alone and left in alone"; }
 if part core; then
   start format "$here/../tools/format.sh" -check; wait_for format
   start without without; wait_for without
   start checks python3 "$here/../tools/checks.py"; wait_for checks
   start grows "$here/grows.sh"; wait_for grows
+  python3 "$here/../tools/sizes.py" check > "$out/sizes" 2>&1 || echo "note   $(sed 's/^WRONG: //' "$out/sizes")"
   start links python3 "$here/../tools/links.py"; wait_for links
   start where node "$here/Where/where.mjs"; wait_for where
   start wasi "$here/Wasi/run.sh"; wait_for wasi
@@ -45,9 +49,10 @@ if part core; then
   # Languages on top of each other: each floor reaches the game.
   start tower "$here/Tower/run.sh"; wait_for tower
   start use "$here/Use/run.sh"; start random "$here/Random/run.sh" 1000; wait_for use; wait_for random
-  start stacks "$here/Stacks/run.sh"; wait_for stacks; start stacks-atomics env TICKS="WASM_ATOMICS;WASM_NO_GC" "$here/Stacks/run.sh" 3000; wait_for stacks-atomics; start stacks-proposal env TICKS=WASM_SWITCHING "$here/Stacks/proposal.sh"; wait_for stacks-proposal
+  start stacks "$here/Stacks/run.sh"; wait_for stacks; start stacks-atomics env TICKS="WASM_ATOMICS;WASM_LOWERED;WASM_NO_GC" "$here/Stacks/run.sh" 3000; wait_for stacks-atomics; start stacks-proposal env TICKS=WASM_SWITCHING "$here/Stacks/proposal.sh"; wait_for stacks-proposal
   start random-slices env SLICES=1 "$here/Random/run.sh" 300 7; wait_for random-slices
 fi
+if part sizes; then start sizes python3 "$here/../tools/sizes.py" check; wait_for sizes; fi
 if part spec; then
   start spec-2.0 "$here/Spec/run.sh" 2.0; wait_for spec-2.0
   start spec-own "$here/Spec/run.sh" own; wait_for spec-own; start spec-pages "$here/Spec/run.sh" custom-page-sizes; wait_for spec-pages
@@ -63,7 +68,7 @@ fi
 if part components; then
   start components "$here/Components/run.sh"; wait_for components; start programs "$here/ComponentPrograms/run.sh"; wait_for programs
   start components-attack env ONLY=comp PARTS=comp "$here/AttackAround/run.sh"; wait_for components-attack
-  start converter "$here/ComponentConverter/run.sh"; wait_for converter; start converter-tasks "$here/ComponentConverter/tasks.sh"; wait_for converter-tasks
+  start converter "$here/ComponentConverter/run.sh"; wait_for converter; start converter-tasks "$here/ComponentConverter/tasks.sh"; wait_for converter-tasks; start attack-tasks "$here/AttackTasks/run.sh"; wait_for attack-tasks
   start http "$here/WasiHttp/run.sh"; wait_for http; start more "$here/WasiMore/run.sh"; wait_for more
   start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"; wait_for components-core
   start components-sync env TICKS=WASM_NO_ASYNC "$here/Components/run.sh"; wait_for components-sync; start programs-sync env TICKS=WASM_NO_ASYNC "$here/ComponentPrograms/run.sh"; wait_for programs-sync
@@ -80,6 +85,9 @@ if part languages; then
   start ready "$here/../samples/ready/run.sh"; wait_for ready; start sqlite "$here/../samples/sqlite/run.sh"; wait_for sqlite
   start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
 fi
+if part lower; then
+  start lower "$here/Lower/run.sh"; wait_for lower
+fi
 if part safety; then
   attack() { "$here/Attack/build.sh" && { "$here/Attack/misbehave.sh" && "$here/Attack/objects.sh"; } | grep -E "WRONG|REPAIRED|tests,|slowest:" ; test "${PIPESTATUS[0]}" = 0; }
   start safety "$here/Safety/run.sh" 5000; wait_for safety
@@ -89,7 +97,7 @@ if part safety; then
   start attack attack; wait_for attack
   start review "$here/Review/run.sh"; wait_for review
   # From a server to the phone: the loader, the component and the sample.
-  start way "$here/AttackWay/run.sh"; wait_for way
+  start way "$here/AttackWay/run.sh"; wait_for way; start order "$here/AttackOrder/run.sh"; wait_for order
 fi
 if part compiled; then
   # The same modules as C#, which tools/to-csharp writes.

@@ -133,6 +133,19 @@ static class Program
 #if WASM_ATOMICS
         Sleeps(new Module(File.ReadAllBytes(Path.Combine(folder, "sleeps.wasm"))));
 #endif
+#if WASM_LOWERED
+        var store = new Store();
+        var roots = new Instance(
+            new Module(File.ReadAllBytes(Path.Combine(folder, "roots.wasm"))),
+            Lowered.AddTo(new Stacks(store).AddTo(new Imports())),
+            store
+        );
+        // 1007, 1015 and twice 1031: how many, and their sum. Then also 1047 and 1071 of the stacks that run.
+        long held = roots.Call("f");
+        Check(held == 4 * 10000 + 4084, "the objects that stacks hold: " + held);
+        held = roots.Call("in a stack");
+        Check(held == 6 * 10000 + 4084 + 2118, "and those of stacks that run: " + held);
+#endif
 #if !WASM_NO_GC
         Owned(new Module(File.ReadAllBytes(Path.Combine(folder, "owned.wasm"))));
 #endif

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""prepare.py [2.0|3.0|own|lime1|PROPOSAL]...: brings the official tests of WebAssembly into the cache and makes files of them that test/Spec/Program.cs reads. Once; without a version, all.
-own: the tests in the folder own beside this file, each time. PROPOSAL: the tests that a proposal adds, such as custom-page-sizes.
+"""prepare.py [2.0|3.0|own|lime1|legacy|old|PROPOSAL]...: brings the official tests of WebAssembly into the cache and makes files of them that test/Spec/Program.cs reads. Once; without a version, all.
+own: the tests in the folder own beside this file, each time. legacy: exceptions as they were before 3.0, which this core refuses and tools/lower translates; only when it is named. old: ours for the same, in test/Lower/old. PROPOSAL: the tests that a proposal adds, such as custom-page-sizes.
 
 Needs git and wasm-tools (cargo install wasm-tools --version 1.264.0 --locked). Nothing of it is committed. TESTS: the folder, ~/.cache/csharp-wasm-core-tests without it.
 
@@ -16,6 +16,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -50,6 +51,8 @@ def needs(file):
     """The proposals that a module needs."""
     if valid(file, PROPOSALS):
         return ""
+    if version in ("legacy", "old"):
+        return "legacy-exceptions"
     assert valid(file, []), "%s is no valid module" % file
     without = []
     for one in PROPOSALS:
@@ -85,10 +88,38 @@ def flat(commands):
             yield {"type": "end", "line": c["line"]}
 
 
+def unfold(text):
+    """The old exceptions without (do ...) and (catch ...), for wasm-tools knows them only as single words. Lines keep their numbers."""
+    words = re.findall(r'\(;.*?;\)|;;[^\n]*|"(?:[^"\\]|\\.)*"|\n|[ \t]+|\(|\)|[^\s()"]+', text, re.S)
+    out, open_ = [], []
+    for k, w in enumerate(words):
+        if w == "(":
+            head = words[k + 1]
+            if head in ("catch", "catch_all") and open_[-1][0] != "try":
+                head = "of try_table"
+            # Among the operands of another instruction only what stands in parentheses is allowed.
+            alone = head == "try" and open_ and open_[-1][0] not in ("func", "then", "else", "block", "loop", "do", "catch", "catch_all")
+            open_.append((head, alone))
+            if alone:
+                out.append("(block " + "".join(re.findall(r"\(result[^)]*\)", "".join(words[k:k + 12]).split("(do")[0])) + " ")
+            out.append("" if head in ("try", "do", "catch", "catch_all", "delegate") else "(")
+        elif w == ")":
+            head, alone = open_.pop()
+            out.append({"try": " end", "do": " ", "catch": " ", "catch_all": " ", "delegate": " \0"}.get(head, ")") + (")" if alone else ""))
+        else:
+            out.append("" if w == "do" and words[k - 1] == "(" else w)
+    # What ends with delegate has no end.
+    return re.sub(r"\0\s*end", lambda m: m[0][1:-3], "".join(out))
+
+
 def convert(source, folder, out):
     name = str(source.relative_to(folder).with_suffix("")).replace("/", "_")
     to = out / name
     to.mkdir(parents=True, exist_ok=True)
+    if version == "legacy":
+        text = unfold(source.read_text())
+        source = to / "all.wast"
+        source.write_text(text)
     run(tools, "json-from-wast", source, "-o", to / "all.json", "--wasm-dir", to)
     lines, texts = [], 0
     for c in flat(json.loads((to / "all.json").read_text())["commands"]):
@@ -125,8 +156,8 @@ home.mkdir(exist_ok=True, parents=True)
 lock = open(home / "spec.lock", "w")
 fcntl.flock(lock, fcntl.LOCK_EX)
 for version in sys.argv[1:] or [*COMMITS, *(one for one in MORE if MORE[one][1]), "lime1", "own"]:
-    if version == "own":
-        folder, out = Path(__file__).resolve().parent / "own", home / "tests-own"
+    if version in ("own", "old"):
+        folder, out = Path(__file__).resolve().parent / ("own" if version == "own" else "../Lower/old"), home / ("tests-" + version)
         out.mkdir(exist_ok=True, parents=True)
         for f in sorted(folder.glob("*.wast")):
             convert(f, folder, out)
@@ -136,10 +167,10 @@ for version in sys.argv[1:] or [*COMMITS, *(one for one in MORE if MORE[one][1])
         continue
     if not (spec / ".git").exists():
         run("git", "init", "-q", spec)
-    commit, tests = LIME if version == "lime1" else MORE.get(version) or (COMMITS[version], "**/*.wast")
+    commit, tests = LIME if version == "lime1" else MORE.get(version) or (COMMITS["3.0" if version == "legacy" else version], "**/*.wast")
     run("git", "-C", spec, "fetch", "-q", "--depth", "1", "https://github.com/WebAssembly/%s.git" % ("tool-conventions" if version == "lime1" else version if version in MORE else "spec"), commit)
     run("git", "-C", spec, "checkout", "-q", "--detach", commit)
-    folder = spec / ("tests" if version == "lime1" else "test/core")
+    folder = spec / {"lime1": "tests", "legacy": "test/legacy/exceptions/core"}.get(version, "test/core")
     out.mkdir(exist_ok=True)
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         list(pool.map(lambda f: convert(f, folder, out), sorted(f for one in tests.split() for f in folder.glob(one))))

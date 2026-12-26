@@ -48,7 +48,8 @@ static class Program
 
     static string folder;
     static bool verbose,
-        table;
+        table,
+        lowered;
     static int passed,
         failed,
         otherReason,
@@ -68,6 +69,9 @@ static class Program
                 verbose = true;
             else if (a[i] == "-table")
                 table = true;
+            // The modules went through tools/lower: an object is a number, null is -1, an exception that leaves the module is a trap, and traps have the words of the smaller core.
+            else if (a[i] == "-lowered")
+                lowered = true;
             else if (a[i] == "-known")
                 Known(a[++i]);
             else
@@ -220,6 +224,9 @@ static class Program
 
         void Give()
         {
+#if WASM_LOWERED
+            Lowered.AddTo(imports);
+#endif
             HostFunction nothing = call => 0;
             imports
                 .Add("spectest", "print", ":", nothing)
@@ -323,7 +330,7 @@ static class Program
                                 instances[name] = null;
                         }
                         // wasm-tools does not say so.
-                        if (file == "return_call_ref" && !Has.Contains("tail-call"))
+                        if (file == "return_call_ref" && !Has.Contains("tail-call") && !lowered)
                             missing = "tail-call";
                         absent[""] = absent[name] = missing;
                         if (missing != "")
@@ -366,6 +373,11 @@ static class Program
                         {
                             LeaveOut(absent[name]);
                             absentImports[Name(f[2])] = absent[name];
+                            return;
+                        }
+                        if (instances[name] == null)
+                        {
+                            Fails("no instance");
                             return;
                         }
                         absentImports.Remove(Name(f[2]));
@@ -449,7 +461,7 @@ static class Program
                     : f[3] == "invalid" ? TrapKind.Invalid
                     : f[3] == "unlinkable" ? TrapKind.Unlinkable
                     : TrapKind.Trap;
-                if (e.Kind == kind && Alike(e.Message, f[4]))
+                if (e.Kind == kind && (lowered || Alike(e.Message, f[4])))
                 {
                     passed++;
                     return;
@@ -515,7 +527,11 @@ static class Program
                         : TrapKind.Exception;
                     if (f[0] == "return" || f[0] == "action")
                         Fails(field + " ended in " + e.Kind + ": " + e.Message);
-                    else if (e.Kind != kind || !Alike(e.Message, f[5]))
+                    else if (
+                        lowered
+                            ? e.Kind != kind && (kind == TrapKind.Limit || e.Kind != TrapKind.Trap)
+                            : e.Kind != kind || !Alike(e.Message, f[5])
+                    )
                         Fails(field + " ended in " + e.Kind + ": " + e.Message + "; expected " + f[0] + " " + f[5]);
                     else
                         passed++;
@@ -576,8 +592,20 @@ static class Program
             return r;
         }
 
+        // The types whose references tools/lower makes numbers.
+        static bool IsObject(string type)
+        {
+            return type.EndsWith("ref", StringComparison.Ordinal)
+                && type != "externref"
+                && type != "funcref"
+                && type != "nullexternref"
+                && type != "nullfuncref";
+        }
+
         long Number(string type, string text)
         {
+            if (lowered && IsObject(type) && (text == "null" || type.StartsWith("null", StringComparison.Ordinal)))
+                return -1;
             if (text == "null" || type.StartsWith("null", StringComparison.Ordinal))
                 return 0;
             // 0 is null, so the numbers of the tests move by one.
@@ -619,6 +647,10 @@ static class Program
 
         bool One(string type, string want, long got)
         {
+            if (lowered && type == "refnull")
+                return got == 0 || (int)got == -1;
+            if (lowered && IsObject(type))
+                return (int)got == -1 == (want == "null" || type.StartsWith("null", StringComparison.Ordinal));
 #if !WASM_NO_GC
             if (type.EndsWith("ref", StringComparison.Ordinal) && want != "any" && want != "null")
                 return (string)store.Object(got) == want;

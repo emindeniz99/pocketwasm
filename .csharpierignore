@@ -1,2 +1,2 @@
-# Written by unity/Size/ticks.sh, which looks for its lines.
+# Written by tools/sizes.py, which looks for its lines.
 unity/Editor/WasmSizes.cs

@@ -1,0 +1,23 @@
+# Faults that stand: the part and the name of the test | cause. A test that is named here has to fail. When it passes, take the line out.
+orders two serials in one order | tools/sign.mjs, signOrder: it reads the JSON and signs the text, and only looks at name, serial, module.sha256, game and channel. It can compare the text with what order.mjs writes for it, and sign nothing else. Tried in a copy: all ten lines like this one go.
+orders two modules in one order | The same.
+orders a serial that is a text | The same.
+orders a serial with a point | The same.
+orders a serial above the largest int | The same.
+orders a date that no phone can read | The same.
+orders a field with a letter written another way | The same.
+orders an order that is longer than a phone takes | The same.
+orders a field that nobody knows | The same.
+orders no order gets a number that a phone cannot hold | The same, and events.mjs, give: it takes the next number, whatever it is.
+orders the number of a live order that somebody changed is not gone on from | events.mjs, give: Math.max(live.serial, ...) without a look at the signature of live/NAME.json. After 2147483647 no phone takes an order for this name any more.
+orders a version in live is no way to another folder | events.mjs, publish: live.version + 1 becomes a part of a path, and nobody asks whether it is a number.
+orders who signs sees what they sign | tools/sign.mjs order prints nothing. Between approve.mjs --to-sign and the signature anybody who can write in the folder changes the module, the gifts and the settings.
+orders an order that is signed late does not take the place of a newer one | tools/sign.mjs order writes over OUT.json without a look at the number there.
+orders version 1 again, when somebody changed it in the archive | events.mjs, ordered: it compares the module with the SHA-256 in the archive, and both lie in the same folder. The archive keeps the order before it is signed, so nothing shows a change.
+orders the next version of the panel after approve.mjs --again has a higher number | page.js takes the version as the serial, and approve.mjs counts orders. After --again they are not the same any more.
+orders signs that steer a terminal, out of a live order | approve.mjs prints it without plain(). Whoever writes that file decides what the person sees above the question.
+orders signs that steer a terminal, out of the archive | The same with the functions.
+orders signs that steer a terminal, out of the gifts of the archive | The same with the gifts.
+orders of two orders with one number the first one stays | EventOrder.Refusal: an equal number is good, whatever is in the order. The panel signs one version as often as somebody saves it. The phone could remember the SHA-256 beside the number.
+orders gifts of ten starts on one day, when the server names another day each time | EventHost.Give takes the day from the clock of the server, and each other day begins with no gifts. The page says that a server can lie about the time, and not that this ends the limit of a day.
+orders the player takes the gift 30 days after the end | DemoGame.Begin looks at the end once. A game that stays open keeps the event.
