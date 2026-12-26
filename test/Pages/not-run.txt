@@ -10,7 +10,7 @@ docs/net.md | export WASM= | the test sets it
 docs/net.md | <ProjectReference | nobody runs it: a person built a project with it on 2026-12-26
 plugins/components/join/README.md | using WasmCore; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
 plugins/components/join/README.md | var game = new ComponentImports() | test/ComponentConverter/run.sh talks to a shop that way
-plugins/components/join/README.md | Imports imports = services.AddTo(new Imports()); | needs the class Stacks, which the core does not have yet; test/ComponentConverter/tasks.sh runs the programs for WASI 0.3 that way
+plugins/components/join/README.md | Imports imports = services.AddTo(new Imports()); | test/ComponentConverter/tasks.sh runs the programs for WASI 0.3 with the same calls
 tools/scripts/README.md | node build.mjs ../../samples | samples/scripts/run.sh runs both
 tools/scripts/README.md | node panel/build.mjs -o events | tools/scripts/test/run.sh builds the panel; the server is one of Python
 tools/scripts/README.md | declare module "game" | an example of a list, not a whole one
@@ -37,3 +37,5 @@ tools/scripts/docs/building-blocks.md | export function openScreen( | the same
 tools/scripts/docs/building-blocks.md | export interface Fact { | the same
 tools/scripts/docs/building-blocks.md | export function remind( | a shape that nobody has built
 tools/scripts/docs/building-blocks.md | export function put( | a shape that nobody has built
+docs/ready-programs.md | string[] wants = | one line with a file that is not there
+samples/sqlite/README.md | Sqlite db = Sqlite.Open( | samples/sqlite/Program.cs does each of these

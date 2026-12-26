@@ -24,7 +24,7 @@ P
   fi
 }
 # ---- the files
-for one in values bad two memories lone lends; do wasm-tools parse "$here/$one.wat" -o "$out/values/$one.wasm"; done
+for one in values bad two memories lone lends hogs; do wasm-tools parse "$here/$one.wat" -o "$out/values/$one.wasm"; done
 python3 - "$here/refuse.txt" "$out/values" <<'P'
 import sys
 with open(sys.argv[2] + "/refuse.txt", "w") as names:
@@ -57,7 +57,7 @@ if [ -x "$tinygo" ] && command -v go > /dev/null && "$tinygo" build -target=wasi
 if [ -n "$sdk" ] && "$sdk" --target=wasm32-wasip2 -Os -o "$out/c.wasm" "$here/hello.c"; then others="$others c"; else echo "NOT TRIED c: needs the WASI SDK, which test/Languages/run.sh brings" >&2; fi
 [ -z "${FILL:-}" ] || { echo "$out"; exit 0; }
 
-build converter "" "$here/Program.cs" "$here/Values.cs" "$here/Programs.cs" "$joined" "$converter"
+build converter WASM_NO_ASYNC "$here/Program.cs" "$here/Values.cs" "$here/Programs.cs" "$joined" "$converter"
 converter() { bash "$out/converter" "$@"; }
 if [ -n "$what" ] && [ "$what" != il2cpp ] && [ "$what" != size ]; then converter files "$out/join.wasm" "$out/wasi2.wasm" "$out/kept" 0 "$@"; exit; fi
 
@@ -65,7 +65,7 @@ if [ -n "$what" ] && [ "$what" != il2cpp ] && [ "$what" != size ]; then converte
 converter values "$out/join.wasm" "$out/values" || code=1
 
 # ---- the official tests of the Component Model. Left out: async. Wrong ones taken: rules about names, versions and visible types.
-build official "WASM_CONVERTED WASM_PROPOSALS" "$core/test/Components/Program.cs" "$joined" "$converter"
+build official "WASM_CONVERTED WASM_PROPOSALS WASM_NO_ASYNC" "$core/test/Components/Program.cs" "$joined" "$converter"
 for slices in "" 7; do
   CONVERTER="$out/join.wasm" SLICES=$slices bash "$out/official" "$(python3 "$core/test/Components/prepare.py")" > "$out/official.txt" || code=1; tail -3 "$out/official.txt" | cut -c1-300
   grep -qE ": 894 passed, .* 0 failed, .* 686 left out, 296 wrong ones taken" "$out/official.txt" || { echo "WRONG official tests: not 894, 686 and 296"; code=1; }
@@ -74,7 +74,7 @@ done
 # ---- a shop, with the loader and without it, on the smallest build of the core that each one needs
 join="$core/plugins/components/join/join.mjs"; node "$join" "$out/join.wasm" "$shop" "$out/wasi2.wasm" "$out/shop.wasm"; wasm-tools validate --features=wasm2 "$out/shop.wasm"
 wasm-tools compose "$shop" -d "$out/wasi2.wasm" -o "$out/both.wasm" > "$out/compose.txt" 2>&1
-build joined "$none" "$here/Game.cs" "$joined"; build loader "$none WASM_COMPONENTS WASM_NO_ASYNC" "$here/Game.cs"
+build joined "$none WASM_NO_ASYNC" "$here/Game.cs" "$joined"; build loader "$none WASM_COMPONENTS WASM_NO_ASYNC" "$here/Game.cs"
 for one in joined:shop loader:both; do name="${one%:*}"; bash "$out/$name" "$out/${one#*:}.wasm" "$out/shop" 3000 > "$out/$name.txt" 2> "$out/$name.time" || { code=1; cat "$out/$name.txt" "$out/$name.time"; }; echo "$name: $(tr '\n' ' ' < "$out/$name.time")"; done
 diff "$out/loader.txt" "$out/joined.txt" && echo "shop: the module and the component give the same" || code=1
 
@@ -85,7 +85,7 @@ hello() { mkdir "$out/files/$1"; converter program "$out/join.wasm" "$out/wasi2.
 for one in $others; do hello $one; done
 converter programs "$out/join.wasm" "$out/wasi2.wasm" "$(python3 "$core/test/ComponentPrograms/prepare.py")" "$out/files" "$core/test/ComponentPrograms/known.txt" || code=1
 # wasi:config, wasi:keyvalue and wasi:logging.
-build more WASM_CONVERTED "$core/test/WasiMore/Program.cs" "$joined" "$converter" "$core"/plugins/components/host/Wasi{Config,KeyValue,Logging}.cs
+build more "WASM_CONVERTED WASM_NO_ASYNC" "$core/test/WasiMore/Program.cs" "$joined" "$converter" "$core"/plugins/components/host/Wasi{Config,KeyValue,Logging}.cs
 CONVERTER="$out/join.wasm" bash "$out/more" $(FILL=1 "$core/test/WasiMore/run.sh" | tail -1) || code=1
 
 # ---- slices, kept files and damaged ones
@@ -96,6 +96,6 @@ if [ "$what" = size ]; then
   size() { # NAME TICKS SOURCE...: program and metadata of the whole game, each zipped
     local dll name="$1" ticks="$2"; shift 2; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "${ticks// /;}"; { echo "-define:${ticks// /;}"; printf '%s\n' "$@"; } > "$dll/main.rsp"
     size_of "$(il2cpp converter "$dll" "@$dll/main.rsp" Experimental)" | awk -v n="$name" '{ print n ": " $3 + $4 " bytes" }'; }
-  size "the game with a module that it cannot call" "$none BARE" "$here/Game.cs"; size "with ConvertedComponent.cs" "$none" "$here/Game.cs" "$joined"; size "with the loader for components" "$none WASM_COMPONENTS WASM_NO_ASYNC" "$here/Game.cs"
+  size "the game with a module that it cannot call" "$none BARE" "$here/Game.cs"; size "with ConvertedComponent.cs" "$none WASM_NO_ASYNC" "$here/Game.cs" "$joined"; size "and with async" "$none" "$here/Game.cs" "$joined" "$core/plugins/components/host/ComponentTasks.cs"; size "with the loader for components" "$none WASM_COMPONENTS WASM_NO_ASYNC" "$here/Game.cs"
 fi
 exit $code

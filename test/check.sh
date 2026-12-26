@@ -63,7 +63,7 @@ fi
 if part components; then
   start components "$here/Components/run.sh"; wait_for components; start programs "$here/ComponentPrograms/run.sh"; wait_for programs
   start components-attack env ONLY=comp PARTS=comp "$here/AttackAround/run.sh"; wait_for components-attack
-  start converter "$here/ComponentConverter/run.sh"; wait_for converter
+  start converter "$here/ComponentConverter/run.sh"; wait_for converter; start converter-tasks "$here/ComponentConverter/tasks.sh"; wait_for converter-tasks
   start http "$here/WasiHttp/run.sh"; wait_for http; start more "$here/WasiMore/run.sh"; wait_for more
   start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"; wait_for components-core
   start components-sync env TICKS=WASM_NO_ASYNC "$here/Components/run.sh"; wait_for components-sync; start programs-sync env TICKS=WASM_NO_ASYNC "$here/ComponentPrograms/run.sh"; wait_for programs-sync
@@ -76,16 +76,20 @@ fi
 if part languages; then
   # Programs of 14 languages. The first time downloads their tools, 900 MB.
   start languages "$here/Languages/run.sh"; wait_for languages; for one in known hostile libraries; do start languages-$one "$here/Languages/run.sh" $one; wait_for languages-$one; done
+  # Programs that others published. The database in a file wants the wasi-sdk that languages brought.
+  start ready "$here/../samples/ready/run.sh"; wait_for ready; start sqlite "$here/../samples/sqlite/run.sh"; wait_for sqlite
   start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
 fi
 if part safety; then
-  attack() { "$here/Attack/build.sh" && { "$here/Attack/misbehave.sh" && "$here/Attack/objects.sh"; } | grep -E "WRONG|REPAIRED|tests," ; test "${PIPESTATUS[0]}" = 0; }
+  attack() { "$here/Attack/build.sh" && { "$here/Attack/misbehave.sh" && "$here/Attack/objects.sh"; } | grep -E "WRONG|REPAIRED|tests,|slowest:" ; test "${PIPESTATUS[0]}" = 0; }
   start safety "$here/Safety/run.sh" 5000; wait_for safety
   start safety-proposals env TICKS=WASM_PROPOSALS "$here/Safety/run.sh" 1000; wait_for safety-proposals
   start safety-atomics env TICKS="WASM_ATOMICS;${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-atomics
   start safety-core env TICKS="${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-core
   start attack attack; wait_for attack
   start review "$here/Review/run.sh"; wait_for review
+  # From a server to the phone: the loader, the component and the sample.
+  start way "$here/AttackWay/run.sh"; wait_for way
 fi
 if part compiled; then
   # The same modules as C#, which tools/to-csharp writes.

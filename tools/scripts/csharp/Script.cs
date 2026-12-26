@@ -152,6 +152,14 @@ namespace WasmCore.Scripts
         }
 
 #if !WASM_NO_PAUSE
+        /// <summary>The script stands still for an answer, and there is none: it gets an Error with this message in that line, as when the function of the game throws. id: what <see cref="Wait"/> returned.</summary>
+        public void Refuse(object id, string message)
+        {
+            error = message;
+            refused = null;
+            Answer(id, Undefined);
+        }
+
         sealed class Question { }
 
         // What the script stands still for.
@@ -276,6 +284,12 @@ namespace WasmCore.Scripts
 
         /// <summary>Whether the script exports a function with this name.</summary>
         public abstract bool Has(string name);
+
+        /// <summary>How many arguments an exported function takes at most: <see cref="Call"/> refuses more.</summary>
+        public virtual int Takes(string name)
+        {
+            return int.MaxValue;
+        }
 
         /// <summary>Runs an export of the module.</summary>
         protected abstract object Run(string name, object[] arguments);

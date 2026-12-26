@@ -1,4 +1,4 @@
-// smith SEED COUNT [plain|objects|memories|every|atomics]: random valid modules of wasm-smith with all parts of WebAssembly that the core has, without the optional ones, or with garbage collection too, or with that and all kinds of memories. One line each: the module in base64, its imports, its exported functions.
+// smith SEED COUNT [plain|objects|memories|every]: random valid modules of wasm-smith with all parts of WebAssembly that the core has, without the optional ones, or with garbage collection too, or with that and all kinds of memories. One line each: the module in base64, its imports, its exported functions.
 // Imports, with ";" between: f:PARAMS:RESULTS, g:TYPE:MUTABLE, t:TYPE:MIN:MAX, m:MIN:MAX, x:PARAMS. Exports: PARAMS:RESULTS. The letters are those of the core: i l f d v r e x.
 use base64::Engine;
 use wasmparser::*;
@@ -29,7 +29,7 @@ fn describe(bytes: &[u8]) -> Option<(String, String)> {
                     TypeRef::Func(t) => { functions.push(t); format!("f:{}:{}", letters(types[t as usize].params()), letters(types[t as usize].results())) }
                     TypeRef::Global(g) => format!("g:{}:{}", letter(&g.content_type), g.mutable as u8),
                     TypeRef::Table(t) if t.table64 => return None,
-                    TypeRef::Memory(m) if m.memory64 || m.shared || m.page_size_log2.is_some() => return None,
+                    TypeRef::Memory(m) if m.memory64 || m.page_size_log2.is_some() => return None,
                     TypeRef::Table(t) => format!("t:{}:{}:{}", letter(&ValType::Ref(t.element_type)), t.initial, t.maximum.map_or("".into(), |m| m.to_string())),
                     TypeRef::Memory(m) => format!("m:{}:{}", m.initial, m.maximum.map_or("".into(), |m| m.to_string())),
                     TypeRef::Tag(t) => format!("x:{}", letters(types[t.func_type_idx as usize].params())),
@@ -51,8 +51,8 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     // verdict FILE: the damaged modules of damage.mjs, with the verdict of wasm-tools behind them instead of V8's, for the parts that V8 does not have.
     if a[1] == "verdict" {
-        let mut on = WasmFeatures::all();
-        for off in [WasmFeatures::CUSTOM_DESCRIPTORS, WasmFeatures::THREADS, WasmFeatures::SHARED_EVERYTHING_THREADS, WasmFeatures::STACK_SWITCHING, WasmFeatures::LEGACY_EXCEPTIONS, WasmFeatures::COMPONENT_MODEL, WasmFeatures::MEMORY_CONTROL] { on.remove(off); }
+        // 3.0, and the proposals that the core has.
+        let on = WasmFeatures::WASM3 | WasmFeatures::WIDE_ARITHMETIC | WasmFeatures::CUSTOM_PAGE_SIZES | WasmFeatures::COMPACT_IMPORTS | WasmFeatures::THREADS | WasmFeatures::MEMORY_CONTROL;
         for line in std::fs::read_to_string(&a[2]).unwrap().lines() {
             let code = line.split('\t').next().unwrap();
             let good = Validator::new_with_features(on).validate_all(&base64::engine::general_purpose::STANDARD.decode(code).unwrap()).is_ok();
@@ -63,8 +63,7 @@ fn main() {
     let (seed, count, plain) = (a[1].parse::<u64>().unwrap(), a[2].parse::<usize>().unwrap(), a.get(3).map_or(false, |x| x == "plain"));
     // every: also what only wasmtime has and V8 does not, relaxed SIMD, wide arithmetic, pages of one byte and compact imports.
     let every = a.get(3).map_or(false, |x| x == "every");
-    let atomics = a.get(3).map_or(false, |x| x == "atomics");
-    let memories = every || atomics || a.get(3).map_or(false, |x| x == "memories");
+    let memories = every || a.get(3).map_or(false, |x| x == "memories");
     let objects = memories || a.get(3).map_or(false, |x| x == "objects");
     let mut random = Random(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1);
     let mut made = 0;
@@ -72,7 +71,7 @@ fn main() {
         let size = 2000 + random.next() as usize % 20000;
         let bytes: Vec<u8> = (0..size).map(|_| random.next() as u8).collect();
         let c = wasm_smith::Config {
-            simd_enabled: !plain, exceptions_enabled: !plain, tail_call_enabled: !plain, relaxed_simd_enabled: every, threads_enabled: atomics, memory64_enabled: memories, gc_enabled: objects, custom_page_sizes_enabled: every,
+            simd_enabled: !plain, exceptions_enabled: !plain, tail_call_enabled: !plain, relaxed_simd_enabled: every, threads_enabled: false, memory64_enabled: memories, gc_enabled: objects, custom_page_sizes_enabled: every,
             wide_arithmetic_enabled: every, shared_everything_threads_enabled: false, compact_imports_enabled: every, extended_const_enabled: true, reference_types_enabled: true, multi_value_enabled: true, bulk_memory_enabled: true,
             sign_extension_ops_enabled: true, saturating_float_to_int_enabled: true, canonicalize_nans: true, max_memories: if memories { 4 } else { 1 }, max_memory64_bytes: 1 << 20, max_memory32_bytes: 1 << 20, memory_max_size_required: true, max_table_elements: 200, table_max_size_required: true,
             max_imports: 8, min_funcs: 4, max_funcs: 16, max_instructions: 3000, export_everything: random.next() % 8 != 0, disallow_traps: random.next() % 2 == 0, ..Default::default()

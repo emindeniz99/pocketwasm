@@ -8,13 +8,15 @@ The list and the reasons are in [building-blocks.md](../../tools/scripts/docs/bu
 
 | Stripping, optimization | version 2, no group used | all six groups |
 |---|---:|---:|
-| Minimal, `-Os` | 13.2 KB | 13.8 KB |
-| Minimal, `-O3` | 14.5 KB | 15.4 KB |
-| High, `-Os` | 11.2 KB | 12.0 KB |
-| High, `-O3` | 9.6 KB | 10.1 KB |
+| Minimal, `-Os` | 17.0 KB | 17.6 KB |
+| Minimal, `-O3` | 22.5 KB | 22.9 KB |
+| High, `-Os` | 17.8 KB | 19.9 KB |
+| High, `-O3` | 18.1 KB | 20.8 KB |
+
+These have [the repairs after the ninth round of attacks](2026-12-26-repairs-of-the-building-blocks.md). Before them it was 10 to 15 KB.
 
 - The host asks `game is IEventViews` while the game runs, so the linker keeps all of it. That is the price of "implement only what you want".
-- The first version took 25 KB. One `HashSet<string>` in a function of ten lines was 40 % of the new machine code, because nothing else in such a game uses that class. A list does the same work for 60 parts.
+- The very first version took 25 KB. One `HashSet<string>` in a function of ten lines was 40 % of the new machine code, because nothing else in such a game uses that class. A list does the same work for 60 parts.
 
 ## While an event runs
 
@@ -31,7 +33,7 @@ The host gives the game one tree for each frame in which something changed. Twen
 
 ## What was tried
 
-- `samples/scripts/host/run.sh`: 68 checks for version 2, each limit with a script that wants more, a game that has none of the groups, and the template as a whole. Unity's own compiler takes the C#.
+- `samples/scripts/host/run.sh`: each limit with a script that wants more, a game that has none of the groups, and the template as a whole. Unity's own compiler takes the C#.
 - `test/AttackAround`: `DemoGame` on a stand-in draws each kind of part with values that no screen has: a bar at 1e300, a share below 0, tabs without a page, an unknown style.
 - The template on four engines, and in the panel in Chromium, in English and Turkish.
 - `unity/Trial/check.sh`: the app for phones in a dry run, with this host in it, as code of Unity's il2cpp for Linux. It plays the events of version 1; none of its parts opens a view.

@@ -129,8 +129,9 @@ back. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, an
 | File | a path on the device; without a root it is below `Application.persistentDataPath`. The folder StreamingAssets of an Android game is no folder of files: use an asset |
 | Url | an address. *Modules from a server* of the settings has to be on, as it is in a new project |
 
-**A module of a server stays on the device** under the name in *Signed Name*, also without a key. The next start does not ask the server and works without a network. Raise *Lowest Version* to get a newer module, and put that one on the server first: until it is there, nothing runs. The validator checks a file when
+**A module of a server stays on the device** under the name in *Signed Name*, also without a key. The next start does not ask the server and works without a network. Raise *Lowest Version* to get a newer module, and put that one on the server first: until it is there, nothing runs, and each start asks again. For that the file has to say its version, which `sign.mjs` writes into it, also without a key. The validator checks a file when
 it comes and not at each start. When the device has no room, the module runs, and the Console says that it was not kept.
+A kept module belongs to its server, all before the third slash of the address. So a phone that had the build for your test server asks the real one. An address that sends on to another one is an error.
 
 ```csharp Assets/Download.cs
 using UnityEngine;
@@ -168,7 +169,9 @@ node $SIGN new-key ../secret/key.pem
 node $SIGN ../secret/key.pem coins 2 Assets/coins.wasm ../server/coins.wasm
 ```
 
-Keep the key out of the project and out of the repository. With a public key the component takes only modules that this key signed for *Signed Name*, of *Lowest Version* or a newer one. Needs the tick *Signed modules*; without it a public key is an error, and nothing runs. If you trust your server and use HTTPS, you do not need it.
+Without a key, `node $SIGN about coins 2 IN.wasm OUT.wasm` writes only the name and the version.
+
+Keep the key out of the project and out of the repository. With a public key the component takes only modules that this key signed for *Signed Name*, of *Lowest Version* or a newer one. Needs the tick *Signed modules*; without it a public key is an error, and nothing runs. If you trust your server and use HTTPS, you do not need it for the way of the file. But only a key tells when a player puts another module into the place of the kept one on their own device.
 
 ### Events for a live game
 

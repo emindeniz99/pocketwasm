@@ -57,6 +57,15 @@ namespace EventSample
             Happened.Add("pays " + price);
         }
 
+        /// <summary>The game's own question for coins that no button named.</summary>
+        public Action<bool> Pays;
+
+        public void AskToPay(int price, Action<bool> answer)
+        {
+            Pays = answer;
+            Happened.Add("asks to pay " + price);
+        }
+
         /// <summary>The game ends now, before the player has it.</summary>
         public bool Ends;
         public readonly HashSet<string> Known = new HashSet<string>();
@@ -104,18 +113,37 @@ namespace EventSample
         public void ShowWindow(WindowContent w, Action<int> answer)
         {
             Window = answer;
-            Happened.Add("window " + w.title + "|" + w.text + "|" + w.picture + "|" + string.Join(",", w.buttons));
+            Happened.Add(
+                "window "
+                    + w.title
+                    + "|"
+                    + w.text
+                    + "|"
+                    + w.picture
+                    + "|"
+                    + string.Join(",", w.buttons)
+                    + (w.price > 0 ? " for " + w.price : "")
+            );
         }
 
-        /// <summary>The view as one line: column(text Hello, button go Play), and what calls the script.</summary>
-        public string View;
-        public Action<string, string> Used;
-
-        public void ShowView(Part view, Action<string, string> used)
+        /// <summary>The view as one line: column(text Hello, button go Play), and what calls the script. With several events, that of the one that came last and is still there.</summary>
+        public string View
         {
-            View = view == null ? null : Line(view);
-            Used = used;
-            Happened.Add(View == null ? "no view" : "view");
+            get { return views.Count == 0 ? null : views[views.Count - 1].Line; }
+        }
+        public Action<string, string> Used
+        {
+            get { return views.Count == 0 ? null : views[views.Count - 1].Used; }
+        }
+        readonly List<(string Of, string Line, Action<string, string> Used)> views =
+            new List<(string, string, Action<string, string>)>();
+
+        public void ShowView(string eventName, Part view, Action<string, string> used)
+        {
+            views.RemoveAll(one => one.Of == eventName);
+            if (view != null)
+                views.Add((eventName, Line(view), used));
+            Happened.Add(view == null ? "no view" : "view");
         }
 
         static string Line(Part p)
@@ -125,6 +153,8 @@ namespace EventSample
                 r += string.IsNullOrEmpty(one) ? "" : " " + one;
             if (p.kind == "bar" || p.kind == "clock" || p.kind == "tabs")
                 r += " " + p.value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (p.price > 0)
+                r += " for " + p.price;
             return p.Parts.Count == 0 ? r : r + "(" + string.Join(", ", p.Parts.ConvertAll(Line)) + ")";
         }
 
@@ -143,6 +173,7 @@ namespace EventSample
                 days = 3,
             };
         public string Player { get; set; }
+        public string Secret { get; set; } = "only-the-team-knows-this";
 
         public bool OpenScreen(string name, string data)
         {

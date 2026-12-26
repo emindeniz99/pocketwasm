@@ -18,6 +18,7 @@ sealed class Game : IEventGame
 	public string[] Bought { get { return new string[said]; } }
 	public string NameOf(Item[] items) { return items.Length + ""; }
 	public void Pay(int price) { Say(price); }
+	public void AskToPay(int price, Action<bool> answer) { answer(said > 4); }
 	public void Give(string giving, Item[] items) { Say(giving); }
 	public void Sold(string offer) { Say(offer); }
 	public void ShowOffer(Offer offer, double secondsLeft) { Say(offer); }
@@ -39,10 +40,11 @@ sealed class Game : IEventGame
 	public T Read<T>(string json) { return Activator.CreateInstance<T>(); }
 	public string Write<T>(T value) { Say(value); return "{\"list\":[]}"; }
 #if ALL
-	public void ShowView(Part view, Action<string, string> used) { Say(view); used("a", "b"); }
+	public void ShowView(string eventName, Part view, Action<string, string> used) { Say(view); used("a", "b"); }
 	public string[] Happenings { get { return new[] { "levelWon" }; } }
 	public Facts Facts { get { return new Facts(); } }
 	public string Player { get { return null; } }
+	public string Secret { get { return null; } }
 	public bool OpenScreen(string name, string data) { Say(name); return true; }
 	public void Track(string eventName, int version, string name, Fact[] facts) { Say(facts); }
 #endif

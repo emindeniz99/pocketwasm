@@ -2,19 +2,9 @@
 
 2026-12-26. The aim: async, streams and futures of the Component Model come from a server as WebAssembly. The app has one small door for them, and `WASM_COMPONENTS` stays off.
 
-**It works, tried on the same day** with [a patch](2026-12-26-door-for-tasks-trial.md) in a copy of the core. `test/ComponentConverter/tasks.sh` does it again:
+**It works since the evening of that day**, [with numbers](2026-12-26-tasks-from-remote.md). Of the list below the core has the first half: paused calls that go on in any order, and `Execution.Steps`. The turn-taking itself is 80 lines in [ComponentTasks.cs](../../plugins/components/host/ComponentTasks.cs).
 
-| | Without the door | With it |
-|---|---:|---:|
-| official commands that pass, of 1,876 | 894 | 1,575 |
-| left out | 686, async | 5: garbage-collected types, memories with 64-bit places |
-| fail | 0 | 0 |
-| wrong components that are taken | 296 | 296 |
-| programs for WASI 0.2 and 0.3 that pass, of 104 | 62 | 84, as with the loader |
-
-The same in slices of 7 steps and of 1, on Mono, and as IL2CPP code for x64. The loader's test of the C# side passes too: results that come later, streams and futures between the game and a component, calls inside of calls. Tasks, sets, streams and futures are in [tasks.c](../../plugins/components/join/tasks.c).
-
-**One change of the door:** a stack that waits for a function of the game has to give control back, or everything else stands still until the game answers. So `resume` gives a third answer, 2, and the scheduler asks again later. That is eight lines: [door-that-waits.patch](scripts/door-that-waits.patch). My list below did not have it. [door-merged.patch](scripts/door-merged.patch) is the whole door for the core as it stands on the evening of that day, with this change and with the names that were decided: module `stacks-1`, functions `new`, `resume`, `suspend` and `end`.
+The class [Stacks](../stacks.md) of the core does the same for plugins in general. The converter does not use it, because all its stacks wait when one waits for the game. A component needs the others to go on: a program that waits for an answer from a server has a clock that runs meanwhile.
 
 **In one sentence:** `Execution.Run` has to go on with any paused call of a store, not only with the one that began last.
 

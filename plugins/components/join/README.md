@@ -43,7 +43,7 @@ var one = new ComponentInstance(shop, game, new Services { Folder = folder + "/s
 var offers = (object[])one.Call("game:shop/shop@1.0.0#offers", 3u);
 ```
 
-The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 28 KB to the download of a game, zipped, or 22 without pausing (`WASM_NO_PAUSE`). With stacks it is 42.
+The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 41 KB to the download of a game, zipped, or 30 without async (`WASM_NO_ASYNC`), or 22 without pausing too (`WASM_NO_PAUSE`).
 
 ### Without this class
 
@@ -67,9 +67,9 @@ Some components need the class after all. `Module.ExportNames` shows it: one nam
 
 ## Async, streams and WASI 0.3
 
-The converter puts the tasks, streams and futures of the standard into the module, as WebAssembly. The app needs one thing for them: the class `Stacks` of the core, which keeps many calls that stand still in the middle. **The core does not have it yet.** `test/ComponentConverter/tasks.sh` makes a copy of the core that does, and the define `WASM_STACKS` switches the code here on. Without it such a component ends in "this build of the engine has no stacks for them", and everything else works.
+The converter puts the tasks, streams and futures of the standard into the module, as WebAssembly. The app needs one thing for them: [host/ComponentTasks.cs](../host/ComponentTasks.cs), which lets many calls stand still in the middle and go on in turn. The define `WASM_NO_ASYNC` takes it out. Then a component with async functions ends in a reason, and everything else works.
 
-`ComponentInstance` does the rest by itself: `Call`, `Begin` and `ComponentStream` are those of the loader. A program for WASI 0.3, or a function with a few numbers, needs only [host/ComponentTasks.cs](../host/ComponentTasks.cs):
+`ComponentInstance` does the rest by itself: `Call`, `Begin` and `ComponentStream` are those of the loader. A program for WASI 0.3, or a function with a few numbers, needs only `ComponentTasks.cs`:
 
 ```csharp
 Imports imports = services.AddTo(new Imports());
@@ -82,9 +82,9 @@ while (!program.Run(100000))
 
 | In a small game that already runs a module in slices | adds, zipped |
 |---|---:|
-| a program for WASI 0.3, with `ComponentTasks.cs` | 9 KB, about half of it the stacks |
-| functions with values of any type, with `ConvertedComponent.cs` too | 42 KB |
-| the loader with async, without a validator | 86 KB |
+| a program for WASI 0.3, with `ComponentTasks.cs` | 7 KB |
+| functions with values of any type, with `ConvertedComponent.cs` too | 41 KB |
+| the loader with async, without a validator | 87 KB |
 
 ARM64, `-Os`, stripping level High, measured with `bench/common.sh`.
 
@@ -140,12 +140,12 @@ A second description, in a section with the name `component`, tells `ConvertedCo
 `test/ComponentConverter/run.sh`, some 90 seconds, on .NET or with `il2cpp`:
 
 - 87 checks of the side of C#: every type, resources of both sides, loans of the game's objects between two components, results that come later, mistakes, a module that lies, two components with a memory each, and 15,000 calls of modules whose description is damaged;
-- the official tests of the Component Model: 894 of 1,876 commands pass, 686 need async, 296 wrong components are taken;
+- the official tests of the Component Model: 894 of 1,876 commands pass without async, 686 need it, 296 wrong components are taken;
 - a shop beside the same game with the loader, with the same output;
 - 62 of 73 programs for WASI 0.2, and one each in Go and C. The loader fails with the same 11;
 - 1,500 damaged components: a reason, or a module that is checked like any other.
 
-`test/ComponentConverter/tasks.sh`, some two minutes, does it with stacks:
+`test/ComponentConverter/tasks.sh`, some two minutes, does it with async, on .NET or with `il2cpp`:
 
 - 1,575 of the 1,876 commands pass, in one go and in slices of 7 steps. 5 are left out: garbage collection, 64-bit memories;
 - 84 of 104 programs for WASI 0.2 and 0.3. The loader fails with the same 20;
