@@ -11,6 +11,7 @@
 set -uo pipefail
 case "${1:-}" in -*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
 for one in "$@"; do case $one in core | spec | components | pages | languages | safety | compiled) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
+"$(dirname "$0")/needs.sh" || exit 2
 parts=" ${*:-core spec components pages languages safety compiled} "; part() { [[ "$parts" = *" $1 "* ]]; }
 here="$(cd "$(dirname "$0")" && pwd)"; out="$(mktemp -d "${TMPDIR:-/tmp}/check.XXXX")"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"

@@ -15,6 +15,8 @@ You need Linux, or macOS with bash 4 or newer, and:
 - [wasm-tools](https://github.com/bytecodealliance/wasm-tools/releases) 1.264.0 on the `PATH`
 - Rust with the targets `wasm32-wasip1`, `wasm32-wasip2`, `wasm32-wasip3` and `wasm32-unknown-unknown`
 
+On a Mac: `brew install bash coreutils ninja`, and `$(brew --prefix)/opt/coreutils/libexec/gnubin` first on the `PATH`. Apple's clang has no WebAssembly, so take clang and lld of [wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases) 24 or of `brew install llvm lld`, and put them before Apple's.
+
 ```sh
 test/check.sh                  # everything on .NET, ten minutes with 4 cores; the first time also 1.5 GB of downloads
 test/check.sh core spec        # parts of it: test/check.sh -help

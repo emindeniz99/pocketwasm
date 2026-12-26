@@ -391,7 +391,13 @@ namespace WasmTrial
             if (!writer.IsAlive)
                 throw new Exception("the writer ended");
             Say("AGAIN: the app ends itself now, in the middle of saves. Start it again");
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // ForceCrash hangs there: Unity's own handler of the signal does not end.
+            using (var system = new UnityEngine.AndroidJavaClass("android.os.Process"))
+                system.CallStatic("killProcess", system.CallStatic<int>("myPid"));
+#else
             Utils.ForceCrash(ForcedCrashCategory.Abort);
+#endif
             yield return new UnityEngine.WaitForSecondsRealtime(20);
             throw new Exception("the app did not end");
         }
