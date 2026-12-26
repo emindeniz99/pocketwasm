@@ -58,6 +58,7 @@ static class Program
         Fails(plugin);
         Damaged();
         Torn();
+        Full();
         Room();
         Costs();
         Streams(plugin);
@@ -221,6 +222,9 @@ static class Program
         foreach (string one in Directory.GetFileSystemEntries(folder))
         {
             string name = Path.GetFileName(one);
+            // The room for the next index is always there.
+            if (name == "index.room")
+                continue;
             r.Add(name.StartsWith("index.", StringComparison.Ordinal) ? "index" : name);
         }
         r.Sort(StringComparer.Ordinal);
@@ -307,6 +311,7 @@ static class Program
                 && Array.TrueForAll(Directory.GetFiles(inner), x =>
                     Path.GetFileName(x) == "index.0"
                     || Path.GetFileName(x) == "index.1"
+                    || Path.GetFileName(x) == "index.room"
                     || int.TryParse(Path.GetFileName(x), out _)
                 ),
             "the disk has numbers: " + Disk(inner)
@@ -730,7 +735,7 @@ static class Program
             );
             app.Services.Close();
             int files = app.Services.FileNames().Length;
-            Same(Directory.GetFiles(root).Length, files + 1, what + ", files on the disk");
+            Same(Directory.GetFiles(root).Length, files + 2, what + ", files on the disk");
             app.Services.Close();
         }
 
@@ -750,20 +755,22 @@ static class Program
         Check(Disk(left) == "1 2 index", "one that the index does not name goes: " + Disk(left));
         first.Services.Close();
 
-        // Bytes that found no place do not come later. run.sh sets a limit of 1 GB for a file; without one the system takes everything here.
+        // Bytes that found no place do not come later. small.sh sets a limit of 1 GB for a file; without one the system takes everything here.
         const long over = 1L << 31;
         bool limited = false;
         string probe = Path.Combine(New(), "probe");
-        using (var s = new FileStream(probe, FileMode.Create, FileAccess.Write, FileShare.None, 1))
-            try
+        try
+        {
+            using (var s = new FileStream(probe, FileMode.Create, FileAccess.Write, FileShare.None, 1))
             {
                 s.Position = over;
                 s.WriteByte(1);
             }
-            catch (Exception e) when (e is IOException || e is ArgumentException)
-            {
-                limited = true;
-            }
+        }
+        catch (Exception e) when (e is IOException || e is ArgumentException)
+        {
+            limited = true;
+        }
         File.Delete(probe);
         var far = new App(new Services { Folder = New(), MostBytes = long.MaxValue });
         long f = far.Open("a", Create | Reads | Writes);
@@ -1093,6 +1100,90 @@ static class Program
         app.Services.Close();
     }
 
+    // A disk that is full: small.sh gives one of 2 MB. What is there stays, a program can always delete, and it hears that there is no room and not that something is broken.
+    static void Full()
+    {
+        string disk = Environment.GetEnvironmentVariable("SMALL");
+        if (disk == null)
+        {
+            Console.WriteLine("NOT TRIED: a full disk, for small.sh could not make one");
+            return;
+        }
+        // Something else on the device takes all that is left, to the last block.
+        string filler = Path.Combine(disk, "filler");
+        void Fill()
+        {
+            using (var s = new FileStream(filler, FileMode.Append, FileAccess.Write, FileShare.None, 1))
+                try
+                {
+                    while (true)
+                        s.Write(new byte[4096], 0, 4096);
+                }
+                catch (IOException) { }
+        }
+        string folder = Path.Combine(disk, "files");
+        Directory.CreateDirectory(folder);
+        var app = new App(new Services { Folder = folder });
+        const int count = 60;
+        for (int i = 0; i < count; i++)
+        {
+            app.Services.WriteFile("f" + (10 + i), new byte[i == 0 ? 0 : 1]);
+            Same(app.Change(1, "d" + (10 + i)), 0, "a folder");
+        }
+        app.Services.WriteFile("save", Encoding.UTF8.GetBytes("old"));
+        long open = app.Open("save", Writes);
+        Fill();
+        Same(app.Open("new", Create | Writes), -51, "a new file on a full disk");
+        Same(app.Change(1, "new"), -51, "a new folder");
+        Same(app["move", open, 0, 9000, 1, 0], -51, "a write");
+        Check(EndOf(() => app.Services.WriteFile("save", new byte[9000])) == "IOException", "WriteFile");
+        app["close", open, -1].ToString();
+        Check(app.Services.FileNames().Length == count + 1, "all names are there");
+        // Files and folders go, one after the other, and each time something else takes what became free. Then the room for an index is there again and again, also after the game ended in between.
+        for (int i = 0; i < count; i++)
+        {
+            Fill();
+            Same(app.Change(0, "f" + (10 + i)), 0, "remove file " + i + " on a full disk");
+            Fill();
+            Same(app.Change(2, "d" + (10 + i)), 0, "remove folder " + i + " on a full disk");
+            if (i % 20 == 5)
+                app.Services.Close();
+            if (i % 20 == 10)
+            {
+                Fill();
+                Same(app.Change(3, "f" + (10 + count - 1), "f99"), 0, "another name of the same length");
+                Fill();
+                Same(app.Change(3, "f99", "f" + (10 + count - 1)), 0, "and back");
+                Fill();
+                Same(app["times", 3, 0, app.Text(0, "save"), 5, 5], 0, "times");
+            }
+        }
+        app.Services.Close();
+        Check(
+            string.Join(" ", app.Services.FileNames()) == "save",
+            "what is left: " + string.Join(" ", app.Services.FileNames())
+        );
+        app.Services.Close();
+        // Names until the disk is full: the one that would take the room for the next index is refused, so all of them can go again.
+        Fill();
+        using (var s = new FileStream(filler, FileMode.Open, FileAccess.Write, FileShare.None, 1))
+            s.SetLength(s.Length - 100000);
+        string wide = new string('w', 200);
+        int made = 0;
+        long said;
+        while ((said = app.Change(1, made + wide)) == 0)
+            made++;
+        Check(made > 20 && said == -51, made + " folders until the disk is full: " + said);
+        for (int i = 0; i < made; i++)
+        {
+            Fill();
+            Same(app.Change(2, i + wide), 0, "remove folder " + i + " of " + made);
+        }
+        app.Services.Close();
+        Directory.Delete(folder, true);
+        File.Delete(filler);
+    }
+
     // What a program can fill, whatever it tries.
     static long Size(string root)
     {
@@ -1267,7 +1358,7 @@ static class Program
                 app.Services.Close();
                 int on = Directory.GetFiles(inner).Length,
                     known = app.Services.FileNames().Length;
-                if (on > known + 1)
+                if (on > known + 2)
                 {
                     Check(false, "step " + i + ": " + on + " files on the disk, " + known + " known");
                     break;

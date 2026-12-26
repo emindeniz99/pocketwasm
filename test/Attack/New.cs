@@ -1473,9 +1473,9 @@ static class New
                             if (!new ReadOnlySpan<byte>(again.ReadFile(x.Key)).SequenceEqual(x.Value))
                                 bad = "step " + i + ", after an end: other bytes in " + x.Key;
                     again.Close();
-                    if (bad == "" && Directory.GetFiles(copy).Length > files.Count + 1)
+                    if (bad == "" && Directory.GetFiles(copy).Length > files.Count + 2)
                     {
-                        int left = Directory.GetFiles(copy).Length - files.Count - 1;
+                        int left = Directory.GetFiles(copy).Length - files.Count - 2;
                         bad = "step " + i + ": " + left + " files stay for ever";
                     }
                     Directory.Delete(copy, true);

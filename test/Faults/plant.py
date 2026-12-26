@@ -15,7 +15,6 @@ import os
 from pathlib import Path
 import random
 import re
-import resource
 import shutil
 import subprocess
 import sys
@@ -88,9 +87,6 @@ def programs():
     return [x for x in folder.iterdir() if x.suffix in (".dll", ".json") and x.name != "WasmCore.dll"]
 
 
-# As in test/Wasi/run.sh: a file of more than 1 GB is one that finds no room, and the signal for it means nothing.
-resource.setrlimit(resource.RLIMIT_FSIZE, (1 << 30, resource.getrlimit(resource.RLIMIT_FSIZE)[1]))
-
 # A fault can make a program take all memory of the machine.
 LIMITED = {**os.environ, "DOTNET_GCHeapHardLimit": "0x30000000"}
 
@@ -98,7 +94,7 @@ LIMITED = {**os.environ, "DOTNET_GCHeapHardLimit": "0x30000000"}
 def run(*command):
     """True when the test passes."""
     try:
-        return subprocess.run(["dotnet", *map(str, command)], capture_output=True, timeout=60, env=LIMITED, restore_signals=False).returncode == 0
+        return subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=60, env=LIMITED).returncode == 0
     except subprocess.TimeoutExpired:
         # With a fault that never ends this is right. With many of them the machine is too slow, and faults count as noticed that nobody noticed.
         print("  60 seconds: " + " ".join(Path(str(x)).name for x in command), file=sys.stderr, flush=True)

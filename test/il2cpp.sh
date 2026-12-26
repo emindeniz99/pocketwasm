@@ -31,7 +31,7 @@ one() { # NAME: one kind of test
       [[ "$ticks" = *WASM_NO_GC* ]] || node --experimental-wasm-exnref "$here/Random/objects.js" 79 1000 "simd exceptions" | grep ^G >> "$out/modules.txt"
       for off in "" -off; do run "$app" damage 5 10000 "$out/modules.txt" $off | cut -c1-300 || code=1; done ;;
     use) app="$(program use Use)"; run "$app" "$(FILL=1 "$here/Use/run.sh")" || code=1 ;;
-    wasi) app="$(program wasi Wasi)"; read -ra arguments <<< "$(FILL=1 "$here/Wasi/run.sh")"; run "$app" "${arguments[@]}" || code=1 ;;
+    wasi) app="$(program wasi Wasi)"; read -ra arguments <<< "$(FILL=1 "$here/Wasi/run.sh")"; BEFORE="$here/Wasi/small.sh" run "$app" "${arguments[@]}" || code=1 ;;
   esac
   return $code
 }

@@ -40,6 +40,10 @@ namespace WasmCore
         readonly List<Node> all = new List<Node>();
         public readonly Node Root;
         long used;
+
+        // How long the index on the disk is, and the file that keeps room for one.
+        int last,
+            spare;
         int next,
             version,
             place;
@@ -74,6 +78,8 @@ namespace WasmCore
                 version = versionA;
             if (isReadOnly)
                 return;
+            if (File.Exists(Spare))
+                spare = (int)Math.Min(new FileInfo(Spare).Length, int.MaxValue);
             // Those that were to be deleted when the game ended, and one that the index did not name yet.
             for (int i = all.Count - 1; i >= 0; i--)
                 if (all[i].IsGone)
@@ -85,6 +91,36 @@ namespace WasmCore
         string Index(int place)
         {
             return folder + "/index." + place;
+        }
+
+        // Bytes that mean nothing, as many as an index takes. On a full disk they make place for the index that says that a file goes; otherwise nobody could delete one.
+        string Spare
+        {
+            get { return folder + "/index.room"; }
+        }
+
+        // Makes them as many, or leaves as many as there were when the device has no room.
+        void Keep(int size)
+        {
+            if (spare >= size)
+                return;
+            size = (int)Math.Min(size + 4095L & ~4095L, int.MaxValue);
+            try
+            {
+                using (var to = new FileStream(Spare, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1))
+                    try
+                    {
+                        to.Position = spare;
+                        to.Write(new byte[size - spare], 0, size - spare);
+                        spare = size;
+                    }
+                    finally
+                    {
+                        if (to.Length != spare)
+                            to.SetLength(spare);
+                    }
+            }
+            catch (Exception e) when (KeptFile.IsOfFiles(e)) { }
         }
 
         string Path(Node node)
@@ -119,7 +155,10 @@ namespace WasmCore
         bool Load(byte[] b)
         {
             if (b != null && Names(b))
+            {
+                last = b.Length + KeptFile.More;
                 return true;
+            }
             all.Clear();
             next = 0;
             used = 0;
@@ -217,19 +256,34 @@ namespace WasmCore
                 names[i].CopyTo(b, at + 32);
                 at += 32 + names[i].Length;
             }
+            size += KeptFile.More;
             string to = Index(1 - place);
             try
             {
-                KeptFile.Write(to, ++version, Format, b);
+                try
+                {
+                    KeptFile.Write(to, ++version, Format, b);
+                }
+                // One that is not longer, such as one that says that a file goes, may take the room that is kept. What becomes free then makes it again.
+                catch (Exception e) when (size <= last && spare > 0 && KeptFile.IsNoRoom(e) && Delete(Spare))
+                {
+                    spare = 0;
+                    KeptFile.Write(to, ++version, Format, b);
+                }
+                // From here on it counts, also when the old one cannot go now: its version is lower.
+                Delete(Index(place));
+                place = 1 - place;
+                last = size;
             }
             catch
             {
                 Delete(to);
                 throw;
             }
-            // From here on it counts, also when the old one cannot go now: its version is lower.
-            Delete(Index(place));
-            place = 1 - place;
+            finally
+            {
+                Keep(last);
+            }
         }
 
         // Whether it is gone. Another program may have it, such as a virus scanner.
@@ -403,18 +457,22 @@ namespace WasmCore
         {
             if (node.Users == 0)
             {
-                // Without a buffer: bytes that found no room would wait in it for the next try.
-                node.Stream = new FileStream(
-                    Path(node),
-                    isReadOnly ? FileMode.Open : mode,
-                    isReadOnly ? FileAccess.Read : FileAccess.ReadWrite,
-                    FileShare.Read,
-                    1
-                );
+                Stream(node, mode);
                 if (mode != FileMode.Create)
                     Sized(node);
             }
             node.Users++;
+        }
+
+        void Stream(Node node, FileMode mode)
+        {
+            node.Stream = new FileStream(
+                Path(node),
+                isReadOnly ? FileMode.Open : mode,
+                isReadOnly ? FileAccess.Read : FileAccess.ReadWrite,
+                FileShare.Read,
+                1
+            );
         }
 
         /// <summary>What the next Close of it is, in steps.</summary>
@@ -470,9 +528,18 @@ namespace WasmCore
                 node.Stream.Write(bytes);
                 node.Stream.Flush();
             }
-            catch (ArgumentException e)
+            catch (Exception e)
             {
-                throw TooLarge(e);
+                // Bytes that found no room may wait in the stream for the next write, a few of them with Mono and IL2CPP also in one without a buffer. A new stream has none.
+                try
+                {
+                    node.Stream.Dispose();
+                }
+                catch (Exception again) when (KeptFile.IsOfFiles(again)) { }
+                Stream(node, FileMode.Open);
+                if (e is ArgumentException)
+                    throw TooLarge(e);
+                throw;
             }
             finally
             {

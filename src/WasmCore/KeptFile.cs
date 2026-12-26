@@ -7,6 +7,8 @@ namespace WasmCore
     /// The length stands at the start because a module can choose the bytes: it could put the end of a whole file into the middle of its own, just where a write ends when the battery dies.</summary>
     static class KeptFile
     {
+        /// <summary>How much longer it is than its bytes.</summary>
+        public const int More = Head + Tail;
         const int Head = 8,
             Tail = 12,
             Sign = 0x314B4357; // "WCK1"
@@ -14,6 +16,13 @@ namespace WasmCore
         public static bool IsOfFiles(Exception e)
         {
             return e is IOException || e is UnauthorizedAccessException;
+        }
+
+        /// <summary>Whether the device had no room for it. .NET gives the number of Linux and macOS, Mono and IL2CPP one of the two of Windows.</summary>
+        public static bool IsNoRoom(Exception e)
+        {
+            const int windows = unchecked((int)0x80070000);
+            return e is IOException && (e.HResult == 28 || e.HResult == (windows | 39) || e.HResult == (windows | 112));
         }
 
         /// <summary>Null when it is not there, or not whole. A file from before 2026-12-26 has no sign and no length; no such file begins with the sign.</summary>

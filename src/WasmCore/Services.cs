@@ -471,7 +471,12 @@ namespace WasmCore
                 {
                     return -Denied;
                 }
-                catch (IOException)
+                catch (IOException e)
+                {
+                    return KeptFile.IsNoRoom(e) ? -NoRoom : -Failed;
+                }
+                // A file that the system closed and did not open again.
+                catch (ObjectDisposedException)
                 {
                     return -Failed;
                 }
