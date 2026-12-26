@@ -485,7 +485,7 @@ static class Misbehave
     static void Slow(Tests t)
     {
 #if !WASM_NO_TAIL_CALLS
-        // The validator counts the steps for long lists of types, and stops after 2^28. Here are 2 * 10^9.
+        // The validator counts the steps for long lists of types, and stops after 2^24 and 16 for each byte. Here are 2 * 10^9.
         foreach (int op in new[] { 0x0F, 0x12 })
             t.Same(
                 "work that is not counted: " + (op == 0x0F ? "return" : "return_call"),
@@ -556,15 +556,15 @@ static class Misbehave
                     ? 0
                     : Milliseconds(() => new Instance(m, null, new Store(new Limits { Fuel = 50000000 })).Call("f"));
             t.Note("  1 MB of " + name + ": checked in " + read + " ms, called in " + runs + " ms");
-            // 1000 ms: .NET on this machine takes 200 to 600 for what the budget of the validator (2^28 steps) allows.
-            t.Check("slow: " + name, read < 1000 && runs < 1500, read + " ms, " + runs + " ms");
+            // 300 ms: .NET on this machine takes 90 at most, with the 2^24 steps that the validator may take beside 16 for each byte. With 2^28 it took 600.
+            t.Check("slow: " + name, read < 300 && runs < 1500, read + " ms, " + runs + " ms");
             if (read > most)
             {
                 most = read;
                 slowest = name;
             }
         }
-        Slowest(t, "1 MB of " + slowest + " checked", most, 1000);
+        Slowest(t, "1 MB of " + slowest + " checked", most, 300);
     }
 
     // Printed also when all is right, so that a slow growth is seen.

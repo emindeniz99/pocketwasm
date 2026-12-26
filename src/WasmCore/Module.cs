@@ -187,7 +187,7 @@ namespace WasmCore
         /// <param name="check">Whether to check it as the standard asks. Without it a wrong module can disturb other modules of its store, though never C#:
         /// for modules that were checked on the machine that built them and are signed.</param>
         public Module(byte[] bytes, bool check = true, long maxBytes = 256 << 20)
-            : this(bytes, check, maxBytes, 1L << 28) { }
+            : this(bytes, check, maxBytes, 1L << 24) { }
 
         // work: how much the validator may do besides what the length of the file allows.
         internal Module(byte[] bytes, bool check, long maxBytes, long work)
