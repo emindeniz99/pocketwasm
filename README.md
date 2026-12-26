@@ -2,7 +2,7 @@
 
 A small WebAssembly engine in safe C#, for Unity and .NET. A game ships this core and can download the rest as `.wasm` files: QuickJS, Lua, a plugin in Rust or C.
 
-**It is new.** The work began on 2026-12-25, it has not run on a phone or in Unity's editor, and nothing is published. "csharp-wasm-core" and "WasmCore" are working names.
+**It is new.** The work began on 2026-12-25, only a first version of its Unity package has run in the editor, on an iPad, on an Android phone and in a browser, and nothing is published. "csharp-wasm-core" and "WasmCore" are working names.
 
 ## Why
 
