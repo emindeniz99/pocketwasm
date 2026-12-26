@@ -13,6 +13,8 @@ const ways = {
   1: line('how === 1'), 2: line('throw new Own'), 3: line('how === 3'), 5: 'other.ts:3',
   // Later: a timer, a promise that nobody waits for, and one after an await.
   6: 'other.ts:3', 7: 'other.ts:3', 8: 'other.ts:3',
+  // It called a short function that stands elsewhere, and its line counts again.
+  10: line('how === 10'),
   // A short function in a line below its statement.
   9: line('list[x]!'),
 }

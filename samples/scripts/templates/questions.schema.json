@@ -10,7 +10,8 @@
       "minLength": 1,
       "maxLength": 40,
       "default": "spring-questions",
-      "pattern": "^[a-z0-9-]+$"
+      "pattern": "^[a-z0-9-]+$",
+      "says": "only small letters from a to z, digits and -, and at least one"
     },
     "title": {
       "type": "string",
@@ -40,7 +41,8 @@
       "minLength": 0,
       "maxLength": 60,
       "default": "questions",
-      "pattern": "^[a-z0-9_-]*$"
+      "pattern": "^[a-z0-9_-]*$",
+      "says": "only small letters from a to z, digits, - and _, without .png at the end"
     },
     "questions": {
       "type": "array",

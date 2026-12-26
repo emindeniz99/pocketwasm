@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: net, components, unity or scripts. Two minutes.
+
+How a page says what to do with a block:
+  ```rust hello/plugin.rs   a file, written into the folder of the page
+  ```sh run                 runs in that folder, with WASM for this project. The ```text block behind it is what comes out last
+  ```sh run server          runs on beside the others until the page ends
+  ```sh run client          waits until the server answers
+  ```csharp                 a piece of code: Cases.cs has "//@ PAGE: its beginning" where it stands, and compiles it, or plays it
+All others are in not-run.txt, with a reason. A block that is in none of these is a mistake, and so is a line there that fits no block.
+"""
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+here = os.path.dirname(os.path.abspath(__file__))
+root = os.path.dirname(os.path.dirname(here))
+os.chdir(root)
+cache = os.environ.get("TESTS", os.path.expanduser("~/.cache/csharp-wasm-core-tests"))
+os.makedirs(cache, exist_ok=True)
+out = tempfile.mkdtemp(prefix="pages.", dir=cache)
+only = sys.argv[1] if len(sys.argv) > 1 else ""
+good, bad = [], []
+
+
+def tell(what, problem=None):
+    (good if problem is None else bad).append(what)
+    if problem is not None:
+        print(f"WRONG {what}: {problem}")
+
+
+def blocks(page):
+    """(line, language, words, text) of each block. The text has no indent of a list."""
+    all, now = [], None
+    for number, line in enumerate(open(page, encoding="utf-8").read().split("\n"), 1):
+        fence = re.match(r"^( *)```(.*)$", line)
+        if fence and now is None:
+            words = fence[2].split()
+            now = (number, words[0] if words else "", words[1:], [], len(fence[1]))
+        elif fence:
+            all.append((now[0], now[1], now[2], "\n".join(now[3]) + "\n"))
+            now = None
+        elif now is not None:
+            now[3].append(line[now[4]:])
+    return all
+
+
+pages = subprocess.run(
+    ["git", "ls-files", "--cached", "--others", "--exclude-standard", "README.md", "docs/*.md", "unity/*.md", "plugins/*README.md", "tools/*README.md", "tools/scripts/docs/*.md", "samples/*.md", ":!docs/research", ":!tools/scripts/docs/research", ":!tools/scripts/test"],
+    check=True, capture_output=True, text=True).stdout.split()
+found = {page: blocks(page) for page in sorted(pages)}
+taken = set()
+
+
+def sample(page, start):
+    fits = [b for b in found.get(page, []) if start in b[3]]
+    if len(fits) != 1:
+        tell(f"{page}: {start}", f"{len(fits)} blocks have this")
+        return ""
+    taken.add((page, fits[0][0]))
+    return fits[0][3]
+
+
+def run(command, **more):
+    return subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env={**os.environ, "WASM": root, "DOTNET_NOLOGO": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1"}, **more)
+
+
+def walk(page, folder):
+    """Writes the files of a page and runs its commands, in their order."""
+    all, server, said, now = found[page], None, [], folder
+    for i, (line, language, words, text) in enumerate(all):
+        if not words:
+            continue
+        taken.add((page, line))
+        if words[0] != "run":
+            place = os.path.join(folder, words[0])
+            os.makedirs(os.path.dirname(place) or ".", exist_ok=True)
+            open(place, "w", encoding="utf-8").write(text)
+            continue
+        if words[1:] == ["server"]:
+            log = open(os.path.join(folder, "server.txt"), "w")
+            server = subprocess.Popen(["bash", "-ec", text], cwd=now, stdout=log, stderr=log, env={**os.environ, "WASM": root}, start_new_session=True)
+            continue
+        until = time.time() + (120 if words[1:] == ["client"] else 0)
+        while True:
+            r = run(["bash", "-ec", f"trap 'pwd > {folder}/now.txt' EXIT\n" + (re.sub(r"^(curl .*)$", r"\1; echo", text, flags=re.M) if words[1:] else text)], cwd=now, timeout=600)
+            if r.returncode == 0 or time.time() > until:
+                break
+            time.sleep(1)
+        # The next command stands where this one ended.
+        now = open(os.path.join(folder, "now.txt")).read().strip()
+        want = next((b[3] for b in all[i + 1:i + 2] if b[1] == "text"), None)
+        if want is not None:
+            taken.add((page, all[i + 1][0]))
+        if r.returncode:
+            tell(f"{page}:{line}", f"ends with {r.returncode}: {r.stdout[-1500:]}")
+        elif want is not None and not r.stdout.strip().endswith(want.strip()):
+            tell(f"{page}:{line}", f"says {r.stdout[-500:]!r}, and the page {want!r}")
+        else:
+            tell(f"{page}:{line}")
+        said.append(r.stdout)
+    if server:
+        os.killpg(server.pid, signal.SIGTERM)
+        server.wait()
+    return said
+
+
+def place(name):
+    folder = os.path.join(out, name)
+    os.makedirs(folder)
+    return folder
+
+
+if only in "net":
+    walk("docs/net.md", place("net"))
+if only in "components":
+    walk("docs/components.md", place("components"))
+if only in "unity":
+    folder = place("unity/MyGame")
+    package = os.path.join(folder, "Packages/com.emindeniz99.csharp-wasm-core")
+    r = run(["unity/stage.sh", package])
+    tell("unity/stage.sh", None if r.returncode == 0 else r.stdout[-800:])
+    os.makedirs(os.path.join(folder, "Assets"))
+    key = re.search(r"base64: (\S+)", "".join(walk("unity/README.md", folder)))
+    open(os.path.join(folder, "key.txt"), "w").write(key[1] if key else "")
+
+if not only:
+    unity = os.path.join(out, "unity/MyGame")
+    # Cases.cs with the text of the pages in it. #line: an error names the line of the page.
+    folder = place("cases")
+    live = next(b for b in found["tools/scripts/docs/programmer.md"] if b[2] == ["LiveEvent.cs"])
+    taken.add(("tools/scripts/docs/programmer.md", live[0]))
+    open(os.path.join(folder, "LiveEvent.cs"), "w").write(live[3])
+    lines = []
+    for number, line in enumerate(open(os.path.join(here, "Cases.cs"), encoding="utf-8").read().split("\n"), 1):
+        mark = re.match(r"^\s*//@ (\S+): (.*)$", line)
+        if not mark:
+            lines.append(line)
+            continue
+        text = sample(mark[1], mark[2])
+        at = next((b[0] for b in found.get(mark[1], []) if b[3] == text), 0)
+        # A file of its own begins with using, which has its place at the top of Cases.cs.
+        lines += [f'#line {at + 1} "{root}/{mark[1]}"', re.sub(r"^using [\w.]+;$", "", text, flags=re.M), f'#line {number + 1} "{here}/Cases.cs"']
+    open(os.path.join(folder, "Cases.cs"), "w").write("\n".join(lines))
+    if os.path.exists(os.path.join(out, "components/shop.component.wasm")):
+        shutil.copy(os.path.join(out, "components/shop.component.wasm"), os.path.join(folder, "shop.wasm"))
+    made = [
+        ["rustc", "-C", "opt-level=s", "-C", "strip=symbols", "--target", "wasm32-wasip1", "-o", f"{folder}/scores.wasm", "samples/files/scores.rs"],
+        ["plugins/wasi/build.sh", f"{folder}/wasi.wasm"],
+        ["node", "--no-warnings", "tools/scripts/build.mjs", "samples/scripts/offer.ts", "-o", f"{folder}/offer.wasm"],
+        ["clang", "--target=wasm32", "-O1", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/plugin.wasm"],
+        ["clang", "--target=wasm32", "-O1", "-DLATER", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/later.wasm"],
+        ["dotnet", "build", "tools/to-csharp", "-c", "Release", "-v", "q", "-nologo", "-o", f"{folder}/to-csharp"],
+        ["dotnet", f"{folder}/to-csharp/to-csharp.dll", f"{folder}/plugin.wasm", f"{folder}/Quick.cs", "-class", "Quick"],
+        ["dotnet", "build", "test/Pages/Pages.csproj", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", f"-p:Cases={folder}", f"-p:Walk={unity}", f"-p:BaseIntermediateOutputPath={folder}/obj/", "-o", f"{folder}/bin"],
+    ]
+    for command in made:
+        r = run(command)
+        if r.returncode:
+            tell(" ".join(command)[:120], "\n".join(sorted(set(re.findall(r".*error.*", r.stdout)))[:20]) or r.stdout[-1500:])
+            break
+    else:
+        r = run(["dotnet", f"{folder}/bin/pages.dll", folder, unity], cwd=folder, timeout=120)
+        for line in r.stdout.split("\n"):
+            if line.startswith("ok "):
+                tell(line[3:])
+            elif line:
+                print(line)
+        if r.returncode:
+            tell("Cases.cs", f"ends with {r.returncode}")
+
+# What an author writes in TypeScript.
+if only in "scripts":
+    folder = place("scripts")
+    shutil.copy("samples/scripts/game.d.ts", folder)
+    for page, start in [("tools/scripts/docs/programmer.md", 'import { askNow')]:
+        open(os.path.join(folder, "event.ts"), "w").write(sample(page, start))
+        json.dump({"game": {"saved": None, "giveReward": True, "askNow": 0}, "tests": [{"steps": [{"call": "start", "game": [["giveReward", "gift", [{"kind": "gem", "count": 5}]], ["save", "taken"]]}]}]}, open(os.path.join(folder, "event.test.json"), "w"))
+        r = run(["node", "--no-warnings", "tools/scripts/check.mjs", os.path.join(folder, "event.ts")], timeout=300)
+        tell(f"{page}: {start}", None if r.returncode == 0 else r.stdout[-800:])
+
+if not only:
+    reasons = {}
+    for line in open(os.path.join(here, "not-run.txt"), encoding="utf-8"):
+        if line.strip() and not line.startswith("#"):
+            page, start, why = line.rstrip("\n").split(" | ")
+            sample(page, start)
+            reasons[page, start] = why
+    for page, all in found.items():
+        for line, language, words, text in all:
+            if (page, line) not in taken:
+                tell(f"{page}:{line}", f"nobody runs this ```{language}, and not-run.txt does not say why: {text.split(chr(10))[0]}")
+    print(f"not run: {len(reasons)} blocks, test/Pages/not-run.txt says why")
+print(f"pages: {len(good)} right, {len(bad)} wrong")
+sys.exit(1 if bad else 0)
