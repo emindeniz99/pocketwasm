@@ -8,7 +8,7 @@ start() { local name="$1"; shift; "$@" > "$out/$name" 2>&1 & pids[$name]=$!; all
 # The builds share folders, so each kind of test builds once before the next starts.
 wait_for() { local name="$1"; if wait "${pids[$name]}"; then echo "ok     $name: $(grep -v "^/" "$out/$name" | tail -1)"; else echo "FAILED $name:"; grep -m 5 "WRONG" "$out/$name"; tail -5 "$out/$name"; code=1; fi; }
 code=0
-none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES"
+none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS"
 # Every part that is on or off alone compiles.
 without() { for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # And each alone, with what it needs.

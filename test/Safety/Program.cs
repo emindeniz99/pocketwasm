@@ -2322,9 +2322,13 @@ static class Program
         Check(y.IsDone && one.Call("sum", 4) == 10, "with the older one the newer one stops too");
         x = one.Begin("sum", 1000);
         x.Run(100);
+#if !WASM_NO_SNAPSHOTS
         Check(End(() => one.Save()) == "InvalidOperationException", "a state while a call is paused");
         x.Stop();
         one.Save();
+#else
+        x.Stop();
+#endif
         for (int i = 0; i < 300000; i++)
         {
             x = one.Begin("sum", 1000);
@@ -3090,9 +3094,11 @@ static class Program
             }
         }
         Check(wrongs == 0, "whole ranges across pieces: " + wrongs + " wrong");
+#if !WASM_NO_SNAPSHOTS
         byte[] state = one.Save();
         var again = Instance.Continue(state, one.Module);
         Check(again.Memory.Read(0, model.Length).SequenceEqual(model), "a state across pieces");
+#endif
         Check(
             one.Call("grow", 2) == 4
                 && m.Size == 6 << 16
@@ -3100,17 +3106,19 @@ static class Program
                 && m.Read(4 << 16, 2 << 16).IndexOf(new byte[1]) == 0,
             "after it grew"
         );
+#if !WASM_NO_SNAPSHOTS
         one.Restore(state);
         Check(m.Size == 4 << 16 && same(), "back to a smaller state");
+#endif
         // What C# reads and writes is checked too.
         Check(
-            End(() => m.Read(4 * 65536 - 3, 4)) == "Trap"
+            End(() => m.Read((int)m.Size - 3, 4)) == "Trap"
                 && End(() => m.Read(-1, 1)) == "Trap"
                 && End(() => m.Read(0, -1)) == "Trap"
-                && End(() => m.Write(4 * 65536, new byte[1])) == "Trap"
-                && m.Read(4 * 65536, 0).Length == 0
-                && End(() => m[4 * 65536] = 1) == "Trap"
-                && End(() => m.ReadInt(4 * 65536 - 3)) == "Trap"
+                && End(() => m.Write((int)m.Size, new byte[1])) == "Trap"
+                && m.Read((int)m.Size, 0).Length == 0
+                && End(() => m[(int)m.Size] = 1) == "Trap"
+                && End(() => m.ReadInt((int)m.Size - 3)) == "Trap"
                 && End(() => m.WriteInt(-4, 1)) == "Trap",
             "places that do not exist"
         );
