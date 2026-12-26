@@ -32,7 +32,7 @@ static class ScriptsPart
 	public static void All(Tests t, string modules)
 	{
 		values = Read(modules, "values");
-		Evil(t, modules); Texts(t); Deep(t); Numbers(t); Answers(t, modules); Time(t, modules); Inside(t, modules); Scriptc(t, modules); Wasi(t, modules);
+		Evil(t, modules); Broken(t, modules); Texts(t); Deep(t); Numbers(t); Answers(t, modules); Time(t, modules); Inside(t, modules); Scriptc(t, modules); Wasi(t, modules);
 	}
 
 	public static int Nest(string modules, int kilobytes)
@@ -50,6 +50,29 @@ static class ScriptsPart
 			string end = Tests.End(() => { var s = new JzScript(m, new Dictionary<string, Func<object[], object>> { ["take"] = a => null }) { Log = (a, b) => { } }; s.Call("run", name.Contains("allocation") ? new object[] { "seven letters" } : name.Contains("vector") ? new object[] { 1 } : new object[0]); });
 			t.Check(name, end.StartsWith("WasmTrap ") || end.Contains("exports no function"), end == "" ? "nothing" : end);
 		}
+	}
+
+	// The module of a script with a few bytes changed. An ArgumentException says that a function is gone or takes something else, an InvalidOperationException that the script broke before.
+	static void Broken(Tests t, string modules)
+	{
+		byte[] good = File.ReadAllBytes(Path.Combine(modules, "values.wasm")); var random = new Random(1); string bad = ""; int ran = 0; double slow = 0;
+		for (int k = 0; k < 1500; k++)
+		{
+			var b = (byte[])good.Clone(); for (int i = random.Next(1, 6); i > 0; i--) b[random.Next(b.Length)] = (byte)random.Next(256);
+			Game g = null; var clock = Stopwatch.StartNew();
+			string end = Tests.End(() => { values = new Module(b, (k & 1) == 0); g = new Game(new Limits { Fuel = 2000000, Bytes = 16 << 20 }); });
+			// A damaged name of an import is evil-import-with-letters.
+			if (!Tests.IsTrap(end) && !end.StartsWith("FormatException")) bad = end;
+			if (g != null) ran++;
+			if (g != null) foreach (string name in new[] { "cycle", "halfList", "wait", "waitThen", "beat", "echoText", "echoList", "down" })
+			{
+				end = Tests.End(() => g.Script.Call(name, name == "echoText" ? new object[] { "some text ß" } : name == "echoList" ? new object[] { "[\"a\"]" } : name == "down" ? new object[] { 20 } : new object[0]));
+				if (!Tests.IsTrap(end) && !end.StartsWith("ScriptException") && !end.StartsWith("InvalidOperationException: the script reached") && !end.StartsWith("ArgumentException")) bad = name + ": " + end;
+			}
+			slow = Math.Max(slow, clock.Elapsed.TotalMilliseconds);
+		}
+		values = new Module(good);
+		t.Same("a damaged module of a script", bad, ""); t.Check("damaged modules take no time", slow < 5000, slow + " ms"); t.Note("1500 damaged scripts: " + ran + " began");
 	}
 
 	static void Texts(Tests t)

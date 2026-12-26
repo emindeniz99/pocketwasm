@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -43,7 +44,7 @@ static class UnityPart
 	{
 		t = new Tests(a[0], "unity"); game = a[2]; ours = a[3];
 		Empty(false); typeof(WasmImporter).GetMethod("TellTicks", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, null);
-		Kept(); Gone(); Many(); Prints(); None(); Saves(a[1]);
+		Kept(); Gone(); Many(); Prints(); None(); Saves(a[1]); Left(a[1]); Settings();
 #if SAVED_START
 		Starts();
 #endif
@@ -112,6 +113,25 @@ static class UnityPart
 		foreach (string file in new[] { "text.wasm", "invalid.wasm" }) { WasmBehaviour b = Make(Asset(Path.Combine(game, file)), "frame"); string end = Tests.End(() => Frames(3)); t.Check("no module: " + file, end == "" && b.Instance == null && b.Error != null, end + b.Error); }
 		WasmBehaviour none = Make(null, "frame"); t.Check("no file", Tests.End(() => Frames(3)) == "" && none.Error.Contains("the component has no file"), none.Error);
 		string call = Tests.End(() => none.Call("x")); t.Check("a call before it is there", call.StartsWith("InvalidOperationException"), call);
+	}
+
+	// The object of the sample Event goes while its offer is open.
+	static void Left(string package)
+	{
+		Empty(true); foreach (string f in Directory.GetFiles(Path.Combine(package, "Samples~", "Event"), "*", SearchOption.AllDirectories)) File.Copy(f, Path.Combine("Assets", Path.GetFileName(f)), true);
+		Scene.Import = path => { var context = new AssetImportContext(path); new WasmImporter().OnImportAsset(context); return context.mainObject; };
+		var o = new GameObject("game"); o.AddComponent<EventSample>(); Frames(5);
+		bool there = Scene.Made.Exists(x => x.name == "Event"); UnityEngine.Object.Destroy(o); string end = Tests.End(() => Frames(5));
+		t.Same("the windows of the sample Event go with it", there + " " + Scene.Made.Exists(x => x.name == "Event") + end + Lines(), "True False");
+	}
+
+	// The page says that the ticks are for all platforms. A symbol that only another platform has is not seen.
+	static void Settings()
+	{
+		PlayerSettings.Defines.Clear(); PlayerSettings.Defines["iPhone"] = new[] { "WASM_NO_GC" }; PlayerSettings.Defines["Android"] = new string[0];
+		SettingsProvider page = WasmSettings.Page();
+		EditorGUILayout.Choose = 2; page.guiHandler(""); EditorGUILayout.Click = "Tail calls"; page.guiHandler(""); EditorGUILayout.Click = null; GUILayout.Press = "Apply: Unity compiles again"; page.guiHandler(""); GUILayout.Press = null;
+		t.Same("the ticks are for all platforms", string.Join(" ", PlayerSettings.Defines["iPhone"]), string.Join(" ", PlayerSettings.Defines["Android"]));
 	}
 
 	// The sample Event saves the player's coins: it writes beside, deletes the old file and moves the new one. The game ends between any two of these.
