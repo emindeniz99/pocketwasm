@@ -1,0 +1,3 @@
+# The tests of test/Review that fail today: the name up to " | ", then the cause. A line goes when its repair is in.
+a C# function that reads a range copies it outside of the limit | Call.Bytes and Call.Text copy up to the whole memory into C# arrays that Limits.Bytes does not count
+a higher-version index that does not parse drops a good index | FileTree clears the tree when the newest whole index fails Load (Files.cs:73-78) and does not fall back to the other whole index, so a torn index write erases every name
