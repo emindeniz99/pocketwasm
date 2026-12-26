@@ -869,6 +869,11 @@ static class Program
 		var places = new Instance(new Module(new Build().Type("i", "i").Function(0, none, 0xD0, Func, 0x20, 0, 0xFC, 15, 0).Export("f", 0, 0).Add(4, Func, 0, 1).Bytes()), null, new Store(new Limits { Bytes = 300000 }));
 		places.Call("f", 0); before = places.Store.BytesUsed;
 		Check(places.Call("f", 100000) == -1 && places.Store.BytesUsed == before && places.Call("f", 10000) == 1 && places.Store.BytesUsed == before + 40000, "a table that does not fit, and one that does");
+		// 1000 types that do not fit are not there for free the second time.
+		var types = new Build();
+		for (int i = 0; i < 1000; i++) { var takes = new byte[10]; for (int k = 0; k < 10; k++) takes[k] = (i >> k & 1) == 0 ? I32 : I64; types.Type(Join(10, takes), U(0)); }
+		var thousand = new Module(types.Bytes()); var little = new Store(new Limits { Bytes = 200000 });
+		Check(End(() => new Instance(thousand, null, little)) == "Limit" && End(() => new Instance(thousand, null, little)) == "Limit" && little.BytesUsed <= 200000, "types that do not fit, twice");
 		// The compiler asks for room while the code of a function grows, not only at its end: here an operation that does not exist would come first.
 		Func<byte[], int, string> compile = (b, bytes) => End(() => new Instance(new Module(b, false), null, new Store(new Limits { Bytes = bytes })).Call("f"));
 		byte[] endless = One(none, Repeat(100000, 0x23, 0, 0x24, 0), 0xFF).Add(6, I32, 1, 0x41, 0, 0x0B).Bytes();

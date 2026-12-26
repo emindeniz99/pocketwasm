@@ -424,3 +424,8 @@ an instance that failed has no elements
 Instance.cs
 < for (int i = 0; i < Elements.Length; i++) Elements[i] = new int[0];
 > 
+
+the types of a store are not counted
+References.cs
+< if (Store != null) Store.Take(bytes + text.Length * 8L, "types");
+> 

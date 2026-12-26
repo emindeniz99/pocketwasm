@@ -1,6 +1,6 @@
 # What an attack on the core found, and how it is repaired
 
-2026-12-26. A second session read the source line by line and wrote a module or a program against each promise that looked weak: `test/Attack`, parts `lines` and `repairs`. 22 of them broke the core. All 22 are repaired, each at its cause, and the same thought led to six more places.
+2026-12-26. A second session read the source line by line and wrote a module or a program against each promise that looked weak: `test/Attack`, parts `lines` and `repairs`. 22 of them broke the core. All 22 are repaired, each at its cause, and the same thought led to eight more places.
 
 ## The worst first
 
@@ -25,7 +25,7 @@
 
 ## The same thought in other places
 
-The attack had no test for these. They have one now.
+The attack had no test for these. All have one now but the one about .NET's memory, which a test cannot make short on each machine.
 
 - Fuel also wrapped around when a module asked for 2^63 - 1 steps several times while C# caught each trap, in a plain call and in one that can stop.
 - A C# function without a signature whose result comes later, with `Call.Wait`, had the hole of WASI too.
@@ -33,6 +33,20 @@ The attack had no test for these. They have one now.
 - `throw_ref` took an odd number, or an object of C#, for the exception at that place of the list.
 - When .NET had no memory for a larger table or heap, the bytes stayed counted.
 - The compiler asked for no room while it gathered catch clauses.
+- `wasm.join`, which came to the core meanwhile, paid ten steps for each byte of a module, and the validator allowed itself 2^28 comparisons for any file. A module of 43 KB took 50 ms to check and paid for 2. Its work now follows the length of the module.
+- The types that a refused module brings stayed in the store without being counted, also after the core began to count types.
+
+## Planted faults that no test noticed
+
+`test/Faults/plant.py` changes the core at one place and looks whether a test fails. Six known ones got through. The tests that notice them now:
+
+| Fault | Test |
+|---|---|
+| The compiler does not ask for room while code grows | A function that is too long and then has an operation that does not exist: it has to end at the limit |
+| The clause of an outer block catches first; a clause catches another kind; a throw just behind a block is caught | `test/Spec/own/clauses.wast` |
+| A segment that was used at the start can be read again, for data and for elements | `test/Spec/own/segments.wast`. The one for elements had been planted in the wrong line |
+
+Two more turned up: a table that grows beyond the limit of bytes, and old globals after an exception that came through C#. Both have a test.
 
 ## Two faults that JZ's tests found
 
