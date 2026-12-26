@@ -55,6 +55,10 @@ static class Program
 		Console.WriteLine(later.Result);
 #endif
 		try { Console.WriteLine(instance.Call("run", 41) + " " + instance.Memory.Pages); }
+#if !WASM_NO_TRACES
+		catch (WasmTrap e) { Console.WriteLine(e.Report()); }
+#else
 		catch (WasmTrap e) { Console.WriteLine(e.Kind + " " + e.Message); }
+#endif
 	}
 }

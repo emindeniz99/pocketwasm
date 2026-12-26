@@ -181,13 +181,35 @@ namespace WasmCore
             top = end;
             compiled++;
             bool ended = false;
+#if !WASM_NO_TRACES
+            int bottom = depth,
+                hadWhere = where,
+                hadPlace = place;
+            where = 0;
+#endif
             try
             {
                 f.Native.Enter(f.Shape, f.Address, at, room - Change);
                 ended = true;
             }
+#if !WASM_NO_TRACES
+            catch (WasmTrap e) when (Note(e, bottom, f) || Below(hadWhere, hadPlace))
+            {
+                throw;
+            }
+            catch (Exception e) when (!inHost && !(e is WasmTrap))
+            {
+                WasmTrap trap = Converted(e);
+                Note(trap, bottom, f);
+                throw trap;
+            }
+#endif
             finally
             {
+#if !WASM_NO_TRACES
+                where = hadWhere;
+                place = hadPlace;
+#endif
                 // As in Call: an interpreted function that it called may have stopped with too much.
                 if (!ended)
                     Fuel -= Longest;

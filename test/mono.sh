@@ -25,5 +25,5 @@ app="$(program Random)"
 for i in 0 1 2; do parts=("simd tail exceptions" "" "simd operations")
   node --experimental-wasm-exnref "$here/Random/make.js" $((8000 + i)) $((i < 2 ? 2000 : 30)) "${parts[$i]}" > "$out/$i.txt"; mono "$app" "$out/$i.txt" || code=1
 done
-node --experimental-wasm-exnref "$here/Random/objects.js" 8000 1000 "simd exceptions" > "$out/objects.txt"; mono "$app" "$out/objects.txt" || code=1
+node --experimental-wasm-exnref "$here/Random/objects.js" 8000 1000 "where simd exceptions" > "$out/objects.txt"; mono "$app" "$out/objects.txt" "" -where || code=1
 exit $code

@@ -3,7 +3,7 @@
 
 import { refused } from './rules.mjs'
 
-/** player: { name, level, coins, bought, things, saved, rewards, settings }. A function gets what the script gives, lists and objects already read, and gives a value or throws. */
+/** player: { name, level, coins, bought, things, saved, rewards, settings, names }. names: { gem: ['gem', 'gems'] } in the language of the player. A function gets what the script gives, lists and objects already read, and gives a value or throws. */
 export function game(player, show, answer, rules) {
   let dialog = null, offer = null
   const seen = () => show('player', player)
@@ -36,6 +36,15 @@ export function game(player, show, answer, rules) {
       },
       giveItems: add,
       giveReward: (id, items) => { if (player.rewards.includes(id)) return false; may('giveReward', id, items); player.rewards.push(id); add(items); return true },
+      giveDrawn: (id, choices) => {
+        if (player.rewards.includes(id)) return null
+        may('giveDrawn', id, choices)
+        let drawn = Math.floor(Math.random() * choices.reduce((n, c) => n + c.shares, 0)), place = 0
+        while (drawn >= choices[place].shares) drawn -= choices[place++].shares
+        player.rewards.push(id); add(choices[place].items)
+        return place
+      },
+      nameOf: (items) => { may('giveItems', items); return items.map(({ kind, count }) => `${count} ${(player.names?.[kind] ?? [kind, kind + 's'])[count === 1 ? 0 : 1]}`).join(', ') },
       showOffer: (o, secondsLeft) => { may('showOffer', o); offer = o; show('shop', { ...o, secondsLeft }) },
       hideOffer: (id) => { if (offer?.id === id) { offer = null; show('shop', null) } },
       ask, askNow: ask, askThen: ask,

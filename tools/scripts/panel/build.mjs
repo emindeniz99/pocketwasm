@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// build.mjs [-o FOLDER] [--game FOLDER] [--aot]: makes the panel, a folder of plain files for any web server. FOLDER of --game has game.d.ts, preview.mjs, rules.mjs, offer.ts with its tests as the first example, templates/, and languages/ for the texts of its templates.
+// build.mjs [-o FOLDER] [--game FOLDER] [--aot]: makes the panel, a folder of plain files for any web server. FOLDER of --game has game.d.ts, preview.mjs, rules.mjs, offer.ts with its tests as the first example, templates/, and, when there are some, languages/ for the texts of its templates and pictures/ with NAME.png.
 // Needs `npm ci --ignore-scripts` here and in the folder above, and the SDK of .NET 10. --aot: the engine runs eight to nine times as fast and has 0.9 MB more; needs `dotnet workload install wasm-tools`.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -36,7 +36,10 @@ await Promise.all(fs.readdirSync(path.join(from, 'templates')).filter(f => f.end
 }))
 const compiler = 'jz ' + JSON.parse(text(here, '../node_modules/jz/package.json')).version
 const example = { script: text(from, 'offer.ts'), tests: text(from, 'offer.test.json'), settings: '{ "minutes": 60, "discount": 25, "minimumLevel": 5 }' }
-fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ game: text(from, 'game.d.ts'), example, compiler, rules, languages: languages(from), templates: Object.fromEntries(Object.entries(templates).sort(([a], [b]) => a < b ? -1 : 1)) }))
+const drawn = path.join(from, 'pictures'), pictures = fs.existsSync(drawn) ? fs.readdirSync(drawn).filter(f => f.endsWith('.png')) : []
+if (pictures.length) fs.mkdirSync(path.join(out, 'pictures'))
+for (const f of pictures) fs.copyFileSync(path.join(drawn, f), path.join(out, 'pictures', f))
+fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ game: text(from, 'game.d.ts'), example, compiler, rules, pictures: pictures.map(f => f.slice(0, -4)), languages: languages(from), templates: Object.fromEntries(Object.entries(templates).sort(([a], [b]) => a < b ? -1 : 1)) }))
 
 for (const [name, texts] of Object.entries(untranslated(from))) if (texts.length) console.error(`languages/${name}.json has nothing for: ${texts.map(t => JSON.stringify(t)).join(', ')}`)
 
