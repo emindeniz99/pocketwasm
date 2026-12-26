@@ -26,13 +26,16 @@ namespace WasmCore
 		[Tooltip("For Asset: a .wasm file of the project")] public WasmFile Asset;
 		[Tooltip("For File: a path, below Application.persistentDataPath if it does not begin at the root. For Url: the address")] public string Place = "";
 		[Tooltip("For File and Url: 32 bytes as base64, which tools/sign.mjs prints. With it only modules are taken that this key signed. Needs the tick Signed modules")] public string PublicKey = "";
-		[Tooltip("With a public key: the name that the module is signed for. With the tick Kept modules a module of a server stays on the device under this name, and the next start does not ask the server. Small letters, digits and -")] public string KnownAs = "";
-		[Tooltip("The version that belongs to the name. Raise it to get a newer module than the one on the device")] public int Version;
+		[Tooltip("With a public key: the name that the module is signed for. A module of a server also stays on the device under this name, and the next start does not ask the server. Small letters, digits and -. Empty: it is not kept")] public string SignedName = "";
+		[Tooltip("The lowest version to take. Raise it to get a newer module than the one on the device")] public int LowestVersion;
+		[Tooltip("For Url: a download that takes longer is an error. 0: no limit")] public int TimeoutSeconds = 60;
+		[Tooltip("For Url: a file that is larger is an error")] public float MostMegabytes = 16;
 		[Tooltip("A function to call when the module is there. Empty: none. _initialize is called by itself")] public string StartFunction = "";
 		[Tooltip("A function to call in each frame. Empty: none. It may take the seconds since the last frame, as float or double")] public string FrameFunction = "";
 		[Tooltip("Millions of steps for the start and for each call. A step is about one instruction")] public float MillionSteps = 500;
 		[Tooltip("Millions of steps for the function of each frame")] public float MillionStepsPerFrame = 20;
 		[Tooltip("The most memory that the module may use, with what the engine keeps of it")] public int Megabytes = 64;
+		[Tooltip("The most lines that the module may write into the Console in a frame. Then one line says how many were left out")] public int LinesPerFrame = 100;
 
 		readonly Limits limits = new Limits();
 		readonly long[] seconds = new long[1], nothing = new long[0];
@@ -88,7 +91,7 @@ namespace WasmCore
 		{
 			if (Source == WasmSource.Url)
 			{
-#if WASM_URL
+#if !WASM_NO_URL
 				Download();
 #else
 				Fail("load it", "modules from a server are not in this game: Project Settings > WebAssembly, tick \"Modules from a server\"");
@@ -107,58 +110,69 @@ namespace WasmCore
 			catch (Exception e) { Fail("load it", e); }
 		}
 
-		// Whether the key signed a file from outside. A key without the part that checks it is an error: to take the module then would be worse than none.
-		bool IsGood(int version, byte[] file)
+		// A module from outside. A key without the part that checks it is an error: to take the module then would be worse than none.
+		Module Read(byte[] file)
+		{
+			Check(Version(file), file);
+			return new Module(file, true, (long)Megabytes << 20);
+		}
+
+		bool Check(int version, byte[] file)
 		{
 			if (PublicKey.Length == 0) return true;
 #if WASM_SIGNATURES
-			return Signature.Of(Convert.FromBase64String(PublicKey))(KnownAs, version, file);
+			return Signature.Of(Convert.FromBase64String(PublicKey))(SignedName, version, file);
 #else
 			throw new NotSupportedException("signatures are not in this game: Project Settings > WebAssembly, tick \"Signed modules\"");
 #endif
 		}
 
-		Module Read(byte[] file)
+		// The version that a signed file has, or the lowest that the game takes: then the check says why it does not.
+		int Version(byte[] file)
 		{
-			if (!IsGood(Version, file)) throw new InvalidOperationException("this key did not sign it as " + KnownAs + ", version " + Version);
-			return new Module(file, true, (long)Megabytes << 20);
+#if WASM_SIGNATURES
+			if (PublicKey.Length > 0) return Math.Max(Signature.VersionOf(file), LowestVersion);
+#endif
+			return LowestVersion;
 		}
 
-#if WASM_LOADER && WASM_URL
-		// Null: the module is not to be kept.
-		Loader Kept()
-		{
-			if (KnownAs.Length == 0) return null;
-			// The validator has seen the file when it came.
-			return new Loader(Application.persistentDataPath, (name, version, file) => IsGood(version, file)) { Validate = false };
-		}
+#if !WASM_NO_URL
+#if !WASM_NO_LOADER
+		// Null: the module has no name to be kept under. The validator has seen the file when it came. No folder of its own: the code of .NET that makes one weighs 4 KB.
+		Loader Kept() { return SignedName.Length == 0 ? null : new Loader(Application.persistentDataPath, (name, version, file) => Check(version, file)) { Validate = false }; }
 #endif
 
-#if WASM_URL
+		UnityEngine.Networking.UnityWebRequest download;
+		long MostBytes { get { return (long)(MostMegabytes * 1e6f); } }
+
 		// With a callback and not as a coroutine: with that, the stripping level Minimal keeps 23 KB of all kinds of lists of .NET.
 		void Download()
 		{
-#if WASM_LOADER
+#if !WASM_NO_LOADER
 			Module kept;
-			try { kept = Kept()?.Find("wasm-" + KnownAs, Version); }
+			try { kept = Kept()?.Find("wasm-" + SignedName, LowestVersion); }
 			catch (Exception e) { Fail("load it", e); return; }
 			if (kept != null) { Begin(kept); return; }
 #endif
-			var request = UnityEngine.Networking.UnityWebRequest.Get(Place);
+			var request = download = UnityEngine.Networking.UnityWebRequest.Get(Place);
+			request.timeout = TimeoutSeconds;
 			request.SendWebRequest().completed += done =>
 			{
 				using (request)
 				{
+					download = null;
 					if (this == null) return; // the object is gone
+					if ((long)request.downloadedBytes > MostBytes) { Fail("load it", "it has more than " + MostMegabytes + " MB, the most that this component downloads: " + Place); return; }
 					if (request.result != UnityEngine.Networking.UnityWebRequest.Result.Success) { Fail("load it", request.error + ": " + Place); return; }
 					Module module;
 					try
 					{
 						byte[] file = request.downloadHandler.data;
 						module = Read(file);
-#if WASM_LOADER
-						try { Kept()?.Keep("wasm-" + KnownAs, Version, file); }
-						catch (IOException) { } // no room on the device: it runs, and is loaded again the next time
+#if !WASM_NO_LOADER
+						// No room or no rights on the device: it runs, and the next start loads it again.
+						try { Kept()?.Keep("wasm-" + SignedName, Version(file), file); }
+						catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("WebAssembly: " + ModuleName + ": could not keep it on the device, so the next start loads it again: " + e.Message, this); }
 #endif
 					}
 					catch (Exception e) { Fail("load it", e); return; }
@@ -178,7 +192,7 @@ namespace WasmCore
 				limits.Fuel = Steps(MillionSteps);
 				limits.Bytes = (long)Megabytes << 20;
 				Store store = NewStore();
-#if WASM_WASI
+#if !WASM_NO_WASI
 				new Wasi { Arguments = new[] { ModuleName }, Write = Print }.AddTo(Imports, module);
 #endif
 				Instance made = Make != null ? Make(module, Imports, store) : new Instance(module, Imports, store);
@@ -188,7 +202,7 @@ namespace WasmCore
 					doing = "call " + StartFunction;
 					try { made.Call(StartFunction); }
 					catch (WasmTrap e) when (e.Kind == TrapKind.Exit && e.Code == 0) { }
-#if WASM_WASI
+#if !WASM_NO_WASI
 					if (line.Length > 0) EndLine(1);
 #endif
 				}
@@ -210,6 +224,12 @@ namespace WasmCore
 
 		void Update()
 		{
+#if !WASM_NO_WASI
+			EndFrame();
+#endif
+#if !WASM_NO_URL
+			if (download != null && (long)download.downloadedBytes > MostBytes) download.Abort();
+#endif
 			if (frame == null) return;
 			seconds[0] = isDouble ? Bits.Of((double)Time.deltaTime) : Bits.Of(Time.deltaTime);
 			limits.Fuel = Steps(MillionStepsPerFrame);
@@ -227,6 +247,10 @@ namespace WasmCore
 
 		void Fail(string doing, string why)
 		{
+#if !WASM_NO_WASI
+			// The last words of a program that broke often have no end of a line.
+			if (line.Length > 0) EndLine(1);
+#endif
 			Error = "WebAssembly: " + ModuleName + ": could not " + doing + ": " + why;
 			Debug.LogError(Error, this);
 		}
@@ -235,28 +259,16 @@ namespace WasmCore
 		internal static string Hint(string message)
 		{
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-			string off = "";
-#if !WASM_WASI
-			if (message.StartsWith("unknown import: wasi_snapshot_preview1", StringComparison.Ordinal)) off += ", \"WASI\"";
+			bool isOut = message.Contains("WASM_NO_");
+#if WASM_NO_WASI
+			isOut |= message.StartsWith("unknown import: wasi_snapshot_preview1", StringComparison.Ordinal);
 #endif
-			if (message == "illegal opcode" || message == "malformed value type" || message.StartsWith("malformed section id", StringComparison.Ordinal))
-			{
-#if !WASM_SIMD
-				off += ", \"SIMD\"";
-#endif
-#if !WASM_EXCEPTIONS
-				off += ", \"Exceptions\"";
-#endif
-#if !WASM_TAIL_CALLS
-				off += ", \"Tail calls\"";
-#endif
-			}
-			if (off.Length > 0) return ". If the module uses what is not in this game: Project Settings > WebAssembly, tick " + off.Substring(2);
+			if (isOut) return ". Project Settings > WebAssembly has a tick for each part";
 #endif
 			return "";
 		}
 
-#if WASM_WASI
+#if !WASM_NO_WASI
 		readonly System.Text.StringBuilder line = new System.Text.StringBuilder();
 		readonly System.Text.Decoder decoder = System.Text.Encoding.UTF8.GetDecoder(); // a letter can stand in two pieces
 
@@ -272,11 +284,22 @@ namespace WasmCore
 			}
 		}
 
+		int lines;
+
 		void EndLine(int stream)
 		{
-			if (stream == 2) Debug.LogWarning(ModuleName + ": " + line, this); else Debug.Log(ModuleName + ": " + line, this);
+			// Unity writes each line with its stack into a file. A module can make a million of them in a frame.
+			if (++lines <= LinesPerFrame) { if (stream == 2) Debug.LogWarning(ModuleName + ": " + line, this); else Debug.Log(ModuleName + ": " + line, this); }
 			line.Length = 0;
 		}
+
+		void EndFrame()
+		{
+			if (lines > LinesPerFrame) Debug.LogWarning(ModuleName + ": " + (lines - LinesPerFrame) + " more lines in one frame are not shown. Lines Per Frame of the component is the limit", this);
+			lines = 0;
+		}
+
+		void OnDisable() { EndFrame(); }
 #endif
 	}
 }

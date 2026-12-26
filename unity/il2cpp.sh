@@ -5,7 +5,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../bench/common.sh"; "$bench/unity.sh"
 [ $# -gt 0 ] || set -- Minimal Conservative Aggressive Experimental
-ticks="${TICKS-WASM_LOADER;WASM_SIGNATURES}"; ticks="${ticks:-NONE}"
+ticks="${TICKS-WASM_SIGNATURES}"; ticks="${ticks:-NONE}"
 work="$(mktemp -d "$BENCH/build/package.XXXX")"; dll="$work/dll"; mkdir -p "$dll"
 "$here/stage.sh" "$work/package"; "$here/Check/make.sh" "$work/modules"
 # shellcheck disable=SC2046 # one argument per file
@@ -14,7 +14,7 @@ csc "$dll" -target:library "-out:$dll/UnityEngine.CoreModule.dll" "$here/Check/U
 echo '[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("app")]' > "$work/friend.cs"
 # shellcheck disable=SC2046 # one argument per file
 csc "$dll" -target:library "-define:$ticks" "-out:$dll/WasmCore.Unity.dll" "$work/friend.cs" $(sources "$work/package/Components")
-{ echo "-define:$ticks"; echo "$here/Check/Program.cs"; sources "$work/package/Editor"; sources "$work/package/Samples~"; } > "$work/app.rsp"
+{ echo "-define:WASM_SAMPLE_UI;$ticks"; echo "$here/Check/Program.cs"; sources "$work/package/Editor"; sources "$work/package/Samples~"; } > "$work/app.rsp"
 code=0
 for level in "$@"; do
   app="$(il2cpp "package-$level" "$dll" "@$work/app.rsp" "$level")"; mkdir "$work/run-$level"

@@ -1,0 +1,351 @@
+# Faults in what typed references and garbage collection add, in the form of faults.txt: plant.py objects.
+
+a type that comes twice gets two numbers
+References.cs
+< if (groups.TryGetValue(text, out FuncType first))
+> if (groups.TryGetValue(text, out FuncType first) && start < 0)
+
+types outside of a group are compared by their place in the file
+References.cs
+< (n < start ? numbers[n] + 1 << 1
+> (n < start ? n + 1 << 1
+
+a type that names itself looks like one that names another
+References.cs
+< n - start + 1 << 1 | 1)
+> n - start + 1 << 1)
+
+null and not null are the same type
+References.cs
+< << 9 | t & Type.NotNull | 1;
+> << 9 | 1;
+
+a reference that can be null stands where none may
+References.cs
+< || (want & ~t & Type.NotNull) != 0) return false;
+> ) return false;
+
+every function fits every type of functions
+References.cs
+< return x > 0 ? Is(All[x - 1], All[y - 1]) :
+> return x > 0 ? true :
+
+nofunc fits no type of functions
+References.cs
+< t == (want == Type.Func ? Type.NoFunc : Type.None);
+> t == Type.None;
+
+a variable without a value can be read
+References.cs
+< if ((t & Type.NotNull) != 0 && variable >= parameters.Length && (written == null
+> if (variable < 0 && (written == null
+
+what an inner block wrote counts behind it
+References.cs
+< while (writes > c.Writes) written[order[--writes]] = false;
+> ;
+
+parameters have to be written too
+References.cs
+< if ((t & Type.NotNull) != 0 && variable >= parameters.Length &&
+> if ((t & Type.NotNull) != 0 &&
+
+a table of references that are not null starts with null
+References.cs
+< else if ((one.Type & Type.NotNull) != 0) Mismatch();
+> ;
+
+an indirect call through a reference to null
+References.cs
+< if (f == null) Fail.Trap("null function reference"); return f;
+> return f;
+
+after a jump on null the reference may still be null
+References.cs
+< Push(takes); Push(t | Type.NotNull); } break;\n\t\t\t\tcase Op.BrOnNonNull
+> Push(takes); Push(t & ~Type.NotNull); } break;\n\t\t\t\tcase Op.BrOnNonNull
+
+a jump on null forgets the reference
+References.cs
+< if (r < L) Variable(r); else Push(r, 0);
+> Push(r, 0);
+
+a jump on null happens on something
+References.cs
+< jump = Op.BrIfNot; jumpA = r;
+> jump = Op.BrIf; jumpA = r;
+
+a jump on something keeps the reference on the stack
+References.cs
+< jumpA = Top(); jumpB = 0;\n\t\t\tLeave(l);\n\t\t\tDrop();
+> jumpA = Top(); jumpB = 0;\n\t\t\tLeave(l);
+
+a jump with a value forgets to move it
+References.cs
+< int over = cn;\n\t\t\tEmit(Opposite(jump), -1, jumpA, jumpB);\n\t\t\tGo(l);
+> int over = cn;\n\t\t\tEmit(Opposite(jump), -1, jumpA, jumpB);\n\t\t\tJump(Op.Br, 0, 0, l);
+
+a constant has no register
+References.cs
+< if (v[n - 1] == Constant) Flush(1);
+> ;
+
+a table forgets the constant that it starts with
+Instance.cs
+< one.At > 0 ? (int)Constant(r, one.At) : 0
+> 0
+
+a global that changes can be imported as a more general type
+Externs.cs
+< (Mutable ? Type == wanted.Type : Store.List.Fits(Type, wanted.Type))
+> Store.List.Fits(Type, wanted.Type)
+
+a reference is not checked for null
+Interpreter.cs
+< case Op.RefAsNonNull: if ((int)s[fp + i.A] == 0) Fail.Trap("null reference"); break;
+> case Op.RefAsNonNull: break;
+
+registers are no roots
+Heap.cs
+< for (int i = 0; i < used; i++) Mark((int)Stack[i], ref n);
+> ;
+
+the last register is no root
+Heap.cs
+< for (int i = 0; i < used; i++) Mark(
+> for (int i = 0; i < used - 1; i++) Mark(
+
+globals are no roots
+Heap.cs
+< for (int i = 0; i < globalCount; i++) Mark((int)Globals[i], ref n);
+> ;
+
+tables are no roots
+Heap.cs
+< foreach (int one in tables[i].Items) Mark(one, ref n); }
+> }
+
+segments of elements are no roots
+Heap.cs
+< foreach (int one in instances[i].Elements[k]) Mark(one, ref n); }
+> }
+
+references in structures are not followed
+Heap.cs
+< foreach (int place in t.Followed) Mark(heap[p + place], ref n);
+> { }
+
+the first element of an array is not followed
+Heap.cs
+< for (int i = heap[p + 1]; i > 0; i--) Mark(
+> for (int i = heap[p + 1]; i > 1; i--) Mark(
+
+the values of an exception are not followed
+Heap.cs
+< foreach (long one in values) Mark((int)one, ref n);
+> ;
+
+an object is marked but not looked into
+Heap.cs
+< 			Open(r, ref n);\n		}\n\n		void Open
+> 		}\n\n		void Open
+
+C# loses an object that it gave
+Heap.cs
+< spare[i] = outside[i];\n#if
+> if (i > 0) spare[i] = outside[i];\n#if
+
+a gap ends one object too late
+Heap.cs
+< if (end - cursor >= words) return;
+> if (end - cursor >= words - 2) return;
+
+a new object forgets to say where it starts
+Heap.cs
+< starts[p >> 6] |= 1 << (p >> 1);
+> if (words < 40) starts[p >> 6] |= 1 << (p >> 1);
+
+a small number is taken for the place of an object
+Heap.cs
+< if ((r & 1) != 0 || r >= heap.Length) return;
+> if (r >= heap.Length) return;
+
+numbers of 64 bits in a structure lose their upper half
+Heap.cs
+< if (size > 2) h[place + 1] = (int)(x >> 32);
+> ;
+
+vectors in a structure lose their upper half
+Heap.cs
+< h[place + 2] = (int)x; h[place + 3] = (int)(x >> 32); }
+> h[place + 2] = (int)x; }
+
+a new structure with defaults keeps what stood there
+Heap.cs
+< Array.Clear(h, p + 1, t.Words - 1); return p;
+> return p;
+
+a new array with defaults keeps what stood there
+Heap.cs
+< Array.Clear(heap, p + 2, ArrayWords(length, t.Log) - 2);
+> ;
+
+an array ends one element late
+Heap.cs
+< if ((uint)i >= (uint)h[p + 1]) Fail.Trap("out of bounds array access");
+> if ((uint)i > (uint)h[p + 1]) Fail.Trap("out of bounds array access");
+
+a range of an array ends one element late
+Heap.cs
+< if (from + count > (uint)h[p + 1])
+> if (from + count > (uint)h[p + 1] + 1L)
+
+filling skips the elements before the first whole word
+Heap.cs
+< for (; count > 0 && (from & each - 1) != 0; count--) SetElement(h, p, from++, log, x);
+> for (; count > 0 && (from & each - 1) != 0; count--) from++;
+
+filling forgets the last elements
+Heap.cs
+< for (int i = 0; i < count; i++) SetElement(h, p, from + i, log, x);\n#if
+> for (int i = 0; i < count - 1; i++) SetElement(h, p, from + i, log, x);\n#if
+
+writing an element of 16 bits changes its neighbour
+Heap.cs
+< h[p] = h[p] & ~(0xFFFF << k) | ((int)x & 0xFFFF) << k;
+> h[p] = ((int)x & 0xFFFF) << k;
+
+a small number has only 30 bits
+Heap.cs
+< x >> 1 : (int)((uint)x >> 1);
+> x << 1 >> 2 : (int)((uint)x >> 1);
+
+small numbers without sign keep it
+Heap.cs
+< x >> 1 : (int)((uint)x >> 1);
+> x >> 1 : x >> 1;
+
+null passes each test
+Heap.cs
+< if (r == 0) return (want & Type.NotNull) == 0;
+> if (r == 0) return true;
+
+an object of C# is part of eq
+Heap.cs
+< return form == Type.Eq ? r > 0 || (r & 1) != 0 :
+> return form == Type.Eq ? true :
+
+an object is of each type that it is a part of, but not of its own
+Objects.cs
+< return t == want || t.Line.Length > depth && t.Line[depth - 1] == want;
+> return t == want || t.Line.Length > depth + 1 && t.Line[depth - 1] == want;
+
+a cast that fails goes on
+Interpreter.cs
+< if (!Is((int)s[fp + i.A], i.B)) Fail.Trap("cast failure");
+> ;
+
+a jump after a test goes the wrong way when it is the opposite
+Compiler.cs
+< if (jump == Op.BrOnCast) return Op.BrOnCastFail;
+> if (jump == Op.BrOnCast) return Op.BrOnCast;
+
+a test before an if is turned around
+Compiler.cs
+< jump = when ? Op.BrOnCast : Op.BrOnCastFail;
+> jump = when ? Op.BrOnCastFail : Op.BrOnCast;
+
+fields of 64 bits take one place
+Objects.cs
+< Words += Type.Size(Params[i]) < 3 ? 1 :
+> Words += Type.Size(Params[i]) < 4 ? 1 :
+
+a field with sign is read without
+Objects.cs
+< (size < 2 ? size * 2 + (kind >> 1) :
+> (size < 2 ? size * 2 + 1 :
+
+types that say final and types that do not are the same
+Objects.cs
+< (t.Final ? 0x100 : 0) |
+> 0 |
+
+fields that can change and fields that cannot are the same
+Objects.cs
+< key.Append(t.Mutable[i] ? '1' : '0');
+> ;
+
+a type may be a part of one that is final
+Objects.cs
+< if (super.Final || t.Form
+> if (t.Form
+
+a field that can change may have another type in a part
+Objects.cs
+< !(t.Mutable[i] ? x == y : Fits(x, y))
+> !Fits(x, y)
+
+parameters of a part go the wrong way
+Objects.cs
+< t.Form == Type.Func ? !Fits(y, x) :
+> t.Form == Type.Func ? !Fits(x, y) :
+
+a field that cannot change is written
+Objects.cs
+< if (!t.Mutable[Y]) Fail.Invalid("immutable field");
+> ;
+
+an array that cannot change is written
+Objects.cs
+< if (written && !t.Mutable[0])
+> if (written && !t.Mutable[0] && X < 0)
+
+after a cast that failed the operand is thought to be not null
+Objects.cs
+< other = (Y & Type.NotNull) == 0 ? from | Type.NotNull : from;
+> other = from | Type.NotNull;
+
+an indirect call takes only the very type
+Interpreter.cs
+< && !TypeList.Is(f.Type, List.All[target & 0xFFFFF])) Fail
+> ) Fail
+
+a constant forgets the upper half of a vector
+Module.cs
+< if (n > 0) high[n - 1] = r.High;
+> ;
+
+a cast behind a block is left out because of a jump in front of its end
+Objects.cs
+< if (castPlace != cn || castDepth != ln ||
+> if (castPlace != cn ||
+
+a cast to another type is left out behind a jump
+Objects.cs
+< || code[cn - 1].B != Y) Emit
+> ) Emit
+
+a relaxed product with the other sign keeps its sign
+Simd.cs
+< r = (float)((minus ? -r : r) + Bits.Float(z));
+> r = (float)(r + Bits.Float(z));
+
+a relaxed product of doubles forgets what is added
+Simd.cs
+< r = (double)((minus ? -r : r) + Bits.Double(z));
+> r = (double)(minus ? -r : r);
+
+a relaxed sum of four products adds only two
+Simd.cs
+< int each = wide ? 4 : 2;\n\t\t\tfor (int k = 0; k < 16 / each; k++)
+> int each = wide ? 4 : 2;\n\t\t\tfor (int k = 0; k < 8 / each; k++)
+
+a relaxed sum forgets the number that is added
+Simd.cs
+< long sum = wide ? Vector.Get(e, f, 32, k, false) : 0;
+> long sum = 0;
+
+a number that the core uses inside is an operation of a file
+Simd.cs
+< else if (own.IndexOf((char)op) >= 0) Fail.Malformed("illegal opcode");
+> 

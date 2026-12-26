@@ -3,15 +3,11 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>9.0</LangVersion>
-    <AssemblyName>attack</AssemblyName>
-    <ServerGarbageCollector>false</ServerGarbageCollector>
-    <!-- Times count here, and code that .NET has not optimized yet says nothing. -->
-    <TieredCompilation>false</TieredCompilation>
+    <AssemblyName>compilers</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
     <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Safety/Build.cs" />
     <ProjectReference Include="../../src/WasmCore/WasmCore.csproj" />
   </ItemGroup>
 </Project>

@@ -1,5 +1,5 @@
+#if !WASM_NO_SNAPSHOTS
 using System;
-using System.IO;
 
 namespace WasmCore
 {
@@ -34,22 +34,21 @@ namespace WasmCore
 		public Instance Start(Module module, Imports imports, Func<Store> store, Action<Instance> first)
 		{
 			WasSaved = false; NotSaved = null;
-			Instance instance;
-			for (int place = 0; place < 2; place++)
-				try
-				{
-					byte[] state = TwoPlaces.Read(path, place, out int found);
-					if (state == null || found != version) continue;
-					instance = Instance.Continue(state, module, imports, store());
-					WasSaved = true;
-					return instance;
-				}
-				catch (Exception e) when (e is WasmTrap || e is IOException || e is UnauthorizedAccessException) { }
+			Instance instance = null;
+			TwoPlaces.Find(path, (found, state) =>
+			{
+				if (found != version) return false;
+				try { instance = Instance.Continue(state, module, imports, store()); return true; }
+				catch (WasmTrap) { return false; }
+			});
+			if (WasSaved = instance != null) return instance;
 			instance = new Instance(module, imports, store());
 			first(instance);
-			try { TwoPlaces.Write(path, version, instance.Save()); }
-			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { NotSaved = e; }
+			// None of the files there is of use, so whichever goes is no loss.
+			try { TwoPlaces.Write(path, version, instance.Save(), (found, state) => false); }
+			catch (Exception e) when (TwoPlaces.IsOfFiles(e) || e is InvalidOperationException) { NotSaved = e; }
 			return instance;
 		}
 	}
 }
+#endif

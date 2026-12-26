@@ -46,6 +46,7 @@ namespace WasmCore.Samples
 				imports.Add(Name, name, functions[at + 1], c =>
 				{
 					// The plugin needs the memory of the program, which is there when the program calls for the first time.
+					if (c.Caller?.Memory == null) throw new WasmTrap(TrapKind.Trap, "out of bounds memory access");
 					if (plugin == null) plugin = new Instance(module, Game(c.Caller.Memory), c.Caller.Store);
 					if (answer == null) answer = plugin.Function(name);
 					var arguments = new long[takes.Length];

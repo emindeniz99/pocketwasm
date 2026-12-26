@@ -447,13 +447,13 @@ Signature.cs
 
 one module for another
 Signature.cs
-< good = r.Name() == name && r.U() == version;
-> good = r.Name() != "" && r.U() == version;
+< if (about != name)
+> if (about == null)
 
 an old module for a new one
 Signature.cs
-< good = r.Name() == name && r.U() == version;
-> good = r.Name() == name;
+< if (signed != version)
+> if (signed < 0)
 
 half a file in the folder
 TwoPlaces.cs
@@ -549,3 +549,28 @@ WASI in the place of what the game gave
 Wasi.cs
 < if (names[i] != Name || imports.Has(Name, names[i + 1])) continue;
 > if (names[i] != Name) continue;
+
+a comparison takes a constant although a jump brings something else
+Compiler.cs
+< if (jumpB >= L && last > 0 && target != last &&
+> if (jumpB >= L && last > 0 &&
+
+a clause of a block that a tail call left
+Interpreter.cs
+< if (!Called(to, at, f, 0, fp, bottom))
+> if (!Called(to, at, f, pc, fp, bottom))
+
+exceptions of a module do not cross C#
+Exceptions.cs
+< e.Thrown = x;\n#else
+> \n#else
+
+an exception of another store
+Exceptions.cs
+< when (e.Thrown != null && e.Thrown.Tag.Store == this)
+> when (e.Thrown != null)
+
+globals after an exception that crossed C#
+Interpreter.cs
+< { globals = Globals; goto Resume; }
+> goto Resume;

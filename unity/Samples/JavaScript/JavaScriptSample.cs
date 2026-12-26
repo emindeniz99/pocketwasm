@@ -5,7 +5,7 @@ namespace WasmCore.Samples
 {
 	/// <summary>
 	/// Add it to an empty object and press Play twice: scripts in JavaScript that nobody compiled, run by QuickJS. The engine is not in the game: it comes from an address, 0.68 MB.
-	/// The first start brings QuickJS up, loads the library heroes.txt and saves the state on the device. The second one goes on from there. With the tick Kept modules the engine stays on the device too.
+	/// The first start brings QuickJS up, loads the library heroes.txt and saves the state on the device. The second one goes on from there. The engine stays on the device too.
 	/// </summary>
 	public sealed class JavaScriptSample : MonoBehaviour
 	{
@@ -23,14 +23,14 @@ namespace WasmCore.Samples
 			scripts.Give("pay", a =>
 			{
 				var price = (double)a[0];
-				if (price > gold) throw new InvalidOperationException("you have " + gold + " gold");
+				if (!(price >= 0 && price <= gold)) throw new InvalidOperationException("you have " + gold + " gold");
 				return gold -= price;
 			});
 			scripts.Give("chance", a => (double)UnityEngine.Random.value);
 
 			// The same in the Inspector: a component WebAssembly and a component WebAssembly Saved Start.
 			WasmBehaviour quickjs = WasmBehaviour.Create(gameObject, Engine);
-			if (Engine == null) { quickjs.Source = WasmSource.Url; quickjs.Place = Address; quickjs.KnownAs = "quickjs"; quickjs.Version = 1; }
+			if (Engine == null) { quickjs.Source = WasmSource.Url; quickjs.Place = Address; quickjs.SignedName = "quickjs"; }
 			scripts.AddTo(quickjs.Imports).MissingFunctionsTrap = true; // of modules and other things that this game has no use for
 			string library = Resources.Load<TextAsset>("heroes").text;
 			saved = gameObject.AddComponent<WasmSavedStart>();

@@ -26,7 +26,7 @@ namespace WasmCore
 
 		Instance Make(Module module, Imports imports, Store store)
 		{
-#if WASM_SNAPSHOTS
+#if !WASM_NO_SNAPSHOTS
 			var behaviour = GetComponent<WasmBehaviour>();
 			// The device may delete what is there when it needs room, and no backup has it. No folder of its own: the code of .NET that makes one weighs 4 KB.
 			var saved = new SavedStart(Application.temporaryCachePath + "/wasm-" + (FileName.Length > 0 ? FileName : behaviour.ModuleName) + ".state", Version);

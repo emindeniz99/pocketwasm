@@ -87,13 +87,13 @@ that function is not called any more; `Error` of the component has the text. `Ca
 A new project has each finished part of WebAssembly. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Small saves:
 
 - **Full**: everything.
-- **Small**: the core with the validator. Without SIMD, exceptions, tail calls, WASI, saved states and modules from a server.
+- **Small**: the core with the validator. Without SIMD, exceptions, tail calls, typed references, objects, WASI, saved states and modules from a server.
 - **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
 
 **Kept modules** and **Signed modules** have ticks of their own and are in neither, because they are no part of WebAssembly.
 
-A module that needs a part that is off gets an error with the name of the tick, when its file is imported. A finished game says only what failed, so look in the editor. **Apply** writes all changes at once, as scripting define symbols
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS`, `WASM_NO_URL`, and to add something `WASM_LOADER` for kept modules and `WASM_SIGNATURES` for signed ones.
+A module that needs a part that is off gets an error with the symbol of that part, when its file is imported. A finished game says only what failed, so look in the editor. **Apply** writes all changes at once, as scripting define symbols
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS`, `WASM_NO_URL`, and `WASM_SIGNATURES` for signed modules.
 
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 

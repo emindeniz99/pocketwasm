@@ -6,7 +6,7 @@ sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -p
 program() { # FOLDER
   local more=(); [ "$1" != Use ] || more=("$here/Safety/Build.cs" "$here/../samples/wasi/WasiPlugin.cs")
   mkdir -p "$out/$1"
-  dotnet "$csc" -nologo -noconfig -nostdlib -optimize+ -langversion:9.0 -warn:0 "-define:WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER;WASM_SIGNATURES" -r:$library/mscorlib.dll -r:$library/System.dll -r:$library/System.Core.dll \
+  dotnet "$csc" -nologo -noconfig -nostdlib -optimize+ -langversion:9.0 -warn:0 "-define:WASM_SIGNATURES" -r:$library/mscorlib.dll -r:$library/System.dll -r:$library/System.Core.dll \
     "-out:$out/$1/app.exe" "$here"/../src/WasmCore/*.cs "$here/$1"/*.cs "${more[@]}" >&2 || return 1
   echo "$out/$1/app.exe"
 }
@@ -18,4 +18,5 @@ app="$(program Random)"
 for i in 0 1 2; do parts=("simd tail exceptions" "" "simd operations")
   node --experimental-wasm-exnref "$here/Random/make.js" $((8000 + i)) $((i < 2 ? 2000 : 30)) "${parts[$i]}" > "$out/$i.txt"; mono "$app" "$out/$i.txt" || code=1
 done
+node --experimental-wasm-exnref "$here/Random/objects.js" 8000 1000 "simd exceptions" > "$out/objects.txt"; mono "$app" "$out/objects.txt" || code=1
 exit $code

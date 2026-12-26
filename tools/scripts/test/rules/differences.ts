@@ -21,6 +21,8 @@ export function all(s: string, n: number): void { const day = new Date(n);
   new Proxy({}, {}) // ! Proxy
   Reflect.ownKeys({}) // ! Reflect
   new Intl.NumberFormat() // ! Intl
+  Atomics.load(new Int32Array(1), 0) // ! one thread
+  new SharedArrayBuffer(8) // ! one thread
   eval("1") // ! eval
   new Function("1") // ! Function
   new WeakMap() // ? alive

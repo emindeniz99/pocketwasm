@@ -121,7 +121,7 @@ static class Program
 		right(one, "at the same size");
 		var smaller = new Instance(module); smaller.Call("put", 60000, 3); smaller.Restore(state);
 		right(smaller, "a smaller one");
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 		// A vector: set() makes both halves 7, half(1) reads the upper one of a variable that starts with 1 and 2.
 		var vector = new Module(new Build().Type("", "").Type("", "l").Function(0, null, 0x42, 7, 0xFD, 18, 0x24, 0).Function(1, null, 0x23, 0, 0xFD, 29, 1)
 			.Add(6, 0x7B, 1, 0xFD, 12, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0x0B).Export("set", 0, 0).Export("half", 0, 1).Bytes());
@@ -369,6 +369,9 @@ static class Program
 		Check(loader.Find("another") == null, "another name");
 		foreach (string name in new[] { "unsigned", "other-key", "other-name", "changed", "longer", "shorter", "moved" }) Same(End(() => loader.Keep("plugin", 5, Bytes(name + ".wasm"))), "Malformed", name);
 		Same(End(() => loader.Keep("plugin", 6, good)), "Malformed", "version 5 as version 6");
+		Same(Signature.VersionOf(good) + " " + Signature.VersionOf(newer) + " " + Signature.VersionOf(Bytes("unsigned.wasm")) + " " + Signature.VersionOf(new byte[3]) + " " + Signature.VersionOf(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 99, 5 }), "5 6 -1 -1 -1", "the version in a file");
+		Func<string, string> why = name => { try { loader.Read("plugin", 5, Bytes(name + ".wasm")); return ""; } catch (WasmTrap e) { return e.Message; } };
+		Same(why("unsigned") + ", " + why("other-key") + ", " + why("other-name") + ", " + why("signed-twice"), "the module is not signed, the signature is wrong, the module is signed for another name, the module is signed for version 6", "why not");
 		Check(loader.Find("plugin", 5) != null, "the kept one is still there");
 		byte[] five = File.ReadAllBytes(Directory.GetFiles(cache)[0]);
 		loader.Keep("plugin", 6, newer);

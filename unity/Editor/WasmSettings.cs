@@ -15,7 +15,7 @@ namespace WasmCore.Editor
 	{
 		internal sealed class Part
 		{
-			public string Name, Symbol, Text, Without;
+			public string Name, Symbol, Text, Without, Needs; // Needs: the symbol of a part that this one does not work without
 			public bool InSmall, IsExtra; // an extra is not in Full: its symbol switches it on, and that of another part leaves it out
 		}
 
@@ -24,19 +24,22 @@ namespace WasmCore.Editor
 		{
 			new Part { Name = "Validator", Symbol = "WASM_NO_VALIDATOR", InSmall = true, Text = "refuses a wrong module before it runs, in the importer too",
 				Without = "a wrong module can give wrong results or a WasmTrap in the middle. It still cannot reach the game's memory" },
-			new Part { Name = "SIMD", Symbol = "WASM_NO_SIMD", Text = "operations on 128 bits, which compilers use for images, sound and mathematics", Without = "Malformed: illegal opcode" },
-			new Part { Name = "Exceptions", Symbol = "WASM_NO_EXCEPTIONS", Text = "try, catch and throw of C++ and others, as WebAssembly 3.0 has them", Without = "Malformed: malformed section id: exceptions are not in this build" },
-			new Part { Name = "Tail calls", Symbol = "WASM_NO_TAIL_CALLS", Text = "calls that end a function without taking stack, for functional languages and some interpreters", Without = "Malformed: illegal opcode" },
+			new Part { Name = "SIMD", Symbol = "WASM_NO_SIMD", Text = "operations on 128 bits, which compilers use for images, sound and mathematics", Without = "Malformed: the module needs a part that WASM_NO_SIMD took out of this build" },
+			new Part { Name = "Relaxed SIMD", Symbol = "WASM_NO_RELAXED_SIMD", Needs = "WASM_NO_SIMD", Text = "a few more of them, which may round in another way on another device",
+				Without = "Malformed: the module needs a part that WASM_NO_RELAXED_SIMD took out of this build" },
+			new Part { Name = "Exceptions", Symbol = "WASM_NO_EXCEPTIONS", Text = "try, catch and throw of C++ and others, as WebAssembly 3.0 has them", Without = "Malformed: the module needs a part that WASM_NO_EXCEPTIONS took out of this build" },
+			new Part { Name = "Tail calls", Symbol = "WASM_NO_TAIL_CALLS", Text = "calls that end a function without taking stack, for functional languages and some interpreters", Without = "Malformed: the module needs a part that WASM_NO_TAIL_CALLS took out of this build" },
+			new Part { Name = "Typed references", Symbol = "WASM_NO_FUNCTION_REFERENCES", Text = "references to functions of one type, which some compilers use", Without = "Malformed: the module needs a part that WASM_NO_FUNCTION_REFERENCES took out of this build" },
+			new Part { Name = "Objects", Symbol = "WASM_NO_GC", Needs = "WASM_NO_FUNCTION_REFERENCES", Text = "objects that the engine frees by itself (WasmGC), for Kotlin, Dart, Java and others", Without = "Malformed: the module needs a part that WASM_NO_GC took out of this build" },
 			new Part { Name = "WASI", Symbol = "WASM_NO_WASI", Text = "what programs of C, Rust and others need to start and to print: the Console gets their text. No files and no network",
 				Without = "Unlinkable: unknown import: wasi_snapshot_preview1.fd_write" },
 			new Part { Name = "Saved states", Symbol = "WASM_NO_SNAPSHOTS", Text = "the component WebAssembly Saved Start, with which an engine such as QuickJS is ready at once, and Instance.Save, Restore and Continue",
 				Without = "each start is a first one, and C# that uses a state does not compile" },
-			new Part { Name = "Modules from a server", Symbol = "WASM_NO_URL", Text = "the source Url of the component. If the game has no other use of UnityWebRequest, that comes on top",
+			new Part { Name = "Modules from a server", Symbol = "WASM_NO_URL", Text = "the source Url of the component. If nothing else in the game uses UnityWebRequest, a phone downloads some 620 KB more, most of it Unity's own C++",
 				Without = "modules from a server are not in this game" },
-			new Part { Name = "Kept modules", Symbol = "WASM_LOADER", IsExtra = true, Text = "a module of a server stays on the device, so the next start does not wait for the server and works without a network. "
-				+ "Not in Full, because it is no part of WebAssembly", Without = "each start asks the server" },
-			new Part { Name = "Signed modules", Symbol = "WASM_SIGNATURES", IsExtra = true, Text = "takes only modules that your key signed (Ed25519), for their name and version. "
-				+ "Not in Full, because it is no part of WebAssembly, and a game that trusts its server and HTTPS does not need it", Without = "signatures are not in this game" },
+			new Part { Name = "Kept modules", Symbol = "WASM_NO_LOADER", InSmall = true, Text = "a module of a server stays on the device, so the next start does not wait for the server and works without a network. Also the class Loader", Without = "each start asks the server, and C# that uses Loader does not compile" },
+			new Part { Name = "Signed modules", Symbol = "WASM_SIGNATURES", Needs = "WASM_NO_LOADER", IsExtra = true, Text = "takes only modules that your key signed (Ed25519), for their name and version. "
+				+ "No expert has checked this code. Not in Full, because it is no part of WebAssembly, and a game that trusts its server and HTTPS does not need it", Without = "signatures are not in this game" },
 		};
 
 		/// <summary>The parts that this editor was compiled with.</summary>
@@ -48,14 +51,23 @@ namespace WasmCore.Editor
 #if !WASM_NO_VALIDATOR
 				on += "validator ";
 #endif
-#if WASM_SIMD
+#if !WASM_NO_SIMD
 				on += "simd ";
 #endif
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 				on += "exceptions ";
 #endif
-#if WASM_TAIL_CALLS
+#if !WASM_NO_TAIL_CALLS
 				on += "tail-calls ";
+#endif
+#if !WASM_NO_RELAXED_SIMD
+				on += "relaxed-simd ";
+#endif
+#if !WASM_NO_FUNCTION_REFERENCES
+				on += "typed-references ";
+#endif
+#if !WASM_NO_GC
+				on += "objects ";
 #endif
 				return on;
 			}
@@ -102,7 +114,7 @@ namespace WasmCore.Editor
 			bool isOn = IsTicked(p);
 			if (EditorGUILayout.ToggleLeft(p.Name + " (" + KB(WasmSizes.Of(p.Symbol, isHigh)) + ")", isOn) != isOn) Tick(p, !isOn);
 			EditorGUI.indentLevel += 2;
-			Text(p.Text + (p.Symbol == "WASM_NO_URL" ? ": " + KB(WasmSizes.Of("WEB", isHigh)) + ", and Unity's C++" : "") + ". Without it: " + p.Without + ".");
+			Text(p.Text + ". Without it: " + p.Without + ".");
 			EditorGUI.indentLevel -= 2;
 		}
 
@@ -112,7 +124,12 @@ namespace WasmCore.Editor
 
 		static bool IsTicked(Part p) { return changes.TryGetValue(p.Symbol, out bool isOn) ? isOn : IsOn(p, Selected); }
 
-		static void Tick(Part p, bool on) { if (IsOn(p, Selected) == on) changes.Remove(p.Symbol); else changes[p.Symbol] = on; }
+		// A part that needs another one goes with it.
+		static void Tick(Part p, bool on)
+		{
+			if (IsOn(p, Selected) == on) changes.Remove(p.Symbol); else changes[p.Symbol] = on;
+			foreach (Part other in Parts) if ((on ? other.Symbol == p.Needs : other.Needs == p.Symbol) && IsTicked(other) != on) Tick(other, on);
+		}
 
 		internal static bool IsOn(Part p, NamedBuildTarget target)
 		{
@@ -120,18 +137,19 @@ namespace WasmCore.Editor
 			return Array.IndexOf(symbols, p.Symbol) >= 0 == p.IsExtra;
 		}
 
-		// For all platforms, so that a game is the same on each. Unity compiles again by itself.
+		// For all platforms, so that a game is the same on each: also what another platform had of its own. Unity compiles again by itself.
 		static void Apply()
 		{
+			bool[] on = Parts.Select(IsTicked).ToArray();
 			foreach (NamedBuildTarget target in new[] { NamedBuildTarget.Standalone, NamedBuildTarget.Server, NamedBuildTarget.iOS, NamedBuildTarget.Android, NamedBuildTarget.WebGL, Selected }.Distinct())
 			{
 				PlayerSettings.GetScriptingDefineSymbols(target, out string[] symbols);
 				var all = new List<string>(symbols);
-				foreach (Part p in Parts)
+				for (int i = 0; i < Parts.Length; i++)
 				{
-					if (!changes.TryGetValue(p.Symbol, out bool isOn)) continue;
-					all.Remove(p.Symbol);
-					if (isOn == p.IsExtra) all.Add(p.Symbol);
+					bool isThere = on[i] == Parts[i].IsExtra;
+					if (isThere == all.Contains(Parts[i].Symbol)) continue;
+					if (isThere) all.Add(Parts[i].Symbol); else all.RemoveAll(x => x == Parts[i].Symbol);
 				}
 				if (!all.SequenceEqual(symbols)) PlayerSettings.SetScriptingDefineSymbols(target, all.ToArray());
 			}

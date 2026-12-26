@@ -14,12 +14,14 @@ static class Smith
 	{
 		if (t == 'f') return float.IsNaN(Bits.Float(x)) ? "nan" : ((int)x).ToString();
 		if (t == 'd') return double.IsNaN(Bits.Double(x)) ? "nan" : x.ToString();
-		return t == 'r' ? x == 0 ? "null" : "function" : t == 'e' ? x == 0 ? "null" : "other" : x.ToString();
+		return t == 'r' ? x == 0 ? "null" : "function" : t == 'e' || t == 'a' ? x == 0 ? "null" : "other" : x.ToString();
 	}
 
 	static string Global(char t, long x)
 	{
 		if (t == 'v' || t == 'x') return "g-";
+		// JavaScript sees a small number in a reference as a number.
+		if ((t == 'a' || t == 'e') && (x & 1) != 0) return "g" + ((int)x >> 1);
 		if (t != 'f' && t != 'd') return "g" + Show(t, x);
 		// smith.mjs cannot see whether a number is a float, so whole numbers look the same in both.
 		double d = t == 'f' ? Bits.Float(x) : Bits.Double(x);
@@ -32,6 +34,7 @@ static class Smith
 		if (w.Kind == TrapKind.Exception) return "exception";
 		string m = w.Message;
 		return m == "unreachable" ? m : m == "integer divide by zero" ? "zero" : m == "integer overflow" || m == "invalid conversion to integer" ? "overflow" : m == "out of bounds memory access" ? "memory" : m == "out of bounds table access" || m == "undefined element" ? "table"
+			: m == "null structure reference" || m == "null array reference" || m == "null i31 reference" || m == "null reference" || m == "null function reference" ? "null" : m == "cast failure" ? "cast" : m == "out of bounds array access" ? "array" : m == "too much memory: an array" ? "large"
 			: m == "uninitialized element" || m == "indirect call type mismatch" || m == "null exception reference" ? "call" : m == "call stack exhausted" ? "stack" : w.Kind + " " + m;
 	}
 
@@ -39,9 +42,12 @@ static class Smith
 	sealed class World
 	{
 		public Store Store; public Module Module; public Instance One; public List<Extern> All = new List<Extern>(); public int Calls; public string Start;
+		// The letters of smith/, which know more than Function.Signature: n is a reference that is never null.
+		readonly string[] exports;
 
 		public World(string[] p, Limits limits, Module module, byte[] state)
 		{
+			exports = p[2].Split(';');
 			Store = new Store(limits); Module = module;
 			var imports = new Imports();
 			string[] names = module.ImportNames, wants = p[1] == "" ? new string[0] : p[1].Split(';');
@@ -50,7 +56,7 @@ static class Smith
 				string[] w = wants[k].Split(':');
 				string module_ = names[k * 2], name = names[k * 2 + 1];
 				Extern x = null;
-				if (w[0] == "f") { string gives = w[2]; imports.Add(module_, name, w[1] + ":" + gives, c => { Calls++; for (int j = 1; j < gives.Length; j++) c.Result(j, Value(gives[j], Calls + j)); return gives == "" ? 0 : Value(gives[0], Calls); }); continue; }
+				if (w[0] == "f") { string gives = w[2]; imports.Add(module_, name, (w[1] + gives).IndexOfAny(new[] { 'a', 'k', 'n' }) >= 0 ? null : w[1] + ":" + gives, c => { Calls++; for (int j = 1; j < gives.Length; j++) c.Result(j, Value(gives[j], Calls + j)); return gives == "" ? 0 : Value(gives[0], Calls); }); continue; }
 				if (w[0] == "g") x = new Global(Store, w[1][0], Value(w[1][0], k), w[2] == "1");
 				else if (w[0] == "t") x = new Table(Store, w[1][0], int.Parse(w[2]), w[3] == "" ? int.MaxValue : int.Parse(w[3]));
 				else if (w[0] == "m") x = new Memory(Store, int.Parse(w[1]), w[2] == "" ? 65536 : int.Parse(w[2]));
@@ -77,7 +83,7 @@ static class Smith
 				if (!(One.Export(name) is Function f)) continue;
 				k++;
 				string s = f.Signature; int colon = s.IndexOf(':');
-				if (s.IndexOf('v') >= 0 || s.IndexOf('x') >= 0) { o.Add("-"); continue; }
+				if (s.IndexOf('v') >= 0 || s.IndexOf('x') >= 0 || exports[k - 1].Split(':')[0].IndexOf('n') >= 0) { o.Add("-"); continue; }
 				var takes = new long[colon]; var results = new long[s.Length - colon - 1];
 				for (int j = 0; j < colon; j++) takes[j] = Value(s[j], k + j);
 				try { f.Call(takes, results); var shown = new string[results.Length]; for (int j = 0; j < shown.Length; j++) shown[j] = Show(s[colon + 1 + j], results[j]); o.Add(string.Join(" ", shown)); }
@@ -113,13 +119,14 @@ static class Smith
 	//   A state that was saved goes on in another store as the instance itself does. With any amount of fuel a call ends as it does without a limit, or at the limit, and the store works afterwards. Four threads can use one module, each in its own store.
 	public static int More(string file)
 	{
-		int modules = 0, saved = 0, cannot = 0, wrong = 0, stopped = 0; var random = new Random(1);
+		int modules = 0, saved = 0, cannot = 0, wrong = 0, stopped = 0, full = 0; var random = new Random(1);
 		Action<string, string, string> differs = (what, want, got) => { if (++wrong <= 10) Console.WriteLine("DIFFERS module " + modules + ", " + what + "\n   want " + Cut(want) + "\n   got  " + Cut(got)); };
 		foreach (string line in File.ReadLines(file))
 		{
 			string[] p = line.Split('\t');
 			modules++;
-			var module = new Module(Convert.FromBase64String(p[0]));
+			Module module;
+			try { module = new Module(Convert.FromBase64String(p[0])); } catch (WasmTrap) when (Environment.GetEnvironmentVariable("MISSING") != null) { continue; }
 			var world = new World(p, Wide, module, null);
 			if (world.One == null) continue;
 			var first = new List<string>(); world.Call(first);
@@ -147,6 +154,17 @@ static class Smith
 				for (int k = 0; k < o.Count; k++) { if (o[k] == "Limit out of fuel") { stopped++; break; } if (o[k] != first[k]) { if ((o[k] + first[k]).IndexOf("stack") < 0) differs("a call with little fuel", first[k], o[k]); break; } }
 				foreach (string s in o) if (s.StartsWith("OF .NET")) differs("little fuel", "a WasmTrap", s);
 			}
+			// Little memory: a call ends at the limit or goes on, whenever that comes, and the store is as good afterwards.
+			for (int i = 0; i < 3; i++)
+			{
+				long most = random.Next(3000, 1 << random.Next(13, 21));
+				World small = null;
+				try { small = new World(p, new Limits { Bytes = most, Fuel = 20000000, Registers = 1 << 14 }, module, null); } catch (WasmTrap e) when (e.Kind == TrapKind.Limit) { }
+				if (small == null || small.One == null) { if (small != null && small.Start.StartsWith("OF .NET")) differs("start with little memory", "a WasmTrap", small.Start); continue; }
+				var o = new List<string>(); small.Call(o); small.Call(o);
+				if (small.Store.BytesUsed > most) differs("little memory", "at most " + most, small.Store.BytesUsed + "");
+				foreach (string s in o) { if (s.StartsWith("OF .NET")) { differs("little memory", "a WasmTrap", s); break; } if (s.StartsWith("Limit too much")) { full++; break; } }
+			}
 			if (modules % 50 == 0)
 			{
 				string want = Run(p); var got = new string[4]; var threads = new System.Threading.Thread[4];
@@ -154,13 +172,13 @@ static class Smith
 				for (int i = 0; i < 4; i++) { threads[i].Join(); if (got[i] != want) differs("a thread", want, got[i]); }
 			}
 		}
-		Console.WriteLine(modules + " modules, " + saved + " states saved and continued, " + cannot + " that refer to something outside, " + stopped + " calls stopped for fuel, " + wrong + " wrong");
+		Console.WriteLine(modules + " modules, " + saved + " states saved and continued, " + cannot + " that refer to something outside, " + stopped + " calls stopped for fuel, " + full + " for memory, " + wrong + " wrong");
 		return wrong > 0 || modules == 0 ? 1 : 0;
 	}
 
 	public static int Main(string file)
 	{
-		int modules = 0, wrong = 0, calls = 0, deep = 0, other = 0; var ends = new SortedDictionary<string, int>();
+		int modules = 0, wrong = 0, calls = 0, deep = 0, other = 0, parts = 0; bool missing = Environment.GetEnvironmentVariable("MISSING") != null; var ends = new SortedDictionary<string, int>();
 		foreach (string line in File.ReadLines(file))
 		{
 			string[] p = line.Split('\t');
@@ -168,13 +186,16 @@ static class Smith
 			string got = Run(p), want = p[3];
 			foreach (string s in want.Split('|')) { calls++; string key = s == "" || s[0] != (char)(s[0] | 32) || s.Length > 1 && "gmtc".IndexOf(s[0]) >= 0 && (char.IsDigit(s[1]) || s[1] == (char)45) || char.IsDigit(s[0]) || s[0] == (char)45 || s.IndexOf((char)32) > 0 ? "values" : s; ends.TryGetValue(key, out int n); ends[key] = n + 1; }
 			if (got == want) continue;
-			// How deep calls go is each engine's own.
-			if (got.IndexOf("stack") >= 0 || want.IndexOf("stack") >= 0) { deep++; continue; }
+			// How deep calls go and how much memory there is are each engine's own.
+			if (got.IndexOf("stack") >= 0 || want.IndexOf("stack") >= 0 || got.IndexOf("Limit too much memory") >= 0) { deep++; continue; }
+			// A part that is not in this build: the module is refused, and nothing else.
+			// Without the validator that shows at the first call.
+			if (missing && got.IndexOf("Malformed ") >= 0) { parts++; continue; }
 			// A type that V8 does not let JavaScript see.
-			if (want.StartsWith("refused") && want.IndexOf("TypeError") >= 0 && !got.StartsWith("refused")) { other++; continue; }
+			if (want.IndexOf("LinkError") >= 0 && got.StartsWith("Unlinkable") || want.StartsWith("refused") && want.IndexOf("TypeError") >= 0 && !got.StartsWith("refused")) { other++; continue; }
 			if (++wrong <= 12) Console.WriteLine("DIFFERS module " + modules + "\n   V8   " + Cut(want) + "\n   core " + Cut(got));
 		}
-		Console.WriteLine(modules + " modules, " + calls + " things compared, " + wrong + " differ, " + deep + " end at the depth of an engine, " + other + " that JavaScript cannot link");
+		Console.WriteLine(modules + " modules, " + calls + " things compared, " + wrong + " differ, " + deep + " end at a limit of an engine, " + other + " that JavaScript cannot link" + (missing ? ", " + parts + " use what is not in this build" : ""));
 		string all = ""; foreach (var e in ends) all += e.Key + " " + e.Value + ", "; Console.WriteLine("  " + Cut(all));
 		return wrong > 0 || modules == 0 ? 1 : 0;
 	}
@@ -185,7 +206,7 @@ static class Smith
 		bool check = a.Length < 3;
 		int modules = 0, taken = 0, wrong = 0, parts = 0, calls = 0; long slowest = 0;
 		var neighbour = new Module(new Build().Type("i", "i").Add(5, 0, 1).Add(4, 0x70, 0, 4).Add(6, 0x7F, 1, 0x41, 7, 0x0B).Add(9, 0, 0x41, 1, 0x0B, 1, 0).Function(0, null, 0x23, 0, 0x20, 0, 0x6A).Export("f", 0, 0).Export("t", 1, 0).Export("m", 2, 0).Export("g", 3, 0).Bytes());
-		var watch = new System.Diagnostics.Stopwatch();
+		var watch = new System.Diagnostics.Stopwatch(); var appeals = new List<string>();
 		foreach (string line in File.ReadLines(a[1]))
 		{
 			modules++;
@@ -203,8 +224,8 @@ static class Smith
 				if (check && (module != null) != (p[1] == "1"))
 				{
 					// V8 knows proposals that the core has not, and has other limits.
-					if (module == null && (why.IndexOf("only ") >= 0 || why == "malformed memop flags" || why == "illegal opcode" || why == "malformed value type" || why == "malformed reference type" || why.StartsWith("malformed type") || why == "malformed block type" || why.StartsWith("malformed tag") || why.StartsWith("more than"))) parts++;
-					else bad = module == null ? "V8 takes it: " + why : "V8 refuses it";
+					if (module == null && (why.IndexOf("only ") >= 0 || why.IndexOf(" took out ") >= 0 || why == "malformed memop flags" || why == "illegal opcode" || why == "malformed value type" || why == "malformed reference type" || why.StartsWith("malformed type") || why == "malformed block type" || why.StartsWith("malformed tag") || why.StartsWith("more than"))) parts++;
+					else { appeals.Add((module == null ? "0" : "1") + "\t" + modules + "\t" + p[0] + "\t" + why); }
 				}
 				else if (check && why != null && why.StartsWith("by ")) bad = why;
 				if (module != null)
@@ -241,6 +262,8 @@ static class Smith
 			if (watch.ElapsedMilliseconds > 3000) bad = "took " + watch.ElapsedMilliseconds + " ms";
 			if (bad != null && ++wrong <= 8) Console.WriteLine("WRONG module " + modules + " " + Cut(bad) + "\n  " + (p[0].Length > 3000 ? p[0].Length + " letters" : p[0]));
 		}
+		// Where V8 and the core differ, a third one decides: damage.sh.
+		File.WriteAllLines(a[1] + ".appeals", appeals);
 		Console.WriteLine(modules + " damaged modules" + (check ? "" : ", not checked") + ", " + taken + " taken, " + calls + " calls, " + parts + " use parts that only V8 has, " + wrong + " wrong, the slowest took " + slowest + " ms");
 		return wrong > 0 || modules == 0 ? 1 : 0;
 	}
