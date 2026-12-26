@@ -32,7 +32,7 @@ faults = [
     ('JzScript.cs', '(details & Kind) == Byte', 'true'),
     ('JzScript.cs', 'if ((uint)length > 1 << 29) throw', 'if (false) throw'),
     ('JzScript.cs', 'if (compact == null ||', 'if (true ||'),
-    ('JzScript.cs', '			IsBroken |= !ended;\n#if', '#if'),
+    ('JzScript.cs', '			IsBroken |= !ended;\n#if !WASM_NO_PAUSE', '\n#if !WASM_NO_PAUSE'),
     ('JzScript.cs', 'finally { depth--; IsBroken |= !ended; }', 'finally { depth--; }'),
     ('JzScript.cs', 'return c => 0;', 'return c => throw new WasmTrap(TrapKind.Trap, name);'),
     ('Script.cs', '			started = true;\n', ''),
