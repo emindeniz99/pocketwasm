@@ -500,6 +500,31 @@ namespace WasmCore
                         depth--;
                         goto Resume;
 #endif
+#if !WASM_NO_STACKS
+                    case Op.StackResume:
+                    case Op.StackSuspend:
+                        to = Turn(i.Op, f, pc, fp, bottom);
+                        if (to == null)
+                            goto Resume;
+                        at = entry;
+                        goto Enter;
+#endif
+#if WASM_SWITCHING
+                    case Op.Suspend:
+                    case Op.Resume:
+                    case Op.ResumeThrow:
+                    case Op.ResumeThrowRef:
+                    case Op.Switch:
+                        to = Switching(ref i, f, pc, fp, bottom);
+                        if (to == null)
+                            goto Resume;
+                        if (i.Op == Op.Resume)
+                            goto Call;
+                        at = entry;
+                        if (to.Host != null)
+                            Fail.Trap("a switch to a function of C#");
+                        goto Enter;
+#endif
 #if !WASM_NO_EXCEPTIONS
                     case Op.Throw:
                     case Op.ThrowRef:
@@ -1263,6 +1288,15 @@ namespace WasmCore
                     break;
                 case Op.CheckPlace:
                     CheckPlace(ref i, fp, f.Home);
+                    break;
+#endif
+#if !WASM_NO_STACKS
+                case Op.StackEnd:
+                    {
+                        Stacks group = f.Home.Group;
+                        group.Remove(group.Find((int)s[fp]));
+                        s[fp] = 1;
+                    }
                     break;
 #endif
                 default:

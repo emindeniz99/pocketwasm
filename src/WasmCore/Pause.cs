@@ -35,11 +35,6 @@ namespace WasmCore
         internal int Size,
             Calls,
             Apart = -1;
-#if !WASM_NO_STACKS
-
-        // What it is for the class Stacks.
-        internal Stacks.One Stack;
-#endif
 
         internal Execution(Function function, long[] arguments)
         {
@@ -179,20 +174,12 @@ namespace WasmCore
             get { return CanStop && running.Waits != null; }
         }
 
-        // again: one that has its results and that nobody else knows, so that a turn of stacks makes no garbage.
-        internal Pending Wait(FuncType type, int at, Pending again = null)
+        internal Pending Wait(FuncType type, int at)
         {
             if (!CanStop)
                 Fail.Trap(
                     "a C# function can only wait in a call that Begin made, and not inside of another C# function or one that was compiled to C#"
                 );
-            if (running.Waits == null && again != null)
-            {
-                again.Type = type;
-                again.At = at - running.At;
-                again.Results = null;
-                running.Waits = again;
-            }
             return running.Waits = running.Waits ?? new Pending(type, at - running.At);
         }
 
@@ -265,6 +252,7 @@ namespace WasmCore
             paused = x;
             top += x.Size;
             depth += x.Calls / 3;
+            clean = top;
             return moved + x.Size;
         }
 
@@ -318,9 +306,6 @@ namespace WasmCore
             bool stays = false,
                 begins = x.At < 0;
             int moved = MakeRoom(x);
-#if !WASM_NO_GC && !WASM_NO_STACKS
-            clean = top;
-#endif
             if (begins)
             {
                 Refuel();
@@ -423,6 +408,9 @@ namespace WasmCore
 
         void Leave(Execution x)
         {
+#if !WASM_NO_STACKS
+            Lost(frames, x.Bottom * 3, depth * 3, Stack, 0);
+#endif
             Free(x);
             Forget(x);
         }
@@ -450,7 +438,12 @@ namespace WasmCore
                 return;
             }
             if (x.Apart >= 0)
+            {
+#if !WASM_NO_STACKS
+                Lost(x.Frames, 0, x.Calls, x.Registers, x.At);
+#endif
                 Together(x);
+            }
             Forget(x);
         }
     }

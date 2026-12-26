@@ -98,6 +98,12 @@
   (func (export "never") (result i32) (loop $l (call $end (call $new (i32.const 4) (i32.const 0))) (br $l)) (unreachable))
   (func (export "suspend") (call $suspend))
   (func (export "resume") (param i32) (result i32) (call $resume (local.get 0)))
+  ;; A sum in both halves of a vector, for two calls that take turns.
+  (func (export "wide") (param $n i32) (result i32) (local $w v128)
+    (loop $l
+      (local.set $w (i32x4.add (local.get $w) (i32x4.splat (local.get $n))))
+      (br_if $l (local.tee $n (i32.sub (local.get $n) (i32.const 1)))))
+    (i32.add (i32x4.extract_lane 0 (local.get $w)) (i32.mul (i32.const 3) (i32x4.extract_lane 3 (local.get $w)))))
   (func (export "own") (param i32) (call $own (local.get 0) (ref.null extern)))
   ;; Two stacks that count their turns, in calls of their own.
   (global $first (mut i32) (i32.const 0)) (global $second (mut i32) (i32.const 0)) (global $counted (mut i32) (i32.const 0))

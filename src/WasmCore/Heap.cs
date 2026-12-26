@@ -519,6 +519,13 @@ namespace WasmCore
                         );
                     }
                     break;
+#if WASM_SWITCHING
+                case Op.ContNew:
+                case Op.ContBind:
+                    At(f, pc);
+                    s[fp + i.D] = Make(ref i, fp, f);
+                    break;
+#endif
                 default:
                     Fail.Invalid("an operation that is not known");
                     break;
@@ -595,6 +602,10 @@ namespace WasmCore
                 if (outside[i] is Thrown)
                     Open(r, ref n);
 #endif
+#if WASM_SWITCHING
+                if (outside[i] is Suspended)
+                    Open(r, ref n);
+#endif
                 return;
             }
             if ((r & 1) != 0 || r >= heap.Length)
@@ -628,15 +639,9 @@ namespace WasmCore
             for (int i = 0; i < apartCount; i++)
             {
                 Execution x = apart[i];
-#if !WASM_NO_STACKS
-                if (!Stays(x))
-                    continue;
-                MarkRegisters(x, ref n, ref all);
-#else
                 all += x.Size;
                 for (int k = 0; k < x.Size; k++)
                     Mark((int)x.Registers[k], ref n);
-#endif
             }
 #endif
             for (int i = 0; i < globalCount; i++)
@@ -664,7 +669,7 @@ namespace WasmCore
                     held[i] = held[--heldCount];
             }
             live = 0;
-#if !WASM_NO_PAUSE && !WASM_NO_STACKS
+#if !WASM_NO_STACKS
             int kept = MarkStacks(ref n, ref all);
 #else
             Follow(ref n, ref all);
@@ -677,6 +682,10 @@ namespace WasmCore
             for (int i = 0; i < outside.Length; i++)
                 if (outside[i] is Thrown one && spare[i] == null)
                     Take(-Size(one));
+#if WASM_SWITCHING
+                else if (outside[i] is Suspended c && spare[i] == null)
+                    Take(-c.Bytes);
+#endif
 #endif
             object[] before = outside;
             outside = spare;
@@ -693,7 +702,7 @@ namespace WasmCore
             quiet = 0;
             crowded = false;
             cursor = end = 2;
-#if !WASM_NO_PAUSE && !WASM_NO_STACKS
+#if !WASM_NO_STACKS
             EndStacks(kept);
 #endif
             Spend(used + globalCount + live + all);
@@ -708,6 +717,17 @@ namespace WasmCore
 #if !WASM_NO_EXCEPTIONS
                 if (p < 0)
                 {
+#if WASM_SWITCHING
+                    if (outside[(p & int.MaxValue) >> 1] is Suspended c)
+                    {
+                        for (int k = c.Size; k > 0; k--)
+                            Mark((int)c.Registers[k - 1], ref n);
+                        foreach (long one in c.Values)
+                            Mark((int)one, ref n);
+                        all += c.Bytes >> 3;
+                        continue;
+                    }
+#endif
                     long[] values = ((Thrown)outside[(p & int.MaxValue) >> 1]).Values;
                     all += values.Length;
                     foreach (long one in values)
@@ -765,6 +785,10 @@ namespace WasmCore
             object x = r < 0 && (r & 1) == 0 && i < outside.Length ? outside[i] : null;
 #if !WASM_NO_EXCEPTIONS
             if (x is Thrown)
+                return null;
+#endif
+#if WASM_SWITCHING
+            if (x is Suspended)
                 return null;
 #endif
             return x;

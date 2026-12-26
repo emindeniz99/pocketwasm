@@ -31,11 +31,12 @@ for name in files:
             lines.append(["register", line, c.get("name", ""), c["as"]])
         elif kind == "assert_invalid":
             left += 1
+            lines.append(["invalid", line, "", c["filename"]])
         else:
             a = c["action"]
             assert a["type"] == "invoke"
             value = lambda v: f"{v['type']}:{v.get('value', 0)}"
-            what = {"assert_return": "return", "action": "return", "assert_trap": "trap", "assert_suspension": "trap", "assert_exception": "exception"}[kind]
+            what = {"assert_return": "return", "action": "return", "assert_trap": "trap", "assert_suspension": "trap", "assert_exception": "exception", "assert_exhaustion": "Limit"}[kind]
             lines.append([what, line, a.get("module", ""), a["field"], " ".join(map(value, a["args"])), " ".join(map(value, c.get("expected", [])))])
     open(f"{out}/{name}.txt", "w").write("".join("\t".join(map(str, l)) + "\n" for l in lines))
     names.append(name + ".txt")

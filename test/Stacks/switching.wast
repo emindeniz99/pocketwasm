@@ -53,24 +53,39 @@
     (global.get $good)))
 (assert_return (invoke "drop" (i32.const 40000) (i32.const 10)) (i32.const 4000))
 
-;; The same when the function that waits has not written all its registers: they may not show what the one that resumed it had there, which knows the last continuation.
+;; The same when the function that waits has not written all its registers: they may not show what a function had there before, which knows the last continuation.
 (module
   (type $f (func)) (type $k (cont $f))
   (rec (type $box (struct (field $k (mut (ref null $k))) (field $pad i64))))
   (tag $stop)
   (elem declare func $wait)
-  (func $many (param i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32))
+  (func $many (param i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32))
+  (func $touch (param anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref anyref))
   (func $stop (result i32) (suspend $stop) (i32.const 1))
-  (func $wait (call $many (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (call $stop)))
-  (func (export "holes") (param $n i32) (result i32) (local $last (ref null $k)) (local $b (ref null $box)) (local $b0 (ref null $box)) (local $b1 (ref null $box)) (local $b2 (ref null $box)) (local $b3 (ref null $box)) (local $b4 (ref null $box)) (local $b5 (ref null $box)) (local $b6 (ref null $box)) (local $b7 (ref null $box)) (local $b8 (ref null $box)) (local $b9 (ref null $box)) (local $b10 (ref null $box)) (local $b11 (ref null $box))
+  (func $wait (call $many (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (call $stop)))
+  (func (export "holes") (param $n i32) (result i32) (local $last (ref null $k)) (local $b (ref null $box))
     (loop $l
-      (local.set $b (struct.new $box (ref.null $k) (i64.const 1)))
       (block $h (result (ref $k)) (resume $k (on $stop $h) (cont.new $k (ref.func $wait))) (unreachable))
-      (local.set $last) (struct.set $box $k (local.get $b) (local.get $last))
-      (local.set $b0 (local.get $b)) (local.set $b1 (local.get $b)) (local.set $b2 (local.get $b)) (local.set $b3 (local.get $b)) (local.set $b4 (local.get $b)) (local.set $b5 (local.get $b)) (local.set $b6 (local.get $b)) (local.set $b7 (local.get $b)) (local.set $b8 (local.get $b)) (local.set $b9 (local.get $b)) (local.set $b10 (local.get $b)) (local.set $b11 (local.get $b))
+      (local.set $last)
+      (local.set $b (struct.new $box (local.get $last) (i64.const 1)))
+      (call $touch (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b))
+      (br_if $l (local.tee $n (i32.sub (local.get $n) (i32.const 1)))))
+    (local.get $n))
+  (func $twice (drop (call $stop)) (call $many (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (i32.const 1) (call $stop)))
+  (elem declare func $twice)
+  ;; The second time it goes on where others were meanwhile.
+  (func (export "later holes") (param $n i32) (result i32) (local $last (ref null $k)) (local $b (ref null $box))
+    (loop $l
+      (block $h (result (ref $k)) (resume $k (on $stop $h) (cont.new $k (ref.func $twice))) (unreachable))
+      (local.set $last)
+      (call $touch (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b) (local.get $b))
+      (block $h (result (ref $k)) (resume $k (on $stop $h) (local.get $last)) (unreachable))
+      (local.set $last)
+      (local.set $b (struct.new $box (local.get $last) (i64.const 1)))
       (br_if $l (local.tee $n (i32.sub (local.get $n) (i32.const 1)))))
     (local.get $n)))
 (assert_return (invoke "holes" (i32.const 40000)) (i32.const 0))
+(assert_return (invoke "later holes" (i32.const 40000)) (i32.const 0))
 
 ;; A suspend, a switch and exceptions through a stack in between that has no handler, or only one of the wrong kind.
 (module
@@ -150,3 +165,50 @@
       (return (local.get $d) (i32.add (array.get_u $a (local.get $a) (i32.const 1)) (array.get_u $a (local.get $a) (i32.const 2))) (local.get $r)))
     (unreachable)))
 (assert_return (invoke "values" (ref.extern 5)) (f64.const 18) (i32.const 86) (ref.extern 5))
+
+;; A suspend goes past a handler that has its tag only for a switch.
+(module
+  (type $f (func (result i32))) (type $k (cont $f))
+  (type $g (func (param i32) (result i32))) (type $l (cont $g))
+  (tag $t (result i32))
+  (elem declare func $asks $between)
+  (func $asks (result i32) (i32.add (suspend $t) (i32.const 1)))
+  (func $between (result i32) (i32.mul (i32.const 2) (resume $k (on $t switch) (cont.new $k (ref.func $asks)))))
+  (func (export "past") (result i32) (local $l (ref null $l))
+    (block $h (result (ref $l)) (return (resume $k (on $t $h) (cont.new $k (ref.func $between)))))
+    (local.set $l) (resume $l (i32.const 20) (local.get $l))))
+(assert_return (invoke "past") (i32.const 42))
+
+;; What stays counts, so its number is a limit.
+(module
+  (type $f (func)) (type $k (cont $f)) (type $list (struct (field (ref $k)) (field (ref null $list))))
+  (elem declare func $f)
+  (func $f)
+  (global $all (mut (ref null $list)) (ref.null $list))
+  ;; For C#, which has no continuation to give.
+  (func (export "takes") (param (ref null $k)))
+  (func (export "some") (param $n i32)
+    (loop $l (global.set $all (struct.new $list (cont.new $k (ref.func $f)) (global.get $all)))
+      (br_if $l (local.tee $n (i32.sub (local.get $n) (i32.const 1))))))
+  (func (export "too many")
+    (loop $l (global.set $all (struct.new $list (cont.new $k (ref.func $f)) (global.get $all))) (br $l))))
+(assert_exhaustion (invoke "too many") "too much memory")
+
+(assert_invalid (module
+  (type $f (func (result i32))) (type $k (cont $f)) (type $g (func (param i64) (result i32))) (type $l (cont $g))
+  (tag $t (result i32))
+  (func (param $k (ref $k)) (result i32)
+    (block $h (result (ref $l)) (return (resume $k (on $t $h) (local.get $k)))) (unreachable))) "type mismatch")
+(assert_invalid (module
+  (rec (type $f (func (param (ref null $k)))) (type $k (cont $f)))
+  (tag $t (param i32))
+  (func (param $k (ref $k)) (switch $k $t (local.get $k)) (drop))) "type mismatch")
+(assert_invalid (module
+  (type $f (func (param i32 i64))) (type $k (cont $f)) (type $g (func (param i32))) (type $l (cont $g))
+  (func (param $k (ref $k)) (drop (cont.bind $k $l (i32.const 1) (local.get $k))))) "type mismatch")
+(assert_invalid (module
+  (type $f (func)) (type $k (cont $f))
+  (func (param (ref null cont)) (result (ref $k)) (ref.cast (ref $k) (local.get 0)))) "type mismatch")
+(assert_invalid (module
+  (type $f (func)) (type $k (cont $f))
+  (func (param (ref null cont)) (result i32) (ref.test (ref null cont) (local.get 0)))) "type mismatch")

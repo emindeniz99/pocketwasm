@@ -414,6 +414,11 @@ namespace WasmCore
         {
 #if !WASM_NO_FUNCTION_REFERENCES
             type = Type.Family(type);
+#if WASM_SWITCHING
+            // C# can only hand it on.
+            if (type == Type.Cont)
+                type = Type.Any;
+#endif
 #endif
             return Names[Types.IndexOf((char)type)];
         }

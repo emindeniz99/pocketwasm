@@ -2136,6 +2136,43 @@ static class Program
         later.Done(41);
         Check(x.Run(1000) && x.Result == 42, "a paused function whose module was let go");
 #endif
+#if !WASM_NO_STACKS
+
+        // A stack of one of its functions keeps a module, or many of them would stay that nobody counts.
+        one = make(store);
+        var stacks = new Stacks(store);
+        var maker = new Instance(
+            new Module(
+                new Build()
+                    .Type("ii", "i")
+                    .Type("i", "i")
+                    .Add(2, "env", "table", 1, 0x70, 0, 1)
+                    .Add(2, "stacks-1", "new", 0, 0)
+                    .Function(0, null, 0x20, 0, 0x20, 1, 0x10, 0)
+                    .Export("new", 0, 1)
+                    .Bytes()
+            ),
+            stacks.AddTo(new Imports()).Add("env", "table", one.Export("t")),
+            store
+        );
+        id = join(
+            one,
+            new Build()
+                .Type("i", "")
+                .Add(2, "env", "table", 1, 0x70, 0, 1)
+                .Function(0, null, Repeat(5000, 0x01))
+                .Add(9, 0, 0x41, 3, 0x0B, 1, 0)
+                .Bytes()
+        );
+        long stack = maker.Call("new", 3, 0);
+        one.Call("leave", id);
+        join(one, new byte[8]);
+        long with = store.BytesUsed;
+        Check(stack == 1 && stacks.AddTo(new Imports()) != null, "a stack of a joined module: " + stack);
+        stacks.Stop();
+        join(one, new byte[8]);
+        Check(store.BytesUsed < with - 5000, "the module goes with the stack: " + (with - store.BytesUsed));
+#endif
 
         // Two callers in one store do not let go of each other's modules, and damaged modules end in a trap or in 0.
         var joiner = new Joiner();

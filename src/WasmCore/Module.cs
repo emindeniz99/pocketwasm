@@ -32,7 +32,11 @@ namespace WasmCore
 #if !WASM_NO_FUNCTION_REFERENCES
         public static bool IsReference(int t)
         {
+#if WASM_SWITCHING
+            return (t & 0xFF) <= NoCont;
+#else
             return (t & 0xFF) <= NoExn;
+#endif
         }
 #else
         public static bool IsReference(byte t)

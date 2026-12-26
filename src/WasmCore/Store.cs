@@ -145,11 +145,11 @@ namespace WasmCore
         {
             if (nesting > 0)
                 throw new InvalidOperationException("a module of the store is running");
-#if !WASM_NO_PAUSE
 #if !WASM_NO_STACKS
-            if (Stacks > 0)
+            if (stackCount > 0)
                 throw new InvalidOperationException("a module of the store has stacks");
 #endif
+#if !WASM_NO_PAUSE
             if (paused != null || apartCount > 0)
                 throw new InvalidOperationException("a call into the store is paused");
 #endif
@@ -289,6 +289,11 @@ namespace WasmCore
                 // Where it stopped, Fuel may have up to one function too much: see Run.
                 if (!ended)
                     Fuel -= Longest;
+#if WASM_NO_TRACES && !WASM_NO_STACKS
+                // Otherwise Note did it.
+                if (!ended)
+                    Lost(frames, was * 3, depth * 3, Stack, 0);
+#endif
                 nesting--;
                 inHost = host;
                 top = at;
