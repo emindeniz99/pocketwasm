@@ -120,6 +120,7 @@ static class Program
 		var log = new List<string>();
 		s.Log = (level, line) => log.Add(level + ": " + line);
 		s.Call("prints"); Same("log", string.Join("; ", log), "log: a 1 true null {\"b\":[2]}; warn: w");
+		log.Clear(); s.Call("counts"); Same("logs of numbers", log.Count + " " + log[43] + " " + log[99], "100 log: 21.5 log: 49.5");
 
 		// 110 MB of texts go in, one after the other.
 		var wide = new string('ß', 70000);

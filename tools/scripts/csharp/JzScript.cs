@@ -203,6 +203,8 @@ namespace WasmCore.Scripts
 			{
 				case "now": return c => Bits.Of(c.Int(0) == 1 ? Time : Now());
 				case "rngSeed": return c => Guid.NewGuid().GetHashCode();
+				// JZ asks for a plain number too when some bits of it are those of such an object: 43 is one. No script has something that the host can call.
+				case "__ext_callable": return c => 0;
 				case "__ext_method": case "__ext_get": return c => { throw new WasmTrap(TrapKind.Trap, "JZ knows no method or property '" + Take(c.Long(1)) + "' for this value"); };
 				default: return c => { throw new WasmTrap(TrapKind.Trap, "JZ cannot do this without a browser: " + name); };
 			}
