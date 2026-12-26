@@ -11,3 +11,5 @@ export function atTop(): number { return given }
 export function why(): string { return who + " " + said }
 export function picture(): boolean { return answered }
 export function question(): string { return asked }
+export function hello(name: string): string { return "Hello " + name }
+export function half(n: number): number { return n / 2 }
