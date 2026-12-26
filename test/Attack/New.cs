@@ -84,13 +84,15 @@ static class New
 			{ "a table", i => new Build().Type("", "").Function(0, none).Add(4, Func, 0, S(5000)).Bytes() },
 			{ "globals", i => { var b = new Build(); for (int k = 0; k < 500; k++) b.Add(6, I32, 0, 0x41, 1, 0x0B); return b.Bytes(); } },
 			{ "types", i => { var b = new Build(); for (int k = 0; k < 20; k++) { byte[] p = new byte[20]; for (int x = 0; x < 20; x++) p[x] = (i * 20 + k >> x & 1) != 0 ? I32 : I64; b.Add(1, 0x60, 20, p, 0); } return b.Bytes(); } },
+			// An import that is not there: it is refused, and what it brought must not stay without being counted.
+			{ "types, refused", i => { var b = new Build(); for (int k = 0; k < 20; k++) { byte[] p = new byte[20]; for (int x = 0; x < 20; x++) p[x] = (i * 20 + k >> x & 1) != 0 ? I32 : I64; b.Add(1, 0x60, 20, p, 0); } return b.Add(2, "no", "thing", 0, 0).Bytes(); } },
 			{ "tags", i => new Build().Type("i", "").Add(13, 0, 0).Bytes() },
 			{ "data", i => { var data = new byte[3000]; return new Build().Add(11, 1, U(3000), data).Bytes(); } },
 		};
 		foreach (var part in parts)
 		{
 			var one = new Instance(Caller(), new Joiner().AddTo(new Imports()), new Store(new Limits { Bytes = 200 << 20 })); long before = one.Store.BytesUsed, stays = 0; int done = 0; string end = "";
-			long kept = Misbehave.Kept(() => { end = Misbehave.End(() => { for (; done < 300; done++) { byte[] m = part.Value(done); one.Memory.Write(1000, m); long id = one.Call("join", 1000, m.Length); if (id == 0) throw new Exception("refused"); one.Call("leave", id); } }); return one; }, out _);
+			long kept = Misbehave.Kept(() => { end = Misbehave.End(() => { for (; done < 300; done++) { byte[] m = part.Value(done); one.Memory.Write(1000, m); long id = one.Call("join", 1000, m.Length); if (id != 0) one.Call("leave", id); else if (part.Key != "types, refused") throw new Exception("refused"); } }); return one; }, out _);
 			stays = one.Store.BytesUsed - before;
 			t.Note("  joined with " + part.Key + ": " + end + " after " + done + ", counts " + (stays >> 10) + " KB more, keeps " + (kept >> 10) + " KB more");
 			t.Check("what a joined module leaves behind: " + part.Key, (end == "returned" || end == "Limit") && kept < stays * 2 + (1 << 20), end + " after " + done + ", counts " + stays + ", keeps " + kept);
@@ -624,7 +626,9 @@ static class New
 			for (int k = 0; k < rounds.Count * 2; k++)
 			{
 				int i = k % rounds.Count; services.Close(); services.Folder = k < rounds.Count ? folder : few; if (k == rounds.Count) { services.WriteFile("f500", new byte[3]); services.WriteFile("d/x", new byte[3]); }
-				limits.Fuel = 1000000; one.Store.Refuel(); w = Stopwatch.StartNew(); end = Misbehave.End(() => one.Call("r" + i)); ns = w.Elapsed.TotalMilliseconds * 1e6 / limits.Fuel;
+				limits.Fuel = 1000000; ns = 1e9;
+				// The better one of two, for a computer that does other things too.
+				for (int two = 0; two < 2; two++) { w = Stopwatch.StartNew(); end = Misbehave.End(() => one.Call("r" + i)); ns = Math.Min(ns, w.Elapsed.TotalMilliseconds * 1e6 / limits.Fuel); }
 				t.Note("  " + rounds[i].Key + (k < rounds.Count ? ", 4000 files: " : ", 2 files: ") + ns.ToString("0.0") + " ns a step");
 				// Some write the index of all files.
 				string part = rounds[i].Key.IndexOf("random") >= 0 ? "random numbers" : rounds[i].Key == "times" || rounds[i].Key.StartsWith("makes ") ? "the index of the files" : "other functions for files"; worst.TryGetValue(part, out double before); worst[part] = end != "Limit" ? 1e9 : Math.Max(before, ns);

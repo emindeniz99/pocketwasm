@@ -15,6 +15,7 @@ Tests of the core by somebody who did not write it. The question of each: does a
 | `objects.sh` | Garbage collection and typed references by hand: objects that go from one module to another, the collector against a model in C# |
 | `objects.sh`, second part | What a reading of the source line by line put into question: `Lines.cs` |
 | `compiled.sh`, `bulk.sh` | Modules that `tools/to-csharp` writes as C#: by hand, and wasm-smith and programs against V8. `tocsharp.sh` builds such a program |
+| `casts.sh COUNT SEED` | Code full of casts and jumps that depend on types, against V8. With the cast of 2026-12-25 left out again it finds 34 differences in 4,500 modules |
 | `KIND=memories ./smith.sh` | With several memories and addresses of 64 bits |
 | `vectors.mjs FILE`, then `attack vectors FILE` | Each operation on vectors, on values at the edges, against V8 |
 | `plugins/wasi/build.sh FILE`, then `attack plugin FILE` | The plugin for WASI: 400,000 calls with numbers at random |
