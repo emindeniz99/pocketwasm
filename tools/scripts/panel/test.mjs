@@ -1,4 +1,4 @@
-// node test.mjs FOLDER: the panel that build.mjs made, in Chromium by Playwright. SCREENSHOT=FILE keeps a picture.
+// node test.mjs FOLDER: the panel that build.mjs made, in Chromium by Playwright, or BROWSER=firefox or webkit where they are installed. SCREENSHOT=FILE keeps a picture.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -7,7 +7,7 @@ import path from 'node:path'
 import { build } from '../compile.mjs'
 import { bundle } from '../disk.mjs'
 import { sign } from '../../sign.mjs'
-const { chromium } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), samples = new URL('../../../samples/scripts/', import.meta.url).pathname
+const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), samples = new URL('../../../samples/scripts/', import.meta.url).pathname
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json' }, asked = []
 const server = http.createServer((q, r) => {
   const name = path.normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)), file = path.join(root, name === '/' ? 'index.html' : name)
@@ -16,7 +16,7 @@ const server = http.createServer((q, r) => {
   r.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }).end(fs.readFileSync(file))
 })
 await new Promise(yes => server.listen(0, '127.0.0.1', yes))
-const home = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1280, height: 1150 }, deviceScaleFactor: process.env.SCREENSHOT ? 2 : 1 }), outside = [], errors = []
+const home = `http://127.0.0.1:${server.address().port}/`, browser = await engine.launch(), page = await browser.newPage({ viewport: { width: 1280, height: 1150 }, deviceScaleFactor: process.env.SCREENSHOT ? 2 : 1 }), outside = [], errors = []
 page.on('request', r => { if (!r.url().startsWith(home) && !r.url().startsWith('blob:') && !r.url().startsWith('data:')) outside.push(r.url()) })
 page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
 page.setDefaultTimeout(10000)
@@ -25,7 +25,7 @@ const is = (what, good, got) => { if (good) right++; else { wrong++; console.log
 const text = (id) => page.innerText('#' + id), has = async (what, id, ...parts) => { const t = await text(id); is(what, parts.every(p => t.includes(p)), t) }
 const until = (id, part) => page.waitForFunction(([id, part]) => document.getElementById(id).innerText.includes(part), [id, part]).catch(async e => is(`waits for ${part}`, false, await text(id)))
 const checked = async () => { await page.click('#check'); await page.waitForFunction(() => /^(Not )?[Pp]assed/.test(document.getElementById('checked').textContent)); return text('checked') }
-const write = async (id, t) => { const was = await page.evaluate(([id, t]) => { const e = document.getElementById(id); e.value = t; e.dispatchEvent(new Event('input')); return document.documentElement.dataset.compiled }, [id, t]); await page.waitForFunction(was => document.documentElement.dataset.compiled !== was, was) }
+const write = async (id, t) => { const was = await page.evaluate(() => document.documentElement.dataset.compiled); if (id === 'script') await page.fill('.cm-content', t); else await page.evaluate(([id, t]) => { const e = document.getElementById(id); e.value = t; e.dispatchEvent(new Event('input')) }, [id, t]); await page.waitForFunction(was => document.documentElement.dataset.compiled !== was, was) }
 const saved = async (after = () => { }) => { const files = []; const hear = d => files.push(d); page.on('download', hear); await page.click('#save'); await page.waitForFunction(() => /^Saved|^Not saved|\.$/.test(document.getElementById('checked').textContent)); for (let i = 0; i < 50 && files.length < 2; i++) await page.waitForTimeout(20); page.off('download', hear); const r = {}; for (const f of files) r[f.suggestedFilename()] = fs.readFileSync(await f.path()); return r }
 
 const t0 = performance.now()
@@ -48,7 +48,7 @@ let files = await saved(), about = JSON.parse(files['weekend.json'])
 const folder = fs.mkdtempSync(path.join(root, '../panel-test-')); for (const [from, to] of [['offer.ts', 'event.ts'], ['game.d.ts', 'game.d.ts']]) fs.copyFileSync(path.join(samples, from), path.join(folder, to))
 const own = Buffer.from(build(bundle(path.join(folder, 'event.ts'))).wasm)
 is('the module is that of build.mjs', Buffer.compare(files['weekend.wasm'], own) === 0, `${files['weekend.wasm']?.length} and ${own.length} bytes`)
-is('what it is', about.version === 1 && about.module.sha256 === crypto.createHash('sha256').update(own).digest('hex') && about.functions.includes('pay') && about.settings.discount === 25, JSON.stringify(about))
+is('what it is', about.version === 1 && about.module.sha256 === crypto.createHash('sha256').update(own).digest('hex') && about.functions.includes('pay') && JSON.parse(about.start).discount === 25, JSON.stringify(about))
 const key = crypto.generateKeyPairSync('ed25519').privateKey, pem = path.join(folder, 'key.pem'); fs.writeFileSync(pem, key.export({ format: 'pem', type: 'pkcs8' }))
 await page.setInputFiles('#key', pem); await page.fill('#version', '300'); files = await saved()
 is('signed as sign.mjs signs', Buffer.compare(files['weekend.wasm'], sign(key, 'weekend', '300', own)) === 0, files['weekend.wasm']?.length)
@@ -58,7 +58,14 @@ await page.fill('#name', 'weekend'); await page.fill('#begins', '2027-01-02T00:0
 // Mistakes, with their lines.
 await write('script', 'import { pay } from "game"\nexport function start(): void {\n  pay("a lot")\n}')
 await has('a wrong type', 'messages', "event.ts:3 error: Argument of type 'string'"); is('no start', await page.isDisabled('#start') && await page.isDisabled('#save'), 'can start')
-await page.click('#messages button'); is('the place', await page.evaluate(() => { const t = document.getElementById('script'); return t.value.slice(t.selectionStart, t.selectionStart + 7) }) === '"a lot"', 'elsewhere')
+await page.click('#messages button'); is('the place', await page.evaluate(() => { const s = getSelection(); return s.anchorNode.parentElement.closest('.cm-line').textContent }) === '  pay("a lot")', 'elsewhere')
+is('the mistake is marked', await page.locator('.cm-lintRange-error').innerText() === '"a lot"' || await page.locator('.cm-lintRange-error').count() === 1, await page.locator('.cm-lintRange-error').count())
+// The editor knows the game: a function that is not imported comes with its import.
+await write('script', 'import { pay } from "game"\nexport function start(): void {\n  \n}')
+await page.click('.cm-line >> nth=2'); await page.keyboard.press('End'); await page.keyboard.type('giveRew'); await page.waitForSelector('.cm-tooltip-autocomplete >> text=giveReward'); await page.waitForSelector('.cm-completionInfo >> text=once for each id'); await page.waitForTimeout(200); await page.keyboard.press('Enter')
+await page.waitForFunction(() => document.querySelector('.cm-content').innerText.includes('giveReward, pay')).catch(() => is('the import comes too', false, '')); is('the word', (await page.innerText('.cm-content')).includes('\n  giveReward'), await page.innerText('.cm-content'))
+await page.keyboard.type('("a", [{ kind: "'); await page.waitForSelector('.cm-tooltip-autocomplete'); is('the kinds of things', (await page.innerText('.cm-tooltip-autocomplete')).includes('skin'), await page.innerText('.cm-tooltip-autocomplete')); await page.keyboard.press('Escape')
+await page.hover('.cm-line >> nth=0 >> text=pay'); await page.waitForSelector('.cm-tooltip-hover >> text=Takes coins from the player').catch(() => is('says what a word is', false, ''))
 await write('tests', '{ "tests": [{ "steps": [{ "call": "start", "with": ["größe"], "gives": "GRÖSSE" }] }] }')
 await write('script', 'export function start(s: string): string {\n  return s.toUpperCase()\n}')
 is('what JZ does otherwise', await checked() === 'Not passed', ''); await has('it says so', 'result', 'DIFFERENT test 1, step 1', 'this browser: gives "GRÖSSE"', 'JZ on WasmCore: gives "GRößE"', 'JZ compiles this otherwise'); await has('with a warning', 'messages', 'event.ts:2 warning: toUpperCase')
@@ -83,12 +90,14 @@ await page.click('text="+1 min"'); is('stands still while time goes on', await p
 await page.click('#start'); await until('log', 'start gives false')
 await page.fill('#f-take', ''); await has('a text that is empty', 'result', 'take: is empty'); is('no save', await page.isDisabled('#save') && await page.isDisabled('#start'), 'can')
 await page.fill('#f-take', 'Mine'); await page.fill('#f-rewards-0-count', '7'); is('settings', await checked() === 'Passed', await text('result')); await page.fill('#begins', ''); await page.fill('#name', 'daily'); files = await saved(); about = JSON.parse(files['daily.json'])
-is('settings are saved', about.settings.take === 'Mine' && about.settings.rewards[0].count === 7 && about.template === 'daily' && about.ends === '2027-01-01T00:00:00Z', JSON.stringify(about))
+is('settings are saved', JSON.parse(about.start).take === 'Mine' && JSON.parse(about.start).rewards[0].count === 7 && about.template === 'daily' && about.ends === '2027-01-01T00:00:00Z', JSON.stringify(about))
 is('the module is as it was tested', Buffer.compare(files['daily.wasm'], fs.readFileSync(path.join(root, 'templates/daily.wasm'))) === 0, 'another')
 await page.selectOption('#template', 'message'); await page.waitForSelector('#f-once'); await page.click('text="New player"'); await until('dialog', 'Thank you'); await page.click('[aria-label=Close]'); await page.waitForFunction(() => document.getElementById('dialog').hidden); await has('the message was closed', 'log', 'askNow')
+await page.selectOption('#template', 'treasure'); await page.waitForSelector('#f-picture'); await page.fill('#remote', '{"double-weekend":"on"}'); await page.click('text="New player"'); await until('dialog', 'A treasure!'); await has('its picture', 'dialog', 'picture: chest'); await page.click('#dialog >> text="Open"'); await until('player', '1200 coins'); await until('log', 'request("/events/taken"')
+await page.click('#start'); await until('dialog', 'A treasure!'); await page.click('#dialog >> text="Open"'); await until('log', 'giveReward'); await has('not twice', 'player', '1200 coins')
 await page.selectOption('#template', 'countdown'); await page.waitForSelector('#f-until')
 await page.fill('#f-until', new Date(Date.now() + 7200000).toISOString().slice(0, 17) + '30'); await page.click('#start'); await until('badge', 'begins in'); await page.click('text="+1 h"'); await page.waitForFunction(() => /0[01]:(59|00):\d\d/.test(document.getElementById('badge').textContent)); await page.click('text="+1 h"'); await page.click('text="+1 min"'); await until('badge', 'is on')
 await page.selectOption('#template', 'offer'); await page.waitForSelector('#f-title'); await page.click('text="New player"'); await until('shop', '400 coins'); await page.click('#shop'); await until('dialog', 'Buy Weekend chest for 400'); await page.click('#dialog >> text="Buy"'); await until('player', '600 coins')
 is('nothing from another server', outside.length === 0, outside.join(' ')); is('no error of the page', errors.length === 0, errors.join('\n'))
 await browser.close(); server.close()
-console.log(`panel: ${right} right, ${wrong} wrong`); process.exit(wrong ? 1 : 0)
+console.log(`panel in ${kind}: ${right} right, ${wrong} wrong`); process.exit(wrong ? 1 : 0)

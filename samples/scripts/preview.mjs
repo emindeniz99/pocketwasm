@@ -1,21 +1,20 @@
-// A small game for the preview of the panel: what the functions of game.d.ts do there. The team of a real game writes this beside its own game.d.ts.
-// It runs beside the engine and not in the page. show(what, value) tells the page what the player sees: shop, badge, dialog, player.
+// A small game for the preview of the panel: what the functions of game.d.ts do there. The team of a real game writes this beside its own game.d.ts. The limits are in host/EventHost.cs, and only some of them here.
+// It runs beside the engine and not in the page. show(what, value) tells the page what the player sees: shop, badge, dialog, player. answer(id, value) gives a script what it waits for.
 
-/** player: { name, level, coins, bought, things, saved }. A function gets what the script gives, lists and objects already read, and gives a value or throws. */
-export function game(player, show) {
-  let dialog = null
+/** player: { name, level, coins, bought, things, saved, rewards, settings }. A function gets what the script gives, lists and objects already read, and gives a value or throws. */
+export function game(player, show, answer) {
+  let dialog = null, offer = null
   const seen = () => show('player', player)
-  const ask = (text, buttons, id) => {
-    if (dialog !== null) throw new Error('a dialog is open already')
-    dialog = id
-    show('dialog', { text, buttons })
+  // to: what each button gives.
+  const open = (content, id, to = (n) => n) => {
+    if (dialog !== null) throw new Error('a window of this event is open already')
+    dialog = { id, to }
+    show('dialog', content)
   }
+  const ask = (text, buttons, id) => open({ text, buttons }, id)
   const add = (items) => {
-    for (const { kind, count } of items) {
-      if (!Number.isInteger(count) || count < 1) throw new Error(`no such number of things: ${count}`)
-      if (kind === 'gold') player.coins += count
-      else player.things.push(`${count} ${kind}`)
-    }
+    for (const { count } of items) if (!Number.isInteger(count) || count < 1) throw new Error(`no such number of things: ${count}`)
+    for (const { kind, count } of items) if (kind === 'gold') player.coins += count; else player.things.push(`${count} ${kind}`)
     seen()
   }
   return {
@@ -28,18 +27,28 @@ export function game(player, show) {
         if (!(price >= 0)) throw new Error('no price: ' + price)
         if (price > player.coins) throw new Error('not enough coins')
         player.coins -= price
+        if (offer !== null) player.bought.push(offer)
         seen()
       },
       giveItems: add,
-      showOffer: (offer, secondsLeft) => { show('shop', { ...offer, secondsLeft }) },
-      hideOffer: (id) => { player.bought.push(id); show('shop', null); seen() },
+      giveReward: (id, items) => { if (player.rewards.includes(id)) return false; player.rewards.push(id); add(items); return true },
+      showOffer: (o, secondsLeft) => { offer = o.id; show('shop', { ...o, secondsLeft }) },
+      hideOffer: () => { offer = null; show('shop', null) },
       ask, askNow: ask, askThen: ask,
+      showWindow: (content, id) => open(content, id),
       showBadge: (text, secondsLeft) => { show('badge', { text, secondsLeft }) },
       hideBadge: () => { show('badge', null) },
       saved: () => player.saved,
       save: (text) => { player.saved = text; seen() },
+      remote: (name) => player.settings[name] ?? null,
+      // There is no server here: each answer is good and empty.
+      request: (path, body, id) => { if (!path.startsWith('/events/')) throw new Error('an event can ask for /events/ only'); answer(id, { status: 200, text: '' }) },
+      loadPicture: (name, id) => answer(id, true),
+      playSound: () => { }, playEffect: () => { },
+      products: (ids, id) => answer(id, ids.map(p => ({ id: p, title: p, price: 'no real price' }))),
+      buy: (product, id) => open({ title: 'The store', text: `Buy ${product}? Nothing is sold here.`, buttons: ['Buy', 'Fails'] }, id, (n) => n === null ? 'cancelled' : ['bought', 'failed'][n]),
     },
-    /** The player touched a button of the dialog, or closed it: null. Gives whose answer it is, or null. */
-    touch: () => { const id = dialog; dialog = null; if (id !== null) show('dialog', null); return id },
+    /** The player touched a button of the window, or closed it: null. */
+    touch(button) { if (dialog === null) return; const { id, to } = dialog; dialog = null; show('dialog', null); answer(id, to(button)) },
   }
 }

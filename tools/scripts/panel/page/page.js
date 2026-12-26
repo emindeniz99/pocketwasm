@@ -1,6 +1,7 @@
 // The page: what a person writes or fills in, the preview, the check, and the files to save. The compilers and the engine are in workers.
 import { compare, expectations, lines, parse } from '../../compare.mjs'
 import { defaults, mistakes } from '../../settings.mjs'
+import { editor } from './editor.js'
 import { sign } from './sign.js'
 
 const at = (id) => document.getElementById(id), make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
@@ -30,7 +31,8 @@ const limits = () => ({ fuel: at('fuel').valueAsNumber * 1e6, bytes: at('megabyt
 let time = 0, begun = 0, last = 0, player, clocks = {}
 const log = (text, level = '') => { at('log').append(make('li', { textContent: `${clock(time / 1000)}  ${text}`, className: level })); at('log').scrollTop = 1e9 }
 const clock = (s) => { s = Math.max(0, Math.round(s)); const two = (n) => String(n).padStart(2, '0'); return (s >= 86400 ? Math.floor(s / 86400) + 'd ' : '') + two(Math.floor(s / 3600) % 24) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60) }
-const fresh = () => { player = { name: 'Ayşe', level: at('level').valueAsNumber || 0, coins: at('coins').valueAsNumber || 0, bought: [], things: [], saved: null } }
+const remote = () => { try { return JSON.parse(at('remote').value || '{}') } catch (e) { log('the settings of the server are no JSON: ' + e.message, 'error') } }
+const fresh = () => { player = { name: 'Ayşe', level: at('level').valueAsNumber || 0, coins: at('coins').valueAsNumber || 0, bought: [], things: [], saved: null, rewards: [], settings: remote() ?? {} } }
 const thing = (i) => `${i?.count} ${i?.kind}`
 function tick() {
   for (const [id, c] of Object.entries(clocks)) if (c) { const place = at(id).querySelector('.clock'); if (place) place.textContent = clock(c.left - (time - c.since) / 1000) }
@@ -45,7 +47,7 @@ const sees = {
   dialog(v) {
     at('dialog').hidden = !v
     if (!v) return
-    at('dialog').firstElementChild.replaceChildren(make('p', { textContent: v.text }), make('div', { className: 'row' }, ...(v.buttons ?? []).map((b, i) => make('button', { textContent: b, onclick: () => touch(i) })), make('button', { textContent: '✕', ariaLabel: 'Close', onclick: () => touch(null) })))
+    at('dialog').firstElementChild.replaceChildren(...(v.title ? [make('h3', { textContent: v.title })] : []), ...(v.picture ? [make('div', { className: 'picture', textContent: `picture: ${v.picture}` })] : []), make('p', { textContent: v.text }), make('div', { className: 'row' }, ...(v.buttons ?? []).map((b, i) => make('button', { textContent: b, onclick: () => touch(i) })), make('button', { textContent: '✕', ariaLabel: 'Close', onclick: () => touch(null) })))
     at('dialog').querySelector('button').focus()
   },
 }
@@ -60,6 +62,7 @@ async function start() {
   if (!current?.wasm || with_ === undefined) return
   now = current; time = 0; last = 0; begun = Date.now(); at('log').replaceChildren()
   if (!player) fresh()
+  player.settings = remote() ?? {}
   const r = await engine.ask({ do: 'open', wasm: current.wasm, functions: current.functions, player, now: begun, ...limits() })
   says(r, 'the beginning')
   if (!r.error) await call('start', current.functions.ours.find(f => f.name === 'start')?.parameters.length ? [with_] : [])
@@ -87,9 +90,10 @@ const settings = () => {
 }
 function changed() { passed = null; at('save').disabled = true; at('checked').textContent = ''; at('result').replaceChildren() }
 function messages(list) {
+  write.mark(list.filter(m => m.line && m.file === 'event.ts'))
   at('messages').replaceChildren(...list.map(m => {
     const text = `${m.file ?? ''}${m.line ? ':' + m.line : ''} ${m.level}: ${m.text}`, li = make('li', { className: m.level })
-    if (m.line && m.file === 'event.ts') li.append(make('button', { type: 'button', textContent: text, onclick() { const t = at('script'), from = t.value.split('\n').slice(0, m.line - 1).join('\n').length + (m.line > 1 ? 1 : 0) + m.column - 1; t.focus(); t.setSelectionRange(from, from + 1) } }))
+    if (m.line && m.file === 'event.ts') li.append(make('button', { type: 'button', textContent: text, onclick: () => write.go(m) }))
     else li.textContent = text
     return li
   }))
@@ -98,7 +102,7 @@ let turn = 0
 async function compile() {
   const mine = ++turn
   changed(); at('state').textContent = 'Compiling'; at('start').disabled = at('check').disabled = true
-  const r = await tools.ask({ script: at('script').value, game: kit.game, tests: at('tests').value })
+  const r = await tools.ask({ script: write.text, game: kit.game, tests: at('tests').value })
   if (mine !== turn || chosen) return
   made = r.wasm ? r : null
   messages(r.messages)
@@ -108,7 +112,9 @@ async function compile() {
   at('state').textContent = made ? `${made.wasm.length.toLocaleString('en')} bytes` : 'The script has a mistake'
 }
 let pause
-for (const id of ['script', 'tests']) at(id).oninput = () => { changed(); at('start').disabled = at('check').disabled = true; clearTimeout(pause); pause = setTimeout(compile, 500) }
+const typed = () => { changed(); at('start').disabled = at('check').disabled = true; clearTimeout(pause); pause = setTimeout(compile, 500) }
+at('tests').oninput = typed
+const write = editor(at('script'), 'Script in TypeScript', typed, (job) => tools.ask({ ...job, game: kit.game }))
 at('settings').oninput = changed
 for (const id of ['fuel', 'megabytes']) at(id).oninput = changed
 
@@ -171,7 +177,7 @@ async function check() {
   try {
     if (chosen) {
       // The script of a template was tested when this panel was built. Here the settings are what is new: a player who fits begins the event.
-      const { wasm, functions } = chosen, p = { name: 'Test', level: 1000, coins: 1000000, bought: [], things: [], saved: null }
+      const { wasm, functions } = chosen, p = { name: 'Test', level: 1000, coins: 1000000, bought: [], things: [], saved: null, rewards: [], settings: {} }
       let r = await checker.ask({ do: 'open', wasm, functions, player: p, now: Date.now(), ...limits() })
       if (!r.error) r = await checker.ask({ do: 'call', name: 'start', with: [value], functions })
       if (r.error) return say([r.error], 'error')
@@ -209,7 +215,7 @@ at('save').onclick = async () => {
   try {
     const key = at('key').files[0], wasm = key ? await sign(await key.text(), name, version, passed.wasm) : passed.wasm
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', wasm))].map(b => b.toString(16).padStart(2, '0')).join('')
-    const about = { name, version, begins, ends, module: { file: name + '.wasm', bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, functions: passed.functions.theirs.map(f => f.name), ...(chosen ? { template: chosen.name } : {}), ...(passed.settings === undefined ? {} : { settings: passed.settings }) }
+    const about = { name, version, begins, ends, module: { file: name + '.wasm', bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, functions: passed.functions.theirs.map(f => f.name), ...(chosen ? { template: chosen.name } : {}), ...(passed.settings === undefined ? {} : { start: JSON.stringify(passed.settings) }) }
     save(name + '.wasm', wasm, 'application/wasm'); save(name + '.json', JSON.stringify(about, null, 2) + '\n', 'application/json')
     at('checked').textContent = `Saved ${name}.wasm and ${name}.json`
   } catch (e) { at('checked').textContent = 'Not saved: ' + (e?.message ?? e) }
@@ -217,7 +223,7 @@ at('save').onclick = async () => {
 
 // ---- the beginning
 
-at('script').value = kit.example.script; at('tests').value = kit.example.tests; at('settings').value = kit.example.settings; at('game').value = kit.game
+write.text = kit.example.script; at('tests').value = kit.example.tests; at('settings').value = kit.example.settings; at('game').value = kit.game
 fresh(); sees.player(player)
 try { await Promise.all([tools.ready, engine.ready, checker.ready]); await compile(); document.documentElement.dataset.ready = 'yes' }
 catch (e) { at('state').textContent = e.message }

@@ -79,7 +79,7 @@ export function events(root, game) {
     publish(name, d, { wasm, functions }, begins, ends) {
       place(name)
       const to = path.join(root, 'live'), version = (live(name)?.version ?? 0) + 1
-      const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: crypto.createHash('sha256').update(wasm).digest('hex'), signed: false, compiler }, functions, ...(d.template ? { template: d.template } : {}), ...(d.settings === null ? {} : { settings: d.settings }) }
+      const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: crypto.createHash('sha256').update(wasm).digest('hex'), signed: false, compiler }, functions, ...(d.template ? { template: d.template } : {}), ...(d.settings === null ? {} : { start: JSON.stringify(d.settings) }) }
       fs.mkdirSync(to, { recursive: true })
       // The module first, under a name of its own, and then in one step the file that names it: a game that reads meanwhile gets the old event or the new one.
       fs.writeFileSync(path.join(to, about.module.file), wasm)
