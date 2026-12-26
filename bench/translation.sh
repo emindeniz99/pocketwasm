@@ -19,7 +19,6 @@ namespace WasmCore
 	public sealed partial class Store { internal void Translate(Function f) { Compile(f); } }
 }
 C
-sed -i 's/^\t\t\tc\.Compile(f);$/\t\t\tlong from = System.Diagnostics.Stopwatch.GetTimestamp(); c.Compile(f); Counters.Ticks += System.Diagnostics.Stopwatch.GetTimestamp() - from; Counters.Functions++; Counters.Instructions += f.Code.Length;/' "$copy/src/WasmCore/Interpreter.cs"
-grep -q "Counters.Ticks" "$copy/src/WasmCore/Interpreter.cs"
+python3 "$project/tools/find_code.py" "$copy/src/WasmCore/Interpreter.cs" "c.Compile(f);" "long from = System.Diagnostics.Stopwatch.GetTimestamp(); c.Compile(f); Counters.Ticks += System.Diagnostics.Stopwatch.GetTimestamp() - from; Counters.Functions++; Counters.Instructions += f.Code.Length;"
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; (project="$copy"; library "$dll" ""); echo "$bench/programs/Translation.cs" > "$dll/main.rsp"
 export OPT="${OPT:--O3}"; run "$(il2cpp translation "$dll" "@$dll/main.rsp" Minimal)" "$modules/quickjs-alone.wasm" "$bench/programs/games.js"

@@ -32,7 +32,7 @@ static class Lines
 	static void Large(Tests t)
 	{
 		// plant.py gives .NET a limit. To reach it can end the whole program, and not only this test.
-		if (GC.GetGCMemoryInfo().TotalAvailableMemoryBytes < 4L << 30) { t.Note("  no room for a memory of 1.3 GB"); return; }
+		if (System.Environment.GetEnvironmentVariable("DOTNET_GCHeapHardLimit") != null) { t.Note("  no room for a memory of 1.3 GB"); return; }
 		var limits = new Limits { Bytes = 1L << 32 };
 		byte[] b = new Build().Type("iii").Type("i", "i").Add(5, 0, U(20000)).Function(0, none, 0x20, 0, 0x20, 1, 0x20, 2, 0xFC, 11, 0).Function(0, none, 0x20, 0, 0x20, 1, 0x20, 2, 0xFC, 10, 0, 0).Function(1, none, 0x20, 0, 0x2D, 0, 0)
 			.Export("fill", 0, 0).Export("copy", 0, 1).Export("get", 0, 2).Bytes();

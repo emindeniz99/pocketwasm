@@ -102,6 +102,17 @@ One function makes each change now, and takes it back when the index cannot be w
 - A program that changes files pays more fuel: with the usual ten billion steps it can write 50,000 times.
 - A module keeps the array of its file. Give `Module` a copy when the next download goes into the same array.
 
+## What it costs
+
+| IL2CPP | before | now |
+|---|---:|---:|
+| Core with the validator, zipped | 56.1 KB | 55.9 KB |
+| The same and `Services`, zipped | 80.6 KB | 83.4 KB |
+| All parts, zipped | 154.1 KB | 157.3 KB |
+| Instructions of the main loop: loop, fib, sort | 1 | 1.0000 each |
+
+Before is `fbcb200`. The sizes are for x64 with `-Os` and stripping level High (`bench/size.sh`), the instructions for ARM64 (`bench/count.sh`). So the 3 KB are the files of a program.
+
 ## What stands
 
 One line in both lists of known faults, about .NET only. Four about the Unity package and one about `Loader.Find` were repaired by the session of the package at the same time.

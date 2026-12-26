@@ -15,6 +15,7 @@ without() { for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDAT
     dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_COMPILED;WASM_PROFILE;WASM_NO_VALIDATOR;${none// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
   echo "32 builds, each part taken out alone and left in alone"; }
+start format "$here/../tools/format.sh" -check; wait_for format
 start without without; wait_for without
 start spec-2.0 "$here/Spec/run.sh" 2.0; wait_for spec-2.0
 start spec-own "$here/Spec/run.sh" own; wait_for spec-own; start spec-pages "$here/Spec/run.sh" custom-page-sizes; wait_for spec-pages

@@ -494,6 +494,8 @@ static class Program
 		Check(End(() => one.Link("m", new Instance(other, null, one.Store))).StartsWith("Unlinkable: incompatible import type", StringComparison.Ordinal), "another type");
 		Check(End(() => one.Link("m", new Instance(good))).StartsWith("Unlinkable", StringComparison.Ordinal), "another store");
 		Check(End(() => one.Call("go")).StartsWith("Trap", StringComparison.Ordinal) && End(() => one.Call("again")).StartsWith("Trap", StringComparison.Ordinal), "a link that failed changes nothing, also not the functions that fit");
+		// The function that would have fitted is still missing too. "go" cannot show that, because it calls both.
+		foreach (string name in new[] { "again", "table" }) Check(End(() => one.Call(name)).StartsWith("Trap", StringComparison.Ordinal), "a link that failed gives no function: " + name);
 		one.Link("m", new Instance(good, null, one.Store));
 		Same(one.Call("go"), 21, "after the link"); Same(one.Call("table"), 20, "through a table that had the function before"); Same(one.Call("again"), 20, "an import that is exported");
 		// A state knows the function in the table, which has the number of the missing one.
