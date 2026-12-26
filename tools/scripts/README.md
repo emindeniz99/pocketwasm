@@ -16,12 +16,16 @@ Who writes events? [A programmer](docs/programmer.md), [a designer without code]
 
 A page to write, play, check and save events, on WasmCore itself. It is a folder of plain files for any web server; nothing leaves the browser.
 
+You need Node 22, the SDK of .NET 10 and Python 3. All four commands run in this folder, `tools/scripts`. The third one takes about a minute:
+
 ```sh
-npm ci --ignore-scripts                          # once, in this folder
+npm ci --ignore-scripts                          # once
 npm ci --ignore-scripts --prefix panel           # once
-node panel/build.mjs -o events                   # needs the SDK of .NET 10
+node panel/build.mjs -o events
 python3 -m http.server 8080 --bind 127.0.0.1 --directory events
 ```
+
+Open `http://127.0.0.1:8080` in your browser, wait for **Ready** at the top, and [make an event](docs/designer.md). To give the panel to your team, put the folder `events` on a web server of yours.
 
 ![The panel in seven pictures: choose the template "Offer in the shop", fill in what the player gets, start it, touch the offer, see the lower price half an hour later, check it, and save two files.](docs/pictures/panel-en.gif)
 
@@ -56,6 +60,8 @@ The same [in Turkish](docs/pictures/panel-tr.gif). `node panel/film.mjs events d
 | Pictures, sounds, effects | `loadPicture`, `playSound`, `playEffect` | 8 pictures, which go at the end of the event; 5 sounds and 5 effects a second, more are dropped |
 | Purchases | `products`, `buy` | one at a time, and 10 questions for products a minute; after a no only for a touch; the store asks, and the game gives what it confirms, never the script |
 | Windows made of parts, what happens in the game, facts about the player, places in the game, counting | `showView`, `happened`, `facts`, `group`, `openScreen`, `track` | 60 parts, 20 changes in a frame, 10 screens and 30 countings a minute, 300 a day: [building blocks](docs/building-blocks.md) |
+| Outside of the game | `remind`, `showAd`, `share`, `askForRating`, `vibrate` | 3 reminders; an ad and a window for sharing only after a touch, 10 ads a day |
+| Things in the scene | `put`, `move`, `play`, `takeAway` | 10 things, 20 changes in a frame, and all go at the end of the event |
 | Which game is this | `has`, `hostVersion` | |
 
 - **What the game does not have on the day it goes to the store, no later event can use.** [Building blocks](docs/building-blocks.md) is the list to look through before that day.

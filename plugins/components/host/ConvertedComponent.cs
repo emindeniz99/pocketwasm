@@ -80,7 +80,7 @@ namespace WasmCore.Converted
         public void Spend(long steps)
         {
             if (steps < 0 || (Store.Fuel -= steps) < 0)
-                throw new WasmTrap(TrapKind.Limit, "out of fuel");
+                throw new WasmTrap(TrapKind.Limit, "out of fuel: more steps than Limits.Fuel. An endless loop?");
         }
 
 #if !WASM_NO_PAUSE
@@ -674,7 +674,8 @@ namespace WasmCore.Converted
                     return one.Result;
                 throw tasks.IsIdle
                     ? new InvalidOperationException("the component waits for a function of C#: call it with Begin")
-                    : (Exception)new WasmTrap(TrapKind.Limit, "out of fuel");
+                    : (Exception)
+                        new WasmTrap(TrapKind.Limit, "out of fuel: more steps than Limits.Fuel. An endless loop?");
             }
 #endif
             Values v = Start(name, out Function f);
