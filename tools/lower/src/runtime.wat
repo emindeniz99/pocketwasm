@@ -156,7 +156,8 @@
         (if (i32.rem_u (local.get $a) (local.get $size)) (then (return)))
         (if (i32.gt_u (i32.add (local.get $a) (local.get $size)) (i32.const 0x3f00)) (then (return))))
       (else (if (i32.or (local.get $a) (i32.eq (local.get $i) (i32.const 65))) (then (return)))))
-    (if (i32.load offset=1 (local.get $p)) (then (call $mark (local.get $p)))))
+    ;; One without a type stays too: a paused call may be filling an array. A free cell that some number means by chance is only not free until the next collection.
+    (call $mark (local.get $p)))
 
   (func $follow (local $p i32) (local $list i32) (local $end i32) (local $to i32)
     (loop $next

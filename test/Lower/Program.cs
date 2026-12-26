@@ -175,6 +175,17 @@ static class Program
             }
             Is("a call in slices of " + steps, (int)one.Results[0], 2 * 60 * 61);
         }
+        // One that is paused while it fills an array, which has no type yet.
+        for (int steps = 300; steps < 3000; steps += 100)
+        {
+            Execution one = x.Function("filled").Begin(20);
+            while (!one.Run(steps))
+            {
+                x.Call("lower.collect");
+                x.Call("filled", 60);
+            }
+            Is("an array that was filled in slices of " + steps, (int)one.Results[0], 200 * 210);
+        }
         // Calls that go on by turns, so that each time most of them lie beside the stack.
         for (int steps = 200; steps < 20000; steps *= 3)
         {

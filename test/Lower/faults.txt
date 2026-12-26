@@ -309,3 +309,8 @@ a stack that waits loses what it has of C#
 HeapOutside.cs
 < all += Numbers(stacks[i].Registers, stacks[i].Size);
 > all += 0;
+
+an array that a paused call fills is freed
+runtime.wat
+< (call $mark (local.get $p)))
+> (if (i32.load offset=1 (local.get $p)) (then (call $mark (local.get $p)))))
