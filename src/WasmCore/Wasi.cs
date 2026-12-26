@@ -48,6 +48,11 @@ namespace WasmCore
             string[] names = module.ImportNames;
             for (int i = 0; i < names.Length; i += 2)
             {
+#if WASM_ATOMICS
+                // No thread starts here. pthread_create gives EAGAIN then, and a thread of Rust an error.
+                if (names[i] == "wasi" && names[i + 1] == "thread-spawn" && !imports.Has("wasi", "thread-spawn"))
+                    imports.Add("wasi", "thread-spawn", "i:i", c => -1);
+#endif
                 if (names[i] != Name || imports.Has(Name, names[i + 1]))
                     continue;
                 int which = Names.Length - 2;

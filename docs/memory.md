@@ -69,6 +69,8 @@ zeros: the text widens a range that is not aligned, so a program can lose bytes 
 
 ## Shared memory
 
+With `WASM_ATOMICS` a memory can be shared, and it is an ordinary one: a store runs one thing at a time, so nothing here needs a lock ([atomics.md](atomics.md)). The rest of this section is about real threads.
+
 The proposal for threads reserves the largest size when the memory is made, so that nothing moves. With pieces only the list has to be as long as that: 512 KB for 4 GB. A piece is put into the list with `Interlocked.CompareExchange`, and loads and stores of a word that are atomic go
 through `Volatile` and `Interlocked`, on the `int[]` of the piece. Nothing of that is built.
 

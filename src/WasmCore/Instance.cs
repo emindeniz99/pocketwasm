@@ -80,6 +80,10 @@ namespace WasmCore
                 for (int kind = 0; kind < 5; kind++)
                 for (int i = here[kind]; i < Items[kind].Length; i++)
                     Items[kind][i] = Make(module.Items[kind][i], (ExternKind)kind, (i - here[kind]) * 2, r);
+#if WASM_ATOMICS
+                for (int i = here[2]; i < Items[2].Length; i++)
+                    ((Memory)Items[2][i]).Shared = module.Items[2][i].Shared;
+#endif
                 Main = Memory ?? store.NoMemory;
 #if WASM_COMPILED
                 if (module.Native != null)

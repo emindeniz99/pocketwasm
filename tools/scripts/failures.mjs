@@ -37,8 +37,14 @@ export function told({ error, call }, t = say) {
   return { TypeError: t('The script asks for something of a value that is not there, or that is of another kind.'), RangeError: t('A number or a value is outside of what the script takes.'), SyntaxError: plainly('SyntaxError', t), Trap: t('The script broke. The calls below say where.') }[error] ?? t('The script ended with an error of its own: the line says which.')
 }
 
-/** What a team keeps of each version, beside the two files for the game: the text of the script, so that the line of a report can be found later. */
-export const archive = ({ name, version, sha256, files, template, start }) => JSON.stringify({ name, version, sha256, ...(template ? { template } : {}), ...(start === undefined ? {} : { start }), files }, null, 2) + '\n'
+/** What a team keeps of each version, beside the two files for the game: the text of the script, so that the line of a report can be found later, and all that the panel needs to open the event again. */
+export const archive = ({ name, version, begins, ends, sha256, files, template, start, startIs, tests }) => JSON.stringify({ name, version, begins, ends, sha256, template, start, startIs, tests, files }, null, 2) + '\n'
+/** Reads such a file. Null: it is none. */
+export function opened(text) {
+  let one
+  try { one = JSON.parse(text) } catch { return null }
+  return typeof one?.name === 'string' && Number.isInteger(one.version) && Array.isArray(one.files) && one.files.length && one.files.every(x => typeof x?.name === 'string' && typeof x.text === 'string') ? one : null
+}
 
 /** The place of a report in an archive: { file, text, line }, or null. */
 export function find(note, { files }) {

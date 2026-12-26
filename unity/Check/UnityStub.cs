@@ -343,7 +343,7 @@ namespace UnityEngine
             Lines.Add(message + "");
         }
 
-        public static void LogWarning(object message, Object context)
+        public static void LogWarning(object message, Object context = null)
         {
             Lines.Add("Warning: " + message);
         }
@@ -614,6 +614,10 @@ namespace UnityEngine.Networking
     public class DownloadHandler
     {
         public byte[] data { get; internal set; }
+        public string text
+        {
+            get { return System.Text.Encoding.UTF8.GetString(data); }
+        }
     }
 
     public static class UnityWebRequestTexture

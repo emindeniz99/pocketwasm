@@ -268,6 +268,21 @@ static class Program
             first > 25000 && first <= 1000000 && then > first * 2 && then < first * 6 ? "" : first + " " + then,
             ""
         );
+        b = Make("test", "forever");
+        b.MillionStepsPerFrame = 1;
+        b.MillionSteps = 5;
+        Frames(4);
+        Is("a call of five million steps goes on in the fifth frame", Lines(), "");
+        Frames(3);
+        Is(
+            "and an endless one ends there",
+            Lines()
+                .StartsWith(
+                    "Error: WebAssembly: test: could not call forever, which is not called any more: Limit: out of fuel: one call took more than Million Steps"
+                ),
+            true
+        );
+        Is("the module can be called", b.Call("loop", 1000) != 0, true);
 #else
         string said = Lines();
         Is(
@@ -736,7 +751,7 @@ static class Program
             "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_PIECES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
-            "a new project has all but the two extras",
+            "a new project has all but the three extras",
             shows("WebAssembly in the game: Full (")
                 + " "
                 + shows("[x]")
@@ -745,8 +760,10 @@ static class Program
                 + " "
                 + shows("[ ] Component Model (")
                 + " "
+                + shows("[ ] Programs for threads (")
+                + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
-            "True False True True 2"
+            "True False True True True 3"
         );
         choose(1);
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");

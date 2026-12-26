@@ -1,7 +1,7 @@
 namespace WasmCore
 {
     // The operations as the core numbers them: those of the standard with one byte as they are, those after 0xFC from 0x100 on, those after 0xFD from 0x200 on.
-    static class Op
+    static partial class Op
     {
         public const int Unreachable = 0x00,
             Nop = 0x01,

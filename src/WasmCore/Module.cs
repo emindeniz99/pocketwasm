@@ -121,6 +121,9 @@ namespace WasmCore
         public bool Wide;
         public int PageLog = 16;
 #endif
+#if WASM_ATOMICS
+        public bool Shared;
+#endif
 
         // Where the first value of a global stands in the file. An export: the number of what is exported.
         public int At;
@@ -435,8 +438,20 @@ namespace WasmCore
                 }
                 // 1: a maximum. 2: shared. 4: 64 bits. 8: the size of a page.
                 int flag = r.Byte();
+#if WASM_ATOMICS
+                if (kind == ExternKind.Memory && (flag & 2) != 0)
+                {
+                    if ((flag & 1) == 0)
+                        Fail.Invalid("shared memory must have maximum");
+                    item.Shared = true;
+                    flag &= ~2;
+                }
+                if ((flag & 2) != 0)
+                    Fail.Malformed("malformed limits flags");
+#else
                 if ((flag & 2) != 0 && flag < 16)
-                    Fail.Malformed("malformed limits flags: shared memory is not known here");
+                    Fail.Malformed("malformed limits flags: a shared memory needs a build with WASM_ATOMICS");
+#endif
 #if !WASM_NO_MEMORIES
                 if (flag > (kind == ExternKind.Memory ? 15 : 7))
                     Fail.Malformed("malformed limits flags");
