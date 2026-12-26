@@ -62,7 +62,7 @@ So the device gains nothing: it would download 217 KB and work for seconds, to s
 | Open files, a call that pauses | no: files belong to the game's `Services`, and a call has to be at its end | no |
 
 **Which programs fit?** Of 213 published modules, those of the [report on languages](../languages.md), Wizer takes 122. It refuses 53 because they import a global, a memory or a table, 27 for `data.drop`, 10 for a table that changes, and one has exceptions. Of our 33 test programs it takes 25: C, C++, Rust, Go, Zig, Swift, Python, Ruby, PHP, Lua and others. It refuses Kotlin, Dart, Scala, OCaml, Java through TeaVM and MoonBit.
-Only C and JavaScript in QuickJS ran afterwards; for the others we only know that Wizer takes them.
+Only QuickJS, a program in C, ran afterwards; of the others we only know that Wizer takes them.
 
 ## What to watch
 
@@ -73,7 +73,7 @@ Only C and JavaScript in QuickJS ran afterwards; for the others we only know tha
 
 ## What to do
 
-1. **Make the tool a part of `tools/`**, for Node, as `join-component` is. A team that ships QuickJS with its library gets one command more in its build. What is there now is a trial that knows QuickJS: [make.mjs](scripts/started/make.mjs), 60 lines.
+1. **Make the tool a part of `tools/`**, for Node, as `join-component` is. A team that ships QuickJS with its library gets one command more in its build. What is there now is a trial that knows QuickJS: [make.mjs](scripts/started/make.mjs), 47 lines.
 2. **Say in the pages: first a started module.** It is as fast or faster, the first start on a device too, it can be signed, and it adds nothing.
 3. **Keep `SavedStart` as an option,** for starts that need the device, for libraries that change each day, and for what Wizer refuses. In Unity's default stripping level the unused class stays in the app, so a define that is off would save its 1.9 KB there. That is a decision about the package, and not made here.
 4. **Keep `Save` and `Restore`.** They give a script engine back after a script that ran too long, and they hold the state of a player.
