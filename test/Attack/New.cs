@@ -300,7 +300,7 @@ static class New
                 got = e.Kind + " " + e.Message;
             }
             t.Same(
-                name + " without " + define + (NotChecked ? " and without the validator" : ""),
+                name + " with " + define + (NotChecked ? " and no validator" : ""),
                 got,
                 "Malformed the module needs a part that " + define + " took out of this build"
             );

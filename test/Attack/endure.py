@@ -269,7 +269,10 @@ def main():
         sys.exit(1 if total() else 0)
     call(["cargo", "build", "-q", "--release", "--manifest-path", here / "smith/Cargo.toml"], {"CARGO_TARGET_DIR": str(work / "smith-target")})
     call(["cargo", "build", "-q", "--release", "--manifest-path", here / "referee/Cargo.toml"], {"CARGO_TARGET_DIR": str(work / "referee-target")})
-    done = {int(json.loads(x)["job"].split()[0]) for x in open(results)} if results.exists() else set()
+    # A job that was cut off begins again, so what it said before does not count.
+    before = [json.loads(x) for x in open(results)] if results.exists() else []
+    done = {int(x["job"].split()[0]) for x in before if x["what"] in ("done", "the job itself")}
+    results.write_text("".join(json.dumps(x) + "\n" for x in before if int(x["job"].split()[0]) in done))
     queue = (j for j in jobs() if j[1] not in done)
 
     def worker():
