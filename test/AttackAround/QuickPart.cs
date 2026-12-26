@@ -86,7 +86,7 @@ static class QuickPart
         t.Same("quick text with half a character", Run(q, "log('a\\ud83d')"), "\"a\\ud83d\"");
         t.Same(
             "quick text with half a character from C#",
-            Run(Make(x => x.Give("half", a => "a\uD83D")), "half() === 'a\\ud83d'"),
+            Run(Make(x => x.Give("half", a => new string(new[] { 'a', '\uD83D' }))), "half() === 'a\\ud83d'"),
             "True"
         );
         foreach (string code in new[] { "null", "undefined", "({})", "(() => 1)", "Symbol('x')", "10n", "[1]" })

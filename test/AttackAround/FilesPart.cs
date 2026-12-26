@@ -436,10 +436,17 @@ static class FilesPart
                 end = Tests.End(() =>
                 {
                     var x = new App(here, 1 << 20, new Limits { Fuel = 5000000, Bytes = 1 << 20 });
-                    x.Get("save");
-                    x.Get("sub/x");
-                    x.Open("new", Create | Writes);
-                    x.Change(3, "sub", "bus");
+                    try
+                    {
+                        x.Get("save");
+                        x.Get("sub/x");
+                        x.Open("new", Create | Writes);
+                        x.Change(3, "sub", "bus");
+                    }
+                    finally
+                    {
+                        x.Services.Close();
+                    }
                 });
             });
             if (!work.Wait(3000))

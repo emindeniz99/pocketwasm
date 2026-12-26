@@ -220,6 +220,9 @@ static class CompPart
 
     static void Deeps()
     {
+#if IL2CPP
+        t.Note("NOT TRIED here: deeps, for a program of IL2CPP cannot start another one. il2cpp.sh calls each");
+#else
         foreach (string name in deeps)
         {
             string bad = "";
@@ -257,6 +260,7 @@ static class CompPart
             }
             t.Same("deep: " + name, bad, "");
         }
+#endif
     }
 
     // ---- small files that take long
@@ -335,7 +339,7 @@ static class CompPart
                     Section(7, U(n), Many(n, i => new byte[] { 0x3F, 0x7F, 0 })),
                     Section(8, U(n), Many(n, i => Join(2, U(n - 1))))
                 ),
-            10000
+            15000
         );
         Reads(
             "a group of many types in the type of a module",

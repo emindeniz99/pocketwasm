@@ -12,7 +12,7 @@ using WasmCore;
 using WasmCore.Scripts;
 using Item = EventSample.Item;
 using Module = WasmCore.Module;
-#if !MONO
+#if !MONO && !IL2CPP
 using System.Text.Json;
 #endif
 
@@ -560,7 +560,7 @@ static class HostPart
         }
     }
 
-#if !MONO
+#if !MONO && !IL2CPP
     // What the form of the panel lets a designer write, each number at its largest, on the limits of the game.
     static void Templates()
     {
@@ -643,7 +643,7 @@ static class HostPart
         Frames();
         Pictures();
         Demo();
-#if !MONO
+#if !MONO && !IL2CPP
         Templates();
 #endif
         return t.Done();
