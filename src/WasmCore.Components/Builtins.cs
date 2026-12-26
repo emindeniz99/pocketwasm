@@ -1,4 +1,8 @@
 #if WASM_COMPONENTS
+#if WASM_NO_VALIDATOR
+// What only the check does stands behind a constant.
+#pragma warning disable 162
+#endif
 using System;
 using System.Collections.Generic;
 

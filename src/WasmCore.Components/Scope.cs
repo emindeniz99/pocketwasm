@@ -1,4 +1,8 @@
 #if WASM_COMPONENTS
+#if WASM_NO_VALIDATOR
+// What only the check does stands behind a constant.
+#pragma warning disable 162
+#endif
 using System;
 using System.Collections.Generic;
 
@@ -27,6 +31,10 @@ namespace WasmCore
             Exports = new Bag();
         readonly Resources own = new Resources();
 
+#if WASM_NO_VALIDATOR
+        // So the compiler takes out what only the check does.
+        const bool IsReal = true;
+#else
         bool IsReal
         {
             get { return inst != null; }
@@ -35,6 +43,7 @@ namespace WasmCore
         // To check it.
         public Scope(Definition definition, Scope outer, Budget budget)
             : this(definition, outer, budget, null, null, new Reader(definition.Bytes, 0, 0)) { }
+#endif
 
         // To make an instance.
         public Scope(Definition definition, Scope outer, Budget budget, Inst inst, Func<string, Thing, Thing> link)
@@ -63,6 +72,7 @@ namespace WasmCore
                 spaces[i] = new Bag();
         }
 
+#if !WASM_NO_VALIDATOR
         public CType Check()
         {
             Run();
@@ -75,6 +85,7 @@ namespace WasmCore
                 }
             );
         }
+#endif
 
         CType Typed(CType type)
         {
@@ -108,7 +119,11 @@ namespace WasmCore
                 }
                 if (id == 4)
                 {
-                    CType its = IsReal ? null : new Scope(section.Component, this, budget).Check();
+                    CType its = null;
+#if !WASM_NO_VALIDATOR
+                    if (!IsReal)
+                        its = new Scope(section.Component, this, budget).Check();
+#endif
                     Add(new Thing(Sort.Component, its, new Closure(section.Component, this)));
                     continue;
                 }
@@ -514,22 +529,33 @@ namespace WasmCore
 
         void Import()
         {
-            string name = Name(out string[] extra);
-            Thing one = Described();
             if (!IsReal)
-                Take(name, extra, ref one, true);
-            else
             {
-                Thing have = link(name, one);
-                if (have == null)
-                    Fail.Unlinkable("unknown import: " + name);
-                if (have.Sort != one.Sort)
-                    Fail.Unlinkable("incompatible import type: " + name);
-                one = Seen(have, one);
+                Told(true);
+                return;
             }
+            string name = Name(out _);
+            Thing one = Described();
+            Thing have = link(name, one);
+            if (have == null)
+                Fail.Unlinkable("unknown import: " + name);
+            if (have.Sort != one.Sort)
+                Fail.Unlinkable("incompatible import type: " + name);
+            one = Seen(have, one);
             Add(one);
             if (!Imports.Add(name, one))
                 Fail.Invalid("import name `" + name + "` conflicts with previous name");
+        }
+
+        // One that a type or a check knows only by its type.
+        void Told(bool import)
+        {
+            string name = Name(out string[] extra);
+            Thing one = Described();
+            Take(name, extra, ref one, import);
+            Add(one);
+            if (!(import ? Imports : Exports).Add(name, one))
+                Fail.Invalid((import ? "import" : "export") + " name `" + name + "` conflicts with previous name");
         }
 
         void Export()
@@ -874,17 +900,10 @@ namespace WasmCore
                     case 3:
                         if (ofInstance)
                             goto default;
-                        scope.Import();
+                        scope.Told(true);
                         break;
                     case 4:
-                        {
-                            string name = scope.Name(out string[] extra);
-                            Thing one = scope.Described();
-                            scope.Take(name, extra, ref one, false);
-                            scope.Add(one);
-                            if (!scope.Exports.Add(name, one))
-                                Fail.Invalid("export name `" + name + "` conflicts with previous name");
-                        }
+                        scope.Told(false);
                         break;
                     default:
                         Lead("component or instance type declaration");

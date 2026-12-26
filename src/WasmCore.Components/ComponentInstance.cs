@@ -165,8 +165,10 @@ namespace WasmCore
                 if (other.Store != tasks.Store)
                     Fail.Unlinkable("a component of another store gives " + name);
                 Thing its = other.Export(Track(name));
+#if !WASM_NO_VALIDATOR
                 if (!CType.Fits(its, wanted, CType.Unknown(wanted.Own, null)))
                     Fail.Unlinkable("incompatible import type: " + name);
+#endif
                 return its;
             }
             if (wanted.Sort == Sort.Func)
