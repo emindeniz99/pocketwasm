@@ -74,7 +74,7 @@ static class Sample
     static QuickJs QuickJs(Module module, ref byte[] state)
     {
         var scripts = new QuickJs();
-        Imports imports = scripts.AddTo(new Imports { MissingFunctionsTrap = true });
+        Imports imports = scripts.AddTo(new Imports());
         new Wasi().AddTo(imports, module);
         // Fuel: some tenths of a second. It is the same on each device, a time in milliseconds is not.
         var store = new Store(new Limits { Fuel = 200000000, Bytes = 64 << 20 });

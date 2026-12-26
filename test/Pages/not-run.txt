@@ -9,6 +9,7 @@ docs/how-it-works.md |       Op        D  A  B | the same
 docs/languages.md | wasm-opt -all | needs Binaryen; test/Languages/run.sh translates files with it
 docs/net.md | export WASM= | the test sets it
 docs/net.md | <ProjectReference | nobody runs it: a person built a project with it on 2026-12-26
+docs/rust-plugin.md | CARGO_PROFILE_RELEASE_DEBUG=1 | the place depends on the version of Rust. Tried by hand on 2026-12-26
 docs/scripts.md | var services = new Services | test/Languages/run.sh lua python runs both with the same calls, and needs 1 GB of tools
 plugins/components/join/README.md | using WasmCore; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
 plugins/components/join/README.md | var game = new ComponentImports() | test/ComponentConverter/run.sh talks to a shop that way
