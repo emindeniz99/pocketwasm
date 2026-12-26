@@ -323,6 +323,7 @@ namespace WasmCore
 					{
 						FuncType f = FunctionType(X);
 						Pop(f.Reference);
+						Work(f.Results.Length);
 						if (!Same(f.Results, controls[0].Out)) Mismatch();
 						Pop(f.Params); Dead();
 					}
