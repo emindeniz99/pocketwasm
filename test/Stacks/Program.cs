@@ -378,6 +378,15 @@ static class Program
                 foreach (var late in asked)
                     late.Later.Done(1);
                 asked.Clear();
+                Execution both = one.Begin("waits too");
+                while (!both.IsWaiting)
+                    Check(!both.Run(slice), "it waits for an answer");
+                asked[0].Later.Done(1);
+                Check(!both.IsWaiting, "the answer is there");
+                while (!both.Run(slice)) { }
+                Check(both.Result == 221, "a stack that waits for the answer of another one: " + both.Result);
+                stacks.Stop();
+                asked.Clear();
                 // What goes over all stacks costs a step for each.
                 long steps(string name)
                 {

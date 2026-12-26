@@ -2,6 +2,7 @@
 # run.sh [NAME...]: one program, programs/words.*, in many languages, built with the newest release of each tool on 2026-12-26 and run on the core. Without a name: the quick ones, a minute when the tools are there and 900 MB of downloads the first time.
 #   quick: rust c cpp zig tinygo assemblyscript moonbit grain dart jz javy quickjs lua, and go when it is installed.
 #   others: emscripten (1.6 GB) kotlin teavm (Maven) scala ocaml (opam builds OCaml, 10 minutes) swift (5 GB) python ruby php csharp (a component: only read). all: each of them.
+#   plugins [NAME...]: plugins/plugin.* in kotlin java dart ocaml moonbit, a function that a game calls, as docs/languages.md shows it: from the source to the call, on the whole core, and through tools/lower on the smallest one.
 #   libraries: modules of -shared that a running program takes in.
 #   again: runs everything that is built.
 #   table: of what is built, the size, the parts of the core and the imports. wasmtime: the same files there. known: the small modules of known.txt. hostile: the functions of plugins/languages, called with anything, and their texts of numbers against V8's.
@@ -215,9 +216,44 @@ wasmtime() {
     if "$T/wasmtime/wasmtime-v52.0.1-x86_64-linux/wasmtime" run -W exceptions=y,gc=y,function-references=y --dir "$W::/" "$one" "${more[@]}" 2>&1 | cmp -s - "$W/words.txt"; then echo "ok $(basename "$one")"; else echo "no $(basename "$one")"; fi; done
 }
 
+# A plugin for a game: the source, the module, the same for a small app, and the call. The page docs/languages.md has these commands.
+plugin_kotlin() {
+  mkdir -p kotlin; cp "$here/plugins/plugin.kt" kotlin/; cp "$T/kotlin-library/kotlin-library" kotlin/stdlib.klib; cd kotlin
+  local compile=("$T/kotlin/node_modules/kotlin-compiler/bin/kotlinc-wasm" -Xwasm-target=wasm-wasi -libraries stdlib.klib -ir-output-name plugin)
+  "${compile[@]}" -ir-output-dir library plugin.kt; "${compile[@]}" -Xir-produce-js -Xinclude=library/plugin.klib -Xir-dce -ir-output-dir module; cp module/plugin.wasm ../kotlin.wasm
+}
+plugin_java() {
+  mkdir -p java/src/main/java; cp "$here/plugins/Plugin.java" java/src/main/java/; sed 's/<mainClass>Words/<mainClass>Plugin/' "$W/teavm.xml" > java/pom.xml; cp "$K/teavm/settings.xml" java/
+  mvn -q -B -s java/settings.xml -Dmaven.repo.local="$K/m2" -f java/pom.xml process-classes; cp java/target/gc/classes.wasm java.wasm
+}
+plugin_dart() { "$T/dart/dart-sdk/bin/dart" compile wasm --standalone --no-source-maps -E--enable-experimental-wasm-interop "$here/plugins/plugin.dart" -o dart.wasm; }
+plugin_moonbit() {
+  export MOON_HOME="$T/moonbit" PATH="$T/moonbit/bin:$PATH"; mkdir -p moonbit/main; cp "$here/plugins/plugin.mbt" moonbit/main/; cd moonbit; printf 'name = "game/plugin"\nversion = "0.1.0"\n' > moon.mod; printf 'pkgtype(kind: "foreign_library")\n' > main/moon.pkg
+  moon build --release --target wasm-gc; cp _build/wasm-gc/release/build/main/main.wasm ../moonbit.wasm
+}
+plugin_ocaml() {
+  binaryen; export OPAMROOT="$K/opam" PATH="$K/opam/w/bin:$BINARYEN:$PATH"; mkdir -p ocaml; cp "$here/plugins/plugin.ml" "$here/plugins/glue.wat" ocaml/; cd ocaml
+  ocamlc -no-check-prims plugin.ml -o plugin.byte; wasm_of_ocaml compile --opt 3 --enable wasi glue.wat plugin.byte -o plugin.js; cp plugin.assets/code.wasm ../ocaml.wasm
+}
+plugins() {
+  shift; [ $# -gt 0 ] || set -- kotlin java dart ocaml moonbit
+  local one lower="$C/../lower/tool"
+  cargo build -q --release --locked --target-dir "$lower" --manifest-path "$root/tools/lower/Cargo.toml"; mkdir -p "$C/plugins"
+  compile "WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES;WASM_NO_SNAPSHOTS;WASM_NO_JOIN;WASM_NO_TRACES" "$C/small"
+  cd "$(mktemp -d "$K/plugins.XXXX")"
+  for one in "$@"; do
+    # The compiler comes with the program in this language.
+    [ -f "$O/$(sed 's/java/teavm/' <<< "$one").wasm" ] || { echo "NOT TRIED $one: test/Languages/run.sh $(sed 's/java/teavm/' <<< "$one") brings its compiler"; continue; }
+    (set -e; "plugin_$one") > "$L/plugin-$one.txt" 2>&1 || { echo "FAILED $one:"; tail -5 "$L/plugin-$one.txt" | cut -c1-300; code=1; continue; }
+    "$lower/release/lower" -room 4 "$one.wasm" "$one-small.wasm"
+    cp "$one.wasm" "$one-small.wasm" "$C/plugins/"
+    dotnet "$C/bin/languages.dll" plugin "$one" "$one.wasm" && dotnet "$C/small/languages.dll" plugin "$one" "$one-small.wasm" || code=1
+  done
+}
+
 compile "" "$C/bin"; "$root/plugins/wasi/build.sh" "$C/wasi.wasm"
 [ $# -gt 0 ] || set -- $quick; [ "$1" != all ] || set -- $quick $slow
-case $1 in table | known | hostile | libraries | wasmtime) "$1"; exit ;; again) code=0; again; exit $code ;; esac
+case $1 in table | known | hostile | libraries | wasmtime) "$1"; exit ;; again) code=0; again; exit $code ;; plugins) code=0; plugins "$@"; exit $code ;; esac
 # At most four at a time. wasi-sdk and Binaryen serve several.
 wasi_sdk; case " $* " in *" cpp "* | *" ocaml "*) binaryen ;; esac
 code=0; declare -A pids

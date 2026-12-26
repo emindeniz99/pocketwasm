@@ -35,6 +35,14 @@ static class Program
             });
             Debug.Log(new Instance(new Module(new byte[8]), given, limits).Call("add", 2, 3));
 #elif WASM
+#if WASM_NO_BEHAVIOUR
+            Imports given = new Imports().Add("game", "say", "ii:", c =>
+            {
+                Debug.Log(c.Text(0));
+                return 0;
+            });
+            Debug.Log(new Instance(new Module(new byte[8]), given).Call("add", 2, 3));
+#else
             WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Resources.Load<WasmFile>("a"));
             b.FrameFunction = "update";
             b.Imports.Add("game", "say", "ii:", c =>
@@ -46,6 +54,7 @@ static class Program
 #if !WASM_NO_SNAPSHOTS
             b.Make = (module, imports, store) =>
                 Instance.Continue(new Instance(module, imports).Save(), module, imports, store);
+#endif
 #endif
             Use(new Module(new byte[8]), new Imports());
 #endif
@@ -80,11 +89,11 @@ static class Program
 #if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
         new SavedStart("a", 3).Start(module, imports, () => new Store(), x => x.Call("start"));
 #endif
-#if !WASM_NO_STACKS && !WASM_NO_PAUSE
+#if !WASM_NO_STACKS
         var store = new Store();
         var stacks = new Stacks(store);
-        while (!new Instance(module, stacks.AddTo(imports), store).Begin("run").Run(1000))
-            stacks.Stop();
+        new Instance(module, stacks.AddTo(imports), store).Call("run");
+        stacks.Stop();
 #endif
 #if WASM_SIGNATURES
         new Loader("a", Signature.Of(new byte[32])).Keep("a", 1, new byte[8]);

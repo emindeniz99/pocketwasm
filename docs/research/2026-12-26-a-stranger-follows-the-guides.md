@@ -20,14 +20,9 @@ Choose a template before the panel is ready, which takes 5 to 15 seconds. **Star
 
 All nine templates make modules with exceptions. Tiny has none, so a game that shipped with Tiny cannot show an event later. [The pages](../../unity/settings.md#the-smallest-app) say it now. *Project Settings > WebAssembly* speaks of C++ at *Exceptions*. It should name the panel and JZ.
 
-### 4. Two wrong arguments give a wrong answer and no error
+### 4. A whole number for a float gives a wrong answer and no error
 
-| Call | What comes back |
-|---|---|
-| `Call("half", 3)`, where the function takes a float | 2. The 3 was read as the bits of a float; `Bits.Of(3f)` is right |
-| `Call("add", 5000000000, 1)`, where it takes 32 bits | 705032705. The upper half is dropped |
-
-The second can be an `ArgumentException` for a number that fits neither `int` nor `uint`. The first cannot be seen in a `long`. A form of `Call` that takes `object` or `double` would see both, for some bytes.
+`Call("half", 3)`, where the function takes a float, gives 2: the 3 was read as the bits of a float, and `Bits.Of(3f)` is right. A `long` cannot show the mistake. A form of `Call` that takes `object` or `double` would, for some bytes. The other half of this point, a number that is too large for 32 bits, is an `ArgumentException` since the same evening.
 
 ### 5. A script in QuickJS cannot wait
 

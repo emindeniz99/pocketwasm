@@ -3378,7 +3378,8 @@ static class Program
             if (k >= 14)
             {
                 long x = (long)random.Next() << 33 ^ random.Next();
-                one.Call("m" + k, at - 3, x);
+                // Those that store an i64 or an f64 take 64 bits.
+                one.Call("m" + k, at - 3, k == 15 || k == 17 || k >= 20 ? x : (int)x);
                 for (int i = 0; i < size; i++)
                     model[at + i] = (byte)(x >> i * 8);
             }
@@ -3740,8 +3741,174 @@ static class Program
 #endif
 #endif
 
+    // A number of C# that has no room in 32 bits is an error where it comes in, and does not lose its upper half.
+    static void Numbers()
+    {
+        long gives = 0;
+#if !WASM_NO_PAUSE
+        Pending later = null;
+#endif
+        var imports = new Imports().Add("e", "h", "i:i", c =>
+        {
+#if !WASM_NO_PAUSE
+            if (gives == 7)
+                later = c.Wait();
+#endif
+            if (gives == 8)
+                return c.Caller.Call("long", c.Caller.Call("f", 1L << 40));
+            return gives;
+        });
+        var one = new Instance(
+            new Module(
+                new Build()
+                    .Type("i", "i")
+                    .Type("l", "l")
+                    .Add(2, "e", "h", 0, 0)
+                    .Add(6, 0x7F, 1, 0x41, 0, 0x0B)
+                    .Function(0, null, 0x20, 0, 0x10, 0)
+                    .Function(1, null, 0x20, 0)
+                    .Export("f", 0, 1)
+                    .Export("long", 0, 2)
+                    .Export("g", 3, 0)
+                    .Bytes()
+            ),
+            imports
+        );
+        var g = (Global)one.Export("g");
+        string end(Func<object> a)
+        {
+            try
+            {
+                return a().ToString();
+            }
+            catch (WasmTrap e)
+            {
+                return e.Message;
+            }
+            catch (ArgumentException e)
+            {
+                return "ArgumentException: " + e.Message;
+            }
+        }
+        foreach (long x in new[] { 0, 5, -5, int.MaxValue, int.MinValue, uint.MaxValue, 1L + int.MaxValue })
+        {
+            gives = x;
+            g.Value = x;
+            Check(one.Call("f", x) == (int)x && g.Value == (int)x, "a number that fits: " + x);
+        }
+        foreach (long x in new[] { 1L + uint.MaxValue, -1L + int.MinValue, 5000000000, long.MaxValue, long.MinValue })
+        {
+            Check(one.Call("long", x) == x, "64 bits: " + x);
+            gives = 0;
+            string said = end(() => one.Call("f", x));
+            Check(said == "ArgumentException: argument 0 is " + x + ", and the function takes 32 bits there", said);
+            gives = x;
+            said = end(() => one.Call("f", 0));
+            Check(said == "a C# function gave " + x + ", and the module takes 32 bits", said);
+            said = end(() => g.Value = x);
+            Check(said == "ArgumentException: " + x + " is more than the 32 bits of the global", said);
+            Check(g.Value == -1 << 31, "the global keeps its value: " + g.Value);
+        }
+        // A C# function may hand on what a module gave it.
+        gives = 8;
+        Check(
+            end(() => one.Call("f", 1)) == "argument 0 is 1099511627776, and the function takes 32 bits there",
+            "a trap inside of a call"
+        );
+#if !WASM_NO_PAUSE
+        gives = 7;
+        Execution call = one.Begin("f", 1);
+        call.Run(1000);
+        Check(
+            end(() =>
+                {
+                    later.Done(5000000000);
+                    return "";
+                })
+                .StartsWith("ArgumentException"),
+            "a late result"
+        );
+        Check(call.IsWaiting, "it still waits");
+        later.Done(uint.MaxValue);
+        Check(call.Run(1000) && call.Result == -1, "one that fits: " + call.Result);
+#endif
+    }
+
+#if !WASM_NO_PAUSE
+    // A call that is paused with nearly all of the stack in use does not take it from others.
+    static void Deep()
+    {
+        // f(n) calls itself n times and runs around at the end: 0 for ever.
+        byte[] file = new Build()
+            .Type("i", "i")
+            .Function(
+                0,
+                Join(1, U(30), 0x7E),
+                0x20,
+                0,
+                0x04,
+                0x7F,
+                0x20,
+                0,
+                0x41,
+                1,
+                0x6B,
+                0x10,
+                0,
+                0x05,
+                0x03,
+                0x40,
+                0x0C,
+                0,
+                0x0B,
+                0x41,
+                7,
+                0x0B
+            )
+            .Function(0, null, 0x20, 0, 0x04, 0x7F, 0x20, 0, 0x41, 1, 0x6B, 0x10, 1, 0x05, 0x41, 7, 0x0B)
+            .Export("lasts", 0, 0)
+            .Export("ends", 0, 1)
+            .Bytes();
+        // Once the functions are used up, and once the registers: 30 for each.
+        foreach (
+            var limits in new[]
+            {
+                new Limits { Depth = 100 },
+                new Limits { Registers = 4000 },
+            }
+        )
+        {
+            var one = new Instance(new Module(file), null, new Store(limits));
+            int most = 0;
+            try
+            {
+                while (true)
+                {
+                    Execution x = one.Begin("lasts", most + 1);
+                    x.Run(100000);
+                    x.Stop();
+                    most++;
+                }
+            }
+            catch (WasmTrap e) when (e.Kind == TrapKind.Limit) { }
+            Check(most > 50 && most < 200, "how deep it goes: " + most);
+            Execution deep = one.Begin("lasts", most);
+            Check(!deep.Run(100000), "a call that stands deep");
+            Check(one.Call("ends", 90) == 7, "a plain call beside it");
+            Execution other = one.Begin("ends", 90);
+            Check(other.Run(100000) && other.Result == 7, "a paused one beside it");
+            Check(!deep.Run(100000) && one.Call("ends", 90) == 7, "it goes on, and another plain call");
+            deep.Stop();
+        }
+    }
+#endif
+
     static void Edges()
     {
+        Numbers();
+#if !WASM_NO_PAUSE
+        Deep();
+#endif
         byte[] none = null;
 #if WASM_PROPOSALS
         Proposals();

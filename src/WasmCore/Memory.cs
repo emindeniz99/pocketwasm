@@ -284,6 +284,7 @@ namespace WasmCore
             return was;
         }
 
+#if !WASM_NO_SNAPSHOTS
         // For a state that is smaller: everything is 0 after it, and it has so many bytes.
         internal void Clear(long size)
         {
@@ -295,6 +296,7 @@ namespace WasmCore
             if (Grow(size >> PageLog) < 0)
                 Fail.Limit("memory too large");
         }
+#endif
 
         // ---- an address that is not aligned, or a value of which nothing else is known. The compiler of the core does not call these for memory of its own module only.
 
@@ -517,6 +519,30 @@ namespace WasmCore
             return Encoding.UTF8.GetString(Read(at, length));
         }
     }
+
+#if WASM_ATOMICS || WASM_LOWERED
+    partial class Store
+    {
+        /// <summary>A new memory as large as the first one that a module imports, or null when it imports none. A program for threads never brings its own, and some of tools/lower are larger than their language says: give it this one, under the names that <see cref="Module.ImportNames"/> has.</summary>
+        public Memory MemoryFor(Module module)
+        {
+            foreach (Item one in module.Imports)
+                if (one.Kind == ExternKind.Memory)
+                {
+#if !WASM_NO_MEMORIES
+                    var memory = new Memory(this, one.Min, one.Max, one.Wide, one.PageLog);
+#else
+                    var memory = new Memory(this, one.Min, one.Max);
+#endif
+#if WASM_ATOMICS
+                    memory.Shared = one.Shared;
+#endif
+                    return memory;
+                }
+            return null;
+        }
+    }
+#endif
 
     // Not in Memory: with a static field that has a value at the start, IL2CPP looks at each access of the main loop whether the class is ready.
     static class NoWords
