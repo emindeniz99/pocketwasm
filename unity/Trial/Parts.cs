@@ -180,7 +180,16 @@ namespace WasmTrial
                 wasi,
                 In("programs"),
                 New("converted"),
-                In("programs-known.txt")
+                In("programs-known.txt"),
+                In("plugins/wasi3.wasm"),
+                In("plugins/tests.wasm")
+            );
+            yield return Test(
+                "tasks without end",
+                ConvertTests.Program.Main,
+                "hogs",
+                join,
+                In("converter/values/hogs.wasm")
             );
         }
 

@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><InvariantGlobalization>true</InvariantGlobalization></PropertyGroup>
-  <ItemGroup><Compile Include="../../../src/WasmCore/*.cs;../../../tools/scripts/csharp/*.cs" /></ItemGroup>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../src/WasmCore/*.cs;../../../tools/scripts/csharp/*.cs" />
+  </ItemGroup>
 </Project>

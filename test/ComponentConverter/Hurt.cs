@@ -1,4 +1,4 @@
-#if WASM_STACKS
+#if !WASM_NO_ASYNC
 // hogs TOOL FILE: functions of hogs.wat that take more and more: each ends at a limit, soon, and C# holds no more for it than the limit says.
 // hurt TOOL FOLDER SEED COUNT: components with async functions, damaged before the converter or after it. The converter gives a reason or a module, and then the core refuses the module, or each call of it ends in a result or a WasmTrap. FOLDER is what test/Components/prepare.py prints.
 using System;
@@ -8,6 +8,7 @@ using System.Linq;
 using WasmCore;
 using WasmCore.Converted;
 using ComponentCall = WasmCore.Converted.ComponentCall;
+using ComponentImports = WasmCore.Converted.ComponentImports;
 using ComponentInstance = WasmCore.Converted.ComponentInstance;
 
 static class Hurt

@@ -1,6 +1,12 @@
 #if !WASM_NO_GC
 using System;
 
+#if UNITY_5_3_OR_NEWER
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+#endif
+
 namespace WasmCore.Languages
 {
     /// <summary>The texts that JavaScript lends to languages with garbage collection, "JS String Builtins" of WebAssembly 3.0, here with the texts of C#: Dart, Java (TeaVM), Scala.js and others ask for them.
