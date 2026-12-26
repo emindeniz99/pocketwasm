@@ -278,6 +278,8 @@ namespace WasmCore
 		{
 			long e = Check(at, length);
 			if (length == 0) return default;
+			// A module with a memory of 4 GB can say so. No array of .NET has more.
+			if ((uint)length > 0x7FFFFFC7) Fail.Limit("more than 2 GB at a time");
 #if !WASM_NO_PIECES
 			Span<byte> part = Part(e, length, false);
 			if (part.Length == length) return part;
