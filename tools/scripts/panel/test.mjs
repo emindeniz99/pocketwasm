@@ -7,7 +7,7 @@ import path from 'node:path'
 import { build } from '../compile.mjs'
 import { bundle } from '../disk.mjs'
 import { untranslated } from './languages.mjs'
-import { sign } from '../../sign.mjs'
+import { sign, signOrder } from '../../sign.mjs'
 const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), samples = new URL('../../../samples/scripts/', import.meta.url).pathname
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json' }, asked = []
 const server = http.createServer((q, r) => {
@@ -55,7 +55,10 @@ is('what it is', about.version === 1 && about.module.sha256 === crypto.createHas
 const key = crypto.generateKeyPairSync('ed25519').privateKey, pem = path.join(folder, 'key.pem'); fs.writeFileSync(pem, key.export({ format: 'pem', type: 'pkcs8' }))
 await page.setInputFiles('#key', pem); await page.fill('#version', '300'); files = await saved()
 is('signed as sign.mjs signs', Buffer.compare(files['weekend.300.wasm'], sign(key, 'weekend', '300', own)) === 0, Object.keys(files).join())
-await page.setInputFiles('#key', []); await page.fill('#name', 'Week end'); await page.click('#save'); await has('a wrong name', 'unsaved', 'small letters')
+{ const order = String(files['weekend.json']), o = JSON.parse(order); is('and the order for the game', o.signature && signOrder(key, order) === order && o.serial === 300 && o.game === 'com.example.sample' && o.channel === 'store' && o.module.sha256 === crypto.createHash('sha256').update(files['weekend.300.wasm']).digest('hex'), order) }
+await page.evaluate(() => { document.getElementById('gifts').closest('details').open = true }); for (const [gifts, says] of [['a lot', 'write gifts as'], ['10 gem, 1 skin', 'cannot give 50 gem']]) { await page.fill('#gifts', gifts); await page.click('#save'); await has('gifts: ' + gifts, 'unsaved', says) }
+await page.fill('#gifts', '50 gem, 1 skin'); await page.fill('#times', '1'); await page.fill('#channel', 'test'); files = await saved(); { const o = JSON.parse(files['weekend.json']); is('the limits of the event', JSON.stringify(o.gifts) === '[{"kind":"gem","count":50},{"kind":"skin","count":1}]' && o.giftsInDay === 1 && o.channel === 'test', files['weekend.json']) }
+await page.fill('#gifts', ''); await page.fill('#times', ''); await page.fill('#channel', 'store'); await page.setInputFiles('#key', []); await page.fill('#name', 'Week end'); await page.click('#save'); await has('a wrong name', 'unsaved', 'small letters')
 await page.fill('#name', 'weekend'); await page.fill('#begins', '2027-01-02T00:00'); await page.fill('#ends', '2027-01-01T00:00'); await page.click('#save'); await has('ends before it begins', 'unsaved', 'before it begins')
 
 // Mistakes, with their lines.

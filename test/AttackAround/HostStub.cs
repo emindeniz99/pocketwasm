@@ -534,9 +534,21 @@ namespace UnityEngine.Networking
 
         public void SetRequestHeader(string name, string value) { }
 
+        /// <summary>What the server says beside its answer, such as Date.</summary>
+        public static readonly Dictionary<string, string> Headers = new Dictionary<string, string>();
+        public static int LastTimeout,
+            LastRedirects;
+
+        public string GetResponseHeader(string name)
+        {
+            return Headers.TryGetValue(name, out string value) ? value : null;
+        }
+
         public UnityWebRequestAsyncOperation SendWebRequest()
         {
             Asked.Add(url);
+            LastTimeout = timeout;
+            LastRedirects = redirectLimit;
             byte[] got = Server(url);
             responseCode = got == null ? 0 : 200;
             result =

@@ -11,6 +11,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(Cases)/Cases.cs;$(Cases)/LiveEvent.cs;$(Cases)/Quick.cs;$(Walk)/Assets/*.cs;../../unity/Check/UnityStub.cs;../../unity/Components/*.cs;../../src/WasmCore/*.cs;../../src/WasmCore.Components/*.cs" />
-    <Compile Include="../../plugins/components/host/Wasi*.cs;../../plugins/extism/*.cs;../../plugins/languages/*.cs;../../plugins/signatures/*.cs;../../tools/scripts/csharp/*.cs" />
+    <Compile Include="../../plugins/components/host/Wasi*.cs;../../plugins/extism/*.cs;../../plugins/languages/*.cs;../../plugins/signatures/*.cs;../../tools/scripts/csharp/*.cs;../../samples/scripts/host/Event*.cs" />
   </ItemGroup>
 </Project>
