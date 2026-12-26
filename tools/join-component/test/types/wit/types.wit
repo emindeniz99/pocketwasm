@@ -1,0 +1,30 @@
+package test:types@1.0.0;
+
+interface kinds {
+    enum color { red, dark-green, blue }
+    flags rights { read, write, run }
+    record point { x: s8, y: f64, on: bool }
+    variant shape { nothing, circle(f32), text(string), corners(list<point>), long(u64) }
+    record all {
+        a: bool, b: u8, c: s16, d: u16, e: s32, f: u32, g: s64, h: u64, i: f32, j: f64, k: char, l: string,
+        m: list<u8>, n: list<u16>, o: list<list<string>>, p: option<u32>, q: option<string>, r: result<point, string>, s: result<_, color>,
+        t: tuple<u8, string, s64>, u: color, v: rights, w: shape, x: list<shape>, y: option<point>, z: list<option<f64>>,
+    }
+}
+
+interface both {
+    use kinds.{color, rights, point, shape, all};
+    everything: func(x: all) -> all;
+    few: func(a: bool, b: s8, c: u16, d: s64, e: f32, f: f64, g: char, h: string) -> string;
+    maybe: func(a: option<f64>, b: result<u8, string>, c: shape) -> tuple<option<f64>, shape, result<u8, string>>;
+    many: func(a: string, b: string, c: string, d: string, e: string, f: string, g: string, h: string, i: u8, j: f64) -> list<string>;
+    small: func(a: s8, b: color, c: rights) -> color;
+    minus: func(a: s16) -> s16;
+    object: func(%string: string, r: u32) -> f32;
+    nothing: func();
+}
+
+world types {
+    import both;
+    export both;
+}

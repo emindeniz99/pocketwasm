@@ -14,6 +14,8 @@ Set the define `WASM_COMPONENTS` to have them; in Unity it is the tick *Componen
 
 For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
+**A game that builds its plugins itself can go without the define.** [tools/join-component](../tools/join-component/README.md) makes one ordinary module of a component without async and writes the C# for it: 6.5 KB for two functions.
+
 ## A plugin in Rust
 
 [samples/component](../samples/component) has all of this, and `run.sh` runs it. First write down what the game gives and what the plugin gives, in a file `wit/shop.wit`:
