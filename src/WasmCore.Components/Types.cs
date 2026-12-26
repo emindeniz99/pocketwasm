@@ -186,6 +186,11 @@ namespace WasmCore
         public static readonly Bag Bag = new Bag();
         public static readonly Func<bool> Always = () => true;
         public static readonly Action<object> Nothing = x => { };
+#if !WASM_NO_ASYNC
+
+        // The result of a call that was given up.
+        public static readonly object Cancelled = new object();
+#endif
 
         static CType[] Plain()
         {

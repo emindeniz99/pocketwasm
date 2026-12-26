@@ -450,7 +450,7 @@ namespace WasmCore
                 tasks.Call(
                     f,
                     () => arguments,
-                    (result, cancelled) =>
+                    result =>
                     {
                         Result = result;
                         hasResult = true;

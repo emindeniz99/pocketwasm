@@ -74,7 +74,7 @@ namespace WasmCore
                     one.IsAsync = one.Options.IsAsync;
                     if (one.Type.Of.Length > 0)
                         Need(one.Options, one.IsReader && one.Type.Of[0].HasPlace);
-                    if (one.Options.PostReturnType != null || one.Options.CallbackType != null)
+                    if (Rules && (one.Options.PostReturnType != null || one.Options.CallbackType != null))
                         Fail.Invalid("canonical option `post-return` or `callback` cannot be specified here");
                     signature =
                         what >= 0x16
@@ -179,11 +179,11 @@ namespace WasmCore
         void Context()
         {
             int type = r.Byte();
-            if (type == 0x7E)
+            if (Rules && type == 0x7E)
                 Fail.Invalid("context of the type i64 is not known here");
             if (type != 0x7F)
                 Lead("the type of a context");
-            if (r.U() != 0)
+            if (r.U() != 0 && Rules)
                 Fail.Invalid("immediate must be zero: there is one context");
         }
 #endif
@@ -191,7 +191,7 @@ namespace WasmCore
         Resource Mine()
         {
             Resource one = TypeOf(Kind.Resource).Resource;
-            if (one.Definer != this)
+            if (Rules && one.Definer != this)
                 Fail.Invalid("the type index is not a local resource");
             return one;
         }
@@ -200,7 +200,7 @@ namespace WasmCore
         void OfStream(Builtin one, bool isFuture)
         {
             one.Type = Next(Sort.Type).Type;
-            if (one.Type.Kind != (isFuture ? Kind.Future : Kind.Stream))
+            if (Rules && one.Type.Kind != (isFuture ? Kind.Future : Kind.Stream))
                 Fail.Invalid(isFuture ? "`future` requires a future type" : "`stream` requires a stream type");
         }
 
@@ -219,7 +219,7 @@ namespace WasmCore
             {
                 int what = Byte(7, "canonical option");
                 int bit = what < 3 ? 1 : 1 << what;
-                if ((seen & bit) != 0)
+                if (Rules && (seen & bit) != 0)
                     Fail.Invalid(
                         "canonical option is specified more than once, or canonical encoding option conflicts with another one"
                     );
@@ -260,18 +260,18 @@ namespace WasmCore
                     }
                 }
             }
-            if (o.ReallocType != null)
+            if (Rules && o.ReallocType != null)
             {
-                if (!o.HasMemory)
+                if (Rules && !o.HasMemory)
                     Fail.Invalid("canonical option `realloc` requires `memory` to also be specified");
                 if (!IsReal && Letters.Show(o.ReallocType.Function) != (o.IsWide ? "llll:l" : "iiii:i"))
                     Fail.Invalid("canonical option `realloc` uses a core function with an incorrect signature");
             }
-            if (o.PostReturnType != null && o.IsAsync)
+            if (Rules && o.PostReturnType != null && o.IsAsync)
                 Fail.Invalid("canonical option `post-return` cannot be specified together with `async`");
-            if (o.CallbackType != null)
+            if (Rules && o.CallbackType != null)
             {
-                if (!o.IsAsync)
+                if (Rules && !o.IsAsync)
                     Fail.Invalid("canonical option `callback` requires `async`");
                 if (!IsReal && Letters.Show(o.CallbackType.Function) != "iii:i")
                     Fail.Invalid("canonical option `callback` uses a core function with an incorrect signature");
@@ -281,9 +281,9 @@ namespace WasmCore
 
         static void Need(Options o, bool realloc)
         {
-            if (!o.HasMemory)
+            if (Rules && !o.HasMemory)
                 Fail.Invalid("canonical option `memory` is required");
-            if (realloc && o.ReallocType == null)
+            if (Rules && realloc && o.ReallocType == null)
                 Fail.Invalid("canonical option `realloc` is required");
         }
 
@@ -308,13 +308,14 @@ namespace WasmCore
 
         Thing Lifted(Thing callee, Options o, CType type)
         {
-            if (o.IsAsync && !type.IsAsync)
+            if (Rules && o.IsAsync && !type.IsAsync)
                 Fail.Invalid("the `async` canonical option requires an async function type");
             bool async = o.IsAsync;
-            if (AnyPlace(type.Of) || Count(type.Of) > CType.MostFlat)
+            if (Rules && (AnyPlace(type.Of) || Count(type.Of) > CType.MostFlat))
                 Need(o, true);
             if (
-                type.Result != null
+                Rules
+                && type.Result != null
                 && (type.Result.HasPlace || type.Result.Flat(false).Length > (async ? CType.MostFlat : 1))
             )
                 Need(o, false);
@@ -322,7 +323,7 @@ namespace WasmCore
             {
                 string signature = type.Flatten(false, async, o.CallbackType != null, o.IsWide),
                     its = Letters.Show(callee.Core.Function);
-                if (its != signature)
+                if (Rules && its != signature)
                     Fail.Invalid(
                         "lowered parameter or result types `"
                             + signature
@@ -353,15 +354,19 @@ namespace WasmCore
         {
             CType type = callee.Type;
             bool async = o.IsAsync;
-            if (async && !type.IsAsync)
+            if (Rules && async && !type.IsAsync)
                 Fail.Invalid("the `async` canonical option requires an async function type");
-            if (o.PostReturnType != null)
+            if (Rules && o.PostReturnType != null)
                 Fail.Invalid("canonical option `post-return` cannot be specified for lowerings");
-            if (o.CallbackType != null)
+            if (Rules && o.CallbackType != null)
                 Fail.Invalid("canonical option `callback` cannot be specified for lowerings");
-            if (AnyPlace(type.Of) || Count(type.Of) > (async ? 4 : CType.MostFlat))
+            if (Rules && (AnyPlace(type.Of) || Count(type.Of) > (async ? 4 : CType.MostFlat)))
                 Need(o, false);
-            if (type.Result != null && (type.Result.HasPlace || type.Result.Flat(false).Length > (async ? 0 : 1)))
+            if (
+                Rules
+                && type.Result != null
+                && (type.Result.HasPlace || type.Result.Flat(false).Length > (async ? 0 : 1))
+            )
                 Need(o, type.Result.HasPlace);
             var f = (ComponentFunction)callee.Real;
             string signature = type.Flatten(true, async, false, o.IsWide);
@@ -396,9 +401,9 @@ namespace WasmCore
             else
                 Zero();
             Options o = ReadOptions();
-            if (type != null && type.HasBorrow)
+            if (Rules && type != null && type.HasBorrow)
                 Fail.Invalid("`task.return` result cannot contain a `borrow` type");
-            if (o.ReallocType != null || o.PostReturnType != null || o.IsAsync)
+            if (Rules && (o.ReallocType != null || o.PostReturnType != null || o.IsAsync))
                 Fail.Invalid("cannot specify `realloc`, `post-return` or `async` for `task.return`");
             string flat = type == null ? "" : type.Flat(o.IsWide);
             if (type != null && (type.HasPlace || flat.Length > CType.MostFlat))
@@ -414,13 +419,13 @@ namespace WasmCore
         {
             Thing type = Next(Sort.CoreType),
                 table = Next(Sort.Table);
-            if (type.Core == null || Letters.Show(type.Core.Function) != "i:")
+            if (Rules && (type.Core == null || Letters.Show(type.Core.Function) != "i:"))
                 Fail.Invalid("the start function of a thread takes one i32 and gives nothing");
 #if !WASM_NO_MEMORIES
-            if (table.Core != null && table.Core.Wide)
+            if (Rules && table.Core != null && table.Core.Wide)
                 Fail.Invalid("the table of start functions has places of 64 bits");
 #endif
-            if (table.Core != null && table.Core.Type != WasmCore.Type.Func)
+            if (Rules && table.Core != null && table.Core.Type != WasmCore.Type.Func)
                 Fail.Invalid("the table of start functions is not a table of funcref");
             one.Table = (Table)table.Real;
         }
@@ -679,7 +684,7 @@ namespace WasmCore
                 sub.Keep();
             else
             {
-                sub.Takes(now, false);
+                sub.Takes(now);
                 sub.Deliver();
 #if !WASM_NO_ASYNC
                 if (IsAsync)
@@ -692,7 +697,7 @@ namespace WasmCore
             if (IsAsync)
             {
                 Thread waits = tasks.New(null, Inst);
-                waits.Then = () => sub.Takes(host.Result, false);
+                waits.Then = () => sub.Takes(host.Result);
                 tasks.Later(waits, () => host.IsDone || sub.IsResolved);
                 return tasks.Pause(c, () => sub.Begun(null));
             }
@@ -702,7 +707,7 @@ namespace WasmCore
                     () => host.IsDone,
                     () =>
                     {
-                        sub.Takes(host.Result, false);
+                        sub.Takes(host.Result);
                         sub.Begun(null);
                     },
                     true
@@ -750,7 +755,7 @@ namespace WasmCore
                     Fail.Trap("a C# function for modules cannot take texts or lists when it is called with `async`");
                 long[] flat = new Abi(plain, inst).Lower(f.Type.Of, sub.Gives(), CType.MostFlat);
                 tasks.Run(f.Raw, flat, r =>
-                    sub.Takes(r.Length > 0 ? new Abi(plain, inst).Lift(new[] { f.Type.Result }, r, 1)[0] : null, false)
+                    sub.Takes(r.Length > 0 ? new Abi(plain, inst).Lift(new[] { f.Type.Result }, r, 1)[0] : null)
                 );
             };
             tasks.Resume(one, () => sub.Begun(null));
@@ -1053,11 +1058,12 @@ namespace WasmCore
         }
 
         // The result.
-        public void Takes(object result, bool cancelled)
+        public void Takes(object result)
         {
             if (IsResolved)
                 return;
-            if (cancelled)
+#if !WASM_NO_ASYNC
+            if (result == Fixed.Cancelled)
             {
                 Change(
                     State == SubtaskState.Starting
@@ -1066,6 +1072,7 @@ namespace WasmCore
                 );
                 return;
             }
+#endif
             CType type = by.Type.Result;
             if (type != null)
             {

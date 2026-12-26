@@ -2,6 +2,10 @@
 #if WASM_NO_PAUSE
 #error WASM_COMPONENTS needs pausing: take WASM_NO_PAUSE out
 #endif
+#if WASM_NO_VALIDATOR
+// What only the check does stands behind a constant.
+#pragma warning disable 162
+#endif
 using System;
 using System.Collections.Generic;
 
@@ -252,7 +256,7 @@ namespace WasmCore
 
         void Append(FuncType one)
         {
-            if (one == null)
+            if (Scope.Rules && one == null)
                 Fail.Invalid("the type is not a type of a function");
             Array.Resize(ref Types, Types.Length + 1);
             Types[Types.Length - 1] = one;
@@ -267,7 +271,7 @@ namespace WasmCore
         {
             if (one.Kind == ExternKind.Memory || one.Kind == ExternKind.Table)
             {
-                if (one.Max < one.Min)
+                if (Scope.Rules && one.Max < one.Min)
                     Fail.Invalid("size minimum must not be greater than maximum");
 #if !WASM_NO_MEMORIES
                 if (
@@ -278,7 +282,13 @@ namespace WasmCore
                 )
                     Fail.Invalid("memory size must be at most 65536 pages");
 #else
-                if (one.Kind == ExternKind.Memory && (one.Min > 65536 || one.Max > 65536 && one.Max != long.MaxValue))
+                if (
+                    Scope.Rules
+                    && (
+                        one.Kind == ExternKind.Memory
+                        && (one.Min > 65536 || one.Max > 65536 && one.Max != long.MaxValue)
+                    )
+                )
                     Fail.Invalid("memory size must be at most 65536 pages");
 #endif
             }
@@ -295,7 +305,7 @@ namespace WasmCore
                     return known;
                 var type = new CType(Kind.Module) { Imports = new Bag(), Exports = new Bag() };
                 foreach (Item one in Imports)
-                    if (!type.Imports.Add(Two(one.Module, one.Name), new Thing(one)))
+                    if (!type.Imports.Add(Two(one.Module, one.Name), new Thing(one)) && Scope.Rules)
                         Fail.Invalid("duplicate import name `" + one.Module + ":" + one.Name + "`");
                 foreach (Item one in Exports)
                     type.Exports.Add(one.Name, new Thing(Items[(int)one.Kind][one.At]) { Sort = (Sort)one.Kind });

@@ -34,7 +34,11 @@ namespace WasmCore
 #if WASM_NO_VALIDATOR
         // So the compiler takes out what only the check does.
         const bool IsReal = true;
+        internal const bool Rules = false;
 #else
+        // Whether what only a wrong file does is refused with a reason. Without it such a file fails somewhere else, or not at all.
+        internal const bool Rules = true;
+
         bool IsReal
         {
             get { return inst != null; }
@@ -114,7 +118,7 @@ namespace WasmCore
                 r.End = section.End;
                 if (id == 1)
                 {
-                    Add(new Thing(Sort.Module, section.Module.Shape, section.Module));
+                    Add(new Thing(Sort.Module, Rules ? section.Module.Shape : null, section.Module));
                     continue;
                 }
                 if (id == 4)
@@ -271,7 +275,7 @@ namespace WasmCore
                     string name = r.Name();
                     if (r.Byte() != 0x12)
                         Lead("instantiation arg kind");
-                    if (!arguments.Add(name, Next(Sort.CoreInstance)))
+                    if (!arguments.Add(name, Next(Sort.CoreInstance)) && Rules)
                         Fail.Invalid("duplicate module instantiation argument named `" + name + "`");
                 }
                 if (IsReal)
@@ -297,9 +301,9 @@ namespace WasmCore
                     string name = r.Name();
                     Thing one = At(CoreSort(r.Byte()), r.U());
                     budget.Take(100);
-                    if (one.Sort > Sort.Tag)
+                    if (Rules && one.Sort > Sort.Tag)
                         Fail.Invalid("a core instance exports functions, tables, memories, globals and tags");
-                    if (!all.Add(name, one))
+                    if (!all.Add(name, one) && Rules)
                         Fail.Invalid("export name `" + name + "` already defined");
                 }
             else
@@ -389,7 +393,7 @@ namespace WasmCore
                     if (!IsReal)
                         given.Add(name, "instantiation argument");
 #endif
-                    if (!arguments.Add(name, one))
+                    if (!arguments.Add(name, one) && Rules)
                         Fail.Invalid("instantiation argument `" + name + "` conflicts with previous argument");
                 }
                 if (!IsReal)
@@ -409,7 +413,7 @@ namespace WasmCore
                 if (!IsReal)
                     // What such an instance exports gets no name by it, so no function in it can belong to a resource.
                     Take(name, extra, one, Fixed.Bag, names, "export");
-                if (!all.Add(name, one))
+                if (!all.Add(name, one) && Rules)
                     Fail.Invalid("export name `" + name + "` conflicts with previous name");
                 if (one.Type != null)
                     type.Count(one.Type);
@@ -492,9 +496,9 @@ namespace WasmCore
                     Lead("component outer alias kind");
                 return Outer(r.U(), r.U(), sort);
             }
-            if (inType && (how == 1 || sort != Sort.Type && sort != Sort.Instance))
+            if (Rules && (inType && (how == 1 || sort != Sort.Type && sort != Sort.Instance)))
                 Fail.Invalid("aliases in types may only refer to types or instances");
-            if (how == 1 && sort > Sort.Tag)
+            if (Rules && how == 1 && sort > Sort.Tag)
                 Fail.Invalid("a core instance has functions, tables, memories, globals and tags");
             int i = r.U();
             Thing one = At(how == 0 ? Sort.Instance : Sort.CoreInstance, i);
@@ -543,7 +547,7 @@ namespace WasmCore
                 Fail.Unlinkable("incompatible import type: " + name);
             one = Seen(have, one);
             Add(one);
-            if (!Imports.Add(name, one))
+            if (!Imports.Add(name, one) && Rules)
                 Fail.Invalid("import name `" + name + "` conflicts with previous name");
         }
 
@@ -554,7 +558,7 @@ namespace WasmCore
             Thing one = Described();
             Take(name, extra, ref one, import);
             Add(one);
-            if (!(import ? Imports : Exports).Add(name, one))
+            if (!(import ? Imports : Exports).Add(name, one) && Rules)
                 Fail.Invalid((import ? "import" : "export") + " name `" + name + "` conflicts with previous name");
         }
 
@@ -562,7 +566,7 @@ namespace WasmCore
         {
             string name = Name(out string[] extra);
             Sort sort = ReadSort();
-            if (sort < Sort.Func && sort != Sort.Module)
+            if (Rules && sort < Sort.Func && sort != Sort.Module)
                 Fail.Invalid("invalid leading byte for component external kind: a module, not a part of one");
             Thing one = At(sort, r.U());
             int typed = Byte(1, "optional component export type");
@@ -583,7 +587,7 @@ namespace WasmCore
             if (!IsReal)
                 Take(name, extra, ref one, false);
             Add(one);
-            if (!Exports.Add(name, one))
+            if (!Exports.Add(name, one) && Rules)
                 Fail.Invalid("export name `" + name + "` conflicts with previous name");
         }
 
@@ -665,7 +669,7 @@ namespace WasmCore
 
         static CType Expect(Thing one, Kind kind)
         {
-            if (one.Type == null || one.Type.Kind != kind)
+            if (Rules && (one.Type == null || one.Type.Kind != kind))
                 Fail.Invalid("the type is not of the kind " + kind);
             return one.Type;
         }
@@ -688,7 +692,7 @@ namespace WasmCore
             if (x > int.MaxValue)
                 Fail.Invalid("type index out of bounds");
             CType type = At(Sort.Type, (int)x).Type;
-            if (type.Kind >= Kind.Resource)
+            if (Rules && type.Kind >= Kind.Resource)
                 Fail.Invalid("type index " + x + " is not a defined type");
             return type;
         }
@@ -760,9 +764,9 @@ namespace WasmCore
                 {
                     CType one = Value();
                     int length = r.U();
-                    if (length == 0)
+                    if (Rules && length == 0)
                         Fail.Invalid("a list of a fixed length must have one element at least");
-                    if (length < 0)
+                    if (Rules && length < 0)
                         Fail.Invalid("the type exceeds maximum byte size");
                     return new CType(Kind.FixedList, new[] { one }, null, (uint)length);
                 }
@@ -782,9 +786,9 @@ namespace WasmCore
                 {
                     Without(true);
                     CType one = Maybe();
-                    if (one != null && one.HasBorrow)
+                    if (Rules && one != null && one.HasBorrow)
                         Fail.Invalid("a stream or future cannot contain a `borrow` type");
-                    if (one != null && one.Kind == Kind.Char && form == 0x66)
+                    if (Rules && one != null && one.Kind == Kind.Char && form == 0x66)
                         Fail.Invalid("`stream<char>` is not valid at this time");
                     return new CType(form == 0x66 ? Kind.Stream : Kind.Future, one == null ? null : new[] { one });
                 }
@@ -792,9 +796,9 @@ namespace WasmCore
                 {
                     CType key = Value(),
                         value = Value();
-                    if (key.Kind > Kind.String || key.Kind == Kind.F32 || key.Kind == Kind.F64)
+                    if (Rules && (key.Kind > Kind.String || key.Kind == Kind.F32 || key.Kind == Kind.F64))
                         Fail.Invalid("invalid map key type");
-                    if (value.HasHandle)
+                    if (Rules && value.HasHandle)
                         Fail.Invalid("map value type cannot contain a handle");
                     return new CType(Kind.Map, new[] { new CType(Kind.Tuple, new[] { key, value }, null, 1) });
                 }
@@ -816,7 +820,7 @@ namespace WasmCore
         {
             int count = r.Count();
             budget.Take(count * 40L);
-            if (count == 0)
+            if (Rules && count == 0)
                 Fail.Invalid(
                     form == 0x72 ? "record type must have at least one field"
                     : form == 0x71 ? "variant type must have at least one case"
@@ -824,7 +828,7 @@ namespace WasmCore
                     : form == 0x6E ? "flags must have at least one entry"
                     : "enum type must have at least one variant"
                 );
-            if (form == 0x6E && count > 32)
+            if (Rules && form == 0x6E && count > 32)
                 Fail.Invalid("cannot have more than 32 flags");
             string[] names = form == 0x6F ? null : new string[count];
             var of = form >= 0x6D && form <= 0x6E ? null : new CType[count];
@@ -871,7 +875,7 @@ namespace WasmCore
             if (results == 0)
             {
                 type.Count(type.Result = Value());
-                if (type.HasBorrow)
+                if (Rules && type.HasBorrow)
                     Fail.Invalid("function result cannot contain a `borrow` type");
             }
             else
@@ -922,12 +926,12 @@ namespace WasmCore
 
         CType Defined()
         {
-            if (definition == null)
+            if (Rules && definition == null)
                 Fail.Invalid("resources can only be defined within a concrete component");
             int rep = r.Byte();
-            if (rep == 0x7E)
+            if (Rules && rep == 0x7E)
                 Fail.Invalid("resources can only be represented by `i32` here");
-            if (rep != 0x7F)
+            if (Rules && rep != 0x7F)
                 Fail.Invalid("resources can only be represented by `i32`");
             int there = Byte(1, "optional destructor");
             Thing drop = there == 0 ? null : Next(Sort.CoreFunc);

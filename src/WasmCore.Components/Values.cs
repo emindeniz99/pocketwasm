@@ -735,18 +735,11 @@ namespace WasmCore
             }
         }
 
-        static T Is<T>(object v, CType type)
-            where T : class
+        // C# gave another type than the interface has.
+        static ArgumentException Not(CType type, object v)
         {
-            if (v is T r)
-                return r;
-            throw new ArgumentException(
-                "a value of the type "
-                    + type.Kind
-                    + " is a "
-                    + typeof(T).Name
-                    + ", not "
-                    + (v == null ? "null" : v.GetType().Name)
+            return new ArgumentException(
+                "a value of the type " + type.Kind + " cannot be " + (v == null ? "null" : "a " + v.GetType().Name)
             );
         }
 
@@ -801,7 +794,7 @@ namespace WasmCore
                             v as TextValue
                             ?? new TextValue
                             {
-                                Value = Is<string>(v, type),
+                                Value = (v as string ?? throw Not(type, v)),
                                 Encoding = 1,
                                 Units = ((string)v).Length,
                             };
@@ -813,7 +806,7 @@ namespace WasmCore
                 case Kind.List:
                 case Kind.Map:
                     {
-                        int count = Is<Array>(v, type).Length;
+                        int count = (v as Array ?? throw Not(type, v)).Length;
                         CType one = type.Of[0];
                         if (count * one.Size(wide) > uint.MaxValue)
                             Fail.Trap("list is too long");
@@ -825,7 +818,7 @@ namespace WasmCore
                     break;
                 case Kind.FixedList:
                     {
-                        Array all = Is<Array>(v, type);
+                        Array all = (v as Array ?? throw Not(type, v));
                         if (all.Length != type.Length)
                             throw new ArgumentException("the list has " + type.Length + " elements, not " + all.Length);
                         if (inMemory)
@@ -838,7 +831,7 @@ namespace WasmCore
                 case Kind.Record:
                 case Kind.Tuple:
                     {
-                        object[] all = Is<object[]>(v, type);
+                        object[] all = (v as object[] ?? throw Not(type, v));
                         if (all.Length != type.Of.Length)
                             throw new ArgumentException("a value has " + type.Of.Length + " fields, not " + all.Length);
                         for (int k = 0; k < all.Length; k++)
@@ -871,7 +864,7 @@ namespace WasmCore
                         Case one =
                             IsShort(type) ? new Case(v == null ? 0 : 1, v)
                             : v is int k ? new Case(k)
-                            : Is<Case>(v, type);
+                            : (v as Case ?? throw Not(type, v));
                         int which = one.Index < 0 && one.Name != null ? Array.IndexOf(type.Names, one.Name) : one.Index;
                         if ((uint)which >= (uint)type.Names.Length)
                             throw new ArgumentException("the type has no case " + one);
@@ -892,10 +885,21 @@ namespace WasmCore
                     LowerHandle(v, type);
                     break;
                 case Kind.ErrorContext:
-                    Put(4, (v as ErrorContext ?? new ErrorContext { Message = Is<string>(v, type) }).Into(inst));
+                    Put(
+                        4,
+                        (v as ErrorContext ?? new ErrorContext { Message = (v as string ?? throw Not(type, v)) }).Into(
+                            inst
+                        )
+                    );
                     break;
                 default:
-                    Put(4, End.Lower(inst, v is ComponentStream s ? s.Give(type, inst.Tasks) : Is<End>(v, type)));
+                    Put(
+                        4,
+                        End.Lower(
+                            inst,
+                            v is ComponentStream s ? s.Give(type, inst.Tasks) : (v as End ?? throw Not(type, v))
+                        )
+                    );
                     break;
 #else
                 default:
@@ -917,7 +921,7 @@ namespace WasmCore
             Resource its = type.Of[0].Resource;
             if (IsForHost && its.Dropped == null)
             {
-                ComponentResource one = Is<ComponentResource>(v, type);
+                ComponentResource one = (v as ComponentResource ?? throw Not(type, v));
                 string problem =
                     one.Handle.Type != its ? "a resource of another type" : one.Problem(type.Kind == Kind.Own);
                 if (problem != null)

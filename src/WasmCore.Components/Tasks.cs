@@ -310,11 +310,11 @@ namespace WasmCore
 
         // ---- calls between components
 
-        // The thread that has control calls f. gives: its arguments, when it wants them; takes: its result, or null when it was cancelled. then: when it is done, or waits; one that is not async has its result then.
+        // The thread that has control calls f. gives: its arguments, when it wants them; takes: its result, or Fixed.Cancelled. then: when it is done, or waits; one that is not async has its result then.
         public void Call(
             ComponentFunction f,
             Func<object[]> gives,
-            Action<object, bool> takes,
+            Action<object> takes,
             Action<Task> then,
             bool isForHost = false
         )
@@ -388,7 +388,7 @@ namespace WasmCore
                         Inst = type.Home,
                     },
                     () => new[] { (object)(uint)(int)rep },
-                    (r, cancelled) => { },
+                    Fixed.Nothing,
                     task => then()
                 );
         }
@@ -598,7 +598,7 @@ namespace WasmCore
     {
         public readonly ComponentFunction F;
         readonly Func<object[]> gives;
-        readonly Action<object, bool> takes;
+        readonly Action<object> takes;
         public TaskState State;
 
         // Whether C# calls.
@@ -611,7 +611,7 @@ namespace WasmCore
         public Loan Lent;
         public Thread Implicit;
 
-        public Task(ComponentFunction f, Func<object[]> gives, Action<object, bool> takes)
+        public Task(ComponentFunction f, Func<object[]> gives, Action<object> takes)
         {
             F = f;
             this.gives = gives;
@@ -797,7 +797,7 @@ namespace WasmCore
                 Fail.Trap("borrow handles still remain at the end of the call");
             State = TaskState.Resolved;
             Loan.End(ref Lent);
-            takes(result, false);
+            takes(result);
         }
 
 #if !WASM_NO_ASYNC
@@ -809,7 +809,7 @@ namespace WasmCore
                 Fail.Trap("borrow handles still remain at the end of the call");
             State = TaskState.Resolved;
             Loan.End(ref Lent);
-            takes(null, true);
+            takes(Fixed.Cancelled);
         }
 #endif
     }
