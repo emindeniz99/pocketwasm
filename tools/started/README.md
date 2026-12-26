@@ -40,7 +40,7 @@ new Wasi().AddTo(imports, started);
 scripts.Use(new Instance(started, imports));
 ```
 
-For another start write a file for `--with`. `imports` gives functions to the module, `begin` does the start, and what stands behind `--` comes as a list:
+For another start write a file for `--with`. `imports` gives functions to the module, beside those of WASI that the tool has, `begin` does the start, and what stands behind `--` comes as a list:
 
 ```js
 export const imports = instance => ({ game: { version: () => 3 } })

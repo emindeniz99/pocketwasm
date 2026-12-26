@@ -87,7 +87,10 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   try {
     const own = o.values.with ? await import(pathToFileURL(path.resolve(o.values.with))) : {}
     const made = await start(file, {
-      imports: instance => ({ wasi_snapshot_preview1: wasi(instance), ...own.imports?.(instance) }),
+      imports: instance => {
+        const given = own.imports?.(instance) ?? {}
+        return { ...given, wasi_snapshot_preview1: { ...wasi(instance), ...given.wasi_snapshot_preview1 } }
+      },
       begin: async instance => {
         await own.begin?.(instance, more)
         for (const one of o.values.call) {
