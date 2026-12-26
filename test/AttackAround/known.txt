@@ -1,8 +1,6 @@
 # Faults around the core that stand, found in the night to 2026-12-26 at 4bfefeb. Each line: the part of the program, the name of the test, " | ", file, line and cause, and how bad it is for a game.
 # A line whose test passes makes the program fail: take it out then.
 # The lines of "host" are for samples/scripts/host at 4046df0, which a game copies. cut.sh ends the same program for real.
-host one picture that is asked for twice | EventHost.cs:213-215: a picture that is on its way is not in the list yet, so it comes twice, and UnityGame.cs:109 forgets the first texture without Destroy. Unity never frees it. Middle: up to 16 MB each
-host the pictures of an event that is over go | UnityGame.cs:93-109: Pictures belongs to the game and nobody empties it, and an event that begins again loads its pictures again. Ten starts leave 80 textures. Middle: a game that runs for hours ends for its memory
 host what the form of daily allows, the game gives | templates/daily.schema.json:28: the form takes up to 100,000 of each thing, and EventRules gives 100 gems, 1,000 gold, 1 skin. The panel says Passed, for its preview has no such limit. daily.ts saves the day before it gives, so each player loses the reward of that day. Bad, and an honest designer does it with 5,000 gold
 host what the form of message allows, the game gives | message.schema.json:50: the same, and once means never then
 host what the form of offer allows, the game gives | offer.schema.json:59: the same. EventHost refuses the offer when it is shown, so start throws and no player sees it

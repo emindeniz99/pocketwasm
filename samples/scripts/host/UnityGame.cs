@@ -95,10 +95,21 @@ namespace EventSample
 		/// <summary>A picture of the game in Resources/events, or one of the server under /events/pictures.</summary>
 		public void LoadPicture(string name, Action<bool> answer)
 		{
+			if (Pictures.ContainsKey(name)) { users[name]++; answer(true); return; }
 			var own = Resources.Load<Texture2D>("events/" + name);
-			if (own != null) { Pictures[name] = own; answer(true); }
+			if (own != null) { Pictures[name] = own; users[name] = 1; answer(true); }
 			else StartCoroutine(Bring(name, answer));
 		}
+		public void DropPicture(string name)
+		{
+			// Two events may show the same one.
+			if (!Pictures.TryGetValue(name, out Texture2D picture) || --users[name] > 0) return;
+			Pictures.Remove(name);
+			// One of Resources belongs to the app, and Unity frees it.
+			if (brought.Remove(picture)) Destroy(picture);
+		}
+		readonly Dictionary<string, int> users = new Dictionary<string, int>();
+		readonly HashSet<Texture2D> brought = new HashSet<Texture2D>();
 		IEnumerator Bring(string name, Action<bool> answer)
 		{
 			if (!server.StartsWith("https://", StringComparison.Ordinal)) { answer(false); yield break; }
@@ -112,7 +123,8 @@ namespace EventSample
 				if (ask.result != UnityWebRequest.Result.Success || got.TooLong || file.Length < 24 || file[0] != 0x89 || Side(file, 16) > picturePixels || Side(file, 20) > picturePixels) { answer(false); yield break; }
 				var picture = new Texture2D(2, 2);
 				if (!picture.LoadImage(file, true)) { Destroy(picture); answer(false); yield break; }
-				Pictures[name] = picture;
+				// Another event may have brought it meanwhile.
+				if (Pictures.ContainsKey(name)) { Destroy(picture); users[name]++; } else { Pictures[name] = picture; users[name] = 1; brought.Add(picture); }
 				answer(true);
 			}
 		}

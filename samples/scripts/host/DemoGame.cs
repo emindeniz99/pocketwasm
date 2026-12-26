@@ -75,6 +75,7 @@ namespace EventSample
 				if (string.IsNullOrEmpty(what.start)) script.Call("start"); else script.Call("start", what.start);
 			});
 		}
+		void OnDestroy() { host?.End(); }
 		static DateTime Moment(string text) { return DateTime.Parse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal); }
 
 		void Update()

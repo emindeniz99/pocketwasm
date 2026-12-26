@@ -43,6 +43,7 @@ namespace EventSample
 		public string Setting(string name) { return Settings.TryGetValue(name, out string value) ? value : null; }
 		public void Request(string path, string body, int most, Action<int, string> answer) { Reply = answer; Happened.Add("asks " + path + " " + body); }
 		public void LoadPicture(string name, Action<bool> answer) { Picture = answer; Happened.Add("loads " + name); }
+		public void DropPicture(string name) { Happened.Add("drops " + name); }
 		public void PlaySound(string name) { Happened.Add("sound " + name); }
 		public void PlayEffect(string name) { Happened.Add("effect " + name); }
 		public void FindProducts(string[] ids, Action<Product[]> answer) { answer(Array.ConvertAll(ids, id => new Product { id = id, title = "Product " + id, price = "₺49,99" })); }

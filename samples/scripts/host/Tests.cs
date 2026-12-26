@@ -80,6 +80,9 @@ static class Tests
 		e = new Event("wants"); e.Try("picture there"); e.Game.Picture(true); e.Host.Advance(0); e.Try("works 60"); long steps = e.Script.Steps; int frames = 0; while ((string)e.Script.Call("said") != "60" && frames++ < 100) e.Host.Advance(0);
 		Same("the answers of a frame share the steps of a call", (e.Script.Steps - steps) / frames < 40000000 && frames > 5, true); e.Host.Advance(0); Same("too many that wait", e.Try("many 2000 picture there"), "too many answers wait: go on in the next frame");
 
+		e = new Event("wants"); e.Try("picture p"); e.Try("picture p"); Same("a picture on its way comes once", e.Game.Look(), "loads p"); e.Game.Picture(true); e.Try("picture q"); Action<bool> late = e.Game.Picture; e.Host.End(); late(true);
+		Same("pictures go with the event, also one that comes later", e.Game.Look(), "loads q; drops p; drops q");
+
 		var game = new TestGame(); int given = 0;
 		for (int i = 0; i < 30; i++) if (new Event("wants", game).Try(i % 2 == 0 ? "reward r" + i : "give 1 gem") != "an event gives 10 times a day at most") given++;
 		Same("ten times a day, whatever starts anew", given, 10); Same("the next day", new Event("wants", game, null, 20001).Try("give 1 gem"), "ok"); Same("another event has its own", new Event("wants", game, null, 20000, "other").Try("reward r0"), "true");

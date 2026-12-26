@@ -44,6 +44,7 @@ static class HostPart
 		public string Setting(string name) { return null; }
 		public void Request(string path, string body, int most, Action<int, string> answer) { Paths.Add(path); answer(200, ""); }
 		public void LoadPicture(string name, Action<bool> answer) { answer(true); }
+		public void DropPicture(string name) { }
 		public void PlaySound(string name) { }
 		public void PlayEffect(string name) { }
 		public void FindProducts(string[] ids, Action<Product[]> answer) { Finds++; answer(Array.ConvertAll(ids, id => new Product { id = id, title = "A product with the name " + id, price = "₺49,99" })); }
@@ -163,6 +164,8 @@ static class HostPart
 		UnityEngine.Object.Alive = 0; phone = new Phone { server = "https://example.com" };
 		for (int i = 0; i < 10; i++) { e = new Event("greedy", phone); e.Call("many", "picture", 100.0); phone.Step(); e.Frame(); e.Host.End(); }
 		t.Check("the pictures of an event that is over go", UnityEngine.Object.Alive <= 8, UnityEngine.Object.Alive + " pictures after ten starts of one event with 8, up to 16 MB each");
+		UnityEngine.Object.Alive = 0; phone = new Phone { server = "https://example.com" }; e = new Event("greedy", phone); var other = new Event("greedy", phone, "other"); e.Call("picture", "chest"); other.Call("picture", "chest"); phone.Step();
+		e.Host.End(); int shared = UnityEngine.Object.Alive; other.Host.End(); t.Same("a picture of two events stays until the second is over", shared + " " + UnityEngine.Object.Alive, "1 0");
 
 		UnityWebRequest.Server = url => new byte[3000000]; phone = new Phone { server = "https://example.com" }; int status = -1; string got = null; phone.Request("/events/a", null, 100000, (s, x) => { status = s; got = x; }); phone.Step();
 		t.Same("an answer that is too long", status + got, "0");

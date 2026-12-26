@@ -50,6 +50,8 @@ namespace EventSample
 		/// <summary>The path is checked. An answer that is longer than most is a failure. Status 0: no answer.</summary>
 		void Request(string path, string body, int most, Action<int, string> answer);
 		void LoadPicture(string name, Action<bool> answer);
+		/// <summary>The event is over: nobody shows the picture any more.</summary>
+		void DropPicture(string name);
 		void PlaySound(string name);
 		void PlayEffect(string name);
 		void FindProducts(string[] ids, Action<Product[]> answer);
@@ -93,7 +95,8 @@ namespace EventSample
 		readonly IEventGame game;
 		readonly EventRules rules;
 		readonly Queue<Answer> answers = new Queue<Answer>();
-		readonly List<string> pictures = new List<string>();
+		// Who waits for a picture that is on its way. Null: it is there.
+		readonly Dictionary<string, List<object>> pictures = new Dictionary<string, List<object>>();
 		JzScript script;
 		// The offer that is there, and whether it was sold since it was shown.
 		Offer offer;
@@ -159,7 +162,12 @@ namespace EventSample
 		}
 
 		/// <summary>The event is over. Answers that still come go nowhere.</summary>
-		public void End() { script = null; answers.Clear(); }
+		public void End()
+		{
+			script = null; answers.Clear();
+			foreach (KeyValuePair<string, List<object>> one in pictures) if (one.Value == null) game.DropPicture(one.Key);
+			pictures.Clear();
+		}
 
 		// An answer never goes into a script that is running: it waits for the next frame.
 		void Later(object id, object value, Action then = null) { if (script != null) answers.Enqueue(new Answer { Id = id, Value = value, Then = then }); }
@@ -178,7 +186,7 @@ namespace EventSample
 		WindowContent Content(WindowContent w)
 		{
 			Text(w.title); Text(w.text); Buttons(w.buttons);
-			if (!string.IsNullOrEmpty(w.picture) && !pictures.Contains(w.picture)) throw new ArgumentException("load the picture first: " + w.picture);
+			if (!string.IsNullOrEmpty(w.picture) && !Has(w.picture)) throw new ArgumentException("load the picture first: " + w.picture);
 			return w;
 		}
 		void ShowOffer(Offer offer, double secondsLeft)
@@ -267,11 +275,26 @@ namespace EventSample
 		{
 			string picture = Name((string)a[0]);
 			if (answers.Count >= rules.AnswersWaiting) throw new InvalidOperationException("too many answers wait: go on in the next frame");
-			if (pictures.Contains(picture)) { Later(a[1], true); return null; }
+			if (pictures.TryGetValue(picture, out List<object> waiting))
+			{
+				if (waiting == null) Later(a[1], true); else if (waiting.Count < rules.AnswersWaiting) waiting.Add(a[1]); else throw new InvalidOperationException("too many answers wait: go on in the next frame");
+				return null;
+			}
 			if (picturesWanted++ >= rules.Pictures) throw new InvalidOperationException("an event loads " + rules.Pictures + " pictures at most");
-			game.LoadPicture(picture, good => { if (good) pictures.Add(picture); Later(a[1], good); });
+			pictures[picture] = waiting = new List<object> { a[1] };
+			game.LoadPicture(picture, good =>
+			{
+				// Once, and one that comes after the end goes at once.
+				if (waiting == null) return;
+				List<object> all = waiting;
+				waiting = null;
+				if (script == null) { if (good) game.DropPicture(picture); return; }
+				if (good) pictures[picture] = null; else pictures.Remove(picture);
+				foreach (object id in all) Later(id, good);
+			});
 			return null;
 		}
+		bool Has(string picture) { return pictures.TryGetValue(picture, out List<object> waiting) && waiting == null; }
 
 		// A clock that no window can show would break the game: no number is 0, and no end is a year.
 		static double Seconds(double left) { return left > 0 ? Math.Min(left, 366 * 86400) : 0; }
