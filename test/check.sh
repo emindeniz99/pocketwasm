@@ -10,14 +10,15 @@ wait_for() { local name="$1"; if wait "${pids[$name]}"; then echo "ok     $name:
 code=0
 none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS"
 # Every part that is on or off alone compiles.
-without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
+without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_LOWERED WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # And each alone, with what it needs.
   for one in WASM_NO_VALIDATOR $none; do more=" $none WASM_NO_VALIDATOR "; more="${more/ $one / }"; case $one in WASM_NO_RELAXED_SIMD) more="${more/ WASM_NO_SIMD / }" ;; WASM_NO_GC) more="${more/ WASM_NO_FUNCTION_REFERENCES / }" ;; esac; more="${more# }"; more="${more% }"
     dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_ATOMICS;WASM_COMPILED;WASM_PROFILE;WASM_NO_VALIDATOR;${none// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
+  more="${none/WASM_NO_PIECES /}"; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_LOWERED;WASM_NO_VALIDATOR;${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
   # The Component Model beside each part. It needs pausing.
   for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR ${none/WASM_NO_PAUSE /}; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore.Components" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
-  echo "52 builds, each part taken out alone and left in alone"; }
+  echo "54 builds, each part taken out alone and left in alone"; }
 start format "$here/../tools/format.sh" -check; wait_for format
 start without without; wait_for without
 start spec-2.0 "$here/Spec/run.sh" 2.0; wait_for spec-2.0
@@ -33,6 +34,8 @@ start verifier "$here/Verifier/run.sh"; wait_for verifier; start verifier-core e
 start tower "$here/Tower/run.sh"; wait_for tower
 # Programs of 14 languages. The first time downloads their tools, 900 MB.
 start languages "$here/Languages/run.sh"; wait_for languages; for one in known hostile libraries; do start languages-$one "$here/Languages/run.sh" $one; wait_for languages-$one; done
+# Modules with objects, exceptions, SIMD and more, which tools/lower made simple before. After the languages, for two of them are in it.
+start lower "$here/Lower/run.sh"; wait_for lower
 start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
 start components "$here/Components/run.sh"; wait_for components; start programs "$here/ComponentPrograms/run.sh"; wait_for programs
 start components-attack env ONLY=comp PARTS=comp "$here/AttackAround/run.sh"; wait_for components-attack

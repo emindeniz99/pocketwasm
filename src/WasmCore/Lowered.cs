@@ -6,13 +6,22 @@ namespace WasmCore
     /// <summary>What a module wants from the game that tools/lower has made of one with garbage collection. Its objects are numbers: a game that remembers one between two calls keeps it alive with <see cref="Store.Hold"/>.</summary>
     public static class Lowered
     {
-        /// <summary>Its collector asks what the running functions and C# hold. The module cannot tell in WebAssembly, and here all variables of all calls of a store stand in one array, also of those that are paused. So a module sees numbers of the others in its store when they look like places in its own memory: modules of strangers get a store each, as always.</summary>
+        /// <summary>A call from C# into the module is never paused, so its collector works in one: "whole". It asks what the running functions and C# hold. The module cannot tell in WebAssembly, and here all variables of all calls of a store stand in one array, also of those that are paused. So a module sees numbers of the others in its store when they look like places in its own memory: modules of strangers get a store each, as always.</summary>
         public static Imports AddTo(Imports imports)
         {
             return imports
                 .Add("lower", "roots", "iiiii:i", c => c.Store.Roots(c))
+                .Add("lower", "whole", "ii:i", c => Whole(c))
                 .Add("lower", "box", "i:e", c => c.Store.Box(c.Int(0)))
                 .Add("lower", "unbox", "e:l", c => c.Store.Unbox(c.Long(0)));
+        }
+
+        static long Whole(Call c)
+        {
+            Function f = c.Caller.Function("lower.slow");
+            if (f.Signature != "ii:i")
+                throw new WasmTrap(TrapKind.Unlinkable, "lower.slow has another type");
+            return f.Call(c.Int(0), c.Int(1));
         }
     }
 
@@ -66,26 +75,29 @@ namespace WasmCore
             return Object(x) is Boxed one ? 1L << 32 | (uint)one.Held.Reference : 0;
         }
 #else
-        // Without objects a reference of C# is any number, and nobody says when it is gone. So such an object lives as long as the store. The highest bits tell it from the numbers of a game.
-        const long Mark = 0x7FF9L << 48;
+        // Without objects a reference of C# is any number, and nobody says when it is gone. So such an object lives as long as the store, and the lowest numbers of all are for them.
         Held[] boxes = new Held[0];
         int boxCount;
 
         internal long Box(int x)
         {
             Spend(boxCount >> 2);
-            for (int i = 0; i < boxCount; i++)
-                if (boxes[i].Reference == x)
-                    return Mark | (uint)x;
-            if (boxCount == boxes.Length)
-                Array.Resize(ref boxes, Math.Max(16, boxCount * 2));
-            boxes[boxCount++] = Hold(x);
-            return Mark | (uint)x;
+            int i = 0;
+            while (i < boxCount && boxes[i].Reference != x)
+                i++;
+            if (i == boxCount)
+            {
+                if (boxCount == boxes.Length)
+                    Array.Resize(ref boxes, Math.Max(16, boxCount * 2));
+                boxes[boxCount++] = Hold(x);
+            }
+            return int.MinValue + i;
         }
 
         internal long Unbox(long x)
         {
-            return x >> 48 == Mark >> 48 ? 1L << 32 | (uint)x : 0;
+            int i = (int)x - int.MinValue;
+            return (uint)i < (uint)boxCount ? 1L << 32 | (uint)boxes[i].Reference : 0;
         }
 #endif
     }

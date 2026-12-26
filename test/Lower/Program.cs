@@ -1,0 +1,281 @@
+// lower OBJECTS.wasm: a module of tools/lower with objects (objects.wat), and all that can happen to its collector from the side of the game. Ends with 1 when something is wrong. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.CompilerServices;
+using WasmCore;
+
+static class Program
+{
+    static int right,
+        wrong;
+    static byte[] file;
+
+    static void Is(string what, long got, long want)
+    {
+        if (got == want)
+        {
+            right++;
+            return;
+        }
+        if (wrong++ < 20)
+            Console.WriteLine("WRONG " + what + ": " + got + ", not " + want);
+    }
+
+    static Instance Make(Limits limits = null, Store store = null)
+    {
+        store = store ?? new Store(limits ?? new Limits());
+        return new Instance(new Module(file), Lowered.AddTo(new Imports()), store);
+    }
+
+    static bool Traps(Action f, TrapKind kind = TrapKind.Limit)
+    {
+        try
+        {
+            f();
+            return false;
+        }
+        catch (WasmTrap e) when (e.Kind == kind)
+        {
+            return true;
+        }
+    }
+
+    // A call whose fuel ends anywhere, also in the middle of a collection, and then others that have to be right.
+    static void Cut()
+    {
+        var limits = new Limits();
+        Instance x = Make(limits);
+        long full = limits.Fuel;
+        int want = (int)x.Call("keep", 2000);
+        var random = new System.Random(7);
+        int cut = 0;
+        for (int i = 0; i < 1500; i++)
+        {
+            // Every second one begins shortly before a collection does.
+            limits.Fuel = i % 2 == 0 ? random.Next(100, 60000) : i * 7 + 50;
+            if (
+                Traps(() =>
+                    x.Call(i % 2 == 0 ? "churn" : "lower.collect", i % 2 == 0 ? new long[] { 1000 } : new long[0])
+                )
+            )
+                cut++;
+            limits.Fuel = full;
+            if (i % 10 == 0)
+            {
+                Is("a chain after " + i + " cuts", (int)x.Call("sum"), want);
+                Is("objects in variables after " + i + " cuts", (int)x.Call("variables", 50), 2 * 50 * 51);
+            }
+        }
+        Is("cut off", cut > 1000 ? 1 : 0, 1);
+        Is("the module still works", (int)x.Call("churn", 2000), (int)Make().Call("churn", 2000));
+        // Nothing is lost for good: a cell that a cut left alone comes back.
+        long pages = x.Memory.Pages;
+        for (int i = 0; i < 300; i++)
+        {
+            limits.Fuel = random.Next(100, 60000);
+            Traps(() => x.Call("churn", 1000));
+        }
+        limits.Fuel = full;
+        x.Call("churn", 3000);
+        Is(
+            "the heap stays small: " + (x.Memory.Pages - pages) + " more pages",
+            x.Memory.Pages - pages < 100 ? 1 : 0,
+            1
+        );
+    }
+
+    // What the game alone remembers.
+    static void Hold()
+    {
+        Instance x = Make();
+        var held = new List<Held>();
+        for (int i = 0; i < 40; i++)
+            held.Add(x.Store.Hold(x.Call("give", 30 + i)));
+        x.Call("churn", 500);
+        x.Call("lower.collect");
+        for (int i = 0; i < held.Count; i++)
+            Is("object " + i + " that the game holds", (int)x.Call("take", held[i].Reference), (30 + i) * (31 + i));
+        long any = x.Call("give_any", 25);
+        x.Call("churn", 500);
+#if WASM_NO_GC
+        var many = new long[50];
+        for (int i = 0; i < many.Length; i++)
+            many[i] = x.Call("give_any", 20 + i);
+        x.Call("churn", 2000);
+        for (int i = 0; i < many.Length; i++)
+            Is("object " + i + " that went out as a value", (int)x.Call("take_any", many[i]), (20 + i) * (21 + i));
+        Is("an object that went out as a value", (int)x.Call("take_any", any), 25 * 26);
+        Is("and once more", (int)x.Call("take_any", any), 25 * 26);
+#else
+        // Here such a value lives as others of the game do.
+        Held kept = x.Store.Hold(x.Call("give_any", 25));
+        x.Store.Collect();
+        x.Call("churn", 500);
+        Is("an object that went out as a value", (int)x.Call("take_any", kept.Reference), 25 * 26);
+        GC.KeepAlive(kept);
+        Is("null", any == 0 ? 1 : 0, 0);
+#endif
+        GC.KeepAlive(held);
+        // Without anybody who holds it a big one goes.
+        held = null;
+        x.Call("lower.collect");
+        long pages = x.Memory.Pages;
+        for (int i = 0; i < 50; i++)
+            Big(x);
+        Is(
+            "what nobody holds goes: " + (x.Memory.Pages - pages) + " more pages",
+            x.Memory.Pages - pages < 200 ? 1 : 0,
+            1
+        );
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static void Big(Instance x)
+    {
+        x.Store.Hold(x.Call("give", 5000));
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+    }
+
+    // Calls that stand still in the middle, of two instances in one store, while others collect.
+    static void Paused()
+    {
+        var limits = new Limits();
+        Instance x = Make(limits),
+            y = Make(limits, x.Store);
+        int a = (int)x.Call("keep", 300),
+            b = (int)y.Call("keep", 200);
+        for (int steps = 300; steps < 30000; steps = steps * 3 / 2)
+        {
+            Execution one = x.Function("variables").Begin(60);
+            for (int k = 0; !one.Run(steps); k++)
+            {
+                Execution two = (k % 2 == 0 ? y : x).Function("variables").Begin(20);
+                two.Run(steps / 2);
+                x.Call("lower.collect");
+                y.Call("lower.collect");
+                y.Call("churn", 3);
+                while (!two.Run(100000)) { }
+                Is("a call on top of a paused one", (int)two.Results[0], 2 * 20 * 21);
+            }
+            Is("a call in slices of " + steps, (int)one.Results[0], 2 * 60 * 61);
+        }
+        Is("the first instance", (int)x.Call("sum"), a);
+        Is("the second instance", (int)y.Call("sum"), b);
+    }
+
+#if WASM_NO_GC
+    static long Value(Instance x, int i)
+    {
+        return i;
+    }
+
+    static long Number(Instance x, long value)
+    {
+        return value;
+    }
+#else
+    static long Value(Instance x, int i)
+    {
+        return x.Store.Reference(i);
+    }
+
+    static long Number(Instance x, long value)
+    {
+        return (int)x.Store.Object(value);
+    }
+#endif
+
+    static void Rest()
+    {
+        Instance x = Make();
+        Is("objects in 5,000 functions", (int)x.Call("deep", 5000), 5000 * 5001 / 2);
+        foreach (int n in new[] { -1, int.MinValue, 0x40000001, 0x40000000, 0x10000000, 0x0FFFFFC0 })
+            Is("an array of " + n, Traps(() => x.Call("huge", n), TrapKind.Trap) ? 1 : 0, 1);
+        x.Call("wide", 200000);
+        for (int i = 0; i < 3; i++)
+            x.Call("lower.collect");
+        x.Call("churn", 200);
+        Is(
+            "more objects than the mark stack has room for",
+            (int)x.Call("wide_sum"),
+            unchecked((int)(200000L * 199999 / 2))
+        );
+        Is("a table of objects", (int)x.Call("in_table", 100), 100 * 101);
+        Is("a million tail calls in a circle", x.Call("even", 1000001), 0);
+
+        // Values of the game: the places of those that are gone come back.
+        for (int i = 0; i < 200000; i++)
+            x.Call("text", i, Value(x, i + 1));
+        for (int i = 0; i < 1000; i++)
+            Is("a value of the game", Number(x, x.Call("text_at", i)), 199000 + i + 1);
+        Is("few places for them", x.Store.BytesUsed < 100 << 20 ? 1 : 0, 1);
+
+        // A memory that is full: each call ends, and when there is room again the module goes on.
+        var limits = new Limits { Bytes = 40 << 20 };
+        x = Make(limits);
+        int want = (int)x.Call("keep", 1000);
+        for (int i = 0; i < 20; i++)
+        {
+            Is("a full memory", Traps(() => x.Call("wide", 400000), TrapKind.Trap) ? 1 : 0, 1);
+            Is("what was there before", (int)x.Call("sum"), want);
+        }
+        x.Call("forget");
+        x.Call("lower.collect");
+        x.Call("wide", 50000);
+        Is("room again", (int)x.Call("wide_sum"), unchecked((int)(50000L * 49999 / 2)));
+    }
+
+    // A module of strangers that calls what only a collector should.
+    static void Hostile()
+    {
+        var random = new System.Random(3);
+        byte[] text = Convert.FromBase64String(Stranger);
+        long[] some = { 0, 1, -1, 7, 8, int.MaxValue, int.MinValue, 65535, 65536, 65532, 1024, 4, -8, 100000 };
+        var store = new Store(new Limits { Fuel = 100000 });
+        var x = new Instance(new Module(text), Lowered.AddTo(new Imports()), store);
+        store.Hold(7);
+        for (int i = 0; i < 20000; i++)
+        {
+            var a = new long[5];
+            for (int k = 0; k < 5; k++)
+                a[k] = random.Next(3) == 0 ? random.Next() - random.Next() : some[random.Next(some.Length)];
+            try
+            {
+                x.Call("roots", a);
+                x.Call("unbox", x.Call("box", a[0]));
+                right++;
+            }
+            catch (WasmTrap)
+            {
+                right++;
+            }
+        }
+        Is("the same object comes back", x.Call("unbox", x.Call("box", 23)), 1L << 32 | 23);
+        Is("another number is none", x.Call("unbox", 0), 0);
+        Is("nothing to call back", Traps(() => x.Call("whole", 1), TrapKind.Unlinkable) ? 1 : 0, 1);
+        x = new Instance(new Module(Convert.FromBase64String(Other)), Lowered.AddTo(new Imports()), store);
+        Is("something else to call back", Traps(() => x.Call("whole"), TrapKind.Unlinkable) ? 1 : 0, 1);
+    }
+
+    // Imports lower.roots, box, unbox and whole, and exports a function for each that does nothing but call it. One page of memory, and no function "lower.slow".
+    const string Stranger =
+        "AGFzbQEAAAABHwVgBX9/f39/AX9gAX8Bb2ABbwF+YAJ/fwF/YAF/AX8CNwQFbG93ZXIFcm9vdHMAAAVsb3dlcgNib3gAAQVsb3dlcgV1bmJveAACBWxvd2VyBXdob2xlAAMDBQQAAQIEBQMBAAEHHwQFcm9vdHMABANib3gABQV1bmJveAAGBXdob2xlAAcKJwQOACAAIAEgAiADIAQQAAsGACAAEAELBgAgABACCwgAIAAgABADCwAUBG5hbWUBDQQAAXIBAWICAXUDAXc=";
+
+    // Its lower.slow takes nothing.
+    const string Other =
+        "AGFzbQEAAAABCgJgAn9/AX9gAAACDwEFbG93ZXIFd2hvbGUAAAMDAgEBBxYCCmxvd2VyLnNsb3cAAQV3aG9sZQACCg4CAgALCQBBAEEAEAAaCwALBG5hbWUBBAEAAXc=";
+
+    static int Main(string[] a)
+    {
+        file = File.ReadAllBytes(a[0]);
+        Cut();
+        Hold();
+        Paused();
+        Rest();
+        Hostile();
+        Console.WriteLine("a collector from the side of the game: " + right + " right, " + wrong + " wrong");
+        return wrong == 0 ? 0 : 1;
+    }
+}

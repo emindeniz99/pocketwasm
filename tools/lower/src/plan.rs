@@ -70,6 +70,8 @@ pub struct Plan {
     pub group: Vec<u32>,
     pub slots: HashMap<u32, u32>,
     pub slot_list: Vec<u32>,
+    /// The types of those functions, as they look now and by their numbers.
+    kinds: HashSet<(u32, u32)>,
     pub segments: HashMap<u32, u32>, // of elements that an array wants: the global
 }
 
@@ -138,8 +140,8 @@ impl Plan {
     /// The numbers of the types, so that all that are derived from one stand behind it.
     pub fn number(&mut self, types: &TypesRef, count: u32) {
         let mut ids: Vec<CoreTypeId> = vec![];
-        for i in 0..count { let id = types.core_type_at_in_module(i); if !ids.contains(&id) { ids.push(id) } }
-        let place: HashMap<CoreTypeId, usize> = ids.iter().enumerate().map(|(i, &t)| (t, i)).collect();
+        let mut place: HashMap<CoreTypeId, usize> = HashMap::new();
+        for i in 0..count { let id = types.core_type_at_in_module(i); place.entry(id).or_insert_with(|| { ids.push(id); ids.len() - 1 }); }
         let mut below: Vec<Vec<usize>> = vec![vec![]; ids.len()];
         let mut roots = vec![];
         for (i, &id) in ids.iter().enumerate() {
@@ -173,6 +175,8 @@ impl Plan {
     }
 
     pub fn slot(&mut self, f: u32) -> u32 {
+        let t = &self.list[self.signatures[f as usize] as usize];
+        self.kinds.insert((t.low, self.ranges[&t.id].0));
         let list = &mut self.slot_list;
         *self.slots.entry(f).or_insert_with(|| { list.push(f); list.len() as u32 - 1 })
     }
@@ -180,7 +184,7 @@ impl Plan {
     /// Whether a function that something refers to has another type than this one, and looks the same now.
     pub fn mistaken(&self, t: u32, low: u32) -> bool {
         let (from, n) = self.ranges[&self.list[t as usize].id];
-        self.slot_list.iter().any(|&f| { let x = &self.list[self.signatures[f as usize] as usize]; x.low == low && self.ranges[&x.id].0.wrapping_sub(from) >= n })
+        self.kinds.iter().any(|&(l, k)| l == low && k.wrapping_sub(from) >= n)
     }
 
     /// Which functions may end with an exception, and which tail calls may go in a circle.
@@ -189,17 +193,19 @@ impl Plan {
         let low: Vec<usize> = self.signatures.iter().map(|&s| self.list[s as usize].low as usize).collect();
         self.throws = vec![false; n];
         self.type_throws = vec![false; self.types.len()];
-        loop {
-            let mut more = false;
-            for f in 0..n {
-                let x = &self.facts[f];
-                if !self.throws[f] && (x.throws || x.calls.iter().chain(&x.tails).any(|&c| self.throws[c as usize]) || x.indirect.iter().chain(&x.indirect_tails).any(|&t| self.type_throws[t as usize])) {
-                    self.throws[f] = true;
-                    more = true;
-                    if self.slots.contains_key(&(f as u32)) { self.type_throws[low[f]] = true }
-                }
-            }
-            if !more { break }
+        // From those that throw to all that call them. After the functions come the types, by which those in a table are called.
+        let mut callers: Vec<Vec<u32>> = vec![vec![]; n + self.types.len()];
+        for (f, x) in self.facts.iter().enumerate() {
+            for &c in x.calls.iter().chain(&x.tails) { callers[c as usize].push(f as u32) }
+            for &t in x.indirect.iter().chain(&x.indirect_tails) { callers[n + t as usize].push(f as u32) }
+        }
+        let mut todo: Vec<usize> = (0..n).filter(|&f| self.facts[f].throws).collect();
+        while let Some(f) = todo.pop() {
+            if f < n {
+                if std::mem::replace(&mut self.throws[f], true) { continue }
+                if self.slots.contains_key(&(f as u32)) { todo.push(n + low[f]) }
+            } else if std::mem::replace(&mut self.type_throws[f - n], true) { continue }
+            todo.extend(callers[f].iter().map(|&c| c as usize));
         }
         // Tarjan, without recursion. After the functions come the types, which lead to all functions that a table may have.
         let all = n + self.types.len();

@@ -47,6 +47,8 @@ pub struct Body<'m, 'a> {
     /// The number of a vector operation: a function for it has that as its name.
     vector: Option<u32>,
     narrowed: bool,
+    /// Where the code for an instruction begins, and the place of that in the old module.
+    marks: Vec<(usize, u64)>,
 }
 
 pub fn mem(offset: u32, align: u32) -> MemArg { MemArg { offset: offset as u64, align, target: wasm_encoder::MemArgTarget::Memory(0), ordering: None } }
@@ -57,7 +59,7 @@ pub fn zero(t: V) -> I<'static> {
 
 impl<'m, 'a> Body<'m, 'a> {
     pub fn new(m: &'m mut Made<'a>, types: Option<TypesRef<'m>>, me: u32) -> Self {
-        Body { m, types, out: vec![], depth: 0, frames: vec![], trap: 0, exit: 0, top: 0, parameters: 0, results: vec![], places: vec![], new: vec![], free: vec![], set: vec![], order: vec![], early: BTreeSet::new(), fresh: vec![], me, vector: None, narrowed: false }
+        Body { m, types, out: vec![], depth: 0, frames: vec![], trap: 0, exit: 0, top: 0, parameters: 0, results: vec![], places: vec![], new: vec![], free: vec![], set: vec![], order: vec![], early: BTreeSet::new(), fresh: vec![], me, vector: None, narrowed: false, marks: vec![] }
     }
 
     fn i(&mut self, i: I<'a>) { self.out.push(i) }
@@ -129,7 +131,7 @@ impl<'m, 'a> Body<'m, 'a> {
     fn assigned(&mut self, l: usize) { if !self.set[l] { self.set[l] = true; self.order.push(l) } }
     fn forget(&mut self, from: usize) { for l in self.order.split_off(from) { self.set[l] = false } }
 
-    pub fn run(mut self, body: &FunctionBody<'a>, v: &mut FuncValidator<ValidatorResources>, signature: u32, old: u32) -> Function {
+    pub fn run(mut self, body: &FunctionBody<'a>, v: &mut FuncValidator<ValidatorResources>, signature: u32, old: u32) -> (Function, Vec<(u32, u64)>) {
         let types = self.types.unwrap();
         let CompositeInnerType::Func(ty) = types[types.core_type_at_in_module(old)].composite_type.inner.clone() else { unreachable!() };
         self.results = self.m.plan.types[signature as usize].1.clone();
@@ -152,6 +154,7 @@ impl<'m, 'a> Body<'m, 'a> {
             let op = reader.read().unwrap();
             for f in &mut self.free { f.2 = 0 }
             self.vector = self.m.vector_at(at);
+            self.marks.push((self.out.len(), at));
             self.operator(&op, Some(v));
             v.op(at, &op).unwrap_or_else(|e| fail(&e.to_string()));
         }
@@ -176,7 +179,7 @@ impl<'m, 'a> Body<'m, 'a> {
     }
 
     /// Puts the first values of the variables in front, those that are read before they are set.
-    fn finish(mut self, selves: bool) -> Function {
+    fn finish(mut self, selves: bool) -> (Function, Vec<(u32, u64)>) {
         for (k, at) in std::mem::take(&mut self.fresh).into_iter().enumerate().rev() {
             let mut first = vec![];
             for &l in &self.early {
@@ -184,11 +187,18 @@ impl<'m, 'a> Body<'m, 'a> {
                 if *null && !(selves && k == 0) { first.push(I::I32Const(-1)); first.push(I::LocalSet(*from)) }
                 else if k == 1 { for (j, &t) in types.iter().enumerate() { first.push(zero(t)); first.push(I::LocalSet(from + j as u32)) } }
             }
+            for m in &mut self.marks { if m.0 >= at { m.0 += first.len() } }
             self.out.splice(at..at, first);
         }
         let mut f = Function::new_with_locals_types(self.new[self.parameters..].iter().copied());
-        for i in &self.out { f.instruction(i); }
-        f
+        let mut places = vec![];
+        let mut next = self.marks.iter().peekable();
+        for (k, i) in self.out.iter().enumerate() {
+            // Of several that begin here only the last one has code.
+            while let Some(&&(at, old)) = next.peek() { if at > k { break } if at == k { if places.last().is_some_and(|&(n, _)| n == f.byte_len() as u32) { places.pop(); } places.push((f.byte_len() as u32, old)) } next.next(); }
+            f.instruction(i);
+        }
+        (f, places)
     }
 
     pub fn set_globals(&mut self, g: usize) { for g in self.m.plan.globals[g].to.clone().into_iter().rev() { self.i(I::GlobalSet(g)) } }

@@ -68,6 +68,7 @@ impl Library {
 impl<'a> Made<'a> {
     fn global(&mut self, t: V, mutable: bool, first: I<'static>) -> u32 { self.globals.push((t, mutable, first)); self.first_global + self.globals.len() as u32 - 1 }
     pub fn tag(&mut self) -> u32 { if let Some(t) = self.tag { return t } let g = self.global(V::I32, true, I::I32Const(0)); self.tag = Some(g); g }
+    fn functions_before_code(&self) -> u32 { plan_imports(self) }
     fn inside(&mut self) -> u32 { if let Some(t) = self.inside { return t } let g = self.global(V::I32, true, I::I32Const(0)); self.inside = Some(g); g }
     pub fn tag_number(&self, tag: u32) -> I<'a> { I::I32Const(tag as i32 + 1) }
     pub fn payload(&mut self, s: usize) -> u32 { if let Some(g) = self.payload[s] { return g } let t = self.plan.payload[s]; let g = self.global(t, true, zero(t)); self.payload[s] = Some(g); g }
@@ -188,7 +189,7 @@ impl<'a> Made<'a> {
                 },
                 Payload::ImportSection(r) => for i in r.into_imports() {
                     let i = i.unwrap();
-                    match i.name { "roots" => functions.push(roots), "globals" => functions.push(globals), "box" => functions.push(roots + 1), "unbox" => functions.push(roots + 2), "handles" => handles = self.own_table("handles", Ref::EXTERNREF), "memory" => {}, n => constants.push(numbers.iter().find(|x| x.0 == n).unwrap().1) }
+                    match i.name { "roots" => functions.push(roots), "globals" => functions.push(globals), "whole" => functions.push(roots + 1), "box" => functions.push(roots + 2), "unbox" => functions.push(roots + 3), "handles" => handles = self.own_table("handles", Ref::EXTERNREF), "memory" => {}, n => constants.push(numbers.iter().find(|x| x.0 == n).unwrap().1) }
                 },
                 Payload::FunctionSection(r) => for t in r { let t = types[t.unwrap() as usize]; signatures.push(t); functions.push(self.reserve(t)) },
                 Payload::ExportSection(r) => for e in r { let e = e.unwrap(); self.names.insert(e.name.to_string(), functions[e.index as usize]); },
@@ -209,11 +210,11 @@ impl<'a> Made<'a> {
             for op in b.get_operators_reader().unwrap() {
                 match op.unwrap() {
                     // Without a way out for objects nothing has to come back.
-                    O::Call { function_index: 2 } if !self.plan.boxes => { f.instruction(&I::Unreachable); }
-                    O::Call { function_index: 3 } if !self.plan.boxes => { f.instruction(&I::Drop).instruction(&I::I64Const(0)); }
+                    O::Call { function_index: 3 } if !self.plan.boxes => { f.instruction(&I::Unreachable); }
+                    O::Call { function_index: 4 } if !self.plan.boxes => { f.instruction(&I::Drop).instruction(&I::I64Const(0)); }
                     O::GlobalGet { global_index } => { f.instruction(&I::I32Const(constants[global_index as usize] as i32)); } op => { f.instruction(&moves.instruction(op).unwrap()); } }
             }
-            let to = moves.functions[4 + k];
+            let to = moves.functions[5 + k];
             self.put(to, f);
         }
     }
@@ -247,20 +248,34 @@ fn counted(e: &wasmparser::ConstExpr) -> Option<u64> {
 /// room: how many pages of 64 KB a memory may grow to that does not say it, when something stands behind it. hide: the game sees only the first of the memories that it could see.
 pub struct Options { pub room: u64, pub hide: bool }
 
-pub fn lower(wasm: &[u8], options: &Options) -> Vec<u8> { make(wasm, options, false).or_else(|| make(wasm, options, true)).unwrap() }
+/// The new module, and for places in its file those in the old one: the second is where each new instruction comes from.
+pub struct Lowered { pub wasm: Vec<u8>, pub places: Vec<(u64, u64)> }
+
+pub fn lower(wasm: &[u8], options: &Options) -> Lowered { make(wasm, options, false).or_else(|| make(wasm, options, true)).unwrap() }
 
 /// None when it turns out that functions need their types while the module runs, for which there has to be a heap: objects.
-fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Vec<u8>> {
+fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered> {
     let mut features = WasmFeatures::default();
     features.insert(WasmFeatures::LEGACY_EXCEPTIONS | WasmFeatures::CUSTOM_PAGE_SIZES | WasmFeatures::WIDE_ARITHMETIC | WasmFeatures::COMPACT_IMPORTS);
     let mut validator = Validator::new_with_features(features);
     let mut bodies: Vec<(FuncToValidate<ValidatorResources>, FunctionBody)> = vec![];
     let (mut imports, mut defined, mut tables, mut memories, mut globals, mut exports, mut start, mut elements, mut data) = (vec![], vec![], vec![], vec![], vec![], vec![], None, vec![], vec![]);
     let mut tags: Vec<u32> = vec![];
+    let mut old_names: Vec<(u32, &str)> = vec![];
+    let mut allocations = wasmparser::FuncValidatorAllocations::default();
     let mut end = None;
     for p in Parser::new(0).parse_all(wasm) {
         let p = p.unwrap_or_else(|e| fail(&e.to_string()));
-        match validator.payload(&p).unwrap_or_else(|e| fail(&e.to_string())) { ValidPayload::Func(f, b) => bodies.push((f, b)), ValidPayload::End(t) => end = Some(t), _ => {} }
+        match validator.payload(&p).unwrap_or_else(|e| fail(&e.to_string())) {
+            // All of it is checked before anything is made of it, so that no other place has to think of damaged modules.
+            ValidPayload::Func(f, b) => {
+                let again = FuncToValidate { resources: f.resources.clone(), index: f.index, ty: f.ty, features: f.features };
+                let mut v = again.into_validator(std::mem::take(&mut allocations));
+                v.validate(&b).unwrap_or_else(|e| fail(&e.to_string()));
+                allocations = v.into_allocations();
+                bodies.push((f, b))
+            }
+            ValidPayload::End(t) => end = Some(t), _ => {} }
         match p {
             Payload::ImportSection(r) => for i in r.into_imports() { imports.push(i.unwrap()) },
             Payload::FunctionSection(r) => for t in r { defined.push(t.unwrap()) },
@@ -272,6 +287,8 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Vec<u8>>
             Payload::StartSection { func, .. } => start = Some(func),
             Payload::ElementSection(r) => for t in r { elements.push(t.unwrap()) },
             Payload::DataSection(r) => for t in r { data.push(t.unwrap()) },
+            // Names may be damaged, and then there are none.
+            Payload::CustomSection(c) => if let wasmparser::KnownCustom::Name(r) = c.as_known() { for n in r { if let Ok(wasmparser::Name::Function(n)) = n { old_names.extend(n.into_iter().filter_map(|n| n.ok()).map(|n| (n.index, n.name))) } } }
             _ => {}
         }
     }
@@ -436,7 +453,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Vec<u8>>
         }
     }
     let table_imports = m.plan.tables.len() as u32;
-    if objects { let t = m.plan.add_type(vec![V::I32; 5], vec![V::I32]); section.push(("lower", "roots", EntityType::Function(t))); }
+    if objects { let t = m.plan.add_type(vec![V::I32; 5], vec![V::I32]); section.push(("lower", "roots", EntityType::Function(t))); let t = m.plan.add_type(vec![V::I32; 2], vec![V::I32]); section.push(("lower", "whole", EntityType::Function(t))); }
     if m.plan.boxes { let (a, b) = (m.plan.add_type(vec![V::I32], vec![V::Ref(Ref::EXTERNREF)]), m.plan.add_type(vec![V::Ref(Ref::EXTERNREF)], vec![V::I64])); section.push(("lower", "box", EntityType::Function(a))); section.push(("lower", "unbox", EntityType::Function(b))); }
 
     // One memory for all. The one that the game sees comes first, so that its places stay as they are. Behind each is room for what it may grow to, and at the end stand the objects. Without them the last memory grows as before.
@@ -645,13 +662,13 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Vec<u8>>
     let mut code = CodeSection::new();
     let mut section_functions = FunctionSection::new();
     let mut made = vec![];
-    let mut allocations = Default::default();
+    let mut old_places: HashMap<u32, Vec<(u32, u64)>> = HashMap::new();
     for (k, (f, b)) in bodies.into_iter().enumerate() {
         let me = m.plan.imported + k as u32;
         let l = m.plan.list[defined[k] as usize].low;
         section_functions.function(l);
         let mut v = f.into_validator(allocations);
-        let body = Body::new(&mut m, Some(end.as_ref()), me).run(&b, &mut v, l, defined[k]);
+        let (body, places) = Body::new(&mut m, Some(end.as_ref()), me).run(&b, &mut v, l, defined[k]);
         allocations = v.into_allocations();
         if m.plan.escapes[me as usize] {
             let i = m.reserve(l);
@@ -659,6 +676,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Vec<u8>>
             inner[me as usize] = i;
             made.push(None);
         } else { made.push(Some(body)) }
+        old_places.insert(inner[me as usize], places);
     }
 
     // What goes on with a tail call, for each list of results.
@@ -797,7 +815,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Vec<u8>>
     let game = m.plan.slot_list.clone();
     let game: Option<Vec<u32>> = m.table_names.contains_key("shown").then(|| game.iter().map(|&f| wrap(&mut m, f, true)).collect());
 
-    if objects { export_section.export("lower.collect", ExportKind::Func, m.names["collect"]); }
+    if objects { export_section.export("lower.collect", ExportKind::Func, m.names["collect"]); export_section.export("lower.slow", ExportKind::Func, m.names["slow"]); }
 
     // Everything is known now.
     let mut out = Module::new();
@@ -878,12 +896,28 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Vec<u8>>
     }
     if !block.is_empty() { d.active(0, &ConstExpr::i32_const((m.plan.base + TYPES) as i32), block.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()); }
     out.section(&DataCountSection { count: d.len() }).section(&code).section(&d);
-    Some(out.finish())
+    if !old_names.is_empty() {
+        let mut names: std::collections::BTreeMap<u32, String> = m.names.iter().map(|(n, &f)| (f, format!("lower.{n}"))).collect();
+        for &(f, n) in &old_names { if let Some(&to) = direct.get(f as usize) { names.insert(to, n.to_string()); if inner[f as usize] != to { names.insert(inner[f as usize], n.to_string()); } } }
+        let mut map = wasm_encoder::NameMap::new();
+        for (f, n) in &names { map.append(*f, n) }
+        let mut section = wasm_encoder::NameSection::new();
+        section.functions(&map);
+        out.section(&section);
+    }
+    let wasm = out.finish();
+    let mut places = vec![];
+    let mut f = m.functions_before_code();
+    for p in Parser::new(0).parse_all(&wasm) { if let Ok(Payload::CodeSectionEntry(b)) = p {
+        for &(at, old) in old_places.get(&f).into_iter().flatten() { places.push((b.range().start + at as u64, old)) }
+        f += 1;
+    } }
+    Some(Lowered { wasm, places })
 }
 
 fn plan_imports(m: &Made) -> u32 { m.plan.imported + own_imports(&m.plan) }
 /// The functions that the collector wants from the game.
-fn own_imports(p: &Plan) -> u32 { p.objects as u32 + 2 * p.boxes as u32 }
+fn own_imports(p: &Plan) -> u32 { 2 * p.objects as u32 + 2 * p.boxes as u32 }
 
 fn table_type(plan: &Plan, t: wasmparser::TableType) -> wasm_encoder::TableType {
     let [V::Ref(element_type)] = plan.host(ValType::Ref(t.element_type))[..] else { fail("a table of objects that the game has is not known here") };
