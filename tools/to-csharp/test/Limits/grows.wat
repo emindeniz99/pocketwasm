@@ -1,1 +1,0 @@
-(module (import "keeps" "memory" (memory 1 10)) (func $g (export "g") (drop (memory.grow (i32.const 1))) (i32.store (i32.const 65536) (i32.const 99))) (func (export "me") (result funcref) (ref.func $g)))

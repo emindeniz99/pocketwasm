@@ -12,7 +12,7 @@ sealed class Writer
 	// By the module's number: is it written as C#, why not, can something outside call it.
 	readonly bool[] compiled, outside;
 	public readonly Dictionary<int, string> Left = [];
-	readonly Dictionary<FuncType, int> types = [];
+	readonly Dictionary<int, int> types = [];
 	readonly int[] typeOf;
 	readonly SortedSet<int> usedImports = [], usedTables = [], usedGlobals = [], usedTypes = [], outTypes = [], targets = [];
 	readonly StringBuilder all = new();
@@ -28,8 +28,8 @@ sealed class Writer
 		compiled = new bool[functions.Length]; outside = new bool[functions.Length];
 		// The first type of several that are the same.
 		typeOf = new int[functions.Length];
-		for (int i = 0; i < m.Types.Length; i++) types.TryAdd(m.Types[i], i);
-		for (int i = 0; i < typeOf.Length; i++) typeOf[i] = types[functions[i].Function];
+		for (int i = 0; i < m.Types.Length; i++) types.TryAdd(m.Types[i].Id, i);
+		for (int i = 0; i < typeOf.Length; i++) typeOf[i] = types[functions[i].Function.Id];
 
 		var scans = new Scan?[functions.Length];
 		for (int i = imported; i < functions.Length; i++)
@@ -40,15 +40,13 @@ sealed class Writer
 		}
 		for (int i = imported; i < functions.Length; i++)
 		{
-			outside[i] = functions[i].Named;
+			// An interpreted function before it may have marked it already.
+			outside[i] |= functions[i].Named;
 			if (compiled[i]) continue;
 			foreach (int c in (scans[i] ?? new Scan(m, i)).Calls) outside[c] = true;
 		}
 		if (m.Start >= 0) outside[m.Start] = true;
 	}
-
-	// il2cpp makes one file of C++ of a class, and clang compiles a file with one core. So a new class begins after so many bytes of WebAssembly.
-	static readonly int Part = int.Parse(Environment.GetEnvironmentVariable("PART") ?? "50000");
 
 	/// <summary>What the first look at a function finds.</summary>
 	sealed class Scan : Reader
@@ -59,8 +57,10 @@ sealed class Writer
 		public Scan(Module m, int i) : base(m.Bytes, m.Bodies[(i - m.Imported[0]) * 2], m.Bodies[(i - m.Imported[0]) * 2 + 1])
 		{
 			Known = m.List; Numbers = m.Numbers;
-			// The collector sees the registers of the interpreter, and not the variables of C#. A reference to a function is a number that it does not need.
+			// A reference to an object may stand only where the collector of the core sees it.
 			bool Bad(int[] ts) => ts.Any(t => t == Type.V128 || Type.Followed(t));
+			bool Other(int i) => i != 0 || m.Items[2][0].Wide || m.Items[2][0].PageLog != 16;
+			bool Large(int i) => m.Items[1][i].Wide;
 			bool wide = Bad(m.Items[0][i].Function.Params) || Bad(m.Items[0][i].Function.Results);
 			for (int k = U(); k > 0; k--) { U(); wide |= Bad([ValueType()]); }
 			for (int depth = 1; depth > 0;)
@@ -70,20 +70,17 @@ sealed class Writer
 				else if (op == Op.End) depth--;
 				else if (op is Op.Call or Op.ReturnCall) { Calls.Add(X); wide |= Bad(m.Items[0][X].Function.Params) || Bad(m.Items[0][X].Function.Results); }
 				else if (op is Op.CallIndirect or Op.ReturnCallIndirect) { wide |= Bad(m.Types[X].Params) || Bad(m.Types[X].Results); }
-				else if (op is Op.GlobalGet or Op.GlobalSet) wide |= Bad([m.Items[3][X].Type]);
+				else if (op is Op.CallRef or Op.BrOnNull or Op.BrOnNonNull or Op.RefAsNonNull or Op.ReturnCallRef || op == Op.RefEq || op >= Op.StructNew && op < Op.FirstSimd) Refused ??= "typed references and objects";
+				if (op is >= Op.FirstLoad and <= Op.LastStore ? Other(M) : op is Op.MemorySize or Op.MemoryGrow or Op.MemoryFill ? Other(X) : op == Op.MemoryCopy ? Other(X) || Other(Y) : op == Op.MemoryInit ? Other(Y) : op == Op.MemoryDiscard) Refused ??= "another kind of memory";
+				if (op is Op.TableGet or Op.TableSet or Op.TableSize or Op.TableGrow or Op.TableFill ? Large(X) : op == Op.TableCopy ? Large(X) || Large(Y) : op is Op.TableInit or Op.CallIndirect && Large(Y)) Refused ??= "a table with addresses of 64 bits";
+				if (op is Op.GlobalGet or Op.GlobalSet) wide |= Bad([m.Items[3][X].Type]);
 				else if (op is Op.TableGet or Op.TableSet or Op.TableGrow or Op.TableFill) wide |= Bad([m.Items[1][X].Type]);
 				else if (op == Op.RefNull) wide |= Bad([Y]);
 				if (op >= Op.FirstSimd) wide = true;
 				if (op is Op.ReturnCall or Op.ReturnCallIndirect) Refused ??= "tail call";
 				if (op is Op.TryTable or Op.Throw or Op.ThrowRef) Refused ??= "exceptions";
-				if (op is Op.CallRef or Op.ReturnCallRef or >= Op.RefEq and <= Op.BrOnNonNull or >= Op.StructNew and < Op.FirstSimd) Refused ??= "objects or typed references";
-				else if (op is > Op.TableFill and < Op.StructNew) Refused ??= "proposals";
-				bool Other(int kind, int item) => m.Items[kind][item] is var one && (one.Wide || kind == 2 && (item != 0 || one.PageLog != 16));
-				if (op is >= Op.FirstLoad and <= Op.LastStore ? Other(2, M) : op is Op.MemorySize or Op.MemoryGrow or Op.MemoryFill ? Other(2, X) : op == Op.MemoryCopy ? Other(2, X) || Other(2, Y) : op == Op.MemoryInit ? Other(2, Y) :
-					op is Op.TableGet or Op.TableSet or Op.TableSize or Op.TableGrow or Op.TableFill ? Other(1, X) : op == Op.TableCopy ? Other(1, X) || Other(1, Y) : op is Op.TableInit or Op.CallIndirect && Other(1, Y))
-					Refused ??= "a second memory, or addresses of 64 bits";
 			}
-			if (wide) Refused ??= "vectors or references to objects";
+			if (wide) Refused ??= "vectors, or references that the collector follows";
 		}
 	}
 
@@ -93,9 +90,8 @@ sealed class Writer
 	static string Sharp(char t) => t switch { 'l' => "long", 'f' => "float", 'd' => "double", _ => "int" };
 	static string Returns(FuncType f) => f.Results.Length == 0 ? "void" : Sharp(Letter(f.Results[0]));
 	static string Parameters(FuncType f) => string.Concat(f.Params.Select((t, i) => $", {Sharp(Letter(t))} a{i}"));
-	static string ToBits(char t, string x) => t is 'f' or 'd' ? ConstantBits(x) ?? $"N.I({x})" : x;
-	// The number of a constant N.F(number): .NET can change the bits of a NaN on the way through a float.
-	static string? ConstantBits(string x) => System.Text.RegularExpressions.Regex.Match(x, @"^N\.[FD]\((-?\d+L?|int\.MinValue|long\.MinValue)\)$") is { Success: true } found ? $"({found.Groups[1]})" : null;
+	// The bits of a constant NaN stay a number: .NET may make a quiet NaN of a signalling one.
+	static string ToBits(char t, string x) => t is not ('f' or 'd') ? x : (x.StartsWith("N.F(") || x.StartsWith("N.D(")) && x.IndexOf(')') == x.Length - 1 && (char.IsDigit(x[4]) || x[4] == '-') ? x[4..^1] : $"N.I({x})";
 	static string FromBits(char t, string x) => t switch { 'i' => $"(int){x}", 'f' => $"N.F((int){x})", 'd' => $"N.D({x})", _ => x };
 
 	string Global(int i)
@@ -105,7 +101,10 @@ sealed class Writer
 		return $"s.Globals[q.g{i}]";
 	}
 
-	int TypeNumber(FuncType f) { return types[f]; }
+	// il2cpp makes one file of C++ of a class, and clang compiles a file with one core. So a new class begins after so many bytes of WebAssembly.
+	static readonly int Part = int.Parse(Environment.GetEnvironmentVariable("PART") ?? "50000");
+
+	int TypeNumber(FuncType f) => types[f.Id];
 
 	/// <summary>The whole file.</summary>
 	public string Write(string space)
@@ -189,6 +188,8 @@ sealed class Writer
 			public bool Used, Else;
 			// A loop: the line for its label and what a round costs.
 			public int Line;
+			// A loop or the function: the number of its own payment, and how many instructions of small pieces are in it.
+			public int Paid, Small;
 			public char[] Takes => Kind == Op.Loop ? Params : Results;
 		}
 
@@ -202,16 +203,20 @@ sealed class Writer
 		int next;
 		// Where the fuel for the instructions of this piece is paid, and how many there are.
 		int payAt, pay;
+		// The loop or function around the piece, and what each start of one costs.
+		Label payer = null!;
+		readonly List<int> starts = [];
 		bool payChecks, memory, calls, loops;
-		int total, owed;
+		int total;
 
 		public string Text { get; }
 
 		// Behind what throws, so that C++ knows that nothing follows.
 		string Leave => type.Results.Length == 0 ? "return;" : "return 0;";
 
-		// A function that calls nothing and has no loop is free up to so many instructions, and a piece without a loop's start waits for the next until it has more than so many. Each such payment is 8 bytes of machine code.
-		const int Free = 24, Small = 12;
+		// A function that calls nothing and has no loop is free up to so many instructions, that is all. Each payment is 8 bytes of machine code.
+		// So a small piece is paid for where the loop or function around it starts, whether it runs or not. When there are many of them, the others are paid for where they stand: a round of the loop of QuickJS runs one out of hundreds.
+		const int Free = 24, Small = 12, Together = 24;
 		// The most characters of an operand that waits.
 		const int Longest = 160;
 		// The most operations in one expression, over all variables that it goes through.
@@ -220,15 +225,19 @@ sealed class Writer
 
 		public Body(Writer w, int number) : base(w.m.Bytes, w.m.Bodies[(number - w.imported) * 2], w.m.Bodies[(number - w.imported) * 2 + 1])
 		{
-			this.w = w; Known = w.m.List; Numbers = w.m.Numbers;
+			this.w = w;
+			Known = w.m.List; Numbers = w.m.Numbers;
 			type = w.m.Items[0][number].Function;
 			foreach (int t in type.Params) locals.Add(Letter(t));
 			for (int i = U(); i > 0; i--) { int n = U(); char t = Letter(ValueType()); for (; n > 0; n--) locals.Add(t); }
-			lines.Add(""); Piece(true);
+			lines.Add("");
 			labels.Add(new Label { Kind = Op.Nop, Results = type.Results.Select(Letter).ToArray() });
+			Piece(true);
 			All();
 			Pay();
 
+			// .NET sets them all to 0 at each call, and clang the ones that it keeps. The interpreter pays the same.
+			starts[0] += locals.Count + slots.Count >> 3;
 			// What clang takes on x64: bench/stack.py compares.
 			int frame = WasmCore.Store.Least + 12 * (locals.Count + slots.Count);
 			bool leaf = !calls && !loops && total <= Free && frame < 1024;
@@ -240,22 +249,30 @@ sealed class Writer
 			if (memory) Line("Memory m = q.M;");
 			foreach (var group in Enumerable.Range(type.Params.Length, locals.Count - type.Params.Length).GroupBy(i => locals[i])) Line($"{Sharp(group.Key)} {string.Join(", ", group.Select(i => $"a{i} = 0"))};");
 			foreach (var group in slots.GroupBy(x => x[0])) Line($"{Sharp("ilfd"["jkuv".IndexOf(group.Key)])} {string.Join(", ", group)};");
-			foreach (string x in lines) Line(x);
+			foreach (string x in lines) Line(Start.Replace(x, m => starts[int.Parse(m.Groups[1].Value)].ToString()));
 			r.Append("\t\t\t}\n\t\t}\n");
 			Text = r.ToString();
 		}
 
 		// ---- fuel: the instructions from here to the next label, all at once
 
-		void Piece(bool checks) { payAt = lines.Count - 1; payChecks = checks; pay = checks ? 1 : 0; }
+		// What a start costs is known at the end of the loop.
+		static readonly System.Text.RegularExpressions.Regex Start = new("#(\\d+)#");
+
+		// checks: the start of the loop or function that stands last in labels.
+		void Piece(bool checks)
+		{
+			payAt = lines.Count - 1; payChecks = checks; pay = checks ? 1 : 0;
+			if (checks) { labels[^1].Paid = starts.Count; starts.Add(0); }
+			payer = labels.Last(l => l.Kind == Op.Loop || l == labels[0]);
+		}
 
 		void Pay()
 		{
 			total += pay;
-			// A small piece is paid with one of the next, or with the start of the function.
-			pay += owed; owed = 0;
-			if (!payChecks && pay <= Small) { owed = pay; pay = 0; }
-			if (pay > 0) lines[payAt] += payChecks ? $" if ((s.Fuel -= {pay}) < 0) {{ s.Dry(); {Leave} }}" : $" s.Fuel -= {pay};";
+			if (payChecks) { starts[payer.Paid] += pay; lines[payAt] += $" if ((s.Fuel -= #{payer.Paid}#) < 0) {{ s.Dry(); {Leave} }}"; }
+			else if (pay <= Small && payer.Small + pay <= Together) { starts[payer.Paid] += pay; payer.Small += pay; }
+			else lines[payAt] += $" s.Fuel -= {pay};";
 			lines[payAt] = lines[payAt].Trim();
 			pay = 0;
 		}

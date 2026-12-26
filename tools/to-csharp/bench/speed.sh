@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # speed.sh [NAME...]: the programs of the project's bench/programs/Loads.cs with il2cpp, on one core, or with MODULE=lua those of Lua.cs. NAME: interpreted; compiled, all functions as C#; NAME=LIST, only those of a list (to-csharp's -only) for QuickJS or Lua; NAME=FILE:SHARE, with -profile and -share; NAME@FOLDER, with the to-csharp of another checkout.
 # Without one: interpreted compiled. OPT: -O3 (without it) or -Os. ARCH=arm64: only the sizes. ONLY: a part of the names of the programs. TIMES: how often each program runs, 1 without it.
+# KEEP=1: keeps the C++ and prints its size, and stack.py needs it. TICKS: more defines, such as WASM_NO_PIECES.
 # Prints what each adds in bytes too: machine code, the program and its metadata compressed.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; mine="$(dirname "$here")"; . "$mine/../../bench/common.sh"
@@ -14,7 +15,7 @@ for one in "$@"; do
   from="$mine"; case "$one" in *@*) from="${one#*@}"; one="${one%%@*}" ;; esac
   name="${one%%=*}"; src="$work/$name/src"; dll="$work/$name/dll"; mkdir -p "$dll"
   dotnet build "$from" -c Release -v q -nologo -clp:NoSummary > /dev/null
-  bash "$from/core.sh" "$src"
+  mkdir -p "$src"; cp "$from"/../../src/WasmCore/*.cs "$src/"
   attach=""
   if [ "$one" != interpreted ]; then
     only=(); list="${one#*=}"; case "$one" in *=*:*) only=(-profile "${list%:*}" -share "${list##*:}") ;; *=*) only=(-only "$list") ;; esac
@@ -24,10 +25,10 @@ for one in "$@"; do
   fi
   echo "static partial class Engine { static WasmCore.Module Made(byte[] b) { var m = new WasmCore.Module(b); $attach return m; } }" > "$work/$name/Attach.cs"
   # shellcheck disable=SC2046
-  csc "$dll" -target:library "-out:$dll/WasmCore.dll" $(sources "$src")
+  csc "$dll" -target:library "-define:WASM_COMPILED${TICKS:+;$TICKS}" "-out:$dll/WasmCore.dll" $(sources "$src")
   printf '%s\n' "${program[@]}" "$work/$name/Attach.cs" > "$dll/files.rsp"
   start=$SECONDS; app="$(il2cpp "to-csharp${MODULE:+-$MODULE}-$name" "$dll" "@$dll/files.rsp" Minimal)"
-  echo "$name: $app, built in $((SECONDS - start)) s, clang alone $(python3 -c 'import sys; l = [x.split("\t") for x in open(sys.argv[1]) if x[0] != "#"]; print(sum(int(x[1]) - int(x[0]) for x in l) // 1000)' "$app/.ninja_log") s of one core; C++ $(cat "$app"/cpp/WasmCore*.cpp | wc -c) bytes; machine code, metadata, both compressed: $(size_of "$app")" >&2
+  echo "$name: $app, built in $((SECONDS - start)) s, clang alone $(python3 -c 'import sys; l = [x.split("\t") for x in open(sys.argv[1]) if x[0] != "#"]; print(sum(int(x[1]) - int(x[0]) for x in l) // 1000)' "$app/.ninja_log") s of one core; ${KEEP:+C++ $(cat "$app"/cpp/WasmCore*.cpp | wc -c) bytes; }machine code, metadata, both compressed: $(size_of "$app")" >&2
   ln -sfn "$app" "$work/$name/app"; names+=("$name")
 done
 [ "${ARCH:-x64}" = x64 ] || exit 0 # sizes only: qemu says nothing about speed
@@ -48,6 +49,9 @@ for n in names:
 print("| ms | " + " | ".join(names) + " |\n|---|" + "---:|" * len(names))
 faster = {n: [] for n in names}
 for what, by in rows.items():
+    # Other modules than those that were compiled: the JZ programs of bench/speed.sh.
+    if len(by) < len(names):
+        continue
     cells = []
     for n in names:
         t = min(by[n]); f = min(by[names[0]]) / t; faster[n].append(f)

@@ -235,10 +235,14 @@ namespace WasmCore
 					case Op.BrTable: { uint k = (uint)s[fp + i.A]; int go = c[pc + (int)(k < (uint)i.B ? k : (uint)i.B)].D; Fuel += go - pc; pc = go; } break;
 					case Op.Return:
 						s[fp] = s[fp + i.A];
+						if (depth == bottom)
+						{
+							Fuel -= pc;
 #if WASM_PROFILE
-						if (depth == bottom) Count(null, Fuel - pc);
+							Count(null, Fuel);
 #endif
-						if (depth == bottom) { Fuel -= pc; return; }
+							return;
+						}
 						depth--;
 						goto Resume;
 					Resume:

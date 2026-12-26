@@ -1,10 +1,10 @@
 # to-csharp
 
-Turns a WebAssembly module that you know when you build a game into C#. Unity's il2cpp compiles that C# to machine code with the rest of the game, so the module runs about ten times faster than in the interpreter, on iPhones too.
+Turns a WebAssembly module that you know when you build a game into C#. Unity's il2cpp compiles that C# to machine code with the rest of the game, so the module runs 7 to 10 times faster than in the interpreter, on iPhones too.
 When the game later downloads a newer version of the module, the core interprets that one.
 
 ```sh
-bash core.sh obj/core && dotnet build -c Release
+dotnet build -c Release
 dotnet bin/Release/net10.0/to-csharp.dll quickjs.wasm Quick.cs -class Quick
 ```
 
@@ -14,13 +14,15 @@ bool fast = Quick.Attach(module);   // false: another file than the one Quick.cs
 var instance = new Instance(module, imports);
 ```
 
-You use the instance as before. `Quick.cs` belongs into the same assembly as the core: in Unity, into a folder with an Assembly Definition Reference to the core's.
+You use the instance as before. Two things to set up:
 
-**The core does not have the hooks yet.** `core.sh FOLDER` writes a copy of the core with `core/core.patch` and `core/Compiled.cs`. They cost an interpreted game no time and 1 KB, zipped.
+1. Add `WASM_COMPILED` to the scripting define symbols. Without it the core has no place for such functions.
+2. Put `Quick.cs` into the assembly of the core: in Unity, into a folder with an Assembly Definition Reference to it.
 
 ## Compile the functions that run, not all
 
-All of QuickJS adds 1 MB to the download of a game. The 227 functions in which 99 % of the steps ran in nine small games add 0.3 MB and are nearly as fast.
+All of QuickJS adds more than 1 MB to the download of a game. The 226 functions in which 99 % of the steps ran in nine small games add 368 KB (x64, `-O3`, zipped) and run 7.8 times as fast as interpreted ones. With `WASM_NO_PIECES`, which keeps the memory in one array, they add 326 KB and run 9.6 times as fast: set it when your game does not need pieces.
+Lua gets 7 to 9 times as fast for 148 KB. Its coroutines do not: a script that yields all the time stays faster in the interpreter. [The numbers](docs/research/2026-12-26-in-the-core.md).
 
 1. Build with `WASM_PROFILE`, play, and write `instance.Profile()` into a file.
 2. `to-csharp quickjs.wasm Quick.cs -class Quick -profile FILE -share 99`
@@ -34,22 +36,22 @@ All of QuickJS adds 1 MB to the download of a game. The 227 functions in which 9
 | Results, traps, memory, tables, variables, saved states | the same |
 | Fuel | paid at each call, each round of a loop and longer pieces between. Eight test programs took 0.6 to 1.1 times what the interpreter takes |
 | Depth | compiled functions lie on the thread's own stack. Each pays its part of `Limits.NativeStack`, 512 KB, before it runs. A recursion in JavaScript gets about 600 calls deep, 2,000 when interpreted. Give a thread twice of what you allow |
-| Always interpreted | functions with vectors, with a tail call, or that throw or catch. An exception passes through compiled functions |
+| Always interpreted | functions with vectors, with a tail call, or that throw or catch; with objects or calls of typed references; that use another memory than the first, one with addresses of 64 bits, or one with small pages. An exception passes through compiled functions |
 
 ## Pausing
 
-A compiled function cannot be paused: its variables and the place where it stands are on C#'s stack, and safe C# can neither save nor restore that. See [the report](docs/research/2026-12-25-compiled-modules.md#pausing) for what follows for the core.
+A compiled function cannot be paused: its variables and the place where it stands are on C#'s stack, and safe C# can neither save nor restore that. So a slice of `Execution.Run` that enters one ends when it returns, and takes at most `Limits.Fuel`. A C# function that such a function called cannot wait: the call ends with a trap. Leave the functions that wait to the interpreter. [The report](docs/research/2026-12-25-compiled-modules.md#pausing) has the reasons.
 
 ## Work on it
 
-`src/Writer.cs` writes the C#, and `core/Compiled.cs` holds what it calls.
+`src/Writer.cs` writes the C#, and `Compiled.cs` of the core holds what it calls.
 
 ```sh
 test/run.sh net limits              # limits, traps, changes between the kinds; seconds
 test/run.sh net spec 3.0            # the official tests, each module as C#. HALF=1: only every second function or so
 test/run.sh net random 1 2000 ""    # random modules against V8
 test/run.sh il2cpp spec 3.0         # any of them as il2cpp code; ARCH=arm64 with qemu
-test/faults.py                      # do these notice faults? Four minutes
-bench/speed.sh                      # speed, size and time to build
+test/faults.py                      # do these notice faults? Six minutes
+bench/speed.sh                      # speed, size and time to build; MODULE=lua for Lua
 bench/profile.sh OUT                # the profile of QuickJS that the numbers use
 ```

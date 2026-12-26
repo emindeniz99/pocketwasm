@@ -18,7 +18,8 @@ namespace Unity.IL2CPP.CompilerServices
 
 namespace WasmCore
 {
-	/// <summary>Functions of a module that tools/to-csharp wrote as C#. One object for each instance.</summary>
+	/// <summary>Functions of a module that tools/to-csharp wrote as C#. One object for each instance.
+	/// Their variables lie on the stack of C#, where the collector of the core does not look, so none of them holds a reference to an object.</summary>
 	public abstract class Compiled
 	{
 		internal readonly Store S;
@@ -37,8 +38,6 @@ namespace WasmCore
 			int f = I.Module.Imported[0], g = I.Module.Imported[3];
 			if (f < functions.Length) F0 = functions[f].Address - f;
 			if (g < globals.Length) G0 = globals[g].Address - g;
-			// The functions of a joined module can have any numbers. It stays interpreted.
-			for (int i = f; i < functions.Length; i++) if (functions[i].Address != F0 + i) return;
 			for (int i = 0; i < shapes.Length; i++)
 			{
 				if (shapes[i] == 0) continue;
@@ -50,6 +49,7 @@ namespace WasmCore
 		// Calls a function with the arguments that stand in the registers from at on. Its first result goes there, the others to those from Top on.
 		internal abstract void Enter(int shape, int address, int at, int o);
 
+		// Its number: Instance.Link can put another function in the place of an imported one.
 		internal int Import(int i) { return I.Items[0][i].Address; }
 		internal Table Table(int i) { return I.Table(i); }
 		internal int GlobalAt(int i) { return I.Items[3][i].Address; }
@@ -77,54 +77,59 @@ namespace WasmCore
 		// Stands in Function.Host of a compiled function, so that the interpreter has to ask only once.
 		internal static readonly HostFunction Native = call => 0;
 
-		// About how many bytes of the thread's stack compiled functions and what they called take. Compiled functions hand on what is left from call to call; here it stands while something else runs, and it is 0 when none of them waits.
-		int used;
-		// What a change between compiled and interpreted code or C# takes: one way at most 500 bytes of clang on x64, by tools/to-csharp/bench/stack.py.
-		const int Change = 512;
-		// The interpreter under a compiled function: 130 bytes for clang, but 2,300 for .NET, and Mono in the editor is no better.
-		const int Interpreter = 2048;
+		// How many compiled functions that something else called are running. While there is one, nothing can pause: their variables are on the stack of C#.
+		int compiled;
+		// About how many bytes of the thread's stack compiled functions may still take. They hand the number on from call to call; here it stands while something else runs.
+		int room;
+		// What a change between compiled and interpreted code or C# takes. Out and back again is 816 bytes of clang on x64, and pays twice this. .NET takes more before it optimizes, and would end the process.
+#if ENABLE_IL2CPP
+		const int Change = 416;
+#else
+		const int Change = 1024;
+#endif
 		// No function takes less, so as many calls fit as Limits.Depth says.
-		internal const int Least = 96;
+		internal const int Least = 128;
 
 		internal int Top { get { return top; } }
 
-		int MostUsed { get { return (int)Math.Min(limits.NativeStack, limits.Depth * (long)Least); } }
+		int Room() { return (int)Math.Min(limits.NativeStack, limits.Depth * (long)Least); }
 
 		[MethodImpl(MethodImplOptions.NoInlining)] internal void Deep() { Fail.Limit("call stack exhausted"); }
 		[MethodImpl(MethodImplOptions.NoInlining)] internal void Dry() { Fail.Limit("out of fuel"); }
 		[MethodImpl(MethodImplOptions.NoInlining)] internal void Unreachable() { Fail.Trap("unreachable"); }
 
-		// From outside into a compiled function.
+		// From outside into a compiled function. An exception of a module goes through it, and what changes here comes back also then.
 		void Enter(Function f, int at)
 		{
-			int was = used, results = f.Type.Results.Length, end = at + Math.Max(f.Type.Params.Length, results);
-			if (end + f.Native.Most + 3 >= Stack.Length || was + Change > MostUsed) Deep();
+			int was = room, results = f.Type.Results.Length, end = at + Math.Max(f.Type.Params.Length, results);
+			if (end + f.Native.Most + 3 >= Stack.Length || room < Change) Deep();
 #if !WASM_NO_PAUSE
-			// As in Call: what cannot stop does not end where the steps of a frame do.
 			long slice = Fuel, all = 0;
 			bool inside = CanStop;
 			if (inside) { all = Fuel = Math.Min(Fuel + reserve, MostFuel); reserve = 0; }
 #endif
-			top = end; used = was + Change;
-			try { f.Native.Enter(f.Shape, f.Address, at, MostUsed - used); }
+			top = end; compiled++;
+			bool ended = false;
+			try { f.Native.Enter(f.Shape, f.Address, at, room - Change); ended = true; }
 			finally
 			{
-				used = was;
+				// As in Call: an interpreted function that it called may have stopped with too much.
+				if (!ended) Fuel -= Longest;
+				compiled--; room = was;
 #if !WASM_NO_PAUSE
-				if (inside && Fuel > 0) { long left = Math.Min(Fuel, Math.Max(0, slice - (all - Fuel))); reserve = Fuel - left; Fuel = left; }
+				if (inside && Fuel > 0) Keep(slice, all);
 #endif
 			}
 			for (int i = 1; i < results; i++) Stack[at + i] = Stack[end + i];
 		}
 
-		// From a compiled function to a function that is not: the arguments stand in the registers from Top on, and the results go there. o: the bytes that are left.
+		// From a compiled function to a function that is not: the arguments stand in the registers from Top on, and the results go there.
 		internal void Out(Function f, int o, Instance home)
 		{
-			int at = top, was = used;
-			if (o < (f.Host != null ? Change : Interpreter)) Deep();
-			used = MostUsed - o + (f.Host != null ? Change : Interpreter);
+			int at = top;
+			if ((room = o - Change) < 0) Deep();
 			if (f.Host != null) CallHost(f, at, home); else Run(f, at);
-			top = at; used = was;
+			top = at;
 		}
 
 		// The registers for so many arguments or results.
@@ -239,8 +244,8 @@ namespace WasmCore
 		public static long LongUSat(double x) { return x > -1.0 && x < 9223372036854775808.0 ? (long)x : Numerics.Whole(x, 3, true); }
 		// Compilers leave out a float that becomes a double and a float again, and with it that a signalling NaN becomes a quiet one.
 		[MethodImpl(Inline)] public static float Demote(double x) { return Quiet((float)x); }
-		[MethodImpl(Inline)] public static float Quiet(float x) { return x == x ? x : F(I(x) | 0x400000); }
-		[MethodImpl(Inline)] public static double Quiet(double x) { return x == x ? x : D(I(x) | 0x8000000000000); }
+		[MethodImpl(Inline)] public static float Quiet(float x) { return float.IsNaN(x) ? F(I(x) | 0x400000) : x; }
+		[MethodImpl(Inline)] public static double Quiet(double x) { return double.IsNaN(x) ? D(I(x) | 0x8000000000000) : x; }
 		// The value itself: see Assign in Writer.cs.
 		[MethodImpl(Inline)] public static int Keep(int x) { return x; }
 		[MethodImpl(Inline)] public static long Keep(long x) { return x; }

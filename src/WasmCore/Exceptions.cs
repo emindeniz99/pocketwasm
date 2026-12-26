@@ -112,10 +112,6 @@ namespace WasmCore
 		// Looks for a clause that catches, from the frame at depth down to bottom, and makes its frame go on there.
 		void Unwind(Thrown x, int bottom)
 		{
-#if WASM_COMPILED
-			// Where Run is, which Fuel holds too until Run ends.
-			int pc = frames[depth * 3 + 1];
-#endif
 			for (; ; depth--)
 			{
 				int frame = depth * 3;
@@ -136,9 +132,6 @@ namespace WasmCore
 				}
 				if (depth == bottom)
 				{
-#if WASM_COMPILED
-					Fuel -= pc;
-#endif
 					var e = new WasmTrap(TrapKind.Exception, "uncaught exception");
 #if !WASM_NO_GC
 					foreach (int one in x.Tag.Type.Params) if (Type.Followed(one)) { e.Held = Hold(Reference(x, frames[frame + 2])); break; }

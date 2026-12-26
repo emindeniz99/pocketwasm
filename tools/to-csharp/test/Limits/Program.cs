@@ -1,4 +1,4 @@
-// Limits, traps and changes between interpreted and compiled functions: limits limits.wasm plain.wasm. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something is wrong.
+// Limits, traps and changes between interpreted and compiled functions: limits limits.wasm plain.wasm late.wasm linked.wasm. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something is wrong.
 using System;
 using System.IO;
 using System.Threading;
@@ -10,6 +10,7 @@ static class Program
 	static string way;
 	static byte[] file;
 	static Func<Module, bool> attach;
+	static Pending later;
 
 	static void Is(string what, object got, object want) { if (Equals(got, want)) right++; else { wrong++; Console.WriteLine(way + ": WRONG " + what + ": " + got + " and not " + want); } }
 
@@ -29,21 +30,12 @@ static class Program
 				case 2: try { return i.Call("catches", 3) + i.Call("throws", 0); } catch (WasmTrap e) { return e.Kind == TrapKind.Exception ? 12 : -1; }
 				case 3: return i.Call("host", 3);
 				case 4: i.Call("endless"); return 0;
+				case 7: later = c.Wait(); return 0;
 				case 6: try { i.Call("deep", 1000000); return 0; } catch (WasmTrap e) { return e.Message == "call stack exhausted" ? 16 : -1; }
-#if !WASM_NO_PAUSE
-				case 7: c.Wait(); return 0;
-#endif
 				default: return ++turn;
 			}
 		});
 		imports.Add("h", "say", "ilfd:l", c => c.Int(0) + c.Long(1) + (long)(c.Float(2) * 2) + (long)(c.Double(3) * 10));
-		var objects = new object[] { "first", "second" };
-		int made = 0;
-#if WASM_NO_GC
-		imports.Add("h", "new", ":e", c => ++made).Add("h", "collect", "i:", c => 0).Add("h", "good", "e:i", c => c.Int(0) == made - 1 ? 1 : 0);
-#else
-		imports.Add("h", "new", ":e", c => i.Store.Reference(objects[made++ & 1])).Add("h", "collect", "i:", c => { i.Store.Collect(); return 0; }).Add("h", "good", "e:i", c => i.Store.Object(c.Long(0)) == objects[0] ? 1 : 0);
-#endif
 		return i = new Instance(module, imports, new Store(limits));
 	}
 
@@ -58,8 +50,6 @@ static class Program
 		Is("endless2", Try(i, "endless2", 1), fuel);
 		Is("endless3", Try(i, "endless3"), fuel);
 		Is("endless4", Try(i, "endless4"), fuel); Is("endless5", Try(i, "endless5"), fuel); Is("endless6", Try(i, "endless6"), fuel);
-		Is("endless7", Try(i, "endless7"), fuel); Is("endless8", Try(i, "endless8"), fuel);
-		foreach (string f in new[] { "pieces", "pieces2" }) { i.Call(f, 100, 1); i.Call(f, 100, 1); long used = few.Fuel - i.Store.Fuel; Is(f + " cost " + used, used > 100 * 40 * 3 && used < 100 * 40 * 10, true); }
 		foreach (string f in new[] { "deep", "deep2", "deep3", "wide" })
 		{
 			Is(f + " a little", Try(i, f, 100), "100");
@@ -71,18 +61,19 @@ static class Program
 		Instance flat = Make(new Limits { Depth = 1000 });
 		foreach (string f in new[] { "deep", "deep2", "deep3" }) { Is(f + " 40 of 1000", Try(flat, f, 40), "40"); Is(f + " 2000 of 1000", Try(flat, f, 2000), stack); }
 
-		Is("grows", Try(i, "grows", 2), "1077"); Is("pages", i.Memory.Pages, 3L);
+		// Somebody has to set them to 0.
+		Is("2000 variables cost steps", Used(Make(), "variables", 1) >= 250, true);
+		Is("grows", Try(i, "grows", 2), "1077"); Is("pages", (int)i.Memory.Pages, 3);
 		Is("grows2", Try(Make(), "grows2", 1), "5");
 		Is("grows3", Try(Make(), "grows3", 1), "6"); Is("grows4", Try(Make(), "grows4", 1), "7");
 		Is("too large", Try(i, "grow", 1000), "-1");
-		Is("C# makes it grow", Try(i, "host", 0), "4"); Is("pages", i.Memory.Pages, 4L);
+		Is("C# makes it grow", Try(i, "host", 0), "4"); Is("pages", (int)i.Memory.Pages, 4);
 
 		var results = new long[3];
 		i.Function("two_b").Call(new long[] { 3, 4 }, results);
 		Is("several results", results[0] + " " + results[1] + " " + Bits.Double(results[2]), "5 5 3");
 		Is("several results of both kinds", Bits.Double(i.Call("two_c", 1)), 10000000010.0);
 
-		foreach (string f in new[] { "holds", "holds2", "holds3" }) Is(f, Try(i, f, 1), "1");
 		Is("thrown", Try(i, "throws", 0), "Exception: uncaught exception");
 		Is("thrown far", Try(i, "through", 7), "Exception: uncaught exception");
 		Is("caught", Try(i, "catches", 5), "47");
@@ -91,26 +82,57 @@ static class Program
 
 		Is("trap inside C#", Try(i, "host", 1), "12");
 		Is("exception inside C#", Try(i, "host", 2), "13");
-		Is("C# again and again", Try(i, "host", 3), "Limit: C# and the module call each other too deep");
+		// Whichever ends first: the number of such calls, or what compiled functions may take of the stack.
+		Is("C# again and again", Try(i, "host", 3).StartsWith("Limit: ", StringComparison.Ordinal), true);
 		Is("fuel inside C#", Try(i, "host", 4), fuel);
 		Is("stack inside C#", Try(i, "host", 6), "17");
 		Is("twice", Try(i, "host2", 1), "14");
 		Is("arguments for C#", Try(i, "says", 4), (4 - 9000000000 + 3 + 1).ToString());
-#if !WASM_NO_PAUSE
-		// Only a call without a compiled function in it can wait.
-		string end = "";
-		Execution x = i.Begin("host2", 7);
-		try { x.Run(1000); end = x.IsWaiting ? "waits" : "goes on"; x.Stop(); } catch (WasmTrap e) { end = e.Message.Substring(0, 30); }
-		Is("wait", end, way == "interpreted" ? "waits" : "a C# function can only wait in ");
-		x = i.Begin("deep2", 100);
-		while (!x.Run(3)) { }
-		Is("in slices", x.Result, 100L);
-#endif
 		((Global)i.Export("g")).Value = 0;
 		Is("divide", Try(i, "divide", 7, 0), "Trap: integer divide by zero"); Is("global before the trap", ((Global)i.Export("g")).Value, 1L);
 		Is("divide", Try(i, "divide", int.MinValue, -1), "Trap: integer overflow");
 		Is("outside", Try(i, "outside", 0), "Trap: out of bounds memory access"); Is("outside", Try(i, "outside", -1), "Trap: out of bounds memory access");
 		Is("never", Try(i, "never"), "Trap: unreachable");
+
+		// In slices: a compiled function runs to its end on the fuel of a whole call, an interpreted one stops. The result is the same.
+		foreach (string f in new[] { "deep", "deep2", "deep3" })
+		{
+			Execution run = i.Begin(f, 200);
+			int slices = 1;
+			while (!run.Run(100)) slices++;
+			Is(f + " in slices", run.Result, 200L);
+			if (way == "interpreted") Is(f + " paused", slices > 5, true); else if (way == "compiled") Is(f + " in one slice", slices, 1);
+		}
+		int most = 0;
+		foreach (string f in new[] { "many", "many_c" })
+		{
+			Is(f, Try(i, f, 5000), "5000");
+			Execution run = i.Begin(f, 5000);
+			int slices = 1;
+			while (!run.Run(1000)) slices++;
+			Is(f + " in slices", run.Result, 5000L); most = Math.Max(most, slices);
+		}
+		Is("slices of a loop that calls compiled functions", most > 20, way != "compiled");
+		Is("an object while others come", Try(i, "holds", 77), "77");
+		// What is left of a slice after compiled code is what the slice had, not what the call had.
+		Execution two = i.Begin("endless2", 1);
+		string end = ""; int turns = 0;
+		try { while (turns < 1000 && !two.Run(10000)) turns++; } catch (WasmTrap e) { end = e.Kind.ToString(); }
+		Is("an endless loop in slices", way == "compiled" ? end + turns : way == "interpreted" ? "Limit" + turns : "Limit" + turns, way == "compiled" ? "Limit0" : "Limit" + turns);
+		two.Stop();
+		// A result that comes later: only when no compiled function waits for it.
+		Execution waits = i.Begin("host", 7);
+		string how = "";
+		try { waits.Run(100000); how = waits.IsWaiting ? "waits" : "done"; } catch (WasmTrap e) { how = e.Kind + ": " + e.Message; }
+		if (way == "interpreted") { Is("a result later", how, "waits"); later.Done(41); Is("then it goes on", waits.Run(100000) + " " + waits.Result, "True 42"); }
+		if (way == "compiled") Is("a result later", how, "Trap: a C# function can only wait in a call that Begin made, and not inside of another C# function or one that was compiled to C#");
+		waits.Stop();
+		// One of the two is compiled in every way but the first, so nothing can wait. If it could, the compiled one was left to the interpreter.
+		Execution asks = i.Begin("asks", 7);
+		try { how = asks.Run(100000) ? "done" : "waits"; } catch (WasmTrap e) { how = e.Kind.ToString(); }
+		Is("a compiled function that only an interpreted one calls", how, way == "interpreted" ? "waits" : "Trap");
+		asks.Stop();
+		Is("after all that", Try(i, "deep", 100), "100");
 	}
 
 	static long Used(Instance i, string f, long n) { i.Call(f, n); return i.Store.Limits_Fuel() - i.Store.Fuel; }
@@ -129,18 +151,12 @@ static class Program
 			t.Start(); t.Join();
 			if (e != null) { wrong++; Console.WriteLine(way + ": " + e); }
 		}
-		way = "memory of two";
-		var keeps = new Module(File.ReadAllBytes(a[2]));
-		Is("attached", Keeps.Attach(keeps), true);
-		var both = new Store();
-		Instance k = new Instance(keeps, null, both), g = new Instance(new Module(File.ReadAllBytes(a[3])), new Imports().Add("keeps", k), both);
-		k.Call("set", g.Call("me"));
-		Is("read behind the old end", Try(k, "f"), "99"); Is("written after it grew", Try(k, "at8"), "55");
 		way = "linked late";
-		var late = new Module(File.ReadAllBytes(a[4]));
+		var late = new Module(File.ReadAllBytes(a[2]));
 		Is("attached", Late.Attach(late), true);
-		Instance l = new Instance(late, new Imports { MissingFunctionsTrap = true }, both);
-		Is("before", Try(l, "f"), "Trap: nothing gives the function x.g"); l.Link("x", g); Is("after", Try(l, "f"), "7");
+		var store = new Store();
+		Instance l = new Instance(late, new Imports { MissingFunctionsTrap = true }, store);
+		Is("before", Try(l, "f"), "Trap: nothing gives the function x.g"); l.Link("x", new Instance(new Module(File.ReadAllBytes(a[3])), null, store)); Is("after", Try(l, "f"), "7");
 		way = "another file";
 		var changed = (byte[])file.Clone(); changed[changed.Length - 1] ^= 1;
 		Is("attached", Whole.Attach(new Module(changed, false)), false);

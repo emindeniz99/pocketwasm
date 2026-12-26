@@ -133,10 +133,10 @@ namespace WasmCore
 		// Whether a function of it runs or waits. Between C# functions that call each other nobody knows, so the answer is yes there.
 		internal bool Runs(Joined one)
 		{
-			if (nesting > 1) return true;
 #if WASM_COMPILED
-			if (used > 0) return true;
+			if (compiled > 0) return true;
 #endif
+			if (nesting > 1) return true;
 			Spend(depth);
 			for (int i = 0; i < depth; i++) if (Functions[frames[i * 3]].Home == one.Made) return true;
 			return false;

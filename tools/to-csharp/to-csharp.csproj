@@ -8,8 +8,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <DefineConstants>$(DefineConstants);WASM_COMPILED</DefineConstants>
-    <!-- The tool reads modules with the core itself. -->
-    <Core>../../src/WasmCore</Core>
+    <Core>$(MSBuildProjectDirectory)/../../src/WasmCore</Core>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/*.cs;$(Core)/*.cs" />

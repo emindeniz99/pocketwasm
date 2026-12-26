@@ -41,7 +41,7 @@ static partial class Engine
 			return 0;
 		});
 		foreach (string name in module.ImportNames) if (name == "emscripten_date_now") imports.Add("env", name, null, c => Bits.Of(0.0));
-		imports.Add("wasi_snapshot_preview1", "environ_sizes_get", null, c => { c.Memory.WriteInt(c.Int(0), 0); c.Memory.WriteInt(c.Int(1), 0); return 0; }).Add("wasi_snapshot_preview1", "environ_get", null, c => 0);
+		imports.Add("env", "emscripten_resize_heap", null, c => 0).Add("wasi_snapshot_preview1", "environ_sizes_get", null, c => { c.Memory.WriteInt(c.Int(0), 0); c.Memory.WriteInt(c.Int(1), 0); return 0; }).Add("wasi_snapshot_preview1", "environ_get", null, c => 0);
 		lua = new Instance(module, imports);
 		lua.Call("__wasm_call_ctors");
 		long state = lua.Call("luaL_newstate");
