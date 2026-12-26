@@ -39,7 +39,8 @@ static class Program
     {
 #if WASM_NO_ASYNC
         return !name.StartsWith("3-", StringComparison.Ordinal)
-            && !name.StartsWith("rust-hello-3", StringComparison.Ordinal);
+            && !name.StartsWith("rust-hello-3", StringComparison.Ordinal)
+            && !name.StartsWith("rust-forgets-3", StringComparison.Ordinal);
 #else
         return true;
 #endif
@@ -118,7 +119,7 @@ static class Program
     {
         var files = new List<byte[]>();
         foreach (string line in File.ReadAllLines(Path.Combine(a[0], "list.txt")))
-            if (line.StartsWith("rust-", StringComparison.Ordinal))
+            if (line.StartsWith("rust-hello", StringComparison.Ordinal))
                 files.Add(File.ReadAllBytes(Path.Combine(a[0], line.Split('\t')[0])));
         if (files.Count == 0)
         {
