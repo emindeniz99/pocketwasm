@@ -82,7 +82,7 @@ script.Advance(Time.deltaTime * 1000);      // in Update
 
 | | JZ | scriptc |
 |---|---|---|
-| installed | 4 MB, and TypeScript | 1.1 GB, and zig |
+| installed | 18 MB, and TypeScript | 1.1 GB, and zig |
 | promises, `async` | yes | no: use callbacks |
 | the game calls the script from inside a function that the script called | yes | no |
 
