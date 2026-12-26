@@ -6,7 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-
 grep -rqs WASM_NO_SIMD "$src" && all="WASM_SIGNATURES" || all="WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI;WASM_LOADER;WASM_NO_GC;WASM_NO_FUNCTION_REFERENCES;WASM_NO_RELAXED_SIMD"
 ticks="${TICKS-$all}"
 name=attack; [ -z "${CORE:-}${SRC:-}${TICKS+x}" ] || name="attack-$(echo "$core $src $ticks" | sha256sum | cut -c1-10)"
-mkdir -p "$cache/bin" "$cache/projects/$name"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+cache="${ATTACK:-$cache}"; mkdir -p "$cache/bin" "$cache/projects/$name"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 cat > "$cache/projects/$name/attack.csproj" <<X
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
