@@ -44,11 +44,25 @@ namespace WasmCore.Scripts
 
 		protected Script(Dictionary<string, Func<object[], object>> game) { this.game = game ?? throw new ArgumentNullException(nameof(game)); }
 
+		bool started;
+
+		/// <summary>Runs the code at the top of the script, once. The first call does it by itself; do it yourself when the script has its <see cref="Log"/> and <see cref="Clock"/>, and when the functions of the game know the script.</summary>
+		/// <exception cref="WasmTrap">The script reached a limit or broke.</exception>
+		public void Start()
+		{
+			if (started) return;
+			started = true;
+			RunTop();
+		}
+
+		protected virtual void RunTop() { }
+
 		/// <summary>Calls a function that the script exports. That of an async function returns null at its first await.</summary>
 		/// <exception cref="ScriptException">The script threw.</exception>
 		/// <exception cref="WasmTrap">The script reached a limit or broke. Take a new one.</exception>
 		public object Call(string name, params object[] arguments)
 		{
+			Start();
 			return Settled(Run(name, arguments));
 		}
 
@@ -95,7 +109,7 @@ namespace WasmCore.Scripts
 		/// Call it before you show a dialog: where the script cannot wait it throws, and the script gets an Error.</summary>
 		public object Wait()
 		{
-			if (!CanWait) throw new InvalidOperationException("the script cannot wait here: it waits already, or MayWait is off, or a function of the game called it");
+			if (!CanWait) throw new InvalidOperationException("the script cannot wait here: it waits already, or this is the top of the script, or MayWait is off, or a function of the game called it");
 			return Asked = new Question();
 		}
 #endif
@@ -106,16 +120,19 @@ namespace WasmCore.Scripts
 		/// <summary>The steps that calls and timers took so far, about one for each instruction: the price of an event, the same on each device.</summary>
 		public long Steps { get; protected set; }
 
-		// Those that one call may take. Work: what Host did for it since somebody asked, for which it has to pay.
+		// Work: what Host did for it since somebody asked, for which it has to pay.
 		protected long Work;
-		protected virtual long MostSteps { get { return long.MaxValue; } }
+		/// <summary>The steps that one call may take.</summary>
+		public virtual long MostSteps { get { return long.MaxValue; } }
 
 		/// <summary>Lets time pass for setTimeout and setInterval. Call it in each frame or each second, with 0 while the game stands still.</summary>
+		/// <param name="spent">Steps that this frame has taken already, such as for answers: the timers get the rest of those of one call.</param>
 		/// <exception cref="ScriptException">A timer threw, and there is no <see cref="Unhandled"/>. The others have run all the same.</exception>
-		public void Advance(double milliseconds)
+		public void Advance(double milliseconds, long spent = 0)
 		{
+			Start();
 			double end = Time + milliseconds;
-			long steps = Steps;
+			long steps = Steps - spent;
 			ScriptException thrown = null;
 			try
 			{

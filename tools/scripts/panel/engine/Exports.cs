@@ -57,6 +57,7 @@ static partial class Exports
 			}
 			script = new JzScript(new Module(file), game, Limits(fuel, bytes)) { MayWait = true, Log = (level, line) => Log(level, line, script?.Time ?? 0), Unhandled = e => Log("error", e.Name + ": " + e.Message, script?.Time ?? 0) };
 			script.Clock = () => clock + (script?.Time ?? 0);
+			script.Start();
 			return null;
 		});
 	}

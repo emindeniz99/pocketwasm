@@ -41,11 +41,16 @@ namespace WasmCore.Scripts
 			wasm = new Instance(module, imports, new Store(limits));
 			allocate = wasm.Function("scriptc_alloc"); free = wasm.Function("scriptc_free");
 			foreach (string name in new[] { "scriptc_alloc", "scriptc_free", "_initialize", "script_init" }) if (wasm.Function(name).Signature.IndexOf(':') != (name.StartsWith("scriptc", StringComparison.Ordinal) ? 1 : 0)) throw Strange(name + " is " + wasm.Function(name).Signature);
-			wasm.Call("_initialize");
-			wasm.Call("script_init");
 		}
 
-		protected override long MostSteps { get { return limits.Fuel; } }
+		protected override void RunTop()
+		{
+			bool ended = false;
+			try { wasm.Call("_initialize"); wasm.Call("script_init"); ended = true; }
+			finally { IsBroken |= !ended; }
+		}
+
+		public override long MostSteps { get { return limits.Fuel; } }
 
 		protected override object Run(string name, object[] arguments)
 		{

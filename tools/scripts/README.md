@@ -123,6 +123,7 @@ script.Advance(Time.deltaTime * 1000);      // in Update
 - **A script can also stand still in the middle of a plain call.** Set `script.MayWait = true`, and let a function that `game.d.ts` shows as `ask(..): number` do this: `object one = script.Wait(); dialog.Show(text, button => script.Answer(one, button)); return one;`
   The call that brought the script there gives `null`, frames and timers go on, and one question waits at a time. `JzScript` only.
 - **`script.Steps`** says what an event costs: about one step for each instruction, the same number on each device.
+- **The code at the top of a script** runs with the first call, or when you call `Start()`. By then the script has its `Log` and `Clock`, and your functions know it.
 - **An answer fits only the script that asked.** One for the script before it, whose dialog is still open, does nothing.
 - **`ScriptException`:** the script threw. It can go on. An error after an `await` or in a timer goes to `Unhandled`.
 - **`WasmTrap`:** the script reached a limit or broke, or the module is none of these compilers. Take a new one.

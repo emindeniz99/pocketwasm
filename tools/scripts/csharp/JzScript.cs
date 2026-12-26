@@ -18,9 +18,9 @@ namespace WasmCore.Scripts
 
 		readonly Instance wasm;
 		readonly Limits limits;
-		readonly Function allocate, drain, compact, mark;
+		readonly Function allocate, drain, compact, mark, top;
 		readonly Global heap, cost;
-		readonly long bottom;
+		long bottom;
 		int depth, calls;
 		long live;
 
@@ -45,10 +45,22 @@ namespace WasmCore.Scripts
 			wasm = new Instance(module, imports, new Store(limits));
 			allocate = Own("__jz_alloc", 1); drain = Own("__jz_mt_drain", 0); compact = Own("__jz_compact", 1); mark = Own("__jz_base", 1);
 			heap = wasm.Export("__jz_heap") as Global; cost = wasm.Export("__jz_g_cost") as Global;
-			// The code at the top of the script.
-			Function start = Own("_initialize", 0);
-			if (start != null) Paid(start.Call());
-			if (drain != null) Paid(drain.Call());
+			top = Own("_initialize", 0);
+		}
+
+		// The code at the top of the script.
+		protected override void RunTop()
+		{
+			bool ended = false;
+			// A function of the game may call the script already.
+			depth++;
+			try
+			{
+				if (top != null) Paid(top.Call());
+				if (drain != null) Paid(drain.Call());
+				ended = true;
+			}
+			finally { depth--; IsBroken |= !ended; }
 			bottom = Top();
 		}
 
@@ -62,7 +74,7 @@ namespace WasmCore.Scripts
 
 		static readonly char[] vectors = { 'v', 'r', 'e' };
 
-		protected override long MostSteps { get { return limits.Fuel; } }
+		public override long MostSteps { get { return limits.Fuel; } }
 
 		// Each call from C# has all the steps again.
 		long Paid(long result) { Steps += limits.Fuel - wasm.Store.Fuel; return result; }
