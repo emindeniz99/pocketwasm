@@ -32,10 +32,11 @@ namespace WasmCore.Scripts
         readonly Function allocate,
             drain,
             compact,
-            mark;
+            mark,
+            top;
         readonly Global heap,
             cost;
-        readonly long bottom;
+        long bottom;
         int depth,
             calls;
         long live;
@@ -70,12 +71,28 @@ namespace WasmCore.Scripts
             mark = Own("__jz_base", 1);
             heap = wasm.Export("__jz_heap") as Global;
             cost = wasm.Export("__jz_g_cost") as Global;
-            // The code at the top of the script.
-            Function start = Own("_initialize", 0);
-            if (start != null)
-                Paid(start.Call());
-            if (drain != null)
-                Paid(drain.Call());
+            top = Own("_initialize", 0);
+        }
+
+        // The code at the top of the script.
+        protected override void RunTop()
+        {
+            bool ended = false;
+            // A function of the game may call the script already.
+            depth++;
+            try
+            {
+                if (top != null)
+                    Paid(top.Call());
+                if (drain != null)
+                    Paid(drain.Call());
+                ended = true;
+            }
+            finally
+            {
+                depth--;
+                IsBroken |= !ended;
+            }
             bottom = Top();
         }
 
@@ -90,7 +107,7 @@ namespace WasmCore.Scripts
 
         static readonly char[] vectors = { 'v', 'r', 'e' };
 
-        protected override long MostSteps
+        public override long MostSteps
         {
             get { return limits.Fuel; }
         }
@@ -304,6 +321,9 @@ namespace WasmCore.Scripts
                     return c => Bits.Of(c.Int(0) == 1 ? Time : Now());
                 case "rngSeed":
                     return c => Guid.NewGuid().GetHashCode();
+                // JZ asks for a plain number too when some bits of it are those of such an object: 43 is one. No script has something that the host can call.
+                case "__ext_callable":
+                    return c => 0;
                 case "__ext_method":
                 case "__ext_get":
                     return c =>

@@ -27,6 +27,7 @@
     "gift": {
       "type": "array",
       "title": "Gift for the first button",
+      "limits": "MostOfKind",
       "description": "None: only a message.",
       "minItems": 0,
       "maxItems": 10,
@@ -46,8 +47,7 @@
           "count": {
             "type": "integer",
             "title": "How many",
-            "minimum": 1,
-            "maximum": 100000
+            "minimum": 1
           }
         }
       },
