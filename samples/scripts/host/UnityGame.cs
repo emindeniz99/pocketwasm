@@ -63,8 +63,15 @@ namespace EventSample
 				return files = new Services { Folder = folder };
 			}
 		}
-		public virtual string Load(string key) { byte[] text = Files.ReadFile(key); return text == null ? null : Encoding.UTF8.GetString(text); }
-		public virtual void Save(string key, string text) { Files.WriteFile(key, Encoding.UTF8.GetBytes(text)); }
+		// What was read or written before: a script may look as often as it likes.
+		static readonly Dictionary<string, string> texts = new Dictionary<string, string>();
+		public virtual string Load(string key)
+		{
+			if (texts.TryGetValue(key, out string text)) return text;
+			byte[] file = Files.ReadFile(key);
+			return texts[key] = file == null ? null : Encoding.UTF8.GetString(file);
+		}
+		public virtual void Save(string key, string text) { texts.Remove(key); Files.WriteFile(key, Encoding.UTF8.GetBytes(text)); texts[key] = text; }
 
 		public string Setting(string name) { return Settings.TryGetValue(name, out string value) ? value : null; }
 

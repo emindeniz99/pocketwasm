@@ -75,6 +75,11 @@ static class Tests
 		e = new Event("wants"); foreach (string left in new[] { "NaN", "-5", "1e300", "Infinity" }) e.Try("offer 1 a " + left);
 		Same("seconds that a clock can show", e.Game.Look(), "offer a for 1, 0 s; offer a for 1, 0 s; offer a for 1, 31622400 s; offer a for 1, 31622400 s");
 
+		e = new Event("wants"); Same("saves in a frame", e.Try("many 20 save 1") + e.Try("save 1"), "okan event saves 20 times and 20000 letters in a frame at most"); e.Host.Advance(16); Same("letters in a frame", e.Try("many 5 save 4000") + e.Try("save 1"), "okan event saves 20 times and 20000 letters in a frame at most"); e.Host.Advance(16); Same("the next frame", e.Try("save 1"), "ok");
+		e = new Event("wants"); Same("products in a minute", e.Try("many 10 products a") + e.Try("products a"), "okan event asks the store 10 times a minute at most"); e.Host.Advance(60000); Same("and the next minute", e.Try("products a"), "ok");
+		e = new Event("wants"); e.Try("picture there"); e.Game.Picture(true); e.Host.Advance(0); e.Try("works 60"); long steps = e.Script.Steps; int frames = 0; while ((string)e.Script.Call("said") != "60" && frames++ < 100) e.Host.Advance(0);
+		Same("the answers of a frame share the steps of a call", (e.Script.Steps - steps) / frames < 40000000 && frames > 5, true); e.Host.Advance(0); Same("too many that wait", e.Try("many 2000 picture there"), "too many answers wait: go on in the next frame");
+
 		var game = new TestGame(); int given = 0;
 		for (int i = 0; i < 30; i++) if (new Event("wants", game).Try(i % 2 == 0 ? "reward r" + i : "give 1 gem") != "an event gives 10 times a day at most") given++;
 		Same("ten times a day, whatever starts anew", given, 10); Same("the next day", new Event("wants", game, null, 20001).Try("give 1 gem"), "ok"); Same("another event has its own", new Event("wants", game, null, 20000, "other").Try("reward r0"), "true");

@@ -66,8 +66,9 @@ namespace EventSample
 				var what = JsonUtility.FromJson<About>(about.text);
 				DateTime now = DateTime.UtcNow;
 				if (!string.IsNullOrEmpty(what.begins) && now < Moment(what.begins) || !string.IsNullOrEmpty(what.ends) && now >= Moment(what.ends)) { wrong = "not now"; return; }
-				host = new EventHost(what.name, this, new EventRules { May = what.functions });
-				script = new JzScript(new Module(module.Bytes), host.Functions, new Limits { Fuel = 20000000, Bytes = 16 << 20 });
+				var rules = new EventRules { May = what.functions };
+				host = new EventHost(what.name, this, rules);
+				script = new JzScript(new Module(module.Bytes), host.Functions, new Limits { Fuel = rules.Steps, Bytes = rules.Megabytes << 20 });
 				script.Log = (level, line) => Debug.Log(line);
 				script.Unhandled = e => Debug.LogWarning(e.Name + ": " + e.Message);
 				host.Begin(script);

@@ -25,6 +25,9 @@ function does(what: string, first: string, second: string, all: string[]): strin
   else if (what === "effect") playEffect(first)
   else if (what === "buy") buy(second === "" ? first : first + " " + second).then(r => { got = r }).catch(no)
   else if (what === "products") products([first]).then(all => { got = all.map(p => p.title + " " + p.price).join() }).catch(no)
+  else if (what === "many") { const [n, ...one] = all; for (let i = 0; i < Number(n); i++) does(one[0]!, one[1] ?? "", one[2] ?? "", one.slice(1)) }
+  // Something that is there at once, and long work after each answer.
+  else if (what === "works") { for (let i = 0; i < Number(first); i++) loadPicture("there").then(() => { let x = 0; for (let k = 0; k < 500000; k++) x = (x + k) % 7; got = String(Number(got) + 1 + x * 0) }).catch(no) }
   else return "coins " + coins()
   return "ok"
 }
