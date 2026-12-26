@@ -1,4 +1,4 @@
-// Limits, traps and changes between interpreted and compiled functions: limits limits.wasm plain.wasm. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something is wrong.
+// Limits, traps and changes between interpreted and compiled functions: limits limits.wasm plain.wasm late.wasm linked.wasm. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something is wrong.
 using System;
 using System.IO;
 using System.Threading;
@@ -61,6 +61,8 @@ static class Program
 		Instance flat = Make(new Limits { Depth = 1000 });
 		foreach (string f in new[] { "deep", "deep2", "deep3" }) { Is(f + " 40 of 1000", Try(flat, f, 40), "40"); Is(f + " 2000 of 1000", Try(flat, f, 2000), stack); }
 
+		// Somebody has to set them to 0.
+		Is("2000 variables cost steps", Used(Make(), "variables", 1) >= 250, true);
 		Is("grows", Try(i, "grows", 2), "1077"); Is("pages", (int)i.Memory.Pages, 3);
 		Is("grows2", Try(Make(), "grows2", 1), "5");
 		Is("grows3", Try(Make(), "grows3", 1), "6"); Is("grows4", Try(Make(), "grows4", 1), "7");
@@ -149,6 +151,12 @@ static class Program
 			t.Start(); t.Join();
 			if (e != null) { wrong++; Console.WriteLine(way + ": " + e); }
 		}
+		way = "linked late";
+		var late = new Module(File.ReadAllBytes(a[2]));
+		Is("attached", Late.Attach(late), true);
+		var store = new Store();
+		Instance l = new Instance(late, new Imports { MissingFunctionsTrap = true }, store);
+		Is("before", Try(l, "f"), "Trap: nothing gives the function x.g"); l.Link("x", new Instance(new Module(File.ReadAllBytes(a[3])), null, store)); Is("after", Try(l, "f"), "7");
 		way = "another file";
 		var changed = (byte[])file.Clone(); changed[changed.Length - 1] ^= 1;
 		Is("attached", Whole.Attach(new Module(changed, false)), false);

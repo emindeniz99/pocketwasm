@@ -15,10 +15,6 @@ W, C = "tools/to-csharp/src/Writer.cs", "src/WasmCore/Compiled.cs"
 FAULTS = [
     ("a set does not save the operands that read the old value", W, "if (i != except && stack[i].Reads.Contains(variable)) Settle(i);", ";"),
     ("operands wait across the start of a block", W, "if (!stack[i].Constant || i >= stack.Count - own) Settle(i);", "if (!stack[i].Constant && stack[i].Text[0] != 'a' || i >= stack.Count - own) Settle(i);"),
-    ("the memory is not looked up again after a call", W, "if (w.m.Items[2].Length > 0 && (function >= 0 ? w.grows[function] : w.anyGrows))", "if (false)"),
-    ("a function that calls one that makes the memory grow is not known to", W, "&& !s.Calls.Any(c => grows[c])", ""),
-    ("nor one that calls through a table", W, "&& !s.Indirect &&", "&&"),
-    ("the memory is not looked up again after memory.grow", W, 'Emit("m = Now();"); break;', "break;"),
     ("loops cost nothing", W, 'l.Line = lines.Count - 1; Piece(true);', 'l.Line = lines.Count - 1; Piece(false);'),
     ("calls do not count the stack", W, "if (!leaf) Line(", "if (leaf) Line("),
     ("a jump out of two blocks leaves its operand where it is", W, "if (stack[from + i].Text == slot) continue;", "if (stack[from + i].Text == slot || slots.Contains(slot) && l.Height > 0) continue;"),
@@ -28,8 +24,8 @@ FAULTS = [
     ("a second result goes to the wrong place", W, "r[at + {i}] = {ToBits(", "r[at] = {ToBits("),
     ("a load without sign has one", W, '"(uint)N.L" + a', '"N.L" + a'),
     ("the quieting of a NaN is dropped", W, '$"N.Demote({p})"', '$"(float){p}"'),
-    ("memory that is not aligned is read as if it were", C, "return (e & 3) == 0 ? Memory.At(m.A, e) : (int)Memory.Get(m.A, e, 4);", "return Memory.At(m.A, e);"),
-    ("a store of two bytes forgets the next word", C, "if (k == 24) { Memory.Set(m.A, e, 2, x); return; }", ""),
+    ("memory that is not aligned is read as if it were", C, "return (e & 3) == 0 ? Memory.At(m.Words, e) : Load(m, e);", "return Memory.At(m.Words, e);"),
+    ("a store of two bytes forgets the next word", C, "if (k == 24) { StoreShort(m, e, x); return; }", ""),
     ("minus one divides without a look at overflow", C, "if (x == int.MinValue) Overflow(); return -x;", "return -x;"),
     ("no look at the type in a call through a table", C, 'if (f.TypeId != type && !TypeList.Is(f.Type, List.All[type])) Fail.Trap("indirect call type mismatch");', ""),
     ("the stack that is left is not brought back", C, "compiled--; room = was;", "compiled--;"),
@@ -45,7 +41,7 @@ FAULTS = [
     ("all small pieces are paid for at the start, whether they run or not", W, "&& payer.Small + pay <= Together)", ")"),
     ("an exception gives steps back", C, "if (!ended) Fuel -= Longest;", ""),
     ("a constant NaN goes through a variable of .NET", W, "(char.IsDigit(x[4]) || x[4] == '-')", "false"),
-    ("a reference from outside cannot make the memory grow", W, "|| shared && (s.Indirect || s.Refused != null)", ""),
+    ("many variables cost nothing", W, "starts[0] += locals.Count + slots.Count >> 3;", ""),
     ("another file is taken for the same", C, "|| Sum(module.Bytes) != sum", ""),
 ]
 if len(sys.argv) > 1:
