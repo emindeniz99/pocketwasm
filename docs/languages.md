@@ -16,7 +16,7 @@ This core runs one small program that 22 tools compiled from 19 languages. Each 
 | Go | **TinyGo** (330 KB) | Go itself makes 2.5 MB and takes 27 ms to read |
 | Plugins that also run in other programs | **[Extism](../plugins/extism/README.md)** in Rust | one kind of plugin for many hosts |
 
-Leave these for a tool or an editor: Python (32 MB), Ruby (37 MB, 323 MB of memory), PHP (13 MB), Swift with its whole library (7 MB). They run, and a phone has better things to do. Grain runs and takes about ten times as long as the other compiled languages.
+Leave these for a tool or an editor: Python (32 MB), Ruby (37 MB, 323 MB of memory), PHP (13 MB), Swift with its whole library (7 MB). They run, and they are too large to download into a game. Grain runs and takes about ten times as long as the other compiled languages.
 
 C# as WebAssembly makes a component of 4 MB; the core takes the module in it and cannot start it alone. Write C# for the game itself, or see [tools/to-csharp](../tools/to-csharp/README.md) for the way back.
 
