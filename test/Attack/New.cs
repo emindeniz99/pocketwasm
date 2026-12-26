@@ -1024,9 +1024,15 @@ static class New
     }
 
     // With 1024 for each name, and what is removed and still open.
+    // A file counts in blocks of 4,096 bytes, and each file and folder 2,048 for its name.
+    static long Blocks(long size)
+    {
+        return (size + 4095) / 4096 * 4096;
+    }
+
     static long Used(Entry root, Dictionary<int, Handle> open)
     {
-        long all = -1024;
+        long all = -2048;
         var todo = new Stack<Entry>();
         todo.Push(root);
         var gone = new HashSet<Entry>();
@@ -1036,7 +1042,7 @@ static class New
         while (todo.Count > 0)
         {
             Entry e = todo.Pop();
-            all += 1024 + e.Bytes.Length;
+            all += 2048 + Blocks(e.Bytes.Length);
             foreach (Entry x in e.Names.Values)
                 todo.Push(x);
         }
@@ -1096,7 +1102,7 @@ static class New
                 b.Function(i, none, code.ToArray()).Export(functions[i][0], 0, n + i);
             }
             var module = new Module(b.Add(5, 0, 4).Export("m", 2, 0).Bytes());
-            const long most = 60000;
+            const long most = 90000;
             Services services = null;
             Instance one = null;
             Action start = () =>
@@ -1167,12 +1173,15 @@ static class New
                                 good = false;
                             if (good && e != null && e.IsFolder && (how & 41) != 0)
                                 good = false;
+                            // To empty it takes the right to write.
+                            if (good && (how & 40) == 8)
+                                good = false;
                             want = good ? 1 : -1;
                             any = true;
                             // No room is another reason.
                             if (good && got == -51 && e == null)
                             {
-                                if (Used(root, open) + 1024 <= most)
+                                if (Used(root, open) + 2048 <= most)
                                     bad = "no room at " + Used(root, open) + " bytes: " + what;
                                 want = -1;
                                 break;
@@ -1233,7 +1242,7 @@ static class New
                             {
                                 if (got == -51)
                                 {
-                                    if (Used(root, open) + from + length - h.Of.Bytes.Length <= most)
+                                    if (Used(root, open) + Blocks(from + length) - Blocks(h.Of.Bytes.Length) <= most)
                                         bad = "no room at " + Used(root, open) + " bytes: " + what;
                                     want = got;
                                     break;
@@ -1301,7 +1310,7 @@ static class New
                             }
                             if (got == -51)
                             {
-                                if (Used(root, open) + to - h.Of.Bytes.Length <= most)
+                                if (Used(root, open) + Blocks(to) - Blocks(h.Of.Bytes.Length) <= most)
                                     bad = "no room at " + Used(root, open) + " bytes: " + what;
                                 want = got;
                                 break;
@@ -1467,9 +1476,9 @@ static class New
                             if (!new ReadOnlySpan<byte>(again.ReadFile(x.Key)).SequenceEqual(x.Value))
                                 bad = "step " + i + ", after an end: other bytes in " + x.Key;
                     again.Close();
-                    if (bad == "" && Directory.GetFiles(copy).Length > files.Count + 1)
+                    if (bad == "" && Directory.GetFiles(copy).Length > files.Count + 2)
                     {
-                        int left = Directory.GetFiles(copy).Length - files.Count - 1;
+                        int left = Directory.GetFiles(copy).Length - files.Count - 2;
                         bad = "step " + i + ": " + left + " files stay for ever";
                     }
                     Directory.Delete(copy, true);

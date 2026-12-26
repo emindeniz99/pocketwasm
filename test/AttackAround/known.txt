@@ -1,3 +1,2 @@
 # Faults around the core that stand, found in the night to 2026-12-26 at 4bfefeb. Each line: the part of the program, the name of the test, " | ", file, line and cause, and how bad it is for a game.
 # A line whose test passes makes the program fail: take it out then.
-files nothing is left over when a new file is cut | Files.cs, constructor: only the file behind the highest number of the index goes. The highest number may be older: when a later file was removed and the index written again, a file that is cut then has a higher number, and nobody counts or deletes it until as many files were made. Small: no name is lost, and MostBytes does not see it. cut.sh with seed 3: 11 of 749

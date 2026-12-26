@@ -15,7 +15,7 @@ code=0
 app="$(program Spec)"; for v in 2.0 3.0 own custom-page-sizes; do mono "$app" "$cache/tests-$v" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1; done
 app="$(program Safety)"; for part in callbacks edges attacks; do mono "$app" $part > "$out/$part.txt" || { code=1; grep WRONG "$out/$part.txt"; }; echo "$part: $(tail -1 "$out/$part.txt")"; done
 app="$(program Use)"; mono "$app" "$(FILL=1 "$here/Use/run.sh")" || code=1
-app="$(program Wasi)"; read -ra arguments <<< "$(FILL=1 "$here/Wasi/run.sh")"; mono "$app" "${arguments[@]}" || code=1
+app="$(program Wasi)"; read -ra arguments <<< "$(FILL=1 "$here/Wasi/run.sh")"; "$here/Wasi/small.sh" mono "$app" "${arguments[@]}" || code=1
 app="$(program Components)"; tests="$(python3 "$here/Components/prepare.py")"
 mono "$app" bombs | grep -E "WRONG|did harm" || code=1; mono "$app" host "$tests-own/host.wasm" || code=1; mono "$app" "$tests" -known "$here/Components/known.txt" || code=1
 app="$(program ComponentPrograms)"; read -ra arguments <<< "$(FILL=1 "$here/ComponentPrograms/run.sh")"; mono "$app" "${arguments[@]}" || code=1

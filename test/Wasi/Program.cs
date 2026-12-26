@@ -57,8 +57,12 @@ static class Program
         Ends();
         Fails(plugin);
         Damaged();
+        Torn();
+        Full();
+        Limited();
         Room();
         Costs();
+        Preview1(plugin);
         Streams(plugin);
         Linking();
         Console.WriteLine(tests + " tests, " + wrong + " wrong");
@@ -220,6 +224,9 @@ static class Program
         foreach (string one in Directory.GetFileSystemEntries(folder))
         {
             string name = Path.GetFileName(one);
+            // The room for the next index is always there.
+            if (name == "index.room")
+                continue;
             r.Add(name.StartsWith("index.", StringComparison.Ordinal) ? "index" : name);
         }
         r.Sort(StringComparer.Ordinal);
@@ -306,6 +313,7 @@ static class Program
                 && Array.TrueForAll(Directory.GetFiles(inner), x =>
                     Path.GetFileName(x) == "index.0"
                     || Path.GetFileName(x) == "index.1"
+                    || Path.GetFileName(x) == "index.room"
                     || int.TryParse(Path.GetFileName(x), out _)
                 ),
             "the disk has numbers: " + Disk(inner)
@@ -729,7 +737,7 @@ static class Program
             );
             app.Services.Close();
             int files = app.Services.FileNames().Length;
-            Same(Directory.GetFiles(root).Length, files + 1, what + ", files on the disk");
+            Same(Directory.GetFiles(root).Length, files + 2, what + ", files on the disk");
             app.Services.Close();
         }
 
@@ -748,21 +756,31 @@ static class Program
         first.Services.FileNames();
         Check(Disk(left) == "1 2 index", "one that the index does not name goes: " + Disk(left));
         first.Services.Close();
+        // Also when files with higher numbers went before, in one run of the game: the next one gets the first number after those that are there.
+        foreach (string file in new[] { "c", "d", "e" })
+            first.Services.WriteFile(file, new byte[1]);
+        foreach (string file in new[] { "c", "d", "e" })
+            Same(first.Change(0, file), 0, "remove " + file);
+        first.Services.WriteFile("f", new byte[1]);
+        Check(Disk(left) == "1 2 3 index", "the next number: " + Disk(left));
+        first.Services.Close();
 
-        // Bytes that found no place do not come later. run.sh sets a limit of 1 GB for a file; without one the system takes everything here.
+        // Bytes that found no place do not come later. small.sh sets a limit of 1 GB for a file; without one the system takes everything here.
         const long over = 1L << 31;
         bool limited = false;
         string probe = Path.Combine(New(), "probe");
-        using (var s = new FileStream(probe, FileMode.Create, FileAccess.Write, FileShare.None, 1))
-            try
+        try
+        {
+            using (var s = new FileStream(probe, FileMode.Create, FileAccess.Write, FileShare.None, 1))
             {
                 s.Position = over;
                 s.WriteByte(1);
             }
-            catch (Exception e) when (e is IOException || e is ArgumentException)
-            {
-                limited = true;
-            }
+        }
+        catch (Exception e) when (e is IOException || e is ArgumentException)
+        {
+            limited = true;
+        }
         File.Delete(probe);
         var far = new App(new Services { Folder = New(), MostBytes = long.MaxValue });
         long f = far.Open("a", Create | Reads | Writes);
@@ -863,17 +881,18 @@ static class Program
         services.Close();
         string path = Path.Combine(root, File.Exists(Path.Combine(root, "index.0")) ? "index.0" : "index.1");
         byte[] good = File.ReadAllBytes(path);
-        // The order is d, e, f, s with names of one letter, so each takes 33 bytes: number at 0, parent at 4, what at 24, length at 28.
+        // Behind the sign and the length come the count and then d, e, f and s with names of one letter, so each takes 33 bytes: number at 0, parent at 4, what at 24, length at 28.
         int At(int i, int field)
         {
-            return 4 + i * 33 + field;
+            return 8 + 4 + i * 33 + field;
         }
         foreach (
             var (at, value, what) in new[]
             {
-                (0, -1, "a count below 0"),
-                (0, 5, "one name too many"),
-                (0, int.MaxValue, "a huge count"),
+                (8, -1, "a count below 0"),
+                (8, 5, "one name too many"),
+                (8, 3, "one name too few"),
+                (8, int.MaxValue, "a huge count"),
                 (At(1, 28), -1, "a length below 0"),
                 (At(3, 28), 2, "a name over the end"),
                 (At(0, 28), int.MaxValue, "a huge length"),
@@ -890,14 +909,9 @@ static class Program
         {
             byte[] b = (byte[])good.Clone();
             BitConverter.GetBytes(value).CopyTo(b, at);
+            BitConverter.GetBytes(int.MaxValue).CopyTo(b, b.Length - 12);
             string here = New();
-            int sum = b.Length - 4;
-            unchecked
-            {
-                for (int i = 0; i < b.Length - 4; i++)
-                    sum = (sum ^ b[i]) * 0x01000193;
-            }
-            BitConverter.GetBytes(sum).CopyTo(b, b.Length - 4);
+            BitConverter.GetBytes(Sum(b, b.Length - 4)).CopyTo(b, b.Length - 4);
             File.WriteAllBytes(Path.Combine(here, Path.GetFileName(path)), b);
             var x = new Services { Folder = here };
             string end = EndOf(() =>
@@ -911,7 +925,106 @@ static class Program
                 x.Close();
             });
             Check(end == "", "an index with " + what + ": " + end);
+            // The other index is good and older. Then it counts, whatever the version of the wrong one says, and the next one goes over the wrong one.
+            here = New();
+            File.WriteAllBytes(Path.Combine(here, "index.0"), b);
+            File.WriteAllBytes(Path.Combine(here, "index.1"), good);
+            x = new Services { Folder = here };
+            string names = string.Join(" ", x.FileNames());
+            x.WriteFile("new", new byte[3]);
+            x.Close();
+            Check(
+                names == "d/e/f s" && string.Join(" ", x.FileNames()) == "d/e/f new s",
+                "a good index beside one with " + what + ": " + names + ", " + string.Join(" ", x.FileNames())
+            );
+            x.Close();
         }
+    }
+
+    // As in KeptFile.
+    static int Sum(byte[] b, int length)
+    {
+        int sum = length;
+        unchecked
+        {
+            for (int i = 0; i < length; i++)
+                sum = (sum ^ b[i]) * 0x01000193;
+        }
+        return sum;
+    }
+
+    // The battery dies in the middle of an index, and the disk has its first blocks. The module chose the bytes of the index so that they end like a whole one there: a version that wins, the mark of an index and the right sum, in the times of a file.
+    static void Torn()
+    {
+        string root = New();
+        var app = new App(new Services { Folder = root });
+        // An entry has 32 bytes and its name. With a first name of 32 letters and others of 4, the times of number 112 are the 16 bytes before the end of the first block.
+        const int count = 300,
+            which = 112,
+            block = 4096;
+        Func<int, string> name = i => (i == 0 ? new string('n', 28) : "") + "f" + (100 + i);
+        for (int i = 0; i < count; i++)
+            app.Services.WriteFile(name(i), new byte[1]);
+        string path = File.Exists(Path.Combine(root, "index.0")) ? "index.0" : "index.1";
+        byte[] good = File.ReadAllBytes(Path.Combine(root, path));
+        // The first 4 bytes are free, until the sum is a time that the module may give.
+        byte[] torn = new byte[block];
+        long read = 0,
+            written = -1;
+        Array.Copy(good, torn, block);
+        for (uint free = 1; written < 0; free++)
+        {
+            read = (long)0x40000000 << 32 | free;
+            BitConverter.GetBytes(read).CopyTo(torn, block - 16);
+            BitConverter.GetBytes(1).CopyTo(torn, block - 8);
+            written = (long)Sum(torn, block - 4) << 32 | 1;
+        }
+        Same(app["times", 3, 0, app.Text(0, name(which)), read, written], 0, "the times that a module chose");
+        app.Services.Close();
+        path = File.Exists(Path.Combine(root, "index.0")) ? "index.0" : "index.1";
+        byte[] shaped = File.ReadAllBytes(Path.Combine(root, path));
+        Array.Copy(shaped, torn, block);
+        Check(
+            BitConverter.ToInt32(torn, block - 12) == 0x40000000
+                && BitConverter.ToInt32(torn, block - 4) == Sum(torn, block - 4),
+            "the first block ends like a whole file"
+        );
+        foreach (int length in new[] { block, block * 2, block - 1, block + 1, shaped.Length - 1, shaped.Length })
+            for (int place = 0; place < 2; place++)
+            {
+                string here = New();
+                File.WriteAllBytes(Path.Combine(here, "index." + place), good);
+                byte[] part = new byte[length];
+                Array.Copy(shaped, part, length);
+                File.WriteAllBytes(Path.Combine(here, "index." + (1 - place)), part);
+                var again = new Services { Folder = here };
+                int names = again.FileNames().Length;
+                again.WriteFile("new", new byte[1]);
+                again.Close();
+                Check(
+                    names == count && again.FileNames().Length == count + 1,
+                    "an index that ends after " + length + " bytes: " + names + " names of " + count
+                );
+                again.Close();
+            }
+        // The same bytes in a file of the form before, which had no length at its start.
+        string old = New();
+        byte[] before = new byte[good.Length - 8];
+        Array.Copy(good, 8, before, 0, before.Length);
+        BitConverter.GetBytes(Sum(before, before.Length - 4)).CopyTo(before, before.Length - 4);
+        File.WriteAllBytes(Path.Combine(old, "index.0"), before);
+        var x = new Services { Folder = old };
+        Same(x.FileNames().Length, count, "an index of the form before");
+        x.Close();
+        // The disk has all of the file but nothing in it: that has the right sum of the form before only by chance, and is no index.
+        before = new byte[good.Length];
+        BitConverter.GetBytes(int.MaxValue).CopyTo(before, before.Length - 12);
+        BitConverter.GetBytes(1).CopyTo(before, before.Length - 8);
+        BitConverter.GetBytes(Sum(before, before.Length - 4)).CopyTo(before, before.Length - 4);
+        File.WriteAllBytes(Path.Combine(old, "index.0"), good);
+        File.WriteAllBytes(Path.Combine(old, "index.1"), before);
+        Same(x.FileNames().Length, count, "an index of zeros beside a good one");
+        x.Close();
     }
 
     // What takes time costs steps. A write to the disk takes some milliseconds, and a step some nanoseconds.
@@ -957,6 +1070,10 @@ static class Program
         app.Write(f, "x");
         Same(app["size", f, -2], 1, "and it gives the size");
         Costs_("a write", 5000, 6000, () => app.Write(f, "x", 0));
+        // A disk without holes in files writes all that a longer size adds, and what lies before a place behind the end.
+        Costs_("a longer size", 1005000, 1007000, () => app["size", f, 0] | app["size", f, 1000000]);
+        Costs_("a write behind the end", 1005000, 1007000, () => app["size", f, 0] | app.Write(f, "x", 1000000));
+        app["size", f, 1].ToString();
         Costs_("a file that did not change", 5000, 12000, () =>
         {
             long g = app.Open("a", Reads);
@@ -997,6 +1114,278 @@ static class Program
         app.Services.Close();
     }
 
+    // A disk that is full: small.sh gives one of 2 MB. What is there stays, a program can always delete, and it hears that there is no room and not that something is broken.
+    static void Full()
+    {
+        string disk = Environment.GetEnvironmentVariable("SMALL");
+        if (disk == null)
+        {
+            Console.WriteLine("NOT TRIED: a full disk, for small.sh could not make one");
+            return;
+        }
+        // Something else on the device takes all that is left, to the last block.
+        string filler = Path.Combine(disk, "filler");
+        void Fill()
+        {
+            using (var s = new FileStream(filler, FileMode.Append, FileAccess.Write, FileShare.None, 1))
+                try
+                {
+                    while (true)
+                        s.Write(new byte[4096], 0, 4096);
+                }
+                catch (IOException) { }
+        }
+        string folder = Path.Combine(disk, "files");
+        Directory.CreateDirectory(folder);
+        var app = new App(new Services { Folder = folder });
+        const int count = 60;
+        for (int i = 0; i < count; i++)
+        {
+            app.Services.WriteFile("f" + (10 + i), new byte[i == 0 ? 0 : 1]);
+            Same(app.Change(1, "d" + (10 + i)), 0, "a folder");
+        }
+        app.Services.WriteFile("save", Encoding.UTF8.GetBytes("old"));
+        long open = app.Open("save", Writes);
+        Fill();
+        Same(app.Open("new", Create | Writes), -51, "a new file on a full disk");
+        Same(app.Change(1, "new"), -51, "a new folder");
+        Same(app["move", open, 0, 9000, 1, 0], -51, "a write");
+        Check(EndOf(() => app.Services.WriteFile("save", new byte[9000])) == "IOException", "WriteFile");
+        app["close", open, -1].ToString();
+        Check(app.Services.FileNames().Length == count + 1, "all names are there");
+        // Files and folders go, one after the other, and each time something else takes what became free. Then the room for an index is there again and again, also after the game ended in between.
+        for (int i = 0; i < count; i++)
+        {
+            Fill();
+            Same(app.Change(0, "f" + (10 + i)), 0, "remove file " + i + " on a full disk");
+            Fill();
+            Same(app.Change(2, "d" + (10 + i)), 0, "remove folder " + i + " on a full disk");
+            if (i % 20 == 5)
+                app.Services.Close();
+            if (i % 20 == 10)
+            {
+                Fill();
+                Same(app.Change(3, "f" + (10 + count - 1), "f99"), 0, "another name of the same length");
+                Fill();
+                Same(app.Change(3, "f99", "f" + (10 + count - 1)), 0, "and back");
+                Fill();
+                Same(app["times", 3, 0, app.Text(0, "save"), 5, 5], 0, "times");
+            }
+        }
+        app.Services.Close();
+        Check(
+            string.Join(" ", app.Services.FileNames()) == "save",
+            "what is left: " + string.Join(" ", app.Services.FileNames())
+        );
+        app.Services.Close();
+        // Names until the disk is full: the one that would take the room for the next index is refused, so all of them can go again.
+        Fill();
+        using (var s = new FileStream(filler, FileMode.Open, FileAccess.Write, FileShare.None, 1))
+            s.SetLength(s.Length - 100000);
+        string wide = new string('w', 200);
+        int made = 0;
+        long said;
+        while ((said = app.Change(1, made + wide)) == 0)
+            made++;
+        Check(made > 20 && said == -51, made + " folders until the disk is full: " + said);
+        for (int i = 0; i < made; i++)
+        {
+            Fill();
+            Same(app.Change(2, i + wide), 0, "remove folder " + i + " of " + made);
+        }
+        app.Services.Close();
+        Directory.Delete(folder, true);
+        // A state or a plugin that is larger than what is left: it takes nothing, and what the game saves after it finds its room.
+        File.Delete(filler);
+        const int large = 3 << 20;
+        // A memory of 3 MB full of ones, and a section of 3 MB that nobody reads.
+        byte[] Module_(int more)
+        {
+            var b = new Build()
+                .Type()
+                .Add(5, 0, 48)
+                .Function(0, null, 0x41, 0, 0x41, 1, 0x41, 0x80, 0x80, 0xC0, 1, 0xFC, 11, 0);
+            byte[] file = b.Export("fill", 0, 0).Bytes(),
+                r = new byte[file.Length + more];
+            file.CopyTo(r, 0);
+            if (more > 0)
+                for (int k = 0, length = more - 5; k < 4; k++, length >>= 7)
+                    r[file.Length + 1 + k] = (byte)(length & 127 | (k < 3 ? 128 : 0));
+            return r;
+        }
+        bool Room_()
+        {
+            string score = Path.Combine(disk, "score");
+            bool good = EndOf(() => File.WriteAllBytes(score, new byte[1900000])) == "";
+            File.Delete(score);
+            return good && Directory.GetFiles(disk).Length == 0;
+        }
+        var module = new Module(Module_(0));
+        var start = new SavedStart(Path.Combine(disk, "state"), 1);
+        for (int i = 0; i < 2; i++)
+        {
+            Check(
+                start.Start(module, null, () => new Store(), one => one.Call("fill")).Memory[large - 1] == 1
+                    && start.NotSaved is IOException
+                    && Room_(),
+                "a state that finds no room"
+            );
+        }
+        var loader = new Loader(disk, null);
+        loader.Keep("plugin", 1, Module_(1000));
+        Check(EndOf(() => loader.Keep("plugin", 2, Module_(large))) == "IOException", "a plugin that finds no room");
+        Check(
+            loader.Find("plugin", 1) != null && Directory.GetFiles(disk).Length == 1,
+            "and the one before is still there"
+        );
+        File.Delete(Directory.GetFiles(disk)[0]);
+        Check(Room_(), "nothing is left of it");
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct Limit
+    {
+        public ulong Now,
+            Most;
+    }
+
+    [System.Runtime.InteropServices.DllImport("libc.so.6")]
+    static extern int getrlimit(int what, ref Limit limit);
+
+    [System.Runtime.InteropServices.DllImport("libc.so.6")]
+    static extern int setrlimit(int what, ref Limit limit);
+
+    // The system lets this process write files of so many bytes and no longer ones. .NET says so with another exception than for a full disk.
+    static void Limited()
+    {
+        const int size = 1,
+            most = 9000;
+        var was = new Limit();
+        string root = New();
+        try
+        {
+            if (getrlimit(size, ref was) != 0)
+                throw new EntryPointNotFoundException();
+        }
+        catch (Exception e) when (e is DllNotFoundException || e is EntryPointNotFoundException)
+        {
+            Console.WriteLine("NOT TRIED: files that may not be long, for this is no Linux");
+            return;
+        }
+        var app = new App(new Services { Folder = root });
+        long a = app.Open("a", Create | Writes),
+            b = app.Open("b", Create | Writes);
+        var module = new Module(
+            new Build()
+                .Type()
+                .Add(5, 0, 1)
+                .Function(0, null, 0x41, 0, 0x41, 1, 0x41, 0x80, 0x80, 1, 0xFC, 11, 0)
+                .Export("fill", 0, 0)
+                .Bytes()
+        );
+        var loader = new Loader(New(), null);
+        var less = new Limit { Now = most, Most = was.Most };
+        Same(setrlimit(size, ref less), 0, "a limit for files");
+        try
+        {
+            int made = 0;
+            long said;
+            while ((said = app.Change(1, "folder" + made)) == 0 && made < 1000)
+                made++;
+            Check(made > 50 && said < 0, "folders until the index is too long: " + made + ", " + said);
+            Check(
+                app.Open("new", Create | Writes) < 0
+                    && app["move", a, 0, most + 1, 1, 0] < 0
+                    && app["size", a, most + 1] < 0,
+                "a new file and a longer one"
+            );
+            Check(EndOf(() => app.Services.WriteFile("long", new byte[most + 1])) == "IOException", "WriteFile");
+            var start = new SavedStart(Path.Combine(New(), "state"), 1);
+            Check(
+                EndOf(() => start.Start(module, null, () => new Store(), one => one.Call("fill"))) == ""
+                    && start.NotSaved is IOException,
+                "a state that is too long"
+            );
+            Check(
+                EndOf(() => loader.Keep("plugin", 1, new Build().Add(11, 1, 0xA8, 0x46, new byte[most]).Bytes()))
+                    == "IOException",
+                "a plugin that is too long"
+            );
+            // Not even the index is written any more, and both files are closed all the same.
+            app["size", a, 5].ToString();
+            app["size", b, 5].ToString();
+            less.Now = 100;
+            setrlimit(size, ref less);
+            Check(EndOf(() => app.Services.Close()) == "IOException", "Close says so");
+        }
+        finally
+        {
+            setrlimit(size, ref was);
+        }
+        foreach (string one in new[] { "1", "2" })
+            Check(
+                EndOf(() =>
+                    new FileStream(
+                        Path.Combine(root, one),
+                        FileMode.Open,
+                        FileAccess.ReadWrite,
+                        FileShare.None
+                    ).Dispose()
+                ) == "",
+                "file " + one + " is closed"
+            );
+        app.Services.Close();
+    }
+
+    // What the official tests do not ask: the functions of the plugin, called as a program would, with 28 for what is not valid, 8 for a file that is not open and 54 for one that is no folder.
+    static void Preview1(Module plugin)
+    {
+        var store = new Store();
+        var memory = new Memory(store, 1);
+        var services = new Services { Folder = New() };
+        services.WriteFile("f", new byte[5]);
+        var wasi = new Instance(plugin, services.AddTo(new Imports().Add("env", "memory", memory)), store);
+        memory.Write(100, Encoding.UTF8.GetBytes("fnew"));
+        const int name = 100,
+            to = 200,
+            reads = 1 << 1,
+            writes = 1 << 6;
+        long Open(int length, int at, int how, long rights, int number = to)
+        {
+            return wasi.Call("path_open", 3, 0, at, length, how, rights, 0, 0, number);
+        }
+        // fd_readdir looks at the number also when there is no room for a name.
+        foreach (int room in new[] { 0, 100 })
+        {
+            Same(wasi.Call("fd_readdir", 99, 1000, room, 0, to), 8, "read a folder that is not open, room for " + room);
+            Same(wasi.Call("fd_readdir", 1, 1000, room, 0, to), 54, "read a stream as a folder, room for " + room);
+            Same(wasi.Call("fd_readdir", 3, 1000, room, 0, to), 0, "read the root, room for " + room);
+        }
+        Same(Open(1, name, 0, reads), 0, "open to read");
+        int f = memory.ReadInt(to);
+        Same(wasi.Call("fd_readdir", f, 1000, 0, 0, to), 54, "read a file as a folder");
+        // Times are 64 bits without a sign. Those from 2^63 on have no place in C#.
+        foreach (long time in new[] { -1, long.MinValue, long.MinValue + 5 })
+        {
+            Same(wasi.Call("fd_filestat_set_times", f, time, 0, 1), 28, "a time to read of " + time);
+            Same(wasi.Call("path_filestat_set_times", 3, 0, name, 1, 0, time, 4), 28, "a time to write of " + time);
+            Same(wasi.Call("fd_filestat_set_times", f, time, time, 2), 0, "a time that is not asked for");
+        }
+        Same(wasi.Call("fd_filestat_set_times", f, long.MaxValue, 7, 5), 0, "the last time");
+        // To empty a file takes the right to write.
+        Same(Open(1, name, 8, reads), 28, "empty a file without the right to write");
+        Same(services.ReadFile("f").Length, 5, "and it has what it had");
+        Same(Open(1, name, 8, reads | writes), 0, "empty it with the right");
+        Same(services.ReadFile("f").Length, 0, "and it is empty");
+        // The place for the number is outside of the memory: nothing is made then.
+        Check(
+            End(() => Open(3, name + 1, 1, writes, 65534).ToString()).StartsWith("Trap", StringComparison.Ordinal),
+            "a place outside of the memory"
+        );
+        Check(services.ReadFile("new") == null, "and no file is made");
+        services.Close();
+    }
+
     // What a program can fill, whatever it tries.
     static long Size(string root)
     {
@@ -1012,7 +1401,7 @@ static class Program
         var services = new Services
         {
             Folder = root,
-            MostBytes = 50000,
+            MostBytes = 60000,
             MostOpen = 10,
         };
         services.WriteFile("old", new byte[10000]);
@@ -1052,13 +1441,40 @@ static class Program
             made++;
         Check(made > 0 && made < 50, "folders take room too: " + made);
         Same(app.Open("x", Create | Writes), -51, "and new files");
-        Check(Size(root) <= 52000, "what is on the disk: " + Size(root));
+        Check(Size(root) <= 62000, "what is on the disk: " + Size(root));
         // Open files.
         int open = 0;
         while (open < 1000 && app.Open("old", Reads) > 0)
             open++;
         Check(open > 0 && open < 10, "files open: " + open);
         Same(app.Open("old", Reads), -33, "too many");
+        app.Services.Close();
+        // Many small files: each takes a block of the disk, and counts one. The index may take two blocks more than what its names count.
+        string small = New();
+        const int most = 400000;
+        app = new App(new Services { Folder = small, MostBytes = most });
+        for (made = 0; made < 1000; made++)
+        {
+            long one = app.Open("s" + made, Create | Writes);
+            if (one < 0 || app.Write(one, "1") != 1)
+                break;
+            app["close", one, -1].ToString();
+        }
+        app.Services.Close();
+        long blocks = 0;
+        foreach (string file in Directory.GetFiles(small))
+            blocks += (new FileInfo(file).Length + 4095) / 4096 * 4096;
+        Check(made == most / 6144 && blocks <= most, made + " files of one byte take " + blocks + " bytes of the disk");
+        // At the edge of a block: the last byte of one costs nothing, and the first of the next one all of it.
+        app = new App(new Services { Folder = New(), MostBytes = 6144 });
+        f = app.Open("a", Create | Writes);
+        Check(
+            app["size", f, 4096] == 4096
+                && app["size", f, 4097] == -51
+                && app["size", f, 1] == 1
+                && app.Open("b", Create) == -51,
+            "a block and one byte"
+        );
         app.Services.Close();
         // Anything at random stays within the folder, the limit, and errors.
         var random = new Random(1);
@@ -1070,7 +1486,7 @@ static class Program
             {
                 Folder = inner,
                 MostBytes = 200000,
-                MostOpen = 12,
+                MostOpen = 8,
             }
         );
         string[] names =
@@ -1144,7 +1560,7 @@ static class Program
                 app.Services.Close();
                 int on = Directory.GetFiles(inner).Length,
                     known = app.Services.FileNames().Length;
-                if (on > known + 1)
+                if (on > known + 2)
                 {
                     Check(false, "step " + i + ": " + on + " files on the disk, " + known + " known");
                     break;
