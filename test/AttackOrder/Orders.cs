@@ -14,6 +14,7 @@ static class Orders
 {
     /// <summary>LiveEvent asks its object for the game.</summary>
     public static DemoGame Demo;
+    static LiveEvent Live;
     static string folder,
         key;
     static readonly Dictionary<string, byte[]> server = new Dictionary<string, byte[]>();
@@ -65,7 +66,8 @@ static class Orders
         server["https://example.com/events/gift.1.wasm"] = File_(module);
         Demo = new DemoGame { publicKey = key, gameId = "game" };
         Private(Demo, "Start");
-        var live = (IEnumerator)Private(new LiveEvent { eventName = "gift" }, "Start");
+        Live = new LiveEvent { eventName = "gift" };
+        var live = (IEnumerator)Private(Live, "Start");
         try
         {
             while (live.MoveNext())
@@ -243,6 +245,36 @@ static class Orders
                 + Gems
                 + " gems, and 5 for a day"
         );
+
+        // The team takes the event back while the player has it open.
+        NewPhone();
+        UnityWebRequest.Headers[date] = after;
+        t.Same("before it is taken back", Begin("2"), "runs");
+        IEnumerator watch = Live.Running.Single();
+        void Look()
+        {
+            // Until it waits again: a download ends in some steps.
+            for (int i = 0; i < 9; i++)
+            {
+                watch.MoveNext();
+                while (Demo.Running.Count > 0)
+                    Demo.Step();
+            }
+            Private(Demo, "Update");
+        }
+        bool Runs() => Field<EventHost>(Demo, "host") != null;
+        Look();
+        t.Same("the same order again ends nothing", Runs(), true);
+        server["https://example.com/events/gift.json"] = File_("order.1.json");
+        Look();
+        t.Same("nor does an old one", Runs(), true);
+        server.Remove("https://example.com/events/gift.json");
+        Look();
+        t.Same("nor a server that is away", Runs(), true);
+        server["https://example.com/events/gift.json"] = File_("order.stop.json");
+        Look();
+        t.Same("taken back", Runs() + ", " + Take(), "False, 0 gems");
+        t.Same("also at the next start, when the server has the old order again", Begin("2"), "no event");
 
         // The game stays open, or sleeps in the pocket, until the event is long over.
         NewPhone();

@@ -420,10 +420,7 @@ namespace EventSample
                     wrong = notNow;
                     return;
                 }
-                until =
-                    anyTime || string.IsNullOrEmpty(what.ends)
-                        ? double.MaxValue
-                        : (Moment(what.ends) - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+                EndsAt(what);
                 EventRules rules = what.Rules();
                 host = new EventHost(what.name, this, rules) { Version = what.version };
                 script = new JzScript(
@@ -441,6 +438,15 @@ namespace EventSample
                 host.Begin(script);
                 script.Call("start", what.Start());
             });
+        }
+
+        /// <summary>When the open event ends, by a newer order for it: a team takes an event back with an end that is now.</summary>
+        public void EndsAt(About what)
+        {
+            until =
+                anyTime || string.IsNullOrEmpty(what.ends)
+                    ? double.MaxValue
+                    : (Moment(what.ends) - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
         }
 
         void OnDestroy()

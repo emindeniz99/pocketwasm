@@ -23,6 +23,8 @@ const signed = (name, text) => put(`order.${name}.json`, tool.signOrder(privateK
 for (const serial of [1, 2, 5, 2147483647]) signed(String(serial), about(gift, 1, { serial }))
 signed('5b', about(gift, 1, { serial: 5, giftsInDay: 0 }))
 signed('over', about(gift, 1, { begins: '2026-12-01T00:00:00Z', ends: '2026-12-08T00:00:00Z' }))
+// Taken back: the same event with a higher number and an end that has passed.
+signed('stop', about(gift, 1, { serial: 3, ends: '2026-12-20T00:00:00Z' }))
 signed('daily', about(daily, 1, { giftsInDay: 1 }))
 signed('other-event', about(gift, 1, { name: 'race' }))
 

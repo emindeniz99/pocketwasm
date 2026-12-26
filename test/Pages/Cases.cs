@@ -28,6 +28,13 @@ namespace EventSample
             Begun.Add(wasm.ExportNames.Length + " " + about.name);
         }
 
+        public static string Ends;
+
+        public void EndsAt(About about)
+        {
+            Ends = about.ends;
+        }
+
         public Coroutine Download(string address, int most, Action<byte[]> answer)
         {
             UnityWebRequest.Asked++;
@@ -429,6 +436,22 @@ static class Pages
                 "an event of a server " + round,
                 wrong + " " + EventSample.DemoGame.Begun.Count + " " + UnityWebRequest.Asked,
                 new[] { "nothing 1 2", "nothing 2 1", "nothing 2 2" }[round]
+            );
+            // The team takes the event back, and an open game hears of it when it looks again.
+            if (round != 1)
+                continue;
+            UnityWebRequest.Server["https://example.com/events/weekend.json"] = Encoding.UTF8.GetBytes(
+                "{\"name\":\"weekend\",\"version\":2,\"ends\":\"2026-12-26T00:00:00Z\"}"
+            );
+            for (int i = 0; i < 1190; i++)
+                Scene.Frame();
+            string before = UnityWebRequest.Asked + " " + EventSample.DemoGame.Ends;
+            for (int i = 0; i < 20; i++)
+                Scene.Frame();
+            Is(
+                "an event that is taken back",
+                before + ", " + UnityWebRequest.Asked + " " + EventSample.DemoGame.Ends,
+                "1 , 2 2026-12-26T00:00:00Z"
             );
         }
     }

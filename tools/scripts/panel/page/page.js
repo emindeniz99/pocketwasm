@@ -1,6 +1,6 @@
 // The page: what a person writes or fills in, the preview, the check, and the files to save. The compilers and the engine are in workers.
 import { compare, expectations, lines, parse } from '../../compare.mjs'
-import { archive, find, opened, plainly, report, told } from '../../failures.mjs'
+import { archive, find, grouped, opened, plainly, report, told } from '../../failures.mjs'
 import { place } from '../../lines.mjs'
 import { defaults, empty, given, isName, mistakes, say, uses } from '../../settings.mjs'
 import { over } from 'rules'
@@ -391,6 +391,20 @@ at('save').onclick = async () => {
   } catch (e) { at('unsaved').textContent = t('Not saved: {why}', { why: e?.message ?? e }) }
 }
 
+at('stop').onclick = async () => {
+  at('unsaved').textContent = ''
+  try {
+    const last = at('last').files[0], key = at('key').files[0], old = last && await last.text(), before = old && JSON.parse(old)
+    if (!before) throw new Error(t('choose the NAME.json that your server has now'))
+    if (!isName(before.name) || !isNumber(before.version) || !isNumber(before.serial)) throw new Error(t('this is no NAME.json of an event'))
+    if (before.signature && !key) throw new Error(t('the event is signed: choose the key too'))
+    if (key && before.signature && !await isSigned(await key.text(), old)) throw new Error(t('the last NAME.json is not signed with this key: somebody changed it'))
+    const now = new Date().toISOString().slice(0, 19) + 'Z', text = order({ ...before, serial: number_(before.serial), begins: before.begins && before.begins < now ? before.begins : null, ends: now })
+    save(before.name + '.json', key ? await signOrder(await key.text(), text) : text, 'application/json')
+    at('stopped').textContent = t('Saved {name}.json, number {n}. Put it on your server now: no game begins this event after it.', { name: before.name, n: before.serial + 1 }); at('last').value = ''
+  } catch (e) { at('unsaved').textContent = t('Not saved: {why}', { why: e?.message ?? e }) }
+}
+
 // ---- an event that was saved before
 
 const settingsOf = (one) => one?.start === undefined ? '' : one.startIs === 'string' ? JSON.stringify(one.start) : one.start
@@ -417,8 +431,11 @@ let kept = null
 at('source').onchange = async () => { const f = at('source').files[0]; kept = f ? opened(await f.text()) : null; if (f && !kept) at('found').textContent = t('This is no source file of the panel.'); else look() }
 at('report').oninput = look
 async function look() {
-  const one = report(at('report').value), out = at('found')
+  const out = at('found'), { groups, all } = grouped(at('report').value)
   out.textContent = ''
+  // Many, as the server wrote them down: one in each line. The editor shows the line of the first kind.
+  if (all > 1 && groups.length) out.append(...groups.slice(0, 20).map(g => make('p', { textContent: t('{n} times: event {name}, version {version}.', { n: number(g.count), name: g.name ?? '?', version: g.version ?? '?' }) + ' ' + told(g, t) })))
+  const one = all > 1 && groups.length ? report(at('report').value.split('\n').find(l => { const r = report(l), g = groups[0]; return r && r.name === g.name && r.version === g.version && r.error === g.error && r.call === g.call && r.note === g.note })) : report(at('report').value)
   if (!at('report').value.trim()) return
   if (!one) { out.textContent = t('This is no report of an event.'); return }
   const found_ = [told(one, t)], says = (text, values) => found_.push(t(text, values))

@@ -129,6 +129,13 @@ export function events(root, game) {
       if (!last) throw new Error(`no order of ${name} named version ${version}`)
       return known(last, key, toSign)
     },
+    /** Takes an event back: the order that is live once more, under a new number, with an end that is now. now: its text, such as 2027-01-01T18:00:00Z. */
+    stop(name, now, { key, toSign } = {}) {
+      place(name)
+      const last = live(name, key)
+      if (!last) throw new Error(`live/ has no event ${name}`)
+      return give({ ...last, ends: now, begins: last.begins && last.begins < now ? last.begins : null }, key, toSign)
+    },
     /** Such an order again, under a new serial number. */
     again: (last, begins, ends, { channel, key, toSign } = {}) => give({ ...known(last, key, toSign), game: id, channel, begins, ends }, key, toSign),
   }

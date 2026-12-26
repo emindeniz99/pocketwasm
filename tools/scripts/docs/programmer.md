@@ -36,6 +36,7 @@ using WasmCore;
 public class LiveEvent : MonoBehaviour
 {
 	public string address = "https://example.com/events/", eventName = "weekend";
+	public float secondsToLookAgain = 300;
 
 	IEnumerator Start()
 	{
@@ -57,6 +58,20 @@ public class LiveEvent : MonoBehaviour
 			catch (WasmTrap e) { Debug.LogWarning(e.Message); yield break; }
 		}
 		game.Begin(wasm, about);
+		StartCoroutine(Watch(game));
+	}
+
+	// The team can take an event back while somebody plays it. A new version waits for the next start.
+	IEnumerator Watch(DemoGame game)
+	{
+		while (true)
+		{
+			yield return new WaitForSecondsRealtime(secondsToLookAgain);
+			byte[] json = null;
+			yield return game.Download(address + eventName + ".json", 100000, got => json = got);
+			About about = json == null ? null : game.Follow(eventName, json);
+			if (about != null) game.EndsAt(about);
+		}
 	}
 
 	static Module Keep(Loader loader, About about, byte[] file)
@@ -98,6 +113,31 @@ Put the module on the server first and `NAME.json` last.
 - **On a phone** the game sends a report to its server: the event, its version, the class of the error, the line, and which function of the game refused. It does so once a day for each event and version on a phone. It never sends the message, because a script can write the name of a player into it.
 - **To find the line**, open **An event failed on a phone** in the panel, paste what the server got, and choose `NAME.VERSION.source.json`. The editor shows the text of that version at the line.
 - **Keep the source file of each version.** The panel saves it beside the two files, and `approve.mjs` puts it into `EVENTS/archive`. It is for your team; do not put it on the server for games.
+
+### How your team notices
+
+A report goes to `POST /events/failed` of your server: `{ "name", "version", "report" }`, 2 KB at most. Let the server write each body as one line into a file, and add nothing about who sent it: no address, no account. Then look at the file every few minutes:
+
+```sh
+node tools/scripts/reports.mjs failed.txt --events EVENTS --more-than 20
+```
+
+It says how often each version failed, where, and with what, the most frequent first. With `--events` it shows the line of the script. It ends with 1 when one failure came more often than `--more-than` says, so your usual alarm can hang on that. In the panel, paste the same lines under **An event failed on a phone**.
+
+**A report is a hint and no proof.** Each phone sends one a day for a version, and anybody can send as many as they like. The file has all failures and not how many players had none.
+
+### How to take an event back
+
+```sh
+node tools/scripts/mcp/approve.mjs EVENTS weekend --stop --key key.pem
+```
+
+Then put `live/weekend.json` on your server. It is the same order with a new number and an end that is now. In the panel, choose your key and the `NAME.json` of your server, and press **Take it back**. To go back to the version before in place of nothing, take `--again`.
+
+- **A game that starts** does not begin the event any more.
+- **A game that is open** ends it when it looks again: `secondsToLookAgain` of `LiveEvent`, five minutes. An event of a game without `Watch` goes on until the game closes.
+- **Both wait for your CDN.** Send `NAME.json` with `Cache-Control: max-age=60`, and the modules, which never change, with a year.
+- **What players got stays with them.** Nothing here takes a reward back.
 
 **What to know**
 
