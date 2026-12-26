@@ -50,6 +50,7 @@ static class Program
 		CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 		if (a[0] == "objects") { var o = new Tests(a.Length > 2 ? a[2] : null, "objects"); Objects.All(a[1], o); return o.Done(); }
 		if (a[0] == "lines") { var l = new Tests(a.Length > 2 ? a[2] : null, "lines"); Lines.All(a[1], l); return l.Done(); }
+		if (a[0] == "new") { var n = new Tests(a.Length > 1 ? a[1] : null, "new"); New.All(n); return n.Done(); }
 		if (a[0] == "compiled") { var c = new Tests(a.Length > 2 ? a[2] : null, "compiled"); CompiledModules.All(a[1], c); return c.Done(); }
 		if (a[0] == "repairs") { var r = new Tests(a.Length > 1 ? a[1] : null, "repairs"); Repairs.All(r); return r.Done(); }
 		if (a[0] == "peak") return Repairs.Peak(a[1], int.Parse(a[2]));

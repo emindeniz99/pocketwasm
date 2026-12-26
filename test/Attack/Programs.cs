@@ -56,7 +56,9 @@ static class Programs
 						Read = most => { var r = new byte[Math.Min(most, input.Length - at)]; Array.Copy(input, at, r, 0, r.Length); at += r.Length; return r; }
 					};
 					store = new Store(new Limits { Fuel = fuel, Bytes = 1 << 30, Registers = 1 << 20, Depth = 1 << 16 });
-					end = "exit " + Wasi.Run(new Instance(module, wasi.AddTo(new Imports(), module), store));
+					Function main = new Instance(module, wasi.AddTo(new Imports(), module), store).Function("_start");
+					Paused.Of(main, store);
+					try { Paused.Call(main, new long[0], null, fuel); end = "exit 0"; } catch (WasmTrap e) when (e.Kind == TrapKind.Exit) { end = "exit " + e.Code; }
 				}
 				catch (WasmTrap e) { end = (e.Kind == TrapKind.Trap ? "trap " : e.Kind + " ") + e.Message + (e.InnerException == null || e.InnerException is IndexOutOfRangeException ? "" : " BY " + e.InnerException); }
 				catch (Exception e) { end = "EXCEPTION " + e.ToString().Replace("\n", " "); }
