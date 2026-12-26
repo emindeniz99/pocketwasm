@@ -3708,11 +3708,17 @@ static class Program
     static void Numbers()
     {
         long gives = 0;
+#if !WASM_NO_PAUSE
         Pending later = null;
+#endif
         var imports = new Imports().Add("e", "h", "i:i", c =>
         {
+#if !WASM_NO_PAUSE
             if (gives == 7)
                 later = c.Wait();
+#endif
+            if (gives == 8)
+                return c.Caller.Call("long", c.Caller.Call("f", 1L << 40));
             return gives;
         });
         var one = new Instance(
@@ -3766,6 +3772,12 @@ static class Program
             Check(said == "ArgumentException: " + x + " is more than the 32 bits of the global", said);
             Check(g.Value == -1 << 31, "the global keeps its value: " + g.Value);
         }
+        // A C# function may hand on what a module gave it.
+        gives = 8;
+        Check(
+            end(() => one.Call("f", 1)) == "argument 0 is 1099511627776, and the function takes 32 bits there",
+            "a trap inside of a call"
+        );
 #if !WASM_NO_PAUSE
         gives = 7;
         Execution call = one.Begin("f", 1);

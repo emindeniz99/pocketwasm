@@ -339,9 +339,13 @@ namespace WasmCore
                 if (n < arguments.Length)
                 {
                     if (!Bits.Fits(arguments[n], parameters[i]))
-                        throw new ArgumentException(
-                            "argument " + n + " is " + arguments[n] + ", and the function takes 32 bits there"
-                        );
+                    {
+                        string why = "argument " + n + " is " + arguments[n] + ", and the function takes 32 bits there";
+                        // In a C# function that a module called, the number can be one of the module.
+                        if (nesting > 0)
+                            Fail.Trap(why);
+                        throw new ArgumentException(why);
+                    }
                     Stack[at + i] = arguments[n];
                 }
                 n++;
