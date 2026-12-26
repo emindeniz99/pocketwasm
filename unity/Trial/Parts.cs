@@ -41,6 +41,7 @@ namespace WasmTrial
                 new Part { Name = "frames", Do = Frames },
                 new Part { Name = "network", Do = Network },
                 new Part { Name = "speed", Do = Speed },
+                new Part { Name = "ready-code", Do = ReadyStarts },
                 new Part
                 {
                     Name = "stack-calls-main",
@@ -391,14 +392,20 @@ namespace WasmTrial
             if (!writer.IsAlive)
                 throw new Exception("the writer ended");
             Say("AGAIN: the app ends itself now, in the middle of saves. Start it again");
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // ForceCrash hangs there: Unity's own handler of the signal does not end.
+            using (var system = new UnityEngine.AndroidJavaClass("android.os.Process"))
+                system.CallStatic("killProcess", system.CallStatic<int>("myPid"));
+#else
             Utils.ForceCrash(ForcedCrashCategory.Abort);
+#endif
             yield return new UnityEngine.WaitForSecondsRealtime(20);
             throw new Exception("the app did not end");
         }
 
         // ---- speed
 
-        // The first five lines are those of the table in csharp-js-engine's report of 2026-12-26 about this engine on both devices.
+        // The first lines are those of a first measurement on a phone and an iPad, which unity/MAC.md has.
         IEnumerator Speed()
         {
             Attached.On = false;
@@ -414,6 +421,16 @@ namespace WasmTrial
                 In("speed/quickjs-alone.wasm"),
                 In("speed/games.js")
             );
+        }
+
+        // How long a start takes, what its steps are, and whether a file with translated code would help: docs/research/2026-12-26-is-our-fast-form-right.md.
+        IEnumerator ReadyStarts()
+        {
+            string temporary = New("ready-code");
+            var lines = new List<string>();
+            yield return OnThread(() => lines.AddRange(StartTests.Starts.Run(In("starts"), temporary, 9)));
+            foreach (string line in lines)
+                Say(line);
         }
 
         IEnumerator Best(string what, int rounds, Func<long> f)

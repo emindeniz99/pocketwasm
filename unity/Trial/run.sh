@@ -9,6 +9,9 @@ case "${1:-}" in android|ios) ;; *) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d';
 kind=$1; project="$(cd "$2" && pwd)"; mkdir -p "$3"; out="$(cd "$3" && pwd)"; app=com.example.wasmtrial; most=$((${MINUTES:-60} * 6)); starts=0
 built="$project/trial.apk"; method=Android; target=Android; [ $kind = android ] || { built="$project/trial-ios"; method=Ios; target=iOS; }
 if [ ! -e "$built" ]; then
+  # Without this file Unity takes the project for a new one and adds its usual packages, 47 in place of 9.
+  version="$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+[abfp][0-9]+' <<< "${UNITY:?names the program of the editor}" | tail -1)" || version="$("$UNITY" -version | tail -1)"
+  [ -e "$project/ProjectSettings/ProjectVersion.txt" ] || { mkdir -p "$project/ProjectSettings"; echo "m_EditorVersion: $version" > "$project/ProjectSettings/ProjectVersion.txt"; }
   "${UNITY:?names the program of the editor}" -batchmode -quit -projectPath "$project" -buildTarget $target -executeMethod TrialBuild.$method -logFile "$out/build.log" || { grep -m 20 -E "error CS|TRIAL BUILD|Error" "$out/build.log"; exit 1; }
   grep "TRIAL BUILD" "$out/build.log"
 fi

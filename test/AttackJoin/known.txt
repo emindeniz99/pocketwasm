@@ -1,0 +1,2 @@
+# Faults that stand in the converter and the loader. Each line: which one and the name of the test, " | ", file, line and cause, and how bad it is for a game. The first run found 24 on 2026-12-26 at 1dd1a996a, and all are repaired.
+# A test that is named here has to fail. When it passes, check.py says REPAIRED: take the line out then.

@@ -105,12 +105,17 @@ for one in ("plain", "quickjs-alone", "jz-fib", "jz-loop", "jz-objects", "jz-tex
         add("speed/" + one + ".wasm", read(modules + "/" + one + ".wasm"))
 add("speed/games.js", read(project + "/bench/programs/games.js"))
 add("speed/stack.wasm", read(work + "/stack.wasm"))
+add("starts/quickjs-alone.wasm", read(modules + "/quickjs-alone.wasm"))
+add("starts/hunt.wasm", read(to + "/Assets/Resources/trial/hunt.wasm"))
 add("about.txt", "engine " + commit)
+add("only.txt", os.environ.get("ONLY", ""))
 
 # What the panel writes beside a module, with the settings that each event begins with.
 templates = project + "/samples/scripts/templates/"
 for event in ("offer", "daily", "wheel", "questions", "hunt"):
     schema = json.load(open(templates + event + ".schema.json", encoding="utf-8"))
+    if event == "hunt":
+        add("starts/hunt.json", json.dumps({k: v["default"] for k, v in schema["properties"].items()}, ensure_ascii=False))
     imports = re.search(r"import \{([^}]*)\} from \"game\"", open(templates + event + ".ts", encoding="utf-8").read())[1]
     about = {
         "name": event,

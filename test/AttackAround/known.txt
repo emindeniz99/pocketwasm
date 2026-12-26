@@ -1,4 +1,4 @@
-# Faults around the core that stand, found in the night to 2026-12-26 at 4bfefeb. Each line: the part of the program, the name of the test, " | ", file, line and cause, and how bad it is for a game.
+# Faults around the core that stand, found in the night to 2026-12-26. Each line: the part of the program, the name of the test, " | ", file, line and cause, and how bad it is for a game.
 # A line whose test passes makes the program fail: take it out then.
 # For the thread's own stack, which run.sh does not test: HOLD=512 ./stack.sh x64 -O0 and the like name the ways that end the process. Measured on beced97d9 on 2026-12-26, see the fifth round of the report.
 # stack, a module and C# in turns | Store.cs:208 allows 250 turns in any build. One takes 0.6 to 1.1 KB as optimized IL2CPP code and 22 to 26 KB with -O0, where Store.Run (Interpreter.cs:247) alone has 19 KB. A debug build ends after some 20 turns on 512 KB and some 40 on 1 MB, without an exception. 15 and 35 hold

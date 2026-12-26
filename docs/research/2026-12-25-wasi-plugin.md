@@ -4,7 +4,7 @@
 
 **What came of it:** [plugins/wasi](../../plugins/wasi) is the plugin now, with files. The first one is gone from the repository. It showed that a plugin works without a change of the core, that its C# weighs more than the class `Wasi`, and that a memory from outside would change that.
 
-The first one, `samples/wasi` until `d36738aca`, had both ways: `wasi.c`, 971 bytes as a module and 586 zipped, and `WasiPlugin.cs`, which is what C# does for it. `test/Use` asks both the same questions, among them 4,000 calls of each function with places outside of the memory, and gets the same answers, on .NET and as il2cpp code.
+The first one had both ways: `wasi.c`, 971 bytes as a module and 586 zipped, and `WasiPlugin.cs`, which is what C# does for it. `test/Use` asks both the same questions, among them 4,000 calls of each function with places outside of the memory, and gets the same answers, on .NET and as il2cpp code.
 
 ## How it works without a change of the core
 

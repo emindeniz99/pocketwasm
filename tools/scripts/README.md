@@ -55,12 +55,15 @@ The same [in Turkish](docs/pictures/panel-tr.gif). `node panel/film.mjs events d
 | The game's server | `request`, `remote` | paths below `/events/` only; 2 at once, 10 a minute; 4,000 letters out, 100,000 bytes in |
 | Pictures, sounds, effects | `loadPicture`, `playSound`, `playEffect` | 8 pictures, which go at the end of the event; 5 sounds and 5 effects a second, more are dropped |
 | Purchases | `products`, `buy` | one at a time, and 10 questions for products a minute; the store asks, and the game gives what it confirms, never the script |
+| Windows made of parts, what happens in the game, facts about the player, places in the game, counting | `showView`, `happened`, `facts`, `group`, `openScreen`, `track` | 60 parts, 20 changes in a frame, 30 countings a minute: [building blocks](docs/building-blocks.md) |
+| Which game is this | `has`, `hostVersion` | |
 
+- **What the game does not have on the day it goes to the store, no later event can use.** [Building blocks](docs/building-blocks.md) is the list to look through before that day.
 - **One table:** `EventRules` in `EventHost.cs`. `rules.mjs` reads its text, so the forms, the preview and both checks refuse what the game refuses. Make the panel again when you change it.
 - **A frame** gives all answers and timers together the steps of one call, 20 million. The rest waits for the next frame.
 - **A reward comes once,** whenever the game ends. The host saves the reward with the note that it is given, calls `Give(giving, items)`, and closes the note. After a start it gives what is still noted. Save the name `giving` with your player and give nothing for one that you know, as `DemoGame` does.
 - **A failure goes home:** `host.Failed(e)` sends the report with the name and version of the event to `/events/failed`, once a day for each version. It has nothing of the player. What your server sees of a request, such as the address and cookies, it sees here too: decide what it keeps.
-- `EventHost.cs` has the limits and knows nothing of Unity. `EventRules.May` takes the list `functions` of `NAME.json`: a script that needs another one does not start.
+- `EventHost.cs` has the limits and knows nothing of Unity. `EventRules.May` takes the list `functions` of `NAME.json`: a script that needs another one does not start, unless it asks for it with `has` (`optional` in `NAME.json`).
 - `UnityGame.cs` does saved data with the files of the engine (`Services`, so not with `WASM_NO_SERVICES`), requests, pictures, sounds and effects in Unity. `DemoGame.cs` is a whole small game with the simplest windows. `StandInShop` sells nothing: put Unity IAP or another store behind `IShop`.
 - What a device keeps, a player can change. When a reward is worth something, let your server count it: `Load` and `Save` are virtual.
 
@@ -98,7 +101,7 @@ declare module "game" {
 
 In `"game"` at the top or in one test, a function has a value, `{ "each": [1, 2] }` for one after the other, or `{ "error": "text" }`.
 
-The tests run on four engines, or on three when the project csharp-js-engine is not beside this one; the check says so: JZ's module on WasmCore as players get it, the text in Node, the text on [csharp-js-engine](../../../csharp-js-engine), and JZ's module on V8. When WasmCore and V8 agree against Node, JZ compiles that line otherwise than JavaScript is. When only WasmCore is alone, the fault is ours. The check ends with 1 for any difference, and for a test that does not give what it says.
+The tests run on four engines: JZ's module on WasmCore as players get it, the text in Node, the text on our JavaScript engine in C#, and JZ's module on V8. That engine is not public yet: without it the check says so and compares the other three. When WasmCore and V8 agree against Node, JZ compiles that line otherwise than JavaScript is. When only WasmCore is alone, the fault is ours. The check ends with 1 for any difference, and for a test that does not give what it says.
 
 Before that, `build.mjs` and `check.mjs` name what JZ does otherwise, with file, line and what to do. [test/rules/differences.ts](test/rules/differences.ts) has a line for each of these messages. The most likely ones in an event:
 

@@ -1,6 +1,6 @@
 # The door for tasks: a trial
 
-2026-12-26. The components session wrote [what tasks as a plugin need](2026-12-26-door-for-tasks.md). This is the trial in the core, with numbers. **The lead said yes to both parts the same day, and they are in the core.** The module is called `stacks-1` there and its functions `new`, `resume`, `suspend` and `end`: [docs/stacks.md](../stacks.md) is the page for users. What stands below is the trial as it was.
+2026-12-26. [What tasks as a plugin need](2026-12-26-door-for-tasks.md) came first. This is the trial in the core, with numbers. **Both parts are in the core since the same day.** The module is called `stacks-1` there and its functions `new`, `resume`, `suspend` and `end`: [docs/stacks.md](../stacks.md) is the page for users. What stands below is the trial as it was.
 
 ## What it costs
 

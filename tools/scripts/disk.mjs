@@ -8,7 +8,8 @@ import { bundle as any } from './bundle.mjs'
 import { relative, slash } from './glue.mjs'
 
 /** Where bundle() and read() find files. */
-export const disk = { host: (options) => ts.createCompilerHost(options), globals: slash(fileURLToPath(new URL('globals.d.ts', import.meta.url))), strip: (text) => stripTypeScriptTypes(text, { mode: 'strip' }) }
+const apps = (game) => { const file = game && path.join(path.dirname(game), 'apps.json'); return file && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).oldest : undefined }
+export const disk = { oldest: apps, host: (options) => ts.createCompilerHost(options), globals: slash(fileURLToPath(new URL('globals.d.ts', import.meta.url))), strip: (text) => stripTypeScriptTypes(text, { mode: 'strip' }) }
 const whole = (file) => slash(path.resolve(file))
 
 /** The nearest game.d.ts at or above the folder of the script, or null. */

@@ -1,0 +1,6 @@
+package t:t;
+interface host { name: func() -> string; }
+interface helper { get: func() -> u32; }
+world asks { import host; export run: func() -> u32; }
+world plugin { import host; export helper; }
+world program { import helper; export run: func(s: string) -> u32; }

@@ -115,8 +115,17 @@ namespace WasmCore.Editor
                 Name = "Saved states",
                 Symbol = "WASM_NO_SNAPSHOTS",
                 Text =
-                    "the component WebAssembly Saved Start, with which an engine such as QuickJS is ready at once, and Instance.Save, Restore and Continue",
-                Without = "each start is a first one, and C# that uses a state does not compile",
+                    "Instance.Save, Restore and Continue: the state of a module as bytes, to go back to it after a script that ran too long, or to go on from it at the next start of the game",
+                Without = "C# that uses a state does not compile",
+            },
+            new Part
+            {
+                Name = "Saved starts",
+                Symbol = "WASM_NO_SAVED_START",
+                Needs = "WASM_NO_SNAPSHOTS",
+                Text =
+                    "the component WebAssembly Saved Start, which does a long start once and keeps its state on the device. A module that tools/started has started on your computer needs nothing of it",
+                Without = "each start is a first one",
             },
             new Part
             {
@@ -221,6 +230,18 @@ namespace WasmCore.Editor
                 Without = "Malformed: the module needs a part that WASM_NO_ASYNC took out of this build",
             },
         };
+
+        /// <summary>For an error that names a symbol: which tick it is.</summary>
+        internal static string Hint(string message)
+        {
+            Part best = null;
+            foreach (Part p in Parts)
+                if (message.Contains(p.Symbol) && (best == null || p.Symbol.Length > best.Symbol.Length))
+                    best = p;
+            return best == null
+                ? WasmBehaviour.Hint(message)
+                : ". It is the tick \"" + best.Name + "\" in Project Settings > WebAssembly";
+        }
 
         /// <summary>The parts that this editor was compiled with.</summary>
         internal static string Compiled

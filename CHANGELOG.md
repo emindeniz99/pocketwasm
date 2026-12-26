@@ -1,0 +1,15 @@
+# Changes
+
+What somebody who uses the engine notices, newest first. The form is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the versions follow [Semantic Versioning](https://semver.org), and before 1.0.0 any version may change the names of C# types.
+
+## Unreleased
+
+There is no release yet. The first one will have:
+
+- WebAssembly 3.0 without its text format and without threads, in safe C# 9. Each part has a define that takes it out.
+- Limits for steps, memory, depth and the stack. A wrong or hostile module ends in a `WasmTrap`, which says where.
+- Calls over many frames, C# functions whose result comes later, saved states, a tool that starts a module ahead, a loader for downloaded modules, signatures.
+- Programs with files over WASI 0.1, 0.2 and 0.3, and requests over `wasi:http` to servers that you allow.
+- Components, behind a define.
+- A Unity package with a component, an importer, a page of settings that says what each part weighs, and five samples.
+- Tools beside the core: events in TypeScript with a panel for designers, modules as C#, files for the languages that need something of their host, plugins of Extism.

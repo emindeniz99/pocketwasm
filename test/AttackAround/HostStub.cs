@@ -113,7 +113,10 @@ namespace UnityEngine
 
     public static class Application
     {
-        public static string persistentDataPath = ".";
+        public static string persistentDataPath = ".",
+            version = "1.0";
+        public static SystemLanguage systemLanguage = SystemLanguage.Turkish;
+        public static RuntimePlatform platform = RuntimePlatform.Android;
     }
 
     public static class Debug
@@ -133,7 +136,8 @@ namespace UnityEngine
 
     public static class Time
     {
-        public static float unscaledDeltaTime = 0.016f;
+        public static float unscaledDeltaTime = 0.016f,
+            realtimeSinceStartup;
     }
 
     public static class Screen
@@ -157,8 +161,21 @@ namespace UnityEngine
 
     public struct Rect
     {
-        public Rect(float x, float y, float w, float h) { }
+        public float x,
+            y,
+            width,
+            height;
+
+        public Rect(float x, float y, float w, float h)
+        {
+            this.x = x;
+            this.y = y;
+            width = w;
+            height = h;
+        }
     }
+
+    public struct Vector2 { }
 
     public struct Matrix4x4
     {
@@ -166,6 +183,11 @@ namespace UnityEngine
         {
             return default;
         }
+    }
+
+    public class HeaderAttribute : Attribute
+    {
+        public HeaderAttribute(string header) { }
     }
 
     public class TooltipAttribute : Attribute
@@ -180,6 +202,34 @@ namespace UnityEngine
     public static class GUI
     {
         public static Matrix4x4 matrix;
+
+        public static void Box(Rect r, string text)
+        {
+            GUILayout.Drawn.Add("box " + r.width);
+        }
+    }
+
+    public enum SystemLanguage
+    {
+        English,
+        Turkish,
+        Unknown,
+    }
+
+    public enum RuntimePlatform
+    {
+        IPhonePlayer,
+        Android,
+        WebGLPlayer,
+        LinuxPlayer,
+    }
+
+    public static class GUILayoutUtility
+    {
+        public static Rect GetRect(float w, float h)
+        {
+            return new Rect(0, 0, 100, h);
+        }
     }
 
     public class GUILayoutOption { }
@@ -215,6 +265,42 @@ namespace UnityEngine
         {
             Drawn.Add(text);
             return text == Touched;
+        }
+
+        public static void BeginVertical(params GUILayoutOption[] o) { }
+
+        public static void EndVertical() { }
+
+        public static void BeginHorizontal(params GUILayoutOption[] o) { }
+
+        public static void EndHorizontal() { }
+
+        public static Vector2 BeginScrollView(Vector2 at, params GUILayoutOption[] o)
+        {
+            return at;
+        }
+
+        public static void EndScrollView() { }
+
+        public static int Tab = -1;
+
+        public static int Toolbar(int open, string[] names, params GUILayoutOption[] o)
+        {
+            Drawn.Add(string.Join("/", names));
+            return Tab < 0 ? open : Tab;
+        }
+
+        public static string Typed;
+
+        public static string TextField(string text, int most, params GUILayoutOption[] o)
+        {
+            Drawn.Add("field " + text);
+            return Typed ?? text;
+        }
+
+        public static GUILayoutOption MaxWidth(float w)
+        {
+            return null;
         }
 
         public static GUILayoutOption MaxHeight(float h)
