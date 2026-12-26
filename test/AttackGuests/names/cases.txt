@@ -1,0 +1,1829 @@
+Each case: ==== and its name, then a game's C#. A first line with // says how it is compiled: latest (C# of .NET 10; without it C# 9, which Unity has), nullable, checked. // has:, // has not: what stands in the files for guests; // says: what stands in a warning.
+
+==== abstract classes and interfaces
+[Guest("game")]
+public abstract partial class Game : IDisposable
+{
+    public abstract int Gold { get; protected set; }
+    public abstract void Pay();
+
+    public void Dispose() { }
+
+    int ICloneable2() => 0;
+}
+
+public interface IThing
+{
+    int X { get; }
+}
+
+[Guest]
+public partial class Thing : IThing
+{
+    int IThing.X => 1;
+    public int X => 2;
+}
+
+==== arrays of nullable things
+// nullable
+[Guest("game")]
+public partial class Game
+{
+    public int?[][] A(int?[][] x) => x;
+
+    public P?[] B(P?[] x) => x;
+
+    public List<P?>?[] C(List<P?>?[] x) => x;
+
+    public List<int[]>[][] D(List<int[]>[][] x) => x;
+
+    public Game?[]? E(Game?[]? x) => x;
+
+    public K?[] F(K?[] x) => x;
+
+    public List<byte> G(List<byte> x) => x;
+
+    public byte[][] H(byte[][] x) => x;
+}
+
+[Guest]
+public partial struct P
+{
+    public int X;
+}
+
+public enum K
+{
+    A,
+    B,
+}
+
+==== base class without Guest
+// says: Hp
+[Guest("game")]
+public partial class Game
+{
+    public Boss B() => null;
+}
+
+public class Enemy
+{
+    public int Hp;
+}
+
+[Guest]
+public partial class Boss : Enemy
+{
+    public int Armour;
+}
+
+==== class in the middle without Guest
+// has: hp
+[Guest("game")]
+public partial class Game
+{
+    public Boss B() => null;
+}
+
+[Guest]
+public partial class Hero
+{
+    public int Hp;
+}
+
+public class Enemy : Hero { }
+
+[Guest]
+public partial class Boss : Enemy
+{
+    public int Armour;
+}
+
+==== class with a member GuestType
+[Guest("game")]
+public partial class Game
+{
+    public GuestType GuestType { get; set; }
+}
+
+public enum GuestType
+{
+    Adult,
+    Child,
+}
+
+==== class with a method AddTo
+[Guest("game")]
+public partial class Game
+{
+    public void AddTo(string list) { }
+
+    public int GuestAdd;
+}
+
+==== class without members
+[Guest("game")]
+public partial class Game
+{
+    public Key K() => null;
+
+    public bool Open(Key k) => true;
+}
+
+[Guest]
+public partial class Key { }
+
+==== comments with signs
+// checked
+/// <summary>Has */ and /* and "quotes" and ]] and `ticks` and { braces } &lt;b&gt; <see cref="Hero"/> \ and ${x} and %s
+/// #if WASM
+/// ---@class Evil
+/// </summary>
+[Guest("game")]
+public partial class Game
+{
+    /// <summary>*/ export {}; /*</summary>
+    public int A;
+
+    /// <summary></summary>
+    public int B;
+}
+
+==== covariant result
+[Guest("game")]
+public partial class Game
+{
+    public Boss B() => null;
+}
+
+[Guest]
+public partial class Hero
+{
+    public virtual Hero Copy() => this;
+}
+
+[Guest]
+public partial class Boss : Hero
+{
+    public override Boss Copy() => this;
+}
+
+==== defaults before others
+[Guest("game")]
+public partial class Game
+{
+    public int A(
+        [System.Runtime.InteropServices.Optional] int a,
+        int b,
+        [System.Runtime.InteropServices.Optional, System.Runtime.InteropServices.DefaultParameterValue(7)] int c
+    ) => a;
+
+    public int D(System.Threading.CancellationToken t = default) => 0;
+
+    public int E([System.Runtime.CompilerServices.CallerMemberName] string who = "") => 0;
+}
+
+==== defaults
+// nullable
+[Guest("game")]
+public partial class Game
+{
+    public string A(
+        int a = int.MinValue,
+        long b = long.MinValue,
+        ulong c = ulong.MaxValue,
+        float d = float.NaN,
+        double e = double.NegativeInfinity,
+        string f = "a\"\\\n\u2028{0}",
+        bool g = true,
+        sbyte h = -128,
+        K i = K.B,
+        K? j = K.C,
+        int? k = 5,
+        P l = default,
+        P? m = null,
+        string? n = null,
+        string? o = "x",
+        double q = 1e300,
+        float r = 3.4e38f,
+        uint s = 4000000000,
+        List<int>? t = null,
+        double u = 0.1,
+        float v = 0.1f,
+        L w = L.X,
+        short x = -1,
+        byte y = 255,
+        ushort z = 65535
+    ) => "";
+
+    public string B(string a = null!, int[] b = null!) => a;
+
+    public string C(
+        double a = double.MaxValue,
+        double b = double.Epsilon,
+        float c = float.Epsilon,
+        float d = float.MaxValue,
+        double e = 1e15,
+        double f = 123456789012345678
+    ) => "";
+}
+
+public enum K
+{
+    A = -7,
+    B = -5,
+    C = 3,
+}
+
+public enum L : long
+{
+    X = -3,
+    Y = 9,
+}
+
+[Guest]
+public partial struct P
+{
+    public int X;
+}
+
+==== enum and class of one name
+namespace A
+{
+    public enum Hero
+    {
+        One,
+        Two,
+    }
+}
+
+namespace B
+{
+    [Guest]
+    public partial class Hero
+    {
+        public int Hp;
+    }
+
+    [Guest("game")]
+    public partial class Game
+    {
+        public A.Hero Kind;
+
+        public Hero Find() => null;
+    }
+}
+
+==== enum and member of one name
+[Guest("game")]
+public partial class Game
+{
+    public State State { get; set; }
+
+    public Hero Hero() => null;
+
+    public Offer Offer;
+}
+
+public enum State
+{
+    On,
+    Off,
+}
+
+[Guest]
+public partial class Hero
+{
+    public State State;
+    public Offer Offer;
+}
+
+[Guest]
+public partial struct Offer
+{
+    public State State;
+}
+
+==== enum names that differ in case
+[Guest("game")]
+public partial class Game
+{
+    public Key Last;
+}
+
+public enum Key
+{
+    a,
+    A,
+    b,
+    B,
+}
+
+==== enum of bytes and longs
+[Guest("game")]
+public partial class Game
+{
+    public A A1;
+    public B B1;
+    public C C1;
+    public D D1;
+}
+
+public enum A : byte
+{
+    X = 255,
+    Y = 0,
+}
+
+public enum B : ulong
+{
+    X = 5,
+    Y = ulong.MaxValue,
+}
+
+public enum C : uint
+{
+    X = 4000000000,
+}
+
+public enum D : long
+{
+    X = -1,
+    Y = 1,
+}
+
+==== enum with 256 names
+[Guest("game")] public partial class Game { public Big N; public Big[] Copy(Big[] b) => b; } public enum Big { Ff0, Ff1, Ff2, Ff3, Ff4, Ff5, Ff6, Ff7, Ff8, Ff9,
+Ff10, Ff11, Ff12, Ff13, Ff14, Ff15, Ff16, Ff17, Ff18, Ff19, Ff20, Ff21, Ff22, Ff23, Ff24, Ff25, Ff26, Ff27, Ff28, Ff29, Ff30, Ff31, Ff32, Ff33, Ff34, Ff35,
+Ff36, Ff37, Ff38, Ff39, Ff40, Ff41, Ff42, Ff43, Ff44, Ff45, Ff46, Ff47, Ff48, Ff49, Ff50, Ff51, Ff52, Ff53, Ff54, Ff55, Ff56, Ff57, Ff58, Ff59, Ff60, Ff61,
+Ff62, Ff63, Ff64, Ff65, Ff66, Ff67, Ff68, Ff69, Ff70, Ff71, Ff72, Ff73, Ff74, Ff75, Ff76, Ff77, Ff78, Ff79, Ff80, Ff81, Ff82, Ff83, Ff84, Ff85, Ff86, Ff87,
+Ff88, Ff89, Ff90, Ff91, Ff92, Ff93, Ff94, Ff95, Ff96, Ff97, Ff98, Ff99, Ff100, Ff101, Ff102, Ff103, Ff104, Ff105, Ff106, Ff107, Ff108, Ff109, Ff110, Ff111,
+Ff112, Ff113, Ff114, Ff115, Ff116, Ff117, Ff118, Ff119, Ff120, Ff121, Ff122, Ff123, Ff124, Ff125, Ff126, Ff127, Ff128, Ff129, Ff130, Ff131, Ff132, Ff133, Ff134,
+Ff135, Ff136, Ff137, Ff138, Ff139, Ff140, Ff141, Ff142, Ff143, Ff144, Ff145, Ff146, Ff147, Ff148, Ff149, Ff150, Ff151, Ff152, Ff153, Ff154, Ff155, Ff156, Ff157,
+Ff158, Ff159, Ff160, Ff161, Ff162, Ff163, Ff164, Ff165, Ff166, Ff167, Ff168, Ff169, Ff170, Ff171, Ff172, Ff173, Ff174, Ff175, Ff176, Ff177, Ff178, Ff179, Ff180,
+Ff181, Ff182, Ff183, Ff184, Ff185, Ff186, Ff187, Ff188, Ff189, Ff190, Ff191, Ff192, Ff193, Ff194, Ff195, Ff196, Ff197, Ff198, Ff199, Ff200, Ff201, Ff202, Ff203,
+Ff204, Ff205, Ff206, Ff207, Ff208, Ff209, Ff210, Ff211, Ff212, Ff213, Ff214, Ff215, Ff216, Ff217, Ff218, Ff219, Ff220, Ff221, Ff222, Ff223, Ff224, Ff225, Ff226,
+Ff227, Ff228, Ff229, Ff230, Ff231, Ff232, Ff233, Ff234, Ff235, Ff236, Ff237, Ff238, Ff239, Ff240, Ff241, Ff242, Ff243, Ff244, Ff245, Ff246, Ff247, Ff248, Ff249,
+Ff250, Ff251, Ff252, Ff253, Ff254, Ff255, }
+
+==== enum with a sign in its names
+[Guest("game")]
+public partial class Game
+{
+    public Key Last;
+}
+
+public enum Key
+{
+    Left_Up,
+    LeftUp,
+    X,
+}
+
+==== every word as a field and a case
+[Guest("game")] public partial class Game { public W Get(W w) => w; public E Give(E e) => e; } [Guest] public partial struct W { public int Type; public int
+Func; public int Own; public int Borrow; public int Resource; public int Record; public int Flags; public int Variant; public int Enum; public int Bool; public
+int String; public int Option; public int Result; public int Future; public int Stream; public int List; public int As; public int From; public int Interface;
+public int Tuple; public int Import; public int Export; public int World; public int Package; public int Constructor; public int Include; public int With;
+public int Async; public int Map; public int Self; public int Fn; public int Let; public int Mut; public int Ref; public int Impl; public int Trait; public int
+Match; public int Move; public int Where; public int Loop; public int Pub; public int Dyn; public int Abstract; public int Final; } public enum E { Type, Func,
+Own, Borrow, Resource, Record, Flags, Variant, Enum, Bool, String, Option, Result, None, Some, Ok, Err, True, False, Null, }
+
+==== every word as a method
+[Guest("game")] public partial class Game { public Hero H() => null; [Guest("use")] public int Muse(int a) => 0; [Guest("type")] public int Mtype(int a) => 0;
+[Guest("func")] public int Mfunc(int a) => 0; [Guest("u8")] public int Mu8(int a) => 0; [Guest("u16")] public int Mu16(int a) => 0; [Guest("u32")] public int
+Mu32(int a) => 0; [Guest("u64")] public int Mu64(int a) => 0; [Guest("s8")] public int Ms8(int a) => 0; [Guest("s16")] public int Ms16(int a) => 0;
+[Guest("s32")] public int Ms32(int a) => 0; [Guest("s64")] public int Ms64(int a) => 0; [Guest("f32")] public int Mf32(int a) => 0; [Guest("f64")] public int
+Mf64(int a) => 0; [Guest("float32")] public int Mfloat32(int a) => 0; [Guest("float64")] public int Mfloat64(int a) => 0; [Guest("own")] public int Mown(int a)
+=> 0; [Guest("borrow")] public int Mborrow(int a) => 0; [Guest("resource")] public int Mresource(int a) => 0; [Guest("record")] public int Mrecord(int a) => 0;
+[Guest("flags")] public int Mflags(int a) => 0; [Guest("variant")] public int Mvariant(int a) => 0; [Guest("union")] public int Munion(int a) => 0;
+[Guest("option")] public int Moption(int a) => 0; [Guest("result")] public int Mresult(int a) => 0; [Guest("future")] public int Mfuture(int a) => 0;
+[Guest("stream")] public int Mstream(int a) => 0; [Guest("error")] public int Merror(int a) => 0; [Guest("error_context")] public int Merror_context(int a) =>
+0; [Guest("list")] public int Mlist(int a) => 0; [Guest("from")] public int Mfrom(int a) => 0; [Guest("tuple")] public int Mtuple(int a) => 0; [Guest("export")]
+public int Mexport(int a) => 0; [Guest("world")] public int Mworld(int a) => 0; [Guest("package")] public int Mpackage(int a) => 0; [Guest("constructor")]
+public int Mconstructor(int a) => 0; [Guest("include")] public int Minclude(int a) => 0; [Guest("with")] public int Mwith(int a) => 0; [Guest("async")] public
+int Masync(int a) => 0; [Guest("map")] public int Mmap(int a) => 0; [Guest("implements")] public int Mimplements(int a) => 0; [Guest("self")] public int
+Mself(int a) => 0; [Guest("super")] public int Msuper(int a) => 0; [Guest("crate")] public int Mcrate(int a) => 0; [Guest("mod")] public int Mmod(int a) => 0;
+[Guest("fn")] public int Mfn(int a) => 0; [Guest("let")] public int Mlet(int a) => 0; [Guest("mut")] public int Mmut(int a) => 0; [Guest("impl")] public int
+Mimpl(int a) => 0; [Guest("trait")] public int Mtrait(int a) => 0; [Guest("match")] public int Mmatch(int a) => 0; [Guest("move")] public int Mmove(int a) => 0;
+[Guest("loop")] public int Mloop(int a) => 0; [Guest("pub")] public int Mpub(int a) => 0; [Guest("dyn")] public int Mdyn(int a) => 0; [Guest("final")] public
+int Mfinal(int a) => 0; [Guest("macro")] public int Mmacro(int a) => 0; [Guest("become")] public int Mbecome(int a) => 0; [Guest("box")] public int Mbox(int a)
+=> 0; [Guest("await")] public int Mawait(int a) => 0; [Guest("nil")] public int Mnil(int a) => 0; [Guest("not")] public int Mnot(int a) => 0; [Guest("and")]
+public int Mand(int a) => 0; [Guest("or")] public int Mor(int a) => 0; [Guest("then")] public int Mthen(int a) => 0; [Guest("until")] public int Muntil(int a)
+=> 0; [Guest("repeat")] public int Mrepeat(int a) => 0; [Guest("local")] public int Mlocal(int a) => 0; [Guest("end")] public int Mend(int a) => 0;
+[Guest("elseif")] public int Melseif(int a) => 0; [Guest("function")] public int Mfunction(int a) => 0; [Guest("global")] public int Mglobal(int a) => 0;
+[Guest("var")] public int Mvar(int a) => 0; [Guest("delete")] public int Mdelete(int a) => 0; [Guest("arguments")] public int Marguments(int a) => 0;
+[Guest("eval")] public int Meval(int a) => 0; [Guest("debugger")] public int Mdebugger(int a) => 0; [Guest("instanceof")] public int Minstanceof(int a) => 0;
+[Guest("of")] public int Mof(int a) => 0; [Guest("extends")] public int Mextends(int a) => 0; [Guest("typedef")] public int Mtypedef(int a) => 0;
+[Guest("signed")] public int Msigned(int a) => 0; [Guest("unsigned")] public int Munsigned(int a) => 0; [Guest("register")] public int Mregister(int a) => 0;
+[Guest("inline")] public int Minline(int a) => 0; [Guest("yield")] public int Myield(int a) => 0; [Guest("where")] public int Mwhere(int a) => 0;
+[Guest("main")] public int Mmain(int a) => 0; [Guest("stdin")] public int Mstdin(int a) => 0; [Guest("errno")] public int Merrno(int a) => 0; [Guest("NULL")]
+public int MNULL(int a) => 0; [Guest("TRUE")] public int MTRUE(int a) => 0; [Guest("bool")] public int Mbool(int a) => 0; [Guest("string")] public int
+Mstring(int a) => 0; [Guest("char")] public int Mchar(int a) => 0; [Guest("static")] public int Mstatic(int a) => 0; [Guest("as")] public int Mas(int a) => 0;
+[Guest("in")] public int Min(int a) => 0; [Guest("enum")] public int Menum(int a) => 0; [Guest("interface")] public int Minterface(int a) => 0;
+[Guest("import")] public int Mimport(int a) => 0; [Guest("continue")] public int Mcontinue(int a) => 0; [Guest("break")] public int Mbreak(int a) => 0;
+[Guest("default")] public int Mdefault(int a) => 0; [Guest("do")] public int Mdo(int a) => 0; [Guest("else")] public int Melse(int a) => 0; [Guest("false")]
+public int Mfalse(int a) => 0; [Guest("for")] public int Mfor(int a) => 0; [Guest("if")] public int Mif(int a) => 0; [Guest("return")] public int Mreturn(int a)
+=> 0; [Guest("true")] public int Mtrue(int a) => 0; [Guest("while")] public int Mwhile(int a) => 0; [Guest("goto")] public int Mgoto(int a) => 0;
+[Guest("switch")] public int Mswitch(int a) => 0; [Guest("case")] public int Mcase(int a) => 0; [Guest("this")] public int Mthis(int a) => 0; [Guest("new")]
+public int Mnew(int a) => 0; [Guest("null")] public int Mnull(int a) => 0; [Guest("class")] public int Mclass(int a) => 0; [Guest("const")] public int
+Mconst(int a) => 0; [Guest("void")] public int Mvoid(int a) => 0; [Guest("int")] public int Mint(int a) => 0; [Guest("long")] public int Mlong(int a) => 0;
+[Guest("double")] public int Mdouble(int a) => 0; [Guest("float")] public int Mfloat(int a) => 0; [Guest("try")] public int Mtry(int a) => 0; [Guest("catch")]
+public int Mcatch(int a) => 0; [Guest("finally")] public int Mfinally(int a) => 0; [Guest("throw")] public int Mthrow(int a) => 0; [Guest("typeof")] public int
+Mtypeof(int a) => 0; [Guest("sizeof")] public int Msizeof(int a) => 0; [Guest("extern")] public int Mextern(int a) => 0; [Guest("virtual")] public int
+Mvirtual(int a) => 0; [Guest("override")] public int Moverride(int a) => 0; [Guest("abstract")] public int Mabstract(int a) => 0; public int WithA(int use, int
+type, int func, int u8, int u16, int u32, int u64, int s8, int s16, int s32) => 0; public int WithB( int s64, int f32, int f64, int float32, int float64, int
+own, int borrow, int resource, int record, int flags ) => 0; public int WithC( int variant, int union, int option, int result, int future, int stream, int
+error, int error_context, int list, int from ) => 0; public int WithD( int tuple, int export, int world, int package, int constructor, int include, int with,
+int async, int map, int implements ) => 0; public int WithE( int self, int super, int crate, int mod, int fn, int let, int mut, int impl, int trait, int match )
+=> 0; public int WithF(int move, int loop, int pub, int dyn, int final, int macro, int become, int box, int await) => 0; public int WithG( int nil, int not, int
+and, int or, int then, int until, int repeat, int local, int end, int elseif ) => 0; public int WithH( int function, int global, int var, int delete, int
+arguments, int eval, int debugger, int instanceof, int of, int extends ) => 0; public int WithI( int typedef, int signed, int unsigned, int register, int
+inline, int yield, int where, int main, int stdin, int errno ) => 0; public int WithJ(int NULL, int TRUE, int import) => 0; } [Guest] public partial class Hero
+{ [Guest("use")] public int Muse(int a) => 0; [Guest("type")] public int Mtype(int a) => 0; [Guest("func")] public int Mfunc(int a) => 0; [Guest("u8")] public
+int Mu8(int a) => 0; [Guest("u16")] public int Mu16(int a) => 0; [Guest("u32")] public int Mu32(int a) => 0; [Guest("u64")] public int Mu64(int a) => 0;
+[Guest("s8")] public int Ms8(int a) => 0; [Guest("s16")] public int Ms16(int a) => 0; [Guest("s32")] public int Ms32(int a) => 0; [Guest("s64")] public int
+Ms64(int a) => 0; [Guest("f32")] public int Mf32(int a) => 0; [Guest("f64")] public int Mf64(int a) => 0; [Guest("float32")] public int Mfloat32(int a) => 0;
+[Guest("float64")] public int Mfloat64(int a) => 0; [Guest("own")] public int Mown(int a) => 0; [Guest("borrow")] public int Mborrow(int a) => 0;
+[Guest("resource")] public int Mresource(int a) => 0; [Guest("record")] public int Mrecord(int a) => 0; [Guest("flags")] public int Mflags(int a) => 0;
+[Guest("variant")] public int Mvariant(int a) => 0; [Guest("union")] public int Munion(int a) => 0; [Guest("option")] public int Moption(int a) => 0;
+[Guest("result")] public int Mresult(int a) => 0; [Guest("future")] public int Mfuture(int a) => 0; [Guest("stream")] public int Mstream(int a) => 0;
+[Guest("error")] public int Merror(int a) => 0; [Guest("error_context")] public int Merror_context(int a) => 0; [Guest("list")] public int Mlist(int a) => 0;
+[Guest("from")] public int Mfrom(int a) => 0; [Guest("tuple")] public int Mtuple(int a) => 0; [Guest("export")] public int Mexport(int a) => 0; [Guest("world")]
+public int Mworld(int a) => 0; [Guest("package")] public int Mpackage(int a) => 0; [Guest("constructor")] public int Mconstructor(int a) => 0;
+[Guest("include")] public int Minclude(int a) => 0; [Guest("with")] public int Mwith(int a) => 0; [Guest("async")] public int Masync(int a) => 0; [Guest("map")]
+public int Mmap(int a) => 0; [Guest("implements")] public int Mimplements(int a) => 0; [Guest("self")] public int Mself(int a) => 0; [Guest("super")] public int
+Msuper(int a) => 0; [Guest("crate")] public int Mcrate(int a) => 0; [Guest("mod")] public int Mmod(int a) => 0; [Guest("fn")] public int Mfn(int a) => 0;
+[Guest("let")] public int Mlet(int a) => 0; [Guest("mut")] public int Mmut(int a) => 0; [Guest("impl")] public int Mimpl(int a) => 0; [Guest("trait")] public
+int Mtrait(int a) => 0; [Guest("match")] public int Mmatch(int a) => 0; [Guest("move")] public int Mmove(int a) => 0; [Guest("loop")] public int Mloop(int a) =>
+0; [Guest("pub")] public int Mpub(int a) => 0; [Guest("dyn")] public int Mdyn(int a) => 0; [Guest("final")] public int Mfinal(int a) => 0; [Guest("macro")]
+public int Mmacro(int a) => 0; [Guest("become")] public int Mbecome(int a) => 0; [Guest("box")] public int Mbox(int a) => 0; [Guest("await")] public int
+Mawait(int a) => 0; [Guest("nil")] public int Mnil(int a) => 0; [Guest("not")] public int Mnot(int a) => 0; [Guest("and")] public int Mand(int a) => 0;
+[Guest("or")] public int Mor(int a) => 0; [Guest("then")] public int Mthen(int a) => 0; [Guest("until")] public int Muntil(int a) => 0; [Guest("repeat")] public
+int Mrepeat(int a) => 0; [Guest("local")] public int Mlocal(int a) => 0; [Guest("end")] public int Mend(int a) => 0; [Guest("elseif")] public int Melseif(int a)
+=> 0; [Guest("function")] public int Mfunction(int a) => 0; [Guest("global")] public int Mglobal(int a) => 0; [Guest("var")] public int Mvar(int a) => 0;
+[Guest("delete")] public int Mdelete(int a) => 0; [Guest("arguments")] public int Marguments(int a) => 0; [Guest("eval")] public int Meval(int a) => 0;
+[Guest("debugger")] public int Mdebugger(int a) => 0; [Guest("instanceof")] public int Minstanceof(int a) => 0; [Guest("of")] public int Mof(int a) => 0;
+[Guest("extends")] public int Mextends(int a) => 0; [Guest("typedef")] public int Mtypedef(int a) => 0; [Guest("signed")] public int Msigned(int a) => 0;
+[Guest("unsigned")] public int Munsigned(int a) => 0; [Guest("register")] public int Mregister(int a) => 0; [Guest("inline")] public int Minline(int a) => 0;
+[Guest("yield")] public int Myield(int a) => 0; [Guest("where")] public int Mwhere(int a) => 0; [Guest("main")] public int Mmain(int a) => 0; [Guest("stdin")]
+public int Mstdin(int a) => 0; [Guest("errno")] public int Merrno(int a) => 0; [Guest("NULL")] public int MNULL(int a) => 0; [Guest("TRUE")] public int
+MTRUE(int a) => 0; [Guest("bool")] public int Mbool(int a) => 0; [Guest("string")] public int Mstring(int a) => 0; [Guest("char")] public int Mchar(int a) => 0;
+[Guest("static")] public int Mstatic(int a) => 0; [Guest("as")] public int Mas(int a) => 0; [Guest("in")] public int Min(int a) => 0; [Guest("enum")] public int
+Menum(int a) => 0; [Guest("interface")] public int Minterface(int a) => 0; [Guest("import")] public int Mimport(int a) => 0; [Guest("continue")] public int
+Mcontinue(int a) => 0; [Guest("break")] public int Mbreak(int a) => 0; [Guest("default")] public int Mdefault(int a) => 0; [Guest("do")] public int Mdo(int a)
+=> 0; [Guest("else")] public int Melse(int a) => 0; [Guest("false")] public int Mfalse(int a) => 0; [Guest("for")] public int Mfor(int a) => 0; [Guest("if")]
+public int Mif(int a) => 0; [Guest("return")] public int Mreturn(int a) => 0; [Guest("true")] public int Mtrue(int a) => 0; [Guest("while")] public int
+Mwhile(int a) => 0; [Guest("goto")] public int Mgoto(int a) => 0; [Guest("switch")] public int Mswitch(int a) => 0; [Guest("case")] public int Mcase(int a) =>
+0; [Guest("this")] public int Mthis(int a) => 0; [Guest("new")] public int Mnew(int a) => 0; [Guest("null")] public int Mnull(int a) => 0; [Guest("class")]
+public int Mclass(int a) => 0; [Guest("const")] public int Mconst(int a) => 0; [Guest("void")] public int Mvoid(int a) => 0; [Guest("int")] public int Mint(int
+a) => 0; [Guest("long")] public int Mlong(int a) => 0; [Guest("double")] public int Mdouble(int a) => 0; [Guest("float")] public int Mfloat(int a) => 0;
+[Guest("try")] public int Mtry(int a) => 0; [Guest("catch")] public int Mcatch(int a) => 0; [Guest("finally")] public int Mfinally(int a) => 0; [Guest("throw")]
+public int Mthrow(int a) => 0; [Guest("typeof")] public int Mtypeof(int a) => 0; [Guest("sizeof")] public int Msizeof(int a) => 0; [Guest("extern")] public int
+Mextern(int a) => 0; [Guest("virtual")] public int Mvirtual(int a) => 0; [Guest("override")] public int Moverride(int a) => 0; [Guest("abstract")] public int
+Mabstract(int a) => 0; public int WithA(int use, int type, int func, int u8, int u16, int u32, int u64, int s8, int s16, int s32) => 0; public int WithB( int
+s64, int f32, int f64, int float32, int float64, int own, int borrow, int resource, int record, int flags ) => 0; public int WithC( int variant, int union, int
+option, int result, int future, int stream, int error, int error_context, int list, int from ) => 0; public int WithD( int tuple, int export, int world, int
+package, int constructor, int include, int with, int async, int map, int implements ) => 0; public int WithF(int move, int loop, int pub, int dyn, int final,
+int macro, int become, int box, int await) => 0; public int WithG( int nil, int not, int and, int or, int then, int until, int repeat, int local, int end, int
+elseif ) => 0; public int WithH( int function, int global, int var, int delete, int arguments, int eval, int debugger, int instanceof, int of, int extends ) =>
+0; public int WithI( int typedef, int signed, int unsigned, int register, int inline, int yield, int where, int main, int stdin, int errno ) => 0; public int
+WithJ(int NULL, int TRUE, int import) => 0; }
+
+==== field at
+[Guest("game")]
+public partial class Game
+{
+    public Shot Last() => default;
+}
+
+[Guest]
+public partial struct Shot
+{
+    public int at;
+    public float x;
+}
+
+==== field m
+[Guest("game")]
+public partial class Game
+{
+    public Body Get() => default;
+}
+
+[Guest]
+public partial struct Body
+{
+    public float m;
+}
+
+==== field p
+[Guest("game")]
+public partial class Game
+{
+    public Body Get() => default;
+}
+
+[Guest]
+public partial struct Body
+{
+    public float p;
+}
+
+==== field v0
+// nullable
+[Guest("game")]
+public partial class Game
+{
+    public Body Get() => default;
+}
+
+[Guest]
+public partial struct Body
+{
+    public int? v0;
+    public int? v1;
+}
+
+==== file class
+// latest
+[Guest("game")]
+file partial class Game
+{
+    public int Gold;
+}
+
+==== generic method and class
+// says: it is generic
+[Guest("game")]
+public partial class Game
+{
+    public T Get<T>() => default;
+
+    public List<T[]> All<T>() => null;
+
+    public Box<int> B;
+}
+
+public class Box<T> { }
+
+==== global using of names
+namespace Game
+{
+    [Guest("game")]
+    public partial class Game
+    {
+        public System.Offer O;
+        public WasmCore.Thing T;
+    }
+}
+
+namespace Game.System
+{
+    [Guest]
+    public partial struct Offer
+    {
+        public int X;
+    }
+}
+
+namespace Game.WasmCore
+{
+    [Guest]
+    public partial struct Thing
+    {
+        public int X;
+    }
+}
+
+==== guest class that is generic
+// says: it is generic
+[Guest("game")]
+public partial class Game
+{
+    public Box<int> B;
+}
+
+[Guest]
+public partial class Box<T>
+{
+    public T X;
+}
+
+==== hidden above, open below
+// has not: kill
+[Guest("game")]
+public partial class Game
+{
+    public Boss B() => null;
+}
+
+[Guest]
+public partial class Hero
+{
+    [GuestHidden]
+    public virtual void Kill() { }
+
+    public int Hp;
+}
+
+[Guest]
+public partial class Boss : Hero
+{
+    public override void Kill() { }
+}
+
+==== hidden getter
+// has not: password: func() ->
+[Guest("game")]
+public partial class Game
+{
+    public string Password { [GuestHidden] get; set; }
+}
+
+==== hidden setter
+// has not: set-gold
+[Guest("game")]
+public partial class Game
+{
+    public int Gold { get; [GuestHidden] set; }
+}
+
+==== init property
+[Guest("game")]
+public partial class Game
+{
+    public int Gold { get; init; }
+    public Offer O;
+}
+
+[Guest]
+public partial struct Offer
+{
+    public int Price { get; init; }
+    public int Count { get; set; }
+}
+
+==== members as local names
+[Guest("game")]
+public partial class Game
+{
+    public int c,
+        m,
+        at,
+        to,
+        r,
+        all,
+        self,
+        start,
+        imports,
+        host,
+        type,
+        p,
+        member,
+        q,
+        t,
+        name,
+        i;
+
+    public Task<int> e(int c, int m, int p, int t) => null;
+}
+
+==== names after the way out
+[Guest("game")]
+public partial class Game
+{
+    public Hero Hero() => null;
+
+    public HeroObject Other() => null;
+
+    public State State;
+    public StateValue V;
+}
+
+[Guest]
+public partial class Hero { }
+
+[Guest]
+public partial class HeroObject { }
+
+public enum State
+{
+    A,
+}
+
+public enum StateValue
+{
+    B,
+}
+
+==== names by hand
+[Guest("game")]
+public partial class Game
+{
+    [Guest("a b")]
+    public int A;
+
+    [Guest("")]
+    public int B;
+
+    [Guest(null)]
+    public int C;
+
+    [Guest("x\"y")]
+    public int D;
+
+    [Guest("Pay")]
+    public int E;
+
+    [Guest("_x")]
+    public int F;
+
+    [Guest("x_")]
+    public int G;
+
+    [Guest("a-b")]
+    public int H;
+
+    [Guest("9a")]
+    public int I;
+}
+
+==== names of JavaScript as members
+[Guest("game")]
+public partial class Game
+{
+    public Hero H() => null;
+
+    public int Constructor() => 0;
+
+    public int Then;
+    public int Prototype;
+    public int __proto__;
+    public int Length;
+}
+
+[Guest]
+public partial class Hero
+{
+    public int constructor;
+
+    public int Then() => 0;
+
+    public int toString() => 0;
+
+    public int valueOf;
+
+    public int hasOwnProperty() => 0;
+}
+
+==== new member in a class below
+[Guest("game")]
+public partial class Game
+{
+    public Hero H() => null;
+
+    public Boss B() => null;
+}
+
+[Guest]
+public partial class Hero
+{
+    public int Level = 1;
+}
+
+[Guest]
+public partial class Boss : Hero
+{
+    public new string Level = "high";
+}
+
+==== no members
+[Guest("game")]
+public partial class Game { }
+
+==== nullable arrays of arrays
+// nullable
+[Guest("game")]
+public partial class Game
+{
+    public int[]?[] A(int[]?[] x) => x;
+
+    public string?[]?[] B(string?[]?[] x) => x;
+
+    public byte[]?[] C(byte[]?[] x) => x;
+}
+
+==== object in a record as an argument
+// has not: hero: hero,
+[Guest("game")]
+public partial class Game
+{
+    public void Move(Step s) { }
+
+    public Hero Make() => null;
+}
+
+[Guest]
+public partial class Hero
+{
+    public int Hp;
+}
+
+[Guest]
+public partial struct Step
+{
+    public Hero Hero;
+    public int X;
+}
+
+==== obsolete member as an error
+[Guest("game")]
+public partial class Game
+{
+    [Obsolete("use New", true)]
+    public void Old() { }
+
+    public void New() { }
+}
+
+==== obsolete member
+[Guest("game")]
+public partial class Game
+{
+    [Obsolete("use New")]
+    public void Old() { }
+
+    public void New() { }
+}
+
+==== open above, hidden below
+// has not: kill
+[Guest("game")]
+public partial class Game
+{
+    public Boss B() => null;
+}
+
+[Guest]
+public partial class Hero
+{
+    public virtual void Kill() { }
+
+    public int Hp;
+}
+
+[Guest]
+public partial class Boss : Hero
+{
+    [GuestHidden]
+    public override void Kill() { }
+}
+
+==== overloads
+// says: guests have pay already
+[Guest("game")]
+public partial class Game
+{
+    public void Pay(int a) { }
+
+    public void Pay(string a) { }
+
+    public void Pay(int a, int b) { }
+}
+
+==== parameter self
+[Guest("game")]
+public partial class Game
+{
+    public Hero Find(int self) => null;
+}
+
+[Guest]
+public partial class Hero
+{
+    public int Hit(int self, int by) => self;
+}
+
+==== parameters that differ in case
+[Guest("game")]
+public partial class Game
+{
+    public int Add(int a, int A) => a + A;
+}
+
+==== private things in public clothes
+[Guest("game")]
+partial class Game
+{
+    public Kind K;
+
+    public Offer[] O() => null;
+}
+
+enum Kind
+{
+    A,
+    B,
+}
+
+[Guest]
+partial struct Offer
+{
+    public Kind K;
+    public List<Kind> Ks;
+}
+
+==== property and its setter method
+// says: SetGold
+[Guest("game")]
+public partial class Game
+{
+    public int Gold { get; set; }
+
+    public void SetGold(int x) { }
+}
+
+==== readonly struct
+[Guest("game")]
+public partial class Game
+{
+    public Offer Find() => default;
+}
+
+[Guest]
+public readonly partial struct Offer
+{
+    public readonly int Price;
+
+    public Offer(int p)
+    {
+        Price = p;
+    }
+}
+
+==== record class
+// latest
+[Guest("game")]
+public partial class Game
+{
+    public Hero Find() => null;
+}
+
+[Guest]
+public partial record Hero
+{
+    public string Name { get; set; }
+}
+
+==== record struct
+// latest
+[Guest("game")]
+public partial class Game
+{
+    public Offer Find() => default;
+}
+
+[Guest]
+public partial record struct Offer(string Name, int Price);
+
+==== record with a constructor
+// latest
+[Guest("game")]
+public partial class Game
+{
+    public Hero Find() => null;
+}
+
+[Guest]
+public partial record class Hero(string Name, int Price);
+
+==== ref out in params
+// says: is ref, out or in
+[Guest("game")]
+public partial class Game
+{
+    public void A(ref int x) { }
+
+    public void B(out int x)
+    {
+        x = 0;
+    }
+
+    public void C(in int x) { }
+
+    public int D(params int[] all) => 0;
+
+    public ref int E() => throw null;
+}
+
+==== ref result
+[Guest("game")]
+public partial class Game
+{
+    int g;
+
+    public ref int Gold() => ref g;
+
+    public ref readonly int Silver => ref g;
+    public ref int Bronze => ref g;
+}
+
+==== ref struct
+// latest
+[Guest("game")]
+public partial class Game { }
+
+[Guest]
+public ref partial struct Offer
+{
+    public int Price;
+}
+
+==== required field
+// latest
+[Guest("game")]
+public partial class Game
+{
+    public Offer Find() => default;
+}
+
+[Guest]
+public partial struct Offer
+{
+    public required string Name;
+    public int Price;
+}
+
+==== root below a root
+[Guest("game")]
+public partial class Game
+{
+    public int Gold;
+
+    public Shop S() => null;
+}
+
+[Guest("shop")]
+public partial class Shop : Game
+{
+    public int Price;
+
+    public Game Up() => this;
+}
+
+==== root named Math
+[Guest("Math")]
+public partial class Game
+{
+    public int Gold;
+
+    public int Pay(int price) => price;
+
+    public Hero Find() => null;
+}
+
+[Guest]
+public partial class Hero
+{
+    public int Hp;
+}
+
+==== root named default
+[Guest("default")]
+public partial class Game
+{
+    public int Gold;
+
+    public int Pay(int price) => price;
+
+    public Hero Find() => null;
+}
+
+[Guest]
+public partial class Hero
+{
+    public int Hp;
+}
+
+==== root named end
+[Guest("end")]
+public partial class Game
+{
+    public int Gold;
+
+    public int Pay(int price) => price;
+
+    public Hero Find() => null;
+}
+
+[Guest]
+public partial class Hero
+{
+    public int Hp;
+}
+
+==== root named guest
+[Guest("guest")]
+public partial class Game
+{
+    public int Gold;
+
+    public int Pay(int price) => price;
+
+    public Hero Find() => null;
+}
+
+[Guest]
+public partial class Hero
+{
+    public int Hp;
+}
+
+==== root named import
+[Guest("import")]
+public partial class Game
+{
+    public int Gold;
+
+    public int Pay(int price) => price;
+
+    public Hero Find() => null;
+}
+
+[Guest]
+public partial class Hero
+{
+    public int Hp;
+}
+
+==== root named name
+[Guest("name")]
+public partial class Game
+{
+    public int Gold;
+
+    public int Pay(int price) => price;
+
+    public Hero Find() => null;
+}
+
+[Guest]
+public partial class Hero
+{
+    public int Hp;
+}
+
+==== root named world
+[Guest("world")]
+public partial class Game
+{
+    public int Gold;
+
+    public int Pay(int price) => price;
+
+    public Hero Find() => null;
+}
+
+[Guest]
+public partial class Hero
+{
+    public int Hp;
+}
+
+==== root with a name of capitals
+[Guest("GAME")]
+public partial class Game
+{
+    public int Gold;
+}
+
+[Guest("myShop")]
+public partial class Shop
+{
+    public int Gold;
+}
+
+==== setter method and the property behind it
+// says: Gold
+[Guest("game")]
+public partial class Game
+{
+    public void SetGold(int x) { }
+
+    public int Gold { get; set; }
+    public int Silver;
+}
+
+==== static and const
+[Guest("game")]
+public partial class Game
+{
+    public static int S;
+    public const int C = 5;
+
+    public static void T() { }
+
+    public static Game I { get; }
+    public int this[int i] => i;
+
+    public static Game operator +(Game a, Game b) => a;
+
+    public static implicit operator int(Game g) => 0;
+}
+
+==== struct half readonly
+// says: Name
+[Guest("game")]
+public partial class Game
+{
+    public Offer Find() => default;
+}
+
+[Guest]
+public partial struct Offer
+{
+    public readonly string Name;
+    public int Price;
+    public string Label => Name;
+}
+
+==== struct with 64 fields
+[Guest("game")] public partial class Game { public Big N; public Big Copy(Big b) => b; } [Guest] public partial struct Big { public int Ff1; public int Ff2;
+public int Ff3; public int Ff4; public int Ff5; public int Ff6; public int Ff7; public int Ff8; public int Ff9; public int Ff10; public int Ff11; public int
+Ff12; public int Ff13; public int Ff14; public int Ff15; public int Ff16; public int Ff17; public int Ff18; public int Ff19; public int Ff20; public int Ff21;
+public int Ff22; public int Ff23; public int Ff24; public int Ff25; public int Ff26; public int Ff27; public int Ff28; public int Ff29; public int Ff30; public
+int Ff31; public int Ff32; public int Ff33; public int Ff34; public int Ff35; public int Ff36; public int Ff37; public int Ff38; public int Ff39; public int
+Ff40; public int Ff41; public int Ff42; public int Ff43; public int Ff44; public int Ff45; public int Ff46; public int Ff47; public int Ff48; public int Ff49;
+public int Ff50; public int Ff51; public int Ff52; public int Ff53; public int Ff54; public int Ff55; public int Ff56; public int Ff57; public int Ff58; public
+int Ff59; public int Ff60; public int Ff61; public int Ff62; public int Ff63; public int Ff64; }
+
+==== struct with GuestRead
+[Guest("game")]
+public partial class Game
+{
+    public Booking B;
+}
+
+[Guest]
+public partial struct Booking
+{
+    public bool GuestRead;
+}
+
+==== struct with a field GuestType
+[Guest("game")]
+public partial class Game
+{
+    public Booking B;
+}
+
+[Guest]
+public partial struct Booking
+{
+    public int GuestType;
+}
+
+==== struct with itself in a list
+// says: has itself in it
+[Guest("game")]
+public partial class Game
+{
+    public Node N;
+}
+
+[Guest]
+public partial struct Node
+{
+    public int X;
+    public Node[] Below;
+}
+
+==== tasks of all kinds
+// nullable
+[Guest("game")]
+public partial class Game
+{
+    [GuestCanFail]
+    public Task<Offer?> A(int[] x) => null!;
+
+    [GuestCanFail]
+    public Task B() => null!;
+
+    public ValueTask<Hero?> C() => default;
+
+    [GuestCanFail]
+    public ValueTask D() => default;
+
+    public async Task<List<Offer>> E(Hero h)
+    {
+        await Task.Yield();
+        return null!;
+    }
+
+    public Task<int?>? F() => null;
+
+    public async void G()
+    {
+        await Task.Yield();
+    }
+
+    public Task<Kind> H() => null!;
+
+    public Task<double> I;
+}
+
+[Guest]
+public partial struct Offer
+{
+    public int X;
+}
+
+[Guest]
+public partial class Hero
+{
+    public Task<Hero> Friend(Hero? h) => null!;
+}
+
+public enum Kind
+{
+    A = 4,
+    B,
+}
+
+==== two nested enums of one name
+[Guest("game")]
+public partial class Game
+{
+    public Door.State D;
+    public Window.State W;
+}
+
+public class Door
+{
+    public enum State
+    {
+        Open,
+        Shut,
+    }
+}
+
+public class Window
+{
+    public enum State
+    {
+        Clean,
+        Dirty,
+    }
+}
+
+==== two roots that share an enum
+[Guest("game")]
+public partial class Game
+{
+    public Rarity Best;
+
+    public Hero Find() => null;
+}
+
+[Guest("shop")]
+public partial class Shop
+{
+    public Rarity Best;
+
+    public Hero Find() => null;
+}
+
+public enum Rarity
+{
+    Common,
+    Rare,
+}
+
+[Guest]
+public partial class Hero
+{
+    public int Hp;
+
+    public int Hit(int by) => by;
+}
+
+==== two structs of one name
+namespace A
+{
+    [Guest]
+    public partial struct Offer
+    {
+        public int X;
+    }
+}
+
+namespace B
+{
+    [Guest]
+    public partial struct Offer
+    {
+        public int Y;
+    }
+
+    [Guest("game")]
+    public partial class Game
+    {
+        public Offer O;
+        public A.Offer P;
+    }
+}
+
+==== types named as those of JavaScript
+[Guest("game")]
+public partial class Game
+{
+    public Map M() => null;
+
+    public Set S;
+
+    public Promise P() => null;
+
+    public Array2 A;
+    public Error E;
+
+    public Function F() => null;
+
+    public Object2 O;
+
+    public Symbol Y() => null;
+
+    public Date D;
+    public Record R;
+}
+
+[Guest]
+public partial class Map
+{
+    public int Width;
+    public Set[] Sets;
+}
+
+[Guest]
+public partial struct Set
+{
+    public int X;
+}
+
+[Guest]
+public partial class Promise
+{
+    public int X;
+}
+
+public enum Array2
+{
+    A,
+}
+
+[Guest]
+public partial struct Error
+{
+    public int Code;
+}
+
+[Guest]
+public partial class Function
+{
+    public int X;
+}
+
+public enum Object2
+{
+    A,
+}
+
+[Guest]
+public partial class Symbol
+{
+    public int X;
+}
+
+[Guest]
+public partial struct Date
+{
+    public int X;
+}
+
+public enum Record
+{
+    A,
+}
+
+==== types named as those of WIT and Rust
+[Guest("game")]
+public partial class Game
+{
+    public Option O;
+
+    public Result R() => null;
+
+    public String2 S;
+    public List L;
+    public Vec V;
+    public Box B;
+    public Self2 F;
+
+    public Resource Q() => null;
+
+    public Own W;
+    public Type T;
+    public Interface I;
+    public World D;
+    public Some M;
+}
+
+[Guest]
+public partial struct Option
+{
+    public int X;
+}
+
+[Guest]
+public partial class Result
+{
+    public int X;
+    public string Name;
+}
+
+public enum String2
+{
+    A,
+}
+
+[Guest]
+public partial struct List
+{
+    public int X;
+}
+
+[Guest]
+public partial struct Vec
+{
+    public float X;
+}
+
+[Guest]
+public partial struct Box
+{
+    public int X;
+}
+
+public enum Self2
+{
+    A,
+}
+
+[Guest]
+public partial class Resource
+{
+    public int X;
+
+    public int New() => 0;
+
+    public void Drop() { }
+}
+
+public enum Own
+{
+    A,
+}
+
+public enum Type
+{
+    A,
+}
+
+public enum Interface
+{
+    A,
+}
+
+public enum World
+{
+    A,
+}
+
+public enum Some
+{
+    None,
+    Some,
+    Ok,
+    Err,
+}
+
+==== types named as those of a browser
+[Guest("game")]
+public partial class Game
+{
+    public Event E() => null;
+
+    public Node N() => null;
+
+    public Text T;
+    public Range R;
+
+    public Item I() => null;
+
+    public Selection S;
+}
+
+[Guest]
+public partial class Event
+{
+    public int Id;
+}
+
+[Guest]
+public partial class Node
+{
+    public int Id;
+}
+
+public enum Text
+{
+    A,
+}
+
+[Guest]
+public partial struct Range
+{
+    public int From;
+}
+
+[Guest]
+public partial class Item
+{
+    public int Id;
+}
+
+[Guest]
+public partial struct Selection
+{
+    public int Start;
+    public int Type;
+}
+
+==== types that cannot cross
+// says: guests cannot have the type
+[Guest("game")]
+public partial class Game
+{
+    public object A;
+    public decimal B;
+    public char C;
+    public DateTime D;
+    public (int, int) E;
+    public Dictionary<string, int> F;
+    public Action G;
+    public nint H;
+
+    public Span<int> I() => default;
+
+    public IEnumerable<int> J;
+    public int[,] K;
+    public dynamic L;
+    public event Action M;
+
+    public Task<Task<int>> N() => null;
+
+    public IReadOnlyList<int> O;
+    public Guid P;
+    public Type Q;
+    public int R;
+    public Half S;
+    public Int128 T;
+}
+
+==== underscores in names of namespaces
+namespace A_B
+{
+    [Guest]
+    public partial struct C
+    {
+        public int X;
+    }
+}
+
+namespace A.B
+{
+    public enum C
+    {
+        One = 3,
+        Two = 5,
+    }
+
+    [Guest("game")]
+    public partial class Game
+    {
+        public A_B.C[] X() => null;
+
+        public A.B.C[] Y() => null;
+    }
+}
+
+==== unicode names
+[Guest("game")]
+public partial class Game
+{
+    public int Größe;
+    public int Fine;
+
+    public int Straße() => 0;
+
+    [Guest("size")]
+    public int Länge;
+
+    public void Set(int höhe) { }
+}
+
+==== word of C# as a class
+[Guest("game")]
+public partial class @event
+{
+    public int Gold;
+}
+
+==== word of C# as a namespace
+namespace My.@params.@base
+{
+    [Guest("game")]
+    public partial class Game
+    {
+        public Kind K;
+        public Kind[] Ks;
+        public Kind? M;
+        public string[] T;
+    }
+
+    public enum Kind
+    {
+        A = 3,
+        B = 9,
+    }
+}
+
+==== word of C# as an enum
+[Guest("game")]
+public partial class Game
+{
+    public @enum K;
+
+    public @enum[] Ks() => null;
+}
+
+public enum @enum
+{
+    @in = 3,
+    @out = 5,
+}
+
+==== words of C# as a field
+[Guest("game")]
+public partial class Game
+{
+    public Look Get() => default;
+}
+
+[Guest]
+public partial struct Look
+{
+    public int @default;
+    public bool @checked;
+}
+
+==== words of C# as a method
+[Guest("game")]
+public partial class Game
+{
+    public void @new(int @class) { }
+
+    public int @lock;
+    public int @event { get; set; }
+}
+
+==== words that differ after folding
+[Guest("game")]
+public partial class Game { }
+
+public enum HP_Kind
+{
+    A,
+}
+
+[Guest]
+public partial class HPKind
+{
+    public HP_Kind K;
+}
+
+[Guest]
+public partial class HpKind
+{
+    public int K;
+}

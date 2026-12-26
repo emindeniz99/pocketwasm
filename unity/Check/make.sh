@@ -4,6 +4,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; out="$1"; mkdir -p "$out"
 cc() { local name="$1"; shift; clang --target=wasm32 -O2 -ffreestanding -fno-builtin -nostdlib -Wl,--no-entry -Wl,--strip-all "$@" -o "$out/$name.wasm"; }
 cc test "$here/test.c"; cc wasi -DWASI=1 "$here/test.c"; cc exit3 -DWASI=4 "$here/test.c"
+echo '__attribute__((import_module("guest:shop/shop"), import_name("gold"))) int gold(void); __attribute__((export_name("twice"))) int twice(void) { return 2 * gold(); }' > "$out/guest.c"; cc guest "$out/guest.c"
 echo 'typedef int V __attribute__((vector_size(16))); __attribute__((export_name("f"))) int f(int a) { V v = { a, 2, 3, 4 }; v *= v; return v[0] + v[1] + v[2] + v[3]; }' > "$out/simd.c"; cc simd -msimd128 "$out/simd.c"
 echo 'int g(int n) { if (!n) return 7; __attribute__((musttail)) return g(n - 1); } __attribute__((export_name("f"))) int f(int n) { if (n < 0) return 0; __attribute__((musttail)) return g(n); }' > "$out/tail.c"; cc tail -mtail-call -O0 "$out/tail.c"
 printf '\0asm\1\0\0\0\1\4\1\x60\0\0\x0d\3\1\0\0' > "$out/exceptions.wasm"

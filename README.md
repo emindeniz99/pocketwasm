@@ -165,6 +165,8 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 **Components.** With the define `WASM_COMPONENTS` a plugin can take and give texts, lists and records, wait for a function of the game, use WASI 0.2 or 0.3, and ask the servers that you allow: [docs/components.md](docs/components.md). That adds 59 to 98 KB to a game that has the define, and nothing to others.
 
+**One class for every guest.** Mark a class of the game with `[Guest("game")]`, and plugins in Rust, C, C++ and Go can use it, and scripts in JavaScript, Lua and Python: [docs/guests.md](docs/guests.md). A source generator writes the code, a `.wit` file, and types for editors. That adds 16 KB for plugins, 36 for scripts or 47 for both to a game that has the define `WASM_GUESTS`, and nothing to others. [samples/one-game](samples/one-game) runs the same shop in all five languages.
+
 **Many languages.** Rust, C, Go, Kotlin, Dart, Java, Python and others: [docs/languages.md](docs/languages.md) says which to take for a mod, how large and how fast each is, and what to do with files that have old exceptions. Some need a file of [plugins/languages](plugins/languages/README.md) beside the core. Plugins of Extism run with [plugins/extism](plugins/extism/README.md).
 
 [samples/two-engines](samples/two-engines) gives one list of C# functions to two engines, a JavaScript engine in C# that is not public yet and QuickJS on this core, and runs the same script on both. You can read it, and not run it. `test/Use` runs Lua 5.4 and a plugin in Rust.

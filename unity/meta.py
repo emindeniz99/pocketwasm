@@ -14,6 +14,43 @@ package, name, target = (sys.argv + [""])[1:4]
 END = "  userData:\n  assetBundleName:\n  assetBundleVariant:\n"
 SCRIPTED = "ScriptedImporter:\n  internalIDToNameTable: []\n  externalObjects: {}\n  serializedVersion: 2\n" + END + "  script: {fileID: 11500000, guid: %s, type: 3}\n"
 
+# For no platform, with the label RoslynAnalyzer: Unity gives it to the compiler only, for WasmCore and each assembly that refers to it.
+ANALYZER = """labels:
+- RoslynAnalyzer
+PluginImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  iconMap: {}
+  executionOrder: {}
+  defineConstraints: []
+  isPreloaded: 0
+  isOverridable: 0
+  isExplicitlyReferenced: 0
+  validateReferences: 1
+  platformData:
+  - first:
+      : Any
+    second:
+      enabled: 0
+      settings:
+        Exclude Editor: 1
+        Exclude Linux64: 1
+        Exclude OSXUniversal: 1
+        Exclude Win: 1
+        Exclude Win64: 1
+  - first:
+      Any:
+    second:
+      enabled: 0
+      settings: {}
+  - first:
+      Editor: Editor
+    second:
+      enabled: 0
+      settings:
+        DefaultValueInitialized: true
+"""
+
 
 def guid(kind, path):
     return hashlib.sha1(("%s:%s:%s" % (kind, name, path)).encode(), usedforsecurity=False).hexdigest()[:32]
@@ -25,6 +62,8 @@ def importer(path):
         return "MonoImporter:\n  externalObjects: {}\n  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n  icon: {instanceID: 0}\n" + END
     if end == ".asmdef":
         return "AssemblyDefinitionImporter:\n  externalObjects: {}\n" + END
+    if end == ".dll":
+        return ANALYZER + END
     if end == ".wasm":
         return SCRIPTED % guid("file", "Editor/WasmImporter.cs")
     if end == ".shader":

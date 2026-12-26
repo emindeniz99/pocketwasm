@@ -29,6 +29,9 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | Kept modules | 3.3 | 3.7 |
 | Programs for threads | 4.0 | 2.6 |
 | Signed modules | 6.0 | 8.8 |
+| One class for all guests | 39.0 | 35.6 |
+| Plugins for them | 8.2 | 7.9 |
+| Scripts for them | 25.8 | 24.2 |
 | Component Model | 98.1 | 91.4 |
 | Async in components | 20.9 | 19.6 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |

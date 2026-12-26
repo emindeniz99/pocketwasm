@@ -42,7 +42,12 @@ What is settled and why. Change this page before the code that it describes.
 - **The place for compiled modules is off without `WASM_COMPILED`** (2026-12-26). Only a game that brings such a file needs it. While a compiled function runs, nothing can pause: its variables are on the stack of C#.
 - **What one language wants of its host is a file of C# in `plugins/languages`**, and the core knows none of them (2026-12-26). They cost 0.5 to 40 KB, and a game takes the ones that it needs.
 - **Our own format for signatures stays for now.** The one of tool-conventions is a work in progress and disagrees with its own tool. `plugins/signatures` reads it. Our section is called `signature.ed25519`, because theirs is `signature`: a tool that looks for one does not take the other for it.
-- **No Lua or QuickJS in this project.** What C# has to know of an engine is some 100 lines (`samples/two-engines/QuickJs.cs`, `Lua` in `test/Use`) and belongs to the game or a package of its own.
+- **One class with `[Guest]` for every guest** (2026-12-26). A source generator writes the `.wit` file and typed imports for compiled plugins, and one small protocol of bytes for engines of scripts. It is a package of its own, `src/WasmCore.Guests`, behind the define `WASM_GUESTS`; the core knows nothing of it. [Why, with numbers](research/2026-12-26-one-binding-for-all.md).
+- **An object of the game is a number for a guest, and C# counts how often it sent it.** The engine says how many it lets go of. So neither side needs to know what is under way in the other.
+- **The code that the generator writes into the game needs no check of an array** (2026-12-26). It stands in the assembly of the game, where nobody asks il2cpp for the checks, and Unity's WebGL leaves them out. So it reaches into an array only at a place that `Which`, `Case` or its own loop has compared before. All that touches the memory of a guest is in `src/WasmCore.Guests`, which has the checks.
+- **What the generator cannot do right is a line of the compiler, never a guess.** A name that is taken, a member that a class below hides, a field that nobody can set: each says what to change.
+- **After a trap in an engine for scripts, no call goes on in it.** Each open call ends with the same trap, and the outermost one puts the engine back or closes it. An exception of the game waits until the engine is at rest.
+- **Lua and QuickJS stand in `plugins/guests` as scripts that build them** (2026-12-26, before that not at all). The bridge in C is ours, 19 KB in QuickJS; the engines are downloaded by their hash, and no file of them is in the repository.
 
 ## Not built, and why
 

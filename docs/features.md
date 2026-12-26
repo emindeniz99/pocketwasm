@@ -58,4 +58,4 @@ The tests are the official ones, without those about the text format.
 | [half-precision](https://github.com/WebAssembly/half-precision) | 2 | late, only with SIMD |
 | [compilation-hints](https://github.com/WebAssembly/compilation-hints) | 2 | nothing to do: a custom section that an engine may skip |
 
-Proposals about JavaScript, the web and the text format have no place in this core. The Component Model is a part of its own, off without the define `WASM_COMPONENTS`: [components.md](components.md).
+Proposals about JavaScript, the web and the text format have no place in this core. The Component Model is a part of its own, off without the define `WASM_COMPONENTS`: [components.md](components.md). So are classes with `[Guest]` for plugins and scripts, with the define `WASM_GUESTS`: [guests.md](guests.md).

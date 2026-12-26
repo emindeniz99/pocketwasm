@@ -33,14 +33,18 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | Unity components | `WASM_NO_BEHAVIOUR` | 18428 | 21146 |
 | Modules from a server | `WASM_NO_URL` | 3271 | 3592 |
 | Kept modules | `WASM_NO_LOADER` | 3260 | 3730 |
+| Plugins for them | `WASM_NO_GUEST_PLUGINS` | 8200 | 7890 |
+| Scripts for them | `WASM_NO_GUEST_SCRIPTS` | 25793 | 24228 |
 | Async in components | `WASM_NO_ASYNC` | 20880 | 19567 |
 
 | What it pays for it | Symbol | Minimal | High |
 |---|---|---:|---:|
 | Programs for threads | `WASM_ATOMICS` | 4017 | 2639 |
 | Signed modules | `WASM_SIGNATURES` | 5969 | 8806 |
+| One class for all guests | `WASM_GUESTS` | 39017 | 35564 |
 | Component Model | `WASM_COMPONENTS` | 98134 | 91398 |
 | Proposals that can still change | `WASM_PROPOSALS` | 3817 | 3279 |
+| Modules as C#, only the place for them | `WASM_COMPILED` | 7145 | 3046 |
 | The instructions of the stack switching proposal | `WASM_SWITCHING` | 5195 | 4767 |
 | Modules as C#, only the place for them | `WASM_COMPILED` | 7650 | 2108 |
 | Modules that tools/lower made simple, with objects, on top of Tiny | `WASM_LOWERED` | 2075 | 863 |

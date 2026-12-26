@@ -3,18 +3,19 @@
 #   core        the form of the C#, the checks of arrays that WebGL needs, the links of the pages, builds with each part taken out, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8
 #   spec        the official tests: 2.0, 3.0, proposals, in slices, the smallest build
 #   components  the Component Model, its programs and attacks, wasi:http and the like
+#   guests      classes with [Guest]: plugins, scripts, the types for editors, a sample in five languages, and attacks on all of it
 #   pages       what the pages show, as somebody who copies it
 #   languages   programs of 14 languages. The first time downloads their tools, 900 MB
 #   lower       modules that tools/lower made simple before: official tests, random, damaged and hostile ones, two languages
 #   safety      damaged and hostile modules
 #   compiled    modules as C#, which tools/to-csharp writes
 #   sizes       fails when the tables of sizes are of another core. Only when it is named: a full run says it in a note, because tools/sizes.py takes ten minutes and one run before a release does for many changes
-# Not here: test/il2cpp.sh, test/mono.sh, test/AttackAround, test/Faults/plant.py and test/Lower/faults.py, which take longer.
+# Not here: test/il2cpp.sh, test/mono.sh, test/AttackAround, test/Faults/plant.py, test/Faults/guests.py and test/Lower/faults.py, which take longer.
 set -uo pipefail
 case "${1:-}" in -*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
-for one in "$@"; do case $one in core | spec | components | pages | languages | lower | safety | compiled | sizes) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
+for one in "$@"; do case $one in core | spec | components | guests | pages | languages | lower | safety | compiled | sizes) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
 "$(dirname "$0")/needs.sh" || exit 2
-parts=" ${*:-core spec components pages languages lower safety compiled} "; part() { [[ "$parts" = *" $1 "* ]]; }
+parts=" ${*:-core spec components guests pages languages lower safety compiled} "; part() { [[ "$parts" = *" $1 "* ]]; }
 here="$(cd "$(dirname "$0")" && pwd)"; out="$(mktemp -d "${TMPDIR:-/tmp}/check.XXXX")"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 declare -A pids; all=()
@@ -32,7 +33,9 @@ without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_SWITCHING WASM_LOWERED W
   more="${none/WASM_NO_PIECES /}"; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_LOWERED;WASM_NO_VALIDATOR;${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
   # The Component Model beside each part. It needs pausing.
   for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR ${none/WASM_NO_PAUSE /}; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore.Components" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
-  echo "61 builds, each part taken out alone and left in alone"; }
+  # Classes with [Guest] beside each part. Nothing of them needs one.
+  for one in WASM_NO_VALIDATOR WASM_NO_SNAPSHOTS WASM_NO_PAUSE "$none WASM_NO_VALIDATOR"; do dotnet build "$here/../src/WasmCore.Guests" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${one// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
+  echo "63 builds, each part taken out alone and left in alone"; }
 if part core; then
   start format "$here/../tools/format.sh" -check; wait_for format
   start without without; wait_for without
@@ -73,6 +76,13 @@ if part components; then
   start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"; wait_for components-core
   start components-sync env TICKS=WASM_NO_ASYNC "$here/Components/run.sh"; wait_for components-sync; start programs-sync env TICKS=WASM_NO_ASYNC "$here/ComponentPrograms/run.sh"; wait_for programs-sync
   start components-least env TICKS="WASM_NO_ASYNC WASM_NO_VALIDATOR" "$here/Components/run.sh"; wait_for components-least
+fi
+if part guests; then
+  # One class for every guest: compiled plugins, scripts, and what editors say of the generated types.
+  start guests "$here/Guests/run.sh"; wait_for guests; start guest-types "$here/Guests/types/run.sh"; start one-game "$here/../samples/one-game/run.sh"; wait_for guest-types; wait_for one-game
+  # The same guests as components that plugins/components/join makes plain again.
+  start guests-converted "$here/ComponentConverter/guests.sh"; wait_for guests-converted
+  start guests-attack "$here/AttackGuests/run.sh"; wait_for guests-attack
 fi
 if part pages; then
   # What the pages show, as somebody who copies it.
