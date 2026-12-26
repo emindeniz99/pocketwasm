@@ -42,7 +42,7 @@ static class Program
             wasi = a[0] == "values" || a[0] == "hurt" || a[0] == "hogs" ? null : File.ReadAllBytes(a[2]);
         if (a[0] == "values")
             return ValueTests.Run(tool, a[2]);
-#if WASM_STACKS
+#if !WASM_NO_ASYNC
         if (a[0] == "hogs")
             return Hurt.Hogs(tool, a[2]);
         if (a[0] == "hurt")

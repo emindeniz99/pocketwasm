@@ -21,8 +21,8 @@ typedef struct { u32 memory, realloc, encoding, inst; } Side;
 // The rest is for tasks.c: how both sides call, which type the result is, and the functions that call the function itself with registers from memory, and its callback.
 enum { FROM_ASYNC = 1, TO_ASYNC = 2, ASYNC_TYPE = 4, FROM_GAME = 8, TO_GAME = 16, TO_SERVICE = 32 };
 typedef struct { const Type *params, *result; Side from, to; u32 after, flags, id, run, callback; } Call;
-// memory: the number of its own one. worker, room: where the functions of these names stand.
-typedef struct { u32 insts, resources, memory, worker, room; struct { u32 home, drop; } of[]; } World;
+// memory: the number of its own one. room: where the function of this name stands.
+typedef struct { u32 insts, resources, memory, room; struct { u32 home, drop; } of[]; } World;
 
 // ---- memory of its own: blocks of powers of two, from 16 bytes on, with a list of free ones for each size
 

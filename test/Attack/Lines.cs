@@ -113,6 +113,7 @@ static class Lines
         }
         t.Same("memory.fill of 1.3 GB", filled + " " + one.Call("get", size - 1), "returned 7");
         t.Same("memory.copy of 1.3 GB", Misbehave.End(() => one.Call("copy", 0, 1, size - 1)), "returned");
+#if !WASM_NO_SNAPSHOTS
         t.Same(
             "save of 1.3 GB",
             Misbehave.End(() =>
@@ -123,6 +124,7 @@ static class Lines
             }),
             "returned"
         );
+#endif
     }
 
     // ---- work for a few bytes of the file
@@ -255,8 +257,9 @@ static class Lines
         }
         t.Same("a number of C# in a global", bad, "");
 
-        // A damaged state: a whole number of 31 bits in a variable for structures.
         var imports = new Func<Store, Imports>(s => new Imports().Add("e", "x", new Global(s, 'e', 0)));
+#if !WASM_NO_SNAPSHOTS
+        // A damaged state: a whole number of 31 bits in a variable for structures.
         store = new Store();
         byte[] state = new Instance(m, imports(store), store).Save();
         bad = "";
@@ -281,7 +284,7 @@ static class Lines
                     + " out of the middle of an array";
         }
         t.Same("a state with a whole number for a structure", bad, "");
-
+#endif
         // An array that needs a larger heap, with fuel for the array and not for the heap.
         Func<Limits, Store, Instance, long> fit = (limits, s, i) =>
         {

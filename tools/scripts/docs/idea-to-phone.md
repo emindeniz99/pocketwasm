@@ -8,7 +8,7 @@ Before your game goes to the store, look through the [building blocks](building-
 
 1. Copy the folder `samples/scripts` of the repository and make it yours: put your own pictures as PNG into its `pictures`, 512 by 512 like those that are there. Then make the panel with `--game` and that folder, and put it where your team can open it. [How](../README.md#the-panel)
 2. Put the package WebAssembly into the Unity project. [How](../../../unity/README.md#install)
-3. Copy into `Assets`: `Script.cs`, `JzScript.cs` and `Utf8.cs` from `tools/scripts/csharp`, and `EventHost.cs`, `EventBlocks.cs`, `UnityGame.cs` and `DemoGame.cs` from `host` of your folder of step 1.
+3. Copy into `Assets`: `Script.cs`, `JzScript.cs` and `Utf8.cs` from `tools/scripts/csharp`, and `EventHost.cs`, `EventBlocks.cs`, `UnityGame.cs` and `DemoGame.cs` from `host` of your folder of step 1, and `Checks.cs` from `src/WasmCore`.
 4. Copy the PNG files of `pictures` into `Assets/Resources/events`, also your own. Put sounds and effects for events there too. Write their names down: small letters, digits, - and _.
 5. Make an empty scene with one object and add the component **Demo Game** to it. This is your test game. Tick **Any Time**, so that an event can be tried before it begins.
    Write the words that players read, such as `gold` and `Close`, in their language into its fields. **Server** may stay empty; with an address, `https://` in front, the game asks it for `/events/...` and sends it reports of failures.
