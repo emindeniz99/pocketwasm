@@ -1,0 +1,128 @@
+# How to use it
+
+For somebody who writes C#, in Unity or in .NET. Begin with [Try it](../README.md#try-it): this page takes up each word of that program again and goes on from there. In Unity a component does the first steps for you, and [its pages](../unity/README.md) say how.
+
+| You look for | |
+|---|---|
+| a function of the game for the plugin, a call of the plugin | [Functions and their types](#functions-and-their-types) |
+| what goes wrong, and how you see it | [Errors](#errors) |
+| texts and arrays in the plugin's memory | [Memory](#memory) |
+| a start that takes too long | [States and starts](#states-and-starts) |
+| a call that is longer than a frame, a download in the middle of one | [Calls over many frames](#calls-over-many-frames) |
+| files that a server gives | [Modules from a server](#modules-from-a-server) |
+| a crash without an exception | [What a thread needs](#what-a-thread-needs) |
+
+## Functions and their types
+
+```csharp
+var imports = new Imports().Add("game", "say", "ii:", c => { Show(c.Text(0)); return 0; });    // the plugin calls the game
+var instance = new Instance(module, imports);
+long sum = instance.Call("add", 2, 3);                                                         // the game calls the plugin
+```
+
+`"ii:"` is the type of a function: two whole numbers of 32 bits, no result. A text takes two of them, its place and its length: `c.Text(0)` reads both. The next number is then `c.Int(2)`, `c.Float(2)` or `c.Double(2)`. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
+
+## Errors
+
+| What happened | You get |
+|---|---|
+| the file is damaged, the module wrong or hostile, a limit is reached, `Call` has a name that is not there | a `WasmTrap`. Its `Kind` says which of these |
+| too few or too many arguments | an `ArgumentException` |
+| your own C# function threw | your exception. It passes through the module unchanged |
+| the module exports no memory | `Memory` is null |
+
+`Kind` is `Engine` when this library made a mistake: please report it.
+
+**Where it was:** `Calls` of the trap has the functions, `at buy (shop 3:wasm-function[12]:0x1a2)`, as a browser prints them. `Report()` is a short text to log or send home. The line of the source comes from `tools/where.mjs` [with a source map](research/2026-12-26-where-a-trap-was.md), and from `wasm-tools addr2line` [for Rust and C](net.md#a-server-with-plugins-of-customers).
+
+## Memory
+
+**A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)`, `Memory.Read` and `Memory.Write` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
+
+**Memory exists where somebody wrote to it**, in pieces of 64 KB. QuickJS holds 384 KB of its 1,344 KB after the start. A large event takes more, and `instance.Restore(state)` gives it back. [How it works and what it costs](memory.md).
+
+## States and starts
+
+**A state** is all that an instance has in its memory: `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
+
+**A start that takes long**, such as a script engine with a library of the game: do it once on your computer. [tools/started](../tools/started/README.md) writes a module that stands where the start ended, and the game downloads it as any other.
+QuickJS with a library of 52 KB is ready after 5 ms instead of 160, at the first start on a device too, and the app has nothing for it.
+
+**Saved starts** are for what only the device can do, and for modules that the tool refuses. `new SavedStart(path, version).Start(module, imports, () => new Store(), first)` does `first` once, saves the state in a file and goes on from it at the next starts.
+A damaged file, or one of another module or version, is not used. [What a file can do and what it brings along](research/2026-12-25-saved-start.md). `WASM_NO_SAVED_START` takes it out.
+
+## Calls over many frames
+
+`Begin` makes a call that can take many frames, and nothing runs before `RunFor` or `Run`:
+
+```csharp
+Execution call = instance.Begin("eval", script);
+while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame; Run(100000) counts steps instead
+long result = call.Result;
+```
+
+**`Limits.Fuel` does not end a call in slices**, because each slice has its own steps. For code that you do not trust, count the slices and call `call.Stop()`, as [the server](net.md#a-server-with-plugins-of-customers) does.
+
+A C# function can say that its result comes later. The module sees a plain call, so a script writes `let page = load(url)` and needs no promise:
+
+```csharp
+imports.Add("game", "load", "ii:i", c => { Pending later = c.Wait(); StartDownload(c.Text(0), page => later.Done(page)); return 0; });
+```
+
+`page` is a number here, as every result: the place where your function wrote the text into the module's memory.
+
+It works without a thread, so also in a browser. While a call is paused:
+
+- You may call the same instance; `Done` often needs that, to make a text in the module's memory. More calls can be paused at the same time, and they go on in any order. Each counts against `Limits.Bytes` with its registers.
+- `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance.
+- A state cannot be saved.
+- **Threads:** a `Module` can serve many at the same time; a `Store` with its instances belongs to one at a time.
+- A call that the module makes through C# cannot stop in the middle, because the C# function would have to stop too. It runs to its end on the fuel of `Limits`, and `c.Wait()` in it is a trap.
+
+**A plugin can keep many calls of its own** that go on by turns, for tasks, `async` or green threads: [stacks.md](stacks.md).
+
+## Modules from a server
+
+The loader keeps downloaded modules in a folder, which has to be there. The game says which files it takes; the last good one stays until the next is written whole. `Find` gives null when there is none that the game takes, and `Keep` throws a `WasmTrap` for a file that it does not take. When a newer file is there that the game takes, `Keep` leaves that one, for the slower of two downloads may be the older one:
+
+```csharp
+var loader = new Loader(Application.persistentDataPath, (name, version, file) => Hash(file) == hashFromMyConfiguration);
+Module quickjs = loader.Find("quickjs", 3) ?? loader.Keep("quickjs", 3, await Download("quickjs.wasm"));
+```
+
+A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For an engine that is ready at once, keep [a started module](../tools/started/README.md).
+`instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. [Why there is no cache of translated code](research/2026-12-26-translated-code.md).
+
+**To take a version back,** say the highest one too: `loader.Find("quickjs", 3, 3) ?? loader.Keep("quickjs", 3, file, 3)` goes from 4 to 3. With a SHA-256 of your configuration that is not needed: the game takes no other file.
+
+Three ways to decide which files to take:
+
+| The game compares | It protects against | It adds |
+|---|---|---|
+| A SHA-256 that comes with the game's configuration over HTTPS | a file that was changed on its way, on a CDN or on the device. Not against somebody who can change your configuration | .NET's `SHA256` |
+| An RSA signature, with .NET's `RSA` | also against whoever holds your servers but not your key | 294 KB zipped in a game without other cryptography, measured once in another project |
+| An Ed25519 signature, with `Signature.Of(publicKey)` and `WASM_SIGNATURES` | the same. No expert has checked this code yet | see below |
+
+For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints its public half; `node tools/sign.mjs key.pem quickjs 3 in.wasm out.wasm` signs a module for its name and version. Keep `key.pem` out of the repository.
+
+## A plugin that writes code
+
+With `new Joiner().AddTo(imports)` a module can hand over the bytes of a new module, which is checked like any other and shares the memory and the table of its maker. So a language that comes
+as a plugin can translate its programs instead of walking through them. [samples/joins](../samples/joins) has such a language in 300 lines of C: its programs run some 35 times as fast that way. The new code counts against the same
+limits, it can only import what its maker exports, and the maker can let go of it.
+
+## What a thread needs
+
+The engine takes at most so much of the thread's own stack with its usual limits, in KB; the C# functions of your game come on top. An iPhone gives its main thread 1 MB and others 512 KB, Android some 8 MB. An overflow ends the app, and no `catch` sees it.
+
+| | IL2CPP | IL2CPP without optimization | Mono |
+|---|---:|---:|---:|
+| Read a file, run it, save it, however deep its functions go | 25 | 45 | 10 |
+| A module and C# that call each other, 250 times (`Limits.Nesting`), 50 without optimization | 170 to 290 | 260 to 450 | 250 to 490 |
+| Modules as C# (`Limits.NativeStack`, 512 KB) | 512 | interpreted there | up to an exception, which becomes a trap |
+
+Without optimization means Unity's C++ configuration Debug and Xcode's scheme Debug. The engine finds that out at its start. Two stores that call each other need twice as much. [How it was measured](research/2026-12-26-attacks-around.md#fifth-round)
+
+## Without the validator
+
+The validator checks each module before it runs, and the define `WASM_NO_VALIDATOR` takes it out. Then a wrong module is as harmless as with it, but it fails later or gives a wrong result. Take it out when you only run modules that you checked yourself. `Loader.Validate = false` skips it for a file that the loader checked when it came: QuickJS is read in 0.7 ms then instead of 8.

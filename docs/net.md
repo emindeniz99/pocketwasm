@@ -50,7 +50,7 @@ adding 2 and 3
 5
 ```
 
-A `cdylib` is a library for others than Rust, here a `.wasm` file. [The same in C](../unity/README.md#your-first-plugin).
+A `cdylib` is a library for others than Rust, here a `.wasm` file. [The same in C](../unity/first-plugin.md).
 
 **Always give limits.** `Fuel` is the number of steps for one call, and a step is about one instruction: a million take some milliseconds. Without limits an endless loop runs for ten billion steps, about half a minute.
 
@@ -190,7 +190,7 @@ Limit: out of steps
 ```
 
 - **Threads:** share a `Module` or a `ComponentFile`. Never share a `Store` or an `Instance`.
-- **Plugins from outside:** `Loader` keeps them in a folder and takes only files that you accept, such as by their SHA-256. For one that you do not accept, `Keep` throws a `WasmTrap`. [More](../README.md#modules-from-a-server).
+- **Plugins from outside:** `Loader` keeps them in a folder and takes only files that you accept, such as by their SHA-256. For one that you do not accept, `Keep` throws a `WasmTrap`. [More](use.md#modules-from-a-server).
 
   ```csharp
   using System.Security.Cryptography;
