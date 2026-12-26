@@ -29,8 +29,8 @@ namespace WasmCore.Editor
 			new Part { Name = "Tail calls", Symbol = "WASM_NO_TAIL_CALLS", Text = "calls that end a function without taking stack, for functional languages and some interpreters", Without = "Malformed: illegal opcode" },
 			new Part { Name = "WASI", Symbol = "WASM_NO_WASI", Text = "what programs of C, Rust and others need to start and to print: the Console gets their text. No files and no network",
 				Without = "Unlinkable: unknown import: wasi_snapshot_preview1.fd_write" },
-			new Part { Name = "Saved states", Symbol = "WASM_NO_SNAPSHOTS", Text = "Instance.Save, Restore and Continue. With the stripping level High they are only in a game that uses them",
-				Without = "C# that uses them does not compile" },
+			new Part { Name = "Saved states", Symbol = "WASM_NO_SNAPSHOTS", Text = "the component WebAssembly Saved Start, with which an engine such as QuickJS is ready at once, and Instance.Save, Restore and Continue",
+				Without = "each start is a first one, and C# that uses a state does not compile" },
 			new Part { Name = "Modules from a server", Symbol = "WASM_NO_URL", Text = "the source Url of the component. If the game has no other use of UnityWebRequest, that comes on top",
 				Without = "modules from a server are not in this game" },
 			new Part { Name = "Kept modules", Symbol = "WASM_LOADER", IsExtra = true, Text = "a module of a server stays on the device, so the next start does not wait for the server and works without a network. "

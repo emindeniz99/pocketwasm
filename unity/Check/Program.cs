@@ -222,7 +222,7 @@ static class Program
 		string key = "";
 #endif
 		b = From(WasmSource.Url, url, key, ""); Frames(3);
-		Is("one without a name is not kept", Directory.Exists(Path.Combine("persistent", "wasm")), false);
+		Is("one without a name is not kept", Directory.GetFiles("persistent", "wasm*").Length, 0);
 		Lines(); UnityWebRequest.Asked = 0;
 		b = From(WasmSource.Url, url, key, "plugin"); Frames(3);
 		Is("from a server, to keep", (b.Call("frames") > 0) + " " + UnityWebRequest.Asked, "True 1");
@@ -236,7 +236,7 @@ static class Program
 #else
 		Is("a newer one is asked for", UnityWebRequest.Asked + Lines(), "2");
 #endif
-		string kept = Directory.GetFiles(Path.Combine("persistent", "wasm"))[0];
+		string kept = Directory.GetFiles("persistent", "wasm-plugin.*").Single();
 		File.WriteAllBytes(kept, File.ReadAllBytes(kept).Take(300).ToArray());
 		UnityWebRequest.Asked = 0;
 		b = From(WasmSource.Url, url, key, "plugin"); Frames(3);
@@ -314,7 +314,6 @@ static class Program
 	static void SavedStarts()
 	{
 		int firsts = 0;
-		string folder = Path.Combine("cache", "wasm");
 		Func<int, string, string> start = (version, name) =>
 		{
 			WasmBehaviour b = Make("test", "frame");
@@ -331,7 +330,7 @@ static class Program
 		Is("a first start and a second", start(1, "") + "," + start(1, ""), first + "," + on);
 		Is("another version", start(2, "") + "," + start(2, ""), first + "," + on);
 		Is("another name", start(2, "b") + "," + start(2, ""), first + "," + on);
-		string file = Directory.GetFiles(folder, "test.state.*").Single();
+		string file = Directory.GetFiles("cache", "wasm-test.state.*").Single();
 		File.WriteAllBytes(file, File.ReadAllBytes(file).SkipLast(9).ToArray());
 		Is("a file that is cut off", start(2, "") + "," + start(2, ""), first + "," + on);
 		Is("a folder that is not there", start(1, "none/test").StartsWith(first + "Warning: WebAssembly: test: could not save its start, so the next one takes as long: Could not find "), true);

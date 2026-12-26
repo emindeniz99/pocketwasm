@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using UnityEngine;
 
 namespace WasmCore
@@ -29,10 +28,8 @@ namespace WasmCore
 		{
 #if WASM_SNAPSHOTS
 			var behaviour = GetComponent<WasmBehaviour>();
-			// The device may delete this folder when it needs room, and no backup has it.
-			string folder = Path.Combine(Application.temporaryCachePath, "wasm");
-			Directory.CreateDirectory(folder);
-			var saved = new SavedStart(Path.Combine(folder, (FileName.Length > 0 ? FileName : behaviour.ModuleName) + ".state"), Version);
+			// The device may delete what is there when it needs room, and no backup has it. No folder of its own: the code of .NET that makes one weighs 4 KB.
+			var saved = new SavedStart(Application.temporaryCachePath + "/wasm-" + (FileName.Length > 0 ? FileName : behaviour.ModuleName) + ".state", Version);
 			Instance instance = saved.Start(module, imports, () => { Store s = store ?? behaviour.NewStore(); store = null; return s; }, Begin);
 			WasSaved = saved.WasSaved;
 			if (saved.NotSaved != null) Debug.LogWarning("WebAssembly: " + behaviour.ModuleName + ": could not save its start, so the next one takes as long: " + saved.NotSaved.Message, this);

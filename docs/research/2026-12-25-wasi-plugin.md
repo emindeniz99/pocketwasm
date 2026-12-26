@@ -2,7 +2,7 @@
 
 2026-12-25. The question: can WASI be a module of its own that a game loads, beside the part `WASM_WASI` of the core? It works today. It does not make a game smaller, and it could if the core could join two modules around one memory.
 
-[samples/wasi](../../samples/wasi) has both ways: `wasi.c`, 971 bytes as a module and 586 zipped, and `WasiPlugin.cs`, which is what C# does for it. `test/Use` asks both the same 41 questions, among them 4,000 calls of each function with places outside of the memory, and gets the same answers, on .NET and as il2cpp code.
+[samples/wasi](../../samples/wasi) has both ways: `wasi.c`, 971 bytes as a module and 586 zipped, and `WasiPlugin.cs`, which is what C# does for it. `test/Use` asks both the same questions, among them 4,000 calls of each function with places outside of the memory, and gets the same answers, on .NET and as il2cpp code.
 
 ## How it works without a change of the core
 

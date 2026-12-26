@@ -129,10 +129,8 @@ namespace WasmCore
 		Loader Kept()
 		{
 			if (KnownAs.Length == 0) return null;
-			string folder = Path.Combine(Application.persistentDataPath, "wasm");
-			Directory.CreateDirectory(folder);
 			// The validator has seen the file when it came.
-			return new Loader(folder, (name, version, file) => IsGood(version, file)) { Validate = false };
+			return new Loader(Application.persistentDataPath, (name, version, file) => IsGood(version, file)) { Validate = false };
 		}
 #endif
 
@@ -142,7 +140,7 @@ namespace WasmCore
 		{
 #if WASM_LOADER
 			Module kept;
-			try { kept = Kept()?.Find(KnownAs, Version); }
+			try { kept = Kept()?.Find("wasm-" + KnownAs, Version); }
 			catch (Exception e) { Fail("load it", e); return; }
 			if (kept != null) { Begin(kept); return; }
 #endif
@@ -159,7 +157,7 @@ namespace WasmCore
 						byte[] file = request.downloadHandler.data;
 						module = Read(file);
 #if WASM_LOADER
-						try { Kept()?.Keep(KnownAs, Version, file); }
+						try { Kept()?.Keep("wasm-" + KnownAs, Version, file); }
 						catch (IOException) { } // no room on the device: it runs, and is loaded again the next time
 #endif
 					}
