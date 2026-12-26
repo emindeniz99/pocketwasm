@@ -494,3 +494,8 @@ a table with a first value has no smallest size
 Instance.cs
 < table.Least = one.Min;
 > 
+
+a joined module is counted before a collection that can end the call
+Joiner.cs
+< store.Tidy();\n#endif\n\t\t\tvar one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };\n\t\t\tstore.Take(one.Bytes, "a joined module");
+> #endif\n\t\t\tvar one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };\n\t\t\tstore.Take(one.Bytes, "a joined module");\n\t\t\tstore.Tidy();
