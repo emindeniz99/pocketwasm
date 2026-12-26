@@ -4,7 +4,7 @@
 in the place of the core. `where.py` lists the functions that make the difference. `ARCH=arm64` builds for phones, and qemu can run such a program.
 
 `speed.sh` runs 20 programs, small ones in C and JavaScript in QuickJS, on this core and on [WaaS](https://github.com/ruccho/WaaS) and [WACS](https://github.com/kelnishi/WACS), which it downloads by hash. Each engine is linked in several orders, because the place of a function alone changes its time by some percent.
-Leave the machine alone meanwhile. `ONLY=fib` runs one of them; `speed.sh before=FOLDER ours` compares with another checkout.
+Leave the machine alone meanwhile. `ONLY=fib` runs one of them; `speed.sh before=FOLDER ours` compares with another checkout. For a change of the main loop take `layouts.sh before=FOLDER now=.`: it builds each with four alignments of the blocks inside of that loop and runs them in turn. The alignment alone moves a program by a tenth.
 
 You need the SDK of .NET 10, clang, lld, ninja, llvm, node and Python 3. The first run reads 5.3 GB and keeps 0.3 GB in `~/.cache/csharp-wasm-core-bench`, or in the folder that `BENCH` names.
 
