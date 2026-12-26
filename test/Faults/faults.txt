@@ -842,8 +842,8 @@ Services.cs
 
 a new folder takes no room
 Services.cs
-< if (!files.Room(1024)) return -NoRoom;\n\t\t\t\tc.Spend(files.Cost);\n\t\t\t\tfiles.Add
-> c.Spend(files.Cost); files.Add
+< if (!files.Room(1024)) return -NoRoom;\n\t\t\t\tc.Spend(files.Cost);\n\t\t\t\tfiles.AddFolder
+> c.Spend(files.Cost); files.AddFolder
 
 any number of open files
 Services.cs
