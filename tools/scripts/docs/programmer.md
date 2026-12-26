@@ -79,14 +79,18 @@ Put the module on the server first and `NAME.json` last.
 1. Make a key once: `node tools/sign.mjs new-key key.pem`. Keep the file out of the repository. It prints the public half.
 2. Write the name of your game into `apps.json` beside `game.d.ts`: `{ "game": "com.example.mygame", "oldest": 1 }`.
 3. In Unity, tick *Signed modules* in the settings of this package. Write the public half into **Public Key** of your `DemoGame`, and the same name into **Game Id**. **Channel** is `store` for players; give the build for your test server another one.
-4. Sign each event: choose the key in the panel, or give `--key key.pem` to `approve.mjs`. When another person has the key, `--to-sign` leaves the order in `to-sign/`, and they run `node tools/sign.mjs order key.pem EVENTS/to-sign/NAME.json EVENTS/live/NAME.json`.
+4. Sign each event: choose the key in the panel, or give `--key key.pem` to `approve.mjs`. From the second version on the panel also asks for the `NAME.json` that your server has now, for the number.
+5. When another person has the key, `--to-sign` leaves the order in `to-sign/`, and they run `node tools/sign.mjs order key.pem EVENTS/to-sign/NAME.json EVENTS/live/NAME.json`. It shows what the order says and asks them. **They are the last to look,** so compare the gifts and the SHA-256 with what was approved.
 
 **What is signed is `NAME.json`, every byte of it.** It is the order to the game: which event, for which game and channel, its number, begin and end, the functions, the most that it may give, its settings, and the SHA-256 of the module. So the module needs no signature of its own.
 
-- **The number only grows.** A phone remembers the highest `serial` that it followed for a name and takes no lower one, so an old event does not come back.
-- **To go back to version 1,** give a new order that names it: `approve.mjs EVENTS weekend --again 1 --key key.pem`. In the panel, open the source file of version 1 and save it as the next version.
+- **The number only grows.** A phone remembers the highest `serial` that it followed for a name, and the SHA-256 of that order. It takes no lower number and no other order with the same one, so an old event does not come back.
+- **To go back to version 1,** give a new order that names it: `approve.mjs EVENTS weekend --again 1 --key key.pem`. It takes only an order that has the signature of your key in `archive/`; with `--to-sign`, write the public half as `"publicKey"` into `apps.json` for that. In the panel, open the source file of version 1 and save it as the next version.
 - **Do not change a signed file,** not even a space at its end or the ends of its lines. Git and some editors do that by themselves.
-- **What a key does not prevent:** whoever holds your server can keep the newest event from players, and can give a wrong time in the answer. A phone that follows its first event ever knows no number yet and takes any order that you signed. So give each event an end.
+- **An order that somebody changed is not signed.** The tools sign only a text that they would write themselves, and go on from no order in `live/` with a wrong signature.
+- **What a key does not prevent:** whoever holds your server can keep the newest event from players. A phone that follows its first event ever knows no number yet and takes any order that you signed. An end for each event helps against an old file that a CDN still has.
+- **Whoever holds your server says what time it is.** They can let an event go on after its end, and they can say that each start of the game is another day. Then the gifts of a day come with each start. So the most that they get is what `gifts` allows, as often as they like. For a reward that is worth something, let your own server count.
+- **An event ends while the game is open too.** `DemoGame` looks at the end in each frame; do the same in your game.
 
 ## When it fails
 

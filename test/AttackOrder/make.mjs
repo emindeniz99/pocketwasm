@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 const [, , core, out] = process.argv, at = (...p) => path.join(core, ...p), load = (...p) => import(pathToFileURL(at(...p)))
-const { build } = await load('tools/scripts/compile.mjs'), { bundle } = await load('tools/scripts/disk.mjs'), { uses, given } = await load('tools/scripts/settings.mjs'), { order } = await load('tools/scripts/order.mjs'), { events } = await load('tools/scripts/mcp/events.mjs')
+const { build } = await load('tools/scripts/compile.mjs'), { bundle } = await load('tools/scripts/disk.mjs'), { uses, given } = await load('tools/scripts/settings.mjs'), { next, order } = await load('tools/scripts/order.mjs'), { events } = await load('tools/scripts/mcp/events.mjs')
 const tool = await load('tools/sign.mjs'), page = await load('tools/scripts/panel/page/sign.js')
 const put = (name, bytes) => fs.writeFileSync(path.join(out, name), bytes), hash = (b) => crypto.createHash('sha256').update(b).digest('hex')
 const { privateKey } = crypto.generateKeyPairSync('ed25519'), pem = privateKey.export({ format: 'pem', type: 'pkcs8' })
@@ -68,8 +68,8 @@ const key = { key: privateKey }, order_ = (...a) => spawnSync(process.execPath, 
   const evil = Buffer.concat([gift.wasm, Buffer.from([0, 2, 1, 120])]); fs.writeFileSync(t.file('live', 'gift.1.wasm'), evil); t.change(['archive', 'gift.order.1.json'], o => { o.module.sha256 = hash(evil); delete o.gifts })
   await refuses('version 1 again, when somebody changed it in the archive', () => { t.all.again(t.all.ordered('gift', 1), null, null, key); return 'signed another module' }) }
 { const t = team('panel'); t.all.publish('gift', nobody, what(gift), null, null, key); t.all.publish('gift', nobody, what(gift), null, null, key); t.all.again(t.all.ordered('gift', 1), null, null, key)
-  // The page: "In the panel, open the source file and save it as the next version". The panel takes the version as the number.
-  const panel = 3, live = t.read('live', 'gift.json').serial
+  // The page: "In the panel, open the source file and save it as the next version". The panel asks for the order that is live, and takes its next number, as here.
+  const live = t.read('live', 'gift.json').serial, panel = next(live, 3 - 1)
   says('the next version of the panel after approve.mjs --again has a higher number', panel > live, `version 3 of the panel gets number ${panel}, and phones have followed ${live}`) }
 
 // ---- what a person at the terminal sees

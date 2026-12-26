@@ -5,8 +5,8 @@ import { place } from '../../lines.mjs'
 import { defaults, empty, given, isName, mistakes, say, uses } from '../../settings.mjs'
 import { over } from 'rules'
 import { editor } from './editor.js'
-import { sign, signOrder } from './sign.js'
-import { gifts, isLabel, order, tighter, times, within } from '../../order.mjs'
+import { isSigned, sign, signOrder } from './sign.js'
+import { gifts, isLabel, isNumber, next as number_, order, tighter, times, within } from '../../order.mjs'
 
 const at = (id) => document.getElementById(id), make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
 const kit = await (await fetch('kit.json')).json(), code = await (await fetch('browser.js')).text()
@@ -377,10 +377,17 @@ at('save').onclick = async () => {
     const key = at('key').files[0], wasm = key ? await sign(await key.text(), name, version, passed.wasm) : passed.wasm
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', wasm))].map(b => b.toString(16).padStart(2, '0')).join('')
     if (key && !isLabel(kit.id)) throw new Error(t('a signed event says for which game it is: write "game" into apps.json beside game.d.ts, and make this panel again'))
-    const about = { name, version, serial: version, game: kit.id, channel, gifts: most.length ? most : undefined, giftsInDay, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, ...uses(passed.functions), ...(passed.template ? { template: passed.template } : {}), ...given(passed.functions, passed.settings) }
+    // The number of an order has to grow, and only the last order says how far it is.
+    const last = at('last').files[0], old = last && await last.text(), before = old && JSON.parse(old)
+    if (key && version > 1 && !last) throw new Error(t('choose the NAME.json that your server has now: the number of a signed event has to be higher than the last one'))
+    if (last && !(before?.name === name && isNumber(before.serial))) throw new Error(t('the last NAME.json is of another event'))
+    if (key && before?.signature && !await isSigned(await key.text(), old)) throw new Error(t('the last NAME.json is not signed with this key: somebody changed it'))
+    const about = { name, version, serial: number_(before?.serial ?? 0, version - 1), game: kit.id, channel, gifts: most.length ? most : undefined, giftsInDay, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, ...uses(passed.functions), ...(passed.template ? { template: passed.template } : {}), ...given(passed.functions, passed.settings) }
     save(`${name}.${version}.wasm`, wasm, 'application/wasm'); save(name + '.json', key ? await signOrder(await key.text(), order(about)) : order(about), 'application/json')
     save(`${name}.${version}.source.json`, archive({ ...about, sha256: hash, tests: passed.tests, files: passed.files }), 'application/json')
     at('checked').textContent = t('Saved {name}.{version}.wasm and {name}.json, and {name}.{version}.source.json for your team', { name, version })
+    // It is not the last one any more.
+    at('last').value = ''
   } catch (e) { at('unsaved').textContent = t('Not saved: {why}', { why: e?.message ?? e }) }
 }
 

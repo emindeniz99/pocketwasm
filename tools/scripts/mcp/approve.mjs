@@ -26,13 +26,13 @@ const name = positionals[1], all = events(path.resolve(positionals[0]), path.res
 try {
   // Read before anybody answers: a wrong file is no reason to begin again.
   const key = values.key ? crypto.createPrivateKey(fs.readFileSync(values.key)) : undefined, most = gifts(values.gifts ?? '', all.rules), inDay = times(values.times, all.rules)
-  const before = all.live(name), how = { channel, gifts: most.length ? most : undefined, giftsInDay: inDay, key, toSign }
+  const before = all.live(name, key), how = { channel, gifts: most.length ? most : undefined, giftsInDay: inDay, key, toSign }
   if (before?.signature && !key && !toSign) stop('Players have a signed order, and phones with a key take no other one: add --key KEY.pem or --to-sign.')
   const table = (o) => `${(o.gifts ?? Object.entries(all.rules.MostOfKind).map(([kind, count]) => ({ kind, count }))).map(g => `${g.count} ${g.kind}`).join(', ')} at a time, ${o.giftsInDay ?? all.rules.RewardsInDay} times a day`
   let d, r, last
   if (values.again !== undefined) {
     if (values.gifts !== undefined || values.times !== undefined) stop('--again keeps the gifts of that time')
-    last = all.ordered(name, +values.again)
+    last = all.ordered(name, +values.again, how)
     console.log(`${name}: version ${last.version} again, as it was. The source is in archive/${name}.${last.version}.source.json.\n\nstart gets\n${listed(last.start ?? 'nothing')}`)
   } else {
     d = all.draft(name)
@@ -43,7 +43,8 @@ try {
     // Last, so that nothing which somebody wrote stands below it.
     if (d.script) console.log(`\nThe script has ${d.script.split('\n').length} lines, and its tests ${(d.tests ?? '').split('\n').length}. All of them stand above.`)
   }
-  console.log(`\nThe game has ${before ? `version ${before.version} of it now, and gets ${last?.version ?? before.version + 1}` : 'no event with this name'}. Begins ${begins ?? 'at once'}, ends ${ends ?? 'when somebody takes it away'}. For the channel ${channel}, ${key ? 'signed with your key' : toSign ? 'to be signed by somebody else' : 'not signed'}.\nIt may give ${table(last ?? how)}.\n\nIt can call: ${(last ?? r).functions.join(', ') || 'nothing'}`)
+  const next = last?.version ?? (before?.version ?? 0) + 1, serial = all.coming(name, next, key), many = all.archived(name)
+  console.log(plain(`\nThe game has ${before ? `version ${before.version} of it now, and gets ${next}` : 'no event with this name'}. This is order number ${serial}.${serial > 2 * many + 100 ? ` That is far more than the ${many} that the archive has: somebody may have changed a number. No phone takes a lower one after it.` : ''} Begins ${begins ?? 'at once'}, ends ${ends ?? 'when somebody takes it away'}. For the channel ${channel}, ${key ? 'signed with your key' : toSign ? 'to be signed by somebody else' : 'not signed'}.\nIt may give ${table(last ?? how)}.\n\nIt can call: ${(last ?? r).functions?.join(', ') || 'nothing'}`))
   const ask = readline.createInterface({ input: process.stdin, output: process.stdout }), said = await ask.question(`Type ${name} to give it to the game: `)
   ask.close()
   if (said.trim() !== name) stop('Nothing is saved.')

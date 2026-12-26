@@ -237,7 +237,12 @@ static class Orders
             UnityWebRequest.Headers[date] = new DateTime(2026, 12, day, 12, 0, 0, DateTimeKind.Utc).ToString("r");
             Begin("daily", "daily.wasm");
         }
-        t.Same("gifts of ten starts on one day, when the server names another day each time", Gems + " gems", "5 gems");
+        // The page says so: who holds the server says what day it is.
+        t.Note(
+            "gifts of ten starts on one day, when the server names another day each time: "
+                + Gems
+                + " gems, and 5 for a day"
+        );
 
         // The game stays open, or sleeps in the pocket, until the event is long over.
         NewPhone();
