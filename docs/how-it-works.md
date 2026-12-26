@@ -1,0 +1,210 @@
+# How it works
+
+For somebody who knows C# and not WebAssembly, and wants to review or audit the core. Read this page before the code. It describes the state of 2026-12-26 and names methods, not lines. `python3 tools/how-it-works.py` counts the files for the table at the end, and fails when a method that this page names is gone.
+
+## What a module is
+
+A module is a file with functions, compiled for a machine that does not exist. The machine has:
+
+- **Numbers of four types**: `i32`, `i64`, `f32`, `f64`. An `i32` has no sign; the operation decides. Vectors (`v128`) and references come on top.
+- **A stack of operands.** `i32.add` takes two and leaves one. How many operands of which types are there at each place is fixed, so it can be checked before anything runs.
+- **Variables** of each function: its parameters first, then its own, which start at 0.
+- **Blocks instead of jumps to addresses.** `br 0` leaves the innermost block, `br 1` the one around it. In a `loop` it goes back to its start.
+- **Memory**, one array of bytes that can grow. An address is a plain number. What lies outside ends in a trap.
+- **Tables** of references, which `call_indirect` calls by their place, and **globals**.
+- **Imports and exports.** A module can do nothing but calculate. Whatever else it does is a call of a function that the game gave it.
+
+The file is a list of sections: types, imports, functions, tables, memories, globals, exports, elements (what is in tables at the start), code, data (what is in memory at the start).
+
+## From bytes to a running function
+
+The example adds `n` numbers from an address on:
+
+```wat
+(func (export "sum") (param $at i32) (param $n i32) (result i32) (local $s i32)
+  (loop $next
+    (local.set $s (i32.add (local.get $s) (i32.load (local.get $at))))
+    (local.set $at (i32.add (local.get $at) (i32.const 4)))
+    (br_if $next (local.tee $n (i32.sub (local.get $n) (i32.const 1)))))
+  (local.get $s))
+```
+
+**1. `Module.Read` with `Reader`: bytes to lists.** It reads the sections and notes where each function begins and ends (`Module.Bodies`). It does not look into the code. No read goes beyond `Reader.End`. `Reader.Count` refuses a count that is larger than the rest of the file, and lists count against `maxBytes`.
+
+```text
+20 02      local.get 2        6a      i32.add
+20 00      local.get 0        21 02   local.set 2
+28 02 00   i32.load           ...     35 bytes with the variables
+```
+
+**2. `Validator.Check`: does each operation find what it needs?** `Validator.Body` goes through the code once with a stack of types and a stack of blocks (`Control`), as the appendix of the standard describes it. It makes nothing; it returns or throws.
+
+```text
+local.get $s    [i32]              i32.load        [i32 i32]
+local.get $at   [i32 i32]          i32.add         [i32]           local.set $s   []
+```
+
+**3. `new Instance`: a module gets a place.** Everything of an instance lives in a `Store`, and has a number there: functions, globals, tables, types. The constructor finds the imports (`Imports.Find`), makes what is the module's own (`Instance.Make`), fills tables and memory from the segments and runs the start function. Instances of one store can use each other's things and share the limits.
+
+**4. `Compiler.Compile`: stack code to register code, at the first call.** Parameters, variables and operands become registers in one row. An operand that only copies a variable, or is a constant, gets no instruction. A comparison goes into the jump behind it. The 18 operations of the example become 7 instructions:
+
+```text
+      Op        D  A  B
+0     Loop                  the place that the jump goes back to; it looks at the fuel
+1     i32.load  4  0  0     r4 = memory[r0 + 0]
+2     i32.add   2  2  4     r2 = r2 + r4
+3     AddConst  0  0  4     r0 = r0 + 4
+4     AddConst  1  1 -1     r1 = r1 - 1
+5     BrIf      0  1        when r1 is not 0, go to 0
+6     Return       2        r0 = r2, back to the caller
+```
+
+r0 is `$at`, r1 `$n`, r2 `$s`; r3 and up are operands. 3 variables, 6 registers in all (`Function.Locals`, `Function.Frame`).
+
+**5. `Store.Run`: one loop, one `switch`.** `Store.Call` puts the arguments into registers and calls it. A call from one function to the next does not recurse in C#: `Run` notes where to go on in `Store.frames` and goes on with the other function, whose registers begin where the arguments stand. Operations that few programs use are behind `Store.Rare`: `Store.Objects`, `Store.Simd`.
+
+**6. `Heap.cs`: objects.** Modules with garbage collection make structures and arrays. They live in one `int[]` of the store (`Store.Allocate`), and `Store.Collect` finds out which are still needed.
+
+## How things are laid out
+
+**An instruction** is a struct `Ins` with four `int`: `Op`, `D` (the result, or where a jump goes), `A` and `B` (two registers, or a constant). Some need more numbers; these stand in a second instruction behind them, which never runs by itself.
+
+**A register** is a `long` in `Store.Stack`; the one that the code calls r2 is `Stack[fp + 2]`. An `i32` or `f32` uses the lower half, and **the upper half can hold anything**: each reader casts to `int`, and `Bits.Clean` does so where a value goes to C#. Floating point is kept as its bits. The upper 64 bits of a vector stand at the same place of a second array, `Store.High`.
+
+**A reference is a number**, so a table is an `int[]` and null is 0, the same as a fresh register:
+
+| Refers to | Number |
+|---|---|
+| a function | its place in `Store.Functions` |
+| an object of the module | its place in `Store.heap`, above 0 and even |
+| an `i31`, a small number that needs no object | the number times 2, plus 1, so odd |
+| an object of C#, or an exception | below 0 and even: a place in `Store.outside` |
+
+An object begins with the number of its type, an array has its length next, then come the fields.
+
+**Memory** is a list of pieces, `int[][]`, 64 KB each, and a piece exists after somebody wrote to it (`Memory.At`, `Memory.To`, `Memory.Make`). For memory 0 with pages of 64 KB **the bounds check of .NET is the check of the standard**: the list is exactly as long as the memory. `IndexOutOfRangeException` becomes a trap in `Store.Converted`. Values that are not aligned go through `Memory.Get` and `Memory.Set`, ranges through `Store.Within` and then `Memory.Copy`. More: [memory.md](memory.md), [objects.md](objects.md).
+
+## What nobody checks again
+
+This is the list to audit. Each line is something that one part relies on and does not look at. "If not" says what goes wrong when the promise is broken. The core is safe C#, so it is never a write outside of an array of .NET: at worst a module gets a wrong result, changes registers or objects of other modules in the same store, calls their functions, or hands C# an object that it never got.
+
+**From the validator to everybody behind it** (all of it falls away with `check: false` and `WASM_NO_VALIDATOR`)
+
+| Promise | Made in | Relied on in | If not |
+|---|---|---|---|
+| Operands have the right types | `Validator.Pop`, `Validator.Fits` | `Compiler.Compile` counts operands (`Compiler.Want`) and never looks at types | a number is taken for a reference |
+| A typed reference is of its type | `Validator.Objects`, `Validator.References` | `Store.Objects`, `Store.Rare`: a field is read after `Store.NotNull`, an element after `Store.Array_`; nobody compares the type of the object. `Store.Referred`: a `call_ref` only looks for null | reads behind the end of an object; a call with other arguments |
+| What stands on the stack at a label is the same on each way there | `Validator.Finish`, `Validator.LabelAt` | `Compiler.Reset` | registers of another meaning |
+| Elements and segments have the type of the table | `Validator.Check`, `Validator.One` | `Store.Range`, `Instance.Segment` copy numbers | as above, for references |
+| A constant gives the type of its global, table or offset | `Validator.Constant` | `Module.Constant` | as above |
+| A field that cannot be changed is not changed, a variable that is never null was written before it is read | `Validator.Objects`, `Validator.Read` | nobody looks. Null is still noticed, because each access tests for it | a wrong result |
+
+Numbers of functions, globals, tables, memories, types and labels are not in this list: a wrong one is outside of an array, and .NET says so. `Compiler.Compile` looks at the numbers of variables itself, because a wrong one would be a register of somebody else. `Instance` looks at the type of the start function again.
+
+**From linking.** `Imports.Find` compares each import with what the module says of it (`Extern.Fits`, for functions `TypeList.Is`), and so does `Instance.Link`. Nobody looks again: a function of another type would get the wrong arguments.
+
+**From the compiler to the interpreter**
+
+| Promise | Made in | Relied on in | If not |
+|---|---|---|---|
+| No instruction names a register from `Frame` on | `Compiler.Push` keeps the maximum | `Store.Run` compares `fp + Frame` with the stack once, at `Enter` | registers of nobody, or the end of the array |
+| Operands that a call, a range or a jump takes stand in a row, in their own registers | `Compiler.Flush`, `Compiler.Take`, `Compiler.Ready` | `Store.Run`, `Store.Range` | wrong arguments |
+| An operand that stands for a variable gets its old value before the variable changes | `Compiler.Set` with `copies` and `next` | everywhere | a wrong value |
+| Two operations become one only when no jump comes between them | `Compiler.Condition`, `Compiler.Set`, and the case `RefCast` in `Compiler.Objects`: they ask `last` and `target`, which `Compiler.Patch` and `Compiler.Emit` keep | `Store.Run` | a wrong comparison. **A cast that is left out wrongly breaks the promise about references. The worst fault so far was here**, in a module that the validator rightly took |
+| Memory 0 is in use, whenever nothing else was said | `Compiler.Reach` and `Compiler.Reached` around each access to another one | `Store.Run` keeps the list of pieces in a variable | reads and writes another memory of the module |
+| An address of 64 bits, or a memory with pages of 1 byte, gets its check before the access | `Compiler.Reach`: `Narrow`, `CheckPlace` | the loads and stores | another place, still in a piece of this memory |
+| A function with a vector is marked | `wide` in `Compiler.Compile` | copies of registers take the upper halves only then | half a vector |
+| The code belongs to this store and these imports | `Compiler.Compile` writes numbers of the store into it | `Instance.Link` throws old code away with `Store.Drop` | calls the old function |
+
+**From the interpreter to itself**
+
+- `Store.Run` reads `Main.Words` again after everything that can make the memory grow: a call of C#, `memory.grow`, a return. A growing memory gets a new list, and writes to the old one would be lost.
+- `Store.Collect` takes each number in a register for a reference. That can keep an object too long, never free one too early, **as long as all live registers lie below `used`**: `Store.Objects` gives the end of the frame, `Store.CallHost` the end of the arguments. `-1` means that references stand somewhere else, so nothing may be collected.
+- `Fuel` is what is left **plus `pc`** while `Store.Run` works. Whoever leaves `Run`, or calls something that looks at the fuel, takes `pc` off before and adds it after.
+
+**From the game to the core**
+
+- The array of a module does not change after `new Module`. The compiler reads the code in it at the first call of each function, long after the validator.
+- `Loader` skips the validator for a file that carries its mark. The sum in `KeptFile` finds damage, not an attack: only the check that the game gives to the `Loader` tells who made a file. The same is true for a state in `Instance.Restore`; it cannot leave the limits, but it is the memory of the module.
+- A store belongs to one thread at a time.
+
+## Where the limits are counted
+
+| Limit | Counted in | |
+|---|---|---|
+| Steps, `Limits.Fuel` | `Store.Run`: `pc++` pays for an instruction, and a jump changes `Fuel` by its length, so what it skips costs nothing. `Loop` and `Enter` look whether some are left | Work whose size a module chooses pays with `Store.Spend` before it begins: ranges, compiling, collecting, growing, catching. C# functions pay with `Call.Spend` |
+| Memory, `Limits.Bytes` | `Store.Take`, and `Store.Has` before something that can still fail | memories, tables, objects, code (16 bytes an instruction), functions, globals, types, segments, exceptions, joined modules. `Memory.Grow` counts what a module asked for, not what it touched |
+| Not in it | | the file, the lists of `Module` (`maxBytes`), the stack of the store, and what reading and compiling take for a moment |
+| Registers and depth, `Limits.Registers`, `Limits.Depth` | `Store.Run` at `Enter` and `Call` | the stack of the thread does not grow with them |
+| C# and module by turns, `Limits.Nesting` | `Store.Call` | here the stack of the thread does grow |
+| Work of the validator | `Validator.Work` | in proportion to the file, with a fixed amount on top |
+| Fixed sizes | `Module.ReadType`, `Validator.Body`, `Module.ReadGroup`, `Memory.Grow`, `Table.Grow`, `Store.NewArray` | 1,000 parameters, 50,000 variables, 10,000 fields, 4 GB, 2^28 elements, 1 GB for an array |
+
+A count that is taken first and a check that throws after it was the most common fault in the attacks: the bytes stayed counted. So: ask with `Has`, do the work, then `Take`.
+
+## What stays behind
+
+- **A trap** or an end at a limit is a `WasmTrap`. `Store.Call` puts `top`, `depth` and `nesting` back, so the store works on. The memory, globals and tables of the module stay as they were in the middle of its work. Go on with a saved state when that matters.
+- **An exception of the module** (`throw`) goes through waiting functions in `Store.Unwind`, and through C# functions between them as a `WasmTrap` with the exception in it (`Store.Called`). When nobody catches it, it reaches the game with the kind `Exception`.
+- **An exception of a C# function** passes the module unchanged. No module can catch it.
+- **A pause** leaves everything where it is: registers in `Store.Stack`, places in `Store.frames`. `Store.Pause` adds the last place, and `Store.Go` begins there. Other calls work above it. Until the call ends or `Execution.Stop` gives it up, `Instance.Save`, `Instance.Restore` and `Instance.Link` refuse (`Store.Idle`).
+- **A saved state** has memory, globals, tables and which segments are gone. It has no objects, no C# objects and no functions of others: `Instance.Save` refuses then. `SavedStart` keeps one in a file. What C# functions did at the first start does not happen again, and random numbers that the module drew stay the same.
+- **A joined module that left** leaves functions that trap at its numbers (`Store.Part`), and the next one of the same caller and type gets the number.
+
+## Modules that were compiled to C#
+
+`tools/to-csharp` writes functions of a known module as C# (`Writer`), and `Compiled.cs` is their place in the core, with `WASM_COMPILED`. The example becomes `L0: if ((s.Fuel -= 6) < 0) ...; j1 = N.L(m, a0, 0u); a2 = (a2 + j1); ... if (a1 != 0) goto L0;`. What is different:
+
+- **The promises are the writer's.** It reads a module that the validator took, and nobody checks its C#. `Compiled.Use` compares the length and a sum of the file: that stops mistakes, not attackers.
+- **Variables are variables of C#**, on the stack of the thread. Each function takes an estimate of its bytes off `o`, against `Limits.NativeStack`. The estimate was measured, not proven.
+- **Fuel is paid for whole pieces of code** at their start, small ones at the start of their loop. So a compiled function costs other numbers of steps than an interpreted one, and very short ones cost nothing.
+- **It cannot pause**, and a call through it cannot either (`Store.CanStop`).
+- **The collector does not see its variables.** So the writer leaves each function interpreted that touches references to objects, vectors, exceptions, tail calls or a second memory. Both kinds call each other through `Store.Enter` and `Store.Out`.
+- It keeps the list of memory pieces in a variable and reads it again only behind calls that can make memory grow, which the writer works out for the whole module.
+
+## The border to C#
+
+- **Numbers from a module are never trusted.** `Call.Int` gives what the module passed. `Call.Bytes`, `Call.Text`, `Memory.Read` and `Memory.Write` check a place and its length (`Memory.Check`). Whatever else the function does with a number is up to the game, also how long it takes: `Call.Spend`.
+- **References from C# are checked** in `Store.Admit` against the type that the module wants: arguments, results, late results, globals, states. A function that was added without a signature may give only null or what `Store.Reference` made (`Store.Strict`).
+- **A `Call` is valid until the function returns.** A `ReadOnlySpan` from `Call.Bytes` shows the memory itself, so it changes when somebody writes.
+- **Limits hold through C#**: what a module calls through C# shares its fuel (`Store.Refuel`) and its nesting. A C# function that catches the trap about fuel does not get further: `Store.CallHost` looks again.
+
+## What each define takes out
+
+[features.md](features.md) has the sizes. For a reviewer, these change more than their own file:
+
+| Define | What is different |
+|---|---|
+| `WASM_NO_VALIDATOR` | the first table above is empty: only for modules that you checked yourself |
+| `WASM_NO_FUNCTION_REFERENCES` | a type is a `byte`, not an `int`, in all files (`ValType`). `References.cs` goes, and `Store.Admit` with it |
+| `WASM_NO_GC` | `Heap.cs` and `Objects.cs` go. Exceptions stand in a list of their own, and a reference of C# is any number |
+| `WASM_NO_PIECES` | memory is one `int[]` that grows by copying |
+| `WASM_NO_MEMORIES` | one memory, 32 bits, pages of 64 KB: `Memories.cs` goes |
+| `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_SERVICES`, `WASM_NO_WASI`, `WASM_NO_LOADER`, `WASM_NO_SNAPSHOTS` | their files, and a few lines in `Store.cs` and `Interpreter.cs` |
+| `WASM_NO_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_RELAXED_SIMD` | their operations |
+| `WASM_PROPOSALS`, `WASM_COMPILED`, `WASM_SIGNATURES`, `WASM_PROFILE` | add something: `NewCode.cs` and more, `Compiled.cs`, `Signature.cs`, `Profile.cs` |
+
+## Read in this order
+
+The hours are an estimate: 400 lines an hour, which is slow reading with this page beside it. The lines are long.
+
+<!-- made by tools/how-it-works.py -->
+| | Files | Lines | Hours | Look for |
+|---:|---|---:|---:|---|
+| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports` | 912 | 2.3 | the words that all others use: `Ins`, `Function`, `Call` |
+| 2 | `Reader`, `Module` | 1,285 | 3.2 | nothing is read beyond the end, no list is longer than the file |
+| 3 | `Validator`, `References`, `Objects` | 2,137 | 5.3 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
+| 4 | `Compiler` | 1,011 | 2.5 | the second table above. Take your time with `last`, `target`, `copies` and `clean` |
+| 5 | `Interpreter`, `Store`, `Numerics` | 1,852 | 4.6 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back |
+| 6 | `Memory`, `Memories` | 606 | 1.5 | sizes near 2^31 and 2^32, values across two pieces |
+| 7 | `Instance` | 367 | 0.9 | the order of what is made, and what a failure in the middle leaves |
+| 8 | `Heap`, `Exceptions` | 1,114 | 2.8 | what the collector sees, and when |
+| 9 | `Pause`, `Joiner`, `NewCode` | 767 | 1.9 | what waits while something else runs or goes |
+| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,108 | 2.8 | files that somebody changed. The curve in `Signature` needs an expert |
+| 11 | `Services`, `Files`, `Wasi` | 1,487 | 3.7 | names and sizes that a program chooses |
+| 12 | `Simd` | 988 | 2.5 | much, and simple: one operation after the other |
+| 13 | `Compiled`, `Profile`, `Writer` | 2,051 | 5.1 | only when the game brings compiled modules |
+| | all | 15,685 | 39 | |
+<!-- end -->
+
+Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.
