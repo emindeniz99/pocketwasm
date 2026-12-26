@@ -145,17 +145,15 @@ namespace WasmCore
         /// <summary>Says what happens when a component lets go of a resource that C# made: the object that a function gave for it.</summary>
         public ComponentImports AddResource(string @interface, string name, Action<object> dropped = null)
         {
-            items[Key(@interface, name)] = new Resource { Dropped = dropped ?? nothing };
+            items[Key(@interface, name)] = new Resource { Dropped = dropped ?? Fixed.Nothing };
             return this;
         }
-
-        static readonly Action<object> nothing = x => { };
 
         /// <summary>Gives all that another component of the same store exports.</summary>
         public ComponentImports Add(ComponentInstance other)
         {
-            foreach (string name in other.Exports.Names)
-                items[Track(name)] = other.Exports.Find(name);
+            for (int i = 0; i < other.Exports.Count; i++)
+                items[Track(other.Exports.Name(i))] = other.Exports[i];
             return this;
         }
 
@@ -174,14 +172,7 @@ namespace WasmCore
             {
                 if (wanted.Own == null)
                     return wanted;
-                return new Thing
-                {
-                    Sort = Sort.Type,
-                    Type = new CType(Kind.Resource)
-                    {
-                        Resource = found as Resource ?? new Resource { Dropped = nothing },
-                    },
-                };
+                return new Thing(Sort.Type, CType.For(found as Resource ?? new Resource { Dropped = Fixed.Nothing }));
             }
             if (wanted.Sort != Sort.Instance)
             {
@@ -189,27 +180,29 @@ namespace WasmCore
                 return null;
             }
             // An interface of C#: its resources first, because the types of its functions name them.
-            Dictionary<object, object> known = CType.Unknown(wanted.Own, null);
-            foreach (string one in wanted.Type.Exports.Names)
+            Map known = CType.Unknown(wanted.Own, null);
+            for (int i = 0; i < wanted.Type.Exports.Count; i++)
             {
-                CType type = wanted.Type.Exports.Find(one).Type;
+                string one = wanted.Type.Exports.Name(i);
+                CType type = wanted.Type.Exports[i].Type;
                 if (
                     type == null
                     || type.Kind != Kind.Resource
-                    || !known.TryGetValue(type.Resource, out object done)
-                    || done != null
+                    || !known.Has(type.Resource)
+                    || known[type.Resource] != null
                 )
                     continue;
                 items.TryGetValue(Key(name, one), out object its);
                 if (!(its is Resource))
-                    items[Key(name, one)] = its = new Resource { Dropped = nothing };
+                    items[Key(name, one)] = its = new Resource { Dropped = Fixed.Nothing };
                 known[type.Resource] = its;
             }
             var all = new Bag();
             Bag types = new Copy(known, null).Of(wanted.Type.Exports);
-            foreach (string one in types.Names)
+            for (int i = 0; i < types.Count; i++)
             {
-                Thing its = types.Find(one);
+                string one = types.Name(i);
+                Thing its = types[i];
                 if (its.Sort != Sort.Func && its.Sort != Sort.Type)
                     Fail.Unlinkable("unknown import: " + name + "#" + one);
                 all.Add(
@@ -219,11 +212,7 @@ namespace WasmCore
                         : Function(name, one, its.Type, tasks)
                 );
             }
-            return new Thing
-            {
-                Sort = Sort.Instance,
-                Type = new CType(Kind.Instance) { Exports = all },
-            };
+            return new Thing(Sort.Instance, CType.Giving(all));
         }
 
         Thing Function(string where, string name, CType type, Tasks tasks)
@@ -242,12 +231,7 @@ namespace WasmCore
                     return null;
                 };
             }
-            return new Thing
-            {
-                Sort = Sort.Func,
-                Type = type,
-                Real = new ComponentFunction { Type = type, Host = f },
-            };
+            return new Thing(Sort.Func, type, new ComponentFunction { Type = type, Host = f });
         }
 
         Thing Raw(Plain plain, string where, string name, CType type, Tasks tasks)
@@ -259,16 +243,8 @@ namespace WasmCore
                 Name = name,
                 Function = Letters.Parse(type.Flatten(true, false, false, false)),
             };
-            return new Thing
-            {
-                Sort = Sort.Func,
-                Type = type,
-                Real = new ComponentFunction
-                {
-                    Type = type,
-                    Raw = (Function)plain.Functions.Find(tasks.Store, wanted, out _),
-                },
-            };
+            var f = (Function)plain.Functions.Find(tasks.Store, wanted, out _);
+            return new Thing(Sort.Func, type, new ComponentFunction { Type = type, Raw = f });
         }
     }
 
@@ -351,9 +327,9 @@ namespace WasmCore
             {
                 string where = ComponentImports.Track(name.Substring(0, at));
                 bag = null;
-                foreach (string one in Exports.Names)
-                    if (ComponentImports.Track(one) == where && Exports.Find(one).Sort == Sort.Instance)
-                        bag = Exports.Find(one).Type.Exports;
+                for (int i = 0; i < Exports.Count; i++)
+                    if (ComponentImports.Track(Exports.Name(i)) == where && Exports[i].Sort == Sort.Instance)
+                        bag = Exports[i].Type.Exports;
                 name = name.Substring(at + 1);
             }
             return bag?.Find(name)?.Real as ComponentFunction;

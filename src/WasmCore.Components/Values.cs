@@ -210,7 +210,8 @@ namespace WasmCore
             {
                 int size = (int)type.Size(wide);
                 Hold((long)count * size);
-                byte[] bytes = options.Memory.Read((int)place, count * size).ToArray();
+                var bytes = new byte[count * size];
+                options.Memory.Read((int)place, bytes.Length).CopyTo(bytes);
                 r = type.Kind == Kind.U8 ? bytes : Numbers(type.Kind, count);
                 if (type.Kind != Kind.U8)
                     Buffer.BlockCopy(bytes, 0, (Array)r, 0, bytes.Length);
@@ -265,9 +266,6 @@ namespace WasmCore
             return x;
         }
 
-        static readonly object yes = true,
-            no = false;
-
         object Lift(CType type)
         {
             store.Spend(4);
@@ -278,7 +276,7 @@ namespace WasmCore
             switch (type.Kind)
             {
                 case Kind.Bool:
-                    r = (inMemory ? Next(1) & 0xFF : (uint)Next(1)) != 0 ? yes : no;
+                    r = (inMemory ? Next(1) & 0xFF : (uint)Next(1)) != 0 ? Fixed.Yes : Fixed.No;
                     break;
                 case Kind.S8:
                     r = (sbyte)Next(1);
@@ -557,7 +555,7 @@ namespace WasmCore
         public long[] Lower(CType[] types, object[] values, int most, long place = -1)
         {
             if (values == null)
-                values = none;
+                values = Fixed.NoValues;
             if (values.Length != types.Length)
                 throw new ArgumentException("the function takes " + types.Length + " values and got " + values.Length);
             int count = Registers(types);
@@ -579,8 +577,6 @@ namespace WasmCore
                 Lower(types[k], values[k]);
             return flat;
         }
-
-        static readonly object[] none = new object[0];
 
         // A list of values into memory whose range was checked.
         public void LowerMany(CType type, object values, long place)
@@ -677,15 +673,6 @@ namespace WasmCore
             }
         }
 
-        // A number that C# gives for a type of fewer bits.
-        static long Whole(object v, long least, long most)
-        {
-            long x = Whole(v);
-            if (x < least || x > most)
-                throw new ArgumentException(x + " is no number of this type");
-            return x;
-        }
-
         static T Is<T>(object v, CType type)
             where T : class
         {
@@ -715,26 +702,22 @@ namespace WasmCore
                     Put(1, (bool)v ? 1 : 0);
                     break;
                 case Kind.S8:
-                    Put(1, Whole(v, sbyte.MinValue, sbyte.MaxValue));
-                    break;
                 case Kind.U8:
-                    Put(1, Whole(v, 0, byte.MaxValue));
-                    break;
                 case Kind.S16:
-                    Put(2, Whole(v, short.MinValue, short.MaxValue));
-                    break;
                 case Kind.U16:
-                    Put(2, Whole(v, 0, ushort.MaxValue));
-                    break;
                 case Kind.S32:
-                    Put(4, Whole(v, int.MinValue, int.MaxValue));
-                    break;
                 case Kind.U32:
-                    Put(4, Whole(v, 0, uint.MaxValue));
-                    break;
                 case Kind.S64:
                 case Kind.U64:
-                    Put(8, Whole(v));
+                    {
+                        // Each second one has no sign.
+                        long x = Whole(v);
+                        int bytes = (int)type.Size(false),
+                            bits = bytes * 8 - (type.Kind - Kind.S8 & 1 ^ 1);
+                        if (bytes < 8 && x >> bits != 0 && (x >> bits != -1 || bits == bytes * 8))
+                            throw new ArgumentException(x + " is no number of the type " + type.Kind);
+                        Put(bytes, x);
+                    }
                     break;
                 case Kind.F32:
                     Put(4, (uint)Bits.Of(v is float f ? f : (float)Real(v)));
@@ -744,9 +727,9 @@ namespace WasmCore
                     break;
                 case Kind.Char:
                     {
-                        long c = Whole(v, 0, 0x10FFFF);
-                        if (c >= 0xD800 && c < 0xE000)
-                            throw new ArgumentException("half of a character");
+                        long c = Whole(v);
+                        if (c < 0 || c > 0x10FFFF || c >= 0xD800 && c < 0xE000)
+                            throw new ArgumentException(c + " is no character");
                         Put(4, c);
                     }
                     break;
@@ -812,7 +795,9 @@ namespace WasmCore
                                 bits |= 1L << k;
                             }
                         else
-                            bits = Whole(v, 0, uint.MaxValue >> 32 - type.Names.Length);
+                            bits = Whole(v);
+                        if (bits >> type.Names.Length != 0)
+                            throw new ArgumentException("more flags than the type has");
                         Put((int)type.Size(wide), bits);
                     }
                     break;

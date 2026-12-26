@@ -72,24 +72,127 @@ namespace WasmCore
         public Scope Definer;
     }
 
-    // Things by their names, in the order of the file.
+    // The lists and maps of this folder are classes of their own. IL2CPP makes a game pay for each place that uses one of .NET's.
+
+    // Objects by others.
+    sealed class Map
+    {
+        readonly Dictionary<object, object> all = new Dictionary<object, object>();
+
+        public bool Has(object key)
+        {
+            return all.ContainsKey(key);
+        }
+
+        // Null also when there is none.
+        public object this[object key]
+        {
+            get
+            {
+                all.TryGetValue(key, out object one);
+                return one;
+            }
+            set { all[key] = value; }
+        }
+    }
+
+    sealed class Resources
+    {
+        Resource[] all = new Resource[2];
+
+        public int Count { get; private set; }
+
+        public void Add(Resource one)
+        {
+            if (Count == all.Length)
+                Array.Resize(ref all, Count * 2);
+            all[Count++] = one;
+        }
+
+        public Resource this[int i]
+        {
+            get { return all[i]; }
+        }
+    }
+
+    // Things by their numbers, and by their names when they have some, in the order of the file.
     sealed class Bag
     {
-        public readonly List<string> Names = new List<string>();
-        readonly Dictionary<string, object> items = new Dictionary<string, object>(NameHash.Compare);
+        string[] names;
+        Thing[] all = new Thing[4];
+        Dictionary<string, object> places;
+
+        public int Count { get; private set; }
+
+        public void Add(Thing one)
+        {
+            if (Count == all.Length)
+                Array.Resize(ref all, Count * 2);
+            all[Count++] = one;
+        }
 
         public bool Add(string name, Thing one)
         {
-            if (!items.TryAdd(name, one))
+            if (places == null)
+            {
+                places = new Dictionary<string, object>(NameHash.Compare);
+                names = new string[4];
+            }
+            if (!places.TryAdd(name, one))
                 return false;
-            Names.Add(name);
+            if (Count == names.Length)
+                Array.Resize(ref names, Count * 2);
+            names[Count] = name;
+            Add(one);
             return true;
         }
 
         public Thing Find(string name)
         {
-            items.TryGetValue(name, out object one);
+            object one = null;
+            places?.TryGetValue(name, out one);
             return (Thing)one;
+        }
+
+        public string Name(int i)
+        {
+            return names[i];
+        }
+
+        public Thing this[int i]
+        {
+            get { return all[i]; }
+        }
+    }
+
+    // What never changes and has to be made. In a class of its own, because a class with such fields costs each call of its static functions a look whether they are there.
+    static class Fixed
+    {
+        public static readonly CType[] NoTypes = new CType[0];
+        public static readonly string[] NoNames = new string[0],
+            Option =  { "none", "some" },
+            Result =  { "ok", "error" };
+        public static readonly object[] NoValues = new object[0];
+        public static readonly long[] NoRegisters = new long[0];
+        public static readonly object Yes = true,
+            No = false;
+
+        // The types without a part, by their kind.
+        public static readonly CType[] Types = Plain();
+        public static readonly CType Drops = new CType(Kind.Func, new[] { Types[(int)Kind.U32] }, new[] { "rep" });
+        public static readonly CType[] Texts = { Types[(int)Kind.String] };
+        public static readonly Options Options = new Options();
+        public static readonly Item Item = new Item();
+        public static readonly Bag Bag = new Bag();
+        public static readonly Func<bool> Always = () => true;
+        public static readonly Action<object> Nothing = x => { };
+
+        static CType[] Plain()
+        {
+            var all = new CType[(int)Kind.ErrorContext + 1];
+            for (int i = 0; i < all.Length; i++)
+                all[i] = new CType((Kind)i);
+            return all;
         }
     }
 
@@ -108,7 +211,21 @@ namespace WasmCore
         public object Real;
 
         // The resources that this import or export introduces.
-        public List<Resource> Own;
+        public Resources Own;
+
+        public Thing(Sort sort, CType type, object real = null)
+        {
+            Sort = sort;
+            Type = type;
+            Real = real;
+        }
+
+        public Thing(Item core, object real = null)
+        {
+            Sort = (Sort)core.Kind;
+            Core = core;
+            Real = real;
+        }
     }
 
     // A type of components: of values, functions, instances, components and modules. Two types are the same when they look the same, but a type that has a name for others also is an object of its own: see Scope.Visible.
@@ -135,7 +252,7 @@ namespace WasmCore
             Exports;
 
         // The resources that a type of an instance or a component introduces.
-        public List<Resource> Own;
+        public Resources Own;
 
         // Whether a resource is in it, a handle that is only lent, or something that has to be named for others.
         public bool HasResource,
@@ -164,14 +281,12 @@ namespace WasmCore
         public const int MostWeight = 1000000,
             MostFlat = 16;
         public const long MostBytes = (1 << 28) - 1;
-        static readonly CType[] none = new CType[0];
-        static readonly string[] noNames = new string[0];
 
         public CType(Kind kind, CType[] of = null, string[] names = null, uint length = 0)
         {
             Kind = kind;
-            Of = of ?? none;
-            Names = names ?? noNames;
+            Of = of ?? Fixed.NoTypes;
+            Names = names ?? Fixed.NoNames;
             Length = length;
             Weight += Names.Length;
             foreach (CType one in Of)
@@ -191,6 +306,17 @@ namespace WasmCore
                 return;
             size = Layout(false, ref align, ref value, out flat);
             wideSize = Layout(true, ref wideAlign, ref wideValue, out wideFlat);
+        }
+
+        public static CType For(Resource resource)
+        {
+            return new CType(Kind.Resource) { Resource = resource };
+        }
+
+        // What an instance gives.
+        public static CType Giving(Bag exports, Kind kind = Kind.Instance)
+        {
+            return new CType(kind) { Exports = exports };
         }
 
         // Adds what stands in this type.
@@ -374,7 +500,7 @@ namespace WasmCore
         // ---- the same type
 
         // known: resources that are not known yet, with those that they turned out to be. May be null.
-        public static bool Same(CType a, CType b, Dictionary<object, object> known)
+        public static bool Same(CType a, CType b, Map known)
         {
             if (a == b)
                 return known == null || a == null || !a.HasResource || Bound(a, b, known);
@@ -383,7 +509,7 @@ namespace WasmCore
             return Bound(a, b, known);
         }
 
-        static bool Bound(CType a, CType b, Dictionary<object, object> known)
+        static bool Bound(CType a, CType b, Map known)
         {
             if (a.Kind == Kind.Resource)
                 return Matches(a.Resource, b.Resource, known);
@@ -405,19 +531,19 @@ namespace WasmCore
             return Same(a.Result, b.Result, known);
         }
 
-        static bool Matches(Resource have, Resource want, Dictionary<object, object> known)
+        static bool Matches(Resource have, Resource want, Map known)
         {
-            if (known == null || !known.TryGetValue(want, out object is_))
+            if (known == null || !known.Has(want))
                 return have == want;
-            if (is_ != null)
-                return is_ == have;
+            if (known[want] != null)
+                return known[want] == have;
             known[want] = have;
             return true;
         }
 
         // ---- one that has at least what is wanted
 
-        public static bool Fits(Thing have, Thing want, Dictionary<object, object> known)
+        public static bool Fits(Thing have, Thing want, Map known)
         {
             if (have == null || have.Sort != want.Sort)
                 return false;
@@ -428,7 +554,7 @@ namespace WasmCore
                 : Fits(have.Type, want.Type, known);
         }
 
-        public static bool Fits(CType have, CType want, Dictionary<object, object> known)
+        public static bool Fits(CType have, CType want, Map known)
         {
             if (have == want && (known == null || !have.HasResource))
                 return true;
@@ -442,10 +568,12 @@ namespace WasmCore
                     return false;
                 have = new Copy(gets, null).Of(have);
                 known = Unknown(want.Own, known);
-                foreach (string name in want.Imports.Names)
-                    if (want.Imports.Find(name).Own != null)
-                        foreach (Resource its in want.Imports.Find(name).Own)
-                            known[its] = its;
+                for (int i = 0; i < want.Imports.Count; i++)
+                {
+                    Resources own = want.Imports[i].Own;
+                    for (int k = 0; own != null && k < own.Count; k++)
+                        known[own[k]] = own[k];
+                }
             }
             else if (have.Kind == Kind.Module)
             {
@@ -457,22 +585,21 @@ namespace WasmCore
             return All(have.Exports, want.Exports, known);
         }
 
-        static bool All(Bag have, Bag want, Dictionary<object, object> known)
+        static bool All(Bag have, Bag want, Map known)
         {
-            foreach (string name in want.Names)
-                if (!Fits(have.Find(name), want.Find(name), known))
+            for (int i = 0; i < want.Count; i++)
+                if (!Fits(have.Find(want.Name(i)), want[i], known))
                     return false;
             return true;
         }
 
         // Resources that nothing is known of yet.
-        public static Dictionary<object, object> Unknown(List<Resource> all, Dictionary<object, object> known)
+        public static Map Unknown(Resources all, Map known)
         {
-            known = known ?? new Dictionary<object, object>();
-            if (all != null)
-                foreach (Resource one in all)
-                    if (!known.ContainsKey(one))
-                        known.Add(one, null);
+            known = known ?? new Map();
+            for (int i = 0; all != null && i < all.Count; i++)
+                if (!known.Has(all[i]))
+                    known[all[i]] = null;
             return known;
         }
 
@@ -508,26 +635,26 @@ namespace WasmCore
     sealed class Copy
     {
         // Resources and types, and what comes in their place. Null: as before.
-        readonly Dictionary<object, object> map;
+        readonly Map map;
 
         // What was made already, so that a type stays one object wherever it stands.
-        readonly Dictionary<object, object> made;
+        readonly Map made;
         readonly bool renames;
 
         // types: with their new objects, for types that get a name. This one adds to them.
-        public Copy(Dictionary<object, object> map, Dictionary<object, object> types)
+        public Copy(Map map, Map types)
         {
-            this.map = map ?? new Dictionary<object, object>();
+            this.map = map ?? new Map();
             renames = types != null;
-            made = types ?? new Dictionary<object, object>();
+            made = types ?? new Map();
         }
 
         public CType Of(CType t)
         {
             if (t == null || !(t.HasResource || renames && t.IsRigid))
                 return t;
-            if (made.TryGetValue(t, out object done))
-                return (CType)done;
+            if (made.Has(t))
+                return (CType)made[t];
             // Who has a name keeps it, so a type in which nothing changes stays the same object.
             int was = changes;
             changes = 0;
@@ -535,7 +662,7 @@ namespace WasmCore
             if (changes == 0)
                 r = t;
             changes += was + (r != t ? 1 : 0);
-            made.Add(t, r);
+            made[t] = r;
             return r;
         }
 
@@ -556,9 +683,9 @@ namespace WasmCore
                 Resource = t.Resource,
                 Own = t.Own,
             };
-            if (t.Kind == Kind.Resource && map.TryGetValue(t.Resource, out object now) && now != null)
+            if (t.Kind == Kind.Resource && map[t.Resource] != null)
             {
-                r.Resource = (Resource)now;
+                r.Resource = (Resource)map[t.Resource];
                 changes++;
             }
             if (r.Result != null)
@@ -578,8 +705,8 @@ namespace WasmCore
         public Bag Of(Bag bag)
         {
             var r = new Bag();
-            foreach (string name in bag.Names)
-                r.Add(name, Of(bag.Find(name)));
+            for (int i = 0; i < bag.Count; i++)
+                r.Add(bag.Name(i), Of(bag[i]));
             return r;
         }
 
@@ -589,14 +716,7 @@ namespace WasmCore
             if (type == one.Type)
                 return one;
             changes++;
-            return new Thing
-            {
-                Sort = one.Sort,
-                Type = type,
-                Core = one.Core,
-                Real = one.Real,
-                Own = one.Own,
-            };
+            return new Thing(one.Sort, type, one.Real) { Core = one.Core, Own = one.Own };
         }
     }
 }

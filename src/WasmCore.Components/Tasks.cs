@@ -252,10 +252,8 @@ namespace WasmCore
         // One that was told to go on later.
         public void Later(Thread one, Func<bool> ready = null)
         {
-            Wait(one, ready ?? always, ready != null);
+            Wait(one, ready ?? Fixed.Always, ready != null);
         }
-
-        static readonly Func<bool> always = () => true;
 
         void Wake(Thread one)
         {
@@ -347,7 +345,9 @@ namespace WasmCore
         // A thread of the task's instance that can go on, or one that waits for a function of C#.
         Thread Helper(Task task, bool isReady)
         {
-            foreach (Thread one in waiting)
+            for (int i = 0; i < waiting.Count; i++)
+            {
+                Thread one = waiting[i];
                 if (
                     one.Inst == task.F.Inst
                     && one.Index > 0
@@ -355,6 +355,7 @@ namespace WasmCore
                     && (isReady ? one.Ready() : one.IsOutside)
                 )
                     return one;
+            }
             return null;
         }
 
@@ -374,9 +375,9 @@ namespace WasmCore
                 Call(
                     new ComponentFunction
                     {
-                        Type = drops,
+                        Type = Fixed.Drops,
                         Callee = type.Drop,
-                        Options = plain,
+                        Options = Fixed.Options,
                         Inst = type.Home,
                     },
                     () => new[] { (object)(uint)(int)rep },
@@ -384,9 +385,6 @@ namespace WasmCore
                     task => then()
                 );
         }
-
-        static readonly CType drops = new CType(Kind.Func, new[] { new CType(Kind.U32) }, new[] { "rep" });
-        static readonly Options plain = new Options();
 
         // Functions of C# for modules look for their memory at the instance that calls. Here this is one with nothing but the memory.
         public Instance Around(Memory memory)

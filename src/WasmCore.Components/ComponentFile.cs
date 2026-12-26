@@ -68,7 +68,11 @@ namespace WasmCore
 
         string[] Names(bool imports)
         {
-            return Type == null ? new string[0] : (imports ? Type.Imports : Type.Exports).Names.ToArray();
+            Bag all = imports ? Type?.Imports : Type?.Exports;
+            var r = new string[all?.Count ?? 0];
+            for (int i = 0; i < r.Length; i++)
+                r[i] = all.Name(i);
+            return r;
         }
     }
 
@@ -108,15 +112,22 @@ namespace WasmCore
         }
     }
 
+    // A part of a component: what it is, where it starts and ends, and the module or component that it is.
+    sealed class Section
+    {
+        public int Id,
+            From,
+            End;
+        public Module Module;
+        public Definition Component;
+    }
+
     // The parts of a component as they stand in the file.
     sealed class Definition
     {
         public readonly byte[] Bytes;
 
-        // Three numbers for each section: what it is, where it starts and ends.
-        public readonly List<int[]> Sections = new List<int[]>();
-        public readonly List<Module> Modules = new List<Module>();
-        public readonly List<Definition> Components = new List<Definition>();
+        public readonly List<Section> Sections = new List<Section>();
 
         public const int MostDeep = 100;
 
@@ -141,14 +152,26 @@ namespace WasmCore
                 budget.Take(100);
                 if (id == 0)
                     r.Name();
-                else if (id == 1)
-                    Modules.Add(budget.Read(new ReadOnlySpan<byte>(bytes, from, size).ToArray(), check));
-                else if (id == 4)
-                    Components.Add(new Definition(bytes, from, r.End, check, budget, deep + 1));
-                else if (id > 12)
-                    Fail.Malformed("malformed section id");
-                if (id != 0)
-                    Sections.Add(new[] { id, from, r.End });
+                else
+                {
+                    if (id > 12)
+                        Fail.Malformed("malformed section id");
+                    var one = new Section
+                    {
+                        Id = id,
+                        From = from,
+                        End = r.End,
+                    };
+                    Sections.Add(one);
+                    if (id == 1)
+                    {
+                        var file = new byte[size];
+                        Array.Copy(bytes, from, file, 0, size);
+                        one.Module = budget.Read(file, check);
+                    }
+                    else if (id == 4)
+                        one.Component = new Definition(bytes, from, r.End, check, budget, deep + 1);
+                }
                 r.P = r.End;
             }
         }
@@ -211,7 +234,7 @@ namespace WasmCore
                 else if (what == 2)
                 {
                     if (r.Byte() != 0x10 || r.Byte() != 1)
-                        Fail.Malformed("invalid leading byte for outer alias kind");
+                        Scope.Lead("outer alias kind");
                     all.Append(scope.Outer(r.U(), r.U(), Sort.CoreType, 1).Core?.Function);
                 }
                 else if (what == 3)
@@ -221,7 +244,7 @@ namespace WasmCore
                         Fail.Invalid("export name `" + name + "` already defined");
                 }
                 else
-                    Fail.Malformed("invalid leading byte for type definition");
+                    Scope.Lead("type definition");
             }
             return type;
         }
@@ -258,7 +281,7 @@ namespace WasmCore
                     Fail.Invalid("memory size must be at most 65536 pages");
 #endif
             }
-            return new Thing { Sort = (Sort)one.Kind, Core = one };
+            return new Thing(one);
         }
 
         // The type of a whole module.
@@ -271,13 +294,10 @@ namespace WasmCore
                     return known;
                 var type = new CType(Kind.Module) { Imports = new Bag(), Exports = new Bag() };
                 foreach (Item one in Imports)
-                    if (!type.Imports.Add(Two(one.Module, one.Name), new Thing { Sort = (Sort)one.Kind, Core = one }))
+                    if (!type.Imports.Add(Two(one.Module, one.Name), new Thing(one)))
                         Fail.Invalid("duplicate import name `" + one.Module + ":" + one.Name + "`");
                 foreach (Item one in Exports)
-                    type.Exports.Add(
-                        one.Name,
-                        new Thing { Sort = (Sort)one.Kind, Core = Items[(int)one.Kind][one.At] }
-                    );
+                    type.Exports.Add(one.Name, new Thing(Items[(int)one.Kind][one.At]) { Sort = (Sort)one.Kind });
                 return known = type;
             }
         }

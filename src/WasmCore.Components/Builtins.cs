@@ -12,12 +12,10 @@ namespace WasmCore
             int what = r.Byte();
             if (what < 2)
             {
-                Zero(r.Byte());
+                Zero();
                 int f = r.U();
                 Options o = ReadOptions();
-                return what == 1
-                    ? Lowered(At(Sort.Func, f), o)
-                    : Lifted(At(Sort.CoreFunc, f), o, Expect(At(Sort.Type, r.U()), Kind.Func));
+                return what == 1 ? Lowered(At(Sort.Func, f), o) : Lifted(At(Sort.CoreFunc, f), o, TypeOf(Kind.Func));
             }
             var one = new Builtin { What = what, Inst = inst };
             string signature = "i:i";
@@ -28,7 +26,7 @@ namespace WasmCore
                     one.Resource = Mine();
                     break;
                 case 3:
-                    one.Resource = Expect(At(Sort.Type, r.U()), Kind.Resource).Resource;
+                    one.Resource = TypeOf(Kind.Resource).Resource;
                     signature = "i:";
                     break;
 #if !WASM_NO_ASYNC
@@ -116,7 +114,7 @@ namespace WasmCore
                     break;
                 case 0x20:
                 case 0x21:
-                    Zero(r.Byte());
+                    Zero();
                     one.Options = OfMemory(r.U());
                     signature = one.Options.IsWide ? "il:i" : "ii:i";
                     break;
@@ -125,7 +123,7 @@ namespace WasmCore
                     break;
                 case 0x0C:
                 case 0x29:
-                    Zero(r.Byte());
+                    Zero();
                     signature = ":i";
                     break;
                 case 0x1F:
@@ -140,12 +138,12 @@ namespace WasmCore
                 case 0x2B:
                 case 0x2C:
                 case 0x2D:
-                    Zero(r.Byte());
+                    Zero();
                     break;
 #endif
                 default:
                     Without(what <= 0x2F);
-                    Fail.Malformed("invalid leading byte for canonical function");
+                    Lead("canonical function");
                     break;
             }
             return Core(signature, one);
@@ -157,12 +155,10 @@ namespace WasmCore
             one.Count = signature.IndexOf(':');
             FuncType type = Letters.Parse(signature);
             Store store = inst?.Tasks.Store;
-            return new Thing
-            {
-                Sort = Sort.CoreFunc,
-                Core = new Item { Function = type },
-                Real = IsReal ? new Function(store, store.Intern(type), null, one.Run) : null,
-            };
+            return new Thing(
+                new Item { Function = type },
+                IsReal ? new Function(store, store.Intern(type), null, one.Run) : null
+            );
         }
 
         // ---- what stands behind the number of a function in the file
@@ -172,7 +168,7 @@ namespace WasmCore
         {
             int b = r.Byte();
             if (b > 1)
-                Zero(b);
+                Fail.Malformed("zero byte required");
             return b == 1;
         }
 
@@ -182,7 +178,7 @@ namespace WasmCore
             if (type == 0x7E)
                 Fail.Invalid("context of the type i64 is not known here");
             if (type != 0x7F)
-                Fail.Malformed("invalid leading byte for the type of a context");
+                Lead("the type of a context");
             if (r.U() != 0)
                 Fail.Invalid("immediate must be zero: there is one context");
         }
@@ -190,7 +186,7 @@ namespace WasmCore
 
         Resource Mine()
         {
-            Resource one = Expect(At(Sort.Type, r.U()), Kind.Resource).Resource;
+            Resource one = TypeOf(Kind.Resource).Resource;
             if (one.Definer != this)
                 Fail.Invalid("the type index is not a local resource");
             return one;
@@ -199,7 +195,7 @@ namespace WasmCore
 #if !WASM_NO_ASYNC
         void OfStream(Builtin one, bool isFuture)
         {
-            one.Type = At(Sort.Type, r.U()).Type;
+            one.Type = Next(Sort.Type).Type;
             if (one.Type.Kind != (isFuture ? Kind.Future : Kind.Stream))
                 Fail.Invalid(isFuture ? "`future` requires a future type" : "`stream` requires a stream type");
         }
@@ -217,9 +213,7 @@ namespace WasmCore
             int seen = 0;
             for (int i = r.Count(); i > 0; i--)
             {
-                int what = r.Byte();
-                if (what > 7)
-                    Fail.Malformed("invalid leading byte for canonical option");
+                int what = Byte(7, "canonical option");
                 int bit = what < 3 ? 1 : 1 << what;
                 if ((seen & bit) != 0)
                     Fail.Invalid(
@@ -235,16 +229,16 @@ namespace WasmCore
                 }
                 else if (what == 3)
                 {
-                    Thing one = At(Sort.Memory, r.U());
+                    Thing one = Next(Sort.Memory);
                     o.Memory = (Memory)one.Real;
                     o.MemoryType = one.Core;
                     o.HasMemory = true;
                 }
                 else
                 {
-                    Thing one = At(Sort.CoreFunc, r.U());
+                    Thing one = Next(Sort.CoreFunc);
                     var f = (Function)one.Real;
-                    Item type = one.Core ?? none;
+                    Item type = one.Core ?? Fixed.Item;
                     if (what == 4)
                     {
                         o.Realloc = f;
@@ -280,8 +274,6 @@ namespace WasmCore
             }
             return o;
         }
-
-        static readonly Item none = new Item();
 
         static void Need(Options o, bool realloc)
         {
@@ -340,20 +332,17 @@ namespace WasmCore
                 )
                     Fail.Invalid("canonical option `post-return` uses a core function with an incorrect signature");
             }
-            return new Thing
-            {
-                Sort = Sort.Func,
-                Type = type,
-                Real = IsReal
-                    ? new ComponentFunction
-                    {
-                        Type = type,
-                        Callee = (Function)callee.Real,
-                        Options = o,
-                        Inst = inst,
-                    }
-                    : null,
-            };
+            return new Thing(
+                Sort.Func,
+                type,
+                new ComponentFunction
+                {
+                    Type = type,
+                    Callee = (Function)callee.Real,
+                    Options = o,
+                    Inst = inst,
+                }
+            );
         }
 
         Thing Lowered(Thing callee, Options o)
@@ -370,7 +359,7 @@ namespace WasmCore
                 Need(o, false);
             if (type.Result != null && (type.Result.HasPlace || type.Result.Flat(false).Length > (async ? 0 : 1)))
                 Need(o, type.Result.HasPlace);
-            var f = callee.Real as ComponentFunction;
+            var f = (ComponentFunction)callee.Real;
             string signature = type.Flatten(true, async, false, o.IsWide);
             if (IsReal && f == null)
                 Fail.Unlinkable("nothing gives a function");
@@ -396,14 +385,12 @@ namespace WasmCore
 #if !WASM_NO_ASYNC
         string TaskReturn(Builtin one)
         {
-            int results = r.Byte();
-            if (results > 1)
-                Fail.Malformed("invalid leading byte for component function results");
+            int results = Byte(1, "component function results");
             CType type = null;
             if (results == 0)
                 type = Value();
             else
-                Zero(r.Byte());
+                Zero();
             Options o = ReadOptions();
             if (type != null && type.HasBorrow)
                 Fail.Invalid("`task.return` result cannot contain a `borrow` type");
@@ -421,8 +408,8 @@ namespace WasmCore
 
         void NewThread(Builtin one)
         {
-            Thing type = At(Sort.CoreType, r.U()),
-                table = At(Sort.Table, r.U());
+            Thing type = Next(Sort.CoreType),
+                table = Next(Sort.Table);
             if (type.Core == null || Letters.Show(type.Core.Function) != "i:")
                 Fail.Invalid("the start function of a thread takes one i32 and gives nothing");
 #if !WASM_NO_MEMORIES
@@ -445,8 +432,6 @@ namespace WasmCore
         public Table Table;
         public bool IsAsync,
             IsReader;
-        static readonly Func<bool> always = () => true;
-        static readonly CType[] texts = { new CType(Kind.String) };
 #endif
         public Inst Inst;
         public Resource Resource;
@@ -571,7 +556,8 @@ namespace WasmCore
                         new ErrorContext
                         {
                             Message = (
-                                (TextValue)new Abi(Options, Inst).Lift(texts, new[] { c.Long(0), c.Long(1) }, 2)[0]
+                                (TextValue)
+                                    new Abi(Options, Inst).Lift(Fixed.Texts, new[] { c.Long(0), c.Long(1) }, 2)[0]
                             ).Value,
                         }
                     );
@@ -585,7 +571,7 @@ namespace WasmCore
                         handles.Remove(k);
                     else
                         new Abi(Options, Inst) { IsForHost = true }.Lower(
-                            texts,
+                            Fixed.Texts,
                             new object[] { one.Message },
                             0,
                             Place(c, 1)
@@ -948,7 +934,7 @@ namespace WasmCore
         // Stops the thread that runs, for another one or for whoever is ready.
         long Rest(Call c, Thread other)
         {
-            Func<bool> ready = What == 0x0C || What == 0x2B || What == 0x2D ? always : null;
+            Func<bool> ready = What == 0x0C || What == 0x2B || What == 0x2D ? Fixed.Always : null;
             Thread me = Tasks.Current;
             Action then = () => me.Give(0);
             return Tasks.Pause(c, () =>
@@ -1009,8 +995,7 @@ namespace WasmCore
         readonly Builtin by;
         readonly Thread caller;
         readonly long[] arguments;
-        public long[] Flat = nothing;
-        static readonly long[] nothing = new long[0];
+        public long[] Flat = Fixed.NoRegisters;
         List<Handle> lent;
         public SubtaskState State;
 
@@ -1146,8 +1131,8 @@ namespace WasmCore
         public void Deliver()
         {
             if (lent != null)
-                foreach (Handle one in lent)
-                    one.Lends--;
+                for (int i = 0; i < lent.Count; i++)
+                    lent[i].Lends--;
             lent = null;
 #if !WASM_NO_ASYNC
             IsDelivered = true;
