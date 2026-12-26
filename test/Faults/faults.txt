@@ -669,3 +669,8 @@ the lists of an instance are not counted
 Instance.cs
 < store.Take(lists, "an instance");
 > 
+
+catch clauses are not counted
+Compiler.cs
+< bytes += regionCount * (long)Region.Bytes;
+> 

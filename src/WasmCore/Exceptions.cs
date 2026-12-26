@@ -6,6 +6,8 @@ namespace WasmCore
 	// A catch clause: instructions From to To jump to Pc when they throw this kind, and its values go to the registers from At on.
 	sealed class Region
 	{
+		// What one takes, with its place in a list.
+		public const int Bytes = 80;
 		public int From, To, Pc, At;
 		// Null for all.
 		public Tag Tag;
@@ -29,11 +31,14 @@ namespace WasmCore
 		// The clauses of all blocks that are closed, so the inner ones come first.
 		Region[] regions = new Region[4];
 		int regionCount;
+		// Those of the open blocks too, for the limit.
+		int clauseCount;
 
 		// Each clause becomes a few instructions before the block, which bring the values to its label.
 		void Try()
 		{
 			int count = Y, after = P, over = cn;
+			store.Room((clauseCount += count) * (long)Region.Bytes);
 			FuncType type = Block;
 			Flush(n);
 			over = cn;
