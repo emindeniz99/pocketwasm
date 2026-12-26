@@ -126,7 +126,7 @@ We tried this with the class of `samples/one-game` in copies of both projects, o
 
 **Proposal for that project**, in this order. Nothing was changed there.
 
-1. Its generator treats `WasmCore.GuestAttribute` as `[JsExport]` and `GuestHiddenAttribute` as `[JsHidden]`, found by their names. Then neither project refers to the other. `Types.Attribute` is the one place that looks for attributes.
+1. Its generator treats `WasmCore.GuestAttribute` as `[JsExport]` and `GuestHiddenAttribute` as `[JsHidden]`, found by their names. Then neither project refers to the other. Its look for an attribute on a type goes through `Types.Attribute`.
 2. A struct with fields of any exported kind becomes a plain object, member by member. Structs of numbers keep their fast way.
 3. For classes with `[Guest]`, an enum crosses as its name. A game that moves from one engine to the other then keeps its scripts and its `.d.ts`.
 
