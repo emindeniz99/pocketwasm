@@ -319,8 +319,30 @@ index 00000000..cc76cb67
 +        }
 +    }
 +}
+diff --git a/projects/csharp-wasm-core/src/WasmCore/Compiled.cs b/projects/csharp-wasm-core/src/WasmCore/Compiled.cs
+index 38ecface..a0e10eac 100644
+--- a/projects/csharp-wasm-core/src/WasmCore/Compiled.cs
++++ b/projects/csharp-wasm-core/src/WasmCore/Compiled.cs
+@@ -166,7 +166,7 @@ namespace WasmCore
+             int was = room,
+                 results = f.Type.Results.Length,
+                 end = at + Math.Max(f.Type.Params.Length, results);
+-            if (end + f.Native.Most + 3 >= Stack.Length || room < Change)
++            if (end + f.Native.Most + 3 >= limits.Registers || room < Change)
+                 Deep();
+ #if !WASM_NO_PAUSE
+             long slice = Fuel,
+@@ -240,7 +240,7 @@ namespace WasmCore
+         // The registers for so many arguments or results.
+         internal long[] Registers(int count)
+         {
+-            if (top + count >= Stack.Length)
++            if (top + count >= limits.Registers)
+                 Deep();
+             return Stack;
+         }
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Compiler.cs b/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
-index 02298590..6ab39bd3 100644
+index 02298590..d886a825 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
 +++ b/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
 @@ -80,17 +80,41 @@ namespace WasmCore
@@ -432,6 +454,15 @@ index 02298590..6ab39bd3 100644
  #endif
  #if !WASM_NO_SIMD
              f.Wide = wide;
+@@ -617,7 +653,7 @@ namespace WasmCore
+         {
+             if (n == v.Length)
+             {
+-                if (n > store.Stack.Length)
++                if (n > store.Stack.Length - Cell.Window)
+                     Fail.Limit("a function needs too many registers");
+                 Array.Resize(ref v, n * 2);
+                 Array.Resize(ref next, n * 2);
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Externs.cs b/projects/csharp-wasm-core/src/WasmCore/Externs.cs
 index d13c4c75..0b6327d7 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Externs.cs
@@ -455,7 +486,7 @@ index d13c4c75..0b6327d7 100644
  
          /// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Heap.cs b/projects/csharp-wasm-core/src/WasmCore/Heap.cs
-index 8adf3781..4dcff654 100644
+index 8adf3781..85133ae5 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Heap.cs
 +++ b/projects/csharp-wasm-core/src/WasmCore/Heap.cs
 @@ -328,10 +328,8 @@ namespace WasmCore
@@ -470,6 +501,15 @@ index 8adf3781..4dcff654 100644
              int used = fp + f.Frame;
              Instance home = f.Home;
              long[] s = Stack;
+@@ -566,7 +564,7 @@ namespace WasmCore
+         internal long Constant(int op, FuncType t, long[] v, long[] high, int n, int k)
+         {
+             int at = top;
+-            if (at + k > Stack.Length)
++            if (at + k > limits.Registers)
+                 Fail.Limit("a constant needs too many registers");
+             Array.Copy(v, n, Stack, at, k);
+ #if !WASM_NO_SIMD
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
 index 1dbe0421..e26ff5e4 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
