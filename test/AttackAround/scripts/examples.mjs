@@ -12,10 +12,9 @@ const method = (before, code, head = 'static void Do()') => `static class C { ${
 // The words that stand for something of the game.
 const dialogs = 'class Shop { public void Show(Offer o) { } } class Dialog { public void Show(string s, Action<int> f) { } } class Offer { } static Shop shop = new Shop(); static Dialog dialog = new Dialog(); static int coins = 1; static byte[] file = null; static class JsonUtility { public static T FromJson<T>(string s) { return default; } } static class Time { public static float deltaTime = 0; }'
 const cases = [
-  ['README.md', 0, b => method('', b.replace(/^using .*;$/gm, ''))],
-  ['README.md', 1, b => method('static Instance instance = null; static long script = 0;', b.replace('yield return null;   //', 'yield return null; //'), 'static IEnumerator Do()')],
-  ['README.md', 2, b => method('static Imports imports = null; static void StartDownload(string s, Action<int> done) { }', b)],
-  ['README.md', 3, b => method('static class Application { public static string persistentDataPath = ""; } static string Hash(byte[] b) { return ""; } static string hashFromMyConfiguration = ""; static Task<byte[]> Download(string s) { return null; }', b, 'static async Task Do()')],
+  ['README.md', 0, b => method('static Instance instance = null; static long script = 0;', b.replace('yield return null;   //', 'yield return null; //'), 'static IEnumerator Do()')],
+  ['README.md', 1, b => method('static Imports imports = null; static void StartDownload(string s, Action<int> done) { }', b)],
+  ['README.md', 2, b => method('static class Application { public static string persistentDataPath = ""; } static string Hash(byte[] b) { return ""; } static string hashFromMyConfiguration = ""; static Task<byte[]> Download(string s) { return null; }', b, 'static async Task Do()')],
   ['plugins/wasi/README.md', 0, b => method('static string folder = ""; static byte[] scoresFile = null, wasiFile = null; static void Show(byte[] b) { }', b)],
   ['tools/scripts/README.md', 0, b => method(dialogs, b)],
 ]
