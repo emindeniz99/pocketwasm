@@ -44,3 +44,5 @@ tools/lower/README.md | long hero = plugin.Call("hero") | a module that is not t
 tools/lower/README.md | static byte[] Lower(byte[] tool | test/Lower/Program.cs has the same function, and test/Lower/run.sh module plays it
 docs/ready-programs.md | string[] wants = | one line with a file that is not there
 samples/sqlite/README.md | Sqlite db = Sqlite.Open( | samples/sqlite/Program.cs does each of these
+tools/lower/README.md | plugin.Imports.Add("game", "coins" | the walk calls the same functions without Unity; unity/check.sh plays another translated module in the component
+tools/lower/README.md | wasm-merge -all | needs Binaryen; test/Lower/run.sh programs does it with test/Lower/pair

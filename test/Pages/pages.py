@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: readme, net, components, unity or scripts. Two minutes.
+"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: readme, net, components, lower, unity or scripts. Two minutes.
 
 How a page says what to do with a block:
   ```rust hello/plugin.rs   a file, written into the folder of the page
@@ -128,6 +128,8 @@ if only in "net":
     walk("docs/net.md", place("net"))
 if only in "components":
     walk("docs/components.md", place("components"))
+if only in "lower":
+    walk("tools/lower/README.md", place("lower"))
 if only in "unity":
     folder = place("unity/MyGame")
     package = os.path.join(folder, "Packages/com.emindeniz99.csharp-wasm-core")
