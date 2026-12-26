@@ -214,6 +214,9 @@ namespace UnityEngine
     {
         public static int targetFrameRate;
         public static bool runInBackground;
+        public static string version = "1.0";
+        public static SystemLanguage systemLanguage = SystemLanguage.English;
+        public static RuntimePlatform platform = RuntimePlatform.LinuxPlayer;
         public static string buildGUID
         {
             get { return "stand-in"; }
@@ -279,7 +282,18 @@ namespace UnityEngine
 
     public struct Rect
     {
-        public Rect(float x, float y, float width, float height) { }
+        public float x,
+            y,
+            width,
+            height;
+
+        public Rect(float x, float y, float width, float height)
+        {
+            this.x = x;
+            this.y = y;
+            this.width = width;
+            this.height = height;
+        }
     }
 
     public struct Matrix4x4
@@ -293,6 +307,30 @@ namespace UnityEngine
     public static class GUI
     {
         public static Matrix4x4 matrix;
+
+        public static void Box(Rect place, string text) { }
+    }
+
+    public enum SystemLanguage
+    {
+        English,
+        Unknown,
+    }
+
+    public enum RuntimePlatform
+    {
+        IPhonePlayer,
+        Android,
+        WebGLPlayer,
+        LinuxPlayer,
+    }
+
+    public static class GUILayoutUtility
+    {
+        public static Rect GetRect(float width, float height)
+        {
+            return new Rect(0, 0, width, height);
+        }
     }
 
     public static partial class GUILayout
@@ -300,6 +338,36 @@ namespace UnityEngine
         internal static readonly List<string> Drawn = new List<string>();
 
         public static void BeginArea(Rect area) { }
+
+        public static void BeginVertical(params GUILayoutOption[] o) { }
+
+        public static void EndVertical() { }
+
+        public static void BeginHorizontal(params GUILayoutOption[] o) { }
+
+        public static void EndHorizontal() { }
+
+        public static Vector2 BeginScrollView(Vector2 at, params GUILayoutOption[] o)
+        {
+            return at;
+        }
+
+        public static void EndScrollView() { }
+
+        public static int Toolbar(int open, string[] names, params GUILayoutOption[] o)
+        {
+            return open;
+        }
+
+        public static string TextField(string text, int most, params GUILayoutOption[] o)
+        {
+            return text;
+        }
+
+        public static GUILayoutOption MaxWidth(float w)
+        {
+            return null;
+        }
 
         public static void EndArea() { }
 

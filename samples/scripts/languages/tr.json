@@ -156,5 +156,19 @@
   "{things}: {chance} %": "{things}: %{chance}",
   "One turn a day, and a new day begins at 00:00 UTC. The game draws the prize by its chance, and the player sees all chances before the turn.": "Günde bir kez çevrilir; yeni gün UTC ile 00:00'da başlar (Türkiye'de 03:00). Ödülü, olasılıklara göre oyun belirler; oyuncu çevirmeden önce bütün olasılıkları görür.",
   "only small letters from a to z, digits, - and _, without .png at the end": "yalnızca a-z küçük harfler, rakam, - ve _; .png gibi bir son olmadan (ç, ğ, ı, ö, ş, ü olmaz)",
-  "only small letters from a to z, digits, - and _": "yalnızca a-z küçük harfler, rakam, - ve _ (ç, ğ, ı, ö, ş, ü olmaz)"
+  "only small letters from a to z, digits, - and _": "yalnızca a-z küçük harfler, rakam, - ve _ (ç, ğ, ı, ö, ş, ü olmaz)",
+  "Level race": "Bölüm yarışı",
+  "Win so many levels while the event runs, and get a reward. A bar shows how far the player is. It needs version 2 of the game; on an older one it does not appear.": "Etkinlik sürerken belli sayıda bölüm kazanana ödül. Bir çubuk oyuncunun ne kadar ilerlediğini gösterir. Oyunun 2. sürümünü ister; daha eski sürümde görünmez.",
+  "Title for the second half of the players": "Oyuncuların ikinci yarısı için başlık",
+  "Half of the players see this one. Your statistics say which half goes on more often. The same text: no test.": "Oyuncuların yarısı bunu görür. Hangi yarının daha çok devam ettiğini istatistiklerin söyler. Aynı yazı: deneme yok.",
+  "{levels} and {things} stand for how many levels, and for the reward.": "{levels} bölüm sayısının, {things} ödülün yerini tutar.",
+  "How many levels": "Kaç bölüm",
+  "Ends at": "Bitişi",
+  "Button to play": "Oynama düğmesi",
+  "Text on the button of the event": "Etkinlik düğmesindeki yazı",
+  "Days since the first start, at least": "İlk açılıştan beri en az kaç gün",
+  "Win five, get a chest": "Beş kazan, sandığı kap",
+  "Win {levels} levels and get {things}.": "{levels} bölüm kazan, {things} senin olsun.",
+  "Play": "Oyna",
+  "You did it! {things} for you.": "Başardın! {things} senin."
 }

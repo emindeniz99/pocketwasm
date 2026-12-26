@@ -56,7 +56,7 @@ One thing stays by design: all parts of a converted component share one memory.
 
 - **The class for C#:** when the tool runs out of memory it says nothing (`make`, `join.c:16`). Set a text first. A saved result needs a name made of the bytes of the component, of its plugins and of the converter, for a component's own name can be anybody's.
 - **Check the result before you trust it.** 1 to 2 in 100 damaged files gave a module that only the engine's validator refused. So a build without the validator must not run this tool.
-- The planned C# classes with `[Guest]` had a design and no code that day, so there was nothing to attack.
+- Classes with `[Guest]` had a design and no code that day, so there was nothing to attack.
 
 ## What nobody tried
 

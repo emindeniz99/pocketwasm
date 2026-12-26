@@ -5,7 +5,13 @@ using System.Text.Json;
 
 namespace EventSample
 {
-    public sealed class TestGame : IEventGame
+    public sealed class TestGame
+        : IEventGame,
+            IEventViews,
+            IEventHappenings,
+            IEventFacts,
+            IEventScreens,
+            IEventStatistics
     {
         static readonly JsonSerializerOptions fields = new JsonSerializerOptions { IncludeFields = true };
 
@@ -99,6 +105,63 @@ namespace EventSample
         {
             Window = answer;
             Happened.Add("window " + w.title + "|" + w.text + "|" + w.picture + "|" + string.Join(",", w.buttons));
+        }
+
+        /// <summary>The view as one line: column(text Hello, button go Play), and what calls the script.</summary>
+        public string View;
+        public Action<string, string> Used;
+
+        public void ShowView(Part view, Action<string, string> used)
+        {
+            View = view == null ? null : Line(view);
+            Used = used;
+            Happened.Add(View == null ? "no view" : "view");
+        }
+
+        static string Line(Part p)
+        {
+            string r = p.kind;
+            foreach (string one in new[] { p.id, p.text, p.style })
+                r += string.IsNullOrEmpty(one) ? "" : " " + one;
+            if (p.kind == "bar" || p.kind == "clock" || p.kind == "tabs")
+                r += " " + p.value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return p.Parts.Count == 0 ? r : r + "(" + string.Join(", ", p.Parts.ConvertAll(Line)) + ")";
+        }
+
+        public string[] Happenings
+        {
+            get { return new[] { "levelWon", "levelLost", "coinsSpent" }; }
+        }
+
+        public Facts Facts { get; set; } =
+            new Facts
+            {
+                language = "tr",
+                country = "TR",
+                platform = "android",
+                app = "2.1.0",
+                days = 3,
+            };
+        public string Player { get; set; }
+
+        public bool OpenScreen(string name, string data)
+        {
+            Happened.Add("opens " + name + " " + data);
+            return name == "levels";
+        }
+
+        public void Track(string eventName, int version, string name, Fact[] facts)
+        {
+            Happened.Add(
+                "tracks "
+                    + eventName
+                    + " "
+                    + version
+                    + " "
+                    + name
+                    + " "
+                    + string.Join(",", Array.ConvertAll(facts, f => f.name + "=" + f.text + f.number))
+            );
         }
 
         public string Load(string key)

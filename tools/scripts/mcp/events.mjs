@@ -11,6 +11,7 @@ import { promisify } from 'node:util'
 import { check } from '../check.mjs'
 import { lines, withSettings } from '../compare.mjs'
 import { archive } from '../failures.mjs'
+import { uses } from '../settings.mjs'
 import { given, isName, limited, mistakes } from '../settings.mjs'
 
 const most = 200000, seconds = +(process.env.COMPILE_SECONDS ?? 60)
@@ -59,6 +60,7 @@ export function events(root, game) {
         if (from) { const wrong = Object.hasOwn(templates, d.template) ? mistakes(templates[d.template], d.settings) : ['there is no such template']; if (wrong.length) return { good: false, lines: wrong } }
         const file = path.join(folder, 'event.ts'), types = path.join(folder, 'game.d.ts')
         fs.writeFileSync(file, from ? read(from + '.ts') : d.script); fs.copyFileSync(path.join(game, 'game.d.ts'), types)
+        if (fs.existsSync(path.join(game, 'apps.json'))) fs.copyFileSync(path.join(game, 'apps.json'), path.join(folder, 'apps.json'))
         let tests
         try { tests = JSON.parse(from ? read(from + '.test.json') : d.tests ?? '{ "tests": [] }') } catch (e) { return { good: false, lines: ['the tests are no JSON: ' + e.message] } }
         const show = (list) => { for (const m of list) said.push(`${m.file ? path.basename(m.file) : ''}${m.line ? ':' + m.line : ''} ${m.level}: ${m.text}`) }
@@ -80,19 +82,19 @@ export function events(root, game) {
         said.push(...lines(r, r.first ?? 'text'))
         const good = !r.wrong.length && !r.differences.length
         if (good) said.push(`${tests.tests.length} tests give what they should, and the event begins with its settings, on ${Object.keys(r.all).join(', ')}.`)
-        return { good, lines: said, wasm: made.wasm, functions: got.functions.theirs.map(f => f.name), start: given(got.functions, d.settings) }
+        return { good, lines: said, wasm: made.wasm, ...uses(got.functions), start: given(got.functions, d.settings) }
       } finally { fs.rmSync(folder, { recursive: true }) }
     },
 
     /** What the game reads. Only approve.mjs calls it, after a person said yes. */
-    publish(name, d, { wasm, functions, start }, begins, ends) {
+    publish(name, d, { wasm, functions, optional, start }, begins, ends) {
       place(name)
       const to = path.join(root, 'live')
       fs.mkdirSync(to, { recursive: true })
       // The file of a version is made once and never written again. When two persons approve at once, the second one gets the next version.
       let version = (live(name)?.version ?? 0) + 1
       for (; ; version++) try { fs.writeFileSync(path.join(to, `${name}.${version}.wasm`), wasm, { flag: 'wx' }); break } catch (e) { if (e.code !== 'EEXIST') throw e }
-      const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: crypto.createHash('sha256').update(wasm).digest('hex'), signed: false, compiler }, functions, ...(d.template ? { template: d.template } : {}), ...start }
+      const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: crypto.createHash('sha256').update(wasm).digest('hex'), signed: false, compiler }, functions, optional, ...(d.template ? { template: d.template } : {}), ...start }
       // The module is there. Now in one step the file that names it: a game that reads meanwhile gets the old event or the new one.
       // The source for the team, to find the line of a failure later. It stands outside of live: no game needs it.
       const kept = path.join(root, 'archive')
