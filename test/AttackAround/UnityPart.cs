@@ -163,16 +163,10 @@ static class UnityPart
             Frames(3);
             t.Check("and the one before is there", b.Instance != null, b.Error);
         }
-        // Another program has the kept file open. The server has it too.
+        // Another program has the kept file open. The server has it too. Its name has a number for the server.
+        string kept = Directory.GetFiles("persistent", "wasm-plugin-*").Single();
         UnityWebRequest.Server[url] = File.ReadAllBytes(Path.Combine(game, "signed.wasm"));
-        using (
-            new FileStream(
-                Path.Combine("persistent", "wasm-plugin.0"),
-                FileMode.Open,
-                FileAccess.ReadWrite,
-                FileShare.None
-            )
-        )
+        using (new FileStream(kept, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             b = Signed();
             Frames(3);
@@ -181,7 +175,7 @@ static class UnityPart
         // A place where nobody may write: the module is good and came whole.
         Empty(true);
         foreach (int place in new[] { 0, 1 })
-            Directory.CreateDirectory(Path.Combine("persistent", "wasm-plugin." + place));
+            Directory.CreateDirectory(Path.ChangeExtension(kept, place + ""));
         b = Signed();
         Frames(3);
         t.Check("a module that cannot be kept runs", b.Instance != null, b.Error);

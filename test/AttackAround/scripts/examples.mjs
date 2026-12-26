@@ -15,7 +15,7 @@ const cases = [
   ['README.md', 0, b => method('static Instance instance = null; static long script = 0;', b.replace('yield return null;   //', 'yield return null; //'), 'static IEnumerator Do()')],
   ['README.md', 1, b => method('static Imports imports = null; static void StartDownload(string s, Action<int> done) { }', b)],
   ['README.md', 2, b => method('static class Application { public static string persistentDataPath = ""; } static string Hash(byte[] b) { return ""; } static string hashFromMyConfiguration = ""; static Task<byte[]> Download(string s) { return null; }', b, 'static async Task Do()')],
-  ['plugins/wasi/README.md', 0, b => method('static string folder = ""; static byte[] scoresFile = null, wasiFile = null; static void Show(byte[] b) { }', b)],
+  ['plugins/wasi/README.md', 0, b => method('static string folder = ""; static byte[] scoresFile = null, wasiFile = null, filesFile = null; static void Show(byte[] b) { }', b)],
   ['tools/scripts/README.md', 0, b => method(dialogs, b)],
 ]
 fs.writeFileSync(path.join(project, 'examples.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Library</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>$(NoWarn);0219;0649;0169;1998;0414;0168</NoWarn></PropertyGroup><ItemGroup><Compile Include="${core}/src/WasmCore/*.cs;${core}/tools/scripts/csharp/*.cs;$(Example)" /></ItemGroup></Project>`)
