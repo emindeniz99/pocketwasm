@@ -961,6 +961,12 @@ static class Program
 		long before = store.BytesUsed;
 		Check(grow.Call("f", 100) == -1 && store.BytesUsed - before < 500 && grow.Memory.Pages == 1, "a grow that does not fit");
 		Check(grow.Call("f", 2) == 1 && grow.Memory.Pages == 3, "one that fits");
+		// The fuel ends at each place of a call that grows the memory. What counts is there.
+		var short_ = new Limits(); var grows = new Instance(new Module(new Build().Type("i", "i").Function(0, none, 0x20, 0, 0x40, 0).Export("f", 0, 0).Add(5, 0, 1).Bytes()), null, new Store(short_));
+		grows.Call("f", 20); before = grows.Store.BytesUsed - grows.Memory.Size;
+		int ended = 0;
+		for (int fuel = 1; fuel < 60; fuel++) { short_.Fuel = fuel; if (End(() => grows.Call("f", 1)) == "Limit") ended++; }
+		Check(ended > 10 && grows.Store.BytesUsed - grows.Memory.Size == before, "memory that counts and is not there: " + (grows.Store.BytesUsed - grows.Memory.Size - before) + " bytes, after " + ended + " calls without fuel");
 		var places = new Instance(new Module(new Build().Type("i", "i").Function(0, none, 0xD0, Func, 0x20, 0, 0xFC, 15, 0).Export("f", 0, 0).Add(4, Func, 0, 1).Bytes()), null, new Store(new Limits { Bytes = 300000 }));
 		places.Call("f", 0); before = places.Store.BytesUsed;
 		Check(places.Call("f", 100000) == -1 && places.Store.BytesUsed == before && places.Call("f", 10000) == 1 && places.Store.BytesUsed == before + 40000, "a table that does not fit, and one that does");

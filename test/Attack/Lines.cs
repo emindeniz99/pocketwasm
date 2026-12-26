@@ -38,7 +38,10 @@ static class Lines
 		string made = Misbehave.End(() => one = Misbehave.Make(b, null, limits));
 		if (one == null) { t.Note("  no room for a memory of 1.3 GB: " + made); return; }
 		int size = 20000 << 16;
-		t.Same("memory.fill of 1.3 GB", Misbehave.End(() => one.Call("fill", 0, 7, size)) + " " + one.Call("get", size - 1), "returned 7");
+		// In pieces the memory is only asked for here.
+		string filled = Misbehave.End(() => one.Call("fill", 0, 7, size));
+		if (filled.StartsWith("Limit")) { t.Note("  no room to fill a memory of 1.3 GB"); return; }
+		t.Same("memory.fill of 1.3 GB", filled + " " + one.Call("get", size - 1), "returned 7");
 		t.Same("memory.copy of 1.3 GB", Misbehave.End(() => one.Call("copy", 0, 1, size - 1)), "returned");
 		t.Same("save of 1.3 GB", Misbehave.End(() => { byte[] s = one.Save(); if (s.Length < size) throw new InvalidDataException(); }), "returned");
 	}
