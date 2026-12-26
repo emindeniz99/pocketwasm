@@ -2,7 +2,6 @@
 # A line whose test passes makes the program fail: take it out then.
 # The lines of "host" are for samples/scripts/host at 4046df0, which a game copies. cut.sh ends the same program for real.
 # The lines of "drafts" are for tools/scripts/mcp at 4046df0.
-drafts two approvals of one event at once: the module is that of its file | events.mjs:81-86: both take the same version and write one NAME.VERSION.wasm and one NAME.json.part. The file can name a sum that its module has not, so a game refuses the event, or one approval ends with ENOENT. Rare: two persons in one moment
 # The lines of "panel" are for tools/scripts/panel at 1f144b7.
 panel a script that writes 20,000 lines leaves the page alive | page.js:49: each line of the log is a new element and scrolls, which measures the whole list again. The page stands still for more than 15 seconds, and what somebody wrote is lost when they close it. Middle: one loop with console.log
 examples example 1 of tools/scripts/README.md compiles | tools/scripts/README.md:112: script is used in its own beginning, CS0841 with var and CS0165 without. JzScript script = null; before it is enough. It is the first thing that a game's programmer copies

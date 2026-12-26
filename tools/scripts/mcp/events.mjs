@@ -86,12 +86,15 @@ export function events(root, game) {
     /** What the game reads. Only approve.mjs calls it, after a person said yes. */
     publish(name, d, { wasm, functions, start }, begins, ends) {
       place(name)
-      const to = path.join(root, 'live'), version = (live(name)?.version ?? 0) + 1
-      const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: crypto.createHash('sha256').update(wasm).digest('hex'), signed: false, compiler }, functions, ...(d.template ? { template: d.template } : {}), ...start }
+      const to = path.join(root, 'live')
       fs.mkdirSync(to, { recursive: true })
-      // The module first, under a name of its own, and then in one step the file that names it: a game that reads meanwhile gets the old event or the new one.
-      fs.writeFileSync(path.join(to, about.module.file), wasm)
-      fs.writeFileSync(path.join(to, `${name}.json.part`), JSON.stringify(about, null, 2) + '\n'); fs.renameSync(path.join(to, `${name}.json.part`), path.join(to, `${name}.json`))
+      // The file of a version is made once and never written again. When two persons approve at once, the second one gets the next version.
+      let version = (live(name)?.version ?? 0) + 1
+      for (; ; version++) try { fs.writeFileSync(path.join(to, `${name}.${version}.wasm`), wasm, { flag: 'wx' }); break } catch (e) { if (e.code !== 'EEXIST') throw e }
+      const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: crypto.createHash('sha256').update(wasm).digest('hex'), signed: false, compiler }, functions, ...(d.template ? { template: d.template } : {}), ...start }
+      // The module is there. Now in one step the file that names it: a game that reads meanwhile gets the old event or the new one.
+      const part = path.join(to, `${name}.${version}.part`)
+      fs.writeFileSync(part, JSON.stringify(about, null, 2) + '\n'); fs.renameSync(part, path.join(to, `${name}.json`))
       return about
     },
   }
