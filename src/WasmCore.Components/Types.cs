@@ -555,6 +555,9 @@ namespace WasmCore
                 return false;
             if (want.Core != null)
                 return CoreFits(have.Core, want.Core);
+            // A component inside of another one that was not looked at.
+            if (have.Type == null)
+                return false;
             return have.Sort == Sort.Type || have.Sort == Sort.Func
                 ? Same(have.Type, want.Type, known)
                 : Fits(have.Type, want.Type, known, exact);

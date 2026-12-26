@@ -235,7 +235,7 @@ static class Host
         );
         one.Drop(box);
         Same(Show(one.Call("gone")), "UInt32 11", "it hears that C# let go");
-        Same(Error(() => one.Drop(box)), "InvalidOperationException: the resource does not belong to C#", "twice");
+        Same(Error(() => one.Drop(box)), "InvalidOperationException: the resource was given away or dropped", "twice");
         box = (ComponentResource)one.Call("[constructor]box", 5u);
         one.Call("[static]box.eat", box);
         Same(Show(one.Call("gone")), "UInt32 16", "one that C# gave away");

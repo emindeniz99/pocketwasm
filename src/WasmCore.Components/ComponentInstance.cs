@@ -153,18 +153,21 @@ namespace WasmCore
         public ComponentImports Add(ComponentInstance other)
         {
             for (int i = 0; i < other.Exports.Count; i++)
-                items[Track(other.Exports.Name(i))] = other.Exports[i];
+                items[Track(other.Exports.Name(i))] = other;
             return this;
         }
 
         internal Thing Find(string name, Thing wanted, Tasks tasks)
         {
             items.TryGetValue(Track(name), out object found);
-            if (found is Thing other)
+            if (found is ComponentInstance other)
             {
-                if (!CType.Fits(other, wanted, CType.Unknown(wanted.Own, null)))
+                if (other.Store != tasks.Store)
+                    Fail.Unlinkable("a component of another store gives " + name);
+                Thing its = other.Export(Track(name));
+                if (!CType.Fits(its, wanted, CType.Unknown(wanted.Own, null)))
                     Fail.Unlinkable("incompatible import type: " + name);
-                return other;
+                return its;
             }
             if (wanted.Sort == Sort.Func)
                 return Function(null, name, wanted.Type, tasks);
@@ -319,6 +322,15 @@ namespace WasmCore
         }
 #endif
 
+        // By the name that versions which work together have in common.
+        internal Thing Export(string track)
+        {
+            for (int i = Exports.Count - 1; i >= 0; i--)
+                if (ComponentImports.Track(Exports.Name(i)) == track)
+                    return Exports[i];
+            return null;
+        }
+
         // A function by its name, with # behind the interface, whose version may be another one that works together with it. Null when there is none.
         ComponentFunction Find(string name)
         {
@@ -326,11 +338,8 @@ namespace WasmCore
             Bag bag = Exports;
             if (at >= 0)
             {
-                string where = ComponentImports.Track(name.Substring(0, at));
-                bag = null;
-                for (int i = 0; i < Exports.Count; i++)
-                    if (ComponentImports.Track(Exports.Name(i)) == where && Exports[i].Sort == Sort.Instance)
-                        bag = Exports[i].Type.Exports;
+                Thing its = Export(ComponentImports.Track(name.Substring(0, at)));
+                bag = its?.Sort == Sort.Instance ? its.Type.Exports : null;
                 name = name.Substring(at + 1);
             }
             return bag?.Find(name)?.Real as ComponentFunction;
@@ -407,8 +416,10 @@ namespace WasmCore
         /// <summary>Lets go of a resource that a component gave to C#.</summary>
         public void Drop(ComponentResource resource)
         {
-            if (!resource.IsOwned || resource.IsGone)
-                throw new InvalidOperationException("the resource does not belong to C#");
+            string problem =
+                resource.Handle.Type.Home.Tasks != tasks ? "a resource of another store" : resource.Problem(true);
+            if (problem != null)
+                throw new InvalidOperationException(problem);
             tasks.MustLive();
             resource.IsGone = true;
             new ComponentCall(tasks, resource).Finish();
@@ -457,7 +468,7 @@ namespace WasmCore
         internal ComponentCall(Tasks tasks, ComponentResource resource)
         {
             this.tasks = tasks;
-            Begin(() => tasks.Drop(resource.Type, resource.Rep, () => IsDone = true));
+            Begin(() => tasks.Drop(resource.Handle.Type, resource.Handle.Rep, () => IsDone = true));
         }
 
         void Begin(Action then)

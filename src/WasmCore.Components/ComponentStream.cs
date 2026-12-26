@@ -125,8 +125,10 @@ namespace WasmCore
         }
 
         // To a component.
-        internal End Give(CType type)
+        internal End Give(CType type, Tasks to)
         {
+            if (to != tasks)
+                throw new ArgumentException("a stream or future of another store");
             if (end == null || !end.Is(type, true) || end.State != EndState.Idle)
                 throw new ArgumentException("not a stream or future of the type that the component wants, or not free");
             End r = end;

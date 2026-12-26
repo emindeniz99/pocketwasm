@@ -61,18 +61,33 @@ namespace WasmCore
     /// <summary>A resource that a component made, in the hands of C#. Give it back to a function that wants it, or let it go with <see cref="ComponentInstance.Drop"/>.</summary>
     public sealed class ComponentResource
     {
-        internal readonly Resource Type;
-        internal readonly object Rep;
+        internal readonly Handle Handle;
+
+        // The call that lent it to C#, or null. Its end is the end of this.
+        readonly Subtask by;
         internal bool IsGone;
 
-        /// <summary>Whether it belongs to C# now. A borrowed one is only good until the function returns that got it.</summary>
-        public bool IsOwned { get; internal set; }
-
-        internal ComponentResource(Resource type, object rep, bool isOwned)
+        /// <summary>Whether it belongs to C# now. A borrowed one is only good until the function returns that got it, or gives the result that comes later.</summary>
+        public bool IsOwned
         {
-            Type = type;
-            Rep = rep;
-            IsOwned = isOwned;
+            get { return by == null; }
+        }
+
+        internal ComponentResource(Handle handle, Subtask by)
+        {
+            Handle = handle;
+            this.by = by;
+        }
+
+        // Why C# cannot use it, or null.
+        internal string Problem(bool forGood)
+        {
+            return IsGone ? "the resource was given away or dropped"
+                : by != null && by.IsDelivered ? "the resource was only borrowed for a call that is over"
+                : !forGood ? null
+                : by != null ? "the resource was only borrowed"
+                : Handle.Lends > 0 ? "the resource is lent to a call that runs"
+                : null;
         }
     }
 
@@ -86,6 +101,26 @@ namespace WasmCore
         // The call that was lent it, and how many calls it is lent to.
         public Task Scope;
         public int Lends;
+    }
+
+    // What a call has on loan, one after the other. It cannot go away before the call ends.
+    sealed class Loan
+    {
+        readonly Handle what;
+        readonly Loan next;
+
+        public Loan(Handle what, Loan next)
+        {
+            this.what = what;
+            this.next = next;
+            what.Lends++;
+        }
+
+        public static void End(ref Loan all)
+        {
+            for (; all != null; all = all.next)
+                all.what.Lends--;
+        }
     }
 
     // A text on its way from one component to another, with the encoding that it had: 0 UTF-8, 1 UTF-16, 2 Latin-1, 3 UTF-16 where Latin-1 is possible too. The standard says from which one a component is asked for how much memory.
@@ -570,10 +605,10 @@ namespace WasmCore
                 inst.Handles.Remove(k);
             }
             else
-                Subtask.Lend(one);
+                Subtask.Lent = new Loan(one, Subtask.Lent);
             return !IsForHost || one.Type.Dropped != null
                 ? one.Rep
-                : new ComponentResource(one.Type, one.Rep, type.Kind == Kind.Own);
+                : new ComponentResource(one, type.Kind == Kind.Own ? null : Subtask);
         }
 
         // ---- into a module
@@ -860,7 +895,7 @@ namespace WasmCore
                     Put(4, (v as ErrorContext ?? new ErrorContext { Message = Is<string>(v, type) }).Into(inst));
                     break;
                 default:
-                    Put(4, End.Lower(inst, v is ComponentStream s ? s.Give(type) : Is<End>(v, type)));
+                    Put(4, End.Lower(inst, v is ComponentStream s ? s.Give(type, inst.Tasks) : Is<End>(v, type)));
                     break;
 #else
                 default:
@@ -883,17 +918,15 @@ namespace WasmCore
             if (IsForHost && its.Dropped == null)
             {
                 ComponentResource one = Is<ComponentResource>(v, type);
-                if (one.IsGone)
-                    throw new ArgumentException("the resource was given away or dropped");
-                if (one.Type != its)
-                    throw new ArgumentException("a resource of another type");
+                string problem =
+                    one.Handle.Type != its ? "a resource of another type" : one.Problem(type.Kind == Kind.Own);
+                if (problem != null)
+                    throw new ArgumentException(problem);
                 if (type.Kind == Kind.Own)
-                {
-                    if (!one.IsOwned)
-                        throw new ArgumentException("the resource was only borrowed");
                     one.IsGone = true;
-                }
-                v = one.Rep;
+                else
+                    Task.Lent = new Loan(one.Handle, Task.Lent);
+                v = one.Handle.Rep;
             }
             // The component that defines it sees its own number, not a handle.
             if (type.Kind == Kind.Borrow && its.Home == inst)

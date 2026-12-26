@@ -24,6 +24,7 @@ start spec-own "$here/Spec/run.sh" own; wait_for spec-own; start spec-pages "$he
 for one in compact-import-section wide-arithmetic; do start spec-$one env TICKS=WASM_PROPOSALS "$here/Spec/run.sh" $one; wait_for spec-$one; done
 start wasi "$here/Wasi/run.sh"; wait_for wasi
 start components "$here/Components/run.sh"; wait_for components; start programs "$here/ComponentPrograms/run.sh"; wait_for programs
+start components-attack env ONLY=comp PARTS=comp "$here/AttackAround/run.sh"; wait_for components-attack
 start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"; wait_for components-core
 start signatures "$here/Signatures/run.sh"; wait_for signatures
 # Programs of 14 languages. The first time downloads their tools, 900 MB.

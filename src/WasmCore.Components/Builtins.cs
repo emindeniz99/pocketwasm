@@ -993,16 +993,18 @@ namespace WasmCore
         // What the arguments take, and how much of it counts in the store.
         long held,
             kept;
-        List<Handle> lent;
+        public Loan Lent;
         public SubtaskState State;
 
 #if !WASM_NO_ASYNC
         // The other side: a component, or a function of C# whose result comes later.
         public Task Task;
         public HostCall Host;
-        public bool IsCancelling,
-            IsDelivered;
+        public bool IsCancelling;
 #endif
+
+        // Whether the one who called knows of its end.
+        public bool IsDelivered;
 
         public Subtask(Builtin by, Thread caller, long[] arguments)
         {
@@ -1115,13 +1117,6 @@ namespace WasmCore
             caller.Give(Flat);
         }
 
-        // A handle that the call only borrows cannot go away before it ends.
-        public void Lend(Handle one)
-        {
-            (lent = lent ?? new List<Handle>()).Add(one);
-            one.Lends++;
-        }
-
         public void Change(SubtaskState state)
         {
             State = state;
@@ -1138,13 +1133,8 @@ namespace WasmCore
 
         public void Deliver()
         {
-            if (lent != null)
-                for (int i = 0; i < lent.Count; i++)
-                    lent[i].Lends--;
-            lent = null;
-#if !WASM_NO_ASYNC
+            Loan.End(ref Lent);
             IsDelivered = true;
-#endif
         }
 
 #if !WASM_NO_ASYNC

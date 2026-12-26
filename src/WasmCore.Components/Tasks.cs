@@ -606,6 +606,9 @@ namespace WasmCore
 
         // How many handles it was lent and has not given back.
         public int Borrows;
+
+        // What C# lent it.
+        public Loan Lent;
         public Thread Implicit;
 
         public Task(ComponentFunction f, Func<object[]> gives, Action<object, bool> takes)
@@ -793,6 +796,7 @@ namespace WasmCore
             if (Borrows > 0)
                 Fail.Trap("borrow handles still remain at the end of the call");
             State = TaskState.Resolved;
+            Loan.End(ref Lent);
             takes(result, false);
         }
 
@@ -804,6 +808,7 @@ namespace WasmCore
             if (Borrows > 0)
                 Fail.Trap("borrow handles still remain at the end of the call");
             State = TaskState.Resolved;
+            Loan.End(ref Lent);
             takes(null, true);
         }
 #endif
