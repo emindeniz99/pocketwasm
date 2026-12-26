@@ -27,6 +27,10 @@ static class Program
 #if !WASM_NO_JOIN
 		new Joiner().AddTo(imports);
 #endif
+#if !WASM_NO_SERVICES
+		var services = new Services { Arguments = a, Folder = a[0], Write = (stream, bytes) => Console.WriteLine(bytes.Length) };
+		services.AddTo(imports).MissingFunctionsTrap = true;
+#endif
 #if SNAPSHOT
 		var instance = Instance.Continue(new Instance(module, imports).Save(), module, imports, new Store(new Limits { Fuel = 1000000 }));
 #else

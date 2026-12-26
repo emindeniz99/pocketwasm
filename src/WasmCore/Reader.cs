@@ -180,6 +180,10 @@ namespace WasmCore
 		// A module that needs a part which is not in this build: the error names the define that took it out.
 		public static void Without(string define) { Fail.Malformed("the module needs a part that " + define + " took out of this build"); }
 
+#if !WASM_PROPOSALS
+		public static void Proposal() { Fail.Malformed("the module needs a proposal that is only in a build with WASM_PROPOSALS"); }
+#endif
+
 		static void Unknown(int op)
 		{
 #if WASM_NO_SIMD
@@ -272,6 +276,11 @@ namespace WasmCore
 #endif
 				case 0xFC:
 					op = U();
+#if WASM_PROPOSALS
+					if (op >= 19 && op <= 22) return op + 0x100;
+#else
+					if (op >= 19 && op <= 22) Proposal();
+#endif
 #if !WASM_NO_MEMORIES
 					if ((uint)op > 18) Fail.Malformed("illegal opcode");
 #else

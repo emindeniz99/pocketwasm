@@ -36,6 +36,9 @@ namespace WasmCore
 			{
 				case Op.MemoryFill: x = both = Wide(2, X); break;
 				case Op.MemoryDiscard: x = y = Wide(2, X); break;
+#if WASM_PROPOSALS && !WASM_NO_GC
+				case Op.FuncNew: x = y = Wide(2, X); break;
+#endif
 				case Op.MemoryCopy: x = Wide(2, X); y = Wide(2, Y); both = x && y; break;
 				case Op.MemoryInit: x = Wide(2, Y); break;
 				case Op.TableFill: x = both = Wide(1, X); break;

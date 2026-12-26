@@ -31,32 +31,17 @@ namespace WasmCore
 			return folder + "/" + name + "." + place;
 		}
 
-		// Behind the bytes stand their version, whether the validator of this format of the core took them, and the sum of all bytes before: a file that was not written to its end has another one.
-		const int Tail = 12, Checked = 1;
+		// The mark of a module that the validator of this format of the core took.
+		const int Checked = 1;
 
-		static byte[] Kept(string path, out int version, out int mark)
-		{
-			version = mark = 0;
-			if (!File.Exists(path)) return null;
-			byte[] b = File.ReadAllBytes(path);
-			int length = b.Length - Tail;
-			if (length < 0 || BitConverter.ToInt32(b, length + 8) != Reader.Sum(b, length + 8)) return null;
-			version = BitConverter.ToInt32(b, length); mark = BitConverter.ToInt32(b, length + 4);
-			Array.Resize(ref b, length);
-			return b;
-		}
+		static byte[] Kept(string path, out int version, out int mark) { return KeptFile.Read(path, out version, out mark); }
 
 		// place: 0 and 1 for modules, 2 and 3 for states.
 		void Put(string name, int place, int version, int mark, byte[] file)
 		{
-			var b = new byte[file.Length + Tail];
-			file.CopyTo(b, 0);
-			BitConverter.GetBytes(version).CopyTo(b, file.Length);
-			BitConverter.GetBytes(mark).CopyTo(b, file.Length + 4);
-			BitConverter.GetBytes(Reader.Sum(b, file.Length + 8)).CopyTo(b, file.Length + 8);
 			// Over a broken file, or the older of two: both are there only when the game ended before the last line of this function.
 			bool first = Kept(Path(name, place), out int versionA, out _) == null || Kept(Path(name, place + 1), out int versionB, out _) != null && versionA < versionB;
-			File.WriteAllBytes(Path(name, first ? place : place + 1), b);
+			KeptFile.Write(Path(name, first ? place : place + 1), version, mark, file);
 			File.Delete(Path(name, first ? place + 1 : place));
 		}
 

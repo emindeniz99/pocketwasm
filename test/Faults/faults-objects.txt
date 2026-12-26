@@ -390,6 +390,51 @@ References.cs
 < .Append((char)(place >> 15 | 0x8000))
 > 
 
+the borrow of a difference of 128 bits
+Interpreter.cs
+< b - d - (a < c ? 1UL : 0)
+> b - d - (a <= c ? 1UL : 0)
+
+the carry of a sum of 128 bits
+Interpreter.cs
+< b + d + (low < a ? 1UL : 0)
+> b + d + (low <= a ? 1UL : 0)
+
+the sign of a product of 128 bits
+Interpreter.cs
+< high -= ((long)a < 0 ? b : 0) + ((long)b < 0 ? a : 0);
+> high -= (long)a < 0 ? b : 0;
+
+a compact import takes the type behind it
+Module.cs
+< if (form == 0x7E) r.P = behind;
+> 
+
+new code is not checked
+NewCode.cs
+< new Validator(module).CheckNew(Module.Types[type]);
+> 
+
+new code sees everything of its maker
+NewCode.cs
+< Items[kind] = new Item[list.Length]; Imported[kind] = list.Length;
+> if (kind != 5) list = new int[outer.Items[kind].Length]; for (int k = 0; k < list.Length; k++) list[k] = k;\n\t\t\t\tItems[kind] = new Item[list.Length]; Imported[kind] = list.Length;
+
+new code costs nothing
+NewCode.cs
+< Store.Take(1000 + length + sees.Count * 16L, "new code");
+> 
+
+an environment names what is not there
+NewCode.cs
+< if ((uint)i >= (uint)(kind == 5 ? Types.Length : Items[kind].Length)) Fail.Invalid("unknown function, table, memory, global, tag or type in an environment");
+> 
+
+a type of an environment is another one
+NewCode.cs
+< Types[i] = outer.Types[at]; Numbers[i] = outer.Numbers[at];
+> Types[i] = outer.Types[i]; Numbers[i] = outer.Numbers[i];
+
 a whole number in a state for a structure
 Snapshot.cs
 < { Store.Admit(number, wanted); return number; }

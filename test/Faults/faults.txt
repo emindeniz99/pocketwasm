@@ -257,8 +257,8 @@ Instance.cs
 
 an active element segment stays readable
 Instance.cs
-< (int)at, one.Length);\n\t\t\t\t\tElements[i] = new int[0];
-> (int)at, one.Length);
+< Elements[i] = new int[0];
+> ;
 
 limits of an import are not looked at
 Externs.cs
@@ -431,7 +431,7 @@ Signature.cs
 > if (signed < 0)
 
 half a file in the folder
-Loader.cs
+KeptFile.cs
 < if (length < 0 || BitConverter.ToInt32(b, length + 8) != Reader.Sum(b, length + 8)) return null;
 > if (length < 0) return null;
 
@@ -442,8 +442,8 @@ Loader.cs
 
 a new file over the one that works
 Loader.cs
-< File.WriteAllBytes(Path(name, first ? place : place + 1), b);
-> File.WriteAllBytes(Path(name, first ? place + 1 : place), b);
+< KeptFile.Write(Path(name, first ? place : place + 1),
+> KeptFile.Write(Path(name, first ? place + 1 : place),
 
 the game is not asked
 Loader.cs
@@ -764,6 +764,161 @@ Prepare leaves out a function
 Instance.cs
 < prepared = Math.Max(prepared, Module.Imported[0]);
 > prepared = Math.Max(prepared, Items[0].Length);
+
+a link of functions that is half done
+Instance.cs
+< if (pass == 1) { if (here.Host
+> if (pass >= 0) { if (here.Host
+
+.. leads out of the folder that is open
+Services.cs
+< else if (parent == from) return Outside;
+> else if (parent.Parent == null) return Outside;
+
+a name goes on through a file
+Services.cs
+< if (!next.IsFolder) return NoFolder;
+> 
+
+a name with a 0
+Services.cs
+< if (path.IndexOf('\0') >= 0) return Invalid;
+> 
+
+a name in a folder that is gone
+Services.cs
+< || from.IsGone
+> 
+
+a long name
+Services.cs
+< if (part.Length > 255) return LongName;
+> 
+
+writing takes no room
+Services.cs
+< if (!files.Room(from + n - one.Node.Size)) return -NoRoom;
+> 
+
+a longer size takes no room
+Services.cs
+< if (size > Farthest || !files.Room(size - one.Node.Size)) return -NoRoom;
+> if (size > Farthest) return -NoRoom;
+
+a new file takes no room
+Services.cs
+< if (!files.Room(1024)) return -NoRoom;\n\t\t\t\t\tone.Node
+> one.Node
+
+a new folder takes no room
+Services.cs
+< if (!files.Room(1024)) return -NoRoom;\n\t\t\t\tfiles.Add
+> files.Add
+
+any number of open files
+Services.cs
+< if (i >= MostOpen) return -TooMany;
+> 
+
+write into a file for reading
+Services.cs
+< if (!(write ? one.Writes : one.Reads)) return -BadFile;
+> 
+
+read only is forgotten when files change
+Services.cs
+< if (IsReadOnly) return -ReadOnly;\n\t\t\tif ((uint)what
+> if ((uint)what
+
+read only is forgotten when a file is opened
+Services.cs
+< if (IsReadOnly && (node == null
+> if (false && (node == null
+
+write at an offset moves the place
+Services.cs
+< if (at < 0) one.Place = from + n;
+> one.Place = from + n;
+
+calls for files cost nothing
+Services.cs
+< c.Spend(5000);
+> 
+
+the number of a closed file
+Services.cs
+< if (one == null || to != -1 && One(to) == null) return -BadFile;
+> if (one == null) return -BadFile;
+
+a folder into itself
+Services.cs
+< for (Node up = toParent; up != null; up = up.Parent) if (up == node) return -Invalid;
+> 
+
+a folder that is not empty is removed
+Services.cs
+< if (what == 2 && files.In(gone).Length > 0) return -NotEmpty;
+> 
+
+a folder over one that is not empty
+Services.cs
+< if (gone != null && gone.IsFolder && files.In(gone).Length > 0) return -NotEmpty;
+> 
+
+a program sleeps and nobody hears
+Services.cs
+< Sleep?.Invoke(c, c.Long(0));
+> 
+
+the game writes a file with .. in its name
+Services.cs
+< || parts[i] == ".."
+> 
+
+a file that is gone stays on the disk after the end of the game
+Files.cs
+< if (all[i].IsGone) Forget(all[i]);
+> if (all[i].IsGone) all.Remove(all[i]);
+
+a removed file that is open gives its room back
+Files.cs
+< if (node.Users > 0) return;
+> if (node.Users > 0) { used -= 1024 + node.Size; node.Size = -1024; return; }
+
+the older index counts
+Files.cs
+< if (b == null || a != null && versionA > version)
+> if (b == null || a != null && versionA < version)
+
+the index goes over the only good one
+Files.cs
+< KeptFile.Write(Index(1 - place), ++version
+> KeptFile.Write(Index(place), ++version
+
+times are lost
+Files.cs
+< BitConverter.GetBytes(one.Written).CopyTo(b, at + 16);
+> 
+
+files that are there take no room
+Files.cs
+< used += 1024 + one.Size;
+> 
+
+the numbers begin again
+Files.cs
+< next = Math.Max(next, one.Number);
+> 
+
+a file is deleted before the index says so
+Files.cs
+< if (old != null) Remove(old);\n\t\t\tSave();
+> if (old != null) { Remove(old); Forget(old); old = null; }
+
+two names are one
+Files.cs
+< one.Parent == parent && one.Name == name
+> one.Parent == parent && string.Equals(one.Name, name, StringComparison.OrdinalIgnoreCase)
 
 a number of a C# function without a signature is a function of the store
 Store.cs

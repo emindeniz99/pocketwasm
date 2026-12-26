@@ -225,6 +225,33 @@ namespace WasmCore
 			return true;
 		}
 
+		/// <summary>
+		/// Gives this instance functions of another one that was made after it, such as one that needs the memory of this one. It takes the place of each function that this instance imports from the module of that name.
+		/// Make this instance with <see cref="Imports.MissingFunctionsTrap"/>, so that they may be missing until then. Both are in the same store.
+		/// </summary>
+		/// <exception cref="WasmTrap">The other one does not export a function that is needed, or one of another type.</exception>
+		public void Link(string module, Instance other)
+		{
+			Store.Idle();
+			if (other.Store != Store) Fail.Unlinkable("the import is of another store: " + module);
+			for (int pass = 0; pass < 2; pass++)
+			{
+				int i = 0;
+				foreach (Item one in Module.Imports)
+				{
+					if (one.Kind != ExternKind.Function) continue;
+					int at = i++;
+					if (one.Module != module) continue;
+					var f = other.Export(one.Name) as Function;
+					var here = (Function)Items[0][at];
+					if (f == null) Fail.Unlinkable("unknown import: " + module + "." + one.Name);
+					if (!f.Fits(new Item { Function = here.Type })) Fail.Unlinkable("incompatible import type: " + module + "." + one.Name);
+					// Nothing changes unless all of them fit. References that somebody has to the old one lead to the new one.
+					if (pass == 1) { if (here.Host != null && here.Home == null) Store.Functions[here.Address] = f; Items[0][at] = f; }
+				}
+			}
+		}
+
 		/// <summary>The memory of the module, or null. When it has several, the first one; <see cref="Export"/> gives those that have a name.</summary>
 		public Memory Memory { get { return Items[2].Length > 0 ? (Memory)Items[2][0] : null; } }
 	}

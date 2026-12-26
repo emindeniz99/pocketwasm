@@ -1,0 +1,44 @@
+# WASI as a plugin
+
+Programs of Rust, C, Go and others ask for an interface that is called WASI (preview 1): arguments, time, random numbers, files. This module of 4 KB (2 KB zipped) gives it to them, so a game can download it with the first program that needs it.
+What it cannot do itself it asks from the class `Services` in the game.
+
+```csharp
+var services = new Services { Arguments = new[] { "scores", "Ada", "120" }, Folder = folder, MostBytes = 1 << 20, Write = (stream, bytes) => Show(bytes) };
+Instance program = services.Start(new Module(scoresFile), new Module(wasiFile));
+int code = Services.Run(program);
+services.Close();
+```
+
+`./build.sh wasi.wasm` makes the module with clang and lld. [samples/files](../../samples/files) runs a Rust program that keeps high scores in a file.
+
+## What a program can reach
+
+- **One folder**, which it sees as `/`. Without `Folder` it has no files. Give each program its own: two programs with one folder can read each other's files.
+- **No name of the program reaches the system.** `Services` keeps folders and names in an index of its own, and the files on the disk have numbers. So `..`, an absolute path, a link or a Windows name such as `NUL` cannot lead out, and `Save.txt` and `save.txt` are two files on each system.
+- The game reads and writes the files of the program by name: `services.ReadFile("scores.txt")`, `services.WriteFile("levels/1.txt", bytes)`, `services.FileNames()`.
+- **A file takes the place of another in one step**, so a program that writes a new file and renames it never leaves half a file, whenever the game ends.
+- There are no links.
+- `MostBytes` limits what all files in the folder have together, and `MostOpen` how many are open. A file that the program removed counts until it is closed.
+- Each call for a file takes 5,000 steps of `Limits.Fuel`, and more with many files, so a program cannot keep the disk busy for long.
+- Each new, renamed or removed file writes the whole index. That is meant for tens or hundreds of files. Close the services of one program before another one uses the folder.
+- There is no network, and there are no other programs to start.
+
+`Sleep` lets a program sleep without holding up the game: `Sleep = (call, nanoseconds) => { Pending later = call.Wait(); After(nanoseconds, () => later.Done()); }` with `program.Begin("_start")`.
+
+A saved state does not hold open files. Save between two runs, or when the program has closed its files.
+
+## Tests
+
+`test/Wasi/run.sh` runs the 72 [official tests](https://github.com/WebAssembly/wasi-testsuite) of preview 1 at commit `de056c60`. 65 pass. The other 7 make links; [known.txt](../../test/Wasi/known.txt) names them.
+
+## The class `Wasi` or this plugin?
+
+| ARM64, `-Os`, zipped, in a game with | High | Minimal |
+|---|---:|---:|
+| `Wasi`: arguments, time, random numbers, streams | 8 KB | 7 KB |
+| `Services`: the same and files, for this plugin | 25 KB | 27 KB |
+
+A program that needs no files runs with `Wasi` and without the plugin. Take the other one out with `WASM_NO_WASI` or `WASM_NO_SERVICES`; stripping level High does it for you when nothing uses it.
+
+Another interface can stand on `Services` in the same way. Its functions and what they take are described in [Services.cs](../../src/WasmCore/Services.cs).

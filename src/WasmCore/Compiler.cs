@@ -212,6 +212,14 @@ namespace WasmCore
 						// References to the same thing are the same number.
 						else if (op == Op.RefEq) Binary(Op.I32Eq);
 #endif
+#if WASM_PROPOSALS
+						else if (op >= Op.Add128 && op <= Op.MulWideU)
+						{
+							Take(op <= Op.Sub128 ? 4 : 2);
+							Emit(op, 0, L + n, 0);
+							Push(L + n, 0); Push(L + n, 0);
+						}
+#endif
 						else if (op >= Op.MemoryInit)
 						{
 							Take(op == Op.TableGrow || op == Op.MemoryDiscard ? 2 : 3);
