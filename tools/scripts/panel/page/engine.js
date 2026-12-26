@@ -32,7 +32,7 @@ const does = {
     asked = {}; answers = []
     time = 0
     game = preview(player, tell, (id, value) => { answers.push([id, value?.error === undefined ? value : null, value?.error ?? null]) }, rules)
-    for (const what of ['shop', 'badge', 'dialog', 'view']) tell(what, null)
+    for (const what of ['shop', 'badge', 'dialog', 'view', 'things']) tell(what, null)
     tell('player', player)
     const missing = functions.theirs.filter(f => !game.functions[f.name] && !f.isAsked).map(f => f.name)
     if (missing.length) return { error: `the preview has no ${missing.join(', ')}: add it to preview.mjs` }
@@ -40,7 +40,7 @@ const does = {
   },
   call: ({ name, with: a, functions }) => { if (name === 'touched') game.touched?.(); return JSON.parse(Exports.Call(name, JSON.stringify(a.map((v, i) => functions.ours.find(f => f.name === name).parameters[i]?.is === 'json' && v !== null ? JSON.stringify(v) : v)))) },
   // As the game: only a script that exports the function hears of it.
-  used({ id, text, functions }) { const a = game.used?.(id, text); const f = functions.ours.find(f => f.name === 'used'); return a && f ? does.call({ name: 'used', with: a.slice(0, f.parameters.length), functions }) : {} },
+  used({ id, text, isThing, functions }) { const a = game.used?.(id, text, isThing); const f = functions.ours.find(f => f.name === 'used'); return a && f ? does.call({ name: 'used', with: a.slice(0, f.parameters.length), functions }) : {} },
   happen: ({ name, value, functions }) => does.call({ name: 'happened', with: [{ name, value, text: '' }].slice(0, functions.ours.find(f => f.name === 'happened')?.parameters.length), functions }),
   happenings: () => ({ names: happenings ?? [] }),
   touch({ button }) { game.touch(button); return {} },

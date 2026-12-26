@@ -25,7 +25,7 @@ run() { # BROWSER PROGRAM ARGUMENTS: files of this computer have the same names 
 for part in "$@"; do for how in ${BROWSERS:-chromium jsc}; do
   [ "$how" != jsc ] || command -v jsc > /dev/null || { echo "NOT TRIED: $part in jsc, which is not here (Ubuntu: libjavascriptcoregtk-bin)"; continue; }
   case $part in
-    game | costs | attacks | damaged) modules="$("$bench/modules.sh")"; wasm-tools parse "$here/game.wat" -o "$modules/game.wasm"; rustc --target wasm32-wasip1 -O -C strip=symbols "$here/wasi.rs" -o "$modules/wasi.wasm"
+    game | costs | attacks | damaged) modules="$("$bench/modules.sh")"; for one in game stacks through; do wasm-tools parse "$here/$one.wat" -o "$modules/$one.wasm"; done; rustc --target wasm32-wasip1 -O -C strip=symbols "$here/wasi.rs" -o "$modules/wasi.wasm"
       mkdir -p "$modules/attacks"; for one in "$here"/attacks/*.wat; do wasm-tools parse "$one" -o "$modules/attacks/$(basename "$one" .wat).wasm"; done
       node --experimental-wasm-exnref "$test/Random/make.js" 77 600 "simd tail exceptions alone" > "$modules/random.txt"
       files=(--files "$modules"); app="$(program game "$here/Game.cs" 2> /dev/null)"

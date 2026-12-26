@@ -22,7 +22,7 @@ namespace AOT
 namespace WasmCore
 {
     /// <summary>
-    /// The browser's own WebAssembly for modules of a WebGL game, some 17 times as fast as the interpreter. On all other platforms, and for modules that it does not take, <see cref="Use"/> says false and all stays as it is.
+    /// The browser's own WebAssembly for modules of a WebGL game, 14 to 19 times as fast as the interpreter. On all other platforms, and for modules that it does not take, <see cref="Use"/> says false and all stays as it is.
     /// The browser cannot stop a module. So the core writes a counter into it first, and no module runs there without one.
     /// </summary>
     public static class Browser
@@ -46,9 +46,6 @@ namespace WasmCore
                 return "this build of Unity has addresses of 64 bits";
             if (module.Items[2].Length > 0 && Guest.Memories >= Most)
                 return Guest.Memories + " instances are in the browser already. Dispose those that are over";
-            foreach (Item one in module.Imports)
-                if (one.Module == "wasm" && one.Name == "join")
-                    return "it joins other modules";
             byte[] bytes = Counter.Write(module, out string why);
             if (bytes == null)
                 return why;
@@ -358,7 +355,7 @@ namespace WasmCore
                     ExceptionDispatchInfo.Capture(e).Throw();
                 string said = InBrowser.Said();
                 if (s.Fuel < 0)
-                    Fail.Limit("out of fuel");
+                    Fail.Limit(Fail.NoFuel);
                 throw new WasmTrap((TrapKind)(code - 1), said);
             }
             return s.Stack[at];
@@ -589,6 +586,11 @@ namespace WasmCore
                 // As in Call: an interpreted function may have stopped with too much.
                 if (!ended && f.Host == null)
                     Fuel -= Longest;
+#if !WASM_NO_STACKS
+                // The error goes on through the browser, and nobody above sees these functions.
+                if (!ended)
+                    Lost(frames, was * 3, depth * 3, Stack, 0);
+#endif
                 if (counts)
                     nesting--;
 #if !WASM_NO_PAUSE

@@ -11,6 +11,9 @@ static class Program
 		if (a.Length == 0) return;
 		var imports = new Imports().Add("game", "say", "ii:i", c => { Console.WriteLine(c.Text(0)); return 1; });
 		byte[] file = File.ReadAllBytes(a[0]);
+#if WASM_LOWERED
+		Lowered.AddTo(imports);
+#endif
 #if !WASM_NO_LOADER
 #if WASM_SIGNATURES
 		FileCheck check = Signature.Of(file);
@@ -43,11 +46,10 @@ static class Program
 		while (!call.RunFor(2)) Console.WriteLine(call.IsWaiting);
 		Console.WriteLine(call.Result);
 #endif
-#if !WASM_NO_PAUSE && !WASM_NO_STACKS
-		var stacks = new Stacks();
-		instance = new Instance(module, stacks.AddTo(imports), new Store(new Limits { Fuel = 1000000 }));
-		Execution scheduler = instance.Begin("run", 42);
-		while (!stacks.Run(scheduler, 1000)) Console.WriteLine(scheduler.IsWaiting);
+#if !WASM_NO_STACKS
+		var store = new Store(new Limits { Fuel = 1000000 });
+		var stacks = new Stacks(store);
+		instance = new Instance(module, stacks.AddTo(imports), store);
 		stacks.Stop();
 #endif
 #if WASM_COMPONENTS

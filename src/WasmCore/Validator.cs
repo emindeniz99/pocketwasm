@@ -91,9 +91,11 @@ namespace WasmCore
                 if (one.Min > one.Max)
                     Fail.Invalid("size minimum must not be greater than maximum");
             }
+#if !WASM_SWITCHING
             foreach (Item one in m.Items[4])
                 if (one.Function.Results.Length > 0)
                     Fail.Invalid("non-empty tag result type");
+#endif
 #if !WASM_NO_FUNCTION_REFERENCES
 #if !WASM_NO_GC
             m.List.Check();
@@ -478,6 +480,17 @@ namespace WasmCore
                 case Op.Unreachable:
                     Dead();
                     break;
+#if WASM_SWITCHING
+                case Op.ContNew:
+                case Op.ContBind:
+                case Op.Suspend:
+                case Op.Resume:
+                case Op.ResumeThrow:
+                case Op.ResumeThrowRef:
+                case Op.Switch:
+                    Switching(op);
+                    break;
+#endif
                 case Op.Block:
                 case Op.Loop:
                     Pop(Block.Params);
@@ -596,6 +609,10 @@ namespace WasmCore
 #endif
 #if !WASM_NO_EXCEPTIONS
                 case Op.Throw:
+#if WASM_SWITCHING
+                    if (At(m.Items[4], X, "unknown tag").Function.Results.Length > 0)
+                        Mismatch();
+#endif
                     Pop(At(m.Items[4], X, "unknown tag").Function.Params);
                     Dead();
                     break;

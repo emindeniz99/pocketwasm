@@ -325,6 +325,11 @@ namespace UnityEngine
         LinuxPlayer,
     }
 
+    public static class GUIUtility
+    {
+        public static string systemCopyBuffer;
+    }
+
     public static class GUILayoutUtility
     {
         public static Rect GetRect(float width, float height)

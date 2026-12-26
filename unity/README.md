@@ -7,23 +7,27 @@ It interprets, so it is for events, rules and small work in a frame, not for hea
 
 ## Install
 
-Unpack the zip into the folder `Packages` of your project, so that `Packages/com.emindeniz99.csharp-wasm-core/package.json` is there. There is no download yet: in a clone of the repository one command writes the package into your project, on Linux or a Mac with Python 3.
+There is no download yet. In a clone of the repository one command writes the package into your project, on Linux or a Mac with Python 3. Close Unity first, and write the path of your project in place of `MyGame`:
 
 ```sh
 unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core
 ```
 
+`Packages/com.emindeniz99.csharp-wasm-core/package.json` is in your project then. Open the project again: *Project Settings* has a page *WebAssembly*. On Windows, run the command in WSL, or let somebody send you that folder.
+
 *Window > Package Manager > In Project > WebAssembly > Samples* has five samples. Import one, add its component to an empty object and press Play:
 
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
-- **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Needs *Exceptions* of the settings, so with *Small* the import of its module is an error.
+- **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Needs *Exceptions* of the settings, so with *Tiny* the import of its module is an error.
 - **JavaScript**: scripts as text, without a build step. QuickJS runs them and comes from an address; the started engine stays on the device.
 - **Wasi**: a program that prints, with the WASI of the core or with a plugin of 4 KB in its place, which can come from a server and gives files too. It needs *Services* of the settings.
 
 ## Your first plugin
 
-It counts coins and calls the game. In C, with clang and lld (`brew install llvm lld`, or `apt install clang lld`), in a folder that Unity does not look at. There is no C library in it: no `string.h` and no `malloc`. [For more than that](https://github.com/WebAssembly/wasi-sdk) take wasi-sdk, or Rust.
+It counts coins and calls the game. You write one file in C or Rust, make a `.wasm` file of it, and write one script in C#. All commands run in the folder of your Unity project, the one with `Assets` in it.
+
+In C you need clang and lld (`brew install llvm lld`, or `apt install clang lld`). The source goes into `Plugins~`, a new folder: Unity does not look at names with `~` at the end. There is no C library in it: no `string.h` and no `malloc`. [For more than that](https://github.com/WebAssembly/wasi-sdk) take wasi-sdk, or Rust.
 
 ```c Plugins~/coins.c
 __attribute__((import_module("game"), import_name("show"))) void show(const char *text, int length, float value);
@@ -95,7 +99,9 @@ public class Game : MonoBehaviour
 }
 ```
 
-The Console says `ouch: 3`, `coins left: -2`, and each second `a coin came`.
+The Console says `ouch: 3`, `coins left: -2`, and each second `a coin came: ` with the number of coins.
+
+**Without an editor at hand**, `unity/check.sh` in the repository plays the package, its component and its samples on a stand-in for Unity, in about a minute. `python3 test/Pages/pages.py` plays the script above too. Both need .NET 10, clang, lld and Node; the second also Rust and `wasm-tools`. They show no picture and say nothing about a phone.
 
 **To give it a text**, ask the plugin for room in its memory, write there, and call it:
 
@@ -186,7 +192,7 @@ lists and objects between C# and the script. The sample trusts the device with c
 
 | Field | At first | What it limits |
 |---|---:|---|
-| Million Steps | 500 | the start, and each `Call`. Also one call of the frame function, in all its frames together |
+| Million Steps | 500 | the start, and each `Call`. Also one call of the frame function, in all its frames together. An error that names `Limits.Fuel` means this field |
 | Million Steps Per Frame | 20 | what the frame function takes of one frame. A call that needs more goes on in the next one |
 | Megabytes | 64 | the memory of the module, with what the engine keeps of it |
 | Lines Per Frame | 100 | what the module may print into the Console in a frame; one more line says how many were left out |
@@ -211,9 +217,28 @@ The address 0 is memory like any other, so a null pointer in C is no error.
 A new project has each finished part of WebAssembly. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Tiny saves:
 
 - **Full**: everything.
-- **Tiny**: what an app must have from its first day, because no download can bring it later: the core with the validator, kept modules, services (files, time, random numbers), memory in pieces, pausing, and stacks for plugins that bring tasks. The rest can come as plugins or be converted on the way:
-  WASI, joining, a second memory, saved starts. Modules with SIMD, exceptions, tail calls or objects do not run in it. For *Url* take the tick *Modules from a server*.
+- **Tiny**: the core with the validator, kept modules, services (files, time, random numbers), memory in pieces, pausing, and stacks for plugins that bring tasks. [What a server can bring later, and what not](#the-smallest-app).
 - **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
+
+### The smallest app
+
+Take *Tiny*. It adds 75 KB to a game at the stripping level High and 122 KB at Minimal, zipped, where *Full* adds 148 and 190 ([measured](Size/README.md)). For a source *Url* add the tick *Modules from a server*.
+
+**What your app does not have on the day it goes to the store, no download brings later.** So look at the last two rows of this table before you choose:
+
+| You want later | With *Tiny*, from a server |
+|---|---|
+| plugins in Rust or C without exceptions, rules, offers | yes, as they are |
+| scripts as text | QuickJS, 551 KB zipped: yes, it needs no optional part |
+| programs that print, read the clock or keep files (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them |
+| components | yes, with [a converter](../plugins/components/join/README.md) of 28 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 30 to 41 KB in the app |
+| a script engine that is ready at once | yes, as [a started module](../tools/started/README.md) |
+| **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, other scripts by JZ, Lua 5.5, C++ with exceptions | **no: take the tick *Exceptions*** too, 3 to 6 KB |
+| Kotlin, Dart, Java, OCaml, and modules with SIMD | **no: take *Objects*, *Typed references*, *Exceptions*, *SIMD***, as [the table of languages](../docs/languages.md#the-numbers) says for each |
+
+A module that needs a part that is not there ends in an error with the name of the part. Nothing else breaks.
+
+### Other ticks
 
 **Programs for threads** has a tick of its own too: atomic instructions and shared memories, so that a module that was built for threads runs on one ([how](../docs/atomics.md)).
 
@@ -225,9 +250,11 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. For an address with `http://` Unity has a setting of its own, *Allow downloads over HTTP*. If your modules are all assets, take it away.
 
 A module that needs a part that is off gets an error with the symbol of that part, when its file is imported. A finished game says only what failed, so look in the editor. **Apply** writes all changes at once, as scripting define symbols
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE` with `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, and `WASM_BROWSER` for the browser's own engine.
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, and `WASM_BROWSER` for the browser's own engine.
 
-A module that comes with the game can run as C# of its own, for scripts five to six times as fast: `tools/to-csharp` of the repository writes that file. It needs the symbol `WASM_COMPILED`, which has no tick on the page, and a folder with an Assembly Definition Reference to `WasmCore`.
+A module that comes with the game can run as C# of its own, for scripts five to six times as fast: `tools/to-csharp` of the repository writes that file. It needs the symbol `WASM_COMPILED`, which has no tick on the page (nor have `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md)), and a folder with an Assembly Definition Reference to `WasmCore`.
+
+A game with *Tiny* can run plugins in Kotlin, Java, Dart, OCaml, MoonBit or C++ that `tools/lower` of the repository translated before. Those with objects need the symbol `WASM_LOWERED`, which has no tick either, and *Memory in pieces*. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
 
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 

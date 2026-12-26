@@ -4,6 +4,9 @@
 #if WASM_NO_FUNCTION_REFERENCES && !WASM_NO_GC
 #error WASM_NO_FUNCTION_REFERENCES needs WASM_NO_GC too
 #endif
+#if WASM_SWITCHING && (WASM_NO_GC || WASM_NO_EXCEPTIONS || WASM_NO_STACKS)
+#error WASM_SWITCHING needs garbage collection, exceptions and stacks
+#endif
 #if WASM_SIGNATURES && WASM_NO_LOADER
 #error WASM_SIGNATURES has no use with WASM_NO_LOADER
 #endif
@@ -32,7 +35,11 @@ namespace WasmCore
 #if !WASM_NO_FUNCTION_REFERENCES
         public static bool IsReference(int t)
         {
+#if WASM_SWITCHING
+            return (t & 0xFF) <= NoCont;
+#else
             return (t & 0xFF) <= NoExn;
+#endif
         }
 #else
         public static bool IsReference(byte t)
@@ -183,7 +190,7 @@ namespace WasmCore
         /// <param name="check">Whether to check it as the standard asks. Without it a wrong module can disturb other modules of its store, though never C#:
         /// for modules that were checked on the machine that built them and are signed.</param>
         public Module(byte[] bytes, bool check = true, long maxBytes = 256 << 20)
-            : this(bytes, check, maxBytes, 1L << 28) { }
+            : this(bytes, check, maxBytes, 1L << 24) { }
 
         // work: how much the validator may do besides what the length of the file allows.
         internal Module(byte[] bytes, bool check, long maxBytes, long work)
@@ -213,10 +220,17 @@ namespace WasmCore
         void Read(Reader r)
         {
             int all = Bytes.Length;
+            if (all == 0)
+                Fail.Malformed("unexpected end: the file is empty");
             if (r.Fixed(4) != 0x6D736100)
-                Fail.Malformed("magic header not detected");
-            if (r.Fixed(4) != 1)
-                Fail.Malformed("unknown binary version");
+                Fail.Malformed(Fail.NoMagic);
+            long version = r.Fixed(4);
+            if (version != 1)
+                Fail.Malformed(
+                    version == 0x1000D
+                        ? "unknown binary version: a component, for ComponentFile and WASM_COMPONENTS"
+                        : "unknown binary version"
+                );
             int before = 0,
                 code = 0;
             while (r.P < all)

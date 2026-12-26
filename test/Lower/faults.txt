@@ -1,0 +1,291 @@
+# Faults in tools/lower and in Lowered.cs, which faults.py plants. A name, the file, "< " and what stands there once, "> " and the fault.
+
+a cell is given twice
+runtime.wat
+< (i32.store (local.get $class) (i32.load offset=4 (local.get $a)))
+> (drop (i32.load offset=4 (local.get $a)))
+
+the lists keep old cells when all free ones are added
+runtime.wat
+< (memory.fill (global.get $base) (i32.const 0) (i32.const 112))
+> (memory.fill (global.get $base) (i32.const 0) (i32.const 0))
+
+globals are no roots
+runtime.wat
+<     (call $globals)
+>     (nop)
+
+only the first part of the registers counts
+runtime.wat
+< (br_if $part (local.get $from))
+> (br_if $part (i32.const 0))
+
+marks of a collection that was cut off stay
+runtime.wat
+<     (call $cells (i32.const 0))
+>     (nop)
+
+a mark stack that is full forgets objects
+runtime.wat
+< (then (i32.store offset=148 (global.get $base) (i32.const 1)) (return))
+> (then (return))
+
+a large object loses what it refers to
+runtime.wat
+< (br_if $done (i32.eq (local.get $p) (local.get $end)))
+> (br_if $done (i32.ge_u (i32.add (local.get $p) (i32.const 40000)) (local.get $end)))
+
+the last field of a struct is not followed
+runtime.wat
+< (br_if $field (i32.lt_u (local.get $list) (local.get $end)))
+> (br_if $field (i32.lt_u (i32.add (local.get $list) (i32.const 4)) (local.get $end)))
+
+a page that is free is given to two
+runtime.wat
+< (i32.store offset=1024 (i32.add (global.get $base) (i32.shl (local.get $i) (i32.const 2))) (i32.add (i32.shr_u (i32.sub (local.get $list) (global.get $base)) (i32.const 2)) (i32.const 1)))
+> (nop)
+
+a page with objects is freed
+runtime.wat
+<             (local.set $live (i32.const 1))
+>             (local.set $live (i32.const 0))
+
+no page is ever freed
+runtime.wat
+<       (local.set $live (i32.const 0))
+>       (local.set $live (i32.const 1))
+
+the size of an array wraps
+runtime.wat
+< (if (i32.gt_u (local.get $length) (i32.shr_u (i32.const 0x3fffff00) (local.get $shift))) (then (unreachable)))
+> (nop)
+
+a place for a value of the game is used twice
+runtime.wat
+< (i32.store offset=156 (global.get $base) (i32.load offset=8 (local.get $a)))
+> (nop)
+
+places for values of the game never come back
+runtime.wat
+<     (i32.store offset=156 (global.get $base) (local.get $a)))
+>     (nop))
+
+a collection that was cut off waits for the next million
+runtime.wat
+<     (i32.store offset=148 (global.get $base) (i32.const 0))
+>     (i32.store offset=148 (global.get $base) (i32.const 0)) (i32.store offset=132 (global.get $base) (i32.const 0))
+
+a part of an array may begin behind its end
+runtime.wat
+< (if (i32.gt_u (local.get $i) (i32.sub (local.get $length) (local.get $n))) (then (unreachable)))
+> (nop)
+
+a slow step can be paused
+runtime.wat
+< (drop (call $whole (i32.const 0) (local.get $class)))
+> (call $more (local.get $class))
+
+an object gets its type before its fields
+body.rs
+<     fn ready(&mut self, p: u32, number: i32) { self.get(p);
+>     fn ready(&mut self, p: u32, number: i32) { self.function("collect"); self.get(p);
+
+a cast takes what is derived from its parent
+body.rs
+< self.i(I::I32Sub); self.n(n as i32); self.i(I::I32LtU)
+> self.i(I::I32Sub); self.n(n as i32 + 1); self.i(I::I32LtU)
+
+null passes a cast that wants no null
+body.rs
+<             self.test(l, h, false, from);
+>             self.test(l, h, true, from);
+
+a number of 31 bits loses its sign
+body.rs
+< O::I31GetS) { I::I32ShrS }
+> O::I31GetS) { I::I32ShrU }
+
+variables keep what they had before a tail call
+body.rs
+<                 else if k == 1 {
+>                 else if k == 2 {
+
+a variable that was never set is 0, not null
+body.rs
+< if *null && !(selves && k == 0) { first.push(I::I32Const(-1));
+> if *null && !(selves && k == 0) { first.push(I::I32Const(0));
+
+a spare variable is used while its value waits
+body.rs
+< if let I::LocalGet(l) = i { self.busy(l) } return i
+> return i
+
+nobody looks for an exception after a call
+body.rs
+<         if !throws { return }
+>         if !throws || self.frames.len() > 1 { return }
+
+an exception that is caught stays
+body.rs
+< fn clear(&mut self) { let t = self.m.tag(); self.n(0); self.i(I::GlobalSet(t)) }
+> fn clear(&mut self) { let t = self.m.tag(); self.n(0); self.i(I::Drop); let _ = t; }
+
+the index of an array may be its length
+body.rs
+< self.i(I::I32Load(mem(5, 2))); self.i(I::I32GeU); self.trap_if();
+> self.i(I::I32Load(mem(5, 2))); self.i(I::I32GtU); self.trap_if();
+
+an access may go behind its memory
+body.rs
+< self.n(end as i32); self.i(I::I32Sub); self.i(I::I32GtU); self.trap_if()
+> self.n(end as i32 - 1); self.i(I::I32Sub); self.i(I::I32GtU); self.trap_if()
+
+a vector is written in part
+body.rs
+<                 for k in [1, 0] {
+>                 for k in [0, 1] {
+
+a function in a table never throws
+plan.rs
+< if self.slots.contains_key(&(f as u32)) { todo.push(n + low[f]) }
+> 
+
+a tail call in a circle is an ordinary one
+plan.rs
+< group[t as usize] == group[f])).collect();
+> group[t as usize] == group[f] && false)).collect();
+
+functions of other types look the same
+plan.rs
+< self.kinds.iter().any(
+> self.kinds.iter().take(0).any(
+
+lanes take a carry from each other
+build.rs
+<     xor(&op("add", &and(x, &l), &and(y, &l)), &and(&xor(x, y), &h))
+>     { let _ = (&h, &l); op("add", x, y) }
+
+the game does not hear of an exception that leaves through a table
+module.rs
+< if table { c.extend([I::I32Eqz, I::LocalGet(was), I::I32Or, I::I32Eqz]) }
+> if table { c.extend([I::I32Const(0), I::I32And]) }
+
+what a trap left of a tail call goes on
+module.rs
+< let mut c: Vec<I> = vec![I::I32Const(0), I::GlobalSet(to)];
+> let mut c: Vec<I> = vec![];
+
+two memories stand on top of each other
+module.rs
+<         next = (next + most + 0xffff) >> 16 << 16;
+>         next = (next + first.min(65536) + 0xffff) >> 16 << 16;
+
+a module for threads comes out as it is
+module.rs
+< features.remove(WasmFeatures::THREADS);
+> 
+
+a module that needs nothing is made anew
+module.rs
+< .validate_all(wasm).is_ok()
+> .validate_all(wasm).is_err()
+
+an old exception goes on to the wrong place
+body.rs
+< let from = self.frames.len() - relative_depth as usize;
+> let from = self.frames.len() - (relative_depth as usize).min(0);
+
+an exception that is thrown again is the newest one
+body.rs
+< self.frames[self.frames.len() - 1 - relative_depth as usize].caught.clone()
+> self.frames.iter().rev().find(|f| !f.caught.is_empty()).unwrap().caught.clone()
+
+what the game holds is no root
+runtime.wat
+< (call $mark (i32.load offset=164 (global.get $base)))
+> (nop)
+
+an object that went out can go
+runtime.wat
+< (call $mark (i32.load offset=176 (global.get $base)))
+> (nop)
+
+what the game lets go of stays
+runtime.wat
+< (i32.store offset=9 (local.get $list) (i32.const -1))
+> (nop)
+
+letting go twice makes a place that is not there
+runtime.wat
+< (if (i32.eq (i32.load offset=9 (local.get $list)) (i32.const -1)) (then (return)))
+> (nop)
+
+a longer list of the game forgets the shorter one
+runtime.wat
+< (if (local.get $n) (then (memory.copy
+> (if (i32.const 0) (then (memory.copy
+
+an object goes out in a new place each time
+runtime.wat
+< (if (i32.eq (i32.load offset=9 (i32.add (local.get $list) (i32.shl (local.get $i) (i32.const 2)))) (local.get $p)) (then (return (local.get $i))))
+> (nop)
+
+a module of strangers reads registers that are not there
+Lowered.cs
+<             while (i >= 0)
+>             while (i >= -1)
+
+another function of the module does the slow steps
+Lowered.cs
+< if (!c.HasTypeOf(f))
+> if (!c.HasTypeOf(f) && n > 2)
+
+paused calls beside the stack hold nothing
+Lowered.cs
+< if (k < apartCount)
+> if (k > apartCount)
+
+only the first paused call beside the stack holds something
+Lowered.cs
+< if (k < apartCount)
+> if (k < apartCount && k < 1)
+
+values of the game in variables go
+Lowered.cs
+< Keep((int)Stack[i], kept);
+> Keep(0, kept);
+
+values of the game in globals go
+Lowered.cs
+< Keep((int)Globals[i], kept);
+> Keep(0, kept);
+
+values of the game in tables go
+Lowered.cs
+< Keep(one, kept);
+> Keep(0, kept);
+
+values of the game in paused calls go
+Lowered.cs
+< Keep((int)apart[i].Registers[k], kept);
+> Keep(0, kept);
+
+values of the game stay for ever
+Lowered.cs
+< untilSweep--;
+> ;
+
+values that C# passes on stay when the module never calls C#
+Store.cs
+< if (untilSweep < 0 && nesting == 0)
+> if (untilSweep < -int.MaxValue)
+
+a saved state has values of the game
+Snapshot.cs
+<                     && Store.Object(reference) == null
+>                     || reference == 0
+
+values of the game in stacks that stand still go
+Lowered.cs
+< Keep((int)one.Registers[k], kept);
+> Keep(0, kept);

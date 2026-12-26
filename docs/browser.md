@@ -31,7 +31,7 @@ instance.Dispose();
 - imports a memory, a table, a variable or a tag, or has several memories, addresses of 64 bits, small pages or a shared memory;
 - makes objects (GC): no browser lets a page limit their memory. A table of exceptions is refused for the same reason;
 - takes or gives references or vectors in a function that C# sees, or has such a variable with a name that changes;
-- writes code for itself with `Joiner`;
+- writes code for itself with `Joiner`, uses `Stacks`, or was made by [tools/lower](../tools/lower/README.md): its collector has to see the variables of all functions;
 - is too large for the browser, more than 8 MB in Chrome, or uses something that the browser does not know.
 
 An instance in the browser cannot be saved, and a module that goes on from a saved state is interpreted. Another module cannot take its memory or its table: that is an `Unlinkable` with those words. A C# function that it calls cannot `Wait`.
@@ -77,7 +77,7 @@ To know that a payment is large enough, a game has to count what it pays for. So
 
 ## How it is tested
 
-- `test/Browser/run.sh`, in `test/check.sh`: the interpreter runs the counted modules with their glue, and counts for itself. A module that runs for longer than its counter says is a fault. 66 modules of our own, 1,613 official ones, 2,000 random and 20,000 damaged ones. They also have to do the same as before. Loops of 1 to 40,000 instructions and each dear instruction have to cost what they should, and each instruction with a number behind it is read with a number that looks like a loop.
+- `test/Browser/run.sh`, in `test/check.sh`: the interpreter runs the counted modules with their glue, and counts for itself. A module that runs for longer than its counter says is a fault. 69 modules of our own, 1,613 official ones, 2,000 random and 20,000 damaged ones. They also have to do the same as before. Loops of 1 to 40,000 instructions and each dear instruction have to cost what they should, and each instruction with a number behind it is read with a number that looks like a loop.
 - `test/Browser/web.sh`, in `test/il2cpp.sh web`: in Chromium and in `jsc` with 1 MB for all calls. The official tests of 3.0, 50 things that a game does, C# that is cut off, random modules against V8, the attacks with a clock, and 20,000 damaged modules.
 - `test/Faults/browser.py`: 31 faults planted in the counter and the glue. The tests notice each one. With `random 300` it changes 300 small things: that found that no test held what a loop of 100 instructions costs.
 

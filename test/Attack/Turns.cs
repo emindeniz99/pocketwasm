@@ -8,7 +8,7 @@ static class Turns
 {
     sealed class World
     {
-        public Stacks Stacks = new Stacks();
+        public Stacks Stacks;
         public Store Store;
         public Instance One;
         public HostFunction H = c => 0;
@@ -16,6 +16,7 @@ static class Turns
         public World(Module module, Limits limits = null)
         {
             Store = new Store(limits ?? new Limits());
+            Stacks = new Stacks(Store);
             var joiner = new Joiner { Imports = Stacks.AddTo(new Imports()) };
             One = new Instance(
                 module,
@@ -36,9 +37,9 @@ static class Turns
             {
                 Execution call = One.Begin(name, x);
                 for (int i = 0; i < 1000000; i++)
-                    if (Stacks.Run(call, steps))
+                    if (call.Run(steps))
                         return call.Result.ToString();
-                Stacks.Stop();
+                call.Stop();
                 return "no end";
             }
             catch (WasmTrap e)
@@ -47,8 +48,11 @@ static class Turns
             }
             catch (Exception e)
             {
-                Stacks.Stop();
                 return e.GetType().Name + ": " + e.Message;
+            }
+            finally
+            {
+                Stacks.Stop();
             }
         }
     }
@@ -123,16 +127,16 @@ static class Turns
         }
     }
 
-    static Instance Work(Module module, Store store, HostFunction pause, Stacks stacks)
+    static Instance Work(Module module, Store store, HostFunction pause)
     {
-        return new Instance(module, stacks.AddTo(new Imports()).Add("p", "pause", ":", pause), store);
+        return new Instance(module, new Stacks(store).AddTo(new Imports()).Add("p", "pause", ":", pause), store);
     }
 
     static void Side(Tests t, Module module)
     {
         // What each call gives alone, in one go.
         var alone = new System.Collections.Generic.Dictionary<long, string>();
-        Instance single = Work(module, new Store(), c => 0, new Stacks());
+        Instance single = Work(module, new Store(), c => 0);
         Func<int, int, string> want = (f, x) =>
         {
             long key = (long)f << 32 | (uint)x;
@@ -160,7 +164,7 @@ static class Turns
             }
             return 0;
         };
-        Instance one = Work(module, store, pause, new Stacks());
+        Instance one = Work(module, store, pause);
         int ended = 0,
             stopped = 0,
             trapped = 0,
@@ -286,7 +290,7 @@ static class Turns
     // The same work as stacks that a module goes on with at random, whole and in slices, while calls of C# are paused in the same store.
     static void Tasks(Tests t, Module module)
     {
-        Instance single = Work(module, new Store(), c => 0, new Stacks());
+        Instance single = Work(module, new Store(), c => 0);
         int all = 0,
             refused = 0,
             slices = 0;
@@ -294,7 +298,7 @@ static class Turns
         {
             string bad = "";
             var store = new Store(new Limits { Fuel = 1L << 50 });
-            var stacks = new Stacks();
+            var stacks = new Stacks(store);
             // The function "suspend" of stacks-1 under the name of the other one.
             var passes = new Instance(
                 new Module(new Build().Type().Add(2, "stacks-1", "suspend", 0, 0).Export("s", 0, 0).Bytes()),
@@ -302,7 +306,7 @@ static class Turns
                 store
             );
             var one = new Instance(module, stacks.AddTo(new Imports()).Add("p", "pause", passes.Export("s")), store);
-            Instance plain = Work(module, store, c => 0, new Stacks());
+            Instance plain = Work(module, store, c => 0);
             var random = new Random(3);
             var beside = new Execution[20];
             for (int round = 0; round < 2 && bad == ""; round++)
@@ -310,7 +314,7 @@ static class Turns
                 Execution call = one.Begin("tasks", 5 + round, steps < 1000 ? 6000 : 60000);
                 string end = End(() =>
                 {
-                    while (!stacks.Run(call, steps))
+                    while (!call.Run(steps))
                     {
                         if (slices++ % 7 > 0)
                             continue;
@@ -370,7 +374,7 @@ static class Turns
     static void Counts(Tests t, Module module)
     {
         var random = new Random(2);
-        Instance one = Work(module, new Store(), c => 0, new Stacks());
+        Instance one = Work(module, new Store(), c => 0);
         string bad = "";
         for (int n = 0; n < 300 && bad == ""; n++)
         {
@@ -429,31 +433,19 @@ static class Turns
     {
         var w = new World(module);
         Execution call = w.One.Begin("lasts", 0);
-        t.Same("a call that stays", w.Stacks.Run(call, 500) + "", "False");
+        t.Same("a call that stays", call.Run(500) + "", "False");
 #if !WASM_NO_SNAPSHOTS
         t.Same(
             "a state while stacks are there",
             End(() => w.One.Save().Length + ""),
-            "InvalidOperationException: a call into the store is paused"
+            "InvalidOperationException: a module of the store has stacks"
         );
 #endif
-        t.Same(
-            "another call with the same stacks",
-            End(() => w.Stacks.Run(w.One.Begin("lasts", 0), 500) + ""),
-            "InvalidOperationException: these stacks belong to another call"
-        );
-        t.Same("the first one goes on", End(() => w.Stacks.Run(call, 500) + ""), "False");
-        // The call itself, past the class.
-        string past = End(() => call.Run(500) + "");
-        t.Same("the call without its class", past, "False");
+        t.Same("another call with stacks of the same object", w.One.Begin("lasts", 0).Run(500) + "", "False");
+        t.Same("the first one goes on", End(() => call.Run(500) + ""), "False");
         call.Stop();
-        t.Same(
-            "stacks of a call that was stopped",
-            End(() => w.Stacks.Run(call, 500) + "").Split(':')[0],
-            "InvalidOperationException"
-        );
         t.Same("a new call after it", w.Call("many", 3), "1");
-        // By a second instance: numbers are those of the call, not of a module.
+        // By a second instance: numbers are those of the object, not of a module.
         var second = new Instance(
             module,
             new Joiner { Imports = null }
@@ -463,11 +455,13 @@ static class Turns
         );
         t.Same(
             "a plain call of another instance",
-            End(() => second.Call("resume", 1) + ""),
-            "Trap: a module can only use stacks in a call that Stacks.Run goes on with"
+            End(() => w.One.Call("make", 1) + " " + second.Call("resume", 1) + " " + second.Call("resume", 2)),
+            "Trap: no such stack"
         );
-        // C# that a stack called tries to go on with the stacks, or gives them up. The one that runs goes on as if nothing had been.
-        foreach (int what in new[] { 0, 1, 2, 3, 4 })
+        t.Same("and the stack that there was", End(() => second.Call("resume", 1) + ""), "0");
+        w.Stacks.Stop();
+        // C# that a stack called gives up the others, goes on with its own call, stops it, or resumes a stack that runs.
+        foreach (int what in new[] { 0, 1, 2, 3 })
         {
             long free = w.Store.BytesUsed;
             Execution main = null;
@@ -477,12 +471,10 @@ static class Turns
                 said = End(() =>
                 {
                     if (what == 0)
-                        w.Stacks.Run(main, 100);
-                    else if (what == 1)
                         w.Stacks.Stop();
-                    else if (what == 2)
+                    else if (what == 1)
                         main.Run(100);
-                    else if (what == 3)
+                    else if (what == 2)
                         main.Stop();
                     else
                         return w.One.Call("resume", 1) + "";
@@ -498,25 +490,19 @@ static class Turns
                 end = End(() =>
                 {
                     main = w.One.Begin("asked", 1);
-                    w.Stacks.Run(main, 100000);
+                    main.Run(100000);
                     return main.IsDone ? main.Result + "" : "stays";
                 });
                 w.Stacks.Stop();
             }
             string name =
-                new[] { "Stacks.Run", "Stacks.Stop", "Execution.Run", "Execution.Stop", "a plain call" }[what]
-                + " below a stack";
-            // Only who stops the call itself ends it.
-            t.Same(
-                name,
-                end,
-                what == 3 ? "InvalidOperationException: the call ended with an exception, or was stopped" : "41"
-            );
+                new[] { "Stacks.Stop", "Execution.Run", "Execution.Stop", "a plain call" }[what] + " below a stack";
+            t.Same(name, end, what == 0 ? "Trap: no such stack" : "41");
             t.Same(
                 name + ", what is said",
                 said.Split(':')[0],
-                what == 3 ? "nothing"
-                    : what == 4 ? "Trap"
+                what == 0 ? "nothing"
+                    : what == 3 ? "Trap"
                     : "InvalidOperationException"
             );
             t.Same(name + ", bytes", w.Store.BytesUsed - free + "", "0");
@@ -540,7 +526,8 @@ static class Turns
                     + (first ? " while it stands still" : " before it begins")
                     + (comes ? ", and another one comes" : ""),
                 end + "; " + did + "; " + w.One.Memory.ReadInt(3100),
-                first ? "0; 1 50 7; 0" : "Trap: the function belongs to a joined module that is gone; 0 0 0; 0"
+                // It stays until the stack is over, which has one turn less when it begins later.
+                "0; 1 50 " + (first ? 7 : 0) + "; 0"
             );
         }
     }
@@ -574,7 +561,7 @@ static class Turns
                 var w = new World(module, new Limits { Fuel = 1L << 40 });
                 Execution call = w.One.Begin("last", n, 1 << 30);
                 while (((Global)w.One.Export("n")).Value == 0)
-                    w.Stacks.Run(call, 20000);
+                    call.Run(20000);
                 return Seconds(w.Stacks.Stop) / n;
             },
             3000,
@@ -592,8 +579,8 @@ static class Turns
                 var w = new World(module, new Limits { Fuel = 1L << 40 });
                 Execution call = w.One.Begin("last", n, 1 << 30);
                 while (((Global)w.One.Export("n")).Value == 0)
-                    w.Stacks.Run(call, 20000);
-                double time = Seconds(() => w.Stacks.Run(call, 100000));
+                    call.Run(20000);
+                double time = Seconds(() => call.Run(100000));
                 w.Stacks.Stop();
                 return time;
             },
@@ -607,7 +594,7 @@ static class Turns
         );
     }
 
-    // A resume that may not wait is a trap. C# that catches it goes on, and the stack that was asked for must not run later.
+    // C# resumes a stack in a plain call of its own, in the middle of the call that made it. It has its one turn then, and none later.
     static void Wishes(Tests t, Module module)
     {
         foreach (long steps in new[] { long.MaxValue / 4, 1000 })
@@ -624,49 +611,31 @@ static class Turns
                     return 5;
                 }
             };
-            t.Same("a resume that was refused" + (steps == 1000 ? ", in slices" : ""), w.Slices("wish", steps), "0");
+            t.Same("a resume through C#" + (steps == 1000 ? ", in slices" : ""), w.Slices("wish", steps), "1000");
         }
     }
 
-    // A C# function in the table can be a stack too.
+    // A C# function in the table is no stack: it has nothing that could stand still.
     static void Hosts(Tests t, Module module, Module hosts)
     {
         var w = new World(module);
-        Pending later = null;
         new Instance(
             hosts,
             w.Stacks.AddTo(new Imports())
                 .Add("env", "table", w.One.Export("table"))
                 .Add("e", "wait", "i:", c =>
                 {
-                    later = c.Wait();
+                    c.Wait();
                     return 0;
                 }),
             w.Store
         );
-        string end = "";
         foreach (int place in new[] { 8, 9 })
-        foreach (int argument in new[] { 1, 2, 0, 3 })
-        {
-            Execution call = w.One.Begin("two", place, argument);
-            later = null;
-            end +=
-                End(() =>
-                {
-                    if (w.Stacks.Run(call, 100000))
-                        return call.Result + "";
-                    if (w.Stacks.Run(call, 100000))
-                        return "it did not wait";
-                    later.Done();
-                    return w.Stacks.Run(call, 100000) ? "waited, " + call.Result : "stays";
-                }) + "; ";
-        }
-        string none = "Trap: no such stack, or it runs already; ";
-        t.Same(
-            "functions of C# as stacks",
-            end,
-            none + none + none + none + "waited, 103; waited, 103; waited, 103; waited, 103; "
-        );
+            t.Same(
+                "a function of C# as a stack",
+                w.Slices("two", 100000, place, 1),
+                "Trap: a function that is C# cannot be a stack"
+            );
     }
 }
 #endif

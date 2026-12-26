@@ -284,6 +284,13 @@ namespace WasmCore
         // What nobody outside of the browser could limit or see.
         void Check()
         {
+            foreach (Item one in m.Imports)
+                if (one.Module == "wasm" && one.Name == "join")
+                    No("it joins other modules");
+                else if (one.Module == "lower")
+                    No("its collector asks C# what the functions hold, and only the interpreter knows");
+                else if (one.Module.StartsWith("stacks-", StringComparison.Ordinal))
+                    No("it uses stacks, and the browser cannot let a function stand still");
             // Without the validator these can be any number.
             if (m.Start >= m.Items[0].Length)
                 No("its start function is not there");

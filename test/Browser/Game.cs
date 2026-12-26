@@ -506,6 +506,21 @@ static class Game
             );
         Is("it goes on", "3", i.Call("add", 1, 2).ToString());
         Console.WriteLine(calls + " calls of C# before the stack ended three times");
+        foreach (bool far in new[] { false, true })
+        {
+            var store = new Store();
+            var stacks = new Instance(Read("stacks.wasm", false), new Stacks(store).AddTo(new Imports()), store);
+            var through = new Instance(
+                Read("through.wasm", far),
+                new Imports().Add("stacks", "go", (Extern)stacks.Export("go")),
+                store
+            );
+            Is(
+                "a stack that ended in a trap below the module is gone",
+                "Trap: unreachable, Trap: no such stack",
+                End(() => through.Call("go")) + ", " + End(() => stacks.Call("again"))
+            );
+        }
     }
 
     static void Costs()

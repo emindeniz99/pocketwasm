@@ -57,8 +57,9 @@ static class Programs
             if (p[0].StartsWith("3-"))
             {
                 Imports imports = services.AddTo(new Imports());
-                var tasks = new ComponentTasks(imports);
-                tasks.Instance = new Instance(new Module(joined), imports);
+                var store = new Store();
+                var tasks = new ComponentTasks(imports, store);
+                tasks.Instance = new Instance(new Module(joined), imports, store);
                 TaskCall task = tasks.Begin("wasi:cli/run@0.3.0#run");
                 run = task.Run;
                 gives = () => (int)task.Result;

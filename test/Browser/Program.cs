@@ -240,7 +240,7 @@ static class Program
         }
         catch (WasmTrap e)
         {
-            dry = e.Message == "out of fuel";
+            dry = e.Message == Fail.NoFuel;
             return e.Kind + " " + e.Message;
         }
     }
