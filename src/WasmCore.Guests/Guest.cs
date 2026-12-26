@@ -51,13 +51,17 @@ namespace WasmCore.Generated
         /// <summary>"c Hero", or "r Offer" for one that is copied, and a line for each member: g reads, s sets, m is a method, a one whose answer comes later, f a field.</summary>
         public readonly string Text;
 
-        // The types that its members use. A function, because two types can use each other.
+        /// <summary>The class above it that guests know too, or null.</summary>
+        public readonly GuestType Base;
+
+        // The types that its members use, and the classes below it. A function, because two types can use each other.
         readonly Func<GuestType[]> uses;
 
-        public GuestType(string root, string text, Func<GuestType[]> uses)
+        public GuestType(string root, string text, GuestType above, Func<GuestType[]> uses)
         {
             Root = root;
             Text = text;
+            Base = above;
             this.uses = uses;
         }
 

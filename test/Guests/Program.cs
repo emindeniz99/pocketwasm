@@ -21,6 +21,20 @@ static class Program
         Compiled.Good("C", file("c.wasm"));
         Compiled.Waits("C", file("c.wasm"));
         Compiled.Lies(file("lies.wasm"));
+        Damaged.All(file("liar.wasm"), 50000);
+        foreach (string name in new[] { "JavaScript", "Lua" })
+        {
+            string script = name == "Lua" ? "script.lua" : "script.js";
+            Scripted.All(
+                new Language
+                {
+                    Name = name,
+                    Module = new WasmCore.Module(file(name == "Lua" ? "lua.wasm" : "quickjs.wasm")),
+                    Script = script,
+                    Text = File.ReadAllText(Path.Combine(a[0], script)),
+                }
+            );
+        }
         Console.WriteLine(Checks.Count + " checks, " + Checks.Wrong + " wrong");
         return Checks.Wrong == 0 ? 0 : 1;
     }

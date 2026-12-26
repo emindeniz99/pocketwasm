@@ -41,6 +41,7 @@ interface Item {
 
 /** Gives back what it gets. */
 declare const kinds: {
+	back2(n: number, x: string[]): string;
 	gold: number;
 	readonly count: number;
 	best: Rarity;

@@ -99,6 +99,11 @@ namespace WasmCore.Guests.Generator
             foreach (Member m in c.Members.Where(m => m.Kebab == Shapes.Kebab(s.Symbol.Name)))
                 Error(m.Symbol, "guests have a type with this name; give the member another one with [Guest(\"...\")]");
             writer.Objects = c => reach.From(c).Where(s => s.Kind == Kind.Object).Select(s => s.Code);
+            // A member that gives a Hero can give a Boss.
+            writer.Below = c =>
+                classes
+                    .Where(d => SymbolEqualityComparer.Default.Equals(d.Symbol.BaseType, c.Symbol))
+                    .Select(d => d.Code);
             writer.Begin();
             foreach (Shape s in records)
                 writer.Record(s);

@@ -51,6 +51,11 @@ local Item = {}
 ---@field sword Item
 kinds = {}
 
+---@param n integer
+---@param x string[]
+---@return string
+function kinds.back2(n, x) end
+
 ---@param x boolean
 ---@return boolean
 function kinds.bool(x) end

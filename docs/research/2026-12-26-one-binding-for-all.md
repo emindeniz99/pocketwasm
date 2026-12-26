@@ -31,7 +31,7 @@ public sealed partial class Game
 
 ```rust
 wit_bindgen::generate!({ path: "game.wit", world: "guest" });
-use game::game::game;
+use guest::game::game;
 
 for o in game::offers() { if o.price <= game::gold() { game::pay(o.price)?; } }
 game::find("Ada").hit(5);

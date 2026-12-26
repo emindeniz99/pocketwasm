@@ -59,38 +59,42 @@ namespace WasmCore.Guests.Generator
             };
             var seen = new HashSet<string>();
             var names = new HashSet<string>();
+            // The members of a base class come first and keep their numbers, so an object can stand for one of its base class.
+            var line = new List<INamedTypeSymbol>();
             for (INamedTypeSymbol b = t; b != null && Shapes.Mark(b) != null; b = b.BaseType)
-                foreach (ISymbol m in b.GetMembers())
+                line.Insert(0, b);
+            foreach (INamedTypeSymbol b in line)
+            foreach (ISymbol m in b.GetMembers())
+            {
+                if (
+                    m.DeclaredAccessibility != Accessibility.Public
+                    || m.IsImplicitlyDeclared
+                    || Shapes.Mark(m, "GuestHiddenAttribute") != null
+                    || m is INamedTypeSymbol
+                    || m is IMethodSymbol { MethodKind: not MethodKind.Ordinary }
+                    || m is IFieldSymbol { IsConst: true }
+                )
+                    continue;
+                // An override has the number of what it overrides, and a call finds it by itself.
+                if (!seen.Add(m is IMethodSymbol method ? Signature(method) : m.Name))
+                    continue;
+                // What every class has.
+                if (m.IsOverride && Origin(m).ContainingType.SpecialType == SpecialType.System_Object)
+                    continue;
+                var made = new List<Member>();
+                string reason = r.Read(m, shapes, made);
+                foreach (Member one in made)
                 {
-                    if (
-                        m.DeclaredAccessibility != Accessibility.Public
-                        || m.IsImplicitlyDeclared
-                        || Shapes.Mark(m, "GuestHiddenAttribute") != null
-                        || m is INamedTypeSymbol
-                        || m is IMethodSymbol { MethodKind: not MethodKind.Ordinary }
-                        || m is IFieldSymbol { IsConst: true }
-                    )
-                        continue;
-                    // The one of the class that is nearest: an override, or one that hides.
-                    if (!seen.Add(m is IMethodSymbol method ? Signature(method) : m.Name))
-                        continue;
-                    // What every class has.
-                    if (m.IsOverride && Origin(m).ContainingType.SpecialType == SpecialType.System_Object)
-                        continue;
-                    var made = new List<Member>();
-                    string reason = r.Read(m, shapes, made);
-                    foreach (Member one in made)
-                    {
-                        if (reason == null && !Shapes.IsName(one.Name))
-                            reason = "guests cannot write its name; give another one with [Guest(\"...\")]";
-                        else if (reason == null && !names.Add(one.Kebab))
-                            reason = "guests have " + one.Name + " already; give another name with [Guest(\"...\")]";
-                    }
-                    if (reason != null)
-                        leftOut(m, reason);
-                    else
-                        r.Members.AddRange(made);
+                    if (reason == null && !Shapes.IsName(one.Name))
+                        reason = "guests cannot write its name; give another one with [Guest(\"...\")]";
+                    else if (reason == null && !names.Add(one.Kebab))
+                        reason = "guests have " + one.Name + " already; give another name with [Guest(\"...\")]";
                 }
+                if (reason != null)
+                    leftOut(m, reason);
+                else
+                    r.Members.AddRange(made);
+            }
             foreach (Member m in r.Members)
             {
                 foreach (Argument a in m.Arguments)

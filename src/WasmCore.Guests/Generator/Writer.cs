@@ -87,7 +87,7 @@ namespace WasmCore.Guests.Generator
             return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"";
         }
 
-        void TypeText(string code, string root, string lines, IEnumerable<Shape> uses, bool hides)
+        void TypeText(string root, string lines, string above, IEnumerable<string> uses, bool hides)
         {
             Line(
                 Hide
@@ -101,10 +101,12 @@ namespace WasmCore.Guests.Generator
                     + (root == null ? "null" : Quote(root))
                     + ", "
                     + Quote(lines)
+                    + ", "
+                    + (above ?? "null")
                     + ", () => new "
                     + G
                     + "GuestType[] { "
-                    + string.Join(", ", uses.Select(u => u.Code + ".GuestType"))
+                    + string.Join(", ", uses.Select(u => u + ".GuestType"))
                     + " });"
             );
         }
@@ -119,10 +121,10 @@ namespace WasmCore.Guests.Generator
                         if (one.Kind == Kind.Record || one.Kind == Kind.Object)
                             uses.Add(one);
                 TypeText(
-                    s.Code,
                     null,
                     "r " + s.Symbol.Name + string.Concat(s.Fields.Select(f => "\nf " + f.Name)),
-                    uses.GroupBy(u => u.Code).Select(g => g.First()),
+                    null,
+                    uses.Select(u => u.Code).Distinct(),
                     false
                 );
                 Reads("GuestFlat(" + W + "Call c, " + G + "GuestMemory m, int i)", s, f =>
@@ -195,19 +197,17 @@ namespace WasmCore.Guests.Generator
         {
             Part(c.Symbol, G + "IGuest", () =>
             {
-                bool hides = false;
-                for (INamedTypeSymbol b = c.Symbol.BaseType; b != null; b = b.BaseType)
-                    hides |= Shapes.Mark(b) != null;
+                bool hides = c.Symbol.BaseType != null && Shapes.Mark(c.Symbol.BaseType) != null;
                 string letters = "gsm";
                 TypeText(
-                    c.Code,
                     c.Root,
                     "c "
                         + c.Symbol.Name
                         + string.Concat(
                             c.Members.Select(m => "\n" + (m.IsLater ? 'a' : letters[(int)m.Use]) + " " + m.Name)
                         ),
-                    c.Uses,
+                    hides ? Shapes.CodeOf(c.Symbol.BaseType) + ".GuestType" : null,
+                    c.Uses.Select(u => u.Code).Concat(Below(c)),
                     hides
                 );
                 Line(G + "GuestType " + G + "IGuest.Type");
@@ -251,9 +251,7 @@ namespace WasmCore.Guests.Generator
         {
             string name = Shapes.Kebab(c.Root);
             Line(
-                "/// <summary>Gives the members to compiled guests: modules that take the functions of the interface "
-                    + name
-                    + ":"
+                "/// <summary>Gives the members to compiled guests: modules that take the functions of the interface guest:"
                     + name
                     + "/"
                     + name
@@ -270,7 +268,7 @@ namespace WasmCore.Guests.Generator
                     + "GuestHost host = null)"
             );
             Line("{");
-            Line("const string at = " + Quote(name + ":" + name + "/" + name) + ";");
+            Line("const string at = " + Quote("guest:" + name + "/" + name) + ";");
             Line("var m = (host ?? new " + W + "GuestHost()).Memory;");
             foreach (Member m in c.Members)
                 Compiled(m, m.Kebab, null);
@@ -282,6 +280,9 @@ namespace WasmCore.Guests.Generator
 
         /// <summary>The classes that a guest can reach from this one, as resources of its interface.</summary>
         public Func<Class, IEnumerable<string>> Objects;
+
+        /// <summary>The classes that extend this one.</summary>
+        public Func<Class, IEnumerable<string>> Below;
 
         // ---- a member for compiled guests
 

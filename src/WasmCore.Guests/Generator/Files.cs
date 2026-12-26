@@ -107,7 +107,7 @@ namespace WasmCore.Guests.Generator
             string name = Shapes.Kebab(c.Root);
             functions = new HashSet<string>(c.Members.Select(m => m.Kebab));
             Line("// Made from " + c.Symbol.Name + " in C#. Change it there.");
-            Line("package " + name + ":" + name + ";");
+            Line("package guest:" + name + ";");
             Line("");
             Documented("", c.Symbol, "///");
             Line("interface " + Word(name) + " {");

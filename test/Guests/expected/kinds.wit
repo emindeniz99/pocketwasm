@@ -1,5 +1,5 @@
 // Made from Kinds in C#. Change it there.
-package kinds:kinds;
+package guest:kinds;
 
 /// Gives back what it gets.
 interface kinds {
@@ -53,6 +53,7 @@ interface kinds {
         set-name: func(value: string);
     }
 
+    back2: func(n: s32, x: list<string>) -> string;
     gold: func() -> f64;
     set-gold: func(value: f64);
     count: func() -> s32;

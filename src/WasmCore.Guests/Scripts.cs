@@ -45,7 +45,8 @@ namespace WasmCore
             three = new long[3],
             one = new long[1];
         int depth,
-            nextTask;
+            nextTask,
+            turns;
         bool isStopped,
             collects;
         Exception last;
@@ -74,6 +75,9 @@ namespace WasmCore
         {
             answering = packed = new Packed(this);
         }
+
+        /// <summary>A line that a script prints: console.log in JavaScript, print in Lua.</summary>
+        public event Action<string> Printed;
 
         /// <summary>An error that no call of C# can throw: in a script that went on after an answer came, or in a promise that nobody looks at.</summary>
         public event Action<ScriptError> Failed;
@@ -110,8 +114,10 @@ namespace WasmCore
 
         internal int NumberOf(GuestType type)
         {
+            // An object of a class that another assembly made is one of its base class for scripts.
+            for (GuestType t = type; t != null; t = t.Base)
             for (int i = 0; i < types.Count; i++)
-                if (types[i] == type)
+                if (types[i] == t)
                     return i;
             throw new InvalidOperationException(
                 "scripts do not know "
@@ -135,6 +141,7 @@ namespace WasmCore
             if (collect != null && !collects)
             {
                 collects = true;
+                turns++;
                 try
                 {
                     collect.Call();
@@ -178,10 +185,18 @@ namespace WasmCore
                         throw e;
                     Failed(e);
                     return 0;
+                })
+                // Where Lua's random numbers begin.
+                .Add("guest", "seed", ":i", c => System.Diagnostics.Stopwatch.GetTimestamp() >> 4)
+                .Add("guest", "print", "ii:", c =>
+                {
+                    if (Printed != null)
+                        Printed(c.Text(0));
+                    return 0;
                 });
         }
 
-        // A script uses a member: the object, the member, the arguments, where the answer goes and how much fits there. Gives the length of the answer; when that is more, the engine asks for it again.
+        // A script uses a member: the object, the member, the arguments, where the answer goes and how much fits there. Gives the length of the answer, or below zero when nothing was written and the engine has to fetch it with "answer".
         long Called(Call c)
         {
             // A script can have a function that runs when its table is collected. A value for the engine is half written then.
@@ -192,9 +207,10 @@ namespace WasmCore
                 throw new WasmTrap(TrapKind.Limit, "the arguments take more than " + MostBytes + " bytes");
             p.Clear();
             p.Load(c.Memory.Read(c.Int(2), length));
+            int turn = turns;
+            var o = Find(c.Int(0)) as IGuest;
             try
             {
-                var o = Find(c.Int(0)) as IGuest;
                 if (o == null)
                     throw new InvalidOperationException("the game has let go of this object");
                 o.Call(c.Int(1), p);
@@ -202,14 +218,21 @@ namespace WasmCore
             catch (Exception e) when (!(e is WasmTrap))
             {
                 last = e;
-                p.Fail(e);
+                p.Fail(e, Packed.IsWrong(e) ? Name(o.Type, c.Int(1)) + ": " : "");
             }
             int size = p.Length;
-            if (size > c.Int(4))
-                return size;
+            // When C# called the engine meanwhile, the place may belong to something else by now.
+            if (size > c.Int(4) || turn != turns)
+                return -size;
             c.Memory.Write(c.Int(2), new ReadOnlySpan<byte>(p.Goes, 0, size));
             p.Clear();
             return size;
+        }
+
+        static string Name(GuestType type, int member)
+        {
+            string[] lines = type.Text.Split('\n');
+            return member + 1 < lines.Length ? lines[member + 1].Substring(2) : "";
         }
 
         /// <summary>Starts the engine in a new instance and tells it what was given. When the module has a function _initialize, call that before.</summary>
@@ -286,6 +309,7 @@ namespace WasmCore
 
         long Put(byte[] bytes, int length)
         {
+            turns++;
             one[0] = length;
             long to = room.Call(one);
             if (to == 0)
@@ -294,7 +318,7 @@ namespace WasmCore
             return to;
         }
 
-        /// <summary>Runs a script and gives the value of its last expression in JavaScript, or what it returns in Lua: null, bool, double, string, byte[], object[], a dictionary, or an object of the game. A script that waits gives null and goes on in <see cref="GuestHost.Update"/>.</summary>
+        /// <summary>Runs a script and gives the value of its last expression in JavaScript, or what it returns in Lua: null, bool, double, string, byte[], object[], a dictionary, or an object of the game. In JavaScript a value that cannot cross, such as a function, is null. A script that waits gives null and goes on in <see cref="GuestHost.Update"/>.</summary>
         /// <param name="name">For messages, such as "shop.js".</param>
         /// <exception cref="ScriptError"/>
         public object Run(string code, string name = "script")
@@ -351,9 +375,18 @@ namespace WasmCore
             if ((uint)length > (uint)MostBytes)
                 throw new WasmTrap(TrapKind.Limit, "the answer takes more than " + MostBytes + " bytes");
             packed.Load(memory.Read(at + 4, length));
-            if (packed.Status() == Packed.Good)
-                return packed.Any();
-            throw Error(packed.Text());
+            string error;
+            try
+            {
+                if (packed.Status() == Packed.Good)
+                    return packed.Any();
+                error = packed.Text();
+            }
+            catch (Exception e) when (Packed.IsWrong(e))
+            {
+                throw new ScriptError("the script gave what C# cannot take: " + e.Message);
+            }
+            throw Error(error);
         }
 
         // The message, and in further lines the calls.

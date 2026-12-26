@@ -120,6 +120,11 @@ namespace Tests
         [GuestHidden]
         public WeakReference? Made;
 
+        [GuestHidden]
+        public Func<int, string>? Back;
+
+        public string Back2(int n, string[] x) => Back!(n);
+
         public double Gold { get; set; } = 100;
         public int Count { get; private set; }
         public Rarity Best = Tests.Rarity.VeryRare;

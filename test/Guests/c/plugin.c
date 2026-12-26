@@ -3,7 +3,7 @@
 #include <string.h>
 
 // wit-bindgen begins each name with package, interface: a macro makes that short.
-#define K(name) kinds_kinds_kinds_##name
+#define K(name) guest_kinds_kinds_##name
 #define CHECK(x) if (!(x)) return __LINE__
 #define EXPORT(name) __attribute__((export_name(name)))
 
@@ -19,7 +19,7 @@ EXPORT("values") int values(void) {
     guest_string_t a = text("größter Schild 🛡"), r;
     K(text)(&a, &r); CHECK(is(&r, "größter Schild 🛡"));
     CHECK(K(bool)(true) && !K(bool)(false) && K(s8)(-128) == -128 && K(u64)(~0ull) == ~0ull && K(f32)(1.25f) == 1.25f);
-    CHECK(K(rarity)(KINDS_KINDS_KINDS_RARITY_VALUE_RARE) == KINDS_KINDS_KINDS_RARITY_VALUE_RARE);
+    CHECK(K(rarity)(GUEST_KINDS_KINDS_RARITY_VALUE_RARE) == GUEST_KINDS_KINDS_RARITY_VALUE_RARE);
     int32_t n = 7, m;
     CHECK(!K(maybe)(NULL, &m) && K(maybe)(&n, &m) && m == 7);
     K(point_value_t) path[2] = { { 1, 2 }, { 3, 4 } };

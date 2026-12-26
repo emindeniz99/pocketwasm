@@ -17,6 +17,7 @@ CARGO_TARGET_DIR="$cache/guests-rust" cargo build --quiet --release --target was
 cp "$cache/guests-rust/wasm32-unknown-unknown/release/guest.wasm" "$out/rust.wasm"
 "$WIT_BINDGEN" c "$wit" -w guest --out-dir "$out/c" > "$out/c.txt" 2>&1 || { cat "$out/c.txt"; exit 1; }
 "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -I "$out/c" "$here/c/plugin.c" "$out/c/guest.c" "$out/c/guest_component_type.o" -o "$out/c.wasm"
-"$WASM_TOOLS" parse "$here/lies.wat" -o "$out/lies.wasm"
+for one in lies liar; do "$WASM_TOOLS" parse "$here/$one.wat" -o "$out/$one.wasm"; done
+"$here/../../plugins/guests/build.sh" quickjs "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2; cp "$here"/script.* "$out/"
 [ -z "${FILL:-}" ] || { echo "$out"; exit 0; }
 dotnet "$out/program/guests.dll" "$out"

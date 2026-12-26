@@ -618,11 +618,11 @@ namespace WasmCore.Generated
         }
 
         /// <summary>An exception of C# as an answer.</summary>
-        internal void Fail(Exception e)
+        internal void Fail(Exception e, string before = "")
         {
             Clear();
             Goes[0] = IsWrong(e) ? Wrong_ : Bad;
-            Give(e.Message);
+            Give(before + e.Message);
         }
 
         /// <summary>What a task ends with. end writes it.</summary>

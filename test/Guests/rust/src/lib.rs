@@ -1,6 +1,6 @@
 // A plugin that uses every type of the class Kinds, with what wit-bindgen makes of kinds.wit. Each function gives the line of the first check that fails, or 0.
 wit_bindgen::generate!({ path: "../expected/kinds.wit", world: "guest" });
-use kinds::kinds::kinds::{self as k, PointValue, PriceValue, RarityValue, SideValue, ThingValue};
+use guest::kinds::kinds::{self as k, PointValue, PriceValue, RarityValue, SideValue, ThingValue};
 
 macro_rules! check {
     ($($x:expr;)*) => { $(if !($x) { return line!() as i32; })* 0 };
