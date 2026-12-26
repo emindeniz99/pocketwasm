@@ -7,9 +7,24 @@ import ts from 'typescript'
 import { bundle as any } from './bundle.mjs'
 import { relative, slash } from './glue.mjs'
 
+// Where a file lies when all links are followed, also one that is not there.
+const real = (file) => { try { return slash(fs.realpathSync(file)) } catch { const up = path.dirname(file); return up === file ? slash(file) : slash(path.join(real(up), path.basename(file))) } }
+
+/** What TypeScript asks for files. It sees the folder of the script, game.d.ts, and its own library: a script can come from anybody, and words of a file that it names come back in the messages. */
+function fenced(options, script, game) {
+  const host = ts.createCompilerHost(options), below = [path.dirname(script), host.getDefaultLibLocation()].map(f => real(f).replace(/\/*$/, '/')), single = [game, disk.globals].filter(Boolean).map(real)
+  const isInside = (file) => { const r = real(path.resolve(file)); return single.includes(r) || below.some(f => (r + '/').startsWith(f)) }
+  const only = (ask, none) => (file, ...more) => isInside(file) ? ask(file, ...more) : none
+  return {
+    ...host, fileExists: only(host.fileExists, false), readFile: only(host.readFile), getSourceFile: only(host.getSourceFile), directoryExists: only(host.directoryExists, false), getDirectories: only(host.getDirectories, []), readDirectory: undefined,
+    /** Whether an import or a reference in this file leads out of the folder. It says the same when nothing is there. */
+    isOutside: (name, from) => /^([.\\/]|[A-Za-z]:)/.test(name) && !isInside(path.resolve(path.dirname(from), name)),
+  }
+}
+
 /** Where bundle() and read() find files. */
 const apps = (game) => { const file = game && path.join(path.dirname(game), 'apps.json'); return file && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).oldest : undefined }
-export const disk = { oldest: apps, host: (options) => ts.createCompilerHost(options), globals: slash(fileURLToPath(new URL('globals.d.ts', import.meta.url))), strip: (text) => stripTypeScriptTypes(text, { mode: 'strip' }) }
+export const disk = { oldest: apps, host: fenced, globals: slash(fileURLToPath(new URL('globals.d.ts', import.meta.url))), strip: (text) => stripTypeScriptTypes(text, { mode: 'strip' }) }
 const whole = (file) => slash(path.resolve(file))
 
 /** The nearest game.d.ts at or above the folder of the script, or null. */

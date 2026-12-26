@@ -5,10 +5,11 @@ import ts from 'typescript'
 export const slash = (p) => p.replaceAll('\\', '/')
 
 /** A mistake of the script: where it is and what to do. level: error, warning. */
-export function message(level, node, text, file = node?.getSourceFile()) {
-  const at = node && file ? file.getLineAndCharacterOfPosition(node.getStart(file)) : null
+export function message(level, node, text, file = node?.getSourceFile(), at = node && file ? file.getLineAndCharacterOfPosition(node.getStart(file)) : null) {
   return { level, file: file?.fileName, line: at ? at.line + 1 : 0, column: at ? at.character + 1 : 0, text }
 }
+
+export const outside = (name) => `${name} lies outside of the folder of the script: it can import only files there and in folders below`
 
 /** Reads a script, what it imports, and the types of the game. place says where the files are: { host: what the TypeScript compiler asks for files, globals: the path of globals.d.ts }. */
 export function read(script, game, { host, globals }) {
@@ -16,13 +17,17 @@ export function read(script, game, { host, globals }) {
     target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, moduleDetection: ts.ModuleDetectionKind.Force, lib: ['lib.es2023.d.ts'], types: [],
     strict: true, noEmit: true, allowJs: true, checkJs: false, allowImportingTsExtensions: true, erasableSyntaxOnly: true, verbatimModuleSyntax: true, skipLibCheck: true,
   }
-  const program = ts.createProgram([globals, ...(game ? [game] : []), script], options, host(options)), checker = program.getTypeChecker()
+  const files_ = host(options, script, game)
+  const program = ts.createProgram([globals, ...(game ? [game] : []), script], options, files_), checker = program.getTypeChecker()
   const messages = ts.getPreEmitDiagnostics(program).map(d => {
     const at = d.file?.getLineAndCharacterOfPosition(d.start)
+    // No such module, or no such file of a reference: say why.
+    const name = [2307, 2792, 6053].includes(d.code) && d.file?.text.slice(d.start, d.start + d.length).replace(/^["']|["']$/g, '')
+    if (name && files_.isOutside?.(name, d.file.fileName)) return message('error', null, outside(name), d.file, at)
     return { level: 'error', file: d.file?.fileName, line: at ? at.line + 1 : 0, column: at ? at.character + 1 : 0, text: ts.flattenDiagnosticMessageText(d.messageText, ' ') }
   })
   const files = program.getSourceFiles().filter(f => !f.isDeclarationFile && !program.isSourceFileFromExternalLibrary(f))
-  return { program, checker, files, globals, main: program.getSourceFile(script), game: game && program.getSourceFile(game), messages }
+  return { program, checker, files, globals, host: files_, main: program.getSourceFile(script), game: game && program.getSourceFile(game), messages }
 }
 
 // ---- what kind of value a type is
