@@ -154,7 +154,7 @@ namespace WasmCore
                         + (one.Reads ? ForReading : 0)
                         + (one.Writes ? ForWriting : 0);
             });
-            // open(folder, path, length, how): how 1: make it when it is not there. 2: it has to be a folder. 4: it must not be there. 8: empty it. 16: to read. 32: to write.
+            // open(folder, path, length, how): how 1: make it when it is not there. 2: it has to be a folder. 4: it must not be there. 8: empty it, which needs 32. 16: to read. 32: to write.
             File(imports, "open", "iiii:i", c => OpenOne(c));
             // close(file, as): closes it (as -1), or gives it the number of another open one, which is closed.
             File(imports, "close", "ii:i", c =>
@@ -625,6 +625,8 @@ namespace WasmCore
             {
                 if (IsReadOnly && (node == null || (how & (ForWriting | Empty)) != 0))
                     return -ReadOnly;
+                if ((how & (ForWriting | Empty)) == Empty)
+                    return -Invalid;
                 if (node == null)
                 {
                     if (!files.Fits(null, 0))

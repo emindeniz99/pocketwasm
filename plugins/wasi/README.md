@@ -30,6 +30,14 @@ services.Close();
 
 A saved state does not hold open files. Save between two runs, or when the program has closed its files.
 
+## Where it differs from WASI preview 1
+
+- A place outside of the memory ends the program with a trap; WASI has the error 21 for it.
+- `fd_allocate` and `fd_filestat_set_size` for a file that is not open for writing give 28 (not valid), and `fd_write` gives 8.
+- The times of the root folder are kept until the services close. All others stay.
+- A time from 2^63 nanoseconds on, the year 2262, is not valid (28).
+- There are no links: `path_link` and `path_symlink` give 58 (not supported).
+
 ## Tests
 
 `test/Wasi/run.sh` runs the 72 [official tests](https://github.com/WebAssembly/wasi-testsuite) of preview 1 at commit `de056c60`. 65 pass. The other 7 make links; [known.txt](../../test/Wasi/known.txt) names them.

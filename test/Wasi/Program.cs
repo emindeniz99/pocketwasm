@@ -62,6 +62,7 @@ static class Program
         Limited();
         Room();
         Costs();
+        Preview1(plugin);
         Streams(plugin);
         Linking();
         Console.WriteLine(tests + " tests, " + wrong + " wrong");
@@ -1324,6 +1325,55 @@ static class Program
         app.Services.Close();
     }
 
+    // What the official tests do not ask: the functions of the plugin, called as a program would, with 28 for what is not valid, 8 for a file that is not open and 54 for one that is no folder.
+    static void Preview1(Module plugin)
+    {
+        var store = new Store();
+        var memory = new Memory(store, 1);
+        var services = new Services { Folder = New() };
+        services.WriteFile("f", new byte[5]);
+        var wasi = new Instance(plugin, services.AddTo(new Imports().Add("env", "memory", memory)), store);
+        memory.Write(100, Encoding.UTF8.GetBytes("fnew"));
+        const int name = 100,
+            to = 200,
+            reads = 1 << 1,
+            writes = 1 << 6;
+        long Open(int length, int at, int how, long rights, int number = to)
+        {
+            return wasi.Call("path_open", 3, 0, at, length, how, rights, 0, 0, number);
+        }
+        // fd_readdir looks at the number also when there is no room for a name.
+        foreach (int room in new[] { 0, 100 })
+        {
+            Same(wasi.Call("fd_readdir", 99, 1000, room, 0, to), 8, "read a folder that is not open, room for " + room);
+            Same(wasi.Call("fd_readdir", 1, 1000, room, 0, to), 54, "read a stream as a folder, room for " + room);
+            Same(wasi.Call("fd_readdir", 3, 1000, room, 0, to), 0, "read the root, room for " + room);
+        }
+        Same(Open(1, name, 0, reads), 0, "open to read");
+        int f = memory.ReadInt(to);
+        Same(wasi.Call("fd_readdir", f, 1000, 0, 0, to), 54, "read a file as a folder");
+        // Times are 64 bits without a sign. Those from 2^63 on have no place in C#.
+        foreach (long time in new[] { -1, long.MinValue, long.MinValue + 5 })
+        {
+            Same(wasi.Call("fd_filestat_set_times", f, time, 0, 1), 28, "a time to read of " + time);
+            Same(wasi.Call("path_filestat_set_times", 3, 0, name, 1, 0, time, 4), 28, "a time to write of " + time);
+            Same(wasi.Call("fd_filestat_set_times", f, time, time, 2), 0, "a time that is not asked for");
+        }
+        Same(wasi.Call("fd_filestat_set_times", f, long.MaxValue, 7, 5), 0, "the last time");
+        // To empty a file takes the right to write.
+        Same(Open(1, name, 8, reads), 28, "empty a file without the right to write");
+        Same(services.ReadFile("f").Length, 5, "and it has what it had");
+        Same(Open(1, name, 8, reads | writes), 0, "empty it with the right");
+        Same(services.ReadFile("f").Length, 0, "and it is empty");
+        // The place for the number is outside of the memory: nothing is made then.
+        Check(
+            End(() => Open(3, name + 1, 1, writes, 65534).ToString()).StartsWith("Trap", StringComparison.Ordinal),
+            "a place outside of the memory"
+        );
+        Check(services.ReadFile("new") == null, "and no file is made");
+        services.Close();
+    }
+
     // What a program can fill, whatever it tries.
     static long Size(string root)
     {
@@ -1424,7 +1474,7 @@ static class Program
             {
                 Folder = inner,
                 MostBytes = 200000,
-                MostOpen = 12,
+                MostOpen = 8,
             }
         );
         string[] names =

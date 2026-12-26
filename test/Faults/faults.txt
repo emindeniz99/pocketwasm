@@ -1349,3 +1349,8 @@ the room for an index that is too long ends in another exception
 Files.cs
 < when (KeptFile.IsOfFiles(e) || e is ArgumentException) { }
 > when (KeptFile.IsOfFiles(e)) { }
+
+a file is emptied without the right to write
+Services.cs
+< if ((how & (ForWriting | Empty)) == Empty) return -Invalid;
+> 

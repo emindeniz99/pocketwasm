@@ -1173,6 +1173,9 @@ static class New
                                 good = false;
                             if (good && e != null && e.IsFolder && (how & 41) != 0)
                                 good = false;
+                            // To empty it takes the right to write.
+                            if (good && (how & 40) == 8)
+                                good = false;
                             want = good ? 1 : -1;
                             any = true;
                             // No room is another reason.
