@@ -1333,25 +1333,72 @@ static class Tests
 
         e = new Event("blocks");
         Do("rate");
-        Same("no rating before a touch", e.Game.Look(), "");
-        Touch();
+        e.Host.Advance(179000);
         Do("rate");
-        Same("a rating after one", e.Game.Look(), "rating");
-        Touch();
+        Same("no rating in the first minutes", e.Game.Look(), "");
+        e.Host.Advance(2000);
         Do("rate");
-        Same("and once", e.Game.Look(), "");
-        for (int i = 0; i < 9; i++)
-            Do("vibrate strong");
-        Same("five times a second", e.Game.Look().Split(';').Length, 5);
-        for (int i = 0; i < 90; i++)
+        Do("rate");
+        Same("one after them", e.Game.Look(), "rating");
+        // The game starts anew, with another event, and 59 days later.
+        void Later(int day, string want)
         {
-            e.Host.Advance(1001);
-            Do("vibrate strong");
+            var game = new TestGame();
+            foreach (KeyValuePair<string, string> one in e.Game.Kept)
+                game.Kept[one.Key] = one.Value;
+            var other = new Event("blocks", game, null, day);
+            other.Host.Advance(181000);
+            other.Script.Call("tries", "rate");
+            Same("a rating on day " + day, game.Look(), want);
+            e.Game.Kept["_/rated"] = game.Kept["_/rated"];
         }
-        Same("ten times until the next touch", e.Game.Look().Split(';').Length, 5);
-        Touch();
+        Later(20000 + 59, "");
+        Later(20000 + 60, "rating");
+        Later(20000 + 61, "");
+
+        // Two seconds of vibration in ten, for all events together.
+        e = new Event("blocks");
+        var two = new Event("blocks", e.Game);
+        for (int i = 0; i < 9; i++)
+        {
+            Do("vibrate strong");
+            two.Script.Call("tries", "vibrate strong");
+        }
+        Same("four strong ones", e.Game.Look().Split(';').Length, 4);
+        e.Host.Advance(9999);
         Do("vibrate light");
-        Same("and then again", e.Game.Look(), "vibrates light");
+        Same("not before ten seconds are over", e.Game.Look(), "");
+        e.Host.Advance(1);
+        for (int i = 0; i < 90; i++)
+            Do("vibrate light");
+        Same("then twenty light ones", e.Game.Look().Split(';').Length, 20);
+
+        // Reminders of all events together, and screens.
+        e = new Event("blocks");
+        Same("three of one event", Do("remind a 60 A") + Do("remind b 60 B") + Do("remind c 60 C"), "truetruetrue");
+        two = new Event("blocks", e.Game, name: "two");
+        string Two(string what) => (string)two.Script.Call("tries", what);
+        Same("three of another", Two("remind a 60 A") + Two("remind b 60 B") + Two("remind c 60 C"), "truetruetrue");
+        var three = new Event("blocks", e.Game, name: "three");
+        Same("then no more, without an error", three.Script.Call("tries", "remind a 60 A"), "false");
+        Same("one is taken back", Two("remind a 60 "), "false");
+        Same("and makes room", three.Script.Call("tries", "remind a 60 A"), "true");
+        e.Game.Look();
+        // The player closed a window of one event: no other one takes its place at once.
+        e = new Event("blocks");
+        two = new Event("blocks", e.Game, name: "two");
+        Do("show " + shop);
+        e.Game.Look();
+        e.Game.Used("close", "");
+        e.Host.Advance(0);
+        e.Game.Look();
+        two.Script.Call("tries", "show " + shop);
+        two.Host.Advance(0);
+        Same("some peace from all events", e.Game.Look(), "");
+        e.Host.Advance(5000);
+        two.Host.Advance(5000);
+        Same("and then it opens", e.Game.Look().Length > 0, true);
+        e = new Event("blocks");
         Same("another strength", Do("vibrate long"), "light or strong, and not long");
     }
 

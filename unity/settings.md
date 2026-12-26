@@ -32,7 +32,7 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 
 Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A game that makes its modules in C# can take the tick *Unity components* away too. For a source *Url* add the tick *Modules from a server*.
 
-**What your app does not have on the day it goes to the store, no download brings later.** So look at the rows with **no** before you choose:
+**What your app does not have on the day it goes to the store, no download brings later.** So look at what each row asks of you before you choose:
 
 | You want later | With *Tiny*, from a server |
 |---|---|

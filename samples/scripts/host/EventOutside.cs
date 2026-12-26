@@ -34,12 +34,13 @@ namespace EventSample
 
     public interface IEventRating
     {
-        /// <summary>This is a good moment to ask for a rating. The game decides whether it asks: a phone shows that window a few times a year at most.</summary>
+        /// <summary>This is a good moment to ask for a rating, and it comes once in 60 days for a player, whatever events there are. A phone shows that window a few times a year at most.</summary>
         void AskForRating();
     }
 
     public interface IEventVibration
     {
+        /// <summary>light: a tenth of a second at most, strong: half a second. The player's own setting comes first: do nothing when vibration is off in your game or on the phone.</summary>
         void Vibrate(bool isStrong);
     }
 
@@ -53,24 +54,27 @@ namespace EventSample
                 all["showAd"] = a =>
                 {
                     // One ad for one touch, so none begins by itself.
-                    if (isAdOpen || !IsTouched() || !IsCounted(shown, rules.AdsInDay, 1))
+                    if (passed < player.AdUntil || !IsTouched() || !IsCounted(player.Ads, rules.AdsInDay, 1))
                     {
                         Later(a[1], "none");
                         return null;
                     }
-                    isAdOpen = true;
+                    player.AdUntil = passed + rules.SecondsForAd * 1000.0;
                     Action<string> got = Once<string>(rules.SecondsForAd, r =>
-                    {
-                        isAdOpen = false;
-                        Later(a[1], r == "watched" || r == "closed" ? r : "none");
-                    });
+                        Later(a[1], r == "watched" || r == "closed" ? r : "none")
+                    );
                     try
                     {
-                        ads.ShowAd((string)a[0], got);
+                        ads.ShowAd((string)a[0], r =>
+                        {
+                            // Also when the event has ended meanwhile: those of others may show one again.
+                            player.AdUntil = 0;
+                            got(r);
+                        });
                     }
                     catch
                     {
-                        isAdOpen = false;
+                        player.AdUntil = 0;
                         throw;
                     }
                     return null;
@@ -81,7 +85,7 @@ namespace EventSample
                     var picture = (string)a[1];
                     if (picture != null && !Has(picture))
                         throw new ArgumentException("load the picture first: " + picture);
-                    if (!IsTouched())
+                    if (!IsTouched() || !IsCounted(player.Shares, rules.SharesInDay, 1))
                     {
                         Later(a[2], false);
                         return null;
@@ -93,10 +97,14 @@ namespace EventSample
             if (game is IEventRating rating)
                 all["askForRating"] = a =>
                 {
-                    // After something that the player did, and never as the first thing of an event.
-                    if (hasAsked || IsResting || !IsTouched())
+                    // Not for a touch: a phone may show nothing then, and Apple does not want it behind a button.
+                    const string key = "_/rated";
+                    double day = Today();
+                    if (IsResting || passed < rules.MinutesToRating * 60000.0)
                         return null;
-                    hasAsked = true;
+                    if (double.TryParse(game.Load(key), out double last) && Math.Abs(day - last) < rules.DaysToRating)
+                        return null;
+                    game.Save(key, day + "");
                     rating.AskForRating();
                     return null;
                 };
@@ -106,9 +114,24 @@ namespace EventSample
                     var how = (string)a[0];
                     if (how != "light" && how != "strong")
                         throw new ArgumentException("light or strong, and not " + how);
-                    // A few until the player touches the event again, so that no event shakes the phone for hours.
-                    if (vibrations++ < rules.VibrationsInSecond && shakes++ < rules.VibrationsForTouch)
-                        vibration.Vibrate(how == "strong");
+                    int most = rules.SecondsOfVibration * 10,
+                        tenths = how == "strong" ? 5 : 1;
+                    if (player.Shaken?.Length != most)
+                    {
+                        player.Shaken = new double[most];
+                        for (int i = 0; i < most; i++)
+                            player.Shaken[i] = -10000;
+                        player.Next = 0;
+                    }
+                    // The oldest ones have to be ten seconds old. More are dropped without an error.
+                    if (tenths > most || player.Shaken[(player.Next + tenths - 1) % most] > passed - 10000)
+                        return null;
+                    for (; tenths > 0; tenths--)
+                    {
+                        player.Shaken[player.Next] = passed;
+                        player.Next = (player.Next + 1) % most;
+                    }
+                    vibration.Vibrate(how == "strong");
                     return null;
                 };
         }
@@ -121,22 +144,23 @@ namespace EventSample
             return r;
         }
 
-        // What waits on the phone stands in a line of "id time", because the phone does not say what it has.
+        // What waits on the phone stands in a line of "event id time", because the phone does not say what it has.
         object Remind(string id, string text, double seconds)
         {
             var reminders = (IEventReminders)game;
             double now = Milliseconds() / 1000;
-            string[] old = (game.Load(name + "/reminders") ?? "").Split(
-                new[] { ' ' },
-                StringSplitOptions.RemoveEmptyEntries
-            );
+            const string key = "_/reminders";
+            string[] old = (game.Load(key) ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             string kept = "";
-            int count = 0;
-            for (int i = 0; i + 1 < old.Length; i += 2)
-                if (old[i] != id && double.TryParse(old[i + 1], out double due) && due > now)
+            int own = 0,
+                all = 0;
+            for (int i = 0; i + 2 < old.Length; i += 3)
+                if ((old[i] != name || old[i + 1] != id) && double.TryParse(old[i + 2], out double due) && due > now)
                 {
-                    kept += old[i] + " " + old[i + 1] + " ";
-                    count++;
+                    kept += old[i] + " " + old[i + 1] + " " + old[i + 2] + " ";
+                    all++;
+                    if (old[i] == name)
+                        own++;
                 }
             bool good = false;
             if (text == "")
@@ -149,14 +173,15 @@ namespace EventSample
                     throw new ArgumentException(
                         "a reminder comes after 60 seconds or more, and " + rules.DaysToReminder + " days at most"
                     );
-                if (count >= rules.Reminders)
+                if (own >= rules.Reminders)
                     throw new InvalidOperationException("an event has " + rules.Reminders + " reminders at most");
-                Room(1, kept.Length + 80);
-                good = reminders.Remind(name, id, text, seconds);
+                Room(1, kept.Length + 140);
+                // Those of other events are no fault of this one: it hears the same as when the player allows none.
+                good = all < rules.RemindersTogether && reminders.Remind(name, id, text, seconds);
                 if (good)
-                    kept += id + " " + Math.Floor(now + seconds);
+                    kept += name + " " + id + " " + Math.Floor(now + seconds);
             }
-            Save("/reminders", kept);
+            SaveAs(key, kept);
             return good;
         }
     }

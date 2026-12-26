@@ -124,7 +124,7 @@ declare module "game" {
   export function track(name: string, facts: Fact[]): void
 
   // ---- outside of the game
-  /** A message on the phone later, in the place of the one with the same id. seconds: from 60 on, and 30 days at most. "" as text takes it back. False: the player allows no messages. Three at a time.
+  /** A message on the phone later, in the place of the one with the same id. seconds: from 60 on, and 30 days at most. "" as text takes it back. False: the player allows no messages. Three at a time. Also false when too many of other events wait.
    * @since 3 */
   export function remind(id: string, text: string, seconds: number): boolean
   /** An ad to its end. It opens only after a touch on something of the event, once for each touch. "none": there is no ad now, or nobody touched anything. What the player gets for it, give with giveReward.
@@ -133,10 +133,11 @@ declare module "game" {
   /** Opens the phone's own window for sharing, after a touch. picture: one that loadPicture has brought, or null. False: not shared.
    * @since 3 */
   export function share(text: string, picture: string | null): Promise<boolean>
-  /** Says that this is a good moment, such as after a win. The game decides whether it asks. Not for a button: the phone may show nothing.
+  /** Says that this is a good moment, such as after a win. The game asks a player once in 60 days, and not in the first minutes. Not for a button: the phone may show nothing.
    * @since 3 */
   export function askForRating(): void
-  /** @since 3 */
+  /** light: a tenth of a second, strong: half of one. All events together have two seconds in ten; more is dropped. Players can switch it off.
+   * @since 3 */
   export function vibrate(strength: "light" | "strong"): void
 
   // ---- things in the scene. Assets, places and animations are names of the game. The script hears of a touch on one through used(id, "").
