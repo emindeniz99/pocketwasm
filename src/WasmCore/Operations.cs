@@ -75,6 +75,7 @@ namespace WasmCore
             BrIfNot = 0x05,
             Copy = 0x20,
             CopyRange = 0x21,
+            CopyTwo = 0x22,
             Const = 0x41,
             // C is the upper half of a constant whose lower one is 0; the constant is the next cell.
             ConstHigh = 0x42,
@@ -82,15 +83,22 @@ namespace WasmCore
             // Joined: a comparison of 32 bits and a jump, with two registers (eq ne lt_s lt_u le_s le_u) or with a register and a constant (eq ne lt_s lt_u ge_s ge_u); arithmetic with a constant.
             BrIfCompare = 0xC5,
             BrIfCompareConst = 0xCB,
-            AddConst = 0xD1,
-            ShlConst = 0xD2,
-            ShrSConst = 0xD3,
-            ShrUConst = 0xD4,
-            AndConst = 0xD5,
-            UseMemory = 0xD6,
+            // A constant added to a register, and a jump.
+            AddBr = 0xD1,
+            AddConst = 0xD2,
+            ShlConst = 0xD3,
+            ShrSConst = 0xD4,
+            ShrUConst = 0xD5,
+            AndConst = 0xD6,
+            // With a constant, and the number of the global in 12 bits.
+            GlobalGetAdd = 0x06,
+            GlobalSetAdd = 0x07,
+            // A register, and another one shifted by a constant, which stands above its number in C.
+            AddShifted = 0x09,
+            UseMemory = 0xE3,
             // A paused call goes on.
-            GoOn = 0xD7,
-            Saturated = 0xD8,
+            GoOn = 0xE4,
+            Saturated = 0xE8,
             // Two cells: see Compiler.Emit.
             Rare = 0xE0,
             // Between the window and a register behind it.

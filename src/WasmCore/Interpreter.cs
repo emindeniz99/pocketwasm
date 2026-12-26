@@ -253,6 +253,8 @@ namespace WasmCore
             Function f;
             long[] c;
             Span<long> r = default;
+            // How far a jump goes.
+            int go;
             // The words of memory 0.
             var m = NoWords.List;
 
@@ -275,14 +277,18 @@ namespace WasmCore
                 At(f, 0);
                 Fail.Limit("call stack exhausted");
             }
-            for (int k = f.Type.Params.Length; k < f.Locals; k++)
+            for (int k = f.Given; k < f.Locals; k++)
                 s[fp + k] = 0;
+            long[] constants = f.Constants;
+            if (constants != null)
+                for (int k = 0; k < constants.Length; k++)
+                    s[fp + f.Locals + k] = constants[k];
 #if !WASM_NO_SIMD
             if (f.Wide)
                 Array.Clear(High(), fp + f.Type.Params.Length, f.Locals - f.Type.Params.Length);
 #endif
             r = new Span<long>(s, fp, Cell.Window);
-            m = f.Home.Main.Words;
+            m = f.Main.Words;
             if ((Fuel -= f.Cost) < 0)
             {
                 Stop(f, 0, fp);
@@ -292,8 +298,6 @@ namespace WasmCore
             for (; ; )
             {
                 long i = Cell.At(c, pc++);
-                int d = (int)(i >> 8) & Cell.Most,
-                    a = (int)(i >> 20) & Cell.Most;
                 // The first and the last number of 8 bits have cases of their own, so clang needs no comparison before the jump. And no case is empty: then clang writes the way to the next cell behind each case for x64, and the processor can guess each of these jumps by itself.
                 switch ((byte)i)
                 {
@@ -301,10 +305,10 @@ namespace WasmCore
                         Trap(f, pc, "unreachable");
                         return;
                     case Op.Br:
-                        a = (int)(i >> 32);
+                        go = (int)(i >> 32);
                         Taken:
-                        Fuel += a;
-                        pc += a;
+                        Fuel += go;
+                        pc += go;
                         // Each loop goes through here, through a table of jumps or through Rare.
                         if (Fuel < pc)
                         {
@@ -313,28 +317,28 @@ namespace WasmCore
                         }
                         break;
                     case Op.BrIf:
-                        if ((int)r[a] != 0)
+                        if ((int)r[Cell.A(i)] != 0)
                         {
-                            a = (int)(i >> 32);
+                            go = (int)(i >> 32);
                             goto Taken;
                         }
                         break;
                     case Op.BrIfNot:
-                        if ((int)r[a] == 0)
+                        if ((int)r[Cell.A(i)] == 0)
                         {
-                            a = (int)(i >> 32);
+                            go = (int)(i >> 32);
                             goto Taken;
                         }
                         break;
                     case Op.BrTable:
                         {
-                            uint k = (uint)r[a];
-                            a = (int)(k < (uint)(i >> 32) ? k : (uint)(i >> 32));
-                            a += 1 + (int)(c[pc + a] >> 32);
+                            uint k = (uint)((int)r[Cell.A(i)] + ((int)i << 12 >> 20));
+                            go = (int)(k < (uint)(i >> 32) ? k : (uint)(i >> 32));
+                            go += 1 + (int)(c[pc + go] >> 32);
                         }
                         goto Taken;
                     case Op.Return:
-                        r[0] = r[a];
+                        r[0] = r[Cell.A(i)];
                         if (depth == bottom)
                         {
                             Fuel -= pc;
@@ -347,14 +351,14 @@ namespace WasmCore
                         goto Resume;
                         Resume:
                         {
-                            int k = depth * 3;
-                            f = Functions[frames[k]];
-                            Fuel += frames[k + 1] - pc;
-                            pc = frames[k + 1];
-                            fp = frames[k + 2];
+                            var frame = new Span<int>(frames, depth * 3, 3);
+                            f = Functions[frame[0]];
+                            Fuel += frame[1] - pc;
+                            pc = frame[1];
+                            fp = frame[2];
                             c = f.Code;
                             r = new Span<long>(s, fp, Cell.Window);
-                            m = f.Home.Main.Words;
+                            m = f.Main.Words;
 #if WASM_PROFILE
                             Count(f, Fuel - pc);
 #endif
@@ -367,7 +371,7 @@ namespace WasmCore
 #endif
                     case Op.CallIndirect:
                         at = fp + (int)(c[pc++] >> 32);
-                        to = Indirect((int)(i >> 32), r[a], f, pc);
+                        to = Indirect((int)(i >> 32), r[Cell.A(i)], f, pc);
                         goto Call;
                     case Op.Call:
                         at = fp + (int)((uint)i >> 8);
@@ -387,7 +391,7 @@ namespace WasmCore
                                 goto Resume;
                             }
                             // It may have called a module that made its memory grow, or made another instance.
-                            m = f.Home.Main.Words;
+                            m = f.Main.Words;
                             break;
                         }
 
@@ -397,28 +401,28 @@ namespace WasmCore
                                 At(f, pc);
                                 Fail.Limit("call stack exhausted");
                             }
-                            int k = depth++ * 3;
-                            frames[k] = f.Address;
-                            frames[k + 1] = pc;
-                            frames[k + 2] = fp;
+                            var frame = new Span<int>(frames, depth++ * 3, 3);
+                            frame[0] = f.Address;
+                            frame[1] = pc;
+                            frame[2] = fp;
                         }
                         goto Enter;
 #if !WASM_NO_FUNCTION_REFERENCES
                     case Op.CallRef:
                         at = fp + (int)(i >> 32);
-                        to = Referred(r[a], f, pc);
+                        to = Referred(r[Cell.A(i)], f, pc);
                         goto Call;
 #if !WASM_NO_TAIL_CALLS
                     case Op.ReturnCallRef:
                         at = fp + (int)(i >> 32);
-                        to = Referred(r[a], f, pc);
+                        to = Referred(r[Cell.A(i)], f, pc);
                         goto TailCall;
 #endif
 #endif
 #if !WASM_NO_TAIL_CALLS
                     case Op.ReturnCallIndirect:
                         at = fp + (int)(c[pc++] >> 32);
-                        to = Indirect((int)(i >> 32), r[a], f, pc);
+                        to = Indirect((int)(i >> 32), r[Cell.A(i)], f, pc);
                         goto TailCall;
                     case Op.ReturnCall:
                         at = fp + (int)((uint)i >> 8);
@@ -457,55 +461,65 @@ namespace WasmCore
                             Unwind(
                                 (byte)i == Op.Throw
                                     ? Throw((Tag)f.Home.Items[4][(int)(i >> 32)], fp + (int)((uint)i >> 8))
-                                    : Again((int)r[a]),
+                                    : Again((int)r[Cell.A(i)]),
                                 bottom
                             );
                         }
                         goto Resume;
 #endif
                     case Op.Select:
-                        r[d] = (int)r[(int)(i >> 44) & Cell.Most] != 0 ? r[a] : r[(int)(i >> 32) & Cell.Most];
+                        r[Cell.D(i)] = (int)r[Cell.E(i)] != 0 ? r[Cell.A(i)] : r[Cell.B(i)];
                         break;
                     case Op.Copy:
-                        r[d] = r[a];
+                        r[Cell.D(i)] = r[Cell.A(i)];
+                        break;
+                    case Op.CopyTwo:
+                        r[Cell.D(i)] = r[Cell.A(i)];
+                        r[Cell.E(i)] = r[Cell.B(i)];
                         break;
                     case Op.CopyRange:
-                        Array.Copy(s, fp + a, s, fp + d, (int)(i >> 32));
+                        Array.Copy(s, fp + Cell.A(i), s, fp + Cell.D(i), (int)(i >> 32));
                         Fuel -= (int)(i >> 32) >> 2;
                         break;
                     case Op.Const:
-                        r[d] = (int)(i >> 32);
+                        r[Cell.D(i)] = (int)(i >> 32);
                         break;
                     case Op.ConstHigh:
-                        r[d] = i >> 32 << 32;
+                        r[Cell.D(i)] = i >> 32 << 32;
                         break;
                     case Op.ConstLong:
-                        r[d] = c[pc++];
+                        r[Cell.D(i)] = c[pc++];
                         break;
                     case Op.CopyIn:
-                        r[d] = s[fp + (int)(i >> 32)];
+                        r[Cell.D(i)] = s[fp + (int)(i >> 32)];
                         break;
                     case Op.CopyOut:
-                        s[fp + (int)(i >> 32)] = r[a];
+                        s[fp + (int)(i >> 32)] = r[Cell.A(i)];
                         break;
                     case Op.GlobalGet:
-                        r[d] = Globals[(int)(i >> 32)];
+                        r[Cell.D(i)] = Globals[(int)(i >> 32)];
+                        break;
+                    case Op.GlobalGetAdd:
+                        r[Cell.D(i)] = (int)Globals[Cell.A(i)] + (int)(i >> 32);
+                        break;
+                    case Op.GlobalSetAdd:
+                        Globals[Cell.D(i)] = (int)r[Cell.A(i)] + (int)(i >> 32);
                         break;
                     case Op.GlobalSet:
-                        Globals[(int)(i >> 32)] = r[a];
+                        Globals[(int)(i >> 32)] = r[Cell.A(i)];
                         break;
                     case Op.TableGet:
                         {
                             At(f, pc);
                             int[] items = tables[(int)(i >> 32)].Items;
-                            r[d] = items[Element(r[a], items)];
+                            r[Cell.D(i)] = items[Element(r[Cell.A(i)], items)];
                         }
                         break;
                     case Op.TableSet:
                         {
                             At(f, pc);
                             int[] items = tables[(int)(i >> 32)].Items;
-                            items[Element(r[a], items)] = (int)r[d];
+                            items[Element(r[Cell.A(i)], items)] = (int)r[Cell.D(i)];
                         }
                         break;
 
@@ -514,83 +528,87 @@ namespace WasmCore
                     case 0x2A:
                     case 0x34:
                         {
-                            long e = (uint)r[a] + (long)(uint)(i >> 32);
+                            long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
                             if (Memory.IsOutside(m, e))
                                 goto Outside;
                             if ((e & 3) != 0)
                                 At(f, pc);
-                            r[d] = (e & 3) == 0 ? Memory.At(m, e) : (int)Memory.Get(m, e, 4);
+                            r[Cell.D(i)] = (e & 3) == 0 ? Memory.At(m, e) : (int)Memory.Get(m, e, 4);
                         }
                         break;
                     case 0x35:
                         {
-                            long e = (uint)r[a] + (long)(uint)(i >> 32);
+                            long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
                             if (Memory.IsOutside(m, e))
                                 goto Outside;
                             if ((e & 3) != 0)
                                 At(f, pc);
-                            r[d] = (uint)((e & 3) == 0 ? Memory.At(m, e) : (int)Memory.Get(m, e, 4));
+                            r[Cell.D(i)] = (uint)((e & 3) == 0 ? Memory.At(m, e) : (int)Memory.Get(m, e, 4));
                         }
                         break;
                     case 0x29:
                     case 0x2B:
                         {
-                            long e = (uint)r[a] + (long)(uint)(i >> 32);
+                            long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
                             if (Memory.IsOutside(m, e))
                                 goto Outside;
                             if (Memory.IsSplit(e))
                                 At(f, pc);
-                            r[d] = Memory.AtLong(m, e);
+                            r[Cell.D(i)] = Memory.AtLong(m, e);
                         }
                         break;
                     case 0x2C:
                     case 0x30:
                         {
-                            long e = (uint)r[a] + (long)(uint)(i >> 32);
+                            long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
                             if (Memory.IsOutside(m, e))
                                 goto Outside;
-                            r[d] = (sbyte)(Memory.At(m, e) >> ((int)e << 3));
+                            r[Cell.D(i)] = (sbyte)(Memory.At(m, e) >> ((int)e << 3));
                         }
                         break;
                     case 0x2D:
                     case 0x31:
                         {
-                            long e = (uint)r[a] + (long)(uint)(i >> 32);
+                            long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
                             if (Memory.IsOutside(m, e))
                                 goto Outside;
-                            r[d] = (byte)(Memory.At(m, e) >> ((int)e << 3));
+                            r[Cell.D(i)] = (byte)(Memory.At(m, e) >> ((int)e << 3));
                         }
                         break;
                     case 0x2E:
                     case 0x32:
                         {
-                            long e = (uint)r[a] + (long)(uint)(i >> 32);
+                            long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
                             if (Memory.IsOutside(m, e))
                                 goto Outside;
                             if ((e & 3) == 3)
                                 At(f, pc);
-                            r[d] = (short)((e & 3) == 3 ? (int)Memory.Get(m, e, 2) : Memory.At(m, e) >> ((int)e << 3));
+                            r[Cell.D(i)] = (short)(
+                                (e & 3) == 3 ? (int)Memory.Get(m, e, 2) : Memory.At(m, e) >> ((int)e << 3)
+                            );
                         }
                         break;
                     case 0x2F:
                     case 0x33:
                         {
-                            long e = (uint)r[a] + (long)(uint)(i >> 32);
+                            long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
                             if (Memory.IsOutside(m, e))
                                 goto Outside;
                             if ((e & 3) == 3)
                                 At(f, pc);
-                            r[d] = (ushort)((e & 3) == 3 ? (int)Memory.Get(m, e, 2) : Memory.At(m, e) >> ((int)e << 3));
+                            r[Cell.D(i)] = (ushort)(
+                                (e & 3) == 3 ? (int)Memory.Get(m, e, 2) : Memory.At(m, e) >> ((int)e << 3)
+                            );
                         }
                         break;
                     case 0x36:
                     case 0x38:
                     case 0x3E:
                         {
-                            long e = (uint)r[a] + (long)(uint)(i >> 32);
+                            long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
                             if (Memory.IsOutside(m, e))
                                 goto Outside;
-                            int x = (int)r[d];
+                            int x = (int)r[Cell.D(i)];
                             if ((e & 3) == 0)
                                 Memory.To(m, e) = x;
                             else
@@ -603,33 +621,33 @@ namespace WasmCore
                     case 0x37:
                     case 0x39:
                         {
-                            long e = (uint)r[a] + (long)(uint)(i >> 32);
+                            long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
                             if (Memory.IsOutside(m, e))
                                 goto Outside;
                             if (Memory.IsSplit(e))
                                 At(f, pc);
-                            Memory.ToLong(m, e, r[d]);
+                            Memory.ToLong(m, e, r[Cell.D(i)]);
                         }
                         break;
                     case 0x3A:
                     case 0x3C:
                         {
-                            long e = (uint)r[a] + (long)(uint)(i >> 32);
+                            long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
                             if (Memory.IsOutside(m, e))
                                 goto Outside;
                             int k = (int)e << 3 & 31;
                             ref int w = ref Memory.To(m, e);
-                            w = w & ~(0xFF << k) | ((int)r[d] & 0xFF) << k;
+                            w = w & ~(0xFF << k) | ((int)r[Cell.D(i)] & 0xFF) << k;
                         }
                         break;
                     case 0x3B:
                     case 0x3D:
                         {
-                            long e = (uint)r[a] + (long)(uint)(i >> 32);
+                            long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
                             if (Memory.IsOutside(m, e))
                                 goto Outside;
                             int k = (int)e << 3 & 31,
-                                x = (int)r[d];
+                                x = (int)r[Cell.D(i)];
                             if (k == 24)
                             {
                                 At(f, pc);
@@ -645,84 +663,84 @@ namespace WasmCore
                         m = ((Memory)f.Home.Items[2][(int)(i >> 32)]).Words;
                         break;
                     case Op.MemorySize:
-                        r[d] = ((Memory)f.Home.Items[2][(int)(i >> 32)]).Pages;
+                        r[Cell.D(i)] = ((Memory)f.Home.Items[2][(int)(i >> 32)]).Pages;
                         break;
 #else
                     case Op.MemorySize:
-                        r[d] = f.Home.Main.Pages;
+                        r[Cell.D(i)] = f.Home.Main.Pages;
                         break;
 #endif
                     case Op.MemoryGrow:
                         At(f, pc);
-                        r[d] = Grow(f.Home, (int)(i >> 32), r[a]);
-                        m = f.Home.Main.Words;
+                        r[Cell.D(i)] = Grow(f.Home, (int)(i >> 32), r[Cell.A(i)]);
+                        m = f.Main.Words;
                         break;
 
                     case 0x45:
-                        r[d] = (int)r[a] == 0 ? 1 : 0;
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] == 0 ? 1 : 0;
                         break;
                     case 0x46:
-                        r[d] = (int)r[a] == (int)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] == (int)r[Cell.B(i)] ? 1 : 0;
                         break;
                     case 0x47:
-                        r[d] = (int)r[a] != (int)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] != (int)r[Cell.B(i)] ? 1 : 0;
                         break;
                     case 0x48:
-                        r[d] = (int)r[a] < (int)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] < (int)r[Cell.B(i)] ? 1 : 0;
                         break;
                     case 0x49:
-                        r[d] = (uint)r[a] < (uint)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                        r[Cell.D(i)] = (uint)r[Cell.A(i)] < (uint)r[Cell.B(i)] ? 1 : 0;
                         break;
                     case 0x4C:
-                        r[d] = (int)r[a] <= (int)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] <= (int)r[Cell.B(i)] ? 1 : 0;
                         break;
                     case 0x4D:
-                        r[d] = (uint)r[a] <= (uint)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                        r[Cell.D(i)] = (uint)r[Cell.A(i)] <= (uint)r[Cell.B(i)] ? 1 : 0;
                         break;
                     case 0x50:
-                        r[d] = r[a] == 0 ? 1 : 0;
+                        r[Cell.D(i)] = r[Cell.A(i)] == 0 ? 1 : 0;
                         break;
                     case 0x51:
-                        r[d] = r[a] == r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                        r[Cell.D(i)] = r[Cell.A(i)] == r[Cell.B(i)] ? 1 : 0;
                         break;
                     case 0x52:
-                        r[d] = r[a] != r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                        r[Cell.D(i)] = r[Cell.A(i)] != r[Cell.B(i)] ? 1 : 0;
                         break;
                     case 0x53:
-                        r[d] = r[a] < r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                        r[Cell.D(i)] = r[Cell.A(i)] < r[Cell.B(i)] ? 1 : 0;
                         break;
                     case 0x54:
-                        r[d] = (ulong)r[a] < (ulong)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                        r[Cell.D(i)] = (ulong)r[Cell.A(i)] < (ulong)r[Cell.B(i)] ? 1 : 0;
                         break;
                     case 0x57:
-                        r[d] = r[a] <= r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                        r[Cell.D(i)] = r[Cell.A(i)] <= r[Cell.B(i)] ? 1 : 0;
                         break;
                     case 0x58:
-                        r[d] = (ulong)r[a] <= (ulong)r[(int)(i >> 32) & Cell.Most] ? 1 : 0;
+                        r[Cell.D(i)] = (ulong)r[Cell.A(i)] <= (ulong)r[Cell.B(i)] ? 1 : 0;
                         break;
                     case 0x5B:
-                        r[d] = Bits.Float(r[a]) == Bits.Float(r[(int)(i >> 32) & Cell.Most]) ? 1 : 0;
+                        r[Cell.D(i)] = Bits.Float(r[Cell.A(i)]) == Bits.Float(r[Cell.B(i)]) ? 1 : 0;
                         break;
                     case 0x5C:
-                        r[d] = Bits.Float(r[a]) != Bits.Float(r[(int)(i >> 32) & Cell.Most]) ? 1 : 0;
+                        r[Cell.D(i)] = Bits.Float(r[Cell.A(i)]) != Bits.Float(r[Cell.B(i)]) ? 1 : 0;
                         break;
                     case 0x5D:
-                        r[d] = Bits.Float(r[a]) < Bits.Float(r[(int)(i >> 32) & Cell.Most]) ? 1 : 0;
+                        r[Cell.D(i)] = Bits.Float(r[Cell.A(i)]) < Bits.Float(r[Cell.B(i)]) ? 1 : 0;
                         break;
                     case 0x5F:
-                        r[d] = Bits.Float(r[a]) <= Bits.Float(r[(int)(i >> 32) & Cell.Most]) ? 1 : 0;
+                        r[Cell.D(i)] = Bits.Float(r[Cell.A(i)]) <= Bits.Float(r[Cell.B(i)]) ? 1 : 0;
                         break;
                     case 0x61:
-                        r[d] = Bits.Double(r[a]) == Bits.Double(r[(int)(i >> 32) & Cell.Most]) ? 1 : 0;
+                        r[Cell.D(i)] = Bits.Double(r[Cell.A(i)]) == Bits.Double(r[Cell.B(i)]) ? 1 : 0;
                         break;
                     case 0x62:
-                        r[d] = Bits.Double(r[a]) != Bits.Double(r[(int)(i >> 32) & Cell.Most]) ? 1 : 0;
+                        r[Cell.D(i)] = Bits.Double(r[Cell.A(i)]) != Bits.Double(r[Cell.B(i)]) ? 1 : 0;
                         break;
                     case 0x63:
-                        r[d] = Bits.Double(r[a]) < Bits.Double(r[(int)(i >> 32) & Cell.Most]) ? 1 : 0;
+                        r[Cell.D(i)] = Bits.Double(r[Cell.A(i)]) < Bits.Double(r[Cell.B(i)]) ? 1 : 0;
                         break;
                     case 0x65:
-                        r[d] = Bits.Double(r[a]) <= Bits.Double(r[(int)(i >> 32) & Cell.Most]) ? 1 : 0;
+                        r[Cell.D(i)] = Bits.Double(r[Cell.A(i)]) <= Bits.Double(r[Cell.B(i)]) ? 1 : 0;
                         break;
                     // Rare ones, together to save space.
                     case 0x67:
@@ -776,248 +794,255 @@ namespace WasmCore
                     case Op.Saturated + 6:
                     case Op.Saturated + 7:
                         At(f, pc);
-                        r[d] = Numerics.Rare(i, r[a], r[(int)(i >> 32) & Cell.Most]);
+                        r[Cell.D(i)] = Numerics.Rare(i, r[Cell.A(i)], r[Cell.B(i)]);
                         break;
                     case 0x6A:
-                        r[d] = (int)r[a] + (int)r[(int)(i >> 32) & Cell.Most];
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] + (int)r[Cell.B(i)];
                         break;
                     case 0x6B:
-                        r[d] = (int)r[a] - (int)r[(int)(i >> 32) & Cell.Most];
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] - (int)r[Cell.B(i)];
                         break;
                     case 0x6C:
-                        r[d] = (int)r[a] * (int)r[(int)(i >> 32) & Cell.Most];
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] * (int)r[Cell.B(i)];
                         break;
                     case 0x71:
                     case 0x83:
-                        r[d] = r[a] & r[(int)(i >> 32) & Cell.Most];
+                        r[Cell.D(i)] = r[Cell.A(i)] & r[Cell.B(i)];
                         break;
                     case 0x72:
                     case 0x84:
-                        r[d] = r[a] | r[(int)(i >> 32) & Cell.Most];
+                        r[Cell.D(i)] = r[Cell.A(i)] | r[Cell.B(i)];
                         break;
                     case 0x73:
                     case 0x85:
-                        r[d] = r[a] ^ r[(int)(i >> 32) & Cell.Most];
+                        r[Cell.D(i)] = r[Cell.A(i)] ^ r[Cell.B(i)];
                         break;
                     case 0x74:
-                        r[d] = (int)r[a] << (int)r[(int)(i >> 32) & Cell.Most];
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] << (int)r[Cell.B(i)];
                         break;
                     case 0x75:
-                        r[d] = (int)r[a] >> (int)r[(int)(i >> 32) & Cell.Most];
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] >> (int)r[Cell.B(i)];
                         break;
                     case 0x76:
-                        r[d] = (int)((uint)r[a] >> (int)r[(int)(i >> 32) & Cell.Most]);
+                        r[Cell.D(i)] = (int)((uint)r[Cell.A(i)] >> (int)r[Cell.B(i)]);
                         break;
                     case 0x77:
                         {
-                            uint x = (uint)r[a];
-                            int k = (int)r[(int)(i >> 32) & Cell.Most] & 31;
-                            r[d] = (int)(x << k | x >> (32 - k & 31));
+                            uint x = (uint)r[Cell.A(i)];
+                            int k = (int)r[Cell.B(i)] & 31;
+                            r[Cell.D(i)] = (int)(x << k | x >> (32 - k & 31));
                         }
                         break;
                     case 0x7C:
-                        r[d] = r[a] + r[(int)(i >> 32) & Cell.Most];
+                        r[Cell.D(i)] = r[Cell.A(i)] + r[Cell.B(i)];
                         break;
                     case 0x7D:
-                        r[d] = r[a] - r[(int)(i >> 32) & Cell.Most];
+                        r[Cell.D(i)] = r[Cell.A(i)] - r[Cell.B(i)];
                         break;
                     case 0x7E:
-                        r[d] = r[a] * r[(int)(i >> 32) & Cell.Most];
+                        r[Cell.D(i)] = r[Cell.A(i)] * r[Cell.B(i)];
                         break;
                     case 0x86:
-                        r[d] = r[a] << (int)r[(int)(i >> 32) & Cell.Most];
+                        r[Cell.D(i)] = r[Cell.A(i)] << (int)r[Cell.B(i)];
                         break;
                     case 0x87:
-                        r[d] = r[a] >> (int)r[(int)(i >> 32) & Cell.Most];
+                        r[Cell.D(i)] = r[Cell.A(i)] >> (int)r[Cell.B(i)];
                         break;
                     case 0x88:
-                        r[d] = (long)((ulong)r[a] >> (int)r[(int)(i >> 32) & Cell.Most]);
+                        r[Cell.D(i)] = (long)((ulong)r[Cell.A(i)] >> (int)r[Cell.B(i)]);
                         break;
                     case 0x89:
                         {
-                            ulong x = (ulong)r[a];
-                            int k = (int)r[(int)(i >> 32) & Cell.Most] & 63;
-                            r[d] = (long)(x << k | x >> (64 - k & 63));
+                            ulong x = (ulong)r[Cell.A(i)];
+                            int k = (int)r[Cell.B(i)] & 63;
+                            r[Cell.D(i)] = (long)(x << k | x >> (64 - k & 63));
                         }
                         break;
                     case 0x8B:
-                        r[d] = (int)r[a] & 0x7FFFFFFF;
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] & 0x7FFFFFFF;
                         break;
                     case 0x8C:
-                        r[d] = (int)r[a] ^ int.MinValue;
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] ^ int.MinValue;
                         break;
                     case 0x91:
-                        r[d] = Bits.Of((float)Math.Sqrt(Bits.Float(r[a])));
+                        r[Cell.D(i)] = Bits.Of((float)Math.Sqrt(Bits.Float(r[Cell.A(i)])));
                         break;
                     case 0x92:
-                        r[d] = Bits.Of((float)(Bits.Float(r[a]) + Bits.Float(r[(int)(i >> 32) & Cell.Most])));
+                        r[Cell.D(i)] = Bits.Of((float)(Bits.Float(r[Cell.A(i)]) + Bits.Float(r[Cell.B(i)])));
                         break;
                     case 0x93:
-                        r[d] = Bits.Of((float)(Bits.Float(r[a]) - Bits.Float(r[(int)(i >> 32) & Cell.Most])));
+                        r[Cell.D(i)] = Bits.Of((float)(Bits.Float(r[Cell.A(i)]) - Bits.Float(r[Cell.B(i)])));
                         break;
                     case 0x94:
-                        r[d] = Bits.Of((float)(Bits.Float(r[a]) * Bits.Float(r[(int)(i >> 32) & Cell.Most])));
+                        r[Cell.D(i)] = Bits.Of((float)(Bits.Float(r[Cell.A(i)]) * Bits.Float(r[Cell.B(i)])));
                         break;
                     case 0x95:
-                        r[d] = Bits.Of((float)(Bits.Float(r[a]) / Bits.Float(r[(int)(i >> 32) & Cell.Most])));
+                        r[Cell.D(i)] = Bits.Of((float)(Bits.Float(r[Cell.A(i)]) / Bits.Float(r[Cell.B(i)])));
                         break;
                     case 0x99:
-                        r[d] = r[a] & long.MaxValue;
+                        r[Cell.D(i)] = r[Cell.A(i)] & long.MaxValue;
                         break;
                     case 0x9A:
-                        r[d] = r[a] ^ long.MinValue;
+                        r[Cell.D(i)] = r[Cell.A(i)] ^ long.MinValue;
                         break;
                     case 0x9F:
-                        r[d] = Bits.Of(Math.Sqrt(Bits.Double(r[a])));
+                        r[Cell.D(i)] = Bits.Of(Math.Sqrt(Bits.Double(r[Cell.A(i)])));
                         break;
                     case 0xA0:
-                        r[d] = Bits.Of(Bits.Double(r[a]) + Bits.Double(r[(int)(i >> 32) & Cell.Most]));
+                        r[Cell.D(i)] = Bits.Of(Bits.Double(r[Cell.A(i)]) + Bits.Double(r[Cell.B(i)]));
                         break;
                     case 0xA1:
-                        r[d] = Bits.Of(Bits.Double(r[a]) - Bits.Double(r[(int)(i >> 32) & Cell.Most]));
+                        r[Cell.D(i)] = Bits.Of(Bits.Double(r[Cell.A(i)]) - Bits.Double(r[Cell.B(i)]));
                         break;
                     case 0xA2:
-                        r[d] = Bits.Of(Bits.Double(r[a]) * Bits.Double(r[(int)(i >> 32) & Cell.Most]));
+                        r[Cell.D(i)] = Bits.Of(Bits.Double(r[Cell.A(i)]) * Bits.Double(r[Cell.B(i)]));
                         break;
                     case 0xA3:
-                        r[d] = Bits.Of(Bits.Double(r[a]) / Bits.Double(r[(int)(i >> 32) & Cell.Most]));
+                        r[Cell.D(i)] = Bits.Of(Bits.Double(r[Cell.A(i)]) / Bits.Double(r[Cell.B(i)]));
                         break;
                     case 0xAC:
                     case 0xC4:
-                        r[d] = (int)r[a];
+                        r[Cell.D(i)] = (int)r[Cell.A(i)];
                         break;
                     case 0xAD:
-                        r[d] = (uint)r[a];
+                        r[Cell.D(i)] = (uint)r[Cell.A(i)];
                         break;
                     case 0xB2:
-                        r[d] = Bits.Of((float)(int)r[a]);
+                        r[Cell.D(i)] = Bits.Of((float)(int)r[Cell.A(i)]);
                         break;
                     case 0xB3:
-                        r[d] = Bits.Of((float)(long)(uint)r[a]);
+                        r[Cell.D(i)] = Bits.Of((float)(long)(uint)r[Cell.A(i)]);
                         break;
                     case 0xB6:
-                        r[d] = Bits.Of((float)Bits.Double(r[a]));
+                        r[Cell.D(i)] = Bits.Of((float)Bits.Double(r[Cell.A(i)]));
                         break;
                     case 0xB7:
-                        r[d] = Bits.Of((double)(int)r[a]);
+                        r[Cell.D(i)] = Bits.Of((double)(int)r[Cell.A(i)]);
                         break;
                     case 0xB8:
-                        r[d] = Bits.Of((double)(uint)r[a]);
+                        r[Cell.D(i)] = Bits.Of((double)(uint)r[Cell.A(i)]);
                         break;
                     case 0xBB:
-                        r[d] = Bits.Of((double)Bits.Float(r[a]));
+                        r[Cell.D(i)] = Bits.Of((double)Bits.Float(r[Cell.A(i)]));
                         break;
                     case 0xC0:
                     case 0xC2:
-                        r[d] = (sbyte)r[a];
+                        r[Cell.D(i)] = (sbyte)r[Cell.A(i)];
                         break;
                     case 0xC1:
                     case 0xC3:
-                        r[d] = (short)r[a];
+                        r[Cell.D(i)] = (short)r[Cell.A(i)];
                         break;
 
                     case Op.BrIfCompare + 0:
-                        if ((int)r[d] == (int)r[a])
+                        if ((int)r[Cell.D(i)] == (int)r[Cell.A(i)])
                         {
-                            a = (int)(i >> 32);
+                            go = (int)(i >> 32);
                             goto Taken;
                         }
                         break;
                     case Op.BrIfCompare + 1:
-                        if ((int)r[d] != (int)r[a])
+                        if ((int)r[Cell.D(i)] != (int)r[Cell.A(i)])
                         {
-                            a = (int)(i >> 32);
+                            go = (int)(i >> 32);
                             goto Taken;
                         }
                         break;
                     case Op.BrIfCompare + 2:
-                        if ((int)r[d] < (int)r[a])
+                        if ((int)r[Cell.D(i)] < (int)r[Cell.A(i)])
                         {
-                            a = (int)(i >> 32);
+                            go = (int)(i >> 32);
                             goto Taken;
                         }
                         break;
                     case Op.BrIfCompare + 3:
-                        if ((uint)r[d] < (uint)r[a])
+                        if ((uint)r[Cell.D(i)] < (uint)r[Cell.A(i)])
                         {
-                            a = (int)(i >> 32);
+                            go = (int)(i >> 32);
                             goto Taken;
                         }
                         break;
                     case Op.BrIfCompare + 4:
-                        if ((int)r[d] <= (int)r[a])
+                        if ((int)r[Cell.D(i)] <= (int)r[Cell.A(i)])
                         {
-                            a = (int)(i >> 32);
+                            go = (int)(i >> 32);
                             goto Taken;
                         }
                         break;
                     case Op.BrIfCompare + 5:
-                        if ((uint)r[d] <= (uint)r[a])
+                        if ((uint)r[Cell.D(i)] <= (uint)r[Cell.A(i)])
                         {
-                            a = (int)(i >> 32);
+                            go = (int)(i >> 32);
                             goto Taken;
                         }
                         break;
                     case Op.BrIfCompareConst + 0:
-                        if ((int)r[a] == (short)(i >> 32))
+                        if ((int)r[Cell.A(i)] == (short)(i >> 32))
                         {
-                            a = (short)(i >> 48);
+                            go = (short)(i >> 48);
                             goto Taken;
                         }
                         break;
                     case Op.BrIfCompareConst + 1:
-                        if ((int)r[a] != (short)(i >> 32))
+                        if ((int)r[Cell.A(i)] != (short)(i >> 32))
                         {
-                            a = (short)(i >> 48);
+                            go = (short)(i >> 48);
                             goto Taken;
                         }
                         break;
                     case Op.BrIfCompareConst + 2:
-                        if ((int)r[a] < (short)(i >> 32))
+                        if ((int)r[Cell.A(i)] < (short)(i >> 32))
                         {
-                            a = (short)(i >> 48);
+                            go = (short)(i >> 48);
                             goto Taken;
                         }
                         break;
                     case Op.BrIfCompareConst + 3:
-                        if ((uint)r[a] < (uint)(short)(i >> 32))
+                        if ((uint)r[Cell.A(i)] < (uint)(short)(i >> 32))
                         {
-                            a = (short)(i >> 48);
+                            go = (short)(i >> 48);
                             goto Taken;
                         }
                         break;
                     case Op.BrIfCompareConst + 4:
-                        if ((int)r[a] >= (short)(i >> 32))
+                        if ((int)r[Cell.A(i)] >= (short)(i >> 32))
                         {
-                            a = (short)(i >> 48);
+                            go = (short)(i >> 48);
                             goto Taken;
                         }
                         break;
                     case Op.BrIfCompareConst + 5:
-                        if ((uint)r[a] >= (uint)(short)(i >> 32))
+                        if ((uint)r[Cell.A(i)] >= (uint)(short)(i >> 32))
                         {
-                            a = (short)(i >> 48);
+                            go = (short)(i >> 48);
                             goto Taken;
                         }
                         break;
+                    case Op.AddBr:
+                        r[Cell.A(i)] = (int)r[Cell.A(i)] + (short)(i >> 32);
+                        go = (short)(i >> 48);
+                        goto Taken;
                     case Op.AddConst:
-                        r[d] = (int)r[a] + (int)(i >> 32);
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] + (int)(i >> 32);
+                        break;
+                    case Op.AddShifted:
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] + ((int)r[Cell.B(i)] << (int)(i >> 44));
                         break;
                     case Op.ShlConst:
-                        r[d] = (int)r[a] << (int)(i >> 32);
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] << (int)(i >> 32);
                         break;
                     case Op.ShrSConst:
-                        r[d] = (int)r[a] >> (int)(i >> 32);
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] >> (int)(i >> 32);
                         break;
                     case Op.ShrUConst:
-                        r[d] = (int)((uint)r[a] >> (int)(i >> 32));
+                        r[Cell.D(i)] = (int)((uint)r[Cell.A(i)] >> (int)(i >> 32));
                         break;
                     case Op.AndConst:
-                        r[d] = (int)r[a] & (int)(i >> 32);
+                        r[Cell.D(i)] = (int)r[Cell.A(i)] & (int)(i >> 32);
                         break;
                     default:
                         pc = Rare(pc, fp, f, m);
-                        a = 0;
+                        go = 0;
                         goto Taken;
                 }
             }

@@ -22,6 +22,31 @@ namespace WasmCore
             return code[pc];
         }
 
+        // The registers that a cell names: D, A, the one in C, and a second one there.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int D(long cell)
+        {
+            return (int)(cell >> 8) & Most;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int A(long cell)
+        {
+            return (int)(cell >> 20) & Most;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int B(long cell)
+        {
+            return (int)(cell >> 32) & Most;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int E(long cell)
+        {
+            return (int)(cell >> 44) & Most;
+        }
+
         // An operation of two cells, the first of them before pc.
         public static Ins Read(long[] c, int pc)
         {
@@ -65,6 +90,12 @@ namespace WasmCore
 
         // The last place that a jump comes to.
         int target;
+
+        // The last copy that is alone.
+        int copyAt;
+
+        // The last addition of a constant to a variable.
+        int sumAt;
 
         // The last jump that casts.
         int leaped;
@@ -151,7 +182,15 @@ namespace WasmCore
                 return;
             }
 #endif
+            // Two in a row are one: C is the second one.
+            if (copyAt == cn - 1 && target != cn && !far)
+            {
+                code[copyAt] = (uint)code[copyAt] ^ Op.Copy ^ Op.CopyTwo | (long)(from | to << 12) << 32;
+                copyAt = -1;
+                return;
+            }
             To(Op.Copy, to, In(from, 0), 0);
+            copyAt = cn - 1;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -203,6 +242,8 @@ namespace WasmCore
             long x = code[last];
             code[last] =
                 (byte)x == Op.Rare ? (uint)x | (long)register << 32 : x & ~((long)Cell.Most << 8) | (long)register << 8;
+            if ((byte)x == Op.AddConst && ((int)(x >> 20) & Cell.Most) == register)
+                sumAt = last;
             last = -1;
         }
 
@@ -265,6 +306,20 @@ namespace WasmCore
         [MethodImpl(MethodImplOptions.NoInlining)]
         void Jump(int op, int x, int y, Label l)
         {
+            // i += c just before becomes part of the jump.
+            if (op == Op.Br && sumAt == cn - 1 && target != cn && !distant)
+            {
+                long sum = code[--cn];
+                int c = (int)(sum >> 32);
+                if ((short)c == c)
+                {
+                    op = Op.AddBr;
+                    x = (int)(sum >> 20) & Cell.Most;
+                    y = c;
+                }
+                else
+                    cn++;
+            }
             int at = Leap(op, x, y);
             if (l.Kind == Op.Loop)
             {

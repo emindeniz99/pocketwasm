@@ -67,9 +67,16 @@ namespace WasmCore
 
         // After the first call: the code, how many of its registers are variables, how many it needs, what a call costs.
         internal long[] Code;
+
+        // What the registers behind the variables hold from the start on, or null.
+        internal long[] Constants;
         internal int Locals,
             Frame,
             Cost;
+
+        // What each call reads, here because the way over the type and the instance is longer: how many parameters, and memory 0.
+        internal int Given;
+        internal Memory Main;
 #if !WASM_NO_SIMD
         internal bool Wide;
 #endif
@@ -121,6 +128,7 @@ namespace WasmCore
             Type = type;
             Home = home;
             Code = new long[] { Op.GoOn };
+            Main = home.Main;
         }
 
         /// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
