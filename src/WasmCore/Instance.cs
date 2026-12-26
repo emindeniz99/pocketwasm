@@ -199,6 +199,24 @@ namespace WasmCore
 		public Execution Begin(string name, params long[] arguments) { return Function(name).Begin(arguments); }
 #endif
 
+		// The first function that Prepare has not looked at.
+		int prepared;
+
+		/// <summary>Translates functions before their first call, for some milliseconds, and says whether all are done. Without it each function is translated when it is called first, which can make a frame late: the largest one of QuickJS takes some milliseconds on a phone. Call it while the game loads.
+		/// It takes memory for functions that are never called too, about four times as much as the file has of them.</summary>
+		public bool Prepare(double milliseconds = double.MaxValue)
+		{
+			Store.Idle();
+			var watch = System.Diagnostics.Stopwatch.StartNew();
+			prepared = Math.Max(prepared, Module.Imported[0]);
+			for (; prepared < Items[0].Length; prepared++)
+			{
+				if (watch.Elapsed.TotalMilliseconds >= milliseconds) return false;
+				Store.Prepare((Function)Items[0][prepared]);
+			}
+			return true;
+		}
+
 		/// <summary>The memory of the module, or null. When it has several, the first one; <see cref="Export"/> gives those that have a name.</summary>
 		public Memory Memory { get { return Items[2].Length > 0 ? (Memory)Items[2][0] : null; } }
 	}

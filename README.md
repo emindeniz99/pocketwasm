@@ -62,7 +62,10 @@ var loader = new Loader(Application.persistentDataPath, (name, version, file) =>
 Module quickjs = loader.Find("quickjs", 3) ?? loader.Keep("quickjs", 3, await Download("quickjs.wasm"));
 ```
 
-Three ways to decide:
+A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For a start that is ready at once, keep a saved state beside it: `loader.KeepState("quickjs", 3, instance.Save())`, and at the next start `Instance.Continue(loader.FindState("quickjs", 3), module, imports)`.
+`instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. [Why there is no cache of translated code](docs/research/2026-12-26-translated-code.md).
+
+Three ways to decide which files to take:
 
 | The game compares | It protects against | It adds |
 |---|---|---|

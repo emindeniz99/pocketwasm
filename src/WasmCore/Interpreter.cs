@@ -59,6 +59,13 @@ namespace WasmCore
 			if (!c.IsLarge) compiler = c;
 		}
 
+		internal void Prepare(Function f)
+		{
+			Refuel();
+			try { if (f.Code == null && f.Host == null) Compile(f); }
+			catch (Exception e) when (!(e is WasmTrap)) { throw Converted(e); }
+		}
+
 		static int Element(long at, int[] items)
 		{
 			if ((uint)at >= (uint)items.Length) Fail.Trap("out of bounds table access");
