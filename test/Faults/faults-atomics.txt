@@ -234,8 +234,3 @@ a stack that sleeps is not woken
 Atomics.cs
 < first = Sooner(first, stacks[i].Waits, memory, at);
 > ;
-
-a function with a loop keeps what stood in its registers for constants
-Interpreter.cs
-< for (int k = f.Given; k < f.Locals; k++)
-> for (int k = f.Given; k < (f.Constants == null ? f.Locals : f.Locals - Compiler.MostKept); k++)

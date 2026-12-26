@@ -584,3 +584,8 @@ registers of a stack that goes on show what stood there
 Stacks.cs
 < Array.Clear(Stack, end, most - end);
 > ;
+
+a function with a loop keeps what stood in its registers for constants
+Interpreter.cs
+< for (int k = f.Given; k < f.Locals; k++)
+> for (int k = f.Given; k < (f.Constants == null ? f.Locals : f.Locals - Compiler.MostKept); k++)

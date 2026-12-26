@@ -3901,6 +3901,29 @@ static class Program
             .Export("f", 0, 0)
             .Bytes();
         Check(endlessly(cast) == "Limit", "a loop without an end, by a cast");
+        // A loop has registers for constants. One call leaves an array of 400 KB in ten of its registers, and the next one, whose registers these are now, makes five others where there is room for one.
+        byte[] kept = new Build()
+            .Add(1, 0x5E, I32, 1)
+            .Type()
+            .Function(
+                1,
+                Join(1, 10, 0x63, 0),
+                Join(0x41, S(100000), 0xFB, 7, 0),
+                Join(0x22, 0, 0x22, 1, 0x22, 2, 0x22, 3, 0x22, 4, 0x22, 5, 0x22, 6, 0x22, 7, 0x22, 8, 0x21, 9)
+            )
+            .Function(
+                1,
+                Join(2, 1, I32, 1, I64),
+                Join(0x41, 5, 0x21, 0, 0x03, 0x40, 0x41, S(100000), 0xFB, 7, 0, 0x1A),
+                Join(0x20, 1, 0x42, S(0x100000003), 0x85, 0x21, 1),
+                Join(0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B)
+            )
+            .Export("leaves", 0, 0)
+            .Export("loops", 0, 1)
+            .Bytes();
+        var after = new Instance(new Module(kept), null, new Store(new Limits { Bytes = 1200000 }));
+        after.Call("leaves");
+        Check(End(() => after.Call("loops")) == "returned", "what an earlier call left keeps no object");
 #endif
         // The compiler asks for room while the code of a function grows, not only at its end: here an operation that does not exist would come first.
         Func<byte[], int, string> compile = (b, bytes) =>
