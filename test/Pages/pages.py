@@ -117,6 +117,8 @@ def place(name):
     return folder
 
 
+if not os.path.isdir("tools/scripts/node_modules/jz"):
+    subprocess.run(["npm", "ci", "--prefix", "tools/scripts", "--ignore-scripts", "--no-audit", "--no-fund"], check=True, stdout=subprocess.DEVNULL)
 if only in "readme":
     folder = place("readme")
     # The clone that the page asks for is this project.
@@ -155,12 +157,14 @@ if not only:
     open(os.path.join(folder, "Cases.cs"), "w").write("\n".join(lines))
     if os.path.exists(os.path.join(out, "components/shop.component.wasm")):
         shutil.copy(os.path.join(out, "components/shop.component.wasm"), os.path.join(folder, "shop.wasm"))
+    open(os.path.join(folder, "stacks.c"), "w", encoding="utf-8").write(sample("docs/stacks.md", "int stack_new("))
     made = [
         ["rustc", "-C", "opt-level=s", "-C", "strip=symbols", "--target", "wasm32-wasip1", "-o", f"{folder}/scores.wasm", "samples/files/scores.rs"],
         ["plugins/wasi/build.sh", f"{folder}/wasi.wasm"],
         ["node", "--no-warnings", "tools/scripts/build.mjs", "samples/scripts/offer.ts", "-o", f"{folder}/offer.wasm"],
         ["clang", "--target=wasm32", "-O1", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/plugin.wasm"],
         ["clang", "--target=wasm32", "-O1", "-DLATER", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/later.wasm"],
+        ["clang", "--target=wasm32", "-O1", "-nostdlib", "-Wl,--no-entry", f"{folder}/stacks.c", "-o", f"{folder}/stacks.wasm"],
         ["dotnet", "build", "tools/to-csharp", "-c", "Release", "-v", "q", "-nologo", "-o", f"{folder}/to-csharp"],
         ["dotnet", f"{folder}/to-csharp/to-csharp.dll", f"{folder}/plugin.wasm", f"{folder}/Quick.cs", "-class", "Quick"],
         ["dotnet", "build", "test/Pages/Pages.csproj", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", f"-p:Cases={folder}", f"-p:Walk={unity}", f"-p:BaseIntermediateOutputPath={folder}/obj/", "-o", f"{folder}/bin"],

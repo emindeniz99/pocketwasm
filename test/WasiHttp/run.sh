@@ -20,8 +20,9 @@ dotnet build "$here" -c Release -v q -nologo -clp:NoSummary -o "$out/program" > 
 UNITY="${UNITY:-${BENCH:-$HOME/.cache/csharp-wasm-core-bench}/unity}"
 if [ -d "$UNITY/Managed/UnityEngine" ]; then
   refs=("-r:$UNITY/NetStandard/ref/2.1.0/netstandard.dll"); while read -r dll; do refs+=("-r:$dll"); done < <(find -L "$UNITY/NetStandard/compat/2.1.0/shims" "$UNITY/Managed/UnityEngine" -name '*.dll' ! -name 'UnityEditor*')
-  csc() { DOTNET_ROLL_FORWARD=LatestMajor dotnet "$UNITY/DotNetSdkRoslyn/csc.dll" -nologo -noconfig -nostdlib -target:library -langversion:9.0 -warnaserror+ -nowarn:1701,1702 "${refs[@]}" "-define:UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER;WASM_COMPONENTS" "$@"; }
-  csc "-out:$out/package.dll" "$here"/../../src/WasmCore/*.cs "$here"/../../src/WasmCore.Components/*.cs; csc "-out:$out/game.dll" "-r:$out/package.dll" "$here"/../../plugins/components/host/*.cs
+  csc() { DOTNET_ROLL_FORWARD=LatestMajor dotnet "$UNITY/DotNetSdkRoslyn/csc.dll" -nologo -noconfig -nostdlib -target:library -langversion:9.0 -warnaserror+ -nowarn:1701,1702 "${refs[@]}" "-define:UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER;$way" "$@"; }
+  # With the loader for components, and with only what the converter needs.
+  for way in WASM_COMPONENTS WASM_CONVERTED; do csc "-out:$out/package.dll" "$here"/../../src/WasmCore/*.cs "$here"/../../src/WasmCore.Components/*.cs; csc "-out:$out/game.dll" "-r:$out/package.dll" "$here"/../../plugins/components/host/*.cs; done
   echo "http: the parts for Unity compile"
 fi
 APP="dotnet $out/program/wasihttp.dll" NOT="${not[*]}" REAL=real "$here/each.sh" "$out"

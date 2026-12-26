@@ -249,7 +249,7 @@ static class ValueTests
         one = new ComponentInstance(component, new ComponentImports { MissingFunctionsTrap = true });
         Same(
             Error(() => one.Call("add", 1u, 1u)),
-            "Trap: nothing gives the function add",
+            "Trap: nothing gives the function test:host/all@1.2.3#add",
             "a missing function when it is called"
         );
         add = c => (uint)c[0] + (uint)c[1];

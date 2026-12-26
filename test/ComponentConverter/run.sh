@@ -68,7 +68,7 @@ converter values "$out/join.wasm" "$out/values" || code=1
 build official "WASM_CONVERTED WASM_PROPOSALS" "$core/test/Components/Program.cs" "$joined" "$converter"
 for slices in "" 7; do
   CONVERTER="$out/join.wasm" SLICES=$slices bash "$out/official" "$(python3 "$core/test/Components/prepare.py")" > "$out/official.txt" || code=1; tail -3 "$out/official.txt" | cut -c1-300
-  grep -qE ": 860 passed, .* 0 failed, .* 720 left out, 296 wrong ones taken" "$out/official.txt" || { echo "WRONG official tests: not 860, 720 and 296"; code=1; }
+  grep -qE ": 894 passed, .* 0 failed, .* 686 left out, 296 wrong ones taken" "$out/official.txt" || { echo "WRONG official tests: not 894, 686 and 296"; code=1; }
 done
 
 # ---- a shop, with the loader and without it, on the smallest build of the core that each one needs
@@ -84,6 +84,9 @@ hello() { mkdir "$out/files/$1"; converter program "$out/join.wasm" "$out/wasi2.
   if [ "$(cat "$out/$1.txt")" = "$1 says hello world: written and read" ]; then echo "$1: right"; damaged+=("$out/$1.wasm"); else echo "WRONG $1: $(head -c 300 "$out/$1.txt")"; code=1; fi; }
 for one in $others; do hello $one; done
 converter programs "$out/join.wasm" "$out/wasi2.wasm" "$(python3 "$core/test/ComponentPrograms/prepare.py")" "$out/files" "$core/test/ComponentPrograms/known.txt" || code=1
+# wasi:config, wasi:keyvalue and wasi:logging.
+build more WASM_CONVERTED "$core/test/WasiMore/Program.cs" "$joined" "$converter" "$core"/plugins/components/host/Wasi{Config,KeyValue,Logging}.cs
+CONVERTER="$out/join.wasm" bash "$out/more" $(FILL=1 "$core/test/WasiMore/run.sh" | tail -1) || code=1
 
 # ---- slices, kept files and damaged ones
 converter files "$out/join.wasm" "$out/wasi2.wasm" "$out/kept" 300 "${damaged[@]}" || code=1

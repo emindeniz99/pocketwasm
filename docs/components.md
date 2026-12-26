@@ -18,16 +18,20 @@ For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
 | | [a converter from your server](../plugins/components/join/README.md) | the loader, `WASM_COMPONENTS` |
 |---|---|---|
-| in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 22 to 27 KB for C# that reads any value by itself | 61 to 95 KB |
-| from the server, once | 23 KB | 0 |
+| in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 22 to 28 KB for C# that reads any value by itself | 61 to 95 KB |
+| the same with async | 9 KB for programs of WASI 0.3, 42 for functions with any values | 86 to 95 KB |
+| from the server, once | 28 KB, and [the plugins for WASI](#programs-that-need-wasi) as with the loader | the plugins for WASI |
 | first start of a component of 77 KB | 32 ms, of them 25 in slices | 14 ms |
 | later starts | as an ordinary module, 7 ms | 14 ms |
-| async, streams, WASI 0.3 | not yet | yes |
+| first start of a program for WASI 0.3, 318 KB | 60 ms, of them 54 in slices | 14 ms |
+| later starts of it | 6 ms | 14 ms |
+| async, streams, WASI 0.3 | works, and [waits for a class in the core](../plugins/components/join/README.md#async-streams-and-wasi-03) | yes |
+| a call with two numbers that calls C# once | 7.4 µs with tasks | 6.4 µs |
 | a component and its WASI plugin | share one memory, so a fault in one can harm the other | have a memory each |
 | wrong components | types are checked, names are not | all rules of the standard |
 | resources, several components, UTF-16 | yes | yes |
 
-Times are for IL2CPP on x64. A game that needs no async takes the converter. **Leave the define off** also when all your plugins are plain modules, and when the few functions of a plugin take only numbers and bytes.
+Times are for IL2CPP on x64. A game that needs no async takes the converter now, and one that does will. **Leave the define off** also when all your plugins are plain modules, and when the few functions of a plugin take only numbers and bytes.
 
 The rest of this page is about the loader. The C# of the converter has the same names in another namespace.
 

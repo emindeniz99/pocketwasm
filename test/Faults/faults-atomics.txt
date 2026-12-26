@@ -122,13 +122,18 @@ Atomics.cs
 
 notify wakes one more
 Atomics.cs
-< --skip < 0
-> --skip <= 0
+< (uint)woken < count
+> (uint)woken <= count
 
 notify wakes the last one first
 Atomics.cs
-< if (Sleeps(x.Waits, memory, at)) skip++;
-> if (Sleeps(x.Waits, memory, at) && skip < -1) skip++;
+< p.Turn < first.Turn
+> p.Turn > first.Turn
+
+notify does not see a waiting call whose place another one took
+Atomics.cs
+< first = Sooner(first, apart[i].Waits, memory, at);
+> ;
 
 notify takes places outside of the memory
 Atomics.cs
@@ -220,7 +225,7 @@ Pause.cs
 < Function.Store.Look(Waits);
 > ;
 
-a time that ends while notify counts loses a wake-up
+a call whose time is over takes a wake-up
 Atomics.cs
-< if (Sleeps(x.Waits, memory, at) && --skip < 0)
-> if (x.IsWaiting && Sleeps(x.Waits, memory, at) && --skip < 0)
+< Look(p); bool sleeps
+> bool sleeps

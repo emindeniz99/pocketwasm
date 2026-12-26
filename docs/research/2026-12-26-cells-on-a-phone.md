@@ -1,8 +1,17 @@
-# The denser form of the register code on a phone
+# The denser form of the register code on a phone and on an M2
 
 Measured on 2026-12-26 on a Moto G Play 2024 (Snapdragon 680, Android 14): the core at 8cb39333e of `research/csharp-wasm-fast-form`, and the same commit with `cells.patch`. [unity/Trial](../../unity/Trial) with `ONLY="speed ready-code"`, Unity 6000.3.27f2, IL2CPP for speed, stripping High. Two apps by turns, three fresh starts each, the battery at 26 to 27 °C.
 
-**The cells pay: 19 % less time on the Moto, and between 14 and 34 % in every load but two.** The report before asked for a tenth. All results of the 22 loads are the same in both apps.
+**The cells pay on a cheap phone and hardly on Apple's large cores: 19 % less time on the Moto, 3 % on the large cores of an M2.** All results of the 22 loads are the same everywhere.
+
+| Geometric mean of the 22 loads | Instructions | Cycles | Time |
+|---|---:|---:|---:|
+| Moto G Play 2024 (Snapdragon 680) | not counted | not counted | **-19 %** |
+| M2 Pro, large core | -26 % | -3 % | **-3 %** |
+| M2 Pro, small core | -26 % | **-12 %** | too noisy, see below |
+| PC, x64, from the report before | | | -6 % |
+
+An iPhone or iPad runs a game on its large cores, so expect little there, until the iPad says it itself.
 
 The iPad was locked and nobody was near it, so it waits.
 
@@ -33,6 +42,31 @@ ms, the middle of three starts. The starts of one app differ by less than 4 %, b
 
 So the 30 % fewer ARM64 instructions become 19 % less time here, where the PC had 6 %. The start of QuickJS is mostly reading and checking, which the cells do not touch.
 
+## On Apple's chips
+
+The same 22 loads as a program for macOS, without the engine of Unity around it: Unity's compiler, linker and il2cpp of 6000.3.27f2, stripping High, il2cpp's release settings for macOS on ARM64 (`-O3`, the same as for iOS) and Apple's clang. No editor on this Mac has the module for IL2CPP on macOS, so [Baselib.cpp](scripts/cells/mac/Baselib.cpp) stands in for the one library that is missing. By turns, five starts each, in three orders of the functions. The system counts instructions and cycles for each process, on large and small cores apart.
+
+**Large core,** 3.5 GHz, the middle of 15 starts:
+
+| | Today, ms | Cells, ms | Time | Instructions | Instructions in a cycle |
+|---|---:|---:|---:|---:|---|
+| Loop of 1,000,000 | 7.99 | 7.08 | -11 % | -39 % | 5.4 to 3.7 |
+| `fib(22)` | 0.74 | 0.78 | **+5 %** | -19 % | 5.5 to 4.2 |
+| C: loop / fib | 23.8 / 1.94 | 21.3 / 2.03 | -11 / **+5 %** | -39 / -19 % | 5.4 to 3.7 / 5.5 to 4.2 |
+| C: sieve | 11.2 | 13.1 | **+17 %** | -22 % | 5.5 to 3.7 |
+| C: planets / matrix | 4.30 / 7.24 | 3.79 / 6.03 | -12 / -17 % | -32 / -32 % | 5.8 to 4.5 / 5.8 to 4.7 |
+| C: checksum / particles | 5.25 / 3.83 | 4.88 / 3.65 | -7 / -5 % | -38 / -31 % | 5.9 to 3.9 / 5.3 to 3.8 |
+| C: sort | 2.96 | 3.20 | **+8 %** | -20 % | 5.6 to 4.1 |
+| QuickJS starts | 8.61 | 8.68 | +1 % | -8 % | 4.1 to 3.8 |
+| JS: `fib(20)` / 20,000 objects | 24.2 / 136.6 | 23.5 / 134.3 | -3 / -2 % | -27 / -24 % | 5.3 to 3.9 / 5.5 to 4.2 |
+| JS: the nine games | 1.4 to 9.6 | 1.4 to 9.2 | -1 to -7 % | -23 to -27 % | 2.9 to 5.0, then 2.4 to 3.8 |
+
+The large core already does more than five instructions of today's code in a cycle. The cells take a quarter of them away, and what is left does not run side by side as well. Why the sieve gets slower was not looked into; it is the same in all three orders.
+
+**Small core,** by `taskpolicy -b`. The clock goes up and down between 0.9 and 2.4 GHz there, and one start often takes two or three times as long as another, once eight times. The times are worth nothing, but cycles are: 12 % fewer in the mean, 12 to 16 % in the scripts, 16 to 23 % in the loops, planets, matrix, checksum and particles, 2 to 4 % more in `fib` and the sieve.
+
+**It is not the compiler.** Unity compiles for Android with `-Os`. The Mac's program with `-Os` gives 4 % less time on the large core and 13 % fewer cycles on the small one.
+
 ## Starts, the part `ready-code`
 
 ms, the middle of three.
@@ -57,4 +91,4 @@ ms, the middle of three.
 
 ## Again
 
-[table.py](scripts/cells/table.py) makes the tables from the reports of the app. One script each builds both apps, plays them on the Moto and on the iPad; they are on the Mac that has the phones, with a name for the commit, so the next form of the loop takes some 15 minutes. A start of the app takes 15 to 20 s.
+[mac](scripts/cells/mac) has what the Mac needs: `build.sh NAME PROJECT`, `run.sh` and `table.py`. [table.py](scripts/cells/table.py) makes the tables from the reports of the app. One script each builds both apps, plays them on the Moto and on the iPad; they are on the Mac that has the phones, with a name for the commit, so the next form of the loop takes some 15 minutes. A start of the app takes 15 to 20 s.
