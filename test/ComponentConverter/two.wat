@@ -1,4 +1,4 @@
-;; Each component has a context of its own, a number that lives as long as a call. The outer one keeps 7 while it calls the inner one, which has to find 0 and leaves 9. test/Types.cs wants 700.
+;; Each component has a context of its own, a number that lives as long as a call. The outer one keeps 7 while it calls the inner one, which has to find 0 and leaves 9. Values.cs wants 700.
 (component
   (component $inner
     (core func $get (canon context.get i32 0))

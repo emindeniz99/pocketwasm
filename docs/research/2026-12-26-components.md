@@ -26,7 +26,7 @@ C# that IL2CPP compiles would be larger than minified JavaScript. By these numbe
 
 **Why not (c).** A plugin cannot make instances of modules, look at their types, or call a function whose type it does not know. The core would need doors for all three, and each door is C# in every game that wants plugins, for all time. `Joiner` is the closest thing, and it joins modules to the memory of their maker, while a component wants its modules apart.
 
-**What stays open.** (a) can still be built on top, for a game that knows its plugins when it is built: [the tool](#the-tool-on-top) exists since the evening.
+**What stays open.** (a) can still be built on top, and on the device too: [the converter](#the-tool-on-top) exists since the evening.
 
 ## What was measured
 
@@ -82,21 +82,36 @@ Two things came out on the way that the attack had not found:
 
 ## The tool on top
 
-A studio that builds its plugins itself needs no loader in the game. [tools/join-component](../../tools/join-component/README.md) makes one ordinary module of a component without async and its plugins, and writes the C# between it and the game: 830 lines of Rust and 50 of WebAssembly.
+The question of the evening: can components work without anything in the app, with all of it from a server? For components without async they can. [plugins/components/join](../../plugins/components/join/README.md) is a plugin of 23 KB with gzip that makes one ordinary module of a component and its plugins, on the device, once. The plain core runs that module.
 
 | The same game, ARM64, `-Os`, stripping High, zipped | adds |
 |---|---:|
-| the joined module, with the C# of the tool for its two functions | 6.5 KB |
-| the component, with the loader without async and without the check | 67.5 KB |
+| the module, and C# by hand for its two functions | 3 KB |
+| the module, and `ConvertedComponent.cs` for any function | 20 KB, or 25 with calls that pause |
+| the component, with the loader without async and without the check | 65 KB |
 
-The first trial had C# by hand, 3.2 KB. The tool's C# is larger because it checks each length, case and character that the module gives.
+The first number is from the trial of the afternoon. `ConvertedComponent.cs` has the API of the loader. 13 of its 27 KB of machine code read and write values. The aim was 10 KB, zipped. That would need another API, one that does not give the game an `object`.
 
-| | joined | component and plugin |
+| As IL2CPP code on x64 | shop, 77 KB | TinyGo program, 379 KB |
 |---|---:|---:|
-| download, with gzip | 29.8 KB | 39.7 KB, of which 11 are the plugin that all components share |
-| one call of `buy`, on .NET | 2.2 us | 3.5 us |
+| first start: convert, check, keep | 25 ms | 100 ms |
+| later starts: find | 0.7 ms | 1.8 ms |
+| memory while it converts | 2.4 MB | 6 MB |
 
-All 73 programs for WASI 0.2 of the test suite can be joined. 62 pass on the smallest build, and the other 11 fail with the loader too, for want of links or because the official adapter stops. A program in Go (TinyGo 0.45) and one in C (WASI SDK 35) work as well.
+### How much of the standard this way covers
+
+The 1,876 commands of the official tests, each component by itself through the converter:
+
+| | |
+|---|---:|
+| pass, whole and in slices of 7 steps | 831 |
+| need async, streams or futures, and are refused with a reason | 720 |
+| are wrong and are taken | 325 |
+| fail | 0 |
+
+The 325 break rules about names, versions and which type somebody else may see. The converter does not check those. It compares the types of functions between components, and the core checks the module. 5 x 300 damaged components end in a reason or in a module that is checked like any other.
+
+Of the 73 programs for WASI 0.2, 62 pass. The other 11 fail with the loader too, for want of links or because the official adapter stops. A program in Go (TinyGo 0.45) and one in C (WASI SDK 35) work as well.
 
 ### What exists, and what it leaves over
 
@@ -106,22 +121,24 @@ Tried on 2026-12-26 with the shop and its WASI plugin, a component of 120 KB:
 |---|---|---|
 | `wasm-tools component link` 1.264 | a component, from modules made for dynamic linking | the other direction |
 | `wasm-tools component unbundle` | the program's module of 63 KB, and a component of 16 KB that imports it | the component still needs a loader |
-| `wac plug` 0.12, `wasm-tools compose` | one component of several | everything. We use the library of `wac` for this step |
+| `wac plug` 0.12, `wasm-tools compose` | one component of several | everything |
 | `jco transpile` | three modules and 225 KB of JavaScript | the glue is JavaScript, which a game cannot run |
 | `wasm-merge` of Binaryen, on the three modules of `jco` | one module with two memories and 53 imports | the imports are the JavaScript of `jco`: resources, copies, context |
-| [Meld](https://github.com/pulseengine/meld) 0.77 | one module of 98 KB with two memories, the glue between the components inside | 28 functions for resources, which the game has to write, a core with several memories, and the C# |
+| [Meld](https://github.com/pulseengine/meld) 0.77 | one module of 98 KB with two memories, the glue between the components inside | 28 functions for resources, which the game has to write, and a core with several memories |
 
-Meld has the same aim and came closest. It refuses to put this shop into one memory unless all parts are built again with their relocations. Its README also warns that 0.77.0 and older "can produce programs that compute wrong results without an error", with no fixed version yet. None of the six writes C#.
+Meld has the same aim and came closest. It refuses to put this shop into one memory unless all parts are built again with their relocations. Its README also warns that 0.77.0 and older "can produce programs that compute wrong results without an error", with no fixed version yet.
 
-### Why Rust and not one file for Node
+### Three versions in one day
 
-Copying values between two memories is the hard part: `wasmtime-environ` has some 6,000 lines for it, which wasmtime tests and fuzzes. A tool in C# or JavaScript would need its own. So ours stays in Rust, compiled to WebAssembly. A developer runs it with Node and `join.mjs`, 15 lines, and needs no Rust. Its output is the same byte for byte.
+1. **With wasmtime's library**, in Rust. It takes components apart and writes the glue. It worked at once and told us that the way is open. As a plugin it has 450 KB with gzip at best, because it brings a whole validator, and it needs 240 to 500 ms on .NET.
+2. **The same with a generator of C#** for each interface: 6.5 KB for two functions. A game would have to know its plugins when it is built, which is just what a plugin from a server is not for.
+3. **Our own converter** in C. It reads definitions as the loader does. Values between two components are copied by a runtime that reads a description of their types, in place of code for each type. So the converter writes little code itself, and the runtime is where tasks can go later. It replaced both others.
 
 ### What it costs
 
 - **The program and its plugin are no longer apart.** A program with a fault can write into the memory of its WASI plugin. It still cannot reach the game.
-- A file from a stranger's server still needs the loader, because the tool runs on the developer's machine.
-- `wasmtime-environ` may change with each release, so the versions are fixed.
+- Calls from the program to its plugin are slower than with code made for each type. One `offers`, which reads a file, takes 104 us on .NET. With wasmtime's glue it took 70, and with the loader it takes 107.
+- The game downloads the converter once, 23 KB.
 
 ## How it works
 

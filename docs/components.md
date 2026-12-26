@@ -14,7 +14,22 @@ Set the define `WASM_COMPONENTS` to have them; in Unity it is the tick *Componen
 
 For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
-**A game that builds its plugins itself can go without the define.** [tools/join-component](../tools/join-component/README.md) makes one ordinary module of a component without async and writes the C# for it: 6.5 KB for two functions.
+## Two ways to run them
+
+| | [a converter from your server](../plugins/components/join/README.md) | the loader, `WASM_COMPONENTS` |
+|---|---|---|
+| in the app | 0. 20 to 25 KB with C# that reads any value by itself | 61 to 95 KB |
+| from the server, once | 23 KB | 0 |
+| first start of a component of 77 KB | 32 ms, of them 25 in slices | 14 ms |
+| later starts | as an ordinary module, 7 ms | 14 ms |
+| async, streams, WASI 0.3 | not yet | yes |
+| a component and its WASI plugin | share one memory, so a fault in one can harm the other | have a memory each |
+| wrong components | types are checked, names are not | all rules of the standard |
+| resources, several components, UTF-16 | yes | yes |
+
+Times are for IL2CPP on x64. A game that needs no async takes the converter. **Leave the define off** also when all your plugins are plain modules, and when the few functions of a plugin take only numbers and bytes.
+
+The rest of this page is about the loader. The C# of the converter has the same names in another namespace.
 
 ## A plugin in Rust
 

@@ -165,7 +165,7 @@ enum { BOOL, S8, U8, S16, U16, S32, U32, S64, U64, F32, F64, CHAR, STRING, ERROR
 #define FLAT 16
 
 struct Scope; struct Inst; struct Ref;
-typedef struct Resource { struct Inst *home; struct Ref *drop; u32 number; int isGames; } Resource;
+typedef struct Resource { struct Inst *home; struct Ref *drop; u32 number; int isGames; Name interface, name; } Resource;
 typedef struct { List names, things; } Bag;
 typedef struct Type {
 	u8 kind, isAsync, hasPlace, flats; // flats: how many registers, one more than FLAT for any number above it
@@ -173,7 +173,7 @@ typedef struct Type {
 	struct Type *result; u32 length; Resource *resource;
 	u32 size, align, valueAt, selector; char flat[FLAT + 2];
 	Bag *exports; const u8 *from; struct Scope *in; // of an instance: where it is told, so that each instance gets resources of its own
-	u32 described;
+	u32 described, told, hasHandle;
 } Type;
 
 static u32 up(u32 at, u32 align) { return (at + align - 1) & -align; }
@@ -183,7 +183,8 @@ static char joined(char a, char b) { return a == b ? a : (a == 'i' || a == 'f') 
 static void layout(Type *t) {
 	u64 size = 4; u32 align = 4;
 	Type **of = (Type **)t->of.at;
-	for (u32 i = 0; i < t->of.n; i++) if (of[i]) t->hasPlace |= of[i]->hasPlace;
+	t->hasHandle = t->kind == OWN || t->kind == BORROW;
+	for (u32 i = 0; i < t->of.n; i++) if (of[i]) { t->hasPlace |= of[i]->hasPlace; t->hasHandle |= of[i]->hasHandle; }
 	switch (t->kind) {
 	case BOOL: case S8: case U8: size = align = 1; flatten(t, "i"); break;
 	case S16: case U16: size = align = 2; flatten(t, "i"); break;
@@ -214,7 +215,8 @@ static void layout(Type *t) {
 	}
 	default: flatten(t, "i"); break;
 	}
-	if (size >> 28) fail("a type is too large");
+	// A pair of a map: only what somebody writes down has a limit.
+	if (size >> 28 && !(t->kind == TUPLE && t->length)) fail("a type is too large");
 	t->size = size; t->align = align;
 }
 
@@ -228,11 +230,13 @@ typedef struct Part { Module *m; Inst *inst; struct Ref **items[5]; u32 firstDat
 
 typedef struct { u8 encoding, isAsync; struct Ref *memory, *realloc, *after, *callback; } Options;
 // A function of a component, or one of the game.
-typedef struct { Type *type; struct Ref *callee; Options *o; Inst *inst; Name interface, name; u32 number, isUsed; } Func;
+typedef struct { Type *type; struct Ref *callee; Options *o; Inst *inst; Name interface, name; } Func;
+// One that a module imports: for each memory that its places can be in, for the game has to know which.
+typedef struct { Func *f; Options *o; Inst *inst; Name name; u32 number; int isPlain; } Game;
 
 // A function that the tool writes. INLINE: one of the instructions at `number`, for runtime.c.
 enum { GAMES, CALLS, CONSTANT, INLINE, WHERE, GROWS, ENTRY, STARTS };
-typedef struct { u8 what; Func *f; Options *o; Inst *inst; const char *calls; u32 constants[2], number; struct Ref *ref; } Helper;
+typedef struct { u8 what; Func *f; Options *o; Inst *inst; const char *calls; u32 constants[2], number; struct Ref *ref; Game *game; } Helper;
 
 // A function, table, memory, global or tag, whoever has it.
 typedef struct Ref { u8 kind, isUsed; Part *part; u32 index; Helper *helper; Sig *sig; u32 number; } Ref;
@@ -338,7 +342,7 @@ static Type *readType(Scope *s, R *r) {
 	case 0x6E: case 0x6D: t->kind = form == 0x6E ? FLAGS : ENUM; names(t, C(r)); for (u32 i = 0; i < t->count; i++) t->names[i] = N(r); if (form == 0x6E && t->count > 32) fail("more than 32 flags"); break;
 	case 0x6B: t->kind = OPTION; t->count = 2; push(&t->of, 0); push(&t->of, value(s, r)); break;
 	case 0x6A: t->kind = RESULT; t->count = 2; push(&t->of, maybe(s, r)); push(&t->of, maybe(s, r)); break;
-	case 0x63: { Type *pair = typeOf(TUPLE); push(&pair->of, value(s, r)); push(&pair->of, value(s, r)); layout(pair); t->kind = MAP; push(&t->of, pair); break; }
+	case 0x63: { Type *pair = typeOf(TUPLE); push(&pair->of, value(s, r)); push(&pair->of, value(s, r)); pair->length = 1; layout(pair); t->kind = MAP; push(&t->of, pair); break; }
 	case 0x69: case 0x68: { Type *its = next(s, r, TYPES); if (its->kind != RESOURCE) fail("a handle of something else than a resource"); t->kind = form == 0x69 ? OWN : BORROW; t->resource = its->resource; break; }
 	case 0x66: case 0x65: t->kind = form == 0x66 ? STREAM : FUTURE; push(&t->of, maybe(s, r)); break;
 	case 0x64: fail("async: an error context");
@@ -369,7 +373,7 @@ static void coreType(Scope *s, R *r) {
 			int what = B(r); u32 a, b;
 			if (what == 0) { N(r); N(r); goto port; }
 			if (what == 3) { N(r); port: a = B(r); if (a == FUNC) U(r); else if (a == TABLE) { valueType(r); limits(r, &a, &b); } else if (a == MEMORY) limits(r, &a, &b); else if (a == GLOBAL) { valueType(r); B(r); } else { B(r); U(r); } }
-			else if (what == 1) { Scope inner = {0}; coreType(&inner, r); }
+			else if (what == 1) { Scope inner = {0}; if (r->p < r->end && *r->p == 0x50) { B(r); for (u32 k = C(r); k > 0; k--) U(r); } coreType(&inner, r); }
 			else { B(r); if (B(r) != 1) fail("unknown byte for an alias"); U(r); U(r); }
 		}
 		add(s, thing(TYPE, 0));
@@ -522,11 +526,42 @@ static File *startFile(File *f) {
 // What the game gives: functions by their interface and name, and resources.
 static Thing *ofGame(Name interface, Name n, Thing *want) {
 	if (want->sort == FUNCS) { Func *f = NEW(Func); f->type = want->is; f->interface = interface; f->name = n; return thing(FUNCS, f); }
-	if (want->sort == TYPES) { Type *t = want->is; if (t->kind == RESOURCE) t->resource->isGames = 1; return want; }
-	if (want->sort != INSTANCES) failFor("the game cannot give ", n);
+	if (want->sort == TYPES) {
+		Type *t = want->is;
+		if (t->kind != RESOURCE || t->resource->isGames) return want;
+		// The game hears of its end under the name that tools for components give this function.
+		static Type *drops; static Inst *itsInst; static Options none;
+		if (!drops) { drops = typeOf(FUNCTION); push(&drops->of, simple(U32)); itsInst = NEW(Inst); }
+		Func *f = NEW(Func); f->type = drops; f->interface = interface; f->name = both(name("[resource-drop]"), n);
+		*t->resource = (Resource){itsInst, helperOf((Helper){.what = GAMES, .f = f, .o = &none, .inst = itsInst}, sigFor("i:")), 0, 1, interface, n};
+		return want;
+	}
+	// Of modules and components nobody asks more than their names, until one is started.
+	if (want->sort != INSTANCES) return want;
 	Bag *b = NEW(Bag), *all = want->is;
 	for (u32 i = 0; i < all->names.n; i++) { Name one = *(Name *)all->names.at[i]; name_(b, one, ofGame(n, one, all->things.at[i])); }
 	return thing(INSTANCES, b);
+}
+
+// Program and plugin come from different places, so what one gives has to look like what the other one wants. Which resource a handle is for shows when it is used.
+static u32 compared;
+static void mustFit(Name n) { failFor("a function or type is not what its user says: ", n); }
+static int alike(Type *a, Type *b) {
+	if (a == b) return 1;
+	if (++compared > 1000000) fail("types that are too large to compare");
+	if (!a || !b || a->kind != b->kind || a->of.n != b->of.n || a->count != b->count || a->length != b->length || a->isAsync != b->isAsync || !a->names != !b->names) return 0;
+	if (a->names && a->kind != FUNCTION) for (u32 i = 0; i < a->count; i++) if (!same(a->names[i], b->names[i])) return 0;
+	for (u32 i = 0; i < a->of.n; i++) if (!alike(a->of.at[i], b->of.at[i])) return 0;
+	return alike(a->result, b->result);
+}
+static void fits(Name n, Thing *have, Thing *want) {
+	if (want->sort == FUNCS) { if (!alike(((Func *)have->is)->type, want->is)) mustFit(n); }
+	else if (want->sort == TYPES) { Type *a = have->is, *b = want->is; if (a->kind < INSTANCE && b->kind < INSTANCE && !alike(a, b)) mustFit(n); }
+	else if (want->sort == INSTANCES) {
+		Bag *b = want->is;
+		// One that is missing is an error for whoever asks for it.
+		for (u32 i = 0; i < b->names.n; i++) { Name one = *(Name *)b->names.at[i]; Thing *t = find(have->is, one), *its = b->things.at[i]; if (t && t->sort == its->sort) fits(one, t, its); }
+	}
 }
 
 static Thing *linked(Scope *s, Name n, Thing *want) {
@@ -538,9 +573,10 @@ static Thing *linked(Scope *s, Name n, Thing *want) {
 			if (f == s->file || f->isBusy) continue;
 			for (u32 k = 0; k < f->exports.n; k++) if (same(track(*(Name *)f->exports.at[k]), track(n))) { startFile(f); t = find(f->scope->exports, *(Name *)f->exports.at[k]); break; }
 		}
-		if (!t) t = ofGame((Name){0, 0}, n, want);
+		if (!t) return ofGame((Name){0, 0}, n, want);
 	}
 	if (!t || t->sort != want->sort) failFor("nothing gives ", n);
+	fits(n, t, want);
 	return t;
 }
 
@@ -580,6 +616,7 @@ static Bag *run(Closure *c, Bag *arguments, Inst *inst, File *file, Scope **made
 static Part *runtime;
 static List work, games, helpers, memories, insts, resources, slots;
 static void use(Ref *r);
+static int begins(Name n, const char *with);
 
 static Ref *rt(const char *n) {
 	if (!runtime) {
@@ -648,13 +685,47 @@ static void live(Part *p) {
 
 static u32 slot(Ref *r) { if (!r) return 0; for (u32 i = 0; i < slots.n; i++) if (slots.at[i] == r) return i + 1; push(&slots, r); use(r); return slots.n; }
 static u32 instNumber(Inst *i) { if (!i->isNumbered) { i->isNumbered = 1; i->number = insts.n; push(&insts, i); } return i->number; }
-static u32 resourceNumber(Resource *r) { if (r->isGames) fail("a resource of the game"); if (!r->number) { push(&resources, r); r->number = resources.n; slot(r->drop); instNumber(r->home); } return r->number; }
+static u32 resourceNumber(Resource *r) { if (!r->number) { push(&resources, r); r->number = resources.n; slot(r->drop); instNumber(r->home); } return r->number; }
 static void useOptions(Options *o) { if (o->memory) use(o->memory); slot(o->realloc); slot(o->after); }
 static void useResources(Type *t) { if (!t) return; if (t->resource) resourceNumber(t->resource); for (u32 i = 0; i < t->of.n; i++) useResources(t->of.at[i]); useResources(t->result); if (t->kind == STREAM || t->kind == FUTURE) fail("async: streams and futures"); }
 
+// What the game calls to make place, by its number: 0 is cabi_realloc.
+static List reallocs;
+static u32 slotless(Ref *r) { if (!r) return 0; for (u32 i = 0; i < reallocs.n; i++) if (reallocs.at[i] == r) return i; push(&reallocs, r); use(r); return reallocs.n - 1; }
+static int begins(Name n, const char *with) { u32 l = length(with); return n.n >= l && memcmp(n.p, with, l) == 0; }
+
+// Handles that the game gives and takes.
+static const char *const handles[] = {"give", "take", "lend", "thing", "end"};
+static int gamesHandles;
+static void useForGame(Type *f) {
+	int has = f->result && f->result->hasHandle;
+	for (u32 i = 0; i < f->of.n; i++) has |= ((Type *)f->of.at[i])->hasHandle;
+	useResources(f);
+	if (!has || gamesHandles) return;
+	gamesHandles = 1;
+	for (u32 i = 0; i < sizeof handles / sizeof *handles; i++) use(rt(handles[i]));
+}
+
 static void useHelper(Helper *h) {
 	switch (h->what) {
-	case GAMES: if (h->o->memory) use(h->o->memory); if (h->f->type->isAsync) fail("async functions are not known here"); if (!h->f->isUsed) { h->f->isUsed = 1; push(&games, h->f); } break;
+	case GAMES: {
+		// The functions of Services and the like take only numbers and places of bytes. Whoever calls them, the game sees places of the whole memory.
+		int isPlain = begins(h->f->interface, "app:services/"), same_ = 0;
+		if (h->o->memory) use(h->o->memory);
+		if (!isPlain) { slotless(h->o->realloc); useForGame(h->f->type); instNumber(h->inst); }
+		for (u32 i = 0; i < games.n; i++) {
+			Game *g = games.at[i];
+			if (g->f != h->f && !(same(g->f->interface, h->f->interface) && same(g->f->name, h->f->name))) continue;
+			if (isPlain || g->o->memory == h->o->memory && g->o->realloc == h->o->realloc && g->o->encoding == h->o->encoding && g->inst == h->inst && g->f == h->f) { h->game = g; break; }
+			same_++;
+		}
+		if (h->game) break;
+		Game *g = h->game = NEW(Game);
+		*g = (Game){h->f, h->o, h->inst, h->f->name, games.n, isPlain};
+		if (same_) { char *n = make(2); n[0] = ' '; n[1] = '1' + same_; if (same_ > 8) fail("a function of the game is used by too many parts"); g->name = both(g->name, (Name){(u8 *)n, 2}); }
+		push(&games, g);
+		break;
+	}
 	case CALLS: useOptions(h->o); useOptions(h->f->o); use(h->f->callee); useResources(h->f->type); instNumber(h->inst); instNumber(h->f->inst); use(rt("begin")); use(rt("enter")); use(rt("leave")); break;
 	case CONSTANT: use(rt(h->calls)); if (h->inst) { h->constants[0] = instNumber(h->inst); h->constants[1] = resourceNumber((Resource *)h->f); } break;
 	case ENTRY: use(h->ref); use(rt("reset")); break;
@@ -875,11 +946,12 @@ static void writeHelper(Ref *ref, Out *o) {
 	Out c = {0};
 	switch (h->what) {
 	case GAMES: {
-		u8 is[32] = {0}; u32 m = h->o->memory ? h->o->memory->number : 0;
-		if (m) places(h->f, is);
+		// Only a plain one comes here, from a memory that is not the first one.
+		u8 is[32] = {0}; u32 m = h->o->memory->number;
+		places(h->f, is);
 		num(&c, 0);
 		for (u32 i = 0; i < takes; i++) { op1(&c, LOCAL, i); if (is[i]) toRegion(&c, m); }
-		op1(&c, CALL, h->f->number);
+		op1(&c, CALL, h->game->number);
 		break;
 	}
 	case CALLS: {
@@ -941,7 +1013,7 @@ static void writeHelper(Ref *ref, Out *o) {
 
 // ---- the module
 
-typedef struct { Name name; Func *f; Ref *ref; } Export;
+typedef struct { Name interface, inner, name; Func *f; Ref *ref; } Export;
 static List lifted;
 static Name joinedName(Name interface, Name n) { return interface.n ? both(both(interface, name("#")), n) : n; }
 static void collect(Bag *b, Name interface) {
@@ -951,27 +1023,72 @@ static void collect(Bag *b, Name interface) {
 		Func *f = t->is;
 		if (t->sort != FUNCS || !f->callee) continue;
 		Export *e = NEW(Export);
-		e->name = joinedName(interface, n); e->f = f; e->ref = f->callee;
+		e->interface = interface; e->inner = n; e->name = joinedName(interface, n); e->f = f; e->ref = f->callee;
 		push(&lifted, e);
 	}
 }
 
+static Name numbered(const char *what, u32 i) { char d[10]; u32 n = 10; do d[--n] = '0' + i % 10; while (i /= 10); return both(name(what), (Name){(u8 *)d + n, 10 - n}); }
+static int gameSees(Ref *memory) {
+	for (u32 i = 0; i < lifted.n; i++) if (((Export *)lifted.at[i])->f->o->memory == memory) return 1;
+	for (u32 i = 0; i < games.n; i++) if (!((Game *)games.at[i])->isPlain && ((Game *)games.at[i])->o->memory == memory) return 1;
+	return 0;
+}
+
+// ---- what host/ConvertedComponent.cs reads: the types of all functions between the game and the component, in a section that no engine looks at.
+
+static Out toldTypes;
+static u32 toldCount;
+static u32 tell(Type *t) {
+	if (!t) return 0;
+	if (t->told) return t->told;
+	Out o = {0}; u32 at = 0;
+	byte(&o, t->kind); num(&o, t->size); num(&o, t->align); num(&o, t->flats); num(&o, t->kind == FIXED ? t->length : t->resource ? t->resource->number : t->valueAt); num(&o, t->selector);
+	num(&o, t->of.n);
+	for (u32 i = 0; i < t->of.n; i++) {
+		Type *of = t->of.at[i];
+		num(&o, tell(of));
+		if (t->kind == RECORD || t->kind == TUPLE) { at = up(at, of->align); num(&o, at); at += of->size; } else num(&o, 0);
+	}
+	// Option and result have no names of their own.
+	num(&o, t->names ? t->count : 0);
+	if (t->names) for (u32 i = 0; i < t->count; i++) text(&o, t->names[i]);
+	put(&toldTypes, o.p, o.n);
+	return t->told = ++toldCount;
+}
+static void tellFunction(Out *o, int isExport, Func *f, Name core, Options *side, Inst *inst) {
+	Type *all = typeOf(TUPLE);
+	all->of = f->type->of; layout(all);
+	byte(o, isExport); text(o, f->interface); text(o, f->name); text(o, core);
+	num(o, tell(all)); num(o, tell(f->type->result));
+	num(o, side->memory ? side->memory->number : 0); num(o, side->realloc ? slotless(side->realloc) : 0); byte(o, side->encoding); num(o, instNumber(inst)); byte(o, side->after != 0);
+}
+static void tellGame(Out *to) {
+	Out functions = {0}, all = {0}; u32 n = lifted.n;
+	for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; Func f = *e->f; f.interface = e->interface; f.name = e->inner; tellFunction(&functions, 1, &f, e->name, f.o, f.inst); }
+	for (u32 i = 0; i < games.n; i++) { Game *g = games.at[i]; if (!g->isPlain) { tellFunction(&functions, 0, g->f, g->name, g->o, g->inst); n++; } }
+	text(&all, name("component"));
+	num(&all, toldCount); put(&all, toldTypes.p, toldTypes.n);
+	num(&all, resources.n);
+	for (u32 i = 0; i < resources.n; i++) { Resource *r = resources.at[i]; byte(&all, r->isGames); num(&all, instNumber(r->home)); text(&all, r->interface); text(&all, r->name); }
+	num(&all, n); put(&all, functions.p, functions.n);
+	byte(to, 0); sized(to, &all);
+}
+
 static Out *finish(void) {
+	Inst *program = ((File *)files.at[0])->scope->inst;
 	collect(((File *)files.at[0])->scope->exports, (Name){0, 0});
 	// The memory of what the game calls is the first one.
-	Ref *realloc = 0, *first = 0;
+	Ref *first = 0;
 	for (u32 i = 0; i < lifted.n; i++) {
 		Func *f = ((Export *)lifted.at[i])->f;
-		if (f->type->isAsync) fail("async functions are not known here");
-		if (f->o->memory) { if (first && first != f->o->memory) fail("two parts of the component give the game places in memories of their own"); first = f->o->memory; }
-		if (f->o->realloc) { if (realloc && realloc != f->o->realloc) fail("the component asks two functions for memory"); realloc = f->o->realloc; }
+		if (f->o->memory && !first) first = f->o->memory;
+		slotless(f->o->realloc); useForGame(f->type); instNumber(f->inst);
 	}
 	if (first) use(first);
-	Inst *program = ((File *)files.at[0])->scope->inst;
 	program->isLive = 1;
 	for (u32 i = 0; i < program->parts.n; i++) { Part *p = program->parts.at[i]; if (acts(p->m)) live(p); }
-	if (realloc) use(realloc);
-	for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; use(e->ref); if (e->f->o->after) use(e->f->o->after); }
+	for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; use(e->ref); if (e->f->o->memory) use(e->f->o->memory); if (e->f->o->after) use(e->f->o->after); }
 	// What code uses is only known when it was read.
 	int entries = 0;
 	for (u32 done = 0;; ) {
@@ -996,13 +1113,12 @@ static Out *finish(void) {
 
 	// ---- numbers
 	u32 numbers[5] = {games.n, 0, 0, areMany ? memories.n * 2 : 0, 0}, data = 0, element = 0;
-	for (u32 i = 0; i < games.n; i++) ((Func *)games.at[i])->number = i;
 	for (u32 i = 0; i < memories.n; i++) ((Ref *)memories.at[i])->number = i;
 	// A function of the game needs nothing in between when the places are those that it sees.
 	List written = {0};
 	for (u32 i = 0; i < helpers.n; i++) {
 		Ref *r = helpers.at[i]; Helper *h = r->helper;
-		if (h->what == GAMES && !(h->o->memory && h->o->memory->number)) r->number = h->f->number;
+		if (h->what == GAMES && !(h->game->isPlain && h->o->memory && h->o->memory->number)) r->number = h->game->number;
 		else { r->number = numbers[FUNC]++; push(&written, r); }
 	}
 	helpers = written;
@@ -1078,9 +1194,9 @@ static Out *finish(void) {
 	}
 	for (u32 i = 0; i < sigs.n; i++) { Sig *s = sigs.at[i]; byte(&types, 0x60); num(&types, s->takes); put(&types, s->types, s->takes); num(&types, s->gives); put(&types, s->types + s->takes, s->gives); }
 	for (u32 i = 0; i < games.n; i++) {
-		Func *f = games.at[i];
-		// The game gives the functions of Services under this name.
-		text(&imports, same(f->interface, name("app:services/raw")) ? name("app") : f->interface); text(&imports, f->name); byte(&imports, FUNC); num(&imports, flatSig(f->type, 1)->number);
+		Game *g = games.at[i]; Func *f = g->f;
+		// The game gives the functions of Services as the module app, and those of app:services/http as http.
+		text(&imports, !g->isPlain ? f->interface : same(f->interface, name("app:services/raw")) ? name("app") : (Name){f->interface.p + 13, f->interface.n - 13}); text(&imports, g->name); byte(&imports, FUNC); num(&imports, flatSig(f->type, 1)->number);
 	}
 	u32 exported = lifted.n;
 	for (u32 i = 0; i < lifted.n; i++) {
@@ -1088,7 +1204,9 @@ static Out *finish(void) {
 		text(&exports, e->name); byte(&exports, FUNC); num(&exports, e->ref->number);
 		if (e->f->o->after) { text(&exports, both(name("cabi_post_"), e->name)); byte(&exports, FUNC); num(&exports, e->f->o->after->number); exported++; }
 	}
-	if (realloc) { text(&exports, name("cabi_realloc")); byte(&exports, FUNC); num(&exports, realloc->number); exported++; }
+	for (u32 i = 0; i < reallocs.n; i++) { text(&exports, i ? numbered("realloc ", i) : name("cabi_realloc")); byte(&exports, FUNC); num(&exports, ((Ref *)reallocs.at[i])->number); exported++; }
+	if (gamesHandles) for (u32 i = 0; i < sizeof handles / sizeof *handles; i++) { text(&exports, both(name("handle "), name(handles[i]))); byte(&exports, FUNC); num(&exports, rt(handles[i])->number); exported++; }
+	for (u32 i = 1; i < memories.n; i++) if (gameSees(memories.at[i])) { text(&exports, numbered("base ", i)); byte(&exports, GLOBAL); num(&exports, regions[i].base); exported++; }
 	if (memories.n) { text(&exports, name("memory")); byte(&exports, MEMORY); num(&exports, 0); exported++; }
 
 	Out *o = NEW(Out);
@@ -1099,6 +1217,7 @@ static Out *finish(void) {
 	section(o, 9, element, &elementsOut);
 	if (data) { Out n = {0}; num(&n, data); byte(o, 12); sized(o, &n); }
 	section(o, 10, bodies, &code); section(o, 11, data, &dataOut);
+	tellGame(o);
 	return o;
 }
 

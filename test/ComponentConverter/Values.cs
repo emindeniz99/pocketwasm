@@ -1,0 +1,340 @@
+// The game's side of a converted component, as test/Components/Host.cs tests the one of the loader: values of every type there and back, results that come later, resources, calls inside of calls, and mistakes. The component is values.wat. Then modules that lie (bad.wat), several components (two.wat, memories.wat), and what the converter refuses (refuse.txt).
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Text;
+using WasmCore;
+using WasmCore.Converted;
+// The app that tries everything on a phone has the loader too, with the same names.
+using Case = WasmCore.Converted.Case;
+using ComponentCall = WasmCore.Converted.ComponentCall;
+using ComponentImports = WasmCore.Converted.ComponentImports;
+using ComponentInstance = WasmCore.Converted.ComponentInstance;
+using ComponentResource = WasmCore.Converted.ComponentResource;
+using HostCall = WasmCore.Converted.HostCall;
+
+static class ValueTests
+{
+    static int tests,
+        wrong;
+
+    static void Same(string got, string want, string what)
+    {
+        tests++;
+        if (got == want)
+            return;
+        wrong++;
+        Console.WriteLine("WRONG " + what + ": " + got + ", want " + want);
+    }
+
+    // A value as text, with the type of its numbers.
+    static string Show(object v)
+    {
+        if (v == null)
+            return "null";
+        if (v is string s)
+            return "\"" + s + "\"";
+        if (v is Case c)
+            return c.Name + "(" + Show(c.Value) + ")";
+        if (v is Array all)
+        {
+            var b = new StringBuilder(v is object[] ? "[" : all.GetType().GetElementType().Name + "[");
+            foreach (object one in (IEnumerable)all)
+                b.Append(Show(one)).Append(' ');
+            return b.Append("]").ToString();
+        }
+        return v.GetType().Name + " " + v;
+    }
+
+    static string Error(Action run)
+    {
+        try
+        {
+            run();
+            return "none";
+        }
+        catch (WasmTrap e)
+        {
+            return e.Kind + ": " + e.Message;
+        }
+        catch (Exception e)
+        {
+            return e.GetType().Name + ": " + e.Message;
+        }
+    }
+
+    sealed class Thing
+    {
+        public uint Number;
+    }
+
+    // What the functions of C# saw.
+    static HostCall slow;
+    static string seen,
+        dropped = "";
+    static Func<HostCall, object> add = c => (uint)c[0] + (uint)c[1];
+
+    static ComponentInstance Make(ComponentModule component, Limits limits = null)
+    {
+        const string host = "test:host/all@1.5.0";
+        ComponentImports imports = new ComponentImports()
+            .Add(host, "echo", c =>
+            {
+                seen = Show(c[0]);
+                return c[0];
+            })
+            .Add(host, "add", c => add(c))
+            .Add(host, "slow", c =>
+            {
+                slow = c.Later();
+                return null;
+            })
+            .AddResource(host, "thing", x => dropped += "dropped " + ((Thing)x).Number + ";")
+            .Add(host, "make", c => new Thing { Number = (uint)c[0] })
+            .Add(host, "look", c => ((Thing)c[0]).Number * 2);
+        return new ComponentInstance(component, imports, (Services)null, new Store(limits));
+    }
+
+    static object[] All()
+    {
+        return new object[]
+        {
+            true,
+            (sbyte)-5,
+            (ushort)65000,
+            long.MinValue,
+            1.5f,
+            0x1F600,
+            "a text \u00e9\u4e00\U0001F600",
+            new ushort[] { 1, 2, 65535 },
+            new byte[] { 0, 255 },
+            new object[] { new object[] { "one", 1u }, new object[] { "", uint.MaxValue } },
+            new object[] { "x", "yz" },
+            "some",
+            new Case("some"),
+            new Case("error", "why"),
+            new Case("high"),
+            5u,
+            new Case("text", "t"),
+            new object[] { (byte)7, (int)'q' },
+            new ushort[] { 4, 3, 2, 1 },
+        };
+    }
+
+    static void Values(ComponentInstance one)
+    {
+        object[] all = All();
+        string want =
+            "[Boolean True SByte -5 UInt16 65000 Int64 -9223372036854775808 Single 1.5 Int32 128512 \"a text \u00e9\u4e00\U0001F600\" UInt16[UInt16 1 UInt16 2 UInt16 65535 ] Byte[Byte 0 Byte 255 ] "
+            + "[[\"one\" UInt32 1 ] [\"\" UInt32 4294967295 ] ] [\"x\" \"yz\" ] \"some\" some(null) error(\"why\") high(null) UInt32 5 text(\"t\") [Byte 7 Int32 113 ] UInt16[UInt16 4 UInt16 3 UInt16 2 UInt16 1 ] ]";
+        Same(Show(one.Call("echo", new object[] { all })), want, "values of every type");
+        Same(seen, want, "the same in C#");
+        all[11] = null;
+        all[12] = new Case("some", 3u);
+        all[13] = Case.Ok(9u);
+        all[14] = new Case(0);
+        all[15] = new[] { "a", "c" };
+        all[16] = new Case(1, 0.25);
+        Same(
+            Show(one.Call("echo", new object[] { all })),
+            want.Replace(
+                    "\"yz\" ] \"some\" some(null) error(\"why\") high",
+                    "\"yz\" ] null some(UInt32 3) ok(UInt32 9) low"
+                )
+                .Replace("text(\"t\")", "number(Double 0.25)"),
+            "the other cases"
+        );
+        all[12] = new Case("none");
+        Same(
+            Show(((object[])one.Call("echo", new object[] { all }))[12]),
+            "none(null)",
+            "an option of an option that has nothing"
+        );
+        Same(Show(one.Call("add", 2u, 3u)), "UInt32 5", "numbers");
+        // What the interface does not allow never reaches the component.
+        foreach (
+            var (place, value) in new (int, object)[]
+            {
+                (0, 1),
+                (1, 128),
+                (2, -1),
+                (3, "1"),
+                (5, 0xD800),
+                (6, null),
+                (7, new uint[] { 1 }),
+                (10, new object[] { 1 }),
+                (13, new Case("nothing")),
+                (14, new Case(2)),
+                (15, 8u),
+                (15, new[] { "d" }),
+                (17, new object[] { 1 }),
+                (18, new ushort[3]),
+            }
+        )
+        {
+            all = All();
+            all[place] = value;
+            Same(
+                Error(() => one.Call("echo", new object[] { all })).Split(':')[0],
+                "ArgumentException",
+                "a value that does not fit at " + place
+            );
+        }
+    }
+
+    static void Later(ComponentInstance one)
+    {
+        ComponentCall call = one.Begin("slow", 1u);
+        Same(call.Run(1000) + " " + call.IsWaiting, "False True", "a call that waits");
+        Same(Show(one.Call("add", 2u, 3u)), "UInt32 5", "a call while another one waits");
+        slow.Done(10u);
+        Same(call.Run(1000) + " " + call.IsWaiting + " " + slow.Arguments[0], "False True 10", "the second wait");
+        slow.Done(20u);
+        Same(call.Run(1000) + " " + Show(call.Result), "True UInt32 20", "the result");
+        Same(Error(() => slow.Done(1u)), "InvalidOperationException: the result is there already", "a second result");
+    }
+
+    static void Resources(ComponentInstance one)
+    {
+        dropped = "";
+        Same(Show(one.Call("use", 21u)) + " " + dropped, "UInt32 42 dropped 21;", "a resource of C#");
+        for (uint i = 0; i < 100; i++)
+            one.Call("take", new Thing { Number = 4 });
+        Same(Show(one.Call("take", new Thing { Number = 4 })), "UInt32 8", "one that C# gives");
+        Same(dropped.Length.ToString(), (11 + 101 * 10).ToString(), "each one ends once");
+        var box = (ComponentResource)one.Call("[constructor]box", 11u);
+        Same(
+            Show(one.Call("[method]box.number", box)) + " " + box.IsOwned,
+            "UInt32 11 True",
+            "a resource of the component"
+        );
+        one.Drop(box);
+        Same(Show(one.Call("gone")), "UInt32 11", "it hears that C# let go");
+        Same(Error(() => one.Drop(box)).Split(':')[0], "InvalidOperationException", "twice");
+        Same(Error(() => one.Call("[method]box.number", box)).Split(':')[0], "ArgumentException", "one that is gone");
+        box = (ComponentResource)one.Call("[constructor]box", 5u);
+        one.Call("[static]box.eat", box);
+        Same(Show(one.Call("gone")), "UInt32 16", "one that C# gave away");
+        Same(Error(() => one.Drop(box)).Split(':')[0], "InvalidOperationException", "it is no more ours");
+    }
+
+    static void Mistakes(ComponentModule component)
+    {
+        ComponentInstance one = Make(component);
+        // C# that a component calls, and that calls the component.
+        add = c => (uint)c[0] == 0 ? 0u : (uint)one.Call("add", (uint)c[0] - 1, 0u) + 1;
+        Same(Show(one.Call("add", 20u, 0u)), "UInt32 20", "calls inside of calls");
+        Same(Error(() => one.Call("add", 100000u, 0u)).Split(':')[0], "Limit", "calls without end");
+        one = Make(component);
+        add = c => throw new InvalidOperationException("mine");
+        Same(Error(() => one.Call("add", 1u, 1u)), "InvalidOperationException: mine", "an exception of the game");
+        add = c => "a text";
+        Same(
+            Error(() => one.Call("add", 1u, 1u)).Split(':')[0],
+            "ArgumentException",
+            "a result of another type than the interface says"
+        );
+        Same(Error(() => one.Call("add", 1u)).Split(':')[0], "ArgumentException", "too few arguments");
+        Same(
+            Error(() => one.Call("nothing")),
+            "Unlinkable: the component exports no function nothing",
+            "a function that is not there"
+        );
+        Same(
+            Error(() => new ComponentInstance(component, null)).Split('#')[0],
+            "Unlinkable: unknown import: test:host/all@1.2.3",
+            "without functions"
+        );
+        one = new ComponentInstance(component, new ComponentImports { MissingFunctionsTrap = true });
+        Same(
+            Error(() => one.Call("add", 1u, 1u)),
+            "Trap: nothing gives the function add",
+            "a missing function when it is called"
+        );
+        add = c => (uint)c[0] + (uint)c[1];
+        Same(
+            Error(() => new ComponentModule(new byte[] { 0, 0x61, 0x73, 0x6D, 1, 0, 0, 0 })).Split(':')[0],
+            "Malformed",
+            "a module of something else"
+        );
+    }
+
+    // Whatever a component gives, the game sees a WasmTrap and nothing else.
+    static void Lies(ComponentModule component)
+    {
+        foreach (string lie in "overflow outside minus same tells case letter result option".Split(' '))
+        {
+            var one = new ComponentInstance(component, new ComponentImports().Add("tell", c => null));
+            Same(Error(() => one.Call(lie)).Split(':')[0].Replace("Limit", "Trap"), "Trap", "a lie: " + lie);
+        }
+        var honest = new ComponentInstance(component, new ComponentImports().Add("tell", c => null));
+        Same(((object[])honest.Call("few")).Length.ToString(), "3", "three lists in one place");
+    }
+
+    static void Memories(ComponentModule component)
+    {
+        var said = "";
+        var one = new ComponentInstance(component, new ComponentImports().Add("say", c => said += c[0] + ";"));
+        for (int i = 0; i < 3; i++)
+        {
+            Same(Show(one.Call("a", "x\u00e9")), "\"x\u00e9 from a\"", "a text into the first memory and back");
+            Same(Show(one.Call("b", "\u4e00y")), "\"\u4e00y from b\"", "a text into another memory and back");
+            // The first memory grows, and the other one moves.
+            one.Call("grow");
+        }
+        Same(said, "x\u00e9;\u4e00y;x\u00e9;\u4e00y;x\u00e9;\u4e00y;", "what both said to the game");
+        Same(Show(one.Call("throws", 0u)), "null", "a component with exceptions");
+        Same(Error(() => one.Call("throws", 1u)).Split(':')[0], "Exception", "one that it does not catch");
+    }
+
+    static void Refused(byte[] tool, string folder)
+    {
+        foreach (string line in File.ReadAllLines(Path.Combine(folder, "refuse.txt")))
+        {
+            string[] p = line.Split('\t');
+            string got = Error(() => Program.Convert(tool, File.ReadAllBytes(Path.Combine(folder, p[0] + ".wasm"))));
+            Same(
+                got.StartsWith("Unlinkable: the component cannot become a module: ") && got.Contains(p[1]) ? p[1] : got,
+                p[1],
+                "refused: " + p[0]
+            );
+        }
+        Same(
+            Error(() => Program.Convert(tool, tool)).Split(':').Last().Trim(),
+            "this is a module already, not a component",
+            "a module"
+        );
+        Same(
+            Error(() => Program.Convert(tool, new byte[3])).Split(':').Last().Trim(),
+            "this is no component",
+            "no file of this kind"
+        );
+    }
+
+    public static int Run(byte[] tool, string folder)
+    {
+        ComponentModule Get(string name)
+        {
+            return new ComponentModule(Program.Convert(tool, File.ReadAllBytes(Path.Combine(folder, name + ".wasm"))));
+        }
+        ComponentModule component = Get("values");
+        ComponentInstance one = Make(component);
+        Values(one);
+        // An error of the game in the middle of a call leaves nothing behind that the next one would see.
+        one = Make(component);
+        Later(one);
+        Resources(one);
+        Mistakes(component);
+        Lies(Get("bad"));
+        Same(
+            Show(new ComponentInstance(Get("two"), null).Call("context")),
+            "UInt32 700",
+            "the context of two components"
+        );
+        Memories(Get("memories"));
+        Refused(tool, folder);
+        Console.WriteLine("the side of C#: " + tests + " tests, " + wrong + " wrong");
+        return wrong;
+    }
+}

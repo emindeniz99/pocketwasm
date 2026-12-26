@@ -1,10 +1,13 @@
-// A game with the shop: game FILE.wasm FOLDER [COUNT]. FILE is the joined module, which needs nothing about components in the game, or with WASM_COMPONENTS the component itself. Both print the same. COUNT: so many calls, and how long one took.
+// A game with the shop: game FILE.wasm FOLDER [COUNT]. FILE is the module that the converter made, or with WASM_COMPONENTS the component itself. Both print the same. COUNT: so many calls, and how long one took.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
 using WasmCore;
+#if !WASM_COMPONENTS && !BARE
+using WasmCore.Converted;
+#endif
 
 static class Game
 {
@@ -29,54 +32,7 @@ static class Game
         return prices.TryGetValue(name, out uint price) ? price : (uint?)null;
     }
 
-#if WASM_COMPONENTS
-    sealed class Shop
-    {
-        const string Host = "game:shop/host@1.0.0",
-            Its = "game:shop/shop@1.0.0#";
-        readonly ComponentInstance one;
-
-        public Shop(byte[] file, Services services)
-        {
-            var store = new Store();
-            Imports raw = services.AddTo(new Imports());
-            one = new ComponentInstance(
-                new ComponentFile(file),
-                new ComponentImports()
-                    .Add("app:services/raw", raw, "app")
-                    .Add(Host, "log", c =>
-                    {
-                        Log((string)c[0]);
-                        return null;
-                    })
-                    .Add(Host, "price", c => Price((string)c[0])),
-                store
-            );
-        }
-
-        public Offer[] Offers(uint level)
-        {
-            var all = (object[])one.Call(Its + "offers", level);
-            var r = new Offer[all.Length];
-            for (int i = 0; i < r.Length; i++)
-            {
-                var its = (object[])all[i];
-                r[i].Name = (string)its[0];
-                r[i].Price = (uint)its[1];
-                r[i].Tags = Array.ConvertAll((object[])its[2], x => (string)x);
-            }
-            return r;
-        }
-
-        // Null and a rest, or why not.
-        public string Buy(string name, uint gold, out uint left)
-        {
-            var answer = (Case)one.Call(Its + "buy", name, gold);
-            left = answer.Index == 0 ? (uint)answer.Value : 0;
-            return answer.Index == 0 ? null : (string)answer.Value;
-        }
-    }
-#elif BARE
+#if BARE
     // For the size of the rest: it starts the module and calls nothing.
     sealed class Shop
     {
@@ -100,41 +56,60 @@ static class Game
         }
     }
 #else
-    // The C# that join-component wrote does all but this.
-    sealed class Shop : ShopPlugin.IHost
+    sealed class Shop
     {
-        readonly ShopPlugin.Shop one;
+        const string Host = "game:shop/host@1.0.0",
+            Its = "game:shop/shop@1.0.0#";
+        readonly ComponentInstance one;
 
         public Shop(byte[] file, Services services)
         {
-            one = new ShopPlugin.Shop(file, services.AddTo(new Imports()), this);
-        }
-
-        void ShopPlugin.IHost.Log(string text)
-        {
-            Game.Log(text);
-        }
-
-        uint? ShopPlugin.IHost.Price(string item)
-        {
-            return Game.Price(item);
+            Imports raw = services.AddTo(new Imports());
+            one = new ComponentInstance(
+#if WASM_COMPONENTS
+                new ComponentFile(file),
+                new ComponentImports()
+                    .Add("app:services/raw", raw, "app")
+#else
+                new ComponentModule(file),
+                new ComponentImports()
+#endif
+                    .Add(Host, "log", c =>
+                    {
+                        Log((string)c[0]);
+                        return null;
+                    })
+                    .Add(Host, "price", c => Price((string)c[0]))
+#if !WASM_COMPONENTS
+                ,
+                raw
+#endif
+            );
         }
 
         public Offer[] Offers(uint level)
         {
-            return Array.ConvertAll(one.Offers(level), x => new Offer
+            var all = (object[])one.Call(Its + "offers", level);
+            var r = new Offer[all.Length];
+            for (int i = 0; i < r.Length; i++)
             {
-                Name = x.Name,
-                Price = x.Price,
-                Tags = x.Tags,
-            });
+                var its = (object[])all[i];
+                r[i].Name = (string)its[0];
+                r[i].Price = (uint)its[1];
+                var tags = (object[])its[2];
+                r[i].Tags = new string[tags.Length];
+                for (int k = 0; k < tags.Length; k++)
+                    r[i].Tags[k] = (string)tags[k];
+            }
+            return r;
         }
 
+        // Null and a rest, or why not.
         public string Buy(string name, uint gold, out uint left)
         {
-            ShopPlugin.Answer answer = one.Buy(name, gold);
-            left = answer.Sold;
-            return answer.Refused;
+            var answer = (Case)one.Call(Its + "buy", name, gold);
+            left = answer.Index == 0 ? (uint)answer.Value : 0;
+            return answer.Index == 0 ? null : (string)answer.Value;
         }
     }
 #endif
