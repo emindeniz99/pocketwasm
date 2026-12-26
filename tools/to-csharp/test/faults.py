@@ -98,10 +98,16 @@ def noticed(i):
 for half, test in TESTS:
     if subprocess.run(command(project, test), env=environment(half, home) if test[0] == "attack" else dict(os.environ, HALF=half), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
         sys.exit("fails without a fault: %s, HALF=%s" % (" ".join(test), half))
+
+
+def told(i):
+    r = noticed(i)
+    print("%s: %s" % r, flush=True)
+    return r
+
+
 with ThreadPoolExecutor(int(os.environ.get("JOBS", os.cpu_count()))) as pool:
-    results = list(pool.map(noticed, range(len(FAULTS))))
-for name, what in results:
-    print("%s: %s" % (name, what))
+    results = list(pool.map(told, range(len(FAULTS))))
 bad = [r for r in results if not r[1].startswith("noticed")]
 print("%d faults, %d not noticed" % (len(results), len(bad)))
 shutil.rmtree(home)
