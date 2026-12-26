@@ -6,7 +6,7 @@ objects: with typed references to functions and garbage collection in the build,
 Without "random": the faults of faults.txt, all of which the tests together have to notice; ends with 1 when one gets through.
 random COUNT: so many small changes at places chosen by SEED: another comparison, sign, number or a statement less. It prints those that nobody noticed: some change nothing that can be seen, the others show
 what no test covers.
-A fault is noticed when the official tests, with those of test/Spec/own, the random modules (test/Random, made once) or the tests of test/Safety (without attacks and damage), test/Use and test/Attack (misbehave) fail or do not end.
+A fault is noticed when the official tests, with those of test/Spec/own, the random modules (test/Random, made once) or the tests of test/Safety (without attacks and damage), test/Use and test/Attack (misbehave; repairs and lines when nobody else noticed it) fail or do not end.
 -only PART: only faults in that file, such as Compiler. Needs what those tests need. Uses all cores.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -117,6 +117,9 @@ def judge(name, file, old, new, place=None):
             noticed.add(kind)
             if not every:
                 break
+    # These take longer, and some of them measure time.
+    if not noticed and not all(run(folder / "attack.dll", *command, project / "test/Attack/known.txt") for command in (("repairs",), ("lines", texts))):
+        noticed.add("attack")
     return noticed
 
 
@@ -126,6 +129,7 @@ def listed():
         lines = [x for x in block.split("\n") if x and not x.startswith("#")]
         if lines:
             assert len(lines) == 4, block
+            assert lines[2][2:].replace("\\n", "\n").replace("\\t", "\t") in CORE[lines[1]], "the core has changed there: " + block
             r.append((lines[0], lines[1], *(x[2:].replace("\\n", "\n").replace("\\t", "\t") for x in lines[2:])))
     return r
 
@@ -160,6 +164,9 @@ only = arguments[arguments.index("-only") + 1] if "-only" in arguments else None
 named = arguments[arguments.index("-name") + 1] if "-name" in arguments else ""
 modules = expectations()
 made = programs()
+texts = Path(tempfile.mkdtemp(prefix="texts.", dir=cache))
+for f in (project / "test/Attack/programs/objects").glob("*.wat"):
+    subprocess.run(["wasm-tools", "parse", f, "-o", texts / (f.stem + ".wasm")], check=True)
 every = arguments[:1] != ["random"]  # to look for gaps, one kind of test that notices is enough
 files = subprocess.run([project / "test/Use/run.sh"], check=True, capture_output=True, text=True, env={**os.environ, "FILL": "1"}).stdout.strip()
 if arguments[:1] == ["random"]:

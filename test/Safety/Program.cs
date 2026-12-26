@@ -685,6 +685,14 @@ static class Program
 		long before = store.BytesUsed;
 		Check(grow.Call("f", 100) == -1 && store.BytesUsed - before < 500 && grow.Memory.Pages == 1, "a grow that does not fit");
 		Check(grow.Call("f", 2) == 1 && grow.Memory.Pages == 3, "one that fits");
+		// The compiler asks for room while the code of a function grows, not only at its end: here an operation that does not exist would come first.
+		Func<byte[], int, string> compile = (b, bytes) => End(() => new Instance(new Module(b, false), null, new Store(new Limits { Bytes = bytes })).Call("f"));
+		byte[] endless = One(none, Repeat(100000, 0x23, 0, 0x24, 0), 0xFF).Add(6, I32, 1, 0x41, 0, 0x0B).Bytes();
+		Check(compile(endless, 1 << 20) == "Limit" && compile(endless, 1 << 24) == "Malformed", "code that is too much before it ends");
+#if !WASM_NO_EXCEPTIONS
+		byte[] clauses = One(none, 0x1F, 0x40, U(1000), Repeat(1000, 2, 0), 0xFF).Bytes();
+		Check(compile(clauses, 60000) == "Limit" && compile(clauses, 1 << 20) == "Malformed", "clauses that are too many before the code ends");
+#endif
 
 #if !WASM_NO_GC
 		// A list that stays takes 16 bytes for each of its nodes, a list that goes nothing.

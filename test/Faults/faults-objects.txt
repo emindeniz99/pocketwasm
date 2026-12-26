@@ -7,18 +7,18 @@ References.cs
 
 types outside of a group are compared by their place in the file
 References.cs
-< (n < start ? numbers[n] + 1 << 1
-> (n < start ? n + 1 << 1
+< place = n < start ? numbers[n] : n - start;
+> place = n < start ? n : n - start;
 
 a type that names itself looks like one that names another
 References.cs
-< n - start + 1 << 1 | 1)
-> n - start + 1 << 1)
+< | (n < start ? 1 : 2);
+> | 1;
 
 null and not null are the same type
 References.cs
-< << 9 | t & Type.NotNull | 1;
-> << 9 | 1;
+< kind = t & Type.NotNull | (
+> kind = (
 
 a reference that can be null stands where none may
 References.cs
@@ -357,7 +357,7 @@ Exceptions.cs
 
 the result of a C# function that waits is what it returned
 Store.cs
-< if (Waits) return;
+< if (Waits) { running.Waits.Loose = f.Loose; return; }
 > ;
 
 an exception that C# keeps does not keep its objects
