@@ -1,10 +1,7 @@
 // The code between a script and the game. It is JavaScript and written anew for each script, from the types in game.d.ts and in the script.
 // Only numbers, texts, booleans, null and byte arrays go to C# and come back; lists and objects travel as JSON. The compilers and the engines all run this same text, so a difference between two of them is theirs.
 import ts from 'typescript'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 
-const globals = fileURLToPath(new URL('globals.d.ts', import.meta.url))
 export const slash = (p) => p.replaceAll('\\', '/')
 
 /** A mistake of the script: where it is and what to do. level: error, warning. */
@@ -13,19 +10,19 @@ export function message(level, node, text, file = node?.getSourceFile()) {
   return { level, file: file?.fileName, line: at ? at.line + 1 : 0, column: at ? at.character + 1 : 0, text }
 }
 
-/** Reads a script, what it imports, and the types of the game. */
-export function read(script, game) {
+/** Reads a script, what it imports, and the types of the game. place says where the files are: { host: what the TypeScript compiler asks for files, globals: the path of globals.d.ts }. */
+export function read(script, game, { host, globals }) {
   const options = {
     target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, moduleDetection: ts.ModuleDetectionKind.Force, lib: ['lib.es2023.d.ts'], types: [],
     strict: true, noEmit: true, allowJs: true, checkJs: false, allowImportingTsExtensions: true, erasableSyntaxOnly: true, verbatimModuleSyntax: true, skipLibCheck: true,
   }
-  const program = ts.createProgram([globals, ...(game ? [game] : []), script], options), checker = program.getTypeChecker()
+  const program = ts.createProgram([globals, ...(game ? [game] : []), script], options, host(options)), checker = program.getTypeChecker()
   const messages = ts.getPreEmitDiagnostics(program).map(d => {
     const at = d.file?.getLineAndCharacterOfPosition(d.start)
     return { level: 'error', file: d.file?.fileName, line: at ? at.line + 1 : 0, column: at ? at.character + 1 : 0, text: ts.flattenDiagnosticMessageText(d.messageText, ' ') }
   })
   const files = program.getSourceFiles().filter(f => !f.isDeclarationFile && !program.isSourceFileFromExternalLibrary(f))
-  return { program, checker, files, main: program.getSourceFile(script), game: game && program.getSourceFile(game), messages }
+  return { program, checker, files, globals, main: program.getSourceFile(script), game: game && program.getSourceFile(game), messages }
 }
 
 // ---- what kind of value a type is
@@ -163,7 +160,7 @@ export const hostText = (functions) => hostNames(functions).map(n => {
 const mine = new Set(['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'console'])
 
 /** The names of globals.d.ts that a file uses: an import of them goes in front of its first line, so each line keeps its number. */
-export function front(checker, file) {
+export function front({ checker, globals }, file) {
   const used = new Set()
   const visit = (node) => {
     if (ts.isIdentifier(node) && mine.has(node.text)) {
@@ -176,4 +173,11 @@ export function front(checker, file) {
   return used.size ? `import { ${[...used].join(', ')} } from "game:start"; ` : ''
 }
 
-export const relative = (from, to) => { const r = slash(path.relative(from, to)); return r.startsWith('.') ? r : './' + r }
+/** The way from a folder to a file, both with / and from the root. */
+export const relative = (from, to) => {
+  const a = from.split('/').filter(Boolean), b = to.split('/').filter(Boolean)
+  let same = 0
+  while (same < a.length && same < b.length - 1 && a[same] === b[same]) same++
+  return [...a.slice(same).map(() => '..'), ...b.slice(same)].join('/').replace(/^(?!\.\.\/)/, './')
+}
+export const folder = (file) => file.slice(0, Math.max(1, file.lastIndexOf('/')))

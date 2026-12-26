@@ -46,8 +46,9 @@ namespace WasmCore.Scripts
 			allocate = Own("__jz_alloc", 1); drain = Own("__jz_mt_drain", 0); compact = Own("__jz_compact", 1); mark = Own("__jz_base", 1);
 			heap = wasm.Export("__jz_heap") as Global; cost = wasm.Export("__jz_g_cost") as Global;
 			// The code at the top of the script.
-			Own("_initialize", 0)?.Call();
-			drain?.Call();
+			Function start = Own("_initialize", 0);
+			if (start != null) Paid(start.Call());
+			if (drain != null) Paid(drain.Call());
 			bottom = Top();
 		}
 
@@ -89,14 +90,77 @@ namespace WasmCore.Scripts
 					a[i] = i < arguments.Length ? Give(arguments[i]) : Null;
 					if (signature[i] == 'd' && (a[i] & Mask) == Box && a[i] != Box) throw new ArgumentException("argument " + i + " of " + name + " is a number");
 				}
-				object r = Take(Paid(f.Call(a)));
-				if (depth == 1) { if (drain != null) Paid(drain.Call()); Compact(); }
+				object r;
+#if !WASM_NO_PAUSE
+				if (MayWait && depth == 1) r = Go(f.Begin(a), false);
+				else
+#endif
+				r = Take(Paid(f.Call(a)));
+				if (depth == 1 && !MayWait) { if (drain != null) Paid(drain.Call()); Compact(); }
 				ended = true;
 				return r;
 			}
 			catch (Exception e) when (!(e is WasmTrap)) { ended = true; throw; }
-			finally { depth--; IsBroken |= !ended; }
+			finally { Leave(ended); }
 		}
+
+		void Leave(bool ended)
+		{
+			IsBroken |= !ended;
+#if !WASM_NO_PAUSE
+			// One that waits is still open: what runs meanwhile is a call inside of it.
+			if (depth == 1 && stands != null) return;
+#endif
+			depth--;
+		}
+
+#if !WASM_NO_PAUSE
+		/// <summary>Whether functions of the game may use <see cref="Script.Wait"/>.</summary>
+		public bool MayWait;
+
+		// The call that stands still, whether it is the one for promises that comes after each other, and where its answer goes.
+		Execution stands;
+		bool last;
+		Pending pending;
+
+		protected override bool CanWait { get { return MayWait && depth == 1 && begun; } }
+		bool begun;
+
+		// Runs a call and then what promises wait for. Both can stand still.
+		object Go(Execution x, bool promises)
+		{
+			object r = null;
+			for (; ; )
+			{
+				begun = true;
+				bool done;
+				try { done = x.Run(limits.Fuel); }
+				finally { begun = false; }
+				Steps += Math.Max(0, limits.Fuel - wasm.Store.Fuel);
+				if (!done && !x.IsWaiting) { x.Stop(); throw new WasmTrap(TrapKind.Limit, "out of fuel: the script took too many steps"); }
+				if (!done) { stands = x; last = promises; return r; }
+				if (promises) { Compact(); return r; }
+				r = Take(x.Result);
+				if (drain == null) { Compact(); return r; }
+				x = drain.Begin(); promises = true;
+			}
+		}
+
+		protected override void Resume(object value)
+		{
+			if (IsBroken) throw new InvalidOperationException("the script reached a limit or broke before: take a new one");
+			if (depth != 1) throw new InvalidOperationException("the script is running");
+			long given = Give(value);
+			Execution x = stands;
+			Asked = null; stands = null;
+			pending.Done(given);
+			bool ended = false;
+			try { Go(x, last); ended = true; }
+			finally { Leave(ended); }
+		}
+#else
+		const bool MayWait = false;
+#endif
 
 		// JZ frees nothing of what calls keep or leave behind until somebody asks: as its own bridge for JavaScript does, after each 16th call, when there is twice as much as was alive the last time.
 		// C# holds no place in the memory between two calls, so everything above the start may move.
@@ -114,6 +178,9 @@ namespace WasmCore.Scripts
 			object r = Host(name, a);
 			c.Spend((r is string text ? text.Length : 1) + Work);
 			Work = 0;
+#if !WASM_NO_PAUSE
+			if (r != null && r == Asked) { pending = c.Wait(); return 0; }
+#endif
 			return Give(r);
 		}
 

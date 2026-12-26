@@ -1,0 +1,40 @@
+// The core in a worker, as .NET WebAssembly, with the game of the preview beside it. { id, do, ... } -> { id, ... }, and { show, value, time } whenever the player would see something new.
+import { game as preview } from 'preview'
+// A name that the bundler does not know: the file stands beside this one.
+const { dotnet } = await import(new URL('./_framework/dotnet.js', import.meta.url).href)
+
+let game, kinds
+globalThis.log = (level, line) => postMessage({ show: 'log', value: { level, line } })
+globalThis.game = (name, text) => {
+  const f = kinds[name], a = JSON.parse(text).map((v, i) => f.parameters[i]?.is === 'json' && v !== null ? JSON.parse(v) : v)
+  postMessage({ show: 'call', value: { name, with: a.slice(0, f.parameters.length).filter((_, i) => f.parameters[i].is !== 'callback') } })
+  try {
+    const r = game.functions[name](...a) ?? null
+    return JSON.stringify({ gives: f.result.is === 'json' && r !== null ? JSON.stringify(r) : r })
+  } catch (e) { return JSON.stringify({ error: String(e?.message ?? e) }) }
+}
+const { getAssemblyExports, getConfig, runMain } = await dotnet.create()
+await runMain()
+const { Exports } = await getAssemblyExports(getConfig().mainAssemblyName)
+
+const does = {
+  play: ({ plan, wasm, fuel, bytes }) => ({ lines: Exports.Play(JSON.stringify(plan), wasm, fuel, bytes) }),
+  open({ wasm, functions, player, fuel, bytes, now }) {
+    kinds = Object.fromEntries(functions.theirs.map(f => [f.name, f]))
+    game = preview(player, (show, value) => postMessage({ show, value }))
+    for (const what of ['shop', 'badge', 'dialog']) postMessage({ show: what, value: null })
+    postMessage({ show: 'player', value: player })
+    const missing = functions.theirs.filter(f => !game.functions[f.name]).map(f => f.name)
+    if (missing.length) return { error: `the preview has no ${missing.join(', ')}: add it to preview.mjs` }
+    return JSON.parse(Exports.Open(wasm, Object.keys(kinds).join(' '), game.waits.map(n => n + ' ').join(''), fuel, bytes, now))
+  },
+  call: ({ name, with: a, functions }) => JSON.parse(Exports.Call(name, JSON.stringify(a.map((v, i) => functions.ours.find(f => f.name === name).parameters[i]?.is === 'json' && v !== null ? JSON.stringify(v) : v)))),
+  touch({ button }) { const id = game.touch(); return id === null ? {} : JSON.parse(Exports.Answer(JSON.stringify(id), JSON.stringify(button))) },
+  advance: ({ milliseconds }) => JSON.parse(Exports.Advance(milliseconds)),
+}
+addEventListener('message', ({ data }) => {
+  let r
+  try { r = does[data.do](data) } catch (e) { r = { error: 'a fault of the preview: ' + (e?.message ?? e) } }
+  postMessage({ id: data.id, ...r })
+})
+postMessage({ ready: true })

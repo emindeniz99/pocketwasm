@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { bundle, show, types } from '../bundle.mjs'
+import { bundle, disk, show, types } from '../disk.mjs'
 import { front, read, relative, slash } from '../glue.mjs'
 import { writeTyped } from './glue.mjs'
 
@@ -20,7 +20,7 @@ if (!script.endsWith('.ts')) { console.error('scriptc takes TypeScript: build.mj
 const got = bundle(script, game, false)
 show(got.messages)
 if (!got.modules) process.exit(1)
-const all = read(script, game && slash(path.resolve(game))), typed = writeTyped(all, got.functions, all.main)
+const all = read(script, game && slash(path.resolve(game)), disk), typed = writeTyped(all, got.functions, all.main)
 show(typed.messages)
 if (typed.messages.length) process.exit(1)
 
@@ -30,7 +30,7 @@ try {
     const name = relative(root, file.fileName), up = slash(path.posix.relative(path.posix.dirname(name), '.')) || '.'
     if (name.startsWith('../')) { console.error(`${name}: a file above the folder of the script`); process.exit(1) }
     fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true })
-    fs.writeFileSync(path.join(folder, name), front(all.checker, file).replace('"game:start"', `"${up}/game.start.ts"`) + file.text.replace(/(\bfrom\s*)(["'])game\2/g, `$1"${up}/game.ts"`))
+    fs.writeFileSync(path.join(folder, name), front(all, file).replace('"game:start"', `"${up}/game.start.ts"`) + file.text.replace(/(\bfrom\s*)(["'])game\2/g, `$1"${up}/game.ts"`))
   }
   for (const [name, text] of Object.entries(typed.files)) fs.writeFileSync(path.join(folder, name), text)
   if (process.env.KEEP) fs.cpSync(folder, process.env.KEEP, { recursive: true })
