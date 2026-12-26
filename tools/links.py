@@ -2,7 +2,7 @@
 
 1. Links of all .md files: the file, and the heading behind a #.
 2. What does not go into the public repository, by the list "exclude" in scripts/split-repo/split.config.json of the repository around this project: no file that goes may name one of those. Only where that file is.
-3. Links and names that lead out of the project, such as ../../AGENTS.md. Only PLAN.md may, which stays.
+3. Links and names that lead out of the project, such as ../../AGENTS.md, and words about the sessions of the agents that made it, which nobody outside can follow. Only PLAN.md may, which stays.
 """
 import json
 import os
@@ -22,7 +22,7 @@ if os.path.exists(LIST):
         stays = next((e["exclude"] for e in json.load(f)["exports"] if e["name"] == "csharp-wasm-core"), [])
 # A report is named by its file alone too.
 NAMED = re.compile(r"(?<![\w-])(%s)" % "|".join(re.escape(s.replace("docs/research/", "").rstrip("/")) for s in stays)) if stays else None
-OUT = re.compile(r"csharp-js-engine/docs|\bplayground\b|\bmonorepo\b|(?:feat|fix|test|review|docs)/csharp-wasm|\.claude/|scripts/split-repo")
+OUT = re.compile(r"csharp-js-engine/docs|\bplayground\b|\bmonorepo\b|(?:feat|fix|test|review|docs)/csharp-wasm|\.claude/|scripts/split-repo|\b[Ss]essions? (?:that|of the)\b|\b(?:core|components|attack|scripts|languages)(?:'s)? session\b")
 bad, links = [], 0
 
 

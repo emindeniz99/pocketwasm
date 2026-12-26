@@ -1,5 +1,5 @@
 // The network of WasiHttp.cs in a game of Unity: UnityWebRequest. Tried on an iPad and a Moto, see docs/research/2026-12-26-phones.md.
-#if UNITY_2021_3_OR_NEWER && WASM_COMPONENTS && !WASM_NO_SERVICES
+#if UNITY_2021_3_OR_NEWER && !WASM_NO_SERVICES
 using System;
 using System.Collections;
 using System.Collections.Generic;

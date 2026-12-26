@@ -44,7 +44,7 @@ On a class it misses the classes and structs inside of it, lambdas, iterators an
 | Modules as C#: the official tests and the limits | not tried | **0** wrong |
 | `use`, `wasi`, `components`, `programs`, `http`, `more`, the attacks | not tried | **0** wrong |
 
-97 is the number that the Mac found with Unity 6000.6.7. The 4 are the signalling NaN that phones have too.
+97 is the number that the Mac found with Unity 6000.6.7. The 4 are the signalling NaN that phones have too; since the core makes them quiet by itself, all 64,201 pass in Chromium.
 
 `bench/unchecked.py` reads the C++ of each such build and fails when a function of ours reaches into an array without a check. Known are `N.In` of `Compiled.cs`, whose place is always inside of a piece, and `List.Add` of .NET. In the code from before it finds 374.
 

@@ -11,9 +11,37 @@ using System.IO;
 using System.Text;
 using WasmCore;
 using WasmCore.Components;
+#if WASM_CONVERTED
+using WasmCore.Converted;
+#endif
 
 static partial class Program
 {
+    // files: the program, then the plugins. WASM_CONVERTED: the converter, the file CONVERTER, makes one module of them.
+    static ComponentInstance Start(WasiHttp http, Services services, List<byte[]> files, bool lets, Limits limits)
+    {
+        var imports = new ComponentImports { MissingFunctionsTrap = lets };
+#if WASM_CONVERTED
+        tool = tool ?? File.ReadAllBytes(Environment.GetEnvironmentVariable("CONVERTER"));
+        var converter = new ComponentConverter(tool, files.ToArray());
+        while (!converter.Run(1000)) { }
+        return new ComponentInstance(
+            new ComponentModule(converter.Result),
+            imports,
+            http.AddTo(services.AddTo(new Imports())),
+            new Store(limits)
+        );
+    }
+
+    static byte[] tool;
+#else
+        var plugins = new ComponentFile[files.Count - 1];
+        for (int i = 0; i < plugins.Length; i++)
+            plugins[i] = new ComponentFile(files[i + 1]);
+        return http.Start(services, new ComponentFile(files[0]), plugins, imports, limits);
+    }
+#endif
+
     static int Main(string[] a)
     {
         if (a[0] == "rules")
@@ -30,10 +58,9 @@ static partial class Program
         string want = File.ReadAllText(a[3]);
         var said = new StringBuilder();
         var log = new List<string>();
-        var plugins = new ComponentFile[a.Length - 4];
-        for (int i = 0; i < plugins.Length; i++)
-            plugins[i] = new ComponentFile(File.ReadAllBytes(a[4 + i]));
-        var program = new ComponentFile(File.ReadAllBytes(a[2]));
+        var files = new List<byte[]> { File.ReadAllBytes(a[2]) };
+        for (int i = 4; i < a.Length; i++)
+            files.Add(File.ReadAllBytes(a[i]));
         string home = "http://127.0.0.1:8080";
         Action<HttpRequest, Action<HttpAnswer>> send = Fake;
 #if NET
@@ -69,7 +96,7 @@ static partial class Program
         long slowest = 0;
         try
         {
-            ComponentInstance one = http.Start(services, program, plugins, null, new Limits { Fuel = 2000000000 });
+            ComponentInstance one = Start(http, services, files, false, new Limits { Fuel = 2000000000 });
             // A command, or a component with a function check that gives a text.
             ComponentCall run = one.Has("check")
                 ? one.Begin("check", home, services.Arguments[2])

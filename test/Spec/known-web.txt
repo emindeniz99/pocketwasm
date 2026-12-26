@@ -1,9 +1,0 @@
-# As known.txt, for a program in a browser. clang makes one instruction of Math.Truncate there, and as on phones it gives a signalling NaN back as it is: docs/research/2026-12-26-phones.md.
-2.0 f64:2496 a signalling NaN stays one
-2.0 f64:2498 a signalling NaN stays one
-2.0 simd_simd_f64x2_rounding:271 a signalling NaN stays one
-2.0 simd_simd_f64x2_rounding:273 a signalling NaN stays one
-3.0 f64:2496 a signalling NaN stays one
-3.0 f64:2498 a signalling NaN stays one
-3.0 simd_simd_f64x2_rounding:271 a signalling NaN stays one
-3.0 simd_simd_f64x2_rounding:273 a signalling NaN stays one

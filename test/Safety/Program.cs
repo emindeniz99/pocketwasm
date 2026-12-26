@@ -711,9 +711,89 @@ static class Program
         }
     }
 
+    // From the fifth turn on the main loop leaves the thread's stack before it calls C#. What a module does and what it costs must not depend on that.
+    static void Turns()
+    {
+        var b = new Build()
+            .Type("i", "i")
+            .Type("i", "")
+            .Add(2, "e", "h", 0, 0)
+            .Add(2, "e", "down", 0, 0)
+            .Function(0, null, 0x20, 0, 0x10, 0, 0x20, 0, 0x10, 0, 0x6A)
+            .Function(0, null, 0x20, 0, 0x10, 1)
+            .Export("twice", 0, 2)
+            .Export("down", 0, 3);
+        var names = new List<string> { "twice" };
+#if !WASM_NO_TAIL_CALLS
+        b.Function(0, null, 0x20, 0, 0x12, 0)
+            .Function(0, null, 0x20, 0, 0x10, 4, 0x20, 0, 0x6A)
+            .Export("tail", 0, 4)
+            .Export("inside", 0, 5);
+        names.AddRange(new[] { "tail", "inside" });
+#if !WASM_NO_EXCEPTIONS
+        // throw; catches what C# lets through; does not, and its caller does.
+        b.Add(13, 0, 1)
+            .Function(0, null, 0x20, 0, 0x08, 0)
+            .Function(0, null, 0x02, I32, 0x1F, I32, 1, 0, 0, 0, 0x20, 0, 0x10, 0, 0x0B, 0x0B, 0x20, 0, 0x6A)
+            .Function(0, null, 0x02, I32, 0x1F, I32, 1, 0, 0, 0, 0x20, 0, 0x10, 2, 0x0B, 0x0B, 0x20, 0, 0x6A)
+            .Function(0, null, 0x02, I32, 0x1F, I32, 1, 0, 0, 0, 0x20, 0, 0x10, 5, 0x0B, 0x0B, 0x20, 0, 0x6A)
+            .Export("throw", 0, 6)
+            .Export("try", 0, 7)
+            .Export("caller", 0, 8)
+            .Export("tried", 0, 9);
+        names.AddRange(new[] { "try", "caller", "tried" });
+#endif
+#endif
+        var module = new Module(b.Bytes());
+        foreach (string inner in new[] { "nothing", "trap", "twice", "throw" })
+        foreach (string name in names)
+        {
+            string near = null;
+            foreach (int turns in new[] { 1, 4, 5, 9 })
+            {
+                Instance one = null;
+                int depth = 0,
+                    calls = 0;
+                var said = new System.Text.StringBuilder();
+                one = new Instance(
+                    module,
+                    new Imports()
+                        .Add("e", "h", "i:i", c =>
+                        {
+                            if (++calls % 2 == 0 || inner == "nothing" || inner == "throw" && !names.Contains("try"))
+                                return c.Int(0) * 3;
+                            if (inner == "trap")
+                                throw new InvalidOperationException("mine");
+                            return one.Call(inner, 7);
+                        })
+                        .Add("e", "down", "i:i", c =>
+                        {
+                            if (++depth < turns)
+                                return one.Call("down", 0);
+                            // With each amount of steps, so that it ends in each place.
+                            for (long steps = 0; steps < 200; steps++)
+                            {
+                                calls = 0;
+                                one.Store.Fuel = steps;
+                                long r = 0;
+                                string end = End(() => r = one.Call(name, 5));
+                                said.Append(end + " " + r + " " + one.Store.Fuel + ", ");
+                            }
+                            one.Store.Fuel = 1000000;
+                            return 0;
+                        })
+                );
+                string all = End(() => one.Call("down", 0)) + ": " + said;
+                near = near ?? all;
+                Check(all == near && all.Length > 1000, name + " with " + inner + " after " + turns + " turns");
+            }
+        }
+    }
+
     static void Callbacks()
     {
         States();
+        Turns();
         // A module with the import h and the functions: call(i) = h(i) + 1; loop() for ever; bad() has an unreachable; grow() grows the memory; get(at) reads a byte; deep(n) calls itself n times, then h.
         byte[] b = new Build()
             .Type("i", "i")
@@ -2309,20 +2389,19 @@ static class Program
         x.Run(100);
         Execution y = one.Begin("sum", 2000),
             z = one.Begin("sum", 10);
-        Check(
-            !y.Run(100) && !x.Run(100000) && !x.RunFor(1000000) && !x.IsDone && !x.IsWaiting,
-            "the older of two waits for the younger one"
-        );
+        Check(!y.Run(100) && !x.Run(100) && !y.Run(100) && !x.IsDone && !x.IsWaiting, "two by turns");
         Check(z.Run(1000) && z.Result == 55, "a third one that ends");
         while (!y.Run(1000)) { }
         while (!x.Run(1000)) { }
-        Check(y.Result == 2001000 && x.Result == 500500, "one after the other");
+        Check(y.Result == 2001000 && x.Result == 500500, "and both come to their end");
         x = one.Begin("sum", 1000);
         x.Run(100);
         y = one.Begin("sum", 2000);
         y.Run(100);
         x.Stop();
-        Check(y.IsDone && one.Call("sum", 4) == 10, "with the older one the newer one stops too");
+        Check(!y.IsDone && one.Call("sum", 4) == 10, "the older one stops, and the newer one goes on");
+        while (!y.Run(1000)) { }
+        Check(y.Result == 2001000, "to its end");
         x = one.Begin("sum", 1000);
         x.Run(100);
 #if !WASM_NO_SNAPSHOTS
@@ -2356,6 +2435,47 @@ static class Program
         x = at.Begin("run");
         Check(!x.Run(10000) && calls > 1000 && calls < 10000, "steps of a loop that waits: " + calls + " calls");
         x.Stop();
+#if !WASM_NO_SNAPSHOTS
+        x = one.Begin("sum", 1000);
+        x.Run(100);
+        Check(
+            one.Begin("sum", 5).Run(1000) && End(() => one.Save()) == "InvalidOperationException",
+            "a state while a call is paused whose place another one took"
+        );
+        x.Stop();
+        Check(End(() => one.Save()) == "returned", "a state after it stopped");
+#endif
+        // Many in any order, with other calls between them: what each gives, and that nothing stays counted.
+        long free = one.Store.BytesUsed;
+        var turns = new Random(4);
+        var many = new Execution[300];
+        var sums = new int[300];
+        int ended = 0,
+            badSums = 0;
+        for (int i = 0; i < 60000; i++)
+        {
+            int k = turns.Next(many.Length);
+            if (many[k] == null)
+                many[k] = one.Begin("sum", sums[k] = turns.Next(1, 400));
+            else if (turns.Next(200) == 0)
+            {
+                many[k].Stop();
+                many[k] = null;
+            }
+            else if (many[k].Run(turns.Next(1, 300)))
+            {
+                if (many[k].Result != sums[k] * (sums[k] + 1) / 2)
+                    badSums++;
+                ended++;
+                many[k] = null;
+            }
+            if (turns.Next(50) == 0 && one.Call("sum", 20) != 210)
+                badSums++;
+        }
+        Check(badSums == 0 && ended > 3000 && one.Store.BytesUsed > free, "300 calls in any order: " + ended);
+        foreach (Execution each in many)
+            each?.Stop();
+        Check(one.Store.BytesUsed == free, "nothing stays counted: " + (one.Store.BytesUsed - free));
         // As deep as the limits allow.
         x = one.Begin("wide", 1);
         string end = "returned";
@@ -2419,6 +2539,27 @@ static class Program
         };
         x = one.Begin("ask", 1);
         Check(x.Run(1000) && x.Result == 9, "a result that comes before the function ends");
+        // Each time that it went on gave the module as many steps as the call stands behind the start of its function, and Run never came back.
+        long often = 0;
+        x = new Instance(
+            new Module(
+                new Build()
+                    .Type()
+                    .Add(2, "e", "f", 0, 0)
+                    .Add(6, 0x7F, 1, 0x41, 0, 0x0B)
+                    .Function(0, null, Build.Repeat(100, 0x23, 0, 0x24, 0), 0x03, 0x40, 0x10, 0, 0x0C, 0, 0x0B)
+                    .Export("loop", 0, 1)
+                    .Bytes()
+            ),
+            new Imports().Add("e", "f", ":", c =>
+            {
+                if (++often > 100000)
+                    throw new InvalidOperationException("for ever");
+                c.Wait().Done();
+                return 0;
+            })
+        ).Begin("loop");
+        Check(End(() => x.Run(10000)) == "returned" && !x.IsDone && often <= 10000, "a loop of such calls: " + often);
         now = c =>
         {
             Pending mine = c.Wait();

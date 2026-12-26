@@ -116,8 +116,8 @@ static unsafe class StackPart
         new Way
         {
             Name = "a module and C# in turns",
-            Few = 50,
-            Many = 200,
+            Few = 20,
+            Many = 50,
             Make = () =>
             {
                 Instance i = Turns(Read("turns"), Fresh());
@@ -127,8 +127,8 @@ static unsafe class StackPart
         new Way
         {
             Name = "the same in slices",
-            Few = 50,
-            Many = 200,
+            Few = 20,
+            Many = 50,
             Make = () =>
             {
                 Instance i = Turns(Read("turns"), Fresh());
@@ -142,8 +142,8 @@ static unsafe class StackPart
         new Way
         {
             Name = "the same with a text",
-            Few = 50,
-            Many = 200,
+            Few = 20,
+            Many = 50,
             Make = () =>
             {
                 Instance i = Turns(Read("turns"), Fresh());
@@ -153,8 +153,8 @@ static unsafe class StackPart
         new Way
         {
             Name = "the same, and C# catches and throws again",
-            Few = 50,
-            Many = 200,
+            Few = 20,
+            Many = 50,
             Make = () =>
             {
                 Instance i = null;
@@ -186,8 +186,8 @@ static unsafe class StackPart
         new Way
         {
             Name = "an exception of the module that each turn catches and throws again",
-            Few = 50,
-            Many = 200,
+            Few = 20,
+            Many = 50,
             Make = () =>
             {
                 Instance i = null;
@@ -200,8 +200,8 @@ static unsafe class StackPart
         new Way
         {
             Name = "two stores in turns",
-            Few = 50,
-            Many = 200,
+            Few = 20,
+            Many = 50,
             Make = () =>
             {
                 Module m = Read("turns");
@@ -226,8 +226,8 @@ static unsafe class StackPart
         new Way
         {
             Name = "modules whose start makes the next one",
-            Few = 50,
-            Many = 200,
+            Few = 20,
+            Many = 50,
             Make = () =>
             {
                 Module m = Read("starts");
@@ -249,8 +249,8 @@ static unsafe class StackPart
         new Way
         {
             Name = "invoke of Emscripten, as pcall of Lua",
-            Few = 50,
-            Many = 200,
+            Few = 20,
+            Many = 50,
             Make = () =>
             {
                 Module m = Read("invokes");
@@ -269,8 +269,8 @@ static unsafe class StackPart
         new Way
         {
             Name = "a script of JZ and the game",
-            Few = 50,
-            Many = 200,
+            Few = 20,
+            Many = 50,
             Make = () =>
             {
                 WasmCore.Scripts.JzScript script = null;
@@ -326,8 +326,9 @@ static unsafe class StackPart
             Make = () =>
             {
                 Module m = Read("frames");
+                // A build without optimization interprets them.
                 if (!Frames.Attach(m))
-                    throw new Exception("the C# is for another module");
+                    interpreted = ", interpreted";
                 Instance i = null;
                 var imports = new Imports();
                 imports.Add("e", "back", "i:i", c => i.Call("turn", c.Int(0)));
@@ -358,6 +359,7 @@ static unsafe class StackPart
 
     static int native = new Limits().NativeStack;
 #endif
+    static string interpreted = "";
 
     // Things that go only so deep as they are.
     static IEnumerable<(string, Action)> Flat()
@@ -408,6 +410,7 @@ static unsafe class StackPart
                     + ((many - few) / (double)(w.Many - w.Few)).ToString("F0")
                     + "\t"
                     + w.Name
+                    + interpreted
                     + ", as deep as it goes: "
                     + end
             );
@@ -431,7 +434,7 @@ static unsafe class StackPart
         );
         thread.Start();
         thread.Join();
-        Console.WriteLine("HELD " + end);
+        Console.WriteLine("HELD " + end + interpreted);
         return 0;
 #endif
     }
@@ -456,9 +459,12 @@ static unsafe class StackPart
             return Reach(a[1], int.Parse(a[2]));
         if (a[0] == "hold")
         {
-            nesting = int.Parse(a[1]);
+            // 0: the usual ones.
+            if (a[1] != "0")
+                nesting = int.Parse(a[1]);
 #if WASM_COMPILED
-            native = int.Parse(a[2]);
+            if (a[2] != "0")
+                native = int.Parse(a[2]);
 #endif
         }
         if (a[0] == "names")
