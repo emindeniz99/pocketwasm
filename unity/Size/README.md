@@ -5,35 +5,32 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 200.2 | 194.6 |
-| **Tiny**, for modules from a server | 130.5 | 122.7 |
-| Validator | 8.5 | 12.8 |
-| SIMD | 9.7 | 11.6 |
-| Relaxed SIMD | 0.6 | 0.5 |
-| Exceptions | 3.8 | 4.9 |
-| Tail calls | 0.2 | 0.6 |
-| Typed references | 23.8 | 24.3 |
-| Objects | 18.8 | 19.4 |
-| Other memories | 1.4 | 1.8 |
-| Memory in pieces | 1.4 | 2.1 |
-| WASI | 3.8 | 5.3 |
-| Saved states | 5.1 | 7.3 |
-| Saved starts | 1.8 | 3.0 |
-| Pausing | 6.0 | 6.4 |
-| Stacks | 6.0 | 8.3 |
-| Joining | 4.9 | 5.8 |
-| Services | 23.8 | 24.7 |
-| Calls of a trap | 3.6 | 3.7 |
-| Unity components | 17.7 | 21.4 |
-| Modules from a server | 3.5 | 3.5 |
-| Kept modules | 3.5 | 3.6 |
-| Programs for threads | 3.4 | 2.3 |
-| Signed modules | 6.0 | 8.9 |
-| One class for all guests | 43.2 | 35.3 |
-| Plugins for them | 11.7 | 8.0 |
-| Scripts for them | 26.1 | 23.5 |
-| Component Model | 96.9 | 91.5 |
-| Async in components | 18.9 | 20.1 |
+| **Full**, which a new project has | 201.5 | 194.6 |
+| **Tiny**, for modules from a server | 130.4 | 122.0 |
+| Validator | 11.0 | 11.2 |
+| SIMD | 10.0 | 10.7 |
+| Relaxed SIMD | 1.5 | 0.0 |
+| Exceptions | 4.0 | 5.0 |
+| Tail calls | 0.9 | 0.2 |
+| Typed references | 24.9 | 23.8 |
+| Objects | 20.4 | 19.0 |
+| Other memories | 2.5 | 1.5 |
+| Memory in pieces | 2.2 | 1.2 |
+| WASI | 4.7 | 4.0 |
+| Saved states | 6.4 | 6.9 |
+| Saved starts | 2.7 | 1.7 |
+| Pausing | 6.9 | 6.2 |
+| Stacks | 7.0 | 7.0 |
+| Joining | 4.7 | 5.8 |
+| Services | 24.8 | 24.2 |
+| Calls of a trap | 4.8 | 3.2 |
+| Unity components | 17.2 | 20.6 |
+| Modules from a server | 3.5 | 3.2 |
+| Kept modules | 4.3 | 2.4 |
+| Programs for threads | 3.3 | 3.2 |
+| Signed modules | 5.2 | 9.6 |
+| Component Model | 99.0 | 92.9 |
+| Async in components | 22.0 | 20.0 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
 
 Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for the parts that are not in Full what it pays for them.
