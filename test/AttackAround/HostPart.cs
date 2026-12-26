@@ -114,8 +114,8 @@ static class HostPart
 		t.Same("an answer for what a script asked at its top", early.Call("picture"), true);
 		t.Check("askNow at the top says why it cannot", !((string)early.Call("question")).Contains("Object reference"), (string)early.Call("question"));
 
-		// What DemoGame gives start when NAME.json says start: "\"Ada\"" or "5", as the panel writes them.
-		t.Note("a text and a number that arrive as JSON: " + early.Call("hello", "\"Ada\"") + ", " + Tests.End(() => t.Note("half of the text 5 is " + early.Call("half", "5"))));
+		// What DemoGame gives start, as the panel writes it.
+		t.Same("a text for start", early.Call("hello", new About { start = "Ada", startIs = "string" }.Start()), "Hello Ada"); t.Same("a number for start", early.Call("half", new About { start = "5.5", startIs = "number" }.Start()), 2.75); t.Same("nothing for start", new About().Start().Length, 0);
 		game = new Game(); var e = new Event("greedy", game); e.Call("offer", 400.0, 60.0); e.Call("buys", 0.0);
 		t.Check("an offer of 400 is not sold for 0", game.Sales.Count == 0, "sold " + string.Join(", ", game.Sales) + ", and the player has " + game.Coins + " coins of 1000");
 		game = new Game(); e = new Event("greedy", game); e.Call("offer", 400.0, 60.0); e.Call("hide", "another"); 

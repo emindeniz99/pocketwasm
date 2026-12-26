@@ -9,8 +9,10 @@ using WasmCore.Scripts;
 
 namespace EventSample
 {
-	/// <summary>What NAME.json says. start: what the function start gets, as text.</summary>
-	[Serializable] public sealed class About { public string name = "", begins = "", ends = "", start = ""; public string[] functions = new string[0]; }
+	/// <summary>What NAME.json says. start: what the function start gets, as text, and startIs what it is: json, string, number, boolean, or nothing.</summary>
+	[Serializable] public sealed class About { public string name = "", begins = "", ends = "", start = "", startIs = ""; public string[] functions = new string[0];
+		public object[] Start() { return string.IsNullOrEmpty(startIs) ? new object[0] : new object[] { startIs == "number" ? double.Parse(start, System.Globalization.CultureInfo.InvariantCulture) : startIs == "boolean" ? start == "true" : (object)start }; }
+	}
 
 	/// <summary>What the player has. given: of each event, the last giving that is in here.</summary>
 	[Serializable] public sealed class Owned { public int coins; public string[] bag = new string[0], bought = new string[0], given = new string[0]; }
@@ -72,7 +74,7 @@ namespace EventSample
 				script.Log = (level, line) => Debug.Log(line);
 				script.Unhandled = e => Debug.LogWarning(e.Name + ": " + e.Message);
 				host.Begin(script);
-				if (string.IsNullOrEmpty(what.start)) script.Call("start"); else script.Call("start", what.start);
+				script.Call("start", what.Start());
 			});
 		}
 		void OnDestroy() { host?.End(); }
@@ -91,7 +93,7 @@ namespace EventSample
 		{
 			try { act(); }
 			catch (ScriptException e) { Debug.LogWarning(e.Name + ": " + e.Message); }
-			catch (Exception e) when (e is WasmTrap || e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is InvalidOperationException) { wrong = e.Message; host?.End(); host = null; offer = null; badge = null; window = null; Debug.LogWarning(e.Message); }
+			catch (Exception e) when (e is WasmTrap || e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is FormatException || e is InvalidOperationException) { wrong = e.Message; host?.End(); host = null; offer = null; badge = null; window = null; Debug.LogWarning(e.Message); }
 		}
 
 		static string Clock(double seconds) { return TimeSpan.FromSeconds(Math.Max(0, Math.Floor(seconds))).ToString("c"); }

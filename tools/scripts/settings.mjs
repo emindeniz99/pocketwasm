@@ -54,6 +54,9 @@ export function mistakes(schema, value, where = '', t = say) {
   return []
 }
 
+/** What NAME.json says of the settings: a text, and what kind of value the function start gets from it: json, string, number or boolean. Nothing when start takes nothing. */
+export const given = (functions, value) => value === null || value === undefined || !functions.ours.find(f => f.name === 'start')?.parameters.length ? {} : { start: typeof value === 'string' ? value : JSON.stringify(value), startIs: typeof value === 'object' ? 'json' : typeof value }
+
 // A text that a player reads, and no name, moment or choice.
 const isText = (s) => s.type === 'string' && !s.pattern && !s.format && !s.enum
 /** The texts for players that a template begins with. */

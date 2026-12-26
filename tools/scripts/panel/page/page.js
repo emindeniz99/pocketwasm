@@ -1,6 +1,6 @@
 // The page: what a person writes or fills in, the preview, the check, and the files to save. The compilers and the engine are in workers.
 import { compare, expectations, lines, parse } from '../../compare.mjs'
-import { defaults, mistakes, say } from '../../settings.mjs'
+import { defaults, given, mistakes, say } from '../../settings.mjs'
 import { over } from 'rules'
 import { editor } from './editor.js'
 import { sign } from './sign.js'
@@ -255,7 +255,7 @@ at('save').onclick = async () => {
   try {
     const key = at('key').files[0], wasm = key ? await sign(await key.text(), name, version, passed.wasm) : passed.wasm
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', wasm))].map(b => b.toString(16).padStart(2, '0')).join('')
-    const about = { name, version, begins, ends, module: { file: name + '.wasm', bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, functions: passed.functions.theirs.map(f => f.name), ...(chosen ? { template: chosen.name } : {}), ...(passed.settings === undefined ? {} : { start: JSON.stringify(passed.settings) }) }
+    const about = { name, version, begins, ends, module: { file: name + '.wasm', bytes: wasm.length, sha256: hash, signed: !!key, compiler: kit.compiler }, functions: passed.functions.theirs.map(f => f.name), ...(chosen ? { template: chosen.name } : {}), ...given(passed.functions, passed.settings) }
     save(name + '.wasm', wasm, 'application/wasm'); save(name + '.json', JSON.stringify(about, null, 2) + '\n', 'application/json')
     at('checked').textContent = t('Saved {name}.wasm and {name}.json', { name })
   } catch (e) { at('checked').textContent = t('Not saved: {why}', { why: e?.message ?? e }) }

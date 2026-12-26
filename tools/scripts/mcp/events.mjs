@@ -10,7 +10,7 @@ import { check } from '../check.mjs'
 import { lines, withSettings } from '../compare.mjs'
 import { build } from '../compile.mjs'
 import { bundle } from '../disk.mjs'
-import { limited, mistakes } from '../settings.mjs'
+import { given, limited, mistakes } from '../settings.mjs'
 
 const most = 200000
 const compiler = 'jz ' + JSON.parse(fs.readFileSync(fileURLToPath(new URL('../node_modules/jz/package.json', import.meta.url)), 'utf8')).version
@@ -77,15 +77,15 @@ export function events(root, game) {
         said.push(...lines(r, r.first ?? 'text'))
         const good = !r.wrong.length && !r.differences.length
         if (good) said.push(`${tests.tests.length} tests give what they should, and the event begins with its settings, on ${Object.keys(r.all).join(', ')}.`)
-        return { good, lines: said, wasm: Buffer.from(made.wasm), functions: got.functions.theirs.map(f => f.name) }
+        return { good, lines: said, wasm: Buffer.from(made.wasm), functions: got.functions.theirs.map(f => f.name), start: given(got.functions, d.settings) }
       } finally { fs.rmSync(folder, { recursive: true }) }
     },
 
     /** What the game reads. Only approve.mjs calls it, after a person said yes. */
-    publish(name, d, { wasm, functions }, begins, ends) {
+    publish(name, d, { wasm, functions, start }, begins, ends) {
       place(name)
       const to = path.join(root, 'live'), version = (live(name)?.version ?? 0) + 1
-      const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: crypto.createHash('sha256').update(wasm).digest('hex'), signed: false, compiler }, functions, ...(d.template ? { template: d.template } : {}), ...(d.settings === null ? {} : { start: JSON.stringify(d.settings) }) }
+      const about = { name, version, begins, ends, module: { file: `${name}.${version}.wasm`, bytes: wasm.length, sha256: crypto.createHash('sha256').update(wasm).digest('hex'), signed: false, compiler }, functions, ...(d.template ? { template: d.template } : {}), ...start }
       fs.mkdirSync(to, { recursive: true })
       // The module first, under a name of its own, and then in one step the file that names it: a game that reads meanwhile gets the old event or the new one.
       fs.writeFileSync(path.join(to, about.module.file), wasm)
