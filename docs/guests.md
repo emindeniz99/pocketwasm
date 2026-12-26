@@ -122,7 +122,7 @@ When the task fails and the method has no `[GuestCanFail]`, `Update` throws its 
 | AssemblyScript | wit-bindgen has no generator. A function that takes and gives only numbers needs one line by hand: `@external("guest:game/game", "gold") declare function gold(): i32;`. Not tried here |
 | TypeScript with JZ | no generator either. It has [a build and a class `Script` of its own](../tools/scripts), or run the same script in QuickJS |
 
-The result runs as a plain module, without `WASM_COMPONENTS`. `wasm-tools component new` makes a component of the same file, for other hosts. Our own `ComponentInstance` does not take a class with `[Guest]`: give it the plain file.
+The result runs as a plain module, without `WASM_COMPONENTS`. `wasm-tools component new` makes a component of the same file, for other hosts. When you get such a component, [join.wasm](../plugins/components/join/README.md) makes a plain module of it again, which takes your class. Our own `ComponentInstance` does not take one.
 
 In C the names are long, such as `guest_game_game_pay`. A `#define` for each function that you use is friendlier than one more generator.
 

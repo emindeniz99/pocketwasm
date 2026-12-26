@@ -3,12 +3,12 @@
 #   core        the form of the C#, the links of the pages, builds with each part taken out, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8
 #   spec        the official tests: 2.0, 3.0, proposals, in slices, the smallest build
 #   components  the Component Model, its programs and attacks, wasi:http and the like
-#   guests      classes with [Guest]: plugins, scripts, the types for editors, and a sample in five languages
+#   guests      classes with [Guest]: plugins, scripts, the types for editors, a sample in five languages, and attacks on all of it
 #   pages       what the pages show, as somebody who copies it
 #   languages   programs of 14 languages. The first time downloads their tools, 900 MB
 #   safety      damaged and hostile modules
 #   compiled    modules as C#, which tools/to-csharp writes
-# Not here: test/il2cpp.sh, test/mono.sh, test/AttackAround, test/AttackGuests, test/Faults/plant.py and test/Faults/guests.py, which take longer.
+# Not here: test/il2cpp.sh, test/mono.sh, test/AttackAround, test/Faults/plant.py and test/Faults/guests.py, which take longer.
 set -uo pipefail
 case "${1:-}" in -*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
 for one in "$@"; do case $one in core | spec | components | guests | pages | languages | safety | compiled) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
@@ -76,6 +76,7 @@ if part guests; then
   start guests "$here/Guests/run.sh"; wait_for guests; start guest-types "$here/Guests/types/run.sh"; start one-game "$here/../samples/one-game/run.sh"; wait_for guest-types; wait_for one-game
   # The same guests as components that plugins/components/join makes plain again.
   start guests-converted "$here/ComponentConverter/guests.sh"; wait_for guests-converted
+  start guests-attack "$here/AttackGuests/run.sh"; wait_for guests-attack
 fi
 if part pages; then
   # What the pages show, as somebody who copies it.
