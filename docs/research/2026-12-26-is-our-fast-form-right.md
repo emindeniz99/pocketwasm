@@ -281,7 +281,7 @@ Compare the lines of `speed` in the two reports, and in each table of `ready-cod
 - A second copy of the way through the `switch` behind the most common instructions. It could help the processor to guess, and costs bytes.
 - `test/Faults/plant.py` on the trial, and `test/Attack` as an IL2CPP program.
 - The memory of a whole game: only the code that the store counts.
-- [How it works](../how-it-works.md), [sizes](../sizes.md) and [PLAN.md](../../PLAN.md) say nothing of the cells, because they are not in the core. My build of the core of today adds 62 KB with `-Os` and stripping Minimal, where README.md says 55: that table may be older than the core.
+- [How it works](../how-it-works.md), [sizes](../sizes.md) and the plan say nothing of the cells, because they are not in the core. My build of the core of today adds 62 KB with `-Os` and stripping Minimal, where README.md says 55: that table may be older than the core.
 
 ## Files
 

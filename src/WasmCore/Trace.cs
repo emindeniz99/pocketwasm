@@ -47,7 +47,8 @@ namespace WasmCore
             if (!isLast || e.Way == null)
                 return false;
             e.Way.Bytes = taken;
-            long steps = Math.Min(limits.Fuel, MostFuel) - Fuel;
+            // Below 0 is how much was missing.
+            long steps = Math.Min(limits.Fuel, MostFuel) - Math.Max(0, Fuel);
 #if !WASM_NO_PAUSE
             if (running != null)
                 steps = running.Used + running.Given - reserve - Fuel;

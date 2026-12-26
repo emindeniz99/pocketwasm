@@ -46,7 +46,8 @@ namespace WasmCore
                 return;
             }
 #endif
-            At(f, pc);
+            // The place in a loop is its first instruction. The one before it is not in the loop.
+            At(f, pc + 1);
             Fail.Limit("out of fuel");
         }
 
