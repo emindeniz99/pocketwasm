@@ -209,6 +209,18 @@ namespace WasmCore.Editor
             },
         };
 
+        /// <summary>For an error that names a symbol: which tick it is.</summary>
+        internal static string Hint(string message)
+        {
+            Part best = null;
+            foreach (Part p in Parts)
+                if (message.Contains(p.Symbol) && (best == null || p.Symbol.Length > best.Symbol.Length))
+                    best = p;
+            return best == null
+                ? WasmBehaviour.Hint(message)
+                : ". It is the tick \"" + best.Name + "\" in Project Settings > WebAssembly";
+        }
+
         /// <summary>The parts that this editor was compiled with.</summary>
         internal static string Compiled
         {
