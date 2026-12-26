@@ -70,7 +70,7 @@ namespace WasmCore
 		}
 	}
 
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 	// An exception of a module on its way through compiled functions, which lie on the stack of C#.
 	sealed class Passing : Exception
 	{
@@ -112,7 +112,7 @@ namespace WasmCore
 			room = was;
 		}
 
-#if WASM_EXCEPTIONS
+#if !WASM_NO_EXCEPTIONS
 		// The same as CallHost, for the interpreter: an exception of a module that came through compiled code goes on in it.
 		Thrown CallOutside(Function f, int at, Instance caller)
 		{
@@ -151,7 +151,11 @@ namespace WasmCore
 		{
 			Function f = Functions[address];
 			if (f == null) Fail.Trap("uninitialized element");
+#if !WASM_NO_GC
+			if (f.TypeId != type && !TypeList.Is(f.Type, List.All[type])) Fail.Trap("indirect call type mismatch");
+#else
 			if (f.TypeId != type) Fail.Trap("indirect call type mismatch");
+#endif
 			return f;
 		}
 

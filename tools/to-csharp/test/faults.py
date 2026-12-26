@@ -18,7 +18,7 @@ FAULTS = [
     ("the memory is not looked up again after a call", W, "if (w.m.Items[2].Length > 0 && (function >= 0 ? w.grows[function] : w.anyGrows))", "if (false)"),
     ("a function that calls one that makes the memory grow is not known to", W, "&& !s.Calls.Any(c => grows[c])", ""),
     ("nor one that calls through a table", W, "&& !s.Indirect &&", "&&"),
-    ("the memory is not looked up again after memory.grow", W, 'Emit("m = M.Words;"); break;', "break;"),
+    ("the memory is not looked up again after memory.grow", W, 'Emit("m = q.M.Words;"); break;', "break;"),
     ("loops cost nothing", W, 'l.Line = lines.Count - 1; Piece(true);', 'l.Line = lines.Count - 1; Piece(false);'),
     ("calls do not count the stack", W, "if (!leaf) Line(", "if (leaf) Line("),
     ("a jump out of two blocks leaves its operand where it is", W, "if (stack[from + i].Text == slot) continue;", "if (stack[from + i].Text == slot || slots.Contains(slot) && l.Height > 0) continue;"),
@@ -31,29 +31,33 @@ FAULTS = [
     ("memory that is not aligned is read as if it were", C, "return (e & 3) == 0 ? m[(int)(e >> 2)] : Load(m, e);", "return m[(int)(e >> 2)];"),
     ("a store of two bytes forgets the next word", C, "if (k == 24) { StoreShort(m, e, x); return; }", ""),
     ("minus one divides without a look at overflow", C, "if (x == int.MinValue) Overflow(); return -x;", "return -x;"),
-    ("no look at the type in a call through a table", C, 'if (f.TypeId != type) Fail.Trap("indirect call type mismatch");', ""),
+    ("no look at the type in a call through a table", C, 'if (f.TypeId != type && !TypeList.Is(f.Type, List.All[type])) Fail.Trap("indirect call type mismatch");', ""),
     ("the stack that is left is not brought back", C, "Stack[at + i] = Stack[end + i];\n\t\t\troom = was;", "Stack[at + i] = Stack[end + i];\n\t\t\troom = 0;"),
     ("the first free register is not brought back", C, "Run(f, at);\n\t\t\ttop = at;", "Run(f, at);\n\t\t\ttop = at + 1;"),
-    ("a change between the kinds costs no stack", C, "const int Change = 512;", "const int Change = 0;"),
-    ("an exception ends at compiled functions", "core/core.patch", '+				if (depth == bottom) throw new Passing(x);', '+				if (depth == bottom) throw new WasmTrap(TrapKind.Exception, "uncaught exception");'),
-    ("fuel is not known to C# or the other kind", "core/core.patch", "+							Fuel -= pc;\n+#if WASM_EXCEPTIONS\n+							Thrown", "+							Fuel -= 0;\n+#if WASM_EXCEPTIONS\n+							Thrown"),
+    ("a change between the kinds costs no stack", C, "const int Interpreter = 2048;", "const int Interpreter = 0;"),
+    ("an exception ends at compiled functions", "../../src/WasmCore/Exceptions.cs", "throw new Passing(x);", 'throw new WasmTrap(TrapKind.Exception, "uncaught exception");'),
+    ("an exception gives fuel back", "../../src/WasmCore/Exceptions.cs", "{ Fuel -= pc; throw", "{ throw"),
+    ("fuel is not known to C# or the other kind", "../../src/WasmCore/Interpreter.cs", "Fuel -= pc;\n\t\t\t\t\t\t\tThrown thrown", "Fuel -= 0;\n\t\t\t\t\t\t\tThrown thrown"),
+    ("small pieces are free", W, "pay += owed; owed = 0;", "owed = 0;"),
+    ("a memory that others have is taken for one that nobody has", W, "bool any = m.Imported[2] > 0 || m.Exports.Any(e => e.Kind == ExternKind.Memory);", "bool any = false;"),
+    ("references to objects stand where the collector does not look", W, "|| Type.Followed(t)", ""),
     ("another file is taken for the same", C, "|| Sum(module.Bytes) != sum", ""),
 ]
 home = Path(tempfile.mkdtemp(dir=os.environ.get("TMPDIR")))
-shutil.copytree(project / "src", home / "src", ignore=shutil.ignore_patterns("bin", "obj"))
-for shared in ("test", "bench"):
-    (home / shared).symlink_to(project / shared)
 
 
 def noticed(i):
     name, file, old, new = FAULTS[i]
-    copy = home / "tools" / str(i)
+    copy = home / str(i) / "tools/to-csharp"
+    shutil.copytree(project / "src", home / str(i) / "src", ignore=shutil.ignore_patterns("bin", "obj"))
+    for shared in ("test", "bench"):
+        (home / str(i) / shared).symlink_to(project / shared)
     shutil.copytree(tool, copy, ignore=shutil.ignore_patterns("bin", "obj"))
     text = (copy / file).read_text()
     if text.count(old) < 1:
         return name, "IS NOT THERE"
     (copy / file).write_text(text.replace(old, new, 1))
-    for half, test in (("0", ["limits"]), ("3", ["spec", "3.0"]), ("0", ["spec", "3.0"]), ("0", ["random", "5", "400", ""]), ("6", ["random", "6", "400", "tail exceptions"])):
+    for half, test in (("0", ["limits"]), ("3", ["spec", "3.0"]), ("0", ["spec", "3.0"]), ("0", ["random", "5", "400", ""]), ("6", ["random", "6", "400", "tail exceptions"]), ("0", ["objects", "7", "300", ""])):
         # A session of its own, so that a program that does not end can be stopped with all that it started.
         r = subprocess.Popen([copy / "test/run.sh", "net", *test], env=dict(os.environ, HALF=half), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
         try:

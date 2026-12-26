@@ -197,7 +197,7 @@ namespace WasmCore
 		// What the core or .NET throws because of what a module does. The checks of arrays are the checks of the memory.
 		internal static WasmTrap Converted(Exception e)
 		{
-#if WASM_COMPILED && WASM_EXCEPTIONS
+#if WASM_COMPILED && !WASM_NO_EXCEPTIONS
 			if (e is Passing) return new WasmTrap(TrapKind.Exception, "uncaught exception");
 #endif
 			if (e is IndexOutOfRangeException) return new WasmTrap(TrapKind.Trap, "out of bounds memory access", e);

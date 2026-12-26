@@ -19,4 +19,6 @@ attack() { "$here/Attack/build.sh" && "$here/Attack/misbehave.sh" | grep -E "WRO
 start safety "$here/Safety/run.sh" 5000; wait_for safety
 start safety-core env TICKS="${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-core
 start attack attack; wait_for attack
+compiled() { "$here/../tools/to-csharp/test/run.sh" net limits && HALF=1 "$here/../tools/to-csharp/test/run.sh" net spec 3.0; }
+start compiled compiled; wait_for compiled
 exit $code

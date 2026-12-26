@@ -34,6 +34,13 @@ static class Program
 			}
 		});
 		imports.Add("h", "say", "ilfd:l", c => c.Int(0) + c.Long(1) + (long)(c.Float(2) * 2) + (long)(c.Double(3) * 10));
+		var objects = new object[] { "first", "second" };
+		int made = 0;
+#if WASM_NO_GC
+		imports.Add("h", "new", ":e", c => ++made).Add("h", "collect", "i:", c => 0).Add("h", "good", "e:i", c => c.Int(0) == made - 1 ? 1 : 0);
+#else
+		imports.Add("h", "new", ":e", c => i.Store.Reference(objects[made++ & 1])).Add("h", "collect", "i:", c => { i.Store.Collect(); return 0; }).Add("h", "good", "e:i", c => i.Store.Object(c.Long(0)) == objects[0] ? 1 : 0);
+#endif
 		return i = new Instance(module, imports, new Store(limits));
 	}
 
@@ -48,6 +55,8 @@ static class Program
 		Is("endless2", Try(i, "endless2", 1), fuel);
 		Is("endless3", Try(i, "endless3"), fuel);
 		Is("endless4", Try(i, "endless4"), fuel); Is("endless5", Try(i, "endless5"), fuel); Is("endless6", Try(i, "endless6"), fuel);
+		Is("endless7", Try(i, "endless7"), fuel); Is("endless8", Try(i, "endless8"), fuel);
+		foreach (string f in new[] { "pieces", "pieces2" }) { i.Call(f, 100, 1); i.Call(f, 100, 1); long used = few.Fuel - i.Store.Fuel; Is(f + " cost " + used, used > 100 * 40 * 3 && used < 100 * 40 * 10, true); }
 		foreach (string f in new[] { "deep", "deep2", "deep3", "wide" })
 		{
 			Is(f + " a little", Try(i, f, 100), "100");
@@ -70,6 +79,7 @@ static class Program
 		Is("several results", results[0] + " " + results[1] + " " + Bits.Double(results[2]), "5 5 3");
 		Is("several results of both kinds", Bits.Double(i.Call("two_c", 1)), 10000000010.0);
 
+		foreach (string f in new[] { "holds", "holds2", "holds3" }) Is(f, Try(i, f, 1), "1");
 		Is("thrown", Try(i, "throws", 0), "Exception: uncaught exception");
 		Is("thrown far", Try(i, "through", 7), "Exception: uncaught exception");
 		Is("caught", Try(i, "catches", 5), "47");
@@ -106,6 +116,13 @@ static class Program
 			t.Start(); t.Join();
 			if (e != null) { wrong++; Console.WriteLine(way + ": " + e); }
 		}
+		way = "memory of two";
+		var keeps = new Module(File.ReadAllBytes(a[2]));
+		Is("attached", Keeps.Attach(keeps), true);
+		var both = new Store();
+		Instance k = new Instance(keeps, null, both), g = new Instance(new Module(File.ReadAllBytes(a[3])), new Imports().Add("keeps", k), both);
+		k.Call("set", g.Call("me"));
+		Is("read behind the old end", Try(k, "f"), "99"); Is("written after it grew", Try(k, "at8"), "55");
 		way = "another file";
 		var changed = (byte[])file.Clone(); changed[changed.Length - 1] ^= 1;
 		Is("attached", Whole.Attach(new Module(changed, false)), false);

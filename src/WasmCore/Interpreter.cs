@@ -171,7 +171,7 @@ namespace WasmCore
 						at = fp + i.A;
 						if (to.Host != null)
 						{
-#if WASM_COMPILED && WASM_EXCEPTIONS
+#if WASM_COMPILED && !WASM_NO_EXCEPTIONS
 							Fuel -= pc;
 							Thrown thrown = CallOutside(to, at, f.Home);
 							Fuel += pc;
@@ -211,7 +211,7 @@ namespace WasmCore
 						MoveArguments(to.Type.Params.Length, fp + i.A, fp);
 						at = fp;
 						if (to.Host == null) goto Enter;
-#if WASM_COMPILED && WASM_EXCEPTIONS
+#if WASM_COMPILED && !WASM_NO_EXCEPTIONS
 						Fuel -= pc;
 						Thrown passed = CallOutside(to, at, f.Home);
 						if (passed != null)

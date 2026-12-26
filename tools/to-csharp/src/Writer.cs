@@ -12,7 +12,7 @@ sealed class Writer
 	// By the module's number: is it written as C#, why not, can something outside call it, can it make the memory grow (or call something that can).
 	readonly bool[] compiled, outside, grows;
 	public readonly Dictionary<int, string> Left = [];
-	readonly Dictionary<string, int> types = [];
+	readonly Dictionary<FuncType, int> types = [];
 	readonly int[] typeOf;
 	readonly SortedSet<int> usedImports = [], usedTables = [], usedGlobals = [], usedTypes = [], outTypes = [], targets = [];
 	readonly StringBuilder all = new();
@@ -28,8 +28,8 @@ sealed class Writer
 		compiled = new bool[functions.Length]; outside = new bool[functions.Length]; grows = new bool[functions.Length];
 		// The first type of several that are the same.
 		typeOf = new int[functions.Length];
-		for (int i = 0; i < m.Types.Length; i++) types.TryAdd(m.Types[i].Key, i);
-		for (int i = 0; i < typeOf.Length; i++) typeOf[i] = types[functions[i].Function.Key];
+		for (int i = 0; i < m.Types.Length; i++) types.TryAdd(m.Types[i], i);
+		for (int i = 0; i < typeOf.Length; i++) typeOf[i] = types[functions[i].Function];
 
 		var scans = new Scan?[functions.Length];
 		for (int i = imported; i < functions.Length; i++)
@@ -77,7 +77,9 @@ sealed class Writer
 
 		public Scan(Module m, int i) : base(m.Bytes, m.Bodies[(i - m.Imported[0]) * 2], m.Bodies[(i - m.Imported[0]) * 2 + 1])
 		{
-			bool Bad(byte[] ts) => ts.Any(t => t is Type.V128 or Type.Exn);
+			Known = m.List; Numbers = m.Numbers;
+			// The collector sees the registers of the interpreter, and not the variables of C#. A reference to a function is a number that it does not need.
+			bool Bad(int[] ts) => ts.Any(t => t == Type.V128 || Type.Followed(t));
 			bool wide = Bad(m.Items[0][i].Function.Params) || Bad(m.Items[0][i].Function.Results);
 			for (int k = U(); k > 0; k--) { U(); wide |= Bad([ValueType()]); }
 			for (int depth = 1; depth > 0;)
@@ -90,18 +92,19 @@ sealed class Writer
 				else if (op == Op.MemoryGrow) Grows = true;
 				else if (op is Op.GlobalGet or Op.GlobalSet) wide |= Bad([m.Items[3][X].Type]);
 				else if (op is Op.TableGet or Op.TableSet or Op.TableGrow or Op.TableFill) wide |= Bad([m.Items[1][X].Type]);
-				else if (op == Op.RefNull) wide |= Bad([(byte)Y]);
+				else if (op == Op.RefNull) wide |= Bad([Y]);
 				if (op >= Op.FirstSimd) wide = true;
 				if (op is Op.ReturnCall or Op.ReturnCallIndirect) Refused ??= "tail call";
 				if (op is Op.TryTable or Op.Throw or Op.ThrowRef) Refused ??= "exceptions";
+				if (op is Op.CallRef or Op.ReturnCallRef or >= Op.RefEq and <= Op.BrOnNonNull or >= Op.StructNew and < Op.FirstSimd) Refused ??= "objects or typed references";
 			}
-			if (wide) Refused ??= "vectors or references to exceptions";
+			if (wide) Refused ??= "vectors or references to objects";
 		}
 	}
 
 	// ---- names and types of C#
 
-	static char Letter(byte t) => t switch { Type.I64 => 'l', Type.F32 => 'f', Type.F64 => 'd', _ => 'i' };
+	static char Letter(int t) => t switch { Type.I64 => 'l', Type.F32 => 'f', Type.F64 => 'd', _ => 'i' };
 	static string Sharp(char t) => t switch { 'l' => "long", 'f' => "float", 'd' => "double", _ => "int" };
 	static string Returns(FuncType f) => f.Results.Length == 0 ? "void" : Sharp(Letter(f.Results[0]));
 	static string Parameters(FuncType f) => string.Concat(f.Params.Select((t, i) => $", {Sharp(Letter(t))} a{i}"));
@@ -117,7 +120,7 @@ sealed class Writer
 		return $"s.Globals[q.g{i}]";
 	}
 
-	int TypeNumber(FuncType f) { int i = types[f.Key]; return i; }
+	int TypeNumber(FuncType f) { return types[f]; }
 
 	/// <summary>The whole file.</summary>
 	public string Write(string space)
@@ -234,9 +237,9 @@ sealed class Writer
 
 		public Body(Writer w, int number) : base(w.m.Bytes, w.m.Bodies[(number - w.imported) * 2], w.m.Bodies[(number - w.imported) * 2 + 1])
 		{
-			this.w = w;
+			this.w = w; Known = w.m.List; Numbers = w.m.Numbers;
 			type = w.m.Items[0][number].Function;
-			foreach (byte t in type.Params) locals.Add(Letter(t));
+			foreach (int t in type.Params) locals.Add(Letter(t));
 			for (int i = U(); i > 0; i--) { int n = U(); char t = Letter(ValueType()); for (; n > 0; n--) locals.Add(t); }
 			lines.Add(""); Piece(true);
 			labels.Add(new Label { Kind = Op.Nop, Results = type.Results.Select(Letter).ToArray() });
