@@ -231,7 +231,7 @@ Take *Tiny*. It adds 75 KB to a game at the stripping level High and 122 KB at M
 | plugins in Rust or C without exceptions, rules, offers | yes, as they are |
 | scripts as text | QuickJS, 551 KB zipped: yes, it needs no optional part |
 | programs that print, read the clock or keep files (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them |
-| components | yes, with [a converter](../plugins/components/join/README.md) of 28 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 30 to 41 KB in the app |
+| components | yes, with [a converter](../plugins/components/join/README.md) of 28 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 37 to 52 KB in the app |
 | a script engine that is ready at once | yes, as [a started module](../tools/started/README.md) |
 | **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, other scripts by JZ, Lua 5.5, C++ with exceptions | **no: take the tick *Exceptions*** too, 3 to 6 KB |
 | Kotlin, Dart, Java, OCaml, and modules with SIMD | **no: take *Objects*, *Typed references*, *Exceptions*, *SIMD***, as [the table of languages](../docs/languages.md#the-numbers) says for each |

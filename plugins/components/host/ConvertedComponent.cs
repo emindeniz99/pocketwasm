@@ -101,25 +101,18 @@ namespace WasmCore.Converted
         internal ComponentInstance One;
 #if !WASM_NO_PAUSE
         internal bool IsLater;
-        bool isDone;
+        internal volatile bool IsDone;
         internal object Result;
 
         // Goes on with the module: with the result, or without it. Null before the function of the game is over, and when it was used.
         internal Action<bool> Goes;
 
+        // Its neighbours among those that wait.
+        internal HostCall Next,
+            Last;
+
         /// <summary>Whether the component does not want the result any more.</summary>
         public bool IsCancelled { get; internal set; }
-
-        // The function of the game is over, and the result comes later or is there already.
-        internal void Waits(Action<bool> goes)
-        {
-            lock (One.Came)
-            {
-                Goes = goes;
-                if (isDone)
-                    One.Came.Add(this);
-            }
-        }
 #endif
 #if !WASM_NO_PAUSE && !WASM_NO_ASYNC
         internal Type Gives;
@@ -154,15 +147,12 @@ namespace WasmCore.Converted
         /// <summary>Gives the result. May come from another thread.</summary>
         public void Done(object result = null)
         {
-            lock (One.Came)
-            {
-                if (isDone)
-                    throw new InvalidOperationException("the result is there already");
-                Result = result;
-                isDone = true;
-                if (Goes != null)
-                    One.Came.Add(this);
-            }
+            if (IsDone)
+                throw new InvalidOperationException("the result is there already");
+            Result = result;
+            IsDone = true;
+            // After the other two, for this may be another thread.
+            One.HasCome = true;
         }
 #endif
     }
@@ -504,11 +494,12 @@ namespace WasmCore.Converted
             isBroken;
 #if !WASM_NO_PAUSE
 
-        // The calls of C# functions whose results are there, and that the module does not know yet. Also the lock for it, for Done may come from another thread.
-        internal readonly List<HostCall> Came = new List<HostCall>();
+        // The calls of C# functions that give their results later, and whether one of them has: Done may come from another thread.
+        HostCall waits;
+        internal volatile bool HasCome;
 
         // What needs the module while a call stands in the middle of it, maybe in the allocator of a component. It is done where the next call begins or waits, or between two tasks.
-        List<Action> wants = new List<Action>();
+        Action wants;
 
         // Without tasks: the calls that began and are not over, the newest first. One that began later has to end first, for all have their variables on one stack of the component. isApart: the newest one waits for C#, so others may come in.
         ComponentCall top;
@@ -526,42 +517,47 @@ namespace WasmCore.Converted
             if (isNow)
                 Do(what);
             else
-                wants.Add(what);
+                Again(what);
         }
 
         // For what is not possible yet: again when the next one asks.
         internal void Again(Action what)
         {
-            wants.Add(what);
+            wants += what;
         }
 
         // Nothing stands in the middle now.
         void Entered()
         {
-            if (wants.Count > 0)
-            {
-                List<Action> all = wants;
-                wants = new List<Action>();
-                foreach (Action one in all)
-                    one();
-            }
-            if (Came.Count == 0)
+            Action all = wants;
+            wants = null;
+            all?.Invoke();
+            if (!HasCome)
                 return;
-            HostCall[] came;
-            lock (Came)
+            HasCome = false;
+            for (HostCall one = waits; one != null; one = one.Next)
             {
-                came = Came.ToArray();
-                Came.Clear();
+                // The component chose how many there are.
+                if (store.IsBusy)
+                    store.Spend(1);
+                if (one.IsDone)
+                    End(one, true);
             }
-            foreach (HostCall one in came)
-                End(one, true);
         }
 
         void End(HostCall one, bool gives)
         {
+            if (one.Goes == null)
+                return;
+            if (one.Last == null)
+                waits = one.Next;
+            else
+                one.Last.Next = one.Next;
+            if (one.Next != null)
+                one.Next.Last = one.Last;
             Action<bool> goes = one.Goes;
             one.Goes = null;
-            goes?.Invoke(gives);
+            goes(gives);
         }
 
         // Without tasks. Goes on with the newest call until this one is done, or without one until nothing can go on. settles: only until no call stands in the middle of the module.
@@ -614,7 +610,7 @@ namespace WasmCore.Converted
         {
             get
             {
-                if (Came.Count > 0)
+                if (HasCome)
                     return false;
 #if !WASM_NO_ASYNC
                 if (tasks != null)
@@ -641,10 +637,7 @@ namespace WasmCore.Converted
             tasks?.MustLive();
 #endif
             if (isBroken)
-                throw new WasmTrap(
-                    TrapKind.Trap,
-                    "cannot enter component instance: an error stopped the components of this store"
-                );
+                throw Values.Trap("cannot enter component instance: an error stopped the components of this store");
         }
 
         // A trap can come in the middle of an allocator, so nothing goes in there again. False: nobody catches it here, for that would keep the stack of each turn.
@@ -655,12 +648,12 @@ namespace WasmCore.Converted
         }
 
         // An exception of the game leaves the module where that called C#, and it can be called again. But not when others stand below: the module still believes to be in the middle of the inner call.
-        void Do(Action what)
+        internal void Do(Action what)
         {
 #if !WASM_NO_PAUSE && !WASM_NO_ASYNC
             if (tasks != null)
             {
-                tasks.Do(what);
+                tasks.Do(null, what);
                 return;
             }
 #endif
@@ -693,25 +686,6 @@ namespace WasmCore.Converted
             }
         }
 
-        // The arguments, in the module. One of a wrong type ends nothing but the call that did not begin yet.
-        internal long[] Lower(Values v, object[] arguments)
-        {
-            long[] registers = null;
-            Exception wrong = null;
-            Do(() =>
-            {
-                try
-                {
-                    registers = v.LowerAll(arguments);
-                }
-                catch (Exception e) when (!(e is WasmTrap))
-                {
-                    v.EndLoans();
-                    wrong = e;
-                }
-            });
-            return wrong == null ? registers : throw wrong;
-        }
 #if !WASM_NO_PAUSE && !WASM_NO_ASYNC
 
         // When a component has functions that are async, each call is a task.
@@ -738,7 +712,7 @@ namespace WasmCore.Converted
         // Whether C# has something for the module before the next turn.
         void Asks()
         {
-            if (!tasks.IsRunning && (wants.Count > 0 || Came.Count > 0))
+            if (!tasks.IsRunning && (wants != null || HasCome))
             {
                 tasks.MustLive();
                 tasks.Want();
@@ -777,9 +751,9 @@ namespace WasmCore.Converted
                         // Its result may be there already, and the component does not know that yet.
                         if (isOver)
                             Free(i);
-                        else if (call.Goes != null)
+                        else if (!call.IsCancelled)
                         {
-                            call.IsCancelled = true;
+                            call.IsCancelled = call.Goes != null;
                             End(call, false);
                         }
                     },
@@ -904,7 +878,7 @@ namespace WasmCore.Converted
             if (told.IsAsync)
                 tasks.Later(Keep(call, 0));
 #endif
-            call.Waits(gives =>
+            call.Goes = gives =>
             {
                 store.Take(-held, null);
                 v.End();
@@ -914,7 +888,11 @@ namespace WasmCore.Converted
                     pending.Done();
                 else
                     pending.Done(r);
-            });
+            };
+            if (waits != null)
+                waits.Last = call;
+            call.Next = waits;
+            waits = call;
             return 0;
         }
 #endif
@@ -971,18 +949,18 @@ namespace WasmCore.Converted
 #endif
             Values v = Start(name, out Function f);
 #if !WASM_NO_PAUSE
-            if (
-                !isRunning
-                && (top != null && !isApart || wants.Count > 0)
-                && !GoOn(null, Instance.Store.MostSteps, true)
-            )
+            if (!isRunning && (top != null && !isApart || wants != null) && !GoOn(null, Instance.Store.MostSteps, true))
                 throw NoFuel();
 #endif
             MustLive();
-            long[] registers = Lower(v, arguments);
             object result = null;
-            Do(() => result = v.Take(f.Call(registers)));
-            return result;
+            Do(() =>
+            {
+                long[] registers = v.LowerAll(arguments);
+                if (registers != null)
+                    result = v.Take(f.Call(registers));
+            });
+            return v.Wrong == null ? result : throw v.Wrong;
         }
 
 #if !WASM_NO_PAUSE
@@ -1016,27 +994,16 @@ namespace WasmCore.Converted
             return Of(told, Instance);
         }
 
-        // Somebody may send a module that no converter made. The functions that C# calls have the types of the converter, or nothing is called at all.
+        // Somebody may send a module that no converter made, or an older one. The functions that C# calls have the types of the converter, or nothing is called at all.
         void CheckHelpers()
         {
-            const string known =
-                "|handle give=iii:i|handle take=iii:i|handle lend=iii:i|handle thing=iii:i|handle end=ii:"
-                + "|stream pair=iii:l|stream event=i:i|stream flow=iii:i|stream end=i:i|stream take=iiii:i|stream give=iiii:i|stream room=iiii:i|cabi_realloc=iiii:i|";
-            foreach (string name in Instance.Module.ExportNames)
-            {
-                int at = known.IndexOf("|" + name + "=", StringComparison.Ordinal);
-                string wants =
-                    at >= 0 ? known.Substring(at += name.Length + 2, known.IndexOf('|', at) - at)
-                    : name.StartsWith("realloc ", StringComparison.Ordinal) ? "iiii:i"
-                    : null;
-                if (wants != null && (Instance.Export(name) as Function)?.Signature != wants)
-                    throw new WasmTrap(
-                        TrapKind.Malformed,
-                        "the function "
-                            + name
-                            + " is not that of this version of the converter: convert the component again"
-                    );
-            }
+            Check(
+                Instance,
+                "cabi_realloc iiii:i,handle give iii:i,handle take iii:i,handle lend iii:i,handle thing iii:i,handle end ii:,stream pair iii:l,stream event i:i,stream flow iii:i,stream end i:i,stream take iiii:i,stream give iiii:i,stream room iiii:i",
+                false
+            );
+            for (int i = 1; Instance.Export("realloc " + i) != null; i++)
+                Check(Instance, "realloc " + i + " iiii:i", true);
             foreach (Told told in functions)
                 // With tasks it is no function but the place of its words.
                 if (told.IsExport && Instance.Export(told.Core) is Function f)
@@ -1050,6 +1017,27 @@ namespace WasmCore.Converted
                         throw new WasmTrap(TrapKind.Malformed, "the types in this module are damaged");
                 }
         }
+
+#if !WASM_NO_PAUSE && !WASM_NO_ASYNC
+        static void Check(Instance one, string all, bool isNeeded)
+        {
+            ComponentTasks.Check(one, all, isNeeded);
+        }
+#else
+        static void Check(Instance one, string all, bool isNeeded)
+        {
+            foreach (string its in all.Split(','))
+            {
+                int at = its.LastIndexOf(' ');
+                object found = one.Export(its.Substring(0, at));
+                if ((isNeeded || found != null) && (found as Function)?.Signature != its.Substring(at + 1))
+                    throw new WasmTrap(
+                        TrapKind.Malformed,
+                        "convert the component again: this version has another " + its
+                    );
+            }
+        }
+#endif
 
         static bool Is(string signature, int takes, int gives)
         {
@@ -1225,7 +1213,9 @@ namespace WasmCore.Converted
         internal void Start()
         {
             IsOver = true;
-            Code = function.Begin(one.Lower(values, arguments));
+            one.Do(() => Code = values.LowerAll(arguments) is long[] registers ? function.Begin(registers) : null);
+            if (Code == null)
+                throw values.Wrong;
             IsOver = false;
         }
 
@@ -1250,12 +1240,20 @@ namespace WasmCore.Converted
             this.one = one;
             values = one.Of(told, one.Instance);
             task = one.Tasks.New(told.Core, () => values.LowerAll(arguments));
-            task.Came = at => Result = values.TakeAt(at);
+            task.Came = at =>
+            {
+                task.Error = values.Wrong;
+                Result = values.TakeAt(at);
+            };
             task.IsLater = told.HasAfter;
-            if (isHere)
-                one.Tasks.Here(task);
-            else
+            if (!isHere)
                 one.Tasks.Begin(task);
+            else
+            {
+                one.Tasks.Do(task, null);
+                if (task.Error != null)
+                    throw task.Error;
+            }
         }
 #endif
 
@@ -1685,18 +1683,31 @@ namespace WasmCore.Converted
             return r[0];
         }
 
+        // What was wrong with the arguments. That ends nothing but the call, which did not begin yet.
+        public Exception Wrong;
+
+        // Null when something is wrong.
         public long[] LowerAll(object[] arguments)
         {
             Type t = told.Takes;
-            if (t.Registers <= 16)
+            try
             {
-                var r = new long[t.Registers];
-                Lower(t, arguments, r, 0);
-                return r;
+                if (t.Registers <= 16)
+                {
+                    var r = new long[t.Registers];
+                    Lower(t, arguments, r, 0);
+                    return r;
+                }
+                int at = Allocate(t.Align, t.Size);
+                Lower(t, arguments, null, at);
+                return new long[] { at };
             }
-            int at = Allocate(t.Align, t.Size);
-            Lower(t, arguments, null, at);
-            return new long[] { at };
+            catch (Exception e) when (!(e is WasmTrap))
+            {
+                Wrong = e;
+                EndLoans();
+                return null;
+            }
         }
 
         public void EndLoans()

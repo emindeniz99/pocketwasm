@@ -43,7 +43,7 @@ var one = new ComponentInstance(shop, game, new Services { Folder = folder + "/s
 var offers = (object[])one.Call("game:shop/shop@1.0.0#offers", 3u);
 ```
 
-The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 41 KB to the download of a game, zipped, or 30 without async (`WASM_NO_ASYNC`), or 22 without pausing too (`WASM_NO_PAUSE`).
+The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 52 KB to the download of a game, zipped, or 37 without async (`WASM_NO_ASYNC`), or 23 without pausing too (`WASM_NO_PAUSE`).
 
 ### Without this class
 
@@ -83,9 +83,9 @@ while (!program.Run(100000))
 
 | In a small game that already runs a module in slices | adds, zipped |
 |---|---:|
-| a program for WASI 0.3, with `ComponentTasks.cs` | 7 KB |
-| functions with values of any type, with `ConvertedComponent.cs` too | 41 KB |
-| the loader with async, without a validator | 87 KB |
+| a program for WASI 0.3, with `ComponentTasks.cs` | 10 KB |
+| functions with values of any type, with `ConvertedComponent.cs` too | 52 KB |
+| the loader with async, without a validator | 88 KB |
 
 ARM64, `-Os`, stripping level High, measured with `bench/common.sh`.
 

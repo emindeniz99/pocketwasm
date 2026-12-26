@@ -47,7 +47,7 @@ Tasks.cs
 
 C# and components call each other without a limit
 Tasks.cs
-< if ((deep += Turn + Store.Nested) > Store.MostNested)
+< if (deep + more > Store.MostNested)
 > if (false)
 
 values take no memory of the limits

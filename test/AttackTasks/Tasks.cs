@@ -819,7 +819,6 @@ static class Tasks_
             });
             yield return ("rest", () => Rest(a, 20) + " " + Rest(b, 20));
             yield return ("add", () => one.Call("add", 1u));
-            yield return ("lent", () => one.Call("lent", 1u));
             yield return ("give-up", () => one.Call("give-up", 5u));
             yield return ("nothing", () => units = (ComponentStream)one.Call("nothing", 5u));
             for (int i = 0; i < 3; i++)
@@ -829,6 +828,8 @@ static class Tasks_
                 units?.Close();
                 return null;
             });
+            // This ends the component, so nothing after it would be tried.
+            yield return ("lent", () => one.Call("lent", 1u));
         }
         else if (one.Has("double"))
         {
