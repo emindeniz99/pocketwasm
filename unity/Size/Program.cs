@@ -33,6 +33,11 @@ static class Program
                 Debug.Log(c.Text(0));
                 return 0;
             });
+#if WASM_BROWSER
+            var file = new Module(new byte[8]);
+            if (!Browser.Use(file, out string why))
+                Debug.Log(why);
+#endif
             b.Started += x => Debug.Log(x.Call("add", 2, 3));
 #if !WASM_NO_SNAPSHOTS
             b.Make = (module, imports, store) =>

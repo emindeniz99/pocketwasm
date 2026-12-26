@@ -11,6 +11,8 @@ cp "$project"/src/WasmCore/*.cs "$here/WasmCore.asmdef" "$out/Runtime/"
 # Each assembly asks il2cpp for the checks of arrays by itself, so Checks.cs is in each.
 # Nothing of these files is in a game without the symbol WASM_COMPONENTS.
 mkdir "$out/Runtime/Components"; cp "$project"/src/WasmCore.Components/*.cs "$out/Runtime/Components/"
+# Unity gives it to a game for a browser, and that takes of it only what C# calls: nothing without the symbol WASM_BROWSER.
+mkdir "$out/Runtime/Browser"; cp "$here/Browser/WasmBrowser.jslib" "$out/Runtime/Browser/"
 cp -R "$here/Components" "$here/Editor" "$out/"; cp "$project/src/WasmCore/Checks.cs" "$out/Components/"; cp "$project/tools/sign.mjs" "$out/Tools~/"
 cp -R "$here/Samples" "$out/Samples~"; rm "$out/Samples~/build.sh"
 # The event of the scripts' own sample, with the C# that goes with it. The names end in .txt so that no package for TypeScript takes them.
