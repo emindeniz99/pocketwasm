@@ -811,7 +811,7 @@ static class Program
 		// An instance that did not fit is known to the collector, though its elements were never made.
 		var full = new Store(new Limits { Bytes = 400000 });
 		var live = new Instance(new Module(b), new Imports().Add("e", "h", "a:", c => now(c)), full);
-		string fits = End(() => new Instance(new Module(new Build().Type().Function(0, null).Add(9, 1, 0, U(100000), new byte[100000]).Bytes()), null, full));
+		string fits = End(() => new Instance(new Module(new Build().Add(9, 5, Build.Extern, U(100000), Repeat(100000, 0xD0, Build.Extern, 0x0B)).Bytes()), null, full));
 		full.Collect();
 		Check(fits == "Limit" && live.Call("number", live.Call("make", 0, 5)) == 5, "a collection after an instance that did not fit: " + fits);
 
