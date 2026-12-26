@@ -552,32 +552,23 @@ namespace WasmCore
                     return 0;
                 }
                 case 0x1C:
-                    return handles.Add(
-                        new ErrorContext
-                        {
-                            Message = (
-                                (TextValue)
-                                    new Abi(Options, Inst).Lift(Fixed.Texts, new[] { c.Long(0), c.Long(1) }, 2)[0]
-                            ).Value,
-                        }
-                    );
+                    return new ErrorContext
+                    {
+                        Message = (
+                            (TextValue)new Abi(Options, Inst).Lift(Fixed.Texts, new[] { c.Long(0), c.Long(1) }, 2)[0]
+                        ).Value,
+                    }.Into(Inst);
                 case 0x1D:
-                case 0x1E:
-                {
-                    var one = handles.Get(k) as ErrorContext;
-                    if (one == null)
-                        Slots.Wrong(k);
-                    if (What == 0x1E)
-                        handles.Remove(k);
-                    else
-                        new Abi(Options, Inst) { IsForHost = true }.Lower(
-                            Fixed.Texts,
-                            new object[] { one.Message },
-                            0,
-                            Place(c, 1)
-                        );
+                    new Abi(Options, Inst) { IsForHost = true }.Lower(
+                        Fixed.Texts,
+                        new object[] { ErrorContext.At(Inst, k).Message },
+                        0,
+                        Place(c, 1)
+                    );
                     return 0;
-                }
+                case 0x1E:
+                    ErrorContext.Drop(Inst, k);
+                    return 0;
                 case 0x1F:
                     return handles.Add(new WaitableSet());
                 case 0x20:
@@ -680,7 +671,9 @@ namespace WasmCore
 #endif
             var host = new HostCall(tasks, Type, sub.Gives());
             object now = host.Run(f.Host);
-            if (!host.IsLater)
+            if (host.IsLater)
+                sub.Keep();
+            else
             {
                 sub.Takes(now, false);
                 sub.Deliver();
@@ -996,6 +989,10 @@ namespace WasmCore
         readonly Thread caller;
         readonly long[] arguments;
         public long[] Flat = Fixed.NoRegisters;
+
+        // What the arguments take, and how much of it counts in the store.
+        long held,
+            kept;
         List<Handle> lent;
         public SubtaskState State;
 
@@ -1036,11 +1033,17 @@ namespace WasmCore
         public object[] Gives()
         {
             Change(SubtaskState.Started);
-            return new Abi(by.Options, by.Inst) { Subtask = this, IsForHost = by.Callee.Host != null }.Lift(
-                by.Type.Of,
-                arguments,
-                Most(CType.MostFlat, 4)
-            );
+            var abi = new Abi(by.Options, by.Inst) { Subtask = this, IsForHost = by.Callee.Host != null };
+            object[] all = abi.Lift(by.Type.Of, arguments, Most(CType.MostFlat, 4));
+            held = abi.Held;
+            return all;
+        }
+
+        // C# has the arguments until it gives the result, which can be long after this call.
+        public void Keep()
+        {
+            by.Inst.Tasks.Store.Take(held + 1000, "arguments of calls that wait");
+            kept = held + 1000;
         }
 
         // The result.
@@ -1122,6 +1125,11 @@ namespace WasmCore
         public void Change(SubtaskState state)
         {
             State = state;
+            if (IsResolved)
+            {
+                by.Inst.Tasks.Store.Take(-kept);
+                kept = 0;
+            }
 #if !WASM_NO_ASYNC
             if (Index > 0)
                 Tell();

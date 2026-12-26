@@ -100,6 +100,32 @@ namespace WasmCore
     sealed class ErrorContext
     {
         public string Message;
+
+        // Each handle counts the text, for nobody knows which one is the last.
+        long Bytes
+        {
+            get { return Message.Length * 2L + 100; }
+        }
+
+        public int Into(Inst inst)
+        {
+            inst.Tasks.Store.Take(Bytes, "error contexts");
+            return inst.Handles.Add(this);
+        }
+
+        public static ErrorContext At(Inst inst, int k)
+        {
+            var one = inst.Handles.Get(k) as ErrorContext;
+            if (one == null)
+                Slots.Wrong(k);
+            return one;
+        }
+
+        public static void Drop(Inst inst, int k)
+        {
+            inst.Tasks.Store.Take(-At(inst, k).Bytes);
+            inst.Handles.Remove(k);
+        }
     }
 #endif
 
@@ -125,6 +151,11 @@ namespace WasmCore
 
         // What the values take that are on their way.
         long held;
+
+        public long Held
+        {
+            get { return held; }
+        }
 
         public bool IsWide
         {
@@ -390,12 +421,8 @@ namespace WasmCore
                     break;
                 case Kind.ErrorContext:
                     {
-                        int k = (int)Next(4);
-                        r = inst.Handles.Get(k);
-                        if (!(r is ErrorContext))
-                            Slots.Wrong(k);
-                        if (IsForHost)
-                            r = ((ErrorContext)r).Message;
+                        var one = ErrorContext.At(inst, (int)Next(4));
+                        r = IsForHost ? one.Message : (object)one;
                     }
                     break;
                 default:
@@ -830,7 +857,7 @@ namespace WasmCore
                     LowerHandle(v, type);
                     break;
                 case Kind.ErrorContext:
-                    Put(4, inst.Handles.Add(v as ErrorContext ?? new ErrorContext { Message = Is<string>(v, type) }));
+                    Put(4, (v as ErrorContext ?? new ErrorContext { Message = Is<string>(v, type) }).Into(inst));
                     break;
                 default:
                     Put(4, End.Lower(inst, v is ComponentStream s ? s.Give(type) : Is<End>(v, type)));
