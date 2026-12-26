@@ -86,7 +86,9 @@ static class New
 			{ "types", i => { var b = new Build(); for (int k = 0; k < 20; k++) { byte[] p = new byte[20]; for (int x = 0; x < 20; x++) p[x] = (i * 20 + k >> x & 1) != 0 ? I32 : I64; b.Add(1, 0x60, 20, p, 0); } return b.Bytes(); } },
 			// An import that is not there: it is refused, and what it brought must not stay without being counted.
 			{ "types, refused", i => { var b = new Build(); for (int k = 0; k < 20; k++) { byte[] p = new byte[20]; for (int x = 0; x < 20; x++) p[x] = (i * 20 + k >> x & 1) != 0 ? I32 : I64; b.Add(1, 0x60, 20, p, 0); } return b.Add(2, "no", "thing", 0, 0).Bytes(); } },
+#if !WASM_NO_EXCEPTIONS
 			{ "tags", i => new Build().Type("i", "").Add(13, 0, 0).Bytes() },
+#endif
 			{ "data", i => { var data = new byte[3000]; return new Build().Add(11, 1, U(3000), data).Bytes(); } },
 		};
 		foreach (var part in parts)
@@ -98,6 +100,13 @@ static class New
 			t.Check("what a joined module leaves behind: " + part.Key, (end == "returned" || end == "Limit") && kept < stays * 2 + (1 << 20), end + " after " + done + ", counts " + stays + ", keeps " + kept);
 		}
 	}
+
+	// Without the validator a function shows what is wrong with it at its first call.
+#if WASM_NO_VALIDATOR
+	const bool NotChecked = true;
+#else
+	const bool NotChecked = false;
+#endif
 
 	// Modules that come and go at random, some of them damaged, while calls into them are paused. A list says what each place of the table answers.
 	static void Many(Tests t)
@@ -128,7 +137,7 @@ static class New
 							string end = Misbehave.End(() => { other.Memory.Write(1000, m); number = other.Call("join", 1000, m.Length); });
 							if (end != "returned" && end != "Limit" && end != "Trap") bad = "a damaged module: " + end + " " + Convert.ToBase64String(m);
 							if (end == "returned" && number == 0) broken++;
-							for (int k = 1; k < 20; k++) { end = Misbehave.End(() => other.Call("call", k)); if (end != "returned" && end != "Limit" && end != "Trap") bad = "a function of a damaged module: " + end + " " + Convert.ToBase64String(m); }
+							for (int k = 1; k < 20; k++) { end = Misbehave.End(() => other.Call("call", k)); if (end != "returned" && end != "Limit" && end != "Trap" && !(NotChecked && (end == "Malformed" || end == "Invalid"))) bad = "a function of a damaged module: " + end + " " + Convert.ToBase64String(m); }
 							if (other.Call("a") + other.Call("b") + other.Call("c") != 66) bad = "a damaged module changes others: " + Convert.ToBase64String(m);
 							break;
 						}
@@ -630,10 +639,10 @@ static class New
 				// The better one of two, for a computer that does other things too.
 				for (int two = 0; two < 2; two++) { w = Stopwatch.StartNew(); end = Misbehave.End(() => one.Call("r" + i)); ns = Math.Min(ns, w.Elapsed.TotalMilliseconds * 1e6 / limits.Fuel); }
 				t.Note("  " + rounds[i].Key + (k < rounds.Count ? ", 4000 files: " : ", 2 files: ") + ns.ToString("0.0") + " ns a step");
-				// Some write the index of all files.
+				// Some write the index of all files and wait for the disk, which takes longer when other programs use it: 3 to 20 ns alone, up to 70 beside three others. Before its price was right it was 500 to 800.
 				string part = rounds[i].Key.IndexOf("random") >= 0 ? "random numbers" : rounds[i].Key == "times" || rounds[i].Key.StartsWith("makes ") ? "the index of the files" : "other functions for files"; worst.TryGetValue(part, out double before); worst[part] = end != "Limit" ? 1e9 : Math.Max(before, ns);
 			}
-			foreach (var x in worst) t.Check("step: " + x.Key, x.Value < 25, x.Value.ToString("0.0") + " ns, so ten billion steps are " + (int)(x.Value * 10) + " s");
+			foreach (var x in worst) t.Check("step: " + x.Key, x.Value < (x.Key == "the index of the files" ? 100 : 25), x.Value.ToString("0.0") + " ns, so ten billion steps are " + (int)(x.Value * 10) + " s");
 			services.Close();
 		}
 		finally { Directory.Delete(folder, true); }
