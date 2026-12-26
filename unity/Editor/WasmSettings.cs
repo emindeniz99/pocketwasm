@@ -114,8 +114,17 @@ namespace WasmCore.Editor
                 Name = "Saved states",
                 Symbol = "WASM_NO_SNAPSHOTS",
                 Text =
-                    "the component WebAssembly Saved Start, with which an engine such as QuickJS is ready at once, and Instance.Save, Restore and Continue",
-                Without = "each start is a first one, and C# that uses a state does not compile",
+                    "Instance.Save, Restore and Continue: the state of a module as bytes, to go back to it after a script that ran too long, or to go on from it at the next start of the game",
+                Without = "C# that uses a state does not compile",
+            },
+            new Part
+            {
+                Name = "Saved starts",
+                Symbol = "WASM_NO_SAVED_START",
+                Needs = "WASM_NO_SNAPSHOTS",
+                Text =
+                    "the component WebAssembly Saved Start, which does a long start once and keeps its state on the device. A module that tools/started has started on your computer needs nothing of it",
+                Without = "each start is a first one",
             },
             new Part
             {
