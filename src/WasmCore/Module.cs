@@ -49,10 +49,14 @@ namespace WasmCore
 			for (int i = 0; i < results.Length; i++) if (results[i] > 0x1FF) key[parameters.Length + 1 + i] = (char)(results[i] & 0x1FF | 0x200);
 #endif
 			Key = new string(key);
+#if !WASM_NO_SIMD
+			Wide = Key.IndexOf((char)Type.V128) >= 0;
+#endif
 		}
 
 #if !WASM_NO_SIMD
-		public bool Wide { get { return Key.IndexOf((char)Type.V128) >= 0; } }
+		// Whether a vector is in it. The compiler asks at each operation on a structure, which can have 10,000 fields.
+		public readonly bool Wide;
 #endif
 	}
 
