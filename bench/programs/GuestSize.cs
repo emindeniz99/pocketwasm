@@ -85,7 +85,7 @@ static class Program
         host.Update();
 #endif
 #if SCRIPTS
-        var scripts = new Scripts().Give(game);
+        var scripts = new ScriptHost().Give(game);
         More.Give(scripts);
         scripts.AddTo(imports);
 #endif

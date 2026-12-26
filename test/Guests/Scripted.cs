@@ -25,12 +25,12 @@ namespace Tests
     sealed class Play
     {
         public readonly Kinds Kinds = new Kinds();
-        public readonly Scripts Scripts;
+        public readonly ScriptHost Scripts;
         public readonly Instance Engine;
         public readonly List<string> Printed = new List<string>();
         public readonly List<ScriptError> Failed = new List<ScriptError>();
 
-        public static Imports Imports(Language language, Scripts scripts)
+        public static Imports Imports(Language language, ScriptHost scripts)
         {
             Imports imports = scripts.AddTo(new Imports());
             if (language.Name != "Lua")
@@ -48,7 +48,7 @@ namespace Tests
         {
             Kinds.Heroes.Add("Ada", new Hero { Name = "Ada" });
             Kinds.Heroes.Add("Boss", new Boss { Name = "Boss" });
-            Scripts = new Scripts().Give(Kinds);
+            Scripts = new ScriptHost().Give(Kinds);
             Scripts.Printed += Printed.Add;
             Scripts.Failed += Failed.Add;
             Imports imports = Imports(language, Scripts);
@@ -101,7 +101,7 @@ namespace Tests
         static void Values(Language l)
         {
             var play = new Play(l);
-            Scripts s = play.Scripts;
+            ScriptHost s = play.Scripts;
             object said = s.Run(l.Text, l.Script);
             foreach (object one in said as object[] ?? new object[0])
                 Is(false, l.Name + ": " + one);
@@ -169,7 +169,7 @@ namespace Tests
         static void Errors(Language l)
         {
             var play = new Play(l);
-            Scripts s = play.Scripts;
+            ScriptHost s = play.Scripts;
             s.Run(
                 l.Of(
                     "function bad(x) {\n  kinds.pay(x);\n}\nfunction mine() { throw new RangeError('mine') }",
@@ -218,7 +218,7 @@ namespace Tests
         static void Later(Language l)
         {
             var play = new Play(l);
-            Scripts s = play.Scripts;
+            ScriptHost s = play.Scripts;
             Kinds k = play.Kinds;
             s.Run(l.Text, l.Script);
             k.Log.Clear();
@@ -312,7 +312,7 @@ namespace Tests
         static void Objects(Language l)
         {
             var play = new Play(l);
-            Scripts s = play.Scripts;
+            ScriptHost s = play.Scripts;
             s.MostObjects = 100;
             // Forgotten at once: the engine tells C#, or C# asks it to look when there are too many.
             s.Run(
@@ -374,7 +374,7 @@ namespace Tests
         static void Limits(Language l)
         {
             var play = new Play(l, 50000000);
-            Scripts s = play.Scripts;
+            ScriptHost s = play.Scripts;
             s.Run(
                 l.Of("var x = 1; function gold() { return kinds.gold }", "x = 1 function gold() return kinds.gold end")
             );

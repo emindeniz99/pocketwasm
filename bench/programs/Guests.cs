@@ -453,7 +453,7 @@ static class Program
         foreach (string engine in new[] { "quickjs", "lua" })
         {
             var module = new Module(File.ReadAllBytes(a[engine == "lua" ? 2 : 1]));
-            var scripts = new Scripts().Give(border);
+            var scripts = new ScriptHost().Give(border);
             var instance = new Instance(module, new Wasi().AddTo(scripts.AddTo(new Imports()), module));
             instance.Call("_initialize");
             scripts.First(instance);

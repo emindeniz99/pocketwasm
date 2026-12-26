@@ -3,8 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Text;
-using System.Threading.Tasks;
 using WasmCore.Generated;
+// The Component Model has a class Task of its own in this namespace.
+using AnyTask = System.Threading.Tasks.Task;
 
 namespace WasmCore
 {
@@ -25,7 +26,7 @@ namespace WasmCore
     /// Scripts in an engine that comes as WebAssembly: QuickJS, Lua, or another one that has the functions of plugins/guests/guest.h. C# is the same for all.
     /// <para><see cref="Give"/> what scripts may use, make the instance with the imports of <see cref="AddTo"/>, then <see cref="First"/>. In each frame call <see cref="GuestHost.Update"/>.</para>
     /// </summary>
-    public sealed class Scripts : GuestHost
+    public sealed class ScriptHost : GuestHost
     {
         readonly List<IGuest> roots = new List<IGuest>();
 
@@ -71,7 +72,7 @@ namespace WasmCore
             }
         }
 
-        public Scripts()
+        public ScriptHost()
         {
             answering = packed = new Packed(this);
         }
@@ -83,7 +84,7 @@ namespace WasmCore
         public event Action<ScriptError> Failed;
 
         /// <summary>Gives scripts an object of a class with [Guest("name")] under this name. Before <see cref="First"/>.</summary>
-        public Scripts Give(object root)
+        public ScriptHost Give(object root)
         {
             var guest = root as IGuest;
             if (guest == null || guest.Type.Root == null)
@@ -426,7 +427,7 @@ namespace WasmCore
 
         // ---- answers that come later
 
-        internal int Await(Task task, Action<Packed, Task> end)
+        internal int Await(AnyTask task, Action<Packed, AnyTask> end)
         {
             int number = ++nextTask;
             Wait(task, t =>

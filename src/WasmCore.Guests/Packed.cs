@@ -2,7 +2,8 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using System.Threading.Tasks;
+// The Component Model has a class Task of its own in this namespace.
+using AnyTask = System.Threading.Tasks.Task;
 
 namespace WasmCore.Generated
 {
@@ -34,7 +35,7 @@ namespace WasmCore.Generated
         const string Kinds =
             "null,false,true,a whole number,a whole number,a number,a text,bytes,a list,an object,an object,an object of the game";
 
-        readonly Scripts scripts;
+        readonly ScriptHost scripts;
 
         // What came.
         byte[] came = new byte[256];
@@ -51,7 +52,7 @@ namespace WasmCore.Generated
         internal byte[] Goes = new byte[256];
         internal int Length = 1;
 
-        internal Packed(Scripts scripts)
+        internal Packed(ScriptHost scripts)
         {
             this.scripts = scripts;
         }
@@ -626,7 +627,7 @@ namespace WasmCore.Generated
         }
 
         /// <summary>What a task ends with. end writes it.</summary>
-        public void Later(Task task, Action<Packed, Task> end)
+        public void Later(AnyTask task, Action<Packed, AnyTask> end)
         {
             if (task == null)
                 throw new InvalidOperationException("the method gave no Task");

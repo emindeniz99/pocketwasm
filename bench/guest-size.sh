@@ -17,7 +17,7 @@ print("static class More {")
 print(each("static Shop%d s%d = new Shop%d(); "))
 print("public static void Use() { " + each("s%d.G%d(s%d.D%d(1, s%d.E%d(2)) > s%d.F%d(new Offer()).Price); ") + " }")
 print("#if PLUGIN\npublic static void AddTo(WasmCore.Imports i) { " + each("s%d.AddTo(i); ") + " }\n#endif")
-print("#if SCRIPTS\npublic static void Give(WasmCore.Scripts s) { " + each("s.Give(s%d); ") + " }\n#endif\n}")
+print("#if SCRIPTS\npublic static void Give(WasmCore.ScriptHost s) { " + each("s.Give(s%d); ") + " }\n#endif\n}")
 P
 }
 one() { # LEVEL DEFINES COUNT

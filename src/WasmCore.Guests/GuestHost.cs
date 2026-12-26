@@ -1,12 +1,13 @@
 #if WASM_GUESTS
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using WasmCore.Generated;
+// The Component Model has a class Task of its own in this namespace.
+using AnyTask = System.Threading.Tasks.Task;
 
 namespace WasmCore
 {
-    /// <summary>What C# keeps for one guest: the objects that it holds, and the tasks that it waits for. Each instance has one of its own. <see cref="Scripts"/> is the one for a script engine.</summary>
+    /// <summary>What C# keeps for one guest: the objects that it holds, and the tasks that it waits for. Each instance has one of its own. <see cref="ScriptHost"/> is the one for a script engine.</summary>
     public class GuestHost
     {
         /// <summary>The most bytes that the arguments of one call may take in C#.</summary>
@@ -24,8 +25,8 @@ namespace WasmCore
         // A class, because IL2CPP makes machine code for each list of a struct.
         sealed class Waiting
         {
-            public Task Task;
-            public Action<Task> End;
+            public AnyTask Task;
+            public Action<AnyTask> End;
         }
 
         readonly List<Waiting> waiting = new List<Waiting>();
@@ -75,7 +76,7 @@ namespace WasmCore
             }
         }
 
-        internal void Wait(Task task, Action<Task> end)
+        internal void Wait(AnyTask task, Action<AnyTask> end)
         {
             waiting.Add(new Waiting { Task = task, End = end });
         }

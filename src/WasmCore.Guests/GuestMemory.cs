@@ -1,7 +1,8 @@
 #if WASM_GUESTS
 using System;
 using System.Text;
-using System.Threading.Tasks;
+// The Component Model has a class Task of its own in this namespace.
+using AnyTask = System.Threading.Tasks.Task;
 
 namespace WasmCore.Generated
 {
@@ -251,7 +252,7 @@ namespace WasmCore.Generated
         }
 
         /// <summary>Gives what a task ends with. When it has not ended, the module waits, which only a call of Begin can.</summary>
-        public long Later(Call c, Task task, Func<Task, long> end, bool gives)
+        public long Later(Call c, AnyTask task, Func<AnyTask, long> end, bool gives)
         {
             if (NotNull(task, "a Task").IsCompleted)
                 return end(task);

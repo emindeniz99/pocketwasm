@@ -94,7 +94,7 @@ namespace Tests
         {
             var kinds = new Kinds();
             kinds.Heroes.Add("Ada", new Hero { Name = "Ada" });
-            var scripts = new Scripts { MostBytes = 1 << 20, MostObjects = 50 }.Give(kinds);
+            var scripts = new ScriptHost { MostBytes = 1 << 20, MostObjects = 50 }.Give(kinds);
             scripts.Failed += e => { };
             var engine = new Instance(new WasmCore.Module(file), scripts.AddTo(new Imports()));
             scripts.First(engine);
@@ -171,19 +171,19 @@ namespace Tests
                     {
                         // Nothing runs after a trap without Remember: a new one.
                         kinds = new Kinds();
-                        scripts = new Scripts { MostBytes = 1 << 20 }.Give(kinds);
+                        scripts = new ScriptHost { MostBytes = 1 << 20 }.Give(kinds);
                         engine = new Instance(engine.Module, scripts.AddTo(new Imports()));
                         scripts.First(engine);
                     }
                 }
             foreach (int place in new[] { -1, 262144, int.MinValue })
             {
-                scripts = new Scripts().Give(new Kinds());
+                scripts = new ScriptHost().Give(new Kinds());
                 engine = new Instance(engine.Module, scripts.AddTo(new Imports()));
                 scripts.First(engine);
                 engine.Call("set", place, 1024);
                 Is(Fails(() => scripts.Run("")) is ScriptError, "an answer at " + place);
-                scripts = new Scripts().Give(new Kinds());
+                scripts = new ScriptHost().Give(new Kinds());
                 engine = new Instance(engine.Module, scripts.AddTo(new Imports()));
                 scripts.First(engine);
                 engine.Call("set", 0, place);
