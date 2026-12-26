@@ -1,6 +1,6 @@
 // The page: what a person writes or fills in, the preview, the check, and the files to save. The compilers and the engine are in workers.
 import { compare, expectations, lines, parse } from '../../compare.mjs'
-import { defaults, given, mistakes, say } from '../../settings.mjs'
+import { defaults, given, isName, mistakes, say } from '../../settings.mjs'
 import { over } from 'rules'
 import { editor } from './editor.js'
 import { sign } from './sign.js'
@@ -258,7 +258,7 @@ at('check').onclick = check
 const save = (name, content, type) => { const a = make('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000) }
 at('save').onclick = async () => {
   const name = at('name').value, version = at('version').valueAsNumber, utc = (id) => at(id).value ? at(id).value.slice(0, 16) + ':00Z' : null, begins = utc('begins'), ends = utc('ends')
-  const bad = !/^[a-z0-9-]+$/.test(name) ? 'The name needs small letters, digits and -.' : !(Number.isInteger(version) && version > 0) ? 'The version is a whole number.' : begins && ends && begins >= ends ? 'The event ends before it begins.' : null
+  const bad = !isName(name) ? 'The name needs small letters, digits and -, and 40 at most.' : !(Number.isInteger(version) && version > 0) ? 'The version is a whole number.' : begins && ends && begins >= ends ? 'The event ends before it begins.' : null
   if (bad) { at('checked').textContent = t(bad); return }
   try {
     const key = at('key').files[0], wasm = key ? await sign(await key.text(), name, version, passed.wasm) : passed.wasm

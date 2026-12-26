@@ -10,7 +10,7 @@ import { check } from '../check.mjs'
 import { lines, withSettings } from '../compare.mjs'
 import { build } from '../compile.mjs'
 import { bundle } from '../disk.mjs'
-import { given, limited, mistakes } from '../settings.mjs'
+import { given, isName, limited, mistakes } from '../settings.mjs'
 
 const most = 200000
 const compiler = 'jz ' + JSON.parse(fs.readFileSync(fileURLToPath(new URL('../node_modules/jz/package.json', import.meta.url)), 'utf8')).version
@@ -21,7 +21,7 @@ export function events(root, game) {
   const { from: table, read: readRules, over } = createRequire(import.meta.url)(path.join(game, 'rules.mjs')), rules = readRules(read(path.join(game, table)))
   const templates = Object.fromEntries(fs.readdirSync(path.join(game, 'templates')).filter(f => f.endsWith('.schema.json')).map(f => [f.slice(0, -12), limited(JSON.parse(read(path.join(game, 'templates', f))), rules)]))
   // A name is never a way to another folder.
-  const place = (name) => { if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(name)) throw new Error('a name has small letters, digits and -, and 40 at most'); return path.join(root, 'drafts', name) }
+  const place = (name) => { if (!isName(name)) throw new Error('a name has small letters, digits and -, and 40 at most'); return path.join(root, 'drafts', name) }
   const folders = (where) => fs.existsSync(where) ? fs.readdirSync(where).filter(n => /^[a-z0-9-]+$/.test(n)) : []
   const live = (name) => { const text = read(path.join(root, 'live', name + '.json')); return text ? JSON.parse(text) : null }
 
