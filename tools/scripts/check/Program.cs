@@ -10,31 +10,39 @@ using WasmCore.Scripts;
 
 static class Check
 {
-	static int Main(string[] a)
-	{
-		JsonNode plan = JsonNode.Parse(File.ReadAllText(a[1]));
-		Func<Dictionary<string, Func<object[], object>>, Script> start;
-		if (a[0] == "core")
-		{
-			var module = new Module(File.ReadAllBytes(a[2]));
-			if (Array.IndexOf(module.ImportNames, "scriptc") >= 0) start = game => new ScriptcScript(module, game);
-			else
-			{
-				// Those of the game, when the plan says them.
-				JsonNode most = plan["limits"];
-				start = game => new JzScript(module, game, most == null ? null : new Limits { Fuel = (long)most["steps"], Bytes = (long)most["megabytes"] << 20 });
-			}
-		}
-		else
-		{
+    static int Main(string[] a)
+    {
+        JsonNode plan = JsonNode.Parse(File.ReadAllText(a[1]));
+        Func<Dictionary<string, Func<object[], object>>, Script> start;
+        if (a[0] == "core")
+        {
+            var module = new Module(File.ReadAllBytes(a[2]));
+            if (Array.IndexOf(module.ImportNames, "scriptc") >= 0)
+                start = game => new ScriptcScript(module, game);
+            else
+            {
+                // Those of the game, when the plan says them.
+                JsonNode most = plan["limits"];
+                start = game => new JzScript(
+                    module,
+                    game,
+                    most == null
+                        ? null
+                        : new Limits { Fuel = (long)most["steps"], Bytes = (long)most["megabytes"] << 20 }
+                );
+            }
+        }
+        else
+        {
 #if OWN_ENGINE
-			JsonNode modules = JsonNode.Parse(File.ReadAllText(a[2]));
-			start = game => new EngineScript(modules, (string)plan["prelude"], game);
+            JsonNode modules = JsonNode.Parse(File.ReadAllText(a[2]));
+            start = game => new EngineScript(modules, (string)plan["prelude"], game);
 #else
-			Console.Error.WriteLine("this program was built without the JavaScript engine"); return 2;
+            Console.Error.WriteLine("this program was built without the JavaScript engine");
+            return 2;
 #endif
-		}
-		Console.WriteLine(Player.Play(plan, start));
-		return 0;
-	}
+        }
+        Console.WriteLine(Player.Play(plan, start));
+        return 0;
+    }
 }

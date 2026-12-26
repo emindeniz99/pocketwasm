@@ -6,286 +6,518 @@ using System.Text;
 
 namespace WasmCore
 {
-	// A file or folder of a program. One that was removed while it is open has no parent and lives until it is closed.
-	sealed class Node { public Node Parent; public string Name; public bool IsFolder, IsGone, IsChanged; public int Number, Users; public long Size, Read, Written; public FileStream Stream; }
+    // A file or folder of a program. One that was removed while it is open has no parent and lives until it is closed.
+    sealed class Node
+    {
+        public Node Parent;
+        public string Name;
+        public bool IsFolder,
+            IsGone,
+            IsChanged;
+        public int Number,
+            Users;
+        public long Size,
+            Read,
+            Written;
+        public FileStream Stream;
+    }
 
-	/// <summary>
-	/// The files of a program, in one folder of the game. The folders and names are only in an index, and on the disk each file has a number for a name. So no name that a program chooses reaches the system: none can lead out of the folder,
-	/// all systems have the same names, and a file takes another name or the place of another file in one step. It also does without the listing of folders of .NET, which adds 100 KB to a small game.
-	/// <para>The index is written whole after each change, first to the free one of two places. A change that cannot be written does not happen here either: the program hears an error, and the next index must not have it.
-	/// The content of a new file is on the disk before the index that names it. A file that goes stays in the index as gone until it is deleted, so nothing is left over when the game ends in between.</para>
-	/// </summary>
-	sealed class FileTree
-	{
-		const int Format = 1, Gone = 1, Folder = 2;
-		readonly string folder;
-		readonly bool isReadOnly;
-		readonly long most;
-		readonly Func<long> now;
-		readonly List<Node> all = new List<Node>();
-		public readonly Node Root;
-		long used;
-		int next, version, place;
+    /// <summary>
+    /// The files of a program, in one folder of the game. The folders and names are only in an index, and on the disk each file has a number for a name. So no name that a program chooses reaches the system: none can lead out of the folder,
+    /// all systems have the same names, and a file takes another name or the place of another file in one step. It also does without the listing of folders of .NET, which adds 100 KB to a small game.
+    /// <para>The index is written whole after each change, first to the free one of two places. A change that cannot be written does not happen here either: the program hears an error, and the next index must not have it.
+    /// The content of a new file is on the disk before the index that names it. A file that goes stays in the index as gone until it is deleted, so nothing is left over when the game ends in between.</para>
+    /// </summary>
+    sealed class FileTree
+    {
+        const int Format = 1,
+            Gone = 1,
+            Folder = 2;
+        readonly string folder;
+        readonly bool isReadOnly;
+        readonly long most;
+        readonly Func<long> now;
+        readonly List<Node> all = new List<Node>();
+        public readonly Node Root;
+        long used;
+        int next,
+            version,
+            place;
 
-		public FileTree(string folder, bool isReadOnly, long most, Func<long> now)
-		{
-			this.folder = folder; this.isReadOnly = isReadOnly; this.most = most; this.now = now;
-			Root = new Node { IsFolder = true, Name = "", Read = now(), Written = now() };
-			byte[] a = KeptFile.Read(Index(0), out int versionA, out int formatA), b = KeptFile.Read(Index(1), out version, out int formatB);
-			if (formatA != Format) a = null;
-			if (formatB != Format) b = null;
-			place = 1;
-			if (b == null || a != null && versionA > version) { b = a; version = versionA; place = 0; }
-			if (b != null && !Load(b)) { all.Clear(); next = 0; used = 0; }
-			if (isReadOnly) return;
-			// Those that were to be deleted when the game ended, and one that the index did not name yet.
-			for (int i = all.Count - 1; i >= 0; i--) if (all[i].IsGone) Forget(all[i]);
-			if (all.Count > 0) Delete(folder + "/" + (next + 1));
-		}
+        public FileTree(string folder, bool isReadOnly, long most, Func<long> now)
+        {
+            this.folder = folder;
+            this.isReadOnly = isReadOnly;
+            this.most = most;
+            this.now = now;
+            Root = new Node
+            {
+                IsFolder = true,
+                Name = "",
+                Read = now(),
+                Written = now(),
+            };
+            byte[] a = KeptFile.Read(Index(0), out int versionA, out int formatA),
+                b = KeptFile.Read(Index(1), out version, out int formatB);
+            if (formatA != Format)
+                a = null;
+            if (formatB != Format)
+                b = null;
+            place = 1;
+            if (b == null || a != null && versionA > version)
+            {
+                b = a;
+                version = versionA;
+                place = 0;
+            }
+            if (b != null && !Load(b))
+            {
+                all.Clear();
+                next = 0;
+                used = 0;
+            }
+            if (isReadOnly)
+                return;
+            // Those that were to be deleted when the game ended, and one that the index did not name yet.
+            for (int i = all.Count - 1; i >= 0; i--)
+                if (all[i].IsGone)
+                    Forget(all[i]);
+            if (all.Count > 0)
+                Delete(folder + "/" + (next + 1));
+        }
 
-		string Index(int place) { return folder + "/index." + place; }
-		string Path(Node node) { return folder + "/" + node.Number; }
+        string Index(int place)
+        {
+            return folder + "/index." + place;
+        }
 
-		/// <summary>How much work it is to look through all names, in steps.</summary>
-		public int Work { get { return all.Count * 4; } }
+        string Path(Node node)
+        {
+            return folder + "/" + node.Number;
+        }
 
-		/// <summary>The steps for a file that has to be on the disk, which takes some milliseconds.</summary>
-		public const int Flush = 200000;
+        /// <summary>How much work it is to look through all names, in steps.</summary>
+        public int Work
+        {
+            get { return all.Count * 4; }
+        }
 
-		/// <summary>The steps for a new index: one for each byte.</summary>
-		public long Cost
-		{
-			get
-			{
-				long r = Flush;
-				foreach (Node one in all) r += 32 + one.Name.Length * 3L;
-				return r;
-			}
-		}
+        /// <summary>The steps for a file that has to be on the disk, which takes some milliseconds.</summary>
+        public const int Flush = 200000;
 
-		// ---- the index: number, parent as its place in the list, times, what it is, the name
+        /// <summary>The steps for a new index: one for each byte.</summary>
+        public long Cost
+        {
+            get
+            {
+                long r = Flush;
+                foreach (Node one in all)
+                    r += 32 + one.Name.Length * 3L;
+                return r;
+            }
+        }
 
-		// False when somebody changed the index: it counts as damaged then, whatever its sum says.
-		bool Load(byte[] b)
-		{
-			int count = b.Length < 4 ? -1 : BitConverter.ToInt32(b, 0);
-			if (count < 0 || count > b.Length / 32) return false;
-			var parents = new int[count];
-			for (int i = 0, at = 4; i < count; i++)
-			{
-				if (at > b.Length - 32) return false;
-				int what = BitConverter.ToInt32(b, at + 24), length = BitConverter.ToInt32(b, at + 28);
-				if (length < 0 || length > b.Length - 32 - at) return false;
-				var one = new Node { Number = BitConverter.ToInt32(b, at), Read = BitConverter.ToInt64(b, at + 8), Written = BitConverter.ToInt64(b, at + 16), IsGone = (what & Gone) != 0, IsFolder = (what & Folder) != 0, Name = Encoding.UTF8.GetString(b, at + 32, length) };
-				parents[i] = BitConverter.ToInt32(b, at + 4);
-				at += 32 + length;
-				all.Add(one);
-				next = Math.Max(next, one.Number);
-				if (!one.IsFolder && File.Exists(Path(one))) one.Size = new FileInfo(Path(one)).Length;
-				used += 1024 + one.Size;
-			}
-			for (int i = 0; i < count; i++)
-			{
-				int up = parents[i];
-				if (all[i].Number < 1 || all[i].Number == int.MaxValue || up >= count || up >= 0 && (!all[up].IsFolder || all[up].IsGone)) return false;
-				all[i].Parent = all[i].IsGone ? null : up < 0 ? Root : all[up];
-			}
-			// Folders that are in each other would have no end.
-			var ends = new bool[count];
-			for (int i = 0; i < count; i++)
-			{
-				int k, steps = 0;
-				for (k = i; k >= 0 && !ends[k]; k = parents[k]) if (++steps > count) return false;
-				for (k = i; k >= 0 && !ends[k]; k = parents[k]) ends[k] = true;
-			}
-			return true;
-		}
+        // ---- the index: number, parent as its place in the list, times, what it is, the name
 
-		public void Save()
-		{
-			var places = new Dictionary<Node, int>();
-			var names = new byte[all.Count][];
-			int size = 4;
-			for (int i = 0; i < all.Count; i++) { places.Add(all[i], i); names[i] = Encoding.UTF8.GetBytes(all[i].Name); size += 32 + names[i].Length; }
-			var b = new byte[size];
-			BitConverter.GetBytes(all.Count).CopyTo(b, 0);
-			for (int i = 0, at = 4; i < all.Count; i++)
-			{
-				Node one = all[i];
-				BitConverter.GetBytes(one.Number).CopyTo(b, at);
-				BitConverter.GetBytes(one.Parent != null && one.Parent != Root ? places[one.Parent] : -1).CopyTo(b, at + 4);
-				BitConverter.GetBytes(one.Read).CopyTo(b, at + 8);
-				BitConverter.GetBytes(one.Written).CopyTo(b, at + 16);
-				BitConverter.GetBytes((one.IsGone ? Gone : 0) + (one.IsFolder ? Folder : 0)).CopyTo(b, at + 24);
-				BitConverter.GetBytes(names[i].Length).CopyTo(b, at + 28);
-				names[i].CopyTo(b, at + 32);
-				at += 32 + names[i].Length;
-			}
-			string to = Index(1 - place);
-			try { KeptFile.Write(to, ++version, Format, b); }
-			catch { Delete(to); throw; }
-			// From here on it counts, also when the old one cannot go now: its version is lower.
-			Delete(Index(place));
-			place = 1 - place;
-		}
+        // False when somebody changed the index: it counts as damaged then, whatever its sum says.
+        bool Load(byte[] b)
+        {
+            int count = b.Length < 4 ? -1 : BitConverter.ToInt32(b, 0);
+            if (count < 0 || count > b.Length / 32)
+                return false;
+            var parents = new int[count];
+            for (int i = 0, at = 4; i < count; i++)
+            {
+                if (at > b.Length - 32)
+                    return false;
+                int what = BitConverter.ToInt32(b, at + 24),
+                    length = BitConverter.ToInt32(b, at + 28);
+                if (length < 0 || length > b.Length - 32 - at)
+                    return false;
+                var one = new Node
+                {
+                    Number = BitConverter.ToInt32(b, at),
+                    Read = BitConverter.ToInt64(b, at + 8),
+                    Written = BitConverter.ToInt64(b, at + 16),
+                    IsGone = (what & Gone) != 0,
+                    IsFolder = (what & Folder) != 0,
+                    Name = Encoding.UTF8.GetString(b, at + 32, length),
+                };
+                parents[i] = BitConverter.ToInt32(b, at + 4);
+                at += 32 + length;
+                all.Add(one);
+                next = Math.Max(next, one.Number);
+                if (!one.IsFolder && File.Exists(Path(one)))
+                    one.Size = new FileInfo(Path(one)).Length;
+                used += 1024 + one.Size;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                int up = parents[i];
+                if (
+                    all[i].Number < 1
+                    || all[i].Number == int.MaxValue
+                    || up >= count
+                    || up >= 0 && (!all[up].IsFolder || all[up].IsGone)
+                )
+                    return false;
+                all[i].Parent =
+                    all[i].IsGone ? null
+                    : up < 0 ? Root
+                    : all[up];
+            }
+            // Folders that are in each other would have no end.
+            var ends = new bool[count];
+            for (int i = 0; i < count; i++)
+            {
+                int k,
+                    steps = 0;
+                for (k = i; k >= 0 && !ends[k]; k = parents[k])
+                    if (++steps > count)
+                        return false;
+                for (k = i; k >= 0 && !ends[k]; k = parents[k])
+                    ends[k] = true;
+            }
+            return true;
+        }
 
-		// Whether it is gone. Another program may have it, such as a virus scanner.
-		static bool Delete(string path)
-		{
-			try { File.Delete(path); return true; }
-			catch (Exception e) when (KeptFile.IsOfFiles(e)) { return false; }
-		}
+        public void Save()
+        {
+            var places = new Dictionary<Node, int>();
+            var names = new byte[all.Count][];
+            int size = 4;
+            for (int i = 0; i < all.Count; i++)
+            {
+                places.Add(all[i], i);
+                names[i] = Encoding.UTF8.GetBytes(all[i].Name);
+                size += 32 + names[i].Length;
+            }
+            var b = new byte[size];
+            BitConverter.GetBytes(all.Count).CopyTo(b, 0);
+            for (int i = 0, at = 4; i < all.Count; i++)
+            {
+                Node one = all[i];
+                BitConverter.GetBytes(one.Number).CopyTo(b, at);
+                BitConverter
+                    .GetBytes(one.Parent != null && one.Parent != Root ? places[one.Parent] : -1)
+                    .CopyTo(b, at + 4);
+                BitConverter.GetBytes(one.Read).CopyTo(b, at + 8);
+                BitConverter.GetBytes(one.Written).CopyTo(b, at + 16);
+                BitConverter.GetBytes((one.IsGone ? Gone : 0) + (one.IsFolder ? Folder : 0)).CopyTo(b, at + 24);
+                BitConverter.GetBytes(names[i].Length).CopyTo(b, at + 28);
+                names[i].CopyTo(b, at + 32);
+                at += 32 + names[i].Length;
+            }
+            string to = Index(1 - place);
+            try
+            {
+                KeptFile.Write(to, ++version, Format, b);
+            }
+            catch
+            {
+                Delete(to);
+                throw;
+            }
+            // From here on it counts, also when the old one cannot go now: its version is lower.
+            Delete(Index(place));
+            place = 1 - place;
+        }
 
-		// ---- names
+        // Whether it is gone. Another program may have it, such as a virus scanner.
+        static bool Delete(string path)
+        {
+            try
+            {
+                File.Delete(path);
+                return true;
+            }
+            catch (Exception e) when (KeptFile.IsOfFiles(e))
+            {
+                return false;
+            }
+        }
 
-		public Node Find(Node parent, string name)
-		{
-			foreach (Node one in all) if (one.Parent == parent && one.Name == name) return one;
-			return null;
-		}
+        // ---- names
 
-		public Node[] In(Node parent)
-		{
-			var r = new List<Node>();
-			foreach (Node one in all) if (one.Parent == parent) r.Add(one);
-			return r.ToArray();
-		}
+        public Node Find(Node parent, string name)
+        {
+            foreach (Node one in all)
+                if (one.Parent == parent && one.Name == name)
+                    return one;
+            return null;
+        }
 
-		public string PathOf(Node node)
-		{
-			string r = node.Name;
-			for (Node up = node.Parent; up != null && up != Root; up = up.Parent) r = up.Name + "/" + r;
-			return r;
-		}
+        public Node[] In(Node parent)
+        {
+            var r = new List<Node>();
+            foreach (Node one in all)
+                if (one.Parent == parent)
+                    r.Add(one);
+            return r.ToArray();
+        }
 
-		public string[] Names()
-		{
-			var r = new List<string>();
-			foreach (Node one in all) if (!one.IsFolder && !one.IsGone) r.Add(PathOf(one));
-			r.Sort(StringComparer.Ordinal);
-			return r.ToArray();
-		}
+        public string PathOf(Node node)
+        {
+            string r = node.Name;
+            for (Node up = node.Parent; up != null && up != Root; up = up.Parent)
+                r = up.Name + "/" + r;
+            return r;
+        }
 
-		// ---- changes
+        public string[] Names()
+        {
+            var r = new List<string>();
+            foreach (Node one in all)
+                if (!one.IsFolder && !one.IsGone)
+                    r.Add(PathOf(one));
+            r.Sort(StringComparer.Ordinal);
+            return r.ToArray();
+        }
 
-		public bool Room(long more) { return more <= 0 || used + more <= most; }
+        // ---- changes
 
-		/// <summary>One step on the disk, all of it or nothing: a file or folder, new or not, gets this place, and what goes is deleted, a file or an empty folder. Either may be null.</summary>
-		public void Change(Node node, Node parent, string name, Node gone)
-		{
-			Node wasIn = node?.Parent, goneFrom = gone?.Parent;
-			string was = node?.Name;
-			bool isNew = node != null && node.Number > next;
-			if (isNew) { all.Add(node); used += 1024 + node.Size; }
-			if (node != null) { node.Parent = parent; node.Name = name; }
-			if (gone != null) { gone.IsGone = true; gone.Parent = null; }
-			try { Save(); }
-			catch
-			{
-				if (isNew) { all.Remove(node); used -= 1024 + node.Size; }
-				if (node != null) { node.Parent = wasIn; node.Name = was; }
-				if (gone != null) { gone.IsGone = false; gone.Parent = goneFrom; }
-				throw;
-			}
-			if (isNew) next = node.Number;
-			if (gone != null) Forget(gone);
-		}
+        public bool Room(long more)
+        {
+            return more <= 0 || used + more <= most;
+        }
 
-		// Its number is free again when it gets no place.
-		Node New(bool isFolder) { return new Node { Name = "", IsFolder = isFolder, Number = next + 1, Read = now(), Written = now() }; }
+        /// <summary>One step on the disk, all of it or nothing: a file or folder, new or not, gets this place, and what goes is deleted, a file or an empty folder. Either may be null.</summary>
+        public void Change(Node node, Node parent, string name, Node gone)
+        {
+            Node wasIn = node?.Parent,
+                goneFrom = gone?.Parent;
+            string was = node?.Name;
+            bool isNew = node != null && node.Number > next;
+            if (isNew)
+            {
+                all.Add(node);
+                used += 1024 + node.Size;
+            }
+            if (node != null)
+            {
+                node.Parent = parent;
+                node.Name = name;
+            }
+            if (gone != null)
+            {
+                gone.IsGone = true;
+                gone.Parent = null;
+            }
+            try
+            {
+                Save();
+            }
+            catch
+            {
+                if (isNew)
+                {
+                    all.Remove(node);
+                    used -= 1024 + node.Size;
+                }
+                if (node != null)
+                {
+                    node.Parent = wasIn;
+                    node.Name = was;
+                }
+                if (gone != null)
+                {
+                    gone.IsGone = false;
+                    gone.Parent = goneFrom;
+                }
+                throw;
+            }
+            if (isNew)
+                next = node.Number;
+            if (gone != null)
+                Forget(gone);
+        }
 
-		public Node AddFolder(Node parent, string name) { Node one = New(true); Change(one, parent, name, null); return one; }
+        // Its number is free again when it gets no place.
+        Node New(bool isFolder)
+        {
+            return new Node
+            {
+                Name = "",
+                IsFolder = isFolder,
+                Number = next + 1,
+                Read = now(),
+                Written = now(),
+            };
+        }
 
-		/// <summary>A new file, which is open then.</summary>
-		public Node AddFile(Node parent, string name)
-		{
-			Node one = New(false);
-			// Create: whatever has this number belonged to nobody.
-			Open(one, FileMode.Create);
-			try { Change(one, parent, name, null); }
-			catch { one.Stream.Dispose(); Delete(Path(one)); throw; }
-			return one;
-		}
+        public Node AddFolder(Node parent, string name)
+        {
+            Node one = New(true);
+            Change(one, parent, name, null);
+            return one;
+        }
 
-		/// <summary>Deletes what is gone, unless somebody has it open. What cannot be deleted now goes at the next start.</summary>
-		void Forget(Node node)
-		{
-			if (node.Users > 0 || !node.IsFolder && !Delete(Path(node))) return;
-			all.Remove(node);
-			used -= 1024 + node.Size;
-		}
+        /// <summary>A new file, which is open then.</summary>
+        public Node AddFile(Node parent, string name)
+        {
+            Node one = New(false);
+            // Create: whatever has this number belonged to nobody.
+            Open(one, FileMode.Create);
+            try
+            {
+                Change(one, parent, name, null);
+            }
+            catch
+            {
+                one.Stream.Dispose();
+                Delete(Path(one));
+                throw;
+            }
+            return one;
+        }
 
-		// ---- content
+        /// <summary>Deletes what is gone, unless somebody has it open. What cannot be deleted now goes at the next start.</summary>
+        void Forget(Node node)
+        {
+            if (node.Users > 0 || !node.IsFolder && !Delete(Path(node)))
+                return;
+            all.Remove(node);
+            used -= 1024 + node.Size;
+        }
 
-		public void Open(Node node, FileMode mode = FileMode.OpenOrCreate)
-		{
-			if (node.Users == 0)
-			{
-				// Without a buffer: bytes that found no room would wait in it for the next try.
-				node.Stream = new FileStream(Path(node), isReadOnly ? FileMode.Open : mode, isReadOnly ? FileAccess.Read : FileAccess.ReadWrite, FileShare.Read, 1);
-				if (mode != FileMode.Create) Sized(node);
-			}
-			node.Users++;
-		}
+        // ---- content
 
-		/// <summary>What the next Close of it is, in steps.</summary>
-		public long CostOfClose(Node node) { return node.Users == 1 && node.IsChanged && !node.IsGone ? Flush + Cost : 0; }
+        public void Open(Node node, FileMode mode = FileMode.OpenOrCreate)
+        {
+            if (node.Users == 0)
+            {
+                // Without a buffer: bytes that found no room would wait in it for the next try.
+                node.Stream = new FileStream(
+                    Path(node),
+                    isReadOnly ? FileMode.Open : mode,
+                    isReadOnly ? FileAccess.Read : FileAccess.ReadWrite,
+                    FileShare.Read,
+                    1
+                );
+                if (mode != FileMode.Create)
+                    Sized(node);
+            }
+            node.Users++;
+        }
 
-		public void Close(Node node)
-		{
-			if (--node.Users > 0) return;
-			// To the disk now: the program may give it the name of an older file next, and that one goes then.
-			try { if (node.IsChanged && !node.IsGone) node.Stream.Flush(true); }
-			finally { node.Stream.Dispose(); node.Stream = null; }
-			if (node.IsGone) Forget(node);
-			else if (node.IsChanged) { Save(); node.IsChanged = false; }
-		}
+        /// <summary>What the next Close of it is, in steps.</summary>
+        public long CostOfClose(Node node)
+        {
+            return node.Users == 1 && node.IsChanged && !node.IsGone ? Flush + Cost : 0;
+        }
 
-		void Sized(Node node) { long size = node.Stream.Length; used += size - node.Size; node.Size = size; }
+        public void Close(Node node)
+        {
+            if (--node.Users > 0)
+                return;
+            // To the disk now: the program may give it the name of an older file next, and that one goes then.
+            try
+            {
+                if (node.IsChanged && !node.IsGone)
+                    node.Stream.Flush(true);
+            }
+            finally
+            {
+                node.Stream.Dispose();
+                node.Stream = null;
+            }
+            if (node.IsGone)
+                Forget(node);
+            else if (node.IsChanged)
+            {
+                Save();
+                node.IsChanged = false;
+            }
+        }
 
-		// Some of the bytes may be there when the device has no more room.
-		void Changed(Node node) { Sized(node); node.Written = now(); node.IsChanged = true; }
+        void Sized(Node node)
+        {
+            long size = node.Stream.Length;
+            used += size - node.Size;
+            node.Size = size;
+        }
 
-		public void Write(Node node, long at, ReadOnlySpan<byte> bytes)
-		{
-			try { node.Stream.Position = at; node.Stream.Write(bytes); node.Stream.Flush(); }
-			catch (ArgumentException e) { throw TooLarge(e); }
-			finally { Changed(node); }
-		}
+        // Some of the bytes may be there when the device has no more room.
+        void Changed(Node node)
+        {
+            Sized(node);
+            node.Written = now();
+            node.IsChanged = true;
+        }
 
-		public void Resize(Node node, long size)
-		{
-			try { node.Stream.SetLength(size); }
-			catch (ArgumentException e) { throw TooLarge(e); }
-			finally { Changed(node); }
-		}
+        public void Write(Node node, long at, ReadOnlySpan<byte> bytes)
+        {
+            try
+            {
+                node.Stream.Position = at;
+                node.Stream.Write(bytes);
+                node.Stream.Flush();
+            }
+            catch (ArgumentException e)
+            {
+                throw TooLarge(e);
+            }
+            finally
+            {
+                Changed(node);
+            }
+        }
 
-		// .NET says so with an ArgumentOutOfRangeException. A card for a camera takes files of up to 4 GB.
-		static IOException TooLarge(Exception e) { return new IOException("the device takes no file of this size", e); }
+        public void Resize(Node node, long size)
+        {
+            try
+            {
+                node.Stream.SetLength(size);
+            }
+            catch (ArgumentException e)
+            {
+                throw TooLarge(e);
+            }
+            finally
+            {
+                Changed(node);
+            }
+        }
 
-		// ---- for the game
+        // .NET says so with an ArgumentOutOfRangeException. A card for a camera takes files of up to 4 GB.
+        static IOException TooLarge(Exception e)
+        {
+            return new IOException("the device takes no file of this size", e);
+        }
 
-		public byte[] Get(Node node)
-		{
-			if (node.Stream == null) return File.Exists(Path(node)) ? File.ReadAllBytes(Path(node)) : new byte[0];
-			var b = new byte[node.Size];
-			node.Stream.Position = 0;
-			for (int n = 0, r; n < b.Length && (r = node.Stream.Read(b, n, b.Length - n)) > 0;) n += r;
-			return b;
-		}
+        // ---- for the game
 
-		/// <summary>A new file that takes the place of the old one in one step.</summary>
-		public void Put(Node parent, string name, byte[] bytes)
-		{
-			Node one = New(false);
-			one.Size = bytes.Length;
-			try
-			{
-				using (var to = new FileStream(Path(one), FileMode.Create, FileAccess.Write, FileShare.None, 1)) { to.Write(bytes, 0, bytes.Length); to.Flush(true); }
-				Change(one, parent, name, Find(parent, name));
-			}
-			catch { Delete(Path(one)); throw; }
-		}
-	}
+        public byte[] Get(Node node)
+        {
+            if (node.Stream == null)
+                return File.Exists(Path(node)) ? File.ReadAllBytes(Path(node)) : new byte[0];
+            var b = new byte[node.Size];
+            node.Stream.Position = 0;
+            for (int n = 0, r; n < b.Length && (r = node.Stream.Read(b, n, b.Length - n)) > 0; )
+                n += r;
+            return b;
+        }
+
+        /// <summary>A new file that takes the place of the old one in one step.</summary>
+        public void Put(Node parent, string name, byte[] bytes)
+        {
+            Node one = New(false);
+            one.Size = bytes.Length;
+            try
+            {
+                using (var to = new FileStream(Path(one), FileMode.Create, FileAccess.Write, FileShare.None, 1))
+                {
+                    to.Write(bytes, 0, bytes.Length);
+                    to.Flush(true);
+                }
+                Change(one, parent, name, Find(parent, name));
+            }
+            catch
+            {
+                Delete(Path(one));
+                throw;
+            }
+        }
+    }
 }
 #endif
