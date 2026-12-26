@@ -6,15 +6,26 @@ more() { # NAME LEVEL [NAME of the game without it]
   paste -d' ' <(size_of "$(il2cpp "luas-size-$1" "$work/$1" "$(main "$1")" "$2")") <(size_of "$(il2cpp luas-size-none "$work/${3:-none}" "$work/none.cs" "$2")") | awk -v n="$1, $2" '{ printf "%s: %d KB, %d zipped\n", n, ($1 - $5 + $2 - $6) / 1024, ($3 - $7 + $4 - $8) / 1024 }'
 }
 main() { if [ -f "$work/$1.rsp" ]; then echo "@$work/$1.rsp"; else echo "$work/$1.cs"; fi; }
+# moonsharp CHECKOUT: its sources, without the lines for Unity's own classes, which this program does not have: the fork reads scripts from Resources there.
+moonsharp() {
+  local to="$work/src-$(basename "$1")"; mkdir "$to"; cp -r "$1/src/MoonSharp.Interpreter/." "$to/"; [ ! -d "$to/_Projects" ] || mv "$to/_Projects" "$work/projects-$(basename "$1")"
+  python3 -I -c 'import pathlib, sys
+for f in pathlib.Path(sys.argv[1]).rglob("*.cs"): f.write_text("#undef UNITY_5_3_OR_NEWER\n" + f.read_text(encoding="utf-8-sig"), encoding="utf-8")' "$to"; sources "$to"
+}
 mkdir "$work/none" "$work/moonsharp" "$work/xlua" "$work/engine" "$work/ours"; echo 'static class A { static void Main() { System.Console.WriteLine("a"); } }' > "$work/none.cs"
-# shellcheck disable=SC2046 # one argument per file
-csc "$work/moonsharp" -target:library "-out:$work/moonsharp/MoonSharp.dll" $(sources "$from/moonsharp/src/MoonSharp.Interpreter" | grep -v /_Projects/) > "$work/log" || { head -5 "$work/log"; exit 1; }
-cat > "$work/moonsharp.cs" <<'CS'
+for one in moonsharp moonsharp-fork; do
+  mkdir -p "$work/$one"
+  # shellcheck disable=SC2046 # one argument per file
+  csc "$work/$one" -target:library "-out:$work/$one/MoonSharp.dll" $(moonsharp "$from/$one") > "$work/log" || { head -5 "$work/log"; exit 1; }
+  register="UserData.RegisterType<B>()"; [ $one = moonsharp ] || register="MoonSharp.Generated.GeneratedUserData.RegisterAll()"
+  cat > "$work/$one.cs" <<CS
 using MoonSharp.Interpreter;
 [MoonSharpUserData] sealed class B { public int add(int a, int b) { return a + b; } }
-static class A { static void Main() { UserData.RegisterType<B>(); var s = new Script(CoreModules.Preset_SoftSandbox); s.Globals["b"] = UserData.Create(new B()); System.Console.WriteLine(s.DoString("return b.add(1, 2)")); } }
+static class A { static void Main() { $register; var s = new Script(CoreModules.Preset_SoftSandbox); s.Globals["b"] = UserData.Create(new B()); System.Console.WriteLine(s.DoString("return b.add(1, 2)")); } }
 CS
-for level in Minimal Experimental; do more moonsharp $level; done
+  [ $one = moonsharp ] || { dotnet build "$from/$one/src/MoonSharp.SourceGenerator" -c Release -v q -nologo -clp:NoSummary -o "$work/generator" > "$work/log"; printf -- '-analyzer:%s\n%s\n' "$work/generator/MoonSharp.SourceGenerator.dll" "$work/$one.cs" > "$work/$one.rsp"; }
+  for level in Minimal Experimental; do more $one $level; done
+done
 # Lua as a module needs exceptions and nothing else of the parts.
 library "$work/ours" "WASM_GUESTS;WASM_NO_GUEST_PLUGINS;WASM_NO_GC;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_TAIL_CALLS;WASM_NO_MEMORIES;WASM_NO_SERVICES;WASM_NO_JOIN;WASM_NO_STACKS;WASM_NO_PAUSE;WASM_NO_LOADER;WASM_NO_SAVED_START;WASM_NO_WASI"
 cat > "$work/ours.cs" <<'CS'

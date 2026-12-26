@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh FOLDER: the same Lua in the engines that a Unity game can take, as IL2CPP code on one core: MoonSharp in C#, and the Lua in C that xLua brings. FOLDER: checkouts of moonsharp and xLua in folders of these names, and lua-5.5.1 from lua.org; or some of them.
+# run.sh FOLDER: the same Lua in the engines that a Unity game can take, as IL2CPP code on one core: MoonSharp in C#, the original and the fork, and the Lua in C that xLua brings. FOLDER: checkouts of moonsharp, of its fork as moonsharp-fork, and of xLua in folders of these names, and lua-5.5.1 from lua.org; or some of them.
 # ONLY: a part of the names. TIMES: 3. WEB=wasm with ONLY=moonsharp: in Chromium, as a game for WebGL, after bench/web.sh. NET=1: MoonSharp on .NET, which counts its garbage. The Lua of plugins/guests: ../run.sh.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../../../../../bench/common.sh"; "$bench/unity.sh"; export OPT="${OPT:--O3}"; from="$(cd "$1" && pwd)"; work="$(mktemp -d "$BENCH/luas.XXXX")"
@@ -13,6 +13,12 @@ native() { # NAME FOLDER OF THE SOURCE, more for clang
   LD_LIBRARY_PATH="$work/$name" times "$app/app" "$name" "$here/../games.lua"
 }
 files() { find "$1" -name '*.c' -not -name lua.c -not -name luac.c -not -name onelua.c -not -name ltests.c; }
+# moonsharp CHECKOUT: its sources, without the lines for Unity's own classes, which this program does not have: the fork reads scripts from Resources there.
+moonsharp() {
+  local to="$work/src-$(basename "$1")"; mkdir "$to"; cp -r "$1/src/MoonSharp.Interpreter/." "$to/"; [ ! -d "$to/_Projects" ] || mv "$to/_Projects" "$work/projects-$(basename "$1")"
+  python3 -I -c 'import pathlib, sys
+for f in pathlib.Path(sys.argv[1]).rglob("*.cs"): f.write_text("#undef UNITY_5_3_OR_NEWER\n" + f.read_text(encoding="utf-8-sig"), encoding="utf-8")' "$to"; sources "$to"
+}
 mkdir "$work/none"
 if want native; then
   app="$(il2cpp luas "$work/none" "$here/Luas.cs" Minimal)"
@@ -29,10 +35,12 @@ fi
 for one in "$from"/moonsharp*; do
   name="$(basename "$one")"; want "$name" || continue; dlls="$work/dll-$name"; mkdir "$dlls"
   # shellcheck disable=SC2046
-  csc "$dlls" -target:library "-out:$dlls/MoonSharp.dll" $(sources "$one/src/MoonSharp.Interpreter" | grep -v /_Projects/) > "$work/$name.txt" || { head -5 "$work/$name.txt"; exit 1; }
+  csc "$dlls" -target:library "-out:$dlls/MoonSharp.dll" $(moonsharp "$one") > "$work/$name.txt" || { head -5 "$work/$name.txt"; exit 1; }
+  # github.com/emindeniz99/moonsharp writes the code for a class with a generator.
+  define=MOONSHARP more=""; if [ "$name" = moonsharp-fork ]; then define="MOONSHARP;FORK"; dotnet build "$one/src/MoonSharp.SourceGenerator" -c Release -v q -nologo -clp:NoSummary -o "$work/generator" > "$work/$name.txt" || { grep -m 5 error "$work/$name.txt"; exit 1; }; more="$work/generator/MoonSharp.SourceGenerator.dll"; fi
   if [ -n "${NET:-}" ]; then
-    mkdir "$work/net-$name"; cp "$here/Luas.cs" "$work/net-$name/"; printf '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><DefineConstants>MOONSHARP</DefineConstants></PropertyGroup><ItemGroup><Reference Include="%s" /></ItemGroup></Project>' "$dlls/MoonSharp.dll" > "$work/net-$name/luas.csproj"
+    mkdir "$work/net-$name"; cp "$here/Luas.cs" "$work/net-$name/"; printf '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><DefineConstants>%s</DefineConstants></PropertyGroup><ItemGroup><Reference Include="%s" /><Analyzer Include="%s" /></ItemGroup></Project>' "${define/;/%3B}" "$dlls/MoonSharp.dll" "$more" > "$work/net-$name/luas.csproj"
     dotnet build "$work/net-$name" -c Release -v q -nologo -clp:NoSummary -o "$work/net-$name/out" > "$work/$name.txt" || { grep -m 5 error "$work/$name.txt"; exit 1; }; TIMES=1 times dotnet "$work/net-$name/out/luas.dll" "$name" "$here/../games.lua"; continue
   fi
-  printf -- '-define:MOONSHARP\n%s\n' "$here/Luas.cs" > "$work/$name.rsp"; app="$(il2cpp "luas-$name" "$dlls" "@$work/$name.rsp" Minimal)"; if [ -n "${WEB:-}" ]; then for _ in $(seq "${TIMES:-3}"); do node "$bench/web.mjs" "$app" --files "$(cd "$here/.." && pwd)" -- "$name" "$(cd "$here/.." && pwd)/games.lua"; done; else times "$app/app" "$name" "$here/../games.lua"; fi
+  printf -- '-define:%s\n%s\n' "$define" "$here/Luas.cs" > "$work/$name.rsp"; [ -z "$more" ] || echo "-analyzer:$more" >> "$work/$name.rsp"; app="$(il2cpp "luas-$name" "$dlls" "@$work/$name.rsp" Minimal)"; if [ -n "${WEB:-}" ]; then for _ in $(seq "${TIMES:-3}"); do node "$bench/web.mjs" "$app" --files "$(cd "$here/.." && pwd)" -- "$name" "$(cd "$here/.." && pwd)/games.lua"; done; else times "$app/app" "$name" "$here/../games.lua"; fi
 done

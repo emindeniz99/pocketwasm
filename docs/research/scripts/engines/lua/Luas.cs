@@ -219,8 +219,13 @@ static class Luas
         End(a[0], "started after " + ready.ToString("0.0") + made);
         script = new Script(CoreModules.Preset_SoftSandbox);
         // The quick way of MoonSharp, by hand for each function.
+#if FORK
+        script.Globals["add"] = DynValue.NewCallback((c, x) => x.TryGetDouble(0, out double p) && x.TryGetDouble(1, out double q) ? c.Return(p + q) : throw new ScriptRuntimeException("two numbers"));
+        script.Globals["say"] = DynValue.NewCallback((c, x) => c.Return(x[0].String));
+#else
         script.Globals["add"] = DynValue.NewCallback((c, x) => DynValue.NewNumber(x[0].Number + x[1].Number));
         script.Globals["say"] = DynValue.NewCallback((c, x) => DynValue.NewString(x[0].String));
+#endif
         script.DoString(Calls);
         foreach (string name in new[] { "empty", "number", "text" })
         {
@@ -233,8 +238,21 @@ static class Luas
             for (int i = 0; i < n; i++)
                 script.Call(called, DynValue.NewNumber(i));
         });
-        // The easy way: an object of a class.
+#if FORK
+        // What its page docs/frame-garbage.md calls the fastest.
+        var quick = called.Function.ToDelegate<Func<double, double>>();
+        Measure("called.delegate", n =>
+        {
+            for (int i = 0; i < n; i++)
+                quick(i);
+        });
+#endif
+        // The easy way: an object of a class. The fork has a generator for that.
+#if FORK
+        MoonSharp.Generated.GeneratedUserData.RegisterAll();
+#else
         UserData.RegisterType<Border>();
+#endif
         script.Globals["b"] = UserData.Create(new Border());
         script.DoString("function number(n) local b = b for i = 1, n do b.add(i, 2) end end function text(n) local b, line = b, 'hello world' for i = 1, n do b.say(line) end end function property(n) local b, s = b for i = 1, n do s = b.hp end end");
         foreach (string name in new[] { "number", "text", "property" })
