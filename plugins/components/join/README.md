@@ -1,6 +1,6 @@
 # A component becomes a module, on the device
 
-`join.wasm` makes one ordinary module of a component and the plugins that it needs. It is a plugin itself, 66 KB (23 with gzip), so a game downloads it with its first component. The game needs no define for components, and nothing about them is in the app unless you want [C# that reads their values](#talk-to-it).
+`join.wasm` makes one ordinary module of a component and the plugins that it needs. It is a plugin itself, 68 KB (23 with gzip), so a game downloads it with its first component. The game needs no define for components, and nothing about them is in the app unless you want [C# that reads their values](#talk-to-it).
 
 ## Use it
 
@@ -43,7 +43,7 @@ var one = new ComponentInstance(shop, game, new Services { Folder = folder + "/s
 var offers = (object[])one.Call("game:shop/shop@1.0.0#offers", 3u);
 ```
 
-The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 25 KB to the download of a game, zipped, or 20 without pausing (`WASM_NO_PAUSE`).
+The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 27 KB to the download of a game, zipped, or 22 without pausing (`WASM_NO_PAUSE`).
 
 A game that knows the few functions of a plugin can go without it. The module has the names that tools for components give: an export `game:shop/shop@1.0.0#buy`, `cabi_realloc` for room, `cabi_post_...` to call after a result was read. Then nothing at all is added.
 
@@ -56,7 +56,27 @@ It ends with a reason, and `Run` throws it as a `WasmTrap`.
 - Modules and components as imports from the game.
 - In a plugin: atomics, and data whose place is no constant.
 
-Some wrong components are taken: those that break rules about names, versions and which types others may see. What a component can do does not grow by that, because the core checks the module like any other.
+### Components from strangers
+
+A component ends in a reason, in a module that the core refuses, or in a module that harms nobody but itself. These are the ways to the game that the converter and the C# class close:
+
+- `resource.new` for a resource of the game, which would make a handle for an object that the component never got.
+- A function with the name `[resource-drop]...`, which would end an object of the game twice.
+- Types that are more than 100 deep, which would use up the stack of the game's thread.
+- Functions for memory and for the time after a result whose types are not those of the standard.
+- A value of more than 64 MB, or many lists that lie in the same place.
+- A file that takes for ever: `MostSteps`.
+- A module that no converter made, with a description of types that is damaged. `ComponentModule` checks it.
+
+Of the wrong components in the official tests 296 are still taken. They break these rules, and what they do to a game is nothing:
+
+| Rule | How many, about |
+|---|---:|
+| names: letters, versions, the same one twice | 150 |
+| a type or function whose type nobody outside can name | 90 |
+| two resources that should be the same one. Handles are checked when they are used, by the resource that made them | 25 |
+| tables, memories and types of modules with other limits than announced. The core checks the code itself | 15 |
+| maps with a handle or a number with a point as key, options that stand twice | 15 |
 
 ## What is different from a component
 
@@ -76,8 +96,8 @@ A second description, in a section with the name `component`, tells `ConvertedCo
 
 `test/ComponentConverter/run.sh`, some 90 seconds, on .NET or with `il2cpp`:
 
-- 69 checks of the side of C#: every type, resources of both sides, results that come later, mistakes, a module that lies, two components with a memory each;
-- the official tests of the Component Model: 831 of 1,876 commands pass, 720 need async, 325 wrong components are taken;
+- 77 checks of the side of C#: every type, resources of both sides, results that come later, mistakes, a module that lies, two components with a memory each, and 15,000 calls of modules whose description is damaged;
+- the official tests of the Component Model: 860 of 1,876 commands pass, 720 need async, 296 wrong components are taken;
 - a shop beside the same game with the loader, with the same output;
 - 62 of 73 programs for WASI 0.2, and one each in Go and C. The loader fails with the same 11;
 - 1,500 damaged components: a reason, or a module that is checked like any other.

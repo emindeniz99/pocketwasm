@@ -20,6 +20,23 @@
   (core module $m (memory i64 1) (func (export "f")))
   (core instance $a (instantiate $m))
   (func (export "a") (canon lift (core func $a "f"))))
+;;; forged: only the component that defines
+(component
+  (import "thing" (type $t (sub resource)))
+  (core func $new (canon resource.new $t))
+  (core module $m (import "" "new" (func (param i32) (result i32))) (func (export "f") (result i32) i32.const 3 call 0))
+  (core instance $a (instantiate $m (with "" (instance (export "new" (func $new))))))
+  (func (export "a") (result (own $t)) (canon lift (core func $a "f"))))
+;;; memory: needs a memory
+(component
+  (core module $m (func (export "f") (result i32) i32.const 0))
+  (core instance $a (instantiate $m))
+  (func (export "a") (result string) (canon lift (core func $a "f"))))
+;;; realloc: gives memory has another type
+(component
+  (core module $m (memory (export "m") 1) (func (export "f") (param i32 i32)))
+  (core instance $a (instantiate $m))
+  (func (export "a") (param "x" string) (canon lift (core func $a "f") (memory (core memory $a "m")) (realloc (core func $a "f")))))
 ;;; outside: a module
 (component
   (import "m" (core module $m (export "f" (func))))

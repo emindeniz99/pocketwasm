@@ -1,6 +1,7 @@
 // Runs plugins/components/join: a component from a server becomes one ordinary module on the device, so that a game can run it without the define WASM_COMPONENTS.
 #if !WASM_NO_PAUSE && !WASM_NO_LOADER
 using System;
+using System.Diagnostics;
 
 namespace WasmCore.Converted
 {
@@ -11,9 +12,13 @@ namespace WasmCore.Converted
         readonly byte[][] files;
         Instance one;
         Execution join;
+        long steps;
 
         /// <summary>The module, when <see cref="Run"/> said that it is done. Give it to <see cref="Keep"/>, or to the constructor of <see cref="ComponentModule"/>, which checks it.</summary>
         public byte[] Result { get; private set; }
+
+        /// <summary>The most steps for one component. Real ones take 10 to 90 for each byte, so this is enough for 40 MB.</summary>
+        public long MostSteps = 4000000000;
 
         /// <param name="tool">plugins/components/join/build.sh makes it.</param>
         /// <param name="files">The component, then the plugins that it may use, such as the one for WASI 0.2.</param>
@@ -40,8 +45,17 @@ namespace WasmCore.Converted
                     }
                     join = one.Function("join").Begin();
                 }
-                if (Result != null || !join.RunFor(milliseconds))
-                    return Result != null;
+                if (Result != null)
+                    return true;
+                const int slice = 20000;
+                var watch = Stopwatch.StartNew();
+                while (!join.Run(slice))
+                {
+                    if ((steps += slice) > MostSteps)
+                        throw new WasmTrap(TrapKind.Limit, "the component takes too long to become a module");
+                    if (watch.Elapsed.TotalMilliseconds >= milliseconds)
+                        return false;
+                }
                 byte[] made = Two((int)join.Result).ToArray();
                 // At its end, in a section that no engine reads, stands what it was made of.
                 Result = new byte[made.Length + 16];

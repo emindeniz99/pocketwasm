@@ -87,10 +87,10 @@ The question of the evening: can components work without anything in the app, wi
 | The same game, ARM64, `-Os`, stripping High, zipped | adds |
 |---|---:|
 | the module, and C# by hand for its two functions | 3 KB |
-| the module, and `ConvertedComponent.cs` for any function | 20 KB, or 25 with calls that pause |
+| the module, and `ConvertedComponent.cs` for any function | 22 KB, or 27 with calls that pause |
 | the component, with the loader without async and without the check | 65 KB |
 
-The first number is from the trial of the afternoon. `ConvertedComponent.cs` has the API of the loader. 13 of its 27 KB of machine code read and write values. The aim was 10 KB, zipped. That would need another API, one that does not give the game an `object`.
+The first number is from the trial of the afternoon. `ConvertedComponent.cs` has the API of the loader. 13 of its 30 KB of machine code read and write values. The aim was 10 KB, zipped. That would need another API, one that does not give the game an `object`.
 
 | As IL2CPP code on x64 | shop, 77 KB | TinyGo program, 379 KB |
 |---|---:|---:|
@@ -104,12 +104,12 @@ The 1,876 commands of the official tests, each component by itself through the c
 
 | | |
 |---|---:|
-| pass, whole and in slices of 7 steps | 831 |
+| pass, whole and in slices of 7 steps | 860 |
 | need async, streams or futures, and are refused with a reason | 720 |
-| are wrong and are taken | 325 |
+| are wrong and are taken | 296 |
 | fail | 0 |
 
-The 325 break rules about names, versions and which type somebody else may see. The converter does not check those. It compares the types of functions between components, and the core checks the module. 5 x 300 damaged components end in a reason or in a module that is checked like any other.
+The 296 break rules about names, versions and which type somebody else may see. The converter does not check those, and [a list](../../plugins/components/join/README.md#components-from-strangers) says why they harm no game. It compares the types of functions between components, and the core checks the module. 5 x 300 damaged components end in a reason or in a module that is checked like any other.
 
 Of the 73 programs for WASI 0.2, 62 pass. The other 11 fail with the loader too, for want of links or because the official adapter stops. A program in Go (TinyGo 0.45) and one in C (WASI SDK 35) work as well.
 

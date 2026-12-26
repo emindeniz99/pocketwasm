@@ -18,7 +18,7 @@ For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
 | | [a converter from your server](../plugins/components/join/README.md) | the loader, `WASM_COMPONENTS` |
 |---|---|---|
-| in the app | 0. 20 to 25 KB with C# that reads any value by itself | 61 to 95 KB |
+| in the app | 0. 22 to 27 KB with C# that reads any value by itself | 61 to 95 KB |
 | from the server, once | 23 KB | 0 |
 | first start of a component of 77 KB | 32 ms, of them 25 in slices | 14 ms |
 | later starts | as an ordinary module, 7 ms | 14 ms |

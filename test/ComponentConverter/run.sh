@@ -32,6 +32,24 @@ with open(sys.argv[2] + "/refuse.txt", "w") as names:
         head, text = part.split("\n", 1); name, says = head.split(": ")
         open(f"{sys.argv[2]}/{name}.wat", "w").write(text); names.write(f"{name}\t{says}\n")
 P
+# Three that wasm-tools does not write: a function with the name that ends a resource, types that are 101 deep, and one that has another one twice, 90 times over.
+python3 - "$out/values" <<'P'
+import sys
+def leb(n): return bytes([n]) if n < 128 else bytes([n & 127 | 128]) + leb(n >> 7)
+def text(s): return leb(len(s)) + s.encode()
+def type_(n): return bytes([n]) if n < 64 else bytes([n & 127 | 128, n >> 7]) # with a sign
+def section(id, *items): body = leb(len(items)) + b"".join(items); return bytes([id]) + leb(len(body)) + body
+start = b"\0asm\x0d\0\1\0"
+module = b"\0asm\1\0\0\0" + section(1, b"\x60\0\0") + section(3, b"\0") + section(5, b"\0\1") + section(7, text("f") + b"\0\0", text("m") + b"\2\0") + section(10, b"\2\0\x0b")
+def write(name, says, *parts):
+    open(f"{sys.argv[1]}/{name}.wasm", "wb").write(start + b"".join(parts)); open(f"{sys.argv[1]}/refuse.txt", "a").write(f"{name}\t{says}\n")
+write("ends", "cannot have the name", section(7, b"\x40\1" + text("x") + b"\x79\1\0"), section(10, b"\0" + text("[resource-drop]thing") + b"\1\0"))
+write("deep", "too deep", section(7, b"\x70\x7d", *[b"\x70" + type_(i) for i in range(101)]))
+# twice: variants, so the size stays small. It is no error, only slow when each is looked at each time.
+types = [b"\x71\2" + text("a") + b"\1\x7d\0" + text("b") + b"\1\x7d\0"] + [b"\x71\2" + text("a") + b"\1" + type_(i) + b"\0" + text("b") + b"\1" + type_(i) + b"\0" for i in range(90)]
+open(sys.argv[1] + "/twice.wasm", "wb").write(start + bytes([1]) + leb(len(module)) + module + section(2, b"\0\0\0") + section(6, b"\0\2\1\0" + text("m"))
+    + section(7, *types, b"\x40\1" + text("x") + type_(90) + b"\1\0") + section(10, b"\0" + text("say") + b"\1" + leb(91)) + section(8, b"\1\0\0\1\3\0"))
+P
 for f in "$out"/values/*.wat; do wasm-tools parse "$f" -o "${f%.wat}.wasm"; done
 cargo build -q --release --locked --target wasm32-wasip2 --target-dir "$cache/converter/rust" --manifest-path "$here/shop/Cargo.toml"; cp "$cache/converter/rust/wasm32-wasip2/release/shop.wasm" "$out/shop-component.wasm"; shop="$out/shop-component.wasm"
 tinygo="$cache/languages/tools/tinygo/tinygo/bin/tinygo"; sdk="$(ls -d "$cache"/languages/tools/wasi-sdk/*/bin/clang 2> /dev/null | tail -1 || true)"; others=""
@@ -50,7 +68,7 @@ converter values "$out/join.wasm" "$out/values" || code=1
 build official "WASM_CONVERTED WASM_PROPOSALS" "$core/test/Components/Program.cs" "$joined" "$converter"
 for slices in "" 7; do
   CONVERTER="$out/join.wasm" SLICES=$slices bash "$out/official" "$(python3 "$core/test/Components/prepare.py")" > "$out/official.txt" || code=1; tail -3 "$out/official.txt" | cut -c1-300
-  grep -qE ": 831 passed, .* 0 failed, .* 720 left out, 325 wrong ones taken" "$out/official.txt" || { echo "WRONG official tests: not 831, 720 and 325"; code=1; }
+  grep -qE ": 860 passed, .* 0 failed, .* 720 left out, 296 wrong ones taken" "$out/official.txt" || { echo "WRONG official tests: not 860, 720 and 296"; code=1; }
 done
 
 # ---- a shop, with the loader and without it, on the smallest build of the core that each one needs

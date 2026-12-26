@@ -27,6 +27,7 @@ __attribute__((export_name("room"))) void *roomFor(u32 bytes) { return make(byte
 typedef struct { const u8 *p; u32 n; } Name;
 static u32 length(const char *s) { u32 n = 0; while (s[n]) n++; return n; }
 static Name name(const char *s) { return (Name){(const u8 *)s, length(s)}; }
+static int begins(Name n, const char *with);
 static int same(Name a, Name b) { return a.n == b.n && __builtin_memcmp(a.p, b.p, a.n) == 0; }
 int memcmp(const void *a, const void *b, size_t n) { const u8 *x = a, *y = b; for (; n; n--, x++, y++) if (*x != *y) return *x - *y; return 0; }
 
@@ -173,7 +174,7 @@ typedef struct Type {
 	struct Type *result; u32 length; Resource *resource;
 	u32 size, align, valueAt, selector; char flat[FLAT + 2];
 	Bag *exports; const u8 *from; struct Scope *in; // of an instance: where it is told, so that each instance gets resources of its own
-	u32 described, told, hasHandle;
+	u32 described, told, hasHandle, hasBorrow, deep, isUsed;
 } Type;
 
 static u32 up(u32 at, u32 align) { return (at + align - 1) & -align; }
@@ -183,8 +184,10 @@ static char joined(char a, char b) { return a == b ? a : (a == 'i' || a == 'f') 
 static void layout(Type *t) {
 	u64 size = 4; u32 align = 4;
 	Type **of = (Type **)t->of.at;
-	t->hasHandle = t->kind == OWN || t->kind == BORROW;
-	for (u32 i = 0; i < t->of.n; i++) if (of[i]) { t->hasPlace |= of[i]->hasPlace; t->hasHandle |= of[i]->hasHandle; }
+	t->hasHandle = t->kind == OWN || t->kind == BORROW; t->hasBorrow = t->kind == BORROW; t->deep = 1;
+	for (u32 i = 0; i < t->of.n; i++) if (of[i]) { t->hasPlace |= of[i]->hasPlace; t->hasHandle |= of[i]->hasHandle; t->hasBorrow |= of[i]->hasBorrow; if (of[i]->deep >= t->deep) t->deep = of[i]->deep + 1; }
+	// C# goes down one call for each, on the stack of its thread. The loader has the same limit.
+	if (t->deep > 100) fail("types inside of types, too deep");
 	switch (t->kind) {
 	case BOOL: case S8: case U8: size = align = 1; flatten(t, "i"); break;
 	case S16: case U16: size = align = 2; flatten(t, "i"); break;
@@ -306,7 +309,7 @@ static Type *value(Scope *s, R *r) {
 }
 static Type *maybe(Scope *s, R *r) { return most(r, 1, "a type that may be missing") ? value(s, r) : 0; }
 
-static Name *names(Type *t, u32 n) { t->count = n; return t->names = make(n * sizeof(Name)); }
+static Name *names(Type *t, u32 n) { if (n == 0 && t->kind != FUNCTION) fail("a type without a part"); t->count = n; return t->names = make(n * sizeof(Name)); }
 static Type *readType(Scope *s, R *r);
 static Thing *described(Scope *s, R *r);
 static Thing *alias(Scope *s, R *r);
@@ -337,8 +340,8 @@ static Type *readType(Scope *s, R *r) {
 	case 0x72: t->kind = RECORD; names(t, C(r)); for (u32 i = 0; i < t->count; i++) { t->names[i] = N(r); push(&t->of, value(s, r)); } break;
 	case 0x71: t->kind = VARIANT; names(t, C(r)); for (u32 i = 0; i < t->count; i++) { t->names[i] = N(r); push(&t->of, maybe(s, r)); most(r, 0, "a case"); } break;
 	case 0x70: t->kind = LIST; push(&t->of, value(s, r)); break;
-	case 0x67: t->kind = FIXED; push(&t->of, value(s, r)); t->length = U(r); break;
-	case 0x6F: t->kind = TUPLE; for (u32 i = C(r); i > 0; i--) push(&t->of, value(s, r)); break;
+	case 0x67: t->kind = FIXED; push(&t->of, value(s, r)); t->length = U(r); if (!t->length) fail("a type without a part"); break;
+	case 0x6F: t->kind = TUPLE; for (u32 i = C(r); i > 0; i--) push(&t->of, value(s, r)); if (!t->of.n) fail("a type without a part"); break;
 	case 0x6E: case 0x6D: t->kind = form == 0x6E ? FLAGS : ENUM; names(t, C(r)); for (u32 i = 0; i < t->count; i++) t->names[i] = N(r); if (form == 0x6E && t->count > 32) fail("more than 32 flags"); break;
 	case 0x6B: t->kind = OPTION; t->count = 2; push(&t->of, 0); push(&t->of, value(s, r)); break;
 	case 0x6A: t->kind = RESULT; t->count = 2; push(&t->of, maybe(s, r)); push(&t->of, maybe(s, r)); break;
@@ -350,11 +353,13 @@ static Type *readType(Scope *s, R *r) {
 		t->kind = FUNCTION; t->isAsync = form == 0x43; names(t, C(r));
 		for (u32 i = 0; i < t->count; i++) { t->names[i] = N(r); push(&t->of, value(s, r)); }
 		if (most(r, 1, "a result")) most(r, 0, "a result"); else t->result = value(s, r);
+		if (t->result && t->result->hasBorrow) fail("a function gives what is only lent");
 		return t;
 	case 0x41: case 0x42: t->kind = form == 0x42 ? INSTANCE : OTHER; t->from = r->p; t->in = s; t->exports = declared(s, r, form == 0x42); return t;
 	case 0x3F: {
 		if (B(r) != 0x7F) fail("a resource that is no i32");
 		Ref *drop = most(r, 1, "a destructor") ? next(s, r, FUNC) : 0;
+		if (drop && drop->sig != sigFor("i:")) fail("a destructor has another type");
 		if (!s->inst) fail("a resource in a type");
 		t = newResource(); t->resource->home = s->inst; t->resource->drop = drop;
 		return t;
@@ -447,6 +452,20 @@ static Sig *flatSig(Type *t, int lowered) {
 	return sigFor(takes);
 }
 
+// What the types of a function need of its options. C# and the runtime call these functions and take their types for granted.
+static void need(Type *t, Options *o, int lowered) {
+	int in = 0, out = t->result && (t->result->hasPlace || t->result->flats > 1); u32 n = 0;
+	for (u32 i = 0; i < t->of.n; i++) { Type *of = t->of.at[i]; in |= of->hasPlace; n += of->flats; }
+	in |= n > FLAT;
+	if ((in || out) && !o->memory) fail("a function with texts, lists or many values needs a memory");
+	if ((lowered ? t->result && t->result->hasPlace : in) && !o->realloc) fail("a function with texts, lists or many values needs a function that gives memory");
+	if (o->realloc && o->realloc->sig != sigFor("iiii:i")) fail("the function that gives memory has another type");
+	if (o->after) {
+		Sig *its = flatSig(t, 0), *after = o->after->sig;
+		if (lowered || after->gives || after->takes != its->gives || its->gives && after->types[0] != its->types[its->takes]) fail("the function that is called after a result has another type");
+	}
+}
+
 static Resource *resourceOf(Scope *s, R *r) { Type *t = next(s, r, TYPES); if (t->kind != RESOURCE) fail("a function for handles without a resource"); return t->resource; }
 
 static Thing *canon(Scope *s, R *r) {
@@ -456,15 +475,19 @@ static Thing *canon(Scope *s, R *r) {
 		Func *f = NEW(Func);
 		f->callee = next(s, r, FUNC); f->o = options(s, r); f->type = next(s, r, TYPES); f->inst = s->inst;
 		if (f->type->kind != FUNCTION || f->callee->sig != flatSig(f->type, 0)) fail("a function of a module has another type than the component says");
+		need(f->type, f->o, 0);
 		return thing(FUNCS, f);
 	}
 	if (what == 1) {
 		most(r, 0, "a function");
 		Func *f = next(s, r, FUNCS); Options *o = options(s, r);
+		need(f->type, o, 1);
 		return thing(FUNC, helperOf((Helper){.what = f->callee ? CALLS : GAMES, .f = f, .o = o, .inst = s->inst}, flatSig(f->type, 1)));
 	}
 	if (what >= 2 && what <= 4) {
 		Resource *its = resourceOf(s, r);
+		// Otherwise it could make a handle for a thing of somebody else that it never got.
+		if (what != 3 && its->home != s->inst) fail("only the component that defines a resource can make a handle for it, or look into it");
 		return thing(FUNC, helperOf((Helper){.what = CONSTANT, .inst = s->inst, .calls = what == 2 ? "give" : what == 3 ? "drop" : "thing", .f = (Func *)its}, sigFor(what == 3 ? "i:" : "i:i")));
 	}
 	if (what == 0x0A || what == 0x0B) {
@@ -525,6 +548,8 @@ static File *startFile(File *f) {
 
 // What the game gives: functions by their interface and name, and resources.
 static Thing *ofGame(Name interface, Name n, Thing *want) {
+	// The game believes that only the end of a handle calls this.
+	if (want->sort == FUNCS && begins(n, "[resource-drop]")) failFor("a function cannot have the name ", n);
 	if (want->sort == FUNCS) { Func *f = NEW(Func); f->type = want->is; f->interface = interface; f->name = n; return thing(FUNCS, f); }
 	if (want->sort == TYPES) {
 		Type *t = want->is;
@@ -616,7 +641,6 @@ static Bag *run(Closure *c, Bag *arguments, Inst *inst, File *file, Scope **made
 static Part *runtime;
 static List work, games, helpers, memories, insts, resources, slots;
 static void use(Ref *r);
-static int begins(Name n, const char *with);
 
 static Ref *rt(const char *n) {
 	if (!runtime) {
@@ -687,7 +711,8 @@ static u32 slot(Ref *r) { if (!r) return 0; for (u32 i = 0; i < slots.n; i++) if
 static u32 instNumber(Inst *i) { if (!i->isNumbered) { i->isNumbered = 1; i->number = insts.n; push(&insts, i); } return i->number; }
 static u32 resourceNumber(Resource *r) { if (!r->number) { push(&resources, r); r->number = resources.n; slot(r->drop); instNumber(r->home); } return r->number; }
 static void useOptions(Options *o) { if (o->memory) use(o->memory); slot(o->realloc); slot(o->after); }
-static void useResources(Type *t) { if (!t) return; if (t->resource) resourceNumber(t->resource); for (u32 i = 0; i < t->of.n; i++) useResources(t->of.at[i]); useResources(t->result); if (t->kind == STREAM || t->kind == FUTURE) fail("async: streams and futures"); }
+// Each type once: one that has another one twice, and so on, would take for ever.
+static void useResources(Type *t) { if (!t || t->isUsed) return; t->isUsed = 1; if (t->resource) resourceNumber(t->resource); for (u32 i = 0; i < t->of.n; i++) useResources(t->of.at[i]); useResources(t->result); if (t->kind == STREAM || t->kind == FUTURE) fail("async: streams and futures"); }
 
 // What the game calls to make place, by its number: 0 is cabi_realloc.
 static List reallocs;

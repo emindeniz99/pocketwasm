@@ -155,10 +155,66 @@ namespace WasmCore.Converted
             Align,
             Registers,
             ValueAt,
-            Selector;
+            Selector,
+            Deep = 1;
         public Type[] Of;
         public int[] At;
         public string[] Names;
+
+        // Whether it has all that reading a value takes for granted. Places are checked when they are used.
+        public bool IsWhole
+        {
+            get
+            {
+                int parts = 0,
+                    most = 0,
+                    missing = 0;
+                foreach (Type one in Of)
+                    if (one == null)
+                        missing++;
+                    else
+                    {
+                        parts += one.Registers;
+                        most = Math.Max(most, one.Registers);
+                    }
+                bool isMany = Registers == 17;
+                switch (Kind)
+                {
+                    case Values.Text:
+                        return Registers == 2;
+                    case Values.List:
+                    case Values.Map:
+                        return Registers == 2 && Of.Length == 1 && missing == 0;
+                    case Values.Fixed:
+                        return Of.Length == 1
+                            && missing == 0
+                            && ValueAt > 0
+                            && (isMany || Registers == (long)ValueAt * parts);
+                    case Values.Record:
+                    case Values.Tuple:
+                        return missing == 0 && (isMany || Registers == parts);
+                    case Values.Flags:
+                        return Registers == 1 && Names.Length > 0 && Names.Length <= 32;
+                    case Values.Variant:
+                    case Values.Enum:
+                    case Values.Option:
+                    case Values.Result:
+                        return (Selector == 1 || Selector == 2 || Selector == 4)
+                            && (isMany || Registers == most + 1)
+                            && (
+                                Kind == Values.Enum ? Of.Length == 0 && Names.Length > 0
+                                : Kind == Values.Variant ? Of.Length == Names.Length && Of.Length > 0
+                                : Of.Length == 2 && (Kind == Values.Result || Of[1] != null)
+                            );
+                    case Values.Own:
+                    case Values.Borrow:
+                        return Registers == 1;
+                    default:
+                        // Bool to char: their sizes, as digits.
+                        return Kind <= Values.Char && Registers == 1 && Size == "111224488484"[Kind] - '0';
+                }
+            }
+        }
     }
 
     sealed class Resource
@@ -200,6 +256,20 @@ namespace WasmCore.Converted
         {
             b = file;
             Module = module;
+            // Whoever made the file made this part of it too.
+            try
+            {
+                Read(out Functions, out Resources);
+            }
+            catch (Exception e) when (!(e is WasmTrap))
+            {
+                throw new WasmTrap(TrapKind.Malformed, "the types in this module are damaged", e);
+            }
+            b = null;
+        }
+
+        void Read(out Told[] functions, out Resource[] resources)
+        {
             for (at = 8; at < b.Length; )
             {
                 int id = b[at++],
@@ -211,7 +281,7 @@ namespace WasmCore.Converted
             }
             if (at >= b.Length)
                 throw new WasmTrap(TrapKind.Malformed, "nobody made this module of a component");
-            var types = new Type[Number() + 1];
+            var types = new Type[Count() + 1];
             for (int i = 1; i < types.Length; i++)
             {
                 Type t = types[i] = new Type
@@ -223,28 +293,36 @@ namespace WasmCore.Converted
                     ValueAt = Number(),
                     Selector = Number(),
                 };
-                t.Of = new Type[Number()];
+                t.Of = new Type[Count()];
                 t.At = new int[t.Of.Length];
                 for (int k = 0; k < t.Of.Length; k++)
                 {
+                    // Only types before this one are there.
                     t.Of[k] = types[Number()];
                     t.At[k] = Number();
+                    if (t.Of[k] != null && t.Of[k].Deep >= t.Deep)
+                        t.Deep = t.Of[k].Deep + 1;
                 }
-                t.Names = new string[Number()];
+                t.Names = new string[Count()];
                 for (int k = 0; k < t.Names.Length; k++)
                     t.Names[k] = Text();
+                if (!t.IsWhole)
+                    throw Damaged();
             }
-            Resources = new Resource[Number() + 1];
-            for (int i = 1; i < Resources.Length; i++)
+            resources = new Resource[Count() + 1];
+            for (int i = 1; i < resources.Length; i++)
             {
-                Resources[i] = new Resource { IsGames = b[at++] == 1, Home = Number() };
+                resources[i] = new Resource { IsGames = b[at++] == 1, Home = Number() };
                 Text();
                 Text();
             }
-            Functions = new Told[Number()];
-            for (int i = 0; i < Functions.Length; i++)
+            foreach (Type t in types)
+                if (t != null && t.Kind >= Values.Own && (t.ValueAt <= 0 || t.ValueAt >= resources.Length))
+                    throw Damaged();
+            functions = new Told[Count()];
+            for (int i = 0; i < functions.Length; i++)
             {
-                Told one = Functions[i] = new Told
+                Told one = functions[i] = new Told
                 {
                     IsExport = b[at++] == 1,
                     Interface = Text(),
@@ -259,8 +337,25 @@ namespace WasmCore.Converted
                     HasAfter = b[at++] == 1,
                 };
                 one.Key = ComponentImports.Key(one.Interface, one.Name);
+                if (one.Takes.Deep > 100 || one.Gives != null && one.Gives.Deep > 100)
+                    throw new WasmTrap(TrapKind.Limit, "types inside of types, too deep");
+                if (one.Takes.Kind != Values.Tuple)
+                    throw Damaged();
             }
-            b = null;
+        }
+
+        // How many follow, each at least one byte.
+        int Count()
+        {
+            int n = Number();
+            if (n < 0 || n > b.Length - at)
+                throw Damaged();
+            return n;
+        }
+
+        static WasmTrap Damaged()
+        {
+            return new WasmTrap(TrapKind.Malformed, "the types in this module are damaged");
         }
 
         int Number()
@@ -328,7 +423,7 @@ namespace WasmCore.Converted
                 if (told.Name.StartsWith("[resource-drop]", StringComparison.Ordinal))
                     raw.Add(told.Interface, told.Core, null, c =>
                     {
-                        object thing = things[c.Int(0)];
+                        object thing = Thing(c.Int(0));
                         Free(c.Int(0));
                         (found as Action<object>)?.Invoke(thing);
                         return 0;
@@ -424,6 +519,10 @@ namespace WasmCore.Converted
             if (told == null)
                 throw new WasmTrap(TrapKind.Unlinkable, "the component exports no function " + name);
             f = Instance.Function(told.Core);
+            string own = f.Signature;
+            int takes = told.Takes.Registers > 16 ? 1 : told.Takes.Registers;
+            if (own.IndexOf(':') != takes || own.Length - takes - 1 != (told.Gives == null ? 0 : 1))
+                throw new WasmTrap(TrapKind.Malformed, "the types in this module are damaged");
             return Of(told, Instance);
         }
 
@@ -470,8 +569,11 @@ namespace WasmCore.Converted
             free = i;
         }
 
+        // The component says which one.
         internal object Thing(int i)
         {
+            if ((uint)i >= things.Length || things[i] == null)
+                throw Values.Trap("no such resource of the game");
             return things[i];
         }
     }
@@ -535,7 +637,7 @@ namespace WasmCore.Converted
     sealed class Values
     {
         // In the order of the converter.
-        const int Bool = 0,
+        public const int Bool = 0,
             S8 = 1,
             U8 = 2,
             S16 = 3,
@@ -554,8 +656,10 @@ namespace WasmCore.Converted
             Record = 17,
             Tuple = 18,
             Flags = 19,
+            Variant = 20,
             Enum = 21,
             Option = 22,
+            Result = 23,
             Own = 24,
             Borrow = 25;
 
@@ -586,7 +690,7 @@ namespace WasmCore.Converted
             this.instance = instance;
             memory = instance.Memory;
             if (told.Memory > 0)
-                start = (Global)instance.Export("base " + told.Memory);
+                start = instance.Export("base " + told.Memory) as Global;
         }
 
         public static WasmTrap Trap(string why)
@@ -1125,7 +1229,7 @@ namespace WasmCore.Converted
             int thing;
             if (its.IsGames)
             {
-                thing = one.Keep(v);
+                thing = one.Keep(v ?? throw Not("an object", v));
                 if (t.Kind == Borrow)
                     loans = new Loan { Thing = thing, Next = loans };
             }

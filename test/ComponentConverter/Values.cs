@@ -288,6 +288,54 @@ static class ValueTests
         Same(Error(() => one.Call("throws", 1u)).Split(':')[0], "Exception", "one that it does not catch");
     }
 
+    // The types that stand in a module, damaged: somebody may send a module that no converter made. ArgumentException is what C# gets for a value that does not fit them.
+    static void Damaged(byte[] made)
+    {
+        int from = made.Length - 1;
+        while (
+            made[from] != 'c' || Encoding.ASCII.GetString(made, from, Math.Min(9, made.Length - from)) != "component"
+        )
+            from--;
+        var random = new Random(3);
+        int stopped = 0;
+        for (int i = 0; i < 3000; i++)
+        {
+            var bad = (byte[])made.Clone();
+            for (int k = random.Next(1, 4); k > 0; k--)
+                bad[random.Next(from + 9, bad.Length - 16)] = (byte)(
+                    random.Next(3) == 0 ? random.Next(256) : random.Next(30)
+                );
+            foreach (string name in new[] { "echo", "add", "use", "take", "[constructor]box" })
+            {
+                string got = Error(() =>
+                {
+                    ComponentInstance one = Make(
+                        new ComponentModule(bad),
+                        new Limits { Fuel = 10000000, Bytes = 32 << 20 }
+                    );
+                    one.Call(
+                        name,
+                        name == "echo" ? new object[] { All() }
+                            : name == "add" ? new object[] { 1u, 2u }
+                            : name == "take" ? new object[] { new Thing() }
+                            : new object[] { 7u }
+                    );
+                });
+                if (got == "none")
+                    continue;
+                stopped++;
+                string kind = got.Split(':')[0];
+                bool isRight =
+                    kind == "ArgumentException"
+                    || kind == "InvalidCastException"
+                    || Array.IndexOf(Enum.GetNames(typeof(TrapKind)), kind) >= 0;
+                if (!isRight)
+                    Same(got, "a WasmTrap", "damaged types " + i + ", " + name);
+            }
+        }
+        Same((stopped > 3000).ToString(), "True", "damaged types that were noticed: " + stopped);
+    }
+
     static void Refused(byte[] tool, string folder)
     {
         foreach (string line in File.ReadAllLines(Path.Combine(folder, "refuse.txt")))
@@ -333,6 +381,24 @@ static class ValueTests
             "the context of two components"
         );
         Memories(Get("memories"));
+        Same(
+            Error(() => new ComponentInstance(Get("twice"), new ComponentImports().Add("say", c => null))),
+            "none",
+            "types that have others twice, 90 times over"
+        );
+        Same(
+            Error(() =>
+            {
+                var slow = new ComponentConverter(tool, File.ReadAllBytes(Path.Combine(folder, "values.wasm")))
+                {
+                    MostSteps = 40000,
+                };
+                while (!slow.Run(1)) { }
+            }),
+            "Limit: the component takes too long to become a module",
+            "one that takes too long"
+        );
+        Damaged(Program.Convert(tool, File.ReadAllBytes(Path.Combine(folder, "values.wasm"))));
         Refused(tool, folder);
         Console.WriteLine("the side of C#: " + tests + " tests, " + wrong + " wrong");
         return wrong;
