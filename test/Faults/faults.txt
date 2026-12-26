@@ -1719,7 +1719,7 @@ Services.cs
 
 random bytes cost a step each
 Services.cs
-< c.Spend(n * 3L);
+< c.Spend(n * 7L);
 > 
 
 fd_sync costs nothing

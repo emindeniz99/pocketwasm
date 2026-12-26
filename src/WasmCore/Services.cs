@@ -319,7 +319,7 @@ namespace WasmCore
                             : (DateTime.UtcNow.Ticks - 621355968000000000) * 100;
                     case 2:
                         // A new GUID takes a while.
-                        c.Spend(n * 3L);
+                        c.Spend(n * 7L);
                         b = new byte[n];
                         if (Random != null)
                             Random(b);
