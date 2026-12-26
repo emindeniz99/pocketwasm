@@ -8,14 +8,16 @@ here="$(cd "$(dirname "$0")" && pwd)"; "$here/../needs.sh" cargo; cache="${TESTS
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 cargo build -q --release --locked --target-dir "$cache/lower/tool" --manifest-path "$here/../../tools/lower/Cargo.toml"; lower="$cache/lower/tool/release/lower"
 out="$(mktemp -d "$cache/lower/run.XXXX")"; ticks="WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
-program() { dotnet build "$here/../$1" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$ticks\"" -o "$out/$1" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }; }
+# APPS: a folder with the programs, made in another way: test/il2cpp.sh and test/mono.sh.
+play() { if [ -n "${APPS:-}" ]; then "$APPS/$1/app" "${@:2}"; else dotnet "$out/$1/${1,,}.dll" "${@:2}"; fi; }
+program() { [ -z "${APPS:-}" ] || return 0; dotnet build "$here/../$1" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$ticks\"" -o "$out/$1" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }; }
 code=0
 official() {
   program Spec
   for version in old legacy 3.0 wide-arithmetic custom-page-sizes compact-import-section; do
     python3 "$here/../Spec/prepare.py" "$version"
     python3 "$here/prepare.py" "$lower" "$cache/tests-$version" "$out/lowered-$version" > "$out/$version.txt" || { cat "$out/$version.txt"; code=1; }
-    dotnet "$out/Spec/spec.dll" "$out/lowered-$version" -lowered -known "$here/known.txt" || code=1
+    play Spec "$out/lowered-$version" -lowered -known "$here/known.txt" || code=1
   done
 }
 random() {
@@ -24,15 +26,15 @@ random() {
   for one in "objects.js||1" "objects.js|simd exceptions|1" "make.js||1" "make.js|simd tail exceptions memories|1" "make.js|exceptions|1" "make.js|tail|1" "make.js|simd operations|0"; do
     IFS="|" read -r script parts many <<< "$one"; k=$((k + 1))
     node --experimental-wasm-exnref "$here/../Random/$script" $((seed * 1000 + 700 + k)) $((many ? count : 60)) "$parts" > "$out/$k.txt"
-    python3 "$here/modules.py" "$lower" "$out/$k.txt" > "$out/$k-lowered.txt"; dotnet "$out/Random/random.dll" "$out/$k-lowered.txt" "" -lowered || code=1
+    python3 "$here/modules.py" "$lower" "$out/$k.txt" > "$out/$k-lowered.txt"; play Random "$out/$k-lowered.txt" "" -lowered || code=1
   done
 }
 objects() {
   program Lower
   wasm-tools parse "$here/objects.wat" -o "$out/objects.wasm"; "$lower" "$out/objects.wasm" "$out/objects-lowered.wasm"
-  dotnet "$out/Lower/lower.dll" "$out/objects-lowered.wasm" || code=1
+  play Lower "$out/objects-lowered.wasm" || code=1
   # The same on a core that has objects of its own.
-  ticks=WASM_LOWERED program Lower; dotnet "$out/Lower/lower.dll" "$out/objects-lowered.wasm" || code=1
+  ticks=WASM_LOWERED program Lower; play Lower "$out/objects-lowered.wasm" || code=1
 }
 damaged() {
   node --experimental-wasm-exnref "$here/../Random/objects.js" $((seed * 1000 + 800)) $((count * 4)) "simd exceptions damage" > "$out/damaged.txt"
@@ -47,7 +49,7 @@ module() {
   echo '(module (memory (export "m") 1) (func (export "f") (result i32) (i32.load8_s (i32.const 9))))' | wasm-tools parse - -o "$out/least.wasm"; node "$out/tool/lower.mjs" -map "$out/least.wasm" "$out/same.wasm" > "$out/said.txt"; cmp "$out/least.wasm" "$out/same.wasm" && grep -q "needs nothing" "$out/said.txt" && [ ! -e "$out/same.wasm.map" ] || { echo "WRONG a module that needs nothing"; code=1; }
   echo '(module (memory 1 1 shared) (func (drop (i32.atomic.load (i32.const 0)))))' | wasm-tools parse - -o "$out/threads.wasm"; ! "$lower" "$out/threads.wasm" "$out/x.wasm" 2> "$out/said.txt" && grep -q threads "$out/said.txt" || { echo "WRONG a module for threads: $(cat "$out/said.txt")"; code=1; }
   head -c 300 "$out/objects.wasm" > "$out/half.wasm"; ! node "$out/tool/lower.mjs" "$out/half.wasm" "$out/node.wasm" 2> "$out/said.txt" || { echo "WRONG half a module: no error"; code=1; }; grep -q "half.wasm: unexpected end" "$out/said.txt" || { echo "WRONG half a module: $(cat "$out/said.txt")"; code=1; }
-  ticks="$ticks;WASM_NO_WASI;WASM_NO_LOADER;WASM_NO_JOIN;WASM_NO_SERVICES;WASM_NO_TRACES;WASM_NO_SNAPSHOTS" program Lower; dotnet "$out/Lower/lower.dll" "$out/objects-lowered.wasm" "$out/tool/lower.wasm" "$out/objects.wasm" "$out/objects-lowered.wasm" || code=1
+  ticks="$ticks;WASM_NO_WASI;WASM_NO_LOADER;WASM_NO_JOIN;WASM_NO_SERVICES;WASM_NO_TRACES;WASM_NO_SNAPSHOTS" program Lower; play Lower "$out/objects-lowered.wasm" "$out/tool/lower.wasm" "$out/objects.wasm" "$out/objects-lowered.wasm" || code=1
 }
 where() { node "$here/where.mjs" "$lower" || code=1; }
 programs() {
@@ -56,7 +58,7 @@ programs() {
   for one in wasi:kotlin wasi:ocaml wasi:cpp wasi:c wasi:jz moonbit:moonbit-gc; do
     kind="${one%:*}"; one="${one#*:}"
     [ -f "$from/$one.wasm" ] || { echo "NOT TRIED: $one: test/Languages/run.sh $one builds it"; continue; }
-    "$lower" "$from/$one.wasm" "$out/$one.wasm"; dotnet "$out/Languages/languages.dll" run $kind "$out/$one.wasm" "$here/../Languages/programs/words.txt" || code=1
+    "$lower" "$from/$one.wasm" "$out/$one.wasm"; play Languages run $kind "$out/$one.wasm" "$here/../Languages/programs/words.txt" || code=1
   done
 }
 [ $# -gt 0 ] || set -- official random objects damaged module where programs

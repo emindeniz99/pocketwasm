@@ -20,7 +20,7 @@ The lines "and atomics" and "and modules of tools/lower" came later, on 2026-12-
 | and objects and proposals | 77663 | 11188 | 111668 |
 | and services | 78041 | 12806 | 111260 |
 | and memory in pieces | 53682 | 8419 | 77404 |
-| and modules of tools/lower | 55570 | 8667 | 79064 |
+| and modules of tools/lower | 55495 | 8658 | 79188 |
 | and other memories | 54175 | 8632 | 78360 |
 | and pausing | 57852 | 10198 | 79672 |
 | and atomics | 61011 | 10644 | 84756 |
@@ -45,7 +45,7 @@ The lines "and atomics" and "and modules of tools/lower" came later, on 2026-12-
 | and objects and proposals | 90393 | 13667 | 123580 |
 | and services | 88261 | 14073 | 118468 |
 | and memory in pieces | 63527 | 10114 | 86536 |
-| and modules of tools/lower | 65510 | 10340 | 88000 |
+| and modules of tools/lower | 65401 | 10402 | 88284 |
 | and other memories | 64338 | 10173 | 87320 |
 | and pausing | 67890 | 10933 | 88872 |
 | and atomics | 70609 | 11498 | 94112 |
