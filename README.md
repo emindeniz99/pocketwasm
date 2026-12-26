@@ -4,7 +4,7 @@ A small WebAssembly engine in safe C#, for Unity and .NET. A game ships this cor
 
 | | |
 |---|---|
-| **Small** | adds 60 to 69 KB to a game's download with its validator, 188 to 193 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
+| **Small** | adds 59 to 69 KB to a game's download with its validator, 189 to 196 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
 | **Complete** | passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them, and all 1,876 of the Component Model. No threads |
 | **Closed** | a module reaches its own memory and the functions that you give it. Time, memory and stack have limits. No `unsafe`, no reflection, no native code |
 | **Slow** | it interprets. A program in C takes about twice as long as on [wasm3](https://github.com/wasm3/wasm3), a fast interpreter in C. [Numbers](docs/research/2026-12-26-speed.md) |
@@ -146,7 +146,7 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 **Ready programs from npm.** SQLite, HarfBuzz, Yoga, Rapier, Box2D and others run as they were published, with 30 to 200 lines of C# each that you can copy: [docs/ready-programs.md](docs/ready-programs.md). [samples/sqlite](samples/sqlite/README.md) is a database that a game saves as one file.
 
-**Components.** With the define `WASM_COMPONENTS` a plugin can take and give texts, lists and records, wait for a function of the game, use WASI 0.2 or 0.3, and ask the servers that you allow: [docs/components.md](docs/components.md). That adds 58 to 97 KB to a game that has the define, and nothing to others.
+**Components.** With the define `WASM_COMPONENTS` a plugin can take and give texts, lists and records, wait for a function of the game, use WASI 0.2 or 0.3, and ask the servers that you allow: [docs/components.md](docs/components.md). That adds 59 to 95 KB to a game that has the define, and nothing to others.
 
 **Many languages.** Rust, C, Go, Kotlin, Dart, Java, Python and others: [docs/languages.md](docs/languages.md) says which to take for a mod, how large and how fast each is, and what to do with files that have old exceptions. Some need a file of [plugins/languages](plugins/languages/README.md) beside the core. Plugins of Extism run with [plugins/extism](plugins/extism/README.md).
 
@@ -174,12 +174,12 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 
 | ARM64, `-Os`, as small Android builds have it | Minimal, Unity's default | High |
 |---|---:|---:|
-| The core alone, as sources | 63 | 53 |
-| The same with the validator | 69 | 60 |
-| Tiny: the package for modules from a server | 126 | 116 |
-| Full: the package with all of WebAssembly 3.0 | 193 | 188 |
+| The core alone, as sources | 62 | 53 |
+| The same with the validator | 69 | 59 |
+| Tiny: the package for modules from a server | 127 | 118 |
+| Full: the package with all of WebAssembly 3.0 | 196 | 189 |
 
-The largest parts that a game can leave out: Services (25 KB), Typed references (24 KB), Objects (18 KB), Validator (13 KB), SIMD (12 KB), Pausing (12 KB).
+The largest parts that a game can leave out: Services (25 KB), Typed references (24 KB), Objects (18 KB), Validator (14 KB), SIMD (13 KB), Pausing (11 KB).
 [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.
 SIMD is there for modules that need it: loops with it take about as long as without.
 

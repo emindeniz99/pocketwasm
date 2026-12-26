@@ -132,7 +132,7 @@ def put(path, pattern, new):
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def write(r):
+def write(r, measured):
     names = [("**Full**, which a new project has", "FULL"), ("**Tiny**, for modules from a server", "TINY")] + [(p["Name"], p["Symbol"]) for p in parts()]
     kb = lambda s: "%.1f | %.1f" % tuple(r[s, level] / 1000 for level in LEVELS)
     row = lambda name, s: "| %s | `%s` | %d | %d |\n" % (name, s, r[s, "Minimal"], r[s, "High"])
@@ -161,7 +161,7 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 `UnityWebRequest` adds %d bytes with Minimal and %d with High to a game that does not use it yet, and Unity's C++ behind it: on a phone 620 KB together.
 
 [features.md](features.md) has the parts by feature, with their tests. `bench/size.sh` compares two states of the core, also for x64 and with `-O3`, which made an earlier core some 14%% larger.
-""" % (core(), "".join(row(*x) for x in names[:2]),
+""" % (measured, "".join(row(*x) for x in names[:2]),
        "".join(row(*x) for x in names[2:] if x[1].startswith("WASM_NO_")),
        "".join(row(*x) for x in names[2:] + MORE if not x[1].startswith("WASM_NO_")),
        *(r[s, level] for s in ("CORE", "CHECKED") for level in LEVELS), r["WEB", "Minimal"], r["WEB", "High"]), encoding="utf-8", newline="\n")
@@ -191,6 +191,9 @@ if __name__ == "__main__":
             sys.exit("WRONG: docs/sizes.md, the README and the page of settings show the sizes of the core %s, and this is %s: tools/sizes.py measures them again, in ten minutes" % (measured[1] if measured else "?", core()))
         print("the sizes are those of this core, " + core())
     elif len(sys.argv) == 1:
-        write(measure())
+        measured = core()
+        write(measure(), measured)
+        if core() != measured:
+            print("The code changed meanwhile: the tables are those of the core before.")
     else:
         sys.exit(__doc__)

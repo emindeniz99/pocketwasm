@@ -9,8 +9,8 @@ In Unity they are the tick *Component Model* in *Project Settings > WebAssembly*
 | Defines beside `WASM_COMPONENTS` | adds | |
 |---|---:|---|
 | none | 92 KB | everything on this page |
-| `WASM_NO_ASYNC` | 70 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
-| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 58 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
+| `WASM_NO_ASYNC` | 69 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
+| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 59 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
 
 For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
