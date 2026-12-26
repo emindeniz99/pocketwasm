@@ -83,8 +83,9 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 **Programs with files.** `new Services { Folder = ... }` gives a program one folder, with a limit for what it may fill. A [plugin of 4 KB](plugins/wasi/README.md) makes the interface WASI of it, which programs in Rust, C and Go expect; the game can download it too.
 [samples/files](samples/files) keeps high scores that way.
 
+**Components.** With the define `WASM_COMPONENTS` a plugin can take and give texts, lists and records, wait for a function of the game, use WASI 0.2 or 0.3, and ask the servers that you allow: [docs/components.md](docs/components.md). That adds 61 to 95 KB to a game that has the define, and nothing to others.
+
 **Many languages.** Rust, C, Go, Kotlin, Dart, Java, Python and others: [docs/languages.md](docs/languages.md) says which to take for a mod, how large and how fast each is, and what to do with files that have old exceptions. Some need a file of [plugins/languages](plugins/languages/README.md) beside the core. Plugins of Extism run with [plugins/extism](plugins/extism/README.md).
-**Components.** With the define `WASM_COMPONENTS` a plugin can take and give texts, lists and records, wait for a function of the game, and use WASI 0.2 or 0.3: [docs/components.md](docs/components.md). That adds some 120 KB to a game that has the define, and nothing to others.
 
 [samples/two-engines](samples/two-engines) gives one list of C# functions to two engines, [csharp-js-engine](../csharp-js-engine) and QuickJS on this core, and runs the same script on both. `test/Use` runs Lua 5.4 and a plugin in Rust.
 
@@ -117,7 +118,7 @@ test/check.sh            # all tests on .NET, five minutes; the first time it do
 test/il2cpp.sh           # the same as programs of Unity's il2cpp
 test/mono.sh             # the same on Mono, as in the editor
 python3 test/Faults/plant.py   # do the tests notice faults? Ten minutes
-python3 test/Faults/hosts.py   # the same for the files of plugins/languages, plugins/extism and plugins/signatures, half a minute
+python3 test/Faults/hosts.py   # the same for the files of plugins/languages, plugins/extism, plugins/signatures and plugins/components, a minute
 test/Languages/run.sh    # one program in many languages
 test/Same/run.sh         # do .NET, Mono, x64 and ARM64 give the same bits?
 python3 test/Faults/components.py   # the same for components, a minute

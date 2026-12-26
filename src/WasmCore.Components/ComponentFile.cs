@@ -2,6 +2,10 @@
 #if WASM_NO_PAUSE
 #error WASM_COMPONENTS needs pausing: take WASM_NO_PAUSE out
 #endif
+#if WASM_NO_VALIDATOR
+// What only the check does stands behind a constant.
+#pragma warning disable 162
+#endif
 using System;
 using System.Collections.Generic;
 
@@ -68,7 +72,11 @@ namespace WasmCore
 
         string[] Names(bool imports)
         {
-            return Type == null ? new string[0] : (imports ? Type.Imports : Type.Exports).Names.ToArray();
+            Bag all = imports ? Type?.Imports : Type?.Exports;
+            var r = new string[all?.Count ?? 0];
+            for (int i = 0; i < r.Length; i++)
+                r[i] = all.Name(i);
+            return r;
         }
     }
 
@@ -108,15 +116,22 @@ namespace WasmCore
         }
     }
 
+    // A part of a component: what it is, where it starts and ends, and the module or component that it is.
+    sealed class Section
+    {
+        public int Id,
+            From,
+            End;
+        public Module Module;
+        public Definition Component;
+    }
+
     // The parts of a component as they stand in the file.
     sealed class Definition
     {
         public readonly byte[] Bytes;
 
-        // Three numbers for each section: what it is, where it starts and ends.
-        public readonly List<int[]> Sections = new List<int[]>();
-        public readonly List<Module> Modules = new List<Module>();
-        public readonly List<Definition> Components = new List<Definition>();
+        public readonly List<Section> Sections = new List<Section>();
 
         public const int MostDeep = 100;
 
@@ -141,14 +156,26 @@ namespace WasmCore
                 budget.Take(100);
                 if (id == 0)
                     r.Name();
-                else if (id == 1)
-                    Modules.Add(budget.Read(new ReadOnlySpan<byte>(bytes, from, size).ToArray(), check));
-                else if (id == 4)
-                    Components.Add(new Definition(bytes, from, r.End, check, budget, deep + 1));
-                else if (id > 12)
-                    Fail.Malformed("malformed section id");
-                if (id != 0)
-                    Sections.Add(new[] { id, from, r.End });
+                else
+                {
+                    if (id > 12)
+                        Fail.Malformed("malformed section id");
+                    var one = new Section
+                    {
+                        Id = id,
+                        From = from,
+                        End = r.End,
+                    };
+                    Sections.Add(one);
+                    if (id == 1)
+                    {
+                        var file = new byte[size];
+                        Array.Copy(bytes, from, file, 0, size);
+                        one.Module = budget.Read(file, check);
+                    }
+                    else if (id == 4)
+                        one.Component = new Definition(bytes, from, r.End, check, budget, deep + 1);
+                }
                 r.P = r.End;
             }
         }
@@ -196,7 +223,8 @@ namespace WasmCore
             for (int i = r.Count(); i > 0; i--)
             {
                 budget.Take(100);
-                budget.Pay(all.Types.Length);
+                // Each new one copies the list.
+                budget.Pay(all.Types.Length * 4L);
                 int what = r.Byte();
                 if (what == 0)
                 {
@@ -211,7 +239,7 @@ namespace WasmCore
                 else if (what == 2)
                 {
                     if (r.Byte() != 0x10 || r.Byte() != 1)
-                        Fail.Malformed("invalid leading byte for outer alias kind");
+                        Scope.Lead("outer alias kind");
                     all.Append(scope.Outer(r.U(), r.U(), Sort.CoreType, 1).Core?.Function);
                 }
                 else if (what == 3)
@@ -221,20 +249,20 @@ namespace WasmCore
                         Fail.Invalid("export name `" + name + "` already defined");
                 }
                 else
-                    Fail.Malformed("invalid leading byte for type definition");
+                    Scope.Lead("type definition");
             }
             return type;
         }
 
         void Append(FuncType one)
         {
-            if (one == null)
+            if (Scope.Rules && one == null)
                 Fail.Invalid("the type is not a type of a function");
             Array.Resize(ref Types, Types.Length + 1);
             Types[Types.Length - 1] = one;
         }
 
-        static string Two(string module, string name)
+        internal static string Two(string module, string name)
         {
             return module.Length + ":" + module + name;
         }
@@ -243,7 +271,7 @@ namespace WasmCore
         {
             if (one.Kind == ExternKind.Memory || one.Kind == ExternKind.Table)
             {
-                if (one.Max < one.Min)
+                if (Scope.Rules && one.Max < one.Min)
                     Fail.Invalid("size minimum must not be greater than maximum");
 #if !WASM_NO_MEMORIES
                 if (
@@ -254,11 +282,17 @@ namespace WasmCore
                 )
                     Fail.Invalid("memory size must be at most 65536 pages");
 #else
-                if (one.Kind == ExternKind.Memory && (one.Min > 65536 || one.Max > 65536 && one.Max != long.MaxValue))
+                if (
+                    Scope.Rules
+                    && (
+                        one.Kind == ExternKind.Memory
+                        && (one.Min > 65536 || one.Max > 65536 && one.Max != long.MaxValue)
+                    )
+                )
                     Fail.Invalid("memory size must be at most 65536 pages");
 #endif
             }
-            return new Thing { Sort = (Sort)one.Kind, Core = one };
+            return new Thing(one);
         }
 
         // The type of a whole module.
@@ -271,26 +305,21 @@ namespace WasmCore
                     return known;
                 var type = new CType(Kind.Module) { Imports = new Bag(), Exports = new Bag() };
                 foreach (Item one in Imports)
-                    if (!type.Imports.Add(Two(one.Module, one.Name), new Thing { Sort = (Sort)one.Kind, Core = one }))
+                    if (!type.Imports.Add(Two(one.Module, one.Name), new Thing(one)) && Scope.Rules)
                         Fail.Invalid("duplicate import name `" + one.Module + ":" + one.Name + "`");
                 foreach (Item one in Exports)
-                    type.Exports.Add(
-                        one.Name,
-                        new Thing { Sort = (Sort)one.Kind, Core = Items[(int)one.Kind][one.At] }
-                    );
+                    type.Exports.Add(one.Name, new Thing(Items[(int)one.Kind][one.At]) { Sort = (Sort)one.Kind });
                 return known = type;
             }
         }
 
         // Whether instances with these exports give all that it needs.
-        internal bool Links(Dictionary<string, object> arguments, out string missing)
+        internal bool Links(Bag arguments, out string missing)
         {
             missing = null;
             foreach (Item one in Imports)
             {
-                Thing have = arguments.TryGetValue(one.Module, out object from)
-                    ? ((CType)from).Exports.Find(one.Name)
-                    : null;
+                Thing have = arguments.Find(one.Module)?.Type.Exports.Find(one.Name);
                 missing = one.Module + "::" + one.Name;
                 if (have == null || !CType.CoreFits(have.Core, one))
                     return false;

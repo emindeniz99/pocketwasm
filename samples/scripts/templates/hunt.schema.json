@@ -1,0 +1,235 @@
+{
+  "title": "Treasure hunt",
+  "description": "One clue a day. The right place brings a find, and the last one the treasure.",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "title": "Title",
+      "minLength": 1,
+      "maxLength": 50,
+      "default": "Treasure hunt"
+    },
+    "picture": {
+      "type": "string",
+      "title": "Picture",
+      "description": "A name that the game or its server knows. Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "map",
+      "pattern": "^[a-z0-9_-]*$"
+    },
+    "clues": {
+      "type": "array",
+      "title": "Clues, day by day",
+      "minItems": 1,
+      "maxItems": 14,
+      "items": {
+        "type": "object",
+        "title": "Clue",
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Clue",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "places": {
+            "type": "array",
+            "title": "Places",
+            "minItems": 2,
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            }
+          },
+          "right": {
+            "type": "integer",
+            "title": "Which place is right, counted from 1",
+            "minimum": 1,
+            "maximum": 4
+          }
+        }
+      },
+      "default": [
+        {
+          "text": "I am where the ships sleep.",
+          "places": [
+            "The harbour",
+            "The mill",
+            "The tower"
+          ],
+          "right": 1
+        },
+        {
+          "text": "My arms turn, and I never get tired.",
+          "places": [
+            "The bridge",
+            "The mill",
+            "The well"
+          ],
+          "right": 2
+        },
+        {
+          "text": "Count the bells, then look below the oldest stone.",
+          "places": [
+            "The market",
+            "The harbour",
+            "The tower"
+          ],
+          "right": 3
+        }
+      ]
+    },
+    "find": {
+      "type": "array",
+      "title": "What each find brings",
+      "limits": "MostOfKind",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "title": "Thing",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "What",
+            "enum": [
+              "gem",
+              "gold",
+              "skin"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "title": "How many",
+            "minimum": 1
+          }
+        }
+      },
+      "default": [
+        {
+          "kind": "gold",
+          "count": 100
+        }
+      ]
+    },
+    "found": {
+      "type": "string",
+      "title": "Text for a find",
+      "description": "{things} stands for what the player gets.",
+      "minLength": 1,
+      "maxLength": 300,
+      "default": "You found {things}! The next clue comes tomorrow."
+    },
+    "wrong": {
+      "type": "string",
+      "title": "Text for a wrong place",
+      "minLength": 1,
+      "maxLength": 300,
+      "default": "Nothing here. Read the clue again."
+    },
+    "again": {
+      "type": "string",
+      "title": "Button to try again",
+      "minLength": 1,
+      "maxLength": 20,
+      "default": "Again"
+    },
+    "next": {
+      "type": "string",
+      "title": "Text while the player waits",
+      "minLength": 1,
+      "maxLength": 40,
+      "default": "Next clue in"
+    },
+    "treasurePicture": {
+      "type": "string",
+      "title": "Picture of the treasure",
+      "description": "A name that the game or its server knows. Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "chest",
+      "pattern": "^[a-z0-9_-]*$"
+    },
+    "treasure": {
+      "type": "array",
+      "title": "The treasure",
+      "limits": "MostOfKind",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "title": "Thing",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "What",
+            "enum": [
+              "gem",
+              "gold",
+              "skin"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "title": "How many",
+            "minimum": 1
+          }
+        }
+      },
+      "default": [
+        {
+          "kind": "gem",
+          "count": 50
+        },
+        {
+          "kind": "skin",
+          "count": 1
+        }
+      ]
+    },
+    "treasureText": {
+      "type": "string",
+      "title": "Text for the treasure",
+      "description": "{things} stands for what the player gets.",
+      "minLength": 1,
+      "maxLength": 300,
+      "default": "The treasure is yours: {things}!"
+    },
+    "close": {
+      "type": "string",
+      "title": "Button that closes",
+      "minLength": 1,
+      "maxLength": 20,
+      "default": "Great"
+    },
+    "sound": {
+      "type": "string",
+      "title": "Sound when it opens",
+      "description": "Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "coins",
+      "pattern": "^[a-z0-9_-]*$"
+    },
+    "effect": {
+      "type": "string",
+      "title": "Effect when it opens",
+      "description": "Empty: none.",
+      "minLength": 0,
+      "maxLength": 60,
+      "default": "sparkle",
+      "pattern": "^[a-z0-9_-]*$"
+    },
+    "minimumLevel": {
+      "type": "integer",
+      "title": "From which level on",
+      "minimum": 0,
+      "maximum": 1000,
+      "default": 0
+    }
+  }
+}

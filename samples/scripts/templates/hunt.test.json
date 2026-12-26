@@ -1,0 +1,64 @@
+{
+  "game": {"level": 12, "saved": null, "giveReward": true, "nameOf": "100 gold"},
+  "tests": [
+    {
+      "name": "a wrong place, then the right one, and tomorrow the next clue",
+      "game": {"saved": {"each": [null, "{\"found\":1,\"day\":20819}"]}},
+      "steps": [
+        {"call": "start", "with": [{"title": "Treasure hunt", "picture": "map", "clues": [{"text": "I am where the ships sleep.", "places": ["The harbour", "The mill", "The tower"], "right": 1}, {"text": "My arms turn, and I never get tired.", "places": ["The bridge", "The mill", "The well"], "right": 2}, {"text": "Count the bells, then look below the oldest stone.", "places": ["The market", "The harbour", "The tower"], "right": 3}], "find": [{"kind": "gold", "count": 100}], "found": "You found {things}! The next clue comes tomorrow.", "wrong": "Nothing here. Read the clue again.", "again": "Again", "next": "Next clue in", "treasurePicture": "chest", "treasure": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}], "treasureText": "The treasure is yours: {things}!", "close": "Great", "sound": "coins", "effect": "sparkle", "minimumLevel": 0}]},
+        {"answer": true, "game": [["showWindow", {"title": "Treasure hunt 1 / 3", "text": "I am where the ships sleep.", "picture": "map", "buttons": ["The harbour", "The mill", "The tower"]}]]},
+        {"answer": 1, "game": [["showWindow", {"title": "Treasure hunt 1 / 3", "text": "Nothing here. Read the clue again.", "picture": null, "buttons": ["Again"]}]]},
+        {"answer": 0, "game": [["showWindow", {"title": "Treasure hunt 1 / 3", "text": "I am where the ships sleep.", "picture": "map", "buttons": ["The harbour", "The mill", "The tower"]}]]},
+        {"answer": 0, "game": [["giveReward", "clue-1", [{"kind": "gold", "count": 100}]], ["save", "{\"found\":1,\"day\":20819}"], ["playSound", "coins"], ["showWindow", {"title": "Treasure hunt 1 / 3", "text": "You found 100 gold! The next clue comes tomorrow.", "picture": null, "buttons": ["Great"]}]]},
+        {"answer": 0, "game": [["showBadge", "Next clue in", 43200]]},
+        {"wait": 43200, "game": [["hideBadge"], ["loadPicture", "map"]]},
+        {"answer": true, "game": [["showWindow", {"title": "Treasure hunt 2 / 3", "text": "My arms turn, and I never get tired.", "picture": "map", "buttons": ["The bridge", "The mill", "The well"]}]]}
+      ]
+    },
+    {
+      "name": "the treasure",
+      "game": {"saved": "{\"found\":2,\"day\":20818}", "nameOf": "50 gems, 1 skin"},
+      "steps": [
+        {"call": "start", "with": [{"title": "Treasure hunt", "picture": "map", "clues": [{"text": "I am where the ships sleep.", "places": ["The harbour", "The mill", "The tower"], "right": 1}, {"text": "My arms turn, and I never get tired.", "places": ["The bridge", "The mill", "The well"], "right": 2}, {"text": "Count the bells, then look below the oldest stone.", "places": ["The market", "The harbour", "The tower"], "right": 3}], "find": [{"kind": "gold", "count": 100}], "found": "You found {things}! The next clue comes tomorrow.", "wrong": "Nothing here. Read the clue again.", "again": "Again", "next": "Next clue in", "treasurePicture": "chest", "treasure": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}], "treasureText": "The treasure is yours: {things}!", "close": "Great", "sound": "coins", "effect": "sparkle", "minimumLevel": 0}]},
+        {"answer": true},
+        {"answer": 2, "game": [["giveReward", "clue-3", [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}]], ["save", "{\"found\":3,\"day\":20819}"], ["playEffect", "sparkle"], ["loadPicture", "chest"]]},
+        {"answer": true, "game": [["showWindow", {"title": "Treasure hunt 3 / 3", "text": "The treasure is yours: 50 gems, 1 skin!", "picture": "chest", "buttons": ["Great"]}]]},
+        {"answer": 0}
+      ]
+    },
+    {
+      "name": "all found",
+      "game": {"saved": "{\"found\":3,\"day\":20810}"},
+      "steps": [
+        {"call": "start", "with": [{"title": "Treasure hunt", "picture": "map", "clues": [{"text": "I am where the ships sleep.", "places": ["The harbour", "The mill", "The tower"], "right": 1}, {"text": "My arms turn, and I never get tired.", "places": ["The bridge", "The mill", "The well"], "right": 2}, {"text": "Count the bells, then look below the oldest stone.", "places": ["The market", "The harbour", "The tower"], "right": 3}], "find": [{"kind": "gold", "count": 100}], "found": "You found {things}! The next clue comes tomorrow.", "wrong": "Nothing here. Read the clue again.", "again": "Again", "next": "Next clue in", "treasurePicture": "chest", "treasure": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}], "treasureText": "The treasure is yours: {things}!", "close": "Great", "sound": "coins", "effect": "sparkle", "minimumLevel": 0}]},
+        {"call": "touched"}
+      ]
+    },
+    {
+      "name": "closes it, and a touch asks again",
+      "steps": [
+        {"call": "start", "with": [{"title": "Treasure hunt", "picture": "map", "clues": [{"text": "I am where the ships sleep.", "places": ["The harbour", "The mill", "The tower"], "right": 1}, {"text": "My arms turn, and I never get tired.", "places": ["The bridge", "The mill", "The well"], "right": 2}, {"text": "Count the bells, then look below the oldest stone.", "places": ["The market", "The harbour", "The tower"], "right": 3}], "find": [{"kind": "gold", "count": 100}], "found": "You found {things}! The next clue comes tomorrow.", "wrong": "Nothing here. Read the clue again.", "again": "Again", "next": "Next clue in", "treasurePicture": "chest", "treasure": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}], "treasureText": "The treasure is yours: {things}!", "close": "Great", "sound": "coins", "effect": "sparkle", "minimumLevel": 0}]},
+        {"answer": true},
+        {"answer": null, "game": [["showBadge", "Treasure hunt", null]]},
+        {"call": "touched", "game": [["hideBadge"], ["loadPicture", "map"]]},
+        {"call": "touched"},
+        {"answer": true, "game": [["showWindow"]]},
+        {"answer": 1},
+        {"answer": null}
+      ]
+    },
+    {
+      "name": "the right place is none of them",
+      "steps": [
+        {"call": "start", "with": [{"title": "Treasure hunt", "picture": "map", "clues": [{"text": "a", "places": ["b", "c"], "right": 3}], "find": [{"kind": "gold", "count": 100}], "found": "You found {things}! The next clue comes tomorrow.", "wrong": "Nothing here. Read the clue again.", "again": "Again", "next": "Next clue in", "treasurePicture": "chest", "treasure": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}], "treasureText": "The treasure is yours: {things}!", "close": "Great", "sound": "coins", "effect": "sparkle", "minimumLevel": 0}], "throws": "clue 1: place 3 is the right one, and there are 2"}
+      ]
+    },
+    {
+      "name": "too young",
+      "game": {"level": 0},
+      "steps": [
+        {"call": "start", "with": [{"title": "Treasure hunt", "picture": "map", "clues": [{"text": "I am where the ships sleep.", "places": ["The harbour", "The mill", "The tower"], "right": 1}, {"text": "My arms turn, and I never get tired.", "places": ["The bridge", "The mill", "The well"], "right": 2}, {"text": "Count the bells, then look below the oldest stone.", "places": ["The market", "The harbour", "The tower"], "right": 3}], "find": [{"kind": "gold", "count": 100}], "found": "You found {things}! The next clue comes tomorrow.", "wrong": "Nothing here. Read the clue again.", "again": "Again", "next": "Next clue in", "treasurePicture": "chest", "treasure": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}], "treasureText": "The treasure is yours: {things}!", "close": "Great", "sound": "coins", "effect": "sparkle", "minimumLevel": 1}]}
+      ]
+    }
+  ]
+}

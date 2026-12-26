@@ -1,0 +1,10 @@
+Err(Error::Other("no room for this value"))
+Err(Error::Other("no room for this value"))
+Err(Error::Other("no room for this value"))
+Ok(true) Ok(false)
+Ok(())
+3: Error::Other("no room for this value")
+4: Error::Other("no room for this value")
+Some(3) Err(Error::AccessDenied) Err(Error::AccessDenied) Err(Error::AccessDenied)
+Some(CasError::StoreError(Error::AccessDenied))
+2shop:Grüße|5shop:one long...|3:again|3:again|3:again

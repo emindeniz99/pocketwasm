@@ -16,9 +16,14 @@ The other half of [test/Attack](../Attack): the loader, saved states, the glue o
 | `drafts` | `tools/scripts/mcp`: what a person sees at a terminal and what is published then; settings, names, a draft that changes meanwhile, two approvals at once |
 | `panel` | The page in Chromium: does it save what it checked and shows, does it stay alive, does code in its frame stay there |
 | `examples` | The examples of the pages, compiled as they stand |
+| `comp` | `src/WasmCore.Components`, for a core that has it: types thousands deep, files that are slow to read, what a component keeps beside `Limits.Bytes`, work that nobody pays, hidden exports, things lent and dropped, two stores, answers of C# that are late, twice or wrong, 6,000 streams between C# and a component. Some tests end a process of their own |
 
 `[PARTS="files host"] ./cut.sh $(./build.sh) [SEED]` ends real programs at each single call that changes the disk, half a write included, and takes the room of the disk away from that call on. Two to four minutes. It prints each case that was wrong.
 
 `./mono.sh` does the states, the scripts, QuickJS, the files and the host of events on Mono, as in Unity's editor.
+
+`WASMTIME=PROGRAM ./components.sh $(./build.sh) [SEED]` runs random components here and in wasmtime 52 or newer, or wasm-tools, and prints where they differ: streams, futures and tasks of two instances, threads, values with places that lie, names. One minute.
+
+`programs/reach2.rs` and `reach3.rs` are programs for WASI 0.2 and 0.3 that try to leave their folder. `comp.dll wasi PROGRAM WASI2 WASI3` runs one with the two plugins and prints what wasmtime prints for `--dir FOLDER::/`. They need the crates `wasip2` and `wit-bindgen` and the target wasm32-wasip2.
 
 You need what `test/check.sh` needs, strace, and Playwright with Chromium for `panel`. Linux only.
