@@ -28,7 +28,7 @@ static class Slices
                 if ((used += steps) > fuel)
                 {
                     x.Stop();
-                    throw new WasmTrap(TrapKind.Limit, "out of fuel");
+                    throw new WasmTrap(TrapKind.Limit, "out of fuel: more steps than Limits.Fuel. An endless loop?");
                 }
             }
             Array.Copy(x.Results, results, x.Results.Length);

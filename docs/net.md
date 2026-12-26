@@ -1,6 +1,8 @@
 # In a .NET program or server
 
-From an empty folder to a plugin that answers requests. You need the .NET SDK 10 and Rust with `rustup target add wasm32-unknown-unknown`. There is no package yet, so your project refers to a clone of this repository:
+From an empty folder to a plugin that answers requests. You need the .NET SDK 10 and Rust with `rustup target add wasm32-unknown-unknown`. Without Rust, [Try it](../README.md#try-it) has a plugin that is ready.
+
+There is no package yet, so your project refers to a clone of this repository. Say where it is, and then begin in an empty folder:
 
 ```sh
 export WASM=~/csharp-wasm-core      # your clone
@@ -52,6 +54,52 @@ A `cdylib` is a library for others than Rust, here a `.wasm` file. [The same in 
 
 **Always give limits.** `Fuel` is the number of steps for one call, and a step is about one instruction: a million take some milliseconds. Without limits an endless loop runs for ten billion steps, about half a minute.
 
+## A program with a main
+
+You have a whole program, in Rust, C, Go, Kotlin or another language, that prints and reads its arguments. Let its compiler make a file for WASI, the interface through which such a program reaches the system. In Rust that is one target, after `rustup target add wasm32-wasip1`:
+
+```rust program/main.rs
+fn main() {
+    for name in std::env::args().skip(1) {
+        println!("hello {name}");
+    }
+}
+```
+
+```sh run
+cd ..
+dotnet new console -o program
+dotnet add program reference $WASM/src/WasmCore/WasmCore.csproj
+rustc -O -C strip=symbols --target wasm32-wasip1 program/main.rs -o program/main.wasm
+```
+
+The class `Wasi` is the system that the program sees:
+
+```csharp program/Program.cs
+using System.Text;
+using WasmCore;
+
+var module = new Module(File.ReadAllBytes("main.wasm"));
+var wasi = new Wasi { Arguments = new[] { "main", "Ada" }, Write = (stream, bytes) => Console.Write(Encoding.UTF8.GetString(bytes)) };
+var program = new Instance(module, wasi.AddTo(new Imports(), module), new Store(new Limits { Fuel = 1_000_000_000, Bytes = 64 << 20 }));
+int code = Wasi.Run(program);
+Console.WriteLine("ends with " + code);
+```
+
+```sh run
+cd program
+dotnet run
+```
+
+```text
+hello Ada
+ends with 0
+```
+
+- **Other languages:** C and C++ with [wasi-sdk](https://github.com/WebAssembly/wasi-sdk), Go with `GOOS=wasip1 GOARCH=wasm`, Kotlin with the target `wasmWasi`. The C# is the same. [What each needs of the engine](languages.md#the-numbers): Kotlin wants garbage collection, exceptions and SIMD, which a plain build has.
+- **A program that opens files** ends in an error of its own here, such as `No such file or directory`. Give it a folder with [plugins/wasi](../plugins/wasi/README.md).
+- **`unknown import: ...`** with another module than `wasi_snapshot_preview1` is a function that your game has to give, as `say` above. `module.ImportNames` lists them all.
+
 ## A server with plugins of customers
 
 ```sh run
@@ -99,7 +147,7 @@ app.MapPost("/shout", async (HttpRequest request) =>
         app.Logger.LogWarning("{Plugin}: {Report}", shout.Name, trap.Report());
         return Results.Text(trap.Kind + ": " + trap.Message, statusCode: 422);
     }
-    // The plugin has no such function, or one with other numbers.
+    // The plugin's function takes more or fewer numbers. One that is not there is a WasmTrap.
     catch (ArgumentException wrong) { return Results.Text(wrong.Message, statusCode: 422); }
     finally { turns.Release(); }
 });

@@ -16,12 +16,16 @@ Who writes events? [A programmer](docs/programmer.md), [a designer without code]
 
 A page to write, play, check and save events, on WasmCore itself. It is a folder of plain files for any web server; nothing leaves the browser.
 
+You need Node 22, the SDK of .NET 10 and Python 3. All four commands run in this folder, `tools/scripts`. The third one takes about a minute:
+
 ```sh
-npm ci --ignore-scripts                          # once, in this folder
+npm ci --ignore-scripts                          # once
 npm ci --ignore-scripts --prefix panel           # once
-node panel/build.mjs -o events                   # needs the SDK of .NET 10
+node panel/build.mjs -o events
 python3 -m http.server 8080 --bind 127.0.0.1 --directory events
 ```
+
+Open `http://127.0.0.1:8080` in your browser, wait for **Ready** at the top, and [make an event](docs/designer.md). To give the panel to your team, put the folder `events` on a web server of yours.
 
 ![The panel in seven pictures: choose the template "Offer in the shop", fill in what the player gets, start it, touch the offer, see the lower price half an hour later, check it, and save two files.](docs/pictures/panel-en.gif)
 

@@ -1814,3 +1814,13 @@ an answer of a wrong kind goes to the stack
 Pause.cs
 < if (p.Loose)
 > if (false)
+
+a missing import says that it has another type
+Imports.cs
+< (found == null ? "unknown import: " : "incompatible import type: ")
+> (found != null ? "unknown import: " : "incompatible import type: ")
+
+a component says no more than another version
+Module.cs
+< version == 0x1000D
+> version == 0x2000D
