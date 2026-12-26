@@ -25,7 +25,7 @@ if [ -n "${IL2CPP:-}" ]; then
 fi
 node "$scripts/check.mjs" "$samples/offer.ts" || code=1
 node "$scripts/check.mjs" "$samples/gift.ts" || code=1
-for t in offer daily message countdown treasure; do node "$scripts/check.mjs" "$samples/templates/$t.ts" || code=1; done
+for t in "$samples"/templates/*.ts; do node "$scripts/check.mjs" "$t" || code=1; done
 node "$scripts/mcp/test.mjs" || code=1
 # The examples of the pages, as somebody copies them.
 mkdir "$out/examples"; node "$scripts/../../test/AttackAround/scripts/examples.mjs" "$scripts/../../test/AttackAround/known.txt" "$scripts/../.." "$out/examples" || code=1
