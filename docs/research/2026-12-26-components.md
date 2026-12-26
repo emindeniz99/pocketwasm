@@ -65,8 +65,10 @@ The core's own way to say this would be a `Call` with a chosen memory. Without i
 | Programs for WASI | 84 of 104 pass, on .NET, Mono and il2cpp. 16 want links between files, 4 stop in the official adapter, in wasmtime too |
 | A Rust program for wasm32-wasip2 and wasm32-wasip3 | the same output and number at the end as in wasmtime |
 | A plugin in JavaScript, by ComponentizeJS 0.25.1 | works. 11 MB, read in 0.4 s on .NET |
-| Damaged components | 600,000 with changed bytes: each ends in a `WasmTrap`, the slowest after 0.5 s. On 43,000 of them the verdict was compared with wasm-tools 1.264; one kind of difference is left, resources with a number of 64 bits, which wasm-tools takes with a feature that is off by default |
+| Damaged components | 600,000 with changed bytes, and 60,000 more on the last state: each ends in a `WasmTrap`, the slowest after 0.5 s. On 43,000 of them the verdict was compared with wasm-tools 1.264; one kind of difference is left, resources with a number of 64 bits, which wasm-tools takes with a feature that is off by default |
 | Damaged programs with WASI, or with a damaged plugin | 3,000: 0 wrong |
+| The side of C# | 46 tests: values of every type there and back, late results, streams, resources, calls inside of calls, mistakes of the game |
+| Planted faults | `test/Faults/components.py`: 18 of 18 noticed |
 | Small files that ask for much | 14 kinds, such as types that double 40 times: each is refused within a second and 250 MB of short-lived memory |
 
 ## What the tests found
@@ -77,6 +79,8 @@ The core's own way to say this would be a `Call` with a chosen memory. Without i
 - A Rust program for WASI 0.3 was refused, because the check asked for a memory where only a future of texts crosses. The official tests have no such function.
 - C#'s end of a stream lost what a reader left of a write.
 - A program's last words were lost when it failed right after `println!`, because the plugin had them in its buffer. It now waits with an empty read, and writes before the program goes on.
+- C# in a call that goes on in pieces, which calls the component again, ran out of steps. A planted fault that nobody noticed led to it.
+- Our class for a file was called `Component`, as Unity's is. The check of the Unity package found a second name of that kind.
 - Under il2cpp `GC.GetAllocatedBytesForCurrentThread` stops the program. Only a test used it.
 
 ## Not done
