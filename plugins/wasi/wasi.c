@@ -124,6 +124,9 @@ WASI(fd_prestat_get)(int fd, void *to) { if (fd != 3 || kind(3) != FOLDER) retur
 WASI(fd_prestat_dir_name)(int fd, u8 *to, u32 length) { if (fd != 3 || kind(3) != FOLDER) return BADF; if (length < 1) return NAMETOOLONG; to[0] = '/'; return SUCCESS; }
 
 WASI(fd_readdir)(int fd, u8 *to, u32 room, u64 cookie, void *done) {
+	int k = kind(fd);
+	if (k < 0) return -k;
+	if ((k & 7) != FOLDER) return NOTDIR;
 	u32 used = 0;
 	while (used < room) {
 		int r = cookie > 0x7FFFFFFF ? -1 : entry(fd, cookie++, to + used, room - used);
@@ -138,7 +141,8 @@ WASI(fd_readdir)(int fd, u8 *to, u32 room, u64 cookie, void *done) {
 // ---- what a file is
 
 static int setTimes(int fd, const u8 *path, u32 length, i64 read, i64 written, u32 flags) {
-	if (flags > 15 || (flags & 3) == 3 || (flags & 12) == 12) return INVAL;
+	// A time from 2^63 on is less than 0 here, and would mean that it stays.
+	if (flags > 15 || (flags & 3) == 3 || (flags & 12) == 12 || (flags & 1 && read < 0) || (flags & 4 && written < 0)) return INVAL;
 	i64 now = flags & 10 ? time(0) : 0;
 	return fault(times(fd, path, length, flags & 1 ? read : flags & 2 ? now : -1, flags & 4 ? written : flags & 8 ? now : -1));
 }
@@ -153,6 +157,8 @@ WASI(path_filestat_set_times)(int fd, u32 follow, u8 *path, u32 length, i64 read
 
 WASI(path_open)(int fd, u32 follow, u8 *path, u32 length, u32 how, i64 rights, i64 inheriting, u32 flags, void *to) {
 	if (how > 15 || flags > 31) return INVAL;
+	// Before the file is made: a place outside of the memory ends the program here.
+	AT(u32, to) = 0;
 	int r = open_(fd, path, length, how | (rights & 1 << 1 ? READS : 0) | (rights & (1 << 6 | 1 << 8 | 1 << 22) ? WRITES : 0));
 	if (r < 0) return -r;
 	note(r, flags);
