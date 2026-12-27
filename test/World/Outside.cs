@@ -66,6 +66,9 @@ sealed class Disk
         public byte[] Now,
             Safe;
         public FileStream Open;
+
+        // Who holds it to read. No other program gets it then, and nobody may write.
+        public int Readers;
     }
 
     readonly SortedDictionary<string, Kept> files = new SortedDictionary<string, Kept>(StringComparer.Ordinal);
@@ -105,7 +108,8 @@ sealed class Disk
     {
         if (IsDead)
             throw new Killed();
-        if (Busy > 0 && new Dice(Turn, (ulong)Sum(path)).Is(Busy))
+        bool isHeld = files.TryGetValue(path, out Kept one) && one.Readers > 0;
+        if (Busy > 0 && !isHeld && new Dice(Turn, (ulong)Sum(path)).Is(Busy))
             throw new IOException("another program has " + path);
     }
 
@@ -137,7 +141,7 @@ sealed class Disk
             throw new DirectoryNotFoundException(path);
         if (!files.TryGetValue(path, out Kept one))
             files[path] = one = new Kept();
-        if (one.Open != null)
+        if (one.Open != null || one.Readers > 0)
             throw new IOException("in use: " + path);
         if (isNew || one.Now == null)
         {
@@ -183,7 +187,7 @@ sealed class Disk
         Kept one = Find(path);
         if (one == null)
             return;
-        if (one.Open != null)
+        if (one.Open != null || one.Readers > 0)
             throw new IOException("in use: " + path);
         bool dies = Dies();
         Room += one.Now.Length;
@@ -223,6 +227,7 @@ sealed class Disk
         foreach (Kept one in files.Values)
         {
             one.Open = null;
+            one.Readers = 0;
             if (lostPower && one.Now != one.Safe)
                 switch (dice.Below(4))
                 {
@@ -288,9 +293,10 @@ static class File
         return Outside.Disk.Read(path);
     }
 
-    public static MemoryStream OpenRead(string path)
+    public static FileStream OpenRead(string path)
     {
-        return new MemoryStream(Outside.Disk.Read(path));
+        Outside.Disk.Read(path);
+        return new FileStream(Outside.Disk.Find(path));
     }
 
     public static void Delete(string path)
@@ -323,12 +329,21 @@ sealed class FileStream : IDisposable
     readonly Disk.Kept file;
     readonly string path;
     readonly bool goes;
+    bool reads;
+
+    /// <summary>One that only reads.</summary>
+    public FileStream(Disk.Kept file)
+    {
+        this.file = file;
+        file.Readers++;
+        reads = true;
+    }
 
     public FileStream(
         string path,
         FileMode mode,
         FileAccess access,
-        FileShare share,
+        FileShare share = FileShare.Read,
         int buffer = 4096,
         FileOptions how = FileOptions.None
     )
@@ -351,6 +366,9 @@ sealed class FileStream : IDisposable
 
     public void Dispose()
     {
+        if (reads && !disk.IsDead)
+            file.Readers--;
+        reads = false;
         // One of an app that is gone.
         if (file.Open != this || disk.IsDead)
             return;
