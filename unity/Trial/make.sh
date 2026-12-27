@@ -19,7 +19,7 @@ tools="$project/tools/scripts"; export NODE_NO_WARNINGS=1; [ -d "$tools/node_mod
 for event in offer daily wheel questions hunt; do node "$tools/build.mjs" "$project/samples/scripts/templates/$event.ts" -o "$to/Assets/Resources/trial/$event.wasm" > /dev/null & all+=($!); done
 dotnet build "$project/tools/to-csharp" -c Release -v q -nologo -clp:NoSummary > "$work/tool.log" & all+=($!)
 for one in "${all[@]}"; do wait "$one"; done
-modules="$("$project/bench/modules.sh")"; wasm-tools parse "$here/stack.wat" -o "$work/stack.wasm"
+modules="$("$project/bench/modules.sh")"; wasm-tools parse "$here/stack.wat" -o "$work/stack.wasm"; wasm-tools parse "$here/late.wat" -o "$work/late.wasm"
 for one in quickjs lua; do "$project/plugins/guests/build.sh" $one $([ $one = lua ] || echo "$modules/quickjs.wasm") "$work/guests-$one.wasm" >&2; done; mkdir "$work/python"; "$test/Guests/python.sh" "$work/python"
 python3 "$here/files.py" "$work" "$cache" "$modules" "$project" "$commit" "$to"
 
@@ -31,7 +31,7 @@ python3 "$project/tools/find_code.py" "$package/Runtime/Module.cs" "$line" "$lin
 cp "$project/bench/programs/ReadyCode.cs" "$package/Runtime/"; python3 "$project/tools/find_code.py" "$package/Runtime/Interpreter.cs" "c.Compile(f);" $'\n#if WASM_TRIAL\nReadyCode.Compile(c, f);\n#else\nc.Compile(f);\n#endif'
 dotnet "$project/tools/to-csharp/bin/Release/net10.0/to-csharp.dll" -many "$work/compile" "$work/made" > "$work/made.log"
 python3 "$here/sources.py" made "$work/made" "$package/Runtime/Made"
-python3 "$project/unity/meta.py" "$package" com.emindeniz99.csharp-wasm-core ""
+# Unity writes the .meta files of what is new in the package, because it lies in the project.
 
 # The programs of test/, each in a namespace: NAMESPACE FILES...
 wrap() { local name="$1"; shift; python3 "$here/sources.py" wrap "$to/Assets/Trial/$name" "$name" "$@"; }

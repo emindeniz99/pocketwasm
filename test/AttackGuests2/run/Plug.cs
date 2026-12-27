@@ -168,7 +168,9 @@ static class Plug
         {
             Execution x = p.Begin("ask");
             string end = "";
-            for (int k = 0; k < 1000000 && end == "" && !x.IsDone; k++)
+            // By time and not by turns: a busy machine needs longer than a million of them to end a task.
+            var patience = Stopwatch.StartNew();
+            while (end == "" && !x.IsDone && patience.ElapsedMilliseconds < 20000)
                 end = End(() =>
                 {
                     x.Run(100000);
