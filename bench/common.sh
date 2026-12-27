@@ -96,8 +96,10 @@ run() {
   ([ -z "${STACK:-}" ] || ulimit -s "$STACK"; cd "$(dirname "$app")" && "${how[@]}" "$app" "$@")
 }
 
-size_of() { # the folder of il2cpp: machine code, metadata, and the compressed bytes of program and metadata, in one line
+size_of() { # the folder of il2cpp: machine code, metadata, and the compressed bytes of program and metadata, in one line. With WEB others, see there
   local out="$1"
+  if [ -n "${WEB:-}" ]; then # the bytes of .wasm, .js and metadata, then each with gzip 9, then each with Brotli 11
+    node -e 'const z = require("zlib"), all = process.argv.slice(1).map(x => require("fs").readFileSync(x)); console.log(...all.map(x => x.length), ...all.map(x => z.gzipSync(x, { level: 9 }).length), ...all.map(x => z.brotliCompressSync(x).length))' "$out/app.wasm" "$out/app.js" "$(find "$out/Data" -name global-metadata.dat)"; return; fi
   llvm-strip --strip-unneeded -o "$out/stripped" "$out/app"
   python3 -I -c '
 import os, sys, zlib
