@@ -45,7 +45,9 @@ try {
 	const has = x => imports.some(i => i.module === x);
 	const ofInterface = {};
 	for (const i of imports) if (!["app", "http", "component", "stacks-1"].includes(i.module)) (ofInterface[i.module] ??= []).push(i.name);
-	const small = { "wasi:config/store@0.2.0-rc.1": "WasiConfig.cs", "wasi:keyvalue/store@0.2.0-draft2": "WasiKeyValue.cs", "wasi:keyvalue/atomics@0.2.0-draft2": "WasiKeyValue.cs", "wasi:keyvalue/batch@0.2.0-draft2": "WasiKeyValue.cs", "wasi:logging/logging@0.1.0-draft": "WasiLogging.cs" };
+	const keys = Object.fromEntries(["store", "atomics", "batch"].flatMap(x => ["", "2"].map(n => [`wasi:keyvalue/${x}@0.2.0-draft${n}`, "WasiKeyValue.cs"])));
+	// They give their functions to ConvertedComponent.cs, so a game without it has to give these itself.
+	const small = isKnown ? {} : { "wasi:config/store@0.2.0-rc.1": "WasiConfig.cs", "wasi:logging/logging@0.1.0-draft": "WasiLogging.cs", ...keys };
 	const nobody = Object.keys(ofInterface).filter(x => x.startsWith("wasi:") && !small[x]), game = Object.keys(ofInterface).filter(x => !x.startsWith("wasi:"));
 	const kb = n => `${Math.round(n / 1000).toLocaleString("en")} KB`, tasks = has("stacks-1");
 	console.log(`${out}: ${kb(result.length)}, ${kb(gzipSync(result, { level: 9 }).length)} with gzip, ${key ? "signed as" : "not signed,"} ${name} ${version}`);
