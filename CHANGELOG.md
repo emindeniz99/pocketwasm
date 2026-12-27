@@ -13,6 +13,7 @@ There is no release yet. The first one will have:
 - `plugins/files/RealFolder.cs` gives your own programs a real folder.
 - Folders from before 2026-12-26 are not read.
 - `Begin` of the Unity component runs a call over many frames and gives the result to a function. No coroutine is needed, which Unity would end with its object.
+- *Started* of the Unity component also comes to who listens too late, in a `Start` of the game. An exception in the function for the end of a call holds up nothing else.
 - `Load()` of the Unity component starts it from the front, also after an error. A download ends with its object, keeps to its limit while the object is off, and is asked for again when the app comes back to the front.
 - The message of a `ScriptError` begins with the place in the script, in JavaScript too: `shop:2:8: TypeError: not a function`. Code that compares the whole message has to look for its end.
 - The errors of the component say the address, the memory that a module wants, and in a development build which functions it has and that a kept version runs ([ten mistakes, played](docs/research/2026-12-27-why-did-it-not-start.md)).

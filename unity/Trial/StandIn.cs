@@ -127,7 +127,22 @@ namespace UnityEngine
         }
     }
 
-    public class RuntimeInitializeOnLoadMethodAttribute : Attribute { }
+    public enum RuntimeInitializeLoadType
+    {
+        AfterSceneLoad,
+        BeforeSceneLoad,
+        AfterAssembliesLoaded,
+        BeforeSplashScreen,
+        SubsystemRegistration,
+    }
+
+    [AttributeUsage(AttributeTargets.Method)]
+    public class RuntimeInitializeOnLoadMethodAttribute : Attribute
+    {
+        public RuntimeInitializeOnLoadMethodAttribute(
+            RuntimeInitializeLoadType type = RuntimeInitializeLoadType.AfterSceneLoad
+        ) { }
+    }
 
     public static class Scene
     {

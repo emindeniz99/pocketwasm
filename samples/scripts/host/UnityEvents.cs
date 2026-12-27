@@ -37,6 +37,7 @@ namespace EventSample
             public EventHost Host;
             public JzScript Script;
             public double Until;
+            public float Since;
 
             // Over, or broken: it does not begin again before there is a newer order.
             public bool IsDone;
@@ -48,6 +49,10 @@ namespace EventSample
         readonly Dictionary<string, One> all = new Dictionary<string, One>();
         bool isAsking,
             isOver;
+        float asked;
+
+        // An answer that did not come in this time does not come: Unity ends the coroutines of a game whose object is switched off, without a word.
+        const float Lost = 120;
 
         /// <param name="address">Where the server has what tools/scripts writes into live/, with / at the end.</param>
         /// <param name="folder">Where the modules are kept, such as Application.persistentDataPath.</param>
@@ -61,9 +66,10 @@ namespace EventSample
         /// <summary>Asks the server for the newest orders, begins the events that are on, and gives the open ones their newest end. Call it at the start, when the player comes back to the app, and every five minutes: then an event begins while the game is open, and one that the team took back ends.</summary>
         public void Look()
         {
-            if (isAsking)
+            if (isAsking && Time.realtimeSinceStartup < asked + Lost)
                 return;
             isAsking = true;
+            asked = Time.realtimeSinceStartup;
             game.Download(address + "all.json", 1000000, file =>
             {
                 isAsking = false;
@@ -90,17 +96,23 @@ namespace EventSample
                 if (about == null)
                     continue;
                 all.TryGetValue(about.name, out One was);
-                if (was != null && !was.IsDone)
+                bool isLost = was != null && was.Host == null && Time.realtimeSinceStartup >= was.Since + Lost;
+                if (was != null && !was.IsDone && !isLost)
                     // A new version waits for the next start of the game.
                     was.Until = about.Until;
-                else if ((was == null || about.serial > was.About.serial) && about.IsOn(game.Now))
+                else if ((was == null || isLost || about.serial > was.About.serial) && about.IsOn(game.Now))
                     Fetch(about);
             }
         }
 
         void Fetch(About about)
         {
-            var one = new One { About = about, Until = about.Until };
+            var one = new One
+            {
+                About = about,
+                Until = about.Until,
+                Since = Time.realtimeSinceStartup,
+            };
             all[about.name] = one;
             // Only the module that the order names, also when it goes back to an older version.
             var loader = new Loader(folder, about.Takes);
@@ -112,7 +124,8 @@ namespace EventSample
             }
             game.Download(address + about.module.file, 5000000, file =>
             {
-                if (isOver)
+                // It can come late, after another one was asked for.
+                if (isOver || all[about.name] != one)
                     return;
                 try
                 {

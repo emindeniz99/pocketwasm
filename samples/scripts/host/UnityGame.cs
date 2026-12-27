@@ -177,6 +177,14 @@ namespace EventSample
             return files = new Services { Files = system != null ? new Module(system.Bytes) : null, Folder = folder };
         }
 
+        // New projects of Unity 6.6 keep the static fields when somebody presses Play again. Who deleted the files meanwhile wants a new player.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Forget()
+        {
+            files = null;
+            texts.Clear();
+        }
+
         public virtual string Load(string key)
         {
             Services from = Files();
