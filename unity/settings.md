@@ -62,13 +62,15 @@ The tick *Smaller code for Android* is not about this engine. It builds all C++ 
 
 **Programs for threads** has a tick of its own too: atomic instructions and shared memories, so that a module that was built for threads runs on one ([how](../docs/atomics.md)).
 
+**The browser's engine** has a tick of its own: [WebGL](#webgl).
+
 **Signed modules** has a tick of its own and is in neither, because it is no part of WebAssembly and no expert has checked its code.
 
 **Modules from a server can cost much more than the page says for them.** They use `UnityWebRequest`. If nothing else in the game does, a phone downloads some 620 KB more, about 400 of them Unity's own C++. The tick is on all the same: a game
 with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. For an address with `http://` Unity has a setting of its own, *Allow downloads over HTTP*. If your modules are all assets, take it away.
 
 A module that needs a part that is off gets an error with the define of that part, when its file is imported. A finished game names the define too, and not where its tick is. **Apply** writes all changes at once, as *Scripting Define Symbols* of Unity
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_URL`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, and `WASM_COMPONENTS` for components.
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_URL`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_BROWSER` for the browser's own engine, and `WASM_COMPONENTS` for components.
 
 A module that comes with the game can run as C# of its own, for scripts five to six times as fast: `tools/to-csharp` of the repository writes that file. It needs the define `WASM_COMPILED`, which has no tick on the page (nor have `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md)), and a folder with an Assembly Definition Reference to `WasmCore`.
 
@@ -85,4 +87,19 @@ It runs in a browser. Unity builds WebGL without checks of arrays as long as *Pl
 - **Your own functions.** `prices[c.Int(0)]` takes a place that the module chose. Without a check it reads, or writes, whatever lies there in the game. Copy `Runtime/Checks.cs` of the package beside your scripts, once for each assembly that has such functions: Unity then checks each array in that assembly, also in WebGL. A file that you copied from `plugins` or `tools/scripts/csharp` of the repository does not compile without it.
 - **Not *None*.** An error of a module is an exception, and with *None* the first one ends the page.
 - **Less depth.** Safari on a phone has 1 MB for all calls, and at its end the page ends. So the usual limits are smaller here: C# and a module can call each other 100 times deep and not 250, and functions that were compiled with the game get 256 KB and not 512. `Limits` can say other numbers. [What was measured](../docs/research/2026-12-26-stack-in-webgl.md)
+- **The browser can run a module itself**, 14 to 19 times as fast. Take the tick *The browser's engine* in *Project Settings > WebAssembly*, which adds 16 KB to a WebGL build with Brotli, and say in C# for which module:
+
+  ```csharp
+  behaviour.Make = (module, imports, store) =>
+  {
+      if (!Browser.Use(module, out string why))
+          Debug.Log("interpreted: " + why);
+      var instance = new Instance(module, imports, store);
+      if (instance.Export("_initialize") is Function start) // with Make the component leaves this to you
+          start.Call();
+      return instance;
+  };
+  ```
+
+  On other platforms `Use` says `false` and nothing changes. Call `behaviour.Instance.Dispose()` when you destroy the component: a browser has room for some hundred of them. [What it can and what it cannot](../docs/browser.md)
 - **More is not needed.** *Full Without Stacktrace* checks the whole game. That is 72 KB more, 16 with Brotli, and up to a fifth slower.

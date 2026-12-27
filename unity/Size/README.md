@@ -28,6 +28,7 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | Modules from a server | 3.5 | 3.2 |
 | Kept modules | 4.3 | 2.4 |
 | Programs for threads | 3.3 | 3.2 |
+| The browser's engine | 0.5 | 0.9 |
 | Signed modules | 5.2 | 9.6 |
 | Component Model | 99.0 | 92.9 |
 | Async in components | 22.0 | 20.0 |

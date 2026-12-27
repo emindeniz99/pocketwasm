@@ -2,6 +2,8 @@
 
 A trial of 2026-12-26. In WebGL a game runs inside an engine for WebAssembly already. The trial hands a module to that engine and keeps the C# API: `Module`, `Instance`, `Imports`, `Memory`, `Function` and `Call`.
 
+**It was built the same day: [docs/browser.md](../browser.md) says how it works now. This page is the trial before it.** Three things came out better or other than here: the counter is written in C# and takes 7 ms in place of 20, a call of C# takes 170 ns in place of 288, and the build grows by 16 KB in place of 10, for more code of it is C# now. Point 4 of the list at the end was measured and not built.
+
 **Recommendation: build it, as a part of the package that a game turns on for one module at a time. The interpreter stays and takes over when the browser cannot.** Scripts ran 17 times as fast as interpreted in Chromium, on average over 20 programs, and none of them could stop the page. It is not smaller: a build grows by 10 KB with Brotli.
 
 What was used: Unity 6000.0.85f1's il2cpp and emscripten with `-O3`, without the editor. Chromium 159. JavaScriptCore of WebKitGTK 2.52.6, the engine of Safari, as a program (`jsc`) and in a page. No Mac, no iPhone, no Firefox and no Android phone was here.
@@ -198,7 +200,7 @@ Nobody seems to offer this for Unity yet. [An article](https://zenn.dev/ruccho/a
 
 ## Run it
 
-Everything is in [the folder of the trial](2026-12-26-the-browsers-engine). What it needs stands in [bench/README.md](../../bench/README.md).
+The scripts of the trial are in the history: commit 8e8bbe6e2, folder `docs/research/2026-12-26-the-browsers-engine`. They patch a copy of the core as it was then. What became of them: `test/Browser` and `bench/browser.sh`. Only [the pause with JSPI](2026-12-26-the-browsers-engine/pause.mjs) is still there, because nothing of it was built.
 
 | Script | Shows |
 |---|---|
