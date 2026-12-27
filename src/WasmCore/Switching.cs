@@ -224,7 +224,7 @@ namespace WasmCore
                 regions[first].From = regions[first].To = cn - 1;
             int[] results =
                 op == Op.Suspend || op >= Op.Resume && op <= Op.ResumeThrowRef ? gives.Results : gives.Params;
-            store.Spend(results.Length);
+            Spend(results.Length);
             for (int i = results.Length; i > 0; i--)
                 Push(L + n, 0);
         }
@@ -261,7 +261,7 @@ namespace WasmCore
                     wide |= one.Tag.Type.Wide;
 #endif
                     int k = one.Tag.Type.Params.Length + 1;
-                    store.Spend(k);
+                    Spend(k);
                     for (; k > 0; k--)
                         Push(L + n, 0);
                     Go(l);
@@ -301,10 +301,11 @@ namespace WasmCore
             long bytes = 200 + c.Values.Length * 16L;
             if (crowded || !Has(bytes))
                 Collect(used);
+            int r = Outside(c);
             Take(bytes, "a continuation");
             Drops(bytes);
             c.Bytes += bytes;
-            return Outside(c);
+            return r;
         }
 
         // cont.new and cont.bind. A: the function, or the values, B of them, and the continuation behind them.

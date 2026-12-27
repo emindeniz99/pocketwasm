@@ -617,8 +617,9 @@ namespace WasmCore
         {
             if (n == open.Length)
             {
-                Take(n * 4L, "objects");
+                Room(n * 4L, "objects");
                 Array.Resize(ref open, n * 2);
+                Take(n * 4L);
             }
             open[n++] = r;
         }
@@ -750,11 +751,15 @@ namespace WasmCore
             {
                 // The more objects a collection goes through, the more room.
                 int size = Ints.Max(Ints.Max(1024, nextOutside * 2), heap.Length >> 8);
-                Take((size - nextOutside) * 32L, "objects of C#");
+                long bytes = (size - nextOutside) * 32L;
+                Room(bytes, "objects of C#");
+                // Both or none: a collection goes through the two side by side.
+                var other = new object[size];
+                Array.Resize(ref outside, size);
+                spare = other;
+                Take(bytes);
                 crowded = nextOutside > 0;
                 chance = size / 4 * 3;
-                Array.Resize(ref outside, size);
-                spare = new object[size];
             }
             if (nextOutside >= chance)
             {

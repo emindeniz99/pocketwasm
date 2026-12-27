@@ -84,8 +84,6 @@ def totals(symbols, own={}):
             return own[symbol].replace("ALONE;", "")
         if symbol == "TINY":
             return ";".join(p["Symbol"] for p in all_parts if p["Symbol"].startswith("WASM_NO_") and not p["InTiny"] and not p["IsExtra"])
-        if symbol == "WASM_LOWERED":
-            return defines("TINY") + ";WASM_LOWERED"
         if symbol == "WASM_NO_ASYNC":
             return "WASM_COMPONENTS;WASM_NO_ASYNC"
         if symbol.startswith("WASM_NO_GUEST_"):
@@ -144,7 +142,7 @@ def measure():
     for level in LEVELS:
         none, full = total["NONE", level], total["FULL", level]
         for s in symbols:
-            base = {"FULL": none, "TINY": none, "CORE": none, "CHECKED": none, "WASM_NO_ASYNC": total["WASM_COMPONENTS", level], "WASM_NO_GUEST_PLUGINS": total["WASM_GUESTS", level], "WASM_NO_GUEST_SCRIPTS": total["WASM_GUESTS", level], "LEAST": total["WASM_NO_VALIDATOR", level], "WASM_LOWERED": total["TINY", level]}.get(s, full)
+            base = {"FULL": none, "TINY": none, "CORE": none, "CHECKED": none, "WASM_NO_ASYNC": total["WASM_COMPONENTS", level], "WASM_NO_GUEST_PLUGINS": total["WASM_GUESTS", level], "WASM_NO_GUEST_SCRIPTS": total["WASM_GUESTS", level], "LEAST": total["WASM_NO_VALIDATOR", level]}.get(s, full)
             if s.startswith("WASM_FAST_"):  # with the classes for guests and the place for C#, which have lines of their own
                 base = total["WASM_GUESTS", level] + total["WASM_COMPILED", level] - full
             r[s, level] = abs(total[s, level] - base)
@@ -185,8 +183,8 @@ def sentences(r):
         ("docs/languages.md", "That part adds ", "%s KB to a game's download, zipped, %s without async and %s without the check too" % (kb(components), kb(no_async), kb(least)), "."),
         ("docs/guests.md", "Plugins alone cost ", "%s KB zipped, scripts alone %s, both %s" % (kb(plugins(usual)), kb(scripts(usual)), kb(usual("WASM_GUESTS"))), ", and each further class"),
         ("docs/scripts.md", "In the app `ScriptHost` takes ", span(scripts(usual), scripts(high)), " KB, zipped"),
-        ("docs/script-host.md", "(#make-scripts-fast) | 20 ms, ", kb(usual("WASM_FAST_JAVASCRIPT")), " KB more in the app | "),
-        ("docs/script-host.md", " KB more in the app | 6.5 ms, ", kb(usual("WASM_FAST_LUA")), " KB |"),
+        ("docs/script-host.md", "(#make-scripts-fast) | 8.1 ms, ", kb(usual("WASM_FAST_JAVASCRIPT")), " KB more in the app | "),
+        ("docs/script-host.md", " KB more in the app | 4.3 ms, ", kb(usual("WASM_FAST_LUA")), " KB |"),
         ("plugins/files/README.md", "| `files.wasm`, this page | ", both("WASM_NO_FILES"), " KB, and 10 for the module"),
         ("plugins/wasi/README.md", "| `Wasi`: arguments, time, random numbers, streams | ", both("WASM_NO_WASI"), " KB |"),
         ("plugins/wasi/README.md", "| `Services` without files: the same, for this plugin | ", span(*(of("WASM_NO_SERVICES") - of("WASM_NO_FILES") for of in (usual, high))), " KB |"),
@@ -195,7 +193,7 @@ def sentences(r):
         ("docs/stacks.md", "Stacks add ", "%.1f KB (%.1f" % (usual("WASM_NO_STACKS") / 1000, high("WASM_NO_STACKS") / 1000), " with the stripping level High"),
         ("plugins/components/join/README.md", " of the core, which are ", both("WASM_NO_STACKS"), " KB more in a game"),
         ("tools/lower/README.md", "its download gets some ", "%d" % (round(lowered / 10000) * 10), " KB smaller"),
-        ("tools/lower/README.md", "It needs the define `WASM_LOWERED`, ", both("WASM_LOWERED"), " KB of a download"),
+        ("tools/lower/README.md", "It is ", both("WASM_NO_LOWERED"), " KB of a download"),
     ]
 
 
@@ -247,8 +245,6 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | What it pays for it | Symbol | Minimal | High |
 |---|---|---:|---:|
 %s
-The line about translated modules is on top of Tiny, for a game with Full has no use for them.
-
 | The core alone, without the package | Symbol | Minimal | High |
 |---|---|---:|---:|
 | Numbers, control, tables, bulk memory, and nothing else | all of `WASM_NO_..` | %d | %d |

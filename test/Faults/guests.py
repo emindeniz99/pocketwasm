@@ -21,7 +21,6 @@ from find_code import find  # noqa: E402
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
 said = subprocess.run(["bash", "-c", '. "$0"; echo "$WASM_TOOLS"; echo "$WIT_BINDGEN"', project / "plugins/guests/tools.sh"], capture_output=True, text=True, check=True).stdout.split("\n")
 TOOLS = {"WASM_TOOLS": said[0], "WIT_BINDGEN": said[1]}
-published = Path(os.environ.get("BENCH", Path.home() / ".cache/csharp-wasm-core-bench")) / "modules/quickjs.wasm"
 
 
 def faults():
@@ -58,13 +57,13 @@ def notice(fault, folder, filled):
         made = subprocess.run([project / "plugins/guests/kotlin.sh", modules / "kotlin.wasm", *sorted((copy / "test/Guests/expected").glob("*.kt")), *sorted((copy / "test/Guests/kotlin").glob("*.kt"))], capture_output=True, text=True)
         if made.returncode:
             return "MISPLACED: does not compile: " + (made.stdout + made.stderr)[-300:]
-    engines = {"quickjs.c": ["quickjs"], "lua.c": ["lua"], "python.c": ["python"], "guest.h": ["quickjs", "lua"]}.get(Path(file).name, [])
+    engines = {"quickjs.c": ["quickjs"], "quickjs.patch": ["quickjs"], "lua.c": ["lua"], "python.c": ["python"], "guest.h": ["quickjs", "lua"]}.get(Path(file).name, [])
     for engine in engines:
-        made = subprocess.run([copy / "plugins/guests/build.sh", engine, *([published] if engine == "quickjs" else []), modules / (engine + ".wasm")], capture_output=True, text=True)
+        made = subprocess.run([copy / "plugins/guests/build.sh", engine, modules / (engine + ".wasm")], capture_output=True, text=True)
         if made.returncode:
             return "MISPLACED: does not compile: " + (made.stdout + made.stderr)[-300:]
     program = copy / "program"
-    made = subprocess.run(["dotnet", "build", copy / "test/Guests", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", *(['-p:Ticks="WASM_LOWERED;WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"'] if name.startswith("fast ") else []), "-o", program], capture_output=True, text=True)
+    made = subprocess.run(["dotnet", "build", copy / "test/Guests", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", *(['-p:Ticks="WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"'] if name.startswith("fast ") else []), "-o", program], capture_output=True, text=True)
     if made.returncode:
         wrong = [line for line in made.stdout.split("\n") if "error" in line]
         # The generated code can be wrong, which is as good as a test.

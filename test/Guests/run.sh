@@ -4,7 +4,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/guests.XXXX")"
 . "$here/../../plugins/guests/tools.sh"
-build() { dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-WASM_LOWERED}\"" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; return 1; }; }
+build() { dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; return 1; }; }
 if [ -z "${FILL:-}" ]; then
   build
   # What the generator writes for who makes guests, against what stands in the repository.
@@ -35,7 +35,7 @@ cp "$cache/guests-rust/wasm32-unknown-unknown/release/guest.wasm" "$out/rust.was
 if "$here/../../plugins/guests/kotlin.sh" "$out/kotlin.wasm" "$here/expected"/{guest,kinds,echo}.kt "$here"/kotlin/*.kt; then "$here/../../tools/lower/build.sh" "$out/lower" >&2; node "$out/lower/lower.mjs" "$out/kotlin.wasm" "$out/kotlin-lowered.wasm" > "$out/lower.txt" || { cat "$out/lower.txt"; exit 1; }; else [ $? = 3 ]; fi
 for one in lies liar offers partner words gone; do "$WASM_TOOLS" parse "$here/$one.wat" -o "$out/$one.wasm"; done
 "$here/shapes.sh" "$out/shapes" "$WASM_TOOLS"
-"$here/../../plugins/guests/build.sh" quickjs "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2
+"$here/../../plugins/guests/build.sh" quickjs "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2
 # The committed ones are what build.sh makes of the sources of today.
 for one in quickjs lua; do cmp -s "$out/$one.wasm" "$here/../../plugins/guests/engines/$one.wasm" || { echo "WRONG plugins/guests/engines/$one.wasm is older than its source: cp $out/$one.wasm plugins/guests/engines/"; exit 1; }; done
 # And their profiles name functions of these files: what the old one takes has nearly all the steps of a new one.
@@ -61,4 +61,4 @@ fi
 dotnet "$out/program/guests.dll" "$out"
 # All of it once more with JavaScript and Lua as C#, as the ticks Fast JavaScript and Fast Lua have them.
 "$here/../../plugins/guests/fast.sh" -check || exit 1
-TICKS="${TICKS:-WASM_LOWERED};WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"; mv "$out/program" "$out/interpreted"; build; dotnet "$out/program/guests.dll" "$out" | grep -v "^WasmCore: a plugin holds"
+TICKS="${TICKS:+$TICKS;}WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"; mv "$out/program" "$out/interpreted"; build; dotnet "$out/program/guests.dll" "$out" | grep -v "^WasmCore: a plugin holds"

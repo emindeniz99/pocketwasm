@@ -142,7 +142,7 @@ namespace WasmCore
             used = Ints.Max(0, used);
             // One that stands further down on the thread pays when the one that it called does.
             if (nesting > 0)
-                Fuel = was.Level > 0 ? was.Fuel : was.Fuel - used;
+                Fuel = was.Fuel;
             from.Pay(used);
         }
 

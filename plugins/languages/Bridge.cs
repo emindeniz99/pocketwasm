@@ -1,4 +1,4 @@
-#if !WASM_NO_GC || WASM_LOWERED
+#if !WASM_NO_GC || !WASM_NO_LOWERED && !WASM_NO_PIECES
 using System;
 using System.Runtime.InteropServices;
 

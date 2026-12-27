@@ -20,7 +20,7 @@ node $WASM/plugins/components/publish.mjs -key key.pem shop 3 shop.component.was
 
 ```text
 plugins in it: none
-C# beside the core: ComponentTasks.cs, ConvertedComponent.cs
+C# beside the core: ConvertedComponent.cs
 the game gives game:shop/host@1.0.0: price
 ```
 
@@ -28,7 +28,7 @@ Put `shop.wasm` on your server, and raise the number for the next one. The comma
 
 | It says | What to do |
 |---|---|
-| `ConvertedComponent.cs`, `ComponentTasks.cs`, `WasiHttp.cs` and others | copy these files out of [plugins/components/host](../plugins/components/host) into the game, into the same assembly as the code below. |
+| `ConvertedComponent.cs`, `WasiHttp.cs` and others | copy these files out of [plugins/components/host](../plugins/components/host) into the game, into the same assembly as the code below. |
 | `the game gives` | functions that your C# has to add, by these names. Functions of the interface that the plugin never calls are not in the list |
 | `nobody gives` | parts of WASI that this project does not have, such as sockets. With `MissingFunctionsTrap = true` the plugin runs, and calling one of them is an error |
 
@@ -52,7 +52,7 @@ if (file != null)
     loader.Keep("shop", 3, file);    // only one that started
 ```
 
-From here on all is as with [the loader for components](components.md#call-it-from-c): `game` has the functions that the game gives, and `plugin.Call(...)` calls it. After `-known` you need only the `Module`, as for any other plugin.
+From here on all is as with [the loader for components](components.md#call-it-from-c): `game` has the functions that the game gives, and `plugin.Call(...)` calls it. After `-known` you need only the `Module`, as for any other plugin. One with async functions wants the [stacks](stacks.md) of the core too: `new Stacks(store).AddTo(imports)`. [More about them](../plugins/components/join/README.md#async-streams-and-wasi-03).
 
 **What the phone keeps is safe:**
 

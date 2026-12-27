@@ -4,7 +4,7 @@
 
 ## Use it
 
-The converter lies in [made/join.wasm](../made), and the plugin for WASI 0.2 in `made/wasi2.wasm`. After a change of their sources `node ../made/made.mjs` makes them anew with clang, lld and wasm-tools. Copy [host/ComponentConverter.cs](../host/ComponentConverter.cs), [host/ConvertedComponent.cs](../host/ConvertedComponent.cs) and [host/ComponentTasks.cs](../host/ComponentTasks.cs) into the game, in Unity with [Checks.cs](../../../src/WasmCore/Checks.cs).
+The converter lies in [made/join.wasm](../made), and the plugin for WASI 0.2 in `made/wasi2.wasm`. After a change of their sources `node ../made/made.mjs` makes them anew with clang, lld and wasm-tools. Copy [host/ComponentConverter.cs](../host/ComponentConverter.cs) and [host/ConvertedComponent.cs](../host/ConvertedComponent.cs) into the game, in Unity with [Checks.cs](../../../src/WasmCore/Checks.cs).
 
 ```csharp
 using WasmCore;
@@ -43,7 +43,9 @@ var one = new ComponentInstance(shop, game, new Services { Files = new Module(fi
 var offers = (object[])one.Call("game:shop/shop@1.0.0#offers", 3u);
 ```
 
-The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 20 KB to the download of a game, zipped, with everything: async, streams, resources, programs. It runs on slices and [stacks](../../../docs/stacks.md) of the core, which are 8 KB more in a game that did not use them before; with `WASM_NO_PAUSE` or `WASM_NO_STACKS` it is not there. [What of it has to be C#, and what the module does](../../../docs/research/2026-12-27-values-in-the-module.md).
+In a Unity app files need [the tick *Files for programs*](../../../unity/settings.md#files-of-a-program); a component without files takes `new Services()`.
+
+The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 20 KB to the download of a game, zipped, with everything: async, streams, resources, programs. It runs on slices and [stacks](../../../docs/stacks.md) of the core, which are 7 KB more in a game that did not use them before; with `WASM_NO_PAUSE` or `WASM_NO_STACKS` it is not there. [What of it has to be C#, and what the module does](../../../docs/research/2026-12-27-values-in-the-module.md).
 
 A call costs 3 µs on a computer, and 8 more for each function of the game that it calls, because values go through a list on their way. That is nothing for a shop and too much for a function that runs a thousand times in a frame. For those take the way that follows.
 
@@ -65,24 +67,30 @@ Some components need the class after all, and the converter says so in a reason:
 
 ## Async, streams and WASI 0.3
 
-The converter puts the tasks, streams and futures of the standard into the module, as WebAssembly. The app needs one thing for them: [host/ComponentTasks.cs](../host/ComponentTasks.cs), over the [stacks](../../../docs/stacks.md) of the core. `WASM_NO_STACKS` and `WASM_NO_PAUSE` take it out.
+The converter puts the tasks, streams and futures of the standard into the module, as WebAssembly. They stand on the [stacks](../../../docs/stacks.md) of the core. `WASM_NO_STACKS` and `WASM_NO_PAUSE` take those out, and all of this with them.
 
-`ComponentInstance` does the rest by itself: `Call`, `Begin`, `Stop` and `ComponentStream` are those of the loader. The converter and these files belong together: a module that another version of `join.wasm` made ends in a reason that says so. A program for WASI 0.3, or a function with a few numbers, needs only `ComponentTasks.cs` and a module that was converted with `--known`:
+**A program for WASI 0.3, or an async function whose types the game knows, needs no C# of components at all.** Convert it with `--known`, and call it as any function that takes its time:
 
 ```csharp
-Imports imports = services.AddTo(new Imports());
 var store = new Store();
-var tasks = new ComponentTasks(imports, store);
-tasks.Instance = new Instance(new Module(converted), imports, store);
-TaskCall program = tasks.Begin("wasi:cli/run@0.3.0#run");
-while (!program.Run(100000))
+Imports imports = new Stacks(store).AddTo(services.AddTo(new Imports()));
+var program = new Instance(new Module(converted), imports, store);
+Execution run = program.Begin("wasi:cli/run@0.3.0#run");
+while (!run.Run(100000))
     yield return null;
+Debug.Log(run.Results[0]);    // 0: it ended well
 ```
+
+- **The result is numbers**, all that the canonical ABI has for it: a pair gives two, and `result<u32, error>` gives 0 or 1 and then the value. An async function that gives a text or a list needs `ConvertedComponent.cs`, and the converter says so: its memory is the component's again as soon as it gave them. A function without async gives a place in the memory, as above.
+- **A function of the game may take its time** with `c.Wait()`. Other calls can begin meanwhile. The one that began last ends first, unless you set `Store.AnyOrder`. With that, call the module only while its open calls say `IsWaiting`: a slice can end in the middle of its work.
+- **What a call leaves behind** goes on during the next call. `program.Begin("all tasks")` goes on with it when there is no next one, and ends when nobody waits for the game any more.
+
+`ComponentInstance` is for all other types: `Call`, `Begin`, `Stop` and `ComponentStream` are those of the loader. The converter and `ConvertedComponent.cs` belong together: a module that another version of `join.wasm` made ends in a reason that says so.
 
 | In a game that already runs a module in slices and has stacks | adds, zipped |
 |---|---:|
-| a program for WASI 0.3, or functions whose types the game knows, with `ComponentTasks.cs` | 5 KB |
-| functions with values of any type, with `ConvertedComponent.cs` too | 20 KB |
+| a program for WASI 0.3, or functions whose types the game knows | nothing |
+| functions with values of any type, with `ConvertedComponent.cs` | 20 KB |
 | the loader with async, without a validator | 88 KB |
 
 ARM64, `-Os`, stripping level High, measured with `bench/converter.sh`; the loader with `bench/size.sh`.

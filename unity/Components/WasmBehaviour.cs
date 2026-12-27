@@ -107,7 +107,21 @@ namespace WasmCore
         {
             get { return imports; }
         }
-        readonly Imports imports = new Imports();
+        readonly Imports imports;
+#if !WASM_NO_SERVICES
+        // What a program wants of any game, so that one can come from a server later: alone.mjs of the repository makes it ask for nothing else. Without files, for those need a folder of the game.
+        readonly Services services;
+#endif
+
+        public WasmBehaviour()
+        {
+            imports = new Imports();
+#if !WASM_NO_SERVICES
+            // First, so that functions of the game under the same names take their place.
+            services = new Services { Write = Print };
+            services.AddTo(imports);
+#endif
+        }
 
         /// <summary>Makes the instance, in place of <c>new Instance(module, imports, store)</c>: for one that goes on from a saved state, with <c>Instance.Continue</c>. Then _initialize is not called.</summary>
         public Func<Module, Imports, Store, Instance> Make;
@@ -297,7 +311,11 @@ namespace WasmCore
 
         void Start()
         {
-            if (Error == null && Instance == null && !IsLoading)
+            if (Error == null && Instance == null
+#if !WASM_NO_URL
+                && download == null
+#endif
+            )
                 Load();
         }
 
@@ -315,15 +333,6 @@ namespace WasmCore
             isSame = true;
         }
 #endif
-
-        bool IsLoading
-        {
-#if !WASM_NO_URL
-            get { return download != null; }
-#else
-            get { return false; }
-#endif
-        }
 
         /// <summary>Starts from the front, also after an error: loads the module, asks the server if it is not on the device, and starts it. What runs now ends. The component calls it by itself in its Start, and when the app comes back to the front after a download that failed.</summary>
         public void Load()
@@ -443,6 +452,7 @@ namespace WasmCore
         int found, // the version that the loader looked at last
             trial = -1,
             failed = -1,
+            failedBefore = -1,
             tries;
         byte[] fresh; // came from the server and is kept after the trial
 
@@ -470,8 +480,8 @@ namespace WasmCore
             tries++;
             string mark = MarkOf(version);
             bool isMine = marks.Contains(mark);
-            // The server may give the one that has just failed.
-            if (version == failed || !isMine && File.Exists(mark))
+            // The server may give one that has just failed.
+            if (version == failed || version == failedBefore || !isMine && File.Exists(mark))
             {
                 Fail("start it", "version " + version + " ended the last time. The next start tries it again");
                 EndTrial(false);
@@ -483,7 +493,7 @@ namespace WasmCore
             Begin(module);
         }
 
-        // Two versions at most in one start: after the wanted one the one before, or what the server has when none is there.
+        // In one start: the wanted one, the one before, and what the server has when none of these runs. An app that was updated may refuse all that its device has.
         void EndTrial(bool isGood)
         {
             int version = trial;
@@ -505,13 +515,14 @@ namespace WasmCore
                 GoOnBegun(Error);
 #endif
                 instance = null;
+                failedBefore = failed;
                 failed = version;
                 if (old != null)
                 {
                     Warn("version " + version + " did not start, so version " + found + " runs");
                     Try(old, found);
                 }
-                else if (tries < 2 && file == null)
+                else if (file == null)
                     Ask();
             }
             else if (file != null)
@@ -708,7 +719,7 @@ namespace WasmCore
             // In the middle of a trial, such as with its scene. That says nothing about the version.
             if (trial >= 0)
                 Mark(trial, false);
-            trial = failed = -1;
+            trial = failed = failedBefore = -1;
             tries = 0;
             fresh = null;
 #endif
@@ -739,12 +750,16 @@ namespace WasmCore
                     string names = string.Join(", ", module.ExportNames);
                     Warn("it exports " + (names.Length > 500 ? names.Substring(0, 500) + " ..." : names));
                 }
-#if !WASM_NO_WASI
+#if !WASM_NO_WASI || !WASM_NO_SERVICES
                 // The library of its language has said "No such file or directory", also of a file that it wanted to make.
                 if (
                     Make == null
                     && e is WasmTrap { Kind: TrapKind.Exit }
-                    && Array.IndexOf(module.ImportNames, "path_open") >= 0
+                    && (
+                        Array.IndexOf(module.ImportNames, "path_open") >= 0
+                        || Array.IndexOf(module.ImportNames, "app") >= 0
+                            && Array.IndexOf(module.ImportNames, "open") >= 0
+                    )
                 )
                     Warn(
                         "did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how"
@@ -768,7 +783,13 @@ namespace WasmCore
 #if !WASM_NO_WASI
             new Wasi { Arguments = new[] { ModuleName }, Write = Print }.AddTo(Imports, module);
 #endif
-#if WASM_LOWERED
+#if !WASM_NO_SERVICES
+            services.Arguments = new[] { ModuleName };
+#endif
+#if !WASM_NO_STACKS
+            new Stacks(store).AddTo(Imports);
+#endif
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(Imports);
 #endif
             Instance made = Make != null ? Make(module, Imports, store) : new Instance(module, Imports, store);
@@ -791,7 +812,7 @@ namespace WasmCore
                     f.Call();
                 }
                 catch (WasmTrap e) when (e.Kind == TrapKind.Exit && e.Code == 0) { }
-#if !WASM_NO_WASI
+#if !WASM_NO_WASI || !WASM_NO_SERVICES
                 if (line.Length > 0)
                     EndLine(1);
 #endif
@@ -835,7 +856,7 @@ namespace WasmCore
                 Warn("Frame Function has changed and counts from the next Load(), or press Play again");
             }
 #endif
-#if !WASM_NO_WASI
+#if !WASM_NO_WASI || !WASM_NO_SERVICES
             EndFrame();
 #endif
             if (frame != null)
@@ -959,7 +980,7 @@ namespace WasmCore
 
         void Fail(string doing, string why)
         {
-#if !WASM_NO_WASI
+#if !WASM_NO_WASI || !WASM_NO_SERVICES
             // The last words of a program that broke often have no end of a line.
             if (line.Length > 0)
                 EndLine(1);
@@ -978,15 +999,15 @@ namespace WasmCore
         /// <summary>What the message cannot know: the tick of the page Project Settings > WebAssembly, or the field of the component.</summary>
         internal static string Hint(string message)
         {
-#if !WASM_LOWERED
+#if WASM_NO_LOWERED || WASM_NO_PIECES
             if (message.StartsWith("unknown import: lower.", StringComparison.Ordinal))
                 return ". tools/lower translated it: it needs the tick \"Translated modules\" in Project Settings > WebAssembly";
 #endif
-            bool isOut = message.Contains("WASM_NO_");
 #if WASM_NO_WASI
-            isOut |= message.StartsWith("unknown import: wasi_snapshot_preview1", StringComparison.Ordinal);
+            if (message.StartsWith("unknown import: wasi_snapshot_preview1", StringComparison.Ordinal))
+                return ". plugins/languages/alone of the repository puts it into the program, or Project Settings > WebAssembly has the tick \"WASI\"";
 #endif
-            if (isOut)
+            if (message.Contains("WASM_NO_"))
                 return ". Project Settings > WebAssembly has a tick for each part";
             if (message.StartsWith("unknown import: guest", StringComparison.Ordinal))
 #if WASM_GUESTS
@@ -1012,7 +1033,7 @@ namespace WasmCore
         }
 #endif
 
-#if !WASM_NO_WASI
+#if !WASM_NO_WASI || !WASM_NO_SERVICES
         readonly System.Text.StringBuilder line = new System.Text.StringBuilder();
         readonly System.Text.Decoder decoder = System.Text.Encoding.UTF8.GetDecoder(); // a letter can stand in two pieces
 

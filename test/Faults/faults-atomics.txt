@@ -234,3 +234,8 @@ a stack that sleeps is not woken
 Atomics.cs
 < first = Sooner(first, stacks[i].Waits, memory, at);
 > ;
+
+the next instance takes the code that calls the waiter of another store
+Atomics.cs
+< alone = true;
+> ;
