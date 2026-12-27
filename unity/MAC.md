@@ -4,7 +4,7 @@ Two things: an app that tries the engine on a phone by itself, and a short list 
 
 ## The app that tries everything
 
-[Trial](Trial) has 22 parts: the official tests in three ways, WASI 0.1, 0.2 and 0.3, HTTP over `UnityWebRequest`, files while the app dies, saved starts, the five events, frame times, speed, what a start consists of, and how deep the stack goes. It needs no hand.
+[Trial](Trial) has 23 parts: the official tests in three ways, WASI 0.1, 0.2 and 0.3, HTTP over `UnityWebRequest`, files while the app dies, saved starts, the five events, frame times, speed, the engines for scripts, what a start consists of, and how deep the stack goes. It needs no hand.
 
 **1. Build.** You need [what the tests need](../CONTRIBUTING.md#a-change), and ninja and `llvm-size`, which `brew install ninja llvm` brings. `make.sh` says what is missing.
 
@@ -13,6 +13,8 @@ unity/Trial/make.sh ~/wasm-trial/project        # a Unity project, 60 MB of test
 ```
 
 `ONLY="speed ready-code" unity/Trial/make.sh ...` makes an app that tries only these parts, in a few minutes. The report on [the form of the register code](../docs/research/2026-12-26-is-our-fast-form-right.md#on-the-phone) asks for it twice: once with the core as it is and once with the trial of that report.
+
+**Python on a phone** is still unknown. `ONLY=engines PYTHON=1 unity/Trial/make.sh ...` makes an app for that question: QuickJS, Lua and Python with one class of the game, their starts, nine small games and a call into C#. `PYTHON=1` builds Python once, some minutes and 500 MB, on Linux x64; on a Mac make the project in a container. Without it the part tries the other two.
 
 Without those tools, make the project on another computer and copy the folder. Nothing of Unity is in it.
 
@@ -40,6 +42,7 @@ These lines are new knowledge, whatever they say. Write them into `docs/research
 | went on from the file | does a saved start help on this device: compare `first-start` with `second-start` |
 | with an event, without | what an event costs in a frame |
 | loop of 1,000,000 to JS 20,000 objects | compare with a first measurement of 2026-12-26: a Moto G Play 2024 51.5, 4.5, 168 and 1,008 ms, iPad 7.2, 0.62, 17 and 97 ms. This build has more in it, compiled modules and proposals, so some percent are no news |
+| the three lines of engines | how long a player waits for a script in Python: on a PC the module took 41 ms and the start 14, and a game 59 ms where Lua takes 32. Memory: it wrote to 9 MB |
 | the table of ready-code | what a start costs on this device, and whether a file with translated code would help: compare `known` with `with ready code` |
 | the app ended between ... calls into C# and back | `Limits.Nesting` is 250. On Linux with 1 MB it goes to 1,500 |
 | the app ended between ... bytes for compiled functions | `Limits.NativeStack` is 512 KB. On Linux with 1 MB it goes to 4.5 million, because the engine counts more than clang takes |
