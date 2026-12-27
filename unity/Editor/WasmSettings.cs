@@ -300,7 +300,8 @@ namespace WasmCore.Editor
                 if (message.Contains(p.Symbol) && (best == null || p.Symbol.Length > best.Symbol.Length))
                     best = p;
             return best == null
-#if !WASM_NO_BEHAVIOUR
+                // The tests also build this file as if it were in a game, where that text is not.
+#if !WASM_NO_BEHAVIOUR && UNITY_EDITOR
                 ? WasmBehaviour.Hint(message)
 #else
                 ? ""
