@@ -1,6 +1,6 @@
 # In a .NET program or server
 
-From an empty folder to a plugin that answers requests. You need the .NET SDK 10 and Rust with `rustup target add wasm32-unknown-unknown`. There is no package yet, so your project refers to a clone of this repository:
+From an empty folder to a plugin that answers requests. You need the .NET SDK 10 and Rust with `rustup target add wasm32-unknown-unknown wasm32-wasip1`. There is no package yet, so your project refers to a clone of this repository:
 
 ```sh
 export WASM=~/csharp-wasm-core      # your clone
@@ -52,6 +52,50 @@ A `cdylib` is a library for others than Rust, here a `.wasm` file. [The same in 
 
 **Always give limits.** `Fuel` is the number of steps for one call, and a step is about one instruction: a million take some milliseconds. Without limits an endless loop runs for ten billion steps, about half a minute.
 
+## A program with a main
+
+A program that prints, or that a compiler made with its library, asks for functions with the name `wasi_snapshot_preview1`. Without them it ends in `unknown import: wasi_snapshot_preview1.fd_write`. The class `Wasi` gives them: arguments, the clock, random numbers and what the program prints.
+
+```sh run
+cd ..
+dotnet new console -o program
+dotnet add program reference $WASM/src/WasmCore/WasmCore.csproj
+```
+
+```rust program/greet.rs
+fn main() {
+    println!("hello {}", std::env::args().nth(1).unwrap());
+}
+```
+
+```csharp program/Program.cs
+using System.Text;
+using WasmCore;
+
+var module = new Module(File.ReadAllBytes("greet.wasm"));
+// Without Write you do not see what the program prints, and no error either.
+var wasi = new Wasi { Arguments = new[] { "greet", "Ada" }, Write = (stream, bytes) => Console.Write(Encoding.UTF8.GetString(bytes)) };
+// Functions of your own go into the same Imports, with Add.
+Imports imports = wasi.AddTo(new Imports(), module);
+var instance = new Instance(module, imports, new Store(new Limits { Fuel = 50_000_000, Bytes = 16 << 20 }));
+Console.WriteLine("ended with " + Wasi.Run(instance));
+```
+
+```sh run
+cd program
+rustc --edition 2021 --target wasm32-wasip1 -O -C strip=symbols greet.rs
+dotnet run
+```
+
+```text
+hello Ada
+ended with 0
+```
+
+- **`strip=symbols` matters:** without it a small program in Rust is 2.2 MB, and with it 80 KB. `strip=debuginfo` keeps the names of the functions for errors, at 104 KB.
+- **A module of Kotlin** and others can have a `main` and functions of its own. Call `Wasi.Run(instance)` once, and then `instance.Call("price", 3)`.
+- **Files** need [plugins/wasi](../plugins/wasi/README.md) in place of `Wasi`. With `Wasi` alone the program finds none.
+
 ## A server with plugins of customers
 
 ```sh run
@@ -99,7 +143,7 @@ app.MapPost("/shout", async (HttpRequest request) =>
         app.Logger.LogWarning("{Plugin}: {Report}", shout.Name, trap.Report());
         return Results.Text(trap.Kind + ": " + trap.Message, statusCode: 422);
     }
-    // The plugin has no such function, or one with other numbers.
+    // The function of the plugin takes more or fewer arguments. One that is not there is a WasmTrap.
     catch (ArgumentException wrong) { return Results.Text(wrong.Message, statusCode: 422); }
     finally { turns.Release(); }
 });
