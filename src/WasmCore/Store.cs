@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 #if !WASM_NO_FUNCTION_REFERENCES
 using ValType = System.Int32;
 #else
@@ -35,8 +36,19 @@ namespace WasmCore
             depth;
         bool inHost;
 
+        // Whether this call asked for memory that Limits.Bytes did not allow. Rust and others end themselves then, and say no more than "unreachable".
+        internal bool Refused;
+
+        string Dead()
+        {
+            return Refused ? "unreachable, after Limits.Bytes allowed no more memory" : "unreachable";
+        }
+
         // Registers of all running functions, and where to go on after a call.
         internal readonly long[] Stack;
+
+        // From here on they hold what other calls left there. Where stacks of a module take turns that would keep objects, and the stacks that these know, for good: so a function that needs more of them clears them first. The end where nobody asks for that.
+        int clean;
 
         // Three for each call: the function, its next instruction, its first register.
         readonly int[] frames;
@@ -48,7 +60,7 @@ namespace WasmCore
         {
             this.limits = limits = limits ?? new Limits();
             Fuel = limits.Fuel;
-            Stack = new long[limits.Registers];
+            Stack = new long[clean = limits.Registers];
             frames = new int[limits.Depth * 3 + 3];
             NoMemory = new Memory(this, 0L, 0L);
 #if !WASM_NO_FUNCTION_REFERENCES
@@ -59,6 +71,12 @@ namespace WasmCore
         /// <summary>The steps that are left. Each call from outside starts with <see cref="Limits.Fuel"/>; a function of C# may add or take some.</summary>
         public long Fuel;
 
+        /// <summary>Whether a module of this store runs now, so that C# works for a call.</summary>
+        public bool IsBusy
+        {
+            get { return nesting > 0; }
+        }
+
         /// <summary>The bytes that count against <see cref="Limits.Bytes"/>.</summary>
         public long BytesUsed
         {
@@ -68,9 +86,16 @@ namespace WasmCore
         // So that the place in the code can be added: see Run.
         const long MostFuel = long.MaxValue / 2;
 
+        /// <summary>What <see cref="Limits.Fuel"/> gives to a call from outside.</summary>
+        public long MostSteps
+        {
+            get { return Math.Min(limits.Fuel, MostFuel / 2); }
+        }
+
         // What C# starts gets the fuel for a call. What a module starts through C# shares its own, which C# may just have changed.
         internal void Refuel()
         {
+            Refused &= nesting > 0;
             Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel);
         }
 
@@ -93,20 +118,35 @@ namespace WasmCore
         internal void Fits(long bytes)
         {
             if (!Has(bytes))
-                Fail.Limit("too much memory: a copy of " + bytes + " bytes");
+                Fail.Memory("a copy of " + bytes + " bytes");
         }
 
-        internal void Take(long bytes, string what)
+        /// <summary>Counts bytes that C# keeps for a module against <see cref="Limits.Bytes"/>, or ends in a <see cref="WasmTrap"/> that names <paramref name="what"/>. Less than 0 gives them back.</summary>
+        public void Take(long bytes, string what)
         {
             if (!Take(bytes))
-                Fail.Limit("too much memory: " + what);
+                Fail.Memory(what);
         }
 
         // For a list that grows and is counted when it is done.
         internal void Room(long bytes)
         {
             if (taken + bytes > limits.Bytes)
-                Fail.Limit("too much memory: code");
+                Fail.Memory("code");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void Clean(Function f, int fp)
+        {
+            int end = fp + f.Frame,
+                from = Math.Max(clean, fp + f.Type.Params.Length);
+            if (end > Stack.Length)
+            {
+                At(f, 0);
+                Fail.Limit("call stack exhausted");
+            }
+            clean = Math.Min(end + 64, Stack.Length);
+            Array.Clear(Stack, from, clean - from);
         }
 
         // Lets the code of a function go, and says what it counted. It is made again at the next call.
@@ -123,10 +163,20 @@ namespace WasmCore
             return bytes;
         }
 
+        // Whether a module runs now, also when it waits for C#.
+        internal bool IsRunning
+        {
+            get { return nesting > 0; }
+        }
+
         internal void Idle()
         {
             if (nesting > 0)
                 throw new InvalidOperationException("a module of the store is running");
+#if !WASM_NO_STACKS
+            if (stackCount > 0)
+                throw new InvalidOperationException("a module of the store has stacks");
+#endif
 #if !WASM_NO_PAUSE
             if (paused != null || apartCount > 0)
                 throw new InvalidOperationException("a call into the store is paused");
@@ -197,6 +247,13 @@ namespace WasmCore
 
         internal long Call(Function f, long[] arguments, long[] results)
         {
+#if !WASM_NO_PAUSE
+            if (nesting == 0 && !IsTurnOf(null))
+                throw new InvalidOperationException(
+                    "a paused call stands in the middle of its work: run it to its end, or call an instance of another store (Store.AnyOrder)"
+                );
+            Aside();
+#endif
             int at = top,
                 was = depth;
             bool host = inHost,
@@ -267,6 +324,11 @@ namespace WasmCore
                 // Where it stopped, Fuel may have up to one function too much: see Run.
                 if (!ended)
                     Fuel -= Longest;
+#if WASM_NO_TRACES && !WASM_NO_STACKS
+                // Otherwise Note did it.
+                if (!ended)
+                    Lost(frames, was * 3, depth * 3, Stack, 0);
+#endif
                 nesting--;
                 inHost = host;
                 top = at;
@@ -299,9 +361,23 @@ namespace WasmCore
 #if !WASM_NO_FUNCTION_REFERENCES
                 if (n < arguments.Length && Type.IsReference(parameters[i]))
                     Admit(arguments[n], parameters[i]);
+#elif WASM_LOWERED
+                // C# got it from a module, which may have named a number as this type: Bridge.cs in plugins/languages.
+                if (n < arguments.Length && parameters[i] == Type.Func && (ulong)arguments[n] >= (ulong)functionCount)
+                    Fail.Trap("not a reference to a function");
 #endif
                 if (n < arguments.Length)
+                {
+                    if (!Bits.Fits(arguments[n], parameters[i]))
+                    {
+                        string why = "argument " + n + " is " + arguments[n] + ", and the function takes 32 bits there";
+                        // In a C# function that a module called, the number can be one of the module.
+                        if (nesting > 0)
+                            Fail.Trap(why);
+                        throw new ArgumentException(why);
+                    }
                     Stack[at + i] = arguments[n];
+                }
                 n++;
 #if !WASM_NO_SIMD
                 if (parameters[i] == Type.V128)
@@ -318,6 +394,9 @@ namespace WasmCore
             // C# may have given out many references since the last call. Only now those that it passes on have a place where the collector sees them.
             if (crowded && nesting == 0)
                 Collect(at + n);
+#elif WASM_LOWERED
+            if (untilSweep < 0 && nesting == 0)
+                Sweep(at + n);
 #endif
         }
 
@@ -356,6 +435,9 @@ namespace WasmCore
 #if !WASM_NO_GC
             if (crowded)
                 Collect(end);
+#elif WASM_LOWERED
+            if (untilSweep < 0)
+                Sweep(end);
 #endif
             // Results that the function does not give are 0, not what another module left in these registers.
             int given = f.Type.Params.Length,
@@ -382,7 +464,11 @@ namespace WasmCore
             }
 #endif
             if (f.Type.Results.Length > 0)
+            {
+                if (!Bits.Fits(r, f.Type.Results[0]))
+                    Bits.TooLarge(r);
                 Stack[at] = r;
+            }
             if (f.Loose)
                 Strict(f.Type, at);
 #if !WASM_NO_FUNCTION_REFERENCES
@@ -469,7 +555,12 @@ namespace WasmCore
 #endif
             Fuel += pc;
 #if !WASM_NO_PAUSE
-            return !Waits;
+            if (!Waits)
+                return true;
+#if !WASM_NO_STACKS
+            Parked(f, pc, fp, bottom);
+#endif
+            return false;
 #else
             return true;
 #endif

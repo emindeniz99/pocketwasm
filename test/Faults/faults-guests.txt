@@ -2,8 +2,8 @@ Faults for guests.py: a name, the file, what stands there, what stands there ins
 
 room by calling
 src/WasmCore.Guests/GuestMemory.cs
-- if (makesRoom) throw
-+ if (makesRoom && taken < 0) throw
+- if (makesRoom) throw Trap("a guest cannot call the game while it makes room for a value");
++ if (makesRoom && taken < 0) throw Trap("a guest cannot call the game while it makes room for a value");
 
 no limit for what the arguments take
 src/WasmCore.Guests/GuestMemory.cs
@@ -105,10 +105,10 @@ src/WasmCore.Guests/ScriptHost.cs
 - collects = false; answering = packed;
 + collects = false;
 
-a call inside ends the engine
+a script that catches a trap goes on
 src/WasmCore.Guests/ScriptHost.cs
-- bool isOutermost = depth == 1; last = null;
-+ bool isOutermost = false; last = null;
+- if (broken != null) throw Broke(); int size = p.Length;
++ int size = p.Length;
 
 objects after going back
 src/WasmCore.Guests/ScriptHost.cs
@@ -132,8 +132,8 @@ src/WasmCore.Guests/ScriptHost.cs
 
 a new number each time
 src/WasmCore.Guests/ScriptHost.cs
-- places.Add(o, number); }
-+ }
+- places.Add(o, number = Keep(o));
++ number = Keep(o);
 
 the exception behind an error
 src/WasmCore.Guests/ScriptHost.cs
@@ -157,8 +157,8 @@ src/WasmCore.Guests/Generator/Writer.cs
 
 17 registers
 src/WasmCore.Guests/Generator/Writer.cs
-- bool packs = flat.Length > 16;
-+ bool packs = flat.Length > 17;
+- return flat.Length > 16;
++ return flat.Length > 17;
 
 an enum that does not count from 0
 src/WasmCore.Guests/Generator/Shapes.cs
@@ -167,7 +167,7 @@ src/WasmCore.Guests/Generator/Shapes.cs
 
 hidden members are there
 src/WasmCore.Guests/Generator/Members.cs
-- || Shapes.Mark(m, "GuestHiddenAttribute") != null
+- if (isHidden) { seen[key] = (m, false); continue; }
 + 
 
 QuickJS keeps what a script forgot
@@ -264,3 +264,158 @@ a stopped list lets go of objects from before
 src/WasmCore.Guests/ScriptHost.cs
 - ForgetTasks(); packed.Clear();
 + ForgetTasks();
+
+QuickJS lets go of an answer before C# has it
+plugins/guests/quickjs.c
+-         held[held_count++] = JS_DupValue(ctx, v);
++ 
+
+QuickJS keeps what C# has read
+plugins/guests/quickjs.c
+- static void release(int count) { while (held_count > count) JS_FreeValue(ctx, held[--held_count]); }
++ static void release(int count) { }
+
+QuickJS does not read the objects for a function that is not there
+plugins/guests/quickjs.c
+-     while (at < end) {
++     while (at < end && !bad) {
+
+QuickJS has no limit for its stack
+plugins/guests/quickjs.c
+-     JS_SetMaxStackSize(rt, STACK);
++ 
+
+QuickJS calls a function with a dot without this
+plugins/guests/quickjs.c
+- JS_Call(ctx, f, owner, count, values)
++ JS_Call(ctx, f, JS_UNDEFINED, count, values)
+
+Lua does not read the objects for a function that is not there
+plugins/guests/lua.c
+-     while (at < end) { push(S, &at); count++; }
++     while (at < end && is) { push(S, &at); count++; }
+
+Lua loses an error after waiting
+plugins/guests/lua.c
+-     guest_failed((char *)said + 10, size);
++     (void)size;
+
+Lua loses names behind a list
+plugins/guests/lua.c
+- if (lua_type(S, -2) == LUA_TSTRING) bad =
++ if (0) bad =
+
+an exception of a handler goes through the engine
+src/WasmCore.Guests/ScriptHost.cs
+- act(); } catch (Exception e) { late = late ?? e; }
++ act(); } catch (Exception e) { late = late ?? e; throw; }
+
+nobody hears of an exception of a handler
+src/WasmCore.Guests/ScriptHost.cs
+- if (depth == 1 && late != null)
++ if (depth == 5 && late != null)
+
+a script goes on in an engine that was stopped
+src/WasmCore.Guests/ScriptHost.cs
+- broken = broken ?? e; if (depth > 1) return broken; e = broken;
++ if (depth > 1) return e;
+
+the questions of a saved state are forgotten
+src/WasmCore.Guests/ScriptHost.cs
+- Tasks = waitingThen;
++ 
+
+a plugin waits after its task has failed
+src/WasmCore.Guests/GuestMemory.cs
+- run.Stop(); throw;
++ throw;
+
+an answer for a call that was stopped
+src/WasmCore.Guests/GuestMemory.cs
+- if (run.IsDone) return;
++ 
+
+an answer costs a plugin nothing
+src/WasmCore.Guests/GuestMemory.cs
+- Spend(four[3] >> 2);
++ Spend(0);
+
+an object in a record stays
+src/WasmCore.Guests/GuestMemory.cs
+- host.Drop(number); return o;
++ return o;
+
+the trap of another plugin ends this one
+src/WasmCore.Guests/GuestMemory.cs
+- last == null || last.Store == caller.Store
++ true
+
+half a letter is three signs
+src/WasmCore.Guests/Packed.cs
+- Whole_(at + 5, size);
++ 
+
+a field that has the name of a variable
+src/WasmCore.Guests/Generator/Writer.cs
+- Put(f.Shape, "at + " + f.At, "this." + Shapes.Id(f.Symbol.Name));
++ Put(f.Shape, "at + " + f.At, Shapes.Id(f.Symbol.Name));
+
+a hidden setter is there
+src/WasmCore.Guests/Generator/Members.cs
+- && !m.IsInitOnly && !Shapes.IsHidden(m);
++ && !m.IsInitOnly;
+
+a class without a mark ends the line
+src/WasmCore.Guests/Generator/Shapes.cs
+- while (t != null && Mark(t) == null);
++ while (false);
+
+two types with one name
+src/WasmCore.Guests/Generator/GuestGenerator.cs
+- if (taken.Add(wit)) break;
++ if (taken.Add(wit) || i > 1) break;
+
+casts are checked
+src/WasmCore.Guests/Generator/Writer.cs
+- Line("unchecked");
++ Line("");
+
+a guest is called while it makes room
+src/WasmCore.Guests/GuestMemory.cs
+- if (makesRoom) throw Trap("a guest cannot be called while it makes room for a value");
++ if (makesRoom && taken < 0) throw Trap("a guest cannot be called while it makes room for a value");
+
+an answer comes in the middle of a call
+src/WasmCore.Guests/GuestHost.cs
+- if (!one.Task.IsCompleted || !one.Store.IsOpen)
++ if (!one.Task.IsCompleted)
+
+a guest never gets its room back
+src/WasmCore.Guests/GuestCalls.cs
+- if (ends[member] != null) { one[0] = result;
++ if (member < 0) { one[0] = result;
+
+a guest offers a function with other registers
+src/WasmCore.Guests/GuestCalls.cs
+- if (f == null || f.Signature != signature) throw
++ if (f == null) throw
+
+a guest without a function
+src/WasmCore.Guests/GuestCalls.cs
+- if (f == null && canLack) continue;
++ if (f == null) continue;
+
+an answer to a guest that runs is read for nothing
+src/WasmCore.Guests/GuestMemory.cs
+- if (caller.Store.IsBusy)
++ if (taken < 0)
+
+the error of a guest is a value
+src/WasmCore.Guests/Generator/Writer.cs
+- if (m.CanFail) { Line("if (m.Which(m.Byte(to), 2) != 0)");
++ if (m.CanFail) { Line("if (false)");
+
+the arguments of a guest's function in memory lie close
+src/WasmCore.Guests/Generator/Writer.cs
+- size = Shape.Up(size, a.Shape.Align); at.Add(size);
++ at.Add(size);

@@ -1,41 +1,16 @@
-// Version 2 of what a game offers to events: tools/scripts/docs/building-blocks.md says why each is there. Every group is an interface of its own. A game implements those that it wants, and has() says no to the rest.
+// What a game tells events and does for them beside windows: groups 3 to 6 of tools/scripts/docs/building-blocks.md. A game that wants none leaves this file away. Every group is an interface of its own. A game implements those that it wants, and has() says no to the rest.
 using System;
 using System.Collections.Generic;
 
+#nullable disable
+#if UNITY_5_3_OR_NEWER
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+#endif
+
 namespace EventSample
 {
-    /// <summary>One part of a view, with the names of game.d.ts. The host has checked it.</summary>
-    [Serializable]
-    public sealed class Part
-    {
-        public string kind = "",
-            id = "",
-            @in = "",
-            text = "",
-            picture = "",
-            style = "",
-            move = "";
-        public double value,
-            share;
-
-        /// <summary>What stands in it, in the order in which to draw it.</summary>
-        [NonSerialized]
-        public List<Part> Parts;
-
-        [NonSerialized]
-        internal double SetAt,
-            First;
-
-        [NonSerialized]
-        internal int Depth;
-    }
-
-    [Serializable]
-    public sealed class PartList
-    {
-        public Part[] list = new Part[0];
-    }
-
     [Serializable]
     public sealed class Happening
     {
@@ -68,13 +43,6 @@ namespace EventSample
         public Fact[] list = new Fact[0];
     }
 
-    public interface IEventViews
-    {
-        /// <summary>Draws the window of the event: a column with all parts in it. It comes at most once in a frame, whole, also when one text changed. Null: the window is gone.
-        /// used: the id of a button that was touched; of a field with what is in it now; of tabs with the place of the one that was opened; and "close" when the player closes the window. The game always draws a button for that.</summary>
-        void ShowView(Part view, Action<string, string> used);
-    }
-
     public interface IEventHappenings
     {
         /// <summary>The names that the game gives to <see cref="EventHost.Tell"/>.</summary>
@@ -85,8 +53,12 @@ namespace EventSample
     {
         Facts Facts { get; }
 
-        /// <summary>A text that stays the same for this player, such as the number of the account, so that the groups are the same on each phone. It does not go to the script. Null: the host draws one for this phone.</summary>
+        /// <summary>A text that stays the same for this player, such as the number of the account, so that the groups are the same on each phone. It does not go to the script. Null: the host draws one for this phone.
+        /// The first one that the host gets, or draws, is saved and stays, so nobody changes the group when the account comes later.</summary>
         string Player { get; }
+
+        /// <summary>16 letters or more that only the team knows, the same in each version of the game. Without it a script could try numbers of accounts until the groups fit. Null when <see cref="Player"/> is null.</summary>
+        string Secret { get; }
     }
 
     public interface IEventScreens
@@ -102,242 +74,42 @@ namespace EventSample
 
     public sealed partial class EventHost
     {
-        /// <summary>What hostVersion() says: the highest @since of game.d.ts. Count it up when you add functions.</summary>
-        public const int Host = 2;
-
-        static readonly string[] kinds =
+        partial void AddBlocks(Dictionary<string, Func<object[], object>> all)
         {
-            "column",
-            "row",
-            "scroll",
-            "tabs",
-            "text",
-            "picture",
-            "button",
-            "bar",
-            "field",
-            "clock",
-        };
-
-        // The parts of the view in their order. The game gets a tree of them.
-        List<Part> view;
-        bool isNew;
-        int changes,
-            tellings,
-            touches,
-            tracked;
-        double passed;
-
-        void AddBlocks(Dictionary<string, Func<object[], object>> all)
-        {
-            all["has"] = a => Has(all, (string)a[0]);
-            all["hostVersion"] = a => Host;
-            if (game is IEventViews)
-            {
-                all["showView"] = a => Change(new List<Part>(), Read<PartList>(a[0]).list);
-                all["changeView"] = a =>
-                    Change(
-                        view ?? throw new InvalidOperationException("there is no view to change"),
-                        Read<PartList>(a[0]).list
-                    );
-                all["hideView"] = a =>
-                {
-                    isNew |= view != null;
-                    view = null;
-                    return null;
-                };
-            }
             if (game is IEventFacts facts)
+            {
+                if (!string.IsNullOrEmpty(facts.Player) && !IsSecret(facts.Secret))
+                    throw new ArgumentException("IEventFacts.Secret needs 16 letters or more when there is a Player");
                 all["facts"] = a => game.Write(facts.Facts);
-            all["group"] = a => Group(Name((string)a[0]), (double)a[1]);
+            }
+            all["group"] = a => Group((string)a[0], (int)(double)a[1]);
             if (game is IEventScreens screens)
-                all["openScreen"] = a => screens.OpenScreen(Name((string)a[0]), Text(a[1]));
+                all["openScreen"] = a =>
+                    !IsResting
+                    && this.screens++ < rules.ScreensInMinute
+                    && screens.OpenScreen((string)a[0], (string)a[1]);
             if (game is IEventStatistics statistics)
                 all["track"] = a =>
                 {
-                    string what = Name((string)a[0]);
                     Fact[] list = Read<FactList>(a[1]).list;
                     if (list == null || list.Length > rules.FactsAtOnce)
                         throw new ArgumentException(rules.FactsAtOnce + " facts at most");
                     foreach (Fact one in list)
-                        if (Name(one?.name) != null && one.text?.Length > rules.LettersInFact)
-                            throw new ArgumentException("a fact has " + rules.LettersInFact + " letters at most");
-                    if (tracked++ < rules.TracksInMinute)
-                        statistics.Track(name, Version, what, list);
+                    {
+                        Name(one?.name);
+                        // A name too, and no sentence: what a player wrote has no place in statistics.
+                        if (!string.IsNullOrEmpty(one.text))
+                            Name(one.text);
+                    }
+                    if (tracked++ < rules.TracksInMinute && IsCounted(counted, rules.TracksInDay, 10))
+                        statistics.Track(name, Version, (string)a[0], list);
                     return null;
                 };
         }
 
-        bool Has(Dictionary<string, Func<object[], object>> all, string what)
+        partial void HasHappening(string what, ref bool isThere)
         {
-            int point = what.IndexOf('.');
-            if (point < 0)
-                return all.ContainsKey(what);
-            string of = what.Substring(0, point),
-                one = what.Substring(point + 1);
-            return of == "showView"
-                ? all.ContainsKey(of) && Array.IndexOf(kinds, one) >= 0
-                : of == "happened"
-                    && game is IEventHappenings happenings
-                    && Array.IndexOf(happenings.Happenings, one) >= 0;
-        }
-
-        // All changes or none: a wrong one leaves the view as it was.
-        object Change(List<Part> old, Part[] parts)
-        {
-            if (parts == null || changes++ >= rules.ViewChangesInFrame)
-                throw new InvalidOperationException(
-                    "an event changes its view " + rules.ViewChangesInFrame + " times in a frame at most"
-                );
-            var next = new List<Part>(old);
-            foreach (Part one in parts)
-            {
-                if (one == null)
-                    throw new ArgumentException("a part is null");
-                one.SetAt = passed;
-                one.First = one.value;
-                int place = Place(next, one.id);
-                if (one.kind == "gone")
-                {
-                    if (place >= 0)
-                        Remove(next, one.id);
-                }
-                else if (place < 0)
-                    next.Add(one);
-                else
-                {
-                    if (string.IsNullOrEmpty(one.@in))
-                        one.@in = next[place].@in;
-                    next[place] = one;
-                }
-                // Before the next one is looked for: a script chooses how many there are.
-                if (next.Count > rules.ViewParts)
-                    throw new ArgumentException("a view has " + rules.ViewParts + " parts at most");
-            }
-            Check(next);
-            view = next;
-            isNew = true;
-            return null;
-        }
-
-        static int Place(List<Part> all, string id)
-        {
-            int i = string.IsNullOrEmpty(id) ? -1 : all.Count - 1;
-            while (i >= 0 && all[i].id != id)
-                i--;
-            return i;
-        }
-
-        static void Remove(List<Part> all, string id)
-        {
-            // A list and no HashSet: that class alone brings 10 KB into a game that has no other one.
-            var gone = new List<string> { id };
-            // What stands in a part comes behind it.
-            for (int i = 0; i < all.Count; i++)
-            {
-                Part one = all[i];
-                if (!gone.Contains(one.id ?? "") && !gone.Contains(one.@in ?? ""))
-                    continue;
-                if (!string.IsNullOrEmpty(one.id))
-                    gone.Add(one.id);
-                all.RemoveAt(i--);
-            }
-        }
-
-        void Check(List<Part> all)
-        {
-            var known = new Dictionary<string, Part>();
-            int size = 0;
-            foreach (Part one in all)
-            {
-                if (Array.IndexOf(kinds, one.kind) < 0)
-                    throw new ArgumentException("this game has no part of the kind " + one.kind);
-                Part home = null;
-                if (!string.IsNullOrEmpty(one.@in) && !known.TryGetValue(one.@in, out home))
-                    throw new ArgumentException("no part before this one has the id " + one.@in);
-                if (home != null && Array.IndexOf(kinds, home.kind) > 3)
-                    throw new ArgumentException("nothing can stand in a " + home.kind);
-                one.Depth = home == null ? 1 : home.Depth + 1;
-                if (one.Depth > rules.ViewDepth)
-                    throw new ArgumentException("the parts stand more than " + rules.ViewDepth + " deep");
-                if (string.IsNullOrEmpty(one.id))
-                {
-                    if (one.kind == "button" || one.kind == "field")
-                        throw new ArgumentException("a " + one.kind + " needs an id");
-                }
-                else if (Name(one.id) == "close" || known.ContainsKey(one.id))
-                    throw new ArgumentException("another id than " + one.id + ", please: it is taken");
-                else
-                    known[one.id] = one;
-                Text(one.text);
-                if (one.kind == "field" && one.text?.Length > rules.LettersInField)
-                    throw new ArgumentException("a field has " + rules.LettersInField + " letters at most");
-                size += (one.text ?? "").Length;
-                if (!string.IsNullOrEmpty(one.picture) && !Has(one.picture))
-                    throw new ArgumentException("load the picture first: " + one.picture);
-            }
-            if (size > rules.LettersInView)
-                throw new ArgumentException("a view has " + rules.LettersInView + " letters at most");
-        }
-
-        // Once in a frame, when the script has done all that it wants.
-        void Redraw()
-        {
-            if (!isNew)
-                return;
-            isNew = false;
-            var views = (IEventViews)game;
-            if (view == null)
-            {
-                views.ShowView(null, null);
-                return;
-            }
-            var root = new Part { kind = "column", Parts = new List<Part>() };
-            var homes = new Dictionary<string, Part>();
-            foreach (Part one in view)
-            {
-                one.Parts = new List<Part>();
-                if (!string.IsNullOrEmpty(one.id))
-                    homes[one.id] = one;
-                if (one.kind == "clock")
-                    one.value = Seconds(one.First - (passed - one.SetAt) / 1000);
-                else if (one.kind == "bar")
-                    one.value = one.value > 0 ? Math.Min(one.value, 1) : 0;
-                one.share = one.share > 0 ? Math.Min(one.share, 100) : 1;
-                (string.IsNullOrEmpty(one.@in) ? root : homes[one.@in]).Parts.Add(one);
-            }
-            views.ShowView(root, Used);
-        }
-
-        void Used(string id, string text)
-        {
-            if (view == null || script == null)
-                return;
-            text = text ?? "";
-            if (id == "close")
-            {
-                view = null;
-                isNew = true;
-            }
-            else
-            {
-                // One that the script took away in this frame, while the player still saw it.
-                int at = Place(view, id);
-                if (at < 0)
-                    return;
-                Part one = view[at];
-                if (one.kind == "field")
-                    one.text = text =
-                        text.Length > rules.LettersInField ? text.Substring(0, rules.LettersInField) : text;
-                if (one.kind == "tabs" && int.TryParse(text, out int place))
-                {
-                    one.value = place;
-                    isNew = true;
-                }
-            }
-            // A finger can be faster than a script. That the window is closed is always said.
-            if (id == "close" || touches < rules.TouchesWaiting)
-                Call("used", () => touches--, ref touches, id, text);
+            isThere = game is IEventHappenings happenings && Array.IndexOf(happenings.Happenings, what) >= 0;
         }
 
         /// <summary>Says what happened in the game, such as a level that was won. The script hears it in the next frame, if it wants to. name: one of <see cref="IEventHappenings.Happenings"/>.</summary>
@@ -347,56 +119,101 @@ namespace EventSample
                 throw new ArgumentException("Happenings has no " + name + ", so no event can ask for it");
             if (script == null || tellings >= rules.HappeningsWaiting)
                 return;
+            var what = new Happening
+            {
+                name = name,
+                value = value,
+                text = text,
+            };
             Call(
-                "happened",
-                () => tellings--,
-                ref tellings,
-                game.Write(
-                    new Happening
-                    {
-                        name = name,
-                        value = value,
-                        text = text,
-                    }
-                )
-            );
-        }
-
-        void Call(string function, Action then, ref int count, params object[] arguments)
-        {
-            if (!script.Has(function))
-                return;
-            count++;
-            answers.Enqueue(
                 new Answer
                 {
-                    Function = function,
-                    Value = arguments,
-                    Then = then,
-                }
+                    Function = "happened",
+                    Value = new object[] { game.Write(what) },
+                    Then = () => tellings--,
+                },
+                ref tellings
             );
         }
 
         // The same test always gives the same group, and two tests mix the players anew.
-        object Group(string test, double groups)
+        object Group(string test, int groups)
         {
-            if (!(groups >= 1 && groups <= 100 && groups == Math.Floor(groups)))
-                throw new ArgumentException("1 to 100 groups");
-            string player = (game as IEventFacts)?.Player;
-            if (string.IsNullOrEmpty(player))
+            // No event has a name with a dot.
+            const string key = "host.player";
+            var facts = game as IEventFacts;
+            string player = game.Load(key);
+            if (player == null)
             {
-                // No event has a name with a dot.
-                player = game.Load("host.player");
-                if (player == null)
-                    game.Save("host.player", player = Guid.NewGuid().ToString("N"));
+                player = IsSecret(facts?.Secret) ? facts.Player : null;
+                if (string.IsNullOrEmpty(player))
+                    player = Guid.NewGuid().ToString("N");
+                game.Save(key, player);
             }
-            uint mixed = 2166136261;
-            foreach (char c in test + "/" + player)
-                mixed = unchecked((mixed ^ c) * 16777619);
-            mixed ^= mixed >> 15;
-            mixed = unchecked(mixed * 2246822519);
-            mixed ^= mixed >> 13;
-            return (int)(mixed % (uint)groups);
+            return GroupOf(facts?.Secret ?? "", test, player, groups);
+        }
+
+        static bool IsSecret(string secret)
+        {
+            return secret?.Length >= 16;
+        }
+
+        /// <summary>The group of a player, from 0, as the script gets it: for a server that wants to know it too.</summary>
+        public static int GroupOf(string secret, string test, string player, int groups)
+        {
+            ulong k0 = 14695981039346656037,
+                k1 = 7809847782465536322;
+            foreach (char c in secret)
+            {
+                k0 = unchecked((k0 ^ c) * 1099511628211);
+                k1 = unchecked((k1 ^ c) * 1099511628211);
+            }
+            return (int)(Mix(k0, k1, test + "/" + player) % (uint)groups);
+        }
+
+        // SipHash-2-4 over the bytes of a text: small, and nobody finds the key or the text from what comes out.
+        internal static ulong Mix(ulong k0, ulong k1, string text)
+        {
+            ulong a = k0 ^ 0x736f6d6570736575,
+                b = k1 ^ 0x646f72616e646f6d,
+                c = k0 ^ 0x6c7967656e657261,
+                d = k1 ^ 0x7465646279746573,
+                next = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                next |= (ulong)text[i] << i % 4 * 16;
+                if (i % 4 != 3)
+                    continue;
+                d ^= next;
+                Turn(2, ref a, ref b, ref c, ref d);
+                a ^= next;
+                next = 0;
+            }
+            next |= (ulong)(text.Length * 2) << 56;
+            d ^= next;
+            Turn(2, ref a, ref b, ref c, ref d);
+            a ^= next;
+            c ^= 255;
+            Turn(4, ref a, ref b, ref c, ref d);
+            return a ^ b ^ c ^ d;
+        }
+
+        static void Turn(int times, ref ulong a, ref ulong b, ref ulong c, ref ulong d)
+        {
+            while (times-- > 0)
+                unchecked
+                {
+                    a += b;
+                    b = (b << 13 | b >> 51) ^ a;
+                    a = a << 32 | a >> 32;
+                    c += d;
+                    d = (d << 16 | d >> 48) ^ c;
+                    a += d;
+                    d = (d << 21 | d >> 43) ^ a;
+                    c += b;
+                    b = (b << 17 | b >> 47) ^ c;
+                    c = c << 32 | c >> 32;
+                }
         }
     }
 }

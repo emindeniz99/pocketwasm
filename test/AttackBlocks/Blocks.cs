@@ -30,7 +30,7 @@ static class Blocks
         {
             Game = game ?? new TestGame();
             Day = day;
-            Host = new EventHost(name, other ?? Game, rules);
+            Host = new EventHost(name, other ?? Game, rules ?? new EventRules { ServerClock = 1 });
             Script = new JzScript(
                 new Module(File.ReadAllBytes(Path.Combine(folder, "hostile.wasm"))),
                 Host.Functions,
@@ -163,13 +163,34 @@ static class Blocks
         // Nobody touched anything.
         e = new One();
         e.Calls("pay", "[900]");
-        tests.Check(
-            "a rule for the most that an event may take",
-            typeof(EventRules)
-                .GetFields()
-                .Any(f => f.Name.Contains("Pay") || f.Name.Contains("Price") || f.Name.Contains("Coins")),
-            "900 of 1000 coins without a question; EventRules has a limit for what is given and none for what is taken"
-        );
+        e.Frame();
+        tests.Same("coins that no button named", e.Game.Look() + ", " + e.Game.Coins, "asks to pay 900, 1000");
+        e.Game.Pays(false);
+        for (int i = 0; i < 100; i++)
+        {
+            e.Calls("pay", "[900]");
+            e.Frame(1000);
+        }
+        tests.Same("after a no nobody asks again", e.Game.Look() + e.Game.Coins, "1000");
+
+        // The button says 100 and the script takes more, or takes it again.
+        e = new One(new TestGame { Coins = 5000 });
+        e.Script.Call("look");
+        e.Script.Call("open", "[{\"kind\":\"button\",\"id\":\"b\",\"text\":\"For nothing\",\"price\":100}]");
+        e.Frame();
+        e.Game.Look();
+        e.Game.Used("b", "");
+        e.Frame();
+        e.Calls("pay", "[900]");
+        tests.Same("a button for 100 and a script that takes 900", e.Game.Look(), "asks to pay 900");
+        e.Game.Pays(true);
+        e.Frame();
+        e.Game.Look();
+        e.Game.Used("b", "");
+        e.Frame();
+        e.Calls("pay", "[100]");
+        e.Calls("pay", "[100]");
+        tests.Same("one touch pays once", e.Game.Look(), "pays 100; asks to pay 100");
     }
 
     // ---- something for nothing
@@ -297,8 +318,9 @@ static class Blocks
                     .Select(i => "{\"kind\":\"button\",\"id\":\"b" + i + "\",\"text\":\"B" + i + "\"}")
             )
             + "]";
-        var host = new EventHost("demo", demo);
+        var host = new EventHost("demo", demo, new EventRules { ServerClock = 1 });
         var script = new JzScript(new Module(File.ReadAllBytes(Path.Combine(folder, "hostile.wasm"))), host.Functions);
+        script.Clock = () => 20000.5 * 86400000;
         host.Begin(script);
         script.Call("open", many);
         host.Advance(16);
@@ -380,7 +402,7 @@ static class Blocks
             for (int i = 0; i < 40; i++)
                 one.Calls(
                     "track",
-                    "[\"n" + minute + "-" + i + "\",[{\"name\":\"a\",\"text\":\"" + new string('x', 100) + "\"}]]"
+                    "[\"n" + minute + "-" + i + "\",[{\"name\":\"a\",\"text\":\"" + new string('x', 60) + "\"}]]"
                 );
             one.Frame(60000);
             tracked += game.Happened.Count;
@@ -441,7 +463,7 @@ static class Blocks
         {
             bool same = true;
             for (int i = 0; same && i < marks.Length; i++)
-                same = Mixed("m" + i + "/" + account) % 100 == marks[i];
+                same = EventHost.GroupOf("", "m" + i, account + "", 100) == marks[i];
             if (same)
                 found.Add(account);
         }
@@ -451,24 +473,12 @@ static class Blocks
             "40 calls of group name it: " + string.Join(",", found)
         );
 
-        e.Script.Call("tells", "my address is Moon Street 5");
-        string left = game.Look();
-        tests.Note("what one call sent: " + left);
-        tests.Check(
-            "a rule against what a player wrote",
-            !left.Contains("Moon Street"),
-            "the text of a field and the name go to statistics and server, and no rule of EventRules says no; May without track and request does"
+        // Its own server may ask for it, as with a questionnaire. The statistics are often those of another company.
+        tests.Same(
+            "what a player wrote is refused for the statistics",
+            End(() => e.Script.Call("tells", "my address is Moon Street 5")).Contains("a name has") + game.Look(),
+            "True"
         );
-    }
-
-    static uint Mixed(string text)
-    {
-        uint mixed = 2166136261;
-        foreach (char c in text)
-            mixed = unchecked((mixed ^ c) * 16777619);
-        mixed ^= mixed >> 15;
-        mixed = unchecked(mixed * 2246822519);
-        return mixed ^ mixed >> 13;
     }
 
     // ---- groups
@@ -510,8 +520,8 @@ static class Blocks
             var count = new int[groups * groups];
             for (int p = 0; p < players; p++)
                 count[
-                    Mixed(pair[0] + "/" + (100000 + p)) % (uint)groups * groups
-                        + Mixed(pair[1] + "/" + (100000 + p)) % (uint)groups
+                    EventHost.GroupOf("a secret of 16 letters", pair[0], 100000 + p + "", groups) * groups
+                        + EventHost.GroupOf("a secret of 16 letters", pair[1], 100000 + p + "", groups)
                 ]++;
             double want = (double)players / count.Length,
                 far = count.Sum(c => (c - want) * (c - want) / want),
@@ -581,7 +591,23 @@ static class Blocks
                 json = lines[i + 1];
             if (name == "new")
             {
-                e = new One(rules: new EventRules { ViewChangesInFrame = int.MaxValue, TracksInMinute = int.MaxValue });
+                const int all = 1000000000;
+                var rules = new EventRules
+                {
+                    ServerClock = 1,
+                    ViewChangesInFrame = all,
+                    TracksInMinute = all,
+                    TracksInDay = all,
+                    ScreensInMinute = all,
+                    CoinsWithoutAsking = all,
+                    RewardsInDay = all,
+                    SavesInFrame = all,
+                    LettersSavedInFrame = all,
+                    RequestsAtOnce = all,
+                    RequestsInMinute = all,
+                    ProductsInMinute = all,
+                };
+                e = new One(new TestGame { Coins = 1000000 }, rules: rules);
                 continue;
             }
             // From a difference on they have other views, so the rest of the round says nothing.
@@ -589,6 +615,10 @@ static class Blocks
                 continue;
             asked++;
             string got = e.Calls(name, json);
+            // Those with a Promise.
+            string late = (string)e.Script.Call("late");
+            if (late != "")
+                got = late;
             // No time passes, or the clocks would count.
             e.Frame(0);
             string want = lines[i + 2];

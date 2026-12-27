@@ -378,13 +378,16 @@ static class Script
             ),
             77005.0
         );
-        tests.Same("an enum for a script", Get(() => s.Call("give", Rarity.Rare)), "rare");
+        // C# does not know there how guests write its names, and says so.
+        tests.Check("an enum for a script", (Get(() => s.Call("give", Rarity.Rare)) + "").Contains("as a text"));
         tests.Same("a list of whole numbers for a script", ((object[])s.Call("give", new[] { 1, 2, 3 })).Length, 3);
-        tests.Same("a row of rows for a script", ((object[])s.Call("give", new int[2, 3])).Length, 2);
-        tests.Same(
+        tests.Check("a row of rows for a script", (Get(() => s.Call("give", new int[2, 3])) + "").Contains("Int32[,]"));
+        // Any IDictionary would cost each game 1 KB, zipped.
+        tests.Check(
             "a dictionary of numbers for a script",
-            Get(() => ((Dictionary<string, object>)s.Call("give", new Dictionary<string, int> { ["a"] = 1 }))["a"]),
-            1.0
+            (Get(() => s.Call("give", new Dictionary<string, int> { ["a"] = 1 })) + "").Contains(
+                "a Dictionary<string, object>"
+            )
         );
 
         // Deep things.

@@ -33,6 +33,9 @@ namespace WasmCore
         // .NET runs the filters of all of them before the first finally, IL2CPP each after those above it. So this leaves depth as the finally does, and the next one finds its own state either way: see Below.
         bool Note(WasmTrap e, int bottom, bool isLast)
         {
+#if !WASM_NO_STACKS
+            Lost(frames, bottom * 3, depth * 3, Stack, 0);
+#endif
             if (where != 0 || depth > bottom)
             {
                 Trace trace = e.Way = e.Way ?? new Trace();
@@ -154,7 +157,7 @@ namespace WasmCore
                 Add(null, 0);
         }
 
-        public Module Outermost
+        public Instance Outermost
         {
             get
             {
@@ -162,7 +165,7 @@ namespace WasmCore
                 {
                     Function f = functions[i < First ? i : First + (i - First) % Last];
                     if (f != null)
-                        return f.Home.Module;
+                        return f.Home;
                 }
                 return null;
             }

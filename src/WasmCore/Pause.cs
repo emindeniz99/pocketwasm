@@ -7,7 +7,7 @@ namespace WasmCore
     /// <summary>
     /// A call that can stop in the middle and go on later, such as in the next frame: <see cref="Function.Begin"/> makes it, <see cref="Run"/> goes on with it. It needs no thread.
     /// It stops when the steps of a <see cref="Run"/> are used up, or when a C# function says with <see cref="Call.Wait"/> that its result comes later.
-    /// While it is paused, other calls into the store run as always, and any number of them can be paused: they go on in any order. Each paused one counts against <see cref="Limits.Bytes"/> with its registers.
+    /// Any number of them can be paused. Each counts against <see cref="Limits.Bytes"/> with its registers. One that began later has to end first, see <see cref="Store.AnyOrder"/>.
     /// </summary>
     public sealed class Execution
     {
@@ -20,6 +20,9 @@ namespace WasmCore
 
         // The one that runs below it: a C# function that it called goes on with this one.
         internal Execution Below;
+
+        // The one that stood in the store when this one began.
+        internal Execution Before;
         internal Pending Waits;
         internal bool Runs;
 
@@ -45,14 +48,10 @@ namespace WasmCore
         /// <summary>Whether it came to its end, by itself, with an exception, or by <see cref="Stop"/>.</summary>
         public bool IsDone { get; internal set; }
 
-        /// <summary>Whether a C# function has not given its result yet. <see cref="Run"/> does nothing then.</summary>
+        /// <summary>Whether a C# function has not given its result yet, or another call has to go on first: see <see cref="Store.AnyOrder"/>. <see cref="Run"/> does nothing then.</summary>
         public bool IsWaiting
         {
-            get {
-#if WASM_ATOMICS
-                Function.Store.Look(Waits);
-#endif
-                return Waits != null && Waits.Results == null; }
+            get { return Waits != null && !Waits.IsHere(Function.Store) || !IsDone && !Function.Store.IsTurnOf(this); }
         }
 
         /// <summary>All results, when the function came to its end. Null before, and after an exception.</summary>
@@ -112,6 +111,11 @@ namespace WasmCore
             Turn;
 #endif
 
+#if !WASM_NO_STACKS
+        // Of the function "wait" of stacks: it waits for the result of any of them.
+        internal Stacks Group;
+#endif
+
         // Another thread may give them.
         internal volatile long[] Results;
 
@@ -121,6 +125,18 @@ namespace WasmCore
             At = at;
         }
 
+        internal bool IsHere(Store store)
+        {
+#if WASM_ATOMICS
+            store.Look(this);
+#endif
+#if !WASM_NO_STACKS
+            if (Group != null && Results == null && Group.Came() != 1)
+                Results = new long[0];
+#endif
+            return Results != null;
+        }
+
         /// <summary>Gives the results, one for each that the signature names. The module goes on in the next <see cref="Execution.Run"/>, not here. May come from another thread.</summary>
         public void Done(params long[] results)
         {
@@ -128,6 +144,9 @@ namespace WasmCore
                 throw new ArgumentException(
                     "the function gives " + Type.Results.Length + " results and got " + results.Length
                 );
+            for (int i = 0; i < results.Length; i++)
+                if (!Bits.Fits(results[i], Type.Results[i]))
+                    throw new ArgumentException("result " + i + " is more than 32 bits: " + results[i]);
             if (Results != null)
                 throw new InvalidOperationException("the results are there already");
             Results = results;
@@ -143,6 +162,23 @@ namespace WasmCore
         // The paused ones whose place another one took.
         Execution[] apart = new Execution[4];
         int apartCount;
+
+        // The last one that began and did not end.
+        Execution standing;
+
+        /// <summary>
+        /// Whether paused calls of this store go on in any order, and others come in while one stands anywhere in its work.
+        /// Off, because a module of C, C++ or Rust has one heap and one stack in its memory, and the steps of a <see cref="Execution.Run"/> can end in the middle of malloc. Then the calls of a store are a pile: while one stands in the middle, others wait, and a <see cref="Function.Call(long[])"/> is an error.
+        /// While it waits for the result of a C# function, others may begin, and it goes on when they ended.
+        /// <para>On: for modules that can take it, such as threads with a stack each, or a plugin that knows itself when others may come in.</para>
+        /// </summary>
+        public bool AnyOrder { get; set; }
+
+        // Whether x may go on now. Null: a call that cannot stop.
+        internal bool IsTurnOf(Execution x)
+        {
+            return standing == null || standing == x || AnyOrder || standing.Waits != null && (x == null || x.At < 0);
+        }
 
         // Steps for what cannot stop.
         long reserve;
@@ -174,20 +210,12 @@ namespace WasmCore
             get { return CanStop && running.Waits != null; }
         }
 
-        // again: one that has its results and that nobody else knows, so that a turn of stacks makes no garbage.
-        internal Pending Wait(FuncType type, int at, Pending again = null)
+        internal Pending Wait(FuncType type, int at)
         {
             if (!CanStop)
                 Fail.Trap(
                     "a C# function can only wait in a call that Begin made, and not inside of another C# function or one that was compiled to C#"
                 );
-            if (running.Waits == null && again != null)
-            {
-                again.Type = type;
-                again.At = at - running.At;
-                again.Results = null;
-                running.Waits = again;
-            }
             return running.Waits = running.Waits ?? new Pending(type, at - running.At);
         }
 
@@ -205,9 +233,15 @@ namespace WasmCore
         // The arguments stand above what is used, where the call begins.
         internal void Check(Function f, long[] arguments)
         {
-            if (depth > limits.Depth)
-                Fail.Limit("call stack exhausted");
+            Aside();
             Arguments(f, arguments, top);
+        }
+
+        // A paused call that takes much of the stack moves away, so that it does not end others.
+        void Aside()
+        {
+            if (nesting == 0 && (depth > limits.Depth >> 1 || top > Stack.Length >> 1))
+                MakeRoom(null);
         }
 
         // Makes room for x where the stack ends: at most one paused call lies there, so each one begins at the same place, or above a C# function that a running one called.
@@ -260,6 +294,7 @@ namespace WasmCore
             paused = x;
             top += x.Size;
             depth += x.Calls / 3;
+            clean = top;
             return moved + x.Size;
         }
 
@@ -321,6 +356,8 @@ namespace WasmCore
                 x.Bottom = depth;
                 x.Below = paused;
                 paused = x;
+                x.Before = standing;
+                standing = x;
             }
             Fuel = Math.Max(0, Math.Min(steps, MostFuel));
             reserve = Math.Min(limits.Fuel, MostFuel);
@@ -348,14 +385,8 @@ namespace WasmCore
                             return false;
                         }
                         Pending p = x.Waits;
-                        int at = x.At + p.At;
-                        Array.Copy(p.Results, 0, Stack, at, p.Results.Length);
                         x.Waits = null;
-                        if (p.Loose)
-                            Strict(p.Type, at);
-#if !WASM_NO_FUNCTION_REFERENCES
-                        Admit(p.Type, at);
-#endif
+                        Give(p, x.At);
                     }
                     if (begins)
                     {
@@ -413,8 +444,23 @@ namespace WasmCore
             }
         }
 
+        // Puts the results where the function that waits wants them. at: the first register of what waited.
+        void Give(Pending p, int at)
+        {
+            at += p.At;
+            Array.Copy(p.Results, 0, Stack, at, p.Results.Length);
+            if (p.Loose)
+                Strict(p.Type, at);
+#if !WASM_NO_FUNCTION_REFERENCES
+            Admit(p.Type, at);
+#endif
+        }
+
         void Leave(Execution x)
         {
+#if !WASM_NO_STACKS
+            Lost(frames, x.Bottom * 3, depth * 3, Stack, 0);
+#endif
             Free(x);
             Forget(x);
         }
@@ -427,6 +473,12 @@ namespace WasmCore
             x.Frames = null;
             x.Waits = null;
             x.IsDone = true;
+            if (standing == x)
+                standing = x.Before;
+            for (Execution y = standing; y != null; y = y.Before)
+                if (y.Before == x)
+                    y.Before = x.Before;
+            x.Before = null;
         }
 
         internal void Stop(Execution x)
@@ -442,7 +494,12 @@ namespace WasmCore
                 return;
             }
             if (x.Apart >= 0)
+            {
+#if !WASM_NO_STACKS
+                Lost(x.Frames, 0, x.Calls, x.Registers, x.At);
+#endif
                 Together(x);
+            }
             Forget(x);
         }
     }

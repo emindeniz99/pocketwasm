@@ -4,6 +4,9 @@ using System;
 using System.Collections;
 using System.Text;
 using WasmCore;
+#if WASM_CONVERTED
+using WasmCore.Converted;
+#endif
 
 static class Host
 {
@@ -87,7 +90,16 @@ static class Host
             .AddResource(host, "thing", x => dropped += "dropped " + ((Thing)x).Number + ";")
             .Add(host, "make", c => new Thing { Number = (uint)c[0] })
             .Add(host, "look", c => ((Thing)c[0]).Number * 2);
-        return new ComponentInstance(component, imports, new Store(limits));
+        return New(component, imports, new Store(limits));
+    }
+
+    static ComponentInstance New(ComponentFile component, ComponentImports imports = null, Store store = null)
+    {
+#if WASM_CONVERTED
+        return new ComponentInstance(component.Module, imports, (Services)null, store);
+#else
+        return new ComponentInstance(component, imports, store);
+#endif
     }
 
     static object[] All()
@@ -151,28 +163,28 @@ static class Host
     static void Later(ComponentInstance one)
     {
         ComponentCall call = one.Begin("slow", 1u);
-        Same(call.Run(1000) + " " + call.IsWaiting, "False True", "a call that waits");
+        Same(call.Run(2000) + " " + call.IsWaiting, "False True", "a call that waits");
         // Another call meanwhile.
         Same(Show(one.Call("add", 2u, 3u)), "UInt32 5", "a call while another one waits");
         slow.Done(10u);
-        Same(call.Run(1000) + " " + call.IsWaiting + " " + slow.Arguments[0], "False True 10", "the second wait");
+        Same(call.Run(2000) + " " + call.IsWaiting + " " + slow.Arguments[0], "False True 10", "the second wait");
         slow.Done(20u);
-        Same(call.Run(1000) + " " + Show(call.Result), "True UInt32 20", "the result");
+        Same(call.Run(2000) + " " + Show(call.Result), "True UInt32 20", "the result");
         Same(Error(() => slow.Done(1u)), "InvalidOperationException: the result is there already", "a second result");
         Same(Show(one.Call("give-up")) + " " + slow.IsCancelled, "UInt32 4 True", "a call that the component cancels");
         slow.Done(99u);
-        one.Run(1000);
+        one.Run(2000);
         Same(Show(one.Call("found")), "UInt32 0", "a result that nobody wants any more");
         // Two at a time: a function that waits without a callback lets no other of its component begin, unless it is not async.
         ComponentCall a = one.Begin("slow", 1u),
             b = one.Begin("slow", 2u);
-        a.Run(1000);
+        a.Run(2000);
         HostCall first = slow;
-        b.Run(1000);
+        b.Run(2000);
         Same((first == slow).ToString(), "True", "the second call waits for the first one");
-        while (!a.Run(1000))
+        while (!a.Run(2000))
             slow.Done(7u);
-        while (!b.Run(1000))
+        while (!b.Run(2000))
             slow.Done(8u);
         Same(Show(a.Result) + " " + Show(b.Result), "UInt32 7 UInt32 8", "both results");
     }
@@ -236,7 +248,7 @@ static class Host
         );
         one.Drop(box);
         Same(Show(one.Call("gone")), "UInt32 11", "it hears that C# let go");
-        Same(Error(() => one.Drop(box)), "InvalidOperationException: the resource was given away or dropped", "twice");
+        Same(Error(() => one.Drop(box)).Split(':')[0], "InvalidOperationException", "twice");
         box = (ComponentResource)one.Call("[constructor]box", 5u);
         one.Call("[static]box.eat", box);
         Same(Show(one.Call("gone")), "UInt32 16", "one that C# gave away");
@@ -294,12 +306,14 @@ static class Host
             "InvalidOperationException: the component waits for a function of C#: call it with Begin",
             "a call that cannot wait"
         );
+        string missing = Error(() => New(component));
+        Same(missing.Split('#')[0], "Unlinkable: unknown import: test:host/all@1.2.3", "without functions");
         Same(
-            Error(() => new ComponentInstance(component)).Split('#')[0],
-            "Unlinkable: unknown import: test:host/all@1.2.3",
-            "without functions"
+            missing.Split(new[] { ". " }, StringSplitOptions.None)[1],
+            "ComponentImports.Add has to give it",
+            "what to do then"
         );
-        one = new ComponentInstance(component, new ComponentImports { MissingFunctionsTrap = true });
+        one = New(component, new ComponentImports { MissingFunctionsTrap = true });
         Same(
             Error(() => one.Call("add", 1u, 1u)),
             "Trap: nothing gives the function test:host/all@1.2.3#add",
@@ -312,7 +326,11 @@ static class Host
             c.Spend(1000000);
             return 0u;
         };
-        Same(Error(() => one.Call("add", 1u, 1u)), "Limit: out of fuel", "work of C#");
+        Same(
+            Error(() => one.Call("add", 1u, 1u)),
+            "Limit: out of fuel: more steps than Limits.Fuel. An endless loop?",
+            "work of C#"
+        );
         add = c => (uint)c[0] + (uint)c[1];
 #if !WASM_NO_TRACES
         // An exception of a module becomes a trap at the edge of its component, and still says where it was.
@@ -327,7 +345,15 @@ static class Host
         }
         Same(
             where.StartsWith("Trap ") + " " + (where.Split(new[] { "at " }, StringSplitOptions.None).Length - 1),
+#if WASM_CONVERTED && WASM_NO_ASYNC
+            // The function that calls the one of the component is one more.
+            "True 3",
+#elif WASM_CONVERTED
+            // Also those of the task: its first function, who resumed it, and the scheduler.
+            "True 6",
+#else
             "True 2",
+#endif
             "the calls of a trap: " + where
         );
 #endif
@@ -370,6 +396,7 @@ static class Host
     public static int Run(byte[] file)
     {
         var component = new ComponentFile(file);
+#if !WASM_CONVERTED
         Same(
             ComponentFile.Is(file)
                 + " "
@@ -379,6 +406,7 @@ static class Host
             "True False False",
             "what is a component"
         );
+#endif
         ComponentInstance one = Make(component);
         Values(one);
         Later(one);

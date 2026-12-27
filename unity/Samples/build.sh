@@ -8,7 +8,7 @@ scripts="${SCRIPTS:-$HOME/.cache/csharp-wasm-core-tests/scripts}"
 clang -x c --target=wasm32 -Oz -ffreestanding -fno-builtin -nostdlib -Wall -Werror -Wl,--no-entry -Wl,--strip-all -Wl,-z,stack-size=4096 "$here/Orbit/orbit.c.txt" -o "$out/orbit.wasm"
 clang -x c --target=wasm32 -Oz -ffreestanding -fno-builtin -nostdlib -Wall -Werror -Wl,--no-entry -Wl,--strip-all -Wl,-z,stack-size=1024 "$here/Wasi/greeting.c.txt" -o "$out/greeting.wasm"
 "$project/plugins/wasi/build.sh" "$out/wasi.wasm"
-mkdir -p "$scripts"; cp "$project"/tools/scripts/{*.mjs,*.d.ts,package.json,package-lock.json} "$scripts/"
+mkdir -p "$scripts"; cp "$project"/tools/scripts/{*.mjs,*.d.ts,lower.wasm,package.json,package-lock.json} "$scripts/"
 [ -f "$scripts/node_modules/jz/index.js" ] || (cd "$scripts" && npm ci --ignore-scripts --no-audit --no-fund > /dev/null)
 cat > "$scripts/offer.mjs" <<'M'
 import { compile } from "jz";

@@ -98,7 +98,7 @@ static class Program
     static void All()
     {
         const string stack = "Limit: call stack exhausted",
-            fuel = "Limit: out of fuel";
+            fuel = "Limit: out of fuel: more steps than Limits.Fuel. An endless loop?";
         var few = new Limits { Fuel = 10000000 };
         Instance i = Make(few);
         Is("endless", Try(i, "endless"), fuel);

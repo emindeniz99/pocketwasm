@@ -27,6 +27,7 @@ namespace WasmCore
         {
             public AnyTask Task;
             public Action<AnyTask> End;
+            public Store Store;
         }
 
         readonly List<Waiting> waiting = new List<Waiting>();
@@ -60,14 +61,15 @@ namespace WasmCore
             get { return waiting.Count > 0; }
         }
 
-        /// <summary>Gives the guest the answers of the tasks that have ended. Call it in each frame, on the thread of the instance.</summary>
+        /// <summary>Gives the guest the answers of the tasks that have ended. Call it in each frame, on the thread of the instance. While a call that <see cref="Function.Begin"/> made stands in the middle of its work, answers stay for a later Update, see <see cref="Store.AnyOrder"/>.</summary>
         public void Update()
         {
             // What an answer sets going gets its turn in the next call.
             for (int i = 0, n = waiting.Count; i < n && i < waiting.Count; )
             {
                 Waiting one = waiting[i];
-                if (!one.Task.IsCompleted)
+                // An answer needs room, and a guest that stands in the middle of its work may stand in its malloc.
+                if (!one.Task.IsCompleted || !one.Store.IsOpen)
                 {
                     i++;
                     continue;
@@ -78,9 +80,23 @@ namespace WasmCore
             }
         }
 
-        internal void Wait(AnyTask task, Action<AnyTask> end)
+        internal void Wait(Store store, AnyTask task, Action<AnyTask> end)
         {
-            waiting.Add(new Waiting { Task = task, End = end });
+            waiting.Add(
+                new Waiting
+                {
+                    Task = task,
+                    End = end,
+                    Store = store,
+                }
+            );
+        }
+
+        // The questions that wait, for a guest that goes back to this moment. Their answers can have come since.
+        internal object Tasks
+        {
+            get { return waiting.ToArray(); }
+            set { waiting.AddRange((Waiting[])value); }
         }
 
         internal void ForgetTasks()
@@ -146,6 +162,22 @@ namespace WasmCore
             };
         }
 #endif
+    }
+}
+
+namespace WasmCore
+{
+    partial class Store
+    {
+        // Whether C# may call a function now.
+        internal bool IsOpen
+        {
+#if WASM_NO_PAUSE
+            get { return true; }
+#else
+            get { return nesting > 0 || IsTurnOf(null); }
+#endif
+        }
     }
 }
 #endif

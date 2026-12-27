@@ -1,0 +1,24 @@
+14a15,17
+> 	[System.Runtime.InteropServices.DllImport("__Internal")] static extern long counted(int which);
+> 
+> 	// The best round, and what it took: instructions, cycles, and how much of them on the large cores.
+18c21
+< 		double best = 1e9, r = 0;
+---
+> 		double best = 1e9, r = 0; long bi = 0, bc = 0, bp = 0;
+20a24
+> 			long i0 = counted(0), c0 = counted(1), p0 = counted(2);
+22,24c26,27
+< 			best = Math.Min(best, t);
+< 			// A slow engine gets fewer rounds.
+< 			if (t > 700 && i > 0) break;
+---
+> 			long i1 = counted(0), c1 = counted(1), p1 = counted(2);
+> 			if (t < best) { best = t; bi = i1 - i0; bc = c1 - c0; bp = p1 - p0; }
+26c29
+< 		Console.WriteLine(what + "\t" + best.ToString("F3") + "\t" + r.ToString("R"));
+---
+> 		Console.WriteLine(what + "\t" + best.ToString("F3") + "\t" + r.ToString("R") + "\t" + bi + "\t" + bc + "\t" + bp);
+44a48,49
+> 		Time("loop of 1,000,000", 7, () => Call("loop", 1000000));
+> 		Time("fib(22)", 7, () => Call("fib", 22));

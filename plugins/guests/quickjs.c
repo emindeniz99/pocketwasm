@@ -14,6 +14,7 @@ static JSClassID class;
 static JSValue *protos;   // of each type that is a class
 static JSAtom *atoms;     // of each member
 static int depth;
+enum { STACK = 200000 };
 
 // The script's object for each object of the game that it holds, without a count: the finalizer takes it out.
 static JSValue *live;
@@ -64,6 +65,14 @@ static JSValue object_of(int object, int type) {
 
 static int put(JSValueConst v, int deep);
 
+// Objects whose numbers were written for C#: they stay until C# has read them. A getter or a function can give one that nothing else holds.
+static JSValue *held;
+static int held_count, held_size;
+// Those below it belong to calls that are open.
+static int floor_;
+
+static void release(int count) { while (held_count > count) JS_FreeValue(ctx, held[--held_count]); }
+
 static int put_text(JSValueConst v) {
     size_t length;
     const char *s = JS_ToCStringLen(ctx, &length, v);
@@ -104,9 +113,19 @@ static int put_object(JSValueConst v, int deep) {
     if (its == class) {
         if (!number_of(v)) { JS_ThrowTypeError(ctx, "the game has let go of this object"); return -1; }
         g_put_head(G_OBJECT, number_of(v));
+        held = more(held, held_count, &held_size, sizeof *held);
+        held[held_count++] = JS_DupValue(ctx, v);
         return 0;
     }
-    if (JS_IsArray(v)) {
+    // A proxy of an array is one for Array.isArray, and libraries that watch their lists use them.
+    int is_list = JS_IsArray(v);
+    if (!is_list && JS_IsProxy(v)) {
+        JSValue target = JS_GetProxyTarget(ctx, v);
+        if (JS_IsException(target)) return -1;
+        is_list = JS_IsArray(target);
+        JS_FreeValue(ctx, target);
+    }
+    if (is_list) {
         int64_t count;
         if (JS_GetLength(ctx, v, &count) < 0) return -1;
         if (count > 0x3fffffff) { JS_ThrowRangeError(ctx, "a list for the game is too long"); return -1; }
@@ -237,8 +256,12 @@ static JSValue use(JSValueConst self, int count, JSValueConst *values, int m) {
         JS_FreeValue(ctx, proto);
         if (!is) return JS_ThrowTypeError(ctx, "%s is of %s, and this object is not", member->name, g_types[member->type].name);
     }
-    for (int i = 0; i < count; i++) if (put(values[i], 0) < 0) { g_used = start; return JS_EXCEPTION; }
+    int had = held_count, below = floor_;
+    for (int i = 0; i < count; i++) if (put(values[i], 0) < 0) { g_used = start; release(had); return JS_EXCEPTION; }
+    floor_ = held_count;
     int status = g_send(object, member->number, start, &at);
+    floor_ = below;
+    release(had);
     JSValue r;
     if (status == G_LATER) {
         waiting = more(waiting, waiting_count, &waiting_size, sizeof *waiting);
@@ -303,6 +326,8 @@ static int engine_begin(void) {
     def.finalizer = finalize;
     JS_NewClassID(rt, &class);
     if (JS_NewClass(rt, class, &def) < 0) return 0;
+    // A function that calls itself without end is a RangeError then, which a script can catch. The limits of the store would stop the whole engine.
+    JS_SetMaxStackSize(rt, STACK);
     JS_SetHostPromiseRejectionTracker(rt, rejected, NULL);
     JSValue global = JS_GetGlobalObject(ctx), console = JS_NewObject(ctx);
     static const char names[][6] = { "log", "info", "warn", "error" };
@@ -434,6 +459,7 @@ static void *answer(JSValue v, int start, int is_script) {
 // Two texts: the name and the script.
 GUEST_EXPORT("guest_run") void *guest_run(void *from, int length) {
     int start = g_take(from, length), at = start + 2, size, name_size;
+    release(floor_);
     int name = g_text(&at, &name_size);
     at++;
     int code = g_text(&at, &size);
@@ -453,43 +479,54 @@ GUEST_EXPORT("guest_run") void *guest_run(void *from, int length) {
 GUEST_EXPORT("guest_call") void *guest_call(void *from, int length) {
     int start = g_take(from, length), at = start + 2, end = start + length, size, count = 0;
     int name = g_text(&at, &size);
-    JSValue *values = NULL, global = JS_GetGlobalObject(ctx), r;
+    release(floor_);
+    JSValue *values = NULL, global = JS_GetGlobalObject(ctx), owner = JS_UNDEFINED, r;
     int room = 0;
     depth++;
     JSAtom atom = JS_NewAtomLen(ctx, (char *)g_bytes + name, size);
     JSValue f = JS_GetProperty(ctx, global, atom);
     JS_FreeAtom(ctx, atom);
     if (JS_IsUndefined(f)) {
-        // const and let do not stand in the global object, and a name can have dots.
-        int is = size > 0;
-        for (int i = 0; i < size; i++) { uint8_t c = g_bytes[name + i]; is &= c == '.' || c == '_' || c == '$' || c >= 128 || (c | 32) >= 'a' && (c | 32) <= 'z' || c >= '0' && c <= '9'; }
+        // const and let do not stand in the global object, and a name can have dots: shop.open is called with shop as this.
+        int is = size > 0, dot = 0;
+        for (int i = 0; i < size; i++) { uint8_t c = g_bytes[name + i]; if (c == '.') dot = i; is &= c == '.' || c == '_' || c == '$' || c >= 128 || (c | 32) >= 'a' && (c | 32) <= 'z' || c >= '0' && c <= '9'; }
         char *text = malloc(size + 1);
         if (!text) __builtin_trap();
         memcpy(text, g_bytes + name, size); text[size] = 0;
-        if (is) f = JS_Eval(ctx, text, size, "call", JS_EVAL_TYPE_GLOBAL);
-        if (JS_IsException(f)) JS_FreeValue(ctx, JS_GetException(ctx));
-        if (!JS_IsFunction(ctx, f)) { JS_FreeValue(ctx, f); f = JS_EXCEPTION; JS_ThrowReferenceError(ctx, "scripts have no function %s", text); }
+        if (is && dot) {
+            text[dot] = 0;
+            owner = JS_Eval(ctx, text, dot, "call", JS_EVAL_TYPE_GLOBAL);
+            text[dot] = '.';
+            if (JS_IsException(owner) || JS_IsNull(owner)) owner = JS_UNDEFINED;
+            if (!JS_IsUndefined(owner)) f = JS_GetPropertyStr(ctx, owner, text + dot + 1);
+        } else if (is) f = JS_Eval(ctx, text, size, "call", JS_EVAL_TYPE_GLOBAL);
+        if (!JS_IsFunction(ctx, f)) {
+            JS_FreeValue(ctx, f); JS_FreeValue(ctx, JS_GetException(ctx));
+            f = JS_EXCEPTION; JS_ThrowReferenceError(ctx, "scripts have no function %s", text);
+        }
         free(text);
     }
     int bad = JS_IsException(f);
-    while (at < end && !bad) {
+    // Also when there is no such function: only who has read an object can let go of it.
+    while (at < end) {
         values = more(values, count, &room, sizeof *values);
         values[count] = get(&at);
-        bad = JS_IsException(values[count++]);
+        if (JS_IsException(values[count++])) { bad = 1; break; }
     }
     g_used = start;
-    r = bad ? JS_EXCEPTION : JS_Call(ctx, f, JS_UNDEFINED, count, values);
+    r = bad ? JS_EXCEPTION : JS_Call(ctx, f, owner, count, values);
     while (count) JS_FreeValue(ctx, values[--count]);
     free(values);
-    JS_FreeValue(ctx, f); JS_FreeValue(ctx, global);
+    JS_FreeValue(ctx, f); JS_FreeValue(ctx, owner); JS_FreeValue(ctx, global);
     return answer(r, start, 0);
 }
 
 // An answer that comes later.
 GUEST_EXPORT("guest_done") void guest_done(int id, void *from, int length) {
     int start = g_take(from, length), at = start + 1, i = 0;
+    release(floor_);
     while (i < waiting_count && waiting[i].id != id) i++;
-    if (i == waiting_count) { g_used = start; return; }
+    if (i == waiting_count) { if (g_bytes[start] == G_GOOD) JS_FreeValue(ctx, get(&at)); g_used = start; return; }
     struct waiting w = waiting[i];
     waiting[i] = waiting[--waiting_count];
     int status = g_bytes[start];
@@ -504,11 +541,12 @@ GUEST_EXPORT("guest_done") void guest_done(int id, void *from, int length) {
     end_turn();
 }
 
-GUEST_EXPORT("guest_collect") void guest_collect(void) { JS_RunGC(rt); }
+GUEST_EXPORT("guest_collect") void guest_collect(void) { release(floor_); JS_RunGC(rt); }
 
 // After a saved state: the objects of that time are gone, and nobody answers what was asked.
 GUEST_EXPORT("guest_forget") void guest_forget(void) {
     for (int i = g_root_count + 1; i < live_count; i++) if (!JS_IsUndefined(live[i])) { JS_SetOpaque(live[i], NULL); live[i] = JS_UNDEFINED; }
+    held_count = floor_ = 0;
     while (waiting_count) { struct waiting *w = &waiting[--waiting_count]; JS_FreeValue(ctx, w->resolve[0]); JS_FreeValue(ctx, w->resolve[1]); }
 }
 

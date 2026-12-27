@@ -1,3 +1,4 @@
+#if !WASM_NO_BEHAVIOUR
 using System;
 using System.IO;
 using UnityEngine;
@@ -45,7 +46,9 @@ namespace WasmCore
         )]
         public string SignedName = "";
 
-        [Tooltip("The lowest version to take. Raise it to get a newer module than the one on the device")]
+        [Tooltip(
+            "The lowest version to take. Raise it to get a newer module than the one on the device. Above 0 a file has to say its version, which tools/sign.mjs writes into it"
+        )]
         public int LowestVersion;
 
         [Tooltip("For Url: a download that takes longer is an error. 0: no limit")]
@@ -130,6 +133,18 @@ namespace WasmCore
         {
             if (Instance == null)
                 throw new InvalidOperationException(Error ?? ModuleName + " is not loaded yet: use Started");
+#if !WASM_NO_PAUSE
+            // A long call for a frame can stand in the middle of its work, so it ends first. Up to Million Steps, all in this frame.
+            if (running != null && !running.IsWaiting && !Instance.Store.AnyOrder)
+                try
+                {
+                    GoOn(left);
+                }
+                catch (Exception e)
+                {
+                    EndFrames(e);
+                }
+#endif
             limits.Fuel = Steps(MillionSteps);
             return Instance.Call(function, arguments);
         }
@@ -173,7 +188,17 @@ namespace WasmCore
         // A module from outside. A key without the part that checks it is an error: to take the module then would be worse than none.
         Module Read(byte[] file)
         {
-            Check(Version(file), file);
+            int version = Version(file);
+            Check(version, file);
+            // Without a key too: a server or a cache on the way may still have the file of before.
+            if (Math.Max(version, 0) < LowestVersion)
+                throw new InvalidOperationException(
+                    version < 0
+                        ? "Lowest Version is "
+                            + LowestVersion
+                            + ", and the file does not say its version: node tools/sign.mjs about NAME VERSION IN.wasm OUT.wasm"
+                        : "it is version " + version + ", and Lowest Version is " + LowestVersion
+                );
             return new Module(file, true, (long)Megabytes << 20);
         }
 
@@ -190,14 +215,22 @@ namespace WasmCore
 #endif
         }
 
-        // The version that a signed file has, or the lowest that the game takes: then the check says why it does not.
+        // The version that a file says it has, or -1. With a key it is at least the lowest that the game takes: then the check says why it does not take the file.
         int Version(byte[] file)
         {
-#if WASM_SIGNATURES
+#if !WASM_NO_LOADER
+            int version = Loader.VersionOf(file, out string name);
             if (PublicKey.Length > 0)
-                return Math.Max(Signature.VersionOf(file), LowestVersion);
-#endif
+                return Math.Max(version, LowestVersion);
+            if (name != null && SignedName.Length > 0 && name != SignedName)
+                throw new InvalidOperationException(
+                    "the file says that it is \"" + name + "\" and not \"" + SignedName + "\""
+                );
+            return version;
+#else
+            // Nothing is kept, so no old file can stay.
             return LowestVersion;
+#endif
         }
 
 #if !WASM_NO_URL
@@ -210,6 +243,15 @@ namespace WasmCore
                 : new Loader(Application.persistentDataPath, (name, version, file) => Check(version, file));
         }
 #endif
+
+        // A kept file belongs to the server that it came from: a phone of the team may have had the build for the test server. The server is all before the third slash.
+        string KeptName()
+        {
+            uint sum = 2166136261;
+            for (int i = 0, slashes = 0; i < Place.Length && (slashes += Place[i] == '/' ? 1 : 0) < 3; i++)
+                sum = (sum ^ Place[i]) * 16777619;
+            return "wasm-" + SignedName + "-" + sum;
+        }
 
         UnityEngine.Networking.UnityWebRequest download;
         long MostBytes
@@ -224,7 +266,7 @@ namespace WasmCore
             Module kept;
             try
             {
-                kept = Kept()?.Find("wasm-" + SignedName, LowestVersion);
+                kept = Kept()?.Find(KeptName(), LowestVersion);
             }
             catch (Exception e)
             {
@@ -239,7 +281,22 @@ namespace WasmCore
 #endif
             var request = download = UnityEngine.Networking.UnityWebRequest.Get(Place);
             request.timeout = TimeoutSeconds;
-            request.SendWebRequest().completed += done =>
+            // Another server is none that you chose.
+            request.redirectLimit = 0;
+            UnityEngine.Networking.UnityWebRequestAsyncOperation sent;
+            try
+            {
+                sent = request.SendWebRequest();
+            }
+            catch (Exception e)
+            {
+                // Unity refuses some addresses here and not in the answer, such as one with http:// in a build.
+                download = null;
+                request.Dispose();
+                Fail("load it", e.Message + ": " + Place);
+                return;
+            }
+            sent.completed += done =>
             {
                 using (request)
                 {
@@ -271,7 +328,7 @@ namespace WasmCore
                         // No room or no rights on the device: it runs, and the next start loads it again.
                         try
                         {
-                            Kept()?.Keep("wasm-" + SignedName, Version(file), file);
+                            Kept()?.Keep(KeptName(), Math.Max(Version(file), 0), file);
                         }
                         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                         {
@@ -314,6 +371,9 @@ namespace WasmCore
                 Store store = NewStore();
 #if !WASM_NO_WASI
                 new Wasi { Arguments = new[] { ModuleName }, Write = Print }.AddTo(Imports, module);
+#endif
+#if WASM_LOWERED
+                Lowered.AddTo(Imports);
 #endif
                 Instance made = Make != null ? Make(module, Imports, store) : new Instance(module, Imports, store);
                 if (Make == null && made.Export("_initialize") is Function)
@@ -367,35 +427,21 @@ namespace WasmCore
 #endif
             if (frame == null)
                 return;
-            limits.Fuel = Steps(MillionStepsPerFrame);
             try
             {
 #if !WASM_NO_PAUSE
-                // The rest of a long call goes on in the next frame.
+                passed += Time.deltaTime;
                 if (running == null)
                 {
-                    passed += Time.deltaTime;
                     SetSeconds();
                     running = frame.Begin(frameArguments);
                     passed = 0;
-                    left = Math.Max(Steps(MillionSteps), limits.Fuel);
+                    left = Steps(Math.Max(MillionSteps, MillionStepsPerFrame));
                 }
-                else
-                    passed += Time.deltaTime;
-                // A call that waits takes none of them.
-                Store store = Instance.Store;
-                store.Fuel = limits.Fuel;
-                if (running.Run(limits.Fuel))
-                    running = null;
-                else if ((left -= limits.Fuel - Math.Max(0, store.Fuel)) <= 0)
-                {
-                    running.Stop();
-                    throw new WasmTrap(
-                        TrapKind.Limit,
-                        "out of fuel: one call took more than Million Steps. An endless loop?"
-                    );
-                }
+                // The rest of a long call goes on in the next frame.
+                GoOn(Steps(MillionStepsPerFrame));
 #else
+                limits.Fuel = Steps(MillionStepsPerFrame);
                 passed = Time.deltaTime;
                 SetSeconds();
                 frame.Call(frameArguments);
@@ -403,9 +449,36 @@ namespace WasmCore
             }
             catch (Exception e)
             {
-                frame = null;
-                Fail("call " + FrameFunction + ", which is not called any more", e);
+                EndFrames(e);
             }
+        }
+
+#if !WASM_NO_PAUSE
+        void GoOn(long steps)
+        {
+            Execution one = running;
+            // A function of the game that it calls may use Call.
+            running = null;
+            Store store = Instance.Store;
+            store.Fuel = limits.Fuel = steps;
+            if (one.Run(steps))
+                return;
+            running = one;
+            // A call that waits takes none of them.
+            if ((left -= steps - Math.Max(0, store.Fuel)) > 0)
+                return;
+            one.Stop();
+            throw new WasmTrap(TrapKind.Limit, "out of fuel: one call took more than Million Steps. An endless loop?");
+        }
+#endif
+
+        void EndFrames(Exception e)
+        {
+            frame = null;
+#if !WASM_NO_PAUSE
+            running = null;
+#endif
+            Fail("call " + FrameFunction + ", which is not called any more", e);
         }
 
         void SetSeconds()
@@ -450,20 +523,20 @@ namespace WasmCore
             Debug.LogError(Error, this);
         }
 
-        /// <summary>What to do about an error, such as which tick of the page Project Settings > WebAssembly it needs. Nothing in a finished game.</summary>
+        /// <summary>For an error that a tick of the page Project Settings > WebAssembly can cause: which one. Nothing in a finished game.</summary>
         internal static string Hint(string message)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if !WASM_LOWERED
+            if (message.StartsWith("unknown import: lower.", StringComparison.Ordinal))
+                return ". tools/lower translated it: it needs the tick \"Translated modules\" in Project Settings > WebAssembly";
+#endif
             bool isOut = message.Contains("WASM_NO_");
 #if WASM_NO_WASI
             isOut |= message.StartsWith("unknown import: wasi_snapshot_preview1", StringComparison.Ordinal);
 #endif
             if (isOut)
                 return ". Project Settings > WebAssembly has a tick for each part";
-            if (message == "out of fuel")
-                return ": one call took more than Million Steps. An endless loop?";
-            if (message.StartsWith("unknown import: ", StringComparison.Ordinal))
-                return ". The game gives it with Imports.Add, in Awake";
 #endif
             return "";
         }
@@ -525,3 +598,4 @@ namespace WasmCore
 #endif
     }
 }
+#endif

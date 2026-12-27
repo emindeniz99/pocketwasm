@@ -509,3 +509,73 @@ the list of paused calls mixes up the last one
 Pause.cs
 < apart[last.Apart = x.Apart] = last;
 > apart[x.Apart] = last;
+
+a function that needs more registers does not clear them
+Store.cs
+< Array.Clear(Stack, from, clean - from);
+> 
+
+a function clears its own arguments
+Store.cs
+< from = Math.Max(clean, fp + f.Type.Params.Length);
+> from = clean;
+
+nobody owns a stack
+Stacks.cs
+< Find(c.Int(0)).Owner = (owner & 1) == 0 ? owner : 0;
+> Find(c.Int(0));
+
+a stack always counts as reached
+Stacks.cs
+< if (one.Owner != 0 && !one.IsOpen && !Marked(one.Owner)) continue;
+> ;
+
+a stack that waits for another one counts as nobody's
+Stacks.cs
+< if (one.Owner != 0 && !one.IsOpen && !Marked(one.Owner)) continue;
+> if (one.Owner != 0 && !Marked(one.Owner)) continue;
+
+a whole number owns a stack and is never reached
+Stacks.cs
+< Find(c.Int(0)).Owner = (owner & 1) == 0 ? owner : 0;
+> Find(c.Int(0)).Owner = owner;
+
+what a stack has in its registers is collected
+Stacks.cs
+< Mark((int)one.Registers[k - 1], ref n);
+> ;
+
+only one round through the stacks
+Stacks.cs
+< before != kept; )
+> before < 0; )
+
+too many stacks make no collection
+Stacks.cs
+< if (stackCount >= stackChance || stackCount > 0 && !Has(bytes))
+> if (false)
+
+the stacks that nobody reaches stay
+Stacks.cs
+< while (stackCount > kept)
+> while (false)
+
+registers of a new stack show what stood there
+Stacks.cs
+< clean = Math.Min(clean, entry);
+> 
+
+a stack has the place of another in the list
+Stacks.cs
+< stacks[last.Place = one.Place] = last;
+> stacks[one.Place] = last;
+
+a swap forgets the place
+Stacks.cs
+< stacks[i].Place = i;
+> 
+
+registers of a stack that goes on show what stood there
+Stacks.cs
+< Array.Clear(Stack, end, most - end);
+> ;

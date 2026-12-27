@@ -26,7 +26,7 @@ for (const one of ["engine", "bridge", "places"]) run(tools, "parse", `${work}/$
 const flags = ["--enable-bulk-memory", "--enable-sign-ext", "--enable-mutable-globals", "--enable-nontrapping-float-to-int", "--enable-multivalue", "--enable-reference-types", "--enable-exception-handling"];
 run(`${binaryen}/wasm-merge`, `${work}/engine.wasm`, "engine", `${work}/bridge.wasm`, "env", `${work}/places.wasm`, "places", "-o", `${work}/joined.wasm`, ...flags);
 // C# needs these exports. The others kept functions alive that nobody calls now.
-const keep = /^(memory|_initialize|guest_.*)$/;
+const keep = /^(memory|_initialize|cabi_.*|guest_.*)$/;
 const joined = run(tools, "print", `${work}/joined.wasm`).split("\n").filter(line => { const name = line.match(/^  \(export "([^"]*)"/); return !name || keep.test(name[1]); }).join("\n");
 writeFileSync(`${work}/small.wat`, joined);
 run(tools, "parse", `${work}/small.wat`, "-o", `${work}/small.wasm`);

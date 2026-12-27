@@ -41,7 +41,7 @@ static class Tests
         )
         {
             Game = game ?? new TestGame();
-            Host = new EventHost(name, Game, rules);
+            Host = new EventHost(name, Game, rules ?? new EventRules { ServerClock = 1 });
             Script = new JzScript(
                 new Module(File.ReadAllBytes(Path.Combine(folder, module + ".wasm"))),
                 Host.Functions,
@@ -106,7 +106,7 @@ static class Tests
                 ("pay 0.5", "no price: 0.5"),
                 ("pay NaN", "no price: NaN"),
                 ("pay 1001", "not enough coins"),
-                ("pay 10", "ok"),
+                ("pay 0", "ok"),
                 ("give 0 gem", "an event cannot give 0 gem"),
                 ("give 101 gem", "an event cannot give 101 gem"),
                 ("give -5 gold", "an event cannot give -5 gold"),
@@ -138,7 +138,7 @@ static class Tests
         Same(
             "only what was right reached the game",
             e.Game.Look(),
-            "pays 10; gets 100 gem; gets 60 gem; gets 1000 gold; gets 1 gem; gets 1 gem"
+            "pays 0; gets 100 gem; gets 60 gem; gets 1000 gold; gets 1 gem; gets 1 gem"
         );
 
         e = new Event("wants");
@@ -312,7 +312,7 @@ static class Tests
         e.Host.Advance(1000);
         Same("none after half a minute", e.Script.Call("said"), "");
 
-        e = new Event("wants");
+        e = new Event("wants", rules: new EventRules { ServerClock = 1, CoinsWithoutAsking = 1000 });
         e.Try("offer 400 chest");
         e.Try("pay 0");
         Same("another price buys no offer", e.Game.Bought.Length, 0);
@@ -474,7 +474,7 @@ static class Tests
         Same(
             "asks",
             e.Go(() => e.Script.Call("touched")),
-            "window Weekend chest|Buy Weekend chest for 400 coins?|chest|Buy,Later"
+            "window Weekend chest|Buy Weekend chest for 400 coins?|chest|Buy,Later for 400"
         );
         Same("bought", e.Go(() => e.Game.Window(0)), "pays 400; gets 50 gem; gets 1 skin; no offer");
         Same("the game knows it", new Event("offer", e.Game).Start("offer"), "");
@@ -502,7 +502,7 @@ static class Tests
             Same("day " + day, e.Go(() => game.Window(0)), gets + "; sound coins");
             Same("the same day", new Event("daily", game, null, day).Start("daily"), "");
         }
-        var few = new EventRules { RewardsInDay = 0 };
+        var few = new EventRules { RewardsInDay = 0, ServerClock = 1 };
         game = new TestGame();
         foreach (string one in new[] { "daily", "message", "offer" })
         {
@@ -646,13 +646,22 @@ static class Tests
                     field.GetValue(own)
                 );
             }
-            else if (field.FieldType == typeof(Dictionary<string, int>))
+            else if (field.GetValue(own) is System.Collections.IDictionary)
             {
                 count++;
                 Same(
                     "the table has " + field.Name,
                     read.RootElement.GetProperty(field.Name).GetRawText(),
                     JsonSerializer.Serialize(field.GetValue(own))
+                );
+            }
+            else if (field.FieldType == typeof(string))
+            {
+                count++;
+                Same(
+                    "the table has " + field.Name,
+                    read.RootElement.GetProperty(field.Name).GetString(),
+                    field.GetValue(own)
                 );
             }
         Same("and nothing else", read.RootElement.EnumerateObject().Count(), count);
@@ -688,10 +697,10 @@ static class Tests
             e.Host.Advance(0);
             return r;
         }
-        Same("the version", Do("version"), "2");
+        Same("the version", Do("version"), "3");
         foreach (string one in new[] { "showView", "showView.tabs", "happened.levelWon", "pay" })
             Same("has " + one, Do("has " + one), "true");
-        foreach (string one in new[] { "vibrate", "showView.video", "happened.rain", "pay.tabs", "" })
+        foreach (string one in new[] { "fly", "showView.video", "happened.rain", "pay.tabs", "" })
             Same("has not " + one, Do("has " + one), "false");
         Same("facts", Do("facts"), "tr 3");
         Same("a place", Do("open levels") + Do("open moon"), "truefalse");
@@ -706,8 +715,8 @@ static class Tests
         Same("a fact without a name", Do("track [{\"number\":2}]").StartsWith("a name has"), true);
         Same(
             "a long fact",
-            Do("track [{\"name\":\"a\",\"text\":\"" + new string('x', 101) + "\"}]"),
-            "a fact has 100 letters at most"
+            Do("track [{\"name\":\"a\",\"text\":\"" + new string('x', 61) + "\"}]"),
+            "a name has small letters, digits, - and _, and 60 at most"
         );
 
         // The groups: the same for one player, and even over many.
@@ -718,6 +727,7 @@ static class Tests
         int same = 0;
         for (int i = 0; i < 2000; i++)
         {
+            e.Game.Kept.Remove("host.player");
             e.Game.Player = "player" + i;
             int one = int.Parse(Do("group a"));
             count[one]++;
@@ -760,7 +770,11 @@ static class Tests
         for (int i = 0; i < 50; i++)
             e.Game.Used("again", "");
         e.Host.Advance(0);
-        Same("a fast finger", ((string)e.Script.Call("what")).Split(';').Length, 20);
+        Same("a fast finger touches once", (string)e.Script.Call("what"), "again=");
+        for (int i = 0; i < 50; i++)
+            e.Game.Used("f", "z" + i);
+        e.Host.Advance(0);
+        Same("a fast hand", ((string)e.Script.Call("what")).Split(';').Length, 20);
         // Those changes were of the frame before.
         e.Host.Advance(0);
         Do("change [{\"kind\":\"gone\",\"id\":\"t\"}]");
@@ -785,6 +799,11 @@ static class Tests
         e.Host.Advance(0);
         Same("a touch that is too late", (string)e.Script.Call("what"), "");
         Same("nothing to change", Do("change []"), "there is no view to change");
+        Peace();
+        Payments();
+        Players();
+        Outside();
+        Stage();
 
         foreach (
             var (what, says) in new[]
@@ -853,6 +872,8 @@ static class Tests
         Same("a name that no event can ask for", refused, "Happenings has no rain, so no event can ask for it");
         new Event("wants").Host.Tell("levelWon");
         Do(whole);
+        // The player closed the one before.
+        e.Host.Advance(5000);
         e.Game.Look();
         e.Host.End();
         Same("the end takes the view away", e.Game.Look(), "no view");
@@ -866,9 +887,19 @@ static class Tests
             "facts",
             "group",
             "has",
+            "askForRating",
             "hideView",
             "hostVersion",
+            "move",
             "openScreen",
+            "pay",
+            "play",
+            "put",
+            "remind",
+            "share",
+            "showAd",
+            "takeAway",
+            "vibrate",
             "showView",
             "track",
         };
@@ -929,6 +960,494 @@ static class Tests
             said.Contains("gets 50 gem; gets 1 skin") && said.EndsWith("no view") && e.Game.View == null,
             true
         );
+    }
+
+    const string shop =
+        "[{\"kind\":\"button\",\"id\":\"buy\",\"text\":\"Buy\",\"price\":100},{\"kind\":\"button\",\"id\":\"other\",\"text\":\"Other\"}]";
+
+    // Whoever closes a window can play on.
+    static void Peace()
+    {
+        var e = new Event("blocks");
+        string Do(string what, double ms = 0)
+        {
+            var r = (string)e.Script.Call("tries", what);
+            e.Host.Advance(ms);
+            return r;
+        }
+        Do("show " + shop);
+        e.Game.Used("close", "");
+        e.Host.Advance(0);
+        e.Game.Look();
+        Same("no screen after a close", Do("open levels"), "false");
+        Do("show " + shop);
+        e.Host.Advance(4999);
+        Same("nor a window", e.Game.Look(), "");
+        e.Host.Advance(1);
+        Same("five seconds later it comes", e.Game.Look(), "view");
+        Same("and a screen can come too", Do("open levels"), "true");
+        e.Game.Used("close", "");
+        e.Host.Advance(0);
+        Do("show " + shop);
+        e.Game.Look();
+        e.Host.Touched();
+        e.Host.Advance(0);
+        Same("a touch on the badge brings it at once", e.Game.Look(), "view");
+        Same(
+            "ten screens a minute",
+            string.Concat(Enumerable.Range(0, 12).Select(i => Do("open levels") == "true" ? "1" : "0")),
+            "111111111000"
+        );
+        e.Host.Advance(60000);
+        Same("and the next minute", Do("open levels"), "true");
+
+        // A window of version 1 waits too, and the script still gets its answer.
+        e = new Event("wants");
+        e.Try("window");
+        e.Game.Window(-1);
+        e.Host.Advance(0);
+        e.Game.Look();
+        e.Try("window");
+        Same("not at once", e.Game.Look(), "");
+        e.Host.Advance(5000);
+        Same("later", e.Game.Look(), "window |a||OK");
+        e.Game.Window(0);
+        e.Host.Advance(0);
+        Same("its answer", e.Script.Call("said"), "window 0");
+
+        // The store.
+        e.Try("buy a");
+        e.Game.Store("cancelled");
+        e.Host.Advance(60000);
+        e.Game.Look();
+        e.Try("buy a");
+        e.Host.Advance(0);
+        Same("no store after a no", e.Game.Look() + e.Script.Call("said"), "cancelled");
+        e.Try("window");
+        e.Game.Window(0);
+        e.Host.Advance(0);
+        e.Game.Look();
+        e.Try("buy a");
+        Same("the store after a touch", e.Game.Look(), "store a");
+        e.Game.Store("bought");
+        Same(
+            "the rules decide how long",
+            Again(new Event("blocks", rules: new EventRules { SecondsAfterClose = 0 })),
+            "view"
+        );
+    }
+
+    static string Again(Event e)
+    {
+        e.Script.Call("tries", "show " + shop);
+        e.Host.Advance(0);
+        e.Game.Used("close", "");
+        e.Host.Advance(0);
+        e.Game.Look();
+        e.Script.Call("tries", "show " + shop);
+        e.Host.Advance(0);
+        return e.Game.Look();
+    }
+
+    // A price belongs to the button that says it.
+    static void Payments()
+    {
+        var e = new Event("blocks");
+        string Do(string what, double ms = 0)
+        {
+            var r = (string)e.Script.Call("tries", what);
+            e.Host.Advance(ms);
+            return r;
+        }
+        void Touch(string id)
+        {
+            e.Game.Used(id, "");
+            e.Host.Advance(0);
+        }
+        Do("show " + shop);
+        Same("the price is drawn", e.Game.View, "column(button buy Buy for 100, button other Other)");
+        e.Game.Look();
+        Touch("buy");
+        Same("a touch on it pays", Do("pay 100") + e.Game.Look(), "okpays 100");
+        Same("once", Do("pay 100") + e.Game.Look(), "asks to pay 100");
+        Same("the script stands still", e.Script.IsWaiting, true);
+        Same("nothing is paid yet", e.Game.Coins, 900);
+        e.Game.Pays(true);
+        Same("not in the middle of the game", e.Game.Coins, 900);
+        e.Host.Advance(0);
+        Same("yes pays", e.Game.Look() + e.Script.Call("paid") + e.Script.IsWaiting, "pays 100okFalse");
+        e.Game.Pays(true);
+        e.Host.Advance(0);
+        Same("a second yes is none", e.Game.Look(), "");
+        Do("pay 50");
+        e.Game.Look();
+        e.Game.Pays(false);
+        e.Host.Advance(0);
+        Same("a no is an error in that line", e.Game.Look() + e.Script.Call("paid"), "the player does not want to pay");
+        Same("and it does not ask again", Do("pay 50") + e.Game.Look(), "the player does not want to pay");
+        Touch("other");
+        Do("pay 50");
+        Same("until a touch", e.Game.Look(), "asks to pay 50");
+        e.Game.Coins = 20;
+        e.Game.Pays(true);
+        e.Host.Advance(0);
+        Same("spent meanwhile", e.Game.Look() + e.Script.Call("paid"), "not enough coins");
+        e.Game.Coins = 1000;
+        Touch("buy");
+        Do("pay 99");
+        Same("another price asks", e.Game.Look(), "asks to pay 99");
+        e.Game.Pays(true);
+        e.Host.Advance(0);
+        Touch("buy");
+        Touch("other");
+        e.Game.Look();
+        Do("pay 100");
+        Same("the last touch counts", e.Game.Look(), "asks to pay 100");
+        e.Game.Pays(true);
+        e.Host.Advance(0);
+        Touch("buy");
+        e.Host.Advance(30001);
+        e.Game.Look();
+        Do("pay 100");
+        Same("for half a minute", e.Game.Look(), "asks to pay 100");
+        e.Host.End();
+        e.Game.Pays(true);
+        e.Host.Advance(0);
+        Same("a yes after the end pays nothing", e.Game.Look(), "no view");
+
+        e = new Event("blocks", rules: new EventRules { CoinsWithoutAsking = 150 });
+        Same(
+            "what the rules leave",
+            Do("pay 100") + e.Game.Look() + Do("pay 50") + e.Game.Look(),
+            "okpays 100okpays 50"
+        );
+        Do("pay 1");
+        Same("and no more", e.Game.Look(), "asks to pay 1");
+
+        foreach (
+            var (part, says) in new[]
+            {
+                ("{\"kind\":\"text\",\"price\":5}", "only a button has a price"),
+                ("{\"kind\":\"button\",\"id\":\"a\",\"price\":-5}", "no price: -5"),
+                ("{\"kind\":\"button\",\"id\":\"a\",\"price\":0.5}", "no price: 0.5"),
+                ("{\"kind\":\"gone\",\"id\":\"a\"}", "this game has no part of the kind gone"),
+                (
+                    "{\"kind\":\"row\",\"id\":\"a\"},{\"kind\":\"row\",\"id\":\"a\"}",
+                    "another id than a, please: it is taken"
+                ),
+            }
+        )
+            Same(says, new Event("blocks").Script.Call("tries", "show [" + part + "]"), says);
+
+        // A player who says no is no failure for the server.
+        var other = new TestGame();
+        e = new Event("wants", other);
+        e.Script.Unhandled = x => e.Host.Failed(x);
+        e.Script.Call("fails", "asks");
+        other.Look();
+        other.Pays(false);
+        e.Host.Advance(0);
+        Same("no report of a no", other.Look(), "");
+    }
+
+    // Groups, gifts, and events that are over.
+    static void Players()
+    {
+        // Vectors of the paper of SipHash: the key 00 01 .. 0f, and 0, 8 and 14 bytes from 00 on.
+        string Bytes(int n)
+        {
+            return string.Concat(Enumerable.Range(0, n / 2).Select(i => (char)(2 * i | 2 * i + 1 << 8)));
+        }
+        foreach (
+            var (n, want) in new[] { (0, 0x726fdb47dd0e0e31UL), (8, 0x93f5f5799a932462UL), (14, 0xf723ca908e7af2eeUL) }
+        )
+            Same("SipHash of " + n, EventHost.Mix(0x0706050403020100, 0x0f0e0d0c0b0a0908, Bytes(n)), want);
+        var game = new TestGame();
+        string Group()
+        {
+            return (string)new Event("blocks", game).Script.Call("tries", "group a");
+        }
+        string first = Group();
+        for (int i = 0; i < 20; i++)
+        {
+            game.Player = "account" + i;
+            Same("the group stays when the account comes", Group(), first);
+        }
+        // Two phones of one account that was there from the start.
+        for (int i = 0; i < 20; i++)
+        {
+            game = new TestGame { Player = "account" + i };
+            first = Group();
+            game = new TestGame { Player = "account" + i };
+            Same("and is the same on a second phone", Group(), first);
+            Same("a server can know it", EventHost.GroupOf(game.Secret, "a", "account" + i, 4) + "", first);
+        }
+        string end = "";
+        try
+        {
+            new EventHost("a", new TestGame { Player = "1", Secret = "short" });
+        }
+        catch (ArgumentException x)
+        {
+            end = x.Message;
+        }
+        Same("no account without a secret", end.Contains("Secret"), true);
+
+        // Without the clock of a server there is no gift without a name.
+        var phone = new EventHost("a", new TestGame());
+        Same(
+            "no giveItems",
+            phone.Functions.ContainsKey("giveItems") + "" + phone.Functions["has"](new object[] { "giveItems" }),
+            "FalseFalse"
+        );
+        end = "";
+        try
+        {
+            var server = new EventHost("a", new TestGame(), new EventRules { ServerClock = 1 });
+            server.Begin(
+                new JzScript(new Module(File.ReadAllBytes(Path.Combine(folder, "wants.wasm"))), server.Functions)
+            );
+        }
+        catch (InvalidOperationException x)
+        {
+            end = x.Message;
+        }
+        Same("a clock that was promised", end.Contains("script.Clock"), true);
+
+        // 300 countings a day, also when the game starts anew.
+        game = new TestGame();
+        int all = 0;
+        for (int start = 0; start < 4; start++)
+        {
+            var e = new Event("blocks", game);
+            for (int minute = 0; minute < 6; minute++)
+            {
+                e.Script.Call("tries", "track []");
+                e.Host.Advance(60000);
+            }
+            all += game.Look().Split(';').Count(x => x.Contains("tracks"));
+        }
+        Same("300 countings a day", all, 300);
+        new Event("blocks", game, day: 20001).Script.Call("tries", "track []");
+        Same("the next day", game.Look().Split(';').Length, 30);
+    }
+
+    // What leaves the game: reminders, ads, sharing, a rating, vibration.
+    static void Outside()
+    {
+        var e = new Event("blocks");
+        string Do(string what)
+        {
+            var r = (string)e.Script.Call("tries", what);
+            e.Host.Advance(0);
+            return r;
+        }
+        string Heard()
+        {
+            e.Host.Advance(0);
+            return (string)e.Script.Call("what");
+        }
+        Same("a reminder", Do("remind a 3600 Come back") + e.Game.Look(), "truereminds test/a Come back in 3600");
+        Same("two more", Do("remind b 60 B") + Do("remind c 2592000 C"), "truetrue");
+        Same("a fourth", Do("remind d 60 D"), "an event has 3 reminders at most");
+        Same("the same id takes its place", Do("remind a 60 A"), "true");
+        Same(
+            "also after a new start",
+            (string)new Event("blocks", e.Game).Script.Call("tries", "remind d 60 D"),
+            "an event has 3 reminders at most"
+        );
+        e.Game.Look();
+        Same("taken back", Do("remind b 60 ") + e.Game.Look(), "falseforgets test/b");
+        Same("makes room", Do("remind d 60 D"), "true");
+        e.Host.Advance(61000);
+        Same("those that came make room too", Do("remind e 60 E") + Do("remind f 60 F"), "truetrue");
+        foreach (string bad in new[] { "59", "2592001", "NaN", "-1" })
+            Same("a reminder in " + bad, Do("remind a " + bad + " A").StartsWith("a reminder comes after 60"), true);
+        Same("a long one", Do("remind a 60 " + new string('x', 121)), "a reminder has 120 letters at most");
+        e = new Event("blocks", new TestGame { Allows = false });
+        for (int i = 0; i < 5; i++)
+            Same("a player who allows none", Do("remind r" + i + " 60 A"), "false");
+
+        // An ad and a window of the phone open for a touch.
+        e = new Event("blocks");
+        void Touch()
+        {
+            Do("show " + shop);
+            e.Game.Used("other", "");
+            e.Host.Advance(0);
+            e.Script.Call("what");
+            e.Game.Look();
+        }
+        Do("ad gift");
+        Same("no ad by itself", e.Game.Look() + Heard(), "none");
+        Do("share Hello");
+        Same("nor a window of the phone", e.Game.Look() + Heard(), "false");
+        Touch();
+        Do("ad gift");
+        Same("an ad after a touch", e.Game.Look() + Heard(), "ad gift");
+        Do("ad gift");
+        Same("one at a time", e.Game.Look() + Heard(), "none");
+        Action<string> ad = e.Game.Ad;
+        ad("watched");
+        ad("watched");
+        Same("watched, once", Heard(), "watched");
+        Do("ad gift");
+        Same("one for one touch", e.Game.Look() + Heard(), "none");
+        Touch();
+        Do("ad gift");
+        e.Game.Ad("a word of its own");
+        Same("another word", Heard(), "none");
+        Touch();
+        Do("ad gift");
+        e.Host.Advance(600000);
+        Same("an ad service that never answers", Heard(), "none");
+        int all = 3;
+        for (int i = 0; i < 20; i++)
+        {
+            if (i == 5)
+                e = new Event("blocks", e.Game);
+            Touch();
+            Do("ad gift");
+            if (e.Game.Look() != "ad gift")
+                continue;
+            all++;
+            e.Game.Ad("closed");
+            e.Host.Advance(0);
+        }
+        Same("ten ads a day, whatever starts anew", all, 10);
+        // Counted for the player, and not for each event.
+        Same(
+            "and for all events together",
+            e.Game.Load("_/ads").EndsWith(" 10") && e.Game.Load("test/ads") == null,
+            true
+        );
+        Touch();
+        Do("share Hello");
+        string shared = e.Game.Look();
+        e.Game.Shares(true);
+        Same("shares after a touch", shared + Heard(), "shares Hello|true");
+        Touch();
+        e.Host.Advance(30001);
+        Do("share Hello");
+        Same("not half a minute later", Heard(), "false");
+
+        e = new Event("blocks");
+        Do("rate");
+        Same("no rating before a touch", e.Game.Look(), "");
+        Touch();
+        Do("rate");
+        Same("a rating after one", e.Game.Look(), "rating");
+        Touch();
+        Do("rate");
+        Same("and once", e.Game.Look(), "");
+        for (int i = 0; i < 9; i++)
+            Do("vibrate strong");
+        Same("five times a second", e.Game.Look().Split(';').Length, 5);
+        for (int i = 0; i < 90; i++)
+        {
+            e.Host.Advance(1001);
+            Do("vibrate strong");
+        }
+        Same("ten times until the next touch", e.Game.Look().Split(';').Length, 5);
+        Touch();
+        Do("vibrate light");
+        Same("and then again", e.Game.Look(), "vibrates light");
+        Same("another strength", Do("vibrate long"), "light or strong, and not long");
+    }
+
+    // Things in the scene.
+    static void Stage()
+    {
+        var e = new Event("blocks");
+        string Do(string what)
+        {
+            var r = (string)e.Script.Call("tries", what);
+            e.Host.Advance(0);
+            return r;
+        }
+        string Heard()
+        {
+            e.Host.Advance(0);
+            return (string)e.Script.Call("what");
+        }
+        string There()
+        {
+            return string.Join(",", e.Game.Stage.Values.Select(one => one.Asset));
+        }
+        Do("put a balloon sky");
+        Same("on its way", e.Game.Look() + Heard(), "puts balloon sky");
+        Same("not yet there", Do("move a sea 5"), "there is no thing a: wait for put");
+        e.Game.Brings(true);
+        e.Game.Brings(true);
+        Same("there, once", Heard() + There(), "trueballoon");
+        Do("move a sea 500");
+        Do("play a wave");
+        Same("a minute at most", e.Game.Look(), "moves balloon sea in 60; plays balloon wave");
+        Action touch = e.Game.Stage.Values.First().Touched;
+        touch();
+        touch();
+        Same("touched, once in a frame", Heard(), "a=");
+        touch();
+        Do("away a");
+        Same("a touch that is too late", Heard() + There(), "");
+        touch();
+        Same("and one after it", Heard(), "");
+        Do("put a moon sky");
+        e.Game.Brings(false);
+        Same("no such thing", Heard() + Do("play a wave"), "falsethere is no thing a: wait for put");
+
+        // It is taken away, or another one comes, while it loads.
+        Do("put a slow sky");
+        Action<bool> slow = e.Game.Brings;
+        Do("away a");
+        slow(true);
+        Same("taken away while it loads", Heard() + There(), "false");
+        Do("put a slow sky");
+        slow = e.Game.Brings;
+        Do("put a fast sky");
+        e.Game.Brings(true);
+        slow(true);
+        Same("the later one stays", Heard() + There(), "true; falsefast");
+        Do("play a wave");
+        Same("and is the one that moves", e.Game.Look().EndsWith("plays fast wave"), true);
+        for (int i = 0; i < 9; i++)
+        {
+            Do("put t" + i + " t" + i + " sky");
+            e.Game.Brings(true);
+        }
+        Heard();
+        Do("put more more sky");
+        Same("ten things", Heard(), "an event has 10 things in the scene at most");
+        Do("put t1 again sky");
+        slow = e.Game.Brings;
+        e.Host.End();
+        slow(true);
+        Same("all go with the event, also one that comes later", There(), "");
+        e = new Event("blocks");
+        Do("put close a b");
+        Same("a name of the host", Heard(), "another id than close, please: it is taken");
+        for (int i = 0; i < 20; i++)
+            e.Script.Call("tries", "put a a b");
+        e.Script.Call("tries", "put a a b");
+        Same("twenty in a frame", Heard().Contains("20 times in a frame at most"), true);
+
+        // The template: a balloon, an ad, and once a day.
+        e = new Event("balloon");
+        Same("the balloon", e.Start("balloon"), "puts balloon sky-left");
+        Same("flies", e.Go(() => e.Game.Brings(true)), "moves balloon sky-right in 40");
+        Same(
+            "caught",
+            e.Go(() => e.Game.Stage.Values.First().Touched()),
+            "gets 50 gold; takes away balloon; vibrates light; sound coins; reminds test/tomorrow A balloon is over your town again. in 86400; window You caught it!|The balloon had 50 gold on board.||Great,Again, for an ad"
+        );
+        Same("an ad", e.Go(() => e.Game.Window(1)), "ad balloon");
+        Same(
+            "again",
+            e.Go(() => e.Game.Ad("watched")),
+            "gets 50 gold; window You caught it!|50 gold more for you!||Great"
+        );
+        Same("not twice a day", new Event("balloon", e.Game).Start("balloon"), "");
+        Same("tomorrow", new Event("balloon", e.Game, null, 20001).Start("balloon"), "puts balloon sky-left");
     }
 
     static int Main(string[] a)

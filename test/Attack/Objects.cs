@@ -15,7 +15,9 @@ static class Objects
         Thieves(t, read);
         Store_(t, read);
         Types(t, read);
+#if !WASM_NO_SNAPSHOTS
         Typed(t, read);
+#endif
         Shared(t, read);
 #endif
     }
@@ -159,6 +161,7 @@ static class Objects
         );
     }
 
+#if !WASM_NO_SNAPSHOTS
     static void Typed(Tests t, Func<string, Module> read)
     {
         // A damaged state that puts a function of another type into a variable: call_ref does not look at the type.
@@ -185,6 +188,7 @@ static class Objects
         }
         t.Same("a state with a function of another type", bad, "");
     }
+#endif
 
     // ---- objects that C# and a module share, against a model of them in C#
 

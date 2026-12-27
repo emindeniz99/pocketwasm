@@ -14,6 +14,7 @@ if [ -d "$scripts/scriptc/node_modules/scriptc" ] && command -v zig > /dev/null;
 else echo "NOT TRIED: scriptc (npm ci --prefix tools/scripts/scriptc --ignore-scripts, and zig)"; fi
 wait $one $two $three
 node "$here/rules.mjs" || code=1
+if rustc --print target-libdir --target wasm32-unknown-unknown > /dev/null 2>&1 && command -v cargo > /dev/null; then CHECK=1 "$scripts/lower.sh" || code=1; else echo "NOT TRIED: whether lower.wasm is that of ../lower (cargo with wasm32-unknown-unknown)"; fi
 node "$here/build.mjs" || code=1
 node "$here/lines.mjs" || code=1
 dotnet build "$here/values" -c Release -v q -nologo -clp:NoSummary -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
@@ -31,6 +32,7 @@ node "$scripts/mcp/test.mjs" || code=1
 # The examples of the pages, as somebody copies them.
 mkdir "$out/examples"; node "$scripts/../../test/AttackAround/scripts/examples.mjs" "$scripts/../../test/AttackAround/known.txt" "$scripts/../.." "$out/examples" || code=1
 "$samples/host/run.sh" || code=1
+"$scripts/../../test/AttackBlocks/run.sh" || code=1
 if [ -d "$scripts/panel/node_modules/esbuild" ] && (cd "$scripts/panel" && node -e "require.resolve('playwright')" 2> /dev/null); then node "$scripts/panel/build.mjs" -o "$out/panel" && node "$scripts/panel/test.mjs" "$out/panel" || code=1
 else echo "NOT TRIED: the panel (npm ci --prefix tools/scripts/panel --ignore-scripts, and Playwright in the NODE_PATH)"; fi
 exit $code

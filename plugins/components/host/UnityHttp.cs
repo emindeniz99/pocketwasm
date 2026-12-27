@@ -1,11 +1,18 @@
 // The network of WasiHttp.cs in a game of Unity: UnityWebRequest. Tried on an iPad and a Moto, see docs/research/2026-12-26-phones.md.
-#if UNITY_2021_3_OR_NEWER && WASM_COMPONENTS && !WASM_NO_SERVICES
+#if UNITY_2021_3_OR_NEWER && !WASM_NO_SERVICES
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Networking;
+
+#nullable disable
+#if UNITY_5_3_OR_NEWER
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+#endif
 
 namespace WasmCore.Components
 {

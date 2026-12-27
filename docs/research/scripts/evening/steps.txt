@@ -1,0 +1,28 @@
+# In the order of worth. NAME | APP | HOW | ARGUMENTS | MOST MINUTES | WHAT IT ANSWERS
+# new-own, new-tick, new-flag: the trial at 41a7be25e as il2cpp writes it, with the tick "Faster main loop", and with it and the flag for clang (161 jumps and not 20)
+whole | new-flag | trial | | 45 | the newest core with the fast loop, compiled by Apple's clang: all parts and Stacks
+speed-own-1 | new-own | trial | speed ready-code frames | 10 | the 22 loads, by turns: what is the tick worth on an iPad?
+speed-tick-1 | new-tick | trial | speed ready-code frames | 10 |
+speed-flag-1 | new-flag | trial | speed ready-code frames | 10 | and with the flag?
+speed-flag-2 | new-flag | trial | speed ready-code frames | 10 | the other way round
+speed-tick-2 | new-tick | trial | speed ready-code frames | 10 |
+speed-own-2 | new-own | trial | speed ready-code frames | 10 |
+promises-1 | promises | pro | | 30 | SQLite, HarfBuzz, Yoga, Rapier, Kotlin with both collectors, a started QuickJS
+speed-own-3 | new-own | trial | speed ready-code frames | 10 | the third round
+speed-tick-3 | new-tick | trial | speed ready-code frames | 10 |
+speed-flag-3 | new-flag | trial | speed ready-code frames | 10 |
+tick-right | new-tick | trial | spec spec-slices spec-compiled components use stacks | 30 | the tests with the tick alone
+own-right | new-own | trial | spec spec-slices spec-compiled components network converter | 30 | the core as it is, with the cookies
+promises-2 | promises | pro | | 30 | the second round
+web-checks-components | web | web | trial5-checks m components | 6 | WebKit: what did not run yet
+web-checks-compiled | web | web | trial5-checks c spec-compiled | 6 |
+web-checks-calls | web | web | trial5-checks e stack-calls-main | 4 |
+web-checks-stack | web | web | trial5-checks f stack-compiled-main | 4 |
+web-full-all | web | web | trial5-full a spec spec-slices wasi-0.1 wasi-0.2-and-0.3 http-rules config-values-log use first-start second-start events frames speed | 6 | the setting Full
+web-full-components | web | web | trial5-full m components | 6 |
+web-full-compiled | web | web | trial5-full c spec-compiled | 6 |
+web-full-calls | web | web | trial5-full e stack-calls-main | 4 |
+web-full-stack | web | web | trial5-full f stack-compiled-main | 4 |
+web-orbit | web | web | samples 1 orbit | 3 | the two samples
+web-event | web | web | samples 2 event | 3 |
+debug | debug | trial | spec use turns stack-calls-main stack-calls-thread stack-compiled-main stack-compiled-thread | 60 | a development build, with how deep calls may go

@@ -1,0 +1,6 @@
+(module (import "wave" "fs_write" (func $w (param i32 i32 i32) (result i32)))
+ (type $n (struct (field (ref null $n)) (field (ref null $n))))
+ (memory (export "memory") 1)
+ (func $make (param i32) (result (ref $n)) (if (result (ref $n)) (local.get 0) (then (struct.new $n (call $make (i32.sub (local.get 0) (i32.const 1))) (call $make (i32.sub (local.get 0) (i32.const 1))))) (else (struct.new $n (ref.null $n) (ref.null $n)))))
+ (func $check (param (ref null $n)) (result i32) (if (result i32) (ref.is_null (local.get 0)) (then (i32.const 0)) (else (i32.add (i32.const 1) (i32.add (call $check (struct.get $n 0 (local.get 0))) (call $check (struct.get $n 1 (local.get 0))))))))
+ (func (export "entry") (result i32) (local i32 i32) (loop (local.set 1 (i32.add (local.get 1) (call $check (call $make (i32.const 10))))) (br_if 0 (i32.lt_u (local.tee 0 (i32.add (local.get 0) (i32.const 1))) (i32.const 100)))) (local.get 1)))

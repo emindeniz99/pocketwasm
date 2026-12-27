@@ -2,6 +2,13 @@ using System;
 using System.Collections.Generic;
 using WasmCore;
 
+#nullable disable
+#if UNITY_5_3_OR_NEWER
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+#endif
+
 namespace WasmCore.Scripts
 {
     /// <summary>An error of a script that it did not catch, such as a TypeError or its own throw. The script can go on. A <see cref="WasmTrap"/> is the other case: a limit or a fault, after which it cannot.</summary>
@@ -146,6 +153,14 @@ namespace WasmCore.Scripts
         }
 
 #if !WASM_NO_PAUSE
+        /// <summary>The script stands still for an answer, and there is none: it gets an Error with this message in that line, as when the function of the game throws. id: what <see cref="Wait"/> returned.</summary>
+        public void Refuse(object id, string message)
+        {
+            error = message;
+            refused = null;
+            Answer(id, Undefined);
+        }
+
         sealed class Question { }
 
         // What the script stands still for.
@@ -270,6 +285,12 @@ namespace WasmCore.Scripts
 
         /// <summary>Whether the script exports a function with this name.</summary>
         public abstract bool Has(string name);
+
+        /// <summary>How many arguments an exported function takes at most: <see cref="Call"/> refuses more.</summary>
+        public virtual int Takes(string name)
+        {
+            return int.MaxValue;
+        }
 
         /// <summary>Runs an export of the module.</summary>
         protected abstract object Run(string name, object[] arguments);

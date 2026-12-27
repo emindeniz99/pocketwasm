@@ -13,8 +13,8 @@ for sample in "$package"/Samples~/*/; do grep -q "Samples~/$(basename "$sample")
 CHECK=1 "$here/Samples/build.sh" || bad=1
 "$here/Check/make.sh" "$work/modules" || bad=1
 
-tiny="$(python3 "$here/parts.py" tiny)"
-sets=("" "WASM_SIGNATURES;WASM_COMPONENTS;WASM_GUESTS;WASM_ATOMICS" "WASM_COMPONENTS;WASM_NO_ASYNC" "$tiny" "WASM_NO_VALIDATOR;WASM_NO_URL;WASM_SIGNATURES" "${tiny/WASM_NO_PAUSE;/};WASM_GUESTS;WASM_NO_GUEST_SCRIPTS" "WASM_GUESTS;WASM_NO_GUEST_PLUGINS")
+tiny="$(python3 "$here/parts.py" tiny)"; [ -n "$tiny" ] || { echo "no symbols of Tiny: parts.py"; exit 1; }
+sets=("" "WASM_SIGNATURES;WASM_COMPONENTS;WASM_ATOMICS;WASM_GUESTS" "WASM_COMPONENTS;WASM_NO_ASYNC;WASM_BROWSER" "$tiny" "$tiny;WASM_LOWERED" "WASM_NO_VALIDATOR;WASM_NO_URL;WASM_SIGNATURES" "$tiny;WASM_GUESTS;WASM_NO_GUEST_SCRIPTS" "WASM_GUESTS;WASM_NO_GUEST_PLUGINS")
 play() { # as the editor or not, ticks
   local out; out="$(mktemp -d "$work/play.XXXX")"; mkdir "$out/run"
   dotnet build "$here/Check" -c Release -nologo -v q -clp:NoSummary "-p:Package=$package" "-p:Editor=$1" "-p:Ticks=${2//;/%3B}" "-p:BaseIntermediateOutputPath=$out/obj/" -o "$out/bin" > "$out/log" || { grep error "$out/log" | sort -u | head; return 1; }
@@ -23,6 +23,6 @@ play() { # as the editor or not, ticks
 for editor in true false; do for ticks in "${sets[@]}"; do play $editor "$ticks" || bad=1; done; done
 
 data="${UNITY_DATA:-}"; bench="${BENCH:-$HOME/.cache/csharp-wasm-core-bench}/unity"; [ -n "$data" ] || [ ! -d "$bench/Managed/UnityEngine" ] || data="$bench"
-for one in $data; do for ticks in "${sets[@]}"; do TICKS="$ticks" "$here/unity-csc.sh" "$one" "$package" "$work/unity" || bad=1; done; done
+for one in $data; do for ticks in "${sets[@]}"; do TICKS="$ticks" "$here/unity-csc.sh" "$one" "$package" "$work/unity" || bad=1; done; TICKS="WASM_NO_BEHAVIOUR;WASM_NO_URL" ONLY=package "$here/unity-csc.sh" "$one" "$package" "$work/unity" || bad=1; done
 [ -n "$data" ] || echo "NOT RUN: an editor's own compiler, for there is no UNITY_DATA and nothing from bench/unity.sh"
 [ $bad = 0 ] && echo "PACKAGE_PASS" || { echo "PACKAGE_FAIL"; exit 1; }

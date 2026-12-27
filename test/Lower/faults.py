@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""faults.py [TEXT]: plants each fault of faults.txt in a copy of tools/lower or of the core and looks whether a test notices it. TEXT: only those whose name has it. Ends with 1 when one gets through."""
+from concurrent.futures import ThreadPoolExecutor
+import os
+from pathlib import Path
+import queue
+import shutil
+import subprocess
+import sys
+import tempfile
+
+here = Path(__file__).resolve().parent
+project = here.parent.parent
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+os.environ["PATH"] += ":%s" % (Path.home() / ".cache/tools/cargo/bin")
+work = Path(tempfile.mkdtemp(prefix="faults.", dir=cache / "lower"))
+TICKS = "WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
+# Of the official tests those that are about something that is translated.
+FILES = "br_on_null call_indirect call_ref data elem exceptions_throw exceptions_throw_ref exceptions_try_table gc_array gc_array_copy gc_array_fill gc_array_init_data gc_array_init_elem gc_array_new_data gc_array_new_elem gc_br_on_cast gc_br_on_cast_fail gc_extern gc_i31 gc_ref_cast gc_ref_eq gc_ref_test gc_struct gc_type-subtyping memory64_memory64 memory64_memory_grow64 multi-memory_load0 multi-memory_memory_copy0 multi-memory_memory_grow multi-memory_store1 multi-memory_traps0 multi-memory_memory-multi ref_null return_call return_call_indirect return_call_ref simd_simd_address simd_simd_i8x16_arith simd_simd_i16x8_arith simd_simd_memory-multi simd_simd_store table table_grow".split()
+
+
+def run(*command, **more):
+    return subprocess.run([str(x) for x in command], capture_output=True, text=True, **more)
+
+
+def programs(folder, source):
+    """The test programs with a core. None, or what the compiler says."""
+    for name, project_folder in (("lower", "Lower"), ("random", "Random"), ("spec", "Spec")):
+        r = run("dotnet", "build", source / "test" / project_folder, "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", '-p:Ticks="%s"' % TICKS, "-o", folder / name)
+        if r.returncode:
+            return r.stdout[:500]
+    return None
+
+
+def noticed(lower, folder, programs):
+    """The first test that fails with this tool and these programs, or None."""
+    def ends(*command):
+        try:
+            return run(*command, timeout=200, env={**os.environ, "DOTNET_GCHeapHardLimit": "0x60000000"}).returncode
+        except subprocess.TimeoutExpired:
+            return 9
+    if run(lower, work / "objects.wasm", folder / "objects.wasm").returncode or ends("dotnet", programs / "lower/lower.dll", folder / "objects.wasm", work / "values.wasm"):
+        return "objects"
+    if run(lower, work / "threads.wasm", folder / "x.wasm").returncode != 1:
+        return "module"
+    for k, file in enumerate(random):
+        made = run("python3", here / "modules.py", lower, file)
+        (folder / "random.txt").write_text(made.stdout)
+        if ends("dotnet", programs / "random/random.dll", folder / "random.txt", "-first", "-lowered"):
+            return "random %d" % k
+    if ends("python3", here / "prepare.py", lower, cache / "tests-3.0", folder / "lowered-3.0", *FILES) or ends("dotnet", programs / "spec/spec.dll", folder / "lowered-3.0", "-lowered", "-known", work / "known.txt", *FILES):
+        return "official"
+    for old in ("legacy", "old"):
+        if ends("python3", here / "prepare.py", lower, cache / ("tests-" + old), folder / ("lowered-" + old)) or ends("dotnet", programs / "spec/spec.dll", folder / ("lowered-" + old), "-lowered", "-known", work / ("known-%s.txt" % old)):
+            return "old exceptions"
+    return None
+
+
+def one(fault):
+    name, file, old, new = fault
+    worker = workers.get()
+    try:
+        folder = Path(tempfile.mkdtemp(prefix="one.", dir=work))
+        if file.endswith(".cs"):
+            shutil.copytree(project / "src/WasmCore", folder / "src/WasmCore", ignore=shutil.ignore_patterns("obj", "bin"))
+            shutil.copytree(project / "test", folder / "test", ignore=shutil.ignore_patterns("obj", "bin"))
+            plant(folder / "src/WasmCore" / file, old, new)
+            problem = programs(folder / "programs", folder)
+            return name, "does not compile: " + problem if problem else noticed(good, folder, folder / "programs")
+        shutil.copytree(project / "tools/lower", folder / "tool", ignore=shutil.ignore_patterns("target"))
+        plant(folder / "tool" / (file if file == "build.rs" else "src/" + file), old, new)
+        r = build(folder / "tool", worker)
+        if r.returncode:
+            return name, "does not compile: " + r.stderr[-700:]
+        shutil.copy(worker / "release/lower", folder / "lower")
+        return name, noticed(folder / "lower", folder, plain)
+    finally:
+        workers.put(worker)
+
+
+def plant(file, old, new):
+    text = file.read_text()
+    assert text.count(old) >= 1, (file.name, old)
+    file.write_text(text.replace(old, new, 1))
+
+
+def build(tool, target):
+    return run("cargo", "build", "-q", "--release", "--locked", "--target-dir", target, "--manifest-path", tool / "Cargo.toml", env={**os.environ, "CARGO_PROFILE_RELEASE_LTO": "off", "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "16", "CARGO_PROFILE_RELEASE_OPT_LEVEL": "1"})
+
+
+faults = []
+for part in (here / "faults.txt").read_text().split("\n\n")[1:]:
+    lines = part.strip("\n").split("\n")
+    text = {c: "\n".join(x[2:] for x in lines[2:] if x[:2] == c) for c in ("< ", "> ")}
+    faults.append((lines[0], lines[1], text["< "], text["> "]))
+if len(sys.argv) > 1:
+    faults = [f for f in faults if sys.argv[1] in f[0]]
+random = []
+for k, (script, parts, count) in enumerate((("objects.js", "", 300), ("objects.js", "simd exceptions", 300), ("make.js", "simd tail exceptions memories", 300), ("make.js", "exceptions", 300), ("make.js", "simd operations", 30), ("make.js", "tail", 1500))):
+    file = work / ("random%d.txt" % k)
+    file.write_text(run("node", "--experimental-wasm-exnref", project / "test/Random" / script, 4000 + k, count, parts).stdout)
+    random.append(file)
+assert run("wasm-tools", "parse", here / "objects.wat", "-o", work / "objects.wasm").returncode == 0
+assert run("wasm-tools", "parse", here / "values.wat", "-o", work / "values.wasm").returncode == 0
+assert run("wasm-tools", "parse", "-", "-o", work / "threads.wasm", input="(module (memory 1 1 shared) (func (drop (i32.atomic.load (i32.const 0)))))").returncode == 0
+assert build(project / "tools/lower", work / "target0").returncode == 0
+good = work / "lower"
+shutil.copy(work / "target0/release/lower", good)
+plain = work / "programs"
+assert programs(plain, project) is None
+# The test program wants each line of the list to fail.
+(work / "known.txt").write_text("".join(x + "\n" for x in (here / "known.txt").read_text().split("\n") if x.startswith("lowered-3.0") and x.split(" ")[1].split(":")[0] in FILES))
+(work / "known-legacy.txt").write_text("".join(x + "\n" for x in (here / "known.txt").read_text().split("\n") if x.startswith("lowered-legacy")))
+(work / "known-old.txt").touch()
+(work / "none").mkdir()
+first = noticed(good, work / "none", plain)
+assert first is None, "without a fault it fails: " + first
+workers = queue.Queue()
+count = max(1, (os.cpu_count() or 2) // 2)
+for k in range(count):
+    workers.put(work / ("target%d" % k))
+through = 0
+with ThreadPoolExecutor(count) as pool:
+    for name, by in pool.map(one, faults):
+        if by is None or by.startswith("does not"):
+            through += 1
+        print(("NOT NOTICED  " if by is None else "noticed by %-10s " % by) + name, flush=True)
+print("%d faults, %d not noticed; %s" % (len(faults), through, work))
+sys.exit(through > 0)

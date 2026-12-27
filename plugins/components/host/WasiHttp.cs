@@ -1,9 +1,16 @@
 // HTTP for programs of WASI, over one function of the game. The plugins wasi2http.wasm and http3.wasm make the interfaces wasi:http of it. Copy this file into your game, change the rules, not the checks.
-#if WASM_COMPONENTS && !WASM_NO_SERVICES
+#if !WASM_NO_SERVICES
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
+
+#nullable disable
+#if UNITY_5_3_OR_NEWER
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+#endif
 
 namespace WasmCore.Components
 {
@@ -131,6 +138,7 @@ namespace WasmCore.Components
             this.send = send ?? throw new ArgumentNullException(nameof(send));
         }
 
+#if WASM_COMPONENTS
         /// <summary>As <see cref="ComponentInstance.Start"/>, with the network for the plugins that want it.</summary>
         public ComponentInstance Start(
             Services services,
@@ -152,6 +160,7 @@ namespace WasmCore.Components
                 imports.Add(new ComponentInstance(one, functions, store));
             return new ComponentInstance(program, imports, store);
         }
+#endif
 
         static long Now
         {
@@ -241,7 +250,7 @@ namespace WasmCore.Components
 
         // ---- the functions for the plugins: services.wit
 
-        /// <summary>The functions of app:services/http and async-http, as the module "http". <see cref="Start"/> does this.</summary>
+        /// <summary>The functions of app:services/http and async-http, as the module "http". Start does this. For a component that the converter made a module of, give the imports to its instance.</summary>
         public Imports AddTo(Imports imports)
         {
             // open(): a number for a new request, or -error.

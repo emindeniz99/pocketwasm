@@ -18,6 +18,27 @@ namespace WasmCore.Guests.Generator
             Hide =
                 "[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)] ";
 
+        /// <summary>Members that a type cannot have itself, beside AddTo and GuestEnd with a number.</summary>
+        public static readonly string[] Own =
+        {
+            "GuestType",
+            "GuestAdd",
+            "GuestMembers",
+            "GuestObject",
+            "GuestFlat",
+            "GuestRead",
+            "GuestPut",
+            "GuestTake",
+            "GuestGive",
+            "GuestOwns",
+        };
+
+        /// <summary>Whether guests get this record from C#: Reach.IsGiven.</summary>
+        public Func<Shape, bool> IsGiven;
+
+        // While a record is read whose objects the guest gives away.
+        bool owns;
+
         readonly StringBuilder text = new StringBuilder();
         readonly SortedDictionary<string, string> lists = new SortedDictionary<string, string>(StringComparer.Ordinal);
         int depth,
@@ -80,16 +101,34 @@ namespace WasmCore.Guests.Generator
             bool isNamed = !t.ContainingNamespace.IsGlobalNamespace;
             if (isNamed)
             {
-                Line("namespace " + t.ContainingNamespace.ToDisplayString());
+                Line("namespace " + Shapes.SpaceOf(t));
                 Line("{");
             }
-            Line("partial " + (t.TypeKind == TypeKind.Struct ? "struct " : "class ") + t.Name);
-            Half(Scripts, () => Line(": " + implements));
+            Line("partial " + KeywordOf(t) + " " + Shapes.Id(t.Name));
+            if (implements != null)
+                Half(Scripts, () => Line(": " + implements));
             Line("{");
             body();
             Line("}");
             if (isNamed)
                 Line("}");
+        }
+
+        static string KeywordOf(INamedTypeSymbol t)
+        {
+            var syntax = (Microsoft.CodeAnalysis.CSharp.Syntax.TypeDeclarationSyntax)
+                t.DeclaringSyntaxReferences[0].GetSyntax();
+            string word = syntax.Keyword.Text;
+            return word == "record" && t.TypeKind == TypeKind.Struct ? "record struct" : word;
+        }
+
+        // C# can be compiled so that a cast of a number that does not fit is an exception. These casts mean the bits.
+        void Unchecked(Action body)
+        {
+            Line("unchecked");
+            Line("{");
+            body();
+            Line("}");
         }
 
         // A game can leave out the half that it does not need. The compiler of the game sees its defines, so the generator does not look at them.
@@ -143,14 +182,21 @@ namespace WasmCore.Guests.Generator
                             uses.Add(one);
                 Half(Plugins, () =>
                 {
+                    owns = IsGiven(s) && s.HasObject;
+                    if (s.HasObject)
+                        Line(Hide + "public const bool GuestOwns = " + (owns ? "true" : "false") + ";");
                     Reads("GuestFlat(" + W + "Call c, " + G + "GuestMemory m, int i)", s, f =>
                         Flat(f.Shape, "i + " + f.Register)
                     );
                     Reads("GuestRead(" + G + "GuestMemory m, int at)", s, f => Read(f.Shape, "at + " + f.At));
+                    owns = false;
                     Line(Hide + "public void GuestPut(" + G + "GuestMemory m, int at)");
                     Line("{");
-                    foreach (Field f in s.Fields)
-                        Put(f.Shape, "at + " + f.At, f.Symbol.Name);
+                    Unchecked(() =>
+                    {
+                        foreach (Field f in s.Fields)
+                            Put(f.Shape, "at + " + f.At, "this." + Shapes.Id(f.Symbol.Name));
+                    });
                     Line("}");
                 });
                 Half(Scripts, () =>
@@ -167,7 +213,7 @@ namespace WasmCore.Guests.Generator
                     Line("{");
                     Line("p.GiveFields(GuestType);");
                     foreach (Field f in s.Fields)
-                        Give(f.Shape, f.Symbol.Name);
+                        Give(f.Shape, "this." + Shapes.Id(f.Symbol.Name));
                     Line("}");
                     Line("void " + G + "IGuestCopy.Give(" + G + "Packed p)");
                     Line("{");
@@ -181,10 +227,13 @@ namespace WasmCore.Guests.Generator
         {
             Line(Hide + "public static " + s.Code + " " + head);
             Line("{");
-            Line("var r = new " + s.Code + "();");
-            foreach (Field f in s.Fields)
-                Line("r." + f.Symbol.Name + " = " + read(f) + ";");
-            Line("return r;");
+            Unchecked(() =>
+            {
+                Line("var r = new " + s.Code + "();");
+                foreach (Field f in s.Fields)
+                    Line("r." + Shapes.Id(f.Symbol.Name) + " = " + read(f) + ";");
+                Line("return r;");
+            });
             Line("}");
         }
 
@@ -201,7 +250,13 @@ namespace WasmCore.Guests.Generator
             Line("{");
             for (int i = 0; i < s.Fields.Count; i++)
                 Line(
-                    "case " + i + ": r." + s.Fields[i].Symbol.Name + " = " + Take(s.Fields[i].Shape, "p") + "; break;"
+                    "case "
+                        + i
+                        + ": r."
+                        + Shapes.Id(s.Fields[i].Symbol.Name)
+                        + " = "
+                        + Take(s.Fields[i].Shape, "p")
+                        + "; break;"
                 );
             Line("default: p.Skip(); continue;");
             Line("}");
@@ -224,7 +279,8 @@ namespace WasmCore.Guests.Generator
         {
             Part(c.Symbol, G + "IGuest", () =>
             {
-                bool hides = c.Symbol.BaseType != null && Shapes.Mark(c.Symbol.BaseType) != null;
+                INamedTypeSymbol above = Shapes.Above(c.Symbol);
+                bool hides = above != null;
                 Half(Scripts, () =>
                 {
                     string letters = "gsm";
@@ -235,7 +291,7 @@ namespace WasmCore.Guests.Generator
                             + string.Concat(
                                 c.Members.Select(m => "\n" + (m.IsLater ? 'a' : letters[(int)m.Use]) + " " + m.Name)
                             ),
-                        hides ? Shapes.CodeOf(c.Symbol.BaseType) + ".GuestType" : null,
+                        hides ? Shapes.CodeOf(above) + ".GuestType" : null,
                         c.Uses.Select(u => u.Code).Concat(Below(c)),
                         hides
                     );
@@ -257,6 +313,9 @@ namespace WasmCore.Guests.Generator
                 {
                     if (c.Root != null)
                         Add(c, hides);
+                    // Most classes with a name are no object of another one.
+                    if (c.Root != null && !IsObject(c))
+                        return;
                     Line(
                         "/// <summary>Adds the functions of an object of this class, which the guest names by a number.</summary>"
                     );
@@ -271,11 +330,9 @@ namespace WasmCore.Guests.Generator
                             + "GuestMemory m)"
                     );
                     Line("{");
-                    Line("string start = \"[method]\" + type + \".\";");
-                    foreach (Member m in c.Members)
-                        Compiled(m, m.Kebab, c);
-                    Line("imports.Add(at, \"[resource-drop]\" + type, \"i:\", c => m.Drop(c.Int(0)));");
+                    Line("m.Add(imports, at, type, " + Quote(ListOf(c, true)) + ", GuestObject);");
                     Line("}");
+                    Code(c, "static long GuestObject", c);
                 });
             });
         }
@@ -303,39 +360,96 @@ namespace WasmCore.Guests.Generator
             Line("{");
             Line("const string at = " + Quote("guest:" + name + "/" + name) + ";");
             Line("var m = (host ?? new " + W + "GuestHost()).Memory;");
-            foreach (Member m in c.Members)
-                Compiled(m, m.Kebab, null);
+            Line("m.Add(imports, at, null, " + Quote(ListOf(c, false)) + ", GuestMembers);");
             foreach ((string code, string name) one in Objects(c))
                 Line(one.code + ".GuestAdd(imports, at, " + Quote(one.name) + ", m);");
             Line("return imports;");
             Line("}");
+            Code(c, "long GuestMembers", null);
         }
 
         /// <summary>The classes that a guest can reach from this one, as resources of its interface.</summary>
         public Func<Class, IEnumerable<(string code, string name)>> Objects;
+
+        /// <summary>Whether a guest can get an object of this class.</summary>
+        public Func<Class, bool> IsObject;
 
         /// <summary>The classes that extend this one.</summary>
         public Func<Class, IEnumerable<string>> Below;
 
         // ---- a member for compiled guests
 
-        void Compiled(Member m, string name, Class self)
+        static string FlatOf(Member m, bool isObject)
         {
-            string flat = (self != null ? "i" : "") + string.Concat(m.Arguments.Select(a => a.Shape.Flat));
-            bool packs = flat.Length > 16;
-            if (packs)
-                flat = "i";
-            // One register comes back as the result; more, and each result<..>, goes to a place that the guest gives.
-            bool isPlaced = m.CanFail || m.Result != null && m.Result.Flat.Length > 1;
-            int offset = m.Result != null && m.CanFail ? Math.Max(4, m.Result.Align) : 4;
-            string signature =
-                flat + (isPlaced ? "i" : "") + ":" + (!isPlaced && m.Result != null ? m.Result.Flat : "");
-            variables = 0;
-            Line(
-                "imports.Add(at, " + (self != null ? "start + " : "") + Quote(name) + ", " + Quote(signature) + ", c =>"
+            return (isObject ? "i" : "") + string.Concat(m.Arguments.Select(a => a.Shape.Flat));
+        }
+
+        // More arguments than that stand at one place in the memory of the guest.
+        static bool Packs(string flat)
+        {
+            return flat.Length > 16;
+        }
+
+        // One register comes back as the result; more, and each result<..>, goes to a place that the guest gives.
+        static bool IsPlaced(Member m)
+        {
+            return m.CanFail || m.Result != null && m.Result.Flat.Length > 1;
+        }
+
+        // A line for each member: its name and its registers.
+        static string ListOf(Class c, bool isObject)
+        {
+            return string.Join(
+                "\n",
+                c.Members.Select(m =>
+                {
+                    string flat = FlatOf(m, isObject);
+                    return m.Kebab
+                        + " "
+                        + (Packs(flat) ? "i" : flat)
+                        + (IsPlaced(m) ? "i" : "")
+                        + ":"
+                        + (!IsPlaced(m) && m.Result != null ? m.Result.Flat : "");
+                })
             );
+        }
+
+        // One function for all members: IL2CPP makes several times the code of a function for each.
+        void Code(Class c, string head, Class self)
+        {
+            Line(head + "(int member, " + W + "Call c, " + G + "GuestMemory m)");
             Line("{");
-            Line("m.Enter(c);");
+            Unchecked(() =>
+            {
+                Line("switch (member)");
+                Line("{");
+                for (int i = 0; i < c.Members.Count; i++)
+                {
+                    Line("case " + i + ":");
+                    Line("{");
+                    Compiled(c.Members[i], self, "GuestEnd" + (self != null ? "Object" : "") + i);
+                    Line("}");
+                }
+                Line("default: return 0;");
+                Line("}");
+            });
+            Line("}");
+            foreach (string one in ends)
+            foreach (string line in one.Split('\n'))
+                if (line.Length > 0)
+                    Line(line);
+            ends.Clear();
+        }
+
+        // Functions for what a task gives, which stand behind the one that begins it.
+        readonly List<string> ends = new List<string>();
+
+        void Compiled(Member m, Class self, string end)
+        {
+            bool packs = Packs(FlatOf(m, self != null)),
+                isPlaced = IsPlaced(m);
+            int offset = m.Result != null && m.CanFail ? Math.Max(4, m.Result.Align) : 4;
+            variables = 0;
             int register = self != null ? 1 : 0,
                 at = self != null ? 4 : 0;
             if (packs)
@@ -372,7 +486,7 @@ namespace WasmCore.Guests.Generator
                 at += a.Shape.Size;
             }
             if (isPlaced)
-                Line("int to = c.Int(" + flat.Length + ");");
+                Line("int to = c.Int(" + (packs ? 1 : register) + ");");
             if (m.CanFail)
             {
                 Line("try");
@@ -381,29 +495,54 @@ namespace WasmCore.Guests.Generator
             string call = CallOf(m, on, names);
             if (m.IsLater)
             {
-                Line("return m.Later(c, " + call + (m.IsValueTask ? ".AsTask()" : "") + ", t =>");
-                Line("{");
-                if (m.CanFail)
-                {
-                    Line("try");
-                    Line("{");
-                }
-                Results(m, "((" + TaskOf(m) + ")t).GetAwaiter().GetResult()", isPlaced, offset);
-                if (m.CanFail)
-                    Catch(offset);
-                Line("}, " + (!isPlaced && m.Result != null ? "true" : "false") + ");");
+                Line(
+                    "return m.Later(c, "
+                        + call
+                        + (m.IsValueTask ? ".AsTask()" : "")
+                        + ", "
+                        + end
+                        + ", "
+                        + (isPlaced ? "to" : "0")
+                        + ", "
+                        + (!isPlaced && m.Result != null ? "true" : "false")
+                        + ");"
+                );
+                ends.Add(
+                    Aside(() =>
+                    {
+                        Line(
+                            "static long "
+                                + end
+                                + "("
+                                + G
+                                + "GuestMemory m, global::System.Threading.Tasks.Task t, int to)"
+                        );
+                        Line("{");
+                        Unchecked(() =>
+                        {
+                            if (m.CanFail)
+                            {
+                                Line("try");
+                                Line("{");
+                            }
+                            Results(m, "((" + TaskOf(m) + ")t).GetAwaiter().GetResult()", isPlaced, offset);
+                            if (m.CanFail)
+                                Catch(offset);
+                        });
+                        Line("}");
+                    })
+                );
             }
             else
                 Results(m, call, isPlaced, offset);
             if (m.CanFail)
                 Catch(offset);
-            Line("});");
         }
 
         void Catch(int offset)
         {
             Line("}");
-            Line("catch (global::System.Exception e) when (!(e is " + W + "WasmTrap))");
+            Line("catch (global::System.Exception e) when (!m.IsOwn(e))");
             Line("{");
             Line("return m.Failed(to, " + offset + ", e);");
             Line("}");
@@ -429,7 +568,9 @@ namespace WasmCore.Guests.Generator
 
         static string CallOf(Member m, string on, List<string> names)
         {
-            string member = on + "." + m.Symbol.Name;
+            if (m.IsCovered)
+                on = "((" + Shapes.CodeOf(m.Symbol.ContainingType) + ")" + on + ")";
+            string member = on + "." + Shapes.Id(m.Symbol.Name);
             return m.Use == Use.Get ? member
                 : m.Use == Use.Set ? member + " = " + names[0]
                 : member + "(" + string.Join(", ", names) + ")";
@@ -470,9 +611,16 @@ namespace WasmCore.Guests.Generator
             }
         }
 
-        static string ObjectOf(Shape s, string number)
+        string ObjectOf(Shape s, string number)
         {
-            return "(m.Object(" + number + ") as " + s.Code + " ?? throw m.Wrong(" + Quote(s.Symbol.Name) + "))";
+            return "(m."
+                + (owns ? "Taken(" : "Object(")
+                + number
+                + ") as "
+                + s.Code
+                + " ?? throw m.Wrong("
+                + Quote(s.Symbol.Name)
+                + "))";
         }
 
         string Case(Shape s, string number)
@@ -506,7 +654,7 @@ namespace WasmCore.Guests.Generator
                 case Kind.Object:
                     return "m.Keep(" + v + ", " + Quote("a " + s.Symbol.Name) + ")";
                 case Kind.Record:
-                    return Register(s.Fields[0].Shape, v + "." + s.Fields[0].Symbol.Name);
+                    return Register(s.Fields[0].Shape, v + "." + Shapes.Id(s.Fields[0].Symbol.Name));
                 default:
                     return v;
             }
@@ -591,11 +739,15 @@ namespace WasmCore.Guests.Generator
                     Line("m.PutText(" + at + ", " + v + ");");
                     break;
                 case Kind.Bytes:
-                    Line("m.PutBytes(" + at + ", " + G + "GuestMemory.NotNull(" + v + ", \"an array\"));");
+                    Line("m.PutBytes(" + at + ", " + v + ");");
                     break;
                 case Kind.List:
-                    Line(PutList(s) + "(m, " + at + ", " + v + ");");
+                {
+                    string x = Variable();
+                    Line("var " + x + " = " + v + ";");
+                    Line("m.PutPair(" + at + ", " + PutList(s) + "(m, " + x + "), " + x + "." + CountOf(s) + ");");
                     break;
+                }
                 case Kind.Option:
                 {
                     string x = Variable();
@@ -632,6 +784,9 @@ namespace WasmCore.Guests.Generator
         static string NewArray(Shape element, string count)
         {
             string code = element.Code;
+            // int[]?[] has the same code as int[][].
+            if (element.Kind == Kind.Option && !element.Of.Symbol.IsValueType)
+                element = element.Of;
             int i = code.IndexOf('[');
             // An array in the arguments of a generic type is not the one.
             if (i < 0 || element.Kind != Kind.List && element.Kind != Kind.Bytes || element.IsListClass)
@@ -671,48 +826,261 @@ namespace WasmCore.Guests.Generator
 
         string ReadList(Shape s)
         {
-            return List("Read", s, () =>
+            return List(owns && s.HasObject ? "Own" : "Read", s, () =>
                 Aside(() =>
                 {
-                    Line("public static " + s.Code + " Read_" + s.Word + "(" + G + "GuestMemory m, int at, int count)");
+                    string how = owns && s.HasObject ? "Own_" : "Read_";
+                    Line(
+                        "public static " + s.Code + " " + how + s.Word + "(" + G + "GuestMemory m, int at, int count)"
+                    );
                     Line("{");
                     Line("m.List(at, count, " + s.Of.Size + ", " + (8 + s.Of.Size * 2) + ");");
                     Line("var r = " + (s.IsListClass ? "new " + s.Code + "(count)" : NewArray(s.Of, "count")) + ";");
-                    Line("for (int i = 0; i < count; i++, at += " + s.Of.Size + ")");
-                    Line(s.IsListClass ? "r.Add(" + Read(s.Of, "at") + ");" : "r[i] = " + Read(s.Of, "at") + ";");
+                    Unchecked(() =>
+                    {
+                        Line("for (int i = 0; i < count; i++, at += " + s.Of.Size + ")");
+                        Line(s.IsListClass ? "r.Add(" + Read(s.Of, "at") + ");" : "r[i] = " + Read(s.Of, "at") + ";");
+                    });
                     Line("return r;");
                     Line("}");
                 })
             );
         }
 
+        static string CountOf(Shape s)
+        {
+            return s.IsListClass ? "Count" : "Length";
+        }
+
+        // It makes room for the list, fills it and gives its place.
         string PutList(Shape s)
         {
             return List("Put", s, () =>
                 Aside(() =>
                 {
-                    Line("public static void Put_" + s.Word + "(" + G + "GuestMemory m, int at, " + s.Code + " all)");
+                    Line("public static int Put_" + s.Word + "(" + G + "GuestMemory m, " + s.Code + " all)");
                     Line("{");
                     Line(
                         "int count = "
                             + G
                             + "GuestMemory.NotNull(all, \"a list\")."
-                            + (s.IsListClass ? "Count" : "Length")
-                            + ", to = m.Room(count, "
+                            + CountOf(s)
+                            + ", at = m.Room(count, "
                             + s.Of.Size
                             + ", "
                             + s.Of.Align
                             + ");"
                     );
-                    Line("m.PutInt(at, to);");
-                    Line("m.PutInt(at + 4, count);");
-                    Line("for (int i = 0; i < count; i++, to += " + s.Of.Size + ")");
+                    Line("for (int i = 0, to = at; i < count; i++, to += " + s.Of.Size + ")");
                     Line("{");
-                    Put(s.Of, "to", "all[i]");
+                    Unchecked(() => Put(s.Of, "to", "all[i]"));
                     Line("}");
+                    Line("return at;");
                     Line("}");
                 })
             );
+        }
+
+        // ---- what a guest offers
+
+        /// <summary>The methods of a class with [GuestExports], and its constructor.</summary>
+        public void Offered(Class c)
+        {
+            Part(c.Symbol, null, () =>
+                Half(Plugins, () =>
+                {
+                    Line("readonly " + G + "GuestCalls guestCalls;");
+                    Line(
+                        "/// <summary>The functions of a plugin. canLack: one that the plugin does not have is an error when you call it, and not now; Has says which are there. The host has the limits for what the plugin gives.</summary>"
+                    );
+                    Line(
+                        "public "
+                            + Shapes.Id(c.Symbol.Name)
+                            + "("
+                            + W
+                            + "Instance guest, bool canLack = false, "
+                            + W
+                            + "GuestHost host = null)"
+                    );
+                    Line("{");
+                    Line(
+                        "guestCalls = new "
+                            + G
+                            + "GuestCalls(guest, host, "
+                            + Quote(c.Interface)
+                            + ", "
+                            + Quote(string.Join("\n", c.Members.Select(OfferOf)))
+                            + ", canLack);"
+                    );
+                    Line("}");
+                    Line("/// <summary>Whether the plugin has this method: Has(nameof(Greet)).</summary>");
+                    Line("public bool Has(string method)");
+                    Line("{");
+                    Line("switch (method)");
+                    Line("{");
+                    for (int i = 0; i < c.Members.Count; i++)
+                        Line("case " + Quote(c.Members[i].Symbol.Name) + ": return guestCalls.Has(" + i + ");");
+                    Line("default: return false;");
+                    Line("}");
+                    Line("}");
+                    for (int i = 0; i < c.Members.Count; i++)
+                        Offered(c.Members[i], i);
+                })
+            );
+        }
+
+        // Its name and its registers. More than one for the result stand in the memory of the guest, and it gives their place.
+        static string OfferOf(Member m)
+        {
+            string flat = FlatOf(m, false);
+            return m.Kebab
+                + " "
+                + (Packs(flat) ? "i" : flat)
+                + ":"
+                + (
+                    IsPlaced(m) ? "i"
+                    : m.Result != null ? m.Result.Flat
+                    : ""
+                );
+        }
+
+        void Offered(Member m, int number)
+        {
+            variables = 0;
+            List<string> names = m.Arguments.Select(a => Variable()).ToList();
+            Line(
+                "public partial "
+                    + (m.Result == null ? "void" : m.Result.Code)
+                    + " "
+                    + Shapes.Id(m.Symbol.Name)
+                    + "("
+                    + string.Join(", ", m.Arguments.Select((a, i) => a.Shape.Code + " " + names[i]))
+                    + ")"
+            );
+            Line("{");
+            Unchecked(() =>
+            {
+                Line("long[] a = guestCalls.Begin(" + number + ", out var m);");
+                if (Packs(FlatOf(m, false)))
+                {
+                    int size = 0,
+                        align = 1;
+                    var at = new List<int>();
+                    foreach (Argument a in m.Arguments)
+                    {
+                        size = Shape.Up(size, a.Shape.Align);
+                        at.Add(size);
+                        size += a.Shape.Size;
+                        align = Math.Max(align, a.Shape.Align);
+                    }
+                    Line("int all = m.Room(1, " + Shape.Up(size, align) + ", " + align + ");");
+                    for (int i = 0; i < names.Count; i++)
+                        Put(m.Arguments[i].Shape, "all + " + at[i], names[i]);
+                    Line("a[0] = all;");
+                }
+                else
+                {
+                    int register = 0;
+                    for (int i = 0; i < names.Count; i++)
+                    {
+                        Set(m.Arguments[i].Shape, register, names[i]);
+                        register += m.Arguments[i].Shape.Flat.Length;
+                    }
+                }
+                Line("long r = guestCalls.Call(" + number + ");");
+                if (IsPlaced(m))
+                {
+                    int offset =
+                        !m.CanFail ? 0
+                        : m.Result != null ? Math.Max(4, m.Result.Align)
+                        : 4;
+                    Line("int to = (int)r;");
+                    if (m.CanFail)
+                    {
+                        Line("if (m.Which(m.Byte(to), 2) != 0)");
+                        Line("{");
+                        Line("string error = m.Text(m.Int(to + " + offset + "), m.Int(to + " + (offset + 4) + "));");
+                        Line("guestCalls.End(" + number + ", r);");
+                        Line("throw new " + W + "GuestFailed(error);");
+                        Line("}");
+                    }
+                    if (m.Result != null)
+                        Line(m.Result.Code + " result = " + Read(m.Result, "to + " + offset) + ";");
+                }
+                else if (m.Result != null)
+                    Line(m.Result.Code + " result = " + Given(m.Result) + ";");
+                Line("guestCalls.End(" + number + ", r);");
+                if (m.Result != null)
+                    Line("return result;");
+            });
+            Line("}");
+        }
+
+        // A value from the one register of a result.
+        string Given(Shape s)
+        {
+            switch (s.Kind)
+            {
+                case Kind.Bool:
+                    return "(int)r != 0";
+                case Kind.F32:
+                    return W + "Bits.Float(r)";
+                case Kind.F64:
+                    return W + "Bits.Double(r)";
+                case Kind.Enum:
+                    return Case(s, "(int)r");
+                case Kind.Record:
+                    return "new "
+                        + s.Code
+                        + " { "
+                        + Shapes.Id(s.Fields[0].Symbol.Name)
+                        + " = "
+                        + Given(s.Fields[0].Shape)
+                        + " }";
+                default:
+                    return "(" + s.Code + ")r";
+            }
+        }
+
+        // Puts a value into registers, from number i on.
+        void Set(Shape s, int i, string v)
+        {
+            switch (s.Kind)
+            {
+                case Kind.Text:
+                    Line("m.SetText(a, " + i + ", " + v + ");");
+                    break;
+                case Kind.Bytes:
+                    Line("m.SetBytes(a, " + i + ", " + v + ");");
+                    break;
+                case Kind.List:
+                {
+                    string x = Variable();
+                    Line("var " + x + " = " + v + ";");
+                    Line("a[" + i + "] = " + PutList(s) + "(m, " + x + ");");
+                    Line("a[" + (i + 1) + "] = " + x + "." + CountOf(s) + ";");
+                    break;
+                }
+                // Without a value the registers behind it keep what an earlier call had, and no guest looks there.
+                case Kind.Option:
+                {
+                    string x = Variable();
+                    Line("var " + x + " = " + v + ";");
+                    Line("a[" + i + "] = " + x + " == null ? 0 : 1;");
+                    Line("if (" + x + " != null)");
+                    Line("{");
+                    Set(s.Of, i + 1, s.Of.Symbol.IsValueType ? x + ".Value" : x);
+                    Line("}");
+                    break;
+                }
+                case Kind.Record:
+                    foreach (Field f in s.Fields)
+                        Set(f.Shape, i + f.Register, v + "." + Shapes.Id(f.Symbol.Name));
+                    break;
+                default:
+                    Line("a[" + i + "] = " + Register(s, v) + ";");
+                    break;
+            }
         }
 
         // ---- a member for scripts

@@ -9,15 +9,15 @@ source, page = project / "src/WasmCore", project / "docs/how-it-works.md"
 HOUR = 680  # lines that somebody reads in an hour, with care: as much code as 400 lines before the formatter
 # What to read together, in this order, and what to look for.
 ORDER = [
-    ("Limits WasmTrap Operations Externs Imports", "the words that all others use: `Ins`, `Function`, `Call`"),
+    ("Limits WasmTrap Operations Externs Imports Checks Frame", "the words that all others use: `Ins`, `Function`, `Call`"),
     ("Reader Module", "nothing is read beyond the end, no list is longer than the file"),
     ("Validator References Objects", "against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types"),
     ("Compiler", "the second table above. Take your time with `last`, `target`, `copies` and `clean`"),
     ("Interpreter Store Numerics Trace", "`Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it"),
     ("Memory Memories", "sizes near 2^31 and 2^32, values across two pieces"),
     ("Instance", "the order of what is made, and what a failure in the middle leaves"),
-    ("Heap Exceptions", "what the collector sees, and when"),
-    ("Pause Stacks Atomics Joiner NewCode", "what waits while something else runs or goes"),
+    ("Heap Exceptions Lowered", "what the collector sees, and when"),
+    ("Pause Stacks Switching Atomics Joiner NewCode", "what waits while something else runs or goes"),
     ("Snapshot SavedStart TwoPlaces KeptFile Loader Signature", "files that somebody changed. The curve in `Signature` needs an expert"),
     ("Services Files Wasi", "names and sizes that a program chooses"),
     ("Simd", "much, and simple: one operation after the other"),

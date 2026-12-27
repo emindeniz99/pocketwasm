@@ -50,8 +50,9 @@ static class Program
         foreach (bool key in new[] { false, true })
         {
             string how = key ? ", with a key" : ", without a key";
-            string one = key ? "one.1.signed.wasm" : "one.wasm",
-                two = key ? "two.2.signed.wasm" : "two.wasm";
+            string end = key ? ".signed.wasm" : ".wasm",
+                one = "one.1" + end,
+                two = "two.2" + end;
             NewPhone();
             UnityWebRequest.Server[url] = File_(one);
             t.Same("a module of a server" + how, Start(1, key), "1");
@@ -69,31 +70,39 @@ static class Program
             // The player puts another module into the place of the kept one.
             NewPhone();
             Start(1, key);
-            foreach (string file in Directory.GetFiles("persistent"))
-                File.Delete(file);
-            KeptFile.Write("persistent/wasm-plugin.0", 9, 2, File_("evil.wasm"));
+            string[] kept = Directory.GetFiles("persistent");
+            t.Same("one file is kept" + how, kept.Length, 1);
+            KeptFile.Write(kept[0], 9, 2, File_("evil.wasm"));
             UnityWebRequest.Server[url] = File_(one);
-            t.Same("a kept module that the player changed" + how, Start(1, key), "1");
+            // Without a key nobody can tell, and unity/README.md says so.
+            t.Same("a kept module that the player changed" + how, Start(1, key), key ? "1" : "666");
 
             // A tester had the build for the test server on this phone.
             NewPhone();
-            UnityWebRequest.Server["https://test.example.com/plugin.wasm"] = File_(
-                key ? "evil.2.signed.wasm" : "evil.wasm"
-            );
-            Start(1, key, "https://test.example.com/plugin.wasm");
+            UnityWebRequest.Server["https://test.example.com/plugin.wasm"] = File_("evil.2" + end);
+            t.Same("the test server" + how, Start(1, key, "https://test.example.com/plugin.wasm"), "666");
             t.Same("the store's build on a phone that had the one for the test server" + how, Start(1, key), "1");
         }
+        // What a file without a key says of itself.
+        NewPhone();
+        UnityWebRequest.Server[url] = File_("one.wasm");
+        string silent = Start(1, false);
+        t.Check(
+            "a file that does not say its version, for version 1",
+            silent.StartsWith("none") && silent.Contains("sign.mjs about"),
+            silent
+        );
+        t.Same("and for any version", Start(0, false), "1");
+        NewPhone();
+        UnityWebRequest.Server[url] = File_("one.1.wasm");
+        t.Check("a file with another name", Start(0, false, name: "other").StartsWith("none"));
+        t.Same("a file that is not kept has no name to fit", Start(1, false, name: ""), "1");
         NewPhone();
         t.Check("a key without a name takes nothing", Start(1, true, name: "").StartsWith("none"));
         UnityWebRequest.Server[url] = File_("one.wasm");
         t.Check("a key and a file without a signature", Start(1, true).StartsWith("none"));
 
-        string code = File.ReadAllText(Path.Combine(folder, "WasmBehaviour.txt"));
-        t.Check(
-            "the component goes to no other server",
-            code.Contains("redirectLimit"),
-            "Unity follows 32 redirects: without a key an open redirect of your server is enough to bring another module"
-        );
+        t.Same("the component goes to no other server", UnityWebRequest.LastRedirects, 0);
         return t.Done();
     }
 }

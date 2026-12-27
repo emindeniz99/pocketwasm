@@ -6,17 +6,23 @@ using AnyTask = System.Threading.Tasks.Task;
 
 namespace WasmCore.Generated
 {
+    /// <summary>The members of a class for compiled guests, by their number.</summary>
+    public delegate long GuestCode(int member, Call c, GuestMemory m);
+
+    /// <summary>What a member does when its task has ended.</summary>
+    public delegate long GuestEnd(GuestMemory m, AnyTask t, int to);
+
     /// <summary>Values in the memory of a compiled guest, laid out as the canonical ABI of the Component Model says. Every place and length is the guest's word, so each is checked.</summary>
     public sealed class GuestMemory
     {
         readonly GuestHost host;
         Instance caller;
         Memory memory;
-        Call call;
         Function realloc;
 
         // While the guest makes room for a value it may not call back, as the standard says. Otherwise it could begin the next call in each one.
         bool makesRoom;
+
         long taken;
         readonly long[] four = new long[4],
             one = new long[1];
@@ -32,14 +38,48 @@ namespace WasmCore.Generated
             return new WasmTrap(TrapKind.Trap, message);
         }
 
+        /// <summary>Adds a function for each line of the list: a name, a blank, and the registers. For the methods of an object type is its name for guests, else null.</summary>
+        public void Add(Imports imports, string at, string type, string list, GuestCode code)
+        {
+            string start = type == null ? "" : "[method]" + type + ".";
+            string[] lines = list.Split('\n');
+            for (int i = 0; i < lines.Length && list != ""; i++)
+            {
+                int member = i,
+                    blank = lines[i].IndexOf(' ');
+                imports.Add(at, start + lines[i].Substring(0, blank), lines[i].Substring(blank + 1), c =>
+                {
+                    Enter(c);
+                    return code(member, c, this);
+                });
+            }
+            if (type != null)
+                imports.Add(at, "[resource-drop]" + type, "i:", c => Drop(c.Int(0)));
+        }
+
         /// <summary>A guest called: from now on this is about its memory.</summary>
-        public void Enter(Call c)
+        void Enter(Call c)
         {
             if (makesRoom)
                 throw Trap("a guest cannot call the game while it makes room for a value");
-            call = c;
             taken = 0;
             Use(c.Caller);
+        }
+
+        /// <summary>C# calls the guest: from now on this is about its memory.</summary>
+        internal void Enter(Instance guest)
+        {
+            if (makesRoom)
+                throw Trap("a guest cannot be called while it makes room for a value");
+            taken = 0;
+            Use(guest);
+        }
+
+        // A guest that does not run has no fuel to give: an answer that comes later, or a call of the game that begins or has ended.
+        void Spend(long steps)
+        {
+            if (caller.Store.IsBusy)
+                caller.Store.Spend(steps);
         }
 
         void Use(Instance instance)
@@ -64,7 +104,7 @@ namespace WasmCore.Generated
                     TrapKind.Limit,
                     "the arguments of one call take more than " + host.MostBytes + " bytes"
                 );
-            call.Spend(bytes >> 2);
+            Spend(bytes >> 2);
         }
 
         /// <summary>Looks whether a list of the guest can be there. size: of an element in its memory, inCSharp: about what one takes here.</summary>
@@ -115,8 +155,8 @@ namespace WasmCore.Generated
             return v;
         }
 
-        /// <summary>The guest lets go of an object.</summary>
-        public long Drop(int number)
+        // The guest lets go of an object.
+        long Drop(int number)
         {
             if (!host.Drop(number))
                 throw Wrong("object");
@@ -127,6 +167,25 @@ namespace WasmCore.Generated
         public object Object(int number)
         {
             return host.Find(number);
+        }
+
+        /// <summary>The object with this number, which the guest gives away in a record: the number is free then.</summary>
+        public object Taken(int number)
+        {
+            object o = host.Find(number);
+            host.Drop(number);
+            return o;
+        }
+
+        /// <summary>Whether this is a trap of the guest itself, which ends it. One of another module that the game used is an error like others.</summary>
+        public bool IsOwn(Exception e)
+        {
+#if WASM_NO_TRACES
+            return e is WasmTrap;
+#else
+            Instance last = e is WasmTrap trap ? trap.Way?.Outermost : null;
+            return e is WasmTrap && (last == null || last.Store == caller.Store);
+#endif
         }
 
         /// <summary>Ends the call when an object is not there, or is of another type.</summary>
@@ -156,6 +215,7 @@ namespace WasmCore.Generated
             }
             four[2] = align;
             four[3] = checked(count * size);
+            Spend(four[3] >> 2);
             makesRoom = true;
             try
             {
@@ -190,24 +250,55 @@ namespace WasmCore.Generated
             memory.WriteInt(at + 4, (int)(v >> 32));
         }
 
-        /// <summary>The place and the length of a text, for a string or a list of bytes.</summary>
+        public void PutPair(int at, int to, int count)
+        {
+            memory.WriteInt(at, to);
+            memory.WriteInt(at + 4, count);
+        }
+
+        /// <summary>Writes the place and the length of a text there.</summary>
         public void PutText(int at, string text)
         {
-            int length = Encoding.UTF8.GetByteCount(NotNull(text, "a string"));
+            int to = Copy(text, out int length);
+            PutPair(at, to, length);
+        }
+
+        public void PutBytes(int at, byte[] bytes)
+        {
+            PutPair(at, Copy(bytes), bytes.Length);
+        }
+
+        /// <summary>The same for two registers of a call.</summary>
+        public void SetText(long[] a, int i, string text)
+        {
+            a[i] = Copy(text, out int length);
+            a[i + 1] = length;
+        }
+
+        public void SetBytes(long[] a, int i, byte[] bytes)
+        {
+            a[i] = Copy(bytes);
+            a[i + 1] = bytes.Length;
+        }
+
+        int Copy(string text, out int length)
+        {
+            length = Encoding.UTF8.GetByteCount(NotNull(text, "a string"));
             if (length > letters.Length)
                 letters = new byte[Math.Max(length, 1024)];
             Encoding.UTF8.GetBytes(text, 0, text.Length, letters, 0);
-            PutBytes(at, new ReadOnlySpan<byte>(letters, 0, length));
+            int to = Room(length, 1, 1);
+            memory.Write(to, new ReadOnlySpan<byte>(letters, 0, length));
             if (length > 1 << 16)
                 letters = new byte[256];
+            return to;
         }
 
-        public void PutBytes(int at, ReadOnlySpan<byte> bytes)
+        int Copy(byte[] bytes)
         {
-            int to = Room(bytes.Length, 1, 1);
+            int to = Room(NotNull(bytes, "an array").Length, 1, 1);
             memory.Write(to, bytes);
-            memory.WriteInt(at, to);
-            memory.WriteInt(at + 4, bytes.Length);
+            return to;
         }
 
         /// <summary>What has to be there. A compiled guest has no null, unless the type says so.</summary>
@@ -234,18 +325,32 @@ namespace WasmCore.Generated
             return 0;
         }
 
-        /// <summary>Gives what a task ends with. When it has not ended, the module waits, which only a call of Begin can.</summary>
-        public long Later(Call c, AnyTask task, Func<AnyTask, long> end, bool gives)
+        /// <summary>Gives what a task ends with, by the function end. When it has not ended, the module waits, which only a call of Begin can. to: where the result goes. gives: whether it is the result itself.</summary>
+        public long Later(Call c, AnyTask task, GuestEnd end, int to, bool gives)
         {
             if (NotNull(task, "a Task").IsCompleted)
-                return end(task);
+                return end(this, task, to);
 #if !WASM_NO_PAUSE
             Pending pending = c.Wait();
             Instance instance = c.Caller;
-            host.Wait(task, t =>
+            Execution run = instance.Store.Running;
+            host.Wait(instance.Store, task, t =>
             {
+                // The game stopped it, and the place of the answer can belong to somebody else.
+                if (run.IsDone)
+                    return;
                 Use(instance);
-                long r = end(t);
+                long r;
+                try
+                {
+                    r = end(this, t, to);
+                }
+                catch
+                {
+                    // The game hears of it here. The call of the guest would wait for ever.
+                    run.Stop();
+                    throw;
+                }
                 pending.Done(gives ? new[] { r } : new long[0]);
             });
             return 0;
@@ -255,4 +360,18 @@ namespace WasmCore.Generated
         }
     }
 }
+
+#if !WASM_NO_PAUSE
+namespace WasmCore
+{
+    partial class Store
+    {
+        // The call that runs now and can wait.
+        internal Execution Running
+        {
+            get { return running; }
+        }
+    }
+}
+#endif
 #endif

@@ -2,30 +2,6 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace Unity.IL2CPP.CompilerServices
-{
-    // il2cpp looks for an attribute with this name. Everything that compiled code reads through was looked at when the instance was made, so it is never null.
-    enum Option
-    {
-        NullChecks = 1,
-        ArrayBoundsChecks = 2,
-        DivideByZeroChecks = 3,
-    }
-
-    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
-    sealed class Il2CppSetOptionAttribute : Attribute
-    {
-        public Option Option { get; }
-        public object Value { get; }
-
-        public Il2CppSetOptionAttribute(Option option, object value)
-        {
-            Option = option;
-            Value = value;
-        }
-    }
-}
-
 namespace WasmCore
 {
     /// <summary>Functions of a module that tools/to-csharp wrote as C#. One object for each instance.
@@ -75,6 +51,16 @@ namespace WasmCore
 
         // What an argument of a change takes on the stack: some 16 bytes in Enter, and 8 where the function gets it.
         internal const int Word = 24;
+
+        // What a function pays for each parameter beside its frame, and what a call through a table pays for the function that finds the target.
+        // Browsers give a frame of WebAssembly a place for each variable, 16 bytes in Safari, before they optimize it. Measured with test/AttackAround/web-stack.mjs.
+#if UNITY_WEBGL && !UNITY_EDITOR
+        internal const int Argument = 16,
+            Way = 256;
+#else
+        internal const int Argument = 0,
+            Way = 0;
+#endif
 
         // Calls a function with the arguments that stand in the registers from at on. Its first result goes there, the others to those from Top on.
         internal abstract void Enter(int shape, int address, int at, int o);
@@ -135,7 +121,10 @@ namespace WasmCore
         // About how many bytes of the thread's stack compiled functions may still take. They hand the number on from call to call; here it stands while something else runs.
         int room;
         // What a change between compiled and interpreted code or C# takes. Out and back again is 816 bytes of clang on x64, and pays twice this. .NET takes more before it optimizes, and would end the process.
-#if ENABLE_IL2CPP
+        // In a browser each way back goes through JavaScript, unless the game was built with exceptions of WebAssembly itself.
+#if UNITY_WEBGL && !UNITY_EDITOR
+        const int Change = 832;
+#elif ENABLE_IL2CPP
         const int Change = 416;
 #else
         const int Change = 1024;
@@ -163,13 +152,13 @@ namespace WasmCore
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal void Dry()
         {
-            Fail.Limit("out of fuel");
+            Fail.Limit(Fail.NoFuel);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal void Unreachable()
         {
-            Fail.Trap("unreachable");
+            Fail.Trap(Dead());
         }
 
         // From outside into a compiled function. An exception of a module goes through it, and what changes here comes back also then.
@@ -309,7 +298,7 @@ namespace WasmCore
         }
     }
 
-    // What compiled functions do at each step. il2cpp writes these in the place where they are used.
+    // What compiled functions do at each step. il2cpp writes these in the place where they are used. Everything that they read through was looked at when the instance was made, so it is never null.
     [Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]
     static class N
     {

@@ -1,5 +1,12 @@
-#if !WASM_NO_GC
+#if !WASM_NO_GC || WASM_LOWERED
 using System;
+
+#nullable disable
+#if UNITY_5_3_OR_NEWER
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+#endif
 
 namespace WasmCore.Languages
 {
@@ -31,7 +38,7 @@ namespace WasmCore.Languages
             {
                 string text = Text(store, c.Long(0));
                 c.Spend(text.Length);
-                bridge.Write(c.Long(1), c.Int(2), text);
+                bridge.Write(c, c.Long(1), c.Int(2), text);
                 return text.Length;
             });
             imports.Add(Name, "fromCharCode", null, c => New(c, store, ((char)c.Int(0)).ToString()));

@@ -68,6 +68,10 @@ def importer(path):
         return SCRIPTED % guid("file", "Editor/WasmImporter.cs")
     if end == ".shader":
         return "ShaderImporter:\n  externalObjects: {}\n  defaultTextures: []\n  nonModifiableTextures: []\n  preprocessorOverride: 0\n" + END
+    if end == ".jslib":
+        return ("PluginImporter:\n  externalObjects: {}\n  serializedVersion: 2\n  iconMap: {}\n  executionOrder: {}\n  defineConstraints: []\n  isPreloaded: 0\n  isOverridable: 0\n  isExplicitlyReferenced: 0\n  validateReferences: 1\n  platformData:\n"
+                "  - first:\n      Any:\n    second:\n      enabled: 0\n      settings: {}\n  - first:\n      Editor: Editor\n    second:\n      enabled: 0\n      settings:\n        DefaultValueInitialized: true\n"
+                "  - first:\n      WebGL: WebGL\n    second:\n      enabled: 1\n      settings: {}\n" + END)
     if end == ".txt":
         return "TextScriptImporter:\n  externalObjects: {}\n" + END
     return "DefaultImporter:\n  externalObjects: {}\n" + END
@@ -88,10 +92,13 @@ for folder, folders, files in os.walk(package):
         if not one.endswith(".meta"):
             write(path(one), "file", importer(path(one)))
 
-with open(os.path.join(package, "README.md"), encoding="utf-8") as f:
-    text = f.read()
-with open(os.path.join(package, "README.md"), "w", encoding="utf-8", newline="\n") as f:
-    f.write(re.sub(r"\[([^\]]*)\]\((?!https?:|#)[^)]*\)", r"\1", text))
+pages = [one for one in os.listdir(package) if one.endswith(".md")]
+for page in pages:
+    with open(os.path.join(package, page), encoding="utf-8") as f:
+        text = f.read()
+    with open(os.path.join(package, page), "w", encoding="utf-8", newline="\n") as f:
+        # A link from one page of the package to another stays.
+        f.write(re.sub(r"\[([^\]]*)\]\((?!https?:|#)([^)#]*)[^)]*\)", lambda m: m[0] if m[2] in pages else m[1], text))
 
 if target:
     paths = [os.path.relpath(os.path.join(folder, one), package).replace(os.sep, "/") for folder, _, files in os.walk(package) for one in files]

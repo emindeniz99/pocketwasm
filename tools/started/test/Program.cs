@@ -61,7 +61,7 @@ static class Program
             return null;
         });
         var quickjs = new Module(File.ReadAllBytes(a[i + 1]));
-        Imports all = scripts.AddTo(new Imports { MissingFunctionsTrap = true });
+        Imports all = scripts.AddTo(new Imports());
         new Wasi().AddTo(all, quickjs);
         scripts.Use(new Instance(quickjs, all));
         Is("a script with the library", scripts.Run("buy(3)"), 7.0);

@@ -142,14 +142,14 @@ static class Plug
                 + end
         );
 
-        // Garbage of a call.
+        // Garbage of a call: the smallest object would make 240,000 bytes. .NET itself takes some thousand now and then.
         guest = Start(module, game, host = new GuestHost());
         guest.Call("low", 1000);
         long bytes = Allocated.Bytes;
         guest.Call("low", 10000);
         tests.Check(
             "garbage of a call with numbers",
-            Allocated.Bytes - bytes < 1000,
+            Allocated.Bytes - bytes < 10000,
             "bytes: " + (Allocated.Bytes - bytes)
         );
         guest.Call("drops", 1000);
@@ -201,7 +201,8 @@ static class Plug
             wrong == "" && good > 1000 && traps > 1000 && most < 8 << 20,
             good + " good, " + traps + " traps, at most " + most + " bytes, " + wrong
         );
-        tests.Same("objects then", host.Objects, 1);
+        // The guest can have given its hero away in a record.
+        tests.Check("objects then", host.Objects <= 1);
 
         Later(tests, module);
         return tests.Done();

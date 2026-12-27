@@ -31,6 +31,9 @@ namespace WasmCore.Guests.Generator
         public bool IsValueTask;
         public bool CanFail;
 
+        // A class below has another member of this name, so the call says of which class it is.
+        public bool IsCovered;
+
         // The name in the interface file.
         public string Kebab
         {
@@ -44,21 +47,18 @@ namespace WasmCore.Guests.Generator
         public INamedTypeSymbol Symbol;
         public string Root; // the name that guests begin with, or null
         public string Code;
+        public string Interface; // of a class with [GuestExports]: the whole name
         public List<Member> Members = new List<Member>();
 
         // Types with [Guest] that its members name.
         public List<Shape> Uses = new List<Shape>();
 
-        /// <summary>The name of a type in the interface file. Functions and types share their names there, and C# has properties that are called as their type is.</summary>
-        public string NameOf(Shape s)
-        {
-            string name = Shapes.Kebab(s.Symbol.Name);
-            return !Members.Any(m => m.Kebab == name) ? name
-                : s.Kind == Kind.Object ? name + "-object"
-                : name + "-value";
-        }
-
-        public static Class Of(INamedTypeSymbol t, Shapes shapes, Action<ISymbol, string> leftOut)
+        public static Class Of(
+            INamedTypeSymbol t,
+            Shapes shapes,
+            Action<ISymbol, string> leftOut,
+            Action<ISymbol, string> refused
+        )
         {
             var r = new Class
             {
@@ -66,11 +66,12 @@ namespace WasmCore.Guests.Generator
                 Root = Shapes.Given(t),
                 Code = Shapes.CodeOf(t),
             };
-            var seen = new HashSet<string>();
+            // What has this name already: the member, and whether guests have it.
+            var seen = new Dictionary<string, (ISymbol Symbol, bool IsThere)>();
             var names = new HashSet<string>();
             // The members of a base class come first and keep their numbers, so an object can stand for one of its base class.
             var line = new List<INamedTypeSymbol>();
-            for (INamedTypeSymbol b = t; b != null && Shapes.Mark(b) != null; b = b.BaseType)
+            for (INamedTypeSymbol b = t; b != null && b.SpecialType != SpecialType.System_Object; b = b.BaseType)
                 line.Insert(0, b);
             foreach (INamedTypeSymbol b in line)
             foreach (ISymbol m in b.GetMembers())
@@ -78,20 +79,49 @@ namespace WasmCore.Guests.Generator
                 if (
                     m.DeclaredAccessibility != Accessibility.Public
                     || m.IsImplicitlyDeclared
-                    || Shapes.Mark(m, "GuestHiddenAttribute") != null
                     || m is INamedTypeSymbol
                     || m is IMethodSymbol { MethodKind: not MethodKind.Ordinary }
                     || m is IFieldSymbol { IsConst: true }
                 )
                     continue;
-                // An override has the number of what it overrides, and a call finds it by itself.
-                if (!seen.Add(m is IMethodSymbol method ? Signature(method) : m.Name))
-                    continue;
                 // What every class has.
                 if (m.IsOverride && Origin(m).ContainingType.SpecialType == SpecialType.System_Object)
                     continue;
+                bool isMarked = Shapes.Mark(b) != null,
+                    isHidden = Shapes.IsHidden(m);
+                string key = m is IMethodSymbol method ? Signature(method) : m.Name;
+                bool isKnown = seen.TryGetValue(key, out (ISymbol Symbol, bool IsThere) old);
+                // An override has the number of what it overrides, and a call finds it by itself. What is hidden above stays so.
+                if (isKnown && m.IsOverride)
+                {
+                    if (isHidden && old.IsThere)
+                        refused(m, "guests have it from " + old.Symbol.ContainingType.Name + "; hide it there");
+                    continue;
+                }
+                if (isHidden)
+                {
+                    seen[key] = (m, false);
+                    continue;
+                }
+                if (isKnown && old.IsThere)
+                    foreach (Member one in r.Members)
+                        if (SymbolEqualityComparer.Default.Equals(one.Symbol, old.Symbol))
+                            one.IsCovered = true;
+                if (!isMarked)
+                {
+                    // Not for classes of others, such as MonoBehaviour: they have dozens.
+                    if (b.Locations.Any(l => l.IsInSource) && !isKnown)
+                        leftOut(m, "its class " + b.Name + " has no [Guest]");
+                    continue;
+                }
                 var made = new List<Member>();
-                string reason = r.Read(m, shapes, made);
+                string reason =
+                    Shapes.IsGone(m) ? "it is obsolete, and using it is an error"
+                    : isKnown && old.IsThere && Shapes.Given(m) == null
+                        ? "guests have the one of "
+                            + old.Symbol.ContainingType.Name
+                            + " that it hides; give it another name with [Guest(\"...\")]"
+                    : r.Read(m, shapes, made);
                 foreach (Member one in made)
                 {
                     if (reason == null && !Shapes.IsName(one.Name))
@@ -99,6 +129,8 @@ namespace WasmCore.Guests.Generator
                     else if (reason == null && !names.Add(one.Kebab))
                         reason = "guests have " + one.Name + " already; give another name with [Guest(\"...\")]";
                 }
+                if (!isKnown)
+                    seen[key] = (m, reason == null);
                 if (reason != null)
                     leftOut(m, reason);
                 else
@@ -111,6 +143,70 @@ namespace WasmCore.Guests.Generator
                 r.Add(m.Result);
             }
             return r;
+        }
+
+        /// <summary>A class with [GuestExports]: every method that is partial is a function of the guest.</summary>
+        public static Class Offered(INamedTypeSymbol t, string name, Shapes shapes, Action<ISymbol, string> refused)
+        {
+            bool isWhole = name.Contains(":");
+            var r = new Class
+            {
+                Symbol = t,
+                Root = isWhole ? null : name,
+                Code = Shapes.CodeOf(t),
+                Interface = isWhole ? name : "guest:" + Shapes.Kebab(name) + "/" + Shapes.Kebab(name),
+            };
+            var names = new HashSet<string>();
+            foreach (IMethodSymbol m in t.GetMembers().OfType<IMethodSymbol>())
+            {
+                // One that has its body already is no business of the guest.
+                if (
+                    m.PartialImplementationPart != null
+                    || m.PartialDefinitionPart != null
+                    || !IsOpenPart(m, out string all)
+                )
+                    continue;
+                string reason =
+                    all != "public partial"
+                        ? "it has to be public and partial, and nothing else"
+                        : r.Read(m, shapes, r.Members);
+                Member made = r.Members.LastOrDefault();
+                if (reason == null && !Shapes.IsName(made.Name))
+                    reason = "guests cannot write its name; give another one with [Guest(\"...\")]";
+                else if (reason == null && !names.Add(made.Kebab))
+                    reason = "there is a function " + made.Name + " already; give another name with [Guest(\"...\")]";
+                else if (reason == null && made.IsLater)
+                    reason = "a guest gives its result at once, so it cannot be a Task";
+                else if (
+                    reason == null
+                    && (made.Arguments.Any(a => a.Shape.HasObject) || made.Result?.HasObject == true)
+                )
+                    reason = "an object of the game cannot go this way yet; give the guest a number or a text";
+                if (reason != null)
+                    refused(m, reason);
+            }
+            if (r.Members.Count == 0)
+                refused(t, "it has no method such as public partial string Greet(string name);");
+            foreach (Member m in r.Members)
+            {
+                foreach (Argument a in m.Arguments)
+                    r.Add(a.Shape);
+                r.Add(m.Result);
+            }
+            return r;
+        }
+
+        // Whether it is a partial method without a body, and its words before the type.
+        static bool IsOpenPart(IMethodSymbol m, out string all)
+        {
+            var syntax =
+                m.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax()
+                as Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax;
+            all = syntax == null ? "" : string.Join(" ", syntax.Modifiers.Select(x => x.Text));
+            return syntax != null
+                && all.Split(' ').Contains("partial")
+                && syntax.Body == null
+                && syntax.ExpressionBody == null;
         }
 
         static string Signature(IMethodSymbol m)
@@ -191,6 +287,8 @@ namespace WasmCore.Guests.Generator
                     }
                 );
             }
+            if (r.Arguments.Select(a => Shapes.Kebab(a.Name)).Distinct().Count() < r.Arguments.Count)
+                return "two of its parameters have one name for guests";
             ITypeSymbol gives = method.ReturnType;
             if (
                 gives is INamedTypeSymbol { Name: "Task" or "ValueTask" } task
@@ -213,7 +311,7 @@ namespace WasmCore.Guests.Generator
 
         static bool IsOpen(IMethodSymbol m)
         {
-            return m != null && m.DeclaredAccessibility == Accessibility.Public && !m.IsInitOnly;
+            return m != null && m.DeclaredAccessibility == Accessibility.Public && !m.IsInitOnly && !Shapes.IsHidden(m);
         }
 
         static void Property(ISymbol m, string name, Shape shape, bool reads, bool writes, List<Member> to)

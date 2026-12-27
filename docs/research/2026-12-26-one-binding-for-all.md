@@ -59,7 +59,7 @@ An answer that comes later is a `Task` in C#. JavaScript has `await` for it. In 
 |---|---|---|---|
 | [xLua](https://github.com/Tencent/xLua/blob/master/Assets/XLua/Doc/configure.md) | `[LuaCallCSharp]` on a type or in a list: a menu writes wrappers in C#. Without them xLua uses reflection, and a stripped build can miss members [R]. An object is a userdata with a number, and `__gc` gives the number back [K]. `[GCOptimize]` passes structs without garbage [R] | wrappers written before the build, numbers for objects, structs by value | the second path by reflection: it hides a missing wrapper until a phone finds it |
 | [moonsharp](https://www.moonsharp.org/objects.html) | `UserData.RegisterType<T>()`: a descriptor for each type, by reflection, or [written before the build](https://www.moonsharp.org/hardwire.html) with a tool. All public members are visible unless an attribute hides them. Automatic registration of every type exists, and the page itself calls it dangerous [R] | you name each type | the table of types for the whole process, reflection |
-| [csharp-js-engine](../../../csharp-js-engine/src/JsEngine.Interop/README.md) | `[JsExport]` on a class: a source generator writes a class for each type and the `.d.ts` | the generator for Roslyn 3.8, the rules for names, "a struct is a copy", a warning for each member that cannot cross | its generated code: that writes into values of its own engine, and a module has bytes |
+| csharp-js-engine, not public yet | `[JsExport]` on a class: a source generator writes a class for each type and the `.d.ts` | the generator for Roslyn 3.8, the rules for names, "a struct is a copy", a warning for each member that cannot cross | its generated code: that writes into values of its own engine, and a module has bytes |
 | [Extism](https://extism.org/docs/concepts/memory) | one block of bytes in, one block out; host functions pass offsets. A schema in JSON, [XTP](https://docs.xtp.dylibso.com/docs/concepts/xtp-schema), names the types and generates code [R] | one block for each call | JSON as the format, see below |
 | [wasm-bindgen](https://rustwasm.github.io/docs/wasm-bindgen/contributing/design/js-objects-in-rust.html) | an object of JavaScript stays in a list, and Rust has its number. Dropping it calls an import that frees the place [R] | the same for objects of C# | |
 | WIT and [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) | a file names the functions and types; the layout in memory is a standard. Generators for guests in Rust, C, C++, C#, Go, D, Zig, MoonBit [R] | the file and the layout, for all compiled guests | |
@@ -95,7 +95,7 @@ A script engine needs four things: call a member, get an answer, let go of an ob
 | A list of ten records | some 60 calls between C# and module | one | one |
 | Whole numbers of 64 bits, bytes, NaN, objects | yes | needs rules on top | yes |
 
-The sample [two-engines](../../samples/two-engines) works with handles. A call with one number took 12 µs there on .NET, with the loop of the script around it. **We choose packed bytes.** [The measurements](#measured) confirm the choice.
+**We choose packed bytes.** The sample [two-engines](../../samples/two-engines) works with handles. [The measurements](#measured) confirm the choice.
 
 **QuickJS stays as npm has it.** `quickjs-wasi` exports the C functions of QuickJS. So our file in C becomes a module of a few KB that imports them, and `wasm-merge` of Binaryen makes one file of the two. Nobody compiles QuickJS. One file also keeps saved states, signatures and `WasmBehaviour` as they are, which two instances side by side would not.
 
@@ -126,7 +126,7 @@ We tried this with the class of `samples/one-game` in copies of both projects, o
 
 **Proposal for that project**, in this order. Nothing was changed there.
 
-1. Its generator treats `WasmCore.GuestAttribute` as `[JsExport]` and `GuestHiddenAttribute` as `[JsHidden]`, found by their names. Then neither project refers to the other. `Types.Attribute` is the one place that looks for attributes.
+1. Its generator treats `WasmCore.GuestAttribute` as `[JsExport]` and `GuestHiddenAttribute` as `[JsHidden]`, found by their names. Then neither project refers to the other. Its look for an attribute on a type goes through `Types.Attribute`.
 2. A struct with fields of any exported kind becomes a plain object, member by member. Structs of numbers keep their fast way.
 3. For classes with `[Guest]`, an enum crosses as its name. A game that moves from one engine to the other then keeps its scripts and its `.d.ts`.
 
@@ -140,6 +140,72 @@ The other way needs no change over there: a file in C# that speaks our packed by
 4. Objects as numbers.
 5. Measured as IL2CPP code: KB, time and garbage of a call.
 
+All five are done.
+
 ## Measured
 
-Not yet.
+**Time and garbage.** `bench/guests.sh`: IL2CPP code for Linux x64, `-O3`, stripping High, Unity 6000.0.85f1, the best of 20 rounds of 500 calls in 3 processes. Each time has the loop of the guest around the call in it. The bytes are those that .NET allocates for a call; IL2CPP has no exact counter.
+
+| One call | Plugin in C | QuickJS | Lua |
+|---|---:|---:|---:|
+| a number there and back | 65 ns, 0 B | 3.9 µs, 0 B | 2.9 µs, 0 B |
+| a text there and back, "hello world" | 0.43 µs, 48 B | 8.1 µs, 48 B | 3.6 µs, 48 B |
+| a list of ten records from C# | 2.9 µs, 0 B | 143 µs, 0 B | 97 µs, 0 B |
+| a list of ten records to C# | 1.6 µs, 664 B | 114 µs, 664 B | 53 µs, 664 B |
+| read a property | 60 ns, 0 B | 3.1 µs, 0 B | 1.8 µs, 0 B |
+| C# calls a function of the script | | 3.2 µs, 24 B | 11 µs, 24 B |
+
+48 bytes are the text itself, 664 the array and its ten texts. Nothing comes on top.
+
+**The three ways for scripts**, with the same calls in QuickJS:
+
+| | Packed bytes | JSON | Handles |
+|---|---:|---:|---:|
+| a number | 3.9 µs, 0 B | 76 µs, 176 B | 5.2 µs, 0 B |
+| a text | 8.1 µs, 48 B | 75 µs, 256 B | 8.1 µs, 48 B |
+| ten records from C# | 143 µs, 0 B | 593 µs, 2,712 B | 262 µs, 264 B |
+| ten records to C# | 114 µs, 664 B | 975 µs, 3,496 B | 68 µs, 664 B |
+
+The choice stands. Handles win one row: when C# reads a list of a script. They need a C# file for each engine, and packed bytes do not. JSON loses each row.
+
+**Beside others.** These figures were measured by other projects of this repository, with other calls and other loops, so compare the powers of ten and no more.
+
+| | Call with numbers | Text | Where from |
+|---|---:|---:|---|
+| this, plugin in C | 65 ns | 430 ns | above |
+| csharp-js-engine | 39 ns | 35 ns | its README, IL2CPP x64 |
+| MoonSharp | 104 ns | 87 ns | the same table |
+| xLua | 424 ns, three floats, from C# | | `xlua-ng` |
+| this, Lua | 2.9 µs | 3.6 µs | above |
+| this, QuickJS | 3.9 µs | 8.1 µs | above |
+
+A plugin calls the game as fast as MoonSharp does. A script engine inside of WebAssembly is interpreted twice, and calls the game 30 to 40 times as slowly as MoonSharp. That is enough for a few hundred calls in a frame. Take csharp-js-engine, which is not public yet, when scripts call the game in tight loops.
+
+**Size in the app.** `bench/guest-size.sh`: a game that runs a module already, with a class of four methods, a struct, an object and a `Task`, less the same game that gives the class to nobody. ARM64, `-Os`, bytes zipped, program and metadata. "Each class more" has two properties, a field and four methods. The code of the game stays whole in this program, as in Unity below the stripping level High.
+
+| | High | each class more | Minimal | each class more |
+|---|---:|---:|---:|---:|
+| for plugins alone, `WASM_NO_GUEST_SCRIPTS` | 15,515 | 325 | 16,171 | 158 |
+| for scripts alone, `WASM_NO_GUEST_PLUGINS` | 36,125 | 665 | 32,994 | 575 |
+| for both | 47,245 | 1,109 | 44,488 | 1,042 |
+| without the define `WASM_GUESTS` | 0 | 0 | 0 | 0 |
+
+The half for scripts has more to do: it reads values of any kind, says what is wrong with each argument, counts objects, and goes back after a stopped script. Both halves have the repairs of [the attack](2026-12-26-attacks-on-the-guests.md) in them, which brought 1.6 KB for plugins and 3.6 for scripts at High. Taking any `IDictionary` from the game was another 1 KB, because .NET's enumerator comes with it. So a script takes a `Dictionary<string, object>` and no other one.
+
+**The engines** as files, zipped: QuickJS 279 KB, 303 as published on npm, because `join.mjs` leaves out what nobody calls. Our bridge in it has 19 KB, not zipped. Lua 107 KB, or 96 with `-Os`.
+
+## What went wrong on the way
+
+- **Two collectors.** C# wrote an object into an answer while Lua let go of an older reference to it, so the script got a dead number. Counting on both sides solved it.
+- **WIT has one list of names for types and functions.** A property `Item Item` is legal in C# and an error there. Such a type is `item-object` in the file.
+- **One lambda for each member** was the obvious code. It made a class for plugins four times as large as the same class for scripts, which have one `switch`.
+- **Unity's package has a namespace `WasmCore.Scripts`**, so our first name for `ScriptHost` did not compile there. Only the package's own check found it.
+
+**Later:** [other formats, old games with new plugins, and the other direction](2026-12-27-ways-to-pass-values.md).
+
+## Not done
+
+- Python. Its engine needs a file like `lua.c`; C# is ready.
+- Phones, and the Unity editor itself. Unity's compiler, linker and il2cpp took the code; Mono 6 of Ubuntu ran the tests.
+- Delegates, events and dictionaries as arguments.
+- `ComponentInstance` does not take a class with `[Guest]`. A plain module does the same with less code.

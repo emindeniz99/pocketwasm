@@ -790,8 +790,128 @@ static class Program
         }
     }
 
+    // What somebody reads who begins: each text says what to do next. An official test compares only the beginning.
+    static void Texts()
+    {
+        void Says(string what, string text, Action a)
+        {
+            string said = "nothing";
+            try
+            {
+                a();
+            }
+            catch (Exception e) when (e is WasmTrap || e is ArgumentException)
+            {
+                said = e.Message;
+            }
+            Check(said == text, what + ": " + said);
+        }
+        HostFunction none = c => 0;
+        // say takes two numbers. loop() runs for ever.
+        byte[] file = new Build()
+            .Type("ii", "")
+            .Type("", "")
+            .Add(2, "game", "say", 0, 0)
+            .Function(1, null, 0x03, 0x40, 0x0C, 0, 0x0B)
+            .Export("loop", 0, 1)
+            .Bytes();
+        Instance With(Imports imports)
+        {
+            return new Instance(new Module(file), imports, new Store(new Limits { Fuel = 1000 }));
+        }
+        Says("a wrong name of an import", "unknown import: game.say. Imports.Add has to give it as \"ii:\"", () =>
+            With(new Imports().Add("game", "sey", "ii:", none))
+        );
+        Says(
+            "a wrong type of an import",
+            "incompatible import type: game.say. Imports.Add has to give it as \"ii:\"",
+            () => With(new Imports().Add("game", "say", "i:i", none))
+        );
+        Says(
+            "a memory in place of a function",
+            "incompatible import type: game.say. Imports.Add has to give it as \"ii:\"",
+            () =>
+            {
+                var store = new Store(new Limits());
+                new Instance(new Module(file), new Imports().Add("game", "say", new Memory(store, 1)), store);
+            }
+        );
+        Says(
+            "a program that wants WASI",
+            "unknown import: wasi_snapshot_preview1.fd_write. This is WASI: take the class Wasi or Services",
+            () =>
+                new Instance(
+                    new Module(
+                        new Build().Type("iiii", "i").Add(2, "wasi_snapshot_preview1", "fd_write", 0, 0).Bytes()
+                    ),
+                    new Imports()
+                )
+        );
+        Says("a signature without a colon", "a signature is like \"ii:i\": ii", () =>
+            new Imports().Add("game", "say", "ii", none)
+        );
+        Says("a type that is not there", "no type is called s. Take i, l, f or d", () =>
+            new Imports().Add("game", "say", "s:", none)
+        );
+        Instance good = With(new Imports().Add("game", "say", "ii:", none));
+        Says("a wrong name of an export", "the module exports no function lop. See Module.ExportNames", () =>
+            good.Call("lop")
+        );
+        Says("too many arguments", "the function takes 0 arguments and got 1", () => good.Call("loop", 1));
+        Says("a loop without end", "out of fuel: more steps than Limits.Fuel. An endless loop?", () =>
+            good.Call("loop")
+        );
+        // give() asks for 1,000 pages and then gives up, as Rust does when it gets none. up() only gives up.
+        byte[] hungry = new Build()
+            .Type("", "")
+            .Function(0, null, 0x41, Build.S(1000), 0x40, 0, 0x1A, 0x00)
+            .Function(0, null, 0x00)
+            .Add(5, 0, 1)
+            .Export("give", 0, 0)
+            .Export("up", 0, 1)
+            .Bytes();
+        var small = new Instance(new Module(hungry), null, new Store(new Limits { Bytes = 1 << 20 }));
+        const string more = "unreachable, after Limits.Bytes allowed no more memory";
+        Says("a module that got no memory", more, () => small.Call("give"));
+        Says("the next call has nothing to do with that", "unreachable", () => small.Call("up"));
+        Says("enough memory", "unreachable", () =>
+            new Instance(new Module(hungry), null, new Store(new Limits { Bytes = 100 << 20 })).Call("give")
+        );
+#if !WASM_NO_PAUSE
+        Execution slices = small.Begin("give");
+        Says("the same in slices", more, () =>
+        {
+            while (!slices.Run(1)) { }
+        });
+#endif
+        // Which list has no room first depends on the parts of the build.
+        string full = "";
+        try
+        {
+            new Instance(new Module(hungry), null, new Store(new Limits { Bytes = 1000 }));
+        }
+        catch (WasmTrap e)
+        {
+            full = e.Message;
+        }
+        Check(
+            full.StartsWith("too much memory: ") && full.EndsWith(", above Limits.Bytes"),
+            "no room for the start: " + full
+        );
+        const string noModule = "magic header not detected: no .wasm file. A web page, zipped, text?";
+        Says("a web page", noModule, () => new Module(System.Text.Encoding.ASCII.GetBytes("<!DOCTYPE html>")));
+        Says("an empty file", "unexpected end: the file is empty", () => new Module(new byte[0]));
+        Says("half a file", "unexpected end, length out of bounds: the file is cut off or damaged", () =>
+            new Module(file.AsSpan(0, file.Length / 2).ToArray())
+        );
+        Says("a component", "unknown binary version: a component, for ComponentFile and WASM_COMPONENTS", () =>
+            new Module(new byte[] { 0, 0x61, 0x73, 0x6D, 0x0D, 0, 1, 0 })
+        );
+    }
+
     static void Callbacks()
     {
+        Texts();
         States();
         Turns();
         // A module with the import h and the functions: call(i) = h(i) + 1; loop() for ever; bad() has an unreachable; grow() grows the memory; get(at) reads a byte; deep(n) calls itself n times, then h.
@@ -1179,6 +1299,7 @@ static class Program
         Thrown();
 #endif
         Copies();
+        Grows();
         Engine();
 #if !WASM_NO_TRACES
         Traces();
@@ -1205,6 +1326,60 @@ static class Program
             ) == "Unlinkable",
             "a function of another store"
         );
+    }
+
+    // C# makes a memory larger, as the host of a program of Emscripten has to: also while the module runs, which sees it at once, and never past a limit.
+    static void Grows()
+    {
+        byte[] file = new Build()
+            .Type("i", "i")
+            .Type("ii", "i")
+            .Add(2, "e", "memory", 2, 1, 1, 10)
+            .Add(2, "e", "grow", 0, 0)
+            // go(by, at): asks for so many pages, writes there, and gives the pages of the memory * 1000 and what it reads there.
+            .Function(
+                1,
+                null,
+                new byte[] { 0x20, 0, 0x10, 0, 0x1A, 0x20, 1, 0x41, 7, 0x36, 2, 0, 0x3F, 0, 0x41 },
+                Build.S(1000),
+                new byte[] { 0x6C, 0x20, 1, 0x28, 2, 0, 0x6A }
+            )
+            .Export("go", 0, 1)
+            .Bytes();
+        var limits = new Limits { Bytes = 1 << 20 };
+        var store = new Store(limits);
+        var m = new Memory(store, 1, 10);
+        long answer = 0;
+        var one = new Instance(
+            new Module(file),
+            new Imports().Add("e", "memory", m).Add("e", "grow", "i:i", c => answer = m.Grow(c.Int(0))),
+            store
+        );
+        Check(End(() => one.Call("go", 0, 65536)) == "Trap", "a page that is not there");
+        Check(m.Grow(1) == 1 && m.Pages == 2 && m.Size == 131072, "a page more from C#");
+        Check(one.Call("go", 2, 200000) == 4007 && answer == 2, "two more while the module runs");
+        Check(
+            m.Grow(0) == 4 && m.Grow(-1) == -1 && m.Grow(long.MaxValue) == -1 && m.Pages == 4,
+            "sizes that make no sense"
+        );
+        Check(m.Grow(7) == -1 && m.Pages == 4, "past its own greatest size");
+        long used = store.BytesUsed;
+        limits.Bytes = used + 65536;
+        Check(m.Grow(2) == -1 && store.BytesUsed == used && m.Grow(1) == 4, "past the limit of the store");
+        Check(store.BytesUsed == used + 65536, "a page counts whole: " + (store.BytesUsed - used));
+
+        // The work grows with the memory, so a module pays for it.
+        limits = new Limits { Bytes = 1L << 30, Fuel = 5000 };
+        store = new Store(limits);
+        var large = new Memory(store, 9000);
+        Check(large.Grow(1) == 9000, "C# alone pays nothing");
+        HostFunction asks = c => large.Grow(1);
+        var call = new Instance(
+            new Module(new Build().Type().Add(2, "e", "f", 0, 0).Function(0, null, 0x10, 0).Export("f", 0, 1).Bytes()),
+            new Imports().Add("e", "f", ":", c => asks(c) * 0),
+            store
+        );
+        Check(End(() => call.Call("f")) == "Limit", "a module pays for what C# does for it");
     }
 
     // A C# function may copy what fits beside what the store holds, and a copy is not held.
@@ -1373,8 +1548,10 @@ static class Program
         Is(Lines(end, file), "at event 3:wasm-function[4] 3", "a loop without end");
         string report = end.Report();
         Check(
-            report.StartsWith("Limit: out of fuel\nmodule: event 3\nsteps: 100000\nbytes: ", StringComparison.Ordinal)
-                && report.EndsWith("\n" + end.Calls, StringComparison.Ordinal),
+            report.StartsWith(
+                "Limit: out of fuel: more steps than Limits.Fuel. An endless loop?\nmodule: event 3\nsteps: 100000\nbytes: ",
+                StringComparison.Ordinal
+            ) && report.EndsWith("\n" + end.Calls, StringComparison.Ordinal),
             "a report"
         );
         end = Trap(() => one.Call("deep"));
@@ -1963,11 +2140,12 @@ static class Program
 
         // Refused ones leave nothing behind.
         Check(
-            join(one, new byte[8]) == 0 && error() == "magic header not detected: no .wasm file",
+            join(one, new byte[8]) == 0 && error().StartsWith("magic header not detected: no .wasm file"),
             "what is no module: " + error()
         );
         Check(
-            join(one, Adds(5, 3, "sub")) == 0 && error() == "unknown import: env.sub, type \"ii:i\"",
+            join(one, Adds(5, 3, "sub")) == 0
+                && error() == "unknown import: env.sub. Imports.Add has to give it as \"ii:i\"",
             "an import that is not there: " + error()
         );
         Check(
@@ -2138,6 +2316,43 @@ static class Program
             join(one, Adds(5, 7));
         later.Done(41);
         Check(x.Run(1000) && x.Result == 42, "a paused function whose module was let go");
+#endif
+#if !WASM_NO_STACKS
+
+        // A stack of one of its functions keeps a module, or many of them would stay that nobody counts.
+        one = make(store);
+        var stacks = new Stacks(store);
+        var maker = new Instance(
+            new Module(
+                new Build()
+                    .Type("ii", "i")
+                    .Type("i", "i")
+                    .Add(2, "env", "table", 1, 0x70, 0, 1)
+                    .Add(2, "stacks-1", "new", 0, 0)
+                    .Function(0, null, 0x20, 0, 0x20, 1, 0x10, 0)
+                    .Export("new", 0, 1)
+                    .Bytes()
+            ),
+            stacks.AddTo(new Imports()).Add("env", "table", one.Export("t")),
+            store
+        );
+        id = join(
+            one,
+            new Build()
+                .Type("i", "")
+                .Add(2, "env", "table", 1, 0x70, 0, 1)
+                .Function(0, null, Repeat(5000, 0x01))
+                .Add(9, 0, 0x41, 3, 0x0B, 1, 0)
+                .Bytes()
+        );
+        long stack = maker.Call("new", 3, 0);
+        one.Call("leave", id);
+        join(one, new byte[8]);
+        long with = store.BytesUsed;
+        Check(stack == 1 && stacks.AddTo(new Imports()) != null, "a stack of a joined module: " + stack);
+        stacks.Stop();
+        join(one, new byte[8]);
+        Check(store.BytesUsed < with - 5000, "the module goes with the stack: " + (with - store.BytesUsed));
 #endif
 
         // Two callers in one store do not let go of each other's modules, and damaged modules end in a trap or in 0.
@@ -2331,7 +2546,7 @@ static class Program
         var module = new Module(build.Bytes());
 #endif
         HostFunction now = null;
-        var store = new Store(new Limits { Fuel = 5000000, Depth = 1000 });
+        var store = new Store(new Limits { Fuel = 5000000, Depth = 1000 }) { AnyOrder = true };
         var one = new Instance(module, new Imports().Add("e", "h", "i:i", c => now(c)), store);
 
         // Steps.
@@ -3163,7 +3378,8 @@ static class Program
             if (k >= 14)
             {
                 long x = (long)random.Next() << 33 ^ random.Next();
-                one.Call("m" + k, at - 3, x);
+                // Those that store an i64 or an f64 take 64 bits.
+                one.Call("m" + k, at - 3, k == 15 || k == 17 || k >= 20 ? x : (int)x);
                 for (int i = 0; i < size; i++)
                     model[at + i] = (byte)(x >> i * 8);
             }
@@ -3525,8 +3741,275 @@ static class Program
 #endif
 #endif
 
+    // A number of C# that has no room in 32 bits is an error where it comes in, and does not lose its upper half.
+    static void Numbers()
+    {
+        long gives = 0;
+#if !WASM_NO_PAUSE
+        Pending later = null;
+#endif
+        var imports = new Imports().Add("e", "h", "i:i", c =>
+        {
+#if !WASM_NO_PAUSE
+            if (gives == 7)
+                later = c.Wait();
+#endif
+            if (gives == 8)
+                return c.Caller.Call("long", c.Caller.Call("f", 1L << 40));
+            return gives;
+        });
+        var one = new Instance(
+            new Module(
+                new Build()
+                    .Type("i", "i")
+                    .Type("l", "l")
+                    .Add(2, "e", "h", 0, 0)
+                    .Add(6, 0x7F, 1, 0x41, 0, 0x0B)
+                    .Function(0, null, 0x20, 0, 0x10, 0)
+                    .Function(1, null, 0x20, 0)
+                    .Export("f", 0, 1)
+                    .Export("long", 0, 2)
+                    .Export("g", 3, 0)
+                    .Bytes()
+            ),
+            imports
+        );
+        var g = (Global)one.Export("g");
+        string end(Func<object> a)
+        {
+            try
+            {
+                return a().ToString();
+            }
+            catch (WasmTrap e)
+            {
+                return e.Message;
+            }
+            catch (ArgumentException e)
+            {
+                return "ArgumentException: " + e.Message;
+            }
+        }
+        foreach (long x in new[] { 0, 5, -5, int.MaxValue, int.MinValue, uint.MaxValue, 1L + int.MaxValue })
+        {
+            gives = x;
+            g.Value = x;
+            Check(one.Call("f", x) == (int)x && g.Value == (int)x, "a number that fits: " + x);
+        }
+        foreach (long x in new[] { 1L + uint.MaxValue, -1L + int.MinValue, 5000000000, long.MaxValue, long.MinValue })
+        {
+            Check(one.Call("long", x) == x, "64 bits: " + x);
+            gives = 0;
+            string said = end(() => one.Call("f", x));
+            Check(said == "ArgumentException: argument 0 is " + x + ", and the function takes 32 bits there", said);
+            gives = x;
+            said = end(() => one.Call("f", 0));
+            Check(said == "a C# function gave " + x + ", and the module takes 32 bits", said);
+            said = end(() => g.Value = x);
+            Check(said == "ArgumentException: " + x + " is more than the 32 bits of the global", said);
+            Check(g.Value == -1 << 31, "the global keeps its value: " + g.Value);
+        }
+        // A C# function may hand on what a module gave it.
+        gives = 8;
+        Check(
+            end(() => one.Call("f", 1)) == "argument 0 is 1099511627776, and the function takes 32 bits there",
+            "a trap inside of a call"
+        );
+#if !WASM_NO_PAUSE
+        gives = 7;
+        Execution call = one.Begin("f", 1);
+        call.Run(1000);
+        Check(
+            end(() =>
+                {
+                    later.Done(5000000000);
+                    return "";
+                })
+                .StartsWith("ArgumentException"),
+            "a late result"
+        );
+        Check(call.IsWaiting, "it still waits");
+        later.Done(uint.MaxValue);
+        Check(call.Run(1000) && call.Result == -1, "one that fits: " + call.Result);
+#endif
+    }
+
+#if !WASM_NO_PAUSE
+    // A module of C has one heap and one stack in its memory. So nobody comes in while a call stands anywhere in its work, and one that waits for the game goes on after those that came later.
+    static void Order()
+    {
+        // work(n) runs around n times and gives n, asks(n) gives what the game says and n, calls(n) lets the game call work.
+        byte[] file = new Build()
+            .Type("i", "i")
+            .Add(2, "e", "ask", 0, 0)
+            .Add(2, "e", "in", 0, 0)
+            .Function(
+                0,
+                Join(1, U(1), 0x7F),
+                0x03,
+                0x40,
+                0x20,
+                1,
+                0x41,
+                1,
+                0x6A,
+                0x22,
+                1,
+                0x20,
+                0,
+                0x48,
+                0x0D,
+                0,
+                0x0B,
+                0x20,
+                1
+            )
+            .Function(0, null, 0x20, 0, 0x10, 0, 0x20, 0, 0x10, 2, 0x6A)
+            .Function(0, null, 0x20, 0, 0x10, 1)
+            .Function(0, null, 0x20, 0, 0x10, 2, 0x1A, 0x00)
+            .Export("work", 0, 2)
+            .Export("asks", 0, 3)
+            .Export("calls", 0, 4)
+            .Export("fails", 0, 5)
+            .Bytes();
+        Pending later = null;
+        var imports = new Imports()
+            .Add("e", "ask", "i:i", c =>
+            {
+                later = c.Wait();
+                return 0;
+            })
+            .Add("e", "in", "i:i", c => c.Caller.Call("work", c.Int(0)));
+        var one = new Instance(new Module(file), imports);
+        const string busy = "InvalidOperationException";
+        Execution x = one.Begin("work", 1000),
+            y = one.Begin("work", 500);
+        Check(!y.IsWaiting && End(() => one.Call("work", 5)) == "returned", "two that did not begin");
+        Check(!x.Run(100) && End(() => one.Call("work", 5)) == busy, "a call into the middle of another one");
+        Check(y.IsWaiting && !y.Run(100000) && y.Steps == 0 && !y.RunFor(10), "one that waits for its turn");
+        Check(!x.IsWaiting && x.Run(100000) && x.Result == 1000, "the first one");
+        Check(!y.IsWaiting && y.Run(100000) && y.Result == 500, "and then the other one");
+
+        x = one.Begin("asks", 1000);
+        Check(!x.Run(100000) && one.Call("work", 5) == 5, "a call while one waits for the game");
+        Pending first = later;
+        y = one.Begin("work", 500);
+        Check(!y.IsWaiting && !y.Run(100), "another one that begins then");
+        first.Done(3);
+        Check(x.IsWaiting && !x.Run(100000) && End(() => one.Call("work", 5)) == busy, "it lets that one end");
+        Check(y.Run(100000) && !x.IsWaiting, "that one ends");
+        // Its result came, but it still stands where it asked.
+        Check(one.Call("work", 5) == 5 && x.Run(100000) && x.Result == 1003, "and it goes on");
+
+        // The answers come in the wrong order. The newest one is in the middle, and one below it is given up.
+        x = one.Begin("asks", 10);
+        x.Run(1000);
+        first = later;
+        y = one.Begin("asks", 1000);
+        y.Run(1000);
+        Pending second = later;
+        first.Done(1);
+        Check(x.IsWaiting && !x.Run(1000), "the older one waits for a newer one that waits");
+        Execution z = one.Begin("work", 1000);
+        z.Run(100);
+        second.Done(2);
+        Check(x.IsWaiting && y.IsWaiting && !z.IsWaiting, "a pile of three");
+        y.Stop();
+        Check(!y.IsWaiting && x.IsWaiting && z.Run(100000) && !x.IsWaiting, "without the middle one");
+        Check(x.Run(100000) && x.Result == 11, "the oldest one");
+
+        x = one.Begin("work", 1000);
+        x.Run(100);
+        x.Stop();
+        Check(one.Call("work", 5) == 5, "one that was given up is in nobody's way");
+        x = one.Begin("fails", 1000);
+        x.Run(100);
+        Check(End(() => x.Run(100000)) == "Trap" && one.Call("work", 5) == 5, "nor is one that failed");
+        x = one.Begin("calls", 7);
+        Check(x.Run(100000) && x.Result == 7, "the C# function of a paused call comes in");
+
+        one.Store.AnyOrder = true;
+        x = one.Begin("work", 1000);
+        y = one.Begin("work", 500);
+        Check(!x.Run(100) && !y.Run(100) && !x.IsWaiting && one.Call("work", 5) == 5, "in any order");
+        Check(x.Run(100000) && y.Run(100000) && x.Result == 1000 && y.Result == 500, "and all are right");
+    }
+
+    // A call that is paused with nearly all of the stack in use does not take it from others.
+    static void Deep()
+    {
+        // f(n) calls itself n times and runs around at the end: 0 for ever.
+        byte[] file = new Build()
+            .Type("i", "i")
+            .Function(
+                0,
+                Join(1, U(30), 0x7E),
+                0x20,
+                0,
+                0x04,
+                0x7F,
+                0x20,
+                0,
+                0x41,
+                1,
+                0x6B,
+                0x10,
+                0,
+                0x05,
+                0x03,
+                0x40,
+                0x0C,
+                0,
+                0x0B,
+                0x41,
+                7,
+                0x0B
+            )
+            .Function(0, null, 0x20, 0, 0x04, 0x7F, 0x20, 0, 0x41, 1, 0x6B, 0x10, 1, 0x05, 0x41, 7, 0x0B)
+            .Export("lasts", 0, 0)
+            .Export("ends", 0, 1)
+            .Bytes();
+        // Once the functions are used up, and once the registers: 30 for each.
+        foreach (
+            var limits in new[]
+            {
+                new Limits { Depth = 100 },
+                new Limits { Registers = 4000 },
+            }
+        )
+        {
+            var one = new Instance(new Module(file), null, new Store(limits) { AnyOrder = true });
+            int most = 0;
+            try
+            {
+                while (true)
+                {
+                    Execution x = one.Begin("lasts", most + 1);
+                    x.Run(100000);
+                    x.Stop();
+                    most++;
+                }
+            }
+            catch (WasmTrap e) when (e.Kind == TrapKind.Limit) { }
+            Check(most > 50 && most < 200, "how deep it goes: " + most);
+            Execution deep = one.Begin("lasts", most);
+            Check(!deep.Run(100000), "a call that stands deep");
+            Check(one.Call("ends", 90) == 7, "a plain call beside it");
+            Execution other = one.Begin("ends", 90);
+            Check(other.Run(100000) && other.Result == 7, "a paused one beside it");
+            Check(!deep.Run(100000) && one.Call("ends", 90) == 7, "it goes on, and another plain call");
+            deep.Stop();
+        }
+    }
+#endif
+
     static void Edges()
     {
+        Numbers();
+#if !WASM_NO_PAUSE
+        Deep();
+        Order();
+#endif
         byte[] none = null;
 #if WASM_PROPOSALS
         Proposals();

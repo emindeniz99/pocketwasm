@@ -1,4 +1,5 @@
 ---@meta
+---@diagnostic disable: duplicate-doc-field, duplicate-set-field, duplicate-doc-alias
 -- Made from Game in C#. Change it there.
 
 ---@alias Rarity "common" | "rare" | "epic"

@@ -1,6 +1,6 @@
 # What other languages want of their host
 
-Most languages make programs for WASI, and those run with the class `Wasi` or [plugins/wasi](../wasi/README.md) and nothing from here. Some want functions of their own, because they were made for JavaScript. Each file here gives them to one language. Copy those that your game needs; nothing in `src` knows them.
+Most languages make programs for WASI, and those run with the class `Wasi` or [plugins/wasi](../wasi/README.md) and nothing from here. Some want functions of their own, because they were made for JavaScript. Each file here gives them to one language. Copy those that your game needs, and in Unity [Checks.cs](../../src/WasmCore/Checks.cs) with them, once: [why](../../unity/settings.md#webgl). Nothing in `src` knows them.
 
 | File | For | With |
 |---|---|---|
@@ -20,11 +20,12 @@ dart.Run(program);
 if (dart.IsWaiting) dart.Update();   // in each frame: timers and futures
 ```
 
-- **Your own functions come beside them.** A Dart program says `@pragma('wasm:import', 'game.spawn')`, a Java class `@Import(module = "game", name = "spawn")`, C an `import_module` attribute, and the game `imports.Add("game", "spawn", "i:", c => ...)`.
+- **Your own functions come beside them.** A Dart program says `@pragma('wasm:import', 'game.spawn')` and is compiled with `-E--enable-experimental-wasm-interop`, a Java class `@Import(module = "game", name = "spawn")`, C an `import_module` attribute, and the game `imports.Add("game", "spawn", "i:", c => ...)`.
 - **Texts of Dart and Java are in the memory of C#.** `Limits.Bytes` does not count them. Each character costs eight steps of `Limits.Fuel`, and a text has at most 16 million of them.
 - `Dart.cs` has no `RegExp`, `Expando`, `WeakReference`, `Finalizer` or time zones. A call of one ends in a `WasmTrap` that names it.
 - **Texts of numbers** are those of JavaScript, digit by digit, also where Unity's own are not. `double.Parse` of Unity is wrong in the last bit for one of 700 long texts, and `Dart.cs` uses it, so such a number can be read or written with another last digit in a game than on .NET.
-- `bridge.wat` is a module of 300 bytes that reads the arrays of other modules for C#; `build.sh` puts it into `Bridge.cs`.
+- **In a small app** `Dart.cs`, `TeaVm.cs` and `MoonBit.cs` run modules that [tools/lower](../../tools/lower/README.md) translated. The core has `WASM_LOWERED` then, and no garbage collection. [The way from the source to the call](../../docs/languages.md#from-the-source-to-a-call-in-the-game).
+- `bridge.wat` is a module of 300 bytes that reads the arrays of other modules for C#; `hold.wat` is the one for a small app. `build.sh` puts both into `Bridge.cs`.
 
 What each adds to a game that already runs WASI modules, zipped, ARM64, `-Os` (`bench/glue.sh`), with the files that it needs:
 

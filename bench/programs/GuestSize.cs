@@ -1,4 +1,4 @@
-// A game that runs a module, for guest-size.sh. PLUGIN: it gives a class to a compiled guest; SCRIPTS: to a script engine.
+// A game that runs a module, for guest-size.sh. PLUGIN: it gives a class to a compiled guest; SCRIPTS: to a script engine. OFFERS: it calls what a compiled guest offers.
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -65,6 +65,21 @@ public sealed partial class Game
     }
 }
 
+#if OFFERS
+[GuestExports("shop")]
+public sealed partial class Shop
+{
+    public partial Offer[] Offers(int level);
+
+    [GuestCanFail]
+    public partial string Buy(string name);
+
+    public partial int? Rating(Offer x);
+
+    public partial void Close();
+}
+#endif
+
 static class Program
 {
     static void Main(string[] a)
@@ -101,5 +116,12 @@ static class Program
         game.Pay(1);
         Console.WriteLine(game.Ask(a[0], a).IsCompleted + " " + game.Ada.Heal(3));
         More.Use();
+#if OFFERS
+        var shop = new Shop(instance);
+        if (shop.Has("Buy"))
+            Console.WriteLine(shop.Buy(a[0]) + shop.Offers(1).Length + shop.Rating(new Offer()));
+        shop.Close();
+        More.Call(instance);
+#endif
     }
 }

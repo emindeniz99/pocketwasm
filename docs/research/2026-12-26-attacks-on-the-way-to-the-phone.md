@@ -1,5 +1,7 @@
 # Attacks on the way of a file from a server to the phone
 
+**Faults 1, 4, 5 and the smaller ones of `LiveEvent` are repaired since:** [signed orders](2026-12-26-signed-orders.md).
+
 2026-12-26, against `f9af4062a`, on .NET 10 with stand-ins for Unity and its downloads. The code is in [test/AttackWay](../../test/AttackWay). 51 checks, 15 fail, and each has a line in [known.txt](../../test/AttackWay/known.txt) with its place. I changed nothing in `src`, the samples or the tools.
 
 ## What the pages promise, and whether it holds
@@ -53,3 +55,17 @@
 - Unity's own downloads: redirects, compressed answers, caches. For redirects I looked whether the code sets a limit.
 - A real phone with a full disk. A folder in the place of the lock stood for it.
 - The mathematics of the curve, which waits for an expert.
+
+## What became of it
+
+Repaired the same day, points 2, 3 and 6 and three of the smaller ones:
+
+- **2.** A file says its name and version, also without a key: `node tools/sign.mjs about coins 2 IN.wasm OUT.wasm`. With *Lowest Version* above 0 the component takes no file that says a lower one, another name or nothing. It keeps nothing then and asks again at the next start.
+- **3.** `loader.Find("gift", 1, 1)` takes version 1 and no other, and `Keep` with the same end puts it in the place of 2. The script of `programmer.md` has to ask that way.
+- **6.** `Keep` leaves a newer file that the game takes. The module of the older file is still given back, so this start runs it.
+- A kept module of the component belongs to its server. It follows no redirect.
+- Without a key nobody can tell that a player changed the kept file. The README says that now, and the test expects it.
+
+Points 1, 4 and 5 and what is small in `LiveEvent` are still in [known.txt](../../test/AttackWay/known.txt).
+
+Ran on these repairs: `test/check.sh` with 57 of 57, `test/mono.sh`, and `Use`, `Safety` and `Wasi` as IL2CPP code. Not tried in Unity itself: whether a download with `redirectLimit` 0 says in words of its own that the address sends on. On both phones it is `ConnectionError` with code 302.

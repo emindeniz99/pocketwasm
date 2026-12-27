@@ -11,7 +11,13 @@ namespace EventSample
             IEventHappenings,
             IEventFacts,
             IEventScreens,
-            IEventStatistics
+            IEventStatistics,
+            IEventReminders,
+            IEventAds,
+            IEventSharing,
+            IEventRating,
+            IEventVibration,
+            IEventStage
     {
         static readonly JsonSerializerOptions fields = new JsonSerializerOptions { IncludeFields = true };
 
@@ -55,6 +61,15 @@ namespace EventSample
         {
             Coins -= price;
             Happened.Add("pays " + price);
+        }
+
+        /// <summary>The game's own question for coins that no button named.</summary>
+        public Action<bool> Pays;
+
+        public void AskToPay(int price, Action<bool> answer)
+        {
+            Pays = answer;
+            Happened.Add("asks to pay " + price);
         }
 
         /// <summary>The game ends now, before the player has it.</summary>
@@ -104,18 +119,37 @@ namespace EventSample
         public void ShowWindow(WindowContent w, Action<int> answer)
         {
             Window = answer;
-            Happened.Add("window " + w.title + "|" + w.text + "|" + w.picture + "|" + string.Join(",", w.buttons));
+            Happened.Add(
+                "window "
+                    + w.title
+                    + "|"
+                    + w.text
+                    + "|"
+                    + w.picture
+                    + "|"
+                    + string.Join(",", w.buttons)
+                    + (w.price > 0 ? " for " + w.price : "")
+            );
         }
 
-        /// <summary>The view as one line: column(text Hello, button go Play), and what calls the script.</summary>
-        public string View;
-        public Action<string, string> Used;
-
-        public void ShowView(Part view, Action<string, string> used)
+        /// <summary>The view as one line: column(text Hello, button go Play), and what calls the script. With several events, that of the one that came last and is still there.</summary>
+        public string View
         {
-            View = view == null ? null : Line(view);
-            Used = used;
-            Happened.Add(View == null ? "no view" : "view");
+            get { return views.Count == 0 ? null : views[views.Count - 1].Line; }
+        }
+        public Action<string, string> Used
+        {
+            get { return views.Count == 0 ? null : views[views.Count - 1].Used; }
+        }
+        readonly List<(string Of, string Line, Action<string, string> Used)> views =
+            new List<(string, string, Action<string, string>)>();
+
+        public void ShowView(string eventName, Part view, Action<string, string> used)
+        {
+            views.RemoveAll(one => one.Of == eventName);
+            if (view != null)
+                views.Add((eventName, Line(view), used));
+            Happened.Add(view == null ? "no view" : "view");
         }
 
         static string Line(Part p)
@@ -125,6 +159,8 @@ namespace EventSample
                 r += string.IsNullOrEmpty(one) ? "" : " " + one;
             if (p.kind == "bar" || p.kind == "clock" || p.kind == "tabs")
                 r += " " + p.value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (p.price > 0)
+                r += " for " + p.price;
             return p.Parts.Count == 0 ? r : r + "(" + string.Join(", ", p.Parts.ConvertAll(Line)) + ")";
         }
 
@@ -143,6 +179,7 @@ namespace EventSample
                 days = 3,
             };
         public string Player { get; set; }
+        public string Secret { get; set; } = "only-the-team-knows-this";
 
         public bool OpenScreen(string name, string data)
         {
@@ -162,6 +199,78 @@ namespace EventSample
                     + " "
                     + string.Join(",", Array.ConvertAll(facts, f => f.name + "=" + f.text + f.number))
             );
+        }
+
+        /// <summary>Whether the player allows messages.</summary>
+        public bool Allows = true;
+
+        public bool Remind(string eventName, string id, string text, double seconds)
+        {
+            if (Allows)
+                Happened.Add("reminds " + eventName + "/" + id + " " + text + " in " + seconds);
+            return Allows;
+        }
+
+        public void Forget(string eventName, string id)
+        {
+            Happened.Add("forgets " + eventName + "/" + id);
+        }
+
+        public Action<string> Ad;
+        public Action<bool> Shares;
+
+        public void ShowAd(string place, Action<string> answer)
+        {
+            Ad = answer;
+            Happened.Add("ad " + place);
+        }
+
+        public void Share(string text, string picture, Action<bool> answer)
+        {
+            Shares = answer;
+            Happened.Add("shares " + text + "|" + picture);
+        }
+
+        public void AskForRating()
+        {
+            Happened.Add("rating");
+        }
+
+        public void Vibrate(bool isStrong)
+        {
+            Happened.Add("vibrates " + (isStrong ? "strong" : "light"));
+        }
+
+        /// <summary>The things in the scene, by their asset, and what is on its way.</summary>
+        public readonly Dictionary<object, (string Asset, string Place, Action Touched)> Stage =
+            new Dictionary<object, (string, string, Action)>();
+        public Action<bool> Brings;
+
+        public void Put(object thing, string asset, string place, Action touched, Action<bool> answer)
+        {
+            Happened.Add("puts " + asset + " " + place);
+            Brings = good =>
+            {
+                if (good)
+                    Stage[thing] = (asset, place, touched);
+                answer(good);
+            };
+        }
+
+        public void Move(object thing, string place, double seconds)
+        {
+            Happened.Add("moves " + Stage[thing].Asset + " " + place + " in " + seconds);
+        }
+
+        public void Play(object thing, string animation)
+        {
+            Happened.Add("plays " + Stage[thing].Asset + " " + animation);
+        }
+
+        public void TakeAway(object thing)
+        {
+            if (Stage.Remove(thing, out var one))
+                Happened.Add("takes away " + one.Asset);
         }
 
         public string Load(string key)

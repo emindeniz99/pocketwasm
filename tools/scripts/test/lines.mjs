@@ -2,8 +2,7 @@
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { check } from '../check.mjs'
-import { build } from '../compile.mjs'
-import { bundle } from '../disk.mjs'
+import { build, bundle } from '../disk.mjs'
 import { original } from '../lines.mjs'
 
 const file = fileURLToPath(new URL('lines/fails.ts', import.meta.url)), text = fs.readFileSync(file, 'utf8').split('\n'), line = (part) => 'fails.ts:' + (text.findIndex(l => l.includes(part)) + 1)
@@ -19,7 +18,7 @@ const ways = {
   9: line('list[x]!'),
 }
 const got = bundle(file), made = build(got), tests = (list) => ({ game: { coins: 3, pay: { error: 'not enough coins' } }, tests: list.map(n => ({ name: 'way ' + n, steps: [{ call: 'start', with: [+n] }, { wait: 1 }] })) })
-const list = Object.keys(ways), r = await check(got, made.wasm, tests(list))
+const list = Object.keys(ways), r = await check(got, made.wasm, tests(list), { own: made.own })
 for (const [engine, trace] of Object.entries(r.all)) list.forEach((n, i) => same(`${engine}, way ${n}`, trace[i].flat().find(e => e[0] === 'throws' || e[0] === 'unhandled')?.place, ways[n]))
 for (const m of r.missing) console.log('NOT TRIED ' + m)
 // Without an end: only the core has a limit.

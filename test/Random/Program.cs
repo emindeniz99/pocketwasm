@@ -1,6 +1,7 @@
-// Runs what make.js wrote and compares with V8: random FILE [-v | -first] [-where]. -first: only until something differs. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something differs.
+// Runs what make.js wrote and compares with V8: random FILE [-v | -first] [-where] [-lowered]. -first: only until something differs. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something differs.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -22,11 +23,26 @@ static class Program
     static string Reason(WasmTrap e)
     {
         string kind = Kind(e);
+        if (lowered)
+            return Plain(kind);
 #if !WASM_NO_TRACES
         if (where && kind != "stack" && kind != "exception")
             return kind + "@" + Way(e.Calls);
 #endif
         return kind;
+    }
+
+    // The modules went through tools/lower. An exception that nobody catches is a trap then, and traps have other reasons.
+    static bool lowered;
+
+    // Whether the last call ended because an exception wanted to leave its module.
+    static bool left;
+
+    static string Plain(string kind)
+    {
+        return kind != "" && kind[0] >= 'a' && kind != "stack" && !kind.StartsWith("nan", StringComparison.Ordinal)
+            ? "trap"
+            : kind;
     }
 
     // make.js wrote with the part "where" which functions a trap ended.
@@ -61,10 +77,11 @@ static class Program
 
     static string Kind(WasmTrap e)
     {
+        // It can say more when a memory could not grow before.
+        if (e.Message.StartsWith("unreachable", StringComparison.Ordinal))
+            return "unreachable";
         switch (e.Message)
         {
-            case "unreachable":
-                return "unreachable";
             case "integer divide by zero":
                 return "zero";
             case "integer overflow":
@@ -138,12 +155,16 @@ static class Program
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         first = a.Length > 1 && a[1] == "-first";
         where = Array.IndexOf(a, "-where") > 0;
+        lowered = Array.IndexOf(a, "-lowered") > 0;
         int modules = 0,
             calls = 0,
-            others = 0;
+            others = 0,
+            between = 0;
         Instance[] pair = null;
         string seed = "";
         var numbers = new Dictionary<Function, string>();
+        int inBrowser = 0;
+        var all = new List<Instance>();
         foreach (string line in File.ReadLines(a[0]))
         {
             string[] p = line.Split('\t');
@@ -151,6 +172,11 @@ static class Program
             {
                 modules++;
                 seed = p[1];
+#if WASM_BROWSER
+                foreach (Instance one in all)
+                    one.Dispose();
+                all.Clear();
+#endif
                 pair = null;
                 try
                 {
@@ -161,7 +187,16 @@ static class Program
                     var made = new Instance[p.Length - 2];
                     for (int i = 0; i < made.Length; i++)
                     {
-                        made[i] = new Instance(new Module(Convert.FromBase64String(p[2 + i])), imports, store);
+                        var module = new Module(Convert.FromBase64String(p[2 + i]));
+#if WASM_BROWSER
+                        // The modules of "make.js alone", in the browser's own engine: test/Browser.
+                        if (Browser.Use(module, out string why))
+                            inBrowser++;
+                        else if (wrong == 0)
+                            Differs("seed " + seed, "the browser takes it", why);
+#endif
+                        made[i] = new Instance(module, imports, store);
+                        all.Add(made[i]);
                         imports.Add("a", made[i]);
                         foreach (string name in made[i].Module.ExportNames)
                             if (name[0] == 'f')
@@ -193,7 +228,7 @@ static class Program
             if (p[0] == "H")
             {
                 string got = Call(pair[0].Function(p[1]), p[2]);
-                if (got == p[3])
+                if (got == (lowered ? Plain(p[3]) : p[3]))
                     continue;
                 Differs("seed " + seed + ", " + p[1] + "(" + p[2] + ")", p[3], got);
                 pair = null;
@@ -201,10 +236,23 @@ static class Program
             }
             if (p[0] == "C")
             {
+                // An exported function that may throw is not the same one that stands in a table.
+                if (lowered)
+                {
+                    p[6] = "";
+                    p[7] = System.Text.RegularExpressions.Regex.Replace(p[7], "[ab?][0-9]*", "f");
+                }
                 string got = Program1(pair, p, numbers),
-                    want = string.Join("\t", p, 3, p.Length - 3);
+                    want = (lowered ? Plain(p[3]) : p[3]) + "\t" + string.Join("\t", p, 4, p.Length - 4);
                 if (got == want)
                     continue;
+                // An exception of the other module does not come in, so nobody catches it, and the call ends there. In V8 it goes on, and may end later for another reason.
+                if (lowered && p[1][0] == 'b' && left)
+                {
+                    between++;
+                    pair = null;
+                    continue;
+                }
                 string[] g = got.Split('\t'),
                     w = want.Split('\t'),
                     what =  { "result", "log", "globals", "memories", "tables" };
@@ -223,9 +271,10 @@ static class Program
             else
             {
                 string got = Operation(pair[0], p),
-                    want = p[0] == "O" ? p[3]
-                    : p[0] == "V" ? p[3] + "\t" + p[6]
-                    : p[3] + "\t" + p[4];
+                    result = lowered ? Plain(p[3]) : p[3],
+                    want = p[0] == "O" ? result
+                    : p[0] == "V" ? result + "\t" + p[6]
+                    : result + "\t" + p[4];
                 if (got != want)
                     Differs("operation " + line, want, got);
             }
@@ -238,6 +287,8 @@ static class Program
                 + wrong
                 + " differ"
                 + Slices.Shown
+                + (inBrowser > 0 ? ", " + inBrowser + " in the browser" : "")
+                + (between > 0 ? "; " + between + " where one module catches what another one throws" : "")
                 + (others > 0 ? "; " + others + " that V8 takes use something that is not in this build" : "")
         );
         return wrong > 0 || calls == 0 ? 1 : 0;
@@ -246,18 +297,33 @@ static class Program
     // A module of objects.js. h.c collects, h.e gives a reference to C# back.
     static Instance[] Objects(string module)
     {
-#if !WASM_NO_GC
+#if !WASM_NO_GC || WASM_LOWERED
         try
         {
             var store = new Store(new Limits { Registers = 1 << 18, Fuel = 1000000000 });
+#if !WASM_NO_GC
             var known = new object();
+#endif
             var imports = new Imports()
                 .Add("h", "c", ":", c =>
                 {
+#if WASM_LOWERED
+                    if (c.Caller.Export("lower.collect") is Function collect)
+                        collect.Call();
+#endif
+#if !WASM_NO_GC
                     store.Collect();
                     return 0;
                 })
                 .Add("h", "e", "e:e", c => c.Long(0) == 0 ? store.Reference(known) : c.Long(0));
+#else
+                    return 0;
+                })
+                .Add("h", "e", "e:e", c => c.Long(0) == 0 ? 5 : c.Long(0));
+#endif
+#if WASM_LOWERED
+            Lowered.AddTo(imports);
+#endif
             return new[] { new Instance(new Module(Convert.FromBase64String(module)), imports, store) };
         }
         catch (Exception e)
@@ -271,6 +337,9 @@ static class Program
     static Imports Hosts()
     {
         var imports = new Imports();
+#if WASM_LOWERED
+        Lowered.AddTo(imports);
+#endif
         imports.Add("h", "i", "i:i", c =>
         {
             log.Add("i" + c.Int(0));
@@ -306,6 +375,7 @@ static class Program
     // Calls it, and says what came back or why nothing did.
     static string Call(Function f, string arguments)
     {
+        left = false;
         try
         {
             string types = f.Signature.Substring(f.Signature.IndexOf(':') + 1);
@@ -318,6 +388,9 @@ static class Program
         }
         catch (WasmTrap e)
         {
+#if !WASM_NO_TRACES
+            left = e.Report().Contains("at lower.uncaught_exception (");
+#endif
             return Reason(e)
                 + (
                     e.InnerException == null || e.InnerException is IndexOutOfRangeException
@@ -344,14 +417,16 @@ static class Program
             result,
             log.Count + ":" + HashText(string.Join(",", log)),
             Globals(a) + "/" + Globals(b),
-            Memory(a) + "/" + Memory(b),
-            Items(a, "t0", numbers)
-                + "/"
-                + Items(a, "t1", numbers)
-                + "/"
-                + Items(b, "t0", numbers)
-                + "/"
-                + Items(b, "t1", numbers)
+            lowered ? "" : Memory(a) + "/" + Memory(b),
+            a.Export("t0") == null
+                ? ""
+                : Items(a, "t0", numbers)
+                    + "/"
+                    + Items(a, "t1", numbers)
+                    + "/"
+                    + Items(b, "t0", numbers)
+                    + "/"
+                    + Items(b, "t1", numbers)
         );
     }
 
@@ -459,8 +534,43 @@ static class Program
         }
         if (feature)
             return 1;
+        // V8, also that of Node 24, goes on with the exact type of what br_on_cast_fail finds, where the standard names the one of the instruction: test/Spec/own/objects.wast.
+        // So it takes a module now and then that is wrong, one of 50,000 damaged ones. Then wasm-tools is the judge.
+        if (good && why.StartsWith("type mismatch", StringComparison.Ordinal) && IsWrong(p[2]))
+            return 0;
         Differs("damaged module " + p[1] + "\t" + p[2], good ? "takes it" : "refuses it", why);
         return 0;
+    }
+
+    // Whether wasm-tools refuses it too. No when it is not there.
+    static bool IsWrong(string module)
+    {
+        string file = Path.GetTempFileName();
+        File.WriteAllBytes(file, Convert.FromBase64String(module));
+        try
+        {
+            using (
+                var judge = Process.Start(
+                    new ProcessStartInfo("wasm-tools", "validate --features all " + file)
+                    {
+                        RedirectStandardError = true,
+                    }
+                )
+            )
+            {
+                string said = judge.StandardError.ReadToEnd();
+                judge.WaitForExit();
+                return judge.ExitCode != 0 && said.Contains("type mismatch");
+            }
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 
     static byte TypeOf(char c)
@@ -494,6 +604,7 @@ static class Program
             r.Append(i > 0 ? " " : "")
                 .Append(
                     t[i] == null ? "-"
+                    : lowered ? "f"
                     : numbers.TryGetValue(t[i], out string n) ? n
                     : "?"
                 );

@@ -45,4 +45,5 @@ export function fails(how: string): void {
   if (how === "refused") pay(5000)
   if (how === "later") loadPicture("there").then(() => { throw new RangeError("Hello " + playerName()) })
   if (how === "endless") for (;;) { }
+  if (how === "asks") pay(5)
 }

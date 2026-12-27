@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # unity-csc.sh DATA PACKAGE OUT: compiles the staged package as the editor whose folder Editor/Data is DATA does: with its own compiler, its reference assemblies, and the defines of the editor and then of a
-# player. A warning is an error. The DLLs are in OUT. TICKS: symbols of the page of settings. KINDS: editor, player or both. bench/unity.sh brings one DATA.
+# player. A warning is an error. The DLLs are in OUT. TICKS: symbols of the page of settings. KINDS: editor, player or both. ONLY=package: without the samples. bench/unity.sh brings one DATA.
 set -euo pipefail
 data="$1"; package="$2"; out="$3"
 refs=(-r:"$data/NetStandard/ref/2.1.0/netstandard.dll"); while read -r dll; do refs+=(-r:"$dll"); done < <(find "$data/NetStandard/compat/2.1.0/shims" -name '*.dll')
 engine=(); while read -r dll; do engine+=(-r:"$dll"); done < <(find "$data/Managed/UnityEngine" -name 'UnityEngine*.dll')
 editor=("${engine[@]}"); while read -r dll; do editor+=(-r:"$dll"); done < <(find "$data/Managed/UnityEngine" -name 'UnityEditor*.dll')
+once() { awk -v name="/$1" 'substr($0, length($0) - length(name) + 1) != name || !n++'; } # the first file of this name only: two samples have it, and a game has them in two assemblies
 csc() { # NAME FOLDER OPTIONS
   local name="$1" folder="$2"; shift 2
   # shellcheck disable=SC2046 # one argument per file
   DOTNET_ROLL_FORWARD=LatestMajor dotnet "$data/DotNetSdkRoslyn/csc.dll" -nologo -noconfig -nostdlib -target:library -langversion:9.0 -optimize+ -warnaserror+ -nowarn:1701,1702 -deterministic \
-    "${refs[@]}" -out:"$name" "$@" $(find "$folder" -name '*.cs' | LC_ALL=C sort)
+    "${refs[@]}" -out:"$name" "$@" $(find "$folder" -name '*.cs' | LC_ALL=C sort | once Checks.cs)
 }
 # The sample Event uses Unity UI, which an editor has as sources.
 ui="$data/Resources/PackageManager/BuiltInPackages/com.unity.ugui/Runtime"; [ ! -d "$ui/UGUI" ] || ui="$ui/UGUI"
@@ -26,6 +27,7 @@ for kind in ${KINDS:-editor player}; do
     csc "$o/guests.dll" "$o/guests" "-define:$d" "-analyzer:$package/Runtime/Analyzers/WasmCore.Guests.Generator.dll" "-r:$o/WasmCore.dll"
   fi
   [ "$kind" != editor ] || csc "$o/WasmCore.Editor.dll" "$package/Editor" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll"
+  [ "${ONLY:-}" != package ] || continue
   if [ -d "$ui" ]; then
     [ -f "$o/UnityEngine.UI.dll" ] || csc "$o/UnityEngine.UI.dll" "$ui" "-define:$d;PACKAGE_PHYSICS;PACKAGE_PHYSICS2D;PACKAGE_ANIMATION" "${r[@]}" -unsafe+ -warnaserror- -warn:0
     csc "$o/Assembly-CSharp.dll" "$package/Samples~" "-define:$d;WASM_SAMPLE_UI" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll" "-r:$o/UnityEngine.UI.dll"

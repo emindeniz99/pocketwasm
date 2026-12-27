@@ -2,7 +2,7 @@
 //   files TOOL WASI2 FOLDER N FILE...    converts in slices, keeps, finds again, and takes N damaged ones of each file
 //   values TOOL WAT-FOLDER               the side of C#, see Values.cs. The folder has the .wat files as .wasm
 //   program TOOL WASI2 FILE FOLDER       runs a program for WASI 0.2
-//   programs TOOL WASI2 TESTS EMPTY KNOWN
+//   programs TOOL WASI2 TESTS EMPTY KNOWN [WASI3]
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -39,13 +39,19 @@ static class Program
     static int Main(string[] a)
     {
         byte[] tool = File.ReadAllBytes(a[1]),
-            wasi = a[0] == "values" ? null : File.ReadAllBytes(a[2]);
+            wasi = a[0] == "values" || a[0] == "hurt" || a[0] == "hogs" ? null : File.ReadAllBytes(a[2]);
         if (a[0] == "values")
             return ValueTests.Run(tool, a[2]);
+#if !WASM_NO_ASYNC
+        if (a[0] == "hogs")
+            return Hurt.Hogs(tool, a[2]);
+        if (a[0] == "hurt")
+            return Hurt.Run(tool, a[2], int.Parse(a[3]), int.Parse(a[4]));
+#endif
         if (a[0] == "program")
             return Programs.One(tool, wasi, File.ReadAllBytes(a[3]), a[4]);
         if (a[0] == "programs")
-            return Programs.All(tool, wasi, a[3], a[4], a[5]);
+            return Programs.All(tool, a.Skip(6).Select(File.ReadAllBytes).Prepend(wasi).ToArray(), a[3], a[4], a[5]);
         string folder = a[3];
         int count = int.Parse(a[4]);
         foreach (string path in a.Skip(5))

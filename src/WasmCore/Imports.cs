@@ -8,7 +8,7 @@ namespace WasmCore
     public delegate long HostFunction(Call call);
 
     /// <summary>What a function of C# sees of the call. It is valid until the function returns.</summary>
-    public readonly struct Call
+    public readonly partial struct Call
     {
         readonly Store store;
         readonly FuncType type;
@@ -97,11 +97,6 @@ namespace WasmCore
         {
             return store.Wait(type, at);
         }
-
-        internal Pending Wait(Pending again)
-        {
-            return store.Wait(type, at, again);
-        }
 #endif
 
         /// <summary>Gives a second or later result. Read the arguments before.</summary>
@@ -109,6 +104,8 @@ namespace WasmCore
         {
             if ((uint)i >= (uint)type.Results.Length)
                 Fail.Trap("the module takes fewer results than a C# function gives");
+            if (!Bits.Fits(value, type.Results[i]))
+                Bits.TooLarge(value);
             store.Stack[at + i] = value;
         }
     }
@@ -129,6 +126,8 @@ namespace WasmCore
 
         public Imports() { }
 
+#if !WASM_NO_JOIN
+
         // What another one has.
         internal Imports(Imports other)
         {
@@ -138,6 +137,7 @@ namespace WasmCore
                 items.Add(one.Key, one.Value);
             MissingFunctionsTrap = other.MissingFunctionsTrap;
         }
+#endif
 
         // A zero byte cannot make two names one: each name comes with the length of the first.
         static string Key(string module, string name)
@@ -172,16 +172,12 @@ namespace WasmCore
             return this;
         }
 
+#if !WASM_NO_WASI
         internal bool Has(string module, string name)
         {
             return items.ContainsKey(Key(module, name));
         }
-
-        // The type of a function as Add takes it, so that whoever reads the error knows what to write.
-        static string Wants(Item one)
-        {
-            return one.Kind == ExternKind.Function ? ", type \"" + Letters.Show(one.Function) + "\"" : "";
-        }
+#endif
 
         // made: whether it is a new function for this instance alone.
         internal Extern Find(Store store, Item wanted, out bool made)
@@ -211,9 +207,16 @@ namespace WasmCore
                     Fail.Trap("nothing gives the function " + name);
                     return 0;
                 });
-            else
-                Fail.Unlinkable("unknown import: " + name + Wants(wanted));
-            Fail.Unlinkable("incompatible import type: " + name + Wants(wanted));
+            Fail.Unlinkable(
+                (found == null ? "unknown import: " : "incompatible import type: ")
+                    + name
+                    + (
+                        wanted.Module == "wasi_snapshot_preview1" ? ". This is WASI: take the class Wasi or Services"
+                        : wanted.Kind == ExternKind.Function
+                            ? ". Imports.Add has to give it as \"" + Letters.Show(wanted.Function) + "\""
+                        : ""
+                    )
+            );
             return null;
         }
     }

@@ -3,6 +3,13 @@ using System;
 using System.Collections.Generic;
 using WasmCore.Scripts;
 
+#nullable disable
+#if UNITY_5_3_OR_NEWER
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+#endif
+
 namespace WasmCore.Samples
 {
     sealed class QuickJs : IScripts
@@ -15,6 +22,12 @@ namespace WasmCore.Samples
         byte[] state;
 #endif
         readonly Dictionary<string, Func<object[], object>> given = new Dictionary<string, Func<object[], object>>();
+
+        // Errors in async functions that nobody caught until now, by their promise.
+        readonly Dictionary<long, string> lost = new Dictionary<long, string>();
+
+        // How many scripts run, each inside of a function that the one before it called.
+        int open;
         Function isNumber,
             isString,
             isBool,
@@ -36,7 +49,10 @@ namespace WasmCore.Samples
                 .Add("env", "host_call", null, Called)
                 .Add("env", "host_interrupt", null, c => 0)
                 .Add("env", "host_get_timezone_offset", null, c => 0)
-                .Add("env", "host_promise_rejection", null, c => 0);
+                .Add("env", "host_promise_rejection", null, Rejected)
+                // QuickJS asks here for the file of an import in a script. There is none: 0 makes a ReferenceError of it.
+                .Add("env", "host_module_normalize", null, c => 0)
+                .Add("env", "host_module_load", null, c => 0);
         }
 
         /// <summary>Starts QuickJS in a new instance.</summary>
@@ -52,6 +68,7 @@ namespace WasmCore.Samples
         public void Use(Instance instance)
         {
             wasm = instance;
+            wasm.Call("qjs_set_promise_rejection_handler", 1);
 #if !WASM_NO_SNAPSHOTS
             state = wasm.Save();
 #endif
@@ -96,14 +113,34 @@ namespace WasmCore.Samples
 #endif
             long at = Put(code, out int length),
                 file = Put("script.js", out _);
+            open++;
             try
             {
                 long r = wasm.Call("qjs_eval", at, length, file, 0);
                 give.Call(at);
                 give.Call(file);
-                if (wasm.Call("qjs_is_exception", r) == 0)
+                // Inside of another script the rest waits until that one is through.
+                if (wasm.Call("qjs_is_exception", r) == 0 && open > 1)
                     return Plain(r, true);
+                if (wasm.Call("qjs_is_exception", r) == 0)
+                {
+                    Jobs();
+                    // Of an async function the value that it came to. Null when it waits for something that did not happen.
+                    if (wasm.Call("qjs_is_promise", r) != 0)
+                    {
+                        long result =
+                            wasm.Call("qjs_promise_state", r) == 1
+                                ? wasm.Call("qjs_promise_result", r)
+                                : newNull.Call();
+                        free.Call(r);
+                        r = result;
+                    }
+                    if (lost.Count == 0)
+                        return Plain(r, true);
+                }
                 free.Call(r);
+                foreach (string error in lost.Values)
+                    throw new ScriptError(error);
                 throw new ScriptError(Text(wasm.Call("qjs_get_exception")));
             }
             catch (WasmTrap e)
@@ -119,6 +156,36 @@ namespace WasmCore.Samples
 #endif
                 throw new ScriptError(e.Kind == TrapKind.Limit ? "too much time" : e.Message);
             }
+            finally
+            {
+                if (--open == 0)
+                    lost.Clear();
+            }
+        }
+
+        // What stands behind an await or in a then. All of it together may take the steps of one call.
+        void Jobs()
+        {
+            for (long used = 0; wasm.Call("qjs_is_job_pending") != 0; )
+            {
+                long all = wasm.Store.Fuel;
+                if (wasm.Call("qjs_execute_pending_job") < 0)
+                    free.Call(wasm.Call("qjs_get_exception"));
+                used += all - wasm.Store.Fuel;
+                if (used > all)
+                    throw new WasmTrap(TrapKind.Limit, "a script without end");
+            }
+        }
+
+        // A promise failed and nobody listens, or somebody does now.
+        long Rejected(Call c)
+        {
+            long promise = wasm.Call("qjs_get_value_ptr", c.Int(0));
+            if (c.Int(2) != 0)
+                lost.Remove(promise);
+            else
+                lost[promise] = Text(c.Int(1), false);
+            return 0;
         }
 
         // A script calls a function: the place and length of its name, this, how many arguments, where they are.
