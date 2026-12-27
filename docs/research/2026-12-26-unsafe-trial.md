@@ -53,7 +53,7 @@ Burst compiles C# without managed objects. I read this from the code; nothing he
 | Calls to C# functions, `memory.grow`, compiling a function at its first call | no: leave the Burst code, do it, come back |
 | Traps and exceptions | no: a number to return, and C# throws |
 
-For the loop I expect little beyond the 1.16. il2cpp's C++ goes through clang, and Burst uses the same LLVM behind it. Two things would gain more, and only a trial in Unity can say how much: vector operations, for which Burst has the processor's own instructions, and the editor, where Mono compiles the core today. The price is a dependency on a package and memory that somebody has to free.
+For the loop I expect little beyond the 1.16. (A guess. [WaaS](https://github.com/ruccho/WaaS) has such a loop and advises it for IL2CPP: [what its page says](2026-12-26-speed.md#would-unitys-burst-help).) il2cpp's C++ goes through clang, and Burst uses the same LLVM behind it. Two things would gain more, and only a trial in Unity can say how much: vector operations, for which Burst has the processor's own instructions, and the editor, where Mono compiles the core today. The price is a dependency on a package and memory that somebody has to free.
 
 ## Checks
 
