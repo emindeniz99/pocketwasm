@@ -62,20 +62,27 @@ static partial class Program
         return Enumerable.Range(1, count).Select(i => new Entry { Number = i, Name = name(i) }).ToList();
     }
 
+    // The milliseconds that processors worked for this program. Others that run beside it do not make it more, as they do with the clock.
+    static long Worked()
+    {
+        return (long)Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds;
+    }
+
     // Start, a change, the names, a delete and a start again, with the time of each.
     static string Uses(string at, int names, Action<string> say = null)
     {
         var s = For(at);
         s.MostBytes = 1L << 32;
         string last = "";
-        var watch = Stopwatch.StartNew();
+        long since = Worked();
         string slow = null;
         void Did(string what)
         {
-            say?.Invoke(what + " " + watch.ElapsedMilliseconds + " ms");
-            if (watch.ElapsedMilliseconds > 10000)
-                slow = slow ?? what + " takes " + watch.ElapsedMilliseconds + " ms";
-            watch.Restart();
+            long took = Worked() - since;
+            say?.Invoke(what + " " + took + " ms");
+            if (took > 10000)
+                slow = slow ?? what + " takes " + took + " ms";
+            since = Worked();
         }
         try
         {
@@ -303,34 +310,64 @@ static partial class Program
                 return null;
             });
         // As many names as the page allows, made by hand: a program needs hours for them.
-        Test("lists/200,000 short names", () => Uses(With(Names_(200000, i => "n" + i)), 200000, Say));
-        Test("lists/20,000 names that begin alike", () =>
+        Test("many/200,000 short names", () => Uses(With(Names_(200000, i => "n" + i)), 200000, Say));
+        Test("many/20,000 names that begin alike", () =>
             Uses(With(Names_(20000, i => new string('€', 230) + (100000 + i * 7919 % 100000))), 20000, Say)
         );
-        Test("lists/2,000 folders in each other, and 15,000 files at the end", () =>
+        // The lists as long as they may be: 16 MB each.
+        Test("many/65,000 names of 200 letters", () =>
+            Uses(With(Names_(65000, i => i + new string('x', 200))), 65000, Say)
+        );
+        // It is put aside, which takes steps for each byte.
+        Test("many/900 MB of content, and lists that nobody can read", () =>
         {
-            var all = new List<Entry>();
-            for (int i = 1; i <= 2000; i++)
-                all.Add(
-                    new Entry
-                    {
-                        Number = i,
-                        Up = i - 1,
-                        Name = "d",
-                        IsFolder = true,
-                    }
-                );
-            for (int i = 0; i < 15000; i++)
-                all.Add(
-                    new Entry
-                    {
-                        Number = 2001 + i,
-                        Up = 2000,
-                        Name = "f" + i,
-                    }
-                );
-            return Uses(With(all), 15000, Say);
+            string at = New();
+            using (var f = File.Create(Path.Combine(at, "files.0")))
+                f.SetLength(900 << 20);
+            foreach (string list in new[] { "files.1", "files.2" })
+                File.WriteAllBytes(Path.Combine(at, list), Many(5000, 'x'));
+            var s = For(at);
+            s.MostBytes = 1L << 32;
+            string end = End(() => s.WriteFile("new", T("x")));
+            s.Close();
+            long aside = new FileInfo(Path.Combine(at, "files.0.damaged")).Length;
+            foreach (string one in Directory.GetFiles(at))
+                File.Delete(one);
+            return end == "" && aside == 900 << 20
+                ? null
+                : "ends with '" + end + "', and " + aside + " bytes are aside";
         });
+        // What a large game may have.
+        Test("many/3 folders in each other, and 5,000 files at the end", () => Uses(With(Deep(3, 5000)), 5000, Say));
+        Test("many/2,000 folders in each other, and 15,000 files at the end", () =>
+            Uses(With(Deep(2000, 15000)), 15000, Say)
+        );
+    }
+
+    // Folders in each other, and files in the last one.
+    static List<Entry> Deep(int folders, int files)
+    {
+        var all = new List<Entry>();
+        for (int i = 1; i <= folders; i++)
+            all.Add(
+                new Entry
+                {
+                    Number = i,
+                    Up = i - 1,
+                    Name = "d",
+                    IsFolder = true,
+                }
+            );
+        for (int i = 1; i <= files; i++)
+            all.Add(
+                new Entry
+                {
+                    Number = folders + i,
+                    Up = folders,
+                    Name = "f" + i,
+                }
+            );
+        return all;
     }
 
     static void Say(string what)

@@ -19,7 +19,7 @@ ORDER = [
     ("Heap Exceptions Lowered LoweredHeap Garbage", "what the collector sees, and when"),
     ("Pause Stacks Switching Atomics Joiner NewCode", "what waits while something else runs or goes"),
     ("Snapshot SavedStart TwoPlaces KeptFile Loader Signature", "files that somebody changed. The curve in `Signature` needs an expert"),
-    ("Services Wasi", "names and sizes that a program chooses. Then plugins/files/files.c, where the file system is"),
+    ("Services ServicesFiles Wasi", "names and sizes that a program chooses. Then plugins/files/files.c, where the file system is"),
     ("Browser Glue Counter", "only with `WASM_BROWSER`. What the browser's engine may do that this core does not, and that each step is counted"),
     ("Simd", "much, and simple: one operation after the other"),
     ("Compiled Profile ../../tools/to-csharp/src/Writer", "only when the game brings compiled modules"),
@@ -32,7 +32,8 @@ def table():
         n = sum(len((source / (f + ".cs")).read_text().splitlines()) for f in files.split())
         seen |= set(files.split()); all_lines += n
         rows.append("| %d | %s | %s | %.1f | %s |" % (i, ", ".join("`%s`" % f.split("/")[-1] for f in files.split()), f"{n:,}", n / HOUR, what))
-    missing = {f.stem for f in source.glob("*.cs")} - seen
+    # LoopTwice: a script makes it from Interpreter, so nobody has to read it.
+    missing = {f.stem for f in source.glob("*.cs")} - seen - {"LoopTwice"}
     if missing:
         sys.exit("not in ORDER: " + ", ".join(sorted(missing)))
     rows.append("| | all | %s | %.0f | |" % (f"{all_lines:,}", all_lines / HOUR))

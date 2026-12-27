@@ -9,13 +9,12 @@ namespace WasmCore
     static class Frame
     {
         static byte nothing;
+        internal static readonly bool IsLarge = IsFar(ref nothing, 2);
 
-        // Size gives 48 with -O1, -O2, -O3 and -Os, for x64 and ARM64. With -O0 it gives 400 and 464.
-        internal static readonly bool IsLarge = Size(ref nothing, 2) > 200;
-
-        // The bytes between a variable and the same one of the call around it. The spans only compare two places, and nobody reads through them.
+        // Whether a variable and the same one of the call around it are more than 200 bytes apart. It is 48 to 96 with -O1, -O2, -O3, -Os and -Oz, for x64 and ARM64, and 416 and 496 with -O0. The spans only compare two places, and nobody reads through them.
+        // Not with Overlaps, which would say how far at once, and not with != either: nothing else uses those two of .NET, and the second one alone is 5 KB of code.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        static int Size(ref byte above, int n)
+        static bool IsFar(ref byte above, int n)
         {
             byte here = 0;
             int x = n;
@@ -23,15 +22,15 @@ namespace WasmCore
             {
                 x = (x * 31 + i ^ x >> 3) * 17 + (x << 5 ^ i * 3) + (x >> 7) * (i + 9);
                 x = (x * 37 + i ^ x >> 5) * 19 + (x << 3 ^ i * 5) + (x >> 9) * (i + 7);
-                x = (x * 41 + i ^ x >> 7) * 23 + (x << 7 ^ i * 7) + (x >> 5) * (i + 5);
-                x = (x * 43 + i ^ x >> 9) * 29 + (x << 9 ^ i * 9) + (x >> 3) * (i + 3);
             }
             if (n > 0)
-                return Size(ref here, n - 1) + (x & 0);
-            MemoryMarshal
-                .CreateReadOnlySpan(ref here, 1 << 16)
-                .Overlaps(MemoryMarshal.CreateReadOnlySpan(ref above, 1), out int bytes);
-            return bytes;
+                return IsFar(ref here, n - 1) | x == int.MinValue;
+            ReadOnlySpan<byte> from = MemoryMarshal.CreateReadOnlySpan(ref here, 1 << 16),
+                to = MemoryMarshal.CreateReadOnlySpan(ref above, 1);
+            n = 0;
+            while (n <= 200 && !(from.Slice(n, 1) == to))
+                n++;
+            return n > 200;
         }
     }
 }

@@ -279,6 +279,9 @@ sealed class Writer
         all.Append(
             $"\t\tpublic static bool Attach(Module module) {{ return Use(module, {m.Bytes.Length}, 0x{Compiled.Sum(m.Bytes):X}, i => new {name}(i)); }}\n\n"
         );
+        all.Append(
+            "\t\tconst int form = Form1; // Is there no such name? This file is for another version of the core: run tools/to-csharp again.\n"
+        );
         foreach (int i in usedImports)
             all.Append($"\t\tinternal readonly int i{i};\n");
         foreach (int i in usedTables)

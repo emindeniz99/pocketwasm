@@ -63,6 +63,7 @@ namespace OneClass
 
     //@ docs/guests.md: [Guest("game")] // what guests begin with
     //@ docs/guests.md: [Guest("events")]
+    //@ plugins/files/README.md: [Guest("saves")]
     //@ docs/compiled-plugins.md: [GuestExports("market")]
     static class Offered
     {
@@ -422,23 +423,19 @@ static class Pages
         }
         //@ plugins/wasi/README.md: var services = new Services
         Is("a program with files", code + " " + said.Contains("Ada"), "0 True");
-        Saved(folder, filesFile);
         Levels(folder, filesFile);
+        Own(Path.GetFullPath("own"), new Module(scoresFile), new Module(wasiFile));
     }
 
-    static void Saved(string folder, byte[] filesFile)
+    static void Own(string path, Module program, Module wasi)
     {
-        var asset = UnityEngine.ScriptableObject.CreateInstance<WasmFile>();
-        typeof(WasmFile)
-            .GetField("bytes", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-            .SetValue(asset, filesFile);
-        WasmFile filesAsset = asset;
-        byte[] bytes = { 1, 2, 3 };
-        //@ unity/settings.md: Files = new Module(filesAsset.Bytes)
-        //@ unity/settings.md: void OnApplicationPause(bool pauses)
-        OnApplicationPause(true);
-        Is("a save of the game", services.ReadFile("save").Length, 3);
-        services.Close();
+        Directory.CreateDirectory(path);
+        //@ plugins/files/README.md: var folder = new RealFolder(path)
+        Is("a program with a real folder", code + " " + Directory.GetFiles(path).Length, "0 1");
+        var saves = new OneClass.Saves();
+        Directory.CreateDirectory(Application.persistentDataPath);
+        saves.Save(7, "{}");
+        Is("saves of a guest", saves.Load(7) + saves.Load(8), "{}");
     }
 
     static void Levels(string folder, byte[] filesFile)
@@ -585,6 +582,28 @@ static class Pages
                 string.Join("|", Debug.Lines),
                 "the shop is open, you have 100 gold|one sword, 70 gold left|no castle: not enough gold"
             );
+        }
+        // The program with files of the page of settings, twice: the second player finds what the first one left.
+        for (int i = 0; i < 2; i++)
+        {
+            Scene.Clear();
+            Debug.Lines.Clear();
+            var scores = new GameObject().AddComponent<Scores>();
+            scores.Program = Asset(Path.Combine(cases, "scores.wasm"));
+            scores.Wasi = Asset(
+                Path.Combine(walk, "Packages/com.emindeniz99.csharp-wasm-core/Samples~/Wasi/Resources/wasi.wasm")
+            );
+            scores.Files = Asset(Path.Combine(walk, "Packages/com.emindeniz99.csharp-wasm-core/Files/files.wasm"));
+            Scene.Frame();
+            string all = string.Join("|", Debug.Lines);
+            Is(
+                "a program with files in Unity",
+                all.Contains("120 Ada") && all.EndsWith("it ended with 0 and has scores.txt"),
+                true
+            );
+            Is("what it kept", all.Split(new[] { "120 Ada" }, StringSplitOptions.None).Length - 1, i + 1);
+            Scene.Return(true);
+            Scene.Send(scores, "OnDestroy");
         }
         // A saved state, and a call over frames.
         Scene.Clear();

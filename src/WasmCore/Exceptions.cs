@@ -183,21 +183,32 @@ namespace WasmCore
                 }
                 if (depth == bottom)
                 {
-                    var e = new WasmTrap(TrapKind.Exception, "uncaught exception");
+                    string message = "uncaught exception";
 #if !WASM_NO_TRACES
-                    e.Way = x.Way ?? new Trace();
+                    Trace way = x.Way ?? new Trace();
                     x.Way = null;
-                    e.Way.Border();
+                    way.Border();
                     for (int d = first; d >= bottom; d--)
-                        e.Way.Add(Functions[frames[d * 3]], frames[d * 3 + 1]);
+                        way.Add(Functions[frames[d * 3]], frames[d * 3 + 1]);
 #endif
+                    at = frames[frame + 2];
 #if !WASM_NO_GC
+                    Held held = null;
                     foreach (int one in x.Tag.Type.Params)
                         if (Type.Followed(one))
                         {
-                            e.Held = Hold(Reference(x, frames[frame + 2]));
+                            held = Hold(Reference(x, at));
                             break;
                         }
+#endif
+                    // The frames are over from here on, so a function can run in their place.
+                    Words(x, Functions[frames[frame]].Home, at, ref message);
+                    var e = new WasmTrap(TrapKind.Exception, message);
+#if !WASM_NO_TRACES
+                    e.Way = way;
+#endif
+#if !WASM_NO_GC
+                    e.Held = held;
                     e.Thrown = x;
 #else
                     // A reference to another exception would have to be kept alive while C# has this one. Such an exception ends at the C# function.
@@ -208,6 +219,9 @@ namespace WasmCore
                 }
             }
         }
+
+        // What the language says about its exception. src/WasmCore.Guests has a body for it; without that no call of it is compiled. at: the first register that is free.
+        partial void Words(Thrown x, Instance home, int at, ref string message);
 
         static long Size(Thrown x)
         {

@@ -4,6 +4,8 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; out="$1"; mkdir -p "$out"
 cc() { local name="$1"; shift; clang --target=wasm32 -O2 -ffreestanding -fno-builtin -nostdlib -Wl,--no-entry -Wl,--strip-all "$@" -o "$out/$name.wasm"; }
 cc test "$here/test.c"; cc wasi -DWASI=1 "$here/test.c"; cc exit3 -DWASI=4 "$here/test.c"
+# A program that found no file and ends with 1.
+wasm-tools parse -o "$out/nofile.wasm" - <<< '(module (import "wasi_snapshot_preview1" "path_open" (func (param i32 i32 i32 i32 i32 i64 i64 i32 i32) (result i32))) (import "wasi_snapshot_preview1" "proc_exit" (func $exit (param i32))) (func (export "_start") i32.const 1 call $exit))'
 echo '__attribute__((import_module("guest:shop/shop"), import_name("gold"))) int gold(void); __attribute__((export_name("twice"))) int twice(void) { return 2 * gold(); }' > "$out/guest.c"; cc guest "$out/guest.c"
 echo 'typedef int V __attribute__((vector_size(16))); __attribute__((export_name("f"))) int f(int a) { V v = { a, 2, 3, 4 }; v *= v; return v[0] + v[1] + v[2] + v[3]; }' > "$out/simd.c"; cc simd -msimd128 "$out/simd.c"
 echo 'int g(int n) { if (!n) return 7; __attribute__((musttail)) return g(n - 1); } __attribute__((export_name("f"))) int f(int n) { if (n < 0) return 0; __attribute__((musttail)) return g(n); }' > "$out/tail.c"; cc tail -mtail-call -O0 "$out/tail.c"
@@ -12,7 +14,7 @@ printf '\0asm\1\0\0\0\1\4\1\x60\0\0\x0d\3\1\0\0' > "$out/exceptions.wasm"
 printf '\0asm\1\0\0\0\1\5\1\x60\0\1\x7f\3\2\1\0\7\5\1\1f\0\0\x0a\4\1\2\0\x0b' > "$out/invalid.wasm"
 cp "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/"
 # One that needs objects, exceptions and tail calls, made simple.
-"$here/../../test/needs.sh" cargo; "$here/../../tools/lower/build.sh" "$out/lower"; wasm-tools parse "$here/../../test/Lower/objects.wat" -o "$out/objects.wasm"; node "$out/lower/lower.mjs" "$out/objects.wasm" "$out/translated.wasm"
+"$here/../../test/needs.sh" cargo; "$here/../../tools/lower/build.sh" "$out/lower"; sed 's/(import "guest" "again" (func $said))/(func $said)/' "$here/../../test/Lower/objects.wat" | wasm-tools parse - -o "$out/objects.wasm"; node "$out/lower/lower.mjs" "$out/objects.wasm" "$out/translated.wasm"
 wasm-tools parse -o "$out/component.wasm" - <<< '(component (import "log" (func $log)) (export "say" (func $log)))'
 # A call of many frames, and one that waits for the game.
 wasm-tools parse -o "$out/calls.wasm" - <<< '(module (import "game" "ask" (func $ask (result i32))) (global $n (mut i32) (i32.const 0)) (func (export "ask") (result i32) call $ask) (func (export "frame") global.get $n i32.const 1 i32.add global.set $n) (func (export "count") (result i32) global.get $n) (func (export "fail") unreachable) (func (export "again") (local $i i32) call $ask drop loop local.get $i i32.const 1 i32.add local.tee $i i32.const 1000000 i32.ne br_if 0 end)

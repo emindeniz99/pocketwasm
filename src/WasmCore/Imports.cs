@@ -128,6 +128,11 @@ namespace WasmCore
 
         public Imports() { }
 
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+        // What a class with [Guest] looks at in a module that takes its functions.
+        internal Action<Module> Looks;
+#endif
+
 #if !WASM_NO_JOIN
 
         // What another one has.
@@ -138,6 +143,9 @@ namespace WasmCore
             foreach (var one in other.items)
                 items.Add(one.Key, one.Value);
             MissingFunctionsTrap = other.MissingFunctionsTrap;
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+            Looks = other.Looks;
+#endif
         }
 #endif
 
@@ -151,10 +159,11 @@ namespace WasmCore
         /// <param name="signature">Parameters and results, such as "id:l": i, l, f and d for 32 and 64 bits, float and double; r and e for references to functions and numbers that C# gives out, where 0 is null. Null: whatever the module says; as a reference it can then give only 0 and what <c>Store.Reference</c> gave.</param>
         public Imports Add(string module, string name, string signature, HostFunction function)
         {
+            Fail.IfNull(function, nameof(function));
             items[Key(module, name)] = new Host
             {
                 Type = signature == null ? null : Letters.Parse(signature),
-                Function = function ?? throw new ArgumentNullException(nameof(function)),
+                Function = function,
             };
             return this;
         }
@@ -162,7 +171,8 @@ namespace WasmCore
         /// <summary>Gives an export of another instance, or something made in C#.</summary>
         public Imports Add(string module, string name, Extern item)
         {
-            items[Key(module, name)] = item ?? throw new ArgumentNullException(nameof(item));
+            Fail.IfNull(item, nameof(item));
+            items[Key(module, name)] = item;
             return this;
         }
 
@@ -203,6 +213,19 @@ namespace WasmCore
                 if (item.Kind == wanted.Kind && item.Fits(wanted))
                     return item;
             }
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+            // What guest.kt asks for the words of an exception.
+            else if (name == "guest.again" && wanted.Kind == ExternKind.Function)
+                return new Function(
+                    store,
+                    store.Intern(wanted.Function),
+                    null,
+#if !WASM_NO_EXCEPTIONS
+                    wanted.Function.Params.Length == 0 ? Store.Again :
+#endif
+                        Store.Told
+                );
+#endif
             else if (MissingFunctionsTrap && wanted.Kind == ExternKind.Function)
                 return new Function(store, store.Intern(wanted.Function), null, call =>
                 {
@@ -217,6 +240,8 @@ namespace WasmCore
 #if WASM_GUESTS
                         : wanted.Module.StartsWith("guest:", StringComparison.Ordinal)
                             ? ". A class of the game with [Guest] gives it, with AddTo. If it did, the plugin is for another version of the class"
+                        : wanted.Module.StartsWith("guest", StringComparison.Ordinal)
+                            ? ". A ScriptHost gives it, with AddTo. If it did, the engine is for another version of this package"
 #endif
                         : wanted.Kind == ExternKind.Function
                             ? ". Imports.Add has to give it as \"" + Letters.Show(wanted.Function) + "\""

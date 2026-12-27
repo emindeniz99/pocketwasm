@@ -21,7 +21,6 @@ from find_code import find  # noqa: E402
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
 said = subprocess.run(["bash", "-c", '. "$0"; echo "$WASM_TOOLS"; echo "$WIT_BINDGEN"', project / "plugins/guests/tools.sh"], capture_output=True, text=True, check=True).stdout.split("\n")
 TOOLS = {"WASM_TOOLS": said[0], "WIT_BINDGEN": said[1]}
-published = Path(os.environ.get("BENCH", Path.home() / ".cache/csharp-wasm-core-bench")) / "modules/quickjs.wasm"
 
 
 def faults():
@@ -60,7 +59,7 @@ def notice(fault, folder, filled):
             return "MISPLACED: does not compile: " + (made.stdout + made.stderr)[-300:]
     engines = {"quickjs.c": ["quickjs"], "lua.c": ["lua"], "python.c": ["python"], "guest.h": ["quickjs", "lua"]}.get(Path(file).name, [])
     for engine in engines:
-        made = subprocess.run([copy / "plugins/guests/build.sh", engine, *([published] if engine == "quickjs" else []), modules / (engine + ".wasm")], capture_output=True, text=True)
+        made = subprocess.run([copy / "plugins/guests/build.sh", engine, modules / (engine + ".wasm")], capture_output=True, text=True)
         if made.returncode:
             return "MISPLACED: does not compile: " + (made.stdout + made.stderr)[-300:]
     program = copy / "program"

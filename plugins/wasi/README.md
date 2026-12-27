@@ -3,6 +3,8 @@
 Programs of Rust, C, Go and others ask for an interface that is called WASI (preview 1): arguments, time, random numbers, files. This module of 4 KB (2 KB zipped) gives it to them, so a game can download it with the first program that needs it.
 What it cannot do itself it asks from the class `Services` in the game, whose files are the work of a second module, [plugins/files](../files/README.md).
 
+**In Unity the app needs the tick *Files for programs*** when a program opens files. *Tiny* has not got it, and no download brings it later. [A whole script for Unity](../../unity/settings.md#files-of-a-program).
+
 ```csharp
 var services = new Services { Files = new Module(filesFile), Arguments = new[] { "scores", "Ada", "120" }, Folder = folder, MostBytes = 1 << 20, Write = (stream, bytes) => Show(bytes) };
 Instance program = services.Start(new Module(scoresFile), new Module(wasiFile));
@@ -14,7 +16,7 @@ services.Close();
 
 ## What a program can reach
 
-- **One folder**, which it sees as `/`. Without `Folder` it has no files. Give each program its own: two programs with one folder can read each other's files.
+- **One folder**, which it sees as `/`. Without `Folder` it has no files, and gets `No such file or directory` also when it wants to make one. Give each program its own: two programs with one folder can read each other's files.
 - **No name of the program reaches the system.** On the disk are three files with everything in them. So `..`, an absolute path, a link or a Windows name such as `NUL` cannot lead out, and `Save.txt` and `save.txt` are two files on each system.
 - The game reads and writes the files of the program by name: `services.ReadFile("scores.txt")`, `services.WriteFile("levels/1.txt", bytes)`, `services.FileNames()`.
 - **What a program wrote is on the disk when it closes the file,** calls `fd_sync` or ends, and after `services.Flush()`. Call that from `OnApplicationPause`: the system may end a game in the background. A program that writes a log line by line loses the lines since then.
@@ -43,10 +45,11 @@ A saved state does not hold open files. Save between two runs, or when the progr
 
 ## The class `Wasi` or this plugin?
 
-| ARM64, `-Os`, zipped, what a game saves without it ([sizes](../../docs/sizes.md)) | Minimal | High |
-|---|---:|---:|
-| `Wasi`: arguments, time, random numbers, streams | 5 KB | 7 KB |
-| `Services`: the same and files, for this plugin | 13 KB | 12 KB |
+| ARM64, `-Os`, zipped, what a game saves without it ([sizes](../../docs/sizes.md)) | Stripping Minimal and High |
+|---|---:|
+| `Wasi`: arguments, time, random numbers, streams | 4 to 6 KB |
+| `Services` without files: the same, for this plugin | 4 to 7 KB |
+| Files for programs, a tick of their own | 10 to 11 KB |
 
 A program that needs no files runs with `Wasi` and without the plugin. Take the other one out with `WASM_NO_WASI` or `WASM_NO_SERVICES`. A game with the stripping level High already has nothing of what it does not use.
 

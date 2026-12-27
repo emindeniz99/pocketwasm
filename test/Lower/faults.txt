@@ -342,3 +342,18 @@ a block of the tool stands beyond the end of its memory
 lib.rs
 < let pages = ((1usize << c) + align >> 16) + 16;
 > let pages = 1;
+
+an exception comes back without its kind
+module.rs
+< if let Some((_, _, last)) = m.words { c.extend([I::GlobalGet(tag), I::GlobalSet(last)]) }
+> let _ = &m.words;
+
+nobody hears that guest.again throws
+module.rs
+< if let Some((f, _)) = again { plan.facts[f as usize].throws = true }
+> 
+
+an exception that nobody catches has no words
+module.rs
+< c.extend([I::Call(self.functions[words as usize]), I::Call(again)])
+> let _ = (again, words);

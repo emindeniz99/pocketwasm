@@ -946,7 +946,7 @@ static class Tests
         {
             On(new[] { "facts" });
         }
-        catch (WasmTrap x)
+        catch (InvalidOperationException x)
         {
             end = x.Message;
         }

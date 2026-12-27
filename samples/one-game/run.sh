@@ -14,6 +14,8 @@ cp "$cache/one-game-rust/wasm32-unknown-unknown/release/shop.wasm" "$out/rust.wa
 # The library of wit-bindgen for Go takes memory from the runtime, which the linker allows with checklinkname.
 "$WIT_BINDGEN" go "$here/game.wit" -w guest --out-dir "$out/go" > "$out/go.txt" 2>&1; cp "$here/plugin/shop.go" "$out/go/"
 GOFLAGS=-mod=mod GOOS=wasip1 GOARCH=wasm go -C "$out/go" build -buildmode=c-shared "-ldflags=-s -checklinkname=0" -o "$out/go.wasm" . 2> "$out/go.txt" || { cat "$out/go.txt"; exit 1; }
+# Go leaves out which structs it was made with, and the game could not say when they change.
+"$WASM_TOOLS" component embed "$here/game.wit" "$out/go.wasm" -o "$out/go.wasm"
 dotnet "$out/program/one-game.dll" "$here" "$out"/{quickjs,lua,rust,cpp,go}.wasm | tee "$out/said.txt"
 [ -z "${UPDATE:-}" ] || cp "$out/said.txt" "$here/expected.txt"
 diff "$here/expected.txt" "$out/said.txt"

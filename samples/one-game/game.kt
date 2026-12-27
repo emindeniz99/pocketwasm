@@ -54,7 +54,8 @@ object game {
         offers_8(to_0)
         return getList_0(to_0, 16) { p_1 -> get_Offer_0(p_1) }
     }
-    /** The hero with this name, or nothing. */
+    /** The hero with this name, or nothing.
+     * Close it when you are done with it, best with `use { }`. */
     fun find(name: String): Hero? {
         val mark_0 = top_0
         val a_0 = text_0(name)

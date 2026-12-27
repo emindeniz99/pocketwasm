@@ -11,11 +11,14 @@ namespace WasmCore.Editor
     {
         const string Ticks = "WasmCore/ticks";
 
-        // With another tick a module that was wrong can be right, and the other way round: Unity imports all of them again then.
+        // With another tick a module that was wrong can be right, and the other way round. So it is with another version of this package, whose code has another number. Unity imports all of them again then.
         [InitializeOnLoadMethod]
         static void TellTicks()
         {
-            AssetDatabase.RegisterCustomDependency(Ticks, Hash128.Compute(WasmSettings.Compiled));
+            AssetDatabase.RegisterCustomDependency(
+                Ticks,
+                Hash128.Compute(WasmSettings.Compiled + typeof(Module).Module.ModuleVersionId)
+            );
         }
 
         public override void OnImportAsset(AssetImportContext ctx)

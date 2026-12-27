@@ -1,5 +1,7 @@
 #if WASM_GUESTS
 using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using WasmCore.Generated;
 // The Component Model has a class Task of its own in this namespace.
 using AnyTask = System.Threading.Tasks.Task;
@@ -15,11 +17,22 @@ namespace WasmCore
         /// <summary>The most objects of C# that the guest may hold at a time.</summary>
         public int MostObjects = 10000;
 
-        // The guest's number of an object is its place here. 0 is nobody. The free places stand in a row of their own.
-        object[] objects = new object[16];
-        int[] free = new int[16];
-        int used = 1,
-            freeCount;
+        /// <summary>Hears once when a compiled plugin holds a tenth of <see cref="MostObjects"/>, and which member gave most of them: such a plugin forgets to close them and would end some minutes later. Only in Unity's editor and in development builds, where it is the Console, and outside of Unity, where it is the error output.</summary>
+        public Action<string> Warned;
+
+        // Unity's own == says that a destroyed object is null.
+        internal sealed class Same : IEqualityComparer<object>
+        {
+            bool IEqualityComparer<object>.Equals(object a, object b)
+            {
+                return ReferenceEquals(a, b);
+            }
+
+            int IEqualityComparer<object>.GetHashCode(object o)
+            {
+                return RuntimeHelpers.GetHashCode(o);
+            }
+        }
 
         // A question. They stand in a row, so that one goes out without a move of the others.
         sealed class Waiting
@@ -68,15 +81,13 @@ namespace WasmCore
 #endif
 
         /// <summary>How many objects of C# the guest holds.</summary>
-        public int Objects
+        public virtual int Objects
         {
-            get { return used - 1 - freeCount; }
-        }
-
-        // The highest number that an object had so far.
-        internal int Highest
-        {
-            get { return used - 1; }
+#if WASM_NO_GUEST_PLUGINS
+            get { return 0; }
+#else
+            get { return memory == null ? 0 : memory.Objects; }
+#endif
         }
 
         /// <summary>Whether an answer has not come yet.</summary>
@@ -220,71 +231,6 @@ namespace WasmCore
             while (last != null)
                 Remove(last);
         }
-
-        // A number for the object. The guest gives it back with Drop.
-        internal int Keep(object o)
-        {
-            if (Objects >= Places)
-                Full();
-            int at;
-            if (freeCount > 0)
-                at = free[--freeCount];
-            else
-            {
-                if (used == objects.Length)
-                    Array.Resize(ref objects, used * 2);
-                at = used++;
-            }
-            objects[at] = o;
-            return at;
-        }
-
-        // The object, or null when the guest does not hold one of this number.
-        internal object Find(int number)
-        {
-            return (uint)number < (uint)used ? objects[number] : null;
-        }
-
-        // Whether there was one.
-        internal bool Drop(int number)
-        {
-            if (Find(number) == null)
-                return false;
-            objects[number] = null;
-            if (freeCount == free.Length)
-                Array.Resize(ref free, freeCount * 2);
-            free[freeCount++] = number;
-            return true;
-        }
-
-        // How many objects there may be before Full looks for some that nobody holds.
-        internal virtual int Places
-        {
-            get { return MostObjects; }
-        }
-
-        internal virtual void Full()
-        {
-            throw new WasmTrap(TrapKind.Limit, "the guest holds " + MostObjects + " objects and lets none go");
-        }
-
-#if !WASM_NO_SNAPSHOTS
-        // The objects as they are now, for a guest that goes back to this moment.
-        internal Action Copied()
-        {
-            var o = (object[])objects.Clone();
-            var f = (int[])free.Clone();
-            int u = used,
-                c = freeCount;
-            return () =>
-            {
-                objects = (object[])o.Clone();
-                free = (int[])f.Clone();
-                used = u;
-                freeCount = c;
-            };
-        }
-#endif
     }
 }
 

@@ -8,6 +8,9 @@ namespace WasmCore
     /// Their variables lie on the stack of C#, where the collector of the core does not look, so none of them holds a reference to an object.</summary>
     public abstract class Compiled
     {
+        // The form of what tools/to-csharp writes. Another form has another name: then a file of before is an error of the compiler, and no wrong number in a game. tools/forms.py asks for it.
+        internal const int Form1 = 1;
+
         internal readonly Store S;
         internal readonly Instance I;
         internal readonly Memory M;
@@ -44,7 +47,7 @@ namespace WasmCore
                 var one = (Function)functions[f + i];
                 one.Native = this;
                 one.Shape = shapes[i] - 1;
-                Wide = Math.Max(Wide, one.Type.Params.Length * Word);
+                Wide = Ints.Max(Wide, one.Type.Params.Length * Word);
                 one.Host = Store.Native;
             }
         }
@@ -140,7 +143,7 @@ namespace WasmCore
 
         int Room()
         {
-            return (int)Math.Min(limits.NativeStack, limits.Depth * (long)Least);
+            return (int)Ints.Min(limits.NativeStack, limits.Depth * (long)Least);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -167,7 +170,7 @@ namespace WasmCore
             int was = room,
                 left = room - Change - f.Native.Wide,
                 results = f.Type.Results.Length,
-                end = at + Math.Max(f.Type.Params.Length, results);
+                end = at + Ints.Max(f.Type.Params.Length, results);
             if (end + f.Native.Most + 3 >= limits.Registers || left < 0)
                 Deep();
 #if !WASM_NO_PAUSE
@@ -176,7 +179,7 @@ namespace WasmCore
             bool inside = CanStop;
             if (inside)
             {
-                all = Fuel = Math.Min(Fuel + reserve, MostFuel);
+                all = Fuel = Ints.Min(Fuel + reserve, MostFuel);
                 reserve = 0;
             }
 #endif

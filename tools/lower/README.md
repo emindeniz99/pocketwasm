@@ -146,11 +146,11 @@ wasm-merge -all --disable-custom-descriptors base.wasm base plugin.wasm plugin -
 node out/lower.mjs both.wasm small.wasm
 ```
 
-An exception that leaves a translated module ends in the trap `unreachable`, and its lines begin with `lower.uncaught_exception`.
+An exception that leaves a translated module ends in the trap `unreachable`, and its lines begin with `lower.uncaught_exception`. A plugin with [your class in Kotlin](../../docs/compiled-plugins.md#kotlin) says its words too: the tool knows the import `guest.again` and the function `guest_words` of `guest.kt`.
 
 ## In the game
 
-Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, 4 KB of a download (ARM64, `-Os`, stripping High and Minimal), and memory in pieces, which `WASM_NO_PIECES` takes out:
+Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, 5 KB of a download (ARM64, `-Os`, stripping High and Minimal), and memory in pieces, which `WASM_NO_PIECES` takes out:
 
 ```csharp
 Imports imports = Lowered.AddTo(new Imports());

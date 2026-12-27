@@ -27,7 +27,7 @@ module that reaches a limit ends in an error, and the game goes on.
 A new project has each finished part of WebAssembly. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Tiny saves:
 
 - **Full**: everything.
-- **Tiny**: the core with the validator, kept modules, services (files, time, random numbers), memory in pieces, pausing, and stacks for plugins that bring tasks. [What a server can bring later, and what not](#the-smallest-app).
+- **Tiny**: the core with the validator, kept modules, services (time, random numbers, streams, and no files), memory in pieces, pausing, and stacks for plugins that bring tasks. [What a server can bring later, and what not](#the-smallest-app).
 - **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
 
 ## The smallest app
@@ -40,7 +40,8 @@ Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A g
 |---|---|
 | plugins in Rust or C without exceptions, rules, offers | yes, as they are |
 | [scripts as text](../docs/scripts.md) | QuickJS, 308 KB zipped: yes, it needs no optional part |
-| programs that print, read the clock or keep files (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them and [the file system](../plugins/files/README.md), `files.wasm`, 10 KB zipped |
+| programs that print or read the clock (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them |
+| programs that keep files | only with the tick *Files for programs* in the app. [The file system](../plugins/files/README.md), `files.wasm`, can come from the server then. A module with state needs no files: `Save` gives its bytes, with the tick *Saved states* |
 | components | yes, with [a converter](../plugins/components/join/README.md) of 32 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 20 KB in the app |
 | a script engine that is ready at once | yes, as [a started module](../tools/started/README.md) |
 | **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, and all that `tools/scripts` makes with JZ | yes: the tools take the exceptions out of each module |
@@ -50,18 +51,53 @@ A module that needs a part that is not there ends in an error with the name of t
 
 ## Files of a program
 
-The class `Services` gives a program files in one folder, and your game `ReadFile` and `WriteFile`. Its file system is a module of 23 KB (10 KB zipped), `Files/files.wasm` of the package. Unity does not put it into the game by itself: pull it onto a field of type `WasmFile`, copy it into a folder `Resources`, or put it on your server.
+**The app needs the tick *Files for programs*.** *Full* has it and *Tiny* has not: choose *Custom* and tick it before the app goes to the store. No server brings it later. Events of the panel and scripts save without it.
 
-```csharp
-var services = new Services { Files = new Module(filesAsset.Bytes), Folder = folder };
-services.WriteFile("save", bytes);
+A program for WASI sees one folder of the phone and nothing else of it. It wants two modules beside it. Both can also come from your server:
+
+| File | Where it is | What it does |
+|---|---|---|
+| `wasi.wasm`, 4 KB | in the sample *Wasi*, folder `Resources` | the interface that Rust, C and Go expect |
+| `files.wasm`, 23 KB (10 zipped) | `Files` of the package | the file system |
+
+Put this on an empty object and pull the three files onto its fields:
+
+```csharp Assets/Scores.cs
+using System.IO;
+using System.Text;
+using UnityEngine;
+using WasmCore;
+
+public class Scores : MonoBehaviour
+{
+	public WasmFile Program, Wasi, Files;
+	Services services;
+
+	void Start()
+	{
+		string folder = Path.Combine(Application.persistentDataPath, "scores");
+		Directory.CreateDirectory(folder);
+		services = new Services
+		{
+			Files = new Module(Files.Bytes),
+			Folder = folder,    // a folder of its own for each program
+			Arguments = new[] { "scores", "Ada", "120" },
+			Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)),
+		};
+		int code = Services.Run(services.Start(new Module(Program.Bytes), new Module(Wasi.Bytes)));
+		Debug.Log("it ended with " + code + " and has " + string.Join(", ", services.FileNames()));
+	}
+
+	// The system may end a game in the background. What the program wrote and did not close is gone then.
+	void OnApplicationPause(bool pauses) { if (pauses) services?.Flush(); }
+
+	void OnDestroy() { services?.Close(); }
+}
 ```
 
-**What a program wrote and neither closed nor flushed is gone when the system ends the app.** So call `Flush` when the game goes to the background:
+[This program in Rust](../samples/files/scores.rs) keeps the best scores that way. The game reads and writes the same files: `services.ReadFile("scores.txt")`, `services.WriteFile("scores.txt", bytes)`.
 
-```csharp
-void OnApplicationPause(bool pauses) { if (pauses) services.Flush(); }
-```
+**`No such file or directory`, also from a program that wants to make a file,** means that it has no folder: it ran in the component *WebAssembly*, which gives no files, or `Folder` is empty.
 
 One `Services` for each folder, and one thread at a time. [The rules, and what happens when a phone dies](../plugins/files/README.md#four-rules-for-the-game).
 
@@ -79,7 +115,7 @@ One `Services` for each folder, and one thread at a time. [The rules, and what h
 with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. For an address with `http://` Unity has a setting of its own, *Allow downloads over HTTP*. If your modules are all assets and nothing in the game asks a server, take it away.
 
 A module that needs a part that is off gets an error with the define of that part, when its file is imported. A finished game names the define too, and not where its tick is. **Apply** writes all changes at once, as *Scripting Define Symbols* of Unity
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_URL`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_BROWSER` for the browser's own engine, `WASM_LOWERED` for translated modules, and `WASM_COMPONENTS` for components.
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES` with `WASM_NO_FILES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_SECOND_SWITCH`, `WASM_NO_URL`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_BROWSER` for the browser's own engine, `WASM_LOWERED` for translated modules, and `WASM_COMPONENTS` for components.
 
 A module that comes with the game can run as C# of its own, for scripts 6 to 8 times as fast on a phone: `tools/to-csharp` of the repository writes that file. It needs the define `WASM_COMPILED`, which has no tick on the page (nor have `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md)), and a folder with an Assembly Definition Reference to `WasmCore`.
 

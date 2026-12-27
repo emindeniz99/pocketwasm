@@ -1542,6 +1542,31 @@ static class Program
         );
         Is(Trap(() => new Module(new byte[] { 1 })).Calls, "", "no calls");
 
+        // A load that the compiler joined with its address, of a number half of which lies behind the memory: the place is that of the load, and not that of the division before it.
+        foreach (int load in new[] { 0x28, 0x29, 0x2F })
+        foreach (string sum in new[] { "constant", "shifted", "table" })
+        {
+            object address =
+                sum == "constant" ? new byte[] { 0x20, 0, 0x41, 1, 0x6A }
+                : sum == "shifted" ? new byte[] { 0x20, 0, 0x20, 0, 0x41, 1, 0x74, 0x6A }
+                : new byte[] { 0x20, 0, 0x41, 2, 0x74 };
+            byte[] edge = new Build()
+                .Type("i", "")
+                .Function(0, null, 0x20, 0, 0x20, 0, 0x6D, 0x1A, address, load, 0, sum == "table" ? 3 : 0, 0x1A)
+                .Add(5, 0, 1)
+                .Export("f", 0, 0)
+                .Bytes();
+            int from =
+                sum == "constant" ? 65534
+                : sum == "shifted" ? 21845
+                : 16383;
+            WasmTrap e = Trap(() => new Instance(new Module(edge)).Call("f", from));
+            Check(
+                e.Message.Contains("memory") && Lines(e, edge).Contains(" " + load.ToString("x")),
+                "the place of load " + load.ToString("x") + " from a " + sum + ": " + e.Message + " " + Lines(e, edge)
+            );
+        }
+
         // C# between: h calls buy again, once.
         now = c => c.Int(0) == 0 ? 0 : one.Call("buy", 0);
         string twice = Lines(Trap(() => one.Call("buy", 1)), file);
@@ -2012,6 +2037,26 @@ static class Program
 #endif
 
     // C# functions of one store that call a module of another one: the thread's stack and the steps are the same ones.
+    static void Deeper(int calls, Action what)
+    {
+        long a = calls,
+            b = a * 3,
+            c = b ^ a;
+        if (calls == 0)
+            what();
+        else
+            Deeper(calls - 1, what);
+        GC.KeepAlive(a + b + c);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static WeakReference RunsLast(Module module)
+    {
+        var one = new Instance(module, new Imports().Add("e", "h", "i:i", c => 0), new Store());
+        one.Call("work", 1);
+        return new WeakReference(one.Store);
+    }
+
     static void Stores()
     {
         // ask(x) is h(x) + 1, many(n) calls h(n) down to h(1), burn() never ends, work(n) goes n rounds.
@@ -2197,24 +2242,40 @@ static class Program
         a.Call("ask", 0);
         Check(all - a.Store.Fuel > 11000, "two calls of another store: " + (all - a.Store.Fuel));
 
-        // A thread keeps no store alive.
-        WeakReference gone = null;
-        Action runs = () =>
+        // A thread keeps no store alive. Eight threads that go on, each after its last store: whoever keeps that one keeps eight.
+        // The collectors of Mono and of IL2CPP take each number on a stack for an address, so they may find one or two of them there.
+        var last = new WeakReference[8];
+        using (var let = new System.Threading.CountdownEvent(last.Length))
+        using (var looked = new System.Threading.ManualResetEventSlim())
         {
-            var last = new Instance(module, new Imports().Add("e", "h", "i:i", c => 0), new Store());
-            last.Call("work", 1);
-            gone = new WeakReference(last.Store);
-        };
-        runs();
-#if !ENABLE_IL2CPP
-        // The collector of IL2CPP looks at the stack as it is, and may find an old address there.
-        for (int i = 0; i < 5 && gone.IsAlive; i++)
-        {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
+            var threads = new System.Threading.Thread[last.Length];
+            for (int i = 0; i < last.Length; i++)
+            {
+                int mine = i;
+                threads[i] = new System.Threading.Thread(() =>
+                {
+                    Deeper(20, () => last[mine] = RunsLast(module));
+                    // Over what the calls left on the stack.
+                    Deeper(40, () => { });
+                    let.Signal();
+                    looked.Wait();
+                });
+                threads[i].Start();
+            }
+            let.Wait();
+            for (int i = 0; i < 5; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+            int stay = 0;
+            foreach (WeakReference one in last)
+                stay += one.IsAlive ? 1 : 0;
+            looked.Set();
+            foreach (var one in threads)
+                one.Join();
+            Check(stay <= 2, "stores that ran last on their threads stay in memory: " + stay + " of " + last.Length);
         }
-        Check(!gone.IsAlive, "a store that ran last on this thread stays in memory");
-#endif
 #endif
 #if !WASM_NO_PAUSE
 
@@ -3579,19 +3640,19 @@ static class Program
         Check(one.Memory.Pages == 1, "a state from before");
         one.Restore(large);
         Check(one.Memory.Pages == 2, "and the later one");
-        // At 8 the length of the table, its places behind it, then the size of the memory in 8 bytes.
+        // At 8 the last number that a guest got for an object, at 12 the length of the table, its places behind it, then the size of the memory in 8 bytes.
         byte[] less = new byte[small.Length - 4];
-        Array.Copy(small, 0, less, 0, 8);
-        less[8] = 2;
-        Array.Copy(small, 16, less, 12, small.Length - 16);
+        Array.Copy(small, 0, less, 0, 12);
+        less[12] = 2;
+        Array.Copy(small, 20, less, 16, small.Length - 20);
         Check(
             End(() => one.Restore(less)) == "Malformed" && ((Table)one.Export("t")).Length == 3,
             "a table that is smaller than at the start"
         );
         less = (byte[])small.Clone();
-        Check(BitConverter.ToInt32(less, 24) == 65536, "where the size of the memory stands");
-        BitConverter.GetBytes(0).CopyTo(less, 24);
-        BitConverter.GetBytes(0).CopyTo(less, 32);
+        Check(BitConverter.ToInt32(less, 28) == 65536, "where the size of the memory stands");
+        BitConverter.GetBytes(0).CopyTo(less, 28);
+        BitConverter.GetBytes(0).CopyTo(less, 36);
         Check(
             End(() => one.Restore(less)) == "Malformed" && one.Memory.Pages == 2,
             "a memory that is smaller than at the start"

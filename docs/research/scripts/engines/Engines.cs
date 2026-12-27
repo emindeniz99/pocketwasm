@@ -106,6 +106,7 @@ static class Engines
                 })
                 .Add("guest", "failed", "ii:", c => 0)
                 .Add("guest", "drop", "ii:", c => 0)
+                .Add("guest", "leave", "i:", c => 0)
                 .Add("guest", "call", "iiiii:i", c => 0)
                 .Add("guest", "answer", "i:", c => 0)
                 .Add("guest", "leave", "i:", c => 0)

@@ -25,13 +25,15 @@ start() { local name="$1"; shift; "$@" > "$out/$name" 2>&1 & pids[$name]=$!; all
 # The builds share folders, so each kind of test builds once before the next starts.
 wait_for() { local name="$1"; if wait "${pids[$name]}"; then echo "ok     $name: $(grep -v "^/" "$out/$name" | tail -1)"; else echo "FAILED $name:"; grep -m 5 "WRONG" "$out/$name"; tail -5 "$out/$name"; code=1; fi; }
 code=0
-none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS WASM_NO_STACKS"
+none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_FILES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS WASM_NO_STACKS"
 # Every part that is on or off alone compiles.
-without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_SWITCHING WASM_LOWERED WASM_BROWSER WASM_NO_SAVED_START WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
+without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_SWITCHING WASM_LOWERED WASM_BROWSER WASM_SECOND_SWITCH UNITY_ANDROID UNITY_IOS WASM_NO_SAVED_START WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # And each alone, with what it needs.
-  for one in WASM_NO_VALIDATOR $none; do more=" $none WASM_NO_VALIDATOR "; more="${more/ $one / }"; case $one in WASM_NO_RELAXED_SIMD) more="${more/ WASM_NO_SIMD / }" ;; WASM_NO_GC) more="${more/ WASM_NO_FUNCTION_REFERENCES / }" ;; esac; more="${more# }"; more="${more% }"
+  for one in WASM_NO_VALIDATOR $none; do more=" $none WASM_NO_VALIDATOR "; more="${more/ $one / }"; case $one in WASM_NO_RELAXED_SIMD) more="${more/ WASM_NO_SIMD / }" ;; WASM_NO_GC) more="${more/ WASM_NO_FUNCTION_REFERENCES / }" ;; WASM_NO_FILES) more="${more/ WASM_NO_SERVICES / }" ;; esac; more="${more# }"; more="${more% }"
     dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_ATOMICS;WASM_COMPILED;WASM_PROFILE;WASM_NO_VALIDATOR;${none// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
+  # The main loop of phones with the least and with what adds a case.
+  for one in "${none// /;};WASM_NO_VALIDATOR" "WASM_ATOMICS;WASM_COMPILED;WASM_PROFILE;WASM_PROPOSALS;WASM_SWITCHING"; do dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_SECOND_SWITCH;$one\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # What only a browser has, with all and with the least.
   for one in "" ";WASM_COMPILED;WASM_ATOMICS;WASM_PROPOSALS" ";${none// /;}"; do dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_BROWSER;UNITY_WEBGL$one\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   more="${none/WASM_NO_PIECES /}"; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_LOWERED;WASM_NO_VALIDATOR;${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
@@ -39,7 +41,7 @@ without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_SWITCHING WASM_LOWERED W
   for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR ${none/WASM_NO_PAUSE /}; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore.Components" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # Classes with [Guest] beside each part. Nothing of them needs one.
   for one in WASM_NO_VALIDATOR WASM_NO_SNAPSHOTS WASM_NO_PAUSE "$none WASM_NO_VALIDATOR"; do dotnet build "$here/../src/WasmCore.Guests" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${one// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
-  echo "69 builds, each part taken out alone and left in alone"; }
+  echo "72 builds, each part taken out alone and left in alone"; }
 if part core; then
   start format "$here/../tools/format.sh" -check; wait_for format
   start without without; wait_for without
@@ -50,17 +52,21 @@ if part core; then
   start grows "$here/grows.sh"; wait_for grows
   python3 "$here/../tools/sizes.py" check > "$out/sizes" 2>&1 || echo "note   $(sed 's/^WRONG: //' "$out/sizes")"
   start links python3 "$here/../tools/links.py"; wait_for links
+  start research python3 "$here/../tools/research.py" -check; wait_for research
   # The converter of components that lies in the repository is the one of its sources.
   start made node "$here/../plugins/components/made/made.mjs" -check; wait_for made
   start where node "$here/Where/where.mjs"; wait_for where
   start wasi "$here/Wasi/run.sh"; wait_for wasi
   start started "$here/../tools/started/test/run.sh"; wait_for started
   start signatures "$here/Signatures/run.sh"; wait_for signatures
+  # What phones and servers have of before, and next versions of the core.
+  start versions "$here/Versions/run.sh"; wait_for versions
   # A program of 3 MB that nobody made for this core, on all of it and on the smallest one.
   start verifier "$here/Verifier/run.sh"; wait_for verifier; start verifier-core env TICKS="$none" "$here/Verifier/run.sh"; wait_for verifier-core
   # Languages on top of each other: each floor reaches the game.
   start tower "$here/Tower/run.sh"; wait_for tower
   start use "$here/Use/run.sh"; start random "$here/Random/run.sh" 1000; wait_for use; wait_for random
+  start random-phones env TICKS=WASM_SECOND_SWITCH "$here/Random/run.sh" 500 3; wait_for random-phones
   start stacks "$here/Stacks/run.sh"; wait_for stacks; start stacks-atomics env TICKS="WASM_ATOMICS;WASM_LOWERED;WASM_NO_GC" "$here/Stacks/run.sh" 3000; wait_for stacks-atomics; start stacks-proposal env TICKS=WASM_SWITCHING "$here/Stacks/proposal.sh"; wait_for stacks-proposal
   # The counter that modules get for a browser, run by the interpreter.
   start browser "$here/Browser/run.sh"; wait_for browser; start browser-core env TICKS="${none// /;}" "$here/Browser/run.sh" 300; wait_for browser-core
@@ -73,6 +79,8 @@ if part spec; then
   for one in compact-import-section wide-arithmetic; do start spec-$one env TICKS=WASM_PROPOSALS "$here/Spec/run.sh" $one; wait_for spec-$one; done
   start spec-threads env TICKS=WASM_ATOMICS "$here/Spec/run.sh" threads; wait_for spec-threads; start spec-own-atomics env TICKS=WASM_ATOMICS "$here/Spec/run.sh" own; wait_for spec-own-atomics; start threads "$here/Threads/run.sh"; wait_for threads
   start spec-3.0 "$here/Spec/run.sh" 3.0; wait_for spec-3.0
+  # The main loop that phones have: LoopTwice.cs.
+  start spec-phones env TICKS=WASM_SECOND_SWITCH "$here/Spec/run.sh" 3.0; wait_for spec-phones; start spec-own-phones env TICKS="WASM_SECOND_SWITCH WASM_ATOMICS" "$here/Spec/run.sh" own; wait_for spec-own-phones
   # The same in short runs with pauses between.
   start spec-slices env SLICES=1 "$here/Spec/run.sh" 3.0; wait_for spec-slices
   start spec-2.0-core env TICKS="$none" "$here/Spec/run.sh" 2.0; wait_for spec-2.0-core
@@ -115,6 +123,7 @@ if part safety; then
   attack() { "$here/Attack/build.sh" && { "$here/Attack/misbehave.sh" && "$here/Attack/objects.sh"; } | grep -E "WRONG|REPAIRED|tests,|slowest:" ; test "${PIPESTATUS[0]}" = 0; }
   start safety "$here/Safety/run.sh" 5000; wait_for safety
   start safety-proposals env TICKS=WASM_PROPOSALS "$here/Safety/run.sh" 1000; wait_for safety-proposals
+  start safety-phones env TICKS=WASM_SECOND_SWITCH "$here/Safety/run.sh" 2000 3; wait_for safety-phones
   start safety-atomics env TICKS="WASM_ATOMICS;${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-atomics
   start safety-core env TICKS="${none// /;}" "$here/Safety/run.sh" 1000; wait_for safety-core
   start attack attack; wait_for attack

@@ -7,14 +7,10 @@ namespace WasmCore
     // Each border to C# (Store.Call, Go, Enter) takes the calls above it apart and gives them to the trap on its way out. What costs time, offsets and names, is made when somebody asks.
     partial class Store
     {
-#if WASM_NO_TRACES
-        static void At(Function f, int pc) { }
+        // Without traces it has no body, and the compiler leaves out all calls of it, with what stands in their brackets.
+        partial void At(Function f, int pc);
 
-        static bool Note(WasmTrap e, int bottom, bool isLast)
-        {
-            return false;
-        }
-#else
+#if !WASM_NO_TRACES
         // The function of the last place, 0 for none, and the instruction behind it, or 0 at the start of the function.
         int where,
             place;
@@ -22,7 +18,7 @@ namespace WasmCore
         [System.Runtime.CompilerServices.MethodImpl(
             System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining
         )]
-        void At(Function f, int pc)
+        partial void At(Function f, int pc)
         {
             where = f.Address;
             place = pc;
@@ -51,12 +47,12 @@ namespace WasmCore
                 return false;
             e.Way.Bytes = taken;
             // Below 0 is how much was missing.
-            long steps = Math.Min(limits.Fuel, MostFuel) - Math.Max(0, Fuel);
+            long steps = Ints.Min(limits.Fuel, MostFuel) - Ints.Max(0, Fuel);
 #if !WASM_NO_PAUSE
             if (running != null)
                 steps = running.Used + running.Given - reserve - Fuel;
 #endif
-            e.Way.Steps = Math.Max(0, steps);
+            e.Way.Steps = Ints.Max(0, steps);
             return false;
         }
 
@@ -177,7 +173,7 @@ namespace WasmCore
             if (text != null)
                 return text;
             var r = new StringBuilder();
-            long cut = Math.Max(0, count - First - Last);
+            long cut = Ints.Max(0, count - First - Last);
             Function known = null;
             int[] offsets = null;
             for (long i = 0; i < count; i++)
@@ -258,7 +254,7 @@ namespace WasmCore
                                     int number = r.U(),
                                         length = r.Count();
                                     if (number == function && length > 0)
-                                        return Plain(Encoding.UTF8.GetString(Bytes, r.P, Math.Min(length, 200)));
+                                        return Plain(Encoding.UTF8.GetString(Bytes, r.P, Ints.Min(length, 200)));
                                     r.P += length;
                                 }
                             r.P = next;

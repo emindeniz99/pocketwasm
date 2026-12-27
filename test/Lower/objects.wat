@@ -6,6 +6,7 @@
   (type $texts (array (mut externref)))
   (type $numbers (array (mut i64)))
   (type $leaf (func (param i32) (result i32)))
+  (import "guest" "again" (func $said))
   (tag $t (param (ref null $node)))
   (global $kept (mut (ref null $node)) (ref.null $node))
   (global $wide (mut (ref null $list)) (ref.null $list))
@@ -83,6 +84,13 @@
   ;; An array of so many references.
   (func (export "huge") (param $n i32) (result i32) (array.len (array.new_default $list (local.get $n))))
   (func (export "throws") (throw $t (ref.null $node)))
+  ;; An exception that nobody catches comes once more here, for its words: how long its chain is.
+  (func (export "throws_chain") (param $n i32) (throw $t (call $chain (local.get $n))))
+  (func (export "guest_words") (result i32)
+    (i32.store (i32.const 60000) (call $sum (block $h (result (ref null $node))
+      (try_table (catch $t $h) (call $said))
+      (return (i32.const 0)))))
+    (i32.const 60000))
   ;; For the game.
   (func (export "give") (param $n i32) (result (ref null $node)) (call $chain (local.get $n)))
   (func (export "take") (param $l (ref null $node)) (result i32) (call $sum (local.get $l)))

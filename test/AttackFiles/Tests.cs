@@ -106,6 +106,17 @@ static partial class Program
         }
     }
 
+    // Whether it ends before processors worked 10 seconds for it.
+    static bool Ends(Thread t)
+    {
+        long since = Worked();
+        t.Start();
+        while (!t.Join(100))
+            if (Worked() - since > 10000)
+                return false;
+        return true;
+    }
+
     static Services For(string at)
     {
         return new Services { Files = system, Folder = at };
@@ -143,8 +154,11 @@ static partial class Program
     {
         // Random programs beside a dictionary, with an end or a fault somewhere: Model.cs. FUZZ in run.sh does more of them.
         // With the restarts and refusals too, and three things in a row.
-        foreach (string kinds in new[] { "n", "khat", "ft", "s", "khatr", "feo", "flo", "khafelstor" })
+        // Two parts for run.sh, which gives each a core.
+        foreach (string kinds in new[] { "n", "khat", "ft", "s" })
             Test("random/" + kinds, () => Fuzz(kinds, 1, 150, out _));
+        foreach (string kinds in new[] { "khatr", "feo", "flo", "khafelstor" })
+            Test("mixed/" + kinds, () => Fuzz(kinds, 1, 150, out _));
         Device();
         States();
         Game();
@@ -904,8 +918,9 @@ static partial class Program
             };
             string end = null;
             var t = new Thread(() => end = End(() => s.ReadFile("a"))) { IsBackground = true };
-            t.Start();
-            return t.Join(15000) ? null : "ReadFile still runs after 15 s, and nothing ends it: it has 2^61 steps";
+            return !Ends(t) ? "ReadFile still runs after 10 s of a processor, and nothing ends it"
+                : end == "WasmTrap" ? null
+                : "ReadFile ends with '" + end + "'";
         });
         // A change that begins may go on with steps beyond those of the program, once for a call.
         Test("stranger/files.wasm that takes more steps for ever", () =>
@@ -964,8 +979,7 @@ static partial class Program
             var app = new App(s, new Limits { Fuel = 1000000 });
             string end = null;
             var t = new Thread(() => end = End(() => app["kind", 3].ToString())) { IsBackground = true };
-            t.Start();
-            return !t.Join(60000) ? "a call of the program still runs after a minute"
+            return !Ends(t) ? "a call of the program still runs after 10 s of a processor"
                 : end == "WasmTrap" ? null
                 : "it ends with " + end;
         });
@@ -985,12 +999,11 @@ static partial class Program
             }
             for (int i = 0; i < 300; i++)
                 app["close", app.Open("f" + i, Create | Writes, (int)at), -1].ToString();
-            var watch = Stopwatch.StartNew();
+            long since = Worked();
             string end = End(() => s.FileNames());
             s.Close();
-            return end == "IOException" && watch.ElapsedMilliseconds < 10000
-                ? null
-                : "68 MB of names: '" + end + "' after " + watch.ElapsedMilliseconds + " ms";
+            long took = Worked() - since;
+            return end == "IOException" && took < 10000 ? null : "68 MB of names: '" + end + "' after " + took + " ms";
         });
         // Each name costs an index, and 2 KB of the limit. The paths of all files together have no limit.
         Test("program/FileNames of deep folders", () =>

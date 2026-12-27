@@ -10,7 +10,7 @@ This core runs one small program that 22 tools compiled from 19 languages. Each 
 |---|---|---|
 | Rules, events or a plugin, written by your own team | **Rust** | 82 KB with its library, less without; no garbage collector; exact types. It needs no optional part of the core |
 | The same, and your team writes C or C++ | **C or C++** with [wasi-sdk](https://github.com/WebAssembly/wasi-sdk) or Emscripten | 18 to 30 KB for C, 170 to 280 KB for C++ with exceptions. Read about [old exceptions](#old-exceptions) |
-| Mods from players who know JavaScript or Lua | **[QuickJS or Lua as one download](scripts.md)**, and scripts as text | 308 KB and 107 KB zipped with [the game's classes](guests.md), once for all scripts. A script starts without a compiler. Only Lua, or you come from MoonSharp or xLua: [lua.md](lua.md) names a faster one |
+| Mods from players who know JavaScript or Lua | **[QuickJS or Lua as one download](scripts.md)**, and scripts as text | 308 KB and 103 KB zipped with [the game's classes](guests.md), once for all scripts. A script starts without a compiler. Only Lua, or you come from MoonSharp or xLua: [lua.md](lua.md) names a faster one |
 | Mods from players who know Python | **[CPython as one download](scripts.md)**, and scripts as text | 3.0 MB zipped, starts in 14 ms on a PC, and has the whole language. [The small Pythons](research/2026-12-26-python.md) lack too much of it |
 | Known scripts in JavaScript, fast | **[JZ](../tools/scripts/README.md)** | it compiles the script itself: 42 KB, and the fastest of all here |
 | A language like TypeScript, small files | **AssemblyScript** | 13 KB. Looks like TypeScript and is another language: no closures, for example |
@@ -190,7 +190,7 @@ MoonBit.AddTo(imports, line => Debug.Log(line));
 
 ## Components
 
-A component is a file with modules in it that says which texts, lists and records its functions take. C# makes nothing else, and Go and Python can. The core runs them with [its part for the Component Model](components.md) and the plugin for WASI 0.2. That part adds 99 KB to a game's download, zipped, 78 without async and 67 without the check too. The same program there, measured in the same way:
+A component is a file with modules in it that says which texts, lists and records its functions take. C# makes nothing else, and Go and Python can. The core runs them with [its part for the Component Model](components.md) and the plugin for WASI 0.2. That part adds 100 KB to a game's download, zipped, 78 without async and 68 without the check too. The same program there, measured in the same way:
 
 | | File, KB | Zipped, KB | Time, ms | Memory, MB |
 |---|---:|---:|---:|---:|

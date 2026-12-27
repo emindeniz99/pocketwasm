@@ -18,7 +18,7 @@ def given(name):
     return f"    export {name}: func({'n: s32' if 'param' in type_ else ''}){' -> f64' if 'result f64' in type_ else ' -> s32' if 'result' in type_ else ''};\n"
 end = wit.index("}", wit.index("world guest {"))
 # The functions of the world that this guest has, and an interface that it offers.
-names = [n for n in ("values", "members", "objects", "now", "wait", "wait-bad", "broken", "nothing", "forget", "ask", "numbers") if f'(export "{n}" ' in wat]
+names = [n for n in ("values", "members", "objects", "now", "wait", "wait-bad", "broken", "nothing", "forget", "reads", "leaks", "ask", "later", "numbers", "texts", "things") if f'(export "{n}" ' in wat]
 echo = open(sys.argv[1].replace("kinds.wit", "echo.wit")).read() if "guest:echo/echo#" in wat else ""
 print(wit[:end] + "".join(map(given, names)) + ("    export guest:echo/echo;\n" if echo else "") + wit[end:])
 if echo:
@@ -28,4 +28,13 @@ P
   node "$core/plugins/components/join/join.mjs" --known "$out/join.wasm" "$out/$one.component" "$out/back.wasm"; wasm-tools print "$out/back.wasm" 2> /dev/null | sed 's/(export "wait-bad"/(export "wait_bad"/' > "$out/back.wat"
   wasm-tools parse "$out/back.wat" -o "$out/$one.wasm"; echo "$one: the plain module $(stat -c %s "$from$one.wasm") bytes, the component $(stat -c %s "$out/$one.component"), converted $(stat -c %s "$out/back.wasm")"
 done
+# The interfaces of the game go with a converted module, so that a class with [Guest] sees when its structs have changed: the plugins of shapes.sh, those that import something and say what.
+converted=0
+for one in "$out"/shapes/*.wasm; do
+  case "$one" in *-offers* | *-unsaid*) continue ;; esac
+  wasm-tools component new "$one" -o "$out/shape.component"; node "$core/plugins/components/join/join.mjs" --known "$out/join.wasm" "$out/shape.component" "$one"
+  grep -q "component-type" "$one" || { echo "WRONG ${one##*/}: the converted module does not say which structs it was made with"; exit 1; }
+  converted=$((converted + 1))
+done
+echo "$converted plugins with other structs, converted"
 dotnet "$out/program/guests.dll" "$out"

@@ -72,7 +72,7 @@ static class Program
             Start(1, key);
             string[] kept = Directory.GetFiles("persistent");
             t.Same("one file is kept" + how, kept.Length, 1);
-            KeptFile.Write(kept[0], 9, 2, File_("evil.wasm"));
+            KeptFile.Write(kept[0], 9, Loader.Checked, File_("evil.wasm"));
             UnityWebRequest.Server[url] = File_(one);
             // Without a key nobody can tell, and unity/README.md says so.
             t.Same("a kept module that the player changed" + how, Start(1, key), key ? "1" : "666");

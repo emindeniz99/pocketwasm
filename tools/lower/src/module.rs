@@ -41,6 +41,8 @@ pub struct Made<'a> {
     game: HashMap<(u32, bool), u32>,
     pub in_tables: HashMap<u32, u32>,
     inside: Option<u32>,
+    /// For the words of an exception that nobody catches: the import guest.again, the function guest_words, and what the last such exception was.
+    words: Option<(u32, u32, u32)>,
 }
 
 /// The functions of build.rs: the type of each, its body, and which stands for which operation.
@@ -166,7 +168,11 @@ impl<'a> Made<'a> {
     /// The trap for an exception that leaves the module. Its name says so among the calls of the trap, for without exceptions no engine can.
     fn uncaught(&mut self) -> u32 {
         if let Some(&f) = self.names.get("uncaught_exception") { return f }
-        let f = self.small(&[], &[], &[], vec![I::Unreachable]);
+        let mut c = vec![];
+        // The module says the words, and the game makes a trap of them.
+        if let Some((again, words, _)) = self.words { c.extend([I::Call(self.functions[words as usize]), I::Call(again)]) }
+        c.push(I::Unreachable);
+        let f = self.small(&[], &[], &[], c);
         self.names.insert("uncaught_exception".to_string(), f);
         f
     }
@@ -426,8 +432,13 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     for i in &imports { if let TypeRef::Func(_) = i.ty { plan.signatures.push(import_type(&i.ty)); import_functions.push(i) } }
     plan.imported = plan.signatures.len() as u32;
     plan.signatures.extend(&defined);
+    // guest.again throws the last exception that nobody caught once more, and guest_words catches it and gives the place of its words. The core does that where it knows exceptions. Here the module does it alone, and the import takes the place of the words.
+    let is = |t: u32, gives: bool| matches!(&types[types.core_type_at_in_module(t)].composite_type.inner, CompositeInnerType::Func(f) if f.params().is_empty() && f.results().iter().eq(gives.then_some(&ValType::I32)));
+    let again = import_functions.iter().position(|i| i.module == "guest" && i.name == "again").filter(|&f| is(plan.signatures[f], false))
+        .and_then(|f| exports.iter().find(|e| e.kind == ExternalKind::Func && e.name == "guest_words" && is(plan.signatures[e.index as usize], true)).map(|e| (f as u32, e.index)));
     let low = |plan: &Plan, t: &u32| plan.list[*t as usize].low;
     plan.facts = vec![Facts::default(); plan.imported as usize];
+    if let Some((f, _)) = again { plan.facts[f as usize].throws = true }
     for (k, x) in raw.iter().enumerate() {
         let me = plan.imported + k as u32;
         let f = Facts { calls: x.0.clone(), indirect: x.1.iter().map(|t| low(&plan, t)).collect(), throws: x.2, tails: x.3.iter().copied().filter(|&f| f != me).collect(), indirect_tails: x.4.iter().map(|t| low(&plan, t)).collect(), selves: x.3.contains(&me), tries: x.5 };
@@ -439,7 +450,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     plan.look();
     for f in 0..plan.facts.len() { if plan.escapes[f] { for t in plan.facts[f].tails.clone() { plan.slot(t); } } }
 
-    let mut m = Made { first_global: 0, first: 0, functions: vec![], globals: vec![], more: vec![], names: HashMap::new(), tag: None, payload: vec![None; plan.payload.len()], arguments: HashMap::new(), tail: None, bounces: vec![], twins: HashMap::new(), tables: vec![], table_names: HashMap::new(), first_table: 0, types_at: 0, elements: vec![], wasm, vectors: None, element_shift: 0, game: HashMap::new(), in_tables: HashMap::new(), inside: None, plan };
+    let mut m = Made { first_global: 0, first: 0, functions: vec![], globals: vec![], more: vec![], names: HashMap::new(), tag: None, payload: vec![None; plan.payload.len()], arguments: HashMap::new(), tail: None, bounces: vec![], twins: HashMap::new(), tables: vec![], table_names: HashMap::new(), first_table: 0, types_at: 0, elements: vec![], wasm, vectors: None, element_shift: 0, game: HashMap::new(), in_tables: HashMap::new(), inside: None, words: None, plan };
     let objects = m.plan.objects;
     m.first = plan_imports(&m) + defined.len() as u32;
     let roots = m.plan.imported;
@@ -457,7 +468,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     let mut memory_imports = 0;
     for i in &imports {
         match i.ty {
-            TypeRef::Func(t) => { let (_, _, n) = signature(&mut m, t); section.push((i.module, i.name, EntityType::Function(n))); }
+            TypeRef::Func(t) => { let mut n = signature(&mut m, t).2; if matches!(again, Some((f, _)) if import_functions[f as usize].name == i.name && i.module == "guest") { n = m.plan.add_type(vec![V::I32], vec![]) } section.push((i.module, i.name, EntityType::Function(n))); }
             TypeRef::Global(g) => {
                 let [host] = m.plan.host(g.content_type)[..] else { fail("an imported global with a vector is not known here yet") };
                 section.push((i.module, i.name, GlobalType { val_type: host, mutable: g.mutable, shared: false }.into()));
@@ -607,7 +618,15 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         let from = first + locals.len() as u32 - 1;
         for k in 0..r.len() { code.push(I::LocalGet(from - k as u32)); convert(m, code, r[k], h[k], old[k], out) }
     };
+    if let Some((f, words)) = again {
+        let last = m.global(V::I32, true, I::I32Const(0));
+        let tag = m.tag();
+        m.words = Some((f, words, last));
+        let w = m.small(&[], &[], &[], vec![I::GlobalGet(last), I::GlobalSet(tag)]);
+        m.functions[f as usize] = w;
+    }
     for f in 0..m.plan.imported {
+        if matches!(again, Some((a, _)) if a == f) { continue }
         let t = m.plan.signatures[f as usize];
         let CompositeInnerType::Func(old) = &types[types.core_type_at_in_module(t)].composite_type.inner else { unreachable!() };
         let (hp, hr, _) = signature(&mut m, t);
@@ -650,7 +669,9 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
             if throws {
                 c.extend([I::LocalGet(was), I::GlobalSet(inside), I::GlobalGet(tag)]);
                 if table { c.extend([I::I32Eqz, I::LocalGet(was), I::I32Or, I::I32Eqz]) }
-                c.extend([I::If(wasm_encoder::BlockType::Empty), I::I32Const(0), I::GlobalSet(tag), I::Call(m.uncaught()), I::Unreachable, I::End]);
+                c.push(I::If(wasm_encoder::BlockType::Empty));
+                if let Some((_, _, last)) = m.words { c.extend([I::GlobalGet(tag), I::GlobalSet(last)]) }
+                c.extend([I::I32Const(0), I::GlobalSet(tag), I::Call(m.uncaught()), I::Unreachable, I::End]);
             }
             let mut locals = if throws { vec![V::I32] } else { vec![] };
             let or = flat(m, old.results());
@@ -933,8 +954,8 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     Some(Lowered { wasm, places })
 }
 
-/// Notes of a compiler that its part of the game reads, so they stay. Others may name places in the code, which are elsewhere now.
-const NOTES: [&str; 1] = ["teavm."];
+/// Notes of a compiler that its part of the game reads, so they stay: of TeaVM, and what a plugin was made with, for a class with [Guest]. Others may name places in the code, which are elsewhere now.
+const NOTES: [&str; 2] = ["teavm.", "component-type"];
 
 fn plan_imports(m: &Made) -> u32 { m.plan.imported + own_imports(&m.plan) }
 /// The functions that the collector wants from the game.

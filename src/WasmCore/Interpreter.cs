@@ -329,6 +329,9 @@ namespace WasmCore
             Run(f.Home.On = f.Home.On ?? new Function(this, f.Home, f.Type), at);
         }
 
+        // The main loop. Phones have LoopTwice.cs in its place, which tools/twice.py makes from this one: run it after each change here. WASM_SECOND_SWITCH gives that one to every build, for tests, and WASM_NO_SECOND_SWITCH to none.
+#if !WASM_NO_SECOND_SWITCH && (WASM_SECOND_SWITCH || (UNITY_ANDROID || UNITY_IOS || UNITY_TVOS || UNITY_VISIONOS) && !UNITY_EDITOR)
+#else
         void Run(Function to, int at)
         {
             int bottom = depth,
@@ -340,6 +343,8 @@ namespace WasmCore
             Span<long> r = default;
             // How far a jump goes.
             int go;
+            // Where a load of 32 bits reads.
+            long place;
             // The words of memory 0.
             var m = NoWords.List;
 
@@ -448,8 +453,13 @@ namespace WasmCore
                             go += 1 + (int)(c[pc + go] >> 32);
                         }
                         goto Taken;
+                    case Op.GlobalSetReturn:
+                        Globals[Cell.D(i)] = (int)r[Cell.A(i)] + (short)(i >> 32);
+                        r[0] = r[(int)(i >> 48) & Cell.Most];
+                        goto Return;
                     case Op.Return:
                         r[0] = r[Cell.A(i)];
+                        Return:
                         if (depth == bottom)
                         {
                             Fuel -= pc;
@@ -466,6 +476,11 @@ namespace WasmCore
                     case Op.CallIndirect:
                         at = fp + (int)(c[pc++] >> 32);
                         to = Indirect((int)(i >> 32), r[Cell.A(i)], f, pc);
+                        goto Call;
+                    case Op.CallCopy:
+                        r[(int)(i >> 52) & Cell.Most] = r[Cell.A(i)];
+                        at = fp + Cell.D(i);
+                        to = Functions[(int)(i >> 32) & 0xFFFFF];
                         goto Call;
                     case Op.Call:
                         at = fp + (int)((uint)i >> 8);
@@ -604,6 +619,9 @@ namespace WasmCore
                     case Op.GlobalGetAdd:
                         r[Cell.D(i)] = (int)Globals[Cell.A(i)] + (int)(i >> 32);
                         break;
+                    case Op.GlobalMove:
+                        r[Cell.D(i)] = Globals[Cell.A(i)] = (int)Globals[Cell.A(i)] + (int)(i >> 32);
+                        break;
                     case Op.GlobalSetAdd:
                         Globals[Cell.D(i)] = (int)r[Cell.A(i)] + (int)(i >> 32);
                         break;
@@ -629,14 +647,83 @@ namespace WasmCore
                     case 0x28:
                     case 0x2A:
                     case 0x34:
+                        place = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
+                        if (Memory.IsOutside(m, place))
+                            goto Outside;
+                        if ((place & 3) != 0)
+                            goto Apart;
+                        r[Cell.D(i)] = Memory.At(m, place);
+                        break;
+                    // Joined with the sum before them. It has 32 bits, and no offset can come to it.
+                    case Op.LoadSum:
+                        place = (uint)((int)r[Cell.A(i)] + (int)(i >> 32));
+                        if (Memory.IsOutside(m, place))
+                            goto Outside;
+                        if ((place & 3) != 0)
+                            goto Apart;
+                        r[Cell.D(i)] = Memory.At(m, place);
+                        break;
+                    case Op.LoadSumLong:
                         {
-                            long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
+                            long e = (uint)((int)r[Cell.A(i)] + (int)(i >> 32));
                             if (Memory.IsOutside(m, e))
                                 goto Outside;
-                            if ((e & 3) != 0)
+                            if (Memory.IsSplit(e))
                                 At(f, pc);
-                            r[Cell.D(i)] = (e & 3) == 0 ? Memory.At(m, e) : (int)Memory.Get(m, e, 4);
+                            r[Cell.D(i)] = Memory.AtLong(m, e);
                         }
+                        break;
+                    case Op.LoadSumByte:
+                        {
+                            long e = (uint)((int)r[Cell.A(i)] + (int)(i >> 32));
+                            if (Memory.IsOutside(m, e))
+                                goto Outside;
+                            r[Cell.D(i)] = (byte)(Memory.At(m, e) >> ((int)e << 3));
+                        }
+                        break;
+                    case Op.LoadShifted:
+                        place = (uint)((int)r[Cell.A(i)] + ((int)r[Cell.B(i)] << Cell.E(i)));
+                        if (Memory.IsOutside(m, place))
+                            goto Outside;
+                        if ((place & 3) != 0)
+                            goto Apart;
+                        r[Cell.D(i)] = Memory.At(m, place);
+                        break;
+                    case Op.LoadShiftedLong:
+                        {
+                            long e = (uint)((int)r[Cell.A(i)] + ((int)r[Cell.B(i)] << Cell.E(i)));
+                            if (Memory.IsOutside(m, e))
+                                goto Outside;
+                            if (Memory.IsSplit(e))
+                                At(f, pc);
+                            r[Cell.D(i)] = Memory.AtLong(m, e);
+                        }
+                        break;
+                    case Op.LoadShiftedShort:
+                        {
+                            long e = (uint)((int)r[Cell.A(i)] + ((int)r[Cell.B(i)] << Cell.E(i)));
+                            if (Memory.IsOutside(m, e))
+                                goto Outside;
+                            if ((e & 3) == 3)
+                                At(f, pc);
+                            r[Cell.D(i)] = (ushort)(
+                                (e & 3) == 3 ? (int)Memory.Get(m, e, 2) : Memory.At(m, e) >> ((int)e << 3)
+                            );
+                        }
+                        break;
+                    // From a table of words: the register is the number in it.
+                    case Op.LoadWord:
+                        place = (uint)((int)r[Cell.A(i)] << 2) + (long)(uint)(i >> 32);
+                        if (Memory.IsOutside(m, place))
+                            goto Outside;
+                        if ((place & 3) != 0)
+                            goto Apart;
+                        r[Cell.D(i)] = Memory.At(m, place);
+                        break;
+                        // The number stands in two words. Not in the cases above: then clang jumps twice in each of them.
+                        Apart:
+                        At(f, pc);
+                        r[Cell.D(i)] = (int)Memory.Get(m, place, 4);
                         break;
                     case 0x35:
                         {
@@ -1120,6 +1207,104 @@ namespace WasmCore
                             goto Taken;
                         }
                         break;
+                    case Op.BrIfCompareLong + 0:
+                        if (r[Cell.D(i)] == r[Cell.A(i)])
+                        {
+                            go = (int)(i >> 32);
+                            goto Taken;
+                        }
+                        break;
+                    case Op.BrIfCompareLong + 1:
+                        if (r[Cell.D(i)] != r[Cell.A(i)])
+                        {
+                            go = (int)(i >> 32);
+                            goto Taken;
+                        }
+                        break;
+                    case Op.BrIfCompareLong + 2:
+                        if (r[Cell.D(i)] < r[Cell.A(i)])
+                        {
+                            go = (int)(i >> 32);
+                            goto Taken;
+                        }
+                        break;
+                    case Op.BrIfCompareLong + 3:
+                        if ((ulong)r[Cell.D(i)] < (ulong)r[Cell.A(i)])
+                        {
+                            go = (int)(i >> 32);
+                            goto Taken;
+                        }
+                        break;
+                    case Op.BrIfCompareLong + 4:
+                        if (r[Cell.D(i)] <= r[Cell.A(i)])
+                        {
+                            go = (int)(i >> 32);
+                            goto Taken;
+                        }
+                        break;
+                    case Op.BrIfCompareLong + 5:
+                        if ((ulong)r[Cell.D(i)] <= (ulong)r[Cell.A(i)])
+                        {
+                            go = (int)(i >> 32);
+                            goto Taken;
+                        }
+                        break;
+                    case Op.BrIfAnd:
+                        if (((int)r[Cell.D(i)] & (int)r[Cell.A(i)]) != 0)
+                        {
+                            go = (int)(i >> 32);
+                            goto Taken;
+                        }
+                        break;
+                    case Op.BrIfAnd + 1:
+                        if (((int)r[Cell.D(i)] & (int)r[Cell.A(i)]) == 0)
+                        {
+                            go = (int)(i >> 32);
+                            goto Taken;
+                        }
+                        break;
+                    case Op.BrIfAndLong:
+                        if ((r[Cell.D(i)] & r[Cell.A(i)]) != 0)
+                        {
+                            go = (int)(i >> 32);
+                            goto Taken;
+                        }
+                        break;
+                    case Op.BrIfAndLong + 1:
+                        if ((r[Cell.D(i)] & r[Cell.A(i)]) == 0)
+                        {
+                            go = (int)(i >> 32);
+                            goto Taken;
+                        }
+                        break;
+                    case Op.BrIfAndConst:
+                        if (((int)r[Cell.A(i)] & (short)(i >> 32)) != 0)
+                        {
+                            go = (short)(i >> 48);
+                            goto Taken;
+                        }
+                        break;
+                    case Op.BrIfAndConst + 1:
+                        if (((int)r[Cell.A(i)] & (short)(i >> 32)) == 0)
+                        {
+                            go = (short)(i >> 48);
+                            goto Taken;
+                        }
+                        break;
+                    case Op.BrIfLong:
+                        if (r[Cell.A(i)] != 0)
+                        {
+                            go = (int)(i >> 32);
+                            goto Taken;
+                        }
+                        break;
+                    case Op.BrIfLong + 1:
+                        if (r[Cell.A(i)] == 0)
+                        {
+                            go = (int)(i >> 32);
+                            goto Taken;
+                        }
+                        break;
                     case Op.AddBr:
                         r[Cell.A(i)] = (int)r[Cell.A(i)] + (short)(i >> 32);
                         go = (short)(i >> 48);
@@ -1164,6 +1349,7 @@ namespace WasmCore
             Outside:
             Trap(f, pc, "out of bounds memory access");
         }
+#endif
 
         // The operations of the parts, all behind one call: each further place in the loop that calls something, a register more there or the address of i costs each instruction of each module. Gives the next place, or ~ of it when that is a jump.
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -1176,7 +1362,8 @@ namespace WasmCore
             Ins i = Cell.Read(f.Code, pc),
                 more = Cell.More(f.Code, pc + 1);
             long[] s = Stack;
-            At(f, pc++);
+            At(f, pc);
+            pc++;
             switch (i.Op)
             {
                 // Of a function with more registers than the window.

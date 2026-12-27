@@ -103,7 +103,11 @@ namespace WasmCore
 #endif
 
         /// <summary>What the module may import. Add functions of the game before the first frame of this component.</summary>
-        public Imports Imports { get; private set; } = new Imports();
+        public Imports Imports
+        {
+            get { return imports; }
+        }
+        readonly Imports imports = new Imports();
 
         /// <summary>Makes the instance, in place of <c>new Instance(module, imports, store)</c>: for one that goes on from a saved state, with <c>Instance.Continue</c>. Then _initialize is not called.</summary>
         public Func<Module, Imports, Store, Instance> Make;
@@ -122,10 +126,20 @@ namespace WasmCore
         Action<WasmBehaviour> started;
 
         /// <summary>The module that runs, or null: not loaded yet, or an error. Its limits are those of this component.</summary>
-        public Instance Instance { get; private set; }
+        public Instance Instance
+        {
+            get { return instance; }
+        }
+        Instance instance;
 
         /// <summary>What went wrong, as the Console shows it, or null. After an error in the function of a frame it is not called any more. Also there when a new version did not start and the one before runs in its place: then <see cref="Instance"/> is not null.</summary>
-        public string Error { get; private set; }
+        public string Error
+        {
+            get { return failure; }
+        }
+
+        [NonSerialized]
+        string failure;
 
         /// <summary>The name for the Console: that of the asset, or the last part of the place.</summary>
         public string ModuleName
@@ -322,8 +336,8 @@ namespace WasmCore
 #if !WASM_NO_PAUSE
             running = null;
 #endif
-            Instance = null;
-            Error = null;
+            instance = null;
+            failure = null;
             if (Source == WasmSource.Url)
             {
 #if !WASM_NO_URL
@@ -490,7 +504,7 @@ namespace WasmCore
 #if !WASM_NO_PAUSE
                 GoOnBegun(Error);
 #endif
-                Instance = null;
+                instance = null;
                 failed = version;
                 if (old != null)
                 {
@@ -713,64 +727,7 @@ namespace WasmCore
 #endif
             try
             {
-                limits.Fuel = Steps(MillionSteps);
-                limits.Bytes = (long)Megabytes << 20;
-                Store store = NewStore();
-#if !WASM_NO_WASI
-                new Wasi { Arguments = new[] { ModuleName }, Write = Print }.AddTo(Imports, module);
-#endif
-#if WASM_LOWERED
-                Lowered.AddTo(Imports);
-#endif
-                Instance made = Make != null ? Make(module, Imports, store) : new Instance(module, Imports, store);
-                if (Make == null && made.Export("_initialize") is Function)
-                    made.Call("_initialize");
-                if (StartFunction.Length > 0)
-                {
-                    doing = "call " + StartFunction;
-                    Function f = made.Function(StartFunction);
-                    if (f.Signature[0] != ':')
-                        throw new InvalidOperationException(
-                            "it has the signature " + f.Signature + ". A start function takes nothing"
-                        );
-                    try
-                    {
-                        f.Call();
-                    }
-                    catch (WasmTrap e) when (e.Kind == TrapKind.Exit && e.Code == 0) { }
-#if !WASM_NO_WASI
-                    if (line.Length > 0)
-                        EndLine(1);
-#endif
-                }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                else if (
-                    Make == null
-                    && started == null
-                    && FrameFunction != "_start"
-                    && made.Export("_start") is Function
-                )
-                    Warn("it is a program with a main, and nothing starts it. Write _start into Start Function");
-#endif
-                if (FrameFunction.Length > 0)
-                {
-                    doing = "call " + FrameFunction;
-                    Function f = made.Function(FrameFunction);
-                    string takes = f.Signature.Split(':')[0];
-                    if (takes.Length > 0 && takes != "f" && takes != "d")
-                        throw new InvalidOperationException(
-                            "it has the signature "
-                                + f.Signature
-                                + ". A function for each frame takes nothing, or the seconds as float or double"
-                        );
-                    frameArguments = takes.Length == 0 ? nothing : seconds;
-                    isDouble = takes == "d";
-                    frame = f;
-                }
-                Instance = made;
-#if UNITY_EDITOR
-                called = FrameFunction;
-#endif
+                Launch(module, ref doing);
             }
             catch (Exception e)
             {
@@ -781,6 +738,17 @@ namespace WasmCore
                     string names = string.Join(", ", module.ExportNames);
                     Warn("it exports " + (names.Length > 500 ? names.Substring(0, 500) + " ..." : names));
                 }
+#if !WASM_NO_WASI
+                // The library of its language has said "No such file or directory", also of a file that it wanted to make.
+                if (
+                    Make == null
+                    && e is WasmTrap { Kind: TrapKind.Exit }
+                    && Array.IndexOf(module.ImportNames, "path_open") >= 0
+                )
+                    Warn(
+                        "did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how"
+                    );
+#endif
 #endif
 #if !WASM_NO_URL && !WASM_NO_LOADER
                 EndTrial(false);
@@ -788,6 +756,64 @@ namespace WasmCore
                 return;
             }
             started?.Invoke(this);
+        }
+
+        // What Begin does. Not inside of its try, where clang makes more code of it. doing: for the message when it fails.
+        void Launch(Module module, ref string doing)
+        {
+            limits.Fuel = Steps(MillionSteps);
+            limits.Bytes = (long)Megabytes << 20;
+            Store store = NewStore();
+#if !WASM_NO_WASI
+            new Wasi { Arguments = new[] { ModuleName }, Write = Print }.AddTo(Imports, module);
+#endif
+#if WASM_LOWERED
+            Lowered.AddTo(Imports);
+#endif
+            Instance made = Make != null ? Make(module, Imports, store) : new Instance(module, Imports, store);
+            if (Make == null && made.Export("_initialize") is Function)
+                made.Call("_initialize");
+            if (StartFunction.Length > 0)
+            {
+                doing = "call " + StartFunction;
+                Function f = made.Function(StartFunction);
+                if (f.Signature[0] != ':')
+                    throw new InvalidOperationException(
+                        "it has the signature " + f.Signature + ". A start function takes nothing"
+                    );
+                try
+                {
+                    f.Call();
+                }
+                catch (WasmTrap e) when (e.Kind == TrapKind.Exit && e.Code == 0) { }
+#if !WASM_NO_WASI
+                if (line.Length > 0)
+                    EndLine(1);
+#endif
+            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            else if (Make == null && started == null && FrameFunction != "_start" && made.Export("_start") is Function)
+                Warn("it is a program with a main, and nothing starts it. Write _start into Start Function");
+#endif
+            if (FrameFunction.Length > 0)
+            {
+                doing = "call " + FrameFunction;
+                Function f = made.Function(FrameFunction);
+                string takes = f.Signature.Split(':')[0];
+                if (takes.Length > 0 && takes != "f" && takes != "d")
+                    throw new InvalidOperationException(
+                        "it has the signature "
+                            + f.Signature
+                            + ". A function for each frame takes nothing, or the seconds as float or double"
+                    );
+                frameArguments = takes.Length == 0 ? nothing : seconds;
+                isDouble = takes == "d";
+                frame = f;
+            }
+            instance = made;
+#if UNITY_EDITOR
+            called = FrameFunction;
+#endif
         }
 
 #if UNITY_EDITOR
@@ -896,31 +922,34 @@ namespace WasmCore
         void Fail(string doing, Exception e)
         {
             // Of the engine only the message says something; of the game's own functions the place too.
-            var trap = e as WasmTrap;
-            Fail(
-                doing,
-                trap != null
-                        ? trap.Kind
-                            + ": "
-                            + trap.Message
-                            + (trap.Kind == TrapKind.Exit ? " with " + trap.Code : Hint(trap.Message))
-                            + Calls(trap)
-#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
-                    // The calls in the script say more than those in C#.
-                    : e is ScriptError script ? script.Message + "\n" + script.Calls.TrimEnd('\n')
+            string why;
+            if (e is WasmTrap trap)
+            {
+                why = trap.Kind + ": " + trap.Message;
+                if (trap.Kind == TrapKind.Exit)
+                    why += " with " + trap.Code;
+                else
+                {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    why += Hint(trap.Message);
 #endif
-                    : e is IOException || e is InvalidOperationException || e is NotSupportedException ? e.Message
-                    : e.ToString()
-            );
-        }
-
-        static string Calls(WasmTrap trap)
-        {
 #if !WASM_NO_TRACES
-            return trap.Kind == TrapKind.Exit || trap.Calls == "" ? "" : "\n" + trap.Calls.TrimEnd('\n');
-#else
-            return "";
+                    if (trap.Calls != "")
+                        why += "\n" + trap.Calls.TrimEnd('\n');
 #endif
+                }
+            }
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+            // The calls in the script say more than those in C#.
+            else if (e is ScriptError script)
+                why = script.Message + "\n" + script.Calls.TrimEnd('\n');
+#endif
+            else
+                why =
+                    e is IOException || e is InvalidOperationException || e is NotSupportedException
+                        ? e.Message
+                        : e.ToString();
+            Fail(doing, why);
         }
 
         void Fail(string doing, string why)
@@ -930,7 +959,8 @@ namespace WasmCore
             if (line.Length > 0)
                 EndLine(1);
 #endif
-            Error = "WebAssembly: " + ModuleName + ": could not " + doing + ": " + why;
+            failure = "WebAssembly: " + ModuleName + ": could not " + doing;
+            failure += ": " + why;
             Debug.LogError(Error, this);
         }
 
@@ -939,10 +969,10 @@ namespace WasmCore
             Debug.LogWarning("WebAssembly: " + ModuleName + ": " + text, this);
         }
 
-        /// <summary>What the message cannot know: the tick of the page Project Settings > WebAssembly, or the field of the component. Nothing in a finished game.</summary>
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>What the message cannot know: the tick of the page Project Settings > WebAssembly, or the field of the component.</summary>
         internal static string Hint(string message)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
 #if !WASM_LOWERED
             if (message.StartsWith("unknown import: lower.", StringComparison.Ordinal))
                 return ". tools/lower translated it: it needs the tick \"Translated modules\" in Project Settings > WebAssembly";
@@ -953,7 +983,7 @@ namespace WasmCore
 #endif
             if (isOut)
                 return ". Project Settings > WebAssembly has a tick for each part";
-            if (message.StartsWith("unknown import: guest:", StringComparison.Ordinal))
+            if (message.StartsWith("unknown import: guest", StringComparison.Ordinal))
 #if WASM_GUESTS
                 return ". Call AddTo in Awake: the module starts in Start";
 #else
@@ -973,9 +1003,9 @@ namespace WasmCore
                 return " Limits.Fuel is Million Steps of the component";
             if (message.Contains("Limits.Bytes"))
                 return ". Limits.Bytes is Megabytes of the component";
-#endif
             return "";
         }
+#endif
 
 #if !WASM_NO_WASI
         readonly System.Text.StringBuilder line = new System.Text.StringBuilder();

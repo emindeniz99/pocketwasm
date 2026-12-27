@@ -900,6 +900,16 @@ static class Program
             Lines().EndsWith("Error: WebAssembly: exit3: could not call _start: Exit: the program ended itself with 3"),
             true
         );
+        Make("nofile", "", "_start");
+        Frames(1);
+        Is(
+            "a program that wanted a file",
+            Lines(),
+            "Error: WebAssembly: nofile: could not call _start: Exit: the program ended itself with 1"
+                + Field(
+                    " | Warning: WebAssembly: nofile: did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how"
+                )
+        );
 #elif UNITY_EDITOR || DEVELOPMENT_BUILD
 		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write. This is WASI: take the class Wasi or Services. Project Settings > WebAssembly has a tick for each part");
 #else
@@ -1363,7 +1373,11 @@ static class Program
 
     static void Imports()
     {
-        Is("the ticks are known to Unity", AssetDatabase.Known["WasmCore/ticks"], WasmSettings.Compiled);
+        Is(
+            "the ticks and the version of the package are known to Unity",
+            AssetDatabase.Known["WasmCore/ticks"],
+            WasmSettings.Compiled + typeof(WasmCore.Module).Module.ModuleVersionId + ""
+        );
         WasmFile file = Asset("test");
         Is(
             "a good file",
@@ -1474,7 +1488,7 @@ static class Program
             look();
         };
         const string tiny =
-            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_TRACES WASM_NO_URL";
+            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_FILES WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
             "a new project has all but the six extras",

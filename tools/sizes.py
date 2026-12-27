@@ -108,7 +108,7 @@ def totals(symbols, own={}):
         bash('for one in CoreModule SharedInternalsModule UnityWebRequestModule; do cp "%s/UnityEngine.$one.dll" "$1/engine/"; done' % (
             "$BENCH/6000.0/PlaybackEngines/WebGLSupport/Variations/nondevelopment/Data/Managed" if WEBGL else "$UNITY/PlaybackEngines/LinuxStandaloneSupport/Variations/il2cpp/Managed"), folder)
         if not empty:
-            bash('ONLY=package TICKS="$2" KINDS=player "$project/unity/unity-csc.sh" "$UNITY" "$3/package" "$1/csc" > /dev/null; mv "$1"/csc/player/WasmCore*.dll "$1/"; rm -r "${1:?}/csc"', folder, defines(symbol), work)
+            bash('ONLY=package TICKS="$2" KINDS=player "$project/unity/unity-csc.sh" "$UNITY" "$3/package" "$1/csc" > /dev/null; mv "$1"/csc/player/WasmCore*.dll "$1/"; rm -r "${1:?}/csc"', folder, defines(symbol) + ("" if WEBGL else ";WASM_SECOND_SWITCH"), work)  # as phones have it
         if alone(symbol):
             (folder / "WasmCore.Unity.dll").unlink()
         (work / (symbol + ".rsp")).write_text("-define:%s\n%s%s\n" % ("NONE" if empty else ("ALONE;" if alone(symbol) else "") + "WASM;" + defines(symbol),
@@ -181,6 +181,10 @@ def sentences(r):
         ("docs/languages.md", "That part adds ", "%s KB to a game's download, zipped, %s without async and %s without the check too" % (kb(components), kb(no_async), kb(least)), "."),
         ("docs/guests.md", "Plugins alone cost ", "%s KB zipped, scripts alone %s, both %s" % (kb(plugins(usual)), kb(scripts(usual)), kb(usual("WASM_GUESTS"))), ", and each further class"),
         ("docs/scripts.md", "In the app `ScriptHost` takes ", span(scripts(usual), scripts(high)), " KB, zipped"),
+        ("plugins/files/README.md", "| `files.wasm`, this page | ", both("WASM_NO_FILES"), " KB, and 10 for the module"),
+        ("plugins/wasi/README.md", "| `Wasi`: arguments, time, random numbers, streams | ", both("WASM_NO_WASI"), " KB |"),
+        ("plugins/wasi/README.md", "| `Services` without files: the same, for this plugin | ", span(*(of("WASM_NO_SERVICES") - of("WASM_NO_FILES") for of in (usual, high))), " KB |"),
+        ("plugins/wasi/README.md", "| Files for programs, a tick of their own | ", both("WASM_NO_FILES"), " KB |"),
         ("docs/stacks.md", "It is off. It adds ", "%.1f KB (%.1f" % (usual("WASM_SWITCHING") / 1000, high("WASM_SWITCHING") / 1000), " with the stripping level High"),
         ("docs/stacks.md", "Stacks add ", "%.1f KB (%.1f" % (usual("WASM_NO_STACKS") / 1000, high("WASM_NO_STACKS") / 1000), " with the stripping level High"),
         ("plugins/components/join/README.md", " of the core, which are ", both("WASM_NO_STACKS"), " KB more in a game"),

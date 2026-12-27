@@ -34,8 +34,8 @@ namespace WasmCore
     /// <summary>The only exception that a module can cause.</summary>
     public sealed class WasmTrap : Exception
     {
-        public TrapKind Kind { get; }
-        public int Code { get; }
+        public readonly TrapKind Kind;
+        public readonly int Code;
 
 #if !WASM_NO_EXCEPTIONS
         // The exception of a module that nobody caught yet, and what keeps its values alive.
@@ -56,7 +56,7 @@ namespace WasmCore
             get { return Way == null ? "" : Way.ToString(); }
         }
 
-        /// <summary>What a game can log or send home: the trap, the module, about how many steps it ran, how much memory its store held, and the calls. Nothing of what the module worked with, but the message of an exception of your own C# is in it.</summary>
+        /// <summary>What a game can log or send home: the trap, the module, about how many steps it ran, how much memory its store held, and the calls. Nothing of what the module worked with, but the message of an exception is in it: of your own C#, and of a plugin that takes a class with [Guest] in Kotlin.</summary>
         public string Report()
         {
             var r = new System.Text.StringBuilder();
@@ -134,6 +134,26 @@ namespace WasmCore
         public static void Limit(string message)
         {
             throw new WasmTrap(TrapKind.Limit, message);
+        }
+
+        // Mistakes of the game, and not of a module.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void State(string message)
+        {
+            throw new InvalidOperationException(message);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void Argument(string message)
+        {
+            throw new ArgumentException(message);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void IfNull(object given, string name)
+        {
+            if (given == null)
+                throw new ArgumentNullException(name);
         }
 
         // For what counts against Limits.Bytes.

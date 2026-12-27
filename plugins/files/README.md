@@ -1,5 +1,17 @@
 # The file system of `Services`
 
+A program needs it only when it opens files. The time, random numbers, arguments, output and the end of a program come from `Services` alone.
+
+| Whose program | Take | What it adds to the app, zipped |
+|---|---|---:|
+| anybody's: players, partners, or one that you changed yesterday | `files.wasm`, this page | 10 to 11 KB, and 10 for the module, in the app or from your server |
+| your own, and it wants real files with real names | [`RealFolder.cs`](#a-real-folder-for-your-own-programs) | 22 KB, or 102 when it also lists folders |
+| your own, and it wants to save and load | [a class with `Save` and `Load`](#the-shortest-way) | 1 KB beside other classes with `[Guest]` |
+
+**The simple way is not the small one.** What lists a real folder in .NET weighs more than this whole file system, module included.
+
+**The first row needs the tick *Files for programs* in Unity,** which *Full* has and *Tiny* has not. The define `WASM_NO_FILES` takes it out. A program that opens or makes a file gets `No such file or directory` then, and C# that uses `Folder` does not compile. [A whole script for Unity](../../unity/settings.md#files-of-a-program).
+
 **What a program wrote and neither closed nor flushed is gone when the system ends the app.** Closed is what the program closes, what `WriteFile` wrote, and each file of a program that ended: `Services.Run` and `RunProgram` close what it left open. Flushed is `fd_sync`, and `services.Flush()`. Call that when the game goes to the background:
 
 ```csharp
@@ -8,7 +20,7 @@ void OnApplicationPause(bool pauses) { if (pauses) services.Flush(); }
 
 A program that you run over many frames with `Begin` does not say when it ends. Call `Services.End(instance.Store)` then.
 
-`files.wasm` keeps the names, folders and open files of programs, for the class `Services` in the game. C# gives it only the bytes of three files. So the C# is small, and the file system can come from your server with the first program that needs it. Without it `ReadFile`, `WriteFile` and `AddTo` say that it is missing.
+`files.wasm` keeps the names, folders and open files of programs, for the class `Services` in the game. C# gives it only the bytes of three files. So the C# is small, and the file system can come from your server with the first program that needs it. With a `Folder` and without it `AddTo` says that it is missing, and so do `ReadFile` and `WriteFile`.
 
 ```csharp
 var services = new Services { Files = new Module(filesFile), Folder = folder };
@@ -19,14 +31,14 @@ services.WriteFile("levels/1.txt", bytes);
 
 - **One `Services` for each folder.** A second one gets an `IOException`, also from another program. Call `Close` before you make a new one, and before you copy or back up the folder: the three files belong together.
 - **One thread at a time.** A second one gets an `InvalidOperationException`, and nothing is changed.
-- **Check `files.wasm` like code when it comes from a server,** by its SHA-256 or its signature. A wrong one reaches nothing outside of the folder and ends after some seconds, but it can throw the saves away, and take 1 MB more than `MostBytes` at each start.
+- **Check `files.wasm` like code when it comes from a server,** by its SHA-256 or its signature. A wrong one reaches nothing outside of the folder and [has an end](#what-it-costs), but it can throw the saves away, and take 1 MB more than `MostBytes` at each start.
 - **`ReadFile` takes as much memory as the file has.** A program can make one of the size of `MostBytes` in one call, so ask for names that you know.
 
 ## The file
 
 `files.wasm` here is what `./build.sh files.wasm` makes of `files.c` with clang 18 and lld: 23 KB, 10 KB zipped. `test/check.sh` builds it again and compares.
 
-Its SHA-256, for your loader when the file comes from a server: `f7552d0fe82d5dba52b30c649ffd15311afc2e097154f4917db801a62065a93a`.
+Its SHA-256, for your loader when the file comes from a server: `3e2c8b4e65478dab747b1dd5a760dce388639d20e931f00eba2bdb59f60ac43b`.
 
 ## On the disk
 
@@ -50,6 +62,39 @@ Beside the content that is up to 72 KB with few names, whatever `MostBytes` says
 - **The content of a file has no sum,** as in any file system: a bit that turns over on the disk, or that a player turns, reaches the program. The lists have one.
 - Holes take no room. All files together end at 4 GB, and the lists at 16 MB: some 200,000 short names, or 20,000 of 255 letters.
 
+## A real folder for your own programs
+
+Copy [`RealFolder.cs`](RealFolder.cs) into the game. A program sees a folder of the device as it is, and so do your editor and your other tools.
+
+```csharp
+var folder = new RealFolder(path) { MostBytes = 50 << 20 };
+var services = new Services { More = folder.AddTo, Arguments = new[] { "scores", "Ada", "120" } };
+int code = Services.Run(services.Start(program, wasi));
+folder.Close();
+```
+
+- **Not for programs of others.** It keeps a mistake inside the folder: `..`, an absolute path and a link are refused. Nobody has attacked it.
+- **When the battery ends in the middle of a write,** a file has what the device made of it. Write beside the old file and rename, as in any program.
+- **`MostBytes` is no wall.** What somebody else writes there meanwhile does not count. Less than 0 is no limit.
+
+It passes the same official tests of WASI as `files.wasm`, and knows no links either. In Unity the times of files are set to the microsecond, so two of those tests do not hold there: they ask for 100 nanoseconds. With `#define NO_LISTS` as its first line no program can list or remove a folder, and a game that does neither itself is 80 KB smaller. So much of .NET stands behind `Directory.GetFiles` and `Directory.Delete`. In a game that does not use `System.IO` at all it adds 10 KB more (`bench/own-files.sh`).
+
+## The shortest way
+
+A plugin or script of your own that only saves and loads needs no files, only [two functions of the game](../../docs/guests.md):
+
+```csharp
+[Guest("saves")]
+public sealed partial class Saves
+{
+    static string At(int slot) => Path.Combine(Application.persistentDataPath, "slot" + slot + ".json");
+    public void Save(int slot, string text) => File.WriteAllText(At(slot), text);
+    public string Load(int slot) => File.Exists(At(slot)) ? File.ReadAllText(At(slot)) : null;
+}
+```
+
+The number instead of a name is on purpose: no guest can say another path with it.
+
 ## A folder from before 2026-12-26
 
 There was no release before, so nobody has shipped one, and there is no code to read it. It has a file of the device for each file of the program, and `index.0`, `index.1` or `index.room`.
@@ -67,7 +112,20 @@ Each call takes the steps that the file system runs, 5,000 for the call, and 200
 | 1,000 | 3 ms | 3 ms | 3 ms |
 | 16,000 | 40 ms | 64 ms | 5 ms |
 
+5,000 files three folders deep are as quick: 10 ms for the start, 3 for `FileNames`. 15,000 files below 2,000 folders in each other take 200 ms.
+
 That is .NET on a server's processor and disk; a phone has not run it yet. Among 200 names IL2CPP there needs 1.7 ms for a new file and 8 µs for a question about one, and writes or reads 16 MB in 4 KB pieces in 37 and 21 ms (`bench/files.sh`).
+
+What the game itself asks for has a limit too, so that a wrong `files.wasm` does not hold it up for long: 100 million steps, half a second on that processor. On top come 20 for each byte of the lists, 4 for each byte of the content, and 4 for each that the game reads or writes. An honest one needs less than that:
+
+| The call | Million steps |
+|---|---:|
+| the start with 5,000 files | 6 |
+| `FileNames` with 5,000 files | 1 |
+| `WriteFile` with 64 MB | 77 |
+| the start with lists of 16 MB, the most there can be | 433 |
+| `FileNames` with 60 MB of paths | 62 |
+| `Flush` after a program wrote 1 GB in pieces | 71 |
 
 ## Tests
 

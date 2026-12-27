@@ -35,7 +35,7 @@ plugin.Call("sword");
 | Rust | `wit_bindgen::generate!({ path: "game.wit", world: "guest" });` |
 | C | `wit-bindgen c game.wit`, then compile the files with wasi-sdk |
 | C++ | `wit-bindgen cpp game.wit`, C++23 |
-| Go | `wit-bindgen go game.wit`, then `go build -buildmode=c-shared "-ldflags=-checklinkname=0"` for `wasip1`. The plugin of the sample has 2.5 MB; Rust's has 21 KB, and C++'s 37 KB |
+| Go | `wit-bindgen go game.wit`, then `go build -buildmode=c-shared "-ldflags=-checklinkname=0"` for `wasip1`, and `wasm-tools component embed game.wit go.wasm -o shop.wasm`. Without the last one the game cannot say when a struct has changed. The plugin of the sample has 2.5 MB; Rust's has 21 KB, and C++'s 37 KB |
 | C#, D, Zig, MoonBit | wit-bindgen has or names generators. Not tried here |
 | AssemblyScript | wit-bindgen has no generator. A function that takes and gives only numbers needs one line by hand: `@external("guest:game/game", "gold") declare function gold(): i32;`. Not tried here |
 | TypeScript with JZ | no generator either. It has [a build and a class `Script` of its own](../tools/scripts), or run the same script in QuickJS |
@@ -74,12 +74,45 @@ fun shop() {
 fun main() {}
 ```
 
-- **Compile all the files together** with Kotlin 2.5 for `wasm-wasi`: `plugins/guests/kotlin.sh shop.wasm game.kt guest.kt shop.kt` does it. Take Binaryen behind it, as that script does. Without it the plugin is twice as large and takes twice as long.
-- **Close each object of the game**, best with `use { }`. Kotlin does not tell when one is gone, and a plugin may hold 10,000. A list of heroes is a list of objects to close. A hero that you give away in a struct is closed for you.
+- **Compile all the files together** with Kotlin 2.5 for `wasm-wasi`: `plugins/guests/kotlin.sh shop.wasm game.kt guest.kt shop.kt` does it. Take Binaryen behind it, as that script does. Without it the plugin is twice as large and takes twice as long. Leave `game.wit` beside `game.kt`: the script puts it into the plugin, so that the game can say [when a struct has changed](new-version.md#a-new-version-of-the-app).
+- **Close each object of the game**, best with `use { }`: see [who lets go of an object](#who-lets-go-of-an-object). A list of heroes is a list of objects to close, and a hero that you give away in a struct is closed for you. **A property that gives an object is a function here:** write `game.boss().hp` and not `game.boss.hp`. The brackets show that the line opens an object. Without a `use` this holds the boss once, however often the line runs.
+- **An exception that nobody catches arrives with its words:** `uncaught exception: guest.GuestFailed: not enough gold: 15`, in the `Message` of the `WasmTrap` and in its `Report()`. Those of its cause stand behind it. You write nothing for that.
 - **`[GuestCanFail]` throws a `GuestFailed`.** Arguments with a default can be left out.
 - **The app gives it WASI** for some random bytes: `new Wasi().AddTo(imports, module)`. It has garbage collection and exceptions, or takes the file through [tools/lower](../tools/lower/README.md).
-- **A call with numbers costs as much as in Rust, one with texts ten times as much:** 10 µs for a text both ways on a PC, for Kotlin's own memory is slow. So ask for a list once and not for each entry.
-- **What the plugin offers:** `market.kt` has an interface `Market`. Set `market = object : Market { ... }` in `main`, and let the game run `main` before the first call, with `Wasi.Run(plugin)`. Throw a `GuestFailed` for an error.
+- **A call with numbers costs as much as in Rust, one with texts four times as much:** 3 µs for a text both ways on a PC. Ask for a list once and not for each entry.
+- **`Save` and saved starts do not take a plugin in Kotlin.** Its objects are the core's, and no state has them.
+
+**What the plugin offers** is the interface `Market` in `market.kt`, for [the class below](#call-what-a-plugin-offers):
+
+```kotlin
+import guest.GuestFailed
+import guest.market.*
+
+object Shop : Market {
+    override fun offers(level: Int) = listOf(Offer("sword", 30 * level, Rarity.Common))
+    override fun buy(name: String) = if (name == "sword") "Thanks!" else throw GuestFailed("no $name")
+}
+
+fun main() { market = Shop }
+```
+
+Let the game run `main` before the first call, with `Wasi.Run(plugin)`. Without it the trap says that `market` has not been initialized.
+
+## Who lets go of an object
+
+A plugin holds each object of the game until it lets go, so C# keeps the object that long. A plugin may hold 10,000, `host.MostObjects`, and one more ends its call.
+
+| Language | |
+|---|---|
+| Rust, C++ | by itself, where the variable ends |
+| Go | `defer hero.Drop()`. Go's collector would do it too, but it comes too late: a test that forgot one hero in each frame had 10,000 after 10,000 frames |
+| Kotlin | `hero.close()`, or `use { }`. WebAssembly does not tell anybody when an object of Kotlin is gone |
+| C | `guest_game_game_hero_drop_own(hero)` |
+| scripts | nothing to do, their engine tells |
+
+**The same object counts once**, however often a plugin asks for it. So a plugin that reads the boss in each frame and forgets to let go holds one object, not 10,000. A plugin that gets a new object in each frame has to let go.
+
+**In Unity's editor and in development builds the Console warns** at a tenth of the limit: `a plugin holds 1000 objects of the game, and 990 of them are Hero out of game.find`. Outside of Unity the error output has it. `host.Warned` gives it to you instead.
 
 ## Call what a plugin offers
 

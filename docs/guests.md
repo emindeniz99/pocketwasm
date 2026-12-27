@@ -28,7 +28,7 @@ This page is about the class itself. [samples/one-game](../samples/one-game) has
 - **Unity:** tick *One class for all guests* in *Project Settings > WebAssembly*. The generator is in the package.
 - **.NET:** reference `src/WasmCore.Guests` in place of `src/WasmCore`, and the generator as `samples/one-game/one-game.csproj` does.
 
-Both set the define `WASM_GUESTS`. A game without it has nothing of this. With `WASM_NO_GUEST_PLUGINS` a game leaves out the half for compiled plugins, and with `WASM_NO_GUEST_SCRIPTS` the half for scripts. Plugins alone cost 21 KB zipped, scripts alone 35, both 50, and each further class with eight members about 1 KB.
+Both set the define `WASM_GUESTS`. A game without it has nothing of this. With `WASM_NO_GUEST_PLUGINS` a game leaves out the half for compiled plugins, and with `WASM_NO_GUEST_SCRIPTS` the half for scripts. Plugins alone cost 25 KB zipped, scripts alone 33, both 54, and each further class with eight members about 1 KB.
 
 ## Write the class
 
@@ -109,6 +109,8 @@ A type with `[Guest]` is `partial`, stands in no other type and is not generic. 
 
 **Defaults.** `Level(int? level = 5)` is 5 for a script that leaves the argument out, and null for one that writes `null` or `nil`. Where the type has no null, both give the default.
 
+**An object that Unity destroyed** is null for guests, as `hero == null` says in C#: a method that gives it gives null, also in a list or a struct. A guest that has it from before gets the error `the game has destroyed this Hero` with each use, and your method does not run. This holds for each class that has an `==` of its own, as `MonoBehaviour` and `ScriptableObject` have. A compiled plugin has no null: write `Hero?` where the hero can be gone, in a file with `#nullable enable`. Otherwise its call ends with an exception that says so.
+
 **A method called `Then`** needs another name for guests, `[Guest("next")]`: `await` in JavaScript asks each object for `then` and calls it.
 
 **Not there:** delegates and events, dictionaries, `Span`, static members, generics, `ref` and `out`, indexers, and enums with `[Flags]`. For an event, give guests a method that asks, or call a function of the script from C#.
@@ -149,7 +151,7 @@ public sealed partial class Events
 ```
 
 - **Do not put `[Guest]` on the class that implements `IEventViews`.** Its `ShowView` takes a delegate, which no guest can give, and it trusts what it gets: the limits stand in the host before it. Put those checks into your class for guests.
-- **Never change a struct or an enum that players have.** A compiled plugin counts bytes, so a new field in `Offer` moves everything behind it, and an old plugin reads the wrong places without an error. It has a number for each name of an enum too. Add a method with a new struct, `OffersWithPictures()`. For things that will grow for sure, give a list of a struct with two texts, name and value. Scripts read a struct and an enum by their names, so a new one does not disturb them.
+- **Never change a struct or an enum that players have.** A compiled plugin counts bytes, so a new field in `Offer` moves everything behind it, and an old plugin that uses `Offer` [does not start any more](new-version.md#a-new-version-of-the-app). It has a number for each name of an enum too; a new name at the end is fine. Add a method with a new struct, `OffersWithPictures()`. For things that will grow for sure, give a list of a struct with two texts, name and value. Scripts read a struct and an enum by their names, so a new one does not disturb them.
 - **`plugins/guests/grown.sh OLD.wit NEW.wit` finds this mistake** before your players do. Keep the `game.wit` of each version that you publish, and let your build compare them. It asks `wasm-tools` whether a plugin for the old file runs on the new one.
 - **A list of parts is an array of a struct** with `[Guest]`, and the part says in which other one it stands. A struct cannot contain itself.
 - **All members are always there, and `Has` says which of them work.** A compiled plugin does not start when the game lacks a function that it imports, whether it asks or not. Give it `new Imports { MissingFunctionsTrap = true }`: it starts, and only a call of a missing function ends in a trap. A script starts in any case.

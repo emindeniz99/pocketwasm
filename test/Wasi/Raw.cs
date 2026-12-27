@@ -21,6 +21,20 @@ static class Raw
         return b;
     }
 
+    // Makes a symbolic link at path, for which Mono has no function. False when the disk has none: Android's shared storage, where the files of an app are.
+    public static bool Link(string path, string target)
+    {
+        if (symlink(target, path) == 0)
+            return true;
+        int error = Marshal.GetLastWin32Error();
+#if UNITY_ANDROID && !UNITY_EDITOR
+        // EPERM, ENOSYS and EOPNOTSUPP.
+        if (error == 1 || error == 38 || error == 95)
+            return false;
+#endif
+        throw new IOException("no link " + path + ": error " + error + " of the system");
+    }
+
     // An app on iOS has the system's functions in itself.
 #if UNITY_IOS && !UNITY_EDITOR
     const string System_ = "__Internal";
@@ -36,4 +50,7 @@ static class Raw
 
     [DllImport(System_)]
     static extern int close(int file);
+
+    [DllImport(System_, SetLastError = true)]
+    static extern int symlink(string target, string path);
 }

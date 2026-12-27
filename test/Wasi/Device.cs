@@ -367,6 +367,7 @@ static partial class Program
             Flushed();
             Look(Next(device.After(random)), " and after a flush the next start");
             device.App.Services.Close();
+            Clear();
         }
         Same(seen.Count, 10, "each of them, first and second");
         Check(bad == 0, bad + " of " + looks + " starts after two things in a row are wrong");
@@ -549,6 +550,7 @@ static partial class Program
                     Wrong_("round " + round + ", kind " + kind + " at " + k + ": " + e.Message);
                 }
             }
+            Clear(now);
         }
         Check(
             ends > rounds * 4 && dead > rounds && full > rounds && fuel > rounds / 2,

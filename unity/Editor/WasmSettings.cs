@@ -158,9 +158,19 @@ namespace WasmCore.Editor
                 Name = "Services",
                 Symbol = "WASM_NO_SERVICES",
                 Text =
-                    "the class Services: files in one folder, the time, random bytes, streams. A plugin makes WASI of them. It needs Files/files.wasm of the package, in the game or from your server. With the stripping level High it is only in a game that uses it",
+                    "the class Services: the time, random bytes, streams and the end of a program. A plugin makes WASI of them. With the stripping level High it is only in a game that uses it",
                 Without = "C# that uses it does not compile",
                 InTiny = true,
+            },
+            new Part
+            {
+                Name = "Files for programs",
+                Symbol = "WASM_NO_FILES",
+                Needs = "WASM_NO_SERVICES",
+                Text =
+                    "one folder for a program, and the files in it for the game too: Folder, ReadFile and WriteFile of Services. It needs Files/files.wasm of the package, in the game or from your server",
+                Without =
+                    "a program that opens or makes a file gets \"No such file or directory\", and C# that uses Folder does not compile. No download brings files later",
             },
             new Part
             {
@@ -169,6 +179,15 @@ namespace WasmCore.Editor
                 Text =
                     "an error says which functions of the module ran and where each was, also in a finished game. tools/where.mjs of the repository finds the lines of the source",
                 Without = "an error says what went wrong, and not where",
+            },
+            new Part
+            {
+                Name = "Faster on phones",
+                Symbol = "WASM_NO_SECOND_SWITCH",
+                InTiny = true,
+                Text =
+                    "a longer main loop, only in builds for Android, iOS, tvOS and visionOS: modules take 5 to 11 % less time. Other builds never have it",
+                Without = "modules take 5 to 12 % more time on phones. Nothing else changes",
             },
             new Part
             {
@@ -300,7 +319,8 @@ namespace WasmCore.Editor
                 if (message.Contains(p.Symbol) && (best == null || p.Symbol.Length > best.Symbol.Length))
                     best = p;
             return best == null
-#if !WASM_NO_BEHAVIOUR
+                // The tests also build this file as if it were in a game, where that text is not.
+#if !WASM_NO_BEHAVIOUR && UNITY_EDITOR
                 ? WasmBehaviour.Hint(message)
 #else
                 ? ""

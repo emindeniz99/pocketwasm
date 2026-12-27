@@ -53,7 +53,7 @@ same(k.many("a", 1 << 40, thing(), True, "e", 0.5), "a1099511627776lamp2Truee0.5
 same(k.sixteen(*"abcdefgh"), "abcdefgh", "sixteen"); same(k.seventeen(*"abcdefgh", True), "abcdefghTrue", "seventeen"); same(k.sided("right"), "Right 7", "sided")
 for n in (0, 200, 300, 5000, 300000, 100): same(k.letters(n), "x" * n, "letters")
 fails(lambda: k.many("a", 1, thing(), True), "argument 6 is missing, it should be a number")
-same(k.optional("a"), "a5-Rare1.5", "optional"); same(k.optional("a", 1, "c", "common", 2), "a1cCommon2", "all of them"); same(k.optional("a", None, None, "common"), "a5-Common1.5", "some of them")
+same(k.optional("a"), "a5noneRare1.5", "optional"); same(k.optional("a", 1, "c", "common", 2), "a1cCommon2", "all of them"); same(k.optional("a", None, None, "common"), "a5-Common1.5", "some of them")
 
 fails(lambda: k.text(), "text: argument 1 is missing"); fails(lambda: k.text(None), "should be a text and is null"); fails(lambda: k.bool(1), "true or false"); fails(lambda: k.f64("1"), "should be a number and is a text")
 fails(lambda: k.text(print), "a function cannot"); fails(lambda: k.text(int), "a class cannot"); fails(lambda: k.text(math), "a module cannot"); fails(lambda: k.texts({"a"}), "a set cannot"); fails(lambda: k.text(object()), "of this kind"); fails(lambda: k.text(Slim()), "of this kind")

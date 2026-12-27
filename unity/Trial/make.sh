@@ -20,7 +20,7 @@ for event in offer daily wheel questions hunt; do node "$tools/build.mjs" "$proj
 dotnet build "$project/tools/to-csharp" -c Release -v q -nologo -clp:NoSummary > "$work/tool.log" & all+=($!)
 for one in "${all[@]}"; do wait "$one"; done
 modules="$("$project/bench/modules.sh")"; wasm-tools parse "$here/stack.wat" -o "$work/stack.wasm"; wasm-tools parse "$here/late.wat" -o "$work/late.wasm"
-for one in quickjs lua; do "$project/plugins/guests/build.sh" $one $([ $one = lua ] || echo "$modules/quickjs.wasm") "$work/guests-$one.wasm" >&2; done; mkdir "$work/python"; "$test/Guests/python.sh" "$work/python"
+for one in quickjs lua; do "$project/plugins/guests/build.sh" $one "$work/guests-$one.wasm" >&2; done; mkdir "$work/python"; "$test/Guests/python.sh" "$work/python"
 python3 "$here/files.py" "$work" "$cache" "$modules" "$project" "$commit" "$to"
 
 # The package, with the modules of the official tests as C#, which a game would get from tools/to-csharp. One line in the constructor of Module looks for them, as in tools/to-csharp/test/run.sh.
@@ -39,9 +39,9 @@ for one in SpecTests SliceTests CompiledTests; do wrap $one "$test/Spec/Program.
 wrap ComponentTests "$test"/Components/*.cs; wrap ProgramTests "$test"/ComponentPrograms/*.cs "$test/Wasi/Raw.cs"; wrap MoreTests "$test"/WasiMore/*.cs; wrap ConvertTests "$test"/ComponentConverter/{Program,Values,Programs,Hurt}.cs; wrap SpeedTests "$project/bench/programs/Loads.cs" "$project/bench/programs/Ours.cs"
 wrap StartTests "$project"/bench/programs/{Work,Starts}.cs
 for one in Wasi:WasiTests Use:UseTests WasiHttp:HttpTests; do wrap "${one#*:}" "$test/${one%:*}"/*.cs "$test/Safety/Build.cs"; done
-mkdir "$to/Assets/Trial/Game"; cp "$project"/plugins/components/host/*.cs "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$project/src/WasmCore/Checks.cs" "$to/Assets/Trial/Game/"
+mkdir "$to/Assets/Trial/Game"; cp "$project"/plugins/components/host/*.cs "$project/plugins/files/RealFolder.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$project/src/WasmCore/Checks.cs" "$to/Assets/Trial/Game/"
 cp "$here"/{Trial,Parts,Network,Events,Engines}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
-cp "$project"/samples/scripts/pictures/*.png "$to/Assets/Resources/events/"; cp "$project/plugins/files/files.wasm" "$to/Assets/Resources/"
+cp "$project"/samples/scripts/pictures/*.png "$to/Assets/Resources/events/"
 echo "WASM_TRIAL;WASM_COMPONENTS;WASM_SIGNATURES;WASM_PROPOSALS;WASM_COMPILED;WASM_GUESTS" > "$to/Assets/Trial/defines.txt"
 # Without these symbols, as in the editor, nothing of this is there.
 python3 "$here/sources.py" only "$to/Assets/Trial"

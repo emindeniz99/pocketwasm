@@ -46,7 +46,7 @@ namespace WasmCore
         public Made Bytes(byte[] from, int at, int length)
         {
             if (B.Length - N < length)
-                Array.Resize(ref B, Math.Max(N * 2, N + length));
+                Array.Resize(ref B, Ints.Max(N * 2, N + length));
             Buffer.BlockCopy(from, at, B, N, length);
             N += length;
             return this;
@@ -498,7 +498,7 @@ namespace WasmCore
                 return;
             payer = now;
             if (small.Length <= now)
-                Array.Resize(ref small, Math.Max(now + 1, small.Length * 2));
+                Array.Resize(ref small, Ints.Max(now + 1, small.Length * 2));
             small[now] = 0;
         }
 
@@ -532,7 +532,7 @@ namespace WasmCore
                 return;
             payer = 0;
             for (int i = depth - 1; i >= 0 && payer == 0; i--)
-                payer = Math.Max(open[i], 0);
+                payer = Ints.Max(open[i], 0);
         }
 
         void One(int parameters, Made s)

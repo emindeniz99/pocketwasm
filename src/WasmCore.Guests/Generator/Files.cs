@@ -163,6 +163,27 @@ namespace WasmCore.Guests.Generator
             ).Split(' ')
         );
 
+        /// <summary>A line for each struct and enum: "offer name:string price:s32" or "rarity common rare", as GuestShapes reads them.</summary>
+        public string Types(Class c)
+        {
+            root = c;
+            var r = new List<string>();
+            foreach (Shape s in reach.From(c))
+                if (s.Kind == Kind.Enum)
+                    r.Add(TypeOf(s) + string.Concat(s.Cases.Select(one => " " + Shapes.Kebab(one))));
+                else if (s.Kind == Kind.Record)
+                    r.Add(
+                        TypeOf(s)
+                            + string.Concat(
+                                s.Fields.Select(f =>
+                                    " " + Shapes.Kebab(f.Name) + ":" + WitOf(f.Shape, !reach.IsGiven(s))
+                                )
+                            )
+                    );
+            // The names of the file without its sign for words of the language.
+            return r.Count == 0 ? null : string.Join("\n", r).Replace("%", "");
+        }
+
         void Wit(Class c)
         {
             string name = Shapes.Kebab(c.Root);

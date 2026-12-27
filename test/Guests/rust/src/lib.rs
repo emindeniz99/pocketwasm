@@ -79,6 +79,19 @@ pub extern "C" fn forget(count: i32) {
     for _ in 0..count { k::make("x"); }
 }
 
+// The same sword again and again, and nobody lets go of it. The last one is let go once.
+#[no_mangle]
+pub extern "C" fn reads(count: i32) {
+    for _ in 1..count { core::mem::forget(k::sword()) }
+    drop(k::sword());
+}
+
+// Others each time.
+#[no_mangle]
+pub extern "C" fn leaks(count: i32) {
+    for _ in 0..count { core::mem::forget(k::make("x")) }
+}
+
 #[no_mangle]
 pub extern "C" fn broken() -> i32 { k::broken() }
 
@@ -97,6 +110,12 @@ pub extern "C" fn wait() -> i32 {
     let a = k::ask("Buy?", &["yes".into(), "no".into()]);
     let b = k::ask("Sure?", &[]);
     check! { a == Some(1); b.is_none(); k::load("later") == "a page"; k::get("good") == Ok("file good".into()); k::get("bad") == Err("no such file".into()); k::soon(7) == 7; }
+}
+
+// A text that comes later. Other calls run between its coming and the look at it.
+#[no_mangle]
+pub extern "C" fn later() -> i32 {
+    check! { k::load("later") == "a page, and nobody writes over it"; }
 }
 
 // One question, for many calls by turns.
