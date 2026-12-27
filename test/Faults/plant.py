@@ -8,7 +8,7 @@ Without "random": the faults of faults.txt, all of which the tests together have
 random COUNT: so many small changes at places chosen by SEED: another comparison, sign, number or a statement less. It prints those that nobody noticed: some change nothing that can be seen, the others show
 what no test covers.
 A fault is noticed when the official tests, with those of test/Spec/own, the random modules (test/Random, made once) or the tests of test/Stacks, test/Safety (without attacks and damage), test/Use, test/Wasi and test/Attack (misbehave; repairs, lines and new when nobody else noticed it) fail or do not end.
--only PART: only faults in that file, such as Compiler. Needs what those tests need. Uses all cores.
+-only PART: only faults in that file, such as Compiler, or files for plugins/files/files.c. Needs what those tests need. Uses all cores.
 """
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -34,6 +34,8 @@ SWITCHING = "switching" in sys.argv
 OBJECTS, ATOMICS = SWITCHING or "objects" in sys.argv, "atomics" in sys.argv
 TICKS = "WASM_SIGNATURES" + (";WASM_SWITCHING" if SWITCHING else ";WASM_PROPOSALS" if OBJECTS else ";WASM_ATOMICS" if ATOMICS else ";WASM_NO_RELAXED_SIMD;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC")
 CORE = {f.name: f.read_text() for f in sorted((project / "src/WasmCore").glob("*.cs"))}  # as it is now, whatever changes meanwhile
+C = {"files.c": (project / "plugins/files/files.c").read_text()}  # the file system, which only the tests of Wasi and Attack see
+SOURCES = {**CORE, **C}
 
 
 def expectations():
@@ -84,7 +86,7 @@ def programs():
     """The test programs, made once. Only the core beside them changes with a fault."""
     folder = Path(tempfile.mkdtemp(prefix="programs.", dir=cache))
     assert core(folder) is None
-    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"), ("stacks", "Stacks/Program.cs", "Stacks/Official.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("wasi", "Wasi/Program.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs")):
+    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"), ("stacks", "Stacks/Program.cs", "Stacks/Official.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("wasi", "Wasi/Program.cs", "Wasi/Device.cs", "Wasi/Raw.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"), ("files", *("AttackFiles/" + x.name for x in sorted((project / "test/AttackFiles").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs", "../samples/sqlite/Sqlite.cs", "../samples/ready/Emscripten.cs")):
         (folder / (name + ".runtimeconfig.json")).write_text(
             '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
         problem = build(folder / (name + ".dll"), [project / "test" / x for x in sources], "-r:%s" % (folder / "WasmCore.dll"))
@@ -99,16 +101,16 @@ LIMITED = {**os.environ, "DOTNET_GCHeapHardLimit": "0x30000000"}
 clean = False  # While nothing is planted a test that fails says why.
 
 
-def run(*command):
+def run(*command, system=""):
     """True when the test passes."""
     try:
-        r = subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=150, env=LIMITED, text=True, errors="replace")
+        r = subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=600 if command[0].name == "files.dll" else 150, env={**LIMITED, **({"FILES_WASM": str(system)} if system else {})}, text=True, errors="replace")
         if r.returncode and clean:
             print("  " + " ".join(Path(str(x)).name for x in command) + ":\n" + (r.stdout + r.stderr)[-2000:], file=sys.stderr, flush=True)
         return r.returncode == 0
     except subprocess.TimeoutExpired:
         # With a fault that never ends this is right. With many of them the machine is too slow, and faults count as noticed that nobody noticed.
-        print("  150 seconds: " + " ".join(Path(str(x)).name for x in command), file=sys.stderr, flush=True)
+        print("  too long: " + " ".join(Path(str(x)).name for x in command), file=sys.stderr, flush=True)
         return False
 
 
@@ -122,33 +124,44 @@ def judge(*fault):
 def judged(folder, name, file, old, new, place=None):
     change = None
     if file:
-        text = CORE[file]
+        text = SOURCES[file]
         assert place is None or text[place:place + len(old)] == old
         change = replace(text, old, new, once=False) if place is None else text[:place] + new + text[place + len(old):]
     if core(folder, file, change):
         return None
+    system = wasi[3]
+    if file in C:
+        (folder / file).write_text(change)
+        system = folder / "files.wasm"
+        for name, flags in (("files.wasm", ""), ("files.cut", "-DCUT -I%s" % (project / "test/Wasi"))):
+            if subprocess.run([project / "plugins/files/build.sh", folder / name], capture_output=True, env={**os.environ, "FLAGS": flags + " -Wno-unused -Wno-error", "SOURCE": str(folder / file)}).returncode:
+                return None
     for one in made:
         shutil.copy(one, folder)
     noticed = set()
     # The tests of files fill a folder, so each run gets its own.
     shutil.copytree(wasi[2], folder / "files", symlinks=True)
     for kind, commands in (
-            ("wasi", [("wasi.dll", wasi[0], wasi[1], folder / "files", *wasi[3:])]),
+            ("wasi", [("wasi.dll", wasi[0], wasi[1], folder / "files", system, *wasi[4:])]),
             ("random", [("random.dll", e, "-first", *(["-where"] if e in WITH_CALLS else [])) for e in modules]),
             ("official", [("spec.dll", cache / ("tests-" + v), "-known", project / "test/Spec/known.txt") for v in ("own", "2.0", "3.0", "custom-page-sizes") + (("compact-import-section", "wide-arithmetic") if OBJECTS else ("threads",) if ATOMICS else ())]),
             ("stacks", [("stacks.dll", tasks, 100000)] + [("stacks.dll", "official", switching)] * OBJECTS),
             ("safety", [("safety.dll", part) for part in ("callbacks", "edges")]),
             ("use", [("use.dll", files, "short")]),
             ("attack", [("attack.dll", part, project / "test/Attack/known.txt") for part in ("hosts", "slow", "memory")])):
-        if SWITCHING and kind != "stacks":
+        if file in C and kind != "wasi" or SWITCHING and kind != "stacks":
             continue
         if not all(run(folder / command[0], *command[1:]) for command in commands):
             noticed.add(kind)
             if not every and file:
                 break
     # These take longer, and some of them measure time.
-    if not noticed and not SWITCHING and not all(run(folder / "attack.dll", *command, project / "test/Attack/known.txt") for command in (("repairs",), ("lines", texts), ("new",))):
+    if not noticed and not SWITCHING and not all(run(folder / "attack.dll", *command, project / "test/Attack/known.txt", system=system) for command in ((("new",),) if file in C else (("repairs",), ("lines", texts), ("new",)))):
         noticed.add("attack")
+    if not noticed and file in ("files.c", "Services.cs", "Instance.cs"):
+        (folder / "attacked").mkdir()
+        if not run(folder / "files.dll", system, "tests", folder / "attacked", project / "test/AttackFiles/known.txt", folder):
+            noticed.add("files")
     return noticed
 
 
@@ -159,7 +172,7 @@ def listed():
         if lines:
             assert len(lines) == 4, block
             r.append((lines[0], lines[1], *(x[2:].replace("\\n", "\n").replace("\\t", "\t") for x in lines[2:])))
-    gone = [name for name, file, old, _ in r if not find(CORE[file], old)]
+    gone = [name for name, file, old, _ in r if not find(SOURCES[file], old)]
     if gone:
         sys.exit("the code has changed, and these faults have no place any more: " + "; ".join(gone))
     return r
@@ -172,8 +185,8 @@ SWAPS = [("<=", "<"), (">=", ">"), (" < ", " <= "), (" > ", " >= "), ("==", "!="
 def chosen(count, only):
     """Places in the code, not in comments, and a small change at each."""
     places = []
-    for name, text in CORE.items():
-        if only and name != only + ".cs":
+    for name, text in SOURCES.items():
+        if only and Path(name).stem != only:
             continue
         for line in re.finditer(r"[^\n]*\n", text):
             code = line[0]
@@ -206,9 +219,9 @@ switching = OBJECTS and subprocess.run([project / "test/Stacks/proposal.sh"], ch
 files = subprocess.run([project / "test/Use/run.sh"], check=True, capture_output=True, text=True, env={**os.environ, "FILL": "1"}).stdout.strip()
 if arguments[:1] == ["random"]:
     random.seed(int(arguments[2]) if len(arguments) > 2 and arguments[2].isdigit() else 1)
-    faults = [("%s:%d: %s -> %s in: %s" % (f, CORE[f].count("\n", 0, at) + 1, o, n, line), f, o, n, at) for f, o, n, at, line in chosen(int(arguments[1]), only)]
+    faults = [("%s:%d: %s -> %s in: %s" % (f, SOURCES[f].count("\n", 0, at) + 1, o, n, line), f, o, n, at) for f, o, n, at, line in chosen(int(arguments[1]), only)]
 else:
-    faults = [(*x, None) for x in listed() if only in (None, x[1][:-3]) and any(one in x[0] for one in named.split("|"))]
+    faults = [(*x, None) for x in listed() if only in (None, Path(x[1]).stem) and any(one in x[0] for one in named.split("|"))]
     clean = True
     alone = judge("nothing", "", "", "")
     clean = False
@@ -235,6 +248,6 @@ if arguments[:1] == ["random"]:
     print("\n".join("not noticed: " + m for m in missed))
 elif len(compiled) < len(faults):
     print("do not compile: " + "; ".join(x[0] for x, r in zip(faults, results) if r is None))
-print("%d faults: %d noticed, by the random modules %d, by the official tests %d, by those of Stacks %d, Safety %d, Use %d, Wasi %d and Attack %d%s; %d not noticed; %d do not compile" % (
-    len(faults), len(compiled) - len(missed), *(sum(kind in r for _, r in compiled) for kind in ("random", "official", "stacks", "safety", "use", "wasi", "attack")), "" if every else ", each of what was left", len(missed), len(faults) - len(compiled)))
+print("%d faults: %d noticed, by the random modules %d, by the official tests %d, by those of Stacks %d, Safety %d, Use %d, Wasi %d, Attack %d and AttackFiles %d%s; %d not noticed; %d do not compile" % (
+    len(faults), len(compiled) - len(missed), *(sum(kind in r for _, r in compiled) for kind in ("random", "official", "stacks", "safety", "use", "wasi", "attack", "files")), "" if every else ", each of what was left", len(missed), len(faults) - len(compiled)))
 sys.exit(1 if arguments[:1] != ["random"] and (missed or len(compiled) < len(faults)) else 0)

@@ -127,6 +127,7 @@ static class Program
 #if !WASM_NO_SERVICES
         var services = new Services
         {
+            Files = module,
             Folder = Application.persistentDataPath,
             Write = (stream, bytes) => Debug.Log(bytes.Length),
         };

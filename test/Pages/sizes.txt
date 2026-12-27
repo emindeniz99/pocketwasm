@@ -1,0 +1,18 @@
+# Sizes in the pages that say what something adds to a game and that are not in docs/sizes.md: page | words of the line | where it was measured.
+# tools/sizes.py words check reads this. Nothing measures these again by itself: look at them when their subject changes.
+README.md | MoonSharp, a Lua in C#, adds 1.2 MB | docs/research/2026-12-26-lua.md
+README.md | this core with all of WebAssembly 3.0 adds 0.19 MB | bench/engine-sizes.sh
+README.md | QuickJS adds some 0.3 MB to the game that way | tools/to-csharp/README.md
+README.md | A game that asks no server at all saves another 550 to 620 KB | docs/research/2026-12-27-first-script-in-an-editor.md, and an older project on a phone
+docs/browser.md | A WebGL build grows by 24 KB | docs/research/2026-12-27-the-size-in-webgl.md
+docs/how-it-works.md | `WASM_NO_MEMORIES` | no size of a game: a page of memory has 64 KB
+docs/lua.md | 119 KB, and the module of 107 KB | docs/research/2026-12-26-lua.md
+docs/publish-component.md | or 20 KB for functions of any type | bench/converter.sh
+docs/ready-components.md | reads any of them and adds 20 KB to the app | bench/converter.sh
+docs/ready-programs.md | That adds 175 KB to the download | docs/research/2026-12-26-physics-in-3d.md
+docs/script-host.md | its busy functions as C# | docs/research/2026-12-26-python.md, and tools/to-csharp/README.md for the way
+plugins/components/join/README.md | This class adds 20 KB to the download | bench/converter.sh
+plugins/extism/README.md | `Extism.cs` adds 8 KB | bench/glue.sh
+tools/to-csharp/README.md | All of QuickJS adds more than 1 MB | the page says how
+unity/settings.md | C# that reads any value comes on top, 20 KB in the app | bench/converter.sh
+unity/settings.md | which adds 24 KB to a WebGL build | docs/research/2026-12-27-the-size-in-webgl.md

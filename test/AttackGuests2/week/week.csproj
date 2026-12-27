@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The components of unity/Components with a script engine, on the strict stand-in of ../scene. Cultures are on, as in a game. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);UNITY_5_3_OR_NEWER;UNITY_EDITOR;STRICT;WASM_GUESTS;WASM_SIGNATURES</DefineConstants>
+    <NoWarn>$(NoWarn);CS0649;CS0067;CS0169;CS0414;CS0660;CS0661;GUEST002</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;../scene/Strict.cs;../scene/LifeModule.cs;../../AttackAround/Tests.cs;../../../unity/Components/*.cs;../../../src/WasmCore/*.cs;../../../src/WasmCore.Guests/*.cs" />
+    <ProjectReference Include="../../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

@@ -158,7 +158,7 @@ namespace WasmCore.Editor
                 Name = "Services",
                 Symbol = "WASM_NO_SERVICES",
                 Text =
-                    "the class Services: files in one folder, the time, random bytes, streams. A plugin makes WASI of them. With the stripping level High it is only in a game that uses it",
+                    "the class Services: files in one folder, the time, random bytes, streams. A plugin makes WASI of them. It needs Files/files.wasm of the package, in the game or from your server. With the stripping level High it is only in a game that uses it",
                 Without = "C# that uses it does not compile",
                 InTiny = true,
             },
@@ -186,7 +186,7 @@ namespace WasmCore.Editor
                 Symbol = "WASM_NO_URL",
                 Needs = "WASM_NO_BEHAVIOUR",
                 Text =
-                    "the source Url of the component. If nothing else in the game uses UnityWebRequest, a phone downloads some 620 KB more, most of it Unity's own C++",
+                    "the source Url of the component. Does nothing in your game ask a server, also no advertising, scores or saved games? Then take it away: a phone downloads 550 to 620 KB less, for Unity's own code for the network stays out too",
                 Without = "modules from a server are not in this game",
             },
             new Part

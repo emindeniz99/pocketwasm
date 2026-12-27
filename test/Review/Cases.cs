@@ -5,6 +5,20 @@ using WasmCore;
 
 static class Cases
 {
+    static Module system;
+
+    // plugins/files/files.wasm, or the file that FILES_WASM names.
+    public static Module FileSystem([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+    {
+        return system = system
+            ?? new Module(
+                File.ReadAllBytes(
+                    System.Environment.GetEnvironmentVariable("FILES_WASM")
+                        ?? Path.Combine(Path.GetDirectoryName(here), "../../plugins/files/files.wasm")
+                )
+            );
+    }
+
     public static void All(Tests t)
     {
         t.Run("a C# function that reads a range copies it outside of the limit", HostCopy);
@@ -19,7 +33,7 @@ static class Cases
     static string FallbackLostIndex()
     {
         string dir = NewFolder();
-        var write = new Services { Folder = dir };
+        var write = new Services { Files = FileSystem(), Folder = dir };
         write.WriteFile("a", new byte[] { 1 });
         write.WriteFile("b", new byte[] { 2 });
         write.Close();
@@ -27,7 +41,7 @@ static class Cases
         // a valid KeptFile (format 1, per FileTree.Format in Files.cs) whose body cannot parse, with a version that wins.
         int free = File.Exists(dir + "/index.0") ? 1 : 0;
         KeptFile.Write(dir + "/index." + free, int.MaxValue, 1, new byte[] { 0xFF, 0xFF, 0xFF, 0x7F });
-        string[] names = new Services { Folder = dir }.FileNames();
+        string[] names = new Services { Files = FileSystem(), Folder = dir }.FileNames();
         return Array.IndexOf(names, "a") >= 0 && Array.IndexOf(names, "b") >= 0
             ? null
             : "an unparseable higher-version index lost the good one: names are now ["

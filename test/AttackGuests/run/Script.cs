@@ -1180,7 +1180,7 @@ static class Script
                 (later + "later(1); 5", 5.0),
                 (later + "later(2)", 3.0),
                 ("new Promise(() => {})", null),
-                ("(async () => { await null; throw new Error('gone') })()", "ScriptError: Error: gone"),
+                ("(async () => { await null; throw new Error('gone') })()", "ScriptError: script:1:38: Error: gone"),
                 ("(async () => { try { await Promise.reject(4) } catch (e) { return e } })()", 4.0),
                 ("Promise.reject(1).catch(() => {}); 9", 9.0),
                 ("(function f() { Promise.resolve().then(f) })()", "ScriptError: the script was stopped"),

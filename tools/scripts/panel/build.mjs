@@ -65,12 +65,13 @@ const made = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR ?? '/tm
 try { execFileSync('dotnet', ['publish', path.join(here, 'engine'), '-c', 'Release', '-v', 'q', '-nologo', '-clp:NoSummary', `-p:Aot=${!!values.aot}`, '--artifacts-path', path.join(made, 'work'), '-o', path.join(made, 'out')], { encoding: 'utf8', stdio: 'pipe' }) }
 catch (e) { stop('the engine does not build:\n' + [...new Set((e.stdout ?? e.message).split('\n').filter(l => /error/.test(l)))].slice(0, 5).join('\n')) }
 fs.cpSync(path.join(made, 'out/wwwroot/_framework'), path.join(out, '_framework'), { recursive: true })
+// Asked while the folder of the build stands: a fresh copy of the repository has no other one that knows the packages.
+const { Items } = JSON.parse(execFileSync('dotnet', ['msbuild', path.join(here, 'engine'), '-nologo', '-p:Configuration=Release', `-p:ArtifactsPath=${path.join(made, 'work')}`, '-t:ResolveFrameworkReferences', '-getItem:ResolvedRuntimePack'], { encoding: 'utf8' }))
 fs.rmSync(made, { recursive: true })
 
 // Whoever puts this folder on a public page passes on the code of others: their licences go with it.
 const root = path.join(here, '../../..'), licences = [['csharp-wasm-core', text(root, 'LICENSE'), text(root, 'THIRD-PARTY-NOTICES.md')]], those = (folder) => fs.readdirSync(folder).filter(f => /^(licen[cs]e|third-?party-?notice)/i.test(f)).sort().map(f => text(folder, f))
 for (const folder of [...new Set(Object.keys(metafile.inputs).map(f => /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(path.resolve(f).split(path.sep).join('/'))?.[1]).filter(Boolean))].sort()) { const { name, version } = JSON.parse(text(folder, 'package.json')); if (!licences.some(l => l[0] === name + ' ' + version)) licences.push([name + ' ' + version, ...those(folder)]) }
-const { Items } = JSON.parse(execFileSync('dotnet', ['msbuild', path.join(here, 'engine'), '-nologo', '-p:Configuration=Release', '-t:ResolveFrameworkReferences', '-getItem:ResolvedRuntimePack'], { encoding: 'utf8' }))
 for (const pack of Items.ResolvedRuntimePack) licences.push([`.NET, ${pack.NuGetPackageId} ${pack.NuGetPackageVersion}`, ...those(pack.PackageDirectory)])
 const none = licences.filter(l => l.length < 2).map(l => l[0])
 if (none.length) stop(`no licence found for ${none.join(', ')}`)

@@ -8,6 +8,20 @@ using WasmCore;
 
 static class Program
 {
+    static Module system;
+
+    // plugins/files/files.wasm, or the file that FILES_WASM names.
+    public static Module FileSystem([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+    {
+        return system = system
+            ?? new Module(
+                File.ReadAllBytes(
+                    System.Environment.GetEnvironmentVariable("FILES_WASM")
+                        ?? Path.Combine(Path.GetDirectoryName(here), "../../plugins/files/files.wasm")
+                )
+            );
+    }
+
     static int Main(string[] a)
     {
         int wrong = 0;
@@ -19,6 +33,7 @@ static class Program
             var said = new StringBuilder();
             var services = new Services
             {
+                Files = FileSystem(),
                 Arguments = new[] { "words" },
                 Write = (stream, bytes) => said.Append(Encoding.UTF8.GetString(bytes)),
             };

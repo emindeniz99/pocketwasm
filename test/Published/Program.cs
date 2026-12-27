@@ -124,6 +124,7 @@ static class Program
 
     static int Main(string[] a)
     {
+        var system = new Module(File.ReadAllBytes(System.Environment.GetEnvironmentVariable("FILES_WASM")));
         int tried = 0,
             wrong = 0;
         foreach (string line in File.ReadAllLines(a[0]))
@@ -148,6 +149,7 @@ static class Program
             Pending sleeps = null;
             var services = new Services
             {
+                Files = system,
                 Folder = folder,
                 Arguments = new[] { p[0] },
                 Environment = new[] { "PWD=/" },

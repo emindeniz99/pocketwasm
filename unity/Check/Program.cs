@@ -42,6 +42,17 @@ static class Program
 #endif
     }
 
+    static string Kept(string name, int version)
+    {
+        return Field(
+            "WebAssembly: "
+                + name
+                + ".wasm: takes version "
+                + version
+                + ", which this device kept, and does not ask the server. A higher Lowest Version makes it ask"
+        );
+    }
+
     static string Lines()
     {
         string all = string.Join(" | ", Debug.Lines);
@@ -223,6 +234,9 @@ static class Program
             "no such function",
             Lines(),
             "Error: WebAssembly: test: could not call nobody: Unlinkable: the module exports no function nobody. See Module.ExportNames"
+                + Field(
+                    " | Warning: WebAssembly: test: it exports memory, _initialize, start, begun, frame, frame_float, frame_double, frame_wrong, frame_third, frames, seconds, forever, frame_long, loop, grow"
+                )
         );
         Make("test", "", "loop");
         Frames(1);
@@ -245,7 +259,57 @@ static class Program
             "a function that the game does not give",
             Lines(),
             "Error: WebAssembly: test: could not start it: Unlinkable: unknown import: game.add. Imports.Add has to give it as \"ii:i\""
-                + Field(", in Awake: the module starts in Start")
+                + Field(", in Awake: the module starts in Start. Or is the module for a newer version of the game?")
+        );
+        WasmBehaviour.Create(new GameObject(), Asset("guest"));
+        Frames(1);
+        Is(
+            "a class of the game that nobody gave",
+            Lines(),
+            "Error: WebAssembly: guest: could not start it: Unlinkable: unknown import: guest:shop/shop.gold. "
+#if WASM_GUESTS
+                + "A class of the game with [Guest] gives it, with AddTo. If it did, the plugin is for another version of the class"
+                + Field(". Call AddTo in Awake: the module starts in Start")
+#else
+                + "Imports.Add has to give it as \":i\""
+                + Field(
+                    ". It wants a class of the game: Project Settings > WebAssembly has the tick \"One class for all guests\""
+                )
+#endif
+        );
+        WasmBehaviour listened = Make("test");
+        listened.Started += x => throw new InvalidOperationException("shop:2:8: a mistake");
+        Frames(1);
+        Is(
+            "a mistake of the game in Started is not one of the module",
+            (listened.Instance != null) + Lines(),
+            "TrueError: WebAssembly: test: could not end what the game does in Started: shop:2:8: a mistake"
+        );
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+        Make("test").Started += x => throw new ScriptError("shop:2:8: a mistake", "    at open (shop:2:8)\n");
+        Frames(1);
+        Is(
+            "one of a script comes with the calls of the script",
+            Lines(),
+            "Error: WebAssembly: test: could not end what the game does in Started: shop:2:8: a mistake\n    at open (shop:2:8)"
+        );
+#endif
+        WasmBehaviour small = Make("test");
+        small.Megabytes = 0;
+        Frames(1);
+        Is(
+            "too little memory names the field",
+            Lines().EndsWith(Field(". Limits.Bytes is Megabytes of the component")),
+            true
+        );
+        small = Make("test");
+        small.Imports.Add("game", "add", "i:i", c => 0);
+        Frames(1);
+        Is(
+            "a function of another type",
+            Lines(),
+            "Error: WebAssembly: test: could not start it: Unlinkable: incompatible import type: game.add. Imports.Add has to give it as \"ii:i\""
+                + Field(". Is the module for another version of the game?")
         );
         new GameObject().AddComponent<WasmBehaviour>();
         Frames(1);
@@ -548,21 +612,27 @@ static class Program
         Is(
             "a newer one is asked for",
             UnityWebRequest.Asked + Lines(),
-            "2Error: WebAssembly: plugin.wasm: could not load it: Malformed: the module is signed for version 5"
+            "2"
+                + Kept("plugin", 5)
+                + Field(" | ")
+                + "Error: WebAssembly: plugin.wasm: could not load it from https://example.com/a/plugin.wasm?v=5: Malformed: the module is signed for version 5"
         );
         b = From(WasmSource.Url, url, Convert.ToBase64String(new byte[32]));
         Frames(3);
         Is(
             "one on the device that another key signed",
             UnityWebRequest.Asked + Lines(),
-            "3Error: WebAssembly: plugin.wasm: could not load it: Malformed: the signature is wrong"
+            "3Error: WebAssembly: plugin.wasm: could not load it from https://example.com/a/plugin.wasm?v=5: Malformed: the signature is wrong"
         );
 #else
         // Without a key too: the server still has the old file, so nothing runs and nothing is kept.
         Is(
             "a newer one is asked for",
             UnityWebRequest.Asked + Lines(),
-            "2Error: WebAssembly: plugin.wasm: could not load it: it is version 5, and Lowest Version is 6"
+            "2"
+                + Kept("plugin", 5)
+                + Field(" | ")
+                + "Error: WebAssembly: plugin.wasm: could not load it from https://example.com/a/plugin.wasm?v=5: it is version 5, and Lowest Version is 6"
         );
 #endif
         string kept = Directory.GetFiles("persistent", "wasm-plugin-*").Single();
@@ -649,12 +719,12 @@ static class Program
                 + "Warning: WebAssembly: event.wasm: version 3 did not start, so version 1 runs2"
         );
         Is("the next start asks again", runs(go(3, 0)), "1, asked 1");
-        Is("the team goes back", runs(go(1, 0)) + Lines(), "1, asked 0");
+        Is("the team goes back", runs(go(1, 0)) + Lines(), "1, asked 0" + Kept("event", 1));
         UnityWebRequest.Server[url] = file(4);
         Is("version 4 ends in its first frame", runs(go(4, 0)) + ", started " + started, "1, asked 1, started 2");
         UnityWebRequest.Server[url] = file(5);
         Is("version 5 is good, and the one before stays", runs(go(5, 0)) + all("*wasm-event-*").Length, "5, asked 12");
-        Is("the next start has it", runs(go(5, 0)) + Lines(), "5, asked 0");
+        Is("the next start has it", runs(go(5, 0)) + Lines(), "5, asked 0" + Kept("event", 5));
         Is("with Highest Version the team takes it back without a new number", runs(go(1, 1)), "1, asked 0");
         Is("and forward again", runs(go(1, 0)), "5, asked 0");
 
@@ -664,6 +734,8 @@ static class Program
             "the game ended in the start of 5: once without it",
             runs(go(5, 0)) + Lines(),
             "1, asked 0"
+                + Kept("event", 5)
+                + Field(" | ")
                 + ended
                 + "5 ended the last time. The next start tries it again"
                 + " | Warning: WebAssembly: event.wasm: version 5 did not start, so version 1 runs"
@@ -699,7 +771,11 @@ static class Program
             b.HasStarted = true;
         }
         Frames(1);
-        Is("two of them in one frame", again.Call("version") + " " + beside.Call("version") + Lines(), "5 5");
+        Is(
+            "two of them in one frame",
+            again.Call("version") + " " + beside.Call("version") + Lines(),
+            "5 5" + Kept("event", 5) + Field(" | ") + Kept("event", 5)
+        );
         again = new GameObject().AddComponent<WasmBehaviour>();
         (again.Source, again.Place, again.SignedName) = (WasmSource.Url, url, "event");
         again.Imports.Add("game", "seen", ":", c => 0);
@@ -731,7 +807,7 @@ static class Program
         loader.Keep(name, 6, file(6));
         UnityWebRequest.Server[url] = file(1);
         Is("the kept one ends, and there is none before: the server", runs(go(1, 0)), "1, asked 1");
-        Is("and what it gave stays", runs(go(1, 0)) + Lines(), "1, asked 0");
+        Is("and what it gave stays", runs(go(1, 0)) + Lines(), "1, asked 0" + Kept("event", 1));
         foreach (string left in all("*wasm-event-*"))
             File.Delete(left);
         loader.Keep(name, 5, file(5));
@@ -753,7 +829,7 @@ static class Program
         Is(
             "two tries and not a third",
             runs(go(1, 0)) + ", started " + started + ", " + Lines().Split(" | ").Length,
-            "nothing, asked 1, started 2, 2"
+            "nothing, asked 1, started 2, " + (2 + Field(".").Length)
         );
         // Version 2 asks the game for the next one in the middle of its frame. That one is on trial then, and the call of version 2 says nothing about it.
         foreach (string left in all("*wasm-event-*"))
@@ -781,7 +857,7 @@ static class Program
         Is(
             "a server with one above Highest Version",
             runs(go(1, 1)) + Lines(),
-            "nothing, asked 1Error: WebAssembly: event.wasm: could not load it: it is version 5, and Highest Version is 1"
+            "nothing, asked 1Error: WebAssembly: event.wasm: could not load it from https://example.com/event.wasm: it is version 5, and Highest Version is 1"
         );
         Scene.Clear();
     }
@@ -966,7 +1042,8 @@ static class Program
         started = 0;
         b.Started += x => started++;
         Frames(2);
-        Is("before its Start", b.Call("frames") + " " + started, "2 0");
+        // Who listens then hears of it at once, and not a second time.
+        Is("before its Start", b.Call("frames") + " " + started, "2 1");
 #if !WASM_NO_WASI
         Lines();
         b = Make("wasi", "", "_start");
@@ -1276,8 +1353,11 @@ static class Program
         Frames(1);
         Is(
             "an error of the first start",
-            Lines() + (wrong.Instance == null),
-            "Error: WebAssembly: test: could not start it: Unlinkable: the module exports no function nobody. See Module.ExportNamesTrue"
+            (wrong.Instance == null) + Lines(),
+            "TrueError: WebAssembly: test: could not start it: Unlinkable: the module exports no function nobody. See Module.ExportNames"
+                + Field(
+                    " | Warning: WebAssembly: test: it exports memory, _initialize, start, begun, frame, frame_float, frame_double, frame_wrong, frame_third, frames, seconds, forever, frame_long, loop, grow"
+                )
         );
     }
 

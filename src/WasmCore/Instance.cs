@@ -284,15 +284,24 @@ namespace WasmCore
             Function start = Function("_start");
             if (start.Type.Params.Length != 0)
                 Fail.Unlinkable("_start takes no arguments");
+            int code = 0;
             try
             {
                 start.Call();
-                return 0;
             }
             catch (WasmTrap e) when (e.Kind == TrapKind.Exit)
             {
-                return e.Code;
+                code = e.Code;
             }
+#if !WASM_NO_SERVICES
+            catch
+            {
+                Store.End(false);
+                throw;
+            }
+            Store.End(true);
+#endif
+            return code;
         }
 
 #if !WASM_NO_PAUSE

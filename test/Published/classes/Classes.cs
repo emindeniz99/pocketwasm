@@ -83,7 +83,13 @@ static class Program
                 if (!isLate)
                     answer(new HttpAnswer { Status = 200, Body = Encoding.UTF8.GetBytes("<p>hello</p>") });
             });
-            Imports imports = http.AddTo(new Services { Folder = a[1] }.AddTo(new Imports()));
+            Imports imports = http.AddTo(
+                new Services
+                {
+                    Files = new Module(File.ReadAllBytes(Environment.GetEnvironmentVariable("FILES_WASM"))),
+                    Folder = a[1],
+                }.AddTo(new Imports())
+            );
             imports.MissingFunctionsTrap = true;
             return new Instance(new Module(File.ReadAllBytes(Path.Combine(a[0], name + ".wasm"))), imports);
         }

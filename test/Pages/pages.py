@@ -187,6 +187,7 @@ if not only:
         shutil.copy(os.path.join(out, "components/shop.wasm"), os.path.join(folder, "published.wasm"))
         shutil.copy(os.path.join(out, "components/public.txt"), folder)
     open(os.path.join(folder, "stacks.c"), "w", encoding="utf-8").write(sample("docs/stacks.md", "int stack_new("))
+    shutil.copy("plugins/files/files.wasm", folder)
     made = [
         ["rustc", "-C", "opt-level=s", "-C", "strip=symbols", "--target", "wasm32-wasip1", "-o", f"{folder}/scores.wasm", "samples/files/scores.rs"],
         ["plugins/wasi/build.sh", f"{folder}/wasi.wasm"],
@@ -238,5 +239,8 @@ if not only:
             if (page, line) not in taken:
                 tell(f"{page}:{line}", f"nobody runs this ```{language}, and not-run.txt does not say why: {text.split(chr(10))[0]}")
     print(f"not run: {len(reasons)} blocks, test/Pages/not-run.txt says why")
+    # The sentences that say how large something is: the same as docs/sizes.md, or listed in sizes.txt.
+    r = run([sys.executable, "tools/sizes.py", "words", "check"])
+    tell("the sizes in the pages", None if r.returncode == 0 else r.stdout)
 print(f"pages: {len(good)} right, {len(bad)} wrong")
 sys.exit(1 if bad else 0)

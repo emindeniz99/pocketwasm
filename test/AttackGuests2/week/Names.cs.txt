@@ -1,0 +1,18 @@
+// Names with i, defaults with a point and a minus.
+using WasmCore;
+
+public enum Insel
+{
+    Ilk,
+    IkiIki,
+}
+
+[Guest("game")]
+public partial class Game
+{
+    public bool Ii { get; set; }
+
+    public int IsInfo(int Index = -1, double Half = 0.5, float I = -1.5f, long L = -5) => 1;
+
+    public Insel InselI(Insel IX = Insel.IkiIki) => IX;
+}
