@@ -62,6 +62,8 @@ module() {
   refused() { wasm-tools parse - -o "$out/no.wasm"; ! "$lower" "$out/no.wasm" "$out/x.wasm" 2> "$out/said.txt" && grep -q "$1" "$out/said.txt" || { echo "WRONG not refused for $1: $(cat "$out/said.txt")"; code=1; }; }
   refused "imports a table" <<< '(module (import "a" "t" (table 1 funcref)) (type $f (func)) (type $c (cont $f)) (func $g) (elem declare func $g) (func (resume $c (cont.new $c (ref.func $g)))))'
   refused "publish.mjs" <<< '(component)'
+  # -memory: the module brings the memory that it imports, with its maximum, whether it needs something else or not.
+  for one in "1 4 shared" "1 4"; do wasm-tools parse - -o "$out/no.wasm" <<< "(module (import \"a\" \"m\" (memory $one)) (func (export \"f\") (result i32) (i32.load (i32.const 9))))"; "$lower" -memory "$out/no.wasm" "$out/x.wasm"; node "$out/tool/lower.mjs" -memory "$out/no.wasm" "$out/y.wasm"; cmp "$out/x.wasm" "$out/y.wasm" && [ "$(wasm-tools print "$out/x.wasm" | grep "memory")" = "  (memory (;0;) 1 4)" ] || { echo "WRONG -memory: $(wasm-tools print "$out/x.wasm")"; code=1; }; done
   # What only another module could use goes with -hide.
   local strange='(module (func (export "f") (param exnref)) (table (export "t") 1 anyref) (global (export "g") exnref (ref.null exn)) (func (export "h") (result i32) (i32.const 1)))'
   refused "reference to an exception" <<< "$strange"; wasm-tools parse - -o "$out/no.wasm" <<< "$strange"; "$lower" -hide "$out/no.wasm" "$out/x.wasm"; [ "$(wasm-tools print "$out/x.wasm" | grep -o 'export "[a-z]*"' | sort | tr '\n' ' ')" = 'export "h" ' ] || { echo "WRONG -hide leaves $(wasm-tools print "$out/x.wasm" | grep export)"; code=1; }

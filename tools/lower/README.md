@@ -137,6 +137,8 @@ It takes a quarter of a second for Kotlin's 195 KB, and the same file comes out 
 - **`-room 64`** sets how many megabytes each memory of the module may grow to when it needs objects or has several memories. Without it that is 4 in front of objects and 32 in front of another memory. Languages with objects use their memory only for texts that go in and out and for files: give a plugin that reads a file of 10 MB `-room 16`. The room counts against `Limits.Bytes`, and takes no memory in the phone until somebody writes there.
 - **`-hide`** takes a module that offers things which the game cannot see: a second memory, a table of objects, a function that takes an exception. `wasm-merge` leaves such exports behind. Without `-hide` the tool refuses the module and says which it is.
 
+- **`-memory`** lets a module bring the memory that it would import. Programs for threads import theirs, and then the game has to make it: with this option it does not. Leave it out when the game runs the threads, because they are instances that share the memory.
+
 ### Two modules that belong together
 
 Two translated modules cannot catch each other's exceptions or read each other's objects. Make one of them first, with `wasm-merge` of [Binaryen](https://github.com/WebAssembly/binaryen). The names behind the files are those by which they import each other:
@@ -152,9 +154,11 @@ Atomic instructions become ordinary ones, because a store runs one thing at a ti
 
 **Waiting is the one thing that a module cannot do itself**: it cannot stop its own call, and has no clock. So `memory.atomic.wait` that really has to wait, and `memory.atomic.notify` in a memory that others see, call the game's function `lower.wait`. `Lowered.AddTo` gives it. What such a call does is the same as in an app with `WASM_ATOMICS`: [who wakes it, and what happens without `Begin`](../../docs/atomics.md). `wasi.thread-spawn` says that no thread starts, unless the game gives its own function.
 
+For the component of the Unity package, translate with `-memory`, and call what may wait with `plugin.Begin`.
+
 ### Stack switching
 
-`cont.new`, `resume`, `suspend` and the others become calls of the [six functions of `Stacks`](../../docs/stacks.md), which every app has that does not set `WASM_NO_STACKS`. The game gives them with `new Stacks(store).AddTo(imports)`. No compiler made these instructions in December 2026.
+`cont.new`, `resume`, `suspend` and the others become calls of the [six functions of `Stacks`](../../docs/stacks.md), which every app has that does not set `WASM_NO_STACKS`. The component of the Unity package gives them to a module that wants them, and another game with `new Stacks(store).AddTo(imports)`. No compiler made these instructions in December 2026.
 
 An exception that leaves a translated module ends in the trap `unreachable`, and its lines begin with `lower.uncaught_exception`. A plugin with [your class in Kotlin](../../docs/compiled-plugins.md#kotlin) says its words too: the tool knows the import `guest.again` and the function `guest_words` of `guest.kt`.
 
@@ -199,7 +203,7 @@ static byte[] Lower(byte[] tool, byte[] module)
 	try
 	{
 		one.Memory.Write((int)one.Call("room", module.Length), module);
-		return At(one.Call("lower", module.Length, 0, 0, 0)).ToArray();    // the first 0 is -room in pages of 64 KB, 0 for the usual
+		return At(one.Call("lower", module.Length, 0, 0, 0)).ToArray();    // -room in pages of 64 KB, 0 for the usual; 1 for -hide and 2 for -memory; no map
 	}
 	catch (WasmTrap e) when (e.Kind == TrapKind.Trap)
 	{
@@ -208,7 +212,7 @@ static byte[] Lower(byte[] tool, byte[] module)
 }
 ```
 
-## What stays out
+## What it cannot do
 
 Every other module of WebAssembly 3.0 can come to a small app, and so can one with threads, stack switching, wide arithmetic, compact imports, pages of 1 byte or `memory.discard`. An app that is in the shops needs nothing new for the rows that say "not built": a later version of the tool can do them.
 

@@ -116,6 +116,7 @@ static class Program
                 Prints,
                 Parts,
                 Translated,
+                Later,
                 Continues,
                 Anew,
 #if !WASM_NO_PAUSE
@@ -1012,6 +1013,29 @@ static class Program
             Lines(),
             "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.clean. Imports.Add has to give it as \"iii:i\""
         );
+#endif
+    }
+
+    // What a server may send to a game that is out: the game wrote nothing for either.
+    static void Later()
+    {
+#if !WASM_NO_STACKS
+        WasmBehaviour tasks = WasmBehaviour.Create(new GameObject(), Asset("tasks"));
+        Frames(1);
+        Is("a plugin that brings tasks", tasks.Call("run"), 1234);
+#endif
+#if WASM_LOWERED && !WASM_NO_PAUSE
+        WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Asset("threads"));
+        Frames(1);
+        Is("a program for threads", b.Call("lock") + " " + b.Call("lock"), "0 1");
+        string said = "";
+        b.Begin("sleep", (call, error) => said = error != null ? error.Message : "" + call.Result);
+        for (int i = 0; i < 2000 && said == ""; i++)
+        {
+            Frames(1);
+            System.Threading.Thread.Sleep(1);
+        }
+        Is("and a wait of it, over some frames", said, "2");
 #endif
     }
 

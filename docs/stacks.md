@@ -5,7 +5,7 @@ You need this page when you write such a plugin. A game that only wants its own 
 
 ## The six functions
 
-The module imports them from `stacks-1`. The class `Stacks` gives them to it.
+The module imports them from `stacks-1`. The class `Stacks` gives them to it, and the component of the Unity package does so by itself.
 
 | Function | What it does |
 |---|---|

@@ -142,7 +142,7 @@ namespace WasmCore.Editor
                 Symbol = "WASM_NO_STACKS",
                 Text =
                     "the class Stacks, with which a plugin keeps many calls that go on by turns, for tasks and async",
-                Without = "C# that uses it does not compile",
+                Without = "Unlinkable: unknown import: stacks-1.new",
                 InTiny = true,
             },
             new Part

@@ -771,6 +771,11 @@ namespace WasmCore
 #if WASM_LOWERED
             Lowered.AddTo(Imports);
 #endif
+#if !WASM_NO_STACKS
+            // For a plugin that brings tasks. A game that is out cannot be told later that a module wants them.
+            if (Array.IndexOf(module.ImportNames, "stacks-1") >= 0)
+                new Stacks(store).AddTo(Imports);
+#endif
             Instance made = Make != null ? Make(module, Imports, store) : new Instance(module, Imports, store);
             if (Make == null && made.Export("_initialize") is Function)
                 made.Call("_initialize");

@@ -6,7 +6,7 @@ An app in the shops cannot learn what a server sends to it later. So the questio
 2. **All 34 files on npm that were built for threads run on the small core**, and 33 do every step as in V8, with the same bytes in memory. Nine of them have the exceptions from before 3.0 too and needed Binaryen until now.
 3. **Stack switching comes too**, through the six functions of `Stacks`. All tests of the proposal pass that way.
 4. **The search found eight faults in what was there.** Three gave wrong results without a word.
-5. What stays out has its reason in the [README of the tool](../../tools/lower/README.md#what-stays-out). Nothing in that list waits for something in the app.
+5. What stays out has its reason in the [README of the tool](../../tools/lower/README.md#what-it-cannot-do). Nothing in that list waits for something in the app.
 
 ## Threads
 
@@ -35,6 +35,8 @@ Tested, on a core without `WASM_ATOMICS`:
 One half of that was missing in the app, and no later tool could have added it. A stack that belongs to an object, such as a generator that a program drops in the middle, has to end when nobody has the object. On a core with objects its collector did that. With a translated module nobody did: 40,000 dropped continuations took more than 20 seconds and all the room there was. **Now the collector for translated modules ends them**: 0.4 seconds and 3 MB, .NET. A stack's registers count only when its owner is reached, so a stack that knows its own owner goes too.
 
 All 241 checks of the proposal's tests, its examples and our own cases pass, whole and in slices of 7 steps and of 1. Several of them hand continuations from module to module; `wasm-merge` makes one of those before.
+
+The component of the Unity package never gave a module the functions of `Stacks`. So a plugin with tasks from a server would not have started in a game that is out, although *Tiny* has the code. It gives them now to a module that imports them. A program for threads imports its memory, which the component does not make either; there the tool helps, with `-memory`.
 
 ## Faults that were there before
 

@@ -261,8 +261,8 @@ fn counted(e: &wasmparser::ConstExpr) -> Option<u64> {
     s.pop().map(|x| x.0)
 }
 
-/// room: how many pages of 64 KB a memory may grow to that does not say it, when something stands behind it. 0: 64 in front of objects, 512 in front of another memory, and none when no function of the module makes it larger. hide: the game sees only the first of the memories that it could see.
-pub struct Options { pub room: u64, pub hide: bool }
+/// room: how many pages of 64 KB a memory may grow to that does not say it, when something stands behind it. 0: 64 in front of objects, 512 in front of another memory, and none when no function of the module makes it larger. hide: the game sees only the first of the memories that it could see. memory: the module brings the memory that it would import.
+pub struct Options { pub room: u64, pub hide: bool, pub memory: bool }
 
 /// The new module, and for places in its file those in the old one: the second is where each new instruction comes from.
 pub struct Lowered { pub wasm: Vec<u8>, pub places: Vec<(u64, u64)> }
@@ -270,7 +270,8 @@ pub struct Lowered { pub wasm: Vec<u8>, pub places: Vec<(u64, u64)> }
 /// A module that needs nothing comes back as it is, and then there are no places.
 pub fn lower(wasm: &[u8], options: &Options) -> Lowered {
     let least = WasmFeatures::LIME1 | WasmFeatures::REFERENCE_TYPES | WasmFeatures::BULK_MEMORY;
-    if Validator::new_with_features(least).validate_all(wasm).is_ok() { return Lowered { wasm: wasm.to_vec(), places: vec![] } }
+    let imports = || Parser::new(0).parse_all(wasm).any(|p| matches!(p, Ok(Payload::ImportSection(r)) if r.clone().into_imports().any(|i| matches!(i, Ok(i) if matches!(i.ty, TypeRef::Memory(_))))));
+    if Validator::new_with_features(least).validate_all(wasm).is_ok() && !(options.memory && imports()) { return Lowered { wasm: wasm.to_vec(), places: vec![] } }
     make(wasm, options, false).or_else(|| make(wasm, options, true)).unwrap()
 }
 
@@ -326,6 +327,13 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
             Payload::CustomSection(c) => if let wasmparser::KnownCustom::Name(r) = c.as_known() { for n in r { if let Ok(wasmparser::Name::Function(n)) = n { old_names.extend(n.into_iter().filter_map(|n| n.ok()).map(|n| (n.index, n.name))) } } }
             _ => {}
         }
+    }
+    if options.memory {
+        // Imported ones have the first numbers, and keep them.
+        let mut own: Vec<wasmparser::MemoryType> = imports.iter().filter_map(|i| if let TypeRef::Memory(t) = i.ty { Some(t) } else { None }).collect();
+        imports.retain(|i| !matches!(i.ty, TypeRef::Memory(_)));
+        own.append(&mut memories);
+        memories = own;
     }
     let end = end.unwrap();
     let types = end.as_ref();
