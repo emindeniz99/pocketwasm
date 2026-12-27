@@ -271,13 +271,12 @@ namespace WasmTrial
         void StartQuickJs(bool isSecond)
         {
             var watch = Stopwatch.StartNew();
-            byte[] file = File.ReadAllBytes(In("use/quickjs.wasm"));
+            byte[] file = File.ReadAllBytes(In("engines/quickjs.wasm"));
             double read = watch.Elapsed.TotalMilliseconds;
             // The first start has checked it.
             var module = new Module(file, !isSecond);
             double opened = watch.Elapsed.TotalMilliseconds;
-            var js = new QuickJs();
-            js.Give("price", a => (double)a[0] * 2);
+            ScriptHost js = new ScriptHost().Give(new Bridge());
             Imports imports = js.AddTo(new Imports());
             imports.MissingFunctionsTrap = true;
             new Wasi().AddTo(imports, module);
@@ -291,11 +290,11 @@ namespace WasmTrial
                     first.Call("_initialize");
                     js.First(first);
                     js.Run("var library = [1, 2, 3].map(x => x * 7)");
-                }
+                },
+                js.Use
             );
-            js.Use(instance);
             double started = watch.Elapsed.TotalMilliseconds;
-            object said = js.Run("library.join() + ' ' + price(21)");
+            object said = js.Run("library.join() + ' ' + game.hero.heal(2)");
             double ran = watch.Elapsed.TotalMilliseconds;
             Same("a script", said + "", "7,14,21 42");
             Same("went on from the file", saved.WasSaved.ToString(), isSecond.ToString());

@@ -1,4 +1,4 @@
-// The same list for QuickJS, which comes as a .wasm file: quickjs.wasm of the npm package quickjs-wasi. All that C# knows of QuickJS is in this file; another engine needs another one like it.
+// QuickJS as the npm package quickjs-wasi has it, with functions that take and give numbers and texts. It lay in samples/two-engines until 2026-12-27, and the scripts of older reports use it. A game takes ScriptHost: ../../../scripts.md
 using System;
 using System.Collections.Generic;
 using WasmCore.Scripts;

@@ -331,21 +331,31 @@ namespace WasmCore
             return (uint)member < (uint)(lines.Length - 1) ? lines[member + 1] : "  ";
         }
 
-        /// <summary>Starts the engine in a new instance and tells it what was given. When the module has a function _initialize, call that before.</summary>
-        public void First(Instance instance)
+        /// <summary>What <see cref="First"/> tells the engine: a sum in four bytes, then all types and members as text. tools/started takes it as a file and does the start on your computer; the game then begins with <see cref="Use"/>.</summary>
+        public byte[] Beginning()
         {
-            Take(instance);
-            var text = new StringBuilder();
+            var text = new StringBuilder("    ");
             foreach (GuestType type in types)
                 text.Append(type.Text).Append('\n');
             foreach (IGuest root in roots)
                 text.Append("o ").Append(root.Type.Root).Append(' ').Append(types.IndexOf(root.Type)).Append('\n');
             byte[] bytes = Encoding.UTF8.GetBytes(text.ToString());
+            int sum = Sum();
+            for (int i = 0; i < 4; i++)
+                bytes[i] = (byte)(sum >> i * 8);
+            return bytes;
+        }
+
+        /// <summary>Starts the engine in a new instance and tells it what was given. When the module has a function _initialize, call that before.</summary>
+        public void First(Instance instance)
+        {
+            Take(instance);
+            byte[] bytes = Beginning();
             Begin();
             try
             {
-                three[0] = Put(bytes, bytes.Length);
-                three[1] = bytes.Length;
+                three[0] = Put(bytes, bytes.Length) + 4;
+                three[1] = bytes.Length - 4;
                 three[2] = Sum();
                 if (instance.Function("guest_start").Call(three) == 0)
                     throw new WasmTrap(TrapKind.Limit, "the script engine has too little memory to start");
