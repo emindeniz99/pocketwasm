@@ -108,7 +108,7 @@ def totals(symbols, own={}):
         bash('for one in CoreModule SharedInternalsModule UnityWebRequestModule; do cp "%s/UnityEngine.$one.dll" "$1/engine/"; done' % (
             "$BENCH/6000.0/PlaybackEngines/WebGLSupport/Variations/nondevelopment/Data/Managed" if WEBGL else "$UNITY/PlaybackEngines/LinuxStandaloneSupport/Variations/il2cpp/Managed"), folder)
         if not empty:
-            bash('ONLY=package TICKS="$2" KINDS=player "$project/unity/unity-csc.sh" "$UNITY" "$3/package" "$1/csc" > /dev/null; mv "$1"/csc/player/WasmCore*.dll "$1/"; rm -r "${1:?}/csc"', folder, defines(symbol), work)
+            bash('ONLY=package TICKS="$2" KINDS=player "$project/unity/unity-csc.sh" "$UNITY" "$3/package" "$1/csc" > /dev/null; mv "$1"/csc/player/WasmCore*.dll "$1/"; rm -r "${1:?}/csc"', folder, defines(symbol) + ("" if WEBGL else ";WASM_SECOND_SWITCH"), work)  # as phones have it
         if alone(symbol):
             (folder / "WasmCore.Unity.dll").unlink()
         (work / (symbol + ".rsp")).write_text("-define:%s\n%s%s\n" % ("NONE" if empty else ("ALONE;" if alone(symbol) else "") + "WASM;" + defines(symbol),

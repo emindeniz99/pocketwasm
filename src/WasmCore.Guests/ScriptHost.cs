@@ -1,7 +1,6 @@
 #if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Text;
 using WasmCore.Generated;
@@ -82,19 +81,6 @@ namespace WasmCore
             freeCountThen;
         object waitingThen;
 #endif
-
-        sealed class Same : IEqualityComparer<object>
-        {
-            bool IEqualityComparer<object>.Equals(object a, object b)
-            {
-                return ReferenceEquals(a, b);
-            }
-
-            int IEqualityComparer<object>.GetHashCode(object o)
-            {
-                return RuntimeHelpers.GetHashCode(o);
-            }
-        }
 
         public ScriptHost()
         {

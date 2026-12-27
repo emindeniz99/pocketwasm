@@ -6,6 +6,7 @@
 - Such a file also says "#nullable disable": a new project of .NET warns about null in each file that does not, and Unity does not ask for that. -write puts it there too.
 - Nobody takes the check of an array away, but the places in LEFT_OUT, each with its reason beside the code.
 - Cell.At is one of them, so Store.Run looks at the place itself: STEPS says what each operation has to do.
+- The main loop for phones is made from the one that people write: twice.py.
 - Nothing in the package hooks into a build of Unity or gives il2cpp, clang or the linker anything: HOOKS, and docs/decisions.md says why.
 - A catch with a filter does not take what the catch before it throws on: rethrown() says why.
 What il2cpp then writes is looked at by bench/unchecked.py, which test/il2cpp.sh calls with CHECKS=off.
@@ -13,6 +14,8 @@ What il2cpp then writes is looked at by bench/unchecked.py, which test/il2cpp.sh
 from pathlib import Path
 import re
 import sys
+
+import twice
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSEMBLIES = ["src/WasmCore"]
@@ -138,8 +141,12 @@ def rethrown(text):
 for problem in steps((ROOT / "src/WasmCore/Interpreter.cs").read_text(encoding="utf-8")):
     print("src/WasmCore/Interpreter.cs, Store.Run: " + problem)
     bad = 1
+if twice.problem():
+    print(twice.problem())
+    bad = 1
 for f in files("src/**/*.cs"):
-    if f.name != "Cells.cs":
+    # The made loop has the calls of the one that it is made from.
+    if f.name not in ("Cells.cs", twice.MADE.name):
         known = 1 if f.name == "Interpreter.cs" else 0
         calls = len(re.findall(r"\bCell\s*\.\s*At\s*\(", f.read_text(encoding="utf-8")))
         if calls != known:

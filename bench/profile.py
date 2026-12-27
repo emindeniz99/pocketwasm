@@ -37,6 +37,8 @@ wat.update({0x51 + i: "i64." + c for i, c in enumerate(compare)})
 first = {k: v for v, k in names.items()}
 wat.update({first["BrIfCompare"] + i: "br_if " + c for i, c in enumerate(["eq", "ne", "lt_s", "lt_u", "le_s", "le_u"])})
 wat.update({first["BrIfCompareConst"] + i: "br_if " + c + " const" for i, c in enumerate(["eq", "ne", "lt_s", "lt_u", "ge_s", "ge_u"])})
+wat.update({first["BrIfCompareLong"] + i: "br_if i64." + c for i, c in enumerate(["eq", "ne", "lt_s", "lt_u", "le_s", "le_u"])})
+wat.update({first["BrIfAnd"] + i: c for i, c in enumerate(["br_if and", "br_if not and", "br_if i64.and", "br_if not i64.and", "br_if and const", "br_if not and const", "br_if i64", "br_if i64.eqz"])})
 
 
 def name(op):

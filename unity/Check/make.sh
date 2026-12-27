@@ -12,7 +12,7 @@ printf '\0asm\1\0\0\0\1\4\1\x60\0\0\x0d\3\1\0\0' > "$out/exceptions.wasm"
 printf '\0asm\1\0\0\0\1\5\1\x60\0\1\x7f\3\2\1\0\7\5\1\1f\0\0\x0a\4\1\2\0\x0b' > "$out/invalid.wasm"
 cp "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/"
 # One that needs objects, exceptions and tail calls, made simple.
-"$here/../../test/needs.sh" cargo; "$here/../../tools/lower/build.sh" "$out/lower"; wasm-tools parse "$here/../../test/Lower/objects.wat" -o "$out/objects.wasm"; node "$out/lower/lower.mjs" "$out/objects.wasm" "$out/translated.wasm"
+"$here/../../test/needs.sh" cargo; "$here/../../tools/lower/build.sh" "$out/lower"; sed 's/(import "guest" "again" (func $said))/(func $said)/' "$here/../../test/Lower/objects.wat" | wasm-tools parse - -o "$out/objects.wasm"; node "$out/lower/lower.mjs" "$out/objects.wasm" "$out/translated.wasm"
 wasm-tools parse -o "$out/component.wasm" - <<< '(component (import "log" (func $log)) (export "say" (func $log)))'
 # A call of many frames, and one that waits for the game.
 wasm-tools parse -o "$out/calls.wasm" - <<< '(module (import "game" "ask" (func $ask (result i32))) (global $n (mut i32) (i32.const 0)) (func (export "ask") (result i32) call $ask) (func (export "frame") global.get $n i32.const 1 i32.add global.set $n) (func (export "count") (result i32) global.get $n) (func (export "fail") unreachable) (func (export "again") (local $i i32) call $ask drop loop local.get $i i32.const 1 i32.add local.tee $i i32.const 1000000 i32.ne br_if 0 end)

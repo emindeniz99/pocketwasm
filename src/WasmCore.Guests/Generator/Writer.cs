@@ -402,6 +402,10 @@ namespace WasmCore.Guests.Generator
             Line("{");
             Line("const string at = " + Quote("guest:" + name + "/" + name) + ";");
             Line("var m = (host ?? new " + W + "GuestHost()).Memory;");
+            if (IsUnity)
+                Line(
+                    "#if UNITY_EDITOR || DEVELOPMENT_BUILD\nm.Warns(text => global::UnityEngine.Debug.LogWarning(text));\n#endif"
+                );
             Line("m.Add(imports, at, null, " + Quote(ListOf(c, false)) + ", GuestMembers);");
             if (Types(c) is string types)
                 Line(G + "GuestMemory.Know(imports, at, " + Quote(types) + ");");
@@ -414,6 +418,9 @@ namespace WasmCore.Guests.Generator
 
         /// <summary>The classes that a guest can reach from this one, as resources of its interface.</summary>
         public Func<Class, IEnumerable<(string code, string name)>> Objects;
+
+        /// <summary>Whether the assembly of the class can write to Unity's Console.</summary>
+        public bool IsUnity;
 
         /// <summary>The structs and enums that a class shows to compiled guests, a line for each as GuestShapes reads it, or null when there are none.</summary>
         public Func<Class, string> Types;

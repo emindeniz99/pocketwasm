@@ -26,25 +26,30 @@ data class Blow(
 )
 
 object scene {
-    val nearest: Foe
-        get() = Foe(nearest_6())
+    /** Close it when you are done with it, best with `use { }`. */
+    fun nearest(): Foe = Foe(nearest_6())
+    /** Close it when you are done with it, best with `use { }`. */
     fun find(): Foe = Foe(find_7())
+    /** Close it when you are done with it, best with `use { }`. */
     fun seek(): Foe? {
         val to_0 = place_0(8)
         seek_8(to_0)
         return if (getByte_0(to_0) == 0) null else Foe(getInt_0(to_0 + 4))
     }
+    /** Close each of them when you are done with it. */
     fun all(): List<Foe> {
         val to_0 = place_0(8)
         all_9(to_0)
         return getList_0(to_0, 4) { p_1 -> Foe(getInt_0(p_1)) }
     }
+    /** Close it when you are done with it, best with `use { }`. */
     fun last(): Blow {
         val to_0 = place_0(8)
         last_10(to_0)
         return get_Blow_0(to_0)
     }
-    /** The answer can take a while, and the caller waits. */
+    /** Close it when you are done with it, best with `use { }`.
+     * The answer can take a while, and the caller waits. */
     fun wait(): Foe = Foe(wait_11())
     fun take(foe: Foe) { take_12(foe.number_0) }
 }

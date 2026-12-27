@@ -275,12 +275,17 @@ namespace Tests
             nobody(guest, ada, "a foe of a state that was brought back");
 
             // Two states by turns: what came after the first one has no number that the second one knows.
+            // The same foe would have the number that it has.
+            scene.Next = new Foe();
             long second = guest.Call("find");
             byte[] later = guest.Save();
             guest.Call("drop", second);
             guest.Restore(state);
             for (int i = 0; i < 250; i++)
+            {
+                scene.Next = new Foe();
                 guest.Call("find");
+            }
             guest.Restore(later);
             nobody(guest, second, "a foe of a later state that was brought back");
 
@@ -288,14 +293,61 @@ namespace Tests
             var all = new List<long> { ada };
             for (int game = 0; game < 3; game++)
             {
-                guest = Start(module, new Scene(), state);
+                scene = new Scene();
+                guest = Start(module, scene, state);
                 for (int i = 0; i < 40; i++)
+                {
+                    scene.Next = new Foe();
                     all.Add(guest.Call("find"));
+                }
                 foreach (long old in all.GetRange(0, all.Count - 40))
                     nobody(guest, old, "a foe of an earlier game");
                 state = guest.Save();
             }
             Same(new HashSet<long>(all).Count, 121, "numbers of three games");
+
+            // A foe that the plugin got twice goes when it let go of it twice, also when the table grew in between.
+            scene = new Scene();
+            guest = Start(module, scene);
+            long twice = guest.Call("find");
+            Same(guest.Call("find"), twice, "the number of the same foe");
+            for (int i = 0; i < 100; i++)
+            {
+                scene.Next = new Foe();
+                guest.Call("find");
+            }
+            guest.Call("drop", twice);
+            Same(guest.Call("hp", twice), 100L, "a foe that it got twice and dropped once");
+            guest.Call("drop", twice);
+            nobody(guest, twice, "a foe that it got twice and dropped twice");
+
+            // One that comes back is a new one, so a number from before means nobody still.
+            scene = new Scene();
+            guest = Start(module, scene);
+            long before = guest.Call("find");
+            guest.Call("drop", before);
+            long back = guest.Call("find");
+            Is(back != before, "a foe that comes back has the number that it had");
+            nobody(guest, before, "the number that a foe had before it came back");
+            Same(guest.Call("hp", back), 100L, "a foe that came back");
+
+            // Hours of a game: ten foes that stay and many that come and go. What C# keeps for them does not grow.
+            for (int i = 0; i < 10; i++)
+            {
+                scene.Next = new Foe();
+                guest.Call("find");
+            }
+            long bytes = 0;
+            for (int i = 0; i < 300000; i++)
+            {
+                if (i == 1000)
+                    bytes = GC.GetTotalMemory(true);
+                scene.Next = new Foe();
+                guest.Call("drop", guest.Call("find"));
+            }
+            bytes = GC.GetTotalMemory(true) - bytes;
+            Is(bytes < 200000, "after 300,000 foes C# keeps " + bytes + " bytes more");
+            Same(guest.Call("hp", back), 100L, "a foe that stayed for hours");
 
             // Near the last number that there is, which stands behind the sum of the module, against a table that does not think.
             for (int i = 0; i < 4; i++)

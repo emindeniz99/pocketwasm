@@ -1,2 +1,4 @@
 # Written by tools/sizes.py, which looks for its lines.
 unity/Editor/WasmSizes.cs
+# Written by tools/twice.py, which has a line for each case.
+src/WasmCore/LoopTwice.cs

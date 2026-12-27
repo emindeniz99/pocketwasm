@@ -30,6 +30,7 @@ There is no release yet. The first one will have:
 - An order for paused calls: no call comes in while another one of the store stands in the middle of its work, for a module of C has one heap. `Store.AnyOrder` takes it away.
 - A Unity package with a component, an importer, a page of settings that says what each part weighs, and five samples.
 - One class of the game for plugins in Rust, C, C++, Go and Kotlin and for scripts in JavaScript, Lua and Python, with types for editors, behind a define. The same generator writes the calls of what a plugin offers to the game.
+- A plugin that asks for the same object of the game again and again holds it once, whoever forgets to let go of it. Unity's Console names the class and the member when a plugin holds a tenth of what it may. An exception that a plugin in Kotlin does not catch arrives in C# with its words.
 - A compiled plugin that was made before a struct or an enum of the game changed does not start any more, and the error names what changed. Before, it took the price for the count.
 - A hero that Unity has destroyed is null for scripts and plugins, as in C#, and a guest that still has it hears that the game has destroyed it.
 - A saved state of a script engine knows the classes of the game: after an update of the app with other members, `SavedStart` starts anew by itself. A whole number of a Lua or Python script is a `long` in C#.

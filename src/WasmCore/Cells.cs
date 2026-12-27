@@ -88,6 +88,9 @@ namespace WasmCore
             last,
             gives;
 
+        // How many cells just before the last instruction are such ones too, of one cell each. Another cell there can be the number of a constant, which looks like anything.
+        int row;
+
         // The last place that a jump comes to.
         int target;
 
@@ -96,6 +99,9 @@ namespace WasmCore
 
         // The last addition of a constant to a variable.
         int sumAt;
+
+        // The last cell that adds a constant to a global variable, or gives it such a sum.
+        int movedAt;
 
         // The last jump that casts.
         int leaped;
@@ -221,6 +227,7 @@ namespace WasmCore
         {
             int d = L + n,
                 at = cn;
+            row = last >= 0 && last == cn - 1 ? row + 1 : 0;
             Push(d, 0);
             if (op > 255)
                 Emit(op, d, x, y);
@@ -247,6 +254,12 @@ namespace WasmCore
             last = -1;
         }
 
+        // Whether that cell is the one just before, and has this operation.
+        bool IsMoved(int op)
+        {
+            return movedAt == cn - 1 && target != cn && (byte)code[movedAt] == op;
+        }
+
         // ---- jumps
 
         // A jump without a place, and where it stands. x and y: registers, or a register and a constant.
@@ -262,9 +275,9 @@ namespace WasmCore
             else
             {
                 x = In(x, 0);
-                if (op >= Op.BrIfCompareConst)
+                if (IsShort(op))
                     Put(op, 0, x, y & 0xFFFF);
-                else if (op >= Op.BrIfCompare)
+                else if (op >= Op.BrIfCompare && op < Op.BrIfLong)
                     Put(op, x, In(y, 1), 0);
                 else
                     Put(op, 0, x, 0);
@@ -274,6 +287,12 @@ namespace WasmCore
             return at;
         }
 
+        // A jump with a constant has 16 bits for each of the two.
+        static bool IsShort(int op)
+        {
+            return op >= Op.BrIfCompareConst && op < Op.AddConst || (op & ~1) == Op.BrIfAndConst;
+        }
+
         // Gives the jump at a place its length, which counts from the cell behind it.
         [MethodImpl(MethodImplOptions.NoInlining)]
         void Aim(int jump, int to)
@@ -281,7 +300,7 @@ namespace WasmCore
             to -= jump + 1;
             long x = code[jump];
             int op = (byte)x;
-            if (op >= Op.BrIfCompareConst && op < Op.AddConst)
+            if (IsShort(op))
             {
                 if ((short)to != to)
                     distant = again = true;

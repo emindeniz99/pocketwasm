@@ -1,0 +1,26 @@
+# Faults that only src/WasmCore/LoopTwice.cs can have, the main loop that tools/twice.py makes for phones: a copy of the switch that goes wrong. plant.py twice reads this, after the faults of faults.txt that stand in the main loop. The form is that of faults.txt.
+
+a jump behind a copy is another one
+LoopTwice.cs
+< LOp_Copy: r[Cell.D(i)] = r[Cell.A(i)]; i = Cell.At(c, pc++); switch ((byte)i) { case Op.Unreachable: goto LOp_Unreachable; case Op.Br: goto LOp_Br; case Op.BrIf: goto LOp_BrIf;
+> LOp_Copy: r[Cell.D(i)] = r[Cell.A(i)]; i = Cell.At(c, pc++); switch ((byte)i) { case Op.Unreachable: goto LOp_Unreachable; case Op.Br: goto LOp_Br; case Op.BrIf: goto LOp_BrIfNot;
+
+a cell behind a constant runs twice
+LoopTwice.cs
+< LOp_Const: r[Cell.D(i)] = (int)(i >> 32); i = Cell.At(c, pc++);
+> LOp_Const: r[Cell.D(i)] = (int)(i >> 32); i = Cell.At(c, pc);
+
+a cell behind a load is left out
+LoopTwice.cs
+< goto Apart; r[Cell.D(i)] = Memory.At(m, place); i = Cell.At(c, pc++);
+> goto Apart; r[Cell.D(i)] = Memory.At(m, place); pc++; i = Cell.At(c, pc++);
+
+the switch behind an addition does not know the first case
+LoopTwice.cs
+< L0x6A: r[Cell.D(i)] = (int)r[Cell.A(i)] + (int)r[Cell.B(i)]; i = Cell.At(c, pc++); switch ((byte)i) { case Op.Unreachable: goto LOp_Unreachable;
+> L0x6A: r[Cell.D(i)] = (int)r[Cell.A(i)] + (int)r[Cell.B(i)]; i = Cell.At(c, pc++); switch ((byte)i) { case Op.Unreachable: goto LOp_Br;
+
+the switch behind the sum of a register and a constant looks at more than the operation
+LoopTwice.cs
+< LOp_AddConst: r[Cell.D(i)] = (int)r[Cell.A(i)] + (int)(i >> 32); i = Cell.At(c, pc++); switch ((byte)i)
+> LOp_AddConst: r[Cell.D(i)] = (int)r[Cell.A(i)] + (int)(i >> 32); i = Cell.At(c, pc++); switch ((int)i)

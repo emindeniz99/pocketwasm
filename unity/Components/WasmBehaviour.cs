@@ -972,7 +972,7 @@ namespace WasmCore
 #endif
             if (isOut)
                 return ". Project Settings > WebAssembly has a tick for each part";
-            if (message.StartsWith("unknown import: guest:", StringComparison.Ordinal))
+            if (message.StartsWith("unknown import: guest", StringComparison.Ordinal))
 #if WASM_GUESTS
                 return ". Call AddTo in Awake: the module starts in Start";
 #else

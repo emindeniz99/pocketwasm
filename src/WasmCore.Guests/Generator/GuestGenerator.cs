@@ -63,7 +63,7 @@ namespace WasmCore.Guests.Generator
             }
 
             var shapes = new Shapes();
-            var writer = new Writer();
+            var writer = new Writer { IsUnity = compilation.GetTypeByMetadataName("UnityEngine.Debug") != null };
             var records = new List<Shape>();
             var classes = new List<Class>();
             var names = new Dictionary<string, ISymbol>();
