@@ -260,19 +260,21 @@ namespace WasmCore
             while (i < all.Length && all[i] != null)
                 i++;
             store.Spend(i - next);
-            store.Take(Bytes, "a stack");
+            store.Room(Bytes, "a stack");
             if (i == all.Length)
                 Array.Resize(ref all, i * 2);
+            var one = new One
+            {
+                First = f,
+                Argument = argument,
+                Group = this,
+                Number = i + 1,
+            };
+            // Both lists have it, or none.
+            store.Add(one);
+            all[i] = one;
+            store.Take(Bytes);
             next = i + 1;
-            store.Add(
-                all[i] = new One
-                {
-                    First = f,
-                    Argument = argument,
-                    Group = this,
-                    Number = next,
-                }
-            );
             return next;
         }
 
@@ -499,12 +501,14 @@ namespace WasmCore
                 if (high != null)
                     bytes += c.Size * 8L;
 #endif
-                Take(bytes - c.Bytes, "a stack");
+                Room(bytes - c.Bytes, "a stack");
                 Drops(bytes);
-                c.Bytes = bytes;
-                c.Registers = new long[c.Size];
+                var registers = new long[c.Size];
                 c.Frames = new int[c.Calls];
+                c.Registers = registers;
                 c.High = null;
+                Take(bytes - c.Bytes);
+                c.Bytes = bytes;
             }
             Array.Copy(Stack, at, c.Registers, 0, c.Size);
 #if !WASM_NO_SIMD

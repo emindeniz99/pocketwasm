@@ -129,8 +129,9 @@ namespace WasmCore
                         Fail.Malformed("the state is damaged");
                     if (length < t.Items.Length)
                     {
-                        Store.Take((length - t.Items.Length) * 4L);
+                        int had = t.Items.Length;
                         t.Items = new int[length];
+                        Store.Take((length - had) * 4L);
                     }
                     else if (t.Grow(length - t.Items.Length, 0) < 0)
                         Fail.Limit("table too large");

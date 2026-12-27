@@ -177,8 +177,8 @@ namespace WasmCore
                 missed |= !Has(followed * 4L);
                 if (missed)
                     return;
-                Take(followed * 4L);
                 Array.Resize(ref toFollow, followed * 2);
+                Take(followed * 4L);
             }
             toFollow[followed++] = (int)a;
         }
