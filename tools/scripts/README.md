@@ -10,7 +10,7 @@ node check.mjs ../../samples/scripts/offer.ts                  # may it go to pl
 
 [samples/scripts](../../samples/scripts) is a whole event: the types of the game's functions, an offer with a timer and a dialog, its tests, and the C# program that runs it. `samples/scripts/run.sh` does everything.
 
-Who writes events? [A programmer](docs/programmer.md), [a designer without code](docs/designer.md), or [an AI with a person who checks](docs/ai.md). [From an idea to a phone](docs/idea-to-phone.md) is the whole way in one page, and [five events that work](docs/five-events.md) are ready to take.
+Who writes events? [A programmer](docs/programmer.md), [a designer without code](docs/designer.md), or [an AI with a person who checks](docs/ai.md). [When your game is with players](docs/after-release.md): a bad event at night, a reward that is gone, two who publish. [From an idea to a phone](docs/idea-to-phone.md) is the whole way in one page, and [five events that work](docs/five-events.md) are ready to take.
 
 ## The panel
 
