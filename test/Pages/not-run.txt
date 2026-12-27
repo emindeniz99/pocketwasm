@@ -25,7 +25,6 @@ tools/to-csharp/README.md | dotnet build -c Release | pages.py runs both with an
 tools/to-csharp/README.md | test/run.sh net limits | the project's own tests
 unity/MAC.md | unity/Trial/make.sh | needs a Mac with Unity
 unity/MAC.md | export UNITY=/Applications | needs a Mac with Unity
-unity/MAC.md | SMALL=1 SERIAL=... | needs a Mac with Unity and a phone
 unity/README.md | unity/stage.sh MyGame | the first thing that pages.py does
 tools/started/README.md | tools/started/build.sh out | tools/started/test/run.sh runs each of these
 tools/started/README.md | node out/start.mjs plugin.wasm | the same

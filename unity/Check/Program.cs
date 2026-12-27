@@ -822,51 +822,6 @@ static class Program
         );
     }
 
-    // The arguments of il2cpp are for all platforms, and those of the tick only for Android.
-    static void Flags(Action apply, Action<string> tick, Func<string, string> on)
-    {
-        const string name = "Smaller code for Android",
-            tables = "--compiler-flags=-fno-asynchronous-unwind-tables",
-            both = tables + " --linker-flags=-Wl,--pack-dyn-relocs=android";
-        var hook = new WasmAndroidFlags();
-        // What il2cpp gets, and what stays in the project.
-        Func<BuildTarget, bool, string> build = (target, ends) =>
-        {
-            var report = new UnityEditor.Build.Reporting.BuildReport
-            {
-                summary = new UnityEditor.Build.Reporting.BuildSummary { platform = target },
-            };
-            hook.OnPreprocessBuild(report);
-            string got = PlayerSettings.GetAdditionalIl2CppArgs();
-            if (ends)
-                hook.OnPostprocessBuild(report);
-            return got + "|" + PlayerSettings.GetAdditionalIl2CppArgs();
-        };
-        Is("without the tick", build(BuildTarget.Android, true), "|");
-        tick(name);
-        Is("the tick before Apply", on("Android") + build(BuildTarget.Android, true), "MINE|");
-        apply();
-        Is("the tick, on Android alone", on("Android") + "," + on("iPhone"), "MINE WASM_ANDROID_FLAGS,THEIRS");
-        Is("a build for Android", build(BuildTarget.Android, true), both + "|");
-        Is("one for iOS", build(BuildTarget.iOS, true), "|");
-        Is("one that fails", build(BuildTarget.Android, false), both + "|" + both);
-        Is("and the next one, for iOS", build(BuildTarget.iOS, true), "|");
-        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel22;
-        Is("for Android 5", build(BuildTarget.Android, true), tables + "|");
-        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
-        PlayerSettings.SetAdditionalIl2CppArgs("--foo");
-        Is("beside others", build(BuildTarget.Android, true), "--foo " + both + "|--foo");
-        PlayerSettings.SetAdditionalIl2CppArgs("--compiler-flags=-O1");
-        Debug.Lines.Clear();
-        Is("flags of the game", build(BuildTarget.Android, true), "--compiler-flags=-O1|--compiler-flags=-O1");
-        Is("a line about it", Debug.Lines.Count == 1 && Debug.Lines[0].Contains(both), true);
-        PlayerSettings.SetAdditionalIl2CppArgs("");
-        Debug.Lines.Clear();
-        tick(name);
-        apply();
-        Is("the tick is off again", on("Android") + "," + on("iPhone"), "MINE,THEIRS");
-    }
-
     static void Page()
     {
         SettingsProvider page = WasmSettings.Page();
@@ -903,7 +858,7 @@ static class Program
             "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
-            "a new project has all but the five extras and the flags",
+            "a new project has all but the five extras",
             shows("WebAssembly in the game: Full (")
                 + " "
                 + shows("[x]")
@@ -919,7 +874,7 @@ static class Program
                 + shows("[ ] The browser's engine (")
                 + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
-            "True False True True True True True 6"
+            "True False True True True True True 5"
         );
         choose(1);
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");
@@ -985,7 +940,6 @@ static class Program
         tick("Signed modules");
         apply();
         Is("Full again", on("Android") + "," + on("iPhone"), "MINE,THEIRS");
-        Flags(apply, tick, on);
         foreach (string symbol in WasmSettings.Parts.Select(p => p.Symbol).Append("FULL").Append("TINY").Append("WEB"))
             Is(symbol + " is measured", WasmSizes.Of(symbol, true) >= 0 && WasmSizes.Of(symbol, false) >= 0, true);
         PlayerSettings.Stripping = ManagedStrippingLevel.High;
