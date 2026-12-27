@@ -179,7 +179,7 @@ object answer = scripts.Call("onHit", hero, 5); // a global function of the scri
 scripts.Update(); // in each frame: answers that came
 ```
 
-`Run` gives the last value of the script, `Call` what the function returns. A name with a dot works too: `Call("shop.open")` calls it with `shop` as `this` in JavaScript. For an enum, give its name as a text, and for a dictionary a `Dictionary<string, object>`. A script gives lists as arrays; a `Map` or a `Set` is an error.
+`Run` gives the last value of the script, `Call` what the function returns. An array of texts or of objects, such as `new[] { "a", "b" }`, is one argument; only an `object[]` is the list of them. A name with a dot works too: `Call("shop.open")` calls it with `shop` as `this` in JavaScript. For an enum, give its name as a text, and for a dictionary a `Dictionary<string, object>`. A script gives lists as arrays; a `Map` or a `Set` is an error.
 
 **Errors.** A script's error is a `ScriptError` with the place in the script. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
 
@@ -193,6 +193,8 @@ scripts.Update(); // in each frame: answers that came
 | Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts |
 
 **In an editor** `game.d.ts` types JavaScript and TypeScript, and `game.d.lua` works with [LuaLS](https://luals.github.io). A wrong name or a missing check for null is a warning while you type. TypeScript takes any object with the same members for an object of the game; the call says what is wrong then.
+
+**Answers come in the order of the questions,** as many in one `Update` as have used the steps of one call, the store's `Fuel`. The others come in the next frames. An answer that begins always gets the steps of a whole call, so a frame can have up to twice as many.
 
 **A script runs to its end** or to its first `await`, and is not cut into slices: the engine has one heap for all scripts. Set the store's `Fuel` to what a frame can bear.
 
@@ -255,6 +257,7 @@ These stay your work:
 - **Check numbers as if they came from the network.** `Pay(-5)` reaches your method.
 - **The message of your exception reaches the script.** Put no paths or keys into it.
 - **The browser's names, in an editor without a `tsconfig.json`.** TypeScript then takes the types of a browser, and a class that guests begin with as `name` or `event` stands there already. Set `"lib": ["es2022"]`, or take another name.
+- **An exception costs a script or plugin 5,000 steps,** about the time that it takes.
 - **The time that your method takes costs no fuel.** A method with a count as an argument needs a limit of its own.
 - **Give an object only to the guest that may use all of it.** There are no rights within a class. Make a second class for scripts of players.
 
