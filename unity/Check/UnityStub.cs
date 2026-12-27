@@ -861,6 +861,21 @@ namespace UnityEditor
 {
     public class InitializeOnLoadMethodAttribute : Attribute { }
 
+    public class MenuItem : Attribute
+    {
+        public MenuItem(string itemName) { }
+    }
+
+    public static class EditorUtility
+    {
+        public static string Folder = ""; // what the user chooses
+
+        public static string SaveFolderPanel(string title, string folder, string defaultName)
+        {
+            return Folder;
+        }
+    }
+
     public class CustomEditor : Attribute
     {
         public CustomEditor(Type inspectedType) { }

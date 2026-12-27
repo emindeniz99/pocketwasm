@@ -57,6 +57,21 @@ public class Offer
     public int price;
 }
 
+namespace OneClass
+{
+    using EventSample;
+
+    //@ docs/guests.md: [Guest("game")] // what guests begin with
+    //@ docs/guests.md: [Guest("events")]
+    class Screens : IEventScreens
+    {
+        public bool OpenScreen(string name, string data)
+        {
+            return name == "shop";
+        }
+    }
+}
+
 class Library
 {
     public string Done = "";
@@ -137,6 +152,7 @@ static class Pages
         Component();
         Unity();
         Scripts();
+        Runs(OneClassForAll());
         return bad;
     }
 
@@ -278,6 +294,34 @@ static class Pages
         Is("a module as C#", fast + " " + instance.Call("solve", 4), "True 8");
     }
 
+    static IEnumerator OneClassForAll()
+    {
+        var game = new OneClass.Game();
+        var hero = game.Find("Ada");
+        File.WriteAllText("shop.lua", "function onHit(hero, points) return hero:heal(points) + #game:offers() end");
+        {
+            var module = new Module(Bytes("guest.wasm"));
+            //@ docs/guests.md: var host = new GuestHost();
+            Is("a plugin with the class", game.Gold, 70);
+            game.Window.SetResult(0);
+            //@ docs/guests.md: Execution call = plugin.Begin("shop");
+            Is("a plugin that waits", game.Gold, 40);
+        }
+        {
+            var module = new Module(Bytes("lua.wasm"));
+            //@ docs/guests.md: var scripts = new ScriptHost()
+            Is("a script with the class", answer, 46.0);
+            var events = new OneClass.Events(new OneClass.Screens());
+            string code =
+                "return tostring(events:has('openScreen')) .. tostring(events:has('language')) .. tostring(events:openScreen('shop', '')) .. tostring(pcall(events.language, events))";
+            scripts = new ScriptHost().Give(events);
+            engine = new Instance(module, new Wasi().AddTo(scripts.AddTo(new Imports()), module));
+            engine.Call("_initialize");
+            scripts.First(engine);
+            Is("blocks for events as one class", scripts.Run(code) + "", "truefalsetruefalse");
+        }
+    }
+
     static void Files()
     {
         string folder = Path.GetFullPath("scores"),
@@ -408,6 +452,10 @@ static class Pages
         }
         Runs(Solve());
         Is("a call over frames", Debug.Lines.Last(), "84");
+        {
+            WasmBehaviour plugin = WasmBehaviour.Create(new GameObject(), Asset(Path.Combine(cases, "plugin.wasm")));
+            //@ unity/first-plugin.md: new Shop().AddTo(plugin.Imports);
+        }
         // A saved start.
         Scene.Clear();
         var fast = new Library();

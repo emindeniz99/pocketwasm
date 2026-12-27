@@ -100,6 +100,7 @@ Hello from the plugin
 
 - **Programs with a `main`** need [six lines of C#](docs/net.md#a-program-with-a-main), and those with files [a plugin of 4 KB](plugins/wasi/README.md).
 - **Scripts of players or of your team:** [QuickJS, Lua and Python as modules](docs/scripts.md), or [TypeScript that becomes a module](tools/scripts/README.md)
+- **One class for every guest:** plugins in Rust, C, C++ and Go, and scripts in JavaScript and Lua, use the same class of your game, marked with `[Guest("game")]`: [docs/guests.md](docs/guests.md). The define `WASM_GUESTS` adds 16 KB for plugins, 36 for scripts or 47 for both, and nothing to other games.
 - **Ready programs from npm,** such as SQLite, HarfBuzz, Rapier in 2D and Recast, with 30 to 200 lines of C# that you can copy: [docs/ready-programs.md](docs/ready-programs.md).
 - **Components** take texts, lists and records: [docs/components.md](docs/components.md). The define `WASM_COMPONENTS` adds 60 to 99 KB to a game that has the define, and nothing to others.
 - **Plugins of Extism:** [plugins/extism](plugins/extism/README.md).

@@ -95,6 +95,7 @@ static class Program
                 SavedStarts,
                 Imports,
                 Page,
+                Guests,
             }
         )
         {
@@ -870,19 +871,21 @@ static class Program
             "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
-            "a new project has all but the three extras and the flags",
+            "a new project has all but the four extras and the flags",
             shows("WebAssembly in the game: Full (")
                 + " "
                 + shows("[x]")
                 + " "
                 + shows("[ ] Signed modules (")
                 + " "
+                + shows("[ ] One class for all guests (")
+                + " "
                 + shows("[ ] Component Model (")
                 + " "
                 + shows("[ ] Programs for threads (")
                 + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
-            "True False True True True 4"
+            "True False True True True True 5"
         );
         choose(1);
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");
@@ -962,6 +965,29 @@ static class Program
             ),
             true
         );
+    }
+
+    // One class for all guests: the generator of the package runs for this program.
+    static void Guests()
+    {
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+        WasmBehaviour b = Make("guest");
+        new Shop { Gold = 21 }.AddTo(b.Imports);
+        Frames(1);
+        Is("a class with [Guest]", b.Call("twice"), 42);
+#if UNITY_EDITOR
+        WasmGuests.Write();
+        Is("no folder, no files", Lines(), "");
+        EditorUtility.Folder = Path.GetFullPath("persistent");
+        WasmGuests.Write();
+        Is("says where", Lines(), "WebAssembly: the files for plugins and scripts are in " + EditorUtility.Folder);
+        Is(
+            "files for guests",
+            string.Join(" ", Directory.GetFiles("persistent", "shop.*").Select(Path.GetFileName).OrderBy(x => x)),
+            "shop.d.lua shop.d.ts shop.wit"
+        );
+#endif
+#endif
     }
 
     static void Samples()
@@ -1273,3 +1299,11 @@ static class Program
         );
     }
 }
+
+#if WASM_GUESTS
+[Guest("shop")]
+public sealed partial class Shop
+{
+    public int Gold { get; set; }
+}
+#endif
