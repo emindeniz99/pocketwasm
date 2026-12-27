@@ -362,8 +362,8 @@ src/WasmCore.Guests/Generator/Shapes.cs
 
 two types with one name
 src/WasmCore.Guests/Generator/GuestGenerator.cs
-- if (taken.Add(wit)) break;
-+ if (taken.Add(wit) || i > 1) break;
+- if (!Files.IsTaken(script) && taken.Add(wit)) break;
++ if (!Files.IsTaken(script) && (taken.Add(wit) || i > 1)) break;
 
 casts are checked
 src/WasmCore.Guests/Generator/Writer.cs
@@ -634,3 +634,43 @@ an engine goes back only for the next script
 src/WasmCore.Guests/GuestHost.cs
 - Back(); // What an answer
 + // What an answer
+
+Python takes compiled code of a script
+plugins/guests/python/python.c
+- if (!is_ready || is_ours ||
++ if (is_ready || is_ours ||
+
+Python shows the answers that wait to the module gc
+plugins/guests/python/python.c
+- PyObject_GC_UnTrack(waiting);
++ 
+
+Python takes what a script put into the list of an answer
+plugins/guests/python/python.c
+- if (!PyCoro_CheckExact(run) || (task != Py_None && Py_TYPE(task) != answer_type)) continue;
++ 
+
+a member with a word of Python keeps its name
+plugins/guests/python/python.c
+- return length > 0;
++ return 0;
+
+a field with a word of Python keeps its _
+plugins/guests/python/python.c
+- if (!is_dict && length
++ if (length < 0 && length
+
+Python sends a class made of set as an empty list
+plugins/guests/python/python.c
+- if (PyAnySet_Check(x)) return "a set cannot go to the game: make a list of it";
++ 
+
+Python takes no question as a task
+plugins/guests/python/python.c
+- if (Py_TYPE(run) == answer_type) return Py_NewRef(run);
++ 
+
+the file for Python forgets that an answer comes later
+src/WasmCore.Guests/Generator/Files.cs
+- m.IsLater ? "async "
++ m.IsLater ? ""

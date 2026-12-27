@@ -9,7 +9,10 @@ if [ -z "${FILL:-}" ]; then
   build
   # What the generator writes for who makes guests, against what stands in the repository.
   mkdir "$out/files"; dotnet "$out/program/guests.dll" files "$out/files"
-  [ -z "${UPDATE:-}" ] || cp "$out"/files/kinds.* "$here/expected/" && cp "$out/files/echo.wit" "$here/expected/"
+  [ -z "${UPDATE:-}" ] || cp "$out"/files/* "$here/expected/"
+  # Another part of the game wrote its own before, and this one is written twice.
+  mkdir "$out/again"; echo "from other import *" > "$out/again/__builtins__.pyi"; for _ in 1 2; do dotnet "$out/program/guests.dll" files "$out/again"; done
+  [ "$(grep -c '^from' "$out/again/__builtins__.pyi")" = 2 ] || { echo "WRONG the names that all files of Python know"; cat "$out/again/__builtins__.pyi"; exit 1; }
   diff -r "$here/expected" "$out/files" || { echo "WRONG the files for guests are others than in $here/expected"; exit 1; }
   # What it says of types and members that no guest can have.
   dotnet build "$here/wrong" -c Release -v q -nologo -clp:NoSummary -o "$out/wrong" | sed -nE 's/.*(error|warning) (GUEST[0-9]+: .*) \[.*/\2/p' | LC_ALL=C sort -u > "$out/wrong.txt" || true

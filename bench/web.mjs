@@ -3,6 +3,7 @@
 // jsc: the engine of Safari as a program, without a page (Ubuntu: libjavascriptcoregtk-bin). --stack: of the thread, for jsc; 1024 is what the main thread of an iPhone has.
 // --flag: for Chromium, such as --js-flags=--wasm-enforce-bounds-checks, without which a trap for memory ended the page in a container whose Chromium may not catch signals.
 // webkitgtk: a page in WebKitGTK's MiniBrowser (Ubuntu: libwebkit2gtk-4.1-0 and xvfb), the nearest to Safari on Linux.
+// firefox: with FIREFOX, the path of a Firefox from Mozilla, a page in that one. Without it Playwright's, when it is there.
 // FOLDER: its files stand in the program under the same path. Needs Playwright. The page gives the program one long run, as a game has one frame: nothing is freed before its end.
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -86,6 +87,11 @@ let close;
 if (browser === "webkitgtk") {
   // MiniBrowser starts the process of the page itself, which takes over the limit of the stack.
   const child = spawn("bash", ["-c", `ulimit -s ${stack}; exec xvfb-run -a "$(find /usr/lib -name MiniBrowser | head -1)" "$1"`, "x", at], { detached: true, stdio: "ignore", env: { ...process.env, WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1", LIBGL_ALWAYS_SOFTWARE: "1" } });
+  close = () => { try { process.kill(-child.pid); } catch { /* it ended by itself */ } };
+} else if (browser === "firefox" && process.env.FIREFOX) {
+  const home = mkdtempSync(join(tmpdir(), "firefox-"));
+  writeFileSync(join(home, "user.js"), ["browser.shell.checkDefaultBrowser", "datareporting.policy.dataSubmissionEnabled", "app.update.enabled", "app.normandy.enabled"].map(k => `user_pref("${k}", false);\n`).join("") + 'user_pref("browser.startup.homepage_override.mstone", "ignore");\n');
+  const child = spawn(process.env.FIREFOX, ["--headless", "--no-remote", "--profile", home, at], { detached: true, stdio: "ignore", env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: "1" } });
   close = () => { try { process.kill(-child.pid); } catch { /* it ended by itself */ } };
 } else {
   const play = await require("playwright")[browser].launch(flags.length ? { args: flags } : {}), tab = await play.newPage();

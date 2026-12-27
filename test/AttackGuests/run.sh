@@ -3,8 +3,8 @@
 # ONLY: names, files, plug, js, lua, python or checked. TALK=1: names also says what the generator said of each case.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$cache/attack-guests"; mkdir -p "$out/modules" "$out/rust/src"; code=0; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
-. "$core/plugins/guests/tools.sh"; export WASI WASM_TOOLS WIT_BINDGEN TSC="$tools/tools/typescript/package/lib/tsc.js" LUALS="$tools/tools/luals/bin/lua-language-server"
-{ [ -f "$TSC" ] && [ -f "$LUALS" ]; } || "$here/../Guests/types/run.sh" >&2 || exit 1
+. "$core/plugins/guests/tools.sh"; export WASI WASM_TOOLS WIT_BINDGEN TSC="$tools/tools/typescript/package/lib/tsc.js" LUALS="$tools/tools/luals/bin/lua-language-server" PYRIGHT="$tools/tools/pyright/package/index.js"
+{ [ -f "$TSC" ] && [ -f "$LUALS" ] && [ -f "$PYRIGHT" ]; } || "$here/../Guests/types/run.sh" >&2 || exit 1
 want() { [ -z "${ONLY:-}" ] || [ "$ONLY" = "$1" ]; }
 build() { dotnet build "$here/$1" -c Release -v q -nologo -clp:NoSummary "${@:3}" -o "$out/$2" > "$out/$2.txt" || { grep -m 5 error "$out/$2.txt" | sort -u >&2; exit 1; }; }
 if want names || want files; then

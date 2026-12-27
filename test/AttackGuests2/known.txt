@@ -29,3 +29,14 @@ scene an endless download after its object was switched off | the same | large w
 scene 20 visits while a download takes long | unity/Components/WasmBehaviour.cs: it has no OnDestroy | middle
 scene a saved start after a copy without First | unity/Components/WasmSavedStart.cs, First: Unity does not copy a delegate, and a start without it writes the same file | large: the library is missing at every start on this device
 scene a compile while the game plays | unity/Components/WasmBehaviour.cs: Instance is no field that Unity saves, and Start does not come again | small: only in the editor, but without a word
+money-phone two phones of an honest player, each with another reward | samples/scripts/host/EventHost.cs, Finish: a giving is called EVENT/1, EVENT/2 by a count in the files of the phone, so two phones use the same names for other rewards | large when the bag is on a server: the reward is lost, and the script hears true
+money-phone a new phone with a new reward | the same | large when the bag is on a server
+money-phone the second player on one phone gets a reward too | samples/scripts/host/UnityGame.cs, Load and Save: the names of the files do not have the player | large for games with accounts
+money-phone a file that says that a million gems are on their way | samples/scripts/host/EventHost.cs, Begin: what is open in the file is given without Check | large when only the bag is on a server
+money-phone a file that counts from minus a million | samples/scripts/host/EventHost.cs, Give: inDay is taken from the file as it stands | middle: a player can delete the file too
+money-phone yesterday's file of the event 20 times, with today's bag | samples/scripts/host/DemoGame.cs, Give: only the last giving of an event is remembered | middle: DemoGame is for a try, and people copy it
+money-phone a game can say who asks, without a change in UnityGame | samples/scripts/host/UnityGame.cs, Request and Ask: no header, and not virtual | middle: the server cannot know whose answer it gives
+money-clock daily: the days after a clock that was a year ahead for one start | samples/scripts/templates/daily.ts: kept.day >= today | large for the player whom it happens to: nothing for a year
+money-clock wheel: the days after a clock that was a year ahead for one start | samples/scripts/templates/wheel.ts: the same | large for the player whom it happens to
+money-clock hunt: the days after a clock that was a year ahead for one start | samples/scripts/templates/hunt.ts: the same | large for the player whom it happens to
+money-clock gifts after the server said a wrong year once | samples/scripts/host/EventHost.cs, Give: day > kept.day | large: one wrong hour of a server, and giveItems is over for all who played then
