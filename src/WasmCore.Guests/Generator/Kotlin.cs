@@ -824,14 +824,39 @@ internal fun bytes_0(x: ByteArray): Long {
 }
 
 internal fun text_0(x: String): Long {
-    val n = x.length
-    val at = room_0(n)
-    for (i in 0..<n) {
-        val c = x[i].code
-        if (c > 127) return bytes_0(x.encodeToByteArray())
+    val from = x.toCharArray()
+    val at = room_0(from.size)
+    for (i in from.indices) {
+        val c = from[i].code
+        if (c > 127) return wide_0(from)
         putByte_0(at + i, c)
     }
-    return pair_0(at, n)
+    return pair_0(at, from.size)
+}
+
+// With letters beyond ASCII. Half of a pair alone is a question mark in a diamond, as Kotlin does it.
+private fun wide_0(from: CharArray): Long {
+    val at = room_0(from.size * 3)
+    var to = at
+    var i = 0
+    while (i < from.size) {
+        var c = from[i++].code
+        if (c < 128) { putByte_0(to++, c); continue }
+        if (c < 2048) { putByte_0(to++, 192 or (c shr 6)); putByte_0(to++, 128 or (c and 63)); continue }
+        if (c in 0xD800..0xDFFF) {
+            val low = if (c < 0xDC00 && i < from.size) from[i].code - 0xDC00 else -1
+            if (low in 0..1023) {
+                i++
+                c = 0x10000 + ((c - 0xD800) shl 10) + low
+                putInt_0(to, 0x808080F0.toInt() or (c shr 18) or ((c shr 12 and 63) shl 8) or ((c shr 6 and 63) shl 16) or ((c and 63) shl 24)); to += 4
+                continue
+            }
+            c = 0xFFFD
+        }
+        putByte_0(to++, 224 or (c shr 12)); putByte_0(to++, 128 or (c shr 6 and 63)); putByte_0(to++, 128 or (c and 63))
+    }
+    top_0 = to
+    return pair_0(at, to - at)
 }
 
 internal inline fun <T> list_0(x: List<T>, size: Int, put: (Int, T) -> Unit): Long {
@@ -847,15 +872,32 @@ internal fun toBytes_0(at: Int, length: Int): ByteArray {
     return r
 }
 
+// C# has made the bytes out of a text, so they are right.
 internal fun toText_0(at: Int, length: Int): String {
     val r = CharArray(length)
-    for (i in 0..<length) {
+    var i = 0
+    while (i < length) {
         val c = Pointer((at + i).toUInt()).loadByte().toInt()
-        if (c < 0) return toBytes_0(at, length).decodeToString()
-        r[i] = c.toChar()
+        if (c < 0) break
+        r[i++] = c.toChar()
+    }
+    var n = i
+    while (i < length) {
+        val c = Pointer((at + i++).toUInt()).loadByte().toInt()
+        if (c >= 0) { r[n++] = c.toChar(); continue }
+        fun more(): Int = getByte_0(at + i++) and 63
+        when {
+            c < -32 -> r[n++] = ((c and 31 shl 6) or more()).toChar()
+            c < -16 -> r[n++] = ((c and 15 shl 12) or (more() shl 6) or more()).toChar()
+            else -> {
+                val all = ((c and 7 shl 18) or (more() shl 12) or (more() shl 6) or more()) - 0x10000
+                r[n++] = (0xD800 or (all shr 10)).toChar()
+                r[n++] = (0xDC00 or (all and 1023)).toChar()
+            }
+        }
     }
     free_0(at, length)
-    return r.concatToString()
+    return r.concatToString(0, n)
 }
 
 internal inline fun <T> toList_0(at: Int, count: Int, size: Int, get: (Int) -> T): List<T> {

@@ -44,6 +44,10 @@ fun thing(name: String) = Thing(255u, name, Long.MIN_VALUE, Rarity.VeryRare, Poi
     +(kinds.gold == 50.0); +(kinds.pay(20.0) == 30.0); +(why { kinds.pay(31.0) } == "not enough gold: 30"); +(kinds.gold == 30.0)
     +(why { kinds.check(true) } == null); +(why { kinds.check(false) } == "not good")
     +(kinds.best == Rarity.VeryRare)
+    // Every letter of the first plane, the ends of the others, and halves of pairs, which nobody can write as UTF-8.
+    val all = (1..0xFFFF).filter { it !in 0xD800..0xDFFF }.map { it.toChar() }.joinToString("") + "\uD800\uDC00\uDBFF\uDFFFz"
+    +(kinds.text(all) == all)
+    +(kinds.text("a\uD800b\uDC00\uD83D") == "a\uFFFDb\uFFFD\uFFFD"); +(kinds.text("\uD83D\uD83D\uDEE1") == "\uFFFD\uD83D\uDEE1")
 }
 
 @WasmExport fun objects(): Int = check {

@@ -707,13 +707,28 @@ test/Guests/expected/guest.kt
 
 Kotlin: a text with letters beyond ASCII goes byte by byte
 test/Guests/expected/guest.kt
-- if (c > 127) return bytes_0(x.encodeToByteArray())
-+ if (c > 255) return bytes_0(x.encodeToByteArray())
+- if (c > 127) return wide_0(from)
++ if (c > 255) return wide_0(from)
 
 Kotlin: a text with letters beyond ASCII comes byte by byte
 test/Guests/expected/guest.kt
-- if (c < 0) return toBytes_0
-+ if (c < -200) return toBytes_0
+- if (c < 0) break
++ if (c < -200) break
+
+Kotlin: half a pair takes the letter behind it
+test/Guests/expected/guest.kt
+- if (low in 0..1023) {
++ if (low > -9999) {
+
+Kotlin: the second of three bytes is cut short
+test/Guests/expected/guest.kt
+- putByte_0(to++, 128 or (c shr 6 and 63))
++ putByte_0(to++, 128 or (c shr 6 and 31))
+
+Kotlin: a pair that comes is one too low
+test/Guests/expected/guest.kt
+- (more() shl 12) or (more() shl 6) or more()) - 0x10000
++ (more() shl 12) or (more() shl 6) or more()) - 0x10001
 
 Kotlin: an error is no error
 test/Guests/expected/guest.kt
