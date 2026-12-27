@@ -14,10 +14,11 @@ There is no release yet. The first one will have:
 - Components, behind a define, or as ordinary modules: one command converts and signs a component on the machine that publishes it.
 - An order for paused calls: no call comes in while another one of the store stands in the middle of its work, for a module of C has one heap. `Store.AnyOrder` takes it away.
 - A Unity package with a component, an importer, a page of settings that says what each part weighs, and five samples.
-- One class of the game for plugins in Rust, C, C++ and Go and for scripts in JavaScript and Lua, with types for editors, behind a define. The same generator writes the calls of what a plugin offers to the game.
+- One class of the game for plugins in Rust, C, C++ and Go and for scripts in JavaScript, Lua and Python, with types for editors, behind a define. The same generator writes the calls of what a plugin offers to the game.
 - A tool that changes modules with garbage collection, exceptions or SIMD into ones that an app without these parts runs, for plugins in Kotlin, Java, Dart, OCaml and MoonBit too, with a tick in the Unity package.
 - C# for ready programs from npm: SQLite, HarfBuzz, Yoga, Rapier, Recast, zstd, Markdown. `Memory.Grow` gives a module more memory, which programs of Emscripten ask their host for.
 - Events in TypeScript, with a panel for designers: windows made of parts, prices on their buttons, things in the scene, ads and reminders behind a touch, and signed orders that nobody on the way can change. Each event runs also on the smallest build of the engine, and a team can see what failed on phones and take an event back.
 - One class that runs all events of a server at a time, with one window for the player and one set of limits.
 - Tools beside the core: modules as C#, files for the languages that need something of their host, plugins of Extism.
 - For WebGL games a tick that lets the browser's own engine run a module, 14 to 19 times as fast as the interpreter, within the same limits.
+- In WebGL a module that makes C# throw away memory without end stops in a `Limit`, before the page is full.

@@ -32,13 +32,13 @@ src/WasmCore.Guests/GuestHost.cs
 
 objects without end
 src/WasmCore.Guests/GuestHost.cs
-- if (Objects >= MostObjects) Full();
+- if (Objects >= Places) Full();
 + if (Objects < 0) Full();
 
 a task that is told twice
 src/WasmCore.Guests/GuestHost.cs
-- waiting.RemoveAt(i); n--;
-+ i++;
+- Remove(one); bool isFirst
++ bool isFirst
 
 an answer that comes later has no value
 src/WasmCore.Guests/GuestMemory.cs
@@ -175,11 +175,6 @@ plugins/guests/quickjs.c
 -     guest_drop(object, times[object]);
 +     (void)object;
 
-QuickJS takes a method for any class
-plugins/guests/quickjs.c
-- if (!is) return JS_ThrowTypeError
-+ if (0) return JS_ThrowTypeError
-
 QuickJS keeps objects from before
 plugins/guests/quickjs.c
 - JS_SetOpaque(live[i], NULL); 
@@ -240,14 +235,9 @@ plugins/guests/lua.c
 - if (lua_gettop(S) >= 3 && lua_touserdata(S, -3) == &k_answer)
 + if (lua_gettop(S) >= 3)
 
-Lua waits where nothing can
-plugins/guests/lua.c
-- if (!lua_isyieldable(S))
-+ if (0)
-
 Lua uses a coroutine again that waits
 plugins/guests/lua.c
-- if (idle || lua_status(S) != LUA_OK) return;
+- if (idle || S == known || lua_status(S) != LUA_OK) return;
 + if (idle) return;
 
 a call uses the bytes of the one around it
@@ -380,6 +370,66 @@ src/WasmCore.Guests/Generator/Writer.cs
 - Line("unchecked");
 + Line("");
 
+Python lets go of an object more often than it got it
+plugins/guests/python/python.c
+- guest_drop(o->number, o->times);
++ guest_drop(o->number, 1000);
+
+Python does not count an object that comes again
+plugins/guests/python/python.c
+- live[number]->times++;
++ live[number]->times;
+
+Python takes an object from before a saved state for a new one
+plugins/guests/python/python.c
+-     turn++;
++     
+
+Python lets go of its answer before C# has it
+plugins/guests/python/python.c
+- Py_XSETREF(given, r);
++ Py_XDECREF(r);
+
+Python does not look whose member it is
+plugins/guests/python/python.c
+- if (!o || o->type != g_members[m].type)
++ if (!o)
+
+tasks of Python inside of each other
+plugins/guests/python/python.c
+-     if (is_going) return;
++     
+
+Python gives the last value of the script before
+plugins/guests/python/python.c
+- PyDict_Pop(scripts, last, NULL) < 0 ||
++ 
+
+Python says an error twice
+plugins/guests/python/python.c
+-  && !a->is_seen
++ 
+
+Python makes a whole number shorter
+plugins/guests/python/python.c
+- if (large) return
++ if (0) return
+
+a script of Python changes the class of all
+plugins/guests/python/python.c
+- return PyType_Freeze(classes[type]) == 0;
++ return 1;
+
+Python waits for whatever a script gives
+plugins/guests/python/python.c
+- Py_TYPE(r) == answer_type && !a->value && a->people
++ 1
+
+chance is the same for all players
+plugins/guests/python/python.c
+- return python_begin() && seed();
++ return python_begin();
+
 a guest is called while it makes room
 src/WasmCore.Guests/GuestMemory.cs
 - if (makesRoom) throw Trap("a guest cannot be called while it makes room for a value");
@@ -387,7 +437,7 @@ src/WasmCore.Guests/GuestMemory.cs
 
 an answer comes in the middle of a call
 src/WasmCore.Guests/GuestHost.cs
-- if (!one.Task.IsCompleted || !one.Store.IsOpen)
+- if (!one.Task.IsCompleted || !store.IsOpen)
 + if (!one.Task.IsCompleted)
 
 a guest never gets its room back
@@ -419,3 +469,118 @@ the arguments of a guest's function in memory lie close
 src/WasmCore.Guests/Generator/Writer.cs
 - size = Shape.Up(size, a.Shape.Align); at.Add(size);
 + at.Add(size);
+
+the stack of a call that was stopped stays
+src/WasmCore/Pause.cs
+- x.Before = null; AtRest();
++ x.Before = null;
+
+the stack of a call that an exception ended stays
+src/WasmCore/Store.cs
+- if (!ended) AtRest();
++ 
+
+a guest lets go of an object as one of another class
+src/WasmCore.Guests/GuestMemory.cs
+- if (!isOne || !host.Drop(number))
++ if (!host.Drop(number))
+
+the question of a stopped call stays
+src/WasmCore.Guests/GuestHost.cs
+- get { return Run != null && Run.IsDone; }
++ get { return false; }
+
+questions without end
+src/WasmCore.Guests/ScriptHost.cs
+- if (Questions >= MostQuestions &&
++ if (Questions < 0 &&
+
+a question that a script gave up stays
+src/WasmCore.Guests/ScriptHost.cs
+- c.Spend(Leave(c.Int(0)));
++ 
+
+a full table is looked through for each object
+src/WasmCore.Guests/ScriptHost.cs
+- return MostObjects + MostObjects / 4;
++ return MostObjects;
+
+a name that is two names
+src/WasmCore.Guests/Packed.cs
+- if (names[start + j] == ' ') return -1;
++ if (names[start + j] == 'X') return -1;
+
+null is the default
+src/WasmCore.Guests/Generator/Writer.cs
+- a.Shape.Kind == Kind.Option ? "p.IsMissing()" : "p.IsNull()"
++ "p.IsNull()"
+
+a type with the word of another one
+src/WasmCore.Guests/Generator/Shapes.cs
+- return "T_" + t.ToDisplayString()
++ return t.ToDisplayString()
+
+a method that a promise calls
+src/WasmCore.Guests/Generator/Members.cs
+- one.Name == "then" && one.Use == Use.Call
++ one.Name == "" && one.Use == Use.Call
+
+compiled scripts by load
+plugins/guests/lua.c
+- lua_pushliteral(S, "t"); lua_replace(S, 3);
++ 
+
+a question where nothing can wait
+plugins/guests/lua.c
+- if (g_members[m].kind == 'a' && !lua_isyieldable(S)) return
++ if (0) return
+
+a coroutine that a script knows serves again
+plugins/guests/lua.c
+- if (idle || S == known ||
++ if (idle ||
+
+a script says of which class an object is
+plugins/guests/quickjs.c
+- if (is_ours && types[object] != member->type) return
++ if (0) return
+
+a Map is an empty list
+plugins/guests/quickjs.c
+- if (JS_IsMap(v) || JS_IsSet(v)) {
++ if (0) {
+
+one Update gives answers without end
+src/WasmCore.Guests/GuestHost.cs
+- >= store.MostSteps) return;
++ < 0) return;
+
+an array of texts is the list of arguments
+src/WasmCore.Guests/ScriptHost.cs
+- if (arguments != null && arguments.GetType() != typeof(object[]))
++ if (false)
+
+the name of an enum ends in the next one
+src/WasmCore.Guests/Packed.cs
+- size = (to < 0 ? names.Length : to) - from;
++ size = names.Length - from;
+
+QuickJS gives an answer to the next question
+plugins/guests/quickjs.c
+- if (waiting[half].id < id) from
++ if (waiting[half].id <= id) from
+
+a struct of another assembly is always lent
+src/WasmCore.Guests/Generator/Writer.cs
+- s.HasObject && (owns || IsGiven(s)) ? ".GuestOwn" : ".Guest"
++ ".Guest"
+
+what the generator wrote is a member of the game
+src/WasmCore.Guests/Generator/Members.cs
+- && (m.Name == "AddTo" || Array.IndexOf(Writer.Own, m.Name) >= 0)
++ && m.Name == "AddTo"
+
+all types are walked through for each enum
+src/WasmCore.Guests/Generator/GuestGenerator.cs
+- if (from.TryGetValue(c.Code, out List<Shape> r)) return r; r =
++ List<Shape> r =

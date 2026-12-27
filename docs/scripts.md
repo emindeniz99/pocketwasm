@@ -1,19 +1,19 @@
 # Scripts as text: JavaScript, Lua, Python
 
-A script engine is a module like any other: the game ships or downloads one file, and then runs scripts as text, without a compiler. This page is for scripts of your team or of players, and for somebody who comes from [MoonSharp or xLua](#you-come-from-moonsharp-or-xlua).
+A script engine is a module like any other: the game ships or downloads one file, and then runs scripts as text, without a compiler. This page is for scripts of your team or of players, and for somebody who comes from [MoonSharp or xLua](lua.md).
 
 **There are two ways to run scripts in C#. Take the first one,** `ScriptHost`, unless a line on the right is what you need:
 
 | | [`ScriptHost`](#classes-of-the-game-in-javascript-and-lua) | [`QuickJs.cs`, a file to copy](#javascript-with-the-published-engine) |
 |---|---|---|
-| Languages | JavaScript and Lua 5.5, with one class of the game for both | JavaScript |
+| Languages | JavaScript, Lua 5.5 and Python 3.15, with one class of the game for all | JavaScript |
 | What scripts get | classes, objects, lists, records and enums of the game, with types for the editor | functions that take and give numbers, texts, true and false |
-| A script waits for the player | yes: `await` in JavaScript, a plain call in Lua | no |
-| The engine, zipped | 279 KB for JavaScript, 107 for Lua. A script of ours builds both, on Linux x64 | 303 KB, as npm has it. Nothing to build |
+| A script waits for the player | yes: `await` in JavaScript and Python, a plain call in Lua | no |
+| The engine, zipped | 279 KB for JavaScript, 107 for Lua, 2,994 for Python. A script of ours builds them, on Linux x64 | 303 KB, as npm has it. Nothing to build |
 | In the app | 36 KB, zipped | less: one file of 10 KB source. Not measured |
 | In Unity | the tick *One class for all guests* | copy three files, or import the sample *JavaScript* |
 
-Python runs [as a program](#lua-or-python-as-a-program), with files in and text out. Its file has 12 MB zipped and its library 3 to 10 more: good for a server or a tool. Your scripts are known when you make an event? Then [TypeScript that becomes a module](../tools/scripts/README.md) is smaller and faster. [All languages](languages.md)
+Python takes the same `ScriptHost`: [what to know](guests.md#give-it-to-scripts). It also runs [as a program](#lua-or-python-as-a-program), with files in and text out, for a server or a tool: 2.4 MB zipped without what is for debuggers, and its library of 3 to 10 MB. Your scripts are known when you make an event? Then [TypeScript that becomes a module](../tools/scripts/README.md) is smaller and faster. [All languages](languages.md)
 
 `WASM` is your clone of this repository in all commands, as `export WASM=~/csharp-wasm-core`. You need the .NET SDK 10, and npm to fetch QuickJS, which is under the MIT licence.
 
@@ -240,22 +240,4 @@ Python takes 256 MB for `Bytes` and wants its library in the folder as `lib/pyth
 
 ## You come from MoonSharp or xLua
 
-| You know | Here, with `ScriptHost` |
-|---|---|
-| `new Script()`, `new LuaEnv()` | an `Instance` of the engine. Each has memory of its own, and its `Limits` |
-| `DoString` | `scripts.Run(text, name)` |
-| `UserData.RegisterType<Hero>()`, `[LuaCallCSharp]` | `[Guest]` on the class, which is `partial` then |
-| `script.Globals["game"] = game` | `scripts.Give(game)`, for a class with `[Guest("game")]` |
-| `script.Globals["price"] = (Func<string, double>)Price` | a method of that class |
-| `script.Call(script.Globals["buy"], "sword")`, `Global.Get` | `scripts.Call("buy", "sword")` |
-| `[CSharpCallLua]`, a delegate or event for a script | not there. C# calls a function of the script by its name |
-| tables between C# and scripts | lists, and a struct with `[Guest]`. For a table with any names a `Dictionary<string, object>` in `Call` |
-| coroutines that wait for the game | a method that gives a `Task`: a line in Lua waits for it, and JavaScript writes `await`. Coroutines of Lua itself are there |
-| reload of a script | `Run` the new text. For a clean start make a new `Instance` |
-| `[Hotfix]`, replacing a method of C# | not there. Only what you put into a script can change later |
-| `CoreModules.Preset_HardSandbox` | always so: a script reaches what you mark, no files and no network. `io`, `os`, `package` and `debug` of Lua are not there |
-| `require` | not there: `Run` the library first |
-| `AutoYieldCounter`, a script that does not end | `Limits.Fuel`, and `Limits.Bytes` for memory |
-| `link.xml`, generated wrappers, native libraries for each platform | none of them. The compiler writes the wrappers, and nothing is found by its name at run time |
-
-A script runs slower here than in xLua, whose Lua is native code. [Numbers for QuickJS](research/2026-12-26-speed.md)
+[lua.md](lua.md) says what you win and lose, with numbers, and which word of theirs is which here.
