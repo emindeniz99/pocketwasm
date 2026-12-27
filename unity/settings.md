@@ -87,7 +87,7 @@ It runs in a browser. Unity builds WebGL without checks of arrays as long as *Pl
 - **Your own functions.** `prices[c.Int(0)]` takes a place that the module chose. Without a check it reads, or writes, whatever lies there in the game. Copy `Runtime/Checks.cs` of the package beside your scripts, once for each assembly that has such functions: Unity then checks each array in that assembly, also in WebGL. A file that you copied from `plugins` or `tools/scripts/csharp` of the repository does not compile without it.
 - **Not *None*.** An error of a module is an exception, and with *None* the first one ends the page.
 - **Less depth.** Safari on a phone has 1 MB for all calls, and at its end the page ends. So the usual limits are smaller here: C# and a module can call each other 100 times deep and not 250, and functions that were compiled with the game get 256 KB and not 512. `Limits` can say other numbers. [What was measured](../docs/research/2026-12-26-stack-in-webgl.md)
-- **The browser can run a module itself**, 14 to 19 times as fast. Take the tick *The browser's engine* in *Project Settings > WebAssembly*, which adds 16 KB to a WebGL build with Brotli, and say in C# for which module:
+- **The browser can run a module itself**, 14 to 19 times as fast. Take the tick *The browser's engine* in *Project Settings > WebAssembly*, which adds 13 KB to a WebGL build with Brotli, and say in C# for which module:
 
   ```csharp
   behaviour.Make = (module, imports, store) =>

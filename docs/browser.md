@@ -1,8 +1,8 @@
 # Modules in the browser's own engine
 
-A WebGL game runs inside an engine for WebAssembly already. `Browser.Use` gives it a module, and the C# of the game stays the same. The 20 programs of `bench/browser.sh speed` run 17 to 19 times as fast as interpreted in Chromium, and 14 to 15 times in the engine of Safari (mean of two runs each, on a PC). A WebGL build grows by 16 KB with Brotli (`bench/browser.sh size`, `-O3`).
+A WebGL game runs inside an engine for WebAssembly already. `Browser.Use` gives it a module, and the C# of the game stays the same. The 20 programs of `bench/browser.sh speed` run 17 to 19 times as fast as interpreted in Chromium, and 14 to 15 times in the engine of Safari (mean of two runs each, on a PC). A WebGL build grows by 13 KB with Brotli (`bench/browser.sh size`, `-O3`).
 
-It is there with the define `WASM_BROWSER` only: in Unity the tick *The browser's engine* of *Project Settings > WebAssembly*. Without it the compiled core has not one byte more. With it a phone gets 0.5 to 0.9 KB, a method that says `false`.
+It is there with the define `WASM_BROWSER` only: in Unity the tick *The browser's engine* of *Project Settings > WebAssembly*. Without it the compiled core has not one byte more. With it a phone gets less than 1 KB, a method that says `false`.
 
 ```csharp
 var module = new Module(bytes);
