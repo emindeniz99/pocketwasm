@@ -285,7 +285,8 @@ static class Program
                 foreach (int end in ends.Keys.ToArray())
                 {
                     ends[end] = places.Count;
-                    places.Add("case\t" + At(at) + "\t" + count++);
+                    // By the first statement of the case.
+                    places.Add("case\t" + At(statement[end] ?? at) + "\t" + count++);
                 }
 
                 foreach (int k in group)

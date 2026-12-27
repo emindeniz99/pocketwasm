@@ -84,6 +84,7 @@ static class Program
                     Files,
                     Messages,
                     Unchecked,
+                    Strange,
                     Constants,
                     Values,
                     Pieces,
@@ -661,6 +662,39 @@ static class Program
 #endif
         body("malformed memop flags", "a load with an alignment of 2^32", 0x41, 0, 0x28, 32, 0, 0x1A);
         body("malformed block type", "a block of the type -65", 0x02, 0xBF, 0x7F, 0x0B);
+#if !WASM_NO_VALIDATOR
+        // The limits of the validator, which come before those of the compiler.
+        string checks(byte[] locals, params object[] code) =>
+            End(() => new Module(new Build().Type().Function(0, locals, code).Bytes()));
+        Same(
+            checks(null, Repeat((1 << 20) + 1, 0x41, 0), 0x00),
+            "Limit: too many operands",
+            "2^20 operands and one more"
+        );
+        Same(checks(Join(1, U(50001), I32)), "Limit: more than 50,000 variables", "50,001 variables");
+        Same(checks(Join(2, U(uint.MaxValue), I32, 1, I32)), "Malformed: too many locals", "2^32 variables");
+        Same(checks(null, 0x05), "Malformed: else without if", "else without if");
+        Same(
+            End(() => new Module(new Build().Type().Function(0, null, 0x02, 0x40, 0x0B).Bytes(), true, 1 << 20, -1000)),
+            "Limit: too much work to check",
+            "a module that takes too long to check"
+        );
+        // Behind the end of the code any type may stand there.
+        Same(checks(null, 0x00, 0xD1, 0x1A), "WasmCore.Module", "ref.is_null of nothing");
+        Same(checks(null, 0x41, 0, 0xD1, 0x1A), "Invalid: type mismatch", "ref.is_null of a number");
+#endif
+        // The offset of a load has 64 bits in the file, whatever a memory has.
+        byte[] nine = Repeat(9, 0xFF),
+            zeros = Repeat(9, 0x80);
+        body("integer too large", "an offset with 65 bits", 0x41, 0, 0x28, 2, nine, 2, 0x1A);
+        body("integer representation too long", "an offset of 11 bytes", 0x41, 0, 0x28, 2, zeros, 0x80, 0, 0x1A);
+#if WASM_NO_MEMORIES
+        foreach (int last in new[] { 0, 1 })
+        {
+            byte[] wide = new Build().Type().Add(5, 0, 1).Function(0, null, 0x41, 0, 0x28, 2, nine, last, 0x1A).Bytes();
+            Same(End(() => new Module(wide)), "Invalid: offset out of range", "an offset of 2^63 and more");
+        }
+#endif
         // A block whose type has two bytes for its number.
         var many = new Build();
         for (int i = 0; i < 300; i++)
@@ -701,6 +735,25 @@ static class Program
             "Invalid: type mismatch",
             "a table of jumps to blocks with and without a value"
         );
+    }
+
+    // A cell with an operation that no compiler writes: nothing of the module changes.
+    static void Strange()
+    {
+        byte[] sizes = new Build()
+            .Type("i", "i")
+            .Add(4, Func, 0, 1)
+            .Function(0, null, 0xFC, 16, 0)
+            .Export("f", 0, 0)
+            .Bytes();
+        foreach (int op in new[] { 0x107, 0x113 })
+        {
+            var one = new Instance(new Module(sizes));
+            Function f = one.Function("f");
+            Same(f.Call(5), 1, "the size of a table");
+            f.Code[0] = (byte)f.Code[0] | op << 8;
+            Same(End(() => f.Call(5)), "Invalid: an operation that is not known", "the operation " + op);
+        }
     }
 
     // The sums that a global starts with keep to their size.
@@ -1098,7 +1151,13 @@ static class Program
 #if !WASM_NO_SERVICES
         Same(left > 4000 && left <= 5100, true, "a function of C# may use the slices to come: " + left);
 #endif
-        Begins(End(() => one.Call("fill", 1 << 20)), "Limit: out of fuel", "a call after one in slices");
+        // 6,250 steps: more than a call has, and less than it had with what is left of the other one.
+        Begins(End(() => one.Call("fill", 100000)), "Limit: out of fuel", "a call after one in slices");
+        // The same when a module of another store calls it.
+        e = one.Begin("ask", 1);
+        while (!e.Run(100)) { }
+        var from = new Instance(new Module(fills), new Imports().Add("h", "f", "i:i", c => one.Call("fill", 100000)));
+        Begins(End(() => from.Call("ask", 1)), "Limit: out of fuel", "a call from another store after one in slices");
 #if !WASM_NO_SERVICES
         one.Call("ask", 1);
         Same(left > 4000 && left <= 5000, true, "a function of C# in a call without slices: " + left);
@@ -1139,6 +1198,17 @@ static class Program
             stacks.Stop();
         }
         Same(steps[3] - steps[2], 30, "steps until it waits, early and late in its function");
+        // Who waits for any of them goes on at once when there is a result already.
+        long asks = one.Call("make", 2, 1);
+        Execution begins = one.Begin("resume", asks);
+        begins.Run(1000);
+        Execution all = one.Begin("wait", 6);
+        Same(all.Run(1000) + " " + all.IsWaiting, "False True", "nothing came yet");
+        waits.Done(5);
+        Same(all.Run(1000) + " " + all.Result, "True 6", "it came");
+        all = one.Begin("wait", 7);
+        Same(all.Run(1000) + " " + all.IsDone, "True True", "it is there");
+        stacks.Stop();
         // The registers get another place while C# has its turn.
         grows = true;
         long number = one.Call("make", 2, 1);
@@ -1259,6 +1329,12 @@ static class Program
             "Trap: indirect call type mismatch",
             "a stack of a function that takes 64 bits"
         );
+        foreach (int function in new[] { 6, 7 })
+            Same(
+                End(() => one.Call("make", function, 0)),
+                "Trap: indirect call type mismatch",
+                "a stack of the function " + function
+            );
         long number = one.Call("make", 0, 1);
         Same(
             End(() => one.Prepare()),
@@ -1315,6 +1391,36 @@ static class Program
             true,
             "but in the place of a 5 that nobody takes"
         );
+        // Each of the two places comes with the mark of its own file, the newer one first.
+        foreach (int first in new[] { 0, 1 })
+        {
+            string both = Path.Combine(own, "both" + first);
+            KeptFile.Write(both + "." + first, 7, 70, module);
+            KeptFile.Write(both + "." + (1 - first), 6, 60, module);
+            string seen = "";
+            TwoPlaces.Find(both, (version, mark, b) =>
+            {
+                seen += version + ":" + mark + " ";
+                return false;
+            });
+            Same(seen, "7:70 6:60 ", "two kept files");
+            // Not above the last version that somebody wants.
+            TwoPlaces.Write(both, 5, 50, module, (version, mark, b) => true, 6);
+            seen = "";
+            TwoPlaces.Find(both, (version, mark, b) =>
+            {
+                seen += version + " ";
+                return false;
+            });
+            Same(seen, "5 ", "7 goes when 6 is the last");
+            TwoPlaces.Write(both, 4, 40, module, (version, mark, b) => true, 5);
+            Same(TwoPlaces.Find(both, (version, mark, b) => version == 4) == null, true, "4 does not come beside a 5");
+        }
+        // What nobody takes goes.
+        string stale = Path.Combine(own, "stale");
+        KeptFile.Write(stale + ".1", 9, 0, module);
+        TwoPlaces.Write(stale, 3, 0, module, (version, mark, b) => false);
+        Same(File.Exists(stale + ".0") + " " + File.Exists(stale + ".1"), "True False", "a file that nobody takes");
         Begins(End(() => KeptFile.Create(Path.Combine(own, "null"), null)), "NullReferenceException", "no bytes");
         Same(File.Exists(Path.Combine(own, "null")), false, "and no file");
         // A folder stands where the file goes. Nobody may read or delete it as one.
@@ -1394,7 +1500,7 @@ static class Program
     }
 
     // A module that calls the functions of Services as an interface does.
-    static Instance Asks(Services services)
+    static Instance Asks(Services services, long fuel = 1L << 40)
     {
         byte[] asks = new Build()
             .Type("i", "l")
@@ -1405,18 +1511,26 @@ static class Program
             .Add(2, "app", "random", 0, 1)
             .Add(2, "app", "move", 0, 2)
             .Add(2, "app", "size", 0, 3)
+            .Type("iiii", "i")
+            .Type("i", "i")
+            .Add(2, "app", "text", 0, 4)
+            .Add(2, "app", "kind", 0, 5)
             .Add(5, 0, 1)
             .Function(0, null, 0x20, 0, 0x10, 0)
-            .Export("time", 0, 4)
+            .Export("time", 0, 6)
             .Function(1, null, 0x20, 0, 0x20, 1, 0x10, 1)
-            .Export("random", 0, 5)
+            .Export("random", 0, 7)
             .Function(2, null, 0x20, 0, 0x20, 1, 0x20, 2, 0x20, 3, 0x20, 4, 0x10, 2)
-            .Export("move", 0, 6)
+            .Export("move", 0, 8)
             .Function(3, null, 0x20, 0, 0x20, 1, 0x10, 3)
-            .Export("size", 0, 7)
+            .Export("size", 0, 9)
+            .Function(4, null, 0x20, 0, 0x20, 1, 0x20, 2, 0x20, 3, 0x10, 4)
+            .Export("door", 0, 10)
+            .Function(5, null, 0x20, 0, 0x10, 5)
+            .Export("ends", 0, 11)
             .Export("memory", 2, 0)
             .Bytes();
-        return new Instance(new Module(asks), services.AddTo(new Imports()));
+        return new Instance(new Module(asks), services.AddTo(new Imports()), new Store(new Limits { Fuel = fuel }));
     }
 
     static void Doors()
@@ -1483,6 +1597,80 @@ static class Program
         Same(End(() => services.FileNames()), of + later, "a form of tomorrow");
         const int most = (1 << 20) + 1;
         Same(one.Call("size", 0, most) + " " + one.Call("size", 0, most + 1), "1 -51", "the limit of a program");
+        // All three files count, and each once.
+        string three = Folder();
+        var other = new Services
+        {
+            Files = Read("starts"),
+            Folder = three,
+            MostBytes = 1,
+        };
+        Instance two = Asks(other);
+        two.Call("time", 0);
+        Same(
+            two.Call("size", 1, 600000) + " " + two.Call("size", 1, most - 1) + " " + two.Call("size", 0, 2),
+            "1 1 -51",
+            "a file grows to the limit, and then no other one"
+        );
+        Same(two.Call("size", 2, 1) + " " + two.Call("size", 2, 2), "1 -51", "nor the third one");
+        // What was there before counts too.
+        other.Close();
+        other = new Services
+        {
+            Files = Read("starts"),
+            Folder = three,
+            MostBytes = 1,
+        };
+        File.WriteAllBytes(Path.Combine(three, "files.0"), new byte[2 << 20]);
+        two = Asks(other);
+        Same(two.Call("size", 1, 2 << 20) + " " + two.Call("size", 1, (2 << 20) + 1), "1 -51", "a folder that is full");
+        // Its files get shorter, and never longer than they are.
+        Same(
+            two.Call("door", 12, 0, 500, 0) + " " + new FileInfo(Path.Combine(three, "files.0")).Length,
+            "500 500",
+            "shorter"
+        );
+        Same(two.Call("door", 12, 0, 700, 0), 500, "not longer");
+        other.Close();
+        // The steps that each use of the door takes.
+        services.Write = (stream, bytes) => { };
+        services.Read = n => new byte[n];
+        long steps(string name, params long[] a)
+        {
+            // The second time, for the first one translates the function.
+            one.Call(name, a);
+            one.Call(name, a);
+            return one.Store.MostSteps - one.Store.Fuel;
+        }
+        long none = steps("door", 6, 1, 0, 0);
+        Same(steps("door", 6, 1, 0, 30000) - none, 30000, "a program pays once for what it prints");
+        Same(steps("door", 5, 1, 0, 30000) - none, 30000, "and for what it reads");
+        Same(steps("door", 12, 0, -1, 0) < 50000, true, "the size of a file costs less than the way to the disk");
+        Same(steps("door", 12, 0, -2, 0) > 200000, true, "which costs so much");
+        Same(
+            steps("ends", 0) + " " + steps("ends", 1),
+            steps("ends", 0) + " " + steps("ends", 0),
+            "a call that goes on to its end pays for what it took"
+        );
+        Same(one.Call("door", 0, 2, 0, 0), 0, "no path");
+        // A call that has said that it goes on to its end gets the steps for it, and others have an end where the program has.
+        foreach (int isToEnd in new[] { 0, 1 })
+        {
+            var poor = Asks(
+                new Services
+                {
+                    Files = Read("starts"),
+                    Folder = Folder(),
+                    Random = b => b.AsSpan().Fill(7),
+                },
+                40000
+            );
+            Begins(End(() => poor.Call("ends", isToEnd)), "Limit: out of fuel", "a program without steps");
+            Same(poor.Memory.Read(1000, 1)[0], isToEnd * 7, "what the call did before");
+        }
+        // An error of the game is none of the files.
+        services.Write = (stream, bytes) => throw new IOException("mine");
+        Same(End(() => one.Call("door", 6, 1, 0, 1)), "IOException: mine", "the game throws");
         // The game may write more, and then the program may have that much too.
         services.WriteFile("a", new byte[4 << 20]);
         Same(new FileInfo(Path.Combine(own, "files.0")).Length, 4 << 20, "the limit is none for the game");
@@ -1497,6 +1685,74 @@ static class Program
         End(() => services.FileNames());
         string said = End(() => services.Flush());
         Begins(said, "IOException: the files in " + services.Folder + ": Could not find", "the error of the disk");
+        try
+        {
+            services.Flush();
+        }
+        catch (IOException e)
+        {
+            Same(e.HResult, new DirectoryNotFoundException().HResult, "and its number");
+        }
+        // A disk without room, as Linux has it for tests, and a folder in the place of a file.
+        string full = Folder();
+        if (File.Exists("/dev/full"))
+        {
+            File.CreateSymbolicLink(Path.Combine(full, "files.1"), "/dev/full");
+            Instance waits = Asks(
+                new Services
+                {
+                    Files = Read("starts"),
+                    Folder = full,
+                    MostBytes = 1 << 20,
+                }
+            );
+            Same(waits.Call("size", 1, 1), -51, "a full disk");
+            // The next call opens the file again.
+            File.Move(Path.Combine(full, "files.1"), Path.Combine(full, "was"));
+            Same(waits.Call("size", 1, 1), 1, "a disk that has room again");
+        }
+        full = Folder();
+        Directory.CreateDirectory(Path.Combine(full, "files.0"));
+        Same(
+            Asks(new Services { Files = Read("starts"), Folder = full }).Call("size", 0, 1),
+            -2,
+            "a folder where the file goes"
+        );
+        Same(
+            Asks(
+                    new Services
+                    {
+                        Files = Read("starts"),
+                        Folder = Folder(),
+                        IsReadOnly = true,
+                    }
+                )
+                .Call("door", 12, 2, -1, 0),
+            -44,
+            "no file"
+        );
+        // Two may read at the same time, and nobody writes then.
+        string shared = Folder();
+        for (int i = 0; i < 3; i++)
+            File.WriteAllBytes(Path.Combine(shared, "files." + i), new byte[10]);
+        foreach (int unused in new[] { 1, 2 })
+        {
+            one = Asks(
+                new Services
+                {
+                    Files = Read("starts"),
+                    Folder = shared,
+                    IsReadOnly = true,
+                }
+            );
+            Same(one.Call("door", 12, 0, -1, 0), 10, "one that only reads");
+            Begins(End(() => one.Call("size", 0, 5)), "NotSupportedException", "and cannot write");
+        }
+        Same(
+            Asks(new Services { Files = Read("starts"), Folder = shared }).Call("door", 12, 0, -1, 0),
+            -29,
+            "one that writes waits"
+        );
         services = new Services { Files = Read("starts") };
         Same(Asks(services).Call("time", 0), 1, "a file system without a folder is asked too");
         // The real one takes more of the game than its own memory holds and than programs may write.

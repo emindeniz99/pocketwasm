@@ -1515,6 +1515,15 @@ static class Program
             ""
 #endif
         );
+        // Who hears of the end of a call begins the next one, which waits for the next frame.
+        one = calls("frame");
+        Frames(1);
+        said = "";
+        one.Begin("solve", (call, error) => one.Begin("solve", say, 3), 1);
+        Frames(1);
+        Is("a call that begins at the end of another one", said, "");
+        Frames(1);
+        Is("comes with the next frame", said + Lines(), "3 ; ");
         // Who hears of the end of a call throws, or takes the component away.
         one = calls("frame");
         Frames(1);
@@ -1693,6 +1702,16 @@ static class Program
             true
         );
         Is("a checked one is not checked again", Asset("test").isChecked, true);
+        // The mark says whether the component checks it. A wrong module that has it does what it likes.
+        foreach (bool isChecked in new[] { false, true })
+        {
+            file = Asset("invalid");
+            Lines();
+            file.isChecked = isChecked;
+            WasmBehaviour.Create(new GameObject(), file);
+            Frames(1);
+            Is("a wrong module, checked " + isChecked, Lines().Contains("could not load it: Invalid: "), !isChecked);
+        }
 #endif
         // A field that does nothing for this source is not there.
         var b = new WasmBehaviour();

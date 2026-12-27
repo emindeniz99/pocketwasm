@@ -3,10 +3,11 @@
   (import "stacks-1" "new" (func $new (param i32 i32) (result i32)))
   (import "stacks-1" "resume" (func $resume (param i32) (result i32)))
   (import "stacks-1" "suspend" (func $suspend))
+  (import "stacks-1" "wait" (func $wait))
   (import "stacks-1" "own" (func $own (param i32 externref)))
   (import "game" "ask" (func $ask (param i32) (result i32)))
-  (table (export "table") 6 funcref)
-  (elem (i32.const 0) $grows $long $asks $early $late $shrinks)
+  (table (export "table") 8 funcref)
+  (elem (i32.const 0) $grows $long $asks $early $late $shrinks $two $answers)
   (global $sum (mut i32) (i32.const 0))
   ;; 400 variables, and stands still.
   (func $many (result i32) (local i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32
@@ -50,6 +51,9 @@
     (global.set $sum (i32.add (local.get 0) (i32.const 3))) (global.set $sum (i32.add (local.get 0) (i32.const 3))) (global.set $sum (i32.add (local.get 0) (i32.const 3)))
     (drop (call $ask (local.get 0))))
   (func $shrinks (param $n i32) (global.set $sum (call $deep (local.get $n))) (global.set $sum (i32.add (global.get $sum) (call $many))))
+  (func $two (param i32 i32))
+  (func $answers (param i32) (result i32) (local.get 0))
+  (func (export "wait") (param i32) (result i32) (call $wait) (local.get 0))
   (func (export "sum") (result i32) (global.get $sum))
   (func (export "make") (param i32 i32) (result i32) (call $new (local.get 0) (local.get 1)))
   (func (export "resume") (param i32) (result i32) (call $resume (local.get 0)))
