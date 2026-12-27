@@ -217,11 +217,11 @@ The hours are an estimate: 400 lines an hour, which is slow reading with this pa
 | 8 | `Heap`, `Exceptions`, `Lowered`, `LoweredHeap`, `Garbage` | 1,676 | 2.5 | what the collector sees, and when |
 | 9 | `Pause`, `Stacks`, `Switching`, `Atomics`, `Joiner`, `NewCode` | 2,391 | 3.5 | what waits while something else runs or goes |
 | 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,224 | 1.8 | files that somebody changed. The curve in `Signature` needs an expert |
-| 11 | `Services`, `Wasi` | 795 | 1.2 | names and sizes that a program chooses. Then plugins/files/files.c, where the file system is |
+| 11 | `Services`, `ServicesFiles`, `Wasi` | 969 | 1.4 | names and sizes that a program chooses. Then plugins/files/files.c, where the file system is |
 | 12 | `Browser`, `Glue`, `Counter` | 1,756 | 2.6 | only with `WASM_BROWSER`. What the browser's engine may do that this core does not, and that each step is counted |
 | 13 | `Simd` | 993 | 1.5 | much, and simple: one operation after the other |
 | 14 | `Compiled`, `Profile`, `Writer` | 2,078 | 3.1 | only when the game brings compiled modules |
-| | all | 20,940 | 31 | |
+| | all | 21,114 | 31 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.
