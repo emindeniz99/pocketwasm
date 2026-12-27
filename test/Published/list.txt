@@ -1,0 +1,45 @@
+# Components that others published, each by its SHA-256. get.py brings them, Program.cs runs them.
+# NAME | WHERE FROM | SHA-256 | FUNCTION or nothing | ARGUMENTS: "text", 5 (u32), true, none, :case, [ list or record ] | WHAT IT SAYS, a regular expression
+
+# Tools for chat programs, from Microsoft's Wassette. get-weather-js traps when it frees its result; wasmtime 52 ends in the same function.
+time-server-js | ghcr.io/microsoft/time-server-js | 72bac76cbdb657f06a3097de1adbae953d83d95356f44ea72b12a9bce5c623c9 | microsoft:time-server-js/time#get-current-time |  | ^20\d\d-\d\d-\d\dT[\d:.]+Z$
+get-weather-js | ghcr.io/microsoft/get-weather-js | b2bf78f7b39e3dea882c5835d0a6248caddc3e097628625ca5f17af7028ae7cf | get-weather | "Paris" | ^Trap: out of bounds memory access, asked GET https://api.openweathermap.org/geo\S+ GET https://api.openweathermap.org/data
+get-open-meteo-weather-js | ghcr.io/microsoft/get-open-meteo-weather-js | 007651a129fb30dc7559d65b3a49a38a3f36837308f9b47de91a97850304a491 | get-weather | "Paris" | ^ok\(21.5\), asked GET https://geocoding-api.open-meteo.com/\S+ GET https://api.open-meteo.com/
+github-js | ghcr.io/microsoft/github-js | 27e9c5eff73689c287aa5e7f2068935ea8730ebf3b1b6c0e16f97551d2cb52ce | get-repository | "a" "b" | GITHUB_TOKEN is not set
+memory-js | ghcr.io/microsoft/memory-js | 1fb2e18a41dbc90243337697463f848b86528c6d81763c7536b2e9230c9ad9f3 | microsoft:memory-js/knowledge-graph-ops#create-entities | [ [ "Ann" "person" [ "likes tea" ] ] ] | Ann
+eval-py | ghcr.io/microsoft/eval-py | c54e3aa24ba0c1434a39eb8638dff854dda8d67340b4318d143bfb4d41d2f80f | eval | "2**100 + len('abc')" | ^ok\(1267650600228229401496703205379\)$
+gomodule-go | ghcr.io/microsoft/gomodule-go | b1432597ca91f6b4e4ab220de41cb2efe3b16b834bae91677b361371b12a36a0 | microsoft:gomodule-go/gomodule#get-latest-versions | "example.com/a" | asked GET https://proxy.golang.org/example.com/a/
+fetch-rs | ghcr.io/microsoft/fetch-rs | cb1c4acad511544cd470fb18f7124ef0fcb3a964d60eee81e1734c46d2a743c9 | fetch | "https://example.com/a" | of the test.*asked GET https://example.com/a
+filesystem-rs | ghcr.io/microsoft/filesystem-rs | 5caafa6e5d9d0cb70d9b7c7304f270676fb582b167f2fd12cdbc5b8ff40fbd94 | write-file | "/a.txt" "hello" | ^ok\(Successfully wrote
+brave-search-rs | ghcr.io/microsoft/brave-search-rs | ff0b3b381cb04762b6ba99fc01f7a3db707081e9e00a8c7c61d36c7607ece731 | search | "wasm" | BRAVE_SEARCH_API_KEY environment variable not set
+arxiv-rs | ghcr.io/microsoft/arxiv-rs | edf27018fd5b40db9c11fbfac6c2369789918516ac2b974da514e5954353b949 | read-paper | "1234.5678" | asked GET 
+
+# Others that give functions
+time | ghcr.io/yoshuawuyts/time | 1c415dd2a46b3a40943c4d37eb685b5a502aa2aa2320baead3519084f5ccf308 | local:time-server/time#get-current-time |  | ^20\d\d-
+fetch | ghcr.io/yoshuawuyts/fetch | ef299a5aaacb64140df3d64567c26ca0d3130766f1e97c97f0ba71e86fdf9def | fetch | "https://example.com/a" | of the test.*asked GET https://example.com/a
+logging-to-stdout | ghcr.io/componentized/logging/to-stdout | 1ed74965d3c6664626795b8d955343edf83a74d06f3312f46dc84be97bf8438c | wasi:logging/logging@0.1.0-draft#log | :warn "shop" "sold out" | sold out
+chroot | ghcr.io/componentized/filesystem/chroot | 89f46287d93eeaad37002c27d32893da886c9ceb17ceca6a46cafca07f620bf2 |  |  | ^starts$
+static-config-factory | ghcr.io/componentized/static-config/factory | 5f8935f2e2abea81f0e873fcd2b7e413f845802337d5b3b2fdfcf2fe9b81a92e |  |  | ^starts$
+valkey-client | ghcr.io/componentized/valkey/client | de468159b746fe317860acd80df0dd3e4a0f298eec003e46b1e343d820daa492 |  |  | ^starts$
+kv-store | ghcr.io/wasmcp/kv-store | 2a9b5c649a6e50366111b52eb82ba05dcb7f2565c1802539d3471bbc73bde640 |  |  | ^starts$
+tools-middleware | ghcr.io/wasmcp/tools-middleware | ade0373c7ad62fe366a6078acdba3ac26bba0a0651303f864c5e3a2b74c697af |  |  | ^starts$
+method-not-found | ghcr.io/wasmcp/method-not-found | 20391362d44b1bf4b5df408a9dbf0db787653cc1236ce97bf8a8fcb80972aec8 |  |  | ^starts$
+stdio-transport | ghcr.io/wasmcp/stdio-transport | 9d8b3ee6350497b9280b2e805ca34b450eb64d6154ea0e30a84de64fba32e2a5 |  |  | ^starts$
+
+# Plugins of the editor Zed, whose functions this test does not give
+zed-html | https://api.zed.dev/extensions/html/0.3.2/download | cf6b564805e3897b26b7b26b0ba467eae05793e458cef849b9544010cc9d9fc7 | init-extension |  | ^none$
+zed-toml | https://api.zed.dev/extensions/toml/1.1.0/download | 196fb18a46c5de6c8cad193b139b71da1e70398cd39e590be58a5f4dc3b296b3 | init-extension |  | ^none$
+zed-dockerfile | https://api.zed.dev/extensions/dockerfile/0.3.0/download | 4af42165f6965c68dcb90ecc69acf8111991745613c1a05d0158c0bb4326bec7 | init-extension |  | ^none$
+
+# Web servers: they start, and only a server of wasi:http can call them
+http-transport | ghcr.io/wasmcp/http-transport | 899d42fdf3252f0ac4268ae96bc30e7eefedd7e486748eaefafdabc2eafdbbd7 |  |  | ^starts$
+hello-rust | ghcr.io/wasmcloud/components/http-hello-world-rust | 81eafa19f34ce616666cc7f7ff5232191a78e60b92f7840f47cc37e164dccaa4 |  |  | ^starts$
+hello-python | ghcr.io/wasmcloud/components/http-hello-world-python | c364aef32f0f25b17bec3eec283cde17f08c5f51c4e339f42360b07f7e79837e |  |  | ^starts$
+hello-typescript | ghcr.io/wasmcloud/components/http-hello-world-typescript | 4edbba90f665c3b687430e4b2b1537a1415b61ae548861248c52329ccc26f620 |  |  | ^starts$
+jsonify | ghcr.io/wasmcloud/components/http-jsonify-rust | 02c3d1390c7cdeb93248d269abaedccce97ed1d9b20a03425126671ef6588d96 |  |  | ^starts$
+counter | ghcr.io/wasmcloud/components/http-keyvalue-counter-rust | 385c4683b6d5533ded5f20787bcde44e8bab7c8485ca4dfa441241970b757316 |  |  | ^starts$
+dog-fetcher | ghcr.io/wasmcloud/components/dog-fetcher-rust | 6e2d6c9071721ffe35a118287ae807d19969bfa1703a7dc657753984c2cc7c4d |  |  | ^starts$
+blobstore | ghcr.io/wasmcloud/components/http-blobstore-rust | d67edf8c7026bb9247a1b824bce582bcee4674c33092fd324709cdc17ea294fe |  |  | ^starts$
+password-checker | ghcr.io/wasmcloud/components/http-password-checker-rust | 90e2d06a7996ff2777813dcb17efaf215d7c807df639c2f8d5f66baf02b088e7 |  |  | ^starts$
+sample-http-rust | ghcr.io/bytecodealliance/sample-wasi-http-rust/sample-wasi-http-rust | 527ca90dd406f432d028b3f5d7819ff3af8a3d38b2cd2e214b76fe9586ecb059 |  |  | ^starts$
+sample-http-js | ghcr.io/bytecodealliance/sample-wasi-http-js/sample-wasi-http-js | aaab592175a04e91064d375a9227d1ca214f0cd5c8ae6a402219c1a32e1c69be |  |  | ^starts$
