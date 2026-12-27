@@ -1205,6 +1205,27 @@ static class Money
             old.Try("count", "a", "5") + "|" + old.Try("count", "b", "5"),
             "false|true"
         );
+        // The device lost its power, or the player looked into the file. An event that does not start then never starts again.
+        foreach (
+            string notes in new[]
+            {
+                "",
+                "{",
+                "null",
+                "{\"day\":20822,\"ids\":[\"a",
+                "{\"ids\":null,\"open\":null,\"giving\":null}",
+                "{\"open\":[null],\"giving\":\"torn/reward/a\"}",
+            }
+        )
+        {
+            demo.Save("torn/given", notes);
+            var torn = new Event(demo, name: "torn");
+            t.Same(
+                "the notes of an event are " + notes,
+                torn.Try("count", "a", "5") + "|" + torn.Try("count", "a", "5"),
+                "true|false"
+            );
+        }
         var many = new Event(demo, name: "many");
         for (int i = 0; i < 30; i++)
         {
