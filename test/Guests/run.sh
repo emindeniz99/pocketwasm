@@ -33,6 +33,9 @@ cp "$cache/guests-rust/wasm32-unknown-unknown/release/guest.wasm" "$out/rust.was
 "$WIT_BINDGEN" c "$wit" -w guest --out-dir "$out/c" > "$out/c.txt" 2>&1 || { cat "$out/c.txt"; exit 1; }
 "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -Wl,--export=__stack_pointer -I "$out/c" "$here/c/plugin.c" "$out/c/guest.c" "$out/c/guest_component_type.o" -o "$out/c.wasm"
 for one in lies liar offers partner; do "$WASM_TOOLS" parse "$here/$one.wat" -o "$out/$one.wasm"; done
-"$here/../../plugins/guests/build.sh" quickjs "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2; "$here/python.sh" "$out"; cp "$here"/script.* "$out/"; sed -n '/^```lua/,/^```/{/^```/!p}' "$here/../../docs/lua.md" > "$out/older.lua"
+"$here/../../plugins/guests/build.sh" quickjs "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2
+# The committed ones are what build.sh makes of the sources of today.
+for one in quickjs lua; do cmp -s "$out/$one.wasm" "$here/../../plugins/guests/engines/$one.wasm" || { echo "WRONG plugins/guests/engines/$one.wasm is older than its source: cp $out/$one.wasm plugins/guests/engines/"; exit 1; }; done
+"$here/python.sh" "$out"; cp "$here"/script.* "$out/"; sed -n '/^```lua/,/^```/{/^```/!p}' "$here/../../docs/lua.md" > "$out/older.lua"
 [ -z "${FILL:-}" ] || { echo "$out"; exit 0; }
 dotnet "$out/program/guests.dll" "$out"

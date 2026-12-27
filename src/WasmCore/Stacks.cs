@@ -123,27 +123,29 @@ namespace WasmCore
             var home = new Instance(module, null, store) { Group = this };
             Resume = (Function)home.Export("resume");
             Suspend = (Function)home.Export("suspend");
-            // The stack begins behind the variable with its number, and comes back to 1. Who suspends goes on with 3, an exception with 5, who waits for the game with 7.
+            // The stack begins behind the variable with its number, and comes back to 1. Who suspends goes on with the cell 4, an exception with 6, who waits for the game with 9.
             Resume.Set(
                 3,
-                new Ins { Op = Op.StackResume },
-                new Ins { Op = Op.StackEnd },
-                new Ins { Op = Op.Return },
-                new Ins { Op = Op.Const },
-                new Ins { Op = Op.Return },
-                new Ins { Op = Op.StackEnd },
-                new Ins { Op = Op.ThrowRef, A = 1 },
-                new Ins { Op = Op.Const, A = 2 },
-                new Ins { Op = Op.Return }
+                Op.StackResume,
+                Op.Rare | Op.StackEnd << 8,
+                0,
+                Op.Return,
+                Op.Const,
+                Op.Return,
+                Op.Rare | Op.StackEnd << 8,
+                0,
+                Op.ThrowRef | 1 << 20,
+                Op.Const | 2L << 32,
+                Op.Return
             );
-            Suspend.Set(1, new Ins { Op = Op.StackSuspend }, new Ins { Op = Op.Return });
+            Suspend.Set(1, Op.StackSuspend, Op.Return);
 #if !WASM_NO_EXCEPTIONS
             Resume.Regions = new[]
             {
                 new Region
                 {
                     To = 1,
-                    Pc = 5,
+                    Pc = 6,
                     At = 1,
                     Reference = true,
                 },
@@ -317,8 +319,8 @@ namespace WasmCore
     static partial class Op
     {
         // Of the register code only.
-        public const int StackResume = 0x13D,
-            StackSuspend = 0x13E,
+        public const int StackResume = 0xE5,
+            StackSuspend = 0xE6,
             StackEnd = 0x13F;
     }
 
@@ -330,11 +332,12 @@ namespace WasmCore
 
     partial class Function
     {
-        internal void Set(int frame, params Ins[] code)
+        internal void Set(int frame, params long[] code)
         {
             Code = code;
             Frame = frame;
-            Locals = Type.Params.Length;
+            Locals = Given = Type.Params.Length;
+            Main = Home.Main;
             Cost = 1;
 #if !WASM_NO_EXCEPTIONS
             Regions = new Region[0];
@@ -344,9 +347,6 @@ namespace WasmCore
 
     partial class Store
     {
-        // Where a function begins that Turn gave.
-        int entry;
-
         // All of them: a saved state knows nothing of them, and a collection has to go through them.
         Stacks.One[] stacks = new Stacks.One[4];
         int stackCount;
@@ -380,9 +380,9 @@ namespace WasmCore
             }
         }
 
-        // The code of "resume" and "suspend". Gives the function that begins at entry, or null when the one at depth goes on.
+        // The code of "resume" and "suspend". The function at depth goes on. False when it is out of fuel.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        Function Turn(int op, Function f, int pc, int fp, int bottom)
+        bool Turn(int op, Function f, int pc, int fp, int bottom)
         {
             Stacks group = f.Home.Group;
             Stacks.One one;
@@ -401,8 +401,8 @@ namespace WasmCore
                 Pending p = one.Waits;
                 if (p != null && !p.IsHere(this))
                 {
-                    frames[d * 3 + 1] = 7;
-                    return null;
+                    frames[d * 3 + 1] = 9;
+                    return true;
                 }
                 one.Waits = null;
 #endif
@@ -414,9 +414,9 @@ namespace WasmCore
                 else
                 {
                     depth++;
-                    Stack[entry = fp + 1] = one.Argument;
+                    Stack[fp + 1] = one.Argument;
                     // What stood there may not keep anything.
-                    clean = Math.Min(clean, entry);
+                    clean = Math.Min(clean, fp + 1);
                     one.First = null;
                 }
                 one.IsOpen = true;
@@ -424,13 +424,19 @@ namespace WasmCore
                 if (p != null)
                     Give(p, fp + 1);
 #endif
-                return first;
+                if (first == null)
+                    return true;
+                // As at Enter: Fuel has the place of what runs too much.
+                Fuel -= pc;
+                bool goes = Begin(first, fp + 1);
+                Fuel += pc;
+                return goes;
             }
             for (d--; d >= bottom && Functions[frames[d * 3]] != group.Resume; d--) { }
             if (d < bottom)
                 Fail.Trap("nobody resumed this one");
-            Stands(d, fp + f.Frame, 3);
-            return null;
+            Stands(d, fp + f.Frame, 4);
+            return true;
         }
 
         // The stack that the "resume" of the frame d runs stands still, with registers up to end. That one goes on at pc.
@@ -470,7 +476,7 @@ namespace WasmCore
             Pending p = running.Waits;
             running.Waits = null;
             p.At += running.At - frames[d * 3 + 2] - 1;
-            Stands(d, depth == d ? fp + 1 : fp + f.Frame, 7).Waits = p;
+            Stands(d, depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
         }
 #endif
 
@@ -512,7 +518,7 @@ namespace WasmCore
                 most = end;
             for (int i = 0; i < c.Calls; i += 3)
                 most = Math.Max(most, at + c.Frames[i + 2] + Functions[c.Frames[i]].Frame);
-            if (most > Stack.Length || depth + c.Calls / 3 > limits.Depth)
+            if (most > limits.Registers || depth + c.Calls / 3 > limits.Depth)
                 Fail.Limit("call stack exhausted");
             Spend(c.Size >> 3);
             Array.Copy(c.Registers, 0, Stack, at, c.Size);

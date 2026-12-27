@@ -20,6 +20,8 @@ one 1 "" "$count" & pids+=($!)
 one 2 "simd tail exceptions" "$count" & pids+=($!)
 one 3 "simd" "$count" & pids+=($!)
 one 4 "tail exceptions" "$count" & pids+=($!)
+# Functions with more registers than an instruction can name.
+one 16 "simd tail exceptions many" "$count" & pids+=($!)
 # Where each trap was, call by call.
 one 11 "where simd tail exceptions memories" "$count" make.js objects/ -where & pids+=($!)
 one 12 "where simd exceptions" "$count" objects.js objects/ -where & pids+=($!)

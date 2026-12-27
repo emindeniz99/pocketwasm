@@ -44,23 +44,30 @@ namespace WasmCore
             return Refused ? "unreachable, after Limits.Bytes allowed no more memory" : "unreachable";
         }
 
-        // Registers of all running functions, and where to go on after a call.
+        // Registers of all running functions, and where to go on after a call. The main loop looks at 4096 of them at once, so there are as many more than the limit allows: it is limits.Registers that everybody compares with.
         internal readonly long[] Stack;
 
         // From here on they hold what other calls left there. Where stacks of a module take turns that would keep objects, and the stacks that these know, for good: so a function that needs more of them clears them first. The end where nobody asks for that.
-        int clean;
+        int clean
+        {
+            get { return Stack.Length - unclean; }
+            set { unclean = Stack.Length - value; }
+        }
+
+        // How many there are, with the window behind the last register, because the main loop compares with the end of the array.
+        int unclean = Cell.Window;
 
         // Three for each call: the function, its next instruction, its first register.
         readonly int[] frames;
 
-        // The number of instructions of the longest function.
+        // The number of cells of the longest function.
         internal int Longest;
 
         public Store(Limits limits = null)
         {
             this.limits = limits = limits ?? new Limits();
             Fuel = limits.Fuel;
-            Stack = new long[clean = limits.Registers];
+            Stack = new long[limits.Registers + Cell.Window];
             frames = new int[limits.Depth * 3 + 3];
             NoMemory = new Memory(this, 0L, 0L);
 #if !WASM_NO_FUNCTION_REFERENCES
@@ -135,18 +142,35 @@ namespace WasmCore
                 Fail.Memory("code");
         }
 
+        // The start of a function that has no code yet, or needs registers that hold something: what the main loop does at Enter for the others. It goes on at Resume. False when it is out of fuel.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        void Clean(Function f, int fp)
+        bool Begin(Function f, int fp)
         {
+            At(f, 0);
+            if (f.Code == null)
+                Compile(f);
             int end = fp + f.Frame,
-                from = Math.Max(clean, fp + f.Type.Params.Length);
-            if (end > Stack.Length)
-            {
-                At(f, 0);
+                variables = fp + f.Given;
+            if (end > limits.Registers)
                 Fail.Limit("call stack exhausted");
+            if (end > clean)
+            {
+                int from = Math.Max(clean, variables);
+                clean = Math.Min(end + 64, limits.Registers);
+                Array.Clear(Stack, from, clean - from);
             }
-            clean = Math.Min(end + 64, Stack.Length);
-            Array.Clear(Stack, from, clean - from);
+            Array.Clear(Stack, variables, f.Locals - f.Given);
+            if (f.Constants != null)
+                Array.Copy(f.Constants, 0, Stack, fp + f.Locals - Compiler.MostKept, f.Constants.Length);
+#if !WASM_NO_SIMD
+            if (f.Wide)
+                Array.Clear(High(), variables, f.Locals - f.Given);
+#endif
+            Stay(f, 0, fp);
+            if ((Fuel -= f.Cost) >= 0)
+                return true;
+            Stop(f, 0, fp);
+            return false;
         }
 
         // Lets the code of a function go, and says what it counted. It is made again at the next call.
@@ -154,12 +178,13 @@ namespace WasmCore
         {
             if (f.Code == null)
                 return 0;
-            long bytes = f.Code.Length * 16L;
+            long bytes = f.Code.Length * 8L;
 #if !WASM_NO_EXCEPTIONS
             bytes += f.Regions.Length * (long)Region.Bytes;
             f.Regions = null;
 #endif
             f.Code = null;
+            f.Frame = Function.Unmade;
             return bytes;
         }
 
@@ -271,10 +296,6 @@ namespace WasmCore
 #endif
             if (nesting > limits.Nesting)
                 Fail.Limit("C# and the module call each other too deep: Limits.Nesting");
-#if !WASM_NO_PAUSE
-            if (depth > limits.Depth)
-                Fail.Limit("call stack exhausted");
-#endif
             Arguments(f, arguments, at);
 #if !WASM_NO_PAUSE
             // What cannot stop does not end where the steps of a frame do.
@@ -358,7 +379,7 @@ namespace WasmCore
             if (Functions[f.Address] != f)
                 Fail.Trap("the function belongs to a joined module that is gone");
 #endif
-            if (at + Math.Max(parameters.Length, f.Type.Results.Length) >= Stack.Length)
+            if (at + Math.Max(parameters.Length, f.Type.Results.Length) >= limits.Registers)
                 Fail.Limit("call stack exhausted");
             int n = 0;
             for (int i = 0; i < parameters.Length; i++)
@@ -435,7 +456,7 @@ namespace WasmCore
             }
 #endif
             int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
-            if (end >= Stack.Length)
+            if (end >= limits.Registers)
                 Fail.Limit("call stack exhausted");
 #if !WASM_NO_GC
             if (crowded)

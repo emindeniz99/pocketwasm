@@ -167,7 +167,6 @@
   "Ends at": "Bitişi",
   "Button to play": "Oynama düğmesi",
   "Text on the button of the event": "Etkinlik düğmesindeki yazı",
-  "Days since the first start, at least": "İlk açılıştan beri en az kaç gün",
   "Win five, get a chest": "Beş kazan, sandığı kap",
   "Win {levels} levels and get {things}.": "{levels} bölüm kazan, {things} senin olsun.",
   "Play": "Oyna",
@@ -189,5 +188,17 @@
   "{things} more for you!": "{things} daha senin!",
   "Message on the phone a day later": "Bir gün sonra telefona gelen mesaj",
   "A balloon is over your town again.": "Kasabanın üstünde yine bir balon var.",
-  "Empty: none. The player gets it only when they allow messages.": "Boş: yok. Oyuncu mesajlara izin verdiyse gelir."
+  "Empty: none. The player gets it only when they allow messages.": "Boş: yok. Oyuncu mesajlara izin verdiyse gelir.",
+  "From how many days after the first start on": "İlk açılıştan kaç gün sonra başlasın",
+  "0: at once. More than that needs version 2 of the game.": "0: hemen. Daha fazlası oyunun 2. sürümünü ister.",
+  "For whom": "Kimler için",
+  "Whether the player has bought an offer before.": "Oyuncunun daha önce bir teklif satın alıp almadığı.",
+  "everybody": "herkes",
+  "buyers": "satın almış olanlar",
+  "others": "satın almamış olanlar",
+  "Only in these countries": "Yalnızca bu ülkelerde",
+  "Empty: in all. TR, DE, US and so on. It needs version 2 of the game, and a player whose country the game does not know gets nothing.": "Boş: hepsinde. TR, DE, US gibi. Oyunun 2. sürümünü ister ve ülkesi bilinmeyen oyuncu hiçbir şey almaz.",
+  "Country": "Ülke",
+  "two capital letters, such as TR": "iki büyük harf, örneğin TR",
+  "Has bought before": "Daha önce satın aldı"
 }

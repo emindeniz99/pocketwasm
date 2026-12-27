@@ -4,13 +4,16 @@
   (component $Eight
     (import "next" (func $next (param "text" string) (result string)))
     (core module $Memory
-      (memory (export "m") 1 40) (global $at (mut i32) (i32.const 1024))
+      (memory (export "m") 1 40) (global $at (mut i32) (i32.const 1024)) (global $log (mut i64) (i64.const 0))
       (func (export "r") (param i32 i32 i32 i32) (result i32) (local $new i32)
+        (global.set $log (i64.add (i64.mul (global.get $log) (i64.const 100)) (i64.extend_i32_u (local.get 3))))
         (local.set $new (i32.and (i32.add (global.get $at) (i32.const 1)) (i32.const -2)))
         (if (i32.gt_u (i32.add (local.get $new) (local.get 3)) (i32.shl (memory.size) (i32.const 16)))
           (then (if (i32.eq (memory.grow (i32.add (i32.shr_u (local.get 3) (i32.const 16)) (i32.const 1))) (i32.const -1)) (then unreachable))))
         (if (local.get 0) (then (memory.copy (local.get $new) (local.get 0) (select (local.get 1) (local.get 3) (i32.lt_u (local.get 1) (local.get 3))))))
         (global.set $at (i32.add (local.get $new) (local.get 3))) (local.get $new))
+      ;; the sizes that were asked for since the last time, two digits each
+      (func (export "asked") (result i64) (global.get $log) (global.set $log (i64.const 0)))
       ;; a text that is longer than the place that was asked for
       (func (export "fits") (param i32) (if (i32.gt_u (local.get 0) (global.get $at)) (then unreachable)))
       ;; what is no text without the bytes behind it
@@ -21,19 +24,23 @@
     (core module $M (import "" "next" (func $next (param i32 i32 i32))) (import "" "m" (memory 1)) (import "" "fits" (func $fits (param i32)))
       (func (export "raw") (param i32 i32) (result i32) (call $next (local.get 0) (local.get 1) (i32.const 16)) (i32.const 16))
       (func (export "f") (param i32 i32) (result i32) (call $fits (i32.add (local.get 0) (local.get 1))) (call $next (local.get 0) (local.get 1) (i32.const 16)) (i32.const 16)))
+    (func (export "asked") (result u64) (canon lift (core func $mem "asked")))
     (core instance $i (instantiate $M (with "" (instance (export "next" (func $next)) (export "m" (memory $mem "m")) (export "fits" (func $mem "fits"))))))
     (func (export "f") (param "text" string) (result string) (canon lift (core func $i "f") string-encoding=utf8 (memory (core memory $mem "m")) (realloc (core func $mem "r")) (post-return (core func $mem "again"))))
     (func (export "raw") (param "at" u32) (param "length" u32) (result string) (canon lift (core func $i "raw") string-encoding=utf8 (memory (core memory $mem "m")) (realloc (core func $mem "r")))))
   (component $Sixteen
     (import "next" (func $next (param "text" string) (result string)))
     (core module $Memory
-      (memory (export "m") 1 40) (global $at (mut i32) (i32.const 1024))
+      (memory (export "m") 1 40) (global $at (mut i32) (i32.const 1024)) (global $log (mut i64) (i64.const 0))
       (func (export "r") (param i32 i32 i32 i32) (result i32) (local $new i32)
+        (global.set $log (i64.add (i64.mul (global.get $log) (i64.const 100)) (i64.extend_i32_u (local.get 3))))
         (local.set $new (i32.and (i32.add (global.get $at) (i32.const 1)) (i32.const -2)))
         (if (i32.gt_u (i32.add (local.get $new) (local.get 3)) (i32.shl (memory.size) (i32.const 16)))
           (then (if (i32.eq (memory.grow (i32.add (i32.shr_u (local.get 3) (i32.const 16)) (i32.const 1))) (i32.const -1)) (then unreachable))))
         (if (local.get 0) (then (memory.copy (local.get $new) (local.get 0) (select (local.get 1) (local.get 3) (i32.lt_u (local.get 1) (local.get 3))))))
         (global.set $at (i32.add (local.get $new) (local.get 3))) (local.get $new))
+      ;; the sizes that were asked for since the last time, two digits each
+      (func (export "asked") (result i64) (global.get $log) (global.set $log (i64.const 0)))
       ;; a text that is longer than the place that was asked for
       (func (export "fits") (param i32) (if (i32.gt_u (local.get 0) (global.get $at)) (then unreachable)))
       ;; what is no text without the bytes behind it
@@ -44,19 +51,23 @@
     (core module $M (import "" "next" (func $next (param i32 i32 i32))) (import "" "m" (memory 1)) (import "" "fits" (func $fits (param i32)))
       (func (export "raw") (param i32 i32) (result i32) (call $next (local.get 0) (local.get 1) (i32.const 16)) (i32.const 16))
       (func (export "f") (param i32 i32) (result i32) (call $fits (i32.add (local.get 0) (i32.shl (local.get 1) (i32.const 1)))) (call $next (local.get 0) (local.get 1) (i32.const 16)) (i32.const 16)))
+    (func (export "asked") (result u64) (canon lift (core func $mem "asked")))
     (core instance $i (instantiate $M (with "" (instance (export "next" (func $next)) (export "m" (memory $mem "m")) (export "fits" (func $mem "fits"))))))
     (func (export "f") (param "text" string) (result string) (canon lift (core func $i "f") string-encoding=utf16 (memory (core memory $mem "m")) (realloc (core func $mem "r")) (post-return (core func $mem "again"))))
     (func (export "raw") (param "at" u32) (param "length" u32) (result string) (canon lift (core func $i "raw") string-encoding=utf16 (memory (core memory $mem "m")) (realloc (core func $mem "r")))))
   (component $Latin
     (import "next" (func $next (param "text" string) (result string)))
     (core module $Memory
-      (memory (export "m") 1 40) (global $at (mut i32) (i32.const 1024))
+      (memory (export "m") 1 40) (global $at (mut i32) (i32.const 1024)) (global $log (mut i64) (i64.const 0))
       (func (export "r") (param i32 i32 i32 i32) (result i32) (local $new i32)
+        (global.set $log (i64.add (i64.mul (global.get $log) (i64.const 100)) (i64.extend_i32_u (local.get 3))))
         (local.set $new (i32.and (i32.add (global.get $at) (i32.const 1)) (i32.const -2)))
         (if (i32.gt_u (i32.add (local.get $new) (local.get 3)) (i32.shl (memory.size) (i32.const 16)))
           (then (if (i32.eq (memory.grow (i32.add (i32.shr_u (local.get 3) (i32.const 16)) (i32.const 1))) (i32.const -1)) (then unreachable))))
         (if (local.get 0) (then (memory.copy (local.get $new) (local.get 0) (select (local.get 1) (local.get 3) (i32.lt_u (local.get 1) (local.get 3))))))
         (global.set $at (i32.add (local.get $new) (local.get 3))) (local.get $new))
+      ;; the sizes that were asked for since the last time, two digits each
+      (func (export "asked") (result i64) (global.get $log) (global.set $log (i64.const 0)))
       ;; a text that is longer than the place that was asked for
       (func (export "fits") (param i32) (if (i32.gt_u (local.get 0) (global.get $at)) (then unreachable)))
       ;; what is no text without the bytes behind it
@@ -67,6 +78,7 @@
     (core module $M (import "" "next" (func $next (param i32 i32 i32))) (import "" "m" (memory 1)) (import "" "fits" (func $fits (param i32)))
       (func (export "raw") (param i32 i32) (result i32) (call $next (local.get 0) (local.get 1) (i32.const 16)) (i32.const 16))
       (func (export "f") (param i32 i32) (result i32) (call $fits (i32.add (local.get 0) (select (i32.shl (local.get 1) (i32.const 1)) (local.get 1) (i32.shr_u (local.get 1) (i32.const 31))))) (call $next (local.get 0) (local.get 1) (i32.const 16)) (i32.const 16)))
+    (func (export "asked") (result u64) (canon lift (core func $mem "asked")))
     (core instance $i (instantiate $M (with "" (instance (export "next" (func $next)) (export "m" (memory $mem "m")) (export "fits" (func $mem "fits"))))))
     (func (export "f") (param "text" string) (result string) (canon lift (core func $i "f") string-encoding=latin1+utf16 (memory (core memory $mem "m")) (realloc (core func $mem "r")) (post-return (core func $mem "again"))))
     (func (export "raw") (param "at" u32) (param "length" u32) (result string) (canon lift (core func $i "raw") string-encoding=latin1+utf16 (memory (core memory $mem "m")) (realloc (core func $mem "r")))))
@@ -89,6 +101,9 @@
   (instance $narrow (instantiate $Sixteen (with "next" (func $eight0 "f"))))
   (instance $wide (instantiate $Eight (with "next" (func $sixteen0 "f"))))
   (instance $large (instantiate $Latin (with "next" (func $eight0 "f"))))
+  (export "eight-asked" (func $eight0 "asked")) (export "sixteen-asked" (func $sixteen0 "asked")) (export "latin-asked" (func $latin0 "asked"))
+  (export "wide" (func $wide "f")) (export "narrow" (func $narrow "f")) (export "large" (func $large "f"))
+  (instance $odd (instantiate $Eight (with "next" (func $latin0 "f")))) (export "odd" (func $odd "f"))
   (export "eight-raw" (func $eight0 "raw")) (export "sixteen-raw" (func $sixteen0 "raw")) (export "latin-raw" (func $latin0 "raw"))
   (export "wide-raw" (func $wide "raw")) (export "narrow-raw" (func $narrow "raw")) (export "large-raw" (func $large "raw"))
   ;; a number as a letter, whatever it is

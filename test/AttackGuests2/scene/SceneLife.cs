@@ -95,18 +95,15 @@ public class SceneLife : MonoBehaviour
         }
     }
 
-    // The loop of docs/guests.md and unity/README.md.
-    public class Loop : MonoBehaviour
+    // A window with a long call, as unity/README.md shows it.
+    public class Window : MonoBehaviour
     {
         public WasmBehaviour Plugin;
         public long Result = -1;
 
-        public IEnumerator Solve(int n)
+        public void Solve(int n)
         {
-            Execution call = Plugin.Instance.Begin("solve", n);
-            while (!call.RunFor(0.2))
-                yield return null;
-            Result = call.Result;
+            Plugin.Begin("solve", (call, error) => Result = call.Result, n);
         }
     }
 
@@ -256,7 +253,7 @@ public class SceneLife : MonoBehaviour
         yield return null;
     }
 
-    // ---- a loop that has lost its object
+    // ---- a window that closes in the middle of its call
 
     IEnumerator Lost()
     {
@@ -265,39 +262,29 @@ public class SceneLife : MonoBehaviour
             WasmBehaviour b = Make("plugin");
             yield return null;
             yield return null;
-            var owner = new GameObject("window").AddComponent<Loop>();
+            var owner = new GameObject("window").AddComponent<Window>();
             owner.Plugin = b;
-            owner.StartCoroutine(owner.Solve(20000000));
+            owner.Solve(20000000);
             yield return null;
             // The window closes in the middle of the call.
             if (how == "destroyed")
                 Destroy(owner.gameObject);
             else
                 owner.gameObject.SetActive(false);
-            yield return null;
-            yield return null;
-            string end = End(() => b.Call("count"));
-            Say("a call after the object of a coroutine was " + how, end == "", end);
             int told = Told.Count;
-            for (int i = 0; i < 20; i++)
+            for (int i = 0; i < 1000 && owner.Result < 0; i++)
                 yield return null;
+            yield return null;
+            Say("the call of a window that was " + how, owner.Result == 20000000, owner.Result + " " + b.Error);
+            string end = End(() => b.Call("count"));
+            Say("a call after a window was " + how, end == "", end);
             Say(
-                "the Frame Function after the object of a coroutine was " + how,
+                "the Frame Function after a window was " + how,
                 Told.Count > told,
-                "it is not called any more, and no line says so: Error is " + (b.Error ?? "null")
+                b.Error ?? "it is not called any more"
             );
             if (how == "switched off")
-            {
-                owner.gameObject.SetActive(true);
-                for (int i = 0; i < 20; i++)
-                    yield return null;
-                Say(
-                    "the coroutine after its object is on again",
-                    owner.Result == 20000000,
-                    "Unity does not go on with it, and nobody else does"
-                );
                 Destroy(owner.gameObject);
-            }
             Destroy(b.gameObject);
             yield return null;
         }

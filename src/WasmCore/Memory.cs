@@ -24,8 +24,17 @@ namespace WasmCore
             InWords = (Piece >> 2) - 1; // Compiled.cs relies on it: each piece has this length.
         internal int[][] Words = NoWords.List;
 
-        // The word around address e, and the place of it for one who writes.
+        // The list and its pieces are never null here, and each piece has InWords + 1 words. So il2cpp leaves out what could not fail. Its check of the list is the check of the standard, and stays.
+        [Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]
+        [Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, false)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static ref int In(int[] piece, long e)
+        {
+            return ref piece[(int)e >> 2 & InWords];
+        }
+
         // What the main loop looks at first, so that a trap knows its place. IL2CPP's own check of the list says the same and goes away.
+        [Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static bool IsOutside(int[][] m, long e)
         {
@@ -39,30 +48,34 @@ namespace WasmCore
             return (e & 7) != 0;
         }
 
+        // The word around address e, and the place of it for one who writes.
+        [Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int At(int[][] m, long e)
         {
             int[] q = m[(int)(e >> Log)];
-            return q != null ? q[(int)e >> 2 & InWords] : 0;
+            return q != null ? In(q, e) : 0;
         }
 
+        [Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static ref int To(int[][] m, long e)
         {
-            return ref (m[(int)(e >> Log)] ?? Make(m, e))[(int)e >> 2 & InWords];
+            return ref In(m[(int)(e >> Log)] ?? Make(m, e), e);
         }
 
         // The same for 8 bytes.
+        [Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static long AtLong(int[][] m, long e)
         {
             if ((e & 7) != 0)
                 return Get(m, e, 8);
             int[] q = m[(int)(e >> Log)];
-            int k = (int)e >> 2 & InWords;
-            return q != null ? (uint)q[k] | (long)q[k + 1] << 32 : 0;
+            return q != null ? (uint)In(q, e) | (long)In(q, e + 4) << 32 : 0;
         }
 
+        [Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void ToLong(int[][] m, long e, long x)
         {
@@ -72,9 +85,8 @@ namespace WasmCore
                 return;
             }
             int[] q = m[(int)(e >> Log)] ?? Make(m, e);
-            int k = (int)e >> 2 & InWords;
-            q[k + 1] = (int)(x >> 32);
-            q[k] = (int)x;
+            In(q, e + 4) = (int)(x >> 32);
+            In(q, e) = (int)x;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

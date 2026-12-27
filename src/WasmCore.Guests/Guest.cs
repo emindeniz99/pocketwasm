@@ -36,7 +36,7 @@ namespace WasmCore
     [AttributeUsage(AttributeTargets.Class)]
     public sealed class GuestExportsAttribute : Attribute
     {
-        /// <param name="name">Such as "shop" for the interface guest:shop/shop, or the whole name of an interface that somebody else wrote: "aprv:verifier/verify@0.2.0".</param>
+        /// <param name="name">Such as "shop" for the interface guest:shop/shop, or the whole name of an interface that somebody else wrote: "aprv:verifier/verify@0.2.0". Empty for functions that stand in the world itself and in no interface.</param>
         public GuestExportsAttribute(string name) { }
     }
 

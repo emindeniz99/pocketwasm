@@ -1,5 +1,5 @@
 {
-  "game": {},
+  "game": {"level": 12, "bought": [], "facts": {"language": "en", "country": "US", "platform": "ios", "app": "1.0.0", "days": 40}, "has": true, "saved": null},
   "tests": [
     {
       "name": "counts and begins",
@@ -21,6 +21,13 @@
       "name": "much too late",
       "steps": [
         {"call": "start", "with": [{"text": "Tournament begins in", "until": "2027-01-01T10:00:00Z", "now": "Tournament is on!", "minutesAfter": 120}], "gives": false}
+      ]
+    },
+    {
+      "name": "not for a player of this level",
+      "game": {"level": 4},
+      "steps": [
+        {"call": "start", "with": [{"text": "Tournament begins in", "until": "2027-01-01T18:00:00Z", "now": "Tournament is on!", "minutesAfter": 120, "minimumLevel": 5, "minimumDays": 0, "buyers": "everybody", "countries": []}]}
       ]
     }
   ]

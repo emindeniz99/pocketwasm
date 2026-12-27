@@ -13,9 +13,11 @@ folder = Path(tempfile.mkdtemp(prefix="profile."))
 for f in (here.parent / "src/WasmCore").glob("*.cs"):
     text = f.read_text()
     if f.name == "Interpreter.cs":
-        text = replace(text, "switch (i.Op) { case Op.Unreachable", "Count[i.Op]++; Pairs[(before & 1023) * 1024 + (i.Op & 1023)]++; before = i.Op;\n				switch (i.Op)\n				{\n					case Op.Unreachable")
+        # The rare ones have their number in the bits behind Op.Rare.
+        text = replace(text, "long i = Cell.At(c, pc++);", "long i = Cell.At(c, pc++); int op = (byte)i == Op.Rare ? (int)(i >> 8) & 0x7FF : (byte)i; Count[op]++; Pairs[(before & 1023) * 1024 + (op & 1023)]++; before = op;")
         text = replace(text, "void Run(Function to, int at)", "public static long[] Count = new long[2048], Pairs = new long[1 << 20]; static int before;\n		void Run(Function to, int at)")
     (folder / f.name).write_text(text)
+# Those of the register code come last and count.
 names = {int(v, 0): k for line in (folder / "Operations.cs").read_text().split("\n") for k, v in re.findall(r"(\w+) = (0x[0-9A-F]+)", line)}
 main = replace((here / "programs/Loads.cs").read_text(), "return 0; } }", """		for (int i = 0; i < 2048; i++) if (WasmCore.Store.Count[i] > 0) Console.WriteLine("ONE\\t" + i + "\\t" + WasmCore.Store.Count[i]);
 		for (int i = 0; i < 1 << 20; i++) if (WasmCore.Store.Pairs[i] > 0) Console.WriteLine("TWO\\t" + i + "\\t" + WasmCore.Store.Pairs[i]);
@@ -30,7 +32,11 @@ wat = {0x20: "copy", 0x21: "copy range", 0x41: "const", 0x28: "i32.load", 0x29: 
        0x37: "i64.store", 0x38: "f32.store", 0x39: "f64.store", 0x3A: "i32.store8", 0x3B: "i32.store16", 0x45: "i32.eqz", 0x50: "i64.eqz", 0x6A: "i32.add", 0x6B: "i32.sub", 0x6C: "i32.mul", 0x71: "i32.and", 0x72: "i32.or", 0x73: "i32.xor",
        0x74: "i32.shl", 0x75: "i32.shr_s", 0x76: "i32.shr_u", 0x7C: "i64.add", 0x7D: "i64.sub", 0x83: "i64.and", 0x84: "i64.or", 0x86: "i64.shl", 0x87: "i64.shr_s", 0x88: "i64.shr_u", 0xA0: "f64.add", 0xA2: "f64.mul", 0xAC: "i64.extend_s", 0xAD: "i64.extend_u"}
 compare = ["eq", "ne", "lt_s", "lt_u", "gt_s", "gt_u", "le_s", "le_u", "ge_s", "ge_u"]
-wat.update({0x46 + i: "i32." + c for i, c in enumerate(compare)}); wat.update({0x51 + i: "i64." + c for i, c in enumerate(compare)}); wat.update({0x120 + i: "br_if " + c for i, c in enumerate(compare)}); wat.update({0x12A + i: "br_if " + c + " const" for i, c in enumerate(compare)})  # noqa: E702
+wat.update({0x46 + i: "i32." + c for i, c in enumerate(compare)})
+wat.update({0x51 + i: "i64." + c for i, c in enumerate(compare)})
+first = {k: v for v, k in names.items()}
+wat.update({first["BrIfCompare"] + i: "br_if " + c for i, c in enumerate(["eq", "ne", "lt_s", "lt_u", "le_s", "le_u"])})
+wat.update({first["BrIfCompareConst"] + i: "br_if " + c + " const" for i, c in enumerate(["eq", "ne", "lt_s", "lt_u", "ge_s", "ge_u"])})
 
 
 def name(op):

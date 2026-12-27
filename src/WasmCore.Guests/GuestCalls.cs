@@ -28,7 +28,7 @@ namespace WasmCore.Generated
             {
                 int blank = names[i].IndexOf(' ');
                 string signature = names[i].Substring(blank + 1),
-                    name = at + "#" + names[i].Substring(0, blank);
+                    name = (at.Length > 0 ? at + "#" : "") + names[i].Substring(0, blank);
                 names[i] = name;
                 var f = guest.Export(name) as Function;
                 if (f == null && canLack)
