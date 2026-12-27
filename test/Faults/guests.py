@@ -31,7 +31,7 @@ def notice(fault, folder, filled):
     """None when the tests see nothing wrong, else what they said."""
     name, file, old, new = fault
     copy = Path(tempfile.mkdtemp(dir=folder))
-    for one in ["src", "plugins/guests", "test/Guests", "test/AttackGuests", "test/AttackGuests2"]:
+    for one in ["src", "plugins/guests", "tools/started", "test/Guests", "test/AttackGuests", "test/AttackGuests2"]:
         shutil.copytree(project / one, copy / one, ignore=shutil.ignore_patterns("obj", "bin", "target"))
     (copy / "test/AttackAround").mkdir()
     shutil.copy(project / "test/AttackAround/Tests.cs", copy / "test/AttackAround")
@@ -48,7 +48,7 @@ def notice(fault, folder, filled):
         path.write_text(code[:places[0][0]] + new + code[places[0][1]:], encoding="utf-8")
     modules = copy / "modules"
     shutil.copytree(filled, modules)
-    engines = {"quickjs.c": ["quickjs"], "lua.c": ["lua"], "guest.h": ["quickjs", "lua"]}.get(Path(file).name, [])
+    engines = {"quickjs.c": ["quickjs"], "lua.c": ["lua"], "python.c": ["python"], "guest.h": ["quickjs", "lua"]}.get(Path(file).name, [])
     for engine in engines:
         made = subprocess.run([copy / "plugins/guests/build.sh", engine, *([published] if engine == "quickjs" else []), modules / (engine + ".wasm")], capture_output=True, text=True)
         if made.returncode:
@@ -82,7 +82,7 @@ def attack(copy, modules, program, file):
         if made.returncode:
             return "the build of the attack: " + next(line for line in made.stdout.split("\n") if "error" in line)[-200:]
     known, cases = copy / "test/AttackGuests/known.txt", copy / "test/AttackGuests/names/cases.txt"
-    for command in [["names/names.dll", cases, copy / "cases", known]] + [["run/attack.dll", modules, known, part] for part in ["plug", "js", "lua"]] + [["checked/attack.dll", modules, known, "checked"]]:
+    for command in [["names/names.dll", cases, copy / "cases", known]] + [["run/attack.dll", modules, known, part] for part in ["plug", "js", "lua", *(["python"] if (modules / "python.wasm").exists() else [])]] + [["checked/attack.dll", modules, known, "checked"]]:
         run = subprocess.run(["dotnet", copy / command[0], *command[1:]], capture_output=True, text=True, timeout=400, env={**os.environ, **TOOLS})
         said = [line for line in (run.stdout + run.stderr).split("\n") if line.startswith("WRONG") or "Unhandled" in line]
         if said or run.returncode:
@@ -126,6 +126,10 @@ def main():
         if not only and (said := notice(("", "", "", ""), folder, filled)):
             sys.exit("without a fault the tests say: " + said)
         chosen = [f for f in faults() if only in f[0]]
+        if not (Path(filled) / "python.wasm").exists():
+            # test/Guests/python.sh says how it comes.
+            print("LEFT OUT the faults in python.c: PYTHON=1 builds Python")
+            chosen = [f for f in chosen if not f[1].endswith("python.c")]
         missed = 0
         with ThreadPoolExecutor(3) as pool:
             for (name, *_), said in zip(chosen, pool.map(lambda f: notice(f, folder, filled), chosen)):

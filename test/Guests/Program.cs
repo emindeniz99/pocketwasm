@@ -26,16 +26,33 @@ static class Program
         Offered.Good(file("rust.wasm"));
         Offered.Lies(file("offers.wasm"));
         Damaged.All(file("liar.wasm"), 50000);
-        foreach (string name in new[] { "JavaScript", "Lua" })
+        foreach (string name in new[] { "JavaScript", "Lua", "Python" })
         {
-            string script = name == "Lua" ? "script.lua" : "script.js";
+            // It takes minutes to make: python.sh.
+            if (name == "Python" && !File.Exists(Path.Combine(a[0], "python.wasm")))
+            {
+                Console.WriteLine("LEFT OUT Python");
+                continue;
+            }
+            string script =
+                name == "Lua" ? "script.lua"
+                : name == "Python" ? "script.py"
+                : "script.js";
             Scripted.All(
                 new Language
                 {
                     Name = name,
-                    Module = new WasmCore.Module(file(name == "Lua" ? "lua.wasm" : "quickjs.wasm")),
+                    Module = new WasmCore.Module(
+                        file(
+                            name == "Lua" ? "lua.wasm"
+                            : name == "Python" ? "python.wasm"
+                            : "quickjs.wasm"
+                        )
+                    ),
+                    Bare = name == "Python" ? new WasmCore.Module(file("python-bare.wasm")) : null,
                     Script = script,
                     Text = File.ReadAllText(Path.Combine(a[0], script)),
+                    Older = name == "Lua" ? File.ReadAllText(Path.Combine(a[0], "older.lua")) : null,
                 }
             );
         }

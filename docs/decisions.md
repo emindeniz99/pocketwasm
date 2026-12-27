@@ -58,6 +58,7 @@ What is settled and why. Change this page before the code that it describes.
 - **What the generator cannot do right is a line of the compiler, never a guess.** A name that is taken, a member that a class below hides, a field that nobody can set: each says what to change.
 - **After a trap in an engine for scripts, no call goes on in it.** Each open call ends with the same trap, and the outermost one puts the engine back or closes it. An exception of the game waits until the engine is at rest.
 - **Lua and QuickJS stand in `plugins/guests` as scripts that build them** (2026-12-26, before that not at all). The bridge in C is ours, 19 KB in QuickJS; the engines are downloaded by their hash, and no file of them is in the repository.
+- **Python is CPython, already started** (2026-12-26). It is 3.0 MB zipped where MicroPython has 179 KB, and twice as fast and whole; the small ones lack what somebody who knows Python writes in the first hour. Who cannot pay 3 MB takes Lua. [Measured](research/2026-12-26-python.md).
 
 ## Not built, and why
 

@@ -1,4 +1,4 @@
-// Scripts in QuickJS and in Lua.
+// Scripts in QuickJS, in Lua and in Python.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -15,16 +15,27 @@ static class Script
 {
     static string folder;
     static readonly Dictionary<string, Module> modules = new Dictionary<string, Module>();
-    static bool isLua;
+    static string language;
+    static bool isLua,
+        isPython;
 
-    static string Of(string js, string lua)
+    static void Speak(string one)
     {
-        return isLua ? lua : js;
+        language = one;
+        isLua = one == "lua";
+        isPython = one == "python";
+    }
+
+    static string Of(string js, string lua, string python)
+    {
+        return isLua ? lua
+            : isPython ? python
+            : js;
     }
 
     static Module Engine()
     {
-        string file = Of("quickjs.wasm", "lua.wasm");
+        string file = Of("quickjs.wasm", "lua.wasm", "python.wasm");
         lock (modules)
             return modules.TryGetValue(file, out Module m)
                 ? m
@@ -80,19 +91,21 @@ static class Script
         }
     }
 
-    public static int All(string from, string known, bool lua)
+    public static int All(string from, string known, string one)
     {
         folder = from;
-        isLua = lua;
-        var tests = new Tests(known, lua ? "lua" : "js");
+        Speak(one);
+        var tests = new Tests(known, language);
         Leaks(tests);
         Handlers(tests);
         Middle(tests);
         Values(tests);
         Many(tests);
         Ends(tests);
-        if (lua)
+        if (isLua)
             Lua(tests);
+        else if (isPython)
+            Python(tests);
         else
             Js(tests);
         Threads(tests);
@@ -108,13 +121,13 @@ static class Script
         int before = s.Objects;
         for (int i = 0; i < 300; i++)
             End(() => s.Call("onHit", new Hero()));
-        s.Run(Of("1", "collectgarbage()"));
+        s.Run(Of("1", "collectgarbage()", "import gc; gc.collect()"));
         tests.Same("objects for a function that no script has", s.Objects - before, 0);
         for (int i = 0; i < 300; i++)
             End(() => s.Call("onHit", new Hero()));
         tests.Same(
             "objects after 600 such calls",
-            Get(() => s.Run(Of("game.make().hp", "return game.make().hp"))),
+            Get(() => s.Run(Of("game.make().hp", "return game.make().hp", "game.make().hp"))),
             7.0
         );
 
@@ -134,12 +147,12 @@ static class Script
         // Arguments that cannot be given, behind one that can.
         game = new Game();
         s = New(game);
-        s.Run(Of("function f() { }", "function f() end"));
+        s.Run(Of("function f() { }", "function f() end", "def f(): pass"));
         before = s.Objects;
         End(() => s.Call("f", new Hero(), new object()));
         tests.Same("an object before an argument that cannot be given", s.Objects - before, 0);
         End(() => s.Call("f", new Hero(), new[] { new Hero(), new Hero() }));
-        s.Run(Of("1", "collectgarbage()"));
+        s.Run(Of("1", "collectgarbage()", "import gc; gc.collect()"));
         tests.Same("objects that a function does not take", s.Objects - before, 0);
     }
 
@@ -151,7 +164,8 @@ static class Script
         s.Run(
             Of(
                 "async function go() { game.say('a'); await null; game.say('b'); }",
-                "function go() game.say('a') game.read() game.say('b') end"
+                "function go() game.say('a') game.read() game.say('b') end",
+                "async def go(): game.say('a'); await game.read(); game.say('b')"
             )
         );
         int texts = 0;
@@ -159,7 +173,7 @@ static class Script
         {
             game.Said.Clear();
             string end = End(() => s.Call("go"));
-            if (isLua && end == "")
+            if ((isLua || isPython) && end == "")
             {
                 game.Texts[texts++].SetResult("");
                 end = End(s.Update);
@@ -175,6 +189,8 @@ static class Script
                 game.Texts[texts++].SetResult("");
                 s.Update();
             }
+            else if (isPython)
+                s.Run("async def lost(): raise ValueError('lost')\ncreate_task(lost()); 1");
             else
                 s.Run("Promise.reject(new Error('lost')); 1");
         }
@@ -194,18 +210,23 @@ static class Script
         s.Run(
             Of(
                 "async function go() { game.say('a'); await null; game.say('b'); }",
-                "function go() game.say('a') game.read() game.say('b') end"
+                "function go() game.say('a') game.read() game.say('b') end",
+                "async def go(): game.say('a'); await game.read(); game.say('b')"
             )
         );
-        first = End(() => s.Run(Of("console.log('x')", "print('x')")));
+        first = End(() => s.Run(Of("console.log('x')", "print('x')", "print('x')")));
         tests.Check("Printed throws", first.Contains("no window"), first);
         tests.Same("a script that waits, after Printed threw", go(), "ab");
         for (int i = 0; i < 300; i++)
-            End(() => s.Run(Of("console.log('x')", "print('x')")));
+            End(() => s.Run(Of("console.log('x')", "print('x')", "print('x')")));
         tests.Same("a script that waits, after Printed threw 300 times", go(), "ab");
         for (int i = 0; i < 20000; i++)
-            End(() => s.Run(Of("console.log('x')", "print('x')")));
-        tests.Same("a sum, after Printed threw 20,000 times", Get(() => s.Run(Of("1 + 1", "return 1 + 1"))), 2.0);
+            End(() => s.Run(Of("console.log('x')", "print('x')", "print('x')")));
+        tests.Same(
+            "a sum, after Printed threw 20,000 times",
+            Get(() => s.Run(Of("1 + 1", "return 1 + 1", "1 + 1"))),
+            2.0
+        );
     }
 
     static void Middle(Tests tests)
@@ -217,7 +238,8 @@ static class Script
         s.Run(
             Of(
                 "async function go() { game.say('a'); await null; game.say('b'); } function outer() { return game.call(1); } function inner() { return game.call(2); }",
-                "function go() game.say('a') game.read() game.say('b') end function outer() return game.call(1) end function inner() return game.call(2) end"
+                "function go() game.say('a') game.read() game.say('b') end function outer() return game.call(1) end function inner() return game.call(2) end",
+                "async def go(): game.say('a'); await game.read(); game.say('b')\ndef outer(): return game.call(1)\ndef inner(): return game.call(2)"
             )
         );
         Exception caught = null;
@@ -245,7 +267,7 @@ static class Script
                 + (end == "" ? "its value" : end)
         );
         string said = End(() => s.Call("go"));
-        if (isLua && game.Texts.Count > 0)
+        if ((isLua || isPython) && game.Texts.Count > 0)
         {
             game.Texts[0].SetResult("");
             said += End(s.Update);
@@ -268,12 +290,17 @@ static class Script
             s.Run(
                 Of(
                     "try { game.call(1) } catch (e) { 'caught' }",
-                    "local good = pcall(game.call, 1) return good and 'no error' or 'caught'"
+                    "local good = pcall(game.call, 1) return good and 'no error' or 'caught'",
+                    "try: r = game.call(1)\nexcept GameError: r = 'caught'\nr"
                 )
             )
         );
         tests.Same("a script catches that a plugin of the game trapped", got, "caught");
-        tests.Same("scripts after a plugin of the game trapped", Get(() => s.Run(Of("1 + 1", "return 1 + 1"))), 2.0);
+        tests.Same(
+            "scripts after a plugin of the game trapped",
+            Get(() => s.Run(Of("1 + 1", "return 1 + 1", "1 + 1"))),
+            2.0
+        );
 
         // Remember in the middle: a method of the game that a script calls when its libraries are there.
         game = new Game();
@@ -288,15 +315,16 @@ static class Script
             s.Run(
                 Of(
                     "async function go() { game.say('a'); await null; game.say('b'); } var x = 5; game.call(1)",
-                    "function go() game.say('a') game.read() game.say('b') end x = 5 game.call(1)"
+                    "function go() game.say('a') game.read() game.say('b') end x = 5 game.call(1)",
+                    "async def go(): game.say('a'); await game.read(); game.say('b')\nx = 5; game.call(1)"
                 )
             )
         );
         if (end == "")
         {
-            End(() => s.Run(Of("for (;;);", "while true do end")));
+            End(() => s.Run(Of("for (;;);", "while true do end", "while True: pass")));
             string one = End(() => s.Call("go"));
-            if (isLua && game.Texts.Count > 0)
+            if ((isLua || isPython) && game.Texts.Count > 0)
             {
                 game.Texts[0].SetResult("");
                 one += End(s.Update);
@@ -317,9 +345,15 @@ static class Script
         // Something waited when Remember was called.
         game = new Game();
         s = New(game, new Limits { Fuel = 50000000, Bytes = 64 << 20 });
-        s.Run(Of("(async () => { game.say(await game.read()) })()", "game.say(game.read())"));
+        s.Run(
+            Of(
+                "(async () => { game.say(await game.read()) })()",
+                "game.say(game.read())",
+                "game.say(await game.read())"
+            )
+        );
         s.Remember();
-        End(() => s.Run(Of("for (;;);", "while true do end")));
+        End(() => s.Run(Of("for (;;);", "while true do end", "while True: pass")));
         game.Texts[0].SetResult("it came");
         s.Update();
         tests.Same(
@@ -344,18 +378,24 @@ static class Script
             }
         )
         {
-            object got = Get(() => s.Run(Of(x + "n", "return " + x)));
+            object got = Get(() => s.Run(Of(x + "n", "return " + x, x)));
             tests.Same("the whole number " + x, got is double d && d < 9e18 ? (long)d : got, x);
         }
         s.Run(
             Of(
                 "function give(x) { return x } function size(x) { return x.length }",
-                "function give(x) return x end function size(x) return #x end"
+                "function give(x) return x end function size(x) return #x end",
+                "def give(x): return x\ndef size(x): return len(x)"
             )
         );
         // What a script gets for half a letter has one letter in its place, as every other text of C#.
         tests.Same("half a letter for a script", s.Call("give", "a\ud83db"), "a\ufffdb");
-        if (!isLua)
+        if (isPython)
+            tests.Check(
+                "half a letter as an argument",
+                (Get(() => s.Run("game.text('a\\ud83db')")) + "").Contains("half a letter")
+            );
+        else if (!isLua)
         {
             tests.Same("half a letter from a script", ((string)s.Run("'a\\ud83db'")).Length, 3);
             tests.Same("half a letter as an argument", s.Run("game.text('a\\ud83db').length"), 3.0);
@@ -363,18 +403,24 @@ static class Script
         tests.Same("a letter of nothing", s.Call("give", "a\0b"), "a\0b");
         tests.Same(
             "a class that extends one of ours through one without a mark",
-            Get(() => s.Run(Of("game.worst().name", "return game.worst().name"))),
+            Get(() => s.Run(Of("game.worst().name", "return game.worst().name", "game.worst().name"))),
             "boss"
         );
         tests.Same(
             "a class without members",
-            Get(() => s.Run(Of("typeof game.key", "return type(game.key)"))),
-            Of("object", "userdata")
+            Get(() => s.Run(Of("typeof game.key", "return type(game.key)", "type(game.key).__name__"))),
+            Of("object", "userdata", "Key")
         );
         tests.Same(
             "a struct with a field at",
             Get(() =>
-                s.Run(Of("const t = game.shot(); t.at * 1000 + t.x", "local t = game.shot() return t.at * 1000 + t.x"))
+                s.Run(
+                    Of(
+                        "const t = game.shot(); t.at * 1000 + t.x",
+                        "local t = game.shot() return t.at * 1000 + t.x",
+                        "t = game.shot(); t.at * 1000 + t.x"
+                    )
+                )
             ),
             77005.0
         );
@@ -393,7 +439,11 @@ static class Script
         // Deep things.
         tests.Same(
             "records in records and back",
-            Get(() => s.Run(Of("game.dig(game.holes(5)[4])", "return game.dig(game.holes(5)[5])"))),
+            Get(() =>
+                s.Run(
+                    Of("game.dig(game.holes(5)[4])", "return game.dig(game.holes(5)[5])", "game.dig(game.holes(5)[4])")
+                )
+            ),
             8.0
         );
         tests.Same(
@@ -402,7 +452,8 @@ static class Script
                 s.Run(
                     Of(
                         "game.dig({ a: 1, steps: [], shot: { at: 1, x: 2, y: [[{}]] }, names: ['a'], more: { a: [1] } })",
-                        "return game.dig({a = 1, steps = {}, shot = {at = 1, x = 2, y = {{{}}}}, names = {'a'}, more = {a = {1}}})"
+                        "return game.dig({a = 1, steps = {}, shot = {at = 1, x = 2, y = {{{}}}}, names = {'a'}, more = {a = {1}}})",
+                        "game.dig(dict(a=1, steps=[], shot=dict(at=1, x=2, y=[[{}]]), names=['a'], more=dict(a=[1])))"
                     )
                 )
             ),
@@ -415,7 +466,8 @@ static class Script
                     s.Run(
                         Of(
                             "game.dig({ a: 1, steps: [], shot: { at: 1 }, names: [] })",
-                            "return game.dig({a = 1, steps = {}, shot = {at = 1}, names = {}})"
+                            "return game.dig({a = 1, steps = {}, shot = {at = 1}, names = {}})",
+                            "game.dig(dict(a=1, steps=[], shot=dict(at=1), names=[]))"
                         )
                     )
                 ) + ""
@@ -425,14 +477,28 @@ static class Script
             "an object in place of a record",
             (
                 Get(() =>
-                    s.Run(Of("game.move({ hero: game.key, x: 1 })", "return game.move({hero = game.key, x = 1})"))
+                    s.Run(
+                        Of(
+                            "game.move({ hero: game.key, x: 1 })",
+                            "return game.move({hero = game.key, x = 1})",
+                            "game.move(dict(hero=game.key, x=1))"
+                        )
+                    )
                 ) + ""
             ).Contains("should be a Hero")
         );
         tests.Check(
             "a circle",
             (
-                Get(() => s.Run(Of("const c = {}; c.c = c; game.move(c)", "local c = {} c.c = c game.move(c)"))) + ""
+                Get(() =>
+                    s.Run(
+                        Of(
+                            "const c = {}; c.c = c; game.move(c)",
+                            "local c = {} c.c = c game.move(c)",
+                            "c = {}; c['c'] = c; game.move(c)"
+                        )
+                    )
+                ) + ""
             ).Contains("100 deep")
         );
 
@@ -441,7 +507,8 @@ static class Script
         s.Run(
             Of(
                 "function pick() { return game.make() } function picks() { return [game.make(), { a: game.make() }] }",
-                "function pick() return game.make() end function picks() return {game.make(), {a = game.make()}} end"
+                "function pick() return game.make() end function picks() return {game.make(), {a = game.make()}} end",
+                "def pick(): return game.make()\ndef picks(): return [game.make(), dict(a=game.make())]"
             )
         );
         for (int i = 0; i < 50; i++)
@@ -464,7 +531,7 @@ static class Script
         ScriptHost nobody = New(new Game());
         end = End(() => nobody.Run(null));
         tests.Check("Run(null) is an error of C#", end.StartsWith("Argument"), end);
-        tests.Same("scripts after Run(null)", Get(() => nobody.Run(Of("1 + 1", "return 1 + 1"))), 2.0);
+        tests.Same("scripts after Run(null)", Get(() => nobody.Run(Of("1 + 1", "return 1 + 1", "1 + 1"))), 2.0);
 
         // The game's windows for lines and errors run scripts themselves.
         nobody = New(game = new Game());
@@ -473,40 +540,55 @@ static class Script
         nobody.Run(
             Of(
                 "function size(x) { return x.length } const long = 'z'.repeat(3000); console.log('one'); Promise.reject(new Error(long)); Promise.reject(1); [game.text(long).length]",
-                "function size(x) return #x end print('one') coroutine.wrap(function() game.read() error('x') end)()"
+                "function size(x) return #x end print('one') coroutine.wrap(function() game.read() error('x') end)()",
+                "def size(x): return len(x)\nprint('one')\nasync def bad(): await game.read(); raise ValueError('x')\nbad()"
             )
         );
-        if (isLua)
+        if (isLua || isPython)
             game.Texts[0].SetResult("");
         nobody.Update();
         tests.Same(
             "a script that runs while another one prints or fails",
             string.Join("|", game.Said),
-            Of("one3|failed2|failed2", "one3|failed2")
+            Of("one3|failed2|failed2", "one3|failed2", "one3|failed2")
         );
 
         // One ScriptHost without a class, for scripts that only get what Call gives.
         var none = new ScriptHost();
         end = End(() => Start(none));
-        tests.Same("scripts without a class", end == "" ? Get(() => none.Run(Of("1 + 1", "return 1 + 1"))) : end, 2.0);
+        tests.Same(
+            "scripts without a class",
+            end == "" ? Get(() => none.Run(Of("1 + 1", "return 1 + 1", "1 + 1"))) : end,
+            2.0
+        );
         var empty = new ScriptHost().Give(new Empty());
         end = End(() => Start(empty));
         tests.Same(
             "a class that has nothing yet",
-            end == "" ? Get(() => empty.Run(Of("1 + 1", "return 1 + 1"))) : end,
+            end == "" ? Get(() => empty.Run(Of("1 + 1", "return 1 + 1", "1 + 1"))) : end,
             2.0
         );
 
         // The same object for two engines.
         ScriptHost other = New(new Game());
-        s.Run(Of("var h; function keep(x) { h = x; return h.heal(1) }", "function keep(x) h = x return h:heal(1) end"));
+        s.Run(
+            Of(
+                "var h; function keep(x) { h = x; return h.heal(1) }",
+                "function keep(x) h = x return h:heal(1) end",
+                "def keep(x): global h; h = x; return h.heal(1)"
+            )
+        );
         other.Run(
-            Of("var h; function keep(x) { h = x; return h.heal(1) }", "function keep(x) h = x return h:heal(1) end")
+            Of(
+                "var h; function keep(x) { h = x; return h.heal(1) }",
+                "function keep(x) h = x return h:heal(1) end",
+                "def keep(x): global h; h = x; return h.heal(1)"
+            )
         );
         var hero = new Hero();
         tests.Same(
             "one object in two engines",
-            s.Call("keep", hero) + " " + other.Call("keep", hero) + " " + s.Run(Of("h.hp", "return h.hp")),
+            s.Call("keep", hero) + " " + other.Call("keep", hero) + " " + s.Run(Of("h.hp", "return h.hp", "h.hp")),
             "8 9 9"
         );
     }
@@ -524,7 +606,8 @@ static class Script
                 s.Run(
                     Of(
                         "game.sum(new Array(1000000).fill(1))",
-                        "local t = {} for i = 1, 1000000 do t[i] = 1 end return game.sum(t)"
+                        "local t = {} for i = 1, 1000000 do t[i] = 1 end return game.sum(t)",
+                        "game.sum([1] * 1000000)"
                     )
                 )
             ),
@@ -532,41 +615,56 @@ static class Script
         );
         tests.Same(
             "a million numbers to a script",
-            Get(() => s.Run(Of("game.row(1000000).length", "return #game.row(1000000)"))),
+            Get(() => s.Run(Of("game.row(1000000).length", "return #game.row(1000000)", "len(game.row(1000000))"))),
             1000000.0
         );
         tests.Same(
             "20,000 records to a script and one back",
-            Get(() => s.Run(Of("game.dig(game.holes(20000)[19999])", "return game.dig(game.holes(20000)[20000])"))),
+            Get(() =>
+                s.Run(
+                    Of(
+                        "game.dig(game.holes(20000)[19999])",
+                        "return game.dig(game.holes(20000)[20000])",
+                        "game.dig(game.holes(20000)[19999])"
+                    )
+                )
+            ),
             8.0
         );
         tests.Note("lists of a million: " + clock.ElapsedMilliseconds + " ms");
 
         // What C# makes of an answer: MostBytes is the limit that the page names.
         foreach (
-            (string what, string js, string lua) in new[]
+            (string what, string js, string lua, string python) in new[]
             {
                 (
                     "empty objects",
                     "const o = {}; new Array(900000).fill(o)",
-                    "local o, t = {a = nil}, {} for i = 1, 900000 do t[i] = o end return t"
+                    "local o, t = {a = nil}, {} for i = 1, 900000 do t[i] = o end return t",
+                    "[{}] * 900000"
                 ),
                 (
                     "objects with one field",
                     "const o = { a: 1 }; new Array(220000).fill(o)",
-                    "local o, t = {a = 1}, {} for i = 1, 220000 do t[i] = o end return t"
+                    "local o, t = {a = 1}, {} for i = 1, 220000 do t[i] = o end return t",
+                    "[{'a': 1}] * 220000"
                 ),
                 (
                     "lists with one number",
                     "const o = [1]; new Array(400000).fill(o)",
-                    "local o, t = {1}, {} for i = 1, 400000 do t[i] = o end return t"
+                    "local o, t = {1}, {} for i = 1, 400000 do t[i] = o end return t",
+                    "[[1]] * 400000"
                 ),
             }
         )
         {
             s.MostBytes = 16 << 20;
             s.Run(
-                Of("function big() { " + js.Replace("; new", "; return new") + " }", "function big() " + lua + " end")
+                Of(
+                    "function big() { " + js.Replace("; new", "; return new") + " }",
+                    "function big() " + lua + " end",
+                    "def big(): return " + python
+                )
             );
             long before = Allocated.Bytes;
             object got = Get(() => s.Call("big"));
@@ -583,7 +681,9 @@ static class Script
         s = New(game, new Limits { Fuel = 300000000, Bytes = 64 << 20 });
         s.Remember();
         clock.Restart();
-        string end = End(() => s.Run(Of("for (;;) game.load()", "while true do game.load() end")));
+        string end = End(() =>
+            s.Run(Of("for (;;) game.load()", "while true do game.load() end", "while True: game.load()"))
+        );
         tests.Check(
             "a script that asks for a page of 1 MB until its fuel ends",
             clock.ElapsedMilliseconds < 20000,
@@ -594,7 +694,13 @@ static class Script
         game = new Game();
         s = New(game, new Limits { Fuel = 100000000000, Bytes = 256 << 20 });
         s.MostQuestions = 20000;
-        s.Run(Of("for (let i = 0; i < 20000; i++) game.ask()", "for i = 1, 20000 do coroutine.wrap(game.ask)() end"));
+        s.Run(
+            Of(
+                "for (let i = 0; i < 20000; i++) game.ask()",
+                "for i = 1, 20000 do coroutine.wrap(game.ask)() end",
+                "async def one(): await game.ask()\nfor i in range(20000): create_task(one())"
+            )
+        );
         foreach (TaskCompletionSource<Hero> one in game.Asked)
             one.SetResult(null);
         clock.Restart();
@@ -612,7 +718,8 @@ static class Script
         s.Run(
             Of(
                 "function many(n) { let r = 0; for (let i = 0; i < n; i++) r += game.low(1); return r }",
-                "function many(n) local r = 0 for i = 1, n do r = r + game.low(1) end return r end"
+                "function many(n) local r = 0 for i = 1, n do r = r + game.low(1) end return r end",
+                "def many(n):\n  r = 0\n  for i in range(n): r += game.low(1)\n  return r"
             )
         );
         s.Call("many", 1000);
@@ -637,7 +744,8 @@ static class Script
             s.Run(
                 Of(
                     "var h = game.find(); function down(n) { game.ask(); game.make(); if (n == 0) for (;;); return game.call(n - 1) }",
-                    "h = game.find() function down(n) coroutine.wrap(game.ask)() game.make() if n == 0 then while true do end end return game.call(n - 1 | 0) end"
+                    "h = game.find() function down(n) coroutine.wrap(game.ask)() game.make() if n == 0 then while true do end end return game.call(n - 1 | 0) end",
+                    "h = game.find()\nasync def ask(): await game.ask()\ndef down(n):\n  create_task(ask()); game.make()\n  while n == 0: pass\n  return game.call(n - 1)"
                 )
             );
             if (remembers)
@@ -652,7 +760,7 @@ static class Script
             if (remembers)
             {
                 tests.Same("objects after the end", s.Objects, held);
-                tests.Same("a script after the end", Get(() => s.Run(Of("h.name", "return h.name"))), "Ada");
+                tests.Same("a script after the end", Get(() => s.Run(Of("h.name", "return h.name", "h.name"))), "Ada");
             }
             else
                 tests.Check("no script after the end", End(() => s.Run("")).StartsWith("InvalidOperationException"));
@@ -660,10 +768,10 @@ static class Script
     }
 
     /// <summary>C# and scripts by turns without end, on a thread with so many KB. A process of its own: .NET ends it when the stack ends.</summary>
-    public static int Stack(string from, bool lua, int kb)
+    public static int Stack(string from, string one, int kb)
     {
         folder = from;
-        isLua = lua;
+        Speak(one);
         string end = "";
         int most = 0;
         var thread = new Thread(
@@ -674,7 +782,8 @@ static class Script
                 s.Run(
                     Of(
                         "function down(n) { return game.call(n + 1) }",
-                        "function down(n) return game.call(n + 1 | 0) end"
+                        "function down(n) return game.call(n + 1 | 0) end",
+                        "def down(n): return game.call(n + 1)"
                     )
                 );
                 game.Back = n =>
@@ -688,7 +797,7 @@ static class Script
         );
         thread.Start();
         thread.Join();
-        Console.WriteLine((lua ? "lua" : "js") + ", " + kb + " KB: " + most + " turns, then " + end);
+        Console.WriteLine(language + ", " + kb + " KB: " + most + " turns, then " + end);
         return end.StartsWith("ScriptError") ? 0 : 1;
     }
 
@@ -703,7 +812,8 @@ static class Script
             s.Run(
                 Of(
                     "function f(n, t) { const a = []; for (let i = 0; i < n; i++) a.push(game.make()); return game.text(t + a.length) }",
-                    "function f(n, t) local a = {} for i = 1, n do a[i] = game.make() end return game.text(t .. #a) end"
+                    "function f(n, t) local a = {} for i = 1, n do a[i] = game.make() end return game.text(t .. #a) end",
+                    "def f(n, t):\n  a = [game.make() for i in range(n)]\n  return game.text(t + str(len(a)))"
                 )
             );
             for (int k = 0; k < 100; k++)
@@ -841,6 +951,120 @@ static class Script
             got is double || (got + "").StartsWith("ScriptError"),
             got + ""
         );
+    }
+
+    static void Python(Tests tests)
+    {
+        // The collector runs a function of a script while a list of the game is read, and that one calls the game.
+        var game = new Game();
+        ScriptHost s = New(game);
+        s.MostObjects = 50;
+        s.Run(
+            "import gc, weakref\nclass Litter:\n  def __del__(self): game.text('x' * 5000)\ndef litter():\n  a = Litter(); a.me = a\ndef run():\n  for i in range(300):\n    for j in range(20): litter()\n    if game.low(1) != 1 or len(game.holes(50)) != 50 or game.find() is not game.find(): return i\n  return 'good'"
+        );
+        tests.Same("functions of the collector that call the game", Get(() => s.Call("run")), "good");
+        tests.Same(
+            "a weak hand",
+            Get(() => s.Run("w = {}\nimport weakref\ntry: weakref.ref(game.make())\nexcept TypeError: w = 'none'\nw")),
+            "none"
+        );
+
+        // Depth in C.
+        foreach (
+            (string what, string code) in new[]
+            {
+                ("a function in itself", "def f(): return f() + 1\ntry: f()\nexcept RecursionError: r = 'caught'\nr"),
+                (
+                    "a key that sorts",
+                    "def f(x): return sorted([3, 2, 1], key=f)\ntry: f(1)\nexcept RecursionError: r = 'caught'\nr"
+                ),
+                (
+                    "a text of an object",
+                    "class A:\n  def __repr__(self): return f'{[self]}'\ntry: repr(A())\nexcept RecursionError: r = 'caught'\nr"
+                ),
+                (
+                    "game in repr in game",
+                    "class A:\n  def __repr__(self): game.text('x'); return repr([self])\ntry: repr(A())\nexcept RecursionError: r = 'caught'\nr"
+                ),
+                ("lists in lists", "d = []\nfor i in range(100000): d = [d]\nd = None\n'good'"),
+                (
+                    "a text of lists in lists",
+                    "d = []\nfor i in range(100000): d = [d]\ntry: repr(d)\nexcept RecursionError: r = 'caught'\nr"
+                ),
+                ("JSON", "import json\ntry: json.loads('[' * 200000)\nexcept RecursionError: r = 'caught'\nr"),
+                (
+                    "a script with brackets",
+                    "try: eval('(' * 100000)\nexcept (SyntaxError, MemoryError, RecursionError): r = 'caught'\nr"
+                ),
+                (
+                    "a script with minus signs",
+                    "try: eval('-' * 100000 + '1')\nexcept (SyntaxError, MemoryError, RecursionError): r = 'caught'\nr"
+                ),
+                (
+                    "a regular expression",
+                    "import re\ntry: re.compile('(' * 50000 + ')' * 50000)\nexcept (re.error, RecursionError, OverflowError): r = 'caught'\nr"
+                ),
+                (
+                    "tasks that wait for each other",
+                    "async def one(): return await game.read()\nasync def next(t): return await t\nt = create_task(one())\nfor i in range(20000): t = create_task(next(t))\n'good'"
+                ),
+            }
+        )
+        {
+            s = New(game = new Game(), new Limits { Fuel = 5000000000, Bytes = 64 << 20 });
+            s.Failed += e => { };
+            object got = Get(() => s.Run(code));
+            tests.Check("deep in C, " + what, got is string g && !g.StartsWith("ScriptError"), got + "");
+            foreach (TaskCompletionSource<string> one in game.Texts)
+                one.SetResult("late");
+            string end = End(s.Update);
+            tests.Same(
+                "after that, " + what,
+                end + Get(() => s.Run("''.join(map(str, sorted([3, 1, 2]))) + str(game.low(1))")),
+                "1231"
+            );
+        }
+
+        // What a script can do to the row of bytes and to the names that it shares with the bridge.
+        foreach (
+            string code in new[]
+            {
+                "GameError = create_task = None",
+                "del game, GameError",
+                "import sys; sys.stdout = None; print('x')",
+                "import sys; sys.stdout.write(5)",
+                "import sys; sys.modules.clear()",
+                "import builtins; builtins.__import__ = None",
+                "globals().clear()",
+                "raise SystemExit(3)",
+                "raise KeyboardInterrupt",
+                "exit()",
+                "import os; os._exit(3)",
+                "import os; os.abort()",
+                "class E(Exception):\n  def __str__(self): raise self\nraise E()",
+                "class E(Exception):\n  def __str__(self): return 5\nraise E()",
+                "raise SyntaxError('mine', (None, None, None, None))",
+                "e = SyntaxError(); del e.msg; raise e",
+                "import gc; [setattr(o, 'x', 1) for o in gc.get_objects() if type(o).__module__ == 'game']",
+                "import gc; [o.close() for o in gc.get_objects() if type(o).__name__ == 'coroutine']",
+                "async def f(): await f.me\nf.me = f(); f.me",
+                "async def f(): await t\nt = create_task(f()); 1",
+                "a = create_task((lambda: (yield))())",
+                "import sys; sys.setrecursionlimit(10 ** 9)\ndef f(): return f() + 1\nf()",
+                "import time; time.sleep(1)",
+                "import threading; threading.Thread(target=print).start()",
+                "import random; random.SystemRandom().random()",
+            }
+        )
+        {
+            s = New(game = new Game(), new Limits { Fuel = 2000000000, Bytes = 64 << 20 });
+            s.Failed += e => { };
+            s.Run("def give(x): return x");
+            s.Remember();
+            string said = Get(() => s.Run(code)) + "";
+            tests.Note(code.Split('\n')[0] + ": " + said);
+            tests.Same("a sum, after " + code, Get(() => s.Run("1 + 1")), 2.0);
+        }
     }
 
     static void Js(Tests tests)
