@@ -81,7 +81,7 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 | **before you decide** | |
 | to know what a plugin of others can do, and what stays your work | [Plugins of others](docs/plugins-of-others.md) |
 | to know whether it is safe enough for a product | [A day for security](docs/security-check.md) |
-| to know what is decided and why, and how the code works | [Decisions](docs/decisions.md), [how it works](docs/how-it-works.md) |
+| to know what is decided and why, and how the code works | [Decisions](docs/decisions.md), [how it works](docs/how-it-works.md), [all that was measured and tried](docs/research/README.md) |
 
 **What two parts add,** which are off at first:
 
