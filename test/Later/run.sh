@@ -58,12 +58,14 @@ for one in teavm:java dart:dart moonbit-gc:moonbit; do
   language="${one%:*}"; has "$language" "${language%-gc}" || continue
   alone "$made/$language.wasm" "alone-${one#*:}"; says "words-alone-${one#*:} | alone-${one#*:}.wasm | | | words | run _start | @words.txt"
 done
+# The program and WASI in one file.
+for one in rust:rust kotlin:kotlin tinygo:tinygo; do has "${one%:*}" "${one#*:}" || continue; alone "$made/${one%:*}.wasm" "alone-${one#*:}"; says "words-alone-${one#*:} | alone-${one#*:}.wasm | | | words | run _start | @words.txt"; done
 # Futures, timers, numbers and texts of Dart, against Dart itself.
 if has dart-later dart; then alone "$made/dart-later.wasm" dart-later; cp "$cache/languages/work/later.txt" "$to/dart-later.txt"; says 'dart-later | dart-later.wasm | | | | run _start | @dart-later.txt'; fi
 # Plugins in languages with objects: from a function of the plugin to one of the game and back.
 hits='Treffer: 8, 9, 10\n=>'
-if plugin kotlin; then small "$cache/languages/plugins/kotlin.wasm" plugin-kotlin; says "plugin-kotlin | plugin-kotlin.wasm | wasi.wasm | | | run _start; damage(12, 5) | ^$hits 0 27\$"; fi
-if plugin ocaml; then alone "$cache/languages/plugins/ocaml.wasm" plugin-ocaml -exports damage; says "plugin-ocaml | plugin-ocaml.wasm | wasi.wasm | | | run _start; damage(12, 5) | ^$hits 0 27\$"; fi
+if plugin kotlin; then alone "$cache/languages/plugins/kotlin.wasm" plugin-kotlin; says "plugin-kotlin | plugin-kotlin.wasm | | | | run _start; damage(12, 5) | ^$hits 0 27\$"; fi
+if plugin ocaml; then alone "$cache/languages/plugins/ocaml.wasm" plugin-ocaml -exports damage; says "plugin-ocaml | plugin-ocaml.wasm | | | | run _start; damage(12, 5) | ^$hits 0 27\$"; fi
 for one in java dart moonbit; do if plugin $one; then alone "$cache/languages/plugins/$one.wasm" plugin-$one; says "plugin-$one | plugin-$one.wasm | | | | damage(12, 5) | ^$hits 27\$"; fi; done
 # Engines that read a script from a file, which comes from the server as the engine does.
 if has quickjs quickjs; then small "$made/quickjs.wasm" quickjs; says 'javascript | quickjs.wasm | wasi.wasm | .: words.js | qjs --std /words.js | run _start | @words.txt'; fi

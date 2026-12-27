@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node alone.mjs [-exports NAME,...] IN.wasm OUT.wasm: a plugin of Java (TeaVM), Dart, MoonBit (wasm-gc) or OCaml that needs no C# for its language: what it asks of its host stands in it afterwards, and it prints and reads the clock with the class Services, as a program for WASI does.
+// node alone.mjs [-exports NAME,...] IN.wasm OUT.wasm: a plugin or a program that asks its game for nothing but the class Services and the game's own functions. What it wants of its host stands in it afterwards: for Java (TeaVM), Dart and MoonBit (wasm-gc) the functions of the language, and for all others WASI 0.1.
 // -exports: for OCaml, whose compiler exports nothing: the names of the functions in the table game.functions, in their order there.
 // The module gets _initialize, which runs main, and _start, which also runs the timers of Dart until none is left. "dart.update" runs those that are due, and gives the microseconds until the next one, or -1.
 // Needs Node 18, wasm-tools (WASM_TOOLS: its place), and the files of build.sh beside it. For a small app tools/lower comes after it.
@@ -17,7 +17,7 @@ const NAME = String.raw`\$(?:"(?:[^"\\]|\\.)*"|[^\s()";]+)`, TEXT = String.raw`"
 // Each name through a function, and nothing of what stands in a text such as the data of a memory.
 const rename = (form, how) => form.replace(new RegExp(`${NAME}|${TEXT}`, "g"), x => (x[0] === "$" ? how(x) : x));
 // Whose functions stand in host.wat. What is not there ends in a trap, and the tool says so.
-const LANGUAGES = /^(wasm:js-string|dart|teavm(Jso|Console|Date|Memory|Math)?|spectest)$/;
+const LANGUAGES = /^(wasm:js-string|dart|teavm(Jso|Console|Date|Memory|Math)?|spectest|wasi_snapshot_preview1)$/;
 
 /** The forms of a text one below the other: "(func ...)". */
 function forms(text) {
@@ -36,6 +36,8 @@ const bytes = text => { const r = []; for (let i = 0; i < text.length; i++) if (
 
 const file = readFileSync(from), print = f => execFileSync(tools, ["print", "--name-unnamed", f], { encoding: "utf8", maxBuffer: 1 << 30 });
 let module = print(from);
+// Whether its functions have names, which a trap says. If not, those that this made stay out.
+const isNamed = /^  \(func \$(?!"?#func)/m.test(module);
 // What of host.wat somebody asks for, by its name, and "own" for what stands in the plugin's place.
 const own = [], wanted = [], trapped = [], find = (pattern, what) => { const m = module.match(new RegExp(pattern, "m")); return m ? m[1] : fail("it has no " + what); };
 const imported = {};
@@ -59,7 +61,7 @@ module = module.replace(new RegExp(`^  \\(import ${TEXT} ${TEXT} \\((func|global
 	return "";
 });
 var java;
-if (!wanted.length && !own.length) fail("it asks nothing of what Java, Dart, MoonBit or OCaml want of their host");
+if (!wanted.length && !own.length) fail("it asks nothing of WASI 0.1, nor of what Java, Dart, MoonBit or OCaml want of their host");
 
 const host = new Map(), given = new Map();
 for (const form of forms(read("host.wat"))) {
@@ -68,7 +70,14 @@ for (const form of forms(read("host.wat"))) {
 	const rec = form.startsWith("(rec") ? id : null;
 	if (!rec && id.startsWith('$"')) given.set(id.slice(2, -1), form);
 }
-const body = [], out = [], added = new Set();
+// The plugin for WASI works in the memory of the program and has none of its own, so its functions stand here as those of host.wat do.
+if (imported.wasi_snapshot_preview1) {
+	const said = read("wasi.wat"), its = forms(said.slice(said.indexOf("\n"), said.lastIndexOf(")"))).filter(f => !/^\((export|@|table|import "env")/.test(f)), first = f => f.match(new RegExp(NAME))[0];
+	const top = new Set(its.map(first)), named = its.map(f => rename(f, id => (top.has(id) ? "$wasi:" + id.slice(1) : id)));
+	for (const f of named) host.set(first(f), f);
+	for (const [, name, id] of said.matchAll(new RegExp(`^  \\(export ${TEXT} \\(func (${NAME})\\)\\)`, "gm"))) given.set("wasi_snapshot_preview1 " + name, host.get("$wasi:" + id.slice(1)));
+}
+const body = [], added = new Set();
 for (const { key, id, type } of wanted) {
 	const form = given.get(key);
 	if (!form) trapped.push(key);
@@ -131,6 +140,7 @@ const folder = mkdtempSync(join(tmpdir(), "alone-"));
 try {
 	writeFileSync(join(folder, "made.wat"), made);
 	execFileSync(tools, ["parse", join(folder, "made.wat"), "-o", to], { stdio: ["ignore", "inherit", "inherit"] });
+	if (!isNamed) execFileSync(tools, ["strip", "--delete", "^name$", to, "-o", to], { stdio: ["ignore", "inherit", "inherit"] });
 	execFileSync(tools, ["validate", "--features", "all", to], { stdio: ["ignore", "inherit", "inherit"] });
 } catch (error) {
 	if (process.env.KEEP) writeFileSync(process.env.KEEP, made);

@@ -114,6 +114,7 @@ static class Program
                 NewVersions,
 #endif
                 Prints,
+                Alone,
                 Parts,
                 Translated,
                 Continues,
@@ -911,13 +912,29 @@ static class Program
                 )
         );
 #elif UNITY_EDITOR || DEVELOPMENT_BUILD
-		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write. This is WASI: take the class Wasi or Services. Project Settings > WebAssembly has a tick for each part");
+		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write. This is WASI: take the class Wasi or Services. plugins/languages/alone of the repository puts it into the program, or Project Settings > WebAssembly has the tick \"WASI\"");
 #else
         Is(
             "without WASI",
             Lines(),
             "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write. This is WASI: take the class Wasi or Services"
         );
+#endif
+    }
+
+    // A program that asks for nothing but what the component has by itself, as alone.mjs makes them: it prints, and a stack of its own goes on in the middle.
+    static void Alone()
+    {
+#if !WASM_NO_SERVICES && !WASM_NO_STACKS
+        Make("alone", "", "_start");
+        Frames(1);
+        Is("a program that a server brings", Lines(), "alone: one | alone: two");
+        // The game's own function goes before that of the component.
+        WasmBehaviour b = Make("alone", "", "_start");
+        string own = "";
+        b.Imports.Add("app", "move", "iiiil:i", c => (own += c.Text(1)).Length);
+        Frames(1);
+        Is("with a function of the game", own + Lines(), "one\ntwo\n");
 #endif
     }
 

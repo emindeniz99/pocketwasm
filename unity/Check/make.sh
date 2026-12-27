@@ -19,6 +19,10 @@ wasm-tools parse -o "$out/component.wasm" - <<< '(component (import "log" (func 
 # A call of many frames, and one that waits for the game.
 wasm-tools parse -o "$out/calls.wasm" - <<< '(module (import "game" "ask" (func $ask (result i32))) (global $n (mut i32) (i32.const 0)) (func (export "ask") (result i32) call $ask) (func (export "frame") global.get $n i32.const 1 i32.add global.set $n) (func (export "count") (result i32) global.get $n) (func (export "fail") unreachable) (func (export "again") (local $i i32) call $ask drop loop local.get $i i32.const 1 i32.add local.tee $i i32.const 1000000 i32.ne br_if 0 end)
   (func (export "solve") (param i32) (result i32) (local $i i32) loop local.get $i i32.const 1 i32.add local.tee $i local.get 0 i32.ne br_if 0 end local.get $i))'
+# A program that asks the component for its own functions alone.
+wasm-tools parse -o "$out/alone.wasm" - <<< '(module (import "app" "move" (func $move (param i32 i32 i32 i32 i64) (result i32))) (import "stacks-1" "new" (func $new (param i32 i32) (result i32))) (import "stacks-1" "resume" (func $resume (param i32) (result i32))) (import "stacks-1" "suspend" (func $suspend))
+  (memory (export "memory") 1) (data (i32.const 0) "one\ntwo\n") (table 1 funcref) (elem (i32.const 0) $task) (func $say (param i32) (drop (call $move (i32.const 1) (local.get 0) (i32.const 4) (i32.const 1) (i64.const -1))))
+  (func $task (param i32) (call $say (local.get 0)) (call $suspend) (call $say (i32.add (local.get 0) (i32.const 4)))) (func (export "_start") (local $s i32) (local.set $s (call $new (i32.const 0) (i32.const 0))) (loop $l (br_if $l (i32.eqz (call $resume (local.get $s)))))))'
 # An event in six versions: 2 calls the game in each frame, 3 ends at its start, 4 and 6 in their first frame.
 for one in 1:: "2::call \$seen" 3:unreachable: 4::unreachable 5:: 6::unreachable; do IFS=: read -r version start frame <<< "$one"
   wasm-tools parse -o "$out/plain.wasm" - <<< "(module (import \"game\" \"seen\" (func \$seen)) (func (export \"start\") call \$seen $start) (func (export \"frame\") $frame) (func (export \"version\") (result i32) i32.const $version))"
