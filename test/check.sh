@@ -15,6 +15,8 @@ set -uo pipefail
 case "${1:-}" in -*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
 for one in "$@"; do case $one in core | spec | components | guests | pages | languages | lower | safety | compiled | sizes) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
 "$(dirname "$0")/needs.sh" || exit 2
+# Each run keeps its folder, such as wasi.x2Bq, so that you can look at what failed. After a day it goes: some 1,700 of them took 18 GB.
+find "${TESTS:-$HOME/.cache/csharp-wasm-core-tests}" -mindepth 1 -maxdepth 2 -type d -mtime +0 2> /dev/null | grep -E '\.[A-Za-z0-9_]{4,8}$' | while read -r old; do rm -rf -- "$old"; done
 parts=" ${*:-core spec components guests pages languages lower safety compiled} "; part() { [[ "$parts" = *" $1 "* ]]; }
 here="$(cd "$(dirname "$0")" && pwd)"; out="$(mktemp -d "${TMPDIR:-/tmp}/check.XXXX")"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
