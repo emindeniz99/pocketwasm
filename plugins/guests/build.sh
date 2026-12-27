@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # build.sh quickjs QUICKJS.wasm OUT.wasm [BRIDGE.c]: joins quickjs.c with the published quickjs.wasm of the npm package quickjs-wasi 3.11.0 (bench/modules.sh brings it). Nothing of QuickJS is compiled.
 # build.sh lua OUT.wasm: Lua 5.5.1 from lua.org with lua.c.
+# build.sh python OUT.wasm: CPython 3.15.3 with python.c, started: python/build.sh, some minutes the first time.
 # Brings its tools and sources, each by its hash: tools.sh.
 set -euo pipefail
+[ "${1:-}" != python ] || exec "$(dirname "$0")/python/build.sh" "$2"
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/tools.sh"; work="$(mktemp -d "${TMPDIR:-/tmp}/guests.XXXX")"
 trap 'rm -r "$work"' EXIT
 case "${1:-}" in
@@ -19,5 +21,5 @@ case "${1:-}" in
     # Lua leaves a function with longjmp when something fails; clang makes exceptions of WebAssembly 3.0 of it.
     "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor "${LUA_OPT:--O2}" -fvisibility=hidden -w -include "$here/lua-settings.h" -I "$LUA" -I "$here" -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false "${files[@]}" "$here/lua.c" -lsetjmp -Wl,--strip-all,-z,stack-size=524288 -o "$out"
     echo "$out: $(wc -c < "$out") bytes" ;;
-  *) sed -n '2,4s/^# //p' "$0"; exit 2 ;;
+  *) sed -n '2,5s/^# //p' "$0"; exit 2 ;;
 esac

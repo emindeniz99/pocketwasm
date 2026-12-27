@@ -84,6 +84,11 @@ namespace WasmCore.Guests.Generator
                     || m is IFieldSymbol { IsConst: true }
                 )
                     continue;
+                // What the generator wrote into a class of another assembly.
+                if (
+                    !b.Locations.Any(l => l.IsInSource) && (m.Name == "AddTo" || Array.IndexOf(Writer.Own, m.Name) >= 0)
+                )
+                    continue;
                 // What every class has.
                 if (m.IsOverride && Origin(m).ContainingType.SpecialType == SpecialType.System_Object)
                     continue;
@@ -111,7 +116,16 @@ namespace WasmCore.Guests.Generator
                 {
                     // Not for classes of others, such as MonoBehaviour: they have dozens.
                     if (b.Locations.Any(l => l.IsInSource) && !isKnown)
-                        leftOut(m, "its class " + b.Name + " has no [Guest]");
+                        leftOut(
+                            m,
+                            b.IsGenericType
+                                ? "its class "
+                                    + b.Name
+                                    + " is generic, and guests cannot have one; write a member into "
+                                    + t.Name
+                                    + " that uses it"
+                                : "its class " + b.Name + " has no [Guest]"
+                        );
                     continue;
                 }
                 var made = new List<Member>();
@@ -126,6 +140,9 @@ namespace WasmCore.Guests.Generator
                 {
                     if (reason == null && !Shapes.IsName(one.Name))
                         reason = "guests cannot write its name; give another one with [Guest(\"...\")]";
+                    else if (reason == null && one.Name == "then" && one.Use == Use.Call)
+                        reason =
+                            "await in JavaScript would call it, for it asks each object for then; give another name with [Guest(\"...\")]";
                     else if (reason == null && !names.Add(one.Kebab))
                         reason = "guests have " + one.Name + " already; give another name with [Guest(\"...\")]";
                 }
@@ -239,7 +256,9 @@ namespace WasmCore.Guests.Generator
         string Read(ISymbol m, Shapes shapes, List<Member> to)
         {
             if (m.IsStatic)
-                return "it is static, and guests have objects only";
+                return "it is static, and guests have objects only; write a member that is not and uses it";
+            if (m is IEventSymbol)
+                return "it is an event; give guests a method that waits for it, such as Task<int> NextHit()";
             string name = Shapes.NameOf(m),
                 reason;
             if (m is IFieldSymbol f)

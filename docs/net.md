@@ -96,6 +96,8 @@ hello Ada
 ends with 0
 ```
 
+- **`Write` gets what the program prints.** Without it one line on the standard error says that nobody listens.
+- **`strip=symbols` matters:** without it this small program is 2.2 MB, and with it 64 KB.
 - **Other languages:** C and C++ with [wasi-sdk](https://github.com/WebAssembly/wasi-sdk), Go with `GOOS=wasip1 GOARCH=wasm`, Kotlin with the target `wasmWasi`. The C# is the same. [What each needs of the engine](languages.md#the-numbers): Kotlin wants garbage collection, exceptions and SIMD, which a plain build has.
 - **A program that opens files** ends in an error of its own here, such as `No such file or directory`. Give it a folder with [plugins/wasi](../plugins/wasi/README.md).
 - **`unknown import: ...`** with another module than `wasi_snapshot_preview1` is a function that your game has to give, as `say` above. `module.ImportNames` lists them all.

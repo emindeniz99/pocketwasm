@@ -66,8 +66,9 @@ programs() {
   done
   # The plugins of docs/languages.md, each called 20,001 times.
   for one in kotlin java dart ocaml moonbit; do
-    [ -f "$cache/languages/plugins/$one-small.wasm" ] || { echo "NOT TRIED: the plugin in $one: test/Languages/run.sh plugins builds it"; continue; }
-    play Languages plugin "$one" "$cache/languages/plugins/$one-small.wasm" || code=1
+    [ -f "$cache/languages/plugins/$one.wasm" ] || { echo "NOT TRIED: the plugin in $one: test/Languages/run.sh plugins builds it"; continue; }
+    # Translated here: an older tool asks C# for other functions.
+    "$lower" "$cache/languages/plugins/$one.wasm" "$out/$one-small.wasm"; play Languages plugin "$one" "$out/$one-small.wasm" || code=1
   done
   # Two modules with exceptions and objects between them, made one before.
   local merge; merge="$(ls "$cache"/languages/tools/binaryen/*/bin/wasm-merge 2> /dev/null | tail -1)" || true

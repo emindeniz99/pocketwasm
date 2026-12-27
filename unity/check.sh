@@ -11,6 +11,8 @@ twice="$(find "$package" -name '*.meta' -exec sed -n 's/^guid: //p' {} + | sort 
 for json in "$package"/package.json "$package"/*/*.asmdef; do python3 -m json.tool "$json" > /dev/null || bad=1; done
 for sample in "$package"/Samples~/*/; do grep -q "Samples~/$(basename "$sample")\"" "$package/package.json" || { echo "package.json does not name $sample"; bad=1; }; done
 CHECK=1 "$here/Samples/build.sh" || bad=1
+CHECK=1 "$here/Analyzers/build.sh" || bad=1
+node "$here/Check/stage.mjs" "$package" "$work/stage" || bad=1
 "$here/Check/make.sh" "$work/modules" || bad=1
 
 tiny="$(python3 "$here/parts.py" tiny)"; [ -n "$tiny" ] || { echo "no symbols of Tiny: parts.py"; exit 1; }

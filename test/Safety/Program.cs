@@ -2080,6 +2080,7 @@ static class Program
             .Export("leaves", 0, 9)
             .Export("through", 0, 10)
             .Export("twice", 0, 11)
+            .Export("direct", 0, 0)
             .Bytes();
         HostFunction now = null;
         var module = new Module(b);
@@ -2287,6 +2288,42 @@ static class Program
                 && End(() => one.Call("call", 3, 10)) == "Trap",
             "and goes when that is over"
         );
+
+        // It lets go of itself, calls the joiner, and lets another one join, whose function would get its number. When its code went, it came back into the code of that one, with constants of that one as instructions.
+        one = make(store);
+        byte[] next = Adds(7, 6);
+        one.Memory.Write(2000, next);
+        Func<Build> begin = () =>
+            new Build()
+                .Type("ii", "i")
+                .Type("i", "i")
+                .Type("i", "")
+                .Type()
+                .Add(2, "env", "memory", 2, 0, 1)
+                .Add(2, "env", "table", 1, 0x70, 0, 1)
+                .Add(2, "env", "join", 0, 0)
+                .Add(2, "env", "call", 0, 0);
+        byte[] another = Join(0x41, S(2000), 0x41, S(next.Length), 0x10, 0, 0x1A, 0x41, 6, 0x41, 1, 0x10, 1, 0x1A);
+        id = join(
+            one,
+            begin()
+                .Add(2, "env", "leave", 0, 2)
+                .Add(2, "env", "direct", 0, 0)
+                .Function(
+                    1,
+                    null,
+                    Join(0x41, 1, 0x10, 2, 0x41, 0, 0x41, 0, 0x10, 3, 0x1A, another, 0x20, 0, 0x41, 1, 0x6A)
+                )
+                .Add(9, 0, 0x41, 3, 0x0B, 1, 4)
+                .Bytes()
+        );
+        Check(id == 1 && one.Call("call", 3, 10) == 11, "a function that runs keeps its code: " + error());
+        Check(
+            join(one, new byte[8]) == 0
+                && End(() => one.Call("call", 3, 10)) == "Trap"
+                && one.Call("call", 6, 10) == 17,
+            "and goes when it is over"
+        );
 #if !WASM_NO_PAUSE
         one = make(store);
         Check(
@@ -2353,6 +2390,46 @@ static class Program
         stacks.Stop();
         join(one, new byte[8]);
         Check(store.BytesUsed < with - 5000, "the module goes with the stack: " + (with - store.BytesUsed));
+
+        // Its start function makes a stack and fails. The stack is still there, so the function has to be too.
+        one = new Instance(
+            module,
+            new Joiner { Imports = stacks.AddTo(new Imports()) }.AddTo(new Imports().Add("e", "h", "ii:i", c => 0)),
+            store
+        );
+        one.Memory.Write(2000, next);
+        Check(
+            End(() =>
+                join(
+                    one,
+                    Starting(
+                        begin()
+                            .Add(2, "stacks-1", "new", 0, 0)
+                            .Function(2, null, Join(another, 0x41, 60, 0x41, 7, 0x36, 2, 0))
+                            .Function(3, null, 0x41, 3, 0x41, 0, 0x10, 2, 0x1A, 0x00)
+                            .Add(9, 0, 0x41, 3, 0x0B, 1, 3)
+                            .Add(8)
+                            .Bytes(),
+                        4
+                    )
+                )
+            ) == "Trap",
+            "a start function that fails"
+        );
+        var runner = new Instance(
+            new Module(
+                new Build()
+                    .Type("i", "i")
+                    .Add(2, "stacks-1", "resume", 0, 0)
+                    .Function(0, null, 0x20, 0, 0x10, 0)
+                    .Export("resume", 0, 1)
+                    .Bytes()
+            ),
+            stacks.AddTo(new Imports()),
+            store
+        );
+        string runs = End(() => runner.Call("resume", 1));
+        Check(runs == "returned" && one.Memory[60] == 7, "the stack of a module that failed: " + runs);
 #endif
 
         // Two callers in one store do not let go of each other's modules, and damaged modules end in a trap or in 0.

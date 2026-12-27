@@ -31,6 +31,8 @@ namespace WasmCore.Guests.Generator
             "GuestTake",
             "GuestGive",
             "GuestOwns",
+            "GuestOwnFlat",
+            "GuestOwnRead",
         };
 
         /// <summary>Whether guests get this record from C#: Reach.IsGiven.</summary>
@@ -182,13 +184,22 @@ namespace WasmCore.Guests.Generator
                             uses.Add(one);
                 Half(Plugins, () =>
                 {
-                    owns = IsGiven(s) && s.HasObject;
+                    bool isGiven = IsGiven(s);
                     if (s.HasObject)
-                        Line(Hide + "public const bool GuestOwns = " + (owns ? "true" : "false") + ";");
-                    Reads("GuestFlat(" + W + "Call c, " + G + "GuestMemory m, int i)", s, f =>
-                        Flat(f.Shape, "i + " + f.Register)
-                    );
-                    Reads("GuestRead(" + G + "GuestMemory m, int at)", s, f => Read(f.Shape, "at + " + f.At));
+                        Line(Hide + "public const bool GuestOwns = " + (isGiven ? "true" : "false") + ";");
+                    foreach (bool own in new[] { false, true })
+                    {
+                        // Another assembly can give what this one only takes, so it finds both.
+                        bool isSeen = s.Symbol.DeclaredAccessibility == Accessibility.Public;
+                        if (own ? !s.HasObject || !isGiven && !isSeen : s.HasObject && isGiven)
+                            continue;
+                        owns = own;
+                        string name = own ? "GuestOwn" : "Guest";
+                        Reads(name + "Flat(" + W + "Call c, " + G + "GuestMemory m, int i)", s, f =>
+                            Flat(f.Shape, "i + " + f.Register)
+                        );
+                        Reads(name + "Read(" + G + "GuestMemory m, int at)", s, f => Read(f.Shape, "at + " + f.At));
+                    }
                     owns = false;
                     Line(Hide + "public void GuestPut(" + G + "GuestMemory m, int at)");
                     Line("{");
@@ -430,7 +441,12 @@ namespace WasmCore.Guests.Generator
                     Compiled(c.Members[i], self, "GuestEnd" + (self != null ? "Object" : "") + i);
                     Line("}");
                 }
-                Line("default: return 0;");
+                // -1: the guest lets go of an object.
+                Line(
+                    "default: return "
+                        + (self == null ? "0" : "m.Drop(c.Int(0), m.Object(c.Int(0)) is " + self.Code + ")")
+                        + ";"
+                );
                 Line("}");
             });
             Line("}");
@@ -603,12 +619,18 @@ namespace WasmCore.Guests.Generator
                 case Kind.Enum:
                     return Case(s, "c.Int(" + i + ")");
                 case Kind.Record:
-                    return s.Code + ".GuestFlat(c, m, " + i + ")";
+                    return s.Code + Owned(s) + "Flat(c, m, " + i + ")";
                 case Kind.Object:
                     return ObjectOf(s, "c.Int(" + i + ")");
                 default:
                     return "(" + s.Code + ")c.Int(" + i + ")";
             }
+        }
+
+        // Of two readers, the one that takes the objects in it from the guest, or the one that borrows them.
+        string Owned(Shape s)
+        {
+            return s.HasObject && (owns || IsGiven(s)) ? ".GuestOwn" : ".Guest";
         }
 
         string ObjectOf(Shape s, string number)
@@ -700,7 +722,7 @@ namespace WasmCore.Guests.Generator
                 case Kind.Enum:
                     return Case(s, "m.Byte(" + at + ")");
                 case Kind.Record:
-                    return s.Code + ".GuestRead(m, " + at + ")";
+                    return s.Code + Owned(s) + "Read(m, " + at + ")";
                 default:
                     return ObjectOf(s, "m.Int(" + at + ")");
             }
@@ -1104,7 +1126,12 @@ namespace WasmCore.Guests.Generator
                         + (
                             a.Default == null
                                 ? Take(a.Shape, "p")
-                                : "p.IsNull() ? " + a.Default + " : " + Take(a.Shape, "p")
+                                // null is a value of its own where the type has one.
+                                : (a.Shape.Kind == Kind.Option ? "p.IsMissing()" : "p.IsNull()")
+                                    + " ? "
+                                    + a.Default
+                                    + " : "
+                                    + Take(a.Shape, "p")
                         )
                         + ";"
                 );

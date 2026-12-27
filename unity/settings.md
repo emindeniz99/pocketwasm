@@ -32,7 +32,7 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 
 ## The smallest app
 
-Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A game that makes its modules in C# can take the tick *Unity components* away too. For a source *Url* add the tick *Modules from a server*.
+Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A game that makes its modules in C# can take the tick *Unity components* away too. For a source *Url* add the tick *Modules from a server*. Set *Player > Managed Stripping Level* to High, and try the whole game then: it takes code out of your other packages too. Nothing here needs a `link.xml`.
 
 **What your app does not have on the day it goes to the store, no download brings later.** So look here before you choose:
 
@@ -47,14 +47,6 @@ Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A g
 | plugins in Kotlin, Java, Dart, OCaml or C++ with exceptions, Lua 5.5, modules with SIMD, a module that you made with JZ itself | yes, when you [translate them](../tools/lower/README.md) before you publish them. Those with objects, all but C++ and Lua, need the tick *Translated modules* in the app |
 
 A module that needs a part that is not there ends in an error with the name of the part. Nothing else breaks.
-
-## A smaller game for Android
-
-The tick *Smaller code for Android* is not about this engine. It builds all C++ of the game with two more flags, that of Unity's il2cpp too: a small game had 2.51 MB of code to download in place of 2.72, [more than Tiny adds](../docs/research/2026-12-26-what-tiny-weighs.md#flags-for-the-whole-game). It is off, because nobody has tried it on a phone yet.
-
-- The flags are `-fno-asynchronous-unwind-tables` for clang and `--pack-dyn-relocs=android` for the linker. Exceptions work as before. A crash report can have fewer lines.
-- Android reads the second one since version 6 (API 23). If your game allows older ones, it gets the first flag only, about a third of what both save.
-- The package puts them into `PlayerSettings.SetAdditionalIl2CppArgs` when a build for Android begins, and takes them out when it ends. Unity gives these arguments to all platforms, and Xcode would stop at the second one. If your project has compiler or linker flags of its own there, the Console names the two, and you add them.
 
 ## Other ticks
 
@@ -102,4 +94,5 @@ It runs in a browser. Unity builds WebGL without checks of arrays as long as *Pl
   ```
 
   On other platforms `Use` says `false` and nothing changes. Call `behaviour.Instance.Dispose()` when you destroy the component: a browser has room for some hundred of them. [What it can and what it cannot](../docs/browser.md)
+- **Memory comes back between two frames only.** Whatever C# throws away in a frame stays until its end, and a page has 2 GB or less. So a call into a module ends in "more than 256 MB of garbage in one call" before that. Each call has its own 256 MB: spread work that reads many texts or opens many modules over several frames. [What was measured](../docs/research/2026-12-27-a-module-may-not-end-the-page.md)
 - **More is not needed.** *Full Without Stacktrace* checks the whole game. That is 72 KB more, 16 with Brotli, and up to a fifth slower.

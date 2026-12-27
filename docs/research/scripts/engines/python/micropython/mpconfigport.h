@@ -1,0 +1,46 @@
+// MicroPython for a game: the language with floats of 64 bits, whole numbers of any size and the modules that need nothing of a device.
+#include <port/mpconfigport_common.h>
+#define MICROPY_CONFIG_ROM_LEVEL (MICROPY_CONFIG_ROM_LEVEL_EVERYTHING)
+#define MICROPY_ENABLE_COMPILER (1)
+#define MICROPY_ENABLE_GC (1)
+// The heap grows by itself.
+#define MICROPY_GC_SPLIT_HEAP (1)
+#define MICROPY_GC_SPLIT_HEAP_AUTO (1)
+#define MICROPY_STACK_CHECK (1)
+#define MICROPY_FLOAT_IMPL (MICROPY_FLOAT_IMPL_DOUBLE)
+#define MICROPY_LONGINT_IMPL (MICROPY_LONGINT_IMPL_MPZ)
+// WebAssembly has no registers to look at: setjmp, and Binaryen writes the variables that may be references to the stack.
+#define MICROPY_NLR_SETJMP (1)
+#define MICROPY_GCREGS_SETJMP (1)
+// "import" finds the modules that stand in the file.
+#define MICROPY_ENABLE_EXTERNAL_IMPORT (1)
+#define MICROPY_MODULE_FROZEN_MPY (1)
+#define MICROPY_QSTR_EXTRA_POOL mp_qstr_frozen_const_pool
+#define MICROPY_PY_BUILTINS_EXECFILE (0)
+#define MICROPY_PY_SYS_STDFILES (0)
+#define MICROPY_PY_SYS_PLATFORM "game"
+#define MICROPY_PY_BUILTINS_INPUT (0)
+#define MICROPY_PY_BUILTINS_HELP (0)
+#define MICROPY_PY_ASYNCIO (0)
+#define MICROPY_PY_SELECT (0)
+#define MICROPY_PY_TIME (0)
+#define MICROPY_PY_OS (0)
+#define MICROPY_PY_MACHINE (0)
+#define MICROPY_PY_PLATFORM (0)
+#define MICROPY_PY_FRAMEBUF (0)
+#define MICROPY_PY_UCTYPES (0)
+#define MICROPY_PY_DEFLATE (0)
+#define MICROPY_PY_CRYPTOLIB (0)
+#define MICROPY_PY_HASHLIB (0)
+#define MICROPY_KBD_EXCEPTION (0)
+#define MICROPY_PY_MARSHAL (0)
+#define MICROPY_PY_WEBSOCKET (0)
+#define MICROPY_PY_ONEWIRE (0)
+#define MICROPY_PY_BTREE (0)
+#define MICROPY_PY_SSL (0)
+#define MICROPY_PY_THREAD (0)
+#define MICROPY_PY_VFS (0)
+#define MICROPY_VFS (0)
+#define MICROPY_READER_VFS (0)
+#define MICROPY_REPL_EVENT_DRIVEN (0)
+#include <stdlib.h>
