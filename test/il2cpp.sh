@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # il2cpp.sh [spec|random|safety|phones|stacks|use|wasi|components|programs|http|more|converter|tasks|guests|lower|extism|languages|web...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all but extism, which needs cargo and go, languages, which runs what test/Languages/run.sh built, and web: the official tests of 3.0 in Chromium, built with Unity's own emscripten and without the checks, as a game for WebGL, the limits of the stack there, what a page has room for (Page/run.sh), and modules in the browser's own engine (Browser/web.sh). It needs Playwright, and for the stack of an iPhone jsc (Ubuntu: libjavascriptcoregtk-bin).
 # What it needs and where it writes: bench/README.md. TICKS: the parts of the core, all of them without it. OPT: -O3 or -Os. ARCH: x64, or arm64, which qemu runs, some 20 times slower.
+# SAFETY: the parts of safety, "callbacks edges attacks" without it.
 # CHECKS=off: as Unity builds for WebGL when a game leaves "Enable Exceptions" as it is, without the checks of arrays and of null that a class does not ask for. Then a fault is a write outside of an array, so it also looks through the C++.
 set -euo pipefail
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
@@ -41,7 +42,7 @@ one() { # NAME: one kind of test
         node --experimental-wasm-exnref "$here/Random/objects.js" $((5000 + i)) 3000 "${parts[$i]}" > "$out/$i.txt"; [[ "${parts[$i]}" = where* ]] && more=("" -where) || more=(); run "$app" "$out/$i.txt" "${more[@]}" || code=1
       done ;;
     safety) app="$(program safety Safety)"; out="$(mktemp -d "$cache/safety.XXXX")"
-      for part in callbacks edges attacks; do [ $part = callbacks ] && stack=$([ "$OPT" = -O0 ] && echo 512 || echo 256) || stack=""; STACK=$stack run "$app" $part > "$out/$part.txt" || { code=1; grep WRONG "$out/$part.txt" || tail -3 "$out/$part.txt"; }; echo "$part: $(tail -1 "$out/$part.txt")"; done
+      for part in ${SAFETY:-callbacks edges attacks}; do [ $part = callbacks ] && stack=$([ "$OPT" = -O0 ] && echo 512 || echo 256) || stack=""; STACK=$stack run "$app" $part > "$out/$part.txt" || { code=1; grep WRONG "$out/$part.txt" || tail -3 "$out/$part.txt"; }; echo "$part: $(tail -1 "$out/$part.txt")"; done
       node --experimental-wasm-exnref "$here/Random/make.js" 78 2000 "simd tail exceptions" > "$out/modules.txt"
       [[ "$ticks" = *WASM_NO_GC* ]] || node --experimental-wasm-exnref "$here/Random/objects.js" 79 1000 "simd exceptions" | grep ^G >> "$out/modules.txt"
       for off in "" -off; do run "$app" damage 5 10000 "$out/modules.txt" $off | cut -c1-300 || code=1; done ;;
@@ -59,7 +60,7 @@ one() { # NAME: one kind of test
     more) app="$(program more WasiMore)"; read -ra arguments <<< "$(FILL=1 "$here/WasiMore/run.sh")"; run "$app" "${arguments[@]}" || code=1 ;;
     converter | tasks) [ "${ARCH:-x64}" = x64 ] || { echo "NOT TRIED $1: only for x64"; return 0; }; if [ "$1" = tasks ]; then "$here/ComponentConverter/tasks.sh" il2cpp; else "$here/ComponentConverter/run.sh" il2cpp; fi || code=1 ;;
     http) app="$(program http WasiHttp)"; APP="$app/app" "$here/WasiHttp/each.sh" "$(FILL=1 "$here/WasiHttp/run.sh" | tail -1)" || code=1 ;;
-    wasi) app="$(program wasi Wasi)"; read -ra arguments <<< "$(FILL=1 "$here/Wasi/run.sh")"; BEFORE="$here/Wasi/small.sh" run "$app" "${arguments[@]}" || code=1 ;;
+    wasi) app="$(program wasi Wasi)"; read -ra arguments <<< "$(FILL=1 env -u FLAGS "$here/Wasi/run.sh")"; BEFORE="$here/Wasi/small.sh" run "$app" "${arguments[@]}" || code=1 ;;
     # numbers: double.Parse of Unity is wrong in the last bit for 27 of 20,000 texts, so 54 checks fail.
     languages) app="$(program languages Languages)"; [ "${ARCH:-x64}" = x64 ] || { echo "only for x64"; return 1; }; RUNNER="$app/app" "$here/Languages/run.sh" again || code=1; for part in hostile\ 30 "numbers $cache/languages/work/numbers.txt 60" "libraries $cache/languages/work/side-main.wasm $cache/languages/work/side.wasm $cache/languages/work/parser.wasm $cache/languages/tools/grammars/node_modules/tree-sitter-wasms/out"; do "$app/app" $part || code=1; done ;;
     # On a core without the parts of 3.0.
