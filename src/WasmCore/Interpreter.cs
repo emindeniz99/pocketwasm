@@ -40,6 +40,8 @@ namespace WasmCore
         // At a loop or a call without fuel. Run returns behind it, and does not ask whether it has to: a call here from which the loop goes on would cost each instruction a sixth of its speed.
         void Stop(Function f, int pc, int fp)
         {
+            if ((uint)pc >= (uint)f.Code.Length)
+                Fail.Trap("a jump out of the code");
 #if !WASM_NO_PAUSE
             if (CanStop)
             {
@@ -373,6 +375,12 @@ namespace WasmCore
             }
 
             Go:
+            // Cell.At needs it, also that c is not null.
+            if ((uint)pc >= (uint)c.Length)
+            {
+                Stop(f, pc, fp);
+                return;
+            }
             for (; ; )
             {
                 long i = Cell.At(c, pc++);
@@ -387,8 +395,8 @@ namespace WasmCore
                         Taken:
                         Fuel += go;
                         pc += go;
-                        // Each loop goes through here, through a table of jumps or through Rare.
-                        if (Fuel < pc)
+                        // Each loop goes through here, through a table of jumps or through Rare. Cell.At needs the second comparison.
+                        if (Fuel < pc || (uint)pc >= (uint)c.Length)
                         {
                             Stop(f, pc, fp);
                             return;
@@ -458,7 +466,8 @@ namespace WasmCore
                             }
                             // It may have called a module that made its memory grow, or made another instance.
                             m = f.Main.Words;
-                            break;
+                            go = 0;
+                            goto Taken;
                         }
 
                         {
@@ -579,7 +588,8 @@ namespace WasmCore
                         break;
                     case Op.ConstLong:
                         r[Cell.D(i)] = c[pc++];
-                        break;
+                        go = 0;
+                        goto Taken;
                     case Op.CopyIn:
                         r[Cell.D(i)] = s[fp + (int)(i >> 32)];
                         break;

@@ -12,6 +12,8 @@ using System.IO;
 using System.Threading;
 using WasmCore;
 using static Build;
+using BindingFlags = System.Reflection.BindingFlags;
+using FieldInfo = System.Reflection.FieldInfo;
 
 static class Program
 {
@@ -3314,6 +3316,133 @@ static class Program
         return 1000000 - store.Fuel;
     }
 
+    // IL2CPP reads the next cell of the register code without a look at the length of its array. So the main loop must look before, whatever the compiler does wrong: here a test does it wrong for it.
+    static void Damaged()
+    {
+        FieldInfo field = typeof(Function).GetField("Code", BindingFlags.NonPublic | BindingFlags.Instance);
+        Func<Function, bool, long[], string> run = (f, paused, code) =>
+        {
+            field.SetValue(f, code);
+            try
+            {
+#if !WASM_NO_PAUSE
+                if (paused)
+                    return f.Begin(3).Run(5000) ? "returned" : "paused";
+#endif
+                f.Call(3);
+                return "returned";
+            }
+            catch (Exception e)
+            {
+                return e is WasmTrap ? e.Message : e.GetType().Name;
+            }
+        };
+        byte[] param = Join(1, I32);
+        var bodies = new[]
+        {
+            // A loop with an addition in its jump, one with a condition, two numbers of 64 bits, a call through the table of C# and one of the module, an operation outside of the main loop.
+            Join(
+                0x02,
+                0x40,
+                0x03,
+                0x40,
+                0x20,
+                0,
+                0x45,
+                0x0D,
+                1,
+                0x20,
+                0,
+                0x41,
+                0x7F,
+                0x6A,
+                0x21,
+                0,
+                0x0C,
+                0,
+                0x0B,
+                0x0B
+            ),
+            Join(0x03, 0x40, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x41, 0, 0x4A, 0x0D, 0, 0x0B),
+            Join(0x42, S(0x123456789AL), 0x42, S(0x223456789AL), 0x7C, 0x1A),
+            Join(0x20, 0, 0x41, 0, 0x11, 0, 0),
+            Join(0x20, 0, 0x41, 1, 0x11, 0, 0),
+            Join(0x3F, 0, 0x40, 0, 0x1A),
+        };
+        int outside = 0,
+            other = 0;
+        var random = new Random(7);
+        foreach (byte[] body in bodies)
+        {
+            var module = new Module(
+                new Build()
+                    .Type("i", "")
+                    .Add(2, "m", "f", 0, 0)
+                    .Function(0, null, body)
+                    .Function(0, null)
+                    .Add(4, Func, 0, 2)
+                    .Add(5, 0, 1)
+                    .Add(9, 0, 0x41, 0, 0x0B, 2, 0, 2)
+                    .Export("f", 0, 1)
+                    .Bytes()
+            );
+            Func<Function> made = () =>
+            {
+                var imports = new Imports().Add("m", "f", "i:", c => 0);
+                var f = (Function)new Instance(module, imports, new Store(new Limits { Fuel = 20000 })).Export("f");
+                f.Call(3);
+                return f;
+            };
+            Function first = made();
+            var whole = (long[])field.GetValue(first);
+            Check((byte)whole[whole.Length - 1] == 0, "a function ends in a cell that does not go on");
+            for (int k = 0; k < whole.Length; k++)
+            for (int way = 0; way < 12; way++)
+            {
+                long[] code;
+                if (way < 2)
+                {
+                    // Cut off, with the last cell of all functions behind it.
+                    code = new long[k + 1];
+                    Array.Copy(whole, code, k);
+                }
+                else
+                {
+                    code = (long[])whole.Clone();
+                    if (k == whole.Length - 1)
+                        break;
+                    int length =
+                        way < 4 ? 100000
+                        : way < 6 ? -100000
+                        : way < 8 ? int.MaxValue
+                        : int.MinValue;
+                    if (way < 10)
+                        code[k] = (uint)code[k] | (long)length << 32;
+                    else
+                        code[k] = (uint)code[k] | (long)(short)(k == 0 ? 7777 : -7777) << 48;
+                }
+                string end = run(made(), way % 2 == 1, code);
+                if (end == "a jump out of the code")
+                    outside++;
+                // .NET sees a read behind the array and makes another trap of it. IL2CPP would not see it.
+                Check(
+                    way > 1 || end == "returned" || end == "unreachable" || end == "a jump out of the code",
+                    "damaged code: " + end
+                );
+            }
+            // Anything at all: it may end as it likes, but it ends, and the program is still there.
+            for (int k = 0; k < 400; k++)
+            {
+                var code = (long[])whole.Clone();
+                for (int i = random.Next(3); i >= 0; i--)
+                    code[random.Next(code.Length - 1)] ^= 1L << random.Next(64);
+                if (run(made(), k % 2 == 1, code) != "returned")
+                    other++;
+            }
+        }
+        Check(outside > 20 && other > 200, "damaged code left its array " + outside + " times, ended " + other);
+    }
+
     // Memory consists of pieces of 64 KB. What crosses from one to the next is the same as in an array.
     static void Borders()
     {
@@ -4198,6 +4327,18 @@ static class Program
                 && endlessly(One(none, 0x03, 0x40, 0x41, 0, 0x0E, 1, 0, 0, 0x0B).Bytes()) == "Limit",
             "loops without an end"
         );
+        // Behind an endless loop whose jump also adds stands code that nothing reaches, and its jump must not take the first one for a sum.
+        Check(
+            endlessly(
+                One(
+                        Join(1, 1, I32),
+                        Join(0x02, 0x40, 0x03, 0x40, 0x20, 0, 0x41, 0x7F, 0x6A, 0x21, 0, 0x0C, 0),
+                        Join(0x0B, 0x0C, 0, 0x0B)
+                    )
+                    .Bytes()
+            ) == "Limit",
+            "a jump behind a loop without an end"
+        );
 #if !WASM_NO_GC
         byte[] cast = new Build()
             .Type()
@@ -4399,6 +4540,7 @@ static class Program
         Check(table > 2000 && table < 2200, "20 rounds of one case of 100 instructions cost " + table);
 
         Borders();
+        Damaged();
 
         // Wrong modules.
         Check(Start(One(none, 0x23, 0, 0x1A).Bytes()) == "Invalid", "a global that does not exist");

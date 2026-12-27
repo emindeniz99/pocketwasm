@@ -120,7 +120,7 @@ namespace WasmCore
         {
             places = new int[code.Length];
             Compile(f);
-            if (cn != f.Code.Length)
+            if (cn + 1 != f.Code.Length)
                 return null;
             return places;
         }

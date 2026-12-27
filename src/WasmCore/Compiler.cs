@@ -97,12 +97,13 @@ namespace WasmCore
             if (places != null)
                 return;
 #endif
-            long bytes = cn * 8L;
+            // The last cell is 0, Unreachable, whatever stands before it: from there nothing runs on behind the array. Cell.At relies on that.
+            long bytes = (cn + 1) * 8L;
 #if !WASM_NO_EXCEPTIONS
             bytes += regionCount * (long)Region.Bytes;
 #endif
             store.Take(bytes, "code");
-            var made = new long[cn];
+            var made = new long[cn + 1];
             Array.Copy(code, made, cn);
             f.Given = f.Type.Params.Length;
             f.Main = home.Main;
@@ -568,8 +569,7 @@ namespace WasmCore
                     if (
                         joined == Op.AddConst
                         && last >= 0
-                        && gives == d
-                        && v[n - 1] == d
+                        && gives == v[n - 1]
                         && (byte)code[last] == Op.GlobalGet
                         && code[last] >> 32 < Cell.Window
                     )
@@ -586,7 +586,7 @@ namespace WasmCore
             {
                 // The shift just before becomes part of the addition: the place in an array.
                 int of = gives == v[n - 1] ? n - 1 : n - 2;
-                if (gives == L + of && v[of] == gives)
+                if (gives == v[of])
                 {
                     long shift = code[last];
                     cn = last;
@@ -631,8 +631,7 @@ namespace WasmCore
         {
             Want(1);
             plus = 0;
-            int d = L + n - 1;
-            if (last < 0 || gives != d || v[n - 1] != d || (byte)code[last] != Op.AddConst || bits == 0)
+            if (last < 0 || gives != v[n - 1] || (byte)code[last] != Op.AddConst || bits == 0)
                 return Pop();
             int c = (int)(code[last] >> 32),
                 from = Cell.A(code[last]);
@@ -863,7 +862,7 @@ namespace WasmCore
         {
             Want(1);
             int i = n - 1;
-            bool isHere = last >= 0 && v[i] == L + i && gives == L + i;
+            bool isHere = last >= 0 && gives == v[i];
             long cell = isHere ? code[last] : 0;
             int op = (byte)cell;
             jump = when ? Op.BrIf : Op.BrIfNot;

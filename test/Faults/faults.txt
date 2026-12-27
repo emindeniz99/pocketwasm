@@ -307,7 +307,7 @@ Interpreter.cs
 
 a loop does not look at the fuel
 Interpreter.cs
-< if (Fuel < pc) { Stop(f, pc, fp); return; } break;
+< if (Fuel < pc || (uint)pc >= (uint)c.Length) { Stop(f, pc, fp); return; } break;
 > break;
 
 a jump table charges the code that it leaves out
@@ -1607,7 +1607,7 @@ Cells.cs
 
 a sum that is a variable too is taken back
 Compiler.cs
-< if (last < 0 || gives != d || v[n - 1] != d ||
+< if (last < 0 || gives != v[n - 1] ||
 > if (last < 0 ||
 
 a table of jumps forgets the upper bits of a constant
@@ -2034,3 +2034,58 @@ one that was given up below others stays in the pile
 Pause.cs
 < y.Before = x.Before;
 > y.Before = y.Before;
+
+a jump does not look whether it stays in the code
+Interpreter.cs
+< if (Fuel < pc || (uint)pc >= (uint)c.Length)
+> if (Fuel < pc)
+
+nobody looks whether a function goes on inside of its code
+Interpreter.cs
+< Go:\n if ((uint)pc >= (uint)c.Length) { Stop(f, pc, fp); return; }
+> Go:
+
+a constant of two cells goes on behind the code
+Interpreter.cs
+< r[Cell.D(i)] = c[pc++]; go = 0; goto Taken;
+> r[Cell.D(i)] = c[pc++]; break;
+
+a call of C# goes on behind the code
+Interpreter.cs
+< m = f.Main.Words; go = 0; goto Taken;
+> m = f.Main.Words; break;
+
+a jump out of the code pauses and never ends
+Interpreter.cs
+< if ((uint)pc >= (uint)f.Code.Length) Fail.Trap("a jump out of the code");
+> ;
+
+a function does not end in a cell that stays
+Compiler.cs
+< var made = new long[cn + 1];
+> var made = new long[cn];
+
+a jump that took a sum looks like a sum to the next one
+Cells.cs
+< y = c; sumAt = -3;
+> y = c;
+
+a jump takes a comparison whose result is not its condition
+Compiler.cs
+< bool isHere = last >= 0 && gives == v[i];
+> bool isHere = last >= 0;
+
+an addition takes the shift of something else
+Compiler.cs
+< if (gives == v[of])
+> if (v[of] >= L)
+
+a sum with a constant takes a global variable that is not its operand
+Compiler.cs
+< && last >= 0 && gives == v[n - 1] && (byte)
+> && last >= 0 && (byte)
+
+the second of two copies reads before the first one wrote
+Interpreter.cs
+< r[Cell.D(i)] = r[Cell.A(i)]; r[Cell.E(i)] = r[Cell.B(i)];
+> { long both = r[Cell.B(i)]; r[Cell.D(i)] = r[Cell.A(i)]; r[Cell.E(i)] = both; }
