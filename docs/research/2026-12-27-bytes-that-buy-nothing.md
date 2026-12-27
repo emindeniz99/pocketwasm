@@ -46,7 +46,7 @@ Both move the registers and frames of a call away and back, each with code of it
 | The class `NameHash` | 600 | Names of a stranger's module could all fall into one place of a dictionary |
 | The messages | 2,700 | Whoever gets a trap from a phone needs them |
 
-**In the files for WASI,** which another change is about to take out of Tiny: `FileStream.SetLength`, `Flush` and `File.Delete` bring 3 KB of .NET's code that is not zipped, and `Files.cs`, `Services.cs` and `KeptFile.cs` still call `Math.Min`.
+The files of WASI left Tiny on the same day, in a change of their own: `FileStream.SetLength`, `Flush` and `File.Delete` had brought 3 KB of .NET's code, not zipped.
 
 So 10 KB are not there without taking something away. What remains is the main loop, the translation to register code, the validator, reading a file and linking.
 
