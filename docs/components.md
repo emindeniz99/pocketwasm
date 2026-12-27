@@ -56,7 +56,7 @@ world plugin {
 }
 ```
 
-The crate [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) makes Rust types of it. Without the `crate-type` no `.wasm` comes out.
+The crate [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) makes Rust types of it. Without the `crate-type` no `.wasm` comes out. You need Rust with `rustup target add wasm32-unknown-unknown`, and `wasm-tools`: `cargo install wasm-tools` takes a minute or two, and a C and C++ compiler has to be there.
 
 ```sh run
 cargo new --lib shop
@@ -110,6 +110,8 @@ foreach (object[] offer in (object[])plugin.Call("game:shop/shop@1.0.0#offers", 
 var answer = (Case)plugin.Call("game:shop/shop@1.0.0#buy", "sword", 30u);
 if (answer.Name == "sold") gold = (uint)answer.Value;
 ```
+
+**In Unity** give the file the ending `.bytes`, pull it onto a field of the type `TextAsset`, and take its `bytes`. A component that ends in `.wasm` below `Assets` is an import error, `unknown binary version`, also with the tick on: the importer and the component *WebAssembly* know only modules.
 
 A function has the name of its interface, `#` and its own name; one that stands in the world itself has only its own name. `plugin.Has(name)` says whether it is there. Versions that work together are the same: a plugin that wants `@1.0.0` takes what you gave as `@1.2.0`, and `0.2.3` goes with `0.2.12`.
 
