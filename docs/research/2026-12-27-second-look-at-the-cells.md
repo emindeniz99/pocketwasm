@@ -61,11 +61,11 @@ Now the instance that calls the joiner counts as one that runs, and a module tha
 
 `Compile` sets `f.Frame` before `f.Code`. `Enter` used to ask whether there is code, and now it only looks at `Frame`. When .NET has no memory for an array between the two, the function has a size and no code. Each later call ends in "a fault of the core", where the core of today compiles it again. Nothing is read outside of an array.
 
-The repair is to set `Frame` last. The patch for the registers has it. I tried the state with reflection, and not a device without memory.
+The repair is to set `Frame` last, which came with the small registers. I tried the state with reflection, and not a device without memory.
 
 ## Found: a few steps too many
 
-When a stack of a plugin begins and its slice has no steps left, `Store.Turn` gives the place of `resume` back as steps, at most 9 each time. The slices get a little longer, and no limit moves. The patch for the registers changes this line anyway.
+When a stack of a plugin begins and its slice has no steps left, `Store.Turn` gives the place of `resume` back as steps, at most 9 each time. The slices get a little longer, and no limit moves. The small registers changed this line anyway.
 
 ## What I did not look at
 

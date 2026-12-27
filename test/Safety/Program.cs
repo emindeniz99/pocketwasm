@@ -1317,6 +1317,36 @@ static class Program
         Joins();
 #endif
 
+        // C# gives all steps that there are and calls back. A place in the code is added to them, so they must not be the highest number: a jump over much code, and then a loop that looks at them.
+        Instance far = null;
+        far = new Instance(
+            new Module(
+                new Build()
+                    .Type("i", "i")
+                    .Add(2, "e", "h", 0, 0)
+                    .Function(0, null, 0x20, 0, 0x10, 0)
+                    .Function(
+                        0,
+                        null,
+                        Join(0x02, 0x40, 0x20, 0, 0x0D, 0),
+                        Repeat(3000, 0x41, 1, 0x24, 0),
+                        Join(0x0B, 0x03, 0x40, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B, 0x41, 7)
+                    )
+                    .Add(6, I32, 1, 0x41, 0, 0x0B)
+                    .Export("ask", 0, 1)
+                    .Export("far", 0, 2)
+                    .Bytes()
+            ),
+            new Imports().Add("e", "h", "i:i", c =>
+            {
+                far.Store.Fuel = long.MaxValue;
+                return far.Call("far", 3);
+            }),
+            new Store()
+        );
+        string ends = End(() => far.Call("ask", 1));
+        Check(ends == "returned" && far.Call("ask", 1) == 7, "all steps that there are: " + ends);
+
         // Two stores do not see each other.
         var alone = new Instance(module, imports, new Store());
         Check(
@@ -4179,6 +4209,195 @@ static class Program
 #endif
     }
 
+    // Registers and places for calls begin small and grow. Whoever stands below when that happens goes on with what it had.
+    static void Room()
+    {
+        // deep(n) is the sum to n, and each call holds n while the next one runs. outer(n) keeps 7 numbers, lets the game call deep, and adds them. tail(n) does the same and calls the game at its end.
+        byte[] file = new Build()
+            .Type("i", "i")
+            .Add(2, "e", "in", 0, 0)
+            .Function(0, null, 0x20, 0, 0x04, 0x7F, 0x20, 0, 0x20, 0, 0x41, 1, 0x6B, 0x10, 1, 0x6A, 0x05, 0x41, 0, 0x0B)
+            .Function(
+                0,
+                Join(1, U(6), 0x7F),
+                0x41,
+                1,
+                0x21,
+                1,
+                0x41,
+                2,
+                0x21,
+                2,
+                0x41,
+                3,
+                0x21,
+                3,
+                0x41,
+                4,
+                0x21,
+                4,
+                0x41,
+                5,
+                0x21,
+                5,
+                0x41,
+                6,
+                0x21,
+                6,
+                0x20,
+                0,
+                0x20,
+                0,
+                0x10,
+                0,
+                0x6A,
+                0x20,
+                1,
+                0x6A,
+                0x20,
+                2,
+                0x6A,
+                0x20,
+                3,
+                0x6A,
+                0x20,
+                4,
+                0x6A,
+                0x20,
+                5,
+                0x6A,
+                0x20,
+                6,
+                0x6A
+            )
+            .Function(
+                0,
+                null,
+                0x20,
+                0,
+                0x04,
+                0x7F,
+                0x20,
+                0,
+                0x20,
+                0,
+                0x41,
+                1,
+                0x6B,
+                0x10,
+                3,
+                0x6A,
+                0x05,
+                0x41,
+                0xD0,
+                0x0F,
+                0x10,
+                0,
+                0x0B
+            )
+            .Export("deep", 0, 1)
+            .Export("outer", 0, 2)
+            .Export("under", 0, 3)
+            .Bytes();
+        var module = new Module(file);
+        var imports = new Imports().Add("e", "in", "i:i", c => c.Caller.Call("deep", c.Int(0)));
+        Func<long, long> sum = n => n * (n + 1) / 2;
+        for (int n = 1; n < 8000; n = n * 5 / 4 + 1)
+        {
+            var one = new Instance(module, imports);
+            long before = one.Store.BytesUsed;
+            Check(before < 60000, "a small store: " + before);
+            Check(one.Call("deep", n) == sum(n), "so deep: " + n);
+            Check(n < 600 || one.Store.BytesUsed > before + n * 8, "it counts: " + n);
+            // C# comes in, and only then there is no room.
+            one = new Instance(module, imports);
+            Check(one.Call("outer", n) == sum(n) + n + 21, "inside of a call: " + n);
+            one = new Instance(module, imports);
+            Check(n > 6000 || one.Call("under", n) == sum(n) + sum(2000), "far down: " + n);
+#if !WASM_NO_PAUSE
+            // In slices, so that each call of a function can be the one that the next slice begins with.
+            Execution x = new Instance(module, imports).Begin("outer", n);
+            while (!x.Run(77)) { }
+            Check(x.Result == sum(n) + n + 21, "in slices: " + n);
+            x = new Instance(module, imports).Begin("deep", n);
+            while (!x.Run(77)) { }
+            Check(x.Result == sum(n), "deep in slices: " + n);
+#endif
+        }
+#if !WASM_NO_PAUSE
+        // A call that stands at each depth where there is no place for one more, and others beside it.
+        {
+            var one = new Instance(module, imports, new Store { AnyOrder = true });
+            Execution x = one.Begin("deep", 1100);
+            int others = 0;
+            while (!x.Run(3))
+                others += (int)one.Call("deep", 3);
+            Check(x.Result == sum(1100) && others > 6 * 1100, "others beside each depth: " + others);
+            // The same with a function that has no code yet, around the first 256. Each slice goes one deeper.
+            for (int depth = 250; depth < 262; depth++)
+            {
+                one = new Instance(module, imports, new Store { AnyOrder = true });
+                x = one.Begin("deep", 1100);
+                for (int i = 0; i < depth; i++)
+                    x.Run(3);
+                Check(one.Call("under", 0) == sum(2000) && !x.Run(1), "a new one at " + depth);
+            }
+        }
+#endif
+#if !WASM_NO_STACKS
+        // A stack stands still in a small function that a large one called, and comes back further up. The large one needs its room there too.
+        {
+            byte[] many = Build.Repeat(1100, 0x41, 1, 0x10, 2),
+                sum1100 = Build.Repeat(1099, 0x6A);
+            byte[] large = new Build()
+                .Type("i", "i")
+                .Type("i", "")
+                .Type("", "")
+                .Add(2, "stacks-1", "resume", 0, 0)
+                .Add(2, "stacks-1", "suspend", 0, 2)
+                .Function(0, null, 0x20, 0)
+                .Function(1, null, 0x10, 1, many, 0x41, 7, 0x10, 2, 0x1A, sum1100, 0x24, 0)
+                .Function(0, null, 0x20, 0, 0x10, 0, 0x1A, many, 0x20, 0, 0x10, 0, 0x1A, sum1100, 0x1A, 0x23, 0)
+                .Add(6, 0x7F, 1, 0x41, 0, 0x0B)
+                .Export("large", 0, 3)
+                .Export("main", 0, 4)
+                .Bytes();
+            var store = new Store();
+            var stacks = new Stacks(store);
+            var one = new Instance(new Module(large), stacks.AddTo(new Imports()), store);
+            Check(one.Call("main", stacks.New(one.Function("large"), 0)) == 1100, "a large function further up");
+        }
+#endif
+        // Calls that need hardly a register count too.
+        byte[] thin = new Build()
+            .Type("", "")
+            .Add(6, 0x7F, 1, 0x41, U(400), 0x0B)
+            .Function(0, null, 0x23, 0, 0x04, 0x40, 0x23, 0, 0x41, 1, 0x6B, 0x24, 0, 0x10, 0, 0x0B)
+            .Export("thin", 0, 0)
+            .Bytes();
+        var calls = new Instance(new Module(thin), null, new Store(new Limits { Registers = 1024 }));
+        long used = calls.Store.BytesUsed;
+        calls.Call("thin");
+        Check(calls.Store.BytesUsed - used > 256 * 12, "400 calls count: " + (calls.Store.BytesUsed - used));
+        var small = new Instance(module, imports, new Store(new Limits { Bytes = 100000 }));
+        Check(
+            End(() => small.Call("deep", 6000)) == "Limit" && small.Store.BytesUsed <= 100000,
+            "more than the store may have"
+        );
+        Check(small.Call("deep", 100) == 5050, "and it goes on");
+        var limits = new Limits { Depth = 100 };
+        small = new Instance(module, imports, new Store(limits));
+        Check(
+            small.Call("deep", 99) == 4950 && End(() => small.Call("deep", 101)) == "Limit",
+            "a limit below the start"
+        );
+        small = new Instance(module, imports, new Store(new Limits { Registers = 700 }));
+        Check(
+            small.Call("deep", 100) == 5050 && End(() => small.Call("deep", 700)) == "Limit",
+            "the same for registers"
+        );
+    }
+
 #if !WASM_NO_PAUSE
     // A module of C has one heap and one stack in its memory. So nobody comes in while a call stands anywhere in its work, and one that waits for the game goes on after those that came later.
     static void Order()
@@ -4355,6 +4574,7 @@ static class Program
         Deep();
         Order();
 #endif
+        Room();
         byte[] none = null;
 #if WASM_PROPOSALS
         Proposals();

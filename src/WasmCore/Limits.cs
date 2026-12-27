@@ -10,10 +10,10 @@ namespace WasmCore
         /// <para>In a browser a call also ends when C# throws away more than 256 MB beside this: nothing is given back there before the frame ends.</para></summary>
         public long Bytes = 256 << 20;
 
-        /// <summary>The stack for parameters, variables and intermediate values of all running functions, 8 bytes each.</summary>
+        /// <summary>The stack for parameters, variables and intermediate values of all running functions, 8 bytes each. It begins with 1,024 and grows when a module needs more, and then counts against <see cref="Bytes"/>.</summary>
         public int Registers = 1 << 17;
 
-        /// <summary>How deep functions may call each other.</summary>
+        /// <summary>How deep functions may call each other. 12 bytes each, for as many as there were at once.</summary>
         public int Depth = 1 << 13;
 
         /// <summary>How often a C# function that a module called may call into a module again. Each time takes 600 bytes of the thread's own stack as IL2CPP code, and what the C# function takes; the smallest thread of iOS has 512 KB. Lua needs one for each pcall inside a pcall, and allows 200 itself.

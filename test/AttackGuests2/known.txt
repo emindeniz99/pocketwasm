@@ -1,4 +1,5 @@
 # Faults that stand: the part and the name of the test | file:line and cause | how bad it is for a game. A line whose fault is repaired has to go out.
+partners-one the others beside garden, Kotlin with all memory, one store | Limits.Bytes counts for the store: a partner whose code was not compiled yet finds no room for it. What is over is by chance | large
 partners-one quiz, JavaScript needs 2 MB beside race, Rust with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
 partners-one farm, Lua needs 2 MB beside quiz, JavaScript with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
 partners-one quiz, JavaScript needs 2 MB beside farm, Lua with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large

@@ -22,7 +22,7 @@ In Unity each component *WebAssembly* has a store of its own already.
 ```csharp
 Instance Add(Module module, int megabytes)
 {
-    var limits = new Limits { Fuel = 5_000_000, Bytes = megabytes << 20, Registers = 1 << 14 };
+    var limits = new Limits { Fuel = 5_000_000, Bytes = megabytes << 20 };
     var host = new GuestHost();    // also one for each
     return new Instance(module, game.AddTo(new Imports(), host), new Store(limits));
 }
@@ -30,7 +30,8 @@ Instance Add(Module module, int megabytes)
 
 - **`Fuel`** is what one call may take. Give each partner a part of a frame: the slowest frame is the sum of all of them, and `Limits` begins with ten billion steps.
 - **`Bytes`** is what you promised this partner. Nobody else can take it.
-- **`Registers`** is most of what a store costs. A store takes 1.2 to 1.6 MB in C#, and 0.1 to 0.3 with `1 << 14`, measured with .NET. The five partners ran as before with it. A plugin that needs more, for deep recursion, ends in a `WasmTrap`.
+
+**A store costs little:** 55 KB, and more when a plugin needs it, which counts against `Bytes`. Twenty partners with a store each took 17.7 MB in C#, and 14.8 in one store for all, measured with .NET.
 
 ## Partners that ask each other
 

@@ -274,8 +274,8 @@ namespace WasmCore
             }
             if (x == null || x.Apart < 0)
                 return moved;
-            if (top + x.Size > limits.Registers || depth + x.Calls / 3 > limits.Depth + 1)
-                Fail.Limit("call stack exhausted");
+            Reach(depth + x.Calls / 3 - 1);
+            Need(top + x.Size);
             Together(x);
             Array.Copy(x.Registers, 0, Stack, top, x.Size);
 #if !WASM_NO_SIMD
@@ -394,13 +394,14 @@ namespace WasmCore
                         if (f.Host != null)
                             CallHost(f, x.At, null);
                         else
-                            Run(f, x.At);
+                            Turns(f, x.At);
                     }
                     else if (depth > x.Bottom)
                     {
                         depth--;
                         Fuel++;
                         GoOn(f, x.At, x.Bottom);
+                        Further(x.At, x.Bottom);
                     }
                     if (x.Waits != null)
                         continue;
