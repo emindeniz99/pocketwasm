@@ -16,3 +16,16 @@ partners-one a partner that the game let go of is gone, one store | what was mad
 partners-one 200 times a new partner in the place of one, one store | the same | middle: 63 changes fill the store
 partners-five one call that asks an endless partner 100 times, five stores | each store has its own Limits.Fuel for each call, also for one from another partner | large: one call takes 100 times the steps that the game allows
 partners-five five that call each other without end on 1 MB of stack, five stores | (only .NET) Limits.Nesting counts for a store: five stores go five times as deep | large: the app ends without an exception
+scene a call after the object of a coroutine was switched off | unity/README.md and docs/use.md show the loop as a coroutine, and Unity ends it with its object: the call stands in the middle for ever | large
+scene the Frame Function after the object of a coroutine was switched off | the same | large: the plugin stands still without a word
+scene the coroutine after its object is on again | the same | large
+scene a call after the object of a coroutine was destroyed | the same | large
+scene the Frame Function after the object of a coroutine was destroyed | the same | large
+scene no network at the start, and then there is one | unity/Components/WasmBehaviour.cs, Download: it asks once, and no function asks again | large: the plugin is missing until the scene is loaded again
+scene an hour in the background while a download runs | the same, when Unity counts the time asleep as part of TimeoutSeconds: Strict.cs supposes so | middle
+scene a download whose object is gone ends | unity/Components/WasmBehaviour.cs: it has no OnDestroy | middle
+scene an endless download after its object was destroyed | unity/Components/WasmBehaviour.cs, Update: only it looks at Most Megabytes, and it does not come any more | large with a server that is not yours
+scene an endless download after its object was switched off | the same | large with a server that is not yours
+scene 20 visits while a download takes long | unity/Components/WasmBehaviour.cs: it has no OnDestroy | middle
+scene a saved start after a copy without First | unity/Components/WasmSavedStart.cs, First: Unity does not copy a delegate, and a start without it writes the same file | large: the library is missing at every start on this device
+scene a compile while the game plays | unity/Components/WasmBehaviour.cs: Instance is no field that Unity saves, and Start does not come again | small: only in the editor, but without a word
