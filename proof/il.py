@@ -631,13 +631,19 @@ def question(ctx, how, a, b, un):
     return {"lt": x < y, "gt": x > y, "le": x <= y, "ge": x >= y}[how]
 
 
+ALL_KNOWN = False  # trust.py: then it calculates.
+
+
 def divide(x, y, which, isSigned):
     """SMT-LIB says what a division is: of two numbers with a sign the one of their distances from 0, a quotient with the sign of both, a rest with that of x. The division of two natural numbers does not care about their bits, so here it is one function for 32 and for 64, of which only the division by 1 is known."""
     w = x.size()
     natural = lambda v: z3.ZeroExt(64 - w, v) if w < 64 else v
     away = lambda v: z3.If(v < 0, -v, v) if isSigned else v
     a, b = natural(away(x)), natural(away(y))
-    r = z3.If(b == 1, a if which == "div" else z3.BitVecVal(0, 64), unknown("quotient" if which == "div" else "rest", [V(64, a), V(64, b)], 64))
+    if ALL_KNOWN:
+        r = z3.UDiv(a, b) if which == "div" else z3.URem(a, b)
+    else:
+        r = z3.If(b == 1, a if which == "div" else z3.BitVecVal(0, 64), unknown("quotient" if which == "div" else "rest", [V(64, a), V(64, b)], 64))
     r = z3.Extract(w - 1, 0, r) if w < 64 else r
     if not isSigned:
         return r

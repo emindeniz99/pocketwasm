@@ -12,7 +12,11 @@ for (string line; (line = Console.ReadLine()) != null; )
     Function f = null;
     try
     {
-        var i = new Instance(new WasmCore.Module(Convert.FromHexString(w[0])));
+        var i = new Instance(
+            new WasmCore.Module(Convert.FromHexString(w[0])),
+            null,
+            new Store(new Limits { Fuel = 1000000 })
+        );
         f = i.Function("f");
         var results = new long[int.Parse(w[1])];
         try

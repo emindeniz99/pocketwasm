@@ -6,7 +6,7 @@ import argparse, itertools, os, random, subprocess, sys
 from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import z3
-import machine, shapes
+import il, machine, shapes
 from il import Ctx, Program, V, Words, bv
 from machine import FIRST_LOAD, Machine, TYPE, cut, u
 from standard import BITS, F32, F64, I32, I64, OPS
@@ -80,7 +80,7 @@ def case(k):
     else:
         while True:
             shape = shapes.random_one(r.getrandbits(40))
-            if not leaves(shape.body):
+            if not leaves(shape.body) and not shape.distant:
                 break
     unknown = {}
     for x in machine.Bytes(shape).unknown.values():
@@ -95,6 +95,7 @@ def here(k):
     shape, values, arguments = case(k)
     machine.GLOBAL_AT[:] = [0, 1, 2, 3]
     ctx = Ctx([], True, 60)
+    il.ALL_KNOWN = True
     m = Machine(program, ctx, shape)
     m.bytes.unknown = {i: z3.BitVecVal(constant(x, values), x.size()) for i, x in m.bytes.unknown.items()}
     m.memory.n = z3.BitVecVal(1, 32)
@@ -105,8 +106,10 @@ def here(k):
         s.d[i] = V(64, x)
     for i in range(3):
         m.globals.d[i] = V(64, 0)
-    m.store.f["Fuel"] = V(64, 20000)
+    m.store.f["Fuel"] = V(64, 100000)
     m.compile()
+    # An endless loop ends soon.
+    m.store.f["Fuel"] = V(64, 2000)
     ours = m.run()
     return "%s;%s" % (",".join("%016x" % c.v for c in m.code), ours[0]), ctx, ours, ctx.open
 
@@ -123,6 +126,8 @@ def compare_one(given):
     if text.split(";")[0] != cells:
         return "other cells: " + what
     many = silent = False
+    if open_:
+        return "more than one way with known numbers: " + what
     if ours[0] == "end":
         ok = said.startswith("%s %s" % (ours[1], ours[2].split(":")[0]))
     else:

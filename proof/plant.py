@@ -19,8 +19,8 @@ FAULTS = [
     ("a global and a return with 32 bits in 16", "Compiler.cs", "if ((short)plus == plus)\n                                    movedAt = cn - 1;", "movedAt = cn - 1;", "cells", "add const: global.set 0"),
     ("an offset that the sum forgets", "Compiler.cs", "else if (X != 0)\n                    joined = 0;\n                else if ((byte)sum == Op.AddConst)", "else if ((byte)sum == Op.AddConst)", "cells", "add const: load 28 + offset"),
     ("the cell before may be the number of a constant", "Compiler.cs", "while (op == Op.I32Eqz && row > 0 && ", "while (op == Op.I32Eqz && last > 0 && ", "cells", "a constant, eqz: br_if directly"),
-    ("a call takes a copy that a jump comes behind", "Compiler.cs", "if (op == Op.Call && copyAt == cn - 1 && target != cn &&", "if (op == Op.Call && copyAt == cn - 1 &&", "cells", "random"),
-    ("two copies in one behind a jump", "Cells.cs", "if (copyAt == cn - 1 && target != cn && !far)", "if (copyAt == cn - 1 && !far)", "cells", "random"),
+    ("a call takes a copy that a jump comes behind", "Compiler.cs", "if (op == Op.Call && copyAt == cn - 1 && target != cn &&", "if (op == Op.Call && copyAt == cn - 1 &&", "cells", "call last directly, behind a target"),
+    ("two copies in one behind a jump", "Cells.cs", "if (copyAt == cn - 1 && target != cn && !far)", "if (copyAt == cn - 1 && !far)", "cells", "two results, behind a target"),
     ("operands that are copies of the old value", "Compiler.cs", "Copy(L + k, x);\n                v[k] = L + k;", "", "cells", "several"),
     ("a jump that adds more than 16 bits", "Cells.cs", "if ((short)c == c)\n                {\n                    op = Op.AddBr;", "if (c == c)\n                {\n                    op = Op.AddBr;", "cells", "if in a loop"),
     ("a joined shift by the wrong operand", "Compiler.cs", "of == n ? second : first", "of == n ? first : second", "cells", "shifted: return"),
@@ -51,7 +51,7 @@ def main():
             print("NO BUILD  %s\n%s" % (name, (r.stdout + r.stderr)[-600:]))
             bad += 1
             continue
-        what = [only] if proof == "instructions" else ["--random", "1500", "--stop", "1"] if only == "random" else ["--only", only] + (["--stop", "1"] if proof == "cells" else [])
+        what = [only] if proof == "instructions" else ["--only", only] + (["--stop", "1"] if proof == "cells" else [])
         r = subprocess.run([sys.executable, "%s/%s.py" % (HERE, proof), work] + what, capture_output=True, text=True)
         said = [l for l in r.stdout.splitlines() if l.startswith("WRONG")]
         found = r.returncode != 0 and said
