@@ -1,6 +1,6 @@
 # A full disk: APFS and a phone
 
-2026-12-27, `test/AttackFiles` at 0f444620d with its `files.wasm`. The state before the repairs: on fix/csharp-wasm-core-attacks the file was still the same one (86b6452d5).
+2026-12-27, `test/AttackFiles` at 0f444620d with its `files.wasm`. The state before the repairs; 86b6452d5 has the same file.
 
 **On both a file can be deleted when the disk is full, and nothing is lost.** But a game that fills an Android phone does not start again: Unity itself refuses.
 
