@@ -31,7 +31,7 @@ namespace WasmCore.Editor
             }
         }
 
-        // Full is each finished part of WebAssembly. A line for each symbol: ../stage.sh reads this list too, and the errors of the component say these names.
+        // Full is each finished part of WebAssembly. A line for each symbol: ../parts.py reads this list too, and the errors of the component say these names.
         internal static readonly Part[] Parts =
         {
             new Part
