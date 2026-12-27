@@ -37,9 +37,12 @@ static partial class Program
             Same(app.Info(path), -76, "real: info of " + path);
         }
         // Somebody else made these.
-        Raw.Link(Path.Combine(root, "link"), Path.Combine(outside, "secret"));
-        Raw.Link(Path.Combine(root, "way"), outside);
-        foreach (string path in new[] { "link", "way", "way/secret", "way/new" })
+        bool isLinked =
+            Raw.Link(Path.Combine(root, "link"), Path.Combine(outside, "secret"))
+            && Raw.Link(Path.Combine(root, "way"), outside);
+        if (!isLinked)
+            Console.WriteLine("no links on this disk: not tried");
+        foreach (string path in isLinked ? new[] { "link", "way", "way/secret", "way/new" } : new string[0])
         {
             Same(app.Open(path, Reads), -76, "real: through a link " + path);
             Same(app.Open(path, Create | Writes), -76, "real: write through a link " + path);

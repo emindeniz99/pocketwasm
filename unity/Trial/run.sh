@@ -21,7 +21,8 @@ if [ $kind = android ]; then
   start() { phone shell am start -n "$(phone shell cmd package resolve-activity --brief $app | tail -1 | tr -d '\r')" > /dev/null; }
   ended() { [ -z "$(phone shell pidof $app | tr -d '\r')" ]; }
   state() { phone shell cat "$files/state.txt" 2> /dev/null | tr -d '\r' || true; }
-  fetch() { phone pull "$files" "$out/" > /dev/null 2>&1 && cp "$out"/trial/*.png "$out"/trial/report.txt "$out/" || phone logcat -d -v raw -s Unity | sed -n 's/^TRIAL //p' > "$out/report.txt"; phone logcat -d -s Unity AndroidRuntime DEBUG > "$out/log.txt"; }
+  # Without "work", what the tests wrote: thousands of files, for which adb takes minutes.
+  fetch() { mkdir -p "$out/trial"; for one in $(phone shell ls "$files" | tr -d '\r' | grep -vx work); do phone pull "$files/$one" "$out/trial/" > /dev/null 2>&1 || true; done; cp "$out"/trial/*.png "$out"/trial/report.txt "$out/" || phone logcat -d -v raw -s Unity | sed -n 's/^TRIAL //p' > "$out/report.txt"; phone logcat -d -s Unity AndroidRuntime DEBUG > "$out/log.txt"; }
 else
   : "${DEVICE:?names the device}" "${TEAM:?names the team}"
   # With id=, because the generic destination can sign with a profile that lacks the device.
