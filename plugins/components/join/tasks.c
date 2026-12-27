@@ -5,21 +5,23 @@
 // C keeps some variables in memory, below one pointer that all stacks share. So nobody may have any there while another stack runs: alone() ends the module when that is not so.
 
 #define FROM(module, name) __attribute__((import_module(module), import_name(name))) extern
-#define GAME(name) FROM("component", name)
+// The one door to C#: a function costs the app some 200 bytes, and a number nothing. host/ComponentTasks.cs has the first five, host/ConvertedComponent.cs the others.
+FROM("component", "ask") u64 gameAsk(u32 what, u32 a, u32 b, u64 x, u32 c);
+enum { NEW_STACK, IDLES, NEXT, GIVE, TELL, TAKE, OBJECT, CALL_, DROPPED };
 // Goes on with a stack. 0: it suspended itself, 1: it ended, 2: it waits for a function of the game.
 FROM("stacks-1", "resume") u32 resumeStack(u32 stack);
 FROM("stacks-1", "suspend") void suspend(void);
 // A new stack of worker().
-GAME("new") u32 newStack(void);
+static u32 newStack(void) { return gameAsk(NEW_STACK, 0, 0, 0, 0); }
 // Nobody can go on, and somebody waits for the game (1), for nobody (3), or there is no call (0). 2: a call of the game is done, and it may not want more now.
-GAME("idle") void idle(u32 why);
+static void idle(u32 why) { gameAsk(IDLES, why, 0, 0, 0); }
 // What C# wants next, or 0. The lowest four bits say what, then comes the number of whom, and in the upper half one more.
-GAME("next") u64 next(void);
+static u64 next(void) { return gameAsk(NEXT, 0, 0, 0, 0); }
 enum { START = 1, HERE };
 // The register i of a call that begins. It is asked for only then. For game.c: how many bytes C# has to say, or less than 0 for a call that is over.
-GAME("give") u64 gives(u32 number, u32 i);
+static u64 gives(u32 number, u32 i) { return gameAsk(GIVE, number, i, 0, 0); }
 // Something about a call or a stream. 0: it is done, and this is its first register.
-GAME("tell") void tells(u32 number, u32 what, u64 x);
+static void tells(u32 number, u32 what, u64 x) { gameAsk(TELL, number, what, x, 0); }
 enum { DONE_, WRONG, CANCEL };
 
 typedef struct Thread Thread; typedef struct Task Task; typedef struct Set Set; typedef struct Waitable Waitable; typedef struct End End;
@@ -135,7 +137,7 @@ static int go(Thread *t) {
 }
 
 static void runTask(Task *t);
-EXPORT(worker) void worker(u32 nothing) {
+static void worker(void) {
 	for (;;) {
 		Thread *me = current;
 		if (me->run) { ((void (*)(u32, u32))me->run)(me->k, me->argument); removeHandle(&inst(me->inst)->threads, me->index); } else runTask(me->task);
@@ -520,7 +522,7 @@ static void copyFault(Place a, Place b) { held(a.side->inst, load(&a, 4), FAULT)
 // ---- for the game
 
 // A slice can end anywhere: in the middle of an allocator of a component, or of this file. So C# comes in only between two turns, where tasks() asks what it wants, or when it is C#'s turn.
-EXPORT(pump) void pump(void) {
+static void pump(void) {
 	for (u64 w; (w = next());) {
 		u32 what = w & 15, number = (u32)w >> 4, x = w >> 32;
 		if (what > HERE) { ((void (*)(u32, u32, u32))world()->acts)(what, number, x); continue; }
@@ -536,7 +538,7 @@ EXPORT(pump) void pump(void) {
 // The ends of streams that the game has, by their number.
 static End **games; static u32 gamesN;
 // The first stack, which never ends. Who waits for the game is asked now and then, and before all stand still.
-EXPORT(tasks) void tasks(void) {
+static void tasks(void) {
 	for (u32 turns = 1;; turns++) {
 		if (isBack) { isBack = 0; idle(2); }
 		pump();
@@ -554,5 +556,8 @@ EXPORT(tasks) void tasks(void) {
 		idle(outside ? 1 : calls ? 3 : 0);
 	}
 }
+
+// The one function that the game calls: a stack, the first one, or only what C# wants.
+EXPORT(task) void task(u32 what) { if (what == 0) worker(); else if (what == 1) tasks(); else pump(); }
 
 #include "game.c"

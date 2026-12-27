@@ -176,7 +176,7 @@ enum { BOOL, S8, U8, S16, U16, S32, U32, S64, U64, F32, F64, CHAR, STRING, ERROR
 #define FLAT 16
 
 struct Scope; struct Inst; struct Ref;
-typedef struct Resource { struct Inst *home; struct Ref *drop; u32 number; int isGames; Name interface, name; struct Inst *user; int isShared; } Resource;
+typedef struct Resource { struct Inst *home; struct Ref *drop; u32 number; int isGames; Name interface, name; struct Inst *user; int isShared; u32 door; } Resource;
 typedef struct { List names, things; u32 *index, slots, indexed; } Bag;
 typedef struct Type {
 	u8 kind, isAsync, hasPlace, flats; // flats: how many registers, one more than FLAT for any number above it
@@ -707,7 +707,7 @@ static Thing *ofGame(Name interface, Name n, Thing *want) {
 		// The game hears of its end under the name that tools for components give this function.
 		static Type *drops; static Inst *itsInst; static Options none;
 		if (!drops) { drops = typeOf(FUNCTION); push(&drops->of, simple(U32)); itsInst = NEW(Inst); }
-		Func *f = NEW(Func); f->type = drops; f->interface = interface; f->name = both(name("[resource-drop]"), n); f->isDoor = talks;
+		Func *f = NEW(Func); f->type = drops; f->interface = interface; f->name = both(name("[resource-drop]"), n);
 		*t->resource = (Resource){itsInst, helperOf((Helper){.what = GAMES, .f = f, .o = &none, .inst = itsInst}, sigFor("i:")), 0, 1, interface, n};
 		return want;
 	}
@@ -801,7 +801,7 @@ static Ref *rt(const char *n) {
 		for (u32 i = 0; i < sizeof inlines / sizeof *inlines; i++) name_(all, name(inlines[i].name), thing(FUNC, helperOf((Helper){.what = INLINE, .calls = (const char *)inlines[i].op, .number = inlines[i].n}, sigFor(inlines[i].sig))));
 		for (int i = 0; i < 2; i++) name_(all, name(i ? "pages" : "base"), thing(FUNC, helperOf((Helper){.what = WHERE, .number = i}, sigFor("i:i"))));
 		name_(outer, name("in"), thing(COREINSTANCE, all));
-		static const char *const doors[][3] = {{"stacks-1", "resume", "i:i"}, {"stacks-1", "suspend", ":"}, {"component", "new", ":i"}, {"component", "idle", "i:"}, {"component", "next", ":l"}, {"component", "give", "ii:l"}, {"component", "tell", "iil:"}, {"component", "take", "i:"}, {"component", "object", "iii:l"}};
+		static const char *const doors[][3] = {{"stacks-1", "resume", "i:i"}, {"stacks-1", "suspend", ":"}, {"component", "ask", "iiili:l"}};
 		static Options plain;
 		for (u32 i = 0; i < sizeof doors / sizeof *doors; i++) {
 			Func *f = NEW(Func); f->interface = name(doors[i][0]); f->name = name(doors[i][1]); f->isDoor = 1;
@@ -867,7 +867,8 @@ static void live(Part *p) {
 
 static u32 slot(Ref *r) { if (!r) return 0; for (u32 i = 0; i < slots.n; i++) if (slots.at[i] == r) return i + 1; push(&slots, r); use(r); return slots.n; }
 static u32 instNumber(Inst *i) { if (!i->isNumbered) { i->isNumbered = 1; i->number = insts.n; push(&insts, i); } return i->number; }
-static u32 resourceNumber(Resource *r) { if (!r->number) { push(&resources, r); r->number = resources.n; if (!isPlain(r)) { slot(r->drop); instNumber(r->home); } } return r->number; }
+static u32 askedNumber(Name sign, Name interface, Name n);
+static u32 resourceNumber(Resource *r) { if (!r->number) { push(&resources, r); r->number = resources.n; if (talks && r->isGames) r->door = askedNumber(name(">"), r->interface, both(name("[resource-drop]"), r->name)) + 1; else if (!isPlain(r)) slot(r->drop); if (!isPlain(r)) instNumber(r->home); } return r->number; }
 static int owns(Type *t) {
 	if (!t || !t->hasHandle) return 0;
 	if (!t->owns) { int is = t->resource && !isPlain(t->resource); t->owns = 1; for (u32 i = 0; i < t->of.n; i++) is |= owns(t->of.at[i]); t->owns = 1 + is; }
@@ -907,14 +908,15 @@ static void useForGame(Type *f) {
 static u32 runs(Ref **at, Ref *f) { if (!*at) *at = helperOf((Helper){.what = RUNS, .ref = f}, sigFor("i:")); return slot(*at); }
 static void useOptions(Options *o);
 static void useTask(Func *f) { runs(&f->runs, f->callee); useOptions(f->o); instNumber(f->inst); }
-// The one function that a module with values imports for one of the game: the number of the call, where the arguments stand and how many bytes, and the words of the function.
-static void asksGame(Helper *h) {
-	static Options plain;
-	Func *f = NEW(Func);
-	*f = *h->f; f->isDoor = 1;
-	useForGame(f->type);
-	slot(h->ref = helperOf((Helper){.what = GAMES, .f = f, .o = &plain}, sigFor("iiii:")));
+// The functions of the game that a module with values calls, by their number, and those that hear of the end of a resource. C# finds their names among the exports, each behind a "<" or a ">", in this order.
+static List askedNames;
+static u32 askedNumber(Name sign, Name interface, Name n) {
+	Name all = both(sign, both(both(interface, name("#")), n));
+	for (u32 i = 0; i < askedNames.n; i++) if (same(*(Name *)askedNames.at[i], all)) return i;
+	Name *own = NEW(Name); *own = all; push(&askedNames, own);
+	return askedNames.n - 1;
 }
+static void asksGame(Helper *h) { useForGame(h->f->type); h->number = askedNumber(name("<"), h->f->interface, h->f->name); }
 static int isService(Func *f) { return begins(f->interface, "app:services/"); }
 // A function of the game that a component calls with the option async. It gets the same registers and gives nothing back but by its place in memory. One of Services takes only numbers, and is called as a component would be that has no memory.
 static void useGames(Helper *h) {
@@ -1175,7 +1177,7 @@ static u32 describeTask(Helper *h, Func *f) {
 	all->of = f->type->of; layout(all);
 	Options *a = h ? h->o : &none, *b = f->callee ? f->o : &none;
 	u32 params = describe(all), result = describe(f->type->result), flags = a->isAsync | b->isAsync << 1 | (hasTasks && f->type->isAsync) << 2 | !h << 3 | !f->callee << 4 | isService(f) << 5;
-	return word((u32[]){params, result, PLACES(a), h ? instNumber(h->inst) : 0, PLACES(b), f->callee ? instNumber(f->inst) : 0, slot(b->after), flags, idOf(f->type->result), slot(f->callee ? f->runs : h->ref), slot(b->callback)}, 15);
+	return word((u32[]){params, result, PLACES(a), h ? instNumber(h->inst) : 0, PLACES(b), f->callee ? instNumber(f->inst) : 0, slot(b->after), flags, idOf(f->type->result), talks && !f->callee ? h->number : slot(f->callee ? f->runs : h->ref), slot(b->callback)}, 15);
 }
 static u32 describeSide(Helper *h, int isFlow, int isReader) {
 	u32 side[] = {PLACES(h->o), instNumber(h->inst), isFlow ? idOf(h->flow->of.at[0]) : 0, isFlow ? describe(h->flow->of.at[0]) : 0, isFlow && h->flow->kind == FUTURE, isReader, h->o->isAsync};
@@ -1392,10 +1394,10 @@ static Out *finish(void) {
 		if (!talks) slotless(f->o->realloc); useForGame(f->type); instNumber(f->inst);
 		if (hasTasks || talks) useTask(f);
 	}
-	if (hasTasks && lifted.n || talks) { use(rt("pump")); use(rt("tasks")); use(rt("worker")); }
-	static const char *const forGame[] = {"gamesRoom", "takes", "says", "asks", "acts", "came", "direct"};
-	u32 door[7] = {0};
-	if (talks) { use(rt("typed")); for (int i = 0; i < 7 - hasTasks; i++) door[i] = slot(rt(forGame[i])); }
+	if (hasTasks && lifted.n || talks) use(rt("task"));
+	static const char *const forGame[] = {"gamesRoom", "takes", "says", "asks", "acts", "came", "dropped", "direct"};
+	u32 door[8] = {0};
+	if (talks) { use(rt("typed")); for (int i = 0; i < 8 - hasTasks; i++) door[i] = slot(rt(forGame[i])); }
 	if (first) use(first);
 	program->isLive = 1;
 	// A start function runs, also in a component that nobody calls.
@@ -1457,13 +1459,10 @@ static Out *finish(void) {
 	for (u32 i = 0; i < memories.n; i++) { Ref *m = memories.at[i]; u32 *its = m->part->m->pages + (m->index - m->part->m->imported[MEMORY]) * 2; regions[i].base = i * 2; regions[i].pages = i * 2 + 1; regions[i].min = its[0]; regions[i].max = its[1]; regions[i].start = pages << 16; pages += its[0]; if (pages > 65535) fail("the memories are too large together"); }
 	if (runtime && runtime->isLive) {
 		// What it reads first: the instance that defines a resource, and its destructor.
-		word((u32[]){insts.n, resources.n, memories.n - 1, door[0], door[1], door[2], door[3], door[4], door[5], door[6]}, 10);
+		word((u32[]){insts.n, resources.n, memories.n - 1, door[0], door[1], door[2], door[3], door[4], door[5], door[6], door[7]}, 11);
 		for (u32 i = 0; i < resources.n; i++) {
 			Resource *its = resources.at[i];
-			// C# counts the functions that hear of the end of its objects, in the order of the imports.
-			u32 of = 0;
-			if (talks && its->isGames) for (u32 k = 0; k < games.n; k++) { Game *g = games.at[k]; of += begins(g->f->name, "[resource-drop]"); if (g == its->drop->helper->game) break; }
-			word((u32[]){isPlain(its) ? 0 : its->home->number, isPlain(its) ? 0 : slot(its->drop), of}, 3);
+			word((u32[]){isPlain(its) ? 0 : its->home->number, isPlain(its) || its->door ? 0 : slot(its->drop), its->door}, 3);
 		}
 	}
 	for (u32 i = 0; i < helpers.n; i++) { Ref *r = helpers.at[i]; num(&functions, r->sig->number); writeHelper(r, &code); }
@@ -1527,9 +1526,8 @@ static Out *finish(void) {
 		text(&imports, !g->isPlain || f->isDoor ? f->interface : serviceOf(f->interface)); text(&imports, g->name); byte(&imports, FUNC); num(&imports, g->sig->number);
 	}
 	u32 exported = 0;
-	if (hasTasks && lifted.n || talks) for (int i = 0; i < 3 + talks; i++) { static const char *const its[][2] = {{"task loop", "tasks"}, {"task stack", "worker"}, {"task pump", "pump"}, {"task type", "typed"}}; text(&exports, name(its[i][0])); byte(&exports, FUNC); num(&exports, rt(its[i][1])->number); exported++; }
-	// Then C# may call a function without the scheduler, for nothing in there can wait but for C#.
-	if (talks && !hasTasks) { text(&exports, name("task none")); byte(&exports, FUNC); num(&exports, rt("pump")->number); exported++; }
+	if (hasTasks && lifted.n || talks) for (int i = 0; i < 1 + talks; i++) { text(&exports, name(i ? "task type" : "task")); byte(&exports, FUNC); num(&exports, rt(i ? "typed" : "task")->number); exported++; }
+	for (u32 i = 0; i < askedNames.n; i++) { byte(&globals, 0x7F); byte(&globals, 0); constant(&globals, 0); byte(&globals, END); text(&exports, *(Name *)askedNames.at[i]); byte(&exports, GLOBAL); num(&exports, numbers[GLOBAL]++); exported++; }
 	// A task cannot be called from outside: ComponentTasks.cs starts it, and wants the place of its words.
 	if (hasTasks || talks) for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; byte(&globals, 0x7F); byte(&globals, 0); constant(&globals, e->words); byte(&globals, END); text(&exports, e->name); byte(&exports, GLOBAL); num(&exports, numbers[GLOBAL]++); exported++; }
 	else for (u32 i = 0; i < lifted.n; i++) {

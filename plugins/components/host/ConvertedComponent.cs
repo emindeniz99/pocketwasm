@@ -68,7 +68,12 @@ namespace WasmCore.Converted
         internal int Lends;
 
         /// <summary>Whether it belongs to C# now. A borrowed one is only good until the function returns that got it.</summary>
-        public bool IsOwned { get; internal set; }
+        public bool IsOwned
+        {
+            get { return IsMine; }
+        }
+
+        internal bool IsMine;
     }
 
     // An object of the game that components hold as a resource. Lends: how many functions of C# have it from there. IsLoan: a component has it only for one call.
@@ -92,7 +97,12 @@ namespace WasmCore.Converted
     public sealed class HostCall : ComponentThing
     {
         /// <summary>The arguments: bool, byte to ulong, float, double, a char as int, string, byte[] and other arrays of numbers, object[] for any other list, for a record and a tuple, <see cref="Case"/>, null or the value for an option, uint for flags, <see cref="ComponentResource"/> or your own object for a resource.</summary>
-        public object[] Arguments { get; internal set; }
+        public object[] Arguments
+        {
+            get { return Got; }
+        }
+
+        internal object[] Got;
         internal ComponentInstance One;
 
         // Of the core. The function that is called, for the types of streams.
@@ -101,22 +111,29 @@ namespace WasmCore.Converted
         internal Loan Lent;
         internal object Result;
 
+        // The bytes that count for it since it said that its result comes later.
+        internal long Held;
+
         // Goes on with the module when the result comes later. Whoever takes it does that: this may be two threads.
         Pending pending;
-        long held;
         volatile bool isDone;
 
         /// <summary>Whether the component does not want the result any more.</summary>
-        public bool IsCancelled { get; private set; }
+        public bool IsCancelled
+        {
+            get { return isCancelled; }
+        }
+
+        bool isCancelled;
 
         public object this[int i]
         {
             get
             {
                 // A component of a stranger says itself what it gives.
-                if ((uint)i >= (uint)Arguments.Length)
-                    throw ComponentTasks.Trap("the component gives a C# function fewer arguments than it needs");
-                return Arguments[i];
+                if ((uint)i >= (uint)Got.Length)
+                    throw ComponentTasks.Lie();
+                return Got[i];
             }
         }
 
@@ -138,10 +155,10 @@ namespace WasmCore.Converted
         /// <summary>Says that the result comes later: what the function returns does not count then. Give it with <see cref="Done"/>. Only for calls that began with <see cref="ComponentInstance.Begin"/>.</summary>
         public HostCall Later()
         {
-            if (held == 0)
+            if (Held == 0)
             {
                 // The game has the arguments until it gives the result, and the component chose how many calls wait at a time.
-                One.Store.Take(held = One.Taken + 1000, "arguments of calls that wait");
+                One.Store.Take(Held = One.Taken + 1000, "arguments of calls that wait");
                 pending = Core.Wait();
             }
             return this;
@@ -151,7 +168,7 @@ namespace WasmCore.Converted
         public void Done(object result = null)
         {
             if (isDone)
-                throw new InvalidOperationException("the result is there already");
+                throw ComponentTasks.Mistake("the result is there already");
             Result = result;
             isDone = true;
             GoOn();
@@ -160,19 +177,14 @@ namespace WasmCore.Converted
 
         void GoOn()
         {
-            Interlocked.Exchange(ref pending, null)?.Done();
-        }
-
-        internal bool IsLater
-        {
-            get { return held > 0; }
+            Interlocked.Exchange(ref pending, null)?.Done(0);
         }
 
         // The function is over, and with it what was only lent to it.
         internal void End()
         {
-            One.Store.Take(-held, null);
-            held = 0;
+            One.Store.Take(-Held, null);
+            Held = 0;
             for (; Lent != null; Lent = Lent.Next)
                 if (Lent.Of is Held it)
                     it.Lends--;
@@ -182,20 +194,21 @@ namespace WasmCore.Converted
 
         internal override long Give(int i)
         {
-            return One.Say(Result);
+            long n = One.Say(Result);
+            return n < 0 ? throw One.Wrong() : n;
         }
 
         internal override void Hear(int what, long x)
         {
             // An answer of a wrong type.
             if (what == 1)
-                throw One.Wrong;
+                throw One.Wrong();
             End();
             One.Tasks.Free(Id);
             if (what == 0)
                 return;
             // The component gave it up. The answer may be there already, and it does not know that yet.
-            IsCancelled = !isDone;
+            isCancelled = !isDone;
             GoOn();
         }
     }
@@ -209,22 +222,21 @@ namespace WasmCore.Converted
         public bool MissingFunctionsTrap;
 
         // Versions that work together have one name: 0.2.1 and 0.2.6 are both 0.2, 1.2.3 and 1.4.0 are both 1.
-        internal static string Key(string where, string name)
+        internal static string Key(string name)
         {
-            int at = where.IndexOf('@');
-            for (int from = at + 1; at >= 0 && where.IndexOf('-', at) < 0; )
+            int at = name.IndexOf('@'),
+                end = name.IndexOf('#');
+            if (at < 0 || at > end || name.IndexOf('-', at, end - at) >= 0)
+                return name;
+            for (int from = at + 1; ; )
             {
-                int dot = where.IndexOf('.', from);
-                if (dot < 0)
-                    break;
-                if (dot - from != 1 || where[from] != '0')
-                {
-                    where = where.Substring(0, dot);
-                    break;
-                }
+                int dot = name.IndexOf('.', from);
+                if (dot < 0 || dot > end)
+                    return name;
+                if (dot - from != 1 || name[from] != '0')
+                    return name.Substring(0, dot) + name.Substring(end);
                 from = dot + 1;
             }
-            return where + "#" + name;
         }
 
         /// <summary>Gives a function that a component imports by itself, outside of an interface.</summary>
@@ -236,14 +248,14 @@ namespace WasmCore.Converted
         /// <summary>Gives a function of an interface, such as Add("game:host/log@1.0.0", "say", c => { Say((string)c[0]); return null; }). Versions that work together are the same.</summary>
         public ComponentImports Add(string @interface, string name, Func<HostCall, object> function)
         {
-            Items[Key(@interface, name)] = function ?? throw new ArgumentNullException(nameof(function));
+            Items[Key(@interface + "#" + name)] = function ?? throw new ArgumentNullException(nameof(function));
             return this;
         }
 
         /// <summary>Says what happens when a component lets go of a resource that C# made: the object that a function gave for it.</summary>
         public ComponentImports AddResource(string @interface, string name, Action<object> dropped = null)
         {
-            Items[Key(@interface, "[resource-drop]" + name)] = dropped;
+            Items[Key(@interface + "#[resource-drop]" + name)] = dropped;
             return this;
         }
     }
@@ -271,25 +283,7 @@ namespace WasmCore.Converted
     /// <summary>A component that runs. Its functions have names such as "add", or "game:plugin/shop@1.0.0#buy" when an interface has them.</summary>
     public sealed class ComponentInstance
     {
-        // What a value is: plugins/components/join/game.c has all of them. Numbers from 1 to 10 are S8 to F64, in the order of TypeCode.
-        const int Bool = 0,
-            S64 = 7,
-            F32 = 9,
-            F64 = 10,
-            Char = 11,
-            Text = 12,
-            Nothing = 13,
-            List = 14,
-            Variant = 20,
-            Own = 24,
-            Borrow = 25,
-            Stream_ = 26,
-            OfGame = 4,
-            Other = 30,
-            Numbers = 64;
-
-        // What the values of one call may take, for the module says how long they are.
-        const long Most = 64 << 20;
+        // A constant costs the app as much as a line of code, so numbers stand where they are used, with a word beside them.
 
         /// <summary>The instance of the module.</summary>
         public readonly Instance Instance;
@@ -318,12 +312,16 @@ namespace WasmCore.Converted
 
         // What was wrong with the last value.
         Exception wrong;
-        internal Exception Wrong
+
+        internal Exception Wrong()
         {
-            get { return wrong ?? new ArgumentException("a value of another type"); }
+            return wrong ?? ComponentTasks.Lie();
         }
 
-        // What it gives, by the names that versions have in common.
+        // What the module calls: a function, what hears of the end of an object, or the name of what is not there.
+        readonly List<object> asked = new List<object>();
+
+        // The names of what it gives, by the names that versions have in common.
         readonly Dictionary<string, object> functions = new Dictionary<string, object>(StringComparer.Ordinal);
 
         /// <summary>Links the module and starts it.</summary>
@@ -343,50 +341,29 @@ namespace WasmCore.Converted
             Store = store = store ?? new Store();
             imports = imports ?? new ComponentImports();
             Tasks = new ComponentTasks(raw, store);
-            raw.Add("component", "take", "i:", c =>
+            Tasks.More = More;
+            foreach (string name in component.Module.ExportNames)
             {
-                c.Memory.Write(c.Int(0), new ReadOnlySpan<byte>(said, 0, length));
-                return 0;
-            });
-            raw.Add("component", "object", "iii:l", Object);
-            string[] names = component.Module.ImportNames;
-            for (int i = 0, resources = 0; i < names.Length; i += 2)
-            {
-                string where = names[i],
-                    name = names[i + 1];
-                // What plugins for WASI ask for has short names.
-                if (where.Length > 0 && where.IndexOf(':') < 0)
-                    continue;
-                imports.Items.TryGetValue(ComponentImports.Key(where, name), out object found);
-                if (name.StartsWith("[resource-drop]", StringComparison.Ordinal))
+                char sign = name.Length == 0 ? ' ' : name[0];
+                // What the component wants of the game, or tells it: the end of an object. The module calls both by their number.
+                if (sign != '<' && sign != '>')
                 {
-                    int its = ++resources;
-                    raw.Add(where, name, "i:", c =>
-                    {
-                        object thing = Take(c.Int(0), its, true);
-                        (found as Action<object>)?.Invoke(thing);
-                        return 0;
-                    });
+                    functions[ComponentImports.Key(name)] = name;
+                    continue;
                 }
-                else if (found is Func<HostCall, object> f)
-                    raw.Add(where, name, "iiii:", c => FromComponent(f, c));
-                else if (imports.MissingFunctionsTrap)
-                    raw.Add(where, name, "iiii:", c =>
-                        throw ComponentTasks.Trap("nothing gives the function " + where + "#" + name)
-                    );
-                else
+                string its = name.Substring(1);
+                imports.Items.TryGetValue(ComponentImports.Key(its), out object found);
+                if (found == null && !imports.MissingFunctionsTrap && sign == '<')
                     throw new WasmTrap(
                         TrapKind.Unlinkable,
-                        "unknown import: " + where + "#" + name + ". ComponentImports.Add has to give it"
+                        "unknown import: " + its + ". ComponentImports.Add has to give it"
                     );
+                asked.Add(found ?? its);
             }
             // Its start functions may call C# already.
             Tasks.Instance = Instance = new Instance(component.Module, raw, store);
             type = ComponentTasks.Its(Instance, "task type", "iii:i");
-            isPlain = Instance.Export("task none") != null;
-            foreach (string name in component.Module.ExportNames)
-                if (Instance.Export(name) is Global words)
-                    functions[Key(name)] = words;
+            isPlain = type.Call(0, 0, 0) != 0;
         }
 
         // ---- calls
@@ -394,14 +371,9 @@ namespace WasmCore.Converted
         // The place of its words in the module, or null.
         object Find(string name)
         {
-            functions.TryGetValue(Key(name), out object words);
-            return words;
-        }
-
-        static string Key(string name)
-        {
-            int at = name.IndexOf('#');
-            return at < 0 ? name : ComponentImports.Key(name.Substring(0, at), name.Substring(at + 1));
+            return functions.TryGetValue(ComponentImports.Key(name), out object its)
+                ? Instance.Export((string)its) as Global
+                : null;
         }
 
         /// <summary>Whether it gives a function of this name.</summary>
@@ -420,7 +392,7 @@ namespace WasmCore.Converted
         /// <summary>A call that can take many frames. Nothing runs before <see cref="TaskCall.Run"/>, which also says when an argument is wrong; do not change arrays among the arguments before it is done. Several may be open at a time. In a component without async functions the one that began last goes on first.</summary>
         public ComponentCall Begin(string name, params object[] arguments)
         {
-            return Begin(name, arguments, ComponentTasks.Starts);
+            return Begin(name, arguments, 1);
         }
 
         /// <summary>Calls a function. For the types of values see <see cref="HostCall.Arguments"/>.</summary>
@@ -428,23 +400,23 @@ namespace WasmCore.Converted
         public object Call(string name, params object[] arguments)
         {
             // In the middle of another call it runs now and to its end. So it can when no function of the component is async, and that is faster than a turn of the scheduler.
-            if (Tasks.IsRunning || isPlain && Tasks.CanEnter)
+            if (Tasks.IsRunning || isPlain && Tasks.CanEnter())
             {
-                ComponentCall here = Begin(name, arguments, ComponentTasks.StartsHere);
+                ComponentCall here = Begin(name, arguments, 2);
                 return here.Error == null ? here.Result : throw here.Error;
             }
             ComponentCall one = Begin(name, arguments);
             // It comes back early when an older call is done.
             long all = Store.MostSteps,
-                before = Tasks.Steps,
+                before = Tasks.Steps(),
                 left = all;
             while (!one.Run(left))
             {
                 if (one.IsWaiting)
-                    throw new InvalidOperationException("the component waits for a function of C#: call it with Begin");
+                    throw ComponentTasks.Mistake("the component waits for a function of C#: call it with Begin");
                 // Coming back costs C# something too, and a module can do it at each step.
                 all -= 100;
-                if ((left = all - (Tasks.Steps - before)) <= 0)
+                if ((left = all - (Tasks.Steps() - before)) <= 0)
                 {
                     Tasks.Stop();
                     throw new WasmTrap(TrapKind.Limit, "out of fuel: more steps than Limits.Fuel. An endless loop?");
@@ -484,9 +456,9 @@ namespace WasmCore.Converted
         static int turns;
 
         // One turn: how many of them fit on a stack decides this method, so all that comes before and after stands in others.
-        long FromComponent(Func<HostCall, object> f, Call c)
+        long FromComponent(Call c)
         {
-            HostCall call = Heard(c);
+            HostCall call = Heard(c, out Func<HostCall, object> f);
             // A turn from C# into the component and back takes 1 to 3 KB of the thread's stack, more than Limits.Nesting counts for it.
             if (turns == 62)
                 throw new WasmTrap(TrapKind.Limit, "C# and components call each other too deep");
@@ -506,19 +478,25 @@ namespace WasmCore.Converted
             }
             // The function may have called the component and taken its error for itself.
             Tasks.MustLive();
-            if (!call.IsLater)
+            if (call.Held == 0)
                 call.Result = gave;
             return 0;
         }
 
-        HostCall Heard(Call c)
+        object Asked(int i)
         {
-            var call =
-                Tasks.Look(c.Int(0)) as HostCall
-                ?? throw ComponentTasks.Trap("the module names a call that is not there");
+            return (uint)i < (uint)asked.Count ? asked[i] : null;
+        }
+
+        HostCall Heard(Call c, out Func<HostCall, object> f)
+        {
+            f =
+                Asked(c.Int(2)) as Func<HostCall, object>
+                ?? throw ComponentTasks.Trap("nothing gives the function " + Asked(c.Int(2)));
+            var call = Tasks.Look(c.Int(1)) as HostCall ?? throw ComponentTasks.Lie();
             call.Core = c;
-            call.Words = c.Int(3);
-            call.Arguments = Hear(c.Memory, (uint)c.Int(1) | (long)c.Int(2) << 32) as object[] ?? new object[0];
+            call.Words = c.Int(4);
+            call.Got = Hear(c.Memory, c.Long(3)) as object[] ?? new object[0];
             call.Lent = lent;
             return call;
         }
@@ -529,14 +507,14 @@ namespace WasmCore.Converted
         public void Drop(ComponentResource resource)
         {
             if (resource.Of != this)
-                throw new InvalidOperationException("a resource of another component");
-            if (resource.IsGone || !resource.IsOwned)
-                throw new InvalidOperationException("the resource is gone, or was only borrowed");
+                throw ComponentTasks.Mistake("a resource of another component");
+            if (resource.IsGone || !resource.IsMine)
+                throw ComponentTasks.Mistake("the resource is gone, or was only borrowed");
             if (resource.Lends > 0)
-                throw new InvalidOperationException("the resource is lent to a call that runs");
+                throw ComponentTasks.Mistake("the resource is lent to a call that runs");
             Tasks.MustLive();
             resource.IsGone = true;
-            Tasks.Want(ComponentStream.Drops, resource.Type, resource.Thing);
+            Tasks.Want(8, resource.Type, resource.Thing);
         }
 
         /// <summary>The two ends of a new stream or future for a parameter of a function: call it with what this gives, and write into <paramref name="writer"/>.</summary>
@@ -554,8 +532,8 @@ namespace WasmCore.Converted
                 throw new ArgumentException("the type there is no stream and no future");
             var reader = new ComponentStream(this, true, its < 0);
             writer = new ComponentStream(this, false, its < 0);
-            Tasks.Want(ComponentStream.Pairs, reader.Id, its);
-            Tasks.Want(ComponentStream.With, writer.Id, 0);
+            Tasks.Want(3, reader.Id, its);
+            Tasks.Want(4, writer.Id, 0);
             return reader;
         }
 
@@ -565,7 +543,7 @@ namespace WasmCore.Converted
             // The component says which one, and which resource it is.
             var one = Tasks.Look(number) as Held;
             if (one == null || one.Type != its)
-                throw ComponentTasks.Trap("no such resource of the game");
+                throw ComponentTasks.Lie();
             if (!isForGood)
             {
                 one.Lends++;
@@ -597,11 +575,24 @@ namespace WasmCore.Converted
                 }
         }
 
-        // What the module asks of a value that the game said, see game.c.
-        long Object(Call c)
+        // What the module asks for beside what ComponentTasks has, see game.c: the bytes that the game said last (5), something about one of their values (6), a function of the game (7), and the end of one of its objects (8).
+        long More(Call c)
         {
+            if (c.Int(0) == 5)
+            {
+                c.Memory.Write(c.Int(1), new ReadOnlySpan<byte>(said, 0, length));
+                return 0;
+            }
+            if (c.Int(0) == 7)
+                return FromComponent(c);
+            if (c.Int(0) == 8)
+            {
+                object thing = Take(c.Int(1), c.Int(2), true);
+                (Asked(c.Int(2) - 1) as Action<object>)?.Invoke(thing);
+                return 0;
+            }
             int how = c.Int(2) & 15,
-                its = c.Int(1);
+                its = (int)c.Long(3);
             // A new call of the game, or a stream that a component gives to it.
             if (how == 6)
             {
@@ -610,7 +601,7 @@ namespace WasmCore.Converted
             }
             if (how == 7)
                 return new ComponentStream(this, true, its != 0).Id;
-            object v = (uint)c.Int(0) < (uint)count ? values[c.Int(0)] : null;
+            object v = (uint)c.Int(1) < (uint)count ? values[c.Int(1)] : null;
             string why = null;
             if (how == 5)
                 why =
@@ -620,7 +611,7 @@ namespace WasmCore.Converted
                     + (v == null ? "null" : v.GetType().Name);
             else if (how == 4)
             {
-                if (v is ComponentStream s && s.One == this && s.IsFree)
+                if (v is ComponentStream s && s.One == this && s.IsFree())
                     return s.Id;
                 why = "not a stream or future of this component, or not free";
             }
@@ -647,7 +638,7 @@ namespace WasmCore.Converted
                 // Its number means something else in another component.
                 if (given == null || given.Of != this)
                     why = "not a resource of this component";
-                else if (given.Type != its || given.IsGone || how == 0 && !given.IsOwned)
+                else if (given.Type != its || given.IsGone || how == 0 && !given.IsMine)
                     why = "a resource of another type, or one that is gone or only borrowed";
                 else if (how == 0 && given.Lends > 0)
                     why = "the resource is lent to a call that runs";
@@ -668,14 +659,23 @@ namespace WasmCore.Converted
 
         // ---- values, as plugins/components/join/game.c has them
 
-        // How many bytes the module has to take.
+        // How many bytes the module has to take, or -1.
         internal long Say(object v, ComponentCall call = null)
         {
             length = count = 0;
             values = new object[16];
             begins = call;
-            Put(v);
-            return length;
+            try
+            {
+                Put(v);
+                return length;
+            }
+            catch (Exception e)
+            {
+                // Something that no component can have, such as a date.
+                wrong = e;
+                return -1;
+            }
         }
 
         // Room for so many bytes more.
@@ -683,7 +683,11 @@ namespace WasmCore.Converted
         {
             length += more;
             if (length > said.Length)
-                Array.Resize(ref said, Math.Max(length, said.Length * 2));
+            {
+                var longer = new byte[length * 2];
+                Buffer.BlockCopy(said, 0, longer, 0, said.Length);
+                said = longer;
+            }
         }
 
         void Put(byte[] bytes)
@@ -708,50 +712,50 @@ namespace WasmCore.Converted
             if (v is string s)
             {
                 byte[] text = Encoding.UTF8.GetBytes(s);
-                Put(Text, text.Length);
+                Put(12, text.Length);
                 Put(text);
             }
             else if (v is Array all)
             {
                 // The type of its numbers is that of the first one.
                 int kind = v is object[] || all.Length == 0 ? 0 : (int)Convert.GetTypeCode(all.GetValue(0)) - 4;
-                if (kind > 0 && kind <= F64)
+                if (kind > 0 && kind < 11)
                 {
                     var bytes = v as byte[];
                     if (bytes == null)
                         Buffer.BlockCopy(all, 0, bytes = new byte[Buffer.ByteLength(all)], 0, bytes.Length);
-                    Put(Numbers + kind, all.Length);
+                    Put(64 + kind, all.Length);
                     Put(bytes);
                     return;
                 }
-                Put(List, all.Length);
+                Put(14, all.Length);
                 for (int i = 0; i < all.Length; i++)
                     Put(all.GetValue(i));
             }
             else if (v is Case one)
             {
-                Put(Variant, one.Index);
+                Put(20, one.Index);
                 Put(one.Index < 0 ? one.Name : null);
                 Put(one.Value);
             }
             else if (v is bool yes)
-                Put(Bool, yes ? 1 : 0);
+                Put(0, yes ? 1 : 0);
             else if (v is float f)
-                Put(F32, Bits.Of(f));
+                Put(9, Bits.Of(f));
             else if (v is double d)
-                Put(F64, Bits.Of(d));
+                Put(10, Bits.Of(d));
             else if (v is ulong x)
-                Put(S64, (long)x);
+                Put(7, (long)x);
             else if (v is IConvertible n)
-                Put(S64, n.ToInt64(null));
+                Put(7, n.ToInt64(null));
             else
-                Put(v == null ? Nothing : Other, 0);
+                Put(v == null ? 13 : 30, 0);
         }
 
         void Hold(long bytes)
         {
             Taken += bytes;
-            if (Taken > Most)
+            if (Taken > 64 << 20)
                 throw new WasmTrap(TrapKind.Limit, "too much memory: values of a component");
             // Outside of a call the game chose how often, and there is no fuel.
             if (Store.IsBusy)
@@ -775,7 +779,7 @@ namespace WasmCore.Converted
             }
             catch (Exception e) when (!(e is WasmTrap))
             {
-                throw new WasmTrap(TrapKind.Trap, "the module says something that is no value", e);
+                throw ComponentTasks.Lie();
             }
         }
 
@@ -786,7 +790,7 @@ namespace WasmCore.Converted
             at += 9;
             switch (what)
             {
-                case Bool:
+                case 0:
                     return x != 0;
                 case 1:
                     return (sbyte)x;
@@ -797,52 +801,56 @@ namespace WasmCore.Converted
                 case 4:
                     return (ushort)x;
                 case 5:
-                case Char:
+                // A letter.
+                case 11:
                     return (int)x;
                 case 6:
                     return (uint)x;
-                case S64:
+                case 7:
                     return x;
                 case 8:
                     return (ulong)x;
-                case F32:
+                case 9:
                     return Bits.Float(x);
-                case F64:
+                case 10:
                     return Bits.Double(x);
-                case Nothing:
+                case 13:
                     return null;
-                case Own:
-                case Borrow:
+                // A resource of the component, for good or on loan.
+                case 24:
+                case 25:
                 {
                     var its = new ComponentResource
                     {
                         Of = this,
                         Type = (int)(x >> 32),
                         Thing = (int)x,
-                        IsOwned = what == Own,
+                        IsMine = what == 24,
                     };
-                    if (what == Borrow)
+                    if (what == 25)
                         lent = new Loan { Of = its, Next = lent };
                     return its;
                 }
-                case Own + OfGame:
-                case Borrow + OfGame:
-                    return Take((int)x, (int)(x >> 32), what == Own + OfGame);
-                case Stream_:
-                    return Tasks.Look((int)x) as ComponentStream ?? throw ComponentTasks.Trap("no such stream");
+                // An object of the game, for good or on loan.
+                case 28:
+                case 29:
+                    return Take((int)x, (int)(x >> 32), what == 28);
+                case 26:
+                    return Tasks.Look((int)x) as ComponentStream ?? throw ComponentTasks.Lie();
             }
             // Each of what follows takes a byte at least, and no type is deeper than 100.
             if ((ulong)x > (ulong)(heard.Length - at) || ++deep > 110)
-                throw ComponentTasks.Trap("the module says something that is no value");
+                throw ComponentTasks.Lie();
             object r;
-            if (what == Text)
+            // A text, one of several cases, a list, or numbers as they stand in memory.
+            if (what == 12)
                 r = Encoding.UTF8.GetString(heard, (at += (int)x) - (int)x, (int)x);
-            else if (what == Variant)
+            else if (what == 20)
             {
                 var name = Get() as string;
                 r = new Case((int)x, Get(), name);
             }
-            else if (what == List)
+            else if (what == 14)
             {
                 Hold(x * 40);
                 var all = new object[x];
@@ -852,7 +860,18 @@ namespace WasmCore.Converted
             }
             else
             {
-                Array all = New(what - Numbers, (int)x);
+                // The first two as new sbyte[] and new ushort[] would each bring a KB of .NET's code with them, which no other code in the app needs.
+                Array all =
+                    what == 65 ? Array.CreateInstance(typeof(sbyte), (int)x)
+                    : what == 68 ? Array.CreateInstance(typeof(ushort), (int)x)
+                    : what == 66 ? new byte[x]
+                    : what == 67 ? new short[x]
+                    : what == 69 ? new int[x]
+                    : what == 70 ? new uint[x]
+                    : what == 71 ? new long[x]
+                    : what == 72 ? new ulong[x]
+                    : what == 73 ? (Array)new float[x]
+                    : new double[x];
                 int bytes = Buffer.ByteLength(all);
                 Buffer.BlockCopy(heard, at, all, 0, bytes);
                 at += bytes;
@@ -860,20 +879,6 @@ namespace WasmCore.Converted
             }
             deep--;
             return r;
-        }
-
-        static Array New(int kind, int count)
-        {
-            return kind == 1 ? new sbyte[count]
-                : kind == 2 ? new byte[count]
-                : kind == 3 ? new short[count]
-                : kind == 4 ? new ushort[count]
-                : kind == 5 ? new int[count]
-                : kind == 6 ? new uint[count]
-                : kind == S64 ? new long[count]
-                : kind == 8 ? new ulong[count]
-                : kind == F32 ? (Array)new float[count]
-                : new double[count];
         }
     }
 
@@ -887,7 +892,12 @@ namespace WasmCore.Converted
         internal Loan Lent;
 
         /// <summary>What the function gave, when it is done.</summary>
-        public new object Result { get; private set; }
+        public new object Result
+        {
+            get { return result; }
+        }
+
+        object result;
 
         internal ComponentCall(ComponentInstance one, object[] arguments)
             : base(one.Tasks)
@@ -898,26 +908,20 @@ namespace WasmCore.Converted
 
         internal override long Give(int i)
         {
-            try
-            {
-                return one.Say(arguments, this);
-            }
-            catch (Exception e) when (!(e is WasmTrap))
-            {
-                // That ends nothing but this call, which did not begin yet.
-                Error = e;
-                one.Tasks.Free(Id);
-                return -1;
-            }
+            long n = one.Say(arguments, this);
+            // That ends nothing but this call, which did not begin yet.
+            if (n < 0)
+                Hear(1, 0);
+            return n;
         }
 
         internal override void Hear(int what, long x)
         {
             one.EndLoans(Lent);
             if (what == 1)
-                Error = one.Wrong;
+                Error = one.Wrong();
             else
-                Result = one.Hear(one.Instance.Memory, x);
+                result = one.Hear(one.Instance.Memory, x);
             base.Hear(what, 0);
         }
 
@@ -937,14 +941,6 @@ namespace WasmCore.Converted
     /// </summary>
     public sealed class ComponentStream : ComponentThing
     {
-        // What C# can want, beside the two of ComponentTasks: a new pair, by its reader and then its writer, values, room for values, the end of an end, and the end of a resource.
-        internal const int Pairs = 3,
-            With = 4,
-            Reads = 5,
-            Writes = 6,
-            Closes = 7,
-            Drops = 8;
-
         internal readonly ComponentInstance One;
         readonly bool reads,
             isFuture;
@@ -966,12 +962,6 @@ namespace WasmCore.Converted
             Id = one.Tasks.Keep(this);
         }
 
-        // Whether a component may have it.
-        internal bool IsFree
-        {
-            get { return reads && !isOver && !isAsked && got == null; }
-        }
-
         /// <summary>Whether the other end is gone, or a future has its value. Nothing more comes or can be written.</summary>
         public bool IsClosed
         {
@@ -990,12 +980,18 @@ namespace WasmCore.Converted
             }
         }
 
+        // Whether a component may have it.
+        internal bool IsFree()
+        {
+            return reads && !isOver && !isAsked && got == null;
+        }
+
         void Need(bool toRead)
         {
             if (isOver)
-                throw new InvalidOperationException("the stream was closed or given away");
+                throw ComponentTasks.Mistake("the stream was closed or given away");
             if (reads != toRead)
-                throw new InvalidOperationException(toRead ? "this end writes" : "this end reads");
+                throw ComponentTasks.Mistake(toRead ? "this end writes" : "this end reads");
             One.Tasks.MustLive();
         }
 
@@ -1007,7 +1003,7 @@ namespace WasmCore.Converted
             {
                 isAsked = true;
                 this.most = isFuture ? 1 : Math.Max(1, most);
-                One.Tasks.Want(Reads, Id, this.most);
+                One.Tasks.Want(5, Id, this.most);
             }
             Array r = got;
             got = null;
@@ -1019,13 +1015,13 @@ namespace WasmCore.Converted
         {
             Need(false);
             if (IsBusy)
-                throw new InvalidOperationException("the component has not taken the last values yet");
+                throw ComponentTasks.Mistake("the component has not taken the last values yet");
             if (isClosed)
                 return false;
             if (isFuture && list.Length != 1)
                 throw new ArgumentException("a future has one value");
             unsent = list;
-            One.Tasks.Want(Writes, Id, 0);
+            One.Tasks.Want(6, Id, 0);
             return IsBusy || !isClosed;
         }
 
@@ -1035,25 +1031,19 @@ namespace WasmCore.Converted
             if (isOver)
                 return;
             if (isFuture && !reads && !isClosed && unsent == null)
-                throw new InvalidOperationException("a future needs its value before it is closed");
+                throw ComponentTasks.Mistake("a future needs its value before it is closed");
             One.Tasks.MustLive();
             isOver = isClosed = true;
             got = null;
-            One.Tasks.Want(Closes, Id, 0);
+            One.Tasks.Want(7, Id, 0);
         }
 
         internal override long Give(int i)
         {
-            try
-            {
-                return One.Say(unsent);
-            }
-            catch (Exception e) when (!(e is WasmTrap))
-            {
-                wrong = e;
-                unsent = null;
-                return -1;
-            }
+            long n = One.Say(unsent);
+            if (n < 0)
+                Hear(2, 0);
+            return n;
         }
 
         // Bit 0: the other end is gone. Bit 1: the values were wrong. Bit 2: this end is no longer the game's.
@@ -1067,7 +1057,7 @@ namespace WasmCore.Converted
             }
             isClosed |= (what & 1) != 0;
             if ((what & 2) != 0)
-                wrong = One.Wrong;
+                wrong = One.Wrong();
             unsent = null;
             if (!reads)
                 return;
@@ -1077,7 +1067,7 @@ namespace WasmCore.Converted
                 return;
             got = One.Hear(One.Instance.Memory, x) as Array;
             if (got == null || got.Length > most)
-                throw ComponentTasks.Trap("a stream of the component gives more than there is");
+                throw ComponentTasks.Lie();
         }
     }
 }

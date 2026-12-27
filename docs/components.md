@@ -18,9 +18,9 @@ For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
 | | [a converter from your server](../plugins/components/join/README.md) | the loader, `WASM_COMPONENTS` |
 |---|---|---|
-| in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 23 to 37 KB for C# that reads any value by itself | 61 to 76 KB |
-| the same with async | 10 KB for programs of WASI 0.3, 52 for functions with any values | 87 to 95 KB |
-| from the server, once | 28 KB, and [the plugins for WASI](#programs-that-need-wasi) as with the loader | the plugins for WASI |
+| in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 20 KB for C# that reads any value by itself, async and streams with it | 61 to 76 KB |
+| the same with async | 5 KB for programs of WASI 0.3 and functions whose types you know, 20 for functions with any values | 87 to 95 KB |
+| from the server, once | 32 KB, and [the plugins for WASI](#programs-that-need-wasi) as with the loader | the plugins for WASI |
 | first start of a component of 77 KB | 32 ms, of them 25 in slices | 14 ms |
 | later starts | as an ordinary module, 7 ms | 14 ms |
 | first start of a program for WASI 0.3, 318 KB | 60 ms, of them 54 in slices | 14 ms |

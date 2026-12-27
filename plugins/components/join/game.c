@@ -11,9 +11,9 @@
 enum { NOTHING_ = ERROR, OTHER = 30, OF_GAME = 4, NUMBERS = 64 };
 
 // Writes what C# has for the last give() to this place.
-GAME("take") void take(u32 at);
+static void take(u32 at) { gameAsk(TAKE, at, 0, 0, 0); }
 // Something of C#. The value with this number, as they come in what C# says from 0 on, in the place of a resource: gives which one, or -1 when it is none. SAYS: it is wrong, and what the component wants stands at `kind`, `how` >> 4 bytes. CALLS: the number for a call of C#. NEW: the number for a stream or a future (kind) from a component.
-GAME("object") long long object(u32 which, u32 kind, u32 how);
+static long long object(u32 which, u32 kind, u32 how) { return gameAsk(OBJECT, which, how, kind, 0); }
 enum { GIVES_ITS = 0, LENDS_ITS, GIVES, LENDS, STREAMS, SAYS, CALLS, NEW };
 // tells() about a stream: these bits, and what was read.
 enum { CLOSED = 1, FAILED = 2, GONE = 4 };
@@ -351,7 +351,7 @@ EXPORT(asks) void asks(Frame *f, u32 most) {
 	sayArguments(f, most);
 	u32 at = (u32)out, room = outRoom, n = outN;
 	out = 0; outN = outRoom = 0;
-	((void (*)(u32, u32, u32, u32))c->run)(f->number, here() + at, n, (u32)c);
+	gameAsk(CALL_, f->number, c->run, here() + at | (u64)n << 32, (u32)c);
 	done(at, room);
 	// The component may have given it up meanwhile.
 	if (!f->number) return;
@@ -359,14 +359,17 @@ EXPORT(asks) void asks(Frame *f, u32 most) {
 	tells(f->number, DONE_, 0);
 	f->number = 0;
 }
+// An object of the game is no component's any more.
+EXPORT(dropped) void dropped(u32 thing, u32 of) { gameAsk(DROPPED, thing, of, 0, 0); }
 // The same for a function that waits where it is called, whatever its type says.
 EXPORT(askSlots) u64 *askSlots(const Call *c) { mayLeave(c->from.inst); Frame *f = make(sizeof *f); *f = (Frame){.call = c}; return f->slots; }
 EXPORT(askNow) void askNow(u64 *slots) { Frame *f = (Frame *)((u8 *)slots - __builtin_offsetof(Frame, slots)); asks(f, 16); endLoans(f); drop_(f, sizeof *f); }
 
 // ---- streams of the game. Their values stand here, in blocks that end when the game has them, or the component.
 
-// The type of a parameter of a function, or of its result, or the part of it with this number. It has to be a stream or a future, else 0. The highest bit: a future. It only looks, so C# may call it at any time.
+// The type of a parameter of a function, or of its result, or the part of it with this number. It has to be a stream or a future, else 0. The highest bit: a future. Without a function: whether none is async. It only looks, so C# may call it at any time.
 EXPORT(typed) u32 typed(const Call *c, u32 isResult, u32 i) {
+	if (!c) return world()->direct != 0;
 	const Type *t = isResult ? c->result : c->params;
 	if (!isResult || i != ~0u) t = t && (t->kind == RECORD || t->kind == TUPLE) && i < t->count ? t->of[i].type : 0;
 	return !t || t->kind != STREAM && t->kind != FUTURE ? 0 : (u32)t | (t->kind == FUTURE) << 31;

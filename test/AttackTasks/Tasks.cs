@@ -77,6 +77,13 @@ static class Tasks_
         public long Letters;
         public Store Store;
 
+        // A module that lies gives the game what its own functions do not expect, and that is no fault of the converter.
+        static T Its<T>(HostCall c)
+            where T : class
+        {
+            return c[0] as T ?? throw new WasmTrap(TrapKind.Trap, "not what the function of the game takes");
+        }
+
         public World(byte[] file, Limits limits = null, bool keeps = true, bool isAny = false)
         {
             ComponentImports imports = new ComponentImports()
@@ -84,22 +91,22 @@ static class Tasks_
                 .Add("t:t/h", "late", c => Late(c, keeps))
                 .Add("t:t/h", "eat", c =>
                 {
-                    Letters += ((string)c[0]).Length;
+                    Letters += Its<string>(c).Length;
                     return Late(c, keeps);
                 })
                 .Add("t:t/h", "text", c =>
                 {
-                    Letters += ((string)c[0]).Length;
+                    Letters += Its<string>(c).Length;
                     return 0u;
                 })
                 .Add("t:t/h", "add", c => Add(c))
                 .Add("t:t/h", "make-door", c => Last = new Door())
                 .Add("t:t/h", "make-gun", c => new Gun())
-                .Add("t:t/h", "open", c => ((Door)c[0]).IsGone ? 0u : 1u)
-                .Add("t:t/h", "fire", c => (Gun)c[0] != null ? 1u : 0u)
+                .Add("t:t/h", "open", c => Its<Door>(c).IsGone ? 0u : 1u)
+                .Add("t:t/h", "fire", c => Its<Gun>(c) != null ? 1u : 0u)
                 .Add("t:t/h", "slow-open", c =>
                 {
-                    ((Door)c[0]).IsGone.ToString();
+                    Its<Door>(c).IsGone.ToString();
                     return Late(c, keeps);
                 })
                 .AddResource("t:t/h", "door", d => ((Door)d).IsGone = true)
