@@ -864,3 +864,8 @@ a type names one that is not there
 src/WasmCore.Guests/GuestShapes.cs
 - if ((uint)type >= (uint)s.Count) Unknown();
 + if (type < 0) Unknown();
+
+a struct with many fields of a long type takes much memory
+src/WasmCore.Guests/GuestShapes.cs
+- all.Append(':').Append(Short(Value(r, s)));
++ all.Append(':').Append(Value(r, s));

@@ -294,6 +294,16 @@ namespace Tests
                 Join(Enumerable.Range(0, 200000).Select(k => Join(new byte[] { 1, 0x70 }, Type(0))).ToArray()),
                 last(200000)
             );
+            // A struct with 100,000 fields of the type with the long name: 3 GB of text, from a file of 1 MB.
+            byte[] times = Join(
+                new byte[] { 4, 0 },
+                Text(new string('n', 30000)),
+                new byte[] { 3, 1 },
+                new byte[] { 1, 0x72 },
+                Number(100000),
+                Join(Enumerable.Range(0, 100000).Select(k => Join(Text("f"), Type(0))).ToArray()),
+                last(1)
+            );
             // Components in components, a hundred thousand deep.
             byte[] components = Join(Enumerable.Repeat(new byte[] { 1, 0x41, 1 }, 100000).ToArray());
             foreach (
@@ -304,6 +314,7 @@ namespace Tests
                     ("wide", 302, wide),
                     ("itself", 3, itself),
                     ("named", 200003, named),
+                    ("times", 4, times),
                     ("fields", 4, fields),
                     ("components", 1, components),
                 }

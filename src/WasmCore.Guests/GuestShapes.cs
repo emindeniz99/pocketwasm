@@ -23,7 +23,7 @@ namespace WasmCore.Generated
         readonly Dictionary<string, object> used = new Dictionary<string, object>(NameHash.Compare);
 
         // How many letters it may still write down. A few bytes can name a long type again and again.
-        int left = 200000;
+        int left = 1000000;
 
         // What differs in the interface, and in the type that is read now.
         string said,
@@ -200,7 +200,7 @@ namespace WasmCore.Generated
                 if (!isTuple)
                     all.Append(' ').Append(r.Name());
                 if (isVariant ? r.Byte() != 0 : kind != 0x6D && kind != 0x6E)
-                    all.Append(':').Append(Value(r, s));
+                    all.Append(':').Append(Short(Value(r, s)));
                 if (isVariant)
                     r.Byte();
             }
