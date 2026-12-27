@@ -259,9 +259,7 @@ static class Money
     // The app ends, and lets its folder go: nobody else gets into it before.
     static void Ends()
     {
-        FieldInfo files = typeof(UnityGame).GetField("files", BindingFlags.Static | BindingFlags.NonPublic);
-        ((WasmCore.Services)files.GetValue(null))?.Close();
-        files.SetValue(null, null);
+        typeof(UnityGame).GetMethod("Forget", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
     }
 
     static void Restart()

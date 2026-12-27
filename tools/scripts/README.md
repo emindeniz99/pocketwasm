@@ -74,7 +74,7 @@ The same [in Turkish](docs/pictures/panel-tr.gif). `node panel/film.mjs events d
 - **A game copies the files that it wants:** `EventHost.cs`, and beside it `EventViews.cs`, `EventBlocks.cs`, `EventOutside.cs` and `EventStage.cs`, 3 to 10 KB each ([what it costs](docs/building-blocks.md#what-it-costs)).
 - `EventHost.cs` has the limits and knows nothing of Unity. `EventRules.May` takes the list `functions` of `NAME.json`: a script that needs another one does not start, unless it asks for it with `has` (`optional` in `NAME.json`).
 - `EventOrder.cs` has what `NAME.json` says, and the check of its signature. **Without a key you trust whoever can write on your server.** [With one](docs/programmer.md#sign-what-the-game-does) your team signs what an event gives, when it ends and which module runs, and an old event does not come back.
-- `UnityGame.cs` does saved data with the files of the engine (`Services`, so not with `WASM_NO_SERVICES`, and with `files.wasm` in a folder `Resources`), requests, downloads, pictures, sounds and effects in Unity. `DemoGame.cs` is a whole small game with the simplest windows. `StandInShop` sells nothing: put Unity IAP or another store behind `IShop`.
+- `UnityGame.cs` does saved data with the class `Loader`, which keeps the modules too (so not with `WASM_NO_LOADER`), requests, downloads, pictures, sounds and effects in Unity. `DemoGame.cs` is a whole small game with the simplest windows. `StandInShop` sells nothing: put Unity IAP or another store behind `IShop`.
 - What a device keeps, a player can change. When a reward is worth something, let your server count it: `Load` and `Save` are virtual.
 
 ## What the author writes
