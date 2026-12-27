@@ -18,10 +18,11 @@ if [ -n "${UNITY:-}" ]; then
   refs=("-r:$UNITY/NetStandard/ref/2.1.0/netstandard.dll"); while read -r dll; do refs+=("-r:$dll"); done < <(find -L "$UNITY/NetStandard/compat/2.1.0/shims" "$UNITY/Managed/UnityEngine" -name '*.dll' ! -name 'UnityEditor*')
   csc() { DOTNET_ROLL_FORWARD=LatestMajor dotnet "$UNITY/DotNetSdkRoslyn/csc.dll" -nologo -noconfig -nostdlib -target:library -langversion:9.0 -warnaserror+ -nowarn:1701,1702 "${refs[@]}" -define:UNITY_5_3_OR_NEWER "$@"; }
   awk '/^```csharp LiveEvent.cs/ { on = 1; next } /^```/ { on = 0 } on' "$tools/docs/programmer.md" > "$out/LiveEvent.cs"
+  awk '/^```csharp LiveEvents.cs/ { on = 1; next } /^```/ { on = 0 } on' "$tools/docs/programmer.md" > "$out/LiveEvents.cs"; [ -s "$out/LiveEvents.cs" ]
   # The package, and beside it what idea-to-phone.md copies into a project: that sees only what is public.
   for tick in NONE WASM_SIGNATURES; do
   csc -define:$tick -out:"$out/package.dll" "$project"/src/WasmCore/*.cs "$project/unity/Components/WasmFile.cs"
-  csc -define:$tick -out:"$out/game.dll" -r:"$out/package.dll" "$project/src/WasmCore/Checks.cs" "$tools"/csharp/{Script,JzScript,Utf8}.cs "$here"/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,UnityStage,EventOrder,UnityGame,DemoGame}.cs "$out/LiveEvent.cs"
+  csc -define:$tick -out:"$out/game.dll" -r:"$out/package.dll" "$project/src/WasmCore/Checks.cs" "$tools"/csharp/{Script,JzScript,Utf8}.cs "$here"/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,UnityStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$out"/{LiveEvent,LiveEvents}.cs
   done
   # A game that leaves files of the host away has to change nothing.
   for more in "" Views Blocks Outside Stage; do csc -out:"$out/part.dll" -r:"$out/package.dll" "$project/src/WasmCore/Checks.cs" "$tools"/csharp/{Script,JzScript,Utf8}.cs "$here/EventHost.cs" ${more:+"$here/Event$more.cs"}; done

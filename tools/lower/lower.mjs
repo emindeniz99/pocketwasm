@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
 const use = "node lower.mjs [-hide] [-room MB] [-map] IN.wasm OUT.wasm", files = [];
-let hide = false, map = false, room = 32;
+let hide = false, map = false, room = 0;
 for (let i = 2; i < process.argv.length; i++) {
 	const a = process.argv[i];
 	if (a === "-hide") hide = true;

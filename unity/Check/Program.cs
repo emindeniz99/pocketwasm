@@ -91,6 +91,7 @@ static class Program
                 FromUrl,
                 Prints,
                 Parts,
+                Translated,
                 Continues,
                 InBrowser,
                 SavedStarts,
@@ -663,6 +664,35 @@ static class Program
         }
     }
 
+    // A module of tools/lower with objects of its own.
+    static void Translated()
+    {
+        WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Asset("translated"));
+        string said = Lines();
+        Frames(1);
+#if WASM_LOWERED
+        b.Call("churn", 100);
+        Is("translated, with its tick", said + Lines() + b.Call("keep", 10) + " " + b.Call("sum"), "110 110");
+#elif UNITY_EDITOR
+        Is(
+            "translated, without its tick, at the import",
+            said,
+            "Import error: Assets/translated.wasm: Unlinkable: the module was translated by tools/lower and needs WASM_LOWERED. It is the tick \"Translated modules\" in Project Settings > WebAssembly"
+        );
+        Is(
+            "and in the game",
+            Lines(),
+            "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.clean. Imports.Add has to give it as \"iii:i\". tools/lower translated it: it needs the tick \"Translated modules\" in Project Settings > WebAssembly"
+        );
+#else
+        Is(
+            "translated, without its tick",
+            Lines(),
+            "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.clean. Imports.Add has to give it as \"iii:i\""
+        );
+#endif
+    }
+
     static void Continues()
     {
 #if !WASM_NO_SNAPSHOTS
@@ -858,7 +888,7 @@ static class Program
             "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
-            "a new project has all but the five extras",
+            "a new project has all but the six extras",
             shows("WebAssembly in the game: Full (")
                 + " "
                 + shows("[x]")
@@ -873,8 +903,10 @@ static class Program
                 + " "
                 + shows("[ ] The browser's engine (")
                 + " "
+                + shows("[ ] Translated modules (")
+                + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
-            "True False True True True True True 5"
+            "True False True True True True True True 6"
         );
         choose(1);
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");
@@ -936,6 +968,17 @@ static class Program
         );
         tick("Async in components");
         tick("Component Model");
+        // Translated modules want memory in pieces.
+        choose(1);
+        choose(2);
+        tick("Memory in pieces");
+        tick("Translated modules");
+        apply();
+        all = on("Android");
+        string some = all.Contains("WASM_LOWERED") + " " + all.Contains("WASM_NO_PIECES");
+        tick("Memory in pieces");
+        apply();
+        Is("translated modules", some + " " + on("Android").Contains("LOWERED"), "True False False");
         choose(0);
         tick("Signed modules");
         apply();

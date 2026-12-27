@@ -60,7 +60,7 @@ LEAST = "WASM_COMPONENTS;WASM_NO_ASYNC;WASM_NO_VALIDATOR"
 # What the first use of UnityWebRequest adds to this game, as C#. It has nothing of the engine, so nothing measures it again: the game with NONE less the game with NO_WEB, on 2026-12-26.
 WEB = {"Minimal": 135156, "High": 231151}
 # Parts that have no tick on the page, because only a project with sources of the core uses them.
-MORE = [("Proposals that can still change", "WASM_PROPOSALS"), ("The instructions of the stack switching proposal", "WASM_SWITCHING"), ("Modules as C#, only the place for them", "WASM_COMPILED"), ("Modules that tools/lower made simple, with objects, on top of Tiny", "WASM_LOWERED")]
+MORE = [("Proposals that can still change", "WASM_PROPOSALS"), ("The instructions of the stack switching proposal", "WASM_SWITCHING"), ("Modules as C#, only the place for them", "WASM_COMPILED")]
 
 
 def totals(symbols, own={}):
@@ -172,6 +172,8 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | What it pays for it | Symbol | Minimal | High |
 |---|---|---:|---:|
 %s
+The line about translated modules is on top of Tiny, for a game with Full has no use for them.
+
 | The core alone, without the package | Symbol | Minimal | High |
 |---|---|---:|---:|
 | Numbers, control, tables, bulk memory, and nothing else | all of `WASM_NO_..` | %d | %d |
