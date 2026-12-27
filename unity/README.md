@@ -20,7 +20,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
 - **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Runs with *Tiny* too.
-- **JavaScript**: scripts as text, without a build step. QuickJS runs them and comes from an address; the started engine stays on the device.
+- **JavaScript**: scripts as text, without a build step. QuickJS runs them and comes with the sample; the started engine stays on the device. Needs the tick *One class for all guests* of [the settings](settings.md#other-ticks).
 - **Wasi**: a program that prints, with the WASI of the core or with a plugin of 4 KB in its place, which can come from a server and gives files too. It needs *Services* of the settings.
 
 ## Go on
@@ -64,12 +64,13 @@ from there. On a server's processor QuickJS with a library of 52 KB was ready af
 var saved = gameObject.AddComponent<WasmSavedStart>();
 saved.Version = 3;
 saved.First = instance => { scripts.First(instance); scripts.Run(library); };
+saved.Again = scripts.Use;
 ```
 
-*Functions* of the component calls functions of the module without any C#. Raise *Version* when the library or the functions of the game change. A new module needs no new version, and a damaged file is written again.
+*Functions* of the component calls functions of the module without any C#. Raise *Version* when the library changes. When a class with `[Guest]` has other members after an update of the app, `scripts.Use` refuses the state, and the start is a first one by itself. A new module needs no new version, and a damaged file is written again.
 
 - What belongs to every start goes into `Started`. The state has the seed of random numbers too, so a script engine draws the same ones at each start: the sample JavaScript gives it `Random.value` of Unity.
-- Unity does not copy a function, so a copy of a template or prefab has no `First`. Set it in an `Awake` of the same object. A start without `First` has a file of its own.
+- Unity does not copy a function, so a copy of a template or prefab has no `First` and no `Again`. Set them in an `Awake` of the same object. A start without `First` has a file of its own.
 - The file is in `Application.temporaryCachePath`: the device may delete it, and then the next start is a first one.
 - A player who changes the file changes what the scripts do, as with every file on a device. Let a server decide what is worth money, and keep secrets out of the engine.
 

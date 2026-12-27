@@ -120,6 +120,11 @@ class Library
     {
         Done += " " + text;
     }
+
+    public void Use(Instance instance)
+    {
+        Done += " again";
+    }
 }
 
 class Shown
