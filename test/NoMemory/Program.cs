@@ -546,6 +546,7 @@ static class Program
         all.AddRange(Own());
         foreach (Work w in all)
             Try(w);
+        Guests.Run(Wrong);
         Files.Run(a.Length > 2 ? a[2] : null, Wrong);
         foreach (var one in seen)
             Console.WriteLine(one.Value + " times: " + one.Key.Split('|')[0]);
