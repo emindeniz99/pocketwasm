@@ -338,10 +338,11 @@ static partial class Program
             Same(app["close", app.Open("letters/" + name, Reads), -1], 0, "and so does a program");
             Check(Array.IndexOf(services.FileNames(), "letters/" + name) >= 0, "it is in the list");
         }
-        // Half of a letter is none: two names that only it tells apart would be one.
+        // Half of a letter is none: two names that only it tells apart would be one. IL2CPP keeps no text in quotes with half a letter as it is.
+        string half = new string(new[] { 'h', '\uD83D', '-', '\uDE00' });
         Check(
-            EndOf(() => services.WriteFile("half\uD83D-\uDE00", new byte[8])) == "ArgumentException"
-                && services.ReadFile("half\uD83D-\uDE00") == null,
+            EndOf(() => services.WriteFile(half, new byte[8])) == "ArgumentException"
+                && services.ReadFile(half) == null,
             "half a letter"
         );
         Same(app.Open("a\0b", Create), -28, "a name with a 0");

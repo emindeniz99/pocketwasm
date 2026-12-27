@@ -138,7 +138,7 @@ static class FilesPart
 
     static uint Version(string path)
     {
-        byte[] b = File.ReadAllBytes(path);
+        byte[] b = Raw.Read(path);
         return b.Length < 8 ? 0 : BitConverter.ToUInt32(b, 4);
     }
 
@@ -180,7 +180,7 @@ static class FilesPart
         Programs(t);
     }
 
-    // What an index names is on the disk before the index, and the index before is there while the next one is written over the third file.
+    // What a list names is on the disk before the list, and while one list is written the other one is there, whole.
     static void Synced(Tests t, string[] lines)
     {
         var files = new Dictionary<string, int>();
@@ -202,8 +202,8 @@ static class FilesPart
                 flushed++;
                 continue;
             }
-            // Zeros make room behind the index that counts. The next one begins with its sign.
-            if (file == 0 || !l.Contains("WFS1"))
+            // Zeros make room behind what counts.
+            if (file == 0 || l.Contains(", \"\\0\\0\\0\\0\\0\\0\\0\\0"))
             {
                 waits[file] |= file == 0;
                 continue;
@@ -213,9 +213,9 @@ static class FilesPart
             waits[file] = true;
             indexes++;
         }
-        t.Check("strace saw the indexes", indexes > 6 && flushed > indexes, indexes + " and " + flushed);
-        t.Same("what an index counts on is on the disk before it", bad, "");
-        t.Check("and the last one too", !waits[0] && !waits[1] && !waits[2]);
+        t.Check("strace saw the lists", indexes > 12 && flushed > 6, indexes + " and " + flushed);
+        t.Same("what a list counts on is on the disk before it", bad, "");
+        t.Check("and one of them at the end", !waits[0] && !(waits[1] && waits[2]));
     }
 
     // The game's own functions, without a folder, or when another program has the files.
