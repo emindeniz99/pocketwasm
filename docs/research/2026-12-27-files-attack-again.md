@@ -64,6 +64,8 @@
 | After them, first part | 13,000 | 2,000 | 1 |
 | After them, with the corrected test, 1 h 57 min | 135,000 | 24,000 | 0 |
 
+The core with files as a tick of their own (2d40bd190) has the same `files.wasm` and a shorter `Services.cs`. On it all 92 tests give the same, and 10,000 more rounds, without SQLite, 0 wrong.
+
 All 7 were mistakes of my test: it asked for more than the page promises. I played each again with the corrected test, and none is wrong. They were of these kinds:
 
 - A flush of the game that its limit of steps breaks off is reported once more at the next flush (3).
@@ -77,4 +79,4 @@ The corrected test still finds faults: SQLite's loss in da1a32652, and each of t
 
 ## Not tried
 
-By me, with the lists of today: a phone, APFS, Mono, components. [The page](../../plugins/files/README.md) has the author's measurements on APFS and f2fs.
+By me, with the lists of today: a phone, APFS, Mono, components. `RealFolder.cs`, which came after this attack: I have not run it. [The page](../../plugins/files/README.md) has the author's measurements on APFS and f2fs.
