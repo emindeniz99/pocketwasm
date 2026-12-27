@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh [NAME]: attacks on the file system of plugins, plugins/files with the class Services, against known.txt. NAME: only the tests with this in their name, and what each known fault says. CORE: another checkout. FUZZ="KINDS SEED ROUNDS": random programs beside a dictionary, as long as you like; Model.cs has the kinds.
+# run.sh [NAME]: attacks on the file system of plugins, plugins/files with the class Services, against known.txt. NAME: only the tests with this in their name, and what each known fault says. CORE: another checkout. FUZZ="KINDS SEED ROUNDS": random programs beside a dictionary, as long as you like; Model.cs has the kinds. OTHER: a second files.wasm, and each start takes one of the two.
 # BANK="SEED ROUNDS [restarts]": the same with SQLite. The programs need wasi-sdk: WASI_SDK, or the one that test/Languages/run.sh brought. ONLY=build: only builds, and prints the folder.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
@@ -12,6 +12,14 @@ if [ -x "$sdk/bin/clang" ]; then
   "${cc[@]}" -o "$p/calls.wasm" "$here/programs/calls.c"; clang -O2 -w -o "$p/calls" "$here/programs/calls.c"
 fi
 [ "${ONLY:-}" != build ] || { echo "$out"; exit; }
-[ -z "${FUZZ:-}" ] || { dotnet "$out/program/files.dll" "$files" fuzz $FUZZ; exit; }
+[ -z "${FUZZ:-}" ] || { dotnet "$out/program/files.dll" "$files" fuzz $FUZZ ${OTHER:+"$OTHER"}; exit; }
 [ -z "${BANK:-}" ] || { dotnet "$out/program/files.dll" "$files" bank "$p/bank.wasm" "$p/wasi.wasm" $BANK; exit; }
-dotnet "$out/program/files.dll" "$files" tests "$out/files" "$here/known.txt" "$p" "$@"
+part() { mkdir "$out/files/$1"; dotnet "$out/program/files.dll" "$files" tests "$out/files/$1" "$here/known.txt" "$p" "$2" > "$out/$1.txt" 2>&1 || true; }
+if [ $# -gt 0 ]; then part one "$1"; cat "$out/one.txt"; ! grep -q '^WRONG' "$out/one.txt" && tail -1 "$out/one.txt" | grep -q ' 0 wrong,'; exit; fi
+# Four parts at a time, a minute in all.
+export -f part; export out files here p; parts=(random device states game stranger program names much programs)
+printf '%s\n' "${parts[@]}" | xargs -P 4 -I{} bash -c 'part {} {}/'
+said=(); for one in "${parts[@]}"; do tail -1 "$out/$one.txt" | grep -qE '^[0-9]+ tests, ' || echo "WRONG the part $one has no end: $(tail -1 "$out/$one.txt")"; done | tee "$out/lost.txt"
+for one in "${parts[@]}"; do said+=("$out/$one.txt"); done; grep -hE '^(WRONG|NOT TRIED|     )' "${said[@]}" || true
+# A test may not be in two parts or in none, and each line of known.txt has its test.
+awk -v lost="$(grep -c . "$out/lost.txt" || true)" -v names="$(grep -c '^[^#]' "$here/known.txt")" -v tried="$([ -x "$sdk/bin/clang" ] && echo 1 || echo 0)" '/^[0-9]+ tests, / { t += $1; w += $3; k += $5 } END { w += lost; if (tried && !w && k != names) { print "WRONG known.txt names " names " faults, and " k " tests failed as it says"; w++ } printf "%d tests, %d wrong, %d known faults\n", t, w, k; exit w > 0 }' "${said[@]}"

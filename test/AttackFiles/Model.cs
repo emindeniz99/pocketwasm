@@ -28,7 +28,14 @@ sealed class Model
     Dictionary<long, Node> open = new Dictionary<long, Node>();
     int ids;
     List<Moment> may = new List<Moment>();
-    readonly Module module;
+    readonly Module[] versions;
+
+    // Each start takes one of the versions, as a player who gets another files.wasm and the old one again.
+    Module module
+    {
+        get { return versions[versions.Length == 1 ? 0 : random.Next(versions.Length)]; }
+    }
+
     readonly Random random;
     readonly string kinds;
     readonly List<string> log = new List<string>();
@@ -38,9 +45,9 @@ sealed class Model
         Faults;
 
     // kinds: the letters of Flash.What that happen, 's' for steps that are used up, 't' for a limit that is soon reached, 'o' a change that said an error may be there after all, 'r' for an app that starts again without a flush.
-    public Model(Module module, int seed, string kinds)
+    public Model(Module[] versions, int seed, string kinds)
     {
-        this.module = module;
+        this.versions = versions;
         random = new Random(seed);
         this.kinds = kinds;
     }
@@ -521,7 +528,9 @@ sealed class Model
                 what = kinds[random.Next(kinds.Length)];
             flash.Hit = false;
             flash.What = what;
-            flash.At = "khafel".Contains(what) ? flash.Changes + random.Next(60) : long.MaxValue;
+            flash.At = "khafel".Contains(what)
+                ? flash.Changes + random.Next(random.Next(3) == 0 ? 5 : 60)
+                : long.MaxValue;
             flash.Many = random.Next(1, 4);
             bool gone = false;
             Node of_ = null;

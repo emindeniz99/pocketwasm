@@ -8,7 +8,8 @@ using WasmCore;
 
 static partial class Program
 {
-    static Module system;
+    static Module system,
+        other;
 
     static int Main(string[] a)
     {
@@ -126,11 +127,16 @@ static partial class Program
         }
         if (a[1] == "full")
         {
-            Full(a[2]);
-            return 0;
+            // full FOLDER START: ends with 3 when it wants to start again.
+            bool done = FullDisk.Run(system, a[2], int.Parse(a[3]), x => Console.WriteLine("  " + x));
+            return FullDisk.Wrong > 0 ? 1
+                : done ? 0
+                : 3;
         }
         if (a[1] == "fuzz")
         {
+            if (a.Length > 5)
+                other = new Module(File.ReadAllBytes(a[5]));
             var watch = Stopwatch.StartNew();
             string first = Fuzz(a[2], int.Parse(a[3]), int.Parse(a[4]), out int bad);
             Console.WriteLine(first ?? "");
@@ -162,10 +168,10 @@ static partial class Program
         var gate = new object();
         Parallel.For(from, from + rounds, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
         {
-            var m = new Model(system, i, kinds);
+            var m = new Model(other == null ? new[] { system } : new[] { system, other }, i, kinds);
             try
             {
-                m.Run(6);
+                m.Run(8);
             }
             catch (Exception e)
             {
