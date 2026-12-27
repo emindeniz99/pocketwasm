@@ -595,7 +595,7 @@ namespace UnityEngine
         // The app comes back to the front, or goes to the back.
         public static void Return(bool isPaused = false)
         {
-            foreach (WasmCore.WasmBehaviour b in All.OfType<WasmCore.WasmBehaviour>().ToArray())
+            foreach (MonoBehaviour b in All.OfType<MonoBehaviour>().ToArray())
                 b.GetType()
                     .GetMethod("OnApplicationPause", BindingFlags.Instance | BindingFlags.NonPublic)
                     ?.Invoke(b, new object[] { isPaused });
