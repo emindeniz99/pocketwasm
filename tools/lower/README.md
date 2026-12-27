@@ -112,7 +112,7 @@ raised: 3, best: 22
 lower: -1
 ```
 
-**In Unity** put the new `shop.wasm` below `Assets`, or on your server. In *Project Settings > WebAssembly* choose *Tiny*, then *Custom* with *Translated modules* and, for the random bytes and `println`, *WASI*. The component does the rest, and you call it:
+**In Unity** put the new `shop.wasm` below `Assets`, or on your server. In *Project Settings > WebAssembly* *Tiny* has all that it needs but WASI, for the random bytes and `println`: take that tick, or put WASI into the plugin with [`alone.mjs`](../../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) before you translate it. The component does the rest, and you call it:
 
 ```csharp
 plugin.Imports.Add("game", "coins", ":i", c => coins);      // in Awake

@@ -239,8 +239,6 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | What it pays for it | Symbol | Minimal | High |
 |---|---|---:|---:|
 %s
-The line about translated modules is on top of Tiny, for a game with Full has no use for them.
-
 | The core alone, without the package | Symbol | Minimal | High |
 |---|---|---:|---:|
 | Numbers, control, tables, bulk memory, and nothing else | all of `WASM_NO_..` | %d | %d |

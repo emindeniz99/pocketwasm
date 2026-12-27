@@ -99,7 +99,7 @@ The same small plugin in five languages with garbage collection. It exports `dam
 | OCaml | 25 | 33 | WASI |
 | MoonBit | 3 | 5 | `MoonBit.cs` |
 
-The C# files are in [plugins/languages](../plugins/languages/README.md).
+The C# files are in [plugins/languages](../plugins/languages/README.md). **A plugin that comes after the release needs none of them:** [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts the same functions into it, and WASI too. The files are 1 to 15 KB larger then.
 
 A plugin in Kotlin can also take [a class of your game](compiled-plugins.md) with texts, lists, structs and objects. A generated file makes the functions, and you write none of the lines below for them.
 

@@ -605,6 +605,23 @@ static class Pages
             Scene.Return(true);
             Scene.Send(scores, "OnDestroy");
         }
+        // The script that a game has before anybody knows what comes: a program of a server that waits and keeps a file.
+        for (int i = 0; i < 2; i++)
+        {
+            Scene.Clear();
+            Debug.Lines.Clear();
+            var ready = new GameObject().AddComponent<Ready>(one =>
+            {
+                one.Plugin = WasmBehaviour.Create(new GameObject(), Asset(Path.Combine(cases, "program.wasm")));
+                one.Files = Asset(Path.Combine(walk, "Packages/com.emindeniz99.csharp-wasm-core/Files/files.wasm"));
+            });
+            Scene.Frame();
+            Is("a program that sleeps", Debug.Lines.Count, 0);
+            for (int k = 0; k < 100 && Debug.Lines.Count == 0; k++)
+                Scene.Frame();
+            Is("a program that came later", string.Join("|", Debug.Lines).Trim(), "start " + (i + 1));
+            Scene.Send(ready, "OnDestroy");
+        }
         // A saved state, and a call over frames.
         Scene.Clear();
         byte[] state;

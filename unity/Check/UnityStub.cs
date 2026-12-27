@@ -285,7 +285,15 @@ namespace UnityEngine
         public T AddComponent<T>()
             where T : Component, new()
         {
+            return AddComponent<T>(null);
+        }
+
+        // Not in Unity: fields, as the Inspector fills them before Awake.
+        public T AddComponent<T>(Action<T> fields)
+            where T : Component, new()
+        {
             var c = new T { home = this };
+            fields?.Invoke(c);
             Scene.All.Add(c);
             Scene.Send(c, "Awake");
             return c;
