@@ -97,8 +97,8 @@ src/WasmCore.Guests/Packed.cs
 
 100 deep
 src/WasmCore.Guests/Packed.cs
-- if (deep > 100) throw new ArgumentException
-+ if (deep > 1) throw new ArgumentException
+- if (deep > 100) WasmCore.Fail.Argument
++ if (deep > 1) WasmCore.Fail.Argument
 
 the answer goes to an old place
 src/WasmCore.Guests/ScriptHost.cs
@@ -467,8 +467,8 @@ src/WasmCore.Guests/GuestCalls.cs
 
 a guest offers a function with other registers
 src/WasmCore.Guests/GuestCalls.cs
-- if (f == null || f.Signature != signature) throw
-+ if (f == null) throw
+- if (f == null || f.Signature != signature) Fail
++ if (f == null) Fail
 
 a guest without a function
 src/WasmCore.Guests/GuestCalls.cs
@@ -642,12 +642,12 @@ src/WasmCore.Guests/ScriptHost.cs
 
 a host takes a second plugin when it calls
 src/WasmCore.Guests/GuestMemory.cs
-- if (caller != null) throw Second(); caller = instance;
+- if (caller != null) Second(); caller = instance;
 + caller = instance;
 
 a host takes a second plugin for its imports
 src/WasmCore.Guests/GuestMemory.cs
-- if (caller != null) throw Second(); string start
+- if (caller != null) Second(); string start
 + string start
 
 the trap of a partner in the same store ends who asked
@@ -797,12 +797,12 @@ src/WasmCore.Guests/GuestMemory.cs
 
 a new game gives the numbers of a saved state again
 src/WasmCore/Snapshot.cs
-- Given = Math.Max(Given, (int)r.Fixed(4));
+- Given = Ints.Max(Given, (int)r.Fixed(4));
 + r.Fixed(4);
 
 a state that comes back brings its numbers back
 src/WasmCore/Snapshot.cs
-- Given = Math.Max(Given, (int)r.Fixed(4));
+- Given = Ints.Max(Given, (int)r.Fixed(4));
 + Given = (int)r.Fixed(4);
 
 a place in use is given again

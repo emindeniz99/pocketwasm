@@ -129,7 +129,7 @@ namespace WasmCore
                 if (isFirst)
                     store.Fuel = store.MostSteps;
                 one.End(one.Task);
-                if (isFirst && (spent += Math.Max(0, store.MostSteps - store.Fuel)) >= store.MostSteps)
+                if (isFirst && (spent += Ints.Max(0, store.MostSteps - store.Fuel)) >= store.MostSteps)
                     return;
             }
         }

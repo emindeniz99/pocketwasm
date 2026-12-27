@@ -4,6 +4,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 
 ## 2026-12-27
 
+- [As 32-bit code](2026-12-27-32-bit.md)
 - [A full disk: APFS and a phone](2026-12-27-a-full-phone.md)
 - [A hostile reader: what the pages claimed too much](2026-12-27-a-hostile-reader.md)
 - [A module may not end the page](2026-12-27-a-module-may-not-end-the-page.md)
@@ -11,6 +12,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [A new version of the core](2026-12-27-a-new-version-of-the-core.md)
 - [A second switch in the main loop, written by a script](2026-12-27-a-second-switch-from-csharp.md)
 - [The bindings, a third look: by accident](2026-12-27-bindings-by-accident.md)
+- [Guests, scripts and the new cells: 2 KB less, and what they cost](2026-12-27-bytes-of-guests-and-scripts.md)
 - [Bytes that buy nothing: 6.6 KB less in Tiny](2026-12-27-bytes-that-buy-nothing.md)
 - [The fast form, growing registers and the per-thread count, as a stranger](2026-12-27-fast-form-attack.md)
 - [Attacking the fast form: the register window without a per-cell check](2026-12-27-fast-form-cells-attack.md)
@@ -31,8 +33,10 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [On an iPad](2026-12-27-on-an-ipad.md)
 - [One thread for all stores](2026-12-27-one-thread-for-all-stores.md)
 - [One way for scripts, and a component for them](2026-12-27-one-way-for-scripts.md)
+- [QuickJS in half the time](2026-12-27-quickjs-in-half-the-time.md)
 - [Ready for years: what was discussed on one evening, and what came of it](2026-12-27-ready-for-years.md)
 - [Registers that begin small](2026-12-27-registers-that-grow.md)
+- [RISC-V as a guest: a one-day trial](2026-12-27-risc-v-trial.md)
 - [A second look at the cells](2026-12-27-second-look-at-the-cells.md)
 - [How fast is it? The third table](2026-12-27-speed.md)
 - [The browser's own engine in Firefox, and what it brings in each browser](2026-12-27-the-browsers-engine-in-firefox.md)
@@ -48,6 +52,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [Use-after-free: the brothers of the joined-module re-entry](2026-12-27-use-after-free-brothers.md)
 - [What a component of any type costs the app](2026-12-27-values-in-the-module.md)
 - [Ways to pass values between a game and its plugins](2026-12-27-ways-to-pass-values.md)
+- [WebAssembly, or what else could carry the plugins](2026-12-27-webassembly-or-what.md)
 - [What a script's call of the game costs, in bytes and in time](2026-12-27-what-a-script-call-costs.md)
 - [Where an event saves](2026-12-27-where-an-event-saves.md)
 - [Why did the event not start on this phone?](2026-12-27-why-did-it-not-start.md)

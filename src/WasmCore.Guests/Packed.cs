@@ -65,7 +65,7 @@ namespace WasmCore.Generated
         internal void Load(ReadOnlySpan<byte> bytes)
         {
             if (came.Length < bytes.Length || (came.Length > 1 << 16 && bytes.Length < 1 << 14))
-                came = new byte[Math.Max(bytes.Length, 256)];
+                came = new byte[Ints.Max(bytes.Length, 256)];
             bytes.CopyTo(came);
             at = 0;
             end = bytes.Length;
@@ -115,7 +115,7 @@ namespace WasmCore.Generated
                 Where()
                     + (gone ? " is missing, it should be " : " should be ")
                     + want
-                    + (gone ? "" : " and is " + Part(Kinds, ',', Math.Min((int)kind, 11)))
+                    + (gone ? "" : " and is " + Part(Kinds, ',', Ints.Min((int)kind, 11)))
             );
         }
 
@@ -248,7 +248,7 @@ namespace WasmCore.Generated
         {
             for (int end = from + size; ; from += 3)
             {
-                int i = new ReadOnlySpan<byte>(came, from, Math.Max(0, end - from - 2)).IndexOf((byte)0xED);
+                int i = new ReadOnlySpan<byte>(came, from, Ints.Max(0, end - from - 2)).IndexOf((byte)0xED);
                 if (i < 0)
                     return;
                 from += i;
@@ -450,22 +450,10 @@ namespace WasmCore.Generated
             }
         }
 
-        internal bool IsAtEnd
-        {
-            get { return at >= end; }
-        }
-
         // The first byte of an answer.
         internal byte Status()
         {
             return at < end ? came[at++] : throw Broken();
-        }
-
-        internal int Number()
-        {
-            int r = Four(at);
-            at += 4;
-            return r;
         }
 
         // ---- writing
@@ -473,9 +461,9 @@ namespace WasmCore.Generated
         void Room(int bytes)
         {
             if (Length > int.MaxValue / 2 - bytes)
-                throw new InvalidOperationException("the values for a script are too large");
+                WasmCore.Fail.State("the values for a script are too large");
             if (Length + bytes > Goes.Length)
-                Array.Resize(ref Goes, Math.Max(Goes.Length * 2, Length + bytes));
+                Array.Resize(ref Goes, Ints.Max(Goes.Length * 2, Length + bytes));
         }
 
         // Back to an answer without a value, and small.
@@ -631,7 +619,7 @@ namespace WasmCore.Generated
         internal void GiveAny(object x, int deep = 0)
         {
             if (deep > 100)
-                throw new ArgumentException("a value for a script is nested more than 100 deep");
+                WasmCore.Fail.Argument("a value for a script is nested more than 100 deep");
             if (x == null)
                 GiveNull();
             else if (x is bool b)
@@ -670,7 +658,7 @@ namespace WasmCore.Generated
             else if (x is IConvertible number && !(x is Enum) && !(x is char) && !(x is DateTime) && !(x is decimal))
                 Give(number.ToInt64(null));
             else
-                throw new ArgumentException(
+                WasmCore.Fail.Argument(
                     x is Enum
                         ? "an enum for a script: give its name as a text, because C# does not know here how guests write it"
                         : "scripts cannot have a "
@@ -691,7 +679,7 @@ namespace WasmCore.Generated
         public void Later(AnyTask task, Action<Packed, AnyTask> end)
         {
             if (task == null)
-                throw new InvalidOperationException("the method gave no Task");
+                WasmCore.Fail.State("the method gave no Task");
             if (task.IsCompleted)
             {
                 end(this, task);
@@ -702,11 +690,6 @@ namespace WasmCore.Generated
             Goes[0] = Later_;
             Four(1, number);
             Length = 5;
-        }
-
-        internal byte First
-        {
-            get { return Goes[0]; }
         }
     }
 

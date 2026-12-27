@@ -1,0 +1,609 @@
+// live OUT PUBLISH.mjs: a game with one plugin, shop, and what can go wrong with it. OUT has the modules of run.sh. Each start is a new scene; what stays is the folder of the app and PlayerPrefs, as on a phone.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using LiveGame;
+using UnityEngine;
+using UnityEngine.Networking;
+using WasmCore;
+using Debug = UnityEngine.Debug;
+
+static class Tests
+{
+    const string Address = "https://example.com/1/",
+        Home = "https://example.com/plugins/failed";
+    static int good,
+        bad,
+        number;
+    static string top,
+        tool,
+        folder;
+    static ShopPrices shop; // the class of docs/live-game.md
+    static LivePlugins live;
+    static readonly List<string> sent = new List<string>();
+
+    static void Is(string what, object got, object wanted)
+    {
+        if (Equals(got + "", wanted + ""))
+        {
+            good++;
+            return;
+        }
+        bad++;
+        Console.WriteLine("WRONG " + what + "\n  got    " + got + "\n  wanted " + wanted);
+    }
+
+    static string Lines()
+    {
+        string all = string.Join(" | ", Debug.Lines).Replace(Address, "");
+        Debug.Lines.Clear();
+        return all;
+    }
+
+    // What the team does, and then the upload.
+    static string Publish(string words)
+    {
+        var start = new ProcessStartInfo("node") { RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (string one in (tool + " " + folder + " " + words).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            start.ArgumentList.Add(one);
+        using Process p = Process.Start(start);
+        string said = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+        p.WaitForExit();
+        Upload();
+        return said.Trim().Replace("\n", ", ");
+    }
+
+    static string New(int version, string module, string more = "--percent 100")
+    {
+        return Publish("shop " + version + " " + top + "/modules/" + module + ".wasm " + more);
+    }
+
+    static void Upload()
+    {
+        UnityWebRequest.Server.Clear();
+        UnityWebRequest.Server[Home] = new byte[0];
+        if (Directory.Exists(folder))
+            foreach (string f in Directory.GetFiles(folder))
+                UnityWebRequest.Server[Address + Path.GetFileName(f)] = File.ReadAllBytes(f);
+    }
+
+    static void Answer(string text)
+    {
+        UnityWebRequest.Server[Address + "live.json"] = Encoding.UTF8.GetBytes(text);
+    }
+
+    // Another phone and an empty server.
+    static void Fresh()
+    {
+        PlayerPrefs.All.Clear();
+        foreach (string f in Directory.GetFiles("persistent"))
+            File.Delete(f);
+        foreach (string f in Directory.GetDirectories("persistent"))
+            Directory.Delete(f, true);
+        folder = Path.Combine(top, "live" + ++number);
+        UnityWebRequest.IsDown = UnityWebRequest.Slow = PlayerPrefs.IsFull = false;
+        Upload();
+        Scene.Clear();
+        Lines();
+    }
+
+    // The app starts. The one before is gone without a word, as when the system ends it.
+    static void Begin(int frames = 8, string key = "", string comesWith = null)
+    {
+        Scene.Clear();
+        Lines();
+        typeof(WasmBehaviour).GetField("marks", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, "");
+        live = new GameObject().AddComponent<LivePlugins>();
+        live.Address = Address;
+        live.Reports = Home;
+        live.PublicKey = key;
+        live.ComesWith = comesWith == null ? null : new TextAsset { text = comesWith };
+        shop = new GameObject().AddComponent<ShopPrices>();
+        shop.Live = live;
+        for (int i = 0; i < frames; i++)
+            Scene.Frame();
+        Take();
+    }
+
+    static void Take()
+    {
+        sent.AddRange(UnityWebRequest.Sent);
+        UnityWebRequest.Sent.Clear();
+    }
+
+    static string Now()
+    {
+        return shop.Price(1) + "";
+    }
+
+    static string Start(int frames = 8)
+    {
+        Begin(frames);
+        return Now();
+    }
+
+    // The first start hears of what is new, and the second one has it.
+    static string Second()
+    {
+        Start();
+        return Start();
+    }
+
+    static int Main(string[] a)
+    {
+        top = a[0];
+        tool = a[1];
+        Days();
+        Server();
+        Plugins();
+        Parts();
+        Phone();
+        Reports();
+        Keys();
+        Tool();
+        File.WriteAllLines(Path.Combine(top, "failed.txt"), sent);
+        Console.WriteLine("live game: " + good + " right, " + bad + " wrong");
+        return bad == 0 ? 0 : 1;
+    }
+
+    // Versions, and the switch.
+    static void Days()
+    {
+        Fresh();
+        New(1, "good");
+        Is("version 1", Start() + Lines(), "100");
+        New(2, "better");
+        Is("version 2 waits for the next start", Start(), "100");
+        Is("version 2", Start(), "200");
+        Is("two lines are the way back", Publish(""), "shop 2: 100 percent, shop 1: 100 percent");
+        UnityWebRequest.IsDown = true;
+        Is(
+            "without a server the same goes on",
+            Start() + Lines(),
+            "200Warning: live.json did not come, and what this phone knows goes on: Cannot connect to destination host"
+        );
+        UnityWebRequest.IsDown = false;
+        Is("back", Publish("shop --back"), "shop 1: 100 percent");
+        live.Look();
+        for (int i = 0; i < 9; i++)
+            Scene.Frame();
+        Is("who plays has version 1", Now(), "100");
+        Is("and who starts", Start(), "100");
+        New(3, "best");
+        Is("and then version 3", Second(), "300");
+
+        // Off, for who plays now.
+        Is("off", Publish("--off"), "ALL PLUGINS ARE OFF, shop 3: 100 percent, shop 1: 100 percent");
+        Is("who plays has it until the game looks", Now(), "300");
+        live.Look();
+        Scene.Frame();
+        Is("and then not", Now(), "10");
+        UnityWebRequest.IsDown = true;
+        Is("off stays off without a server", Start(), "10");
+        UnityWebRequest.IsDown = false;
+        Publish("--on");
+        // This start still knows the old word, and hears the new one. The next one has it.
+        Start();
+        Is("on again", Start(), "300");
+
+        // One plugin, and by hand.
+        Publish("shop --off");
+        Start();
+        Is("one plugin is off", Start(), "10");
+        Publish("shop --on");
+        Start();
+        Answer("{\"off\":true}");
+        Begin();
+        Is("off by hand", Now(), "10");
+        Is("and it stays", Start(), "10");
+        // By itself, every five minutes and when the player comes back.
+        Upload();
+        Start();
+        Start();
+        Answer("{\"off\":true}");
+        for (int i = 0; i < 40; i++)
+            Scene.Frame();
+        Is("not at once", Now(), "300");
+        Scene.Clock += 301;
+        Scene.Frame();
+        Scene.Frame();
+        Is("after five minutes", Now(), "10");
+        Upload();
+        Start();
+        Start();
+        Answer("{\"off\":true}");
+        Scene.Return();
+        Scene.Frame();
+        Is("when the player comes back", Now(), "10");
+    }
+
+    // A server that is gone, slow, or answers with something else.
+    static void Server()
+    {
+        Fresh();
+        UnityWebRequest.IsDown = true;
+        Is(
+            "the first start of all without a network",
+            Start() + Lines(),
+            "10Warning: live.json did not come, and what this phone knows goes on: Cannot connect to destination host"
+        );
+        UnityWebRequest.IsDown = false;
+        New(1, "good");
+        Is("the next one with it", Start(), "100");
+        foreach (
+            string text in new[]
+            {
+                "<!DOCTYPE html><html>Sign in to this network</html>",
+                "{\"error\":\"not found\"}",
+                "",
+                "{\"live\":1,\"plug",
+                "null",
+                "[]",
+            }
+        )
+        {
+            Answer(text);
+            Is(
+                "another answer: " + text,
+                Start() + Lines(),
+                "100Warning: live.json is no plan, and what this phone knows goes on"
+            );
+        }
+        UnityWebRequest.Server[Address + "live.json"] = new byte[50000000];
+        UnityWebRequest.Slow = true;
+        Is(
+            "an answer without an end",
+            Start() + Lines(),
+            "100Warning: live.json did not come, and what this phone knows goes on: the handler took no more"
+        );
+        UnityWebRequest.Slow = false;
+        Is("a time for an answer", UnityWebRequest.LastTimeout + " " + UnityWebRequest.LastRedirects, "10 0");
+
+        // The plan comes, and the file of the new version does not.
+        New(2, "better");
+        UnityWebRequest.Server.Remove(Address + "shop.2.wasm");
+        Is(
+            "the new file is not there yet",
+            Start() + Lines(),
+            "100" // the plan of before; this start hears of version 2
+        );
+        Is(
+            "the one before goes on",
+            Start() + Lines(),
+            "100Error: WebAssembly: shop.2.wasm: could not load it: HTTP/1.1 404 Not Found: shop.2.wasm"
+        );
+        Upload();
+        Is("and when it is there", Start(), "200");
+        New(3, "best");
+        byte[] whole = UnityWebRequest.Server[Address + "shop.3.wasm"];
+        UnityWebRequest.Server[Address + "shop.3.wasm"] = whole.Take(60).ToArray();
+        Start();
+        Is(
+            "half of a file",
+            Start()
+                + (
+                    Lines().StartsWith("Error: WebAssembly: shop.3.wasm: could not load it from shop.3.wasm: ")
+                        ? ""
+                        : " another error"
+                ),
+            "200"
+        );
+        UnityWebRequest.Server[Address + "shop.3.wasm"] = Encoding.UTF8.GetBytes("<html>");
+        Is(
+            "a web page in its place",
+            Start() + Lines(),
+            "200Error: WebAssembly: shop.3.wasm: could not load it from shop.3.wasm: Lowest Version is 3, and the file does not say its version: node tools/sign.mjs about NAME VERSION IN.wasm OUT.wasm"
+        );
+        Upload();
+        Is("none of that counts against version 3", Start(), "300");
+
+        // What the app came with.
+        Fresh();
+        New(1, "good");
+        string first = File.ReadAllText(Path.Combine(folder, "live.json"));
+        UnityWebRequest.Server.Remove(Address + "live.json");
+        Begin(comesWith: first);
+        Is("a plan in the app, for the first start", Now(), "100");
+    }
+
+    // A plugin that ends, never ends, or takes all memory.
+    static void Plugins()
+    {
+        foreach (
+            (string module, string says) in new[]
+            {
+                ("traps", "could not call start: Trap: unreachable"),
+                ("later", "could not call frame, which is not called any more: Trap: unreachable"),
+                ("forever", "could not call start: Limit: out of fuel: more steps than Limits.Fuel. An endless loop?"),
+                ("memory", "could not call start: Trap: unreachable, after Limits.Bytes allowed no more memory"),
+                ("wants", "could not start it: Unlinkable: unknown import: game.gift."),
+            }
+        )
+        {
+            Fresh();
+            New(1, "good");
+            Start();
+            New(2, module);
+            Start();
+            string one =
+                Start() + (Lines().Contains("Error: WebAssembly: shop.2.wasm: " + says) ? " and says it" : " ?");
+            string two =
+                Start() + (Lines().Contains("Error: WebAssembly: shop.2.wasm: " + says) ? " and says it" : " ?");
+            string three = Start() + Lines();
+            Is(
+                module + ", twice, and then no more",
+                one + ", " + two + ", " + three,
+                "100 and says it, 100 and says it, 100"
+            );
+            New(3, "best");
+            Start();
+            Is(module + ", repaired", Start(), "300");
+        }
+        // A player who has no version before gets it from the server, in the same start.
+        Fresh();
+        New(1, "good");
+        New(2, "traps");
+        Is("a new player, with a bad version 2", Start(), "100");
+        // Nothing is left.
+        Fresh();
+        New(1, "traps");
+        Is("no version before", Start() + " " + Start() + " " + Start(), "10 10 10");
+        Is("and the third time it is not tried", Lines(), "");
+        // A call of the game.
+        Fresh();
+        New(1, "good");
+        New(2, "better");
+        Start();
+        Is("item 0 ends version 2", shop.Price(0) + " " + shop.Price(1), "10 10");
+        Scene.Frame();
+        Scene.Frame();
+        Is("and version 1 takes its place in the same start", shop.Price(1), "100");
+        // The app dies in the start of version 2, such as without memory on an old phone.
+        Fresh();
+        New(1, "good");
+        Start();
+        New(2, "better");
+        Start();
+        string mark =
+            "persistent/trial-2" + Path.GetFileNameWithoutExtension(Directory.GetFiles("persistent", "wasm-shop-*")[0]);
+        File.Create(mark).Dispose();
+        Is("the app died: the version before", Start(), "100");
+        Is(
+            "and it is said",
+            Lines()
+                .Contains(
+                    "Error: WebAssembly: shop.2.wasm: could not start it: version 2 ended the last time. The next start tries it again"
+                ),
+            true
+        );
+        File.Create(mark).Dispose();
+        Start();
+        Is("the second time", Start() + Lines(), "100");
+    }
+
+    // 1, 10 and 100 percent.
+    static void Parts()
+    {
+        int one = 0,
+            ten = 0;
+        for (int i = 0; i < 100000; i++)
+        {
+            int part = LivePlan.PartOf("player" + i, "shop");
+            one += part < 1 ? 1 : 0;
+            ten += part < 10 ? 1 : 0;
+        }
+        Is("1 percent of 100,000 players", one > 900 && one < 1100, true);
+        Is("10 percent", ten > 9700 && ten < 10300, true);
+        Is(
+            "another plugin has other players",
+            Enumerable
+                .Range(0, 100000)
+                .Count(i => LivePlan.PartOf("player" + i, "shop") < 10 && LivePlan.PartOf("player" + i, "map") < 10)
+                < 1300,
+            true
+        );
+        // Fifty phones, and each keeps its part while it grows.
+        Fresh();
+        New(1, "good");
+        New(2, "better", "--percent 10");
+        var has = new List<bool>[3];
+        var phones = Enumerable
+            .Range(0, 50)
+            .Select(i => new Dictionary<string, string> { ["live.player"] = "phone " + i })
+            .ToArray();
+        int step = 0;
+        foreach (string percent in new[] { "10", "50", "100" })
+        {
+            Publish("shop --percent " + percent);
+            has[step] = phones
+                .Select(kept =>
+                {
+                    PlayerPrefs.All.Clear();
+                    foreach (var x in kept)
+                        PlayerPrefs.All[x.Key] = x.Value;
+                    return Start() == "200";
+                })
+                .ToList();
+            step++;
+        }
+        Is("who had it at 10 has it at 50", has[0].Zip(has[1], (x, y) => !x || y).All(x => x), true);
+        Is(
+            "some, more, all",
+            has[0].Count(x => x) is > 0 and < 15 && has[1].Count(x => x) is > 15 and < 35 && has[2].All(x => x),
+            true
+        );
+        // Without a name for the player a phone keeps its own.
+        Fresh();
+        New(1, "good");
+        Start();
+        string mine = PlayerPrefs.All["live.player"];
+        Start();
+        Is("a phone keeps its number", mine.Length == 32 && PlayerPrefs.All["live.player"] == mine, true);
+    }
+
+    // A full disk, and nonsense in what was kept.
+    static void Phone()
+    {
+        Fresh();
+        New(1, "good");
+        Start();
+        string kept = Path.GetFileNameWithoutExtension(Directory.GetFiles("persistent", "wasm-shop-*")[0]);
+        Fresh();
+        New(1, "good");
+        foreach (string place in new[] { ".0", ".1" })
+            Directory.CreateDirectory("persistent/" + kept + place);
+        PlayerPrefs.IsFull = true;
+        for (int i = 0; i < 2; i++)
+        {
+            string got = Start(),
+                said = Lines();
+            Is(
+                "no room: it runs, and the next start loads it again",
+                got
+                    + said.Contains("Warning: live.plan: Could not store preference value")
+                    + said.Contains(
+                        "Warning: WebAssembly: shop.1.wasm: could not keep it on the device, so the next start loads it again: "
+                    ),
+                "100TrueTrue"
+            );
+        }
+        Fresh();
+        New(1, "good");
+        Start();
+        PlayerPrefs.All["live.plan"] = "nonsense";
+        PlayerPrefs.All["live.failed"] = "nonsense  / //";
+        PlayerPrefs.All["live.reports"] = "?";
+        Start();
+        Is("a player who changed what was kept", Start(), "100");
+    }
+
+    // What goes home.
+    static void Reports()
+    {
+        Fresh();
+        sent.Clear();
+        New(1, "good");
+        Start();
+        New(2, "traps");
+        Start();
+        for (int i = 0; i < 4; i++)
+            Start();
+        Is("one for a version and a day", sent.Count, 1);
+        Is(
+            "what is in it",
+            sent[0].Replace("\\u0022", "'"),
+            "{\"name\":\"shop\",\"report\":\"error: Trap\\nline: shop.2.wasm:wasm-function[0]:0x3e\\n    at shop.2.wasm:wasm-function[0]:0x3e\",\"app\":\"2.1\",\"phone\":\"motorola moto g play, Android OS 14\",\"version\":2}"
+        );
+        for (int v = 3; v < 8; v++)
+        {
+            New(v, "traps");
+            Start();
+            Start();
+        }
+        Is("three in a day", sent.Count, 3);
+        PlayerPrefs.All["live.reports"] = "20200101 shop/2 shop/3 shop/4";
+        New(8, "forever");
+        Start();
+        Start();
+        Is(
+            "and more the next day",
+            sent.Count + (sent.Last().Contains("error: Limit, out of fuel") ? " with its words" : ""),
+            "5 with its words"
+        );
+        // What the engine and the server said helps, and stays in.
+        Is(
+            "a file that is not there",
+            LivePlan.Report(
+                "WebAssembly: shop.2.wasm: could not load it: HTTP/1.1 404 Not Found: https://example.com/1/shop.2.wasm"
+            ),
+            "error: Load, HTTP/1.1 404 Not Found: https://example.com/1/shop.2.wasm"
+        );
+        Is(
+            "an old app",
+            LivePlan.Report(
+                "WebAssembly: shop.2.wasm: could not start it: Unlinkable: unknown import: game.gift. Imports.Add has to give it as \":\""
+            ),
+            "error: Unlinkable, unknown import: game.gift. Imports.Add has to give it as \":\""
+        );
+        Is(
+            "the app died",
+            LivePlan.Report(
+                "WebAssembly: shop.2.wasm: could not start it: version 2 ended the last time. The next start tries it again"
+            ),
+            "error: the app ended in this version"
+        );
+        // The names of players.
+        Is(
+            "a script that throws a name",
+            LivePlan.Report(
+                "WebAssembly: shop: could not end what the game does in Started: shop.js:2:8: TypeError: Ada\n    at open (shop.js:2:8)"
+            ),
+            "error: TypeError\nline: open (shop.js:2:8)\n    at open (shop.js:2:8)"
+        );
+        Is(
+            "an exception of the game",
+            LivePlan.Report(
+                "WebAssembly: shop: could not call frame: System.ArgumentException: Ada\n  at Shop.Pay(String who)"
+            ),
+            "error: an error of the game"
+        );
+        Is(
+            "a trap with words",
+            LivePlan.Report("WebAssembly: shop: could not call frame: Trap: Ada has no gold"),
+            "error: Trap"
+        );
+        Fresh();
+        New(1, "good");
+        Start();
+        UnityWebRequest.IsDown = true;
+        Is("a report without a network", shop.Price(0) + " " + shop.Price(1), "10 10");
+        Scene.Frame();
+        Is("nothing breaks", Now(), "10");
+    }
+
+    // Only what the key of the team signed.
+    static void Keys()
+    {
+        string key = File.ReadAllText(Path.Combine(top, "key.txt"));
+        Fresh();
+        New(1, "good", "--percent 100 --key " + top + "/key.pem");
+        Begin(key: key);
+        Is("signed", Now(), "100");
+        New(2, "better");
+        Begin(key: key);
+        Begin(key: key);
+        Is(
+            "not signed",
+            Now() + Lines(),
+            "100Error: WebAssembly: shop.2.wasm: could not load it from shop.2.wasm: Malformed: the module is not signed"
+        );
+    }
+
+    // publish.mjs says no.
+    static void Tool()
+    {
+        Fresh();
+        Is("begins with 1 percent", New(1, "good", ""), "shop 1: 1 percent");
+        New(1, "good", "");
+        Is("a number once", New(1, "better").Contains("take the next number"), true);
+        Is("no way back", Publish("shop --back").Contains("there is no version before"), true);
+        Is("no such plugin", Publish("shpo --off"), "no plugin is called shpo");
+        Is("a percent", Publish("shop --percent 1000"), "--percent is a whole number from 0 to 100");
+        Publish("shop --percent 100");
+        New(2, "better", "--percent 10");
+        Is(
+            "a third one on top",
+            New(3, "best", "--percent 1"),
+            "shop 3: 1 percent, shop 2: 10 percent, shop 1: 100 percent"
+        );
+        Publish("shop --back");
+        Publish("shop --percent 100");
+        Is("older ones go", New(4, "best", "--percent 1"), "shop 4: 1 percent, shop 2: 100 percent");
+        File.WriteAllText(Path.Combine(folder, "live.json"), "{\"off\":true}");
+        Is("not over what somebody wrote at night", Publish("shop --on").Contains("is not from here"), true);
+    }
+}

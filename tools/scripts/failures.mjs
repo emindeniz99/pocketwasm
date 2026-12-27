@@ -21,16 +21,16 @@ export function plainly(error, t = say) {
   return error
 }
 
-/** Reads what a phone sent, the text of Script.Report or the JSON around it: { name, version, error, note, call, steps, calls }. Null: it is none. Anybody can send one, so it is only text. */
+/** Reads what a phone sent, the text of Script.Report or the JSON around it: { name, version, error, note, call, steps, calls, app, phone }. Only the plugins of samples/live-game say app and phone. Null: it is none. Anybody can send one, so it is only text. */
 export function report(text) {
   let about = {}
   try { about = JSON.parse(text) ?? {}; text = String(about.report ?? '') } catch { }
   const of = (key) => new RegExp(`^${key}: (.+)$`, 'm').exec(text)?.[1].trim()
   if (!of('error')) return null
-  return { name: typeof about.name === 'string' ? about.name : of('event'), version: Number(about.version ?? of('version')) || null, error: of('error'), note: of('line'), call: of('call'), steps: Number(of('steps')) || null, calls: [...text.matchAll(/^ +at .+$/gm)].map(m => m[0].trim()) }
+  return { name: typeof about.name === 'string' ? about.name : of('event'), version: Number(about.version ?? of('version')) || null, error: of('error'), note: of('line'), call: of('call'), steps: Number(of('steps')) || null, calls: [...text.matchAll(/^ +at .+$/gm)].map(m => m[0].trim()), app: typeof about.app === 'string' ? about.app : undefined, phone: typeof about.phone === 'string' ? about.phone : undefined }
 }
 
-/** Many of them, one in each line, as a server wrote them down: { all, wrong: lines that are none, groups: [{ name, version, error, call, note, count }] }, the most frequent first. */
+/** Many of them, one in each line, as a server wrote them down: { all, wrong: lines that are none, groups: [{ name, version, error, call, note, count, app, phone }] }, app and phone as { which: how often }, the most frequent first. */
 export function grouped(text) {
   const groups = new Map(), lines = text.split('\n').filter(l => l.trim())
   let wrong = 0
@@ -38,7 +38,10 @@ export function grouped(text) {
     const one = line.trim().startsWith('{') ? report(line) : null
     if (!one) { wrong++; continue }
     const { name, version, error, call, note } = one, key = JSON.stringify([name, version, error, call, note]), had = groups.get(key)
-    if (had) had.count++; else groups.set(key, { name, version, error, call, note, count: 1 })
+    const group = had ?? { name, version, error, call, note, count: 0, app: Object.create(null), phone: Object.create(null) }
+    group.count++
+    for (const which of ['app', 'phone']) if (one[which]) group[which][one[which]] = (group[which][one[which]] ?? 0) + 1
+    if (!had) groups.set(key, group)
   }
   return { all: lines.length, wrong, groups: [...groups.values()].sort((a, b) => b.count - a.count) }
 }
