@@ -114,3 +114,28 @@ what runs after a result in a record gets the wrong register
 runtime.c
 < while (t && t->registers == 1 &&
 > while (t && t->registers != 1 &&
+
+a text that got shorter keeps the place that was too large
+runtime.c
+< if (most > size) to = allocate(t, to, most, 1, size);
+> 
+
+a text of 16 bits keeps the place that was too large
+runtime.c
+< if (size < units * 2) to = allocate(t, to, units * 2, 2, size);
+> if (size < units + 2) to = allocate(t, to, units * 2, 2, size);
+
+another memory stands first, and the game reads at the wrong place
+join.c
+< if (h->what == GAMES && h->inst == program) first = h->o->memory;
+> if (h->what != GAMES && h->inst == program) first = h->o->memory;
+
+the search for the first memory ends at the first function that is not one of the game
+join.c
+< for (u32 i = 0; i < helpers.n && !first; i++) { Helper *h
+> for (u32 i = 0; i < helpers.n && !first; i--) { Helper *h
+
+a stream goes to a game without the class that knows it
+join.c
+< if (flows && !talks) needsClass("a stream or a future");
+> if (0 && flows && !talks) needsClass("a stream or a future");

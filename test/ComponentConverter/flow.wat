@@ -1,0 +1,16 @@
+;; A stream of texts for the game, and no other type beside it: it gives the first text of the stream.
+(component
+  (core module $Memory (memory (export "m") 1) (global $at (mut i32) (i32.const 1024))
+    (func (export "r") (param i32 i32 i32 i32) (result i32) (global.get $at) (global.set $at (i32.add (global.get $at) (local.get 3)))))
+  (core instance $mem (instantiate $Memory))
+  (type $texts (stream string))
+  (core func $read (canon stream.read $texts (memory (core memory $mem "m")) (realloc (core func $mem "r"))))
+  (core func $close (canon stream.drop-readable $texts))
+  (core func $return (canon task.return (result string) (memory (core memory $mem "m"))))
+  (core module $M (import "" "m" (memory 1)) (import "" "read" (func $read (param i32 i32 i32) (result i32))) (import "" "close" (func $close (param i32))) (import "" "return" (func $return (param i32 i32)))
+    (func (export "first") (param $texts i32)
+      (drop (call $read (local.get $texts) (i32.const 16) (i32.const 1)))
+      (call $close (local.get $texts))
+      (call $return (i32.load (i32.const 16)) (i32.load (i32.const 20)))))
+  (core instance $i (instantiate $M (with "" (instance (export "m" (memory $mem "m")) (export "read" (func $read)) (export "close" (func $close)) (export "return" (func $return))))))
+  (func (export "first") async (param "texts" (stream string)) (result string) (canon lift (core func $i "first") async (memory (core memory $mem "m")) (realloc (core func $mem "r")))))
