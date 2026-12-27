@@ -643,10 +643,18 @@ static partial class Program
         return Encoding.UTF8.GetBytes(x);
     }
 
+    // FileNames has no order.
+    static string[] Sorted(Services x)
+    {
+        string[] r = x.FileNames();
+        Array.Sort(r, StringComparer.Ordinal);
+        return r;
+    }
+
     static string Has(Services x)
     {
         string r = "";
-        foreach (string n in x.FileNames())
+        foreach (string n in Sorted(x))
             r += n + "=" + Encoding.UTF8.GetString(x.ReadFile(n)) + " ";
         return r;
     }
@@ -1254,14 +1262,14 @@ static partial class Program
             string r = null;
             string end = EndOf(() =>
             {
-                r = string.Join(" ", x.FileNames());
+                r = string.Join(" ", Sorted(x));
                 x.WriteFile("new", new byte[3]);
                 x.Close();
                 if (
-                    string.Join(" ", x.FileNames()).Replace(" ", "") != (two == null && r == "" ? "new" : "d/e/fnews")
+                    string.Join(" ", Sorted(x)).Replace(" ", "") != (two == null && r == "" ? "new" : "d/e/fnews")
                     || x.ReadFile("new").Length != 3
                 )
-                    r = "then " + string.Join(" ", x.FileNames());
+                    r = "then " + string.Join(" ", Sorted(x));
                 x.Close();
             });
             left = Disk(here);

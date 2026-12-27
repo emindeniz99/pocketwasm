@@ -522,8 +522,8 @@ SavedStart.cs
 
 a wrong state ends the game
 SavedStart.cs
-< catch (WasmTrap) { return false; }
-> catch (FormatException) { return false; }
+< catch (WasmTrap) { instance = null; return false; }
+> catch (FormatException) { instance = null; return false; }
 
 only the first place is read
 TwoPlaces.cs
@@ -1714,13 +1714,23 @@ files.c
 
 a damaged index is not kept beside
 files.c
-< if (holds && !limit(3)) aside();
-> 
+< if (holds) aside(); else if (size) size_(0, 0);
+> if (size) size_(0, 0);
 
 a game that only reads puts files aside
 files.c
-< if (holds && !limit(3)) aside();
-> if (holds) aside();
+< if (!limit(3)) { if (holds) aside();
+> { if (holds) aside();
+
+content without a list stays
+files.c
+< else if (size) size_(0, 0); dirty = 1;
+> dirty = 1;
+
+the empty file is not on the disk before the first list
+files.c
+< else if (size) size_(0, 0); dirty = 1;
+> else if (size) size_(0, 0);
 
 the first index that the game's end cut counts as damaged
 files.c

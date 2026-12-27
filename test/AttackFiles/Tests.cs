@@ -151,6 +151,8 @@ static partial class Program
         Strangers();
         Names();
         Much();
+        Lists();
+        Repaired();
         Real();
     }
 

@@ -260,7 +260,7 @@ namespace WasmCore
 
         // ---- for the game
 
-        /// <summary>The files that are there, with / between the names of folders.</summary>
+        /// <summary>The files that are there, with / between the names of folders, in no order to count on.</summary>
         public string[] FileNames()
         {
             byte[] all = Get(".names", null);

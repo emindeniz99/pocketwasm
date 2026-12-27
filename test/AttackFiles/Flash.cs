@@ -108,7 +108,7 @@ sealed class Flash
     public long Changes,
         Written;
 
-    // What happens at change number At: 'k' the app ends before it, 'h' in the middle of a write, 'a' after it; 'f' no room, for Many changes; 'e' the disk refuses to flush and keeps what is waiting; 'l' it refuses and forgets it, as Linux does.
+    // What happens at change number At: 'k' the app ends before it, 'h' in the middle of a write, 'a' after it; 'f' no room, for Many changes; 'e' the disk refuses to flush and keeps what is waiting; 'l' it refuses and forgets it, as Linux does; 'd' and what is in memory goes back too, as with btrfs.
     public long At = long.MaxValue;
     public int Many = 1;
     public char What;
@@ -183,6 +183,11 @@ sealed class Flash
         {
             if (What == 'e' && to == -2)
                 return -29;
+            if (What == 'd' && to == -2)
+            {
+                Parts[file] = Parts[file].Dead(null, 0);
+                return -29;
+            }
             if (What == 'l' && to == -2)
             {
                 Parts[file].Later.Clear();
@@ -238,14 +243,18 @@ sealed class Box
     }
 
     public long Used;
+    long held;
 
     public long this[string name, params long[] a]
     {
         get
         {
             limits.Fuel = Fuel;
+            held = 0;
             long r = system.Function(name).Call(a);
-            Used = Fuel - system.Store.Fuel;
+            Used = Fuel + held - system.Store.Fuel;
+            if (Used > Fuel)
+                throw new WasmTrap(TrapKind.Limit, "the program has not the steps for it");
             return r;
         }
     }
@@ -320,6 +329,9 @@ sealed class Box
             case 9:
                 if (system.Store.Fuel < at)
                     c.Spend(at);
+                // As in Services: from here on the call goes on to its end, and the program pays for that then.
+                if (a != 0 && held == 0)
+                    system.Store.Fuel += held = 1L << 31;
                 return 0;
             case 10:
                 var r = new byte[n];
@@ -358,6 +370,7 @@ sealed class Box
                 for (int k = 0; k < n; k++)
                     a[k] = c.Long(k);
                 limits.Fuel = system.Store.Fuel = 1L << 50;
+                held = 0;
                 return of.Call(a);
             });
         }

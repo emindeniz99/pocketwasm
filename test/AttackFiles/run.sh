@@ -17,7 +17,7 @@ fi
 part() { mkdir "$out/files/$1"; dotnet "$out/program/files.dll" "$files" tests "$out/files/$1" "$here/known.txt" "$p" "$2" > "$out/$1.txt" 2>&1 || true; }
 if [ $# -gt 0 ]; then part one "$1"; cat "$out/one.txt"; ! grep -q '^WRONG' "$out/one.txt" && tail -1 "$out/one.txt" | grep -q ' 0 wrong,'; exit; fi
 # Four parts at a time, a minute in all.
-export -f part; export out files here p; parts=(random device states game stranger program names much programs)
+export -f part; export out files here p; parts=(random device states game stranger program names much programs lists repaired)
 printf '%s\n' "${parts[@]}" | xargs -P 4 -I{} bash -c 'part {} {}/'
 said=(); for one in "${parts[@]}"; do tail -1 "$out/$one.txt" | grep -qE '^[0-9]+ tests, ' || echo "WRONG the part $one has no end: $(tail -1 "$out/$one.txt")"; done | tee "$out/lost.txt"
 for one in "${parts[@]}"; do said+=("$out/$one.txt"); done; grep -hE '^(WRONG|NOT TRIED|     )' "${said[@]}" || true

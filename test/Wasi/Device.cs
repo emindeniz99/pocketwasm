@@ -139,7 +139,7 @@ static partial class Program
     static string State(Services s)
     {
         var r = new StringBuilder();
-        foreach (string name in s.FileNames())
+        foreach (string name in Sorted(s))
         {
             byte[] b = s.ReadFile(name);
             r.Append(name).Append('=').Append(b.Length).Append(':').Append(Sum(b, b.Length)).Append("; ");

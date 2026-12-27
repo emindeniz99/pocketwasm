@@ -19,14 +19,14 @@ services.WriteFile("levels/1.txt", bytes);
 
 - **One `Services` for each folder.** A second one gets an `IOException`, also from another program. Call `Close` before you make a new one, and before you copy or back up the folder: the three files belong together.
 - **One thread at a time.** A second one gets an `InvalidOperationException`, and nothing is changed.
-- **Check `files.wasm` like code when it comes from a server,** by its SHA-256 or its signature. A wrong one reaches nothing outside of the folder and ends after some seconds, but it can throw the saves away.
+- **Check `files.wasm` like code when it comes from a server,** by its SHA-256 or its signature. A wrong one reaches nothing outside of the folder and ends after some seconds, but it can throw the saves away, and take 1 MB more than `MostBytes` at each start.
 - **`ReadFile` takes as much memory as the file has.** A program can make one of the size of `MostBytes` in one call, so ask for names that you know.
 
 ## The file
 
 `files.wasm` here is what `./build.sh files.wasm` makes of `files.c` with clang 18 and lld: 23 KB, 10 KB zipped. `test/check.sh` builds it again and compares.
 
-Its SHA-256, for your loader when the file comes from a server: `2e1a2bb87023710084d98f165938d6f0e2081a1d62b7732188ba0b2cf04f888c`.
+Its SHA-256, for your loader when the file comes from a server: `f7552d0fe82d5dba52b30c649ffd15311afc2e097154f4917db801a62065a93a`.
 
 ## On the disk
 
@@ -40,11 +40,11 @@ Beside the content that is up to 72 KB with few names, whatever `MostBytes` says
 
 - **A change happens or it does not.** After a start there is what was there before a rename, a new file or `WriteFile`, or after it, and no mixture. That holds for the app that is killed, the battery that dies, a flush that the disk refuses, a full disk, and any two of them in a row. An error means that it did not happen, with one exception: when the disk refuses to flush a change, refuses once more to flush that it was taken back, and the battery dies then, it may be there after all, and whole. Bytes that a program writes over others in a file are there one by one, as in any file system.
 - **What a start shows stays,** also when the app before was killed in the middle of a change and the battery dies after the start. Only bytes that a program wrote over others and did not flush can still go, when the disk refused them before.
-- **What `Flush` or `fd_sync` confirmed is there.** When it was refused, call it again: what the disk forgot meanwhile is written again.
+- **What `Flush` or `fd_sync` confirmed is there.** When it was refused, call it again: what the disk forgot meanwhile is written again, out of the system's memory. ext4 and XFS keep it there. btrfs is known to take the old bytes back, and then nobody has the new ones: write them again after a refusal, if your players' disks can be of that kind.
 - **A program whose steps are used up ends behind a change,** never in the middle of one. The last call can so take more steps than were left.
 - **A game always starts.** When both lists are damaged, the program has no files, and the damaged ones stay beside under their other names until the next damage. They can take as much room again. Nothing reads them; send them home if you want to know what happened.
 - **`files.0` from another day than the lists counts as damaged** too, such as one out of a backup. Else a save could have the bytes of another file.
-- **A list that a later `files.wasm` wrote is an `IOException`,** and nothing is touched. So a player who gets an older version of your game keeps the files for the newer one.
+- **A list that a later `files.wasm` wrote is an `IOException`,** and nothing is touched. So a player who gets an older version of your game keeps the files for the newer one. A later form has to keep the first 16 bytes and the sum for that. The builds of 2026-12-26 had another form under the same letters: this one takes theirs for damaged.
 - **On a full disk a program can still delete files.** So it was on ext4, on XFS, on APFS and on the f2fs of a cheap phone ([measured](../../docs/research/2026-12-27-a-full-phone.md)). Only btrfs, which writes each change to a new place, says that there is no room.
 - **A file that becomes empty and is written anew keeps its old content on the disk** until it is closed, unless the room is needed or something else changes.
 - **The content of a file has no sum,** as in any file system: a bit that turns over on the disk, or that a player turns, reaches the program. The lists have one.
