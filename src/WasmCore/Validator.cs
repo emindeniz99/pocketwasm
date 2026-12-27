@@ -396,12 +396,6 @@ namespace WasmCore
             return Place(At(m.Items[2], i, "unknown memory"));
         }
 
-        // Of the shorter of two ranges.
-        static ValType Lower(ValType x, ValType y)
-        {
-            return x == y ? x : (ValType)Type.I32;
-        }
-
         ValType Table(int i)
         {
             return At(m.Items[1], i, "unknown table").Type;
@@ -917,7 +911,8 @@ namespace WasmCore
 
         void Copies(ValType to, ValType from)
         {
-            Three(to, from, Lower(to, from));
+            // The length has the type of the shorter one.
+            Three(to, from, to == from ? to : (ValType)Type.I32);
         }
     }
 }

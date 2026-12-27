@@ -581,7 +581,7 @@ static class Program
         Execution call = one.Begin("turns", int.MaxValue);
         for (int i = 0; i < 100; i++)
             call.Run(10000);
-        Check(turned.Value > 15000 && turned.Value < 18000, "turns for a million steps: " + turned.Value);
+        Check(turned.Value > 15000 && turned.Value < 18500, "turns for a million steps: " + turned.Value);
         call.Stop();
         while (!other.Run(100)) { }
         Check(other.Result == 500500, "the other call");

@@ -28,6 +28,7 @@ namespace WasmCore.Editor
                 case "WASM_NO_SERVICES": return isHigh ? 14525 : 16438;
                 case "WASM_NO_FILES": return isHigh ? 9322 : 9587;
                 case "WASM_NO_TRACES": return isHigh ? 4001 : 4850;
+                case "WASM_NO_SECOND_SWITCH": return isHigh ? 258 : 786;
                 case "WASM_NO_BEHAVIOUR": return isHigh ? 26774 : 24706;
                 case "WASM_NO_URL": return isHigh ? 6535 : 6503;
                 case "WASM_NO_LOADER": return isHigh ? 5205 : 5560;

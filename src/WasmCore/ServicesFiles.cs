@@ -128,7 +128,7 @@ namespace WasmCore
             {
                 // What is there already is read with steps of its own, at the start and after a call that ended in the middle.
                 held = 1;
-                bool wasReady = isReady || Call(system.Function(".start"), Most, 0) >= 0;
+                bool wasReady = isReady || Call(system.Function(".start"), Enough(), 0) >= 0;
                 isReady = false;
                 held = 0;
                 long r = Call(f, left, a);
@@ -146,8 +146,19 @@ namespace WasmCore
             }
         }
 
-        // What the game asks for has an end too, whatever the file system is: some ten seconds.
-        const long Most = 2000000000;
+        // The steps for what no program pays, so that it has an end whatever the file system is. An honest one takes under 50 million for a call, 14 for each byte of the lists at the start, and 2.5 for each of the content when it puts that aside.
+        long Enough()
+        {
+            long n = 100000000;
+            for (int i = 0; i < 3 && Folder != null; i++)
+                try
+                {
+                    n += Disk(i).Length * (i == 0 ? 4 : 20);
+                }
+                // The file system finds that out too, and says it.
+                catch (Exception e) when (KeptFile.IsOfFiles(e)) { }
+            return n;
+        }
 
         // Gives what stood there before, for the end of the call.
         int Enter()
@@ -285,9 +296,10 @@ namespace WasmCore
             try
             {
                 more = what == ".put" ? bytes.Length : 0;
-                r = Call(f, Most + 4 * more, a);
+                // What the game reads or writes takes 1.2 for each byte.
+                r = Call(f, Enough() + 4L * (bytes == null ? 0 : bytes.Length), a);
                 if (more > 0 && r >= 0)
-                    there = Math.Max(there, Disk(0).Length + Disk(1).Length + Disk(2).Length);
+                    there = Ints.Max(there, Disk(0).Length + Disk(1).Length + Disk(2).Length);
             }
             finally
             {
@@ -385,7 +397,7 @@ namespace WasmCore
                         c.Spend(at);
                         c.Memory.Store.Fuel += at;
                         if (a != 0 && held == 0)
-                            c.Memory.Store.Fuel += held = 1L << 31;
+                            c.Memory.Store.Fuel += held = Enough();
                         return 0;
                 }
                 if (what < 10)
@@ -418,7 +430,7 @@ namespace WasmCore
                             f.Flush(true);
                         }
                         if (at >= 0)
-                            f.SetLength(Math.Min(at, f.Length));
+                            f.SetLength(Ints.Min(at, f.Length));
                         return f.Length;
                 }
             }
@@ -472,7 +484,7 @@ namespace WasmCore
             for (int k = i / 3 * 3; k < i / 3 * 3 + 3; k++)
                 if (k != i)
                     size += Disk(k).Length;
-            return size - more - (1 << 20) <= Math.Max(MostBytes, there);
+            return size - more - (1 << 20) <= Ints.Max(MostBytes, there);
         }
 
         void Forget(int i)

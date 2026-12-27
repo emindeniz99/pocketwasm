@@ -343,6 +343,30 @@ static class Program
         var second = new Instance(module, null, store);
         second.Restore(state);
         right(Instance.Continue(second.Save(), module), "from the second one of a store");
+        // Code has a global that never changes as a number. A state from a host that gave another one brings that, into code that ran before and into the code of another module that imports it from there.
+        var fixedOne = new Module(
+            new Build()
+                .Type("", "i")
+                .Add(2, "e", "speed", 3, 0x7F, 0)
+                .Function(0, null, 0x23, 0)
+                .Export("speed", 3, 0)
+                .Export("get", 0, 0)
+                .Bytes()
+        );
+        Func<int, Instance> at = speed =>
+        {
+            var its = new Store();
+            return new Instance(fixedOne, new Imports().Add("e", "speed", new Global(its, 'i', speed)), its);
+        };
+        Instance slow = at(5),
+            fast = at(7);
+        var from = new Imports();
+        from.Add("e", slow);
+        var reads = new Instance(fixedOne, from, slow.Store);
+        string before = slow.Call("get") + " " + reads.Call("get");
+        slow.Restore(fast.Save());
+        Same(before + " " + slow.Call("get") + " " + reads.Call("get"), "5 5 7 7", "a global that never changes");
+
         // The same but for one number in the code.
         byte[] changed = State().Bytes();
         for (int i = 0; i < changed.Length - 2; i++)
@@ -818,7 +842,12 @@ static class Program
         {
             says = e.Message;
         }
+#if ENABLE_IL2CPP
+        // In a game it is the message of .NET.
+        Check(says.Contains(cache + "-no/plugin"), "no folder: " + says);
+#else
         Check(says == "make the folder first: there is none for " + cache + "-no/plugin", "no folder: " + says);
+#endif
         Check(loader.Keep("plugin", 5, good) != null && Directory.GetFiles(cache).Length == 1, "kept");
         Check(
             loader.Find("plugin", 5) != null && new Loader(cache, signed).Find("plugin").ExportNames.Length > 0,

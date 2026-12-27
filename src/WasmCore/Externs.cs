@@ -16,12 +16,14 @@ namespace WasmCore
         // The number of a function, table or global in the store. A reference to a function is its number: 0 is null, so variables and tables start with null by themselves.
         internal int Address;
 
-        internal Extern(Store store)
+        internal Extern(Store store, ExternKind kind)
         {
-            Store = store ?? throw new ArgumentNullException(nameof(store));
+            Fail.IfNull(store, nameof(store));
+            Store = store;
+            Kind = kind;
         }
 
-        public abstract ExternKind Kind { get; }
+        public readonly ExternKind Kind;
 
         // Whether this can stand for what a module asks for, which is of the same kind.
         internal abstract bool Fits(Item wanted);
@@ -35,10 +37,6 @@ namespace WasmCore
     /// <summary>A function of a module, or one of C# that modules can call.</summary>
     public sealed partial class Function : Extern
     {
-        public override ExternKind Kind
-        {
-            get { return ExternKind.Function; }
-        }
         internal readonly FuncType Type;
 #if WASM_COMPILED || WASM_BROWSER
         internal HostFunction Host;
@@ -89,7 +87,7 @@ namespace WasmCore
 #endif
 
         internal Function(Store store, FuncType type, Instance home, HostFunction host)
-            : base(store)
+            : base(store, ExternKind.Function)
         {
             Type = type;
             TypeId = type.Id;
@@ -127,7 +125,7 @@ namespace WasmCore
 
         // Lets functions that wait go on: a function with that one instruction, so that the main loop has only one way in, for each further one costs every instruction there. Fuel++ pays for it. The store does not list it.
         internal Function(Store store, Instance home, FuncType type)
-            : base(store)
+            : base(store, ExternKind.Function)
         {
             Type = type;
             Home = home;
@@ -156,10 +154,6 @@ namespace WasmCore
     /// <summary>A table: references to functions, or numbers that C# gave out.</summary>
     public sealed partial class Table : Extern
     {
-        public override ExternKind Kind
-        {
-            get { return ExternKind.Table; }
-        }
         internal readonly ValType Type;
         internal readonly long Max;
 
@@ -177,12 +171,12 @@ namespace WasmCore
         internal readonly bool Wide;
 
         internal Table(Store store, ValType type, long min, long max, bool wide = false)
-            : base(store)
+            : base(store, ExternKind.Table)
         {
             Wide = wide;
 #else
         internal Table(Store store, ValType type, long min, long max)
-            : base(store)
+            : base(store, ExternKind.Table)
         {
 #endif
             Type = type;
@@ -211,7 +205,7 @@ namespace WasmCore
         internal int Grow(long by, int value, bool pay = false)
         {
             int was = Items.Length;
-            if (by > int.MaxValue / 8 || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Has(by * 4))
+            if (by > int.MaxValue / 8 || was + by > Ints.Min(Max, int.MaxValue / 8) || !Store.Has(by * 4))
                 return -1;
             if (pay)
                 Store.Spend(was + by >> 2);
@@ -261,15 +255,11 @@ namespace WasmCore
     /// <summary>A variable of a module that others can see.</summary>
     public sealed class Global : Extern
     {
-        public override ExternKind Kind
-        {
-            get { return ExternKind.Global; }
-        }
         internal readonly ValType Type;
         internal readonly bool Mutable;
 
         internal Global(Store store, ValType type, bool mutable, long value)
-            : base(store)
+            : base(store, ExternKind.Global)
         {
             Type = type;
             Mutable = mutable;
@@ -326,13 +316,13 @@ namespace WasmCore
             set
             {
                 if (!Mutable)
-                    throw new InvalidOperationException("the global cannot be changed");
+                    Fail.State("the global cannot be changed");
 #if !WASM_NO_FUNCTION_REFERENCES
                 if (WasmCore.Type.IsReference(Type))
                     Store.Admit(value, Type);
 #endif
                 if (!Bits.Fits(value, Type))
-                    throw new ArgumentException(value + " is more than the 32 bits of the global");
+                    Fail.Argument(value + " is more than the 32 bits of the global");
                 Store.Globals[Address] = value;
             }
         }
@@ -342,10 +332,6 @@ namespace WasmCore
     /// <summary>A kind of exception.</summary>
     public sealed class Tag : Extern
     {
-        public override ExternKind Kind
-        {
-            get { return ExternKind.Tag; }
-        }
         internal readonly FuncType Type;
 
         /// <summary>A tag for modules to import.</summary>
@@ -354,7 +340,7 @@ namespace WasmCore
             : this(store, store.Intern(Letters.Parse(signature))) { }
 
         internal Tag(Store store, FuncType type)
-            : base(store)
+            : base(store, ExternKind.Tag)
         {
             Type = type;
             store.Take(64, "tags");
@@ -428,7 +414,7 @@ namespace WasmCore
         {
             int colon = text.IndexOf(':');
             if (colon < 0)
-                throw new ArgumentException("a signature is like \"ii:i\": " + text);
+                Fail.Argument("a signature is like \"ii:i\": " + text);
             return new FuncType(Of(text, 0, colon), Of(text, colon + 1, text.Length));
         }
 
@@ -453,7 +439,7 @@ namespace WasmCore
         {
             int i = Names.IndexOf(c);
             if (i < 0)
-                throw new ArgumentException("no type is called " + c + ". Take i, l, f or d");
+                Fail.Argument("no type is called " + c + ". Take i, l, f or d");
             return (ValType)Types[i];
         }
 

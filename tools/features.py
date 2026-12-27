@@ -47,6 +47,7 @@ PARTS = [
     ("Stacks for a plugin", "WASM_NO_STACKS", "many calls of one module by turns: [docs/stacks.md](stacks.md)"),
     ("Joining", "WASM_NO_JOIN", ""),
     ("The calls of a trap", "WASM_NO_TRACES", "which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line"),
+    ("The switch of the main loop once more, for phones", "WASM_NO_SECOND_SWITCH", "5 to 11% less time there, and in no other build ([measured](research/2026-12-27-a-second-switch-from-csharp.md))"),
     ("Services: time, random bytes, streams and files for programs", "WASM_NO_SERVICES", "with the files"),
     ("Files for programs", "WASM_NO_FILES", "and [files.wasm](../plugins/files/README.md) beside it, which can come from a server"),
     ("WASI without files", "WASM_NO_WASI", ""),

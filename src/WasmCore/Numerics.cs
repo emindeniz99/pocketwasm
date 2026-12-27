@@ -248,4 +248,28 @@ namespace WasmCore
             return small ? Bits.Of((float)p) : Bits.Of(p);
         }
     }
+
+    // Math of .NET has static fields, so il2cpp asks at each call of Math.Min whether they are there. These are smaller and faster.
+    static class Ints
+    {
+        public static int Min(int a, int b)
+        {
+            return a < b ? a : b;
+        }
+
+        public static int Max(int a, int b)
+        {
+            return a > b ? a : b;
+        }
+
+        public static long Min(long a, long b)
+        {
+            return a < b ? a : b;
+        }
+
+        public static long Max(long a, long b)
+        {
+            return a > b ? a : b;
+        }
+    }
 }

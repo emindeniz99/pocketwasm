@@ -195,7 +195,8 @@ namespace WasmCore
         // work: how much the validator may do besides what the length of the file allows.
         internal Module(byte[] bytes, bool check, long maxBytes, long work)
         {
-            Bytes = bytes ?? throw new ArgumentNullException(nameof(bytes));
+            Fail.IfNull(bytes, nameof(bytes));
+            Bytes = bytes;
             left = maxBytes;
             try
             {

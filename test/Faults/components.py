@@ -120,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix="made.", dir=cache) as folder:
     problem = library(folder)
     assert problem is None, problem
     around = project / "test/AttackAround"
-    for name, sources in (("components", sorted((project / "test/Components").glob("*.cs"))), ("programs", sorted((project / "test/ComponentPrograms").glob("*.cs"))), ("attack", [around / "Tests.cs", around / "CompPart.cs"])):
+    for name, sources in (("components", sorted((project / "test/Components").glob("*.cs"))), ("programs", sorted((project / "test/ComponentPrograms").glob("*.cs")) + [project / "test/Wasi/Raw.cs"]), ("attack", [around / "Tests.cs", around / "CompPart.cs"])):
         (folder / (name + ".runtimeconfig.json")).write_text(SETTINGS)
         problem = build(folder / (name + ".dll"), sources, "-r:%s" % (folder / "WasmCore.dll"))
         assert problem is None, problem

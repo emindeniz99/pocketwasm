@@ -46,7 +46,11 @@ namespace WasmCore
         }
 
         /// <summary>Whether it came to its end, by itself, with an exception, or by <see cref="Stop"/>.</summary>
-        public bool IsDone { get; internal set; }
+        public bool IsDone
+        {
+            get { return isDone; }
+        }
+        internal bool isDone;
 
         /// <summary>Whether a C# function has not given its result yet, or another call has to go on first: see <see cref="Store.AnyOrder"/>. <see cref="Run"/> does nothing then.</summary>
         public bool IsWaiting
@@ -55,7 +59,11 @@ namespace WasmCore
         }
 
         /// <summary>All results, when the function came to its end. Null before, and after an exception.</summary>
-        public long[] Results { get; internal set; }
+        public long[] Results
+        {
+            get { return results; }
+        }
+        internal long[] results;
 
         /// <summary>The first result, or 0.</summary>
         public long Result
@@ -141,14 +149,12 @@ namespace WasmCore
         public void Done(params long[] results)
         {
             if (results.Length != Type.Results.Length)
-                throw new ArgumentException(
-                    "the function gives " + Type.Results.Length + " results and got " + results.Length
-                );
+                Fail.Argument("the function gives " + Type.Results.Length + " results and got " + results.Length);
             for (int i = 0; i < results.Length; i++)
                 if (!Bits.Fits(results[i], Type.Results[i]))
-                    throw new ArgumentException("result " + i + " is more than 32 bits: " + results[i]);
+                    Fail.Argument("result " + i + " is more than 32 bits: " + results[i]);
             if (Results != null)
-                throw new InvalidOperationException("the results are there already");
+                Fail.State("the results are there already");
             Results = results;
         }
     }
@@ -172,7 +178,7 @@ namespace WasmCore
         /// While it waits for the result of a C# function, others may begin, and it goes on when they ended.
         /// <para>On: for modules that can take it, such as threads with a stack each, or a plugin that knows itself when others may come in.</para>
         /// </summary>
-        public bool AnyOrder { get; set; }
+        public bool AnyOrder;
 
         // Whether x may go on now. Null: a call that cannot stop.
         internal bool IsTurnOf(Execution x)
@@ -199,7 +205,7 @@ namespace WasmCore
         // After a call inside that had all the fuel of a call: what is left of the slice, and the rest for the next one.
         void Keep(long slice, long all)
         {
-            long left = Math.Min(Fuel, Math.Max(0, slice - (all - Fuel)));
+            long left = Ints.Min(Fuel, Ints.Max(0, slice - (all - Fuel)));
             reserve = Fuel - left;
             Fuel = left;
         }
@@ -333,17 +339,15 @@ namespace WasmCore
             if (x.IsDone)
             {
                 if (x.Results == null)
-                    throw new InvalidOperationException("the call ended with an exception, or was stopped");
+                    Fail.State("the call ended with an exception, or was stopped");
                 return true;
             }
             if (nesting > 0)
-                throw new InvalidOperationException(
-                    "a C# function that a module called cannot go on with another call"
-                );
+                Fail.State("a C# function that a module called cannot go on with another call");
             if (x.IsWaiting)
                 return false;
             if (x.Runs)
-                throw new InvalidOperationException("the call runs already");
+                Fail.State("the call runs already");
             OnThread thread = Here();
             Function f = x.Function;
             bool stays = false,
@@ -360,8 +364,8 @@ namespace WasmCore
                 x.Before = standing;
                 standing = x;
             }
-            Fuel = Math.Max(0, Math.Min(steps, MostFuel));
-            reserve = Math.Min(limits.Fuel, MostFuel);
+            Fuel = Ints.Max(0, Ints.Min(steps, MostFuel));
+            reserve = Ints.Min(limits.Fuel, MostFuel);
             nesting = 1;
             running = x;
             x.Runs = true;
@@ -377,63 +381,22 @@ namespace WasmCore
             x.Given = Fuel + reserve + (moved >> 3);
             try
             {
-                for (; ; )
-                {
-                    if (x.Waits != null)
-                    {
-                        if (x.IsWaiting)
-                        {
-                            Hold(x);
-                            stays = true;
-                            return false;
-                        }
-                        Pending p = x.Waits;
-                        x.Waits = null;
-                        Give(p, x.At);
-                    }
-                    if (begins)
-                    {
-                        begins = false;
-                        if (f.Host != null)
-                            CallHost(f, x.At, null);
-                        else
-                            Turns(f, x.At);
-                    }
-                    else if (depth > x.Bottom)
-                    {
-                        depth--;
-                        Fuel++;
-                        GoOn(f, x.At, x.Bottom);
-                        Further(x.At, x.Bottom);
-                    }
-                    if (x.Waits != null)
-                        continue;
-                    if (depth > x.Bottom)
-                    {
-                        Hold(x);
-                        stays = true;
-                        return false;
-                    }
-                    int count = f.Type.Results.Length;
-#if !WASM_NO_SIMD
-                    foreach (var one in f.Type.Results)
-                        if (one == Type.V128)
-                            count++;
-#endif
-                    var results = new long[count];
-                    Results(f, x.At, results);
-                    x.Results = results;
-                    return true;
-                }
+                bool isDone = GoesOn(x, begins);
+                stays = !isDone;
+                return isDone;
             }
+#if !WASM_NO_TRACES
             catch (WasmTrap e) when (Note(e, x.Bottom, true))
             {
                 throw;
             }
+#endif
             catch (Exception e) when (!inHost && !(e is WasmTrap))
             {
                 WasmTrap trap = Converted(e, true);
+#if !WASM_NO_TRACES
                 Note(trap, x.Bottom, true);
+#endif
                 throw trap;
             }
             finally
@@ -446,6 +409,58 @@ namespace WasmCore
                 GoBack(thread, from, ref visit);
                 if (!stays)
                     Leave(x);
+            }
+        }
+
+        // What Go does between its preparations and the end, and whether x is done. In a method of its own, because in a try clang gives each check of C# a jump and an entry of its own.
+        bool GoesOn(Execution x, bool begins)
+        {
+            Function f = x.Function;
+            for (; ; )
+            {
+                if (x.Waits != null)
+                {
+                    if (x.IsWaiting)
+                    {
+                        Hold(x);
+                        return false;
+                    }
+                    Pending p = x.Waits;
+                    x.Waits = null;
+                    Give(p, x.At);
+                }
+                if (begins)
+                {
+                    begins = false;
+                    if (f.Host != null)
+                        CallHost(f, x.At, null);
+                    else
+                        Turns(f, x.At);
+                }
+                else if (depth > x.Bottom)
+                {
+                    depth--;
+                    Fuel++;
+                    GoOn(f, x.At, x.Bottom);
+                    Further(x.At, x.Bottom);
+                }
+                if (x.Waits != null)
+                    continue;
+                if (depth > x.Bottom)
+                {
+                    Hold(x);
+                    return false;
+                }
+                int count = f.Type.Results.Length;
+#if !WASM_NO_SIMD
+                foreach (var one in f.Type.Results)
+                    if (one == Type.V128)
+                        count++;
+#endif
+                var results = new long[count];
+                Results(f, x.At, results);
+                x.results = results;
+                return true;
             }
         }
 
@@ -477,7 +492,7 @@ namespace WasmCore
             x.Registers = x.High = null;
             x.Frames = null;
             x.Waits = null;
-            x.IsDone = true;
+            x.isDone = true;
             if (standing == x)
                 standing = x.Before;
             for (Execution y = standing; y != null; y = y.Before)
@@ -495,7 +510,7 @@ namespace WasmCore
             if (x.At >= 0 && x.Apart < 0)
             {
                 if (nesting > 0 || x.Runs)
-                    throw new InvalidOperationException("a module of the store is running");
+                    Fail.State("a module of the store is running");
                 Leave(x);
                 return;
             }

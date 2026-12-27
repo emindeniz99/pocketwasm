@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# players.sh OUT: one Unity project, OUT/copies, whose app has this core several times: as it is (one), and with the copies that twice.py makes of the next step (full, sixteen, few, front). It runs the programs of bench/programs/Loads.cs, as ../scripts/in-real-players does, whose files it uses.
+# players.sh OUT [NAME=FOLDER...]: one Unity project, OUT/copies, whose app has this core several times: as it is (one), and with the copies that twice.py makes of the next step (full, sixteen, few, front). It runs the programs of bench/programs/Loads.cs, as ../scripts/in-real-players does, whose files it uses. NAME=FOLDER: instead of these five the cores of other checkouts of this project, such as before=/tmp/old after=. for two commits; NAME in small letters, and then what stands behind -engine.
 # With Unity 6000.0 or later:
 #   Unity -batchmode -quit -projectPath OUT/copies -executeMethod Builds.Prepare
 #   Unity -batchmode -quit -projectPath OUT/copies -buildTarget Android -executeMethod Builds.Android   (iOS: Builds.Ios)
@@ -15,10 +15,10 @@ eight="Op.AddConst,0x28,0x6A,Op.Copy,0x73,Op.BrIfNot,Op.Const,0x2D"; more="Op.Br
 mkdir -p "$g/Assets/Bench/Resources" "$g/Assets/Editor" "$g/Packages" "$g/ProjectSettings"
 cp "$players/Builds.cs" "$g/Assets/Editor/"; cp "$modules/plain.wasm" "$g/Assets/Bench/Resources/plain.bytes"; cp "$modules/quickjs-alone.wasm" "$g/Assets/Bench/Resources/quickjs.bytes"; cp "$project/bench/programs/games.js" "$g/Assets/Bench/Resources/games.txt"
 echo '{"dependencies": {"com.unity.modules.jsonserialize": "1.0.0"}}' > "$g/Packages/manifest.json"; echo BENCH_COPIES > "$g/defines.txt"
-names=(one full sixteen few front)
+shift; declare -A from; names=(); for one in "$@"; do names+=("${one%%=*}"); from[${one%%=*}]="$(cd "${one#*=}" && pwd)"; done; [ $# -gt 0 ] || names=(one full sixteen few front)
 for name in "${names[@]}"; do
-  work="$(mktemp -d)"; mkdir -p "$work/src" "$g/Assets/Cores/$name"; cp -r "$project/src/WasmCore" "$work/src/"
-  case $name in one) ;; sixteen) python3 "$here/twice.py" "$work" full "$eight,$more" ;; *) python3 "$here/twice.py" "$work" "$name" "$eight" ;; esac
+  work="$(mktemp -d)"; mkdir -p "$work/src" "$g/Assets/Cores/$name"; cp -r "${from[$name]:-$project}/src/WasmCore" "$work/src/"
+  [ -n "${from[$name]:-}" ] || case $name in one) ;; sixteen) python3 "$here/twice.py" "$work" full "$eight,$more" ;; *) python3 "$here/twice.py" "$work" "$name" "$eight" ;; esac
   python3 -I "$players/engine.py" "$project/bench/programs" Ours.cs "$name" "$g/Assets/Bench/$name.cs"
   # Each has a namespace and an assembly of its own, so that all of them fit into one app.
   python3 -I - "$name" "$work/src/WasmCore" "$g" <<'P'

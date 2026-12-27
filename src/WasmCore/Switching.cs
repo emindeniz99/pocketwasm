@@ -364,7 +364,7 @@ namespace WasmCore
             {
                 Put(c, entry = at, from, count);
                 // As in Turn.
-                clean = Math.Min(clean, at);
+                clean = Ints.Min(clean, at);
             }
             Consume(c);
             return first;

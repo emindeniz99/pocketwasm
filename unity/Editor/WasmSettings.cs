@@ -182,6 +182,15 @@ namespace WasmCore.Editor
             },
             new Part
             {
+                Name = "Faster on phones",
+                Symbol = "WASM_NO_SECOND_SWITCH",
+                InTiny = true,
+                Text =
+                    "a longer main loop, only in builds for Android, iOS, tvOS and visionOS: modules take 5 to 11 % less time. Other builds never have it",
+                Without = "modules take 5 to 12 % more time on phones. Nothing else changes",
+            },
+            new Part
+            {
                 Name = "Unity components",
                 Symbol = "WASM_NO_BEHAVIOUR",
                 InTiny = true,
@@ -310,7 +319,8 @@ namespace WasmCore.Editor
                 if (message.Contains(p.Symbol) && (best == null || p.Symbol.Length > best.Symbol.Length))
                     best = p;
             return best == null
-#if !WASM_NO_BEHAVIOUR
+                // The tests also build this file as if it were in a game, where that text is not.
+#if !WASM_NO_BEHAVIOUR && UNITY_EDITOR
                 ? WasmBehaviour.Hint(message)
 #else
                 ? ""

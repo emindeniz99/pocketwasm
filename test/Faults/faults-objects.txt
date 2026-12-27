@@ -522,7 +522,7 @@ Store.cs
 
 a function clears its own arguments
 Store.cs
-< from = Math.Max(clean, variables);
+< from = Ints.Max(clean, variables);
 > from = clean;
 
 nobody owns a stack
@@ -567,7 +567,7 @@ Stacks.cs
 
 registers of a new stack show what stood there
 Stacks.cs
-< clean = Math.Min(clean, fp + 1);
+< clean = Ints.Min(clean, fp + 1);
 > 
 
 a stack has the place of another in the list

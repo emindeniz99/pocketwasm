@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""plant.py [objects|atomics|switching] [random COUNT [SEED]] [-only PART] [-name TEXT] [-every]: plants faults in copies of the core and looks whether the tests notice them.
+"""plant.py [objects|atomics|switching|twice] [random COUNT [SEED]] [-only PART] [-name TEXT] [-every]: plants faults in copies of the core and looks whether the tests notice them.
 
 objects: with typed references to functions and garbage collection in the build, and the faults of faults-objects.txt. atomics: the same for WASM_ATOMICS and faults-atomics.txt. switching: for WASM_SWITCHING, with the tests of test/Stacks alone.
+twice: the main loop that phones have, LoopTwice.cs: the faults of faults.txt that stand in the main loop, in the file that tools/twice.py then makes, and those of faults-twice.txt, which only the made file can have.
 -name: only the faults of the list whose name has this text.
 -every: which kinds of tests notice each fault. Without it the first one is enough.
 Without "random": the faults of faults.txt, all of which the tests together have to notice; ends with 1 when one gets through.
@@ -27,6 +28,7 @@ here = Path(__file__).resolve().parent
 project = here.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import find, replace  # noqa: E402
+from twice import twice  # noqa: E402
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
 # Where cargo put wasm-tools, as in Attack/common.sh.
 os.environ["PATH"] += ":%s" % (Path.home() / ".cache/tools/cargo/bin")
@@ -34,8 +36,9 @@ dotnet = Path(os.path.realpath(subprocess.run(["which", "dotnet"], check=True, c
 csc = sorted(dotnet.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
 references = sorted(dotnet.glob("packs/Microsoft.NETCore.App.Ref/*/ref/net10.0"))[-1]
 SWITCHING = "switching" in sys.argv
+TWICE = "twice" in sys.argv
 OBJECTS, ATOMICS = SWITCHING or "objects" in sys.argv, "atomics" in sys.argv
-TICKS = "WASM_SIGNATURES" + (";WASM_SWITCHING" if SWITCHING else ";WASM_PROPOSALS" if OBJECTS else ";WASM_ATOMICS" if ATOMICS else ";WASM_NO_RELAXED_SIMD;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC")
+TICKS = "WASM_SIGNATURES" + (";WASM_SWITCHING" if SWITCHING else ";WASM_PROPOSALS" if OBJECTS else ";WASM_ATOMICS" if ATOMICS else ";WASM_NO_RELAXED_SIMD;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC") + ";WASM_SECOND_SWITCH" * TWICE
 CORE = {f.name: f.read_text() for f in sorted((project / "src/WasmCore").glob("*.cs"))}  # as it is now, whatever changes meanwhile
 C = {"files.c": (project / "plugins/files/files.c").read_text()}  # the file system, which only the tests of Wasi and Attack see
 SOURCES = {**CORE, **C}
@@ -80,6 +83,15 @@ def core(folder, file=None, change=None):
     """The core as WasmCore.dll, with a changed file. None, or what the compiler says."""
     sources = []
     for name, text in CORE.items():
+        if TWICE and name == "LoopTwice.cs" and file == "Interpreter.cs":
+            try:
+                # A fault has a case and its code in one line, and the script wants the form of the formatter.
+                formed, had = change, ""
+                while formed != had:
+                    had, formed = formed, re.sub(r"(?m)^( {20})(case [^:\n]+:) +(?=\S)", r"\1\2\n\1", formed)
+                text = twice(formed)
+            except (AssertionError, IndexError, KeyError, StopIteration, ValueError) as e:
+                return "tools/twice.py does not make a loop of it: %r" % e
         (folder / name).write_text(change if name == file else text)
         sources.append(folder / name)
     return build(folder / "WasmCore.dll", sources, "-target:library")
@@ -170,11 +182,16 @@ def judged(folder, name, file, old, new, place=None):
 
 def listed():
     r = []
-    for block in (here / ("faults-switching.txt" if SWITCHING else "faults-objects.txt" if OBJECTS else "faults-atomics.txt" if ATOMICS else "faults.txt")).read_text().split("\n\n"):
+    lists = ["faults.txt", "faults-twice.txt"] if TWICE else ["faults-switching.txt" if SWITCHING else "faults-objects.txt" if OBJECTS else "faults-atomics.txt" if ATOMICS else "faults.txt"]
+    for block in "\n\n".join((here / one).read_text() for one in lists).split("\n\n"):
         lines = [x for x in block.split("\n") if x and not x.startswith("#")]
         if lines:
             assert len(lines) == 4, block
             r.append((lines[0], lines[1], *(x[2:].replace("\\n", "\n").replace("\\t", "\t") for x in lines[2:])))
+    if TWICE:
+        text = SOURCES["Interpreter.cs"]
+        run = text[text.index("        void Run(Function to, int at)"):text.index('Trap(f, pc, "out of bounds memory access");')]
+        r = [x for x in r if x[1] == "LoopTwice.cs" or x[1] == "Interpreter.cs" and find(run, x[2])]
     gone = [name for name, file, old, _ in r if not find(SOURCES[file], old)]
     if gone:
         sys.exit("the code has changed, and these faults have no place any more: " + "; ".join(gone))
@@ -206,7 +223,7 @@ def chosen(count, only):
     return random.sample(places, min(count, len(places)))
 
 
-arguments = [a for a in sys.argv[1:] if a not in ("objects", "atomics", "switching")]
+arguments = [a for a in sys.argv[1:] if a not in ("objects", "atomics", "switching", "twice")]
 only = arguments[arguments.index("-only") + 1] if "-only" in arguments else None
 named = arguments[arguments.index("-name") + 1] if "-name" in arguments else ""
 modules = expectations()

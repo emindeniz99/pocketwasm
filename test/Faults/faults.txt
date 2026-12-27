@@ -97,8 +97,8 @@ Interpreter.cs
 
 an address with its offset wraps around at 32 bits
 Interpreter.cs
-< case 0x28: case 0x2A: case 0x34: { long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
-> case 0x28: case 0x2A: case 0x34: { long e = (uint)((int)r[Cell.A(i)] + (int)(i >> 32));
+< case 0x28: case 0x2A: case 0x34: place = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
+> case 0x28: case 0x2A: case 0x34: place = (uint)((int)r[Cell.A(i)] + (int)(i >> 32));
 
 8 bits without sign are read with it
 Interpreter.cs
@@ -137,8 +137,8 @@ Interpreter.cs
 
 memory.grow says the new size
 Memory.cs
-< Size = size;\n\t\t\treturn was;
-> Size = size;\n\t\t\treturn Pages;
+< this.size = size;\n\t\t\treturn was;
+> this.size = size;\n\t\t\treturn Pages;
 
 a dropped data segment can still be read
 Interpreter.cs
@@ -332,7 +332,7 @@ Store.cs
 
 C# and the module call each other without end
 Visit.cs
-< if (thread.Level > 0 && thread.Level > Math.Min(thread.Most, limits.Nesting))
+< if (thread.Level > 0 && thread.Level > Ints.Min(thread.Most, limits.Nesting))
 > if (thread.Level > 100000)
 
 each store counts for itself how deep C# and modules call each other
@@ -347,7 +347,7 @@ Visit.cs
 
 another store has steps of its own
 Visit.cs
-< Fuel = Math.Min(Fuel, left);
+< Fuel = Ints.Min(Fuel, left);
 > ;
 
 who calls another store does not pay
@@ -357,13 +357,18 @@ Visit.cs
 
 another store may take the last step
 Visit.cs
-< left = Math.Max(0, left - (left >> 6));
-> left = Math.Max(0, left);
+< left = Ints.Max(0, left - (left >> 6));
+> left = Ints.Max(0, left);
 
 a store that calls itself through another one pays twice
 Visit.cs
 < Fuel = was.Level > 0 ? was.Fuel : was.Fuel - used;
 > Fuel = was.Fuel - used;
+
+a thread keeps the store that ran last on it
+Visit.cs
+< thread.Last = me;\n\t\t\treturn above
+> thread.Last = me; System.Threading.Thread.SetData(System.Threading.Thread.GetNamedDataSlot("last"), this);\n\t\t\treturn above
 
 the last store of a thread counts as one that calls
 Visit.cs
@@ -407,13 +412,13 @@ Visit.cs
 
 the slice of another store has the reserve of its own
 Visit.cs
-< reserve = Math.Min(reserve, left - Fuel);
+< reserve = Ints.Min(reserve, left - Fuel);
 > 
 
 an instance is saved while it runs
 Store.cs
-< if (nesting > 0) throw new InvalidOperationException("a module of the store is running");\n#if !WASM_NO_STACKS
-> if (nesting > 1) throw new InvalidOperationException("a module of the store is running");\n#if !WASM_NO_STACKS
+< if (nesting > 0) Fail.State("a module of the store is running");\n#if !WASM_NO_STACKS
+> if (nesting > 1) Fail.State("a module of the store is running");\n#if !WASM_NO_STACKS
 
 a call of C# leaves the stack higher
 Store.cs
@@ -432,8 +437,8 @@ Snapshot.cs
 
 a state keeps what was in the memory
 Memory.cs
-< Words = NoWords.List; Size = 0;
-> Size = 0;
+< Words = NoWords.List; this.size = 0;
+> this.size = 0;
 
 a state keeps functions by their number in the store
 Snapshot.cs
@@ -452,8 +457,8 @@ Snapshot.cs
 
 a new instance from a state starts again
 Instance.cs
-< if (begin && module.Start >= 0)
-> if (module.Start >= 0)
+< Function start = begin && module.Start >= 0 ?
+> Function start = module.Start >= 0 ?
 
 a program of WASI writes for nothing
 Wasi.cs
@@ -657,7 +662,7 @@ Pause.cs
 
 a call back has only the steps of the run
 Store.cs
-< { all = Fuel = Math.Min(Fuel + reserve, MostFuel); reserve = 0; }
+< { all = Fuel = Ints.Min(Fuel + reserve, MostFuel); reserve = 0; }
 > { all = Fuel; }
 
 a call back gets new fuel each time
@@ -667,8 +672,8 @@ Pause.cs
 
 a run inside of a C# function
 Pause.cs
-< if (nesting > 0) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
-> if (nesting > 1) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
+< if (nesting > 0) Fail.State("a C# function that a module called cannot go on with another call");
+> if (nesting > 1) Fail.State("a C# function that a module called cannot go on with another call");
 
 a deep call above a paused one
 Store.cs
@@ -887,8 +892,8 @@ Loader.cs
 
 Prepare leaves out a function
 Instance.cs
-< prepared = Math.Max(prepared, Module.Imported[0]);
-> prepared = Math.Max(prepared, Items[0].Length);
+< prepared = Ints.Max(prepared, Module.Imported[0]);
+> prepared = Ints.Max(prepared, Items[0].Length);
 
 a link of functions that is half done
 Instance.cs
@@ -922,13 +927,13 @@ Visit.cs
 
 the reserve wraps around after many that ran out
 Visit.cs
-< reserve = Math.Max(left, 0);
+< reserve = Ints.Max(left, 0);
 > reserve = left;
 
 the highest fuel, given by C# that calls back
 Store.cs
-< Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel);
-> if (nesting == 0) Fuel = Math.Min(limits.Fuel, MostFuel);
+< Fuel = Ints.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel);
+> if (nesting == 0) Fuel = Ints.Min(limits.Fuel, MostFuel);
 
 a result that the module does not have
 Imports.cs
@@ -1117,7 +1122,22 @@ Interpreter.cs
 
 a load across two words does not say its place
 Interpreter.cs
+< case 0x2B: { long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32); if (Memory.IsOutside(m, e)) goto Outside; if (Memory.IsSplit(e)) At(f, pc);
+> case 0x2B: { long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32); if (Memory.IsOutside(m, e)) goto Outside;
+
+a load of 32 bits across two words does not say its place
+Interpreter.cs
+< Apart: At(f, pc);
+> Apart:
+
+a joined load of 64 bits across two words does not say its place
+Interpreter.cs
 < if (Memory.IsSplit(e)) At(f, pc);
+> ;
+
+a joined load of 16 bits across two words does not say its place
+Interpreter.cs
+< if ((e & 3) == 3) At(f, pc);
 > ;
 
 a store of two bytes across two words does not say its place
@@ -1132,7 +1152,7 @@ Interpreter.cs
 
 the rare operations do not say their place
 Interpreter.cs
-< long[] s = Stack; At(f, pc++);
+< long[] s = Stack; At(f, pc); pc++;
 > long[] s = Stack; pc++;
 
 an empty place in a table says the last place
@@ -1202,7 +1222,7 @@ Trace.cs
 
 a long name is whole
 Trace.cs
-< Math.Min(length, 200)
+< Ints.Min(length, 200)
 > length
 
 a name section that is wrong ends the question
@@ -1317,8 +1337,8 @@ Compiler.cs
 
 the window does not fit behind the last register
 Store.cs
-< new long[Math.Min(limits.Registers, 1024) + Cell.Window]
-> new long[Math.Min(limits.Registers, 1024) + 16]
+< new long[Ints.Min(limits.Registers, 1024) + Cell.Window]
+> new long[Ints.Min(limits.Registers, 1024) + 16]
 
 the stack is as long as its array
 Store.cs
@@ -1607,7 +1627,7 @@ Stacks.cs
 
 C# makes a memory larger for a module and nobody pays
 Memory.cs
-< return Grow(pages, Store.IsRunning);
+< return Grow(pages, Store.IsBusy);
 > return Grow(pages, false);
 
 an older download goes over a newer file
@@ -2094,13 +2114,13 @@ files.c
 
 the names of all files have no end
 files.c
-< if ((at += length) > MOST_NAMES) { at = 0; r = -NOSPC; break; }
-> at += length;
+< if ((at += deep + x->length + 1) > MOST_NAMES) {
+> at += deep + x->length + 1; if (0) {
 
 the list has the names of one folder only
 files.c
-< if (x->folder) in = x;
-> if (x->folder) ;
+< deep = n; in = x;
+> deep = n;
 
 what the file system does costs a program nothing
 ServicesFiles.cs
@@ -2109,12 +2129,12 @@ ServicesFiles.cs
 
 the file system may fill the device
 ServicesFiles.cs
-< return size - more - (1 << 20) <= Math.Max(MostBytes, there);
+< return size - more - (1 << 20) <= Ints.Max(MostBytes, there);
 > return true;
 
 what the game wrote takes the room of a program
 ServicesFiles.cs
-< <= Math.Max(MostBytes, there);
+< <= Ints.Max(MostBytes, there);
 > <= MostBytes;
 
 the game reads, and the file system fills the device
@@ -2124,8 +2144,23 @@ ServicesFiles.cs
 
 the file system goes on for ever for the game
 ServicesFiles.cs
-< const long Most = 2000000000;
-> const long Most = 1L << 60;
+< long n = 100000000;
+> long n = 1L << 60;
+
+the start has no steps for long lists
+ServicesFiles.cs
+< n += Disk(i).Length * (i == 0 ? 4 : 20);
+> n += Disk(i).Length * (i == 0 ? 4 : 0);
+
+damaged content is too long to be put aside
+ServicesFiles.cs
+< n += Disk(i).Length * (i == 0 ? 4 : 20);
+> n += Disk(i).Length * (i == 0 ? 0 : 20);
+
+the names of a folder begin with those of the one before
+files.c
+< { deep -= in->length + 1; in = in->parent; }
+> in = in->parent;
 
 a call has no end when a change began
 ServicesFiles.cs
@@ -2501,6 +2536,176 @@ a stack that comes back makes the registers grow, and the main loop does not kno
 Stacks.cs
 < if (first == null && had == Stack)
 > if (first == null)
+
+a question that reads a variable looks at the cell before it, which is somebody else's
+Compiler.cs
+< while (op == Op.I32Eqz && row > 0 && Cell.A(cell) == gives && Cell.D(code[last - 1]) == gives)
+> while (op == Op.I32Eqz && row > 0)
+
+two questions in a row are asked once
+Compiler.cs
+< cn = last--; row--; when = !when;
+> cn = last--; row--;
+
+a question about 32 bits takes the number of a constant for a cell
+Compiler.cs
+< while (op == Op.I32Eqz && row > 0 && Cell.A(cell) == gives
+> while (op == Op.I32Eqz && last > 0 && Cell.A(cell) == gives
+
+a question about 64 bits takes the number of a constant for a cell
+Compiler.cs
+< if ( row > 0 && (byte)code[last - 1] == 0x83
+> if ( last > 0 && (byte)code[last - 1] == 0x83
+
+a question about 64 bits forgets what two registers have in common
+Compiler.cs
+< && jumpA == gives && Cell.D(code[last - 1]) == gives )
+> && Cell.D(code[last - 1]) == gives )
+
+a cell counts the one before it though a jump comes between them
+Cells.cs
+< row = last >= 0 && last == cn - 1 ? row + 1 : 0;
+> row = cn > 0 ? row + 1 : 0;
+
+a constant of more than 16 bits goes into a jump
+Compiler.cs
+< if (op == Op.AndConst && !distant && (short)(cell >> 32) == cell >> 32)
+> if (op == Op.AndConst && !distant)
+
+a jump with a mask gets 32 bits for its length
+Cells.cs
+< return op >= Op.BrIfCompareConst && op < Op.AddConst || (op & ~1) == Op.BrIfAndConst;
+> return op >= Op.BrIfCompareConst && op < Op.AddConst;
+
+the opposite of a joined question is the same one
+Compiler.cs
+< if (jump >= Op.BrIfAnd) { jump ^= 1; return; }
+> if (jump >= Op.BrIfAnd) { return; }
+
+the opposite of a comparison of 64 bits keeps its registers
+Compiler.cs
+< if (op > 1 && first != Op.BrIfCompareConst)
+> if (op > 1 && first == Op.BrIfCompare)
+
+a comparison of 64 bits looks at 32
+Interpreter.cs
+< case Op.BrIfCompareLong + 0: if (r[Cell.D(i)] == r[Cell.A(i)])
+> case Op.BrIfCompareLong + 0: if ((int)r[Cell.D(i)] == (int)r[Cell.A(i)])
+
+a comparison of 64 bits without a sign has one
+Interpreter.cs
+< case Op.BrIfCompareLong + 5: if ((ulong)r[Cell.D(i)] <= (ulong)r[Cell.A(i)])
+> case Op.BrIfCompareLong + 5: if (r[Cell.D(i)] <= r[Cell.A(i)])
+
+common bits of 32 bits are looked for in 64
+Interpreter.cs
+< case Op.BrIfAnd: if (((int)r[Cell.D(i)] & (int)r[Cell.A(i)]) != 0)
+> case Op.BrIfAnd: if ((r[Cell.D(i)] & r[Cell.A(i)]) != 0)
+
+common bits of 64 bits are looked for in 32
+Interpreter.cs
+< case Op.BrIfAndLong + 1: if ((r[Cell.D(i)] & r[Cell.A(i)]) == 0)
+> case Op.BrIfAndLong + 1: if (((int)r[Cell.D(i)] & (int)r[Cell.A(i)]) == 0)
+
+a mask loses its sign
+Interpreter.cs
+< case Op.BrIfAndConst: if (((int)r[Cell.A(i)] & (short)(i >> 32)) != 0)
+> case Op.BrIfAndConst: if (((int)r[Cell.A(i)] & (ushort)(i >> 32)) != 0)
+
+a number of 64 bits is 0 when its lower half is
+Interpreter.cs
+< case Op.BrIfLong: if (r[Cell.A(i)] != 0)
+> case Op.BrIfLong: if ((int)r[Cell.A(i)] != 0)
+
+a global that changes counts as a constant
+Compiler.cs
+< if (g.Mutable || Type.IsReference(g.Type))
+> if (Type.IsReference(g.Type))
+
+a restored state leaves the code that has another number for a global
+Snapshot.cs
+< Store.Remake();
+> ;
+
+a call takes a copy that a jump goes around
+Compiler.cs
+< if (op == Op.Call && copyAt == cn - 1 && target != cn && !far && c < 1 << 20)
+> if (op == Op.Call && copyAt == cn - 1 && !far && c < 1 << 20)
+
+the next copy goes into the call that took one
+Compiler.cs
+< copyAt = -3; } Put((uint)(op | L + n << 8)
+> } Put((uint)(op | L + n << 8)
+
+a global moves with the register of another one
+Compiler.cs
+< IsMoved(Op.GlobalGetAdd) && Cell.D(code[movedAt]) == value && Cell.A(code[movedAt]) == address
+> IsMoved(Op.GlobalGetAdd) && Cell.D(code[movedAt]) == value
+
+a global moves with a register that has something else
+Compiler.cs
+< IsMoved(Op.GlobalGetAdd) && Cell.D(code[movedAt]) == value && Cell.A(code[movedAt]) == address
+> IsMoved(Op.GlobalGetAdd) && Cell.A(code[movedAt]) == address
+
+a global and its sum become one though a jump comes between them
+Cells.cs
+< return movedAt == cn - 1 && target != cn && (byte)code[movedAt] == op;
+> return movedAt == cn - 1 && (byte)code[movedAt] == op;
+
+a function returns with a sum of more than 16 bits
+Compiler.cs
+< if ((short)plus == plus) movedAt = cn - 1;
+> movedAt = cn - 1;
+
+a function that puts a global back returns another register
+Compiler.cs
+< ^ Op.GlobalSetAdd ^ Op.GlobalSetReturn | (long)at << 48;
+> ^ Op.GlobalSetAdd ^ Op.GlobalSetReturn;
+
+a load from a sum forgets its offset
+Compiler.cs
+< else if (X != 0) joined = 0; else if ((byte)sum == Op.AddConst)
+> else if ((byte)sum == Op.AddConst)
+
+a load from a table of words takes any shift
+Compiler.cs
+< if ((byte)sum == Op.ShlConst && by == 2 && word)
+> if ((byte)sum == Op.ShlConst && word)
+
+a load from a table of words forgets its offset
+Compiler.cs
+< joined = Op.LoadWord; by = X;
+> joined = Op.LoadWord; by = 0;
+
+a load joins a sum that is not its address
+Compiler.cs
+< int joined = 0; if (last >= 0 && gives == at)
+> int joined = 0; if (last >= 0)
+
+the sum of a load has 33 bits
+Interpreter.cs
+< case Op.LoadSum: place = (uint)((int)r[Cell.A(i)] + (int)(i >> 32));
+> case Op.LoadSum: place = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
+
+the shifted sum of a load has 33 bits
+Interpreter.cs
+< case Op.LoadShifted: place = (uint)((int)r[Cell.A(i)] + ((int)r[Cell.B(i)] << Cell.E(i)));
+> case Op.LoadShifted: place = (uint)r[Cell.A(i)] + (long)(uint)((int)r[Cell.B(i)] << Cell.E(i));
+
+the offset behind a shift begins again at 0
+Interpreter.cs
+< place = (uint)((int)r[Cell.A(i)] << 2) + (long)(uint)(i >> 32);
+> place = (uint)(((int)r[Cell.A(i)] << 2) + (int)(i >> 32));
+
+a joined load of 16 bits reads one word where there are two
+Interpreter.cs
+< case Op.LoadShiftedShort: { long e = (uint)((int)r[Cell.A(i)] + ((int)r[Cell.B(i)] << Cell.E(i))); if (Memory.IsOutside(m, e)) goto Outside; if ((e & 3) == 3) At(f, pc); r[Cell.D(i)] = (ushort)( (e & 3) == 3 ?
+> case Op.LoadShiftedShort: { long e = (uint)((int)r[Cell.A(i)] + ((int)r[Cell.B(i)] << Cell.E(i))); if (Memory.IsOutside(m, e)) goto Outside; if ((e & 3) == 3) At(f, pc); r[Cell.D(i)] = (ushort)( (e & 3) == 4 ?
+
+a joined load does not look at the end of the memory
+Interpreter.cs
+< case Op.LoadSumByte: { long e = (uint)((int)r[Cell.A(i)] + (int)(i >> 32)); if (Memory.IsOutside(m, e))
+> case Op.LoadSumByte: { long e = (uint)((int)r[Cell.A(i)] + (int)(i >> 32)) & 0xFFFFF; if (Memory.IsOutside(m, e))
 
 a memory that is too large says fewer megabytes than it needs
 Memory.cs

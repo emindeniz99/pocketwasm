@@ -32,7 +32,8 @@ def table():
         n = sum(len((source / (f + ".cs")).read_text().splitlines()) for f in files.split())
         seen |= set(files.split()); all_lines += n
         rows.append("| %d | %s | %s | %.1f | %s |" % (i, ", ".join("`%s`" % f.split("/")[-1] for f in files.split()), f"{n:,}", n / HOUR, what))
-    missing = {f.stem for f in source.glob("*.cs")} - seen
+    # LoopTwice: a script makes it from Interpreter, so nobody has to read it.
+    missing = {f.stem for f in source.glob("*.cs")} - seen - {"LoopTwice"}
     if missing:
         sys.exit("not in ORDER: " + ", ".join(sorted(missing)))
     rows.append("| | all | %s | %.0f | |" % (f"{all_lines:,}", all_lines / HOUR))
