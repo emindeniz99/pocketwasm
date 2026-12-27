@@ -117,7 +117,7 @@ namespace WasmCore.Guests.Generator
                 string name =
                     Shapes.Mark(t, "GuestExportsAttribute").ConstructorArguments.FirstOrDefault().Value as string;
                 string reason =
-                    name == null || !name.Contains(":") && !Shapes.IsName(name)
+                    name == null || name.Length > 0 && !name.Contains(":") && !Shapes.IsName(name)
                         ? "a guest cannot write the name of its interface"
                     : Shapes.Mark(t) != null
                         ? "it cannot have [Guest] too: one is for what the game gives, the other for what a guest offers"
