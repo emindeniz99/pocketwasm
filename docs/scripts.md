@@ -2,17 +2,155 @@
 
 A script engine is a module like any other: the game ships or downloads one file, and then runs scripts as text, without a compiler. This page is for scripts of your team or of players, and for somebody who comes from [MoonSharp or xLua](lua.md).
 
-| Language | Its file, zipped | Functions of the game in scripts | |
-|---|---:|---|---|
-| JavaScript, QuickJS | 303 KB | yes, with a class that you copy | [below](#javascript-with-functions-of-the-game) |
-| JavaScript, Lua 5.5 or Python 3.15 | 279, 107 and 2,994 KB | yes, with the classes that you mark with `[Guest]`, and `await` for answers that come later | [guests.md](guests.md#give-it-to-scripts) |
-| Lua 5.5 or Python 3.15 | 125 KB; 2,352 KB and its library of 3 to 10 MB | no: arguments and files in, text out | [below](#lua-or-python-as-a-program) |
+**There are two ways to run scripts in C#. Take the first one,** `ScriptHost`, unless a line on the right is what you need:
 
-Your scripts are known when you make an event? Then [TypeScript that becomes a module](../tools/scripts/README.md) is smaller and faster. [All languages](languages.md)
+| | [`ScriptHost`](#classes-of-the-game-in-javascript-and-lua) | [`QuickJs.cs`, a file to copy](#javascript-with-the-published-engine) |
+|---|---|---|
+| Languages | JavaScript, Lua 5.5 and Python 3.15, with one class of the game for all | JavaScript |
+| What scripts get | classes, objects, lists, records and enums of the game, with types for the editor | functions that take and give numbers, texts, true and false |
+| A script waits for the player | yes: `await` in JavaScript and Python, a plain call in Lua | no |
+| The engine, zipped | 279 KB for JavaScript, 107 for Lua, 2,994 for Python. A script of ours builds them, on Linux x64 | 303 KB, as npm has it. Nothing to build |
+| In the app | 36 KB, zipped | less: one file of 10 KB source. Not measured |
+| In Unity | the tick *One class for all guests* | copy three files, or import the sample *JavaScript* |
 
-## JavaScript with functions of the game
+Python takes the same `ScriptHost`: [what to know](guests.md#give-it-to-scripts). It also runs [as a program](#lua-or-python-as-a-program), with files in and text out, for a server or a tool: 2.4 MB zipped without what is for debuggers, and its library of 3 to 10 MB. Your scripts are known when you make an event? Then [TypeScript that becomes a module](../tools/scripts/README.md) is smaller and faster. [All languages](languages.md)
 
-`WASM` is your clone of this repository, as `export WASM=~/csharp-wasm-core`. You need the .NET SDK 10, and npm to fetch QuickJS, which is under the MIT licence. In an empty folder:
+`WASM` is your clone of this repository in all commands, as `export WASM=~/csharp-wasm-core`. You need the .NET SDK 10, and npm to fetch QuickJS, which is under the MIT licence.
+
+## Classes of the game, in JavaScript and Lua
+
+First the two engines. QuickJS is the published one with 19 KB of ours, and Lua comes from lua.org. The script brings its tools the first time, some 350 MB, and runs on Linux x64 only: on Windows take WSL, on a Mac a container. In an empty folder:
+
+```sh run
+npm pack quickjs-wasi@3.11.0
+tar -xzf quickjs-wasi-3.11.0.tgz
+$WASM/plugins/guests/build.sh quickjs package/quickjs.wasm quickjs.wasm
+$WASM/plugins/guests/build.sh lua lua.wasm
+dotnet new console -o game
+```
+
+The project needs the engine and a source generator, which writes the code for your classes while they compile:
+
+```xml game/game.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(WASM)/src/WasmCore.Guests/WasmCore.Guests.csproj" />
+    <ProjectReference Include="$(WASM)/src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
+```
+
+Mark what scripts may use. Public members are there for them, and nothing else is:
+
+```csharp game/Game.cs
+using WasmCore;
+
+[Guest("game")]
+public sealed partial class Game
+{
+    readonly Hero ada = new Hero();
+    public int Gold { get; private set; } = 100;
+    internal TaskCompletionSource<int>? Window;
+
+    public void Log(string text) => Console.WriteLine(text);
+    public Hero? Find(string name) => name == "Ada" ? ada : null;
+
+    public void Pay(int price)
+    {
+        if (price < 0 || price > Gold) throw new InvalidOperationException("not enough gold");
+        Gold -= price;
+    }
+
+    // The player answers some frames later. The script waits for it, and the game goes on.
+    public Task<int> Ask(string text, string[] buttons)
+    {
+        Console.WriteLine($"[{text} {string.Join(" / ", buttons)}]");
+        return (Window = new TaskCompletionSource<int>()).Task;
+    }
+}
+
+[Guest]
+public sealed partial class Hero
+{
+    public int Hp { get; private set; } = 40;
+    public int Heal(int points) => Hp += points;
+}
+```
+
+The same script twice. An error of the game is an error in the script:
+
+```js game/heal.js
+const hero = game.find('Ada')
+if (await game.ask(`${hero.hp} points. Heal for 30 gold?`, ['yes', 'no']) === 0) {
+  game.pay(30)
+  game.log(`${hero.heal(50)} points, ${game.gold} gold left`)
+}
+try { game.pay(500) } catch (e) { game.log(e.message) }
+globalThis.onHit = (who, damage) => `${who.hp - damage} left`
+```
+
+```lua game/heal.lua
+local hero = game.find("Ada")
+if game.ask(hero.hp .. " points. Heal for 30 gold?", { "yes", "no" }) == 0 then
+  game.pay(30)
+  game.log(hero:heal(50) .. " points, " .. game.gold .. " gold left")
+end
+local good, why = pcall(game.pay, 500)
+if not good then game.log(why) end
+function onHit(who, damage) return (who.hp - damage) .. " left" end
+```
+
+```csharp game/Program.cs
+using WasmCore;
+
+var game = new Game();
+var scripts = new ScriptHost().Give(game);
+scripts.Failed += e => Console.WriteLine("failed: " + e.Message + "\n" + e.Calls);   // behind an await no call of yours can throw it
+
+var engine = new Module(File.ReadAllBytes(args[0]));
+// QuickJS asks WASI for the time. Lua asks for nothing.
+Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), engine);
+var instance = new Instance(engine, imports, new Store(new Limits { Fuel = 50_000_000, Bytes = 32 << 20 }));
+instance.Call("_initialize");
+scripts.First(instance);
+scripts.Remember();   // where a script that never ends takes the engine back to
+
+scripts.Run(File.ReadAllText(args[1]), args[1]);
+for (int frame = 0; scripts.IsWaiting; frame++)   // your Update
+{
+    if (frame == 3) game.Window!.SetResult(0);    // the player presses yes
+    scripts.Update();
+}
+Console.WriteLine(scripts.Call("onHit", game.Find("Ada"), 5));
+```
+
+```sh run
+dotnet run --project game quickjs.wasm game/heal.js
+dotnet run --project game lua.wasm game/heal.lua
+```
+
+Both print the same:
+
+```text
+[40 points. Heal for 30 gold? yes / no]
+90 points, 70 gold left
+not enough gold
+85 left
+```
+
+- **[One class for every guest](guests.md)** has all types, the limits, errors, and files that type your scripts in an editor. The same class serves plugins in Rust, C, C++ and Go.
+- **Each call has the `Fuel` of the store.** A script without an end is a `ScriptError`, and the engine goes back to `Remember()`.
+- **In Unity** the tick *One class for all guests* brings `ScriptHost` and the generator: [a class in Unity](../unity/first-plugin.md#one-class-for-plugins-and-scripts). Call `scripts.Update()` in `Update`.
+
+## JavaScript with the published engine
+
+Three files of C# to copy, and QuickJS as npm has it. Functions of the game take and give numbers, texts, true, false and null:
 
 ```sh run
 dotnet new console -o scripts

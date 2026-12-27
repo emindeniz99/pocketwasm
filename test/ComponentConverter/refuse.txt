@@ -31,3 +31,59 @@
   (import "m" (core module $m (export "f" (func))))
   (core instance $a (instantiate $m))
   (func (export "a") (canon lift (core func $a "f"))))
+;;; many: needs a memory
+(component
+  (core module $m (func (export "f") (param i32)))
+  (core instance $a (instantiate $m))
+  (func (export "a") (param "a" u8) (param "b" u8) (param "c" u8) (param "d" u8) (param "e" u8) (param "f" u8) (param "g" u8) (param "h" u8) (param "i" u8) (param "j" u8) (param "k" u8) (param "l" u8) (param "m" u8) (param "n" u8) (param "o" u8) (param "p" u8) (param "q" u8) (canon lift (core func $a "f"))))
+;;; typed: typed references
+(component
+  (core module $m (func (export "f") (local (ref null func))) (func (export "g") (local (ref null 0))))
+  (core instance $a (instantiate $m))
+  (func (export "a") (canon lift (core func $a "g"))))
+;;; filled: a table with a value
+(component
+  (core module $m (table 1 funcref (ref.func 0)) (func (export "f")))
+  (core instance $a (instantiate $m))
+  (func (export "a") (canon lift (core func $a "f"))))
+;;; callback: a callback has another type
+(component
+  (core module $m (func (export "f") (result i32) i32.const 0) (func (export "c") (param i32) (result i32) i32.const 0))
+  (core instance $a (instantiate $m))
+  (func (export "a") async (canon lift (core func $a "f") async (callback (core func $a "c")))))
+;;; atomics: atomics
+(component
+  (core module $m (memory (export "m") 1) (func (export "f") (result i32) (i32.load (i32.const 0))))
+  (core instance $a (instantiate $m))
+  (core module $n (memory (export "m") 1) (func (export "f") (result i32) (i32.atomic.load (i32.const 0))))
+  (core instance $b (instantiate $n))
+  (func (export "a") (result u32) (canon lift (core func $a "f")))
+  (func (export "b") (result u32) (canon lift (core func $b "f"))))
+;;; after-two: called after a result
+(component
+  (core module $m (func (export "f") (result i32) (i32.const 0)) (func (export "p") (param i32 i32)))
+  (core instance $a (instantiate $m))
+  (func (export "a") (result u32) (canon lift (core func $a "f") (post-return (core func $a "p")))))
+;;; after-other: called after a result
+(component
+  (core module $m (func (export "f") (result i32) (i32.const 0)) (func (export "p") (param i64)))
+  (core instance $a (instantiate $m))
+  (func (export "a") (result u32) (canon lift (core func $a "f") (post-return (core func $a "p")))))
+;;; after-gives: called after a result
+(component
+  (core module $m (func (export "f") (result i32) (i32.const 0)) (func (export "p") (param i32) (result i32) (i32.const 0)))
+  (core instance $a (instantiate $m))
+  (func (export "a") (result u32) (canon lift (core func $a "f") (post-return (core func $a "p")))))
+;;; missing: nothing gives x
+(component
+  (component $C (import "x" (func)))
+  (instance $c (instantiate $C))
+  (core module $m (func (export "f")))
+  (core instance $a (instantiate $m))
+  (func (export "a") (canon lift (core func $a "f"))))
+;;; returned: needs a memory
+(component
+  (core func $r (canon task.return (result string)))
+  (core module $m (import "" "r" (func $r (param i32 i32))) (func (export "f") (call $r (i32.const 0) (i32.const 0))))
+  (core instance $a (instantiate $m (with "" (instance (export "r" (func $r))))))
+  (func (export "a") async (result u32) (canon lift (core func $a "f") async)))

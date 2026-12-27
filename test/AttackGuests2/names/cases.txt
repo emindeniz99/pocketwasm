@@ -1,0 +1,879 @@
+Each case: ==== and its name, then a game's C#, as in ../../AttackGuests/names/cases.txt.
+
+==== a struct called Text
+[Guest("game")]
+public partial class Game
+{
+    public List<string> Names() => new List<string>();
+
+    public List<Text> Signs() => new List<Text>();
+}
+
+[Guest]
+public partial struct Text
+{
+    public int Size;
+}
+
+==== a struct called Bool in an array
+[Guest("game")]
+public partial class Game
+{
+    public bool[] Open(bool[] x) => x;
+
+    public Bool[] Doors(Bool[] x) => x;
+}
+
+[Guest]
+public partial struct Bool
+{
+    public int Size;
+}
+
+==== a class called MaybeHero
+[Guest("game")]
+public partial class Game
+{
+    public Shot?[] A(Shot?[] x) => x;
+
+    public MaybeShot[] B(MaybeShot[] x) => x;
+}
+
+[Guest]
+public partial struct Shot
+{
+    public int X;
+}
+
+[Guest]
+public partial struct MaybeShot
+{
+    public int Y;
+}
+
+==== a class called ArrayOfText
+[Guest("game")]
+public partial class Game
+{
+    public string[][] A(string[][] x) => x;
+
+    public ArrayOfText[] B(ArrayOfText[] x) => x;
+}
+
+[Guest]
+public partial struct ArrayOfText
+{
+    public int Y;
+}
+
+==== a generic base
+[Guest("game")]
+public partial class Game
+{
+    public Orc Find() => new Orc();
+}
+
+public class Stats
+{
+    public int Hp;
+}
+
+public partial class Unit<T>
+    where T : new()
+{
+    public T Stats = new T();
+    public int Hp { get; private set; } = 5;
+
+    public void Hit(int by) => Hp -= by;
+}
+
+[Guest]
+public partial class Orc : Unit<Stats>
+{
+    public int Rage;
+}
+
+// says: Hp
+
+==== a generic base with the mark
+[Guest("game")]
+public partial class Game
+{
+    public Orc Find() => new Orc();
+}
+
+[Guest]
+public abstract partial class Unit<T>
+{
+    public T Extra;
+    public int Hp = 5;
+}
+
+[Guest]
+public partial class Orc : Unit<int>
+{
+    public int Rage;
+}
+
+==== a singleton
+public abstract class Singleton<T>
+    where T : class, new()
+{
+    static T one;
+    public static T Instance => one ??= new T();
+}
+
+[Guest("bank")]
+public sealed partial class Bank : Singleton<Bank>
+{
+    public int Gold { get; set; }
+}
+
+// has: gold
+
+==== interfaces of a game
+public interface IDamageable
+{
+    int Hp { get; }
+    void Hit(int by);
+}
+
+public interface IWeapon
+{
+    string Name { get; }
+}
+
+[Guest("game")]
+public partial class Game
+{
+    public IWeapon Weapon() => null;
+
+    public IReadOnlyList<Hero> Team => new Hero[0];
+    public IEnumerable<int> Numbers => new int[0];
+
+    public Hero Find() => null;
+}
+
+[Guest]
+public sealed partial class Hero : IDamageable, IComparable<Hero>, IEquatable<Hero>
+{
+    public int Hp { get; private set; }
+
+    public void Hit(int by) => Hp -= by;
+
+    public int CompareTo(Hero other) => 0;
+
+    public bool Equals(Hero other) => ReferenceEquals(this, other);
+}
+
+// says: IWeapon
+// says: Team
+// says: Numbers
+
+==== an interface with the mark
+// The page says "class or struct". Nothing of ours says it when somebody tries.
+[Guest("game")]
+public partial class Game
+{
+    public IWeapon Weapon() => null;
+}
+
+public interface IWeapon
+{
+    string Name { get; }
+}
+
+// says: IWeapon
+
+==== events and delegates
+[Guest("game")]
+public partial class Game
+{
+    public event Action<int> Damaged;
+    public event EventHandler Died;
+    public Action Done;
+    public Func<int, bool> Filter { get; set; }
+
+    public void On(string name, Action act) => Damaged?.Invoke(1);
+}
+
+// says: Damaged
+// says: Died
+// says: Done
+// says: Filter
+// says: On
+
+==== dictionaries and sets
+[Guest("game")]
+public partial class Game
+{
+    public Dictionary<string, int> Prices { get; } = new Dictionary<string, int>();
+    public HashSet<string> Tags = new HashSet<string>();
+    public (int X, int Y) Place => (1, 2);
+    public KeyValuePair<string, int> One;
+    public DateTime Now => DateTime.Now;
+    public TimeSpan Left;
+    public Guid Id;
+    public decimal Money;
+    public char Key;
+    public object Any;
+    public Type Kind;
+    public IntPtr Handle;
+    public int[,] Map = new int[2, 2];
+    public Tuple<int, int> Old;
+    public Uri Page;
+    public Exception Error;
+}
+
+// says: Prices
+// says: Tags
+// says: Place
+// says: One
+// says: Now
+// says: Left
+// says: Id
+// says: Money
+// says: Key
+// says: Any
+// says: Kind
+// says: Handle
+// says: Map
+// says: Old
+// says: Page
+// says: Error
+
+==== flags in places
+[Flags]
+public enum Mask
+{
+    None = 0,
+    Fire = 1,
+    Ice = 2,
+}
+
+[Guest]
+public partial struct Hit
+{
+    public int By;
+    public Mask Mask;
+}
+
+[Guest("game")]
+public partial class Game
+{
+    public Mask Resists { get; set; }
+
+    public void Strike(Hit hit) { }
+
+    public Mask[] All() => null;
+
+    public Mask? Maybe;
+}
+
+// says: Mask
+// says: Resists
+// says: Strike
+
+==== an indexer and more
+[Guest("bag")]
+public partial class Bag
+{
+    readonly int[] all = new int[4];
+    public int this[int i]
+    {
+        get => all[i];
+        set => all[i] = value;
+    }
+    public int this[string name] => 1;
+    public int Count => 4;
+
+    public static Bag operator +(Bag a, Bag b) => a;
+
+    public static implicit operator int(Bag b) => 1;
+
+    ~Bag() { }
+
+    public override string ToString() => "bag";
+
+    public override int GetHashCode() => 1;
+
+    public override bool Equals(object o) => false;
+}
+
+// says: indexer
+// has: count
+
+==== structs in structs in structs
+[Guest]
+public partial struct A
+{
+    public byte One;
+    public B B;
+    public short Two;
+}
+
+[Guest]
+public partial struct B
+{
+    public C[] All;
+    public C One;
+    public C? Maybe;
+}
+
+[Guest]
+public partial struct C
+{
+    public double X;
+    public bool Is;
+    public long Y;
+    public string Name;
+}
+
+[Guest("game")]
+public partial class Game
+{
+    public A[] Swap(A[] a, A? b, List<B> c) => a;
+
+    public A Same(A a) => a;
+}
+
+==== a struct with a constructor and logic
+[Guest]
+public partial struct Range
+{
+    public Range(int from, int to)
+        : this()
+    {
+        From = from;
+        To = to;
+    }
+
+    public int From { get; set; }
+    public int To { get; set; }
+    public int Length => To - From;
+
+    public bool Has(int x) => x >= From && x < To;
+
+    public static readonly Range Empty = new Range(0, 0);
+    public const int Most = 5;
+
+    public static bool operator ==(Range a, Range b) => a.From == b.From;
+
+    public static bool operator !=(Range a, Range b) => !(a == b);
+
+    public override bool Equals(object o) => false;
+
+    public override int GetHashCode() => 0;
+}
+
+[Guest("game")]
+public partial class Game
+{
+    public Range Look(Range r) => r;
+}
+
+// has not: length
+
+==== defaults of all kinds
+// nullable
+public enum Speed : byte
+{
+    Slow = 3,
+    Fast = 7,
+}
+
+[Guest]
+public partial struct Place
+{
+    public int X;
+}
+
+[Guest("game")]
+public partial class Game
+{
+    public void A(
+        int a = -5,
+        uint b = uint.MaxValue,
+        long c = long.MinValue,
+        ulong d = ulong.MaxValue,
+        float e = float.Epsilon,
+        double f = -0.0,
+        string g = "a\0\u2028\"\\\n{0}",
+        string? h = null,
+        Speed i = Speed.Fast,
+        Speed? j = Speed.Slow,
+        int? k = 5,
+        int? l = null,
+        Place m = default,
+        Place? n = null,
+        int[]? o = null,
+        byte p = 255,
+        sbyte q = -128,
+        short r = -1,
+        Speed s = (Speed)99,
+        Game? t = null,
+        bool u = true
+    )
+    { }
+}
+
+==== params of all kinds
+[Guest("game")]
+public partial class Game
+{
+    public int Sum(params int[] all) => 0;
+
+    public string Format(string text, params string[] more) => text;
+}
+
+// has: sum
+
+==== methods that differ in what they take
+[Guest("game")]
+public partial class Game
+{
+    public void Hit(int by) { }
+
+    public void Hit(int by, string why) { }
+
+    public void Hit(Hero who) { }
+
+    [Guest("hitAll")]
+    public void Hit() { }
+}
+
+[Guest]
+public partial class Hero { }
+
+// says: give another name
+// has: hitAll
+
+==== names that promises and objects know
+[Guest("game")]
+public partial class Game
+{
+    public Quest Find() => null;
+
+    public Task<Quest> Load() => null;
+}
+
+[Guest]
+public partial class Quest
+{
+    public void Then(int x) { }
+
+    public int Constructor => 1;
+    public int Prototype;
+
+    public int ToJson() => 1;
+
+    public int ValueOf() => 1;
+
+    [Guest("toString")]
+    public string Shown() => "";
+
+    [Guest("__proto__")]
+    public int Proto => 1;
+
+    [Guest("__index")]
+    public int Index => 1;
+
+    [Guest("__gc")]
+    public int Gc => 1;
+}
+
+==== an async class
+[Guest("game")]
+public partial class Game
+{
+    public async Task Wait() => await Task.Delay(1);
+
+    public async Task<int> Count()
+    {
+        await Task.Yield();
+        return 1;
+    }
+
+    public async ValueTask<string[]> Names() => await Task.FromResult(new string[0]);
+
+    public async void Fire() => await Task.Yield();
+
+    public Task<Task<int>> Deep() => null;
+
+    public Task<int>[] Many() => null;
+
+    public IAsyncEnumerable<int> Flow() => null;
+
+    public System.Collections.IEnumerator Fade() => null;
+}
+
+// says: Deep
+// says: Many
+// says: Flow
+// says: Fade
+
+==== a class of a game with Unity's lines
+[Guest("enemies"), Serializable]
+public sealed partial class Enemies
+{
+    [Obsolete("use Count")]
+    public int Number => 1;
+
+    [NonSerialized]
+    public int Count;
+
+    [field: NonSerialized]
+    public int Alive { get; internal set; }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    public int Wave() => 1;
+
+    [System.Diagnostics.Conditional("NEVER")]
+    public void Log(string text) { }
+
+    public volatile int Turn;
+
+#if UNITY_EDITOR
+    public int Editor;
+#endif
+
+    internal int Seed;
+    protected internal int Half;
+    private protected int Quarter;
+}
+
+// has: alive
+// has not: set-alive
+// has not: seed
+
+==== an explicit struct
+[Guest, System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Explicit)]
+public partial struct Color
+{
+    [System.Runtime.InteropServices.FieldOffset(0)]
+    public int Rgba;
+
+    [System.Runtime.InteropServices.FieldOffset(0)]
+    public byte R;
+
+    [System.Runtime.InteropServices.FieldOffset(1)]
+    public byte G;
+}
+
+[Guest("game")]
+public partial class Game
+{
+    public Color Tint { get; set; }
+}
+
+==== static class with the mark
+[Guest("tools")]
+public static partial class Tools
+{
+    public static int Add(int a, int b) => a + b;
+}
+
+==== records of C# 10
+// latest
+[Guest]
+public partial record struct Pos(int X, int Y);
+
+[Guest]
+public readonly partial record struct Fixed(int X, int Y);
+
+[Guest("game")]
+public partial class Game
+{
+    public Pos Where() => default;
+
+    public Fixed Never() => default;
+}
+
+==== a record class
+// latest
+[Guest]
+public partial record Item(string Name, int Price)
+{
+    public int Level { get; set; }
+}
+
+[Guest("game")]
+public partial record Game(int Seed)
+{
+    public Item Best() => null;
+}
+
+==== C# 12 constructors and collection types
+// latest
+[Guest("shop")]
+public partial class Shop(int gold, List<string> names)
+{
+    public int Gold => gold;
+    public List<string> Names => [.. names];
+}
+
+[Guest]
+public partial struct Offer(int price)
+{
+    public int Price = price;
+    public string Name = "none";
+}
+
+==== C# 13 partial members
+// latest
+[Guest("shop")]
+public partial class Shop
+{
+    public partial int Gold { get; set; }
+
+    public partial int Sell(string what);
+}
+
+public partial class Shop
+{
+    int gold;
+
+    public partial int Gold
+    {
+        get => gold;
+        set => gold = value;
+    }
+
+    public partial int Sell(string what) => 1;
+}
+
+==== partial methods
+[Guest("shop")]
+public partial class Shop
+{
+    public partial int Sell(string what);
+
+    partial void Sold(int x);
+}
+
+public partial class Shop
+{
+    public partial int Sell(string what) => 1;
+}
+
+// has: sell
+
+==== words of all three languages at once
+[Guest("game")]
+public partial class Game
+{
+    public int @class;
+    public int @function;
+    public int end;
+    public int nil;
+    public int local;
+    public int @delete { get; set; }
+    public int @await(int @in, int @is, int then, int @this, int self, int arguments, int nil) => 1;
+    public int let;
+    public int yield;
+    public int repeat;
+    public int until;
+    public int elseif;
+    public int undefined;
+    public int NaN;
+    public int eval;
+    public int fn;
+    public int impl;
+    public int mut;
+    public int crate;
+    public int resource;
+    public int own;
+    public int borrow;
+    public int int32_t;
+    public int NULL;
+    public int register;
+}
+
+==== nested in a static holder
+public static class Data
+{
+    [Guest]
+    public partial struct Row
+    {
+        public int X;
+    }
+}
+
+==== a class in a namespace called System or Game
+namespace Game
+{
+    [Guest("game")]
+    public partial class Game
+    {
+        public System.Thing Get() => null;
+
+        public Game Me => this;
+
+        public Game.Mode Now { get; set; }
+
+        public enum Mode
+        {
+            On,
+            Off,
+        }
+    }
+}
+
+namespace Game.System
+{
+    [Guest]
+    public partial class Thing
+    {
+        public int X;
+
+        public int[] All;
+        public List<int> More;
+        public Func<int> Not;
+    }
+}
+
+==== a game with a class called Call and Imports and Packed
+[Guest("game")]
+public partial class Game
+{
+    public Call Call() => null;
+
+    public Packed Packed;
+    public Imports Imports;
+
+    public int p,
+        m,
+        c,
+        i,
+        r,
+        v0,
+        all,
+        to,
+        at,
+        self,
+        member,
+        e,
+        t,
+        q;
+}
+
+[Guest]
+public partial class Call
+{
+    public int member;
+}
+
+[Guest]
+public partial class Packed
+{
+    public int p;
+}
+
+[Guest]
+public partial class Imports
+{
+    public int at;
+}
+
+==== enum of odd numbers
+public enum Odd : long
+{
+    A = -1,
+    B = 0,
+    C = 100000,
+    Same = C,
+}
+
+public enum Big : ulong
+{
+    A = 1,
+    B = ulong.MaxValue,
+}
+
+[Guest("game")]
+public partial class Game
+{
+    public Odd O(Odd o) => o;
+
+    public Big B() => Big.A;
+}
+
+
+==== a covariant list and arrays of objects
+[Guest("game")]
+public partial class Game
+{
+    public List<Hero> A(List<Hero> x, Hero[][] y) => x;
+
+    public List<List<Boss>> B() => null;
+
+    public IList<Hero> C() => null;
+}
+
+[Guest]
+public partial class Hero { }
+
+[Guest]
+public partial class Boss : Hero { }
+
+==== a property and a method that are one name
+[Guest("game")]
+public partial class Game
+{
+    public int Gold => 1;
+
+    public int gold() => 1;
+
+    public int GOLD;
+}
+
+// says: gold
+
+==== setter names
+[Guest("game")]
+public partial class Game
+{
+    public int Gold { get; set; }
+    public int SetGold;
+
+    public void Set_Gold(int x) { }
+}
+
+==== a struct that has a list of itself
+[Guest]
+public partial struct Node
+{
+    public string Name;
+    public Node[] Children;
+}
+
+[Guest("game")]
+public partial class Game
+{
+    public Node Tree() => default;
+
+    public int Gold;
+}
+
+==== a hidden type behind a result
+public sealed class Secret
+{
+    public string Key = "key";
+}
+
+[Guest("game")]
+public partial class Game
+{
+    public Secret Open;
+
+    public Secret Get() => new Secret();
+
+    public object Raw() => new Secret();
+
+    public Secret[] All() => null;
+
+    public Task<Secret> Later() => null;
+}
+
+// says: Secret, which has no [Guest]
+// has not: key

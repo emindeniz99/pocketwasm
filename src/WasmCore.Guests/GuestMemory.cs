@@ -54,7 +54,7 @@ namespace WasmCore.Generated
                 });
             }
             if (type != null)
-                imports.Add(at, "[resource-drop]" + type, "i:", c => Drop(c.Int(0)));
+                imports.Add(at, "[resource-drop]" + type, "i:", c => code(-1, c, this));
         }
 
         /// <summary>A guest called: from now on this is about its memory.</summary>
@@ -91,6 +91,7 @@ namespace WasmCore.Generated
             caller = instance;
             memory = instance.Memory;
             realloc = null;
+            instance.Store.KnowStack(instance);
         }
 
         // ---- what the guest gives
@@ -155,10 +156,10 @@ namespace WasmCore.Generated
             return v;
         }
 
-        // The guest lets go of an object.
-        long Drop(int number)
+        /// <summary>The guest lets go of an object. isOne: whether it is of the type that the guest says.</summary>
+        public long Drop(int number, bool isOne)
         {
-            if (!host.Drop(number))
+            if (!isOne || !host.Drop(number))
                 throw Wrong("object");
             return 0;
         }
@@ -320,6 +321,8 @@ namespace WasmCore.Generated
         /// <summary>Writes a message where a result has its error. offset: from the result to its value.</summary>
         public long Failed(int at, int offset, Exception e)
         {
+            // What .NET takes for an exception. Otherwise a plugin that provokes them has many times the time that its fuel says.
+            Spend(5000);
             PutByte(at, 1);
             PutText(at + offset, e.Message);
             return 0;
@@ -334,7 +337,7 @@ namespace WasmCore.Generated
             Pending pending = c.Wait();
             Instance instance = c.Caller;
             Execution run = instance.Store.Running;
-            host.Wait(instance.Store, task, t =>
+            host.Wait(run, task, t =>
             {
                 // The game stopped it, and the place of the answer can belong to somebody else.
                 if (run.IsDone)
@@ -361,17 +364,48 @@ namespace WasmCore.Generated
     }
 }
 
-#if !WASM_NO_PAUSE
 namespace WasmCore
 {
     partial class Store
     {
+        // The stack that a compiler keeps in the memory of a module, and where it stands while no call is open. A call that ends by an exception or by Stop leaves it where it was, so some thousand of them would use it up.
+        Global[] guestStacks = new Global[0];
+        long[] guestRests = new long[0];
+
+        internal void KnowStack(Instance guest)
+        {
+            var one = guest.Export("__stack_pointer") as Global;
+            int place = one == null ? -1 : Array.IndexOf(guest.Items[(int)ExternKind.Global], one);
+            Module m = guest.Module;
+            if (place < m.Imported[(int)ExternKind.Global] || !one.Mutable || Array.IndexOf(guestStacks, one) >= 0)
+                return;
+            int n = guestStacks.Length;
+            Array.Resize(ref guestStacks, n + 1);
+            Array.Resize(ref guestRests, n + 1);
+            guestStacks[n] = one;
+            guestRests[n] = m.Constant(
+                new Reader(m.Bytes, m.Items[(int)ExternKind.Global][place].At, m.Bytes.Length),
+                guest
+            );
+        }
+
+        partial void AtRest()
+        {
+#if !WASM_NO_PAUSE
+            if (standing != null)
+                return;
+#endif
+            for (int i = 0; i < guestStacks.Length && nesting == 0; i++)
+                Globals[guestStacks[i].Address] = guestRests[i];
+        }
+
+#if !WASM_NO_PAUSE
         // The call that runs now and can wait.
         internal Execution Running
         {
             get { return running; }
         }
+#endif
     }
 }
-#endif
 #endif

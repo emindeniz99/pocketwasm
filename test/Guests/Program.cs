@@ -21,6 +21,7 @@ static class Program
         Compiled.Turns(file("rust.wasm"));
         Compiled.Good("C", file("c.wasm"));
         Compiled.Waits("C", file("c.wasm"));
+        Compiled.Fails5000(file("c.wasm"));
         Compiled.Lies(file("lies.wasm"));
         Offered.Good(file("rust.wasm"));
         Offered.Lies(file("offers.wasm"));

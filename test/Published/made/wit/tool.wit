@@ -1,0 +1,16 @@
+package test:tools@1.0.0;
+
+interface host {
+  price: func(item: string) -> option<u32>;
+}
+
+interface shop {
+  record offer { name: string, price: u32 }
+  // Those of the items that the game sells. Without a name it is an error.
+  offers: func(items: list<string>) -> result<list<offer>, string>;
+}
+
+world tool {
+  import host;
+  export shop;
+}

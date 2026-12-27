@@ -155,7 +155,10 @@ def write(r, measured):
     page.write_text("""# What each part adds to a game
 
 `tools/sizes.py` measured this and wrote it, for the core `%s`: `tools/sizes.py check` fails when the code is another one. The numbers are bytes: what a game for ARM64 with Android's `-Os` has more than the same game without the engine, machine code and metadata, each zipped, by the il2cpp of Unity 6000.0.
-Unity's own C++ is not in them. Minimal is Unity's stripping level when nobody chooses, High removes more.
+Unity's own C++ is not in them.
+
+**Minimal is the column that counts: it is what Unity does when nobody chooses.** With IL2CPP a new project of 2022.3 and of 6000.0 has the stripping level Minimal ([Unity](https://docs.unity3d.com/2022.3/Documentation/Manual/ManagedCodeStripping.html)), *IL2CPP Code Generation: Faster runtime* ([Unity](https://docs.unity3d.com/2022.3/Documentation/Manual/IL2CPP.html)), the C++ configuration Release and the incremental collector, and these numbers are measured so. For the last two Unity's manual names no default; [Defaults.cs](research/scripts/unity-defaults/Defaults.cs) prints what a new project has, and nobody has run it yet. One more thing is not settled: whether Unity gives il2cpp the option `EnableFullSharing` for that. It would change Tiny by less than 3 KB and the core alone by 4.
+High is for a game that has this level already.
 
 The [game](../unity/Size/Program.cs) uses each part that it has. With High a game that does not use a part does not pay for it either, with or without its tick.
 Read a line as good to about 3 KB: zip packs the whole program again each time. A game that already uses files or cryptography of .NET pays less for the parts that need them.
@@ -191,14 +194,14 @@ The line about translated modules is on top of Tiny, for a game with Full has no
     thousands = lambda s: [round(r[s, level] / 1000) for level in LEVELS]
     put(readme, r"(?<=\|---\|---:\|---:\|\n)(\| (The core alone|The same with|Tiny|Full).*\n)+", "".join("| %s | %d | %d |\n" % (name, *thousands(s)) for name, s in (
         ("The core alone, as sources", "CORE"), ("The same with the validator", "CHECKED"), ("Tiny: the package for modules from a server", "TINY"), ("Full: the package with all of WebAssembly 3.0", "FULL"))))
-    put(readme, r"adds \d+ to \d+ KB to a game's download with its validator, \d+ to \d+ KB with every part", "adds %d to %d KB to a game's download with its validator, %d to %d KB with every part" % (*sorted(thousands("CHECKED")), *sorted(thousands("FULL"))))
-    put(readme, r"adds \d+ to \d+ KB to a game that has the define", "adds %d to %d KB to a game that has the define" % (min(thousands("LEAST")), max(thousands("WASM_COMPONENTS"))))
-    largest = sorted(((r[p["Symbol"], "High"], p["Name"]) for p in parts() if p["Symbol"].startswith("WASM_NO_") and not p["IsExtra"]), reverse=True)[:6]
+    put(readme, r"adds \d+ KB to a game's download with its validator, \d+ KB with every part", "adds %d KB to a game's download with its validator, %d KB with every part" % (thousands("CHECKED")[0], thousands("FULL")[0]))
+    put(readme, r"adds \d+ to \d+ KB to a game that has the define", "adds %d to %d KB to a game that has the define" % (thousands("LEAST")[0], thousands("WASM_COMPONENTS")[0]))
+    largest = sorted(((r[p["Symbol"], "Minimal"], p["Name"]) for p in parts() if p["Symbol"].startswith("WASM_NO_") and not p["IsExtra"]), reverse=True)[:6]
     put(readme, r"^The largest parts that a game can leave out: .*", "The largest parts that a game can leave out: " + ", ".join("%s (%d KB)" % (name, round(b / 1000)) for b, name in largest) + ".")
-    components, high = project / "docs/components.md", lambda s: r[s, "High"] / 1000
-    put(components, r"^\| none \| \d+ KB \|", "| none | %.0f KB |" % high("WASM_COMPONENTS"))
-    put(components, r"^\| `WASM_NO_ASYNC` \| \d+ KB \|", "| `WASM_NO_ASYNC` | %.0f KB |" % (high("WASM_COMPONENTS") - high("WASM_NO_ASYNC")))
-    put(components, r"^\| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` \| \d+ KB \|", "| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | %.0f KB |" % high("LEAST"))
+    components, usual = project / "docs/components.md", lambda s: r[s, "Minimal"] / 1000
+    put(components, r"^\| none \| \d+ KB \|", "| none | %.0f KB |" % usual("WASM_COMPONENTS"))
+    put(components, r"^\| `WASM_NO_ASYNC` \| \d+ KB \|", "| `WASM_NO_ASYNC` | %.0f KB |" % (usual("WASM_COMPONENTS") - usual("WASM_NO_ASYNC")))
+    put(components, r"^\| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` \| \d+ KB \|", "| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | %.0f KB |" % usual("LEAST"))
     subprocess.run([sys.executable, project / "tools/features.py", "-sizes"], check=True)
 
 
