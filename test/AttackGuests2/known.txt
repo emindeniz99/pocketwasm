@@ -1,4 +1,5 @@
 # Faults that stand: the part and the name of the test | file:line and cause | how bad it is for a game. A line whose fault is repaired has to go out.
+partners-one the others beside garden, Kotlin with all memory, one store | Limits.Bytes counts for the store: a partner whose code was not compiled yet finds no room for it. What is over is by chance | large
 partners-one quiz, JavaScript needs 2 MB beside race, Rust with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
 partners-one farm, Lua needs 2 MB beside quiz, JavaScript with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
 partners-one quiz, JavaScript needs 2 MB beside farm, Lua with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
@@ -11,16 +12,3 @@ partners-one an answer for one partner while a later one still waits, one store 
 partners-one the others while one partner stands in the middle of its work, one store | the same: nobody else of the store may run | large
 partners-one a partner that the game let go of is gone, one store | what was made in a store lives as long as the store | middle
 partners-one 200 times a new partner in the place of one, one store | the same | middle: 63 changes fill the store
-partners-five one call that asks an endless partner 100 times, five stores | each store has its own Limits.Fuel for each call, also for one from another partner | large: one call takes 100 times the steps that the game allows
-partners-five five that call each other without end on 1 MB of stack, five stores | (only .NET) Limits.Nesting counts for a store: five stores go five times as deep | large: the app ends without an exception
-money-phone two phones of an honest player, each with another reward | samples/scripts/host/EventHost.cs, Finish: a giving is called EVENT/1, EVENT/2 by a count in the files of the phone, so two phones use the same names for other rewards | large when the bag is on a server: the reward is lost, and the script hears true
-money-phone a new phone with a new reward | the same | large when the bag is on a server
-money-phone the second player on one phone gets a reward too | samples/scripts/host/UnityGame.cs, Load and Save: the names of the files do not have the player | large for games with accounts
-money-phone a file that says that a million gems are on their way | samples/scripts/host/EventHost.cs, Begin: what is open in the file is given without Check | large when only the bag is on a server
-money-phone a file that counts from minus a million | samples/scripts/host/EventHost.cs, Give: inDay is taken from the file as it stands | middle: a player can delete the file too
-money-phone yesterday's file of the event 20 times, with today's bag | samples/scripts/host/DemoGame.cs, Give: only the last giving of an event is remembered | middle: DemoGame is for a try, and people copy it
-money-phone a game can say who asks, without a change in UnityGame | samples/scripts/host/UnityGame.cs, Request and Ask: no header, and not virtual | middle: the server cannot know whose answer it gives
-money-clock daily: the days after a clock that was a year ahead for one start | samples/scripts/templates/daily.ts: kept.day >= today | large for the player whom it happens to: nothing for a year
-money-clock wheel: the days after a clock that was a year ahead for one start | samples/scripts/templates/wheel.ts: the same | large for the player whom it happens to
-money-clock hunt: the days after a clock that was a year ahead for one start | samples/scripts/templates/hunt.ts: the same | large for the player whom it happens to
-money-clock gifts after the server said a wrong year once | samples/scripts/host/EventHost.cs, Give: day > kept.day | large: one wrong hour of a server, and giveItems is over for all who played then

@@ -570,8 +570,7 @@ namespace WasmCore
         internal long Constant(int op, FuncType t, long[] v, long[] high, int n, int k)
         {
             int at = top;
-            if (at + k > limits.Registers)
-                Fail.Limit("a constant needs too many registers");
+            Need(at + k);
             Array.Copy(v, n, Stack, at, k);
 #if !WASM_NO_SIMD
             if (t.Wide)

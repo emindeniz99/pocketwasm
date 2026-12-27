@@ -557,10 +557,13 @@ namespace WasmCore
             bool host = inHost,
                 ended = false,
                 counts = f.Home != null;
-            if (counts && nesting > limits.Nesting)
-                Fail.Limit("C# and the module call each other too deep: Limits.Nesting");
+            if (counts && level > most)
+                Fail.Limit(TooDeep);
             if (counts)
+            {
                 nesting++;
+                level++;
+            }
 #if !WASM_NO_PAUSE
             Execution runs = running;
             running = null;
@@ -594,7 +597,10 @@ namespace WasmCore
                     Lost(frames, was * 3, depth * 3, Stack, 0);
 #endif
                 if (counts)
+                {
                     nesting--;
+                    level--;
+                }
 #if !WASM_NO_PAUSE
                 running = runs;
 #endif

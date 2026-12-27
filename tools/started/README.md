@@ -2,7 +2,7 @@
 
 A script engine with a library of your game has much to do before its first script. This tool does it once, on your computer, and writes a module that stands where the start ended. The game downloads that file as any other, and begins at once.
 
-| QuickJS with a library of 52 KB, IL2CPP on x64 | |
+| QuickJS of npm with a library of 52 KB, IL2CPP on x64 | |
 |---|---:|
 | starts and reads the library | 160 ms |
 | the started module: read and begin | 5 ms |
@@ -25,20 +25,27 @@ node out/start.mjs plugin.wasm -o started.wasm --call prepare
 
 The tool calls `_initialize` when the module has it, then each function that you name with `--call`. It ends with an error when that takes more than 60 seconds; `--seconds` says another number. The new module has everything but `_initialize`.
 
-For QuickJS, `quickjs.wasm` of the package [quickjs-wasi](https://www.npmjs.com/package/quickjs-wasi) 3.11:
+For [scripts](../../docs/scripts.md), with QuickJS or Lua of [plugins/guests/engines](../../plugins/guests/engines) and a library of your own:
 
 ```sh
-node out/start.mjs quickjs.wasm -o started.wasm --with out/quickjs.mjs -- -f log -f buy library.js
+node out/start.mjs quickjs.wasm -o started.wasm --with out/scripts.mjs -- game.start library.js
 ```
 
-`-f` names the functions that your game gives to scripts. The library may use them in its functions, and not call them while it loads. In the game, [QuickJs.cs](../../samples/two-engines/QuickJs.cs) begins with `Use` and not with `First`:
+`game.start` tells the engine what your classes with `[Guest]` have. Your C# writes it, in a test or in the editor of Unity, with the same objects in the same order as the game gives them:
 
 ```csharp
-scripts.Give("log", x => { Debug.Log(x[0]); return null; });
-Imports imports = scripts.AddTo(new Imports());
-new Wasi().AddTo(imports, started);
+File.WriteAllBytes("game.start", new ScriptHost().Give(game).Beginning());
+```
+
+The library may use the game in its functions, and not while it loads. In the game, `ScriptHost` begins with `Use` and not with `First`:
+
+```csharp
+var scripts = new ScriptHost().Give(game);
+Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), started);
 scripts.Use(new Instance(started, imports));
 ```
+
+Run the tool again when your classes have other members. `Use` ends in a `WasmTrap` when you forgot it, before a script calls the wrong one.
 
 For another start write a file for `--with`. `imports` gives functions to the module, `begin` does the start, and what stands behind `--` comes as a list:
 
@@ -51,7 +58,7 @@ A function that the module asks for and nobody gave ends the start with its name
 
 ## What to know
 
-- **The same start makes the same file.** The clock stands at 0 and random bytes are 0, so what the module drew at its start is the same for all players. Give scripts a function of the game: `Math.random = chance`. A program that makes a key or a password must not be started this way.
+- **The same start makes the same file.** The clock stands at 0 and random bytes are 0, so what the module drew at its start is the same for all players. Give scripts a function of the game: `Math.random = () => game.chance()`. A program that makes a key or a password must not be started this way.
 - **The file has all of the memory.** Put no secrets into the start.
 - **It is larger:** 312 KB in place of 261 with a library of 5 KB, with Brotli, and 394 KB with 52 KB. The memory of the start is in it, and stays in the memory of the phone beside the one that runs: 1.2 MB more with the library of 52 KB.
 - **A new library is a new file**, all of it. Keep in the start what changes seldom, and load the rest as a script.

@@ -14,7 +14,14 @@ unity/Trial/make.sh ~/wasm-trial/project        # a Unity project, 60 MB of test
 
 `ONLY="speed ready-code" unity/Trial/make.sh ...` makes an app that tries only these parts, in a few minutes. The report on [the form of the register code](../docs/research/2026-12-26-is-our-fast-form-right.md#on-the-phone) asks for it twice: once with the core as it is and once with the trial of that report.
 
-**Python on a phone** is still unknown. `ONLY=engines WITH_PYTHON=1 unity/Trial/make.sh ...` makes an app for that question: QuickJS, Lua and Python with one class of the game, their starts, nine small games and a call into C#. `WITH_PYTHON=1` builds Python once, some minutes and 500 MB, on Linux x64; on a Mac make the project in a container. Without it the part tries the other two.
+**Python on a phone** is still unknown, on the Moto first. This app asks for it: QuickJS, Lua and Python with one class of the game, their starts, nine small games and a call into C#.
+
+```sh
+ONLY=engines WITH_PYTHON=1 unity/Trial/make.sh ~/wasm-trial/engines        # on Linux x64
+SERIAL=... unity/Trial/run.sh android ~/wasm-trial/engines ~/wasm-trial/moto-engines        # on the Mac, step 2
+```
+
+`WITH_PYTHON=1` builds Python once, some minutes and 500 MB, on Linux x64; on a Mac make the project in a container. Without it the part tries the other two.
 
 Without those tools, make the project on another computer and copy the folder. Nothing of Unity is in it.
 

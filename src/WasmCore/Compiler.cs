@@ -113,7 +113,6 @@ namespace WasmCore
             f.Constants = null;
             if (keptCount > 0)
                 Array.Copy(kept, f.Constants = new long[keptCount], keptCount);
-            f.Frame = Math.Max(L + max, f.Type.Results.Length) + 1;
             f.Cost = 1 + (L >> 3);
             store.Longest = Math.Max(store.Longest, cn);
 #if !WASM_NO_EXCEPTIONS
@@ -124,6 +123,8 @@ namespace WasmCore
             f.Wide = wide;
 #endif
             f.Code = made;
+            // Last: the main loop takes a function that has a size for one that has code. When .NET has no memory for the arrays above, the next call compiles it again.
+            f.Frame = Math.Max(L + max, f.Type.Results.Length) + 1;
         }
 
         void Translate(Function f)
@@ -654,7 +655,7 @@ namespace WasmCore
         {
             if (n == v.Length)
             {
-                if (n > store.Stack.Length - Cell.Window)
+                if (n > store.MostRegisters)
                     Fail.Limit("a function needs too many registers");
                 Array.Resize(ref v, n * 2);
                 Array.Resize(ref next, n * 2);

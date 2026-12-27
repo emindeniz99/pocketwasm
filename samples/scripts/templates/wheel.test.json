@@ -62,6 +62,13 @@
       "steps": [
         {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "line": "{things}: {chance} %", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 5, "minimumDays": 0, "buyers": "everybody", "countries": []}]}
       ]
+    },
+    {
+      "name": "a clock was a year ahead once",
+      "game": {"saved": "21184"},
+      "steps": [
+        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "line": "{things}: {chance} %", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 0, "minimumDays": 0, "buyers": "everybody", "countries": []}], "game": [["loadPicture", "wheel"]]}
+      ]
     }
   ]
 }

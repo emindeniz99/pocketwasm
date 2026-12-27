@@ -17,7 +17,8 @@ async function look(): Promise<void> {
   const kept: Kept = text === null ? { found: 0, day: 0 } : JSON.parse(text) as Kept
   if (open || kept.found >= all.length) return
   const now = Date.now(), today = Math.floor(now / dayLength)
-  if (kept.day >= today) {
+  // A saved day after tomorrow counts as none: a clock was wrong once, and nobody waits a year for it.
+  if (kept.day >= today && kept.day - today < 2) {
     // Found today. The next clue comes when the day of the last one is over.
     const left = (kept.day + 1) * dayLength - now
     showBadge(settings.next, Math.ceil(left / 1000))

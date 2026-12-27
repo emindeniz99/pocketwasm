@@ -1,51 +1,44 @@
-// The list of the game for the JavaScript engine in C#: scripts run at once, without a module.
+// The same game for the JavaScript engine in C#: scripts run at once, without a module.
 using System;
 using JsEngine;
-using WasmCore.Samples;
 
-sealed class OwnEngine : IScripts
+sealed class OwnEngine
 {
     readonly Engine engine = new Engine(new EngineOptions { TimeLimitMs = 300 });
 
-    public void Give(string name, Func<object[], object> function)
+    public OwnEngine(Game game)
     {
-        engine.Global.Set(name, engine.NewFunction(name, arguments =>
-            {
-                var a = new object[arguments.Count];
-                for (int i = 0; i < a.Length; i++)
-                    a[i] = Plain(arguments[i]);
-                object r = function(a);
-                return r is double x ? x
-                    : r is string s ? s
-                    : r is bool b ? b
-                    : JsValue.Null;
-            }));
+        JsValue all = engine.NewObject();
+        engine.Global.Set("game", all);
+        Give(all, "log", a =>
+        {
+            game.Log(a.AsString());
+            return null;
+        });
+        Give(all, "pay", a => game.Pay(a.AsNumber()));
+        Give(all, "random", a => game.Random(a.AsNumber()));
+        // Gold can only be read.
+        Give(all, "read", a => game.Gold);
+        engine.Run("Object.defineProperty(game, 'gold', { get: game.read }); delete game.read");
+    }
+
+    void Give(JsValue to, string name, Func<JsValue, double?> function)
+    {
+        to.Set(name, engine.NewFunction(name, a => function(a[0]) is double r ? r : JsValue.Null));
     }
 
     public object Run(string code)
     {
         try
         {
-            return Plain(engine.Run(code));
+            JsValue r = engine.Run(code);
+            return r.Type == JsType.Number ? r.AsNumber()
+                : r.Type == JsType.String ? r.AsString()
+                : (object)null;
         }
         catch (JsException e)
         {
-            throw new ScriptError(e.IsLimit ? "too much time" : e.ErrorText);
-        }
-    }
-
-    static object Plain(JsValue v)
-    {
-        switch (v.Type)
-        {
-            case JsType.Number:
-                return v.AsNumber();
-            case JsType.String:
-                return v.AsString();
-            case JsType.Boolean:
-                return v.AsBoolean();
-            default:
-                return null;
+            throw new WasmCore.ScriptError(e.IsLimit ? "the script was stopped" : e.ErrorText);
         }
     }
 }

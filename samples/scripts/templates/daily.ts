@@ -9,7 +9,8 @@ export async function start(settings: Settings): Promise<void> {
   // Days of UTC, by the clock that the game gives: that of the server.
   const today = Math.floor(Date.now() / 86400000), text = saved()
   const kept: Kept = text === null ? { count: 0, day: 0 } : JSON.parse(text) as Kept
-  if (kept.day >= today || !isFor(settings)) return
+  // A saved day after tomorrow counts as none: a clock was wrong once, and nobody waits a year for it.
+  if (kept.day >= today && kept.day - today < 2 || !isFor(settings)) return
   // One day of UTC may be missing: who comes late one evening and later the next one, far from Greenwich, came on each day of their own.
   const count = settings.mustBeInRow && today - kept.day > 2 ? 0 : kept.count, all = settings.rewards.length, place = count % all
   const reward = settings.rewards[place]!, picture = settings.picture !== "" && await loadPicture(settings.picture) ? settings.picture : null

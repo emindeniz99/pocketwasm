@@ -12,6 +12,7 @@ using ComponentCall = WasmCore.Converted.ComponentCall;
 using ComponentImports = WasmCore.Converted.ComponentImports;
 using ComponentInstance = WasmCore.Converted.ComponentInstance;
 using ComponentResource = WasmCore.Converted.ComponentResource;
+using ComponentStream = WasmCore.Converted.ComponentStream;
 using HostCall = WasmCore.Converted.HostCall;
 
 static class ValueTests

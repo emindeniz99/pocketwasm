@@ -1,10 +1,28 @@
-// started.dll PAIRS...: MODULE STARTED for each program, with a function "prepare" that the start called. Every function check_... gives the same in both. Then quickjs STARTED: scripts of a game on a started QuickJS.
+// started.dll PAIRS...: MODULE STARTED for each program, with a function "prepare" that the start called. Every function check_... gives the same in both. Then scripts ENGINE... : scripts of a game on engines that have started with its library. beginning FILE: what the tool has to know of the game.
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using WasmCore;
-using WasmCore.Samples;
+
+[Guest("game")]
+public sealed partial class Game
+{
+    [GuestHidden]
+    public readonly List<string> Said = new List<string>();
+
+    public void Log(string text)
+    {
+        Said.Add(text);
+    }
+}
+
+// The next version of the game has this too.
+[Guest("shop")]
+public sealed partial class Shop
+{
+    public void Buy(string text) { }
+}
 
 static class Program
 {
@@ -30,10 +48,57 @@ static class Program
         return new Instance(module, imports, store);
     }
 
+    static Imports Of(ScriptHost scripts, Module engine)
+    {
+        return new Wasi { Write = (stream, bytes) => { } }.AddTo(scripts.AddTo(new Imports()), engine);
+    }
+
+    static void Scripts(string file)
+    {
+        var game = new Game();
+        var engine = new Module(File.ReadAllBytes(file));
+        string name = Path.GetFileNameWithoutExtension(file) + ": ",
+            give = file.Contains("lua") ? "return " : "";
+        ScriptHost scripts = new ScriptHost().Give(game);
+        scripts.Use(new Instance(engine, Of(scripts, engine), new Store(new Limits { Fuel = 100_000_000 })));
+        scripts.Remember();
+        Is(name + "a script with the library", Convert.ToInt32(scripts.Run(give + "buy(3)")), 7);
+        Is(name + "and once more", Convert.ToInt32(scripts.Run(give + "buy(2)")), 5);
+        Is(name + "the game's function", string.Join(", ", game.Said), "bought 3, bought 2");
+        string end = "";
+        try
+        {
+            scripts.Run(file.Contains("lua") ? "while true do end" : "for (;;);");
+        }
+        catch (ScriptError e)
+        {
+            end = e.Message;
+        }
+        Is(name + "a script without end", end.StartsWith("the script was stopped"), true);
+        Is(name + "after it the engine is as it began", Convert.ToInt32(scripts.Run(give + "gold")), 10);
+
+        ScriptHost next = new ScriptHost().Give(new Game()).Give(new Shop());
+        end = "";
+        try
+        {
+            next.Use(new Instance(engine, Of(next, engine)));
+        }
+        catch (WasmTrap e)
+        {
+            end = e.Message;
+        }
+        Is(name + "an engine that started for another version of the game", end.Contains("another version"), true);
+    }
+
     static int Main(string[] a)
     {
+        if (a[0] == "beginning")
+        {
+            File.WriteAllBytes(a[1], new ScriptHost().Give(new Game()).Beginning());
+            return 0;
+        }
         int i = 0;
-        for (; a[i] != "quickjs"; i += 2)
+        for (; a[i] != "scripts"; i += 2)
         {
             string name = Path.GetFileNameWithoutExtension(a[i]);
             Instance plain = Begin(a[i]);
@@ -53,30 +118,8 @@ static class Program
                 Is(name + "." + check + ", second", second.Call(check), Begin(a[i + 1]).Call(check));
         }
 
-        var said = new List<string>();
-        var scripts = new QuickJs();
-        scripts.Give("log", x =>
-        {
-            said.Add((string)x[0]);
-            return null;
-        });
-        var quickjs = new Module(File.ReadAllBytes(a[i + 1]));
-        Imports all = scripts.AddTo(new Imports());
-        new Wasi().AddTo(all, quickjs);
-        scripts.Use(new Instance(quickjs, all));
-        Is("a script with the library", scripts.Run("buy(3)"), 7.0);
-        Is("and once more", scripts.Run("buy(2)"), 5.0);
-        Is("the game's function", string.Join(", ", said), "bought 3, bought 2");
-        try
-        {
-            scripts.Run("for (;;);");
-            Is("a script without end", "ended", "too much time");
-        }
-        catch (Exception e)
-        {
-            Is("a script without end", e.Message, "too much time");
-        }
-        Is("after it the engine is as it began", scripts.Run("gold"), 10.0);
+        foreach (string file in a.Skip(i + 1))
+            Scripts(file);
         Console.WriteLine("started: " + good + " right, " + bad + " wrong");
         return bad > 0 ? 1 : 0;
     }
