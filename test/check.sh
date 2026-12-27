@@ -56,6 +56,8 @@ if part core; then
   start wasi "$here/Wasi/run.sh"; wait_for wasi
   start started "$here/../tools/started/test/run.sh"; wait_for started
   start signatures "$here/Signatures/run.sh"; wait_for signatures
+  # What phones and servers have of before, and next versions of the core.
+  start versions "$here/Versions/run.sh"; wait_for versions
   # A program of 3 MB that nobody made for this core, on all of it and on the smallest one.
   start verifier "$here/Verifier/run.sh"; wait_for verifier; start verifier-core env TICKS="$none" "$here/Verifier/run.sh"; wait_for verifier-core
   # Languages on top of each other: each floor reaches the game.

@@ -208,29 +208,32 @@ namespace WasmCore
                 );
         }
 
+        // The name says the form of the bridge. When a byte of it means something else, this becomes guest-2, and an engine of before is refused at its start: tools/forms.py.
+        const string Bridge = "guest";
+
         /// <summary>Adds the functions that an engine needs.</summary>
         public Imports AddTo(Imports imports)
         {
             return imports
-                .Add("guest", "call", "iiiii:i", Called)
-                .Add("guest", "answer", "i:", c =>
+                .Add(Bridge, "call", "iiiii:i", Called)
+                .Add(Bridge, "answer", "i:", c =>
                 {
                     c.Memory.Write(c.Int(0), new ReadOnlySpan<byte>(answering.Goes, 0, answering.Length));
                     answering.Clear();
                     return 0;
                 })
-                .Add("guest", "drop", "ii:", c =>
+                .Add(Bridge, "drop", "ii:", c =>
                 {
                     Drop(c.Int(0), c.Int(1));
                     return 0;
                 })
                 // A script gave up a question.
-                .Add("guest", "leave", "i:", c =>
+                .Add(Bridge, "leave", "i:", c =>
                 {
                     c.Spend(Leave(c.Int(0)));
                     return 0;
                 })
-                .Add("guest", "failed", "ii:", c =>
+                .Add(Bridge, "failed", "ii:", c =>
                 {
                     ScriptError e = Error(c.Text(0));
                     if (Failed == null)
@@ -240,8 +243,8 @@ namespace WasmCore
                     return 0;
                 })
                 // Where Lua's random numbers begin.
-                .Add("guest", "seed", ":i", c => (int)(System.Diagnostics.Stopwatch.GetTimestamp() >> 4))
-                .Add("guest", "print", "ii:", c =>
+                .Add(Bridge, "seed", ":i", c => (int)(System.Diagnostics.Stopwatch.GetTimestamp() >> 4))
+                .Add(Bridge, "print", "ii:", c =>
                 {
                     string line = c.Text(0);
                     if (Printed != null)

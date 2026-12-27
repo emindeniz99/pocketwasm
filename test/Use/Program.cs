@@ -1061,15 +1061,16 @@ static class Program
             "a module that nobody checked is checked when it is found"
         );
         Check(
-            BitConverter.ToInt32(five, five.Length - 8) == 2
+            (BitConverter.ToInt32(five, five.Length - 8) & ~1) != 0
                 && BitConverter.ToInt32(
                     File.ReadAllBytes(Path.Combine(cache, "wrong.0")),
                     8 + Bytes("wrong.wasm").Length + 4
                 ) == 0,
             "the mark of a checked module"
         );
+        int mark = BitConverter.ToInt32(five, five.Length - 8);
         // The battery dies while a plugin is kept, and the disk has the first blocks. The plugin was made so that this part is a module of its own and ends like a whole kept file, checked by the validator: its last section but one ends 12 bytes before the block does,
-        // and the last one begins with 0 and its length, which are the version, then a name of two zeros, a zero and the sum.
+        // and the last one begins with 0 and its length, which are the version, then the mark and the sum.
         int block = (good.Length / 4096 + 2) * 4096;
         var shaped = new byte[block + 3000];
         good.CopyTo(shaped, 0);
@@ -1083,7 +1084,8 @@ static class Program
         };
         section(from, edge - from - 4);
         section(edge, shaped.Length - edge - 4);
-        shaped[edge + 4] = 2;
+        // The mark, as any plugin can know it. It begins with 0: a name without letters.
+        BitConverter.GetBytes(mark).CopyTo(shaped, edge + 4);
         var start = new byte[block];
         BitConverter.GetBytes(0x314B4357).CopyTo(start, 0);
         BitConverter.GetBytes(shaped.Length + 20).CopyTo(start, 4);
@@ -1095,25 +1097,27 @@ static class Program
         byte[] all = File.ReadAllBytes(torn);
         Array.Resize(ref all, block);
         Check(
-            BitConverter.ToInt32(all, block - 8) == 2 && BitConverter.ToInt32(all, block - 4) == Reader_Sum(all),
+            BitConverter.ToInt32(all, block - 8) == mark && BitConverter.ToInt32(all, block - 4) == Reader_Sum(all),
             "its first blocks end like a whole file"
         );
         File.WriteAllBytes(torn, all);
         Check(any.Find("torn") == null, "the first blocks of a plugin are no plugin");
-        // Files of the form before, without a length at the start. Their mark does not count: the end of such a file can stand in the middle of another one.
-        foreach (string name in new[] { "wrong", "old" })
+        // Files of another form, whole and with a right sum: the one before the first release, without a sign and a length, and one with another sign.
+        for (int form = 0; form < 2; form++)
         {
-            byte[] file = name == "wrong" ? Bytes("wrong.wasm") : good,
-                kept = new byte[file.Length + 12];
-            file.CopyTo(kept, 0);
-            BitConverter.GetBytes(9).CopyTo(kept, file.Length);
-            BitConverter.GetBytes(1).CopyTo(kept, file.Length + 4);
-            BitConverter.GetBytes(Reader_Sum(kept)).CopyTo(kept, file.Length + 8);
-            File.WriteAllBytes(Path.Combine(cache, name + ".0"), kept);
-            Check(
-                new Loader(cache, null).Find(name, 9) != null == (name == "old"),
-                "a kept file of the form before: " + name
-            );
+            int head = form * 8;
+            var kept = new byte[head + good.Length + 12];
+            if (form == 1)
+            {
+                BitConverter.GetBytes(0x324B4357).CopyTo(kept, 0);
+                BitConverter.GetBytes(kept.Length).CopyTo(kept, 4);
+            }
+            good.CopyTo(kept, head);
+            BitConverter.GetBytes(9).CopyTo(kept, head + good.Length);
+            BitConverter.GetBytes(mark).CopyTo(kept, head + good.Length + 4);
+            BitConverter.GetBytes(Reader_Sum(kept)).CopyTo(kept, head + good.Length + 8);
+            File.WriteAllBytes(Path.Combine(cache, "old.0"), kept);
+            Check(new Loader(cache, null).Find("old", 9) == null, "a kept file of another form, " + form);
         }
     }
 
