@@ -8,6 +8,7 @@ void main() async {
   print('${double.parse(' 1.5e3 ')} ${double.tryParse('x')} ${double.tryParse('1e')} ${double.parse('-Infinity')}');
   print('${'Hello'.toUpperCase()} ${'a-b-c'.replaceAll('-', '+')} ${'abc'.replaceAll('', '.')} ${'a,b,c'.split(',')} ${'banana'.lastIndexOf('an')} ${'ab' * 3} ${'  x '.trim()}| ${'grüße 🎮'.length} ${'🎮'.runes.first} ${'abcdef'.replaceRange(1, 3, 'X')}');
   print(jsonEncode({'a': [1, 2.5, true, null, 'q"\n🎮'], 'b': {}})); print(jsonDecode('{"x":[1,2,{"y":"z\\u00e9"}]}'));
+  print(Error.safeToString('q"\n\t\x01\\ 🎮'));
   print('${pow(2, 10)} ${sqrt(2)} ${sin(1).toStringAsFixed(6)} ${atan2(1, 2).toStringAsFixed(6)}');
   final b = StringBuffer('a'); b.write(1); b.writeCharCode(0x1F3AE); b.writeAll([1, 2], ','); print('$b ${b.length}');
   scheduleMicrotask(() => print('micro')); print('first');

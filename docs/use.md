@@ -30,7 +30,7 @@ long sum = instance.Call("add", 2, 3);                                          
 |---|---|
 | the file is damaged, the module wrong or hostile, a limit is reached, `Call` has a name that is not there | a `WasmTrap`. Its `Kind` says which of these |
 | too few or too many arguments | an `ArgumentException` |
-| your own C# function threw | your exception. It passes through the module unchanged |
+| your own C# function threw | your exception. It passes through the module unchanged, but an `OutOfMemoryException` becomes a `WasmTrap` |
 | `Call("half", 3)`, and `half` takes a float | a wrong result and no error. `Bits.Of(3f)` is a float, `Bits.Of(3.0)` a double |
 | the module exports no memory | `Memory` is null |
 
@@ -112,7 +112,7 @@ if (file != null)
 A module can also end the game itself, such as with too much memory on an old phone. For that write down what you start, and clear it afterwards. [The component for Unity](../unity/server.md#a-version-that-does-not-start) does all this.
 
 A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For an engine that is ready at once, keep [a started module](../tools/started/README.md).
-`instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. [Why there is no cache of translated code](research/2026-12-26-translated-code.md).
+`instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. **The `Module` keeps the translated code** for its next instance in another store, so keep the module when you start it again; it holds that memory until nobody has the module. [Why there is no cache of translated code](research/2026-12-26-translated-code.md).
 
 **To take a version back,** say the highest one too: `loader.Find("quickjs", 3, 3) ?? loader.Keep("quickjs", 3, file, 3)` goes from 4 to 3. With a SHA-256 of your configuration that is not needed: the game takes no other file.
 

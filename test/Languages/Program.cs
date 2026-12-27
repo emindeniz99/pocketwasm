@@ -43,11 +43,11 @@ static class Program
                 }
             return refused == 0 ? 0 : 1;
         }
-#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || WASM_LOWERED
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || !WASM_NO_LOWERED && !WASM_NO_PIECES
         if (a[0] == "hostile")
             return Hostile.Run(int.Parse(a[1]));
 #endif
-#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || WASM_LOWERED
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || !WASM_NO_LOWERED && !WASM_NO_PIECES
         if (a[0] == "plugin")
             return Plugin.Run(a[1], File.ReadAllBytes(a[2]));
 #endif
@@ -161,7 +161,7 @@ static class Program
             var module = new Module(bytes);
             read = Lap();
             var imports = new Imports { MissingFunctionsTrap = true };
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(imports);
 #endif
             int code = 0;
@@ -260,7 +260,7 @@ static class Program
     {
         switch (kind)
         {
-#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || WASM_LOWERED
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || !WASM_NO_LOWERED && !WASM_NO_PIECES
             case "dart":
                 var dart = new Dart(limits) { Print = print };
                 store = dart.Store;

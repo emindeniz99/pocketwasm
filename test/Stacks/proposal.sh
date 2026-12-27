@@ -10,7 +10,7 @@ from="$cache/stack-switching-${commit:0:8}"
 [ -d "$from/test" ] || { git init -q "$from"; git -C "$from" fetch -q --depth 1 https://github.com/WebAssembly/stack-switching.git $commit; git -C "$from" checkout -q FETCH_HEAD; }
 CARGO_TARGET_DIR="$cache/proposal" cargo build -q --release --locked --manifest-path "$here/proposal/Cargo.toml"
 "$cache/proposal/release/proposal" > "$out/glue.wasm"
-merge=""; [ -z "${LOWER:-}" ] || { TICKS="WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"; merge="$(ls "$cache"/languages/tools/binaryen/*/bin/wasm-merge 2> /dev/null | tail -1)" || true; merge="${merge:-none}"; }
+merge=""; [ -z "${LOWER:-}" ] || { TICKS="TRANSLATED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"; merge="$(ls "$cache"/languages/tools/binaryen/*/bin/wasm-merge 2> /dev/null | tail -1)" || true; merge="${merge:-none}"; }
 # The tests, the examples of the proposal that check something, and what they all leave out.
 names=()
 for f in "$from"/test/core/stack-switching/{cont,resume_throw}.wast "$from"/proposals/stack-switching/examples/*.wast "$here/switching.wast"; do

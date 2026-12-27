@@ -1809,6 +1809,7 @@ static partial class Program
             return good && Directory.GetFiles(disk).Length == 0;
         }
         var module = new Module(Module_(0));
+#if !WASM_NO_SAVED_START
         var start = new SavedStart(Path.Combine(disk, "state"), 1);
         for (int i = 0; i < 2; i++)
         {
@@ -1819,6 +1820,7 @@ static partial class Program
                 "a state that finds no room"
             );
         }
+#endif
         var loader = new Loader(disk, null);
         loader.Keep("plugin", 1, Module_(1000));
         Check(EndOf(() => loader.Keep("plugin", 2, Module_(large))) == "IOException", "a plugin that finds no room");
@@ -1885,12 +1887,14 @@ static partial class Program
             Same(setrlimit(size, ref less), 0, "a lower one");
             Check(app["move", a, 0, most + 1, 1, 0] < 0, "a file whose bytes are too many");
             Check(EndOf(() => app.Services.WriteFile("long", new byte[most + 1])) == "IOException", "WriteFile");
+#if !WASM_NO_SAVED_START
             var start = new SavedStart(Path.Combine(New(), "state"), 1);
             Check(
                 EndOf(() => start.Start(module, null, () => new Store(), one => one.Call("fill"))) == ""
                     && start.NotSaved is IOException,
                 "a state that is too long"
             );
+#endif
             Check(
                 EndOf(() => loader.Keep("plugin", 1, new Build().Add(11, 1, 0xA8, 0x46, new byte[most]).Bytes()))
                     == "IOException",
@@ -2489,10 +2493,12 @@ static partial class Program
         Same(one.Call("go"), 21, "after the link");
         Same(one.Call("table"), 20, "through a table that had the function before");
         Same(one.Call("again"), 20, "an import that is exported");
+#if !WASM_NO_SNAPSHOTS
         // A state knows the function in the table, which has the number of the missing one.
         byte[] state = one.Save();
         one.Restore(state);
         Same(one.Call("table"), 20, "a state after the link");
+#endif
         // Another link over the first one: code that was made before, the table and the export have the new one, and what counts stays the same.
         Module late = new Module(
             new Build()

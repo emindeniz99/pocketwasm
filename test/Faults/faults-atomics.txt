@@ -239,3 +239,8 @@ a stack that ended is woken
 Stacks.cs
 < one.Waits?.End();
 > ;
+
+the next instance takes the code that calls the waiter of another store
+Atomics.cs
+< alone = true;
+> ;

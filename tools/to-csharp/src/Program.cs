@@ -3,13 +3,13 @@ using System.Globalization;
 using System.Text;
 using WasmCore;
 
-// to-csharp MODULE.wasm OUT.cs [-class NAME] [-only LIST | -profile FILE [-share PERCENT]]     LIST: a file with numbers of functions, or 12,40-50
+// to-csharp MODULE.wasm OUT.cs [-class NAME] [-when SYMBOLS] [-only LIST | -profile FILE [-share PERCENT]]     LIST: a file with numbers of functions, or 12,40-50
 // to-csharp -many FOLDER OUT [SEED]                          for the tests: every module of a folder, and a class Attached that finds the right one. SEED: only about half of the functions
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 if (args.Length < 2)
 {
     Console.Error.WriteLine(
-        "to-csharp MODULE.wasm OUT.cs [-class NAME] [-only LIST | -profile FILE [-share PERCENT]]\n  LIST: numbers of functions, such as 12,40-50, or a file with them.\n  FILE: what Instance.Profile() gave in a build with WASM_PROFILE. The functions in which most steps ran are written, until they make PERCENT of all, 99 without it.\n  What is not chosen is interpreted."
+        "to-csharp MODULE.wasm OUT.cs [-class NAME] [-when SYMBOLS] [-only LIST | -profile FILE [-share PERCENT]]\n  SYMBOLS: such as \"MY_FAST && UNITY_IOS\". The file is empty without them.\n  LIST: numbers of functions, such as 12,40-50, or a file with them.\n  FILE: what Instance.Profile() gave in a build with WASM_PROFILE. The functions in which most steps ran are written, until they make PERCENT of all, 99 without it.\n  What is not chosen is interpreted."
     );
     return 2;
 }
@@ -19,11 +19,14 @@ if (args[0] == "-many")
 
 string name = "Compiled" + new string(Path.GetFileNameWithoutExtension(args[0]).Where(char.IsLetterOrDigit).ToArray());
 HashSet<int>? only = null;
-string? profile = null;
+string? profile = null,
+    when = null;
 double share = 99;
 for (int i = 2; i + 1 < args.Length; i += 2)
     if (args[i] == "-class")
         name = args[i + 1];
+    else if (args[i] == "-when")
+        when = args[i + 1];
     else if (args[i] == "-only")
         only = Numbers(args[i + 1]);
     else if (args[i] == "-profile")
@@ -65,7 +68,7 @@ try
     }
     var watch = Stopwatch.StartNew();
     var writer = new Writer(new Module(File.ReadAllBytes(args[0])), name, only);
-    string text = writer.Write("WasmCore");
+    string text = writer.Write("WasmCore", when);
     File.WriteAllText(args[1], text);
     Console.WriteLine(
         $"{writer.Written} functions, {writer.Bytes} bytes of code: {text.Length} characters of C# in {watch.Elapsed.TotalSeconds:F1} s"

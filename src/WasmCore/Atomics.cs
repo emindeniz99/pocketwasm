@@ -1,4 +1,4 @@
-#if WASM_ATOMICS || WASM_LOWERED
+#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
 using System;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -12,7 +12,7 @@ namespace WasmCore
 {
     // The proposal "threads" for one agent: a store runs one thing at a time, so each operation is whole by itself and needs no lock. A shared memory is one that says so; the instances of a store share it as they share any.
     // What waits is a paused call (Pause.cs), and another call of the same store wakes it. Nothing here starts a thread: docs/atomics.md.
-    // With WASM_LOWERED alone only the waiting is here: tools/lower makes plain instructions of the others, and a module looks itself whether it has to wait.
+    // Without WASM_ATOMICS only the waiting is here: tools/lower makes plain instructions of the others, and a module looks itself whether it has to wait.
 
 #if WASM_ATOMICS
     static partial class Op
@@ -99,6 +99,7 @@ namespace WasmCore
                 Fixed(X, true);
                 Fixed((long)M << 4 | (uint)(1 << Op.AtomicAccess(op)), true);
                 Function wait = store.Waiter();
+                alone = true;
                 CallTo(Op.Call, wait.Address, wait.Type, 0);
                 return;
             }

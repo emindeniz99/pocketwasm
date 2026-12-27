@@ -3,7 +3,7 @@
 Programs of Rust, C, Go and others ask for an interface that is called WASI (preview 1): arguments, time, random numbers, files. This module of 4 KB (2 KB zipped) gives it to them, so a game can download it with the first program that needs it.
 What it cannot do itself it asks from the class `Services` in the game, whose files are the work of a second module, [plugins/files](../files/README.md).
 
-**In Unity the app needs the tick *Files for programs*** when a program opens files. *Tiny* has not got it, and no download brings it later. [A whole script for Unity](../../unity/settings.md#files-of-a-program).
+**In Unity the app needs the tick *Files for programs*** when a program opens files. *Full* and *Tiny* have it. No download brings it later. [A whole script for Unity](../../unity/settings.md#files-of-a-program).
 
 ```csharp
 var services = new Services { Files = new Module(filesFile), Arguments = new[] { "scores", "Ada", "120" }, Folder = folder, MostBytes = 1 << 20, Write = (stream, bytes) => Show(bytes) };
@@ -47,9 +47,9 @@ A saved state does not hold open files. Save between two runs, or when the progr
 
 | ARM64, `-Os`, zipped, what a game saves without it ([sizes](../../docs/sizes.md)) | Stripping Minimal and High |
 |---|---:|
-| `Wasi`: arguments, time, random numbers, streams | 4 to 6 KB |
-| `Services` without files: the same, for this plugin | 4 to 7 KB |
-| Files for programs, a tick of their own | 9 to 11 KB |
+| `Wasi`: arguments, time, random numbers, streams | 4 KB |
+| `Services` without files: the same, for this plugin | 6 to 7 KB |
+| Files for programs, a tick of their own | 8 to 9 KB |
 
 A program that needs no files runs with `Wasi` and without the plugin. Take the other one out with `WASM_NO_WASI` or `WASM_NO_SERVICES`. A game with the stripping level High already has nothing of what it does not use.
 

@@ -1,0 +1,7 @@
+# Official tests that fail with Tiny's parts and may, beside those of ../Spec/known.txt. A module with two memories is left out there, and the tests after it look at what it wrote to another module.
+3.0 multi-memory_linking0:42 the module that fills the table is left out
+3.0 multi-memory_load1:25 the module that fills the memory is left out
+3.0 multi-memory_load1:26 the module that fills the memory is left out
+3.0 multi-memory_load1:27 the module that fills the memory is left out
+3.0 multi-memory_load1:28 the module that fills the memory is left out
+3.0 multi-memory_load1:29 the module that fills the memory is left out

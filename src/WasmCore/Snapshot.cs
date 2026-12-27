@@ -129,8 +129,9 @@ namespace WasmCore
                         Fail.Malformed("the state is damaged");
                     if (length < t.Items.Length)
                     {
-                        Store.Take((length - t.Items.Length) * 4L);
+                        int had = t.Items.Length;
                         t.Items = new int[length];
+                        Store.Take((length - had) * 4L);
                     }
                     else if (t.Grow(length - t.Items.Length, 0) < 0)
                         Fail.Limit("table too large");
@@ -182,7 +183,7 @@ namespace WasmCore
                 return reference;
 #else
             if (reference == 0 || type == Type.Extern
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
                     && Store.Object(reference) == null
 #endif
             )

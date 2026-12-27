@@ -11,7 +11,7 @@ static class Program
 		if (a.Length == 0) return;
 		var imports = new Imports().Add("game", "say", "ii:i", c => { Console.WriteLine(c.Text(0)); return 1; });
 		byte[] file = File.ReadAllBytes(a[0]);
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
 		Lowered.AddTo(imports);
 #endif
 #if !WASM_NO_LOADER

@@ -1,6 +1,6 @@
 # What each part adds to a game
 
-`tools/sizes.py` measured this and wrote it, for the core `b6f2c723f5c720a0`: `tools/sizes.py check` fails when the code is another one. The numbers are bytes: what a game for ARM64 with Android's `-Os` has more than the same game without the engine, machine code and metadata, each zipped, by the il2cpp of Unity 6000.0.
+`tools/sizes.py` measured this and wrote it, for the core `982a54b597eb963b`: `tools/sizes.py check` fails when the code is another one. The numbers are bytes: what a game for ARM64 with Android's `-Os` has more than the same game without the engine, machine code and metadata, each zipped, by the il2cpp of Unity 6000.0.
 Unity's own C++ is not in them.
 
 **Minimal is the column that counts: it is what Unity does when nobody chooses.** With IL2CPP a new project of 2022.3 and of 6000.0 has the stripping level Minimal ([Unity](https://docs.unity3d.com/2022.3/Documentation/Manual/ManagedCodeStripping.html)), *IL2CPP Code Generation: Faster runtime* ([Unity](https://docs.unity3d.com/2022.3/Documentation/Manual/IL2CPP.html)), the C++ configuration Release and the incremental collector, and these numbers are measured so. New projects of four versions [print the same](research/scripts/unity-defaults/defaults.txt), and Unity gives il2cpp no option `EnableFullSharing` then. Android in 2022.3 has Mono until somebody chooses IL2CPP, which the stores need. **In real builds the package added 2 to 5 KB more than here,** 203 to 207 KB for Full on Android and iOS ([measured](research/2026-12-27-the-size-in-real-projects.md)).
@@ -11,51 +11,51 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 
 | The package for Unity, with its component | Symbol | Minimal | High |
 |---|---|---:|---:|
-| **Full**, which a new project has | `FULL` | 197738 | 193457 |
-| **Tiny**, for modules from a server | `TINY` | 118169 | 111523 |
+| **Full**, which a new project has | `FULL` | 201940 | 197225 |
+| **Tiny**, for modules from a server | `TINY` | 138424 | 127427 |
 
 | What a game saves without it | Symbol | Minimal | High |
 |---|---|---:|---:|
-| Validator | `WASM_NO_VALIDATOR` | 11868 | 12364 |
-| SIMD | `WASM_NO_SIMD` | 11797 | 11699 |
-| Relaxed SIMD | `WASM_NO_RELAXED_SIMD` | 1024 | 1152 |
-| Exceptions | `WASM_NO_EXCEPTIONS` | 3546 | 5330 |
-| Tail calls | `WASM_NO_TAIL_CALLS` | 171 | 362 |
-| Typed references | `WASM_NO_FUNCTION_REFERENCES` | 24390 | 22825 |
-| Objects | `WASM_NO_GC` | 19086 | 17653 |
-| Other memories | `WASM_NO_MEMORIES` | 2170 | 2303 |
-| Memory in pieces | `WASM_NO_PIECES` | 1067 | 1119 |
-| WASI | `WASM_NO_WASI` | 4281 | 5507 |
-| Saved states | `WASM_NO_SNAPSHOTS` | 7327 | 9071 |
-| Saved starts | `WASM_NO_SAVED_START` | 2326 | 2374 |
-| Pausing | `WASM_NO_PAUSE` | 9806 | 10217 |
-| Stacks | `WASM_NO_STACKS` | 6980 | 8099 |
-| Joining | `WASM_NO_JOIN` | 5011 | 6903 |
-| Services | `WASM_NO_SERVICES` | 16339 | 15404 |
-| Files for programs | `WASM_NO_FILES` | 9286 | 11259 |
-| Calls of a trap | `WASM_NO_TRACES` | 3734 | 4157 |
-| Faster on phones | `WASM_NO_SECOND_SWITCH` | 1118 | 502 |
-| Unity components | `WASM_NO_BEHAVIOUR` | 20524 | 25061 |
-| Modules from a server | `WASM_NO_URL` | 5364 | 7127 |
-| Kept modules | `WASM_NO_LOADER` | 5338 | 5650 |
-| Plugins for them | `WASM_NO_GUEST_PLUGINS` | 19328 | 16934 |
-| Scripts for them | `WASM_NO_GUEST_SCRIPTS` | 26302 | 25368 |
-| Async in components | `WASM_NO_ASYNC` | 21521 | 20169 |
+| Validator | `WASM_NO_VALIDATOR` | 10567 | 10230 |
+| SIMD | `WASM_NO_SIMD` | 10175 | 9919 |
+| Relaxed SIMD | `WASM_NO_RELAXED_SIMD` | 1053 | 732 |
+| Exceptions | `WASM_NO_EXCEPTIONS` | 4450 | 3835 |
+| Tail calls | `WASM_NO_TAIL_CALLS` | 479 | 172 |
+| Typed references | `WASM_NO_FUNCTION_REFERENCES` | 24471 | 23182 |
+| Objects | `WASM_NO_GC` | 17323 | 16518 |
+| Other memories | `WASM_NO_MEMORIES` | 2420 | 1390 |
+| Memory in pieces | `WASM_NO_PIECES` | 4917 | 4699 |
+| Translated modules | `WASM_NO_LOWERED` | 4055 | 3350 |
+| WASI | `WASM_NO_WASI` | 3698 | 3936 |
+| Saved states | `WASM_NO_SNAPSHOTS` | 6147 | 6444 |
+| Saved starts | `WASM_NO_SAVED_START` | 2960 | 2303 |
+| Pausing | `WASM_NO_PAUSE` | 8886 | 8079 |
+| Stacks | `WASM_NO_STACKS` | 7106 | 6726 |
+| Joining | `WASM_NO_JOIN` | 5594 | 5188 |
+| Services | `WASM_NO_SERVICES` | 15081 | 14924 |
+| Files for programs | `WASM_NO_FILES` | 8308 | 8895 |
+| Calls of a trap | `WASM_NO_TRACES` | 4466 | 3628 |
+| Faster on phones | `WASM_NO_SECOND_SWITCH` | 1370 | 402 |
+| Unity components | `WASM_NO_BEHAVIOUR` | 20777 | 24798 |
+| Modules from a server | `WASM_NO_URL` | 6172 | 5923 |
+| Kept modules | `WASM_NO_LOADER` | 6005 | 4862 |
+| Plugins for them | `WASM_NO_GUEST_PLUGINS` | 20848 | 18595 |
+| Scripts for them | `WASM_NO_GUEST_SCRIPTS` | 26326 | 26234 |
+| Async in components | `WASM_NO_ASYNC` | 22957 | 18271 |
 
 | What it pays for it | Symbol | Minimal | High |
 |---|---|---:|---:|
-| Translated modules | `WASM_LOWERED` | 7100 | 5942 |
-| Programs for threads | `WASM_ATOMICS` | 3370 | 2479 |
-| The browser's engine | `WASM_BROWSER` | 628 | 611 |
-| Signed modules | `WASM_SIGNATURES` | 6484 | 9051 |
-| One class for all guests | `WASM_GUESTS` | 51038 | 45171 |
-| Component Model | `WASM_COMPONENTS` | 100193 | 92859 |
-| Proposals that can still change | `WASM_PROPOSALS` | 3779 | 3604 |
-| The instructions of the stack switching proposal | `WASM_SWITCHING` | 6859 | 7563 |
-| Modules as C#, only the place for them | `WASM_COMPILED` | 7839 | 2581 |
-| Component Model without async, in a game without the validator |  | 68607 | 61198 |
-
-The line about translated modules is on top of Tiny, for a game with Full has no use for them.
+| Programs for threads | `WASM_ATOMICS` | 2195 | 2994 |
+| The browser's engine | `WASM_BROWSER` | 771 | 707 |
+| Signed modules | `WASM_SIGNATURES` | 6113 | 9674 |
+| One class for all guests | `WASM_GUESTS` | 51605 | 46959 |
+| Component Model | `WASM_COMPONENTS` | 101166 | 93227 |
+| Proposals that can still change | `WASM_PROPOSALS` | 3038 | 4327 |
+| The instructions of the stack switching proposal | `WASM_SWITCHING` | 7966 | 7827 |
+| Modules as C#, only the place for them | `WASM_COMPILED` | 8016 | 3345 |
+| Component Model without async, in a game without the validator |  | 67330 | 61059 |
+| Fast JavaScript | `WASM_FAST_JAVASCRIPT` | 172908 | 173729 |
+| Fast Lua | `WASM_FAST_LUA` | 176847 | 182266 |
 
 | The core alone, without the package | Symbol | Minimal | High |
 |---|---|---:|---:|

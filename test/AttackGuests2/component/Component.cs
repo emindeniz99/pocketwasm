@@ -34,7 +34,7 @@ static class Component_
     }
 
     // The app of version 2 has one function more, and its module calls that. api 0: one place and one name for both.
-    static string Open(int app, int api)
+    static string Open(int app, int api, int lowest = 1)
     {
         Scene.Clear();
         UnityWebRequest.Asked = 0;
@@ -45,7 +45,7 @@ static class Component_
         b.Source = WasmSource.Url;
         b.Place = "https://example.com/" + api + "/event.wasm";
         b.SignedName = api == 0 ? "event" : "event-" + api;
-        b.LowestVersion = 1;
+        b.LowestVersion = lowest;
         b.StartFunction = "start";
         for (int i = 0; i < 5; i++)
             Scene.Frame();
@@ -97,6 +97,26 @@ static class Component_
             said.StartsWith("nothing runs") && said.Contains("gift"),
             said
         );
+        // The phone has modules that this app refuses, one and then two, and the server has a good one by now.
+        foreach (int kept in new[] { 1, 2 })
+        {
+            Phone();
+            for (int v = 2; v < 2 + kept; v++)
+            {
+                UnityWebRequest.Server["https://example.com/0/event.wasm"] = File.ReadAllBytes("event." + v + ".wasm");
+                tests.Same("an app that takes version " + v + " of " + kept, Open(2, 0, v), "version 2, asked 1");
+            }
+            UnityWebRequest.Server["https://example.com/0/event.wasm"] = File.ReadAllBytes("4.wasm");
+            string first = Open(1, 0, 1 + kept),
+                second = Open(1, 0, 1 + kept),
+                third = Open(1, 0, 1 + kept);
+            tests.Note(kept + " kept: " + first + " | " + second + " | " + third);
+            tests.Check(
+                "modules on the phone that the app refuses do not keep a good one out, " + kept,
+                second.StartsWith("version 1") && third == "version 1, asked 0",
+                second + " | " + third
+            );
+        }
         tests.Note(said);
     }
 

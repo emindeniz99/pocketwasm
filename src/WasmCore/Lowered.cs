@@ -1,4 +1,4 @@
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
 using System;
 
 namespace WasmCore
@@ -125,8 +125,9 @@ namespace WasmCore
             if (nextGiven == given.Length)
             {
                 int size = Ints.Max(256, nextGiven * 2);
-                Take((size - nextGiven) * 16L, "objects of C#");
+                Room((size - nextGiven) * 16L, "objects of C#");
                 Array.Resize(ref given, size);
+                Take((size - nextGiven) * 16L);
             }
             untilSweep--;
             given[nextGiven] = x;

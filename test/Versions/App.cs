@@ -179,7 +179,7 @@ static class App
     static string Heap()
     {
         var imports = new Imports();
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
         Lowered.AddTo(imports);
 #endif
         long got = new Instance(new Module(Module_("heap")), imports, new Store(new Limits { Bytes = 16 << 20 })).Call(

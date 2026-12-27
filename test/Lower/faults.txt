@@ -562,3 +562,28 @@ the first handler takes everything
 switching.rs
 < I::I32Const(i as i32 + 1), I::Return]
 > I::I32Const(1), I::Return]
+
+a module that brings its memory keeps the import of threads
+module.rs
+< if let Some((alone, from)) = no_threads(wasm)
+> if let Some((alone, from)) = None::<(Vec<u8>, Vec<(u64, u64)>)>
+
+imports behind the start of a thread keep their numbers
+module.rs
+< if f > self.spawn && f < self.imported { f - 1 }
+> if f > self.spawn && f < self.imported { f }
+
+the start of a thread gives a thread
+module.rs
+< to.function(&plain(&[], vec![I::I32Const(-1)]));
+> to.function(&plain(&[], vec![I::I32Const(1)]));
+
+each import with the name of threads is taken away
+module.rs
+< (f.params(), f.results()) == (&[ValType::I32], &[ValType::I32])
+> f.params() == &[ValType::I32]
+
+the memory is imported still
+module.rs
+< imports.retain(|i| !matches!(i.ty, TypeRef::Memory(_)));
+> let _ = ();

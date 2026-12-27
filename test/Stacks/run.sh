@@ -5,7 +5,9 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/stacks.XXXX")"
 command -v wasm-tools > /dev/null || PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 leave='no such line'; [[ "${TICKS:-}" != *WASM_NO_GC* ]] || leave="$leave|objects"; [[ "${TICKS:-}" != *WASM_NO_EXCEPTIONS* ]] || leave="$leave|exceptions"; [[ "${TICKS:-}" != *WASM_NO_TAIL_CALLS* ]] || leave="$leave|tail"
-for f in tasks groups relay asks sleeps roots owned; do grep -vE ";; ($leave)\$" "$here/$f.wat" > "$out/$f.wat"; wasm-tools parse "$out/$f.wat" -o "$out/$f.wasm"; done
+# Without vectors a number of 64 bits takes their place.
+[[ ";${TICKS:-};" != *";WASM_NO_SIMD;"* ]] && narrow=() || narrow=(-e 's/v128/i64/g; s/i32x4\.splat/i64.extend_i32_u/g; s/i32x4\.extract_lane [0-9]/i32.wrap_i64/g; s/i32x4\.add/i64.add/g')
+for f in tasks groups relay asks sleeps roots owned; do grep -vE ";; ($leave)\$" "$here/$f.wat" | sed -e '' "${narrow[@]}" > "$out/$f.wat"; wasm-tools parse "$out/$f.wat" -o "$out/$f.wasm"; done
 [ -z "${FILL:-}" ] || { echo "$out/tasks.wasm"; exit; }
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" -o "$out" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 if [ "${1:-}" = time ]; then dotnet "$out/stacks.dll" "$out/tasks.wasm" 300000 time; else dotnet "$out/stacks.dll" "$out/tasks.wasm" "${1:-100000}"; fi

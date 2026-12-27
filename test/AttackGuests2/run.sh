@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run.sh: the second attack on the bindings for guests, against known.txt. Brings its tools itself, each by its hash: test/Guests, test/AttackGuests.
-# ONLY: names, files, plug, js, lua, python, crowd, chaos, two, many, update, component, scene, money, accident, week, release or partners. TALK=1: names also says what the generator said of each case.
+# ONLY: names, files, plug, js, lua, python, crowd, chaos, two, many, update, component, scene, money, accident, week, release, joined or partners. TALK=1: names also says what the generator said of each case.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$cache/attack-guests2"; mkdir -p "$out/modules" "$out/rust/src"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 . "$core/plugins/guests/tools.sh"; export WASI WASM_TOOLS WIT_BINDGEN TSC="$tools/tools/typescript/package/lib/tsc.js" LUALS="$tools/tools/luals/bin/lua-language-server" PYRIGHT="$tools/tools/pyright/package/index.js"
@@ -19,8 +19,8 @@ if want files; then
   WIT_RLIB="$(find "$out/rust/target/wasm32-unknown-unknown" -name 'libwit_bindgen-*.rlib' | head -1)"; WIT_LIBS="$(find "$out/rust/target" -name '*.rlib' -o -name '*.so' | xargs -n1 dirname | sort -u | tr '\n' ' ')"; export WIT_RLIB WIT_LIBS
   python3 "$here/../AttackGuests/names/files.py" "$files" "$here/known.txt" > "$said/files" 2>&1
 fi
-if want plug || want js || want lua || want python || want crowd || want chaos || want two || want update || want partners || want money || want week || want release; then
-  { [ -f "$out/modules/lua.wasm" ] && [ -f "$out/modules/quickjs.wasm" ] && [ -z "$(find "$core/plugins/guests" -newer "$out/modules/lua.wasm" -type f)" ]; } || { "$core/plugins/guests/build.sh" quickjs "$("$core/bench/modules.sh")/quickjs.wasm" "$out/modules/quickjs.wasm" >&2 && "$core/plugins/guests/build.sh" lua "$out/modules/lua.wasm" >&2 || exit 1; }
+if want plug || want js || want lua || want python || want crowd || want chaos || want two || want update || want partners || want money || want week || want release || want joined; then
+  { [ -f "$out/modules/lua.wasm" ] && [ -f "$out/modules/quickjs.wasm" ] && [ -z "$(find "$core/plugins/guests" -newer "$out/modules/lua.wasm" -type f)" ]; } || { "$core/plugins/guests/build.sh" quickjs "$out/modules/quickjs.wasm" >&2 && "$core/plugins/guests/build.sh" lua "$out/modules/lua.wasm" >&2 || exit 1; }
   "$here/../Guests/python.sh" "$out/modules" || exit 1
   build run; wit="$(mktemp -d "$out/wit.XXXX")"; dotnet "$out/run/attack2.dll" files "$wit"
   "$WIT_BINDGEN" c "$wit/game.wit" -w guest --out-dir "$wit" > "$out/wit.txt" 2>&1 || { cat "$out/wit.txt" >&2; exit 1; }
@@ -56,7 +56,7 @@ if want component; then
   about() { node "$core/tools/sign.mjs" about event "$1" "$files/$2.plain" "$files/$1.wasm" > /dev/null; }; about 1 1; about 3 3; about 4 1
   # For two versions of the app: the second module calls a function that only the second app has.
   sed 's/(module /(module (import "game" "gift" (func)) /; s/i32.const 1/i32.const 2/' "$files/1.wat" > "$files/gift.wat"; "$WASM_TOOLS" parse "$files/gift.wat" -o "$files/gift.plain"
-  named() { node "$core/tools/sign.mjs" about "$1" "$2" "$files/$3.plain" "$files/$1.$2.wasm" > /dev/null; }; named event-1 1 1; named event-2 1 gift; named event 2 gift
+  named() { node "$core/tools/sign.mjs" about "$1" "$2" "$files/$3.plain" "$files/$1.$2.wasm" > /dev/null; }; named event-1 1 1; named event-2 1 gift; named event 2 gift; named event 3 gift
   (cd "$files" && dotnet "$out/component/component.dll" "$here/known.txt" 1.wasm 1.wasm 3.wasm 4.wasm) > "$said/component" 2>&1
 fi
 if want scene; then
@@ -78,6 +78,13 @@ if want release; then
   (cd "$files/phone" && dotnet "$out/money/money.dll" "$files" "$here/known.txt" release tr-TR) > "$said/release-phone" 2>&1
   NODE_NO_WARNINGS=1 node "$here/release/team.mjs" "$core" "$files/team" > "$said/release-team" 2>&1
 fi
+if want joined; then
+  for v in 1 2; do dotnet build "$here/joined" -c Release -v q -nologo -clp:NoSummary -p:App=$v -o "$out/joined$v" > "$out/joined$v.txt" || { grep -m 5 " error " "$out/joined$v.txt" >&2; exit 1; }; done
+  files="$(mktemp -d "$out/joined.XXXX")"; "$here/joined/build.sh" "$out/joined1" "$out/joined2" "$out/modules" "$files" > /dev/null || exit 1; mkdir "$files/phone"
+  # One phone: app 1, its update, and back.
+  (cd "$files/phone"; n=0; for step in "1 app 1" "2 app 2" "1 app 1 again"; do n=$((n + 1)); dotnet "$out/joined${step%% *}/joined.dll" phone "${step#* }" "$files" "$here/known.txt" > "$said/joined-$n" 2>&1; done)
+  for how in objects constants; do dotnet "$out/joined1/joined.dll" $how "$files" "$here/known.txt" > "$said/joined-$how" 2>&1 & done; wait
+fi
 if want accident; then
   build accident; files="$(mktemp -d "$out/accident.XXXX")"; engines="$core/plugins/guests/engines"; guest() { dotnet "$out/accident/accident.dll" "$engines" "$here/known.txt" "$@"; }
   "$WASM_TOOLS" parse "$here/accident/holds.wat" -o "$files/holds.wasm"
@@ -92,6 +99,6 @@ if want partners; then
 fi
 if want many; then build many; dotnet "$out/many/many.dll" "$here/known.txt" > "$said/many" 2>&1; fi
 # Each part ends in a line "N tests, W wrong, K known faults"; the last line has their sum. A part that did not come to its end is wrong.
-for part in names ways files plug js lua python crowd chaos two many update app made-1 made-2 component scene money-numbers money-phone money-clock money-files accident-numbers accident-dead accident-holds accident-kotlin accident-versions week-component week-events week-generator release-phone release-team partners-five partners-one; do [ -f "$said/$part" ] || continue; echo "== $part"; cut -c1-500 "$said/$part"; grep -qE '^[0-9]+ tests, ' "$said/$part" || echo "1 tests, 1 wrong, 0 known faults" | tee -a "$said/$part"; done
+for part in names ways files plug js lua python crowd chaos two many update app made-1 made-2 component scene money-numbers money-phone money-clock money-files accident-numbers accident-dead accident-holds accident-kotlin accident-versions week-component week-events week-generator release-phone release-team joined-1 joined-2 joined-3 joined-objects joined-constants partners-five partners-one; do [ -f "$said/$part" ] || continue; echo "== $part"; cut -c1-500 "$said/$part"; grep -qE '^[0-9]+ tests, ' "$said/$part" || echo "1 tests, 1 wrong, 0 known faults" | tee -a "$said/$part"; done
 echo "== all"; echo "$out/modules"
 cat "$said"/* | awk '/^[0-9]+ tests, / { n += $1; w += $3; k += $5 } END { print n " tests, " w " wrong, " k " known faults"; exit w > 0 || n == 0 }'

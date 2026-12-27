@@ -239,7 +239,7 @@ plugins() {
   shift; [ $# -gt 0 ] || set -- kotlin java dart ocaml moonbit
   local one lower="$C/../lower/tool"
   cargo build -q --release --locked --target-dir "$lower" --manifest-path "$root/tools/lower/Cargo.toml"; mkdir -p "$C/plugins"
-  compile "WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES;WASM_NO_SNAPSHOTS;WASM_NO_JOIN;WASM_NO_TRACES" "$C/small"
+  compile "WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES;WASM_NO_SNAPSHOTS;WASM_NO_JOIN;WASM_NO_TRACES" "$C/small"
   cd "$(mktemp -d "$K/plugins.XXXX")"
   for one in "$@"; do
     # The compiler comes with the program in this language.

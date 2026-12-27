@@ -272,7 +272,61 @@ pub fn lower(wasm: &[u8], options: &Options) -> Lowered {
     let least = WasmFeatures::LIME1 | WasmFeatures::REFERENCE_TYPES | WasmFeatures::BULK_MEMORY;
     let imports = || Parser::new(0).parse_all(wasm).any(|p| matches!(p, Ok(Payload::ImportSection(r)) if r.clone().into_imports().any(|i| matches!(i, Ok(i) if matches!(i.ty, TypeRef::Memory(_))))));
     if Validator::new_with_features(least).validate_all(wasm).is_ok() && !(options.memory && imports()) { return Lowered { wasm: wasm.to_vec(), places: vec![] } }
+    if options.memory && imports() { if let Some((alone, from)) = no_threads(wasm) { return after(from, lower(&alone, options)) } }
     make(wasm, options, false).or_else(|| make(wasm, options, true)).unwrap()
+}
+
+/// A module that brings its memory shares it with nobody, so no thread can begin: the import wasi.thread-spawn becomes a function that gives -1, as the core does. None without that import.
+fn no_threads(wasm: &[u8]) -> Option<(Vec<u8>, Vec<(u64, u64)>)> {
+    struct Alone { spawn: u32, imported: u32, ty: u32 }
+    impl Reencode for Alone {
+        type Error = std::convert::Infallible;
+        // It becomes the first function behind the imports.
+        fn function_index(&mut self, f: u32) -> Result<u32, wasm_encoder::reencode::Error<Self::Error>> { Ok(if f == self.spawn { self.imported - 1 } else if f > self.spawn && f < self.imported { f - 1 } else { f }) }
+        fn parse_import_section(&mut self, to: &mut ImportSection, from: wasmparser::ImportSectionReader<'_>) -> Result<(), wasm_encoder::reencode::Error<Self::Error>> {
+            let mut functions = 0;
+            for i in from.into_imports() {
+                let i = i?;
+                if matches!(i.ty, TypeRef::Func(_)) { functions += 1; if functions == self.spawn + 1 { continue } }
+                to.import(i.module, i.name, self.entity_type(i.ty)?);
+            }
+            Ok(())
+        }
+        fn parse_function_section(&mut self, to: &mut FunctionSection, from: wasmparser::FunctionSectionReader<'_>) -> Result<(), wasm_encoder::reencode::Error<Self::Error>> {
+            to.function(self.ty);
+            wasm_encoder::reencode::utils::parse_function_section(self, to, from)
+        }
+        fn parse_code_section(&mut self, to: &mut CodeSection, from: wasmparser::CodeSectionReader<'_>) -> Result<(), wasm_encoder::reencode::Error<Self::Error>> {
+            to.function(&plain(&[], vec![I::I32Const(-1)]));
+            wasm_encoder::reencode::utils::parse_code_section(self, to, from)
+        }
+    }
+    let types = Validator::new_with_features(features() | WasmFeatures::STACK_SWITCHING).validate_all(wasm).ok()?;
+    let types = types.as_ref();
+    let mut all = Alone { spawn: u32::MAX, imported: 0, ty: 0 };
+    let bodies = |wasm: &[u8]| -> Vec<Vec<u64>> { Parser::new(0).parse_all(wasm).filter_map(|p| if let Ok(Payload::CodeSectionEntry(b)) = p { Some(b.get_operators_reader().unwrap().into_iter_with_offsets().map(|o| o.unwrap().1 as u64).collect()) } else { None }).collect() };
+    for p in Parser::new(0).parse_all(wasm) {
+        if let Ok(Payload::ImportSection(r)) = p { for i in r.into_imports() { let i = i.unwrap(); if let TypeRef::Func(t) = i.ty {
+            let f = types[types.core_type_at_in_module(t)].unwrap_func();
+            if (i.module, i.name) == ("wasi", "thread-spawn") && (f.params(), f.results()) == (&[ValType::I32], &[ValType::I32]) { all.spawn = all.imported; all.ty = t }
+            all.imported += 1;
+        } } }
+    }
+    let old = bodies(wasm);
+    if all.spawn == u32::MAX || old.is_empty() { return None }
+    let mut made = Module::new();
+    all.parse_core_module(&mut made, Parser::new(0), wasm).unwrap_or_else(|e| fail(&e.to_string()));
+    let made = made.finish();
+    let mut places = vec![];
+    for (k, new) in bodies(&made).into_iter().enumerate() { if k == 0 { places.push((new[0], 0)) } else { places.extend(new.into_iter().zip(old[k - 1].iter().copied())) } }
+    Some((made, places))
+}
+
+/// The places of a module that was changed before it came here: from gives those between.
+fn after(from: Vec<(u64, u64)>, mut made: Lowered) -> Lowered {
+    // What stands before an instruction or is one of several that it became belongs to it. What has the place 0 comes from nowhere.
+    made.places.retain_mut(|x| { let k = from.partition_point(|f| f.0 <= x.1); if k > 0 { x.1 = from[k - 1].1 } k > 0 && x.1 > 0 });
+    made
 }
 
 fn features() -> WasmFeatures { WasmFeatures::default() | WasmFeatures::LEGACY_EXCEPTIONS | WasmFeatures::CUSTOM_PAGE_SIZES | WasmFeatures::WIDE_ARITHMETIC | WasmFeatures::COMPACT_IMPORTS | WasmFeatures::THREADS | WasmFeatures::MEMORY_CONTROL }
@@ -281,10 +335,7 @@ fn features() -> WasmFeatures { WasmFeatures::default() | WasmFeatures::LEGACY_E
 fn switching(wasm: &[u8], options: &Options) -> Lowered {
     if let Err(e) = Validator::new_with_features(features() | WasmFeatures::STACK_SWITCHING).validate_all(wasm) { fail(&e.to_string()) }
     let (calls, from) = crate::switching::calls(wasm, false);
-    let mut made = lower(&calls, options);
-    // What stands before an instruction or is one of several that it became belongs to it. The glue behind the module's own functions comes from nowhere.
-    made.places.retain_mut(|x| { let k = from.partition_point(|f| f.0 <= x.1); if k > 0 { x.1 = from[k - 1].1 } k > 0 && x.1 > 0 });
-    made
+    after(from, lower(&calls, options))
 }
 
 /// None when it turns out that functions need their types while the module runs, for which there has to be a heap: objects.

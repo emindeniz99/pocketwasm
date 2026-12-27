@@ -4,8 +4,7 @@
 
 | File | Holds | Licence |
 |---|---|---|
-| `quickjs.wasm` | [QuickJS-ng](https://github.com/quickjs-ng/quickjs) 0.18.0 | MIT |
-| | [quickjs-wasi](https://www.npmjs.com/package/quickjs-wasi) 3.11.0, which built it | MIT |
+| `quickjs.wasm` | [QuickJS-ng](https://github.com/quickjs-ng/quickjs) 0.18.0, changed by [quickjs.patch](../quickjs.patch) | MIT |
 | `lua.wasm` | [Lua](https://www.lua.org) 5.5.1 | MIT |
 | both | [wasi-libc](https://github.com/WebAssembly/wasi-libc) with [musl](https://musl.libc.org) and a part of cloudlibc | MIT, BSD with two clauses |
 | both | the code between them and C#, of this project | [as the project](../../../LICENSE) |
@@ -18,10 +17,6 @@ For QuickJS-ng:
 > Copyright (c) 2017-2024 Charlie Gordon
 > Copyright (c) 2023-2026 Ben Noordhuis
 > Copyright (c) 2023-2026 Saúl Ibarra Corretgé
-
-For quickjs-wasi:
-
-> Copyright (c) 2026 Vercel, Inc.
 
 For Lua:
 

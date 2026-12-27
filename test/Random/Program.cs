@@ -150,6 +150,41 @@ static class Program
             Console.WriteLine(what + "\n  V8   " + want + "\n  here " + got);
     }
 
+    // AGAIN: each group of modules a second time, with the same Module objects in a new store. The code that the first time made has to be right there.
+    static readonly bool again = Environment.GetEnvironmentVariable("AGAIN") != null;
+    static readonly Dictionary<string, Module> read = new Dictionary<string, Module>();
+
+    static Module Read(string text)
+    {
+        if (!read.TryGetValue(text, out Module m))
+        {
+            m = new Module(Convert.FromBase64String(text));
+            if (again)
+                read[text] = m;
+        }
+        return m;
+    }
+
+    static IEnumerable<string> Lines(string file)
+    {
+        var group = new List<string>();
+        foreach (string line in File.ReadLines(file))
+        {
+            if (line[0] == 'M' || line[0] == 'G')
+            {
+                foreach (string one in group)
+                    yield return one;
+                group.Clear();
+                read.Clear();
+            }
+            if (again)
+                group.Add(line);
+            yield return line;
+        }
+        foreach (string one in group)
+            yield return one;
+    }
+
     static int Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -167,7 +202,7 @@ static class Program
 #if WASM_BROWSER
         var all = new List<Instance>();
 #endif
-        foreach (string line in File.ReadLines(a[0]))
+        foreach (string line in Lines(a[0]))
         {
             string[] p = line.Split('\t');
             if (p[0] == "M")
@@ -189,7 +224,7 @@ static class Program
                     var made = new Instance[p.Length - 2];
                     for (int i = 0; i < made.Length; i++)
                     {
-                        var module = new Module(Convert.FromBase64String(p[2 + i]));
+                        Module module = Read(p[2 + i]);
 #if WASM_BROWSER
                         // The modules of "make.js alone", in the browser's own engine: test/Browser.
                         if (Browser.Use(module, out string why))
@@ -306,7 +341,7 @@ static class Program
     // A module of objects.js. h.c collects, h.e gives a reference to C# back.
     static Instance[] Objects(string module)
     {
-#if !WASM_NO_GC || WASM_LOWERED
+#if !WASM_NO_GC || !WASM_NO_LOWERED && !WASM_NO_PIECES
         try
         {
             var store = new Store(new Limits { Registers = 1 << 18, Fuel = 1000000000 });
@@ -316,7 +351,7 @@ static class Program
             var imports = new Imports()
                 .Add("h", "c", ":", c =>
                 {
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
                     if (c.Caller.Export("lower.collect") is Function collect)
                         collect.Call();
 #endif
@@ -330,10 +365,10 @@ static class Program
                 })
                 .Add("h", "e", "e:e", c => c.Long(0) == 0 ? 5 : c.Long(0));
 #endif
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(imports);
 #endif
-            return new[] { new Instance(new Module(Convert.FromBase64String(module)), imports, store) };
+            return new[] { new Instance(Read(module), imports, store) };
         }
         catch (Exception e)
         {
@@ -346,7 +381,7 @@ static class Program
     static Imports Hosts()
     {
         var imports = new Imports();
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
         Lowered.AddTo(imports);
 #endif
         imports.Add("h", "i", "i:i", c =>

@@ -37,7 +37,7 @@ static class Program
                 else if (one.Kind == ExternKind.Table)
                     imports.Add(one.Module, one.Name, new Table(store, 'r', (int)one.Min));
             }
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(imports);
 #endif
             try

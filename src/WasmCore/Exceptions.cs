@@ -79,7 +79,7 @@ namespace WasmCore
 #if !WASM_NO_SIMD
                 wide |= tag != null && tag.Type.Wide;
 #endif
-                store.Spend(k);
+                Spend(k);
                 for (; k > 0; k--)
                     Push(L + n, 0);
                 Go(l);
@@ -314,8 +314,9 @@ namespace WasmCore
             Spend(all);
             if (found * 2 > old.Length)
             {
-                Take(old.Length * 64L, "exceptions");
+                Room(old.Length * 64L, "exceptions");
                 Array.Resize(ref caught, old.Length * 2);
+                Take(old.Length * 64L);
             }
         }
 

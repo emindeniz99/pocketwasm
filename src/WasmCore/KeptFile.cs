@@ -90,6 +90,13 @@ namespace WasmCore
             return new IOException("the device takes no file of this size", e);
         }
 
+        /// <summary>A file that can be read need not be on the disk: whoever wrote it may have ended before Create was over.</summary>
+        public static void Flush(string path)
+        {
+            using (var file = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read, 1))
+                file.Flush(true);
+        }
+
         /// <summary>Whether it is gone. Another program may have it, such as a virus scanner.</summary>
         public static bool Delete(string path)
         {

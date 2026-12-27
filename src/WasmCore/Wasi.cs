@@ -39,7 +39,7 @@ namespace WasmCore
             NotSupported = 58,
             NoPlaces = 70;
 
-#if WASM_ATOMICS || WASM_LOWERED
+#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
         // It belongs to another module than the others: "wasi".
         const string Spawn = "thread-spawn";
 #endif
@@ -49,7 +49,7 @@ namespace WasmCore
             "args_sizes_get ii:i args_get ii:i environ_sizes_get ii:i environ_get ii:i clock_res_get ii:i clock_time_get ili:i random_get ii:i proc_exit i: sched_yield :i "
             + "fd_write iiii:i fd_read iiii:i fd_fdstat_get ii:i fd_close i:i fd_prestat_get ii:i fd_prestat_dir_name iii:i "
             + "fd_seek ilii:i fd_tell ii:i fd_pread iiili:i fd_pwrite iiili:i"
-#if WASM_ATOMICS || WASM_LOWERED
+#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
             + " "
             + Spawn
             + " i:i"
@@ -63,7 +63,7 @@ namespace WasmCore
             for (int i = 0; i < names.Length; i += 2)
             {
                 string name = Name;
-#if WASM_ATOMICS || WASM_LOWERED
+#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
                 if (names[i + 1] == Spawn)
                     name = "wasi";
 #endif
@@ -134,7 +134,7 @@ namespace WasmCore
                 case 17:
                 case 18:
                     return (uint)c.Int(0) > 2 ? BadFile : NoPlaces;
-#if WASM_ATOMICS || WASM_LOWERED
+#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
                 case 19:
                     // No thread starts here. pthread_create gives EAGAIN then, and a thread of Rust an error.
                     return -1;

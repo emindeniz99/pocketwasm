@@ -19,7 +19,7 @@ compare() { # FOLDER WHAT [FOLDER OF OUR FILES, PROGRAM]
   grep -v REFUSED "$cache/$1-ours.txt" | grep -Fxv -f "$cache/$1-v8.txt" | cut -c1-300 || true
 }
 if [ -z "${SMALL:-}" ]; then build WASM_ATOMICS bin; compare files "as they are"; compare translated "translated"; exit; fi
-build "WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES" small
+build "WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES" small
 cargo build -q --release --locked --target-dir "$cache/lower" --manifest-path "$core/tools/lower/Cargo.toml"
 for one in files translated; do
   mkdir -p "$cache/small-$one"; for f in "$cache/$one"/*; do "$cache/lower/release/lower" "$f" "$cache/small-$one/${f##*/}" || echo "not translated: ${f##*/}"; done

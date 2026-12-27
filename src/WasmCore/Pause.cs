@@ -24,7 +24,11 @@ namespace WasmCore
         // The one that stood in the store when this one began.
         internal Execution Before;
         internal Pending Waits;
+#if WASM_COMPONENTS
+
+        // Whether it is in the main loop now. Only a component lets a call go on in the middle of another one.
         internal bool Runs;
+#endif
 
         // The steps of the slices that are over, and what this one may take. The bytes that count for it.
         internal long Used,
@@ -111,7 +115,7 @@ namespace WasmCore
         // Of a function without a signature, see Function.
         internal bool Loose;
 
-#if WASM_ATOMICS || WASM_LOWERED
+#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
         // Of memory.atomic.wait: where it waits, and until when.
         internal Memory Memory;
         internal long Place,
@@ -131,6 +135,7 @@ namespace WasmCore
 #if !WASM_NO_STACKS
         // Of the function "wait" of stacks: it waits for the result of any of them.
         internal Stacks Group;
+        internal int Turns;
 #endif
 
         // Another thread may give them.
@@ -144,11 +149,11 @@ namespace WasmCore
 
         internal bool IsHere(Store store)
         {
-#if WASM_ATOMICS || WASM_LOWERED
+#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
             store.Look(this);
 #endif
 #if !WASM_NO_STACKS
-            if (Group != null && Results == null && Group.Came() != 1)
+            if (Group != null && Results == null && (Group.Turns != Turns || Group.Came() != 1))
                 Results = new long[0];
 #endif
             return Results != null;
@@ -162,9 +167,13 @@ namespace WasmCore
             for (int i = 0; i < results.Length; i++)
                 if (!Bits.Fits(results[i], Type.Results[i]))
                     Fail.Argument("result " + i + " is more than 32 bits: " + results[i]);
-            if (Results != null)
-                Fail.State("the results are there already");
-            Results = results;
+            // Two threads may come at once, and one of them has to hear that it was late.
+            lock (this)
+            {
+                if (Results != null)
+                    Fail.State("the results are there already");
+                Results = results;
+            }
         }
     }
 
@@ -265,7 +274,12 @@ namespace WasmCore
         {
             int moved = 0;
             Execution y = paused;
-            if (y != null && y != x && !y.Runs)
+            // Without components none runs now: Go and Aside are only here outside of all calls.
+            if (y != null && y != x
+#if WASM_COMPONENTS
+                && !y.Runs
+#endif
+            )
             {
                 moved = y.Size = top - y.At;
                 y.Calls = (depth - y.Bottom) * 3;
@@ -355,8 +369,10 @@ namespace WasmCore
                 Fail.State("a C# function that a module called cannot go on with another call");
             if (x.IsWaiting)
                 return false;
+#if WASM_COMPONENTS
             if (x.Runs)
                 Fail.State("the call runs already");
+#endif
             OnThread thread = Here();
             Function f = x.Function;
             bool stays = false,
@@ -377,7 +393,9 @@ namespace WasmCore
             reserve = Ints.Min(limits.Fuel, MostFuel);
             nesting = 1;
             running = x;
+#if WASM_COMPONENTS
             x.Runs = true;
+#endif
 #if !WASM_NO_TRACES
             where = 0;
 #endif
@@ -400,7 +418,7 @@ namespace WasmCore
                 throw;
             }
 #endif
-            catch (Exception e) when (!inHost && !(e is WasmTrap))
+            catch (Exception e) when ((!inHost || e is OutOfMemoryException) && !(e is WasmTrap))
             {
                 WasmTrap trap = Converted(e, true);
 #if !WASM_NO_TRACES
@@ -411,7 +429,9 @@ namespace WasmCore
             finally
             {
                 x.Used += x.Given - reserve - Fuel;
+#if WASM_COMPONENTS
                 x.Runs = false;
+#endif
                 nesting = 0;
                 running = null;
                 inHost = false;
@@ -500,7 +520,7 @@ namespace WasmCore
             x.Held = 0;
             x.Registers = x.High = null;
             x.Frames = null;
-#if WASM_ATOMICS || WASM_LOWERED
+#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
             x.Waits?.End();
 #endif
             x.Waits = null;
@@ -521,7 +541,11 @@ namespace WasmCore
             // One that does not lie on the stack can go at any time.
             if (x.At >= 0 && x.Apart < 0)
             {
-                if (nesting > 0 || x.Runs)
+                if (nesting > 0
+#if WASM_COMPONENTS
+                    || x.Runs
+#endif
+                )
                     Fail.State("a module of the store is running");
                 Leave(x);
                 return;

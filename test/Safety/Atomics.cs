@@ -62,8 +62,29 @@ static class Atomics
             .Bytes();
     }
 
+    // A function that waits calls one of the store, which the store makes when it is needed first. Its number is in no list of the instance.
+    static void Again(Action<bool, string> check)
+    {
+        Module module = Made(3);
+        for (int i = 0; i < 2; i++)
+        {
+            var store = new Store { Now = () => 0 };
+            var memory = new Memory(store, 1, 2);
+#if !TRANSLATED
+            memory.Shared = true;
+#endif
+            var imports = new Imports().Add("e", "h", "i:i", c => 0).Add("e", "m", memory);
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
+            Lowered.AddTo(imports);
+#endif
+            var one = new Instance(module, imports, store);
+            check(one.Call("wait", 0, 5, -1) == 11, "a wait in store " + i + " of one module");
+        }
+    }
+
     public static void All(Action<bool, string> check)
     {
+        Again(check);
         long clock = long.MaxValue - 5000;
         HostFunction h = c => 0;
         var store = new Store { Now = () => clock };
@@ -76,7 +97,7 @@ static class Atomics
 #endif
         var imports = new Imports().Add("e", "h", "i:i", c => h(c)).Add("e", "m", memory);
         imports.Add("e", "own", new Memory(store, 1, 2));
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
         Lowered.AddTo(imports);
 #endif
         var module = Made(3);

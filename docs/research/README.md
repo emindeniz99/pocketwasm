@@ -17,6 +17,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [Bytes that buy nothing: 6.6 KB less in Tiny](2026-12-27-bytes-that-buy-nothing.md)
 - [The fast form, growing registers and the per-thread count, as a stranger](2026-12-27-fast-form-attack.md)
 - [Attacking the fast form: the register window without a per-cell check](2026-12-27-fast-form-cells-attack.md)
+- [Fast scripts with one tick](2026-12-27-fast-scripts-with-one-tick.md)
 - [Fewer cells: what the register code still does in two that fits into one](2026-12-27-fewer-cells.md)
 - [Files as a tick of their own, and what a real folder costs](2026-12-27-files-a-tick-of-their-own.md)
 - [The second attack on the file system of plugins](2026-12-27-files-attack-again.md)
@@ -34,6 +35,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [On an iPad](2026-12-27-on-an-ipad.md)
 - [One thread for all stores](2026-12-27-one-thread-for-all-stores.md)
 - [One way for scripts, and a component for them](2026-12-27-one-way-for-scripts.md)
+- [QuickJS in half the time](2026-12-27-quickjs-in-half-the-time.md)
 - [Ready for years: what was discussed on one evening, and what came of it](2026-12-27-ready-for-years.md)
 - [Registers that begin small](2026-12-27-registers-that-grow.md)
 - [RISC-V as a guest: a one-day trial](2026-12-27-risc-v-trial.md)
@@ -55,7 +57,9 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [Ways to pass values between a game and its plugins](2026-12-27-ways-to-pass-values.md)
 - [WebAssembly, or what else could carry the plugins](2026-12-27-webassembly-or-what.md)
 - [What a script's call of the game costs, in bytes and in time](2026-12-27-what-a-script-call-costs.md)
+- [Where the time of an event goes](2026-12-27-where-an-event-goes.md)
 - [Where an event saves](2026-12-27-where-an-event-saves.md)
+- [Where joined work meets](2026-12-27-where-joined-work-meets.md)
 - [Why did the event not start on this phone?](2026-12-27-why-did-it-not-start.md)
 
 ## 2026-12-26

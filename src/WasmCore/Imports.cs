@@ -128,8 +128,8 @@ namespace WasmCore
 
         public Imports() { }
 
-#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
-        // What a class with [Guest] looks at in a module that takes its functions.
+#if WASM_GUESTS && (!WASM_NO_GUEST_PLUGINS || WASM_COMPILED)
+        // What a class with [Guest] or a ScriptHost looks at in a module that takes its functions.
         internal Action<Module> Looks;
 #endif
 
@@ -143,7 +143,7 @@ namespace WasmCore
             foreach (var one in other.items)
                 items.Add(one.Key, one.Value);
             MissingFunctionsTrap = other.MissingFunctionsTrap;
-#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+#if WASM_GUESTS && (!WASM_NO_GUEST_PLUGINS || WASM_COMPILED)
             Looks = other.Looks;
 #endif
         }
@@ -195,17 +195,19 @@ namespace WasmCore
         internal Extern Find(Store store, Item wanted, out bool made)
         {
             made = true;
-            string name = wanted.Module + "." + wanted.Name;
             items.TryGetValue(Key(wanted.Module, wanted.Name), out object found);
-            if (found is Host host)
-            {
-                if (wanted.Kind == ExternKind.Function && (host.Type ?? wanted.Function).Key == wanted.Function.Key)
-                    return new Function(store, store.Intern(wanted.Function), null, host.Function)
-                    {
-                        Loose = host.Type == null,
-                    };
-            }
-            else if (found is Extern item)
+            if (
+                found is Host host
+                && wanted.Kind == ExternKind.Function
+                && (host.Type ?? wanted.Function).Key == wanted.Function.Key
+            )
+                return new Function(store, store.Intern(wanted.Function), null, host.Function)
+                {
+                    Loose = host.Type == null,
+                };
+            // Only now: with this text and the object for the function below, each import of an event cost 300 bytes.
+            string name = wanted.Module + "." + wanted.Name;
+            if (found is Extern item)
             {
                 if (item.Store != store)
                     Fail.Unlinkable("the import is of another store: " + name);
@@ -215,7 +217,7 @@ namespace WasmCore
             }
 #if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
             // What guest.kt asks for the words of an exception.
-            else if (name == "guest.again" && wanted.Kind == ExternKind.Function)
+            else if (found == null && name == "guest.again" && wanted.Kind == ExternKind.Function)
                 return new Function(
                     store,
                     store.Intern(wanted.Function),
@@ -226,7 +228,7 @@ namespace WasmCore
                         Store.Told
                 );
 #endif
-            else if (MissingFunctionsTrap && wanted.Kind == ExternKind.Function)
+            else if (found == null && MissingFunctionsTrap && wanted.Kind == ExternKind.Function)
                 return new Function(store, store.Intern(wanted.Function), null, call =>
                 {
                     Fail.Trap("nothing gives the function " + name);

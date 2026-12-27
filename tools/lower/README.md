@@ -103,7 +103,7 @@ Console.WriteLine($"lower: {shop.Call("raise", -5)}");
 `Ticks` builds the core without garbage collection, typed references, exceptions and SIMD, as a small app has it:
 
 ```sh run
-dotnet run --project game "-p:Ticks=WASM_LOWERED%3BWASM_NO_GC%3BWASM_NO_FUNCTION_REFERENCES%3BWASM_NO_EXCEPTIONS%3BWASM_NO_SIMD%3BWASM_NO_RELAXED_SIMD"
+dotnet run --project game "-p:Ticks=WASM_NO_GC%3BWASM_NO_FUNCTION_REFERENCES%3BWASM_NO_EXCEPTIONS%3BWASM_NO_SIMD%3BWASM_NO_RELAXED_SIMD"
 ```
 
 ```text
@@ -112,7 +112,7 @@ raised: 3, best: 22
 lower: -1
 ```
 
-**In Unity** put the new `shop.wasm` below `Assets`, or on your server. In *Project Settings > WebAssembly* choose *Tiny*, then *Custom* with *Translated modules* and, for the random bytes and `println`, *WASI*. The component does the rest, and you call it:
+**In Unity** put the new `shop.wasm` below `Assets`, or on your server. In *Project Settings > WebAssembly* *Tiny* has all that it needs but WASI, for the random bytes and `println`: take that tick, or put WASI into the plugin with [`alone.mjs`](../../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) before you translate it. The component does the rest, and you call it:
 
 ```csharp
 plugin.Imports.Add("game", "coins", ":i", c => coins);      // in Awake
@@ -137,7 +137,7 @@ It takes a quarter of a second for Kotlin's 195 KB, and the same file comes out 
 - **`-room 64`** sets how many megabytes each memory of the module may grow to when it needs objects or has several memories. Without it that is 4 in front of objects and 32 in front of another memory. Languages with objects use their memory only for texts that go in and out and for files: give a plugin that reads a file of 10 MB `-room 16`. The room counts against `Limits.Bytes`, and takes no memory in the phone until somebody writes there.
 - **`-hide`** takes a module that offers things which the game cannot see: a second memory, a table of objects, a function that takes an exception. `wasm-merge` leaves such exports behind. Without `-hide` the tool refuses the module and says which it is.
 
-- **`-memory`** lets a module bring the memory that it would import. Programs for threads import theirs, and then the game has to make it: with this option it does not. Leave it out when the game runs the threads, because they are instances that share the memory.
+- **`-memory`** lets a module bring the memory that it would import. Programs for threads import theirs, and then the game has to make it: with this option it does not. The start of a thread, `wasi.thread-spawn`, gives -1 then without a function of the game, so the program does the work itself or says that it cannot. Leave it out when the game runs the threads, because they are instances that share the memory.
 
 ### Two modules that belong together
 
@@ -164,7 +164,7 @@ An exception that leaves a translated module ends in the trap `unreachable`, and
 
 ## In the game
 
-Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, 6 to 7 KB of a download (ARM64, `-Os`, stripping High and Minimal), and memory in pieces, which `WASM_NO_PIECES` takes out:
+Kotlin and the others with objects want one line, which the component of the Unity package has. It is 3 to 4 KB of a download (ARM64, `-Os`, stripping High and Minimal), which `WASM_NO_LOWERED` takes out. `WASM_NO_PIECES` takes it out too, for it needs memory in pieces:
 
 ```csharp
 Imports imports = Lowered.AddTo(new Imports());
@@ -191,9 +191,9 @@ An object that a module turned into an `externref` lives as long as its instance
 
 ### On the phone
 
-`lower.wasm` runs on the smallest core too, for a game that lets its players load modules. It is 328 KB zipped, and takes 40 to 470 ms for a file of 12 to 284 KB on the machine of the table above. A Moto G Play 2024 took 0.8 s for 119 KB and 1.3 s for 194 KB with the tool of the day before, which was 15% slower, and made the same file. Translate a file once and keep it.
+`lower.wasm` runs on the smallest core too, for a game that lets its players load modules. It is 339 KB zipped, and takes 40 to 470 ms for a file of 12 to 284 KB on the machine of the table above. A Moto G Play 2024 took 0.8 s for 119 KB and 1.3 s for 194 KB with the tool of the day before, which was 15% slower, and made the same file. Translate a file once and keep it.
 
-`CARGO_PROFILE_RELEASE_OPT_LEVEL=3 tools/lower/build.sh out` makes a tool that takes a quarter less time and is 441 KB zipped.
+`CARGO_PROFILE_RELEASE_OPT_LEVEL=3 tools/lower/build.sh out` makes a tool that takes a quarter less time and is 457 KB zipped.
 
 ```csharp
 static byte[] Lower(byte[] tool, byte[] module)

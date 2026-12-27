@@ -1,4 +1,4 @@
-#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || WASM_LOWERED
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || TRANSLATED
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -36,7 +36,7 @@ static class Official
             if (native ? !file.EndsWith(".calls.wasm") && !file.EndsWith("glue.wasm") : true)
                 files.Add(file);
         files.Sort(StringComparer.Ordinal);
-#if !WASM_LOWERED
+#if !TRANSLATED
         byte[] glue = File.ReadAllBytes(Path.Combine(folder, "glue.wasm"));
 #endif
         for (int round = 0; round < rounds; round++)
@@ -68,7 +68,7 @@ static class Official
                         }
                     );
                     var imports = new Stacks(store).AddTo(new Imports());
-#if WASM_LOWERED
+#if TRANSLATED
                     Lowered.AddTo(imports);
 #else
                     if (!native)
@@ -96,7 +96,7 @@ static class Official
                                 {
                                     trapped++;
                                 }
-#if !WASM_LOWERED
+#if !TRANSLATED
                                 if (again == 0)
                                     store.Collect();
 #endif
@@ -148,7 +148,7 @@ static class Official
             foreach (string t in new[] { "i32:i", "i64:l" })
                 imports.Add("spectest", "print_" + t.Split(':')[0], t.Split(':')[1] + ":", c => 0);
             stacks.AddTo(imports);
-#if WASM_LOWERED
+#if TRANSLATED
             // Each module has the glue in itself, and tools/lower has translated both.
             Lowered.AddTo(imports);
 #else
@@ -175,7 +175,7 @@ static class Official
                             store
                         );
                         good++;
-#if !WASM_LOWERED
+#if !TRANSLATED
                         if (native && Array.IndexOf(named[""].Module.ExportNames, "takes") >= 0)
                             try
                             {
@@ -243,7 +243,7 @@ static class Official
                 {
                     got =
                         e.Kind == TrapKind.Exception ? "exception"
-#if WASM_LOWERED
+#if TRANSLATED
                         : f[0] == "exception" && e.Report().Contains("lower.uncaught_exception") ? "exception"
 #endif
                         : e.Kind == TrapKind.Trap ? "trap"

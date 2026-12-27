@@ -60,7 +60,7 @@ il2cpp() {
   [ "${CHECKS:-on}" = on ] || checks=()
   local linker=(--platform=Linux --architecture=x64) converter=(--platform=Linux --architecture="${ARCH:-x64}")
   [ -z "${WEB:-}" ] || { linker=(--platform=WebGL --architecture=EmscriptenJavaScript); converter=("${linker[@]}"); }
-  hash="$({ cat "$dlls"/*.dll "$project/src/WasmCore/Checks.cs" "${main#@}" $xml "$bench/build.py"; [ "${main#@}" = "$main" ] || grep "^/" "${main#@}" | xargs cat; echo "$level ${OPT:-} ${ARCH:-x64}${FLAGS:+ $FLAGS}${LINK:+ $LINK}${CONVERT:+ $CONVERT}"; [ ${#checks[@]} -gt 0 ] || echo off; [ -z "${WEB:-}" ] || { echo "$WEB ${STACK:-} ${LINK:-}"; cat "$bench/web.py"; }; } | sha256sum | cut -c1-12)"
+  hash="$({ cat "$dlls"/*.dll "$project/src/WasmCore/Checks.cs" "${main#@}" $xml "$bench/build.py"; [ "${main#@}" = "$main" ] || grep "^/" "${main#@}" | xargs cat; echo "$level ${OPT:-} ${ARCH:-x64}${FLAGS:+ $FLAGS}${LINK:+ $LINK}${CONVERT:+ $CONVERT}${HEAP:+ $(sha256sum < "$HEAP")}"; [ ${#checks[@]} -gt 0 ] || echo off; [ -z "${WEB:-}" ] || { echo "$WEB ${STACK:-} ${LINK:-}"; cat "$bench/web.py"; }; } | sha256sum | cut -c1-12)"
   out="$BENCH/build/$1-$hash"; echo "$out"
   if [ ! -f "$out/made" ]; then
     mkdir -p "$out/in"
@@ -82,7 +82,7 @@ il2cpp() {
   [ ! -f "$out/made" ] || return 0
   if [ -n "${WEB:-}" ]; then
     python3 "$bench/web.py" "$BENCH/6000.0" "$out/cpp" "$out" "$BENCH/build/libil2cpp-web-$WEB${OPT:-}" $([ "$WEB" != wasm ] || echo new) > "$out/log" 2>&1 || { grep -m 5 -A 3 'error:' "$out/log" >&2 || tail -5 "$out/log" >&2; return 1; }
-  else python3 "$bench/build.py" "$UNITY/il2cpp" "$out/cpp" "$out" "$BENCH/build/libil2cpp-${ARCH:-x64}${OPT:-}${FLAGS:+-$(sha256sum <<< "$FLAGS" | cut -c1-8)}" "${ARCH:-x64}" "$BENCH/arm64" > "$out/log" 2>&1 || { grep -m 5 -A 3 'error:' "$out/log" >&2 || tail -5 "$out/log" >&2; return 1; }; fi
+  else python3 "$bench/build.py" "$UNITY/il2cpp" "$out/cpp" "$out" "$BENCH/build/libil2cpp-${ARCH:-x64}${OPT:-}${FLAGS:+-$(sha256sum <<< "$FLAGS${HEAP:+ $(cat "$HEAP")}" | cut -c1-8)}" "${ARCH:-x64}" "$BENCH/arm64" > "$out/log" 2>&1 || { grep -m 5 -A 3 'error:' "$out/log" >&2 || tail -5 "$out/log" >&2; return 1; }; fi
   touch "$out/made"
   # 60 of 75 MB, and a size table makes dozens of builds. KEEP=1 leaves them, to read the C++.
   [ -n "${KEEP:-}" ] || rm -r "${out:?}/in" "${out:?}/cpp" "${out:?}/obj" "${out:?}/linked"

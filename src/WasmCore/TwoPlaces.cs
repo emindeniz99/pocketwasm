@@ -10,15 +10,15 @@ namespace WasmCore
         // One thread of a game at a time. For another process of the same game see Write.
         static readonly object turn = new object();
 
-        // Null when there is no whole file, or none that this game may read just now, because a virus scanner or a backup has it.
-        static byte[] Read(string path, int place, out int version, out int mark)
+        // Null when there is no whole file, or none that this game may read just now, because a virus scanner or a backup has it. For Write the second is an error: it would take the place of the newest file for free.
+        static byte[] Read(string path, int place, bool writes, out int version, out int mark)
         {
             version = mark = 0;
             try
             {
                 return KeptFile.Read(path + "." + place, out version, out mark);
             }
-            catch (Exception e) when (KeptFile.IsOfFiles(e))
+            catch (Exception e) when (!writes && KeptFile.IsOfFiles(e))
             {
                 return null;
             }
@@ -28,10 +28,10 @@ namespace WasmCore
         public static byte[] Find(string path, Func<int, int, byte[], bool> takes)
         {
             lock (turn)
-                return Find(path, takes, out int place, out int version);
+                return Find(path, takes, false, out int place, out int version);
         }
 
-        static byte[] Find(string path, Func<int, int, byte[], bool> takes, out int place, out int version)
+        static byte[] Find(string path, Func<int, int, byte[], bool> takes, bool writes, out int place, out int version)
         {
             byte[] a,
                 b;
@@ -43,8 +43,8 @@ namespace WasmCore
             // Another process can write the first place after this one looked there, and delete the second before it looks there. So it looks again when both are empty. With five looks, a process that writes without a pause hid the file 1 or 2 times in 100,000.
             do
             {
-                a = Read(path, 0, out versionA, out markA);
-                b = Read(path, 1, out versionB, out markB);
+                a = Read(path, 0, writes, out versionA, out markA);
+                b = Read(path, 1, writes, out versionB, out markB);
             } while (a == null && b == null && ++looks < 10);
             for (int i = 0; i < 2; i++)
             {
@@ -84,7 +84,7 @@ namespace WasmCore
 #endif
             lock (turn)
                 using (
-                    new FileStream(
+                    var held = new FileStream(
                         path + ".lock",
                         FileMode.OpenOrCreate,
                         FileAccess.ReadWrite,
@@ -94,12 +94,19 @@ namespace WasmCore
                     )
                 )
                 {
-                    Find(path, takes, out int good, out int there);
+#if (UNITY_STANDALONE || UNITY_EDITOR) && !NET5_0_OR_GREATER
+                    // FileShare.None of Mono and IL2CPP keeps out their own process only, except on Windows. That of .NET keeps out all.
+                    held.Lock(0, 1);
+#endif
+                    Find(path, takes, true, out int good, out int there);
+                    // Now the good one is certain. Else the other place could have the only file that outlives the battery.
+                    if (good >= 0)
+                        KeptFile.Flush(path + "." + good);
                     if (good >= 0 && there > version && there <= last)
                         return;
                     int place = good == 0 ? 1 : 0;
                     KeptFile.Write(path + "." + place, version, mark, file);
-                    if (!keepsOlder || good < 0 || there >= version)
+                    if (With.SavedStarts && !keepsOlder || good < 0 || there >= version)
                         File.Delete(path + "." + (1 - place));
                 }
         }

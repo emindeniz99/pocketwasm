@@ -3,7 +3,7 @@
 With the define `WASM_ATOMICS` the core knows the proposal for [threads](https://github.com/WebAssembly/threads): atomic loads, stores and changes, `memory.atomic.wait` and `notify`, fences, and memories that are declared shared. It starts no thread and takes no lock. A store runs one thing at a time, so each instruction is whole by itself.
 Most programs that were built with threads do all their work on one when they have to. This part is for them.
 
-**A small app needs no define for it.** [tools/lower](../tools/lower/README.md#programs-for-threads) makes ordinary instructions of the atomic ones on your computer, and *Translated modules* (`WASM_LOWERED`) has the waiting. Everything on this page holds for such a module too, except that its memory is not declared shared any more: `store.MemoryFor(module)` makes the right one in both cases.
+**A small app needs no define for it.** [tools/lower](../tools/lower/README.md#programs-for-threads) makes ordinary instructions of the atomic ones on your computer, and the part *Translated modules*, which *Tiny* and *Full* have, does the waiting. Everything on this page holds for such a module too, except that its memory is not declared shared any more: `store.MemoryFor(module)` makes the right one in both cases.
 
 ## A program
 
@@ -39,7 +39,7 @@ The time comes from the clock of the device. `store.Now` puts another in its pla
 
 | Built with | It calls | Answer | What it makes of that |
 |---|---|---|---|
-| WASI (`wasm32-wasip1-threads` of Rust and C) | `wasi.thread-spawn` | -1, from the class `Wasi` with `WASM_ATOMICS` or `WASM_LOWERED` | `pthread_create` gives `EAGAIN`; `std::thread::Builder::spawn` an error, `Resource temporarily unavailable (os error 6)`; `std::thread::spawn` panics |
+| WASI (`wasm32-wasip1-threads` of Rust and C) | `wasi.thread-spawn` | -1, from the class `Wasi` with `WASM_ATOMICS` or the part for translated modules | `pthread_create` gives `EAGAIN`; `std::thread::Builder::spawn` an error, `Resource temporarily unavailable (os error 6)`; `std::thread::spawn` panics |
 | Emscripten | `env.__pthread_create_js` | what your C# function gives. 6 is `EAGAIN` | `pthread_create` gives that number |
 
 Programs that look at the answer go on with one thread. Some do not look: TensorFlow's kernels, asked for four threads, wait in a loop for workers that never began. In V8 that hangs. Here it ends at the limit of fuel, so ask such a library for one thread.

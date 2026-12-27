@@ -68,7 +68,7 @@ static class Program
                     return ++count;
                 });
             wasi.AddTo(imports, module);
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
             // Of a module of tools/lower: it waits by a function of the game.
             Lowered.AddTo(imports);
 #endif

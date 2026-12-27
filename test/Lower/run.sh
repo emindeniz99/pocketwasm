@@ -8,7 +8,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; "$here/../needs.sh" cargo; cache="${TESTS
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 # A folder for each clone: two of them can test at the same time.
 tool="$cache/lower/tool-$(cksum <<< "$here" | cut -d" " -f1)"; cargo build -q --release --locked --target-dir "$tool" --manifest-path "$here/../../tools/lower/Cargo.toml"; lower="$tool/release/lower"
-out="$(mktemp -d "$cache/lower/run.XXXX")"; ticks="WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
+out="$(mktemp -d "$cache/lower/run.XXXX")"; ticks="WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
 # APPS: a folder with the programs, made in another way: test/il2cpp.sh and test/mono.sh.
 play() { if [ -n "${APPS:-}" ]; then "$APPS/$1/app" "${@:2}"; else dotnet "$out/$1/${1,,}.dll" "${@:2}"; fi; }
 program() { [ -z "${APPS:-}" ] || return 0; dotnet build "$here/../$1" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$ticks\"" -o "$out/$1" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }; }
@@ -37,9 +37,9 @@ objects() {
   mkdir -p "$out/waits"; play Lower - waits "$out/waits" write; for one in "$out"/waits/*.wasm; do "$lower" "$one" "$one"; done
   play Lower - waits "$out/waits" || code=1
   # The same on a core that has objects of its own.
-  ticks=WASM_LOWERED program Lower; play Lower "$out/objects-lowered.wasm" "$out/values.wasm" || code=1
+  ticks= program Lower; play Lower "$out/objects-lowered.wasm" "$out/values.wasm" || code=1
   # And one that has threads and stacks of its own.
-  ticks="WASM_LOWERED;WASM_ATOMICS" program Lower; play Lower - waits "$out/waits" || code=1
+  ticks=WASM_ATOMICS program Lower; play Lower - waits "$out/waits" || code=1
 }
 damaged() {
   node --experimental-wasm-exnref "$here/../Random/objects.js" $((seed * 1000 + 800)) $((count * 4)) "simd exceptions damage" > "$out/damaged.txt"
@@ -64,6 +64,8 @@ module() {
   refused "publish.mjs" <<< '(component)'
   # -memory: the module brings the memory that it imports, with its maximum, whether it needs something else or not.
   for one in "1 4 shared" "1 4"; do wasm-tools parse - -o "$out/no.wasm" <<< "(module (import \"a\" \"m\" (memory $one)) (func (export \"f\") (result i32) (i32.load (i32.const 9))))"; "$lower" -memory "$out/no.wasm" "$out/x.wasm"; node "$out/tool/lower.mjs" -memory "$out/no.wasm" "$out/y.wasm"; cmp "$out/x.wasm" "$out/y.wasm" && [ "$(wasm-tools print "$out/x.wasm" | grep "memory")" = "  (memory (;0;) 1 4)" ] || { echo "WRONG -memory: $(wasm-tools print "$out/x.wasm")"; code=1; }; done
+  # And then nobody can start a thread.
+  wasm-tools parse "$here/alone.wat" -o "$out/no.wasm"; node "$out/tool/lower.mjs" -memory "$out/no.wasm" "$out/x.wasm"; node "$here/alone.mjs" "$out/x.wasm" || code=1
   # What only another module could use goes with -hide.
   local strange='(module (func (export "f") (param exnref)) (table (export "t") 1 anyref) (global (export "g") exnref (ref.null exn)) (func (export "h") (result i32) (i32.const 1)))'
   refused "reference to an exception" <<< "$strange"; wasm-tools parse - -o "$out/no.wasm" <<< "$strange"; "$lower" -hide "$out/no.wasm" "$out/x.wasm"; [ "$(wasm-tools print "$out/x.wasm" | grep -o 'export "[a-z]*"' | sort | tr '\n' ' ')" = 'export "h" ' ] || { echo "WRONG -hide leaves $(wasm-tools print "$out/x.wasm" | grep export)"; code=1; }
