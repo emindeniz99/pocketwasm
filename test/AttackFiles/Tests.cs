@@ -143,8 +143,11 @@ static partial class Program
     {
         // Random programs beside a dictionary, with an end or a fault somewhere: Model.cs. FUZZ in run.sh does more of them.
         // With the restarts and refusals too, and three things in a row.
-        foreach (string kinds in new[] { "n", "khat", "ft", "s", "khatr", "feo", "flo", "khafelstor" })
+        // Two parts for run.sh, which gives each a core.
+        foreach (string kinds in new[] { "n", "khat", "ft", "s" })
             Test("random/" + kinds, () => Fuzz(kinds, 1, 150, out _));
+        foreach (string kinds in new[] { "khatr", "feo", "flo", "khafelstor" })
+            Test("mixed/" + kinds, () => Fuzz(kinds, 1, 150, out _));
         Device();
         States();
         Game();

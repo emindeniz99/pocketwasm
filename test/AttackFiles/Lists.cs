@@ -310,34 +310,41 @@ static partial class Program
                 return null;
             });
         // As many names as the page allows, made by hand: a program needs hours for them.
-        Test("lists/200,000 short names", () => Uses(With(Names_(200000, i => "n" + i)), 200000, Say));
-        Test("lists/20,000 names that begin alike", () =>
+        Test("many/200,000 short names", () => Uses(With(Names_(200000, i => "n" + i)), 200000, Say));
+        Test("many/20,000 names that begin alike", () =>
             Uses(With(Names_(20000, i => new string('€', 230) + (100000 + i * 7919 % 100000))), 20000, Say)
         );
-        Test("lists/2,000 folders in each other, and 15,000 files at the end", () =>
-        {
-            var all = new List<Entry>();
-            for (int i = 1; i <= 2000; i++)
-                all.Add(
-                    new Entry
-                    {
-                        Number = i,
-                        Up = i - 1,
-                        Name = "d",
-                        IsFolder = true,
-                    }
-                );
-            for (int i = 0; i < 15000; i++)
-                all.Add(
-                    new Entry
-                    {
-                        Number = 2001 + i,
-                        Up = 2000,
-                        Name = "f" + i,
-                    }
-                );
-            return Uses(With(all), 15000, Say);
-        });
+        // What a large game may have.
+        Test("many/3 folders in each other, and 5,000 files at the end", () => Uses(With(Deep(3, 5000)), 5000, Say));
+        Test("many/2,000 folders in each other, and 15,000 files at the end", () =>
+            Uses(With(Deep(2000, 15000)), 15000, Say)
+        );
+    }
+
+    // Folders in each other, and files in the last one.
+    static List<Entry> Deep(int folders, int files)
+    {
+        var all = new List<Entry>();
+        for (int i = 1; i <= folders; i++)
+            all.Add(
+                new Entry
+                {
+                    Number = i,
+                    Up = i - 1,
+                    Name = "d",
+                    IsFolder = true,
+                }
+            );
+        for (int i = 1; i <= files; i++)
+            all.Add(
+                new Entry
+                {
+                    Number = folders + i,
+                    Up = folders,
+                    Name = "f" + i,
+                }
+            );
+        return all;
     }
 
     static void Say(string what)
