@@ -93,6 +93,7 @@ In Unity: *Project Settings > WebAssembly*, tick *Fast JavaScript* or *Fast Lua*
 
 - **It is for that very file.** `ScriptHost` compares the engine with the one that the C# was made of. When your server sent another one, it is interpreted as without the tick, and the Console says so in the editor and in development builds. `module.WhySlow` has the same line for a log of your own.
 - **An update of the package** brings the engine and its C# together. A server that sends the engine needs the new file for the new app: [which file for which app](new-version.md#a-new-version-of-the-app).
+- **In a WebGL game take [the browser's engine](browser.md#scripts) instead:** 10 to 22 times as fast, for 24 KB.
 - **The editor stays slow,** as do builds with Mono and those with the C++ configuration *Debug*. Such functions would take more of the thread's stack there than any limit knows. Measure on the device.
 - **Steps stay about the same,** 0.9 to 1.3 times, so the limit that you found in the editor fits the phone.
 

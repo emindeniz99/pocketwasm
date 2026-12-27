@@ -279,17 +279,53 @@ namespace Tests
             : name == "bad" ? Task.FromException<string>(new InvalidOperationException("no such page"))
             : Text2.Task;
 
+#if UNITY_WEBGL
+        // Task.Delay needs a thread, and a page has none: it never ends there. So the frame looks at the clock.
+        static readonly List<(DateTime, TaskCompletionSource<int>)> waits =
+            new List<(DateTime, TaskCompletionSource<int>)>();
+#endif
+
+        static Task Delay(int milliseconds)
+        {
+#if UNITY_WEBGL
+            var t = new TaskCompletionSource<int>();
+            waits.Add((DateTime.UtcNow.AddMilliseconds(milliseconds), t));
+            return t.Task;
+#else
+            return Task.Delay(milliseconds);
+#endif
+        }
+
+        /// <summary>The time until the next frame. A page does not sleep.</summary>
+        internal static void Frame()
+        {
+            DateTime from = DateTime.UtcNow;
+            do System.Threading.Thread.Sleep(1);
+            while (DateTime.UtcNow < from.AddMilliseconds(1));
+            Due();
+        }
+
+        /// <summary>In a page: ends what waited long enough.</summary>
+        internal static void Due()
+        {
+#if UNITY_WEBGL
+            foreach ((DateTime when, TaskCompletionSource<int> one) in waits.ToArray())
+                if (when <= DateTime.UtcNow && waits.Remove((when, one)))
+                    one.SetResult(0);
+#endif
+        }
+
         [GuestCanFail]
         public async Task<string> Get(string name)
         {
-            await Task.Delay(20);
+            await Delay(20);
             return name == "bad" ? throw new InvalidOperationException("no such file") : "file " + name;
         }
 
         // An answer that comes later and is one register.
         public async Task<int> Soon(int x)
         {
-            await Task.Delay(5);
+            await Delay(5);
             return x;
         }
 

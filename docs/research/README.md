@@ -28,6 +28,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [A second attack on the bindings for guests](2026-12-27-guests-attack.md)
 - [WaaS with Burst, and modules as C#, in real players](2026-12-27-in-real-players.md)
 - [Kotlin, Java and Dart and a class with [Guest]](2026-12-27-kotlin-from-the-class.md)
+- [Tiny, late plugins and fast scripts in a browser](2026-12-27-later-on-the-web.md)
 - [The life of a scene in Unity](2026-12-27-life-of-a-scene.md)
 - [The collector from the side of the game: pauses, stacks, snapshots, and other runtimes](2026-12-27-lowered-heap-attack-2.md)
 - [Attacking the C# collector for translated modules: the most dangerous door](2026-12-27-lowered-heap-attack.md)
