@@ -247,7 +247,7 @@ namespace UnityEngine
 #if !TRIAL
     public class MonoBehaviour : Behaviour
     {
-        internal bool HasStarted;
+        public bool HasStarted;
 
         public Coroutine StartCoroutine(IEnumerator routine)
         {
