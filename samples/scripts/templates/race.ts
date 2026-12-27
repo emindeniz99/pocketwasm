@@ -1,7 +1,7 @@
 // Template: win so many levels while the event runs, and get a reward. It hears of each level from the game and shows how far the player is. A game without a view, or one that does not tell of levels, shows nothing.
-import { changeView, facts, giveReward, group, has, hideBadge, hideView, loadPicture, nameOf, openScreen, playEffect, save, saved, showBadge, showView, showWindow, track, type Happening, type Item, type Part } from "game"
+import { bought, changeView, facts, giveReward, group, has, hideBadge, hideView, level, loadPicture, nameOf, openScreen, playEffect, save, saved, showBadge, showView, showWindow, track, type Happening, type Item, type Part } from "game"
 
-interface Settings { id: string; title: string; second: string; text: string; levels: number; until: string; play: string; badge: string; done: string; close: string; picture: string; items: Item[]; minimumDays: number }
+interface Settings extends Players { id: string; title: string; second: string; text: string; levels: number; until: string; play: string; badge: string; done: string; close: string; picture: string; items: Item[] }
 
 let settings: Settings | null = null, won = 0, isOpen = false, picture = ""
 
@@ -32,7 +32,7 @@ function open(s: Settings): void {
 
 /** The game calls it when the player opens the game. */
 export async function start(given: Settings): Promise<void> {
-  if (!needed() || left(given) === 0 || saved() === "done" || facts().days < given.minimumDays) return
+  if (!needed() || left(given) === 0 || saved() === "done" || !isFor(given)) return
   settings = given
   won = Number(saved() ?? 0)
   if (given.picture !== "" && await loadPicture(given.picture)) picture = given.picture
@@ -76,4 +76,21 @@ export function happened(what: Happening): void {
   playEffect("sparkle")
   track("done", [{ name: "group", number: group(s.id, 2) }, { name: "days", number: facts().days }])
   showWindow({ title: s.title, text: s.done.split("{things}").join(nameOf(s.items)), picture: picture === "" ? null : picture, buttons: [s.close] })
+}
+
+// ---- Who gets the event. This part is the same in each template.
+interface Players { minimumLevel?: number; minimumDays?: number; buyers?: "everybody" | "buyers" | "others"; countries?: string[] }
+
+/** Whoever has begun the event goes on, also after a first purchase. */
+function isFor(players: Players): boolean {
+  const { minimumLevel = 0, minimumDays = 0, buyers = "everybody", countries = [] } = players
+  if (level() < minimumLevel) return false
+  const everywhere = minimumDays === 0 && countries.length === 0
+  if (everywhere && buyers === "everybody" || saved() !== null) return true
+  if (buyers !== "everybody" && (bought().length > 0) !== (buyers === "buyers")) return false
+  if (everywhere) return true
+  // A game of version 1 knows neither days nor countries.
+  if (!has("facts")) return false
+  const { country, days } = facts()
+  return days >= minimumDays && (countries.length === 0 || countries.includes(country))
 }

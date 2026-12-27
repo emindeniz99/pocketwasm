@@ -169,4 +169,4 @@ By who wrote the bindings.
 | 16 | each line says what to take. An interface and a generic base class have lines of their own |
 | Smaller | an exception costs 5,000 steps: a plugin whose method throws each time then takes 0.8 times as long as a plain loop of the same fuel, with IL2CPP on Linux x64. The table takes a quarter more before the engine collects. A coroutine that a script has asked for by `coroutine.running` does not serve again. One answer among 60,000 takes as long as one among 3,000, 7 to 13 µs with .NET. Questions of stopped calls go. The name of an enum is written without a text of its own. A plugin names the class of what it drops, and C# compares it |
 
-23 planted faults in `test/Faults/faults-guests.txt` take one repair each out again.
+`test/Faults/faults-guests.txt` has 135 planted faults now, and many take one of these repairs out again. The first whole run noticed 128. One did not compile, and for the others the tests looked in the wrong place: a stack that ran 94 KB over wrote into the data of the plugin, and no check compared either. All 135 are noticed since.

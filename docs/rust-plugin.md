@@ -191,6 +191,6 @@ wasm-tools addr2line target/lines/wasm32-unknown-unknown/release/shop.wasm 0x83a
 
 - **Play it with the limits of the game** and not with more. The report of a trap says `steps` and `bytes`.
 - **Keep the source of each file that you send.** The numbers in a report from a player fit that build alone.
-- **A plugin keeps its variables between calls** as long as the game keeps it. A new version begins from nothing, unless the game gives you a function to save.
+- **A plugin keeps its variables between calls** as long as the game keeps it. A new version begins from nothing, unless the game gives you a function to save. [How the game changes from one to the next](new-version.md).
 - **A trap in the middle of a call leaves your variables as they are there.** Most games start the plugin again then.
 - [More about types, texts and errors](use.md), as the game sees them, and [texts, lists and records without places in memory](components.md), when the game takes components.

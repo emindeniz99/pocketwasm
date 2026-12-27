@@ -11,6 +11,7 @@ docs/net.md | export WASM= | the test sets it
 docs/net.md | <ProjectReference | nobody runs it: a person built a project with it on 2026-12-26
 docs/rust-plugin.md | CARGO_PROFILE_RELEASE_DEBUG=1 | the place depends on the version of Rust. Tried by hand on 2026-12-26
 docs/scripts.md | var services = new Services | test/Languages/run.sh lua python runs both with the same calls, and needs 1 GB of tools
+README.md | 2. The same plugin never ends | a part of what samples/try says, and its times differ on each machine
 plugins/components/join/README.md | using WasmCore; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
 plugins/components/join/README.md | var game = new ComponentImports() | test/ComponentConverter/run.sh talks to a shop that way
 plugins/components/join/README.md | Imports imports = services.AddTo(new Imports()); | test/ComponentConverter/tasks.sh runs the programs for WASI 0.3 with the same calls
@@ -31,7 +32,8 @@ tools/started/README.md | tools/started/build.sh out | tools/started/test/run.sh
 tools/started/README.md | node out/start.mjs plugin.wasm | the same
 tools/started/README.md | node out/start.mjs quickjs.wasm | the same
 tools/started/README.md | export const imports | an example for a module that is not there
-tools/started/README.md | scripts.Give("log" | the same test plays it, with tools/started/test/Program.cs
+tools/started/README.md | File.WriteAllBytes("game.start" | the same test plays it, with tools/started/test/Program.cs
+tools/started/README.md | var scripts = new ScriptHost() | the same
 tools/scripts/docs/building-blocks.md | export function has(what: string) | a part of samples/scripts/game.d.ts, with which each template is compiled
 tools/scripts/docs/building-blocks.md | export interface Part { | the same
 tools/scripts/docs/building-blocks.md | export function used(id: string | a script exports it: templates/race.ts
@@ -52,6 +54,7 @@ docs/ready-programs.md | string[] wants = | one line with a file that is not the
 samples/sqlite/README.md | Sqlite db = Sqlite.Open( | samples/sqlite/Program.cs does each of these
 tools/lower/README.md | plugin.Imports.Add("game", "coins" | the walk calls the same functions without Unity; unity/check.sh plays another translated module in the component
 tools/lower/README.md | wasm-merge -all --disable-custom-descriptors | needs Binaryen; test/Lower/run.sh programs does it with test/Lower/pair
+docs/guests.md | import guest.GuestFailed | a shorter samples/one-game/plugin/shop.kt, which samples/one-game/run.sh builds and runs
 docs/languages.md | npm install kotlin-compiler@2.5.0 | test/Languages/run.sh plugins builds the five plugins with the same commands
 docs/languages.md | mvn process-classes | the same
 docs/languages.md | dart compile wasm | the same

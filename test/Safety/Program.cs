@@ -1313,9 +1313,40 @@ static class Program
 #if WASM_ATOMICS
         Atomics.All(Check);
 #endif
+        Stores();
 #if !WASM_NO_JOIN
         Joins();
 #endif
+
+        // C# gives all steps that there are and calls back. A place in the code is added to them, so they must not be the highest number: a jump over much code, and then a loop that looks at them.
+        Instance far = null;
+        far = new Instance(
+            new Module(
+                new Build()
+                    .Type("i", "i")
+                    .Add(2, "e", "h", 0, 0)
+                    .Function(0, null, 0x20, 0, 0x10, 0)
+                    .Function(
+                        0,
+                        null,
+                        Join(0x02, 0x40, 0x20, 0, 0x0D, 0),
+                        Repeat(3000, 0x41, 1, 0x24, 0),
+                        Join(0x0B, 0x03, 0x40, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B, 0x41, 7)
+                    )
+                    .Add(6, I32, 1, 0x41, 0, 0x0B)
+                    .Export("ask", 0, 1)
+                    .Export("far", 0, 2)
+                    .Bytes()
+            ),
+            new Imports().Add("e", "h", "i:i", c =>
+            {
+                far.Store.Fuel = long.MaxValue;
+                return far.Call("far", 3);
+            }),
+            new Store()
+        );
+        string ends = End(() => far.Call("ask", 1));
+        Check(ends == "returned" && far.Call("ask", 1) == 7, "all steps that there are: " + ends);
 
         // Two stores do not see each other.
         var alone = new Instance(module, imports, new Store());
@@ -1974,6 +2005,228 @@ static class Program
         Check(one.Call("catch", 5) == 6 && store.BytesUsed < 8 << 20, "and after many");
     }
 #endif
+
+    // C# functions of one store that call a module of another one: the thread's stack and the steps are the same ones.
+    static void Stores()
+    {
+        // ask(x) is h(x) + 1, many(n) calls h(n) down to h(1), burn() never ends, work(n) goes n rounds.
+        var module = new Module(
+            new Build()
+                .Type("i", "i")
+                .Add(2, "e", "h", 0, 0)
+                .Function(0, null, 0x20, 0, 0x10, 0, 0x41, 1, 0x6A)
+                .Function(
+                    0,
+                    null,
+                    Join(0x03, 0x40, 0x20, 0, 0x10, 0, 0x1A, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B, 0x41, 7)
+                )
+                .Function(0, null, 0x03, 0x40, 0x0C, 0, 0x0B, 0x41, 0)
+                .Function(0, null, 0x03, 0x40, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B, 0x41, 3)
+                .Export("ask", 0, 1)
+                .Export("many", 0, 2)
+                .Export("burn", 0, 3)
+                .Export("work", 0, 4)
+                .Bytes()
+        );
+        HostFunction now = c => 0;
+        var limits = new Dictionary<Instance, Limits>();
+        Func<long, int, Instance> make = (fuel, nesting) =>
+        {
+            var its = new Limits { Fuel = fuel, Nesting = nesting };
+            var made = new Instance(module, new Imports().Add("e", "h", "i:i", c => now(c)), new Store(its));
+            limits.Add(made, its);
+            return made;
+        };
+        const long all = 1000000;
+        var ring = new Instance[5];
+        for (int i = 0; i < ring.Length; i++)
+            ring[i] = make(all, i == 3 ? 20 : 30);
+        Instance a = ring[0],
+            b = ring[1];
+        // Made once before, for the compiler costs steps too.
+        foreach (Instance one in ring)
+            one.Call("work", 1);
+        int calls = 0,
+            most = 0;
+        now = c =>
+        {
+            most = Math.Max(most, ++calls);
+            try
+            {
+                return ring[calls % 5].Call("ask", 1);
+            }
+            finally
+            {
+                calls--;
+            }
+        };
+        Check(End(() => a.Call("ask", 1)) == "Limit" && most == 21, "five stores in a ring go as deep as one: " + most);
+        // What a call that starts at C# has, so nothing of the thread stayed.
+        Func<Instance, long> whole = x =>
+        {
+            x.Call("work", 1);
+            return limits[x].Fuel - x.Store.Fuel;
+        };
+        Check(whole(a) < 20 && whole(b) < 20, "the thread is free after a trap: " + whole(a) + " " + whole(b));
+        most = 0;
+        End(() => a.Call("ask", 1));
+        Check(most == 21, "and the depth begins anew: " + most);
+
+        now = c => throw new InvalidOperationException("mine");
+        HostFunction throws = now,
+            asks = c => b.Call("ask", 1);
+        now = c => c.Caller == a ? asks(c) : throws(c);
+        Check(End(() => a.Call("ask", 1)) == "InvalidOperationException", "an exception of C# through two stores");
+        Check(whole(b) < 20 && whole(a) < 20, "the thread is free after an exception of C#");
+
+        // One that never ends takes what the first one has, but for a 64th, and not that again for each question.
+        int ended = 0;
+        long given = 0;
+        now = c =>
+        {
+            if (End(() => b.Call("burn", 0)) == "Limit")
+                ended++;
+            return 0;
+        };
+        Check(a.Call("ask", 0) == 1 && ended == 1, "who asks one that never ends goes on: " + ended);
+        Check(a.Store.Fuel > all / 80 && a.Store.Fuel < all / 60, "with a 64th of the steps: " + a.Store.Fuel);
+        ended = 0;
+        Check(End(() => a.Call("many", 100)) == "Limit" && ended < 5, "and does not ask it 100 times: " + ended);
+
+        // What the other one used and no more.
+        now = c =>
+        {
+            b.Call("work", 1000);
+            given = b.Store.Fuel;
+            return 0;
+        };
+        a.Call("ask", 0);
+        long used = all - a.Store.Fuel;
+        Check(used > 1000 && used < 9000, "the steps of the other store: " + used);
+        Check(given > all / 2 && given < all, "it had those of the first one: " + given);
+        limits[b].Fuel = 500;
+        now = c => End(() => b.Call("work", 1000)) == "Limit" ? 1 : 0;
+        Check(a.Call("ask", 0) == 2, "its own limit counts too");
+        limits[b].Fuel = all;
+
+        // And back into the first store, which pays once.
+        now = c =>
+            c.Int(0) == 2 ? b.Call("ask", 1)
+            : c.Int(0) == 1 ? a.Call("work", 10000)
+            : 0;
+        a.Call("ask", 2);
+        long around = all - a.Store.Fuel;
+        a.Call("work", 10000);
+        long straight = all - a.Store.Fuel;
+        Check(
+            around >= straight && around < straight + 100,
+            "a store that calls itself through another one pays once: " + around + " " + straight
+        );
+
+        // A game that wants to give more.
+        now = c =>
+        {
+            a.Store.Fuel = all * 10;
+            long had = End(() => b.Call("work", 50000)) == "returned" ? 1 : 0;
+            a.Store.Fuel = all;
+            return had;
+        };
+        Check(a.Call("ask", 0) == 2, "C# may give the first one more");
+
+#if !UNITY_WEBGL
+        // Another thread has a stack of its own, and a time of its own.
+        string end = "";
+        long left = 0;
+        most = 0;
+        now = c =>
+        {
+            if (c.Caller != a)
+            {
+                most++;
+                return most < 25 ? b.Call("ask", 1) : 0;
+            }
+            var other = new System.Threading.Thread(() =>
+            {
+                end = End(() => b.Call("ask", 1));
+                left = b.Store.Fuel;
+            });
+            other.Start();
+            other.Join();
+            return 0;
+        };
+        limits[a].Nesting = 1;
+        a.Call("ask", 0);
+        Check(end == "returned" && left > all - 1000, "a call on another thread: " + end + " " + left);
+        limits[a].Nesting = 30;
+#endif
+#if !WASM_NO_PAUSE
+
+        // In slices: the other one has what is left of the whole call, and takes it from the slices that follow.
+        now = c =>
+        {
+            b.Call("work", 20000);
+            return 0;
+        };
+        Execution x = a.Begin("many", 5);
+        int slices = 0;
+        while (!x.Run(1000) && slices < 1000)
+            slices++;
+        Check(x.IsDone && slices == 4, "a call in slices that asks another store: " + slices);
+        Check(whole(b) < 20 && whole(a) < 20, "the thread is free after slices");
+        now = c =>
+        {
+            End(() => b.Call("burn", 0));
+            return 0;
+        };
+        // Each slice may take as long as a whole call, and no longer.
+        x = a.Begin("many", 100);
+        slices = 0;
+        while (!x.Run(1000) && slices < 1000)
+            slices++;
+        Check(x.IsDone && slices > 90, "one in slices that asks one that never ends: " + slices);
+
+        // A slice of the other one inside of a call.
+        Execution y = null;
+        now = c =>
+        {
+            y = y ?? b.Begin("work", 1000000);
+            y.Run(all / 10);
+            return 0;
+        };
+        a.Call("ask", 0);
+        used = all - a.Store.Fuel;
+        Check(!y.IsDone && used > all / 10 && used < all / 10 + 1000, "the slice of another store: " + used);
+        now = c => 0;
+        Check(whole(a) < 20, "the thread is free after a pause");
+        y.Stop();
+        y = null;
+        now = c =>
+        {
+            y = b.Begin("work", 10000000);
+            y.Run(all * 100);
+            return 0;
+        };
+        Check(
+            a.Call("ask", 0) == 1 && a.Store.Fuel > all / 80,
+            "a slice that is longer than what is left: " + a.Store.Fuel
+        );
+        y.Stop();
+        // In it C# calls the other store once more. That cannot stop, so it may take what is behind the slice, and no more than the first store has.
+        now = c =>
+        {
+            if (c.Caller == a)
+            {
+                y = b.Begin("ask", 1);
+                End(() => y.Run(1000));
+            }
+            else
+                End(() => b.Call("burn", 0));
+            return 0;
+        };
+        Check(a.Call("ask", 0) == 1 && a.Store.Fuel > all / 80, "a call without end in that slice: " + a.Store.Fuel);
+        y.Stop();
+#endif
+    }
 
 #if !WASM_NO_JOIN
     // A module whose function at place slot of the table adds n to its argument with the function add of the caller. start: a function to call first.
@@ -3523,6 +3776,91 @@ static class Program
         }
         Check(stops > 1000, "runs that stop: " + stops);
     }
+
+    // The same behind a C# function that takes the last steps: when the registers grew in it, when a tail call went to it, when its result comes later, and when other stores stand below on the thread.
+    static void Behind(int below)
+    {
+        byte[] file = new Build()
+            .Type("i", "i")
+            .Add(2, "m", "f", 0, 0)
+#if !WASM_NO_TAIL_CALLS
+            .Function(0, null, 0x20, 0, 0x12, 0)
+#else
+            .Function(0, null, 0x20, 0, 0x10, 0)
+#endif
+            // sum += f(n); g = n; sum += tail(n + 1000); g = n + 1000, for n down to 1.
+            .Function(
+                0,
+                Join(1, 1, I32),
+                Join(0x03, 0x40, 0x20, 1, 0x20, 0, 0x10, 0, 0x6A, 0x21, 1, 0x20, 0, 0x24, 0),
+                Join(0x20, 1, 0x20, 0, 0x41, S(1000), 0x6A, 0x10, 1, 0x6A, 0x21, 1),
+                Join(0x20, 0, 0x41, S(1000), 0x6A, 0x24, 0),
+                Join(0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B, 0x20, 1)
+            )
+            .Function(0, null, 0x20, 0, 0x04, I32, 0x20, 0, 0x41, 1, 0x6B, 0x10, 3, 0x41, 1, 0x6A, 0x05, 0x41, 0, 0x0B)
+            .Add(6, I32, 1, 0x41, 0, 0x0B)
+            .Export("f", 0, 2)
+            .Export("deep", 0, 3)
+            .Export("g", 3, 0)
+            .Bytes();
+        var module = new Module(file);
+        var random = new Random(9);
+        int stops = 0,
+            waits = 0;
+        Action play = () =>
+        {
+            for (int round = 0; round < 30; round++)
+            {
+                int ran = 0;
+                Pending later = null;
+                Instance one = null;
+                one = new Instance(module, new Imports().Add("m", "f", "i:i", c =>
+                    {
+                        ran = c.Int(0);
+                        if (random.Next(4) == 0)
+                            one.Call("deep", random.Next(1500));
+                        if (random.Next(2) == 0)
+                            c.Spend(random.Next(3000));
+                        // A game may also set it.
+                        else if (random.Next(4) == 0)
+                            one.Store.Fuel = -random.Next(50);
+                        if (random.Next(3) > 0)
+                            return ran * 2;
+                        later = c.Wait();
+                        return 0;
+                    }), new Store());
+                var written = (Global)one.Export("g");
+                Execution call = one.Begin("f", 40);
+                while (!call.Run(random.Next(1, 200)))
+                {
+                    if (later != null)
+                    {
+                        waits++;
+                        later.Done(ran * 2);
+                        later = null;
+                        continue;
+                    }
+                    stops++;
+                    Check(written.Value == ran, "a run stops behind a call: " + written.Value + ", " + ran);
+                }
+                Check(call.Result == 83280, "the sum of 80 calls: " + call.Result);
+            }
+        };
+        // Through so many C# functions of other stores.
+        for (int i = 0; i < below; i++)
+        {
+            Action inner = play;
+            var next = new Instance(module, new Imports().Add("m", "f", "i:i", c =>
+                {
+                    if (c.Int(0) == 1)
+                        inner();
+                    return 0;
+                }), new Store());
+            play = () => next.Call("f", 1);
+        }
+        play();
+        Check(stops > 200 && waits > 100, "runs that stop behind calls: " + stops + ", " + waits);
+    }
 #endif
 
     // IL2CPP reads the next cell of the register code without a look at the length of its array. So the main loop must look before, whatever the compiler does wrong: here a test does it wrong for it.
@@ -4182,6 +4520,198 @@ static class Program
 #endif
     }
 
+    // Registers and places for calls begin small and grow. Whoever stands below when that happens goes on with what it had.
+    static void Room()
+    {
+        // deep(n) is the sum to n, and each call holds n while the next one runs. outer(n) keeps 7 numbers, lets the game call deep, and adds them. tail(n) does the same and calls the game at its end.
+        byte[] file = new Build()
+            .Type("i", "i")
+            .Add(2, "e", "in", 0, 0)
+            .Function(0, null, 0x20, 0, 0x04, 0x7F, 0x20, 0, 0x20, 0, 0x41, 1, 0x6B, 0x10, 1, 0x6A, 0x05, 0x41, 0, 0x0B)
+            .Function(
+                0,
+                Join(1, U(6), 0x7F),
+                0x41,
+                1,
+                0x21,
+                1,
+                0x41,
+                2,
+                0x21,
+                2,
+                0x41,
+                3,
+                0x21,
+                3,
+                0x41,
+                4,
+                0x21,
+                4,
+                0x41,
+                5,
+                0x21,
+                5,
+                0x41,
+                6,
+                0x21,
+                6,
+                0x20,
+                0,
+                0x20,
+                0,
+                0x10,
+                0,
+                0x6A,
+                0x20,
+                1,
+                0x6A,
+                0x20,
+                2,
+                0x6A,
+                0x20,
+                3,
+                0x6A,
+                0x20,
+                4,
+                0x6A,
+                0x20,
+                5,
+                0x6A,
+                0x20,
+                6,
+                0x6A
+            )
+            .Function(
+                0,
+                null,
+                0x20,
+                0,
+                0x04,
+                0x7F,
+                0x20,
+                0,
+                0x20,
+                0,
+                0x41,
+                1,
+                0x6B,
+                0x10,
+                3,
+                0x6A,
+                0x05,
+                0x41,
+                0xD0,
+                0x0F,
+                0x10,
+                0,
+                0x0B
+            )
+            .Export("deep", 0, 1)
+            .Export("outer", 0, 2)
+            .Export("under", 0, 3)
+            .Bytes();
+        var module = new Module(file);
+        var imports = new Imports().Add("e", "in", "i:i", c => c.Caller.Call("deep", c.Int(0)));
+        Func<long, long> sum = n => n * (n + 1) / 2;
+        for (int n = 1; n < 8000; n = n * 5 / 4 + 1)
+        {
+            var one = new Instance(module, imports);
+            long before = one.Store.BytesUsed;
+            Check(before < 60000, "a small store: " + before);
+            Check(one.Call("deep", n) == sum(n), "so deep: " + n);
+            Check(n < 600 || one.Store.BytesUsed > before + n * 8, "it counts: " + n);
+            // C# comes in, and only then there is no room.
+            one = new Instance(module, imports);
+            Check(one.Call("outer", n) == sum(n) + n + 21, "inside of a call: " + n);
+            one = new Instance(module, imports);
+            Check(n > 6000 || one.Call("under", n) == sum(n) + sum(2000), "far down: " + n);
+#if !WASM_NO_PAUSE
+            // In slices, so that each call of a function can be the one that the next slice begins with.
+            Execution x = new Instance(module, imports).Begin("outer", n);
+            while (!x.Run(77)) { }
+            Check(x.Result == sum(n) + n + 21, "in slices: " + n);
+            x = new Instance(module, imports).Begin("deep", n);
+            while (!x.Run(77)) { }
+            Check(x.Result == sum(n), "deep in slices: " + n);
+#endif
+        }
+#if !WASM_NO_PAUSE
+        // A call that stands at each depth where there is no place for one more, and others beside it.
+        {
+            var one = new Instance(module, imports, new Store { AnyOrder = true });
+            Execution x = one.Begin("deep", 1100);
+            int others = 0;
+            while (!x.Run(3))
+                others += (int)one.Call("deep", 3);
+            Check(x.Result == sum(1100) && others > 6 * 1100, "others beside each depth: " + others);
+            // The same with a function that has no code yet, around the first 256. Each slice goes one deeper.
+            for (int depth = 250; depth < 262; depth++)
+            {
+                one = new Instance(module, imports, new Store { AnyOrder = true });
+                x = one.Begin("deep", 1100);
+                for (int i = 0; i < depth; i++)
+                    x.Run(3);
+                Check(one.Call("under", 0) == sum(2000) && !x.Run(1), "a new one at " + depth);
+            }
+        }
+#endif
+#if !WASM_NO_STACKS
+        // A stack stands still in a small function that a large one called, and comes back further up. The large one needs its room there too.
+        {
+            byte[] many = Build.Repeat(1100, 0x41, 1, 0x10, 2),
+                sum1100 = Build.Repeat(1099, 0x6A);
+            byte[] large = new Build()
+                .Type("i", "i")
+                .Type("i", "")
+                .Type("", "")
+                .Add(2, "stacks-1", "resume", 0, 0)
+                .Add(2, "stacks-1", "suspend", 0, 2)
+                .Function(0, null, 0x20, 0)
+                .Function(1, null, 0x10, 1, many, 0x41, 7, 0x10, 2, 0x1A, sum1100, 0x24, 0)
+                .Function(0, null, 0x20, 0, 0x10, 0, 0x1A, many, 0x20, 0, 0x10, 0, 0x1A, sum1100, 0x1A, 0x23, 0)
+                .Add(6, 0x7F, 1, 0x41, 0, 0x0B)
+                .Export("large", 0, 3)
+                .Export("main", 0, 4)
+                .Bytes();
+            var store = new Store();
+            var stacks = new Stacks(store);
+            var one = new Instance(new Module(large), stacks.AddTo(new Imports()), store);
+            Check(one.Call("main", stacks.New(one.Function("large"), 0)) == 1100, "a large function further up");
+        }
+#endif
+        // Calls that need hardly a register count too.
+        byte[] thin = new Build()
+            .Type("", "")
+            .Add(6, 0x7F, 1, 0x41, U(400), 0x0B)
+            .Function(0, null, 0x23, 0, 0x04, 0x40, 0x23, 0, 0x41, 1, 0x6B, 0x24, 0, 0x10, 0, 0x0B)
+            .Export("thin", 0, 0)
+            .Bytes();
+        var calls = new Instance(new Module(thin), null, new Store(new Limits { Registers = 1024 }));
+        long used = calls.Store.BytesUsed;
+        calls.Call("thin");
+        Check(calls.Store.BytesUsed - used > 256 * 12, "400 calls count: " + (calls.Store.BytesUsed - used));
+        var small = new Instance(module, imports, new Store(new Limits { Bytes = 100000 }));
+#if !WASM_COMPILED && !WASM_SWITCHING
+        // The other builds have all registers from the start on.
+        Check(
+            End(() => small.Call("deep", 6000)) == "Limit" && small.Store.BytesUsed <= 100000,
+            "more than the store may have"
+        );
+#endif
+        Check(small.Call("deep", 100) == 5050, "and it goes on");
+        var limits = new Limits { Depth = 100 };
+        small = new Instance(module, imports, new Store(limits));
+        Check(
+            small.Call("deep", 99) == 4950 && End(() => small.Call("deep", 101)) == "Limit",
+            "a limit below the start"
+        );
+        small = new Instance(module, imports, new Store(new Limits { Registers = 700 }));
+        Check(
+            small.Call("deep", 100) == 5050 && End(() => small.Call("deep", 700)) == "Limit",
+            "the same for registers"
+        );
+    }
+
 #if !WASM_NO_PAUSE
     // A module of C has one heap and one stack in its memory. So nobody comes in while a call stands anywhere in its work, and one that waits for the game goes on after those that came later.
     static void Order()
@@ -4358,6 +4888,7 @@ static class Program
         Deep();
         Order();
 #endif
+        Room();
         byte[] none = null;
 #if WASM_PROPOSALS
         Proposals();
@@ -4772,6 +5303,8 @@ static class Program
         Damaged();
 #if !WASM_NO_PAUSE
         Whole();
+        Behind(0);
+        Behind(6);
 #endif
 #if !WASM_NO_GC && !WASM_NO_PAUSE
         Mixed();

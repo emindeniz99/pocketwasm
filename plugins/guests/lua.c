@@ -458,7 +458,7 @@ GUEST_EXPORT("guest_done") void guest_done(int id, void *from, int length) {
     guest_failed((char *)said + 10, size);
 }
 GUEST_EXPORT("guest_collect") void guest_collect(void) { protect(collect, NULL, 0, 0); }
-GUEST_EXPORT("guest_forget") void guest_forget(void) { protect(forget, NULL, 0, 0); }
+GUEST_EXPORT("guest_forget") int guest_forget(void) { protect(forget, NULL, 0, 0); return g_sum; }
 
 // The C library would wait for a lock with it, and there is one thread. So the module asks its host for nothing but the functions of guest.h.
 unsigned short __wasi_poll_oneoff(const void *in, void *out, size_t count, size_t *events) { return 52; }

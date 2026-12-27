@@ -467,6 +467,26 @@ static class Program
                 return "no end";
             });
         }
+#if !(WASM_COMPILED || WASM_SWITCHING)
+        // Registers from 100 on hold what others left there. When there are more, they still do.
+        const BindingFlags inside = BindingFlags.NonPublic | BindingFlags.Instance;
+        FieldInfo rest = typeof(Store).GetField("unclean", inside),
+            all = typeof(Store).GetField("Stack", inside);
+        var need = typeof(Store).GetMethod("Need", inside);
+        foreach (bool isClean in new[] { true, false })
+        {
+            var bare = new Store();
+            int window = (int)rest.GetValue(bare);
+            if (!isClean)
+                rest.SetValue(bare, ((long[])all.GetValue(bare)).Length - 100);
+            need.Invoke(bare, new object[] { 5000 });
+            int from = ((long[])all.GetValue(bare)).Length - (int)rest.GetValue(bare);
+            Check(isClean ? (int)rest.GetValue(bare) == window : from == 100, "what others left: " + from);
+        }
+#endif
+        // The registers of the store grow once, and that room stays.
+        End(() => one.Call("down", 100000));
+        stacks.Stop();
         // Another call is paused all the time, and has to come through.
         Execution other = one.Begin("sum", 1000);
         other.Run(100);

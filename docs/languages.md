@@ -101,6 +101,8 @@ The same small plugin in five languages with garbage collection. It exports `dam
 
 The C# files are in [plugins/languages](../plugins/languages/README.md).
 
+A plugin in Kotlin can also take [a class of your game](guests.md#give-it-to-a-compiled-plugin) with texts, lists, structs and objects. A generated file makes the functions, and you write none of the lines below for them.
+
 ### 1. Compile
 
 **Kotlin**, [plugin.kt](../test/Languages/plugins/plugin.kt). `@WasmImport("game", "luck")` and `@WasmExport` name the functions. You need Java for the compiler:

@@ -364,7 +364,8 @@ static class Script
                 "import gc\nfor x in gc.get_objects():\n  if type(x).__name__ == 'Answer':\n    for y in gc.get_referents(x):\n      if type(y) is list: y[:] = [5]",
                 "import gc\nfor x in gc.get_objects():\n  if type(x).__name__ == 'Answer':\n    for y in gc.get_referents(x):\n      if type(y) is list: y[:] = [5, 6, None, None]",
                 "import gc\nfor x in gc.get_objects():\n  if type(x).__name__ == 'Answer':\n    for y in gc.get_referents(x):\n      if type(y) is list: y.append(y)",
-                "import gc\nfor x in gc.get_objects():\n  if type(x) is list and not x: x.append(5)",
+                "import gc\nfor x in gc.get_objects():\n  if type(x).__name__ == 'Answer':\n    for y in gc.get_referents(x):\n      if type(y) is list: y[:] = [5, hole]",
+                "import gc\nfor x in gc.get_objects():\n  if type(x) is list and not x and x is not hole: x.append(5)",
             }
         )
         {
@@ -373,7 +374,7 @@ static class Script
             s.Failed += e => { };
             string end = End(() =>
                 s.Run(
-                    "async def one(): game.say(await game.ask('a'))\nkept = [create_task(one()), create_task(one())]\nNone"
+                    "async def one(): game.say(await game.ask('a'))\nhole = []\nkept = [create_task(one()), create_task(one())]\nNone"
                 )
             );
             end += End(() => s.Run(one));
@@ -382,9 +383,35 @@ static class Script
             end += End(s.Update);
             tests.Check(
                 "the engine lives after " + one.Substring(one.LastIndexOf('\n') + 1).Trim() + " in what gc shows",
-                !end.Contains("unreachable") && !end.Contains("outside") && 2.0.Equals(Get(() => s.Run("1 + 1"))),
-                end + " " + Get(() => s.Run("1 + 1"))
+                !end.Contains("unreachable")
+                    && !end.Contains("outside")
+                    && 2L.Equals(Get(() => s.Run("1 + 1 + len(hole)")))
+                    // It finds no dictionary of open answers, so both come.
+                    && (!one.Contains("is dict") || game.Said.Count == 2),
+                end + " " + Get(() => s.Run("1 + 1 + len(hole)")) + ", " + game.Said.Count + " answers"
             );
+        }
+        tests.Same(
+            "questions that wait are not in what gc shows",
+            Run(
+                "",
+                "",
+                "import gc\nkept = game.ask('a')\nlen([x for x in gc.get_objects() if type(x) is dict and any(v is kept for v in x.values()) and x is not globals()])"
+            ),
+            0L
+        );
+        // The engine takes a task for an answer of its own. In a number it would write over the value.
+        {
+            var game = new Game();
+            ScriptHost s = New(game);
+            s.Failed += e => { };
+            s.Run(
+                "import gc\nzero = float('0')\nasync def one(): await question\nquestion = game.ask('a')\nkept = create_task(one())\nfor y in gc.get_referents(question):\n  if type(y) is list: y[:] = [5, zero]\nNone"
+            );
+            foreach (TaskCompletionSource<string> t in game.Asked)
+                t.SetResult("yes");
+            End(s.Update);
+            tests.Same("a number that a script put where a task waits", Get(() => s.Run("zero == 0.0")), true);
         }
         // Coroutines that a script handles itself.
         foreach (
@@ -814,7 +841,16 @@ static class Script
         game.Back = what => grew = Living() - at >> 20;
         string end = End(() => s.Run(script));
         tests.Note(how + ": C# holds " + grew + " MB, " + end);
-        tests.Check("memory of C# for " + how, grew < 64, "C# holds " + grew + " MB, " + end);
+        tests.Check(
+            "memory of C# for " + how,
+            grew >= -1 && grew < 64,
+            grew < -1
+                ? "not measured: the collector of IL2CPP freed more meanwhile"
+                : "C# holds " + grew + " MB, " + end
+        );
+        // JavaScript cannot give one up, and Unanswered counts what waits.
+        if (how.EndsWith("gives up") && language != "js")
+            tests.Same("a script may ask again after " + how, end, "");
         // The best of three: .NET compiles Update when it runs the first time.
         double best = double.MaxValue;
         for (int i = 0; i < 3; i++)

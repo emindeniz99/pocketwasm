@@ -1,7 +1,7 @@
 // Template: an offer in the shop for some time. The first button of its window has the price, so a touch on it pays, and one player can buy it once.
-import { bought, coins, giveReward, hideOffer, level, loadPicture, pay, save, saved, showOffer, showWindow, type Item, type Offer } from "game"
+import { bought, coins, facts, giveReward, has, hideOffer, level, loadPicture, pay, save, saved, showOffer, showWindow, type Item, type Offer } from "game"
 
-interface Settings { id: string; title: string; picture: string; price: number; laterPrice: number; items: Item[]; minutes: number; minimumLevel: number; question: string; buy: string; later: string; tooFew: string }
+interface Settings extends Players { id: string; title: string; picture: string; price: number; laterPrice: number; items: Item[]; minutes: number; question: string; buy: string; later: string; tooFew: string }
 
 let offer: Offer | null = null
 let settings: Settings
@@ -26,7 +26,7 @@ export function start(from: Settings): boolean {
     if (saved() === "pays " + from.id) giveReward(from.id, from.items)
     return false
   }
-  if (level() < from.minimumLevel) return false
+  if (!isFor(from)) return false
   offer = { id: from.id, title: from.title, price: from.price, items: from.items }
   const half = secondsLeft = from.minutes * 60
   showOffer(offer, secondsLeft)
@@ -60,4 +60,21 @@ export async function touched(): Promise<void> {
     }
   }
   asking = false
+}
+
+// ---- Who gets the event. This part is the same in each template.
+interface Players { minimumLevel?: number; minimumDays?: number; buyers?: "everybody" | "buyers" | "others"; countries?: string[] }
+
+/** Whoever has begun the event goes on, also after a first purchase. */
+function isFor(players: Players): boolean {
+  const { minimumLevel = 0, minimumDays = 0, buyers = "everybody", countries = [] } = players
+  if (level() < minimumLevel) return false
+  const everywhere = minimumDays === 0 && countries.length === 0
+  if (everywhere && buyers === "everybody" || saved() !== null) return true
+  if (buyers !== "everybody" && (bought().length > 0) !== (buyers === "buyers")) return false
+  if (everywhere) return true
+  // A game of version 1 knows neither days nor countries.
+  if (!has("facts")) return false
+  const { country, days } = facts()
+  return days >= minimumDays && (countries.length === 0 || countries.includes(country))
 }

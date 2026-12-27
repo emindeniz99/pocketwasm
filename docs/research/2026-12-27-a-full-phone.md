@@ -1,6 +1,6 @@
 # A full disk: APFS and a phone
 
-2026-12-27, `test/AttackFiles` at 0f444620d with its `files.wasm`. The state before the repairs; 86b6452d5 has the same file.
+2026-12-27, `test/AttackFiles` twice on both: at 0f444620d with the `files.wasm` before the repairs, which 86b6452d5 has too, and at 11f8b9506 with the repaired one. **Both say the same, 0 wrong.** The numbers in the table are of the first.
 
 **On both a file can be deleted when the disk is full, and nothing is lost.** But a game that fills an Android phone does not start again: Unity itself refuses.
 
@@ -20,9 +20,9 @@ So the question of each iPhone has its answer from a small APFS disk. An iPhone 
 
 ## What the phone does beside that
 
-- **Unity does not start on a full disk.** The app's second start showed "Not enough storage space to install required resources." on black, and no script ran. It is Unity's text, before any code of the game. For the test to go on I took 70 MB from the file that fills the disk, and the app filled them again at once.
+- **Unity does not start on a full disk.** The app's second start showed "Not enough storage space to install required resources." on black, and no script ran. It is Unity's text, before any code of the game. For the test to go on I took 70 MB from the file that fills the disk, and the app filled them again at once. The same came in the second run, which filled 8,528 MB.
 - Android lays its own window over the app at 3.6 GB, "Storage space running out", and Unity stands still behind it until somebody touches it. The test cannot go on without a hand for that.
-- Android helps itself: between the two starts it threw away about 1 GB of what apps can load again. After the test the phone had 8,687 MB free, 7,722 before.
+- Android helps itself: between the two starts it threw away about 1 GB of what apps can load again. After the test the phone had 8,687 MB free, 7,722 before, and after the second one 8,700, 8,574 before.
 
 The app was removed, and with it its folder.
 

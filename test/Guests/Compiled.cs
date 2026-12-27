@@ -17,9 +17,18 @@ namespace Tests
             return kinds;
         }
 
-        static Instance Start(byte[] file, Kinds kinds, GuestHost host = null, Limits limits = null)
+        public static Instance Start(byte[] file, Kinds kinds, GuestHost host = null, Limits limits = null)
         {
-            return new Instance(new Module(file), kinds.AddTo(new Imports(), host), new Store(limits));
+            var module = new Module(file);
+            // Kotlin asks for the start of its hashes, and has a main.
+            Imports imports = new Wasi().AddTo(kinds.AddTo(new Imports(), host), module);
+#if WASM_LOWERED
+            Lowered.AddTo(imports);
+#endif
+            var guest = new Instance(module, imports, new Store(limits));
+            if (guest.Export("_start") != null)
+                guest.Call("_start");
+            return guest;
         }
 
         public static void Good(string name, byte[] file)
@@ -54,6 +63,58 @@ namespace Tests
             );
         }
 
+        // partner.wat, which can live in the store of somebody else.
+        public static WasmCore.Module Partner;
+
+        // What the first plugin holds, the second one could reach by its number.
+        public static void Second(byte[] file)
+        {
+            Kinds kinds = New();
+            var host = new GuestHost();
+            Imports imports = kinds.AddTo(new Imports(), host);
+            var module = new Module(file);
+            Same(new Instance(module, imports).Call("objects"), 0L, "the first plugin of a host");
+            Exception e = Fails(() => new Instance(module, imports).Call("objects"));
+            Is(
+                e is InvalidOperationException && e.Message.Contains("GuestHost for each instance"),
+                "a second plugin with the host of the first: " + e
+            );
+            e = Fails(() => kinds.AddTo(new Imports(), host));
+            Is(
+                e is InvalidOperationException && e.Message.Contains("GuestHost for each instance"),
+                "the host of the first for new imports: " + e
+            );
+        }
+
+        // Its trap is an error like others for the plugin that asked, also in one store.
+        public static void Partners(byte[] file)
+        {
+            foreach (bool one in new[] { false, true })
+            {
+                Kinds kinds = New();
+                Instance guest = Start(file, kinds);
+                var partner = new Instance(
+                    Partner,
+                    new Imports().Add("partner", "ask", ":", c => 0),
+                    one ? guest.Store : new Store()
+                );
+                bool asked = false;
+                kinds.Paying = () =>
+                {
+                    asked = true;
+                    partner.Call("trap");
+                };
+                // The check gives the line where it went wrong: the plugin has the error, and has not ended.
+                object line = null;
+                Exception e = Fails(() => line = guest.Call("members"));
+                Is(
+                    asked && e == null && !Equals(line, 0L),
+                    "the trap of a partner, one store " + one + ": line " + line + ", " + e
+                );
+                Same(guest.Call("values"), 0L, "the plugin after the trap of its partner, one store " + one);
+            }
+        }
+
         public static void Waits(string name, byte[] file)
         {
             Kinds kinds = New();
@@ -84,17 +145,49 @@ namespace Tests
             Is(e is InvalidOperationException && e.Message == "no such page", name + ", a task that failed: " + e);
         }
 
+        // The best of 40 rounds with 5,000 calls each.
+        public static void Time(string name, byte[] file)
+        {
+            const int calls = 5000;
+            Instance guest = Start(file, New(), null, new Limits { Fuel = 1L << 40 });
+            foreach (string what in new[] { "numbers", "texts", "things" })
+            {
+                double best = double.MaxValue;
+                for (int i = 0; i < 40; i++)
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    guest.Call(what, calls);
+                    best = Math.Min(best, clock.Elapsed.TotalMilliseconds);
+                }
+                Console.WriteLine(
+                    name
+                        + ", "
+                        + what
+                        + ": "
+                        + (best * 1000 / calls).ToString("F2")
+                        + " us and "
+                        + ((1L << 40) - guest.Store.Fuel) / calls
+                        + " steps a call, "
+                        + file.Length
+                        + " bytes"
+                );
+            }
+        }
+
         // An exception of the game passes the plugin, which cannot take its stack back. C# does it.
         public static void Fails5000(byte[] file)
         {
             Instance guest = Start(file, New());
             // A component that was made plain again has no such export.
-            if (guest.Export("__stack_pointer") == null)
+            if (!(guest.Export("__stack_pointer") is Global stack))
                 return;
+            long rest = stack.Value;
             string last = "";
             for (int i = 0; i < 5000; i++)
                 last = Fails(() => guest.Call("nothing")).Message;
             Is(last.Contains("null"), "a plugin after 5,000 exceptions of the game: " + last);
+            // Below it lies data, so nothing would say at once that it ran over.
+            Same(stack.Value, rest, "the plugin's own stack after 5,000 exceptions");
         }
 
         // Many calls of one plugin in slices, whose answers come at any moment. Each has to end as it does alone.

@@ -213,6 +213,7 @@ namespace UnityEngine
         public static float maximumDeltaTime = 1 / 3f;
         public static float timeScale = 1;
         public static float deltaTime { get; internal set; } = 0.02f;
+        public static float unscaledDeltaTime { get; internal set; } = 0.02f;
         public static double realtimeSinceStartupAsDouble
         {
             get { return Clock; }
@@ -248,6 +249,11 @@ namespace UnityEngine
         public static void LogError(object message, Object context = null)
         {
             Lines.Add("Error: " + message);
+        }
+
+        public static void LogException(Exception e, Object context = null)
+        {
+            Lines.Add("Error: " + e);
         }
     }
 
@@ -393,16 +399,39 @@ namespace UnityEngine
         }
 
         /// <summary>One frame. passed: what the clock says.</summary>
-        internal static void Frame(double passed = 0.02)
+        // The app goes to the back, and comes to the front again.
+        // answers: what ended meanwhile is told before the app hears that it is back, and not in the frame after that. Which of the two Unity does is not known.
+        internal static void Sleep(double seconds, bool answers = false)
         {
-            Time.Clock += passed;
-            Time.deltaTime = (float)Math.Min(passed, Time.maximumDeltaTime) * Time.timeScale;
+            foreach (bool isPaused in new[] { true, false })
+            {
+                if (answers && !isPaused)
+                    Answers();
+                foreach (MonoBehaviour b in Objects.SelectMany(o => o.All).OfType<MonoBehaviour>().ToArray())
+                    b.GetType()
+                        .GetMethod("OnApplicationPause", BindingFlags.Instance | BindingFlags.NonPublic)
+                        ?.Invoke(b, new object[] { isPaused });
+                Time.Clock += isPaused ? seconds : 0;
+            }
+            Frame();
+        }
+
+        static void Answers()
+        {
             foreach (AsyncOperation one in Open.ToArray())
                 if (!(one is Networking.UnityWebRequestAsyncOperation web) || web.webRequest.Next())
                 {
                     Open.Remove(one);
                     one.End();
                 }
+        }
+
+        internal static void Frame(double passed = 0.02)
+        {
+            Time.Clock += passed;
+            Time.unscaledDeltaTime = (float)passed;
+            Time.deltaTime = (float)Math.Min(passed, Time.maximumDeltaTime) * Time.timeScale;
+            Answers();
             MonoBehaviour[] all() => Objects.SelectMany(o => o.All).OfType<MonoBehaviour>().ToArray();
             foreach (MonoBehaviour b in all())
                 if (b.Shown && !b.Started && !b.IsGone)
@@ -526,9 +555,40 @@ namespace UnityEngine.Networking
         public UnityWebRequest webRequest { get; internal set; }
     }
 
+    public class DownloadHandlerScript : DownloadHandler
+    {
+        protected virtual bool ReceiveData(byte[] data, int length)
+        {
+            return true;
+        }
+
+        internal override bool Take(byte[] all, int at, int length)
+        {
+            byte[] part = new byte[length];
+            Array.Copy(all, at, part, 0, Math.Min(length, all.Length - at));
+            return ReceiveData(part, length);
+        }
+    }
+
     public class DownloadHandler
     {
-        public byte[] data { get; internal set; }
+        byte[] whole;
+        public byte[] data
+        {
+            get { return GetData(); }
+            internal set { whole = value; }
+        }
+
+        protected virtual byte[] GetData()
+        {
+            return whole;
+        }
+
+        internal virtual bool Take(byte[] all, int at, int length)
+        {
+            whole = all;
+            return true;
+        }
     }
 
     public class UnityWebRequest : IDisposable
@@ -556,14 +616,15 @@ namespace UnityEngine.Networking
         public int timeout { get; set; }
         public int redirectLimit { get; set; }
         public ulong downloadedBytes { get; private set; }
-        public DownloadHandler downloadHandler { get; } = new DownloadHandler();
+        public DownloadHandler downloadHandler { get; }
+
+        public UnityWebRequest(string url, string method, DownloadHandler downloadHandler, object uploadHandler)
+        {
+            this.downloadHandler = downloadHandler;
+        }
+
         double began;
         bool isAborted;
-
-        public static UnityWebRequest Get(string uri)
-        {
-            return new UnityWebRequest();
-        }
 
         public UnityWebRequestAsyncOperation SendWebRequest()
         {
@@ -591,11 +652,13 @@ namespace UnityEngine.Networking
             if (why == null)
             {
                 long more = Math.Min(Each, IsEndless ? long.MaxValue : File.Length - (long)downloadedBytes);
+                bool isTaken = downloadHandler.Take(File, IsEndless ? 0 : (int)downloadedBytes, (int)more);
                 downloadedBytes += (ulong)more;
                 Came += more;
-                if (IsEndless || downloadedBytes < (ulong)File.Length)
+                if (!isTaken)
+                    why = "Failed to receive data";
+                else if (IsEndless || downloadedBytes < (ulong)File.Length)
                     return false;
-                downloadHandler.data = File;
             }
             error = why;
             result = why == null ? Result.Success : Result.ConnectionError;

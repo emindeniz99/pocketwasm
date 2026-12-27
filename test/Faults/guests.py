@@ -48,6 +48,12 @@ def notice(fault, folder, filled):
         path.write_text(code[:places[0][0]] + new + code[places[0][1]:], encoding="utf-8")
     modules = copy / "modules"
     shutil.copytree(filled, modules)
+    # A fault in what stands in the repository for Kotlin: only what the plugin does then can tell.
+    is_kotlin = file.endswith(".kt")
+    if is_kotlin:
+        made = subprocess.run([project / "plugins/guests/kotlin.sh", modules / "kotlin.wasm", *sorted((copy / "test/Guests/expected").glob("*.kt")), *sorted((copy / "test/Guests/kotlin").glob("*.kt"))], capture_output=True, text=True)
+        if made.returncode:
+            return "MISPLACED: does not compile: " + (made.stdout + made.stderr)[-300:]
     engines = {"quickjs.c": ["quickjs"], "lua.c": ["lua"], "python.c": ["python"], "guest.h": ["quickjs", "lua"]}.get(Path(file).name, [])
     for engine in engines:
         made = subprocess.run([copy / "plugins/guests/build.sh", engine, *([published] if engine == "quickjs" else []), modules / (engine + ".wasm")], capture_output=True, text=True)
@@ -63,14 +69,19 @@ def notice(fault, folder, filled):
     files.mkdir()
     subprocess.run(["dotnet", program / "guests.dll", "files", files], check=True)
     _, other, missing = filecmp.cmpfiles(files, copy / "test/Guests/expected", os.listdir(files), shallow=False)
-    if other or missing:
+    if (other or missing) and not is_kotlin:
         return "the files for guests: " + ", ".join(other + missing)
     try:
         run = subprocess.run(["dotnet", program / "guests.dll", modules], capture_output=True, text=True, timeout=240)
     except subprocess.TimeoutExpired:
         return "it does not end"
     if run.returncode == 0:
-        return attack(copy, modules, program, file)
+        if is_kotlin:
+            return None
+        try:
+            return attack(copy, modules, program, file)
+        except subprocess.TimeoutExpired as e:
+            return "it does not end: " + Path(e.cmd[1]).name
     lines = (run.stdout + run.stderr).split("\n")
     return next((line for line in lines if line.startswith("WRONG") or "Unhandled" in line), lines[0])[:160]
 
@@ -93,6 +104,8 @@ def attack(copy, modules, program, file):
 def attack2(copy, modules, file):
     """The second attack, which names no known fault. Its way of telling is that of the first."""
     here = copy / "test/AttackGuests2"
+    # Nobody needs the plugins of the others any more.
+    shutil.copytree(modules / "attack2", modules, dirs_exist_ok=True)
     made = subprocess.run(["dotnet", "build", here / "run", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", "-o", copy / "run2"], capture_output=True, text=True)
     if made.returncode:
         return "the build of the second attack: " + next(line for line in made.stdout.split("\n") if "error" in line)[-200:]
@@ -121,7 +134,10 @@ def main():
     filled = subprocess.run([project / "test/Guests/run.sh"], env={**os.environ, "FILL": "1"}, capture_output=True, text=True, check=True).stdout.strip().split("\n")[-1]
     subprocess.run([TOOLS["WASM_TOOLS"], "parse", project / "test/AttackGuests/run/plug.wat", "-o", Path(filled) / "plug.wasm"], check=True)
     subprocess.run([project / "test/AttackGuests2/run.sh"], env={**os.environ, "ONLY": "plug"}, capture_output=True, check=True)
-    shutil.copy(cache / "attack-guests2/modules/plugin.wasm", filled)
+    # A folder of its own: test/Guests has another rust.wasm.
+    (Path(filled) / "attack2").mkdir()
+    for one in ["plugin.wasm", "rust.wasm"]:
+        shutil.copy(cache / "attack-guests2/modules" / one, Path(filled) / "attack2")
     with tempfile.TemporaryDirectory(dir=cache) as folder:
         if not only and (said := notice(("", "", "", ""), folder, filled)):
             sys.exit("without a fault the tests say: " + said)

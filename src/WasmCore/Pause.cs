@@ -274,8 +274,8 @@ namespace WasmCore
             }
             if (x == null || x.Apart < 0)
                 return moved;
-            if (top + x.Size > limits.Registers || depth + x.Calls / 3 > limits.Depth + 1)
-                Fail.Limit("call stack exhausted");
+            Reach(depth + x.Calls / 3 - 1);
+            Need(top + x.Size);
             Together(x);
             Array.Copy(x.Registers, 0, Stack, top, x.Size);
 #if !WASM_NO_SIMD
@@ -344,6 +344,8 @@ namespace WasmCore
                 return false;
             if (x.Runs)
                 throw new InvalidOperationException("the call runs already");
+            OnThread thread = Here();
+            Store from = thread.Runs;
             Function f = x.Function;
             bool stays = false,
                 begins = x.At < 0;
@@ -364,14 +366,16 @@ namespace WasmCore
             nesting = 1;
             running = x;
             x.Runs = true;
-            // Moving takes about as long as a step for some registers.
-            x.Given = Fuel + reserve + (moved >> 3);
 #if !WASM_NO_TRACES
             where = 0;
 #endif
 #if WASM_COMPILED
             room = Room();
 #endif
+            var visit = new Visit();
+            Come(thread, from, ref visit, true);
+            // Moving takes about as long as a step for some registers.
+            x.Given = Fuel + reserve + (moved >> 3);
             try
             {
                 for (; ; )
@@ -394,13 +398,14 @@ namespace WasmCore
                         if (f.Host != null)
                             CallHost(f, x.At, null);
                         else
-                            Run(f, x.At);
+                            Turns(f, x.At);
                     }
                     else if (depth > x.Bottom)
                     {
                         depth--;
                         Fuel++;
                         GoOn(f, x.At, x.Bottom);
+                        Further(x.At, x.Bottom);
                     }
                     if (x.Waits != null)
                         continue;
@@ -439,6 +444,7 @@ namespace WasmCore
                 nesting = 0;
                 running = null;
                 inHost = false;
+                GoBack(thread, from, ref visit);
                 if (!stays)
                     Leave(x);
             }

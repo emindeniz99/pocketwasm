@@ -113,7 +113,7 @@ bit32 = {
 
 [tools/to-csharp](../tools/to-csharp/README.md) turns the busy functions of `lua.wasm` into C#, which Unity compiles with the game.
 
-1. Build `lua.wasm` with `plugins/guests/build.sh lua`, and ship this very file.
+1. Take `lua.wasm` from `plugins/guests/engines`, and ship this very file.
 2. Play once with `WASM_PROFILE` and keep `instance.Profile()`. Then `to-csharp lua.wasm Lua.cs -class FastLua -profile FILE -share 99`: 111 functions of 690.
 3. Call `FastLua.Attach(module)` before you make the instance.
 
