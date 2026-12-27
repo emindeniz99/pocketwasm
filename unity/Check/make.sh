@@ -11,6 +11,8 @@ printf '\0asm\1\0\0\0\1\4\1\x60\0\0\x0d\3\1\0\0' > "$out/exceptions.wasm"
 # A function that says it gives a number and gives none.
 printf '\0asm\1\0\0\0\1\5\1\x60\0\1\x7f\3\2\1\0\7\5\1\1f\0\0\x0a\4\1\2\0\x0b' > "$out/invalid.wasm"
 cp "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/"
+# One that needs objects, exceptions and tail calls, made simple.
+"$here/../../test/needs.sh" cargo; "$here/../../tools/lower/build.sh" "$out/lower"; wasm-tools parse "$here/../../test/Lower/objects.wat" -o "$out/objects.wasm"; node "$out/lower/lower.mjs" "$out/objects.wasm" "$out/translated.wasm"
 echo 'this is no module' > "$out/text.wasm"
 node "$here/../../tools/sign.mjs" new-key "$out/key.pem" | sed -n 's/^base64: //p' | tr -d '\n' > "$out/key.txt"
 node "$here/../../tools/sign.mjs" "$out/key.pem" plugin 5 "$out/test.wasm" "$out/signed.wasm"
