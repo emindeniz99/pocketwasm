@@ -6,7 +6,8 @@ namespace WasmCore
         /// <summary>Steps for each call from C#. A step is about one instruction, so ten billion are some dozens of seconds.</summary>
         public long Fuel = 10000000000;
 
-        /// <summary>Bytes for memories, tables, compiled code and what is known of each function, for the whole store.</summary>
+        /// <summary>Bytes for memories, tables, compiled code and what is known of each function, for the whole store.
+        /// <para>In a browser a call also ends when C# throws away more than 256 MB beside this: nothing is given back there before the frame ends.</para></summary>
         public long Bytes = 256 << 20;
 
         /// <summary>The stack for parameters, variables and intermediate values of all running functions, 8 bytes each.</summary>
