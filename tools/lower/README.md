@@ -177,7 +177,9 @@ An object that a module turned into an `externref` lives as long as its instance
 
 ### On the phone
 
-`lower.wasm` runs on the smallest core too, for a game that lets its players load modules. It is 296 KB zipped, and takes 160 to 840 ms for a file of 30 to 200 KB on the machine of the table above. A Moto G Play 2024 takes 0.8 s for 119 KB and 1.3 s for 194 KB, and makes the same file.
+`lower.wasm` runs on the smallest core too, for a game that lets its players load modules. It is 290 KB zipped, and takes 40 to 470 ms for a file of 12 to 284 KB on the machine of the table above. A Moto G Play 2024 took 0.8 s for 119 KB and 1.3 s for 194 KB with the tool of the day before, which was 15% slower, and made the same file. Translate a file once and keep it.
+
+`CARGO_PROFILE_RELEASE_OPT_LEVEL=3 tools/lower/build.sh out` makes a tool that takes a quarter less time and is 389 KB zipped.
 
 ```csharp
 static byte[] Lower(byte[] tool, byte[] module)

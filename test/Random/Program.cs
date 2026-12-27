@@ -164,7 +164,9 @@ static class Program
         string seed = "";
         var numbers = new Dictionary<Function, string>();
         int inBrowser = 0;
+#if WASM_BROWSER
         var all = new List<Instance>();
+#endif
         foreach (string line in File.ReadLines(a[0]))
         {
             string[] p = line.Split('\t');
@@ -175,8 +177,8 @@ static class Program
 #if WASM_BROWSER
                 foreach (Instance one in all)
                     one.Dispose();
-#endif
                 all.Clear();
+#endif
                 pair = null;
                 try
                 {
@@ -196,7 +198,9 @@ static class Program
                             Differs("seed " + seed, "the browser takes it", why);
 #endif
                         made[i] = new Instance(module, imports, store);
+#if WASM_BROWSER
                         all.Add(made[i]);
+#endif
                         imports.Add("a", made[i]);
                         foreach (string name in made[i].Module.ExportNames)
                             if (name[0] == 'f')
@@ -244,6 +248,11 @@ static class Program
                 }
                 string got = Program1(pair, p, numbers),
                     want = (lowered ? Plain(p[3]) : p[3]) + "\t" + string.Join("\t", p, 4, p.Length - 4);
+#if WASM_BROWSER
+                // Firefox does not say of what.
+                if (got.StartsWith("?index out of bounds\t") && (p[3] == "memory" || p[3] == "table"))
+                    got = p[3] + got.Substring(got.IndexOf('\t'));
+#endif
                 if (got == want)
                     continue;
                 // An exception of the other module does not come in, so nobody catches it, and the call ends there. In V8 it goes on, and may end later for another reason.

@@ -327,3 +327,18 @@ each value of the game that comes and goes takes a new place
 runtime.wat
 < (if (i32.le_s (i32.load offset=144 (global.get $base)) (i32.const 0)) (then
 > (if (i32.const 0) (then
+
+a list of the tool that grows runs into its neighbour
+lib.rs
+< if class(&l) == class(&to) { return p }
+> if class(&l) + 1 >= class(&to) { return p }
+
+the tool gives a block twice
+lib.rs
+< lists[c] = *(free as *const usize);
+> let _ = &lists;
+
+a block of the tool stands beyond the end of its memory
+lib.rs
+< let pages = ((1usize << c) + align >> 16) + 16;
+> let pages = 1;
