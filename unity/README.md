@@ -203,8 +203,8 @@ that function is not called any more; `Error` of the component has the text. `Ca
 
 | The error has | What it means, and what to do |
 |---|---|
-| `unknown import: game.show, a function "iif:"` | The module wants a function that nobody gives. Call `Imports.Add("game", "show", "iif:", ...)` in `Awake`, with just this name and this type. Small and capital letters count |
-| `incompatible import type: game.show, a function "iif:"` | The function is there with another type. The quoted one is the right one |
+| `unknown import: game.show, type "iif:"` | The module wants a function that nobody gives. Call `Imports.Add("game", "show", "iif:", ...)` in `Awake`, with just this name and this type. Small and capital letters count |
+| `incompatible import type: game.show, type "iif:"` | The function is there with another type. The quoted one is the right one |
 | `unknown import: wasi_snapshot_preview1...` | A program with a `main`, and the tick *WASI* is off |
 | `the module exports no function Update` | A wrong name. The Inspector of the `.wasm` file shows the names |
 | `the function takes 2 arguments and got 1` | `Call` got too few or too many numbers. A text takes two |
