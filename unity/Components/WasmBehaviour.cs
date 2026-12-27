@@ -63,7 +63,7 @@ namespace WasmCore
         [Tooltip("For Url: a file that is larger is an error")]
         public float MostMegabytes = 16;
 
-#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_URL
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
         [Tooltip(
             "The servers that the module may ask by itself, over wasi:http, each written out: api.example.com. Empty: none. Only from a call with Begin or the function for each frame, which can wait"
         )]
@@ -119,7 +119,7 @@ namespace WasmCore
         // What a program wants of any game, so that one can come from a server later: alone.mjs of the repository makes it ask for nothing else. Without files, for those need a folder of the game.
         readonly Services services;
 
-#if !WASM_NO_HTTP && !WASM_NO_URL
+#if !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
         /// <summary>How much the module may ask of <see cref="Servers"/>: requests in a minute, bytes and seconds. Its Hosts are taken from there.</summary>
         public readonly HttpRules HttpRules = new HttpRules();
 
@@ -136,7 +136,7 @@ namespace WasmCore
             // First, so that functions of the game under the same names take their place.
             services = new Services { Write = Print };
             services.AddTo(imports);
-#if !WASM_NO_HTTP && !WASM_NO_URL
+#if !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http = new WasiHttp(HttpRules, (q, answer) => net.Send(q, answer));
             Http.AddTo(imports);
 #endif
@@ -571,7 +571,7 @@ namespace WasmCore
             isBack; // the app came back to the front while it ran
 
         // Counts for itself: Update of the component does not come while its object is off.
-        sealed class Receiver : UnityEngine.Networking.DownloadHandlerScript
+        internal sealed class Receiver : UnityEngine.Networking.DownloadHandlerScript
         {
             public long Most;
             readonly MemoryStream file = new MemoryStream();
@@ -803,7 +803,7 @@ namespace WasmCore
 #endif
 #if !WASM_NO_SERVICES
             services.Arguments = new[] { ModuleName };
-#if !WASM_NO_HTTP && !WASM_NO_URL
+#if !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http.Clear();
             HttpRules.Hosts = Servers;
             Http.Refused = why => Warn("the module may not send this: " + why);
@@ -884,7 +884,7 @@ namespace WasmCore
 #if !WASM_NO_WASI || !WASM_NO_SERVICES
             EndFrame();
 #endif
-#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_URL
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http.Update();
 #endif
             if (frame != null)

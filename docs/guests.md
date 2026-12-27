@@ -28,7 +28,7 @@ This page is about the class itself. [samples/one-game](../samples/one-game) has
 - **Unity:** tick *One class for all guests* in *Project Settings > WebAssembly*. The generator is in the package.
 - **.NET:** reference `src/WasmCore.Guests` in place of `src/WasmCore`, and the generator as `samples/one-game/one-game.csproj` does.
 
-Both set the define `WASM_GUESTS`. A game without it has nothing of this. With `WASM_NO_GUEST_PLUGINS` a game leaves out the half for compiled plugins, and with `WASM_NO_GUEST_SCRIPTS` the half for scripts. Plugins alone cost 25 KB zipped, scripts alone 31, both 52, and each further class with eight members about 1 KB.
+Both set the define `WASM_GUESTS`. A game without it has nothing of this. With `WASM_NO_GUEST_PLUGINS` a game leaves out the half for compiled plugins, and with `WASM_NO_GUEST_SCRIPTS` the half for scripts. Plugins alone cost 25 KB zipped, scripts alone 33, both 50, and each further class with eight members about 1 KB.
 
 ## Write the class
 

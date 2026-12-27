@@ -1,9 +1,7 @@
 // The network of WasiHttp.cs in a game of Unity: UnityWebRequest. Tried on an iPad and a Moto, see docs/research/2026-12-26-phones.md.
-#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_URL
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -37,65 +35,61 @@ namespace WasmCore
             Http?.Update();
         }
 
+        // Not private, for the component WebAssembly and unity/Trial. With a callback and not as a coroutine: that would keep 23 KB of .NET with the stripping level Minimal, and end with this object.
         internal void Send(HttpRequest q, Action<HttpAnswer> answer)
         {
-            StartCoroutine(Ask(q, answer));
+            var ask = new UnityWebRequest(q.Url, q.Method);
+            var got = new WasmBehaviour.Receiver { Most = q.MostBytes };
+            ask.downloadHandler = got;
+            ask.timeout = Math.Max(1, (int)Math.Ceiling(q.Seconds));
+            // The program sees that it has to go elsewhere, and asks again. Then the rules look at the new server.
+            ask.redirectLimit = 0;
+            if (q.Body != null)
+                ask.uploadHandler = new UploadHandlerRaw(q.Body);
+            Forget(q);
+            UnityWebRequestAsyncOperation sent = Send(q, ask);
+            if (sent != null)
+            {
+                sent.completed += done =>
+                {
+                    Forget(q);
+                    HttpAnswer a = Came(ask, got);
+                    ask.Dispose();
+                    answer(a);
+                };
+                return;
+            }
+            ask.Dispose();
+            answer(new HttpAnswer { Error = HttpError.ProtocolError });
         }
 
-        // Not private, for unity/Trial.
-        internal IEnumerator Ask(HttpRequest q, Action<HttpAnswer> answer)
+        static HttpAnswer Came(UnityWebRequest ask, WasmBehaviour.Receiver got)
         {
-            using (var ask = new UnityWebRequest(q.Url, q.Method))
+            // Unity's documentation says of redirectLimit 0 that a redirect ends "with a system error". It does not say which result and
+            // responseCode that gives, and it was not tried on each platform. So a code of a redirect is an answer, whatever the result is.
+            int code = (int)ask.responseCode;
+            bool elsewhere = code == 301 || code == 302 || code == 303 || code == 307 || code == 308;
+            bool answered =
+                ask.result == UnityWebRequest.Result.Success || ask.result == UnityWebRequest.Result.ProtocolError;
+            if (got.IsFull)
+                return new HttpAnswer { Error = HttpError.AnswerTooLong };
+            if (code <= 0 || !answered && !elsewhere)
+                return new HttpAnswer { Error = HttpError.Unavailable };
+            var headers = new List<string>();
+            foreach (KeyValuePair<string, string> one in ask.GetResponseHeaders() ?? new Dictionary<string, string>())
             {
-                var got = new Few(q.MostBytes);
-                ask.downloadHandler = got;
-                ask.timeout = Math.Max(1, (int)Math.Ceiling(q.Seconds));
-                // The program sees that it has to go elsewhere, and asks again. Then the rules look at the new server.
-                ask.redirectLimit = 0;
-                if (q.Body != null)
-                    ask.uploadHandler = new UploadHandlerRaw(q.Body);
-                Forget(q);
-                UnityWebRequestAsyncOperation sent = Send(q, ask);
-                if (sent == null)
-                {
-                    answer(new HttpAnswer { Error = HttpError.ProtocolError });
-                    yield break;
-                }
-                yield return sent;
-                Forget(q);
-                // Unity's documentation says of redirectLimit 0 that a redirect ends "with a system error". It does not say which result and
-                // responseCode that gives, and it was not tried on each platform. So a code of a redirect is an answer, whatever the result is.
-                int code = (int)ask.responseCode;
-                bool elsewhere = code == 301 || code == 302 || code == 303 || code == 307 || code == 308;
-                bool answered =
-                    ask.result == UnityWebRequest.Result.Success || ask.result == UnityWebRequest.Result.ProtocolError;
-                if (got.TooLong)
-                    answer(new HttpAnswer { Error = HttpError.AnswerTooLong });
-                else if (code <= 0 || !answered && !elsewhere)
-                    answer(new HttpAnswer { Error = HttpError.Unavailable });
-                else
-                {
-                    var headers = new List<string>();
-                    foreach (
-                        KeyValuePair<string, string> one in ask.GetResponseHeaders() ?? new Dictionary<string, string>()
-                    )
-                    {
-                        // Letters outside of ASCII come back as other ones on Android, and end the request on iOS.
-                        if (!IsPlain(one.Value))
-                            continue;
-                        headers.Add(one.Key);
-                        headers.Add(one.Value);
-                    }
-                    answer(
-                        new HttpAnswer
-                        {
-                            Status = code,
-                            Headers = headers.ToArray(),
-                            Body = got.Bytes,
-                        }
-                    );
-                }
+                // Letters outside of ASCII come back as other ones on Android, and end the request on iOS.
+                if (!IsPlain(one.Value))
+                    continue;
+                headers.Add(one.Key);
+                headers.Add(one.Value);
             }
+            return new HttpAnswer
+            {
+                Status = code,
+                Headers = headers.ToArray(),
+                Body = got.data,
+            };
         }
 
         // In a browser this does nothing, for there the cookies are the browser's.
@@ -105,8 +99,7 @@ namespace WasmCore
                 UnityWebRequest.ClearCookieCache(new Uri(q.Url));
         }
 
-        // Null when Unity refuses it. It throws for headers that the standard allows, such as a parenthesis that does not close, and an exception in the
-        // coroutine would leave the program without an answer.
+        // Null when Unity refuses it. It throws for headers that the standard allows, such as a parenthesis that does not close.
         UnityWebRequestAsyncOperation Send(HttpRequest q, UnityWebRequest ask)
         {
             string at = "";
@@ -138,33 +131,6 @@ namespace WasmCore
                 if (c > 126)
                     return false;
             return true;
-        }
-
-        // Stops where the answer is longer than allowed, and does not load the rest.
-        sealed class Few : DownloadHandlerScript
-        {
-            readonly int most;
-            readonly MemoryStream all = new MemoryStream();
-            public bool TooLong;
-
-            public Few(int most)
-                : base(new byte[16384])
-            {
-                this.most = most;
-            }
-
-            public byte[] Bytes
-            {
-                get { return all.ToArray(); }
-            }
-
-            protected override bool ReceiveData(byte[] data, int length)
-            {
-                TooLong |= all.Length + length > most;
-                if (!TooLong)
-                    all.Write(data, 0, length);
-                return !TooLong;
-            }
         }
     }
 }

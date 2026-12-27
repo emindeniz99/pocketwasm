@@ -56,7 +56,7 @@ namespace WasmCore
 #if !WASM_NO_SERVICES && !WASM_NO_FILES
                     + " files"
 #endif
-#if !WASM_NO_SERVICES && !WASM_NO_HTTP
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE
                     + " http"
 #endif
 #if !WASM_NO_WASI

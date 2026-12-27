@@ -1,5 +1,5 @@
 // HTTP for programs of WASI, over one function of the game. The plugins wasi2http.wasm and http3.wasm make the interfaces wasi:http of it. A game gives the rules.
-#if !WASM_NO_SERVICES && !WASM_NO_HTTP
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -103,6 +103,7 @@ namespace WasmCore
         {
             public One To;
             public HttpAnswer Answer;
+            public Came Next;
         }
 
         readonly HttpRules rules;
@@ -110,7 +111,11 @@ namespace WasmCore
 
         // By the number that the plugin has for it, from 1 on.
         readonly List<One> open = new List<One>();
-        readonly Queue<Came> came = new Queue<Came>();
+
+        // What came from any thread, the first one first. A Queue would bring 5 KB of .NET into the app.
+        readonly object door = new object();
+        Came first,
+            last;
         Pending waits;
         long waitsUntil,
             minute;
@@ -196,14 +201,15 @@ namespace WasmCore
             for (; ; )
             {
                 Came next;
-                lock (came)
+                lock (door)
                 {
-                    if (came.Count == 0)
+                    next = first;
+                    if (next == null)
                         return;
-                    next = came.Dequeue();
+                    first = next.Next;
                 }
                 // It may be late, or the second one: the program let go of it, or its time was over.
-                if (next.To.Answer == null && open.Contains(next.To))
+                if (next.To.Answer == null && Place(next.To) >= 0)
                     Set(next.To, Checked(next.Answer));
             }
         }
@@ -259,7 +265,7 @@ namespace WasmCore
             imports.Add("http", "open", ":i", c =>
             {
                 c.Spend(1000);
-                int free = open.IndexOf(null);
+                int free = Place(null);
                 if (free < 0 && open.Count >= MostOpen)
                     return Refuse("more than " + MostOpen + " requests that the program keeps", HttpError.LimitReached);
                 if (free < 0)
@@ -317,8 +323,15 @@ namespace WasmCore
                 one.Until = After(request.Seconds);
                 send(request, answer =>
                 {
-                    lock (came)
-                        came.Enqueue(new Came { To = one, Answer = answer });
+                    var next = new Came { To = one, Answer = answer };
+                    lock (door)
+                    {
+                        if (first == null)
+                            first = next;
+                        else
+                            last.Next = next;
+                        last = next;
+                    }
                 });
                 return 0;
             });
@@ -395,6 +408,15 @@ namespace WasmCore
             one.Answer.Body = new byte[0];
         }
 
+        // Not IndexOf, which brings comparers of .NET.
+        int Place(One one)
+        {
+            for (int i = 0; i < open.Count; i++)
+                if (open[i] == one)
+                    return i;
+            return -1;
+        }
+
         One Find(int number)
         {
             One r = number > 0 && number <= open.Count ? open[number - 1] : null;
@@ -424,7 +446,7 @@ namespace WasmCore
             string method = lines[0],
                 scheme = lines[1],
                 host = lines[2].ToLowerInvariant();
-            if (Array.IndexOf(rules.Methods, method) < 0 || method == "CONNECT" || method == "TRACE")
+            if (!Has(rules.Methods, method) || method == "CONNECT" || method == "TRACE")
                 return (HttpError)(-Refuse("the method " + method, HttpError.WrongMethod));
             if (scheme != "http" && scheme != "https")
                 return (HttpError)(-Refuse("the scheme " + scheme, HttpError.Denied));
@@ -537,23 +559,23 @@ namespace WasmCore
         // What belongs to the connection is the game's: with these a program could send a second request inside of the first.
         static bool IsOfConnection(string name)
         {
-            switch (name.ToLowerInvariant())
-            {
-                case "connection":
-                case "host":
-                case "http2-settings":
-                case "keep-alive":
-                case "proxy-authenticate":
-                case "proxy-authorization":
-                case "proxy-connection":
-                case "te":
-                case "trailer":
-                case "transfer-encoding":
-                case "upgrade":
+            foreach (string one in OfConnection)
+                if (string.Equals(name, one, StringComparison.OrdinalIgnoreCase))
                     return true;
-                default:
-                    return false;
-            }
+            return false;
+        }
+
+        static readonly string[] OfConnection =
+            "connection host http2-settings keep-alive proxy-authenticate proxy-authorization proxy-connection te trailer transfer-encoding upgrade".Split(
+                ' '
+            );
+
+        static bool Has(string[] all, string wanted)
+        {
+            foreach (string one in all)
+                if (one == wanted)
+                    return true;
+            return false;
         }
 
         static string Letters(byte[] bytes, int from, int count)
