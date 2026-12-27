@@ -185,6 +185,8 @@ def sentences(r):
         ("docs/languages.md", "That part adds ", "%s KB to a game's download, zipped, %s without async and %s without the check too" % (kb(components), kb(no_async), kb(least)), "."),
         ("docs/guests.md", "Plugins alone cost ", "%s KB zipped, scripts alone %s, both %s" % (kb(plugins(usual)), kb(scripts(usual)), kb(usual("WASM_GUESTS"))), ", and each further class"),
         ("docs/scripts.md", "In the app `ScriptHost` takes ", span(scripts(usual), scripts(high)), " KB, zipped"),
+        ("docs/script-host.md", "(#make-scripts-fast) | 20 ms, ", kb(usual("WASM_FAST_JAVASCRIPT")), " KB more in the app | "),
+        ("docs/script-host.md", " KB more in the app | 6.5 ms, ", kb(usual("WASM_FAST_LUA")), " KB |"),
         ("plugins/files/README.md", "| `files.wasm`, this page | ", both("WASM_NO_FILES"), " KB, and 10 for the module"),
         ("plugins/wasi/README.md", "| `Wasi`: arguments, time, random numbers, streams | ", both("WASM_NO_WASI"), " KB |"),
         ("plugins/wasi/README.md", "| `Services` without files: the same, for this plugin | ", span(*(of("WASM_NO_SERVICES") - of("WASM_NO_FILES") for of in (usual, high))), " KB |"),

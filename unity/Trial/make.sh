@@ -42,7 +42,7 @@ for one in Wasi:WasiTests Use:UseTests WasiHttp:HttpTests; do wrap "${one#*:}" "
 mkdir "$to/Assets/Trial/Game"; cp "$project"/plugins/components/host/*.cs "$project/plugins/files/RealFolder.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$project/src/WasmCore/Checks.cs" "$to/Assets/Trial/Game/"
 cp "$here"/{Trial,Parts,Network,Events,Engines}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
 cp "$project"/samples/scripts/pictures/*.png "$to/Assets/Resources/events/"
-echo "WASM_TRIAL;WASM_COMPONENTS;WASM_SIGNATURES;WASM_PROPOSALS;WASM_COMPILED;WASM_GUESTS" > "$to/Assets/Trial/defines.txt"
+echo "WASM_TRIAL;WASM_COMPONENTS;WASM_SIGNATURES;WASM_PROPOSALS;WASM_COMPILED;WASM_GUESTS;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA" > "$to/Assets/Trial/defines.txt"
 # Without these symbols, as in the editor, nothing of this is there.
 python3 "$here/sources.py" only "$to/Assets/Trial"
 echo '<linker><assembly fullname="Assembly-CSharp" preserve="all"/></linker>' > "$to/Assets/Trial/link.xml"
