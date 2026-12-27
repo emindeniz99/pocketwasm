@@ -114,7 +114,7 @@ namespace WasmCore
             if (keptCount > 0)
                 Array.Copy(kept, f.Constants = new long[keptCount], keptCount);
             f.Cost = 1 + (L >> 3);
-            store.Longest = Math.Max(store.Longest, cn);
+            store.Longest = Ints.Max(store.Longest, cn);
 #if !WASM_NO_EXCEPTIONS
             f.Regions = new Region[regionCount];
             Array.Copy(regions, f.Regions, regionCount);
@@ -124,7 +124,7 @@ namespace WasmCore
 #endif
             f.Code = made;
             // Last: the main loop takes a function that has a size for one that has code. When .NET has no memory for the arrays above, the next call compiles it again.
-            f.Frame = Math.Max(L + max, f.Type.Results.Length) + 1;
+            f.Frame = Ints.Max(L + max, f.Type.Results.Length) + 1;
         }
 
         void Translate(Function f)
@@ -159,7 +159,7 @@ namespace WasmCore
             if (far)
                 room = 0;
             keptCount = loops = 0;
-            L = far ? Math.Max(count + 4, Cell.FarEnd) : count + room;
+            L = far ? Ints.Max(count + 4, Cell.FarEnd) : count + room;
             store.Spend(L);
             if (copies.Length < L)
                 copies = new int[L];

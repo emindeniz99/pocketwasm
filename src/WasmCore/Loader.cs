@@ -51,7 +51,7 @@ namespace WasmCore
             name = null;
             try
             {
-                var r = new Reader(file, Math.Min(8, file.Length), file.Length);
+                var r = new Reader(file, Ints.Min(8, file.Length), file.Length);
                 while (r.P < file.Length)
                 {
                     int id = r.Byte(),

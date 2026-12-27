@@ -274,7 +274,7 @@ namespace WasmCore
 #else
             const long most = 1L << 32;
 #endif
-            if (by < 0 || by > most >> PageLog || was + by > Math.Min(Max, most >> PageLog))
+            if (by < 0 || by > most >> PageLog || was + by > Ints.Min(Max, most >> PageLog))
                 return -1;
             if (by == 0)
                 return was;
@@ -376,7 +376,7 @@ namespace WasmCore
         Span<byte> Part(long at, long size, bool make)
         {
             int from = (int)at & Piece - 1,
-                n = (int)Math.Min(size, Piece - from);
+                n = (int)Ints.Min(size, Piece - from);
             int[] q = Words[(int)(at >> Log)] ?? (make ? Make(Words, at) : null);
             return q == null ? default : MemoryMarshal.AsBytes(new Span<int>(q)).Slice(from, n);
         }
@@ -416,7 +416,7 @@ namespace WasmCore
                     b = back ? to + size - 1 : to;
                 int here = (int)a & Piece - 1,
                     there = (int)b & Piece - 1,
-                    n = (int)Math.Min(size, back ? Math.Min(here, there) + 1 : Piece - Math.Max(here, there));
+                    n = (int)Ints.Min(size, back ? Ints.Min(here, there) + 1 : Piece - Ints.Max(here, there));
                 long x = back ? a - n + 1 : a,
                     y = back ? b - n + 1 : b;
                 Span<byte> part = other.Part(x, n, false);
@@ -441,7 +441,7 @@ namespace WasmCore
 #if !WASM_NO_PIECES
             while (size > 0)
             {
-                int n = (int)Math.Min(size, Piece - ((int)to & Piece - 1));
+                int n = (int)Ints.Min(size, Piece - ((int)to & Piece - 1));
                 // A piece without anything but 0 need not be there.
                 if (value == 0 && n == Piece)
                     Words[(int)(to >> Log)] = null;
@@ -511,7 +511,7 @@ namespace WasmCore
             {
                 part = Part(e + i, length - i, false);
                 part.CopyTo(r.AsSpan(i));
-                i += part.Length > 0 ? part.Length : (int)Math.Min(length - i, Piece - (e + i & Piece - 1));
+                i += part.Length > 0 ? part.Length : (int)Ints.Min(length - i, Piece - (e + i & Piece - 1));
             }
             return r;
 #else

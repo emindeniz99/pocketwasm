@@ -44,7 +44,7 @@ namespace WasmCore
                 var one = (Function)functions[f + i];
                 one.Native = this;
                 one.Shape = shapes[i] - 1;
-                Wide = Math.Max(Wide, one.Type.Params.Length * Word);
+                Wide = Ints.Max(Wide, one.Type.Params.Length * Word);
                 one.Host = Store.Native;
             }
         }
@@ -140,7 +140,7 @@ namespace WasmCore
 
         int Room()
         {
-            return (int)Math.Min(limits.NativeStack, limits.Depth * (long)Least);
+            return (int)Ints.Min(limits.NativeStack, limits.Depth * (long)Least);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -167,7 +167,7 @@ namespace WasmCore
             int was = room,
                 left = room - Change - f.Native.Wide,
                 results = f.Type.Results.Length,
-                end = at + Math.Max(f.Type.Params.Length, results);
+                end = at + Ints.Max(f.Type.Params.Length, results);
             if (end + f.Native.Most + 3 >= limits.Registers || left < 0)
                 Deep();
 #if !WASM_NO_PAUSE
@@ -176,7 +176,7 @@ namespace WasmCore
             bool inside = CanStop;
             if (inside)
             {
-                all = Fuel = Math.Min(Fuel + reserve, MostFuel);
+                all = Fuel = Ints.Min(Fuel + reserve, MostFuel);
                 reserve = 0;
             }
 #endif

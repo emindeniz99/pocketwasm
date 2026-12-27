@@ -157,7 +157,7 @@ namespace WasmCore
             Functions = Counter.Named(m, ExternKind.Function);
             Globals = Counter.Named(m, ExternKind.Global);
             foreach (Item one in m.Imports)
-                Widest = Math.Max(Widest, Math.Max(one.Function.Params.Length, one.Function.Results.Length));
+                Widest = Ints.Max(Widest, Ints.Max(one.Function.Params.Length, one.Function.Results.Length));
             var glue = new Glue(WasmBrowserIsShared() != 0);
             byte[] inward = glue.Inward(m),
                 outward = glue.Outward(m),
@@ -504,7 +504,7 @@ namespace WasmCore
 
         internal long Rests
         {
-            get { return Math.Max(0, limits.Bytes - taken); }
+            get { return Ints.Max(0, limits.Bytes - taken); }
         }
 
         internal void Took(long bytes)
@@ -517,7 +517,7 @@ namespace WasmCore
         {
             if (top + wide >= Stack.Length)
                 Fail.Limit("call stack exhausted");
-            return top - Math.Max(f.Type.Params.Length, f.Type.Results.Length);
+            return top - Ints.Max(f.Type.Params.Length, f.Type.Results.Length);
         }
 
         // As compiled functions, it cannot stop where the steps of a frame end. So it gets those of a whole call.
@@ -534,7 +534,7 @@ namespace WasmCore
 #if !WASM_NO_PAUSE
             if (CanStop)
             {
-                all = Fuel = Math.Min(Fuel + reserve, MostFuel);
+                all = Fuel = Ints.Min(Fuel + reserve, MostFuel);
                 reserve = 0;
             }
 #endif

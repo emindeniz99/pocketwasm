@@ -199,7 +199,7 @@ namespace WasmCore
         // After a call inside that had all the fuel of a call: what is left of the slice, and the rest for the next one.
         void Keep(long slice, long all)
         {
-            long left = Math.Min(Fuel, Math.Max(0, slice - (all - Fuel)));
+            long left = Ints.Min(Fuel, Ints.Max(0, slice - (all - Fuel)));
             reserve = Fuel - left;
             Fuel = left;
         }
@@ -360,8 +360,8 @@ namespace WasmCore
                 x.Before = standing;
                 standing = x;
             }
-            Fuel = Math.Max(0, Math.Min(steps, MostFuel));
-            reserve = Math.Min(limits.Fuel, MostFuel);
+            Fuel = Ints.Max(0, Ints.Min(steps, MostFuel));
+            reserve = Ints.Min(limits.Fuel, MostFuel);
             nesting = 1;
             running = x;
             x.Runs = true;

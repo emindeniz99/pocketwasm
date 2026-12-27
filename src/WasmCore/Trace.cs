@@ -51,12 +51,12 @@ namespace WasmCore
                 return false;
             e.Way.Bytes = taken;
             // Below 0 is how much was missing.
-            long steps = Math.Min(limits.Fuel, MostFuel) - Math.Max(0, Fuel);
+            long steps = Ints.Min(limits.Fuel, MostFuel) - Ints.Max(0, Fuel);
 #if !WASM_NO_PAUSE
             if (running != null)
                 steps = running.Used + running.Given - reserve - Fuel;
 #endif
-            e.Way.Steps = Math.Max(0, steps);
+            e.Way.Steps = Ints.Max(0, steps);
             return false;
         }
 
@@ -177,7 +177,7 @@ namespace WasmCore
             if (text != null)
                 return text;
             var r = new StringBuilder();
-            long cut = Math.Max(0, count - First - Last);
+            long cut = Ints.Max(0, count - First - Last);
             Function known = null;
             int[] offsets = null;
             for (long i = 0; i < count; i++)
@@ -258,7 +258,7 @@ namespace WasmCore
                                     int number = r.U(),
                                         length = r.Count();
                                     if (number == function && length > 0)
-                                        return Plain(Encoding.UTF8.GetString(Bytes, r.P, Math.Min(length, 200)));
+                                        return Plain(Encoding.UTF8.GetString(Bytes, r.P, Ints.Min(length, 200)));
                                     r.P += length;
                                 }
                             r.P = next;

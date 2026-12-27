@@ -332,7 +332,7 @@ Store.cs
 
 C# and the module call each other without end
 Visit.cs
-< if (thread.Level > 0 && thread.Level > Math.Min(thread.Most, limits.Nesting))
+< if (thread.Level > 0 && thread.Level > Ints.Min(thread.Most, limits.Nesting))
 > if (thread.Level > 100000)
 
 each store counts for itself how deep C# and modules call each other
@@ -347,7 +347,7 @@ Visit.cs
 
 another store has steps of its own
 Visit.cs
-< Fuel = Math.Min(Fuel, left);
+< Fuel = Ints.Min(Fuel, left);
 > ;
 
 who calls another store does not pay
@@ -357,8 +357,8 @@ Visit.cs
 
 another store may take the last step
 Visit.cs
-< left = Math.Max(0, left - (left >> 6));
-> left = Math.Max(0, left);
+< left = Ints.Max(0, left - (left >> 6));
+> left = Ints.Max(0, left);
 
 a store that calls itself through another one pays twice
 Visit.cs
@@ -407,7 +407,7 @@ Visit.cs
 
 the slice of another store has the reserve of its own
 Visit.cs
-< reserve = Math.Min(reserve, left - Fuel);
+< reserve = Ints.Min(reserve, left - Fuel);
 > 
 
 an instance is saved while it runs
@@ -657,7 +657,7 @@ Pause.cs
 
 a call back has only the steps of the run
 Store.cs
-< { all = Fuel = Math.Min(Fuel + reserve, MostFuel); reserve = 0; }
+< { all = Fuel = Ints.Min(Fuel + reserve, MostFuel); reserve = 0; }
 > { all = Fuel; }
 
 a call back gets new fuel each time
@@ -887,8 +887,8 @@ Loader.cs
 
 Prepare leaves out a function
 Instance.cs
-< prepared = Math.Max(prepared, Module.Imported[0]);
-> prepared = Math.Max(prepared, Items[0].Length);
+< prepared = Ints.Max(prepared, Module.Imported[0]);
+> prepared = Ints.Max(prepared, Items[0].Length);
 
 a link of functions that is half done
 Instance.cs
@@ -1067,13 +1067,13 @@ Visit.cs
 
 the reserve wraps around after many that ran out
 Visit.cs
-< reserve = Math.Max(left, 0);
+< reserve = Ints.Max(left, 0);
 > reserve = left;
 
 the highest fuel, given by C# that calls back
 Store.cs
-< Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel);
-> if (nesting == 0) Fuel = Math.Min(limits.Fuel, MostFuel);
+< Fuel = Ints.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel);
+> if (nesting == 0) Fuel = Ints.Min(limits.Fuel, MostFuel);
 
 a result that the module does not have
 Imports.cs
@@ -1537,7 +1537,7 @@ Trace.cs
 
 a long name is whole
 Trace.cs
-< Math.Min(length, 200)
+< Ints.Min(length, 200)
 > length
 
 a name section that is wrong ends the question
@@ -1662,8 +1662,8 @@ Compiler.cs
 
 the window does not fit behind the last register
 Store.cs
-< new long[Math.Min(limits.Registers, 1024) + Cell.Window]
-> new long[Math.Min(limits.Registers, 1024) + 16]
+< new long[Ints.Min(limits.Registers, 1024) + Cell.Window]
+> new long[Ints.Min(limits.Registers, 1024) + 16]
 
 the stack is as long as its array
 Store.cs

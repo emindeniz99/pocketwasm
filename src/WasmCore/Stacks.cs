@@ -279,7 +279,7 @@ namespace WasmCore
         internal void Remove(One one)
         {
             all[one.Number - 1] = null;
-            next = Math.Min(next, one.Number - 1);
+            next = Ints.Min(next, one.Number - 1);
             store.Remove(one);
             store.Take(-Bytes - one.Bytes);
             // It may stand in the middle of the stack of another object of this class.
@@ -416,7 +416,7 @@ namespace WasmCore
                     depth++;
                     Stack[fp + 1] = one.Argument;
                     // What stood there may not keep anything.
-                    clean = Math.Min(clean, fp + 1);
+                    clean = Ints.Min(clean, fp + 1);
                     one.First = null;
                 }
                 one.IsOpen = true;
@@ -523,7 +523,7 @@ namespace WasmCore
             int end = at + c.Size,
                 most = end;
             for (int i = 0; i < c.Calls; i += 3)
-                most = Math.Max(most, at + c.Frames[i + 2] + Functions[c.Frames[i]].Frame);
+                most = Ints.Max(most, at + c.Frames[i + 2] + Functions[c.Frames[i]].Frame);
             Reach(depth + c.Calls / 3);
             Need(most);
             Spend(c.Size >> 3);
@@ -588,7 +588,7 @@ namespace WasmCore
         {
             while (stackCount > kept)
                 stacks[stackCount - 1].Group.Remove(stacks[stackCount - 1]);
-            stackChance = Math.Max(64, Math.Max(kept * 2, live >> 7));
+            stackChance = Ints.Max(64, Ints.Max(kept * 2, live >> 7));
         }
 #endif
     }

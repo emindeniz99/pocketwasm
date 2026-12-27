@@ -312,7 +312,7 @@ namespace WasmCore
         {
             Store.Idle();
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            prepared = Math.Max(prepared, Module.Imported[0]);
+            prepared = Ints.Max(prepared, Module.Imported[0]);
             while (prepared < Items[0].Length)
             {
                 if (watch.Elapsed.TotalMilliseconds >= milliseconds)

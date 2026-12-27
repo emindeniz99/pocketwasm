@@ -52,7 +52,7 @@ namespace WasmCore
         OnThread Here()
         {
             OnThread thread = here ?? NewThread();
-            if (thread.Level > 0 && thread.Level > Math.Min(thread.Most, limits.Nesting))
+            if (thread.Level > 0 && thread.Level > Ints.Min(thread.Most, limits.Nesting))
                 Fail.Limit(TooDeep);
             return thread;
         }
@@ -92,16 +92,16 @@ namespace WasmCore
                 left += from.reserve;
 #endif
             // Who calls keeps a 64th, so it can still say what went wrong when the other one takes all.
-            left = Math.Max(0, left - (left >> 6));
-            Fuel = Math.Min(Fuel, left);
+            left = Ints.Max(0, left - (left >> 6));
+            Fuel = Ints.Min(Fuel, left);
 #if !WASM_NO_PAUSE
-            reserve = Math.Min(reserve, left - Fuel);
+            reserve = Ints.Min(reserve, left - Fuel);
             was.Gave = Fuel + reserve;
 #else
             was.Gave = Fuel;
 #endif
 #if WASM_COMPILED
-            room = Math.Min(room, from.room);
+            room = Ints.Min(room, from.room);
 #endif
             return from;
         }
@@ -128,7 +128,7 @@ namespace WasmCore
                 reserve = was.Reserve;
 #endif
             // C# may have given it more.
-            used = Math.Max(0, used);
+            used = Ints.Max(0, used);
             // One that stands further down on the thread pays when the one that it called does.
             if (nesting > 0)
                 Fuel = was.Level > 0 ? was.Fuel : was.Fuel - used;
@@ -144,7 +144,7 @@ namespace WasmCore
             if (CanStop)
             {
                 long left = reserve + Fuel;
-                reserve = Math.Max(left, 0);
+                reserve = Ints.Max(left, 0);
                 if (left >= 0)
                 {
                     Fuel = 0;

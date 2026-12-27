@@ -211,7 +211,7 @@ namespace WasmCore
         internal int Grow(long by, int value, bool pay = false)
         {
             int was = Items.Length;
-            if (by > int.MaxValue / 8 || was + by > Math.Min(Max, int.MaxValue / 8) || !Store.Has(by * 4))
+            if (by > int.MaxValue / 8 || was + by > Ints.Min(Max, int.MaxValue / 8) || !Store.Has(by * 4))
                 return -1;
             if (pay)
                 Store.Spend(was + by >> 2);

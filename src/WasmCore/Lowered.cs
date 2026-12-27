@@ -98,7 +98,7 @@ namespace WasmCore
                 nextGiven++;
             if (nextGiven == given.Length)
             {
-                int size = Math.Max(256, nextGiven * 2);
+                int size = Ints.Max(256, nextGiven * 2);
                 Take((size - nextGiven) * 16L, "objects of C#");
                 Array.Resize(ref given, size);
             }
@@ -141,7 +141,7 @@ namespace WasmCore
                 if (one != null)
                     count++;
             nextGiven = 0;
-            untilSweep = Math.Max(1024, count);
+            untilSweep = Ints.Max(1024, count);
             Spend(all);
         }
 
