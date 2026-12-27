@@ -1,0 +1,255 @@
+// All events of a game at a time: which there are, when each begins and ends, and what becomes of one that fails. Make one for your game, on UnityGame. tools/scripts/docs/programmer.md, "Many events at a time".
+#if UNITY_5_3_OR_NEWER
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using WasmCore;
+using WasmCore.Scripts;
+
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+
+namespace EventSample
+{
+    /// <summary>all.json of the server: each NAME.json as text, because the signature is for its bytes.</summary>
+    [Serializable]
+    public sealed class Orders
+    {
+        public Order[] list = new Order[0];
+    }
+
+    [Serializable]
+    public sealed class Order
+    {
+        public string name = "",
+            order = "";
+    }
+
+    public sealed class UnityEvents
+    {
+        sealed class One
+        {
+            public About About;
+            public EventHost Host;
+            public JzScript Script;
+            public double Until;
+
+            // Over, or broken: it does not begin again before there is a newer order.
+            public bool IsDone;
+        }
+
+        readonly UnityGame game;
+        readonly string address,
+            folder;
+        readonly Dictionary<string, One> all = new Dictionary<string, One>();
+        bool isAsking,
+            isOver;
+
+        /// <param name="address">Where the server has what tools/scripts writes into live/, with / at the end.</param>
+        /// <param name="folder">Where the modules are kept, such as Application.persistentDataPath.</param>
+        public UnityEvents(UnityGame game, string address, string folder)
+        {
+            this.game = game;
+            this.address = address;
+            this.folder = folder;
+        }
+
+        /// <summary>Asks the server for the newest orders, begins the events that are on, and gives the open ones their newest end. Call it at the start, when the player comes back to the app, and every five minutes: then an event begins while the game is open, and one that the team took back ends.</summary>
+        public void Look()
+        {
+            if (isAsking)
+                return;
+            isAsking = true;
+            game.Download(address + "all.json", 1000000, file =>
+            {
+                isAsking = false;
+                if (file != null && !isOver)
+                    Follow(file);
+            });
+        }
+
+        void Follow(byte[] file)
+        {
+            Order[] orders;
+            try
+            {
+                orders = game.Read<Orders>(Encoding.UTF8.GetString(file))?.list;
+            }
+            catch (ArgumentException e)
+            {
+                Debug.LogWarning("all.json: " + e.Message);
+                return;
+            }
+            foreach (Order one in orders ?? new Order[0])
+            {
+                About about = one == null ? null : game.Follow(one.name, Encoding.UTF8.GetBytes(one.order));
+                if (about == null)
+                    continue;
+                all.TryGetValue(about.name, out One was);
+                if (was != null && !was.IsDone)
+                    // A new version waits for the next start of the game.
+                    was.Until = about.Until;
+                else if ((was == null || about.serial > was.About.serial) && about.IsOn(game.Now))
+                    Fetch(about);
+            }
+        }
+
+        void Fetch(About about)
+        {
+            var one = new One { About = about, Until = about.Until };
+            all[about.name] = one;
+            // Only the module that the order names, also when it goes back to an older version.
+            var loader = new Loader(folder, about.Takes);
+            Module module = loader.Find(about.name, about.version, about.version);
+            if (module != null)
+            {
+                Begin(one, module);
+                return;
+            }
+            game.Download(address + about.module.file, 5000000, file =>
+            {
+                if (isOver)
+                    return;
+                try
+                {
+                    module = file == null ? null : Keep(loader, about, file);
+                }
+                // Not the file that the order names, such as in the middle of an upload.
+                catch (WasmTrap e)
+                {
+                    Debug.LogWarning(about.name + ": " + e.Message);
+                }
+                if (module != null)
+                    Begin(one, module);
+                else
+                    // The next look asks again.
+                    all.Remove(about.name);
+            });
+        }
+
+        static Module Keep(Loader loader, About about, byte[] file)
+        {
+            try
+            {
+                return loader.Keep(about.name, about.version, file, about.version);
+            }
+            // The phone is full: play it now, and download it again the next time.
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return loader.Read(about.name, about.version, file);
+            }
+        }
+
+        void Begin(One one, Module module)
+        {
+            Try(one, () =>
+            {
+                EventRules rules = one.About.Rules();
+                one.Host = new EventHost(one.About.name, game, rules) { Version = one.About.version };
+                one.Script = new JzScript(
+                    module,
+                    one.Host.Functions,
+                    new Limits { Fuel = rules.Steps, Bytes = rules.Megabytes << 20 }
+                );
+                one.Script.Log = (level, line) => Debug.Log(one.About.name + ": " + line);
+                if (game.HasServerTime)
+                    one.Script.Clock = () => game.Now;
+                one.Script.Unhandled = e => Say(one, e);
+                one.Host.Begin(one.Script);
+                one.Script.Call("start", one.About.Start());
+            });
+        }
+
+        /// <summary>In each frame.</summary>
+        public void Advance(double milliseconds)
+        {
+            // A copy: an event can begin or end meanwhile.
+            foreach (One one in new List<One>(all.Values))
+                if (one.Host == null || one.IsDone)
+                    continue;
+                else if (game.Now >= one.Until)
+                    End(one);
+                else
+                    Try(one, () => one.Host.Advance(milliseconds));
+        }
+
+        /// <summary>The player touched the badge or the offer of this event.</summary>
+        public void Touched(string eventName)
+        {
+            if (all.TryGetValue(eventName, out One one) && one.Host != null && !one.IsDone)
+                Try(one, one.Host.Touched);
+        }
+
+        /// <summary>What happened in the game, for all events: <see cref="EventHost.Tell"/>.</summary>
+        public void Tell(string name, double value = 0, string text = "")
+        {
+            foreach (One one in new List<One>(all.Values))
+                if (one.Host != null && !one.IsDone)
+                    Try(one, () => one.Host.Tell(name, value, text));
+        }
+
+        /// <summary>The names of the events that are open now.</summary>
+        public string[] Open
+        {
+            get
+            {
+                var names = new List<string>();
+                foreach (One one in all.Values)
+                    if (one.Host != null && !one.IsDone)
+                        names.Add(one.About.name);
+                return names.ToArray();
+            }
+        }
+
+        /// <summary>The scene ends.</summary>
+        public void End()
+        {
+            isOver = true;
+            foreach (One one in new List<One>(all.Values))
+                if (!one.IsDone)
+                    End(one);
+        }
+
+        static void End(One one)
+        {
+            one.IsDone = true;
+            one.Host?.End();
+        }
+
+        static void Say(One one, ScriptException e)
+        {
+            Debug.LogWarning(one.About.name + ": " + e.Name + ": " + e.Message + "\n" + one.Script?.Report(e));
+            one.Host?.Failed(e);
+        }
+
+        // One event ends, and the others and the game go on.
+        static void Try(One one, Action act)
+        {
+            try
+            {
+                act();
+            }
+            catch (ScriptException e)
+            {
+                Say(one, e);
+            }
+            catch (Exception e)
+                when (e is WasmTrap
+                    || e is IOException
+                    || e is UnauthorizedAccessException
+                    || e is ArgumentException
+                    || e is FormatException
+                    || e is InvalidOperationException
+                )
+            {
+                Debug.LogWarning(one.About.name + ": " + e.Message);
+                one.Host?.Failed(e);
+                End(one);
+            }
+        }
+    }
+}
+#endif

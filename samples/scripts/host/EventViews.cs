@@ -223,16 +223,18 @@ namespace EventSample
             if (isDrawn && (isClosed || view == null))
             {
                 isDrawn = false;
+                player.View = null;
                 ((IEventViews)game).ShowView(name, null, null);
             }
             isClosed = false;
             if (view == null)
                 isNew = false;
             // A new window waits until the player had some peace. Changes of one that is open do not.
-            if (!isNew || !isDrawn && IsResting)
+            if (!isNew || !isDrawn && (IsResting || IsBusy))
                 return;
             isNew = false;
             isDrawn = true;
+            player.View = this;
             var root = new Part { kind = "column", Parts = new List<Part>() };
             var homes = new Dictionary<string, Part>();
             foreach (Part one in view)
@@ -315,7 +317,10 @@ namespace EventSample
         {
             // Also one that the script or the player closed in this frame.
             if (isDrawn)
+            {
+                player.View = null;
                 ((IEventViews)game).ShowView(name, null, null);
+            }
             view = null;
             isNew = isDrawn = false;
         }

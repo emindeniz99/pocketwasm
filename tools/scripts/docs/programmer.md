@@ -23,7 +23,7 @@ export function start(): void {
 
 ## In your own game
 
-`DemoGame.cs` has the windows, the player and the start of an event. Make a class like it for your game, on `UnityGame`. Put this script on the same object, leave **Module** and **About** of the game empty, and write the name of the event into **Event Name**. A new event under another name needs a list of names on your server. The script brings it an event from your server, keeps the module on the device, and asks for the newest `NAME.json` at each start:
+`DemoGame.cs` has the windows, the player and the start of an event. Make a class like it for your game, on `UnityGame`. Put this script on the same object, leave **Module** and **About** of the game empty, and write the name of the event into **Event Name**. This is for one event at a time; [many](#many-events-at-a-time) have a class of their own. The script brings it an event from your server, keeps the module on the device, and asks for the newest `NAME.json` at each start:
 
 ```csharp LiveEvent.cs
 using System;
@@ -87,6 +87,45 @@ public class LiveEvent : MonoBehaviour
 
 Put the module on the server first and `NAME.json` last.
 
+### Many events at a time
+
+`UnityEvents.cs` in place of the script above runs all events of your server at once: it begins each when its time comes, also while the game is open, and ends it at its end or when your team takes it back. One that fails ends alone.
+
+```csharp LiveEvents.cs
+using EventSample;
+using UnityEngine;
+
+public class LiveEvents : MonoBehaviour
+{
+	public string address = "https://example.com/events/";
+	UnityEvents events;
+	float next;
+
+	void Start() { events = new UnityEvents(GetComponent<UnityGame>(), address, Application.persistentDataPath); }
+
+	void Update()
+	{
+		if (Time.realtimeSinceStartup >= next)
+		{
+			next = Time.realtimeSinceStartup + 300;
+			events.Look();
+		}
+		events.Advance(Time.unscaledDeltaTime * 1000);
+	}
+
+	void OnDestroy() { events?.End(); }
+
+	// Your game calls these: a touch on the badge or the offer of an event, and what happened in the game.
+	public void Touched(string eventName) { events.Touched(eventName); }
+	public void Won(int level) { events.Tell("levelWon", level); }
+}
+```
+
+- **The game asks for one file, `all.json`,** which has each `NAME.json` in it with its own signature. `approve.mjs` and `sign.mjs` write it into `live/`. For files of the panel, run `node tools/scripts/gather.mjs FOLDER` before you upload the folder.
+- **One object of your game is behind all events.** Then the limits of a player count for all of them together, and only one window is open at a time: the others wait, and also give some peace after a closed one.
+- **Your game draws several badges and offers.** Each call says the name of the event that it is from. A window with `null` in place of its content goes, because its event has ended. `DemoGame` draws one of each and is for a try of one event.
+- **Players of a test build get events from another folder and server.** An order for the channel `test` in the folder of the players would take the event from them, so `approve.mjs` refuses it.
+
 ### Sign what the game does
 
 **Without a key you trust whoever can write on your server:** they can change what an event gives, when it ends, and bring an old one back. With a key they can do none of that.
@@ -135,8 +174,8 @@ node tools/scripts/mcp/approve.mjs EVENTS weekend --stop --key key.pem
 Then put `live/weekend.json` on your server. It is the same order with a new number and an end that is now. In the panel, choose your key and the `NAME.json` of your server, and press **Take it back**. To go back to the version before in place of nothing, take `--again`.
 
 - **A game that starts** does not begin the event any more.
-- **A game that is open** ends it when it looks again: `secondsToLookAgain` of `LiveEvent`, five minutes. An event of a game without `Watch` goes on until the game closes.
-- **Both wait for your CDN.** Send `NAME.json` with `Cache-Control: max-age=60`, and the modules, which never change, with a year.
+- **A game that is open** ends it when it looks again: `secondsToLookAgain` of `LiveEvent`, or `Look()` of `UnityEvents`, five minutes. An event of a game without `Watch` goes on until the game closes.
+- **Both wait for your CDN.** Send `NAME.json` and `all.json` with `Cache-Control: max-age=60`, and the modules, which never change, with a year.
 - **What players got stays with them.** Nothing here takes a reward back.
 
 **What to know**

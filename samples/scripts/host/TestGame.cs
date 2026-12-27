@@ -94,30 +94,35 @@ namespace EventSample
             Sales.Add(offer);
         }
 
-        public void ShowOffer(Offer offer, double secondsLeft)
+        public void ShowOffer(string eventName, Offer offer, double secondsLeft)
         {
             Shown = offer;
             Happened.Add("offer " + offer.id + " for " + offer.price + ", " + secondsLeft + " s");
         }
 
-        public void HideOffer(string id)
+        public void HideOffer(string eventName, string id)
         {
             Shown = null;
             Happened.Add("no offer");
         }
 
-        public void ShowBadge(string text, double secondsLeft)
+        public void ShowBadge(string eventName, string text, double secondsLeft)
         {
             Happened.Add("badge " + text + " " + secondsLeft);
         }
 
-        public void HideBadge()
+        public void HideBadge(string eventName)
         {
             Happened.Add("no badge");
         }
 
-        public void ShowWindow(WindowContent w, Action<int> answer)
+        public void ShowWindow(string eventName, WindowContent w, Action<int> answer)
         {
+            if (w == null)
+            {
+                Happened.Add("no window");
+                return;
+            }
             Window = answer;
             Happened.Add(
                 "window "

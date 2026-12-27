@@ -15,7 +15,7 @@ program() { # NAME, sources of the library, then --, and sources of the program:
 shopt -s nullglob
 for part in "$@"; do
   case $part in
-    host) app="$(program host "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs -- "$core/unity/Components/WasmFile.cs" "$core"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,UnityStage,EventOrder,UnityGame,DemoGame}.cs "$here"/{Tests,HostStub,HostPart}.cs)" || { code=1; continue; }; mkdir "$out/host"; arguments=("$here/known.txt" "$bin/host" "$out/host") ;;
+    host) app="$(program host "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs -- "$core/unity/Components/WasmFile.cs" "$core"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,UnityStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$here"/{Tests,HostStub,HostPart}.cs)" || { code=1; continue; }; mkdir "$out/host"; arguments=("$here/known.txt" "$bin/host" "$out/host") ;;
     comp*) [ -d "$core/src/WasmCore.Components" ] || { echo "NOT TRIED: comp, for this core has no components"; continue; }
       app="$(program comp "$core"/src/WasmCore/*.cs "$core"/src/WasmCore.Components/*.cs -- "$here"/{Tests,CompPart}.cs)" || { code=1; continue; }; arguments=("$here/known.txt" "$bin/components"); [ "$part" = comp ] || arguments+=("${part#comp:}") ;;
     *) app="$(program around "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs -- "$here"/{Tests,Around,LoaderPart,StatesPart,ScriptsPart,QuickPart,FilesPart,CutPart}.cs "$core"/samples/two-engines/{QuickJs,Game}.cs "$core"/samples/two-engines/IScripts*.cs)" || { code=1; continue; }

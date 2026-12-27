@@ -34,6 +34,29 @@ namespace EventSample
         public Item[] gifts = new Item[0];
         public int giftsInDay = -1;
 
+        /// <summary>Milliseconds since 1970 at which it ends.</summary>
+        public double Until
+        {
+            get { return string.IsNullOrEmpty(ends) ? double.MaxValue : Moment(ends); }
+        }
+
+        /// <summary>Whether it has begun and not ended.</summary>
+        public bool IsOn(double now)
+        {
+            return now < Until && (string.IsNullOrEmpty(begins) || now >= Moment(begins));
+        }
+
+        static double Moment(string text)
+        {
+            DateTime at = DateTime.Parse(
+                text,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AdjustToUniversal
+                    | System.Globalization.DateTimeStyles.AssumeUniversal
+            );
+            return (at.Ticks - 621355968000000000) / 10000.0;
+        }
+
         public object[] Start()
         {
             return string.IsNullOrEmpty(startIs)
