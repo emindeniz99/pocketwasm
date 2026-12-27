@@ -75,7 +75,7 @@ static class ValueTests
         dropped = "";
     static Func<HostCall, object> add = c => (uint)c[0] + (uint)c[1];
 
-    static ComponentInstance Make(ComponentModule component, Limits limits = null)
+    static ComponentInstance Make(ComponentModule component, Limits limits = null, Store store = null)
     {
         const string host = "test:host/all@1.5.0";
         ComponentImports imports = new ComponentImports()
@@ -93,7 +93,7 @@ static class ValueTests
             .AddResource(host, "thing", x => dropped += "dropped " + ((Thing)x).Number + ";")
             .Add(host, "make", c => new Thing { Number = (uint)c[0] })
             .Add(host, "look", c => ((Thing)c[0]).Number * 2);
-        return new ComponentInstance(component, imports, (Services)null, new Store(limits));
+        return new ComponentInstance(component, imports, (Services)null, store ?? new Store(limits));
     }
 
     static object[] All()
@@ -161,6 +161,7 @@ static class ValueTests
                 (2, -1),
                 (3, "1"),
                 (5, 0xD800),
+                (5, 0x110000),
                 (6, null),
                 (7, new uint[] { 1 }),
                 (10, new object[] { 1 }),
@@ -396,11 +397,179 @@ static class ValueTests
         );
     }
 
+    // Each letter at the border of a kind of byte or word, in each encoding, alone and among others.
+    static void Texts(ComponentModule component)
+    {
+        ComponentInstance one = new ComponentInstance(component, new ComponentImports().Add("say", c =>
+            {
+                seen = (string)c[0];
+                return c[0] + "!";
+            }));
+        var texts = new System.Collections.Generic.List<string> { "" };
+        foreach (int c in new[] { 0, 0x7F, 0x80, 0xFF, 0x100, 0x7FF, 0x800, 0xD7FF, 0xE000, 0xFFFF, 0x10000, 0x10FFFF })
+        {
+            string letter = char.ConvertFromUtf32(c);
+            texts.AddRange(
+                new[] { letter, "a" + letter, letter + letter + "\u00ff", "\u4e00" + letter, letter + "\U0001F600z" }
+            );
+        }
+        texts.Add(new string('x', 70001));
+        texts.Add(new string('\u00e9', 70001));
+        texts.Add(new string('\u4e00', 30001));
+        foreach (string name in new[] { "eight", "sixteen", "latin", "there", "back" })
+        {
+            string bad = "";
+            foreach (string text in texts)
+                if ((string)one.Call(name, text) != text + "!" || seen != text)
+                    bad += " " + Escaped(text);
+            Same(bad, "", "texts, " + name);
+        }
+        // Without the bytes behind it each of these is no text: a letter of two bytes, one of four, half of a pair.
+        // C# itself takes half of a pair, for its own texts may have one, so "sixteen" and "latin" are not here.
+        foreach (string name in new[] { "eight", "wide", "narrow", "large" })
+        {
+            string said = "";
+            uint tag = name == "large" ? 0x80000000u : 0;
+            foreach (
+                var (at, length) in name == "eight" || name == "wide"
+                    ? new[] { (600u, 3u), (600u, 2u), (604u, 4u), (604u, 3u) }
+                    : new[] { (620u, 2u | tag), (620u, 1u | tag), (622u, 1u | tag) }
+            )
+                said +=
+                    Error(() =>
+                            new ComponentInstance(component, new ComponentImports().Add("say", c => c[0])).Call(
+                                name + "-raw",
+                                at,
+                                length
+                            )
+                        )
+                        .Split(':')[0] + " ";
+            Same(
+                said,
+                name == "eight" || name == "wide" ? "none Trap none Trap " : "none Trap Trap ",
+                "a text that is cut, " + name
+            );
+        }
+        Same(one.Call("letter", 0x10FFFFu) + " " + one.Call("letter", 0xD7FFu), "1114111 55295", "letters");
+        foreach (uint c in new[] { 0x110000u, 0xD800u, 0xDFFFu, 0xFFFFFFFFu })
+            Same(
+                Error(() =>
+                        new ComponentInstance(component, new ComponentImports { MissingFunctionsTrap = true }).Call(
+                            "letter",
+                            c
+                        )
+                    )
+                    .Split(':')[0],
+                "Trap",
+                "no letter " + c
+            );
+    }
+
+    static string Escaped(string text)
+    {
+        var b = new StringBuilder();
+        foreach (char c in text.Length > 9 ? text.Substring(0, 9) : text)
+            b.Append(((int)c).ToString("X")).Append('.');
+        return b.ToString();
+    }
+
+    static void Edges(ComponentModule component)
+    {
+        ComponentInstance one = new ComponentInstance(component, null);
+        Same(
+            one.Call("grow", 0)
+                + " "
+                + one.Call("grow", 3)
+                + " "
+                + one.Call("grow", -1)
+                + " "
+                + one.Call("grow", 65536)
+                + " "
+                + one.Call("grow", 2)
+                + " "
+                + one.Call("grow", 1)
+                + " "
+                + one.Call("size"),
+            "1 -1 -1 -1 1 -1 3",
+            "a memory grows to its limit"
+        );
+        Same(one.Call("second") + "", "3", "a function in a second table");
+        Same(one.Call("bools") + "", (0x01010100u) + "", "each yes is a 1 for the next component");
+        // 1 + 0x200 of the lane that was loaded, 10, 5, two times 10.
+        Same(one.Call("vectors", 10u) + "", (1 + 0x200 + 10 + 5 + 20) + "", "vectors");
+        // 1: at the start of the first module nothing was there yet. 100 from the memory, and two functions.
+        Same(one.Call("filled") + "", "21101", "places that are filled after the start of their module");
+        Same(one.Call("hello") + "", "hello", "a text in a memory that no code uses");
+        Same(one.Call("other") + "", "1", "one that cannot grow");
+        Same(
+            one.Call("unused", 0u) + " " + one.Call("unused", 1u) + " " + one.Call("unused", 2u),
+            "77 1077 2000",
+            "a register that a case does not use is 0"
+        );
+        Same(one.Call("nulls") + "", "3", "references without a value");
+        Same(one.Call("many") + "", "1785", "more values than registers");
+        Same(one.Call("small") + " " + one.Call("after"), "4294967301.75 4294969563", "what runs after a small result");
+    }
+
+    // What a component takes and gives back again leaves nothing behind.
+    static void Leaks(ComponentModule component)
+    {
+        var store = new Store();
+        var one = Make(component, null, store);
+        long after = 0;
+        for (int round = 0; round < 3; round++)
+        {
+            for (uint i = 0; i < 300; i++)
+            {
+                one.Call("use", i);
+                one.Call("take", new Thing { Number = 4 });
+                one.Drop((ComponentResource)one.Call("[constructor]box", i));
+            }
+            // Many at a time, so that the list of handles grows.
+            var all = new ComponentResource[600];
+            for (uint i = 0; i < all.Length; i++)
+                all[i] = (ComponentResource)one.Call("[constructor]box", i);
+            foreach (ComponentResource box in all)
+                one.Drop(box);
+            if (round == 1)
+                after = store.BytesUsed;
+        }
+        Same((store.BytesUsed - after).ToString(), "0", "bytes that stay behind");
+    }
+
+    // An interface of the game that uses a resource of a plugin, and functions that the game cannot have.
+    static void Uses(ComponentModule component)
+    {
+        dropped = "";
+        ComponentImports Game()
+        {
+            return new ComponentImports()
+                .Add("test:game/shop@1.0.0", "price", c => 5u)
+                .AddResource("test:game/shop@1.0.0", "thing", x => dropped += "dropped");
+        }
+        Same(
+            Show(new ComponentInstance(component, Game()).Call("go")) + dropped,
+            "UInt32 705",
+            "a resource of a plugin in an interface of the game"
+        );
+        Same(
+            Error(() => new ComponentInstance(component, Game()).Call("ask")),
+            "Trap: unreachable",
+            "a stream of streams from the game"
+        );
+        Same(
+            Error(() => new ComponentInstance(component, Game()).Call("strange")).Split(':')[0],
+            "Unlinkable",
+            "a stream of streams for the game"
+        );
+    }
+
     public static int Run(byte[] tool, string folder)
     {
-        ComponentModule Get(string name)
+        ComponentModule Get(params string[] names)
         {
-            return new ComponentModule(Program.Convert(tool, File.ReadAllBytes(Path.Combine(folder, name + ".wasm"))));
+            byte[][] files = Array.ConvertAll(names, x => File.ReadAllBytes(Path.Combine(folder, x + ".wasm")));
+            return new ComponentModule(Program.Convert(tool, files));
         }
         ComponentModule component = Get("values");
         ComponentInstance one = Make(component);
@@ -418,6 +587,34 @@ static class ValueTests
         );
         Memories(Get("memories"));
         GamesResources(Get("lone"), Get("lends"));
+        Texts(Get("texts"));
+        Edges(Get("edges"));
+        Leaks(component);
+#if !WASM_NO_ASYNC
+        Uses(Get("uses", "things"));
+        Same(
+            Error(() => Get("odd", "things")).Contains("not what its user says").ToString(),
+            "True",
+            "a plugin whose function gives something else"
+        );
+        Same(
+            new ComponentInstance(Get("errors"), null).Call("why") + "",
+            "",
+            "an error context for another component: its message may be empty"
+        );
+        ComponentModule returns = Get("returns");
+        string Gives(string name)
+        {
+            return Error(() => seen = new ComponentInstance(returns, null).Call(name) + "") is string e && e != "none"
+                ? e.Split(':')[0]
+                : seen;
+        }
+        Same(
+            Gives("right") + " " + Gives("type") + " " + Gives("text") + " " + Gives("encoding"),
+            "65 Trap a Trap",
+            "what a task returns"
+        );
+#endif
         Same(
             Error(() => new ComponentInstance(Get("twice"), new ComponentImports().Add("say", c => null))),
             "none",

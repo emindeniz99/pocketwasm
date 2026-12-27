@@ -16,8 +16,12 @@ namespace WasmCore
         /// <summary>Variables of the environment, as "NAME=value".</summary>
         public string[] Environment = new string[0];
 
-        /// <summary>Gets what the program writes: 1 for standard output, 2 for errors, and the bytes.</summary>
+        /// <summary>Gets what the program writes: 1 for standard output, 2 for errors, and the bytes. Without it nobody sees them; outside of Unity one line on the standard error says so, at the first.</summary>
         public Action<int, byte[]> Write;
+
+#if !UNITY_5_3_OR_NEWER
+        bool isTold;
+#endif
 
         /// <summary>Gives what the program reads: at most so many bytes, none at the end.</summary>
         public Func<int, byte[]> Read;
@@ -198,7 +202,13 @@ namespace WasmCore
                 if (write)
                 {
                     if (size > 0)
+                    {
                         Write?.Invoke(stream, part.ToArray());
+#if !UNITY_5_3_OR_NEWER
+                        if (Write == null)
+                            Fail.Unheard(ref isTold);
+#endif
+                    }
                     all += size;
                     continue;
                 }

@@ -23,9 +23,9 @@ if want plug || want js || want lua || want crowd || want chaos || want two; the
   { [ -f "$out/modules/lua.wasm" ] && [ -f "$out/modules/quickjs.wasm" ] && [ -z "$(find "$core/plugins/guests" -newer "$out/modules/lua.wasm" -type f)" ]; } || { "$core/plugins/guests/build.sh" quickjs "$("$core/bench/modules.sh")/quickjs.wasm" "$out/modules/quickjs.wasm" >&2 && "$core/plugins/guests/build.sh" lua "$out/modules/lua.wasm" >&2 || exit 1; }
   build run; wit="$(mktemp -d "$out/wit.XXXX")"; dotnet "$out/run/attack2.dll" files "$wit"
   "$WIT_BINDGEN" c "$wit/game.wit" -w guest --out-dir "$wit" > "$out/wit.txt" 2>&1 || { cat "$out/wit.txt" >&2; exit 1; }
-  "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -I "$wit" "$here/run/plugin.c" "$wit/guest.c" "$wit/guest_component_type.o" -o "$out/modules/plugin.wasm" || exit 1
+  "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -Wl,--export=__stack_pointer -I "$wit" "$here/run/plugin.c" "$wit/guest.c" "$wit/guest_component_type.o" -o "$out/modules/plugin.wasm" || exit 1
   mkdir -p "$wit/rust/wit"; cp -r "$here/rust/Cargo.toml" "$here/rust/src" "$wit/rust/"; cp "$wit/game.wit" "$wit/rust/wit/"
-  CARGO_TARGET_DIR="$out/rust/target" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$wit/rust/Cargo.toml" >&2 || exit 1; cp "$out/rust/target/wasm32-unknown-unknown/release/crowd.wasm" "$out/modules/rust.wasm"
+  RUSTFLAGS="-C link-arg=--export=__stack_pointer" CARGO_TARGET_DIR="$out/rust/target" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$wit/rust/Cargo.toml" >&2 || exit 1; cp "$out/rust/target/wasm32-unknown-unknown/release/crowd.wasm" "$out/modules/rust.wasm"
   for part in plug js lua crowd chaos; do ! want $part || dotnet "$out/run/attack2.dll" "$out/modules" "$here/known.txt" $part > "$said/$part" 2>&1 & done; wait
 fi
 if want two; then

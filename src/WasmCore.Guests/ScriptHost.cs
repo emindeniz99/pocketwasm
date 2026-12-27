@@ -31,6 +31,9 @@ namespace WasmCore
     {
         readonly List<IGuest> roots = new List<IGuest>();
 
+        /// <summary>The most answers that scripts may wait for at a time. One question more is an error for the script, and the game does not hear of it.</summary>
+        public int MostQuestions = 10000;
+
         // The number of a type for the engine is its place here.
         readonly List<GuestType> types = new List<GuestType>();
 
@@ -145,7 +148,7 @@ namespace WasmCore
             if (!places.TryGetValue(o, out int number))
             {
                 // A function of the collector can run then, and get this very object.
-                if (Objects >= MostObjects)
+                if (Objects >= Places)
                     Full();
                 if (!places.TryGetValue(o, out number))
                     places.Add(o, number = Keep(o));
@@ -169,6 +172,12 @@ namespace WasmCore
                 times[number] = 0;
                 Drop(number);
             }
+        }
+
+        // Some that scripts forgot may stand beside the most that they hold. Otherwise each few new ones would cost a look through the whole engine.
+        internal override int Places
+        {
+            get { return MostObjects + MostObjects / 4; }
         }
 
         internal override void Full()
@@ -213,6 +222,12 @@ namespace WasmCore
                 .Add("guest", "drop", "ii:", c =>
                 {
                     Drop(c.Int(0), c.Int(1));
+                    return 0;
+                })
+                // A script gave up a question.
+                .Add("guest", "leave", "i:", c =>
+                {
+                    c.Spend(Leave(c.Int(0)));
                     return 0;
                 })
                 .Add("guest", "failed", "ii:", c =>
@@ -282,14 +297,20 @@ namespace WasmCore
             {
                 if (o == null)
                     throw new InvalidOperationException("the game has let go of this object");
+                if (Questions >= MostQuestions && Line(o.Type, c.Int(1))[0] == 'a')
+                    throw new InvalidOperationException(
+                        "scripts wait for " + MostQuestions + " answers of the game already"
+                    );
                 o.Call(c.Int(1), p);
             }
             catch (Exception e)
             {
                 // The trap of another module, which this method uses, is an error like others.
                 last = e;
+                // What .NET takes for an exception.
+                c.Spend(5000);
                 if (broken == null)
-                    p.Fail(e, Packed.IsWrong(e) ? Name(o.Type, c.Int(1)) + ": " : "");
+                    p.Fail(e, Packed.IsWrong(e) ? Line(o.Type, c.Int(1)).Substring(2) + ": " : "");
             }
             if (broken != null)
                 throw Broke();
@@ -303,10 +324,11 @@ namespace WasmCore
             return size;
         }
 
-        static string Name(GuestType type, int member)
+        // Such as "m heal", or an "a" in front when the answer comes later.
+        static string Line(GuestType type, int member)
         {
             string[] lines = type.Text.Split('\n');
-            return member + 1 < lines.Length ? lines[member + 1].Substring(2) : "";
+            return (uint)member < (uint)(lines.Length - 1) ? lines[member + 1] : "  ";
         }
 
         /// <summary>Starts the engine in a new instance and tells it what was given. When the module has a function _initialize, call that before.</summary>
@@ -413,12 +435,15 @@ namespace WasmCore
             return Ask(run, name, code, null);
         }
 
-        /// <summary>Calls a global function of the scripts. Arguments: null, bool, numbers, string, byte[], arrays, Dictionary&lt;string, object&gt;, and types with [Guest].</summary>
+        /// <summary>Calls a global function of the scripts. Arguments: null, bool, numbers, string, byte[], arrays, Dictionary&lt;string, object&gt;, and types with [Guest]. An array whose type is not object[] is one argument.</summary>
         /// <exception cref="ScriptError"/>
         public object Call(string function, params object[] arguments)
         {
             if (function == null)
                 throw new ArgumentNullException(nameof(function));
+            // C# takes each array of a class for the list itself. One of texts or heroes is meant as one argument.
+            if (arguments != null && arguments.GetType() != typeof(object[]))
+                arguments = new object[] { arguments };
             return Ask(call, function, null, arguments);
         }
 
@@ -527,7 +552,7 @@ namespace WasmCore
         internal int Await(AnyTask task, Action<Packed, AnyTask> end)
         {
             int number = ++nextTask;
-            Wait(task, t =>
+            Wait(engine.Store, number, task, t =>
             {
                 Begin();
                 try

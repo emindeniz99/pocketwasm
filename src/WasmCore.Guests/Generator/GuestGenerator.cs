@@ -37,8 +37,9 @@ namespace WasmCore.Guests.Generator
             if (compilation.GetTypeByMetadataName("WasmCore.GuestAttribute") == null)
                 return;
             var found = new List<INamedTypeSymbol>();
-            Find(compilation.Assembly.GlobalNamespace, found);
-            if (found.Count == 0)
+            var offers = new List<INamedTypeSymbol>();
+            Find(compilation.Assembly.GlobalNamespace, found, offers);
+            if (found.Count == 0 && offers.Count == 0)
                 return;
             void Error(ISymbol t, string reason)
             {
@@ -55,11 +56,12 @@ namespace WasmCore.Guests.Generator
                 string reason = null,
                     root = Shapes.Given(t);
                 if (t.IsGenericType)
-                    reason = "it is generic";
+                    reason = "it is generic; mark a class that extends it and is not";
                 else if (t.ContainingType != null)
                     reason = "it stands inside of another type; put it outside";
                 else if (t.IsStatic || t.IsAbstract && t.TypeKind == TypeKind.Interface)
-                    reason = "guests need an object of it";
+                    reason =
+                        "guests need an object of it; make a class that is not static, and has methods that use this one";
                 else if (!t.DeclaringSyntaxReferences.All(IsPartial))
                     reason = "it has to be partial, because its other part is generated";
                 else if (!Shapes.IsName(t.Name) || root != null && !Shapes.IsName(root))
@@ -109,7 +111,35 @@ namespace WasmCore.Guests.Generator
                             )
                         );
             }
-            foreach (IGrouping<string, Class> twice in classes.Where(c => c.Root != null).GroupBy(c => c.Root))
+            var offered = new List<Class>();
+            foreach (INamedTypeSymbol t in offers.OrderBy(t => t.ToDisplayString(), System.StringComparer.Ordinal))
+            {
+                string name =
+                    Shapes.Mark(t, "GuestExportsAttribute").ConstructorArguments.FirstOrDefault().Value as string;
+                string reason =
+                    name == null || !name.Contains(":") && !Shapes.IsName(name)
+                        ? "a guest cannot write the name of its interface"
+                    : Shapes.Mark(t) != null
+                        ? "it cannot have [Guest] too: one is for what the game gives, the other for what a guest offers"
+                    : t.IsGenericType || t.IsStatic || t.IsAbstract ? "it is generic, static or abstract"
+                    : t.ContainingType != null ? "it stands inside of another type; put it outside"
+                    : !t.DeclaringSyntaxReferences.All(IsPartial)
+                        ? "it has to be partial, because its other part is generated"
+                    : t.InstanceConstructors.Any(c => !c.IsImplicitlyDeclared) ? "the generator writes its constructor"
+                    : t.GetMembers().Any(m => m.Name == "Has" || m.Name == "guestCalls")
+                        ? "the generator writes members Has and guestCalls; give yours other names"
+                    : null;
+                if (reason != null)
+                    Error(t, reason);
+                else
+                    offered.Add(WasmCore.Guests.Generator.Class.Offered(t, name, shapes, Error));
+            }
+            foreach (
+                IGrouping<string, Class> twice in classes
+                    .Concat(offered)
+                    .Where(c => c.Root != null)
+                    .GroupBy(c => c.Root)
+            )
                 if (twice.Count() > 1)
                     foreach (Class c in twice)
                         Error(c.Symbol, "two classes have the name " + c.Root + " for guests");
@@ -129,11 +159,13 @@ namespace WasmCore.Guests.Generator
                 writer.Record(s);
             foreach (Class c in classes)
                 writer.Class(c);
+            foreach (Class c in offered)
+                writer.Offered(c);
             writer.End();
             context.AddSource("Guests.g.cs", SourceText.From(writer.ToString(), Encoding.UTF8));
             context.AddSource(
                 "GuestFiles.g.cs",
-                SourceText.From(new Files(reach).Write(classes.Where(c => c.Root != null)), Encoding.UTF8)
+                SourceText.From(new Files(reach).Write(classes.Where(c => c.Root != null), offered), Encoding.UTF8)
             );
         }
 
@@ -171,21 +203,23 @@ namespace WasmCore.Guests.Generator
             return one.GetSyntax() is TypeDeclarationSyntax type && type.Modifiers.Any(m => m.Text == "partial");
         }
 
-        static void Find(INamespaceSymbol where, List<INamedTypeSymbol> found)
+        static void Find(INamespaceSymbol where, List<INamedTypeSymbol> found, List<INamedTypeSymbol> offers)
         {
             foreach (INamespaceOrTypeSymbol s in where.GetMembers())
                 if (s is INamespaceSymbol inner)
-                    Find(inner, found);
+                    Find(inner, found, offers);
                 else
-                    Find((INamedTypeSymbol)s, found);
+                    Find((INamedTypeSymbol)s, found, offers);
         }
 
-        static void Find(INamedTypeSymbol t, List<INamedTypeSymbol> found)
+        static void Find(INamedTypeSymbol t, List<INamedTypeSymbol> found, List<INamedTypeSymbol> offers)
         {
             if (Shapes.Mark(t) != null)
                 found.Add(t);
+            if (Shapes.Mark(t, "GuestExportsAttribute") != null)
+                offers.Add(t);
             foreach (INamedTypeSymbol inner in t.GetTypeMembers())
-                Find(inner, found);
+                Find(inner, found, offers);
         }
 
         static Location Place(ISymbol s)
@@ -220,11 +254,15 @@ namespace WasmCore.Guests.Generator
             return c;
         }
 
+        readonly Dictionary<string, List<Shape>> from = new Dictionary<string, List<Shape>>();
+
         public List<Shape> From(Class c)
         {
-            var r = new List<Shape>();
-            Add(c, r);
-            return r;
+            if (from.TryGetValue(c.Code, out List<Shape> r))
+                return r;
+            r = new List<Shape>();
+            Add(c, r, new HashSet<string>());
+            return from[c.Code] = r;
         }
 
         // Records that some member gives, by their code.
@@ -233,12 +271,14 @@ namespace WasmCore.Guests.Generator
         /// <summary>Whether a guest gets this record from some member. An object in it is the guest's own then, also when the guest gives the record back. In a record that guests only give, an object is lent.</summary>
         public bool IsGiven(Shape record)
         {
-            if (!record.Symbol.Locations.Any(l => l.IsInSource))
-                return !(
-                    record.Symbol.ContainingType == null
-                    && ((INamedTypeSymbol)record.Symbol).GetMembers("GuestOwns").FirstOrDefault()
-                        is IFieldSymbol { ConstantValue: false }
-                );
+            // In another assembly that gives it, its members take it so.
+            if (
+                ((INamedTypeSymbol)record.Symbol).GetMembers("GuestOwns").FirstOrDefault() is IFieldSymbol
+                {
+                    ConstantValue: true
+                }
+            )
+                return true;
             if (given == null)
             {
                 given = new HashSet<string>();
@@ -258,10 +298,21 @@ namespace WasmCore.Guests.Generator
                     Give(f.Shape);
         }
 
+        // In how many of these files each type stands.
+        Dictionary<string, int> roots;
+
         /// <summary>Whether the files of two classes that guests begin with both have the type.</summary>
         public bool IsShared(Shape s)
         {
-            return classes.Values.ToArray().Count(c => c.Root != null && From(c).Any(o => o.Code == s.Code)) > 1;
+            if (roots == null)
+            {
+                roots = new Dictionary<string, int>();
+                foreach (Class c in classes.Values.ToArray())
+                    if (c.Root != null)
+                        foreach (Shape one in From(c))
+                            roots[one.Code] = roots.TryGetValue(one.Code, out int n) ? n + 1 : 1;
+            }
+            return roots.TryGetValue(s.Code, out int count) && count > 1;
         }
 
         readonly Dictionary<string, Dictionary<string, (string Wit, string Script)>> names =
@@ -302,32 +353,34 @@ namespace WasmCore.Guests.Generator
             return r;
         }
 
-        void Add(Class c, List<Shape> to)
+        void Add(Class c, List<Shape> to, HashSet<string> seen)
         {
             foreach (Member m in c.Members)
             {
                 foreach (Argument a in m.Arguments)
-                    Add(a.Shape, to);
-                Add(m.Result, to);
+                    Add(a.Shape, to, seen);
+                Add(m.Result, to, seen);
             }
         }
 
-        void Add(Shape s, List<Shape> to)
+        void Add(Shape s, List<Shape> to, HashSet<string> seen)
         {
             for (; s != null && (s.Kind == Kind.List || s.Kind == Kind.Option); )
                 s = s.Of;
             if (
                 s == null
                 || s.Kind != Kind.Record && s.Kind != Kind.Object && s.Kind != Kind.Enum
-                || to.Any(u => u.Code == s.Code)
+                || seen.Contains(s.Code)
             )
                 return;
             if (s.Fields != null)
                 foreach (Field f in s.Fields)
-                    Add(f.Shape, to);
-            to.Add(s);
+                    Add(f.Shape, to, seen);
+            // An object in it can have led here again.
+            if (seen.Add(s.Code))
+                to.Add(s);
             if (s.Kind == Kind.Object)
-                Add(ClassOf(s), to);
+                Add(ClassOf(s), to, seen);
         }
     }
 }

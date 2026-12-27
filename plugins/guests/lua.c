@@ -140,11 +140,14 @@ static int answered(lua_State *S, int status, lua_KContext id) {
     lua_rawgetp(S, LUA_REGISTRYINDEX, &k_waiting);
     lua_pushnil(S);
     lua_rawseti(S, -2, id);
+    guest_leave((int)id);
     return luaL_error(S, "this coroutine waits for an answer of the game, and a script resumed it");
 }
 
 // Arguments from number first on.
 static int use(lua_State *S, int object, int m, int first) {
+    // Before the game hears of it: its window would be open, and the answer would go nowhere.
+    if (g_members[m].kind == 'a' && !lua_isyieldable(S)) return luaL_error(S, "%s answers later, and nothing can wait here", g_members[m].name);
     int start = g_used, at, count = lua_gettop(S);
     for (int i = first; i <= count; i++) {
         const char *bad = put(S, i, 0);
@@ -155,7 +158,6 @@ static int use(lua_State *S, int object, int m, int first) {
     if (status == G_LATER) {
         int id = g_int(&at);
         g_used = start;
-        if (!lua_isyieldable(S)) return luaL_error(S, "%s answers later, and nothing can wait here", g_members[m].name);
         lua_rawgetp(S, LUA_REGISTRYINDEX, &k_waiting);
         lua_pushthread(S);
         lua_rawseti(S, -2, id);
@@ -219,12 +221,28 @@ static int print(lua_State *S) {
     return 0;
 }
 
+// Lua's own load with text only: what a compiler of Lua wrote could break Lua itself. Upvalue 1: the function of the library.
+static int load(lua_State *S) {
+    if (lua_gettop(S) < 3) lua_settop(S, 3);
+    lua_pushliteral(S, "t"); lua_replace(S, 3);
+    lua_pushvalue(S, lua_upvalueindex(1)); lua_insert(S, 1);
+    lua_call(S, lua_gettop(S) - 1, LUA_MULTRET);
+    return lua_gettop(S);
+}
+
+// The coroutine whose name a script has: it does not serve again, for what the script keeps under that name is not for the next one.
+static lua_State *known;
+
+static int running(lua_State *S) { lua_pushboolean(S, lua_pushthread(S)); known = S; return 2; }
+
 // ---- the start
 
 static int engine_begin(void) {
     static const luaL_Reg libraries[] = { { LUA_GNAME, luaopen_base }, { LUA_COLIBNAME, luaopen_coroutine }, { LUA_TABLIBNAME, luaopen_table }, { LUA_STRLIBNAME, luaopen_string }, { LUA_MATHLIBNAME, luaopen_math }, { LUA_UTF8LIBNAME, luaopen_utf8 } };
     if (!(L = luaL_newstate())) return 0;
     for (int i = 0; i < 6; i++) { luaL_requiref(L, libraries[i].name, libraries[i].func, 1); lua_pop(L, 1); }
+    lua_getglobal(L, "load"); lua_pushcclosure(L, load, 1); lua_setglobal(L, "load");
+    lua_getglobal(L, LUA_COLIBNAME); lua_pushcfunction(L, running); lua_setfield(L, -2, "running"); lua_pop(L, 1);
     // There are no files.
     lua_pushnil(L); lua_setglobal(L, "dofile"); lua_pushnil(L); lua_setglobal(L, "loadfile");
     lua_pushcfunction(L, print); lua_setglobal(L, "print");
@@ -290,7 +308,7 @@ static lua_State *coroutine(lua_State *M) {
 // S stands at place i of the stack of M.
 static void rest(lua_State *M, lua_State *S, int i) {
     lua_settop(S, 0);
-    if (idle || lua_status(S) != LUA_OK) return;
+    if (idle || S == known || lua_status(S) != LUA_OK) return;
     lua_pushvalue(M, i);
     lua_rawsetp(M, LUA_REGISTRYINDEX, &k_idle);
     idle = S;

@@ -47,6 +47,7 @@ namespace WasmCore.Guests.Generator
         public INamedTypeSymbol Symbol;
         public string Root; // the name that guests begin with, or null
         public string Code;
+        public string Interface; // of a class with [GuestExports]: the whole name
         public List<Member> Members = new List<Member>();
 
         // Types with [Guest] that its members name.
@@ -83,6 +84,11 @@ namespace WasmCore.Guests.Generator
                     || m is IFieldSymbol { IsConst: true }
                 )
                     continue;
+                // What the generator wrote into a class of another assembly.
+                if (
+                    !b.Locations.Any(l => l.IsInSource) && (m.Name == "AddTo" || Array.IndexOf(Writer.Own, m.Name) >= 0)
+                )
+                    continue;
                 // What every class has.
                 if (m.IsOverride && Origin(m).ContainingType.SpecialType == SpecialType.System_Object)
                     continue;
@@ -110,7 +116,16 @@ namespace WasmCore.Guests.Generator
                 {
                     // Not for classes of others, such as MonoBehaviour: they have dozens.
                     if (b.Locations.Any(l => l.IsInSource) && !isKnown)
-                        leftOut(m, "its class " + b.Name + " has no [Guest]");
+                        leftOut(
+                            m,
+                            b.IsGenericType
+                                ? "its class "
+                                    + b.Name
+                                    + " is generic, and guests cannot have one; write a member into "
+                                    + t.Name
+                                    + " that uses it"
+                                : "its class " + b.Name + " has no [Guest]"
+                        );
                     continue;
                 }
                 var made = new List<Member>();
@@ -125,6 +140,9 @@ namespace WasmCore.Guests.Generator
                 {
                     if (reason == null && !Shapes.IsName(one.Name))
                         reason = "guests cannot write its name; give another one with [Guest(\"...\")]";
+                    else if (reason == null && one.Name == "then" && one.Use == Use.Call)
+                        reason =
+                            "await in JavaScript would call it, for it asks each object for then; give another name with [Guest(\"...\")]";
                     else if (reason == null && !names.Add(one.Kebab))
                         reason = "guests have " + one.Name + " already; give another name with [Guest(\"...\")]";
                 }
@@ -142,6 +160,70 @@ namespace WasmCore.Guests.Generator
                 r.Add(m.Result);
             }
             return r;
+        }
+
+        /// <summary>A class with [GuestExports]: every method that is partial is a function of the guest.</summary>
+        public static Class Offered(INamedTypeSymbol t, string name, Shapes shapes, Action<ISymbol, string> refused)
+        {
+            bool isWhole = name.Contains(":");
+            var r = new Class
+            {
+                Symbol = t,
+                Root = isWhole ? null : name,
+                Code = Shapes.CodeOf(t),
+                Interface = isWhole ? name : "guest:" + Shapes.Kebab(name) + "/" + Shapes.Kebab(name),
+            };
+            var names = new HashSet<string>();
+            foreach (IMethodSymbol m in t.GetMembers().OfType<IMethodSymbol>())
+            {
+                // One that has its body already is no business of the guest.
+                if (
+                    m.PartialImplementationPart != null
+                    || m.PartialDefinitionPart != null
+                    || !IsOpenPart(m, out string all)
+                )
+                    continue;
+                string reason =
+                    all != "public partial"
+                        ? "it has to be public and partial, and nothing else"
+                        : r.Read(m, shapes, r.Members);
+                Member made = r.Members.LastOrDefault();
+                if (reason == null && !Shapes.IsName(made.Name))
+                    reason = "guests cannot write its name; give another one with [Guest(\"...\")]";
+                else if (reason == null && !names.Add(made.Kebab))
+                    reason = "there is a function " + made.Name + " already; give another name with [Guest(\"...\")]";
+                else if (reason == null && made.IsLater)
+                    reason = "a guest gives its result at once, so it cannot be a Task";
+                else if (
+                    reason == null
+                    && (made.Arguments.Any(a => a.Shape.HasObject) || made.Result?.HasObject == true)
+                )
+                    reason = "an object of the game cannot go this way yet; give the guest a number or a text";
+                if (reason != null)
+                    refused(m, reason);
+            }
+            if (r.Members.Count == 0)
+                refused(t, "it has no method such as public partial string Greet(string name);");
+            foreach (Member m in r.Members)
+            {
+                foreach (Argument a in m.Arguments)
+                    r.Add(a.Shape);
+                r.Add(m.Result);
+            }
+            return r;
+        }
+
+        // Whether it is a partial method without a body, and its words before the type.
+        static bool IsOpenPart(IMethodSymbol m, out string all)
+        {
+            var syntax =
+                m.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax()
+                as Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax;
+            all = syntax == null ? "" : string.Join(" ", syntax.Modifiers.Select(x => x.Text));
+            return syntax != null
+                && all.Split(' ').Contains("partial")
+                && syntax.Body == null
+                && syntax.ExpressionBody == null;
         }
 
         static string Signature(IMethodSymbol m)
@@ -174,7 +256,9 @@ namespace WasmCore.Guests.Generator
         string Read(ISymbol m, Shapes shapes, List<Member> to)
         {
             if (m.IsStatic)
-                return "it is static, and guests have objects only";
+                return "it is static, and guests have objects only; write a member that is not and uses it";
+            if (m is IEventSymbol)
+                return "it is an event; give guests a method that waits for it, such as Task<int> NextHit()";
             string name = Shapes.NameOf(m),
                 reason;
             if (m is IFieldSymbol f)

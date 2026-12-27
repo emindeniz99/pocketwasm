@@ -3,7 +3,7 @@ use lower::{Options, fail, lower, source_map};
 use std::io::{Read, Write};
 
 fn main() {
-    let mut options = Options { room: 512, hide: false };
+    let mut options = Options { room: 0, hide: false };
     let mut files = vec![];
     let mut map = None;
     let mut a = std::env::args().skip(1);

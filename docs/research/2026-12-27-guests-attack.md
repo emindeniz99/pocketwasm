@@ -1,10 +1,12 @@
 # A second attack on the bindings for guests
 
-2026-12-27, against the bindings at commit `0a424019`, by somebody who had not written them. The code is in [test/AttackGuests2](../../test/AttackGuests2/README.md), and each fault has a line in [known.txt](../../test/AttackGuests2/known.txt) with its place. I changed nothing in `src` or `plugins`. [The first attack](2026-12-26-attacks-on-the-guests.md) ran before mine and is still clean.
+2026-12-27, against the bindings at `0a424019`, by somebody who had not written them. The code is in [test/AttackGuests2](../../test/AttackGuests2/README.md), and each fault has a line in [known.txt](../../test/AttackGuests2/known.txt) with its place. I changed nothing in `src` or `plugins`. [The first attack](2026-12-26-attacks-on-the-guests.md) ran before mine and is still clean.
 
 **My advice: repair 1 to 3 before the branch goes into main.** The first two lose answers or end a plugin in games that do what the page says. The third lets a script take memory without a limit. The rest can follow.
 
-`test/AttackGuests2/run.sh` makes 508 checks, and 64 of them fail. They have 23 causes. Unity's IL2CPP at `-O3` with High stripping and Mono give the same for plugins and scripts; garbage is counted with .NET only.
+`test/AttackGuests2/run.sh` makes 508 checks, and 64 of them fail. They have 23 causes. Unity's IL2CPP at `-O3` with High stripping and Mono 6.8 give the same.
+
+**Repaired on the same day, all 23 causes and the smaller ones.** `test/AttackGuests2/run.sh` now makes 530 checks, and none fails. [The last part](#how-each-was-repaired) says how.
 
 ## What broke, worst first
 
@@ -39,7 +41,7 @@ A way out: remember `__stack_pointer` at `Begin`, where the module exports it, o
 
 ```lua
 local t, f = { 2, 1 }, function() game.never() end
-for i = 1, 1000000 do pcall(table.sort, t, f) end    -- 138 MB in C#, with a limit of 32 MB; 239 MB with IL2CPP
+for i = 1, 1000000 do pcall(table.sort, t, f) end    -- 138 MB in C#, with a limit of 32 MB
 ```
 
 `Update` then looks at a million questions in each frame, 15 ms with .NET. The same works with a coroutine that asks and is resumed by the script. JavaScript keeps a promise in its own memory for each question, so its limit holds.
@@ -102,7 +104,7 @@ The script reaches only what `Hero` offers anyway, under a wrong name. The check
 - An exception costs no fuel. A plugin whose method throws each time takes 9 times as long for the same fuel with .NET and 20 to 30 times with IL2CPP; scripts take 3 times as long.
 - While a script in Lua keeps 9,990 of 10,000 objects, 20,000 new ones cost more than 2 billion steps: each few of them start two whole collections. In JavaScript it is 0.2 seconds.
 - All scripts in Lua get one coroutine in turn. What a library keeps by `coroutine.running()` belongs to the next script too.
-- The time of one answer grows with the number of those that wait: 60,000 answers for JavaScript in one `Update` took 24 seconds (`quickjs.c` looks through all for each), 200,000 for Lua 13 (`RemoveAt`). 1,000 are no matter.
+- The time of one answer grows with the number of those that wait: 60,000 answers for JavaScript in one `Update` took 24 seconds (`quickjs.c` looks through all for each), 150,000 for Lua 5 seconds (`RemoveAt`). 1,000 are no matter.
 - A question of a call that was stopped stays in the list until its task ends.
 - An enum that a script reads makes a text of 32 bytes each time. The table in the first research page says 0 bytes for a property, and that is right for numbers and for texts that are there.
 - A plugin can drop a vault as a hero. It hurts only itself.
@@ -131,8 +133,8 @@ The script reaches only what `Hero` offers anyway, under a wrong name. The check
 | `names`, `ways`, `files`: the generator and its files | 242 | yes | | |
 | `plug`: plugins in C and Rust, wit-bindgen 0.58 | 34 | yes | also with `CHECKS=off` | yes |
 | `js` | 112 | yes | also with `CHECKS=off` | yes |
-| `lua` | 97 | yes | also with `CHECKS=off` | yes |
-| `crowd`: 100 scripts at once | 6 | yes | also with `CHECKS=off` | yes |
+| `lua` | 97 | yes | yes | yes |
+| `crowd`: 100 scripts at once | 6 | yes | yes | yes |
 | `chaos` | 4 | yes | also with `CHECKS=off` | yes |
 | `two`: another assembly | 11 | yes | | |
 | `many`: 300 classes | 2 | yes | | |
@@ -142,3 +144,29 @@ IL2CPP is Unity 6000.0.85f1 for Linux x64. The times are of a machine with 4 cor
 A `ScriptHost` runs its scripts in whole calls, so "in slices of random length" was only possible for the plugin. Scripts took turns where they wait.
 
 **Not tried:** plugins in Go, ARM64 and WebGL itself, Unity with its editor, and an engine other than the two.
+
+## How each was repaired
+
+By who wrote the bindings.
+
+| | |
+|---|---|
+| 1 | `GuestHost.Update` keeps an answer while a call of the store stands in the middle of its work |
+| 2 | C# puts `__stack_pointer` back when no call is open, for plugins that export it. [The page](../guests.md#give-it-to-a-compiled-plugin) has the flags. Without the export the instance is used up, and the page says so. Nothing in a module says which of its numbers is the stack, and a wrong guess would destroy its memory |
+| 3 | scripts may wait for 10,000 answers, `MostQuestions`, and Lua tells C# when a script gives a question up |
+| 4 | Lua looks whether it can wait before it calls C#. So a method with a `Task` is an error in a comparison also when its answer is there already |
+| 5 | `load` takes text only |
+| 6 | a type of the game has letters of its own in the names of the generated functions |
+| 7 | an array whose type is not `object[]` is one argument, and the page says it |
+| 8 | the assembly that gives a struct decides for its own file. A public struct with an object in it has two readers for that, one that borrows and one that takes. One case stays: when a class of the other assembly takes such a struct too, its code borrows, and an object that the plugin gives there stays in the table until the instance ends |
+| 9 | the generator looks through the types of a class once. 300 classes with an enum each take less than 2 seconds, and the check is in `run.sh` |
+| 10 | when the answers of one `Update` have used the steps of one call, the others wait for the next. An answer that begins gets a whole call, for a script that is cut off in the middle would end the engine |
+| 11 | null is a value where the type has one; elsewhere it still gives the default |
+| 12 | the bridge keeps the class beside the number of an object, and asks no prototype |
+| 13 | the generator refuses `then` as the name of a method |
+| 14 | a `Map` or a `Set` is an error that says to write `[...it]` |
+| 15 | a text with a blank is no name |
+| 16 | each line says what to take. An interface and a generic base class have lines of their own |
+| Smaller | an exception costs 5,000 steps: a plugin whose method throws each time then takes 0.8 times as long as a plain loop of the same fuel, with IL2CPP on Linux x64. The table takes a quarter more before the engine collects. A coroutine that a script has asked for by `coroutine.running` does not serve again. One answer among 60,000 takes as long as one among 3,000, 7 to 13 µs with .NET. Questions of stopped calls go. The name of an enum is written without a text of its own. A plugin names the class of what it drops, and C# compares it |
+
+23 planted faults in `test/Faults/faults-guests.txt` take one repair each out again.

@@ -48,32 +48,11 @@ A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on t
 
 `unity/Trial/check.sh` runs the same app on Linux without Unity, with a stand-in for the engine. All parts are right there. So look first at the phone when one is wrong.
 
-## The tick for smaller code on Android
-
-*Project Settings > WebAssembly* has a tick that gives clang and the linker [two more flags](../docs/research/2026-12-26-what-tiny-weighs.md#flags-for-the-whole-game), for the whole game. Its text says "Not tried on a phone yet", and these steps can change that. The same project, once more:
-
-```sh
-SERIAL=... unity/Trial/run.sh android ~/wasm-trial/project ~/wasm-trial/moto
-SMALL=1 SERIAL=... unity/Trial/run.sh android ~/wasm-trial/project ~/wasm-trial/moto-small
-for one in trial trial-small; do
-  unzip -o -q ~/wasm-trial/project/$one.apk lib/arm64-v8a/libil2cpp.so -d ~/wasm-trial/$one
-  llvm-readelf -S ~/wasm-trial/$one/lib/arm64-v8a/libil2cpp.so | grep -E "eh_frame|rela.dyn"
-  zip -9 -q -j - ~/wasm-trial/$one/lib/arm64-v8a/libil2cpp.so | wc -c
-done
-```
-
-- **Did both flags arrive?** With them `.rela.dyn` has the type `ANDROID_RELA` in place of `RELA`, and `.eh_frame` is smaller than without. If one does not arrive, Unity's il2cpp takes the arguments in another form.
-- **Does it run?** The report has to be the same as without, 0 wrong, with the same times in the parts `speed` and `start`.
-- **What does it save?** The last line of each, in bytes. The page says 7 %, from a small game that [Linux compiled](../docs/research/2026-12-26-what-tiny-weighs.md).
-- **Is it gone after the build?** `grep additionalIl2CppArgs ~/wasm-trial/project/ProjectSettings/ProjectSettings.asset` shows nothing behind the colon.
-
-If all of that is right, take "Not tried on a phone yet" out of `Show` in [Editor/WasmSettings.cs](Editor/WasmSettings.cs) and of [settings.md](settings.md#a-smaller-game-for-android).
-
 ## What an eye has to judge
 
 **The pictures of the events** in the folder of the report: is a text cut off, does a button lie outside, is a picture missing? They are in portrait; turn one event to landscape by hand with the test game of [idea-to-phone.md](../tools/scripts/docs/idea-to-phone.md).
 
-**The package in the editor.** `unity/stage.sh PROJECT/Packages/com.emindeniz99.csharp-wasm-core` into an empty project.
+**The package in the editor.** `node unity/stage.mjs PROJECT/Packages/com.emindeniz99.csharp-wasm-core` into an empty project.
 
 1. No error and no warning in the Console, also after *Package Manager > WebAssembly > Samples*: import all. A project from the command line has no Unity UI, and the Console says that the sample Event needs it.
 2. The Inspector of `orbit` shows its size, four exports and two imports. *Scripts > WebAssembly* on an object has tooltips, and fields in an order that makes sense.
@@ -83,5 +62,12 @@ If all of that is right, take "Not tried on a phone yet" out of `Show` in [Edito
 6. A component without its functions: one red line that names the missing one, and a click on it selects the object.
 
 **In a browser.** WebGL: the cube flies. Leave *Enable Exceptions* as it is, for the official tests of the trial have to be right with it: 0 wrong. If not, the core got no checks of arrays ([why](../docs/research/2026-12-26-checks-in-webgl.md)).
+
+**The browser's own engine**, which ran only without the editor so far ([what it is](../docs/browser.md)). Take the tick *The browser's engine*, Apply, and give a component the `Make` of [settings.md](settings.md#webgl). Build for WebGL, once as it is and once with *WebAssembly 2023*:
+
+1. The build has no error about `WasmBrowserTake` or another name of `WasmBrowser.jslib`. If it has, the settings of that file in `Runtime/Browser` do not name WebGL.
+2. The cube flies, and the Console has no line that begins with "interpreted:". `Browser.Runs(behaviour.Instance)` is true.
+3. A module with an endless loop ends in "out of fuel", and the page goes on. Do this in Chrome, in Firefox, in Safari on the Mac and on an iPhone.
+4. Load a scene with the component 200 times, with `Dispose` and without. With it nothing changes. Without it the log may say that there is no room, and the page goes on.
 
 **From a server.** A signed module over https, then without the network, then with a changed byte: it runs, it runs, "the signature is wrong". `tools/sign.mjs` makes the key and signs.

@@ -329,9 +329,7 @@ namespace WasmCore.Guests.Generator
                 return Enum(named, code, out reason);
             if (named == null || t.TypeKind != TypeKind.Class && t.TypeKind != TypeKind.Struct || Mark(t) == null)
             {
-                reason = "guests cannot have the type " + t.ToDisplayString();
-                if (t.Locations.Any(l => l.IsInSource))
-                    reason += ", which has no [Guest]";
+                reason = "guests cannot have the type " + t.ToDisplayString() + Instead(t);
                 return null;
             }
             // Its assembly has no functions for objects of it.
@@ -354,9 +352,39 @@ namespace WasmCore.Guests.Generator
             return Record(named, code, out reason);
         }
 
+        // What to take in its place.
+        static string Instead(ITypeSymbol t)
+        {
+            string name = t.Name;
+            if (t.TypeKind == TypeKind.Delegate)
+                return "; give guests a method that asks, or call a function of the script from C#";
+            if (t.TypeKind == TypeKind.TypeParameter)
+                return "; write the type itself";
+            if (name == "Char")
+                return "; take a string";
+            if (name == "Decimal")
+                return "; take a double, or a string that has each digit";
+            if (name == "DateTime" || name == "DateTimeOffset" || name == "TimeSpan")
+                return "; take a long, such as seconds";
+            if (name == "IEnumerator" || name == "Coroutine" || name == "YieldInstruction")
+                return "; give guests a Task that ends when it does";
+            if (name.EndsWith("Dictionary") || name == "KeyValuePair" || t.IsTupleType || name == "Tuple")
+                return "; take a struct with [Guest], or a list of one with a name and a value";
+            if (t.AllInterfaces.Concat(new[] { t }).Any(i => i.Name == "IEnumerable"))
+                return "; take an array or a List";
+            if (!t.Locations.Any(l => l.IsInSource))
+                return "; take a number, a text or a type of your own with [Guest]";
+            if (t.TypeKind == TypeKind.Interface)
+                return "; take a class or a struct with [Guest] that has what guests need of it";
+            return t is INamedTypeSymbol { IsGenericType: true }
+                ? "; take a class with [Guest] that is not generic"
+                : ", which has no [Guest]";
+        }
+
+        // As a part of a name. The letter in front is for a type that is called Text or ArrayOfText as ours are.
         static string Word(ITypeSymbol t)
         {
-            return t.ToDisplayString().Replace("@", "").Replace("_", "__").Replace('.', '_');
+            return "T_" + t.ToDisplayString().Replace("@", "").Replace("_", "__").Replace('.', '_');
         }
 
         static Shape Enum(INamedTypeSymbol t, string code, out string reason)

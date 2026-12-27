@@ -175,7 +175,7 @@ The choice stands. Handles win one row: when C# reads a list of a script. They n
 | this, plugin in C | 65 ns | 430 ns | above |
 | csharp-js-engine | 39 ns | 35 ns | its README, IL2CPP x64 |
 | MoonSharp | 104 ns | 87 ns | the same table |
-| xLua | 424 ns, three floats, from C# | | `xlua-ng` |
+| xLua | 424 ns, three floats, from C# | | a measurement of our own, not public |
 | this, Lua | 2.9 µs | 3.6 µs | above |
 | this, QuickJS | 3.9 µs | 8.1 µs | above |
 
@@ -200,6 +200,8 @@ The half for scripts has more to do: it reads values of any kind, says what is w
 - **WIT has one list of names for types and functions.** A property `Item Item` is legal in C# and an error there. Such a type is `item-object` in the file.
 - **One lambda for each member** was the obvious code. It made a class for plugins four times as large as the same class for scripts, which have one `switch`.
 - **Unity's package has a namespace `WasmCore.Scripts`**, so our first name for `ScriptHost` did not compile there. Only the package's own check found it.
+
+**Later:** [other formats, old games with new plugins, and the other direction](2026-12-27-ways-to-pass-values.md).
 
 ## Not done
 

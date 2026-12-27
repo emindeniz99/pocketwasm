@@ -1,6 +1,5 @@
 #if WASM_GUESTS
 using System;
-using System.Collections.Generic;
 using WasmCore.Generated;
 // The Component Model has a class Task of its own in this namespace.
 using AnyTask = System.Threading.Tasks.Task;
@@ -22,14 +21,40 @@ namespace WasmCore
         int used = 1,
             freeCount;
 
-        // A class, because IL2CPP makes machine code for each list of a struct.
+        // A question. They stand in a row, so that one goes out without a move of the others.
         sealed class Waiting
         {
+            public Waiting Before,
+                Next;
+
+            // Who came later has a higher one.
+            public long Order;
+            public bool IsOut;
             public AnyTask Task;
             public Action<AnyTask> End;
+            public Store Store;
+
+            // The number that a script engine has for it.
+            public int Number;
+#if !WASM_NO_PAUSE
+            // The call of a plugin that waits. The game can stop it.
+            public Execution Run;
+#endif
+
+            public bool IsGone
+            {
+#if WASM_NO_PAUSE
+                get { return false; }
+#else
+                get { return Run != null && Run.IsDone; }
+#endif
+            }
         }
 
-        readonly List<Waiting> waiting = new List<Waiting>();
+        Waiting first,
+            last;
+        long orders;
+        int questions;
 
 #if !WASM_NO_GUEST_PLUGINS
         GuestMemory memory;
@@ -57,48 +82,144 @@ namespace WasmCore
         /// <summary>Whether an answer has not come yet.</summary>
         public bool IsWaiting
         {
-            get { return waiting.Count > 0; }
-        }
-
-        /// <summary>Gives the guest the answers of the tasks that have ended. Call it in each frame, on the thread of the instance.</summary>
-        public void Update()
-        {
-            // What an answer sets going gets its turn in the next call.
-            for (int i = 0, n = waiting.Count; i < n && i < waiting.Count; )
+            get
             {
-                Waiting one = waiting[i];
-                if (!one.Task.IsCompleted)
-                {
-                    i++;
-                    continue;
-                }
-                waiting.RemoveAt(i);
-                n--;
-                one.End(one.Task);
+                while (last != null && last.IsGone)
+                    Remove(last);
+                return last != null;
             }
         }
 
-        internal void Wait(AnyTask task, Action<AnyTask> end)
+        /// <summary>Gives the guest the answers of the tasks that have ended. Call it in each frame, on the thread of the instance. While a call that <see cref="Function.Begin"/> made stands in the middle of its work, answers stay for a later Update, see <see cref="Store.AnyOrder"/>. So they do when those before them have used as many steps as one call may have, <see cref="Limits.Fuel"/>.</summary>
+        public void Update()
         {
-            waiting.Add(new Waiting { Task = task, End = end });
+            // What an answer sets going gets its turn in the next call.
+            long until = orders,
+                spent = 0;
+            // One that goes out keeps its Next, so the way on is there whatever an answer does.
+            for (Waiting one = first; one != null && one.Order <= until; one = one.Next)
+            {
+                if (one.IsOut)
+                    continue;
+                if (one.IsGone)
+                {
+                    Remove(one);
+                    continue;
+                }
+                // An answer needs room, and a guest that stands in the middle of its work may stand in its malloc.
+                Store store = one.Store;
+                if (!one.Task.IsCompleted || !store.IsOpen)
+                    continue;
+                Remove(one);
+                // Within a call its fuel is that of all.
+                bool isFirst = !store.IsBusy;
+                if (isFirst)
+                    store.Fuel = store.MostSteps;
+                one.End(one.Task);
+                if (isFirst && (spent += Math.Max(0, store.MostSteps - store.Fuel)) >= store.MostSteps)
+                    return;
+            }
+        }
+
+        void Add(Waiting one)
+        {
+            one.Order = ++orders;
+            one.Before = last;
+            if (last == null)
+                first = one;
+            else
+                last.Next = one;
+            last = one;
+            questions++;
+        }
+
+        void Remove(Waiting one)
+        {
+            if (one.Before == null)
+                first = one.Next;
+            else
+                one.Before.Next = one.Next;
+            if (one.Next == null)
+                last = one.Before;
+            else
+                one.Next.Before = one.Before;
+            one.IsOut = true;
+            questions--;
+        }
+
+#if !WASM_NO_PAUSE
+        internal void Wait(Execution run, AnyTask task, Action<AnyTask> end)
+        {
+            Add(
+                new Waiting
+                {
+                    Task = task,
+                    End = end,
+                    Store = run.Function.Store,
+                    Run = run,
+                }
+            );
+        }
+#endif
+
+        internal void Wait(Store store, int number, AnyTask task, Action<AnyTask> end)
+        {
+            Add(
+                new Waiting
+                {
+                    Task = task,
+                    End = end,
+                    Store = store,
+                    Number = number,
+                }
+            );
+        }
+
+        internal int Questions
+        {
+            get { return questions; }
+        }
+
+        // Nobody waits for this one any more. Gives how many it looked at.
+        internal int Leave(int number)
+        {
+            int looked = 1;
+            Waiting one = last;
+            for (; one != null && one.Number != number; one = one.Before)
+                looked++;
+            if (one != null)
+                Remove(one);
+            return looked;
         }
 
         // The questions that wait, for a guest that goes back to this moment. Their answers can have come since.
         internal object Tasks
         {
-            get { return waiting.ToArray(); }
-            set { waiting.AddRange((Waiting[])value); }
+            get
+            {
+                var r = new Waiting[questions];
+                int i = 0;
+                for (Waiting one = first; one != null; one = one.Next)
+                    r[i++] = one;
+                return r;
+            }
+            set
+            {
+                foreach (Waiting one in (Waiting[])value)
+                    Wait(one.Store, one.Number, one.Task, one.End);
+            }
         }
 
         internal void ForgetTasks()
         {
-            waiting.Clear();
+            while (last != null)
+                Remove(last);
         }
 
         // A number for the object. The guest gives it back with Drop.
         internal int Keep(object o)
         {
-            if (Objects >= MostObjects)
+            if (Objects >= Places)
                 Full();
             int at;
             if (freeCount > 0)
@@ -131,6 +252,12 @@ namespace WasmCore
             return true;
         }
 
+        // How many objects there may be before Full looks for some that nobody holds.
+        internal virtual int Places
+        {
+            get { return MostObjects; }
+        }
+
         internal virtual void Full()
         {
             throw new WasmTrap(TrapKind.Limit, "the guest holds " + MostObjects + " objects and lets none go");
@@ -153,6 +280,22 @@ namespace WasmCore
             };
         }
 #endif
+    }
+}
+
+namespace WasmCore
+{
+    partial class Store
+    {
+        // Whether C# may call a function now.
+        internal bool IsOpen
+        {
+#if WASM_NO_PAUSE
+            get { return true; }
+#else
+            get { return nesting > 0 || IsTurnOf(null); }
+#endif
+        }
     }
 }
 #endif

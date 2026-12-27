@@ -32,6 +32,16 @@ static class Program
         Console.WriteLine("FAILED " + what + "\n  got    " + got + "\n  wanted " + wanted);
     }
 
+    // What only the editor and a build for development say.
+    static string Field(string text)
+    {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        return text;
+#else
+        return "";
+#endif
+    }
+
     static string Lines()
     {
         string all = string.Join(" | ", Debug.Lines);
@@ -91,7 +101,9 @@ static class Program
                 FromUrl,
                 Prints,
                 Parts,
+                Translated,
                 Continues,
+                InBrowser,
                 SavedStarts,
                 Imports,
                 Page,
@@ -205,12 +217,28 @@ static class Program
             Lines(),
             "Error: WebAssembly: test: could not call nobody: Unlinkable: the module exports no function nobody. See Module.ExportNames"
         );
+        Make("test", "", "loop");
+        Frames(1);
+        Is(
+            "a start function that takes numbers, without lines from inside of the engine",
+            Lines(),
+            "Error: WebAssembly: test: could not call loop: it has the signature i:i. A start function takes nothing"
+        );
+        Make("test", "", "forever");
+        Frames(1);
+        Is(
+            "a start function without an end",
+            Lines().Split('\n')[0],
+            "Error: WebAssembly: test: could not call forever: Limit: out of fuel: more steps than Limits.Fuel. An endless loop?"
+                + Field(" Limits.Fuel is Million Steps of the component")
+        );
         WasmBehaviour.Create(new GameObject(), Asset("test"));
         Frames(1);
         Is(
             "a function that the game does not give",
             Lines(),
             "Error: WebAssembly: test: could not start it: Unlinkable: unknown import: game.add. Imports.Add has to give it as \"ii:i\""
+                + Field(", in Awake: the module starts in Start")
         );
         new GameObject().AddComponent<WasmBehaviour>();
         Frames(1);
@@ -571,6 +599,22 @@ static class Program
         Frames(1);
 #if !WASM_NO_WASI
         Is("what a program prints", Lines(), "wasi: one | wasi: twö | Warning: wasi: threebad");
+        // Somebody who only drops the file on the component saw an empty Console.
+        Make("wasi");
+        Frames(1);
+        Is(
+            "a program that nothing starts",
+            Lines(),
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            "Warning: WebAssembly: wasi: it is a program with a main, and nothing starts it. Write _start into Start Function"
+#else
+            ""
+#endif
+        );
+        b = Make("wasi");
+        b.Started += x => Lines();
+        Frames(1);
+        Is("a program for the C# of the game", Lines(), "");
         b = Make("wasi", "_start");
         b.LinesPerFrame = 1;
         Frames(3);
@@ -662,6 +706,35 @@ static class Program
         }
     }
 
+    // A module of tools/lower with objects of its own.
+    static void Translated()
+    {
+        WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Asset("translated"));
+        string said = Lines();
+        Frames(1);
+#if WASM_LOWERED
+        b.Call("churn", 100);
+        Is("translated, with its tick", said + Lines() + b.Call("keep", 10) + " " + b.Call("sum"), "110 110");
+#elif UNITY_EDITOR
+        Is(
+            "translated, without its tick, at the import",
+            said,
+            "Import error: Assets/translated.wasm: Unlinkable: the module was translated by tools/lower and needs WASM_LOWERED. It is the tick \"Translated modules\" in Project Settings > WebAssembly"
+        );
+        Is(
+            "and in the game",
+            Lines(),
+            "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.clean. Imports.Add has to give it as \"iii:i\". tools/lower translated it: it needs the tick \"Translated modules\" in Project Settings > WebAssembly"
+        );
+#else
+        Is(
+            "translated, without its tick",
+            Lines(),
+            "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.clean. Imports.Add has to give it as \"iii:i\""
+        );
+#endif
+    }
+
     static void Continues()
     {
 #if !WASM_NO_SNAPSHOTS
@@ -672,6 +745,37 @@ static class Program
         b.Make = (module, imports, store) => Instance.Continue(state, module, imports, store);
         Frames(2);
         Is("goes on from a saved state", b.Call("begun") + " " + b.Call("frames"), "101 7");
+#endif
+    }
+
+    // The example of unity/settings.md, which says there how to give a module to a browser. Here is none, so it has to change nothing.
+    static void InBrowser()
+    {
+#if WASM_BROWSER
+        WasmBehaviour behaviour = Make("test", "frame", "start");
+        behaviour.Make = (module, imports, store) =>
+        {
+            if (!Browser.Use(module, out string why))
+                Debug.Log("interpreted: " + why);
+            var instance = new Instance(module, imports, store);
+            if (instance.Export("_initialize") is Function start)
+                start.Call();
+            return instance;
+        };
+        Frames(5);
+        behaviour.Instance.Dispose();
+        Frames(1);
+        Is(
+            "a module for a browser, where none is",
+            behaviour.Call("begun")
+                + " "
+                + behaviour.Call("frames")
+                + " "
+                + Browser.Runs(behaviour.Instance)
+                + " "
+                + Lines().Contains("this is no browser"),
+            "101 6 False True"
+        );
 #endif
     }
 
@@ -743,6 +847,21 @@ static class Program
             Lines(),
             "Import error: Assets/text.wasm: Malformed: magic header not detected: no .wasm file. A web page, zipped, text?"
         );
+        file = Asset("component");
+#if WASM_COMPONENTS
+        Is("a component", Lines() + new ComponentFile(file.Bytes).ExportNames[0], "say");
+        Is(
+            "the Inspector of a component",
+            WasmFileInspector.Describe(file),
+            "1 KB, a component: new ComponentFile(file.Bytes) in C#\nExports: say\nImports: log"
+        );
+#else
+        Is(
+            "a component without its tick",
+            Lines(),
+            "Import error: Assets/component.wasm: Malformed: unknown binary version: a component, for ComponentFile and WASM_COMPONENTS. It is the tick \"Component Model\" in Project Settings > WebAssembly"
+        );
+#endif
         file = Asset("invalid");
 #if WASM_NO_VALIDATOR
         Is("no validator", Lines() + file.isChecked, "False");
@@ -790,51 +909,6 @@ static class Program
         );
     }
 
-    // The arguments of il2cpp are for all platforms, and those of the tick only for Android.
-    static void Flags(Action apply, Action<string> tick, Func<string, string> on)
-    {
-        const string name = "Smaller code for Android",
-            tables = "--compiler-flags=-fno-asynchronous-unwind-tables",
-            both = tables + " --linker-flags=-Wl,--pack-dyn-relocs=android";
-        var hook = new WasmAndroidFlags();
-        // What il2cpp gets, and what stays in the project.
-        Func<BuildTarget, bool, string> build = (target, ends) =>
-        {
-            var report = new UnityEditor.Build.Reporting.BuildReport
-            {
-                summary = new UnityEditor.Build.Reporting.BuildSummary { platform = target },
-            };
-            hook.OnPreprocessBuild(report);
-            string got = PlayerSettings.GetAdditionalIl2CppArgs();
-            if (ends)
-                hook.OnPostprocessBuild(report);
-            return got + "|" + PlayerSettings.GetAdditionalIl2CppArgs();
-        };
-        Is("without the tick", build(BuildTarget.Android, true), "|");
-        tick(name);
-        Is("the tick before Apply", on("Android") + build(BuildTarget.Android, true), "MINE|");
-        apply();
-        Is("the tick, on Android alone", on("Android") + "," + on("iPhone"), "MINE WASM_ANDROID_FLAGS,THEIRS");
-        Is("a build for Android", build(BuildTarget.Android, true), both + "|");
-        Is("one for iOS", build(BuildTarget.iOS, true), "|");
-        Is("one that fails", build(BuildTarget.Android, false), both + "|" + both);
-        Is("and the next one, for iOS", build(BuildTarget.iOS, true), "|");
-        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel22;
-        Is("for Android 5", build(BuildTarget.Android, true), tables + "|");
-        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
-        PlayerSettings.SetAdditionalIl2CppArgs("--foo");
-        Is("beside others", build(BuildTarget.Android, true), "--foo " + both + "|--foo");
-        PlayerSettings.SetAdditionalIl2CppArgs("--compiler-flags=-O1");
-        Debug.Lines.Clear();
-        Is("flags of the game", build(BuildTarget.Android, true), "--compiler-flags=-O1|--compiler-flags=-O1");
-        Is("a line about it", Debug.Lines.Count == 1 && Debug.Lines[0].Contains(both), true);
-        PlayerSettings.SetAdditionalIl2CppArgs("");
-        Debug.Lines.Clear();
-        tick(name);
-        apply();
-        Is("the tick is off again", on("Android") + "," + on("iPhone"), "MINE,THEIRS");
-    }
-
     static void Page()
     {
         SettingsProvider page = WasmSettings.Page();
@@ -871,7 +945,7 @@ static class Program
             "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
-            "a new project has all but the four extras and the flags",
+            "a new project has all but the six extras",
             shows("WebAssembly in the game: Full (")
                 + " "
                 + shows("[x]")
@@ -884,8 +958,12 @@ static class Program
                 + " "
                 + shows("[ ] Programs for threads (")
                 + " "
+                + shows("[ ] The browser's engine (")
+                + " "
+                + shows("[ ] Translated modules (")
+                + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
-            "True False True True True True 5"
+            "True False True True True True True True 6"
         );
         choose(1);
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");
@@ -947,11 +1025,21 @@ static class Program
         );
         tick("Async in components");
         tick("Component Model");
+        // Translated modules want memory in pieces.
+        choose(1);
+        choose(2);
+        tick("Memory in pieces");
+        tick("Translated modules");
+        apply();
+        all = on("Android");
+        string some = all.Contains("WASM_LOWERED") + " " + all.Contains("WASM_NO_PIECES");
+        tick("Memory in pieces");
+        apply();
+        Is("translated modules", some + " " + on("Android").Contains("LOWERED"), "True False False");
         choose(0);
         tick("Signed modules");
         apply();
         Is("Full again", on("Android") + "," + on("iPhone"), "MINE,THEIRS");
-        Flags(apply, tick, on);
         foreach (string symbol in WasmSettings.Parts.Select(p => p.Symbol).Append("FULL").Append("TINY").Append("WEB"))
             Is(symbol + " is measured", WasmSizes.Of(symbol, true) >= 0 && WasmSizes.Of(symbol, false) >= 0, true);
         PlayerSettings.Stripping = ManagedStrippingLevel.High;

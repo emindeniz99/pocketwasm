@@ -18,14 +18,11 @@ namespace WasmCore.Generated
         readonly GuestHost host;
         Instance caller;
         Memory memory;
-        Call call;
         Function realloc;
 
         // While the guest makes room for a value it may not call back, as the standard says. Otherwise it could begin the next call in each one.
         bool makesRoom;
 
-        // An answer that comes later is written while the guest does not run, so it has no fuel to give.
-        bool isLate;
         long taken;
         readonly long[] four = new long[4],
             one = new long[1];
@@ -57,7 +54,7 @@ namespace WasmCore.Generated
                 });
             }
             if (type != null)
-                imports.Add(at, "[resource-drop]" + type, "i:", c => Drop(c.Int(0)));
+                imports.Add(at, "[resource-drop]" + type, "i:", c => code(-1, c, this));
         }
 
         /// <summary>A guest called: from now on this is about its memory.</summary>
@@ -65,9 +62,24 @@ namespace WasmCore.Generated
         {
             if (makesRoom)
                 throw Trap("a guest cannot call the game while it makes room for a value");
-            call = c;
             taken = 0;
             Use(c.Caller);
+        }
+
+        /// <summary>C# calls the guest: from now on this is about its memory.</summary>
+        internal void Enter(Instance guest)
+        {
+            if (makesRoom)
+                throw Trap("a guest cannot be called while it makes room for a value");
+            taken = 0;
+            Use(guest);
+        }
+
+        // A guest that does not run has no fuel to give: an answer that comes later, or a call of the game that begins or has ended.
+        void Spend(long steps)
+        {
+            if (caller.Store.IsBusy)
+                caller.Store.Spend(steps);
         }
 
         void Use(Instance instance)
@@ -79,6 +91,7 @@ namespace WasmCore.Generated
             caller = instance;
             memory = instance.Memory;
             realloc = null;
+            instance.Store.KnowStack(instance);
         }
 
         // ---- what the guest gives
@@ -92,7 +105,7 @@ namespace WasmCore.Generated
                     TrapKind.Limit,
                     "the arguments of one call take more than " + host.MostBytes + " bytes"
                 );
-            call.Spend(bytes >> 2);
+            Spend(bytes >> 2);
         }
 
         /// <summary>Looks whether a list of the guest can be there. size: of an element in its memory, inCSharp: about what one takes here.</summary>
@@ -143,10 +156,10 @@ namespace WasmCore.Generated
             return v;
         }
 
-        // The guest lets go of an object.
-        long Drop(int number)
+        /// <summary>The guest lets go of an object. isOne: whether it is of the type that the guest says.</summary>
+        public long Drop(int number, bool isOne)
         {
-            if (!host.Drop(number))
+            if (!isOne || !host.Drop(number))
                 throw Wrong("object");
             return 0;
         }
@@ -203,8 +216,7 @@ namespace WasmCore.Generated
             }
             four[2] = align;
             four[3] = checked(count * size);
-            if (!isLate)
-                call.Spend(four[3] >> 2);
+            Spend(four[3] >> 2);
             makesRoom = true;
             try
             {
@@ -239,24 +251,55 @@ namespace WasmCore.Generated
             memory.WriteInt(at + 4, (int)(v >> 32));
         }
 
-        /// <summary>The place and the length of a text, for a string or a list of bytes.</summary>
+        public void PutPair(int at, int to, int count)
+        {
+            memory.WriteInt(at, to);
+            memory.WriteInt(at + 4, count);
+        }
+
+        /// <summary>Writes the place and the length of a text there.</summary>
         public void PutText(int at, string text)
         {
-            int length = Encoding.UTF8.GetByteCount(NotNull(text, "a string"));
+            int to = Copy(text, out int length);
+            PutPair(at, to, length);
+        }
+
+        public void PutBytes(int at, byte[] bytes)
+        {
+            PutPair(at, Copy(bytes), bytes.Length);
+        }
+
+        /// <summary>The same for two registers of a call.</summary>
+        public void SetText(long[] a, int i, string text)
+        {
+            a[i] = Copy(text, out int length);
+            a[i + 1] = length;
+        }
+
+        public void SetBytes(long[] a, int i, byte[] bytes)
+        {
+            a[i] = Copy(bytes);
+            a[i + 1] = bytes.Length;
+        }
+
+        int Copy(string text, out int length)
+        {
+            length = Encoding.UTF8.GetByteCount(NotNull(text, "a string"));
             if (length > letters.Length)
                 letters = new byte[Math.Max(length, 1024)];
             Encoding.UTF8.GetBytes(text, 0, text.Length, letters, 0);
-            PutBytes(at, new ReadOnlySpan<byte>(letters, 0, length));
+            int to = Room(length, 1, 1);
+            memory.Write(to, new ReadOnlySpan<byte>(letters, 0, length));
             if (length > 1 << 16)
                 letters = new byte[256];
+            return to;
         }
 
-        public void PutBytes(int at, ReadOnlySpan<byte> bytes)
+        int Copy(byte[] bytes)
         {
-            int to = Room(bytes.Length, 1, 1);
+            int to = Room(NotNull(bytes, "an array").Length, 1, 1);
             memory.Write(to, bytes);
-            memory.WriteInt(at, to);
-            memory.WriteInt(at + 4, bytes.Length);
+            return to;
         }
 
         /// <summary>What has to be there. A compiled guest has no null, unless the type says so.</summary>
@@ -278,6 +321,8 @@ namespace WasmCore.Generated
         /// <summary>Writes a message where a result has its error. offset: from the result to its value.</summary>
         public long Failed(int at, int offset, Exception e)
         {
+            // What .NET takes for an exception. Otherwise a plugin that provokes them has many times the time that its fuel says.
+            Spend(5000);
             PutByte(at, 1);
             PutText(at + offset, e.Message);
             return 0;
@@ -292,14 +337,13 @@ namespace WasmCore.Generated
             Pending pending = c.Wait();
             Instance instance = c.Caller;
             Execution run = instance.Store.Running;
-            host.Wait(task, t =>
+            host.Wait(run, task, t =>
             {
                 // The game stopped it, and the place of the answer can belong to somebody else.
                 if (run.IsDone)
                     return;
                 Use(instance);
                 long r;
-                isLate = true;
                 try
                 {
                     r = end(this, t, to);
@@ -309,10 +353,6 @@ namespace WasmCore.Generated
                     // The game hears of it here. The call of the guest would wait for ever.
                     run.Stop();
                     throw;
-                }
-                finally
-                {
-                    isLate = false;
                 }
                 pending.Done(gives ? new[] { r } : new long[0]);
             });
@@ -324,17 +364,48 @@ namespace WasmCore.Generated
     }
 }
 
-#if !WASM_NO_PAUSE
 namespace WasmCore
 {
     partial class Store
     {
+        // The stack that a compiler keeps in the memory of a module, and where it stands while no call is open. A call that ends by an exception or by Stop leaves it where it was, so some thousand of them would use it up.
+        Global[] guestStacks = new Global[0];
+        long[] guestRests = new long[0];
+
+        internal void KnowStack(Instance guest)
+        {
+            var one = guest.Export("__stack_pointer") as Global;
+            int place = one == null ? -1 : Array.IndexOf(guest.Items[(int)ExternKind.Global], one);
+            Module m = guest.Module;
+            if (place < m.Imported[(int)ExternKind.Global] || !one.Mutable || Array.IndexOf(guestStacks, one) >= 0)
+                return;
+            int n = guestStacks.Length;
+            Array.Resize(ref guestStacks, n + 1);
+            Array.Resize(ref guestRests, n + 1);
+            guestStacks[n] = one;
+            guestRests[n] = m.Constant(
+                new Reader(m.Bytes, m.Items[(int)ExternKind.Global][place].At, m.Bytes.Length),
+                guest
+            );
+        }
+
+        partial void AtRest()
+        {
+#if !WASM_NO_PAUSE
+            if (standing != null)
+                return;
+#endif
+            for (int i = 0; i < guestStacks.Length && nesting == 0; i++)
+                Globals[guestStacks[i].Address] = guestRests[i];
+        }
+
+#if !WASM_NO_PAUSE
         // The call that runs now and can wait.
         internal Execution Running
         {
             get { return running; }
         }
+#endif
     }
 }
-#endif
 #endif

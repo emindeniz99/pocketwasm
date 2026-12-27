@@ -6,19 +6,15 @@ Five readers, and later six more, began at the [README](../../README.md) on 2026
 
 ## What is left, worst first
 
-What the first walk found first is repaired: the sizes are measured by one command, `unity/check.sh` tries Tiny, *Use* and the Unity page are split, and four more errors name their limit. The rest goes on here, with what the second and third walk added. The points keep their numbers; 2 and 3, about the panel, are repaired.
+What the first walk found first is repaired: the sizes are measured by one command, `unity/check.sh` tries Tiny, *Use* and the Unity page are split, and four more errors name their limit. The rest goes on here, with what the second and third walk added. The points keep their numbers; 2 and 3, about the panel, are repaired, and so is 5, `await` in QuickJS.
 
-### 1. Classes of the game for scripts, and Lua with functions of the game
+### 1. The engines for scripts are built on Linux only
 
-Somebody from MoonSharp or xLua looks for `UserData.RegisterType` or `[LuaCallCSharp]` first. There is nothing of the kind: each thing that a script may do is a function by itself, and an object crosses as a number. For Lua not even functions are ready to copy, only `test/Use` has a start. The work on bindings for guests brings both. [Scripts as text](../scripts.md) says today that they are not there, so it has to change with that work.
+Classes of the game for scripts are there: `ScriptHost`, for JavaScript and Lua, and [the page](../scripts.md) shows it first. Its two engines come from `plugins/guests/build.sh`, which brings 350 MB of tools for Linux x64. Somebody on Windows or a Mac needs WSL or a container for two files of 279 and 107 KB, zipped. Give them as files with each release.
 
 ### 4. A whole number for a float gives a wrong answer and no error
 
 `Call("half", 3)`, where the function takes a float, gives 2: the 3 was read as the bits of a float, and `Bits.Of(3f)` is right. A `long` cannot show the mistake. **An overload does not see it either.** Tried with C# 14: beside `Call(string, params long[])` a second form with `params double[]` or `params object[]` gets `3f` and `1, 2.5f`, and a plain `3` still goes to `long`, which is the case that fails. `Call("update")` without a number then fits both and does not compile (CS0121). A look at the value would refuse floats that are right. So `Call` stays, and *Use* names the mistake among its errors. The other half of this point, a number that is too large for 32 bits, is an `ArgumentException` since the same evening.
-
-### 5. A script in QuickJS cannot wait
-
-`QuickJs.cs` calls the engine with `Call`, so a script runs to its end in one frame, and a function of the game that wants to give its result later is a trap. It does not run the jobs of QuickJS either, so what stands behind an `await` never comes, without an error. `qjs_execute_pending_job` of the module runs one. The engine can do both with `Begin`. A `RunFor` in that class, and a function that takes values and builds no text, would bring what coroutines of xLua users do. Generators work today, over many frames.
 
 ### 6. A phone was not at hand
 
