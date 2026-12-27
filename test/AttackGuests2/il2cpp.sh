@@ -7,7 +7,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../../bench/common.sh"; "$bench/
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; game="$(mktemp -d "$BENCH/build/game.XXXX")"; library "$dll" "WASM_GUESTS;WASM_SIGNATURES"
 echo '[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("app")]' > "$game/friend.cs"
 # shellcheck disable=SC2046 # one argument per file
-csc "$dll" -target:library "-define:MONO;WASM_GUESTS" "$(generator)" "-out:$game/game.dll" "$game/friend.cs" "$here/../AttackAround/Tests.cs" $(find "$here/run" -maxdepth 1 -name '*.cs' ! -name Program.cs)
+csc "$dll" -target:library "-define:MONO;WASM_GUESTS" "$(generator)" "-out:$game/game.dll" "$game/friend.cs" "$here/../AttackAround/Tests.cs" "$here/../AttackAround/Cost.cs" $(find "$here/run" -maxdepth 1 -name '*.cs' ! -name Program.cs)
 cp "$game/game.dll" "$dll/"
 app="$(il2cpp attack-guests2 "$dll" "$here/run/Program.cs" Experimental)"; modules="$(cd "$1" && pwd)"; shift
 ulimit -s "${STACK:-8192}"; run "$app" "$modules" "$here/known.txt" "$@"
