@@ -145,7 +145,8 @@ class Ctx:
     def one(self, x, most=300):
         """An unknown number that can only be a few, such as a place in a table of jumps: each of them in a way of its own."""
         for _ in range(most):
-            self.solver.check()
+            if self.solver.check() != z3.sat:
+                raise Unsure("which numbers %s can be" % x.v)
             v = self.solver.model().eval(bv(x), model_completion=True)
             if self.branch(bv(x) == v):
                 return V(x.w, v)
@@ -190,7 +191,15 @@ def every(run, exact=False, seconds=60, most=100000):
     todo, ways, duties = [[]], 0, 0
     while todo:
         ctx = Ctx(todo.pop(), exact, seconds)
-        run(ctx)
+        try:
+            run(ctx)
+        except Wrong as e:
+            # Where Z3 did not know in time whether this way can be at all, it was gone all the same: what is wrong on it says something only with numbers that lead there.
+            r = ctx.solver.check() if ctx.unsure else z3.sat
+            if r == z3.unknown:
+                raise Unsure("whether this way can be, on which: %s" % e)
+            if r == z3.sat:
+                raise
         # A way that cannot be proves nothing. It is one only where Z3 did not know in time that it cannot.
         ctx.duties += 1
         if ctx.solver.check() == z3.unsat and not ctx.unsure:
