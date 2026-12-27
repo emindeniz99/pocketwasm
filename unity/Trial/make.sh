@@ -29,7 +29,7 @@ python3 "$project/tools/find_code.py" "$package/Runtime/Module.cs" "$line" "$lin
 cp "$project/bench/programs/ReadyCode.cs" "$package/Runtime/"; python3 "$project/tools/find_code.py" "$package/Runtime/Interpreter.cs" "c.Compile(f);" $'\n#if WASM_TRIAL\nReadyCode.Compile(c, f);\n#else\nc.Compile(f);\n#endif'
 dotnet "$project/tools/to-csharp/bin/Release/net10.0/to-csharp.dll" -many "$work/compile" "$work/made" > "$work/made.log"
 python3 "$here/sources.py" made "$work/made" "$package/Runtime/Made"
-python3 "$project/unity/meta.py" "$package" com.emindeniz99.csharp-wasm-core ""
+node "$project/unity/stage.mjs" --meta "$package"
 
 # The programs of test/, each in a namespace: NAMESPACE FILES...
 wrap() { local name="$1"; shift; python3 "$here/sources.py" wrap "$to/Assets/Trial/$name" "$name" "$@"; }
