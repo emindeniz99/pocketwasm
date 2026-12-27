@@ -383,7 +383,9 @@ namespace WasmCore.Guests.Generator
             Line("const string at = " + Quote("guest:" + name + "/" + name) + ";");
             Line("var m = (host ?? new " + W + "GuestHost()).Memory;");
             if (IsUnity)
-                Line("#if UNITY_EDITOR || DEVELOPMENT_BUILD\nm.Warns(UnityEngine.Debug.LogWarning);\n#endif");
+                Line(
+                    "#if UNITY_EDITOR || DEVELOPMENT_BUILD\nm.Warns(text => global::UnityEngine.Debug.LogWarning(text));\n#endif"
+                );
             Line("m.Add(imports, at, null, " + Quote(ListOf(c, false)) + ", GuestMembers);");
             foreach ((string code, string name) one in Objects(c))
                 Line(one.code + ".GuestAdd(imports, at, " + Quote(one.name) + ", m);");
