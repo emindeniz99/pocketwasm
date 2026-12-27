@@ -34,6 +34,8 @@ Bytes of machine code and metadata, each zipped, with `-Os`, by the il2cpp of Un
 | **A changed file counts as none** | yes | only that file, and then the note before it counts. A reward does not come twice by that: the bag knows its name |
 | **Numbers that a player writes into a file** | the rules look at them | the same, and the version is a number too. One with the highest version there is does not hold back the next save |
 
+**One promise is new, and it is for the core.** A kept file of another form counts as none. That did no harm as long as only modules stood there, for they are downloaded again. Now a new form of `KeptFile` that cannot read the one before would make each player a new one, with all rewards to come again. [Versions](../versions.md) says so, and `test/Versions` has kept files of today that must stay readable.
+
 ## What a save costs
 
 | | `Services` | `Loader` |

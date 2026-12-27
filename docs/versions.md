@@ -15,7 +15,7 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 | a state of `Save`, and in it a saved start | phones, servers | `WCS2` at the front, and a sum of the module | **you,** in `Snapshot.cs`. Forget it, and `test/Versions` fails |
 | what a saved start used: classes with `[Guest]` | phones | the sum in the engine, which `scripts.Use` compares | nobody |
 | what a saved start used: a library | phones | `SavedStart.VersionOf(text)` | nobody. Somebody, when the game gives a number of its own |
-| a kept file: a module or a saved start | phones | `WCK1`, its length and a sum | **you,** in `KeptFile.cs`. The test fails |
+| a kept file: a module, a saved start, or what events note (`UnityGame`) | phones | `WCK1`, its length and a sum | **you,** in `KeptFile.cs`. The test fails |
 | that a kept module was checked | phones | a sum of the validator's code, and the ticks | `tools/forms.py` writes it. `test/check.sh` fails until it did |
 | that a module of the project was checked | the Library folder of Unity | the number that the compiler gives the code of the package | nobody |
 | the files of `Services` | phones | `WFS1` in `files.c`. A later form is an error, and the files stay | **you.** Also the code that reads the form before |
@@ -41,13 +41,14 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 1. Change the form and its name together, in one commit.
 2. `tools/forms.py -agreed NAME`.
 3. `test/Versions/remake.sh 2` makes the next folder of files. **The folder before it stays:** players have those files, and the test goes on to look that they are read or known as foreign.
-4. Say in `CHANGELOG.md` what players lose. A saved start or a kept module is made anew, and nobody notices. **Files of `Services` are what a player made:** the new version has to read the form before.
+4. Say in `CHANGELOG.md` what players lose. A saved start or a kept module is made anew, and nobody notices. **Files of `Services` and the kept files with the notes of events are what a player made:** the new version has to read the form before. Else each player begins anew, and gets all rewards again.
 
 ## The way back
 
 A team takes its app back to the version before, or a player installs an old one.
 
 - States, saved starts, kept modules and engines: known as foreign, and made anew.
+- **The notes of events in a later form of the kept file: the old app takes them for none and writes new ones.** So the same holds as for the next line.
 - **Files of `Services` in a later form: the old app cannot read them,** and `ReadFile` throws an `IOException`. They stay as they are for the day when the new app comes back. So change that form only when it has to be, and never together with something that a team may want to take back.
 
 ## A module that has to live long
