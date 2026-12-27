@@ -75,7 +75,7 @@ fun main() {}
 ```
 
 - **Compile all the files together** with Kotlin 2.5 for `wasm-wasi`: `plugins/guests/kotlin.sh shop.wasm game.kt guest.kt shop.kt` does it. Take Binaryen behind it, as that script does. Without it the plugin is twice as large and takes twice as long. Leave `game.wit` beside `game.kt`: the script puts it into the plugin, so that the game can say [when a struct has changed](new-version.md#a-new-version-of-the-app).
-- **Close each object of the game**, best with `use { }`: see [who lets go of an object](#who-lets-go-of-an-object). A list of heroes is a list of objects to close, and a hero that you give away in a struct is closed for you. A property that gives an object is a function here, `game.boss()`, so that the line shows it.
+- **Close each object of the game**, best with `use { }`: see [who lets go of an object](#who-lets-go-of-an-object). A list of heroes is a list of objects to close, and a hero that you give away in a struct is closed for you. **A property that gives an object is a function here:** write `game.boss().hp` and not `game.boss.hp`. The brackets show that the line opens an object. Without a `use` this holds the boss once, however often the line runs.
 - **An exception that nobody catches arrives with its words:** `uncaught exception: guest.GuestFailed: not enough gold: 15`, in the `Message` of the `WasmTrap` and in its `Report()`. Those of its cause stand behind it. You write nothing for that.
 - **`[GuestCanFail]` throws a `GuestFailed`.** Arguments with a default can be left out.
 - **The app gives it WASI** for some random bytes: `new Wasi().AddTo(imports, module)`. It has garbage collection and exceptions, or takes the file through [tools/lower](../tools/lower/README.md).
