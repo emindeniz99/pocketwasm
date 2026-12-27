@@ -7,7 +7,7 @@ It interprets, so it is for events, rules and small work in a frame, not for hea
 
 ## Install
 
-Unpack the zip into the folder `Packages` of your project, so that `Packages/com.emindeniz99.csharp-wasm-core/package.json` is there. There is no download yet: in a clone of the repository one command writes the package into your project, on Linux or a Mac with Python 3.
+Unpack the zip into the folder `Packages` of your project, so that `Packages/com.emindeniz99.csharp-wasm-core/package.json` is there. There is no download yet: in a clone of the repository one command writes the package into your project, on Linux or a Mac with Python 3. There is no script for Windows yet. Links on this page that begin with `../`, and names such as `tools/scripts`, lead into the repository: the package does not have them.
 
 ```sh
 unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core
@@ -17,13 +17,13 @@ unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core
 
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
-- **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Needs *Exceptions* of the settings, so with *Small* the import of its module is an error.
+- **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Needs *Exceptions* of the settings, so with *Tiny* the import of its module is an error.
 - **JavaScript**: scripts as text, without a build step. QuickJS runs them and comes from an address; the started engine stays on the device.
 - **Wasi**: a program that prints, with the WASI of the core or with a plugin of 4 KB in its place, which can come from a server and gives files too. It needs *Services* of the settings.
 
 ## Your first plugin
 
-It counts coins and calls the game. In C, with clang and lld (`brew install llvm lld`, or `apt install clang lld`), in a folder that Unity does not look at. There is no C library in it: no `string.h` and no `malloc`. [For more than that](https://github.com/WebAssembly/wasi-sdk) take wasi-sdk, or Rust.
+It counts coins and calls the game. In C, with clang and lld (`brew install llvm lld`, or `apt install clang lld`), in a folder that Unity does not look at. On a Mac the command `clang` is Apple's, which cannot make WebAssembly: put the other one first, with `export PATH="$(brew --prefix llvm)/bin:$PATH"`. There is no C library in it: no `string.h` and no `malloc`. [For more than that](https://github.com/WebAssembly/wasi-sdk) take wasi-sdk, or Rust.
 
 ```c Plugins~/coins.c
 __attribute__((import_module("game"), import_name("show"))) void show(const char *text, int length, float value);
@@ -109,6 +109,11 @@ void Greet(WasmBehaviour plugin, string name)
 	plugin.Call("greet", text.Length);
 }
 ```
+
+### A program with a main
+
+A program with a `main`, in Rust, C, Kotlin or another language, needs WASI: functions to print, for the clock and for random numbers. A new project has them, and the component gives them by itself. In Rust it is `rustc -O -C strip=symbols --target wasm32-wasip1 greet.rs`. Write `_start` into *Start Function*: that is the name of `main` in the file, and without it nothing happens and nothing is said. The Console shows what the program prints.
+A program with files needs *Services* and a plugin of 4 KB: the sample Wasi, and [plugins/wasi](../plugins/wasi/README.md).
 
 ## Use
 
@@ -196,6 +201,26 @@ module that reaches a limit ends in an error, and the game goes on.
 The Console says the name of the module, what the component wanted to do and why it could not: `WebAssembly: shop: could not call update, which is not called any more: Trap: unreachable`. After an error in the function of a frame
 that function is not called any more; `Error` of the component has the text. `Call` gives the `WasmTrap` to you.
 
+| The error has | What it means, and what to do |
+|---|---|
+| `unknown import: game.show, a function "iif:"` | The module wants a function that nobody gives. Call `Imports.Add("game", "show", "iif:", ...)` in `Awake`, with just this name and this type. Small and capital letters count |
+| `incompatible import type: game.show, a function "iif:"` | The function is there with another type. The quoted one is the right one |
+| `unknown import: wasi_snapshot_preview1...` | A program with a `main`, and the tick *WASI* is off |
+| `the module exports no function Update` | A wrong name. The Inspector of the `.wasm` file shows the names |
+| `the function takes 2 arguments and got 1` | `Call` got too few or too many numbers. A text takes two |
+| `the module gives a C# function fewer arguments than it needs` | `c.Text(1)` or `c.Int(2)` reads behind the last number. `c.Text(0)` takes the numbers 0 and 1 |
+| `out of fuel` | One call took more steps than *Million Steps*: a loop without an end, or a limit that is too low. The engine calls its steps fuel |
+| `too much memory` | *Megabytes* is reached |
+| `unreachable` | The module ended itself, as Rust does after a panic, also when it gets no more memory |
+| `out of bounds memory access` | A wrong pointer in the plugin, or a function that calls itself without an end |
+| `magic header not detected` | This is no `.wasm` file: a page of the server that says "not found", a file that is still zipped, or the text form, `.wat` |
+| `unexpected end` | A part of the file is missing |
+| `unknown binary version` | [A component](../docs/components.md) and not a module |
+| `a part that WASM_NO_... took out` | A tick of *Project Settings > WebAssembly*, and the error in the editor names it |
+| `illegal opcode` | Often the old exceptions, which many compilers still make: [what to tell them](../docs/languages.md#old-exceptions) |
+
+A result with a point comes as its bits: `Bits.Float(b.Call("half", Bits.Of(3f)))`. A plain 3 for a `float` is a wrong number and no error.
+
 Under the error stand the functions of the module that ran, the last one first, such as `at buy (shop:wasm-function[12]:0x1a2)`. The number at the end is the place in the file; `node tools/where.mjs shop.wasm 0x1a2` of the repository gives the line of the source, when your compiler wrote a source map, a file that knows the line of each instruction. AssemblyScript does.
 
 **For C and Rust** build the same source once more: in C with `-g`, in Rust with `-g` in place of `-C strip=debuginfo`. That file is large. Keep it, and ship the small one; the numbers are the same. Then `wasm-tools addr2line shop-g.wasm 0x1a2` says the line, after `cargo install wasm-tools`.
@@ -204,6 +229,15 @@ The address 0 is memory like any other, so a null pointer in C is no error.
 `trap.Report()` is the same as a short text that a finished game can send home. It has nothing of what the player did, but the message of an exception of your own C# is in it.
 
 ## What is in the game
+
+### The smallest app
+
+1. *Project Settings > WebAssembly*: choose **Tiny** and press Apply. With the stripping level High a phone downloads 75 KB more with it and 148 KB with Full; with Minimal, Unity's default, 122 and 190. These are the numbers of that page.
+2. Leave the tick *Modules from a server* off when nothing else in the game uses `UnityWebRequest`. It can bring 620 KB, more than the whole engine, and is on in Full.
+3. *Player > Managed Stripping Level*: High. Nothing here needs a `link.xml`. Try the whole game with it, because it also takes code out of your other packages.
+4. Send script engines and libraries as modules from a server.
+
+### The choices
 
 A new project has each finished part of WebAssembly. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Tiny saves:
 
