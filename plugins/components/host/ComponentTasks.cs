@@ -156,12 +156,18 @@ namespace WasmCore.Converted
             int i = free;
             if (i != 0)
                 free = next[i];
-            else if ((i = used++) == things.Length)
+            else
             {
-                // The component chooses how many there are. The lists and what is in them, as the loader counts it.
-                store.Take(i * 100L, "handles");
-                Array.Resize(ref things, i * 2);
-                Array.Resize(ref next, i * 2);
+                i = used;
+                if (i == things.Length)
+                {
+                    // The component chooses how many there are. The lists and what is in them, as the loader counts it.
+                    // The one whose length says when, last. They count when they are there.
+                    Array.Resize(ref next, i * 2);
+                    Array.Resize(ref things, i * 2);
+                    store.Take(i * 100L, "handles");
+                }
+                used++;
             }
             things[i] = thing;
             return i;
