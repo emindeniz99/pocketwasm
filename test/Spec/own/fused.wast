@@ -539,6 +539,8 @@
   (func $near (param $x i32) (global.set $g (i32.add (local.get $x) (i32.const -7))))
   (func (export "far") (param $x i32) (result i32) (call $far (local.get $x)) (global.get $g))
   (func (export "near") (param $x i32) (result i32) (call $near (local.get $x)) (global.get $g))
+  ;; Behind an addition whose result nobody takes the function ends.
+  (func (export "ends") (param $a i32) (result i32) (if (local.get $a) (then (drop (i32.add (local.get $a) (local.get $a))) (unreachable))) (i32.const 5))
   ;; An offset does not begin again at 0.
   (func (export "offset") (param $b i32) (result i32) (i32.load offset=0xfffffff0 (i32.shl (local.get $b) (i32.const 2))))
 )
@@ -549,5 +551,6 @@
 (assert_return (invoke "other" (i32.const 5)) (i32.const 10080005))
 (assert_return (invoke "far" (i32.const 1)) (i32.const 40001))
 (assert_return (invoke "near" (i32.const 1)) (i32.const -6))
+(assert_trap (invoke "ends" (i32.const 1)) "unreachable")
 (assert_trap (invoke "offset" (i32.const 4)) "out of bounds memory access")
 (assert_trap (invoke "offset" (i32.const 0)) "out of bounds memory access")

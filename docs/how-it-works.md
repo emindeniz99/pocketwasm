@@ -50,17 +50,17 @@ local.get $at   [i32 i32]          i32.add         [i32]           local.set $s 
 
 ```text
       Op        D  A  C
-0     i32.load  12 0  0     r12 = memory[r0 + 0]
-1     i32.add   2  2  12    r2 = r2 + r12
+0     i32.load  4  0  0     r4 = memory[r0 + 0]
+1     i32.add   2  2  4     r2 = r2 + r4
 2     AddConst  0  0  4     r0 = r0 + 4
 3     AddConst  1  1 -1     r1 = r1 - 1
 4     BrIf         1 -5     when r1 is not 0, go back 5 cells from the next one
 5     Return       2        r0 = r2, back to the caller
 ```
 
-r0 is `$at`, r1 `$n`, r2 `$s`. A function with a constant in a loop has 8 registers behind its variables for such constants (`Compiler.Kept`); this one uses none. r11 and up are operands (`Function.Locals`, `Function.Frame`). `Compile` goes through a function once, and begins again when it finds out on its way that there is a loop, that a jump is longer than 16 bits, or that there are more than some 4,080 registers (`again`).
+r0 is `$at`, r1 `$n`, r2 `$s`. A function with a constant in a loop has 8 registers behind its variables for such constants (`Compiler.Kept`); this one uses none. r3 and up are operands (`Function.Locals`, `Function.Frame`). `Compile` goes through a function once, and begins again when it finds out on its way that there is a loop, that a jump is longer than 16 bits, or that there are more than some 4,080 registers (`again`).
 
-**5. `Store.Run`: one loop, one `switch`.** `Store.Call` puts the arguments into registers and calls it. A call from one function to the next does not recurse in C#: `Run` notes where to go on in `Store.frames` and goes on with the other function, whose registers begin where the arguments stand. Operations that few programs use are behind `Store.Rare`: `Store.Range`, `Store.Objects`, `Store.Simd`.
+**5. `Store.Run`: one loop, one `switch`.** On phones the `switch` stands once more behind the eight most common cells, in a file that a script makes. `Store.Call` puts the arguments into registers and calls it. A call from one function to the next does not recurse in C#: `Run` notes where to go on in `Store.frames` and goes on with the other function, whose registers begin where the arguments stand. Operations that few programs use are behind `Store.Rare`: `Store.Range`, `Store.Objects`, `Store.Simd`.
 
 **6. `Heap.cs`: objects.** Modules with garbage collection make structures and arrays. They live in one `int[]` of the store (`Store.Allocate`), and `Store.Collect` finds out which are still needed.
 
@@ -198,6 +198,7 @@ A count that is taken first and a check that throws after it was the most common
 | `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_SERVICES`, `WASM_NO_FILES`, `WASM_NO_WASI`, `WASM_NO_LOADER`, `WASM_NO_SNAPSHOTS`, `WASM_NO_SAVED_START`, `WASM_NO_STACKS`, `WASM_NO_TRACES` | their files, and a few lines in `Store.cs` and `Interpreter.cs` |
 | `WASM_NO_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_RELAXED_SIMD` | their operations |
 | `WASM_BROWSER` | in a browser modules can run in its own engine: `Browser.cs`, `Counter.cs`, `Glue.cs`, and a few lines in `Memory.cs`. [How](browser.md) |
+| `WASM_NO_SECOND_SWITCH`, `WASM_SECOND_SWITCH` | which of two main loops is in the build. Phones have `LoopTwice.cs`, all others the one in `Interpreter.cs`. The first is made from the second by `tools/twice.py`, and `tools/checks.py` fails when it is an old one: read only the second |
 | `WASM_PROPOSALS`, `WASM_ATOMICS`, `WASM_SWITCHING`, `WASM_LOWERED`, `WASM_COMPILED`, `WASM_SIGNATURES`, `WASM_PROFILE` | add something: `NewCode.cs` and more, `Atomics.cs`, `Switching.cs`, `Lowered.cs` with `LoweredHeap.cs`, `Compiled.cs`, `Signature.cs`, `Profile.cs` |
 
 ## Read in this order
@@ -207,21 +208,21 @@ The hours are an estimate: 400 lines an hour, which is slow reading with this pa
 <!-- made by tools/how-it-works.py -->
 | | Files | Lines | Hours | Look for |
 |---:|---|---:|---:|---|
-| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports`, `Checks`, `Frame` | 1,140 | 1.7 | the words that all others use: `Ins`, `Function`, `Call` |
+| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports`, `Checks`, `Frame` | 1,161 | 1.7 | the words that all others use: `Ins`, `Function`, `Call` |
 | 2 | `Reader`, `Module` | 1,354 | 2.0 | nothing is read beyond the end, no list is longer than the file |
 | 3 | `Validator`, `References`, `Objects` | 2,192 | 3.2 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
-| 4 | `Compiler`, `Cells` | 1,477 | 2.2 | the second table above. Take your time with `last`, `target`, `copies` and `clean`, and with who writes which bits of a cell |
-| 5 | `Interpreter`, `Store`, `Visit`, `Numerics`, `Trace` | 2,730 | 4.0 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
+| 4 | `Compiler`, `Cells` | 1,613 | 2.4 | the second table above. Take your time with `last`, `target`, `copies` and `clean`, and with who writes which bits of a cell |
+| 5 | `Interpreter`, `Store`, `Visit`, `Numerics`, `Trace` | 2,923 | 4.3 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
 | 6 | `Memory`, `Memories` | 744 | 1.1 | sizes near 2^31 and 2^32, values across two pieces |
 | 7 | `Instance` | 390 | 0.6 | the order of what is made, and what a failure in the middle leaves |
 | 8 | `Heap`, `Exceptions`, `Lowered`, `LoweredHeap`, `Garbage` | 1,676 | 2.5 | what the collector sees, and when |
 | 9 | `Pause`, `Stacks`, `Switching`, `Atomics`, `Joiner`, `NewCode` | 2,391 | 3.5 | what waits while something else runs or goes |
-| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,224 | 1.8 | files that somebody changed. The curve in `Signature` needs an expert |
+| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,275 | 1.9 | files that somebody changed. The curve in `Signature` needs an expert |
 | 11 | `Services`, `ServicesFiles`, `Wasi` | 969 | 1.4 | names and sizes that a program chooses. Then plugins/files/files.c, where the file system is |
 | 12 | `Browser`, `Glue`, `Counter` | 1,756 | 2.6 | only with `WASM_BROWSER`. What the browser's engine may do that this core does not, and that each step is counted |
 | 13 | `Simd` | 993 | 1.5 | much, and simple: one operation after the other |
-| 14 | `Compiled`, `Profile`, `Writer` | 2,078 | 3.1 | only when the game brings compiled modules |
-| | all | 21,114 | 31 | |
+| 14 | `Compiled`, `Profile`, `Writer` | 2,087 | 3.1 | only when the game brings compiled modules |
+| | all | 21,524 | 32 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.

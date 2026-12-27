@@ -152,12 +152,26 @@ The module of [the phones' own engines](2026-12-27-the-phones-own-engines.md), m
 
 **The cheaper call wins 17 % there. The count for the thread had cost 84 ns, not the 17 of a PC,** and half of that is still there. An app that makes a hundred calls in a frame pays 4 µs for it.
 
-## How it would stay honest in the source
+## How it stays honest in the source
 
-1. `Store.Run` moves into a file of its own, `Loop.cs`, and stays the only loop that anybody edits.
-2. `twice.py` writes `LoopTwice.cs` from it. `#if UNITY_IOS || UNITY_ANDROID` takes that one, everything else takes `Loop.cs`.
-3. `tools/checks.py` makes the copy again and fails when the file is another one. Its rule about the place of the next cell reads `Loop.cs`. A copy only takes the next cell with `Cell.At`, which moves the place by 1, as at the head of the loop.
-4. **The price:** .NET would not run the loop of the phones any more, and most tests run there. So `test/check.sh` needs a part that builds with the copy, for the official tests, the random modules and `test/Safety`.
+It is in the core since the evening of 2026-12-27, on top of [the fewer cells](2026-12-27-fewer-cells.md).
+
+1. `Store.Run` in `Interpreter.cs` stays the only loop that anybody edits. [tools/twice.py](../../tools/twice.py) writes `LoopTwice.cs` from it, and the first line of that file says so.
+2. Both files have the same condition, which the script copies: Android, iOS, tvOS and visionOS take the made one, but not the editor. `WASM_SECOND_SWITCH` gives it to any build, for tests. `WASM_NO_SECOND_SWITCH` takes it out, and is a tick on the page of settings.
+3. `tools/checks.py` makes the file again and fails when it is another one. When the script cannot read the loop any more, it says that and does not leave an old file.
+4. `test/check.sh` and `test/il2cpp.sh` run the official tests, the random modules and `test/Safety` with both loops. `test/Faults/plant.py twice` plants the faults of the main loop into the made one, and five that only a copy can have.
+
+**The eight cells are the same as before.** After the fewer cells, `ConstHigh`, `CopyTwo` and `GlobalGet` run more often than `i32.xor`, `BrIfNot` and `i32.load8_u`. So three choices were counted again, against the loop with fewer cells:
+
+| ARM64, `-Os` / `-O3` | the eight of the devices | the eight that run most now | all eleven |
+|---|---:|---:|---:|
+| Taken jumps, QuickJS | **68 / 85** | 70 / 87 | 69 / 86 |
+| Taken jumps, Lua | **66 / 85** | 68 / 86 | 67 / 88 |
+| Taken jumps, event `hunt` | 79 / 102 | **78 / 99** | 80 / 101 |
+| Instructions, QuickJS | **103 / 107** | 104 / 108 | 105 / 110 |
+| Instructions, event `hunt` | **100 / 104** | 103 / 107 | 104 / 108 |
+
+No other choice is better by 3 %, so the devices were not asked again. **Their times are of the core before the fewer cells;** what both bring together no device has measured.
 
 ## What was not done
 

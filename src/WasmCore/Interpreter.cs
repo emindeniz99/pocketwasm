@@ -329,6 +329,9 @@ namespace WasmCore
             Run(f.Home.On = f.Home.On ?? new Function(this, f.Home, f.Type), at);
         }
 
+        // The main loop. Phones have LoopTwice.cs in its place, which tools/twice.py makes from this one: run it after each change here. WASM_SECOND_SWITCH gives that one to every build, for tests, and WASM_NO_SECOND_SWITCH to none.
+#if !WASM_NO_SECOND_SWITCH && (WASM_SECOND_SWITCH || (UNITY_ANDROID || UNITY_IOS || UNITY_TVOS || UNITY_VISIONOS) && !UNITY_EDITOR)
+#else
         void Run(Function to, int at)
         {
             int bottom = depth,
@@ -1346,6 +1349,7 @@ namespace WasmCore
             Outside:
             Trap(f, pc, "out of bounds memory access");
         }
+#endif
 
         // The operations of the parts, all behind one call: each further place in the loop that calls something, a register more there or the address of i costs each instruction of each module. Gives the next place, or ~ of it when that is a jump.
         [MethodImpl(MethodImplOptions.NoInlining)]
