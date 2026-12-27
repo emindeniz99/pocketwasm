@@ -7,7 +7,6 @@ using System.Diagnostics;
 using System.IO;
 using UnityEngine.Diagnostics;
 using WasmCore;
-using WasmCore.Samples;
 
 namespace WasmTrial
 {
