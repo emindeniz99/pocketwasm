@@ -25,17 +25,7 @@ namespace WasmCore.Editor
             file.bytes = File.ReadAllBytes(ctx.assetPath);
             try
             {
-                var module = new Module(file.bytes);
-#if !WASM_LOWERED
-                // It would only say so when the game starts it.
-                string[] names = module.ImportNames;
-                for (int i = 0; i < names.Length; i += 2)
-                    if (names[i] == "lower")
-                        throw new WasmTrap(
-                            TrapKind.Unlinkable,
-                            "the module was translated by tools/lower and needs WASM_LOWERED"
-                        );
-#endif
+                Check(file.bytes);
 #if !WASM_NO_VALIDATOR
                 file.isChecked = true;
 #endif
@@ -50,6 +40,29 @@ namespace WasmCore.Editor
             // References to the asset hold an id made from this name: it must never change.
             ctx.AddObjectToAsset("module", file);
             ctx.SetMainObject(file);
+        }
+
+        static void Check(byte[] file)
+        {
+#if WASM_COMPONENTS
+            // A game reads it with new ComponentFile(file.Bytes).
+            if (ComponentFile.Is(file))
+            {
+                new ComponentFile(file);
+                return;
+            }
+#endif
+            var module = new Module(file);
+#if !WASM_LOWERED
+            // It would only say so when the game starts it.
+            string[] names = module.ImportNames;
+            for (int i = 0; i < names.Length; i += 2)
+                if (names[i] == "lower")
+                    throw new WasmTrap(
+                        TrapKind.Unlinkable,
+                        "the module was translated by tools/lower and needs WASM_LOWERED"
+                    );
+#endif
         }
     }
 
@@ -102,17 +115,29 @@ namespace WasmCore.Editor
 
         internal static string Describe(WasmFile file)
         {
+            string kb = (file.Bytes.Length + 1023) / 1024 + " KB";
             Module m;
             try
             {
+#if WASM_COMPONENTS
+                if (ComponentFile.Is(file.Bytes))
+                {
+                    var c = new ComponentFile(file.Bytes);
+                    string needs = string.Join(", ", c.ImportNames);
+                    return kb
+                        + ", a component: new ComponentFile(file.Bytes) in C#\nExports: "
+                        + string.Join(", ", c.ExportNames)
+                        + "\nImports: "
+                        + (needs.Length > 0 ? needs : "none");
+                }
+#endif
                 m = new Module(file.Bytes, false);
             }
             catch (WasmTrap e)
             {
                 return e.Kind + ": " + e.Message;
             }
-            string text =
-                (file.Bytes.Length + 1023) / 1024 + " KB\nExports: " + string.Join(", ", m.ExportNames) + "\nImports: ";
+            string text = kb + "\nExports: " + string.Join(", ", m.ExportNames) + "\nImports: ";
             string[] names = m.ImportNames;
             for (int i = 0; i < names.Length; i += 2)
                 text += (i > 0 ? ", " : "") + names[i] + "." + names[i + 1];

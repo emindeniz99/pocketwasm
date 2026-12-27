@@ -31,7 +31,7 @@ namespace WasmCore.Editor
             }
         }
 
-        // Full is each finished part of WebAssembly. A line for each symbol: ../stage.sh reads this list too, and the errors of the component say these names.
+        // Full is each finished part of WebAssembly. A line for each symbol: ../parts.py reads this list too, and the errors of the component say these names.
         internal static readonly Part[] Parts =
         {
             new Part
@@ -62,7 +62,8 @@ namespace WasmCore.Editor
             {
                 Name = "Exceptions",
                 Symbol = "WASM_NO_EXCEPTIONS",
-                Text = "try, catch and throw of C++ and others, as WebAssembly 3.0 has them",
+                Text =
+                    "try, catch and throw of C++ and others, as WebAssembly 3.0 has them. The events of the panel do without",
                 Without = "Malformed: the module needs a part that WASM_NO_EXCEPTIONS took out of this build",
             },
             new Part

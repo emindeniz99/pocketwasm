@@ -24,6 +24,27 @@
       ]
     },
     {
+      "name": "a gift of each day",
+      "game": {"saved": "20818", "askNow": 0},
+      "steps": [
+        {"call": "start", "with": [{"text": "A gem a day", "buttons": ["Take it", "No"], "gift": [{"kind": "gem", "count": 1}], "once": false, "minimumLevel": 0}], "gives": 0, "game": [["askNow"], ["giveReward", "gift-20819", [{"kind": "gem", "count": 1}]], ["save", "20819"]]}
+      ]
+    },
+    {
+      "name": "who has it is not asked again on this day",
+      "game": {"saved": "20819", "askNow": 0},
+      "steps": [
+        {"call": "start", "with": [{"text": "A gem a day", "buttons": ["Take it", "No"], "gift": [{"kind": "gem", "count": 1}], "once": false, "minimumLevel": 0}], "gives": null, "game": []}
+      ]
+    },
+    {
+      "name": "a no may become a yes",
+      "game": {"saved": "seen", "askNow": 1},
+      "steps": [
+        {"call": "start", "with": [{"text": "A gem a day", "buttons": ["Take it", "No"], "gift": [{"kind": "gem", "count": 1}], "once": false, "minimumLevel": 0}], "gives": 1, "game": [["askNow"], ["save", "seen"]]}
+      ]
+    },
+    {
       "name": "too young",
       "steps": [
         {"call": "start", "with": [{"text": "Thank you for playing! Here is a gift.", "buttons": ["Take it"], "gift": [{"kind": "gem", "count": 5}], "once": true, "minimumLevel": 13}], "gives": null}

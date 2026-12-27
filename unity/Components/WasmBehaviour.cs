@@ -381,9 +381,14 @@ namespace WasmCore
                 if (StartFunction.Length > 0)
                 {
                     doing = "call " + StartFunction;
+                    Function f = made.Function(StartFunction);
+                    if (f.Signature[0] != ':')
+                        throw new InvalidOperationException(
+                            "it has the signature " + f.Signature + ". A start function takes nothing"
+                        );
                     try
                     {
-                        made.Call(StartFunction);
+                        f.Call();
                     }
                     catch (WasmTrap e) when (e.Kind == TrapKind.Exit && e.Code == 0) { }
 #if !WASM_NO_WASI
@@ -391,6 +396,20 @@ namespace WasmCore
                         EndLine(1);
 #endif
                 }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                else if (
+                    Make == null
+                    && Started == null
+                    && FrameFunction != "_start"
+                    && made.Export("_start") is Function
+                )
+                    Debug.LogWarning(
+                        "WebAssembly: "
+                            + ModuleName
+                            + ": it is a program with a main, and nothing starts it. Write _start into Start Function",
+                        this
+                    );
+#endif
                 if (FrameFunction.Length > 0)
                 {
                     doing = "call " + FrameFunction;
@@ -523,7 +542,7 @@ namespace WasmCore
             Debug.LogError(Error, this);
         }
 
-        /// <summary>For an error that a tick of the page Project Settings > WebAssembly can cause: which one. Nothing in a finished game.</summary>
+        /// <summary>What the message cannot know: the tick of the page Project Settings > WebAssembly, or the field of the component. Nothing in a finished game.</summary>
         internal static string Hint(string message)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -537,6 +556,18 @@ namespace WasmCore
 #endif
             if (isOut)
                 return ". Project Settings > WebAssembly has a tick for each part";
+            if (message.StartsWith("unknown import: ", StringComparison.Ordinal))
+                return ", in Awake: the module starts in Start";
+            if (message.Contains("ComponentFile"))
+#if WASM_COMPONENTS
+                return ". This field takes modules: start a component in C#, with new ComponentFile(file.Bytes)";
+#else
+                return ". Project Settings > WebAssembly has the tick \"Component Model\"";
+#endif
+            if (message.Contains("Limits.Fuel"))
+                return " Limits.Fuel is Million Steps of the component";
+            if (message.Contains("Limits.Bytes"))
+                return ". Limits.Bytes is Megabytes of the component";
 #endif
             return "";
         }

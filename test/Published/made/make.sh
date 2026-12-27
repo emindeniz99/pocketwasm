@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# make.sh OUT [TOOL...]: the interface wit/tool.wit, filled in by what the tool of each language makes of it today: js qjs python rust cargo-component go c csharp. Without a name: all.
+# Prints a line for each. What cannot be built is NOT TRIED, with the last lines of its log in OUT/TOOL.txt. The first time brings the tools: npm and pip, 600 MB; csharp another 1 GB.
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; mkdir -p "$1"; out="$(cd "$1" && pwd)"; shift; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; T="$cache/languages/tools"; its="$cache/published-tools"; mkdir -p "$its"
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1; sdk="$T/wasi-sdk/wasi-sdk-35.0-x86_64-linux"; bindgen="$T/wit-bindgen/wit-bindgen-0.58.0-x86_64-linux/wit-bindgen"
+export PATH="$PATH:$cache/../tools/cargo/bin"
+js() { local jco="$cache/jco-1.44.0"; [ -d "$jco/node_modules/@bytecodealliance/jco" ] || { mkdir -p "$jco"; echo '{}' > "$jco/package.json"; npm install --prefix "$jco" --silent --no-audit --no-fund @bytecodealliance/jco@1.44.0 @bytecodealliance/componentize-js@0.25.1; }
+  "$jco/node_modules/.bin/jco" componentize "$here/js/tool.js" --wit "$here/wit" -n tool -o "$out/js.wasm"; }
+qjs() { local q="$its/qjs-0.7.0"; [ -d "$q/node_modules/componentize-qjs" ] || { mkdir -p "$q"; echo '{}' > "$q/package.json"; npm install --prefix "$q" --silent --no-audit --no-fund componentize-qjs@0.7.0; }; "$q/node_modules/.bin/componentize-qjs" --wit "$here/wit" --js "$here/js/tool.js" -n tool -o "$out/qjs.wasm"; }
+python() { local v="$T/componentize-py-0.26.0"; [ -x "$v/bin/componentize-py" ] || { python3 -m venv "$v"; "$v/bin/pip" install -q --disable-pip-version-check componentize-py==0.26.0; }; "$v/bin/componentize-py" -d "$here/wit" -w tool componentize -p "$here/python" tool -o "$out/python.wasm"; }
+rust() { mkdir "$work/rust"; cp -r "$here/rust/." "$here/wit" "$work/rust/"; CARGO_TARGET_DIR="$its/rust" cargo build -q --release --target wasm32-wasip2 --manifest-path "$work/rust/Cargo.toml"; cp "$its/rust/wasm32-wasip2/release/tool.wasm" "$out/rust.wasm"; }
+cargo-component() { local c="$its/cargo-component-0.21.1"; [ -x "$c/bin/cargo-component" ] || cargo install -q cargo-component --version 0.21.1 --locked --root "$c"; mkdir "$work/cc"; cp -r "$here/rust/." "$here/wit" "$work/cc/"
+  printf '\n[package.metadata.component]\npackage = "test:tools"\n\n[package.metadata.component.target]\npath = "wit"\nworld = "tool"\n' >> "$work/cc/Cargo.toml"; (cd "$work/cc"; CARGO_TARGET_DIR="$its/cc" "$c/bin/cargo-component" component build --release); cp "$(ls -t "$its"/cc/wasm32-wasip*/release/tool.wasm | head -1)" "$out/cargo-component.wasm"; }
+go() { [ -x "$its/go/wit-bindgen-go" ] || GOBIN="$its/go" command go install go.bytecodealliance.org/cmd/wit-bindgen-go@v0.7.0; mkdir "$work/go"; cp "$here/go/main.go" "$work/go/"; cd "$work/go"; printf 'module made\n\ngo 1.24\n\nrequire go.bytecodealliance.org/cm v0.3.0\n' > go.mod
+  cp "$here/wit/tool.wit" .; sed -i 's/^world tool {/world tool {\n  include wasi:cli\/imports@'"$(grep -ho 'wasi:cli@[0-9.]*' "$cache"/wasi-wit-281ba75fafcd50961ef55f9e52747afcc9b71ede/deps/cli/command.wit | cut -d@ -f2 | head -1)"';/' tool.wit; mkdir wit; mv tool.wit wit/; cp -r "$cache"/wasi-wit-281ba75fafcd50961ef55f9e52747afcc9b71ede/deps wit/
+  "$its/go/wit-bindgen-go" generate --world tool --out gen ./wit; command go mod tidy; "$T/tinygo/tinygo/bin/tinygo" build -target=wasip2 -opt=2 -no-debug --wit-package wit --wit-world tool -o "$out/go.wasm" .; }
+c() { mkdir "$work/c"; "$bindgen" c "$here/wit" --out-dir "$work/c"; "$sdk/bin/clang" --target=wasm32-wasip2 -Os -mexec-model=reactor -I "$work/c" "$here/c/tool.c" "$work/c/tool.c" "$work/c/tool_component_type.o" -o "$out/c.wasm"; }
+csharp() { mkdir "$work/csharp"; cp "$here"/csharp/* "$here/wit/tool.wit" "$work/csharp/"; mv "$work/csharp/tool.xml" "$work/csharp/tool.csproj"; mv "$work/csharp/nuget.xml" "$work/csharp/nuget.config"; cd "$work/csharp"; dotnet build -c Release; cp "$(find . -name tool.wasm -path '*publish*' | head -1)" "$out/csharp.wasm"; }
+[ $# -gt 0 ] || set -- js qjs python rust cargo-component go c csharp
+work="$(mktemp -d "$cache/made.XXXX")"
+for one in "$@"; do if (set -e; "$one") > "$out/$one.txt" 2>&1; then echo "$one: $(stat -c %s "$out/$one.wasm") bytes"; else echo "NOT TRIED $one: $(grep -v '^ *$' "$out/$one.txt" | tail -2 | tr '\n' ' ' | cut -c1-300)"; fi; done

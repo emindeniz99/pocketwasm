@@ -4,18 +4,20 @@
 
 **Each command on the pages worked as it is printed.** The five stopped between the commands: at a word, a missing sentence, or an error that did not say what to do. Where words were enough I repaired them, one commit for each page. The first list is what is left.
 
+**This report came a day late.** [Another reader](2026-12-26-a-stranger-follows-the-guides.md) did the same walk on the same day, and the pages had been written anew when this one arrived. So its commits are not joined. What the new pages lacked was carried over on 2026-12-27, and the first list says what became of each point. "What the errors say" shows the texts of this reader; [the ones in the core](2026-12-26-a-stranger-follows-the-guides.md#the-errors-as-a-beginner-meets-them) name the type and also the call that gives it.
+
 Unity itself was not there. Its component, importer and settings ran on the stand-in of `unity/Check`, on Linux.
 
 ## What words cannot repair, worst first
 
-1. **On Windows nobody can install the package.** `unity/stage.sh` needs bash and Python 3, there is no zip to download, and many Unity programmers work on Windows. The pages now say so. A zip, or `stage.mjs` for Node, would end it.
-2. **A program with a `main` does nothing and says nothing.** Whoever drops a program in Rust or Kotlin on the component and presses Play sees an empty Console, because *Start Function* has to be `_start`. The class `Wasi` without `Write` drops what a program prints, also in silence. The component could say one line when the module exports `_start` and no function is named.
-3. **In Unity a component is an import error, also with the tick *Component Model*.** The importer only tries `new Module`. The page now advises the ending `.bytes`. The importer could try `ComponentFile` when the tick is on, and name the tick when it is off.
-4. **A plain 3 for a `float` is a wrong number without an error.** `Call("half", 3)` gave 2, and `Call("half", Bits.Of(3f))` gave 1069547520, which are the bits of 1.5. The page explains it now. A `CallFloat`, or a warning in the editor, would be better.
-5. **`unity/stage.sh` without Python leaves half a package.** It deletes and copies first and fails at line 21, with `python3: command not found`. The folder looks right and has no `.meta` files. A check at the top is one line.
-6. **No template has a chest and a level.** The first example of the designer's page was "Players from level 5 find a chest this weekend, with 100 gold, once". *Treasure* asks for no level, and *Message* has no picture. I changed the example; a field for the level in *Treasure* would be the better answer.
-7. **Nobody learns how to build a Kotlin module.** The page compares it, and the commands stand in `test/Languages/run.sh` only. With these a module of 133 KB was there after four commands and 11 seconds, and it ran.
-8. **A start function that takes numbers** shows the right sentence and then five lines of C# from inside of the engine.
+1. **On Windows nobody can install the package.** `unity/stage.sh` needs bash and Python 3, there is no zip to download, and many Unity programmers work on Windows. The pages now say so. **Done:** `unity/stage.mjs` needs Node alone. It has not run on a real Windows.
+2. **A program with a `main` does nothing and says nothing.** Whoever drops a program in Rust or Kotlin on the component and presses Play sees an empty Console, because *Start Function* has to be `_start`. The class `Wasi` without `Write` drops what a program prints, also in silence. **Done:** both say so, the component in the editor, the class outside of Unity.
+3. **In Unity a component is an import error, also with the tick *Component Model*.** The importer only tries `new Module`. The page now advises the ending `.bytes`. **Done:** the importer takes it with the tick, and names the tick without.
+4. **A plain 3 for a `float` is a wrong number without an error.** `Call("half", 3)` gave 2, and `Call("half", Bits.Of(3f))` gave 1069547520, which are the bits of 1.5. The page explains it now. **Stands:** no overload of `Call` sees the mistake, and [the page](../use.md#errors) names it.
+5. **`unity/stage.sh` without Python leaves half a package.** It deletes and copies first and fails at line 21, with `python3: command not found`. The folder looks right and has no `.meta` files. **Done:** all is read before anything is deleted.
+6. **No template has a chest and a level.** The first example of the designer's page was "Players from level 5 find a chest this weekend, with 100 gold, once". *Treasure* asks for no level, and *Message* has no picture. I changed the example; a field for the level in *Treasure* would be the better answer. **Stands.**
+7. **Nobody learns how to build a Kotlin module.** The page compares it, and the commands stand in `test/Languages/run.sh` only. With these a module of 133 KB was there after four commands and 11 seconds, and it ran. **Half done:** [the page](../languages.md#pick-one) says where the commands stand.
+8. **A start function that takes numbers** shows the right sentence and then five lines of C# from inside of the engine. **Done.**
 
 ## A hole in the tests
 
