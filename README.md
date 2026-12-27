@@ -4,14 +4,14 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 **For you** if your game or server has to take new rules, events or plugins without a new version of the app, also on iPhones.
 
-**It is not** for heavy work in each frame, because it interprets and makes no machine code. It is no script language: QuickJS or Lua run on it as modules. It is not finished: there is no release yet.
+**It is not** for heavy work in each frame, because it interprets and makes no machine code. Where your program may make machine code, on a server or a PC, an engine that compiles, such as [Wasmtime](https://wasmtime.dev), is many times as fast. It is no script language: QuickJS or Lua run on it as modules. It is not finished: there is no release yet.
 
 | | |
 |---|---|
-| **Small** | adds 69 KB to a game's download with its validator, 201 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
+| **Small** | its C# files add 69 KB to a game's download, with the validator. The Unity package adds 130 to 201 KB, and components or one class for all guests come on top. [Table](#what-it-runs-and-what-each-part-adds) |
 | **Complete** | passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them, and all 1,876 of the Component Model. No threads |
 | **Closed** | a module reaches its own memory and the functions that you give it. Time, memory and stack have limits. No `unsafe`, no reflection, no native code |
-| **Slow** | it interprets. A program in C takes about twice as long as on [wasm3](https://github.com/wasm3/wasm3), a fast interpreter in C. [Numbers](docs/research/2026-12-26-speed.md) |
+| **Slow** | it interprets. A program in C takes 2.4 times as long as on [wasm3](https://github.com/wasm3/wasm3), an interpreter in C, on the mean of eight. [Numbers](docs/research/2026-12-26-speed.md) |
 | **New** | begun on 2026-12-25. No finished game uses it, a first version ran on one Android phone, one iPad and in a browser, and names can still change |
 
 ## Begin here
@@ -79,9 +79,14 @@ Hello from the plugin
 
 ## Why
 
-- **The download.** Script engines in C# add 0.7 MB and more to a game. With this core a script engine comes as a file, when the game needs it.
-- **iPhones.** An app may not make machine code while it runs, and native plugins have to be built for each device. This core is C# that Unity compiles with the game.
-- **Existing engines are larger.** In a Unity game [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.08 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 1.94 MB. WACS runs scripts in QuickJS about a fifth faster than this core. [All numbers](docs/research/2026-12-26-speed.md), of one day and one machine: measure your own game.
+- **The download.** MoonSharp, a Lua in C#, adds 1.2 MB to a game, or 0.85 with the stripping level High ([measured](docs/lua.md#the-numbers)). With this core a script engine is a file of 0.1 to 0.3 MB that comes when the game needs it.
+- **iPhones.** An app from the App Store may not make machine code while it runs, and a native engine is a library that you build for each platform. This core is C# that Unity compiles with the game.
+- **Two other engines in C# are larger.** Measured the same way for a phone, this core with all of WebAssembly 3.0 adds 0.19 MB, [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.6 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 2.5 MB. **They can be faster:** WACS runs scripts in QuickJS 10 to 30 % faster than this core, and WaaS has a main loop for Unity's Burst, which we did not measure. [All numbers, and what they do not show](docs/research/2026-12-26-speed.md), of one machine: measure your own game.
+
+<a id="the-rules-of-the-stores"></a>**The rules of the stores.** Ask them before you build on downloaded modules; we are no lawyers, and no game with this engine has been through a review. As they stood on 2026-12-27:
+
+- **Apple** lets an app download interpreted code when it does not change what the app is for, does not get around the security of the system, and opens no store for other apps ([license agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/), 3.3.1(B)). [Guideline 2.5.2](https://developer.apple.com/app-store/review/guidelines/#2.5.2) forbids code that "introduces or changes features or functionality of the app". As we read both, new events and rules for the same game are allowed, and another game is not.
+- **Google Play** forbids downloaded machine code and `.dex` files, not what runs in an interpreter, as long as it breaks none of the other rules ([policy](https://support.google.com/googleplay/android-developer/answer/16559646)).
 
 **Modules of strangers:** nobody from outside has attacked the engine yet. [SECURITY.md](SECURITY.md) says what was tried and what counts as a hole.
 
@@ -106,7 +111,7 @@ Hello from the plugin
 - **Plugins of Extism:** [plugins/extism](plugins/extism/README.md).
 - **Plugins that write code for themselves,** or that keep many tasks: [how](docs/use.md#a-plugin-that-writes-code), [stacks](docs/stacks.md).
 
-**Two tools for your computer:** [tools/to-csharp](tools/to-csharp/README.md) makes C# of a module that you know when you build the game, 7 to 10 times as fast. [tools/lower](tools/lower/README.md) changes plugins in Kotlin or C++ so that they run in a small app.
+**Two tools for your computer:** [tools/to-csharp](tools/to-csharp/README.md) makes C# of a module that you know when you build the game. It ran 7 to 10 times as fast on a PC, and QuickJS adds some 0.3 MB to the game that way. [tools/lower](tools/lower/README.md) changes plugins in Kotlin or C++ so that they run in a small app.
 
 ## What it runs, and what each part adds
 
@@ -123,7 +128,7 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 
 The largest parts that a game can leave out: Typed references (25 KB), Services (24 KB), Objects (20 KB), Unity components (17 KB), Validator (10 KB), SIMD (10 KB).
 [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.
-SIMD is there for modules that need it: loops with it take about as long as without.
+SIMD is there for modules that need it: a loop built with it took 1 to 2.1 times as long as the same loop without.
 
 [docs/decisions.md](docs/decisions.md) has what is decided, why, and what is open. [docs/how-it-works.md](docs/how-it-works.md) is the code explained, for whoever wants to check it.
 
