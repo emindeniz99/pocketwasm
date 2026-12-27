@@ -25,10 +25,12 @@ static class Program
         }
         Compiled.Partner = new WasmCore.Module(file("partner.wasm"));
         Compiled.Good("Rust", file("rust.wasm"));
+        Compiled.Holds("Rust", file("rust.wasm"));
         Compiled.Waits("Rust", file("rust.wasm"));
         Compiled.Turns(file("rust.wasm"));
         Compiled.Kept("Rust", file("rust.wasm"));
         Compiled.Good("C", file("c.wasm"));
+        Compiled.Holds("C", file("c.wasm"));
         Compiled.Waits("C", file("c.wasm"));
         Compiled.Second(file("c.wasm"));
         Compiled.Partners(file("rust.wasm"));
@@ -50,12 +52,15 @@ static class Program
                 continue;
             }
             Compiled.Good("Kotlin", file(name + ".wasm"));
+            Compiled.Holds(name, file(name + ".wasm"));
+            Compiled.Words(name, file(name + ".wasm"));
             Compiled.Waits("Kotlin", file(name + ".wasm"));
             Compiled.Turns(file(name + ".wasm"));
             Compiled.Kept(name, file(name + ".wasm"));
             Offered.Good(file(name + ".wasm"));
         }
         Compiled.Lies(file("lies.wasm"));
+        Compiled.Tells(file("words.wasm"));
         Offered.Good(file("rust.wasm"));
         Offered.Lies(file("offers.wasm"));
         Damaged.All(file("liar.wasm"), 50000);

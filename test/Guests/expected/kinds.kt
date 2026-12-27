@@ -51,6 +51,7 @@ class Hero internal constructor(number: Int) : GuestObject(number) {
         get() = hp_4(number_0)
     /** Takes some points. */
     fun hit(damage: Int): Int = hit_5(number_0, damage)
+    /** Close it when you are done with it, best with `use { }`. */
     fun friend(other: Hero): Hero = Hero(friend_6(number_0, other.number_0))
 }
 
@@ -288,6 +289,7 @@ object kinds {
         nothing_52(to_0)
         return getText_0(to_0)
     }
+    /** Close it when you are done with it, best with `use { }`. */
     fun find(name: String): Hero? {
         val mark_0 = top_0
         val a_0 = text_0(name)
@@ -296,19 +298,21 @@ object kinds {
         find_53(at_0(a_0), length_0(a_0), to_0)
         return if (getByte_0(to_0) == 0) null else Hero(getInt_0(to_0 + 4))
     }
+    /** Close it when you are done with it, best with `use { }`. */
     fun make(name: String): Hero {
         val mark_0 = top_0
         val a_0 = text_0(name)
         ready_0(mark_0)
         return Hero(make_54(at_0(a_0), length_0(a_0)))
     }
+    /** Close each of them when you are done with it. */
     fun all(): List<Hero> {
         val to_0 = place_0(8)
         all_55(to_0)
         return getList_0(to_0, 4) { p_1 -> Hero(getInt_0(p_1)) }
     }
-    val sword: Item
-        get() = Item(sword_56())
+    /** Close it when you are done with it, best with `use { }`. */
+    fun sword(): Item = Item(sword_56())
     fun use(item: Item): String {
         val to_0 = place_0(8)
         use_57(item.number_0, to_0)

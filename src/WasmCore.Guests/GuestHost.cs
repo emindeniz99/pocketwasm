@@ -1,5 +1,7 @@
 #if WASM_GUESTS
 using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using WasmCore.Generated;
 // The Component Model has a class Task of its own in this namespace.
 using AnyTask = System.Threading.Tasks.Task;
@@ -15,11 +17,34 @@ namespace WasmCore
         /// <summary>The most objects of C# that the guest may hold at a time.</summary>
         public int MostObjects = 10000;
 
+        /// <summary>Hears once when a compiled plugin holds a tenth of <see cref="MostObjects"/>, and which member gave most of them: such a plugin forgets to close them and would end some minutes later. Only in Unity's editor and in development builds, where it is the Console, and outside of Unity, where it is the error output.</summary>
+        public Action<string> Warned;
+
         // The guest's number of an object is its place here. 0 is nobody. The free places stand in a row of their own.
         object[] objects = new object[16];
         int[] free = new int[16];
         int used = 1,
             freeCount;
+
+        // Which number an object has, so that the guest gets the same one again. A boss that a plugin reads in each frame is one object then, whoever forgets to let go of it.
+        readonly Dictionary<object, int> places = new Dictionary<object, int>(new Same());
+
+        // How often the guest got the object of each number and has not let go of it.
+        int[] times = new int[16];
+
+        // Unity's own == says that a destroyed object is null.
+        sealed class Same : IEqualityComparer<object>
+        {
+            bool IEqualityComparer<object>.Equals(object a, object b)
+            {
+                return ReferenceEquals(a, b);
+            }
+
+            int IEqualityComparer<object>.GetHashCode(object o)
+            {
+                return RuntimeHelpers.GetHashCode(o);
+            }
+        }
 
         // A question. They stand in a row, so that one goes out without a move of the others.
         sealed class Waiting
@@ -71,12 +96,6 @@ namespace WasmCore
         public int Objects
         {
             get { return used - 1 - freeCount; }
-        }
-
-        // The highest number that an object had so far.
-        internal int Highest
-        {
-            get { return used - 1; }
         }
 
         /// <summary>Whether an answer has not come yet.</summary>
@@ -221,21 +240,34 @@ namespace WasmCore
                 Remove(last);
         }
 
-        // A number for the object. The guest gives it back with Drop.
+        // The number of an object that goes to the guest now, which gives it back with Drop.
         internal int Keep(object o)
         {
-            if (Objects >= Places)
-                Full();
-            int at;
-            if (freeCount > 0)
-                at = free[--freeCount];
-            else
+            if (!places.TryGetValue(o, out int at))
             {
-                if (used == objects.Length)
-                    Array.Resize(ref objects, used * 2);
-                at = used++;
+                // A function of the collector can run then, and get this very object.
+                if (Objects >= Places)
+                    Full();
+                if (!places.TryGetValue(o, out at))
+                {
+                    if (freeCount > 0)
+                        at = free[--freeCount];
+                    else
+                    {
+                        if (used == objects.Length)
+                        {
+                            Array.Resize(ref objects, used * 2);
+                            Array.Resize(ref times, used * 2);
+                        }
+                        at = used++;
+                    }
+                    objects[at] = o;
+                    places.Add(o, at);
+                }
             }
-            objects[at] = o;
+            // So many that it stays for ever.
+            if (times[at] != int.MaxValue)
+                times[at]++;
             return at;
         }
 
@@ -245,11 +277,16 @@ namespace WasmCore
             return (uint)number < (uint)used ? objects[number] : null;
         }
 
-        // Whether there was one.
-        internal bool Drop(int number)
+        // The guest lets go of an object that it got so many times. One that is on its way to it stays. Whether there was one.
+        internal bool Drop(int number, int count = 1)
         {
-            if (Find(number) == null)
+            object o = Find(number);
+            if (o == null)
                 return false;
+            if (times[number] == int.MaxValue || (times[number] -= count) > 0)
+                return true;
+            times[number] = 0;
+            places.Remove(o);
             objects[number] = null;
             if (freeCount == free.Length)
                 Array.Resize(ref free, freeCount * 2);
@@ -263,6 +300,55 @@ namespace WasmCore
             get { return MostObjects; }
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
+        // Which member gave the object of each number.
+        string[] from = new string[16];
+        bool isWarned;
+
+        internal void Note(int number, string member)
+        {
+            if (isWarned)
+                return;
+            if (from.Length < objects.Length)
+                Array.Resize(ref from, objects.Length);
+            from[number] = member;
+            if (Objects < Math.Max(100, MostObjects / 10))
+                return;
+            isWarned = true;
+            var counts = new Dictionary<string, int>();
+            string most = member,
+                kind = "";
+            for (int i = 1; i < used; i++)
+                if (objects[i] != null && from[i] != null)
+                {
+                    counts.TryGetValue(from[i], out int n);
+                    counts[from[i]] = n + 1;
+                    if (n >= (counts.TryGetValue(most, out int best) ? best : 0))
+                        most = from[i];
+                }
+            for (int i = 1; i < used; i++)
+                if (objects[i] != null && from[i] == most)
+                    kind = objects[i].GetType().Name;
+            string text =
+                "WasmCore: a plugin holds "
+                + Objects
+                + " objects of the game, and "
+                + counts[most]
+                + " of them are "
+                + kind
+                + " out of "
+                + most
+                + ". Close each one that it does not need any more, or the plugin ends at "
+                + MostObjects;
+            if (Warned != null)
+                Warned(text);
+#if !UNITY_5_3_OR_NEWER
+            else
+                Console.Error.WriteLine(text);
+#endif
+        }
+#endif
+
         internal virtual void Full()
         {
             throw new WasmTrap(TrapKind.Limit, "the guest holds " + MostObjects + " objects and lets none go");
@@ -274,14 +360,20 @@ namespace WasmCore
         {
             var o = (object[])objects.Clone();
             var f = (int[])free.Clone();
+            var t = (int[])times.Clone();
             int u = used,
                 c = freeCount;
             return () =>
             {
                 objects = (object[])o.Clone();
                 free = (int[])f.Clone();
+                times = (int[])t.Clone();
                 used = u;
                 freeCount = c;
+                places.Clear();
+                for (int i = 1; i < used; i++)
+                    if (objects[i] != null)
+                        places.Add(objects[i], i);
             };
         }
 #endif

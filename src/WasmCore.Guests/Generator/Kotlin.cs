@@ -409,11 +409,14 @@ namespace WasmCore.Guests.Generator
                 Member other = c.Members.FirstOrDefault(o =>
                     o != m && o.Use != Use.Call && SymbolEqualityComparer.Default.Equals(o.Symbol, m.Symbol)
                 );
+                // Nothing in game.boss.hp looks like something to close, so what gives an object is a function.
+                if (other != null && (m.Use == Use.Get ? m : other).Result?.HasObject == true)
+                    other = null;
                 if (m.Use == Use.Set && other != null)
                     continue;
                 Say(m);
                 string result = m.Result == null ? "" : ": " + TypeOf(m.Result);
-                if (m.Use == Use.Get)
+                if (m.Use == Use.Get && !m.Result.HasObject)
                 {
                     Line("    " + (other == null ? "val " : "var ") + Name(m.Name) + result);
                     Body("        get()", m, method);
@@ -428,6 +431,12 @@ namespace WasmCore.Guests.Generator
         void Say(Member m)
         {
             var more = new List<string>();
+            if (m.Result?.HasObject == true)
+                more.Add(
+                    m.Result.Kind == Kind.List
+                        ? "Close each of them when you are done with it."
+                        : "Close it when you are done with it, best with `use { }`."
+                );
             if (m.IsLater)
                 more.Add("The answer can take a while, and the caller waits.");
             if (m.CanFail)
@@ -752,6 +761,7 @@ package guest
 
 import kotlin.wasm.ExperimentalWasmInterop
 import kotlin.wasm.WasmExport
+import kotlin.wasm.WasmImport
 import kotlin.wasm.unsafe.*
 
 /** The game says why something does not work. For a function that the plugin offers: throw it, and the game gets the message. */
@@ -833,6 +843,25 @@ internal inline fun <T> later_0(size: Int, use: (Int) -> T): T {
     try { return use(at) } finally { waits_0(-1); free_0(at, size) }
 }
 internal fun waits_0(more: Int) { waiting += more }
+
+// ---- the words of an exception that nobody caught. Only Kotlin knows them, so C# calls this, and again_0 throws that exception once more
+
+@WasmImport(""guest"", ""again"") private external fun again_0()
+
+@WasmExport(""guest_words"")
+internal fun words_0(): Int {
+    try { again_0() } catch (e: Throwable) {
+        var words = e.toString()
+        var from = e.cause
+        while (from != null && words.length < 1000) { words += "", because of "" + from; from = from.cause }
+        val top = top_0
+        val at = room_0(8)
+        putLong_0(at, text_0(words.take(1000)))
+        ready_0(top)
+        return at
+    }
+    return 0
+}
 
 internal fun check_0(at: Int, offset: Int) { if (getByte_0(at) != 0) throw GuestFailed(getText_0(at + offset)) }
 

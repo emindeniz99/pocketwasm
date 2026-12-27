@@ -382,6 +382,8 @@ namespace WasmCore.Guests.Generator
             Line("{");
             Line("const string at = " + Quote("guest:" + name + "/" + name) + ";");
             Line("var m = (host ?? new " + W + "GuestHost()).Memory;");
+            if (IsUnity)
+                Line("#if UNITY_EDITOR || DEVELOPMENT_BUILD\nm.Warns(UnityEngine.Debug.LogWarning);\n#endif");
             Line("m.Add(imports, at, null, " + Quote(ListOf(c, false)) + ", GuestMembers);");
             foreach ((string code, string name) one in Objects(c))
                 Line(one.code + ".GuestAdd(imports, at, " + Quote(one.name) + ", m);");
@@ -392,6 +394,9 @@ namespace WasmCore.Guests.Generator
 
         /// <summary>The classes that a guest can reach from this one, as resources of its interface.</summary>
         public Func<Class, IEnumerable<(string code, string name)>> Objects;
+
+        /// <summary>Whether the assembly of the class can write to Unity's Console.</summary>
+        public bool IsUnity;
 
         /// <summary>Whether a guest can get an object of this class.</summary>
         public Func<Class, bool> IsObject;

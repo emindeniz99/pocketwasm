@@ -492,7 +492,7 @@ namespace WasmCore.Generated
         internal void Discard()
         {
             while (objects > 0)
-                scripts.Drop(sent[--objects], 1);
+                scripts.LetGo(sent[--objects], 1);
             Clear();
         }
 
@@ -602,7 +602,7 @@ namespace WasmCore.Generated
                 return;
             }
             int type = scripts.NumberOf(x.Type),
-                number = scripts.Send(x);
+                number = scripts.Keep(x);
             if (objects == sent.Length)
                 Array.Resize(ref sent, objects * 2);
             sent[objects++] = number;

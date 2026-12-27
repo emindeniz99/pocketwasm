@@ -56,7 +56,7 @@ namespace WasmCore
             get { return Way == null ? "" : Way.ToString(); }
         }
 
-        /// <summary>What a game can log or send home: the trap, the module, about how many steps it ran, how much memory its store held, and the calls. Nothing of what the module worked with, but the message of an exception of your own C# is in it.</summary>
+        /// <summary>What a game can log or send home: the trap, the module, about how many steps it ran, how much memory its store held, and the calls. Nothing of what the module worked with, but the message of an exception is in it: of your own C#, and of a plugin that takes a class with [Guest] in Kotlin.</summary>
         public string Report()
         {
             var r = new System.Text.StringBuilder();

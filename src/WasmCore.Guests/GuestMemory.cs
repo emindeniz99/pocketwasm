@@ -22,6 +22,10 @@ namespace WasmCore.Generated
 
         // While the guest makes room for a value it may not call back, as the standard says. Otherwise it could begin the next call in each one.
         bool makesRoom;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
+        // The member that runs, for the warning about objects that nobody closes.
+        string runs;
+#endif
 
         long taken;
         readonly long[] four = new long[4],
@@ -56,9 +60,15 @@ namespace WasmCore.Generated
             {
                 int member = i,
                     blank = lines[i].IndexOf(' ');
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
+                string name = (type ?? at.Substring(at.IndexOf('/') + 1)) + "." + lines[i].Substring(0, blank);
+#endif
                 imports.Add(at, start + lines[i].Substring(0, blank), lines[i].Substring(blank + 1), c =>
                 {
                     Enter(c);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
+                    runs = name;
+#endif
                     return code(member, c, this);
                 });
             }
@@ -324,10 +334,20 @@ namespace WasmCore.Generated
                 );
         }
 
-        /// <summary>A number for the object, which the guest holds until it drops it.</summary>
+        /// <summary>A number for the object, which the guest holds until it drops it as often as it got it.</summary>
         public int Keep(object o, string what)
         {
-            return host.Keep(NotNull(o, what));
+            int number = host.Keep(NotNull(o, what));
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
+            host.Note(number, runs);
+#endif
+            return number;
+        }
+
+        /// <summary>Generated code gives Unity's Console, which this assembly does not know.</summary>
+        public void Warns(Action<string> console)
+        {
+            host.Warned = host.Warned ?? console;
         }
 
         /// <summary>Writes a message where a result has its error. offset: from the result to its value.</summary>
@@ -349,9 +369,15 @@ namespace WasmCore.Generated
             Pending pending = c.Wait();
             Instance instance = c.Caller;
             Execution run = instance.Store.Running;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
+            string name = runs;
+#endif
             host.Wait(run, task, t =>
             {
                 Use(instance);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
+                runs = name;
+#endif
                 long r;
                 try
                 {
@@ -397,6 +423,60 @@ namespace WasmCore
                 guest
             );
         }
+
+        static string Said(Memory memory, int at)
+        {
+            int length = memory.ReadInt(at + 4);
+            return "uncaught exception"
+                + (length > 0 && length <= 1 << 16 ? ": " + memory.Text(memory.ReadInt(at), length) : "");
+        }
+
+        // A module of tools/lower caught its exception once more itself, and gives the place of the words.
+        internal static long Told(Call c)
+        {
+            throw new WasmTrap(TrapKind.Exception, Said(c.Memory, c.Int(0)));
+        }
+
+#if !WASM_NO_EXCEPTIONS
+        // The exception whose words the module says now.
+        Thrown told;
+
+        // Only the language knows what is in an exception of its own. So its function guest_words calls C#, which throws this one again, catches it there as its own, and gives the place of the text.
+        partial void Words(Thrown x, Instance home, int at, ref string message)
+        {
+            if (
+                told != null
+                || home.Memory == null
+                || !(home.Export("guest_words") is Function words)
+                || words.Signature != ":i"
+            )
+                return;
+            int had = top;
+            top = at;
+            told = x;
+            try
+            {
+                message = Said(home.Memory, (int)words.Call());
+            }
+            catch (Exception)
+            {
+                // Then it stays without words, also when the function called a method of the game that threw.
+            }
+            finally
+            {
+                told = null;
+                top = had;
+            }
+        }
+
+        internal static long Again(Call c)
+        {
+            Thrown x = c.Caller?.Store.told;
+            if (x == null)
+                throw new WasmTrap(TrapKind.Trap, "guest.again is for guest_words alone");
+            throw new WasmTrap(TrapKind.Exception, "again") { Thrown = x };
+        }
+#endif
 
         partial void AtRest()
         {

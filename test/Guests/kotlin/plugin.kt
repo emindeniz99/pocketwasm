@@ -60,7 +60,7 @@ fun thing(name: String) = Thing(255u, name, Long.MIN_VALUE, Rarity.VeryRare, Poi
     +(ada.friend(boss).use { it.name } == "Boss"); +(ada.friend(made).use { it.hp } == 100)
     val all = kinds.all()
     +(all.size == 2); +(kinds.strength(listOf(ada, boss), made) == 70 + 90 + 100); +(kinds.strength(listOf(), null) == 0)
-    +(kinds.sword.use { kinds.use(it) } == "used sword")
+    +(kinds.sword().use { kinds.use(it) } == "used sword")
     (all + ada + boss + made).forEach { it.close() }
     // Closed twice is nothing, and one that is closed says so before the game has to.
     ada.close()
@@ -69,6 +69,21 @@ fun thing(name: String) = Thing(255u, name, Long.MIN_VALUE, Rarity.VeryRare, Poi
 
 // Many objects, none of which stays.
 @WasmExport fun forget(count: Int) { repeat(count) { kinds.make("x").close() } }
+
+// The same sword again and again, and nobody lets go of it. The last one is let go once.
+@WasmExport fun reads(count: Int) { for (i in 1..<count) kinds.sword(); kinds.sword().close() }
+// Others each time.
+@WasmExport fun leaks(count: Int) { repeat(count) { kinds.make("x") } }
+
+// Nobody catches these.
+@WasmExport fun fails(how: Int): Int = when (how) {
+    0 -> kinds.pay(1e9).toInt()
+    1 -> kinds.find("Ada")!!.let { it.close(); it.hp }
+    2 -> throw IllegalStateException("größer 🛡", IllegalArgumentException("my own words"))
+    3 -> throw IllegalStateException()
+    4 -> throw IllegalStateException("x".repeat(100_000))
+    else -> try { fails(2) } catch (e: IllegalStateException) { 7 }
+}
 
 @WasmExport fun broken(): Int = kinds.broken()
 @WasmExport fun nothing() { kinds.nothing() }

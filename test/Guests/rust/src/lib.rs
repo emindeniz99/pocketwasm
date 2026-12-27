@@ -79,6 +79,19 @@ pub extern "C" fn forget(count: i32) {
     for _ in 0..count { k::make("x"); }
 }
 
+// The same sword again and again, and nobody lets go of it. The last one is let go once.
+#[no_mangle]
+pub extern "C" fn reads(count: i32) {
+    for _ in 1..count { core::mem::forget(k::sword()) }
+    drop(k::sword());
+}
+
+// Others each time.
+#[no_mangle]
+pub extern "C" fn leaks(count: i32) {
+    for _ in 0..count { core::mem::forget(k::make("x")) }
+}
+
 #[no_mangle]
 pub extern "C" fn broken() -> i32 { k::broken() }
 

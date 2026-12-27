@@ -92,17 +92,17 @@ src/WasmCore.Guests/ScriptHost.cs
 
 scripts drop what they begin with
 src/WasmCore.Guests/ScriptHost.cs
-- if (count <= 0 || number <= roots.Count ||
-+ if (count <= 0 ||
+- if (count > 0 && number > roots.Count)
++ if (count > 0)
 
 an object on its way to the engine goes
-src/WasmCore.Guests/ScriptHost.cs
-- (times[number] -= count) <= 0
-+ (times[number] = 0) <= 0
+src/WasmCore.Guests/GuestHost.cs
+- (times[number] -= count) > 0
++ (times[number] = 0) > 0
 
 objects of an answer that nobody gets
 src/WasmCore.Guests/Packed.cs
-- scripts.Drop(sent[--objects], 1);
+- scripts.LetGo(sent[--objects], 1);
 + objects--;
 
 an answer after the engine has collected
@@ -121,9 +121,9 @@ src/WasmCore.Guests/ScriptHost.cs
 + 
 
 numbers after going back
-src/WasmCore.Guests/ScriptHost.cs
-- places.Add(o, i);
-+ places.Add(o, i + 1);
+src/WasmCore.Guests/GuestHost.cs
+- places.Add(objects[i], i);
++ places.Add(objects[i], i + 1);
 
 nobody asks the engine to collect
 src/WasmCore.Guests/ScriptHost.cs
@@ -136,9 +136,9 @@ src/WasmCore.Guests/ScriptHost.cs
 + answering = packed;
 
 a new number each time
-src/WasmCore.Guests/ScriptHost.cs
-- places.Add(o, number = Keep(o));
-+ number = Keep(o);
+src/WasmCore.Guests/GuestHost.cs
+- places.Add(o, at);
++ 
 
 the exception behind an error
 src/WasmCore.Guests/ScriptHost.cs
@@ -764,3 +764,73 @@ C# takes only the room of Kotlin's library
 src/WasmCore.Guests/GuestMemory.cs
 - (caller.Export("guest_realloc") ?? caller.Export("cabi_realloc")) as Function;
 + caller.Export("cabi_realloc") as Function;
+
+an object that a plugin got twice goes at once
+src/WasmCore.Guests/GuestHost.cs
+- internal bool Drop(int number, int count = 1)
++ internal bool Drop(int number, int count = 100000)
+
+how often the guest got an object is forgotten on the way back
+src/WasmCore.Guests/GuestHost.cs
+- times = (int[])t.Clone();
++ 
+
+the number of an object that is gone stays its own
+src/WasmCore.Guests/GuestHost.cs
+- places.Remove(o);
++ 
+
+the warning comes each time
+src/WasmCore.Guests/GuestHost.cs
+- isWarned = true;
++ 
+
+the warning names the member that came last
+src/WasmCore.Guests/GuestHost.cs
+- if (n >= (counts.TryGetValue(most, out int best) ? best : 0)) most = from[i];
++ 
+
+an exception without words
+src/WasmCore.Guests/GuestMemory.cs
+- message = Said(home.Memory, (int)words.Call());
++ words.Call();
+
+the words of an exception run where a call has its values
+src/WasmCore.Guests/GuestMemory.cs
+- told = null; top = had;
++ told = null;
+
+one exception and never another one
+src/WasmCore.Guests/GuestMemory.cs
+- told = null; top = had;
++ top = had;
+
+no steps for the words, and the trap of the words comes
+src/WasmCore.Guests/GuestMemory.cs
+- catch (Exception) {
++ catch (WasmTrap) {
+
+Kotlin: the words without what stood behind them
+test/Guests/expected/guest.kt
+- var from = e.cause
++ var from: Throwable? = null
+
+Kotlin: words without an end
+test/Guests/expected/guest.kt
+- text_0(words.take(1000))
++ text_0(words)
+
+Kotlin: what gives an object is a value
+src/WasmCore.Guests/Generator/Kotlin.cs
+- m.Use == Use.Get && !m.Result.HasObject
++ m.Use == Use.Get
+
+words that let the exception through ask for words
+src/WasmCore.Guests/GuestMemory.cs
+- told != null || home.Memory == null
++ home.Memory == null
+
+words that are as long as the memory
+src/WasmCore.Guests/GuestMemory.cs
+- length > 0 && length <= 1 << 16
++ length > 0

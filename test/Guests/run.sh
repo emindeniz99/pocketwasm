@@ -33,7 +33,7 @@ cp "$cache/guests-rust/wasm32-unknown-unknown/release/guest.wasm" "$out/rust.was
 "$WIT_BINDGEN" c "$wit" -w guest --out-dir "$out/c" > "$out/c.txt" 2>&1 || { cat "$out/c.txt"; exit 1; }
 "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -Wl,--export=__stack_pointer -I "$out/c" "$here/c/plugin.c" "$out/c/guest.c" "$out/c/guest_component_type.o" -o "$out/c.wasm"
 if "$here/../../plugins/guests/kotlin.sh" "$out/kotlin.wasm" "$here/expected"/{guest,kinds,echo}.kt "$here"/kotlin/*.kt; then "$here/../../tools/lower/build.sh" "$out/lower" >&2; node "$out/lower/lower.mjs" "$out/kotlin.wasm" "$out/kotlin-lowered.wasm" > "$out/lower.txt" || { cat "$out/lower.txt"; exit 1; }; else [ $? = 3 ]; fi
-for one in lies liar offers partner; do "$WASM_TOOLS" parse "$here/$one.wat" -o "$out/$one.wasm"; done
+for one in lies liar offers partner words; do "$WASM_TOOLS" parse "$here/$one.wat" -o "$out/$one.wasm"; done
 "$here/../../plugins/guests/build.sh" quickjs "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2
 # The committed ones are what build.sh makes of the sources of today.
 for one in quickjs lua; do cmp -s "$out/$one.wasm" "$here/../../plugins/guests/engines/$one.wasm" || { echo "WRONG plugins/guests/engines/$one.wasm is older than its source: cp $out/$one.wasm plugins/guests/engines/"; exit 1; }; done
@@ -43,5 +43,11 @@ for one in quickjs lua; do cmp -s "$out/$one.wasm" "$here/../../plugins/guests/e
 if [ -f "$out/kotlin.wasm" ]; then
   dotnet build "$here/programs" -c Release -v q -nologo -clp:NoSummary -o "$out/given" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
   mkdir "$out/object"; dotnet "$out/given/given.dll" files "$out/object"; "$here/../../plugins/guests/kotlin.sh" "$out/given.wasm" "$out/object"/{object,guest}.kt "$here/programs/given.kt"; dotnet "$out/given/given.dll" "$out/given.wasm"
+  # The lines for Kotlin on the page, and its class Market.
+  mkdir "$out/lines"; awk -v to="$out/lines/" '/^```/ { if (on) { close(on); on = "" } else if ($0 == "```kotlin") on = to (++k) ".kt"; else if ($0 == "```csharp") on = to "c" (++c) ".txt"; next } on { print > on }' "$here/../../docs/compiled-plugins.md"
+  { printf 'using WasmCore;\nusing OneGame;\n'; cat "$(grep -l 'GuestExports("market")' "$out/lines"/c*.txt)"; } > "$out/lines/Market.cs"
+  dotnet build "$here/page" -c Release -v q -nologo -clp:NoSummary "-p:Lines=$out/lines/Market.cs" -o "$out/page" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
+  mkdir "$out/page-files"; dotnet "$out/page/page.dll" files "$out/page-files"
+  for k in 1 2; do "$here/../../plugins/guests/kotlin.sh" "$out/page$k.wasm" "$out/page-files"/{game,market,guest}.kt "$out/lines/$k.kt"; done; dotnet "$out/page/page.dll" "$out/page1.wasm" "$out/page2.wasm" > "$out/page.txt" || { cat "$out/page.txt"; exit 1; }
 fi
 dotnet "$out/program/guests.dll" "$out"

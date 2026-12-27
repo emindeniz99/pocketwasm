@@ -19,6 +19,8 @@ Repaired since the first run: all faults of the update, the component, the life 
 
 ## What breaks by accident, the worst first
 
+*Repaired on the same day: numbers 2, 3 and 5. What stands there is what the core did at `7c366dd5b`. For 2 and 3 see [the Kotlin report](2026-12-27-kotlin-from-the-class.md#what-somebody-does-by-accident).*
+
 **1. A hero that Unity has destroyed is alive for scripts.** `Find` gives a component that `Destroy` ended. In C# it equals null, because `UnityEngine.Object` has an `==` of its own:
 
 ```csharp

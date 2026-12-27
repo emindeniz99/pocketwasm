@@ -166,12 +166,117 @@ namespace Tests
             Is(steps < 1400, name + ", a text both ways takes " + steps + " steps");
         }
 
+        // A boss that a plugin reads in each frame, and forgets to let go of.
+        public static void Holds(string name, byte[] file)
+        {
+            Kinds kinds = New();
+            var host = new GuestHost();
+            string said = "";
+            host.Warned = text => said += text + "|";
+            Instance guest = Start(file, kinds, host);
+            guest.Call("reads", 30000);
+            Same(host.Objects, 1, name + ", one sword that it got 30,000 times");
+            Same(said, "", name + ", a warning for it");
+            // What it holds as often as that is still there when it lets go of one more.
+            guest.Call("reads", 2);
+            Same(host.Objects, 1, name + ", the sword after that");
+            guest.Call("leaks", 998);
+            Same(said, "", name + ", a warning at 999 objects");
+            guest.Call("leaks", 100);
+            Is(
+                said.Contains("holds 1000 objects") && said.Contains("999 of them are Hero out of kinds.make"),
+                name + ", the warning says whose objects it holds: " + said
+            );
+            Same(said.Split('|').Length, 2, name + ", how often it warns");
+            Exception e = Fails(() => guest.Call("leaks", 10000));
+            Is(
+                e is WasmTrap trap && trap.Kind == TrapKind.Limit && host.Objects == host.MostObjects,
+                name + ", more than it may hold: " + e
+            );
+        }
+
+        // What the language says about an exception that nobody caught.
+        public static void Words(string name, byte[] file)
+        {
+            var limits = new Limits();
+            Instance guest = Start(file, New(), null, limits);
+            void Says(int how, params string[] words)
+            {
+                Exception e = Fails(() => guest.Call("fails", how));
+                Is(
+                    e is WasmTrap trap
+                        && trap.Kind == TrapKind.Exception
+                        && Array.TrueForAll(words, w => e.Message.Contains(w))
+                        && e.Message.Length < 1100,
+                    name + ", the words of exception " + how + ": " + e?.Message
+                );
+            }
+            // It goes on after each, so that none stays on its way.
+            for (int i = 0; i < 2; i++)
+            {
+                Says(0, "uncaught exception: ", "GuestFailed", "not enough gold");
+                Says(1, "this object of the game is closed");
+                Says(2, "IllegalStateException: größer 🛡, because of ", "IllegalArgumentException: my own words");
+                Says(3, "IllegalStateException");
+                Says(4, "IllegalStateException: xxx");
+                Same(guest.Call("fails", 5), 7L, name + ", an exception that it catches after others");
+                Same(guest.Call("texts", 2), 30L, name + ", a call after an exception");
+            }
+#if !WASM_NO_TRACES
+            Exception last = Fails(() => guest.Call("fails", 2));
+            Is(((WasmTrap)last).Calls.Contains("at "), name + ", the calls beside the words");
+#endif
+            Exception paused = Fails(() => guest.Begin("fails", 2).Run(1000000));
+            Is(paused.Message.Contains("my own words"), name + ", the words out of a call that can pause: " + paused);
+            // One that has no steps left for the words ends in one of the two ways, and the next call finds all in order.
+            int without = 0,
+                with = 0;
+            for (long fuel = 200; fuel < 20000; fuel += 97)
+            {
+                limits.Fuel = fuel;
+                Exception e = Fails(() => guest.Call("fails", 2));
+                limits.Fuel = new Limits().Fuel;
+                bool isException = e is WasmTrap trap && trap.Kind == TrapKind.Exception;
+                Is(isException || (e as WasmTrap)?.Kind == TrapKind.Limit, name + ", with " + fuel + " steps: " + e);
+                if (e.Message.Contains("my own words"))
+                    with++;
+                else
+                    without++;
+                if (fuel % 7 == 0)
+                    Same(guest.Call("fails", 5), 7L, name + ", a call after one with " + fuel + " steps");
+            }
+            Is(with > 0 && without > 0, name + ", some have steps for the words: " + with + ", others not: " + without);
+            Same(guest.Call("fails", 5), 7L, name + ", a call after all of them");
+#if !WASM_NO_GC && !WASM_NO_SNAPSHOTS
+            if (name == "kotlin")
+                Is(Fails(() => guest.Save()).Message.Contains("garbage collection"), name + ", why it is in no state");
+#endif
+        }
+
+        // words.wat: a plugin that lies about its words harms only itself.
+        public static void Tells(byte[] file)
+        {
+            Instance guest = Start(file, New(), null, new Limits { Fuel = 10000000 });
+            for (int how = 0; how < 8; how++)
+            {
+                Exception e = Fails(() => guest.Call("throws", how));
+                Is(
+                    e is WasmTrap trap
+                        && trap.Kind == TrapKind.Exception
+                        && e.Message == "uncaught exception" + (how == 0 ? ": words" : ""),
+                    "words of kind " + how + ": " + e
+                );
+                Same(guest.Call("throws", 9), 9L, "a call after words of kind " + how);
+            }
+            Is(Fails(() => guest.Call("again")).Message.Contains("guest_words alone"), "again outside of guest_words");
+        }
+
         // The best of 40 rounds with 5,000 calls each.
         public static void Time(string name, byte[] file)
         {
             const int calls = 5000;
             Instance guest = Start(file, New(), null, new Limits { Fuel = 1L << 40 });
-            foreach (string what in new[] { "numbers", "texts", "things" })
+            foreach (string what in new[] { "numbers", "texts", "things", "forget" })
             {
                 double best = double.MaxValue;
                 for (int i = 0; i < 40; i++)

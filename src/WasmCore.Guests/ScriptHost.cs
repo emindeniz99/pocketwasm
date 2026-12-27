@@ -1,7 +1,6 @@
 #if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Text;
 using WasmCore.Generated;
@@ -37,11 +36,6 @@ namespace WasmCore
         // The number of a type for the engine is its place here.
         readonly List<GuestType> types = new List<GuestType>();
 
-        // Which number an object has, so that a script gets the same one again.
-        readonly Dictionary<object, int> places = new Dictionary<object, int>(new Same());
-
-        // How often the engine got the object of each number and has not let go of it.
-        int[] times = new int[16];
         readonly Packed packed;
         Instance engine;
         Function room,
@@ -70,22 +64,8 @@ namespace WasmCore
 #if !WASM_NO_SNAPSHOTS
         byte[] state;
         Action objects;
-        int[] timesThen;
         object waitingThen;
 #endif
-
-        sealed class Same : IEqualityComparer<object>
-        {
-            bool IEqualityComparer<object>.Equals(object a, object b)
-            {
-                return ReferenceEquals(a, b);
-            }
-
-            int IEqualityComparer<object>.GetHashCode(object o)
-            {
-                return RuntimeHelpers.GetHashCode(o);
-            }
-        }
 
         public ScriptHost()
         {
@@ -115,7 +95,7 @@ namespace WasmCore
             roots.Add(guest);
             Know(guest.Type);
             // The first numbers belong to these, so they are the same after a saved start.
-            places.Add(guest, Keep(guest));
+            Keep(guest);
             return this;
         }
 
@@ -142,36 +122,11 @@ namespace WasmCore
             );
         }
 
-        // The number of an object that goes to the engine now.
-        internal int Send(IGuest o)
+        // The engine lets go of an object that it got so many times. What the scripts began with stays.
+        internal void LetGo(int number, int count)
         {
-            if (!places.TryGetValue(o, out int number))
-            {
-                // A function of the collector can run then, and get this very object.
-                if (Objects >= Places)
-                    Full();
-                if (!places.TryGetValue(o, out number))
-                    places.Add(o, number = Keep(o));
-            }
-            if (number >= times.Length)
-                Array.Resize(ref times, number * 2);
-            // So many that it stays for ever.
-            if (times[number] != int.MaxValue)
-                times[number]++;
-            return number;
-        }
-
-        // The engine lets go of an object that it got so many times. One that is on its way to it stays.
-        internal void Drop(int number, int count)
-        {
-            if (count <= 0 || number <= roots.Count || !(Find(number) is object o))
-                return;
-            if (times[number] != int.MaxValue && (times[number] -= count) <= 0)
-            {
-                places.Remove(o);
-                times[number] = 0;
-                Drop(number);
-            }
+            if (count > 0 && number > roots.Count)
+                Drop(number, count);
         }
 
         // Some that scripts forgot may stand beside the most that they hold. Otherwise each few new ones would cost a look through the whole engine.
@@ -221,7 +176,7 @@ namespace WasmCore
                 })
                 .Add("guest", "drop", "ii:", c =>
                 {
-                    Drop(c.Int(0), c.Int(1));
+                    LetGo(c.Int(0), c.Int(1));
                     return 0;
                 })
                 // A script gave up a question.
@@ -415,7 +370,6 @@ namespace WasmCore
             state = engine.Save();
             objects = Copied();
             waitingThen = Tasks;
-            timesThen = (int[])times.Clone();
         }
 #endif
 
@@ -607,11 +561,6 @@ namespace WasmCore
             engine.Restore(state);
             objects();
             Tasks = waitingThen;
-            times = (int[])timesThen.Clone();
-            places.Clear();
-            for (int i = 1; i <= Highest; i++)
-                if (Find(i) is object o)
-                    places.Add(o, i);
             isStopped = false;
         }
 #endif

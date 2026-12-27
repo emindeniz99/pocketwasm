@@ -65,9 +65,34 @@ What a plugin does not use is not in it.
 
 **Binaryen behind the compiler is worth it.** Kotlin's compiler puts nearly no function into another one. With `wasm-opt` the first test plugin went from 54 to 24 KB zipped, and a text from 4,900 steps to 2,200. Leave out its option `--fast-math`: with it `isNaN()` said false.
 
+## What somebody does by accident
+
+[The third look at the bindings](2026-12-27-bindings-by-accident.md) wrote plugins as somebody who means no harm. Three things were ours, and are repaired.
+
+**`game.boss.hp` in each frame ended the plugin after three minutes**, for each read left an object open.
+
+- **Nobody can tell when an object of Kotlin is gone.** The compiler refuses a reference as an argument of an import and as an argument or result of an export: `unsupported '@WasmImport' and '@WasmExport' parameter type 'Any'`. So the plugin can hand its object neither to the core's collector nor to a browser's `FinalizationRegistry`. WebAssembly itself has no weak reference.
+- **The same object gets the same number now**, with a count, as scripts had it. 30,000 reads of one sword without `close` leave one object in Rust, C, Go and Kotlin.
+- **New objects in each frame still have to be closed.** Go was the surprise: wit-bindgen gives its objects to Go's collector, and that one did not come once in 10,000 frames that made one object each. So Go needs `Drop()` as C does.
+- **A property that gives an object is a function in Kotlin**, `game.boss()`, with "close it" in its comment. A development build warns at a tenth of the limit, with the class and the member that gave most of them.
+
+**An exception had no words.** Now `guest.kt` exports `guest_words`. When an exception leaves the plugin, C# calls that function, it calls the import `guest.again`, and C# throws the same exception out of it. Kotlin catches it as its own and writes down the text and those of its causes, 1,000 letters at most. This works for each `@WasmExport` of the plugin, and in the middle of a call that waits. When no steps are left for it, the trap comes without words. `tools/lower` makes the same out of it for apps without exceptions: there the module does all of it, and the import takes the place of the text.
+
+**`Save` named a table and something outside of the module.** Now it says that objects with garbage collection are in no saved state.
+
+| It costs | |
+|---|---:|
+| the app, plugins alone, ARM64, `-Os`, zipped, High and Minimal | 1.1 and 0.6 KB more |
+| the app, plugins and scripts | 0.4 and 0.1 KB less |
+| `shop.kt`, zipped | 22.8 to 23.0 KB |
+
+The speed of calls is as before: a call that gives ten structs takes 0.5% more instructions, counted with valgrind on x64, and the main loop runs the same ones.
+
+Not tried: the browser's engine in a WebGL game (`WASM_BROWSER`). There an exception that nobody catches comes without words, as before.
+
 ## How it is tested
 
-`test/Guests` asks a plugin in Kotlin what it asks the one in Rust: 174 checks with every type both ways, errors, objects, answers that come later, 100 calls by turns in random slices, and what the plugin offers. It runs twice, plain and through `tools/lower`, on .NET and as IL2CPP code. `test/AttackGuests` compiles the files for 73 classes with nasty names. `test/Faults/guests.py -name Kotlin` plants 17 faults, and all are noticed.
+`test/Guests` asks a plugin in Kotlin what it asks the one in Rust: more than 200 checks with every type both ways, errors, objects, answers that come later, 100 calls by turns in random slices, and what the plugin offers. It runs twice, plain and through `tools/lower`, on .NET and as IL2CPP code. The lines for Kotlin on [the page](../compiled-plugins.md#kotlin) are compiled and run out of the page itself. `test/AttackGuests` compiles the files for 73 classes with nasty names. `test/Faults/guests.py -name Kotlin` plants 20 faults, and all are noticed.
 
 ## What Java and Dart would take
 
