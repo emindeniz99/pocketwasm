@@ -141,6 +141,8 @@ Two array checks stood in the way of the speed: one at each register, which the 
 
 So this does not rest on the compiler being right. `Damaged` in `test/Safety` cuts the code of functions off at each cell, gives each cell wrong lengths and turns single bits around. It runs in a program of IL2CPP without array checks too. Five planted faults, one for each place that looks, are noticed.
 
+A new operation can forget the look. `tools/checks.py`, a part of `test/check.sh`, reads `Store.Run` for that: an operation that changes the place or the code may not take the next cell with a plain `break`, and neither may one that such an operation goes on in. It noticed each of twelve wrong ways that were tried, among them a new operation that adds 2 to the place, one that gives the place to another method, and a second call of `Cell.At`.
+
 What was compared, `bench/layouts.sh` and `count.sh`:
 
 | | time, x64 | ARM64 operations, QuickJS |
