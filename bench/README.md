@@ -12,7 +12,7 @@ Leave the machine alone meanwhile. `ONLY=fib` runs one of them; `speed.sh before
 
 `web.sh` brings Unity's own emscripten. With `WEB=js` or `WEB=wasm` the scripts then build for a browser, and `web.mjs` runs such a program in Playwright's Chromium. It has no engine of Unity around it, and one long run in the place of frames. `CHECKS=off` leaves out il2cpp's checks of arrays and of null, as Unity does for WebGL at first.
 
-`browser.sh speed` and `browser.sh size` measure modules in the browser's own engine ([docs/browser.md](../docs/browser.md)).
+`browser.sh speed` and `browser.sh size` measure modules in the browser's own engine ([docs/browser.md](../docs/browser.md)). `programs/loads.js` and `programs/jsc-border.c` do it for JavaScriptCore as an app has it, without machine code ([docs/phones-engine.md](../docs/phones-engine.md)); each says how at its top.
 
 You need the SDK of .NET 10, clang, lld, ninja, llvm, node and Python 3. The first run reads 5.3 GB and keeps 0.3 GB in `~/.cache/csharp-wasm-core-bench`, or in the folder that `BENCH` names.
 
