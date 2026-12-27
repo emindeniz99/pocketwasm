@@ -4,7 +4,7 @@
 
 The tests are the part `money` of [test/AttackGuests2](../../test/AttackGuests2/README.md): 171 checks, 11 fail, from the 6 faults below. They ran on .NET 10 with a stand-in for Unity. The signed orders of events have [tests of their own](../../test/AttackOrder/README.md), which I ran again: 73, none wrong. I changed nothing in `src`, `plugins`, `samples` or `tools`.
 
-**Repaired on the same day, all six:** the tests pass now, with two more. The table and the text below are as I found it. [What your server has to do](../../tools/scripts/docs/your-server.md) is a page.
+**Repaired on the same day, all six:** the tests pass now, with four more. A gift without a name has a random name of its own, and not a number of the device with a count: two phones that share `Load` and `Save` would make the same one. The table and the text below are as I found it. [What your server has to do](../../tools/scripts/docs/your-server.md) is a page.
 
 **In short:** the engine lets no number and no file out of its limits, and the host of the sample refuses every wrong amount from a script. What stands in files of the phone is the player's, and only comments in the code say so. **The worst faults hit honest players and not cheats.**
 
