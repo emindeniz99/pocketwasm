@@ -94,7 +94,7 @@ index 8eee27cc7..c23f27427 100644
  #if !WASM_NO_SIMD
              if (t.Wide)
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
-index abbe3bb82..dff0d6efa 100644
+index 6a30d004a..60f5f75f1 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
 +++ b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
 @@ -274,32 +274,71 @@ namespace WasmCore
@@ -586,7 +586,7 @@ index 1b70d0fd5..30c37fff4 100644
  #if !WASM_NO_SIMD
              if (c.ValuesHigh != null)
 diff --git a/projects/csharp-wasm-core/test/Faults/faults.txt b/projects/csharp-wasm-core/test/Faults/faults.txt
-index 8d2165078..ca4a4a266 100644
+index e7b4986b8..7e27f3be2 100644
 --- a/projects/csharp-wasm-core/test/Faults/faults.txt
 +++ b/projects/csharp-wasm-core/test/Faults/faults.txt
 @@ -532,8 +532,8 @@ Compiler.cs
@@ -651,7 +651,7 @@ index 8d2165078..ca4a4a266 100644
  
  C# makes a memory larger for a module and nobody pays
  Memory.cs
-@@ -2119,3 +2124,33 @@ a piece of the memory is shorter than its places say
+@@ -2124,3 +2129,33 @@ a piece of the memory is shorter than its places say
  Memory.cs
  < = new int[Piece >> 2];
  > = new int[(Piece >> 2) - 1];
@@ -686,10 +686,10 @@ index 8d2165078..ca4a4a266 100644
 +< if (first == null && had == Stack)
 +> if (first == null)
 diff --git a/projects/csharp-wasm-core/test/Safety/Program.cs b/projects/csharp-wasm-core/test/Safety/Program.cs
-index 6c7341005..61f927b23 100644
+index fd0f323f3..ae9a3620a 100644
 --- a/projects/csharp-wasm-core/test/Safety/Program.cs
 +++ b/projects/csharp-wasm-core/test/Safety/Program.cs
-@@ -4174,6 +4174,195 @@ static class Program
+@@ -4179,6 +4179,195 @@ static class Program
  #endif
      }
  
@@ -885,7 +885,7 @@ index 6c7341005..61f927b23 100644
  #if !WASM_NO_PAUSE
      // A module of C has one heap and one stack in its memory. So nobody comes in while a call stands anywhere in its work, and one that waits for the game goes on after those that came later.
      static void Order()
-@@ -4350,6 +4539,7 @@ static class Program
+@@ -4355,6 +4544,7 @@ static class Program
          Deep();
          Order();
  #endif
