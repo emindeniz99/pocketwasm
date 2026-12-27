@@ -9,6 +9,8 @@ component back to version 1 at the start after that | the same | large
 partners-one quiz, JavaScript needs 2 MB beside race, Rust with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
 partners-one farm, Lua needs 2 MB beside quiz, JavaScript with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
 partners-one quiz, JavaScript needs 2 MB beside farm, Lua with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
+partners-one the others beside race, Rust with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all, and the code of the others finds no room | large
+partners-one the others beside garden, Kotlin with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all, and the code of the others finds no room | large
 partners-one quiz, JavaScript needs 2 MB beside garden, Kotlin with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
 partners-one shop, C asks one that ends in a trap, one store | src/WasmCore.Guests/GuestMemory.cs, IsOwn: compares the store and not the instance, so the trap of another partner ends the one that asked, although it can catch it | large
 partners-one race, Rust asks one that ends in a trap, one store | src/WasmCore.Guests/GuestMemory.cs, IsOwn: compares the store and not the instance, so the trap of another partner ends the one that asked, although it can catch it | large

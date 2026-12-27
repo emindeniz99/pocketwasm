@@ -1,4 +1,4 @@
-// FOLDER, which run.sh fills. "files FOLDER": writes the files for who writes guests.
+// FOLDER, which run.sh fills. "FOLDER time": what a call costs. "files FOLDER": writes the files for who writes guests.
 using System;
 using System.IO;
 using Tests;
@@ -16,12 +16,40 @@ static class Program
         }
 #endif
         byte[] file(string name) => File.ReadAllBytes(Path.Combine(a[0], name));
+        if (a.Length > 1 && a[1] == "time")
+        {
+            foreach (string name in new[] { "rust", "kotlin", "kotlin-lowered" })
+                if (File.Exists(Path.Combine(a[0], name + ".wasm")))
+                    Compiled.Time(name, file(name + ".wasm"));
+            return 0;
+        }
         Compiled.Good("Rust", file("rust.wasm"));
         Compiled.Waits("Rust", file("rust.wasm"));
         Compiled.Turns(file("rust.wasm"));
         Compiled.Good("C", file("c.wasm"));
         Compiled.Waits("C", file("c.wasm"));
         Compiled.Fails5000(file("c.wasm"));
+        foreach (
+            string name in new[]
+            {
+                "kotlin",
+#if WASM_LOWERED
+                "kotlin-lowered",
+#endif
+            }
+        )
+        {
+            // Its compiler needs Java: plugins/guests/kotlin.sh.
+            if (!File.Exists(Path.Combine(a[0], name + ".wasm")))
+            {
+                Console.WriteLine("LEFT OUT " + name);
+                continue;
+            }
+            Compiled.Good("Kotlin", file(name + ".wasm"));
+            Compiled.Waits("Kotlin", file(name + ".wasm"));
+            Compiled.Turns(file(name + ".wasm"));
+            Offered.Good(file(name + ".wasm"));
+        }
         Compiled.Lies(file("lies.wasm"));
         Offered.Good(file("rust.wasm"));
         Offered.Lies(file("offers.wasm"));

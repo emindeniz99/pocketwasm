@@ -390,19 +390,19 @@ namespace WasmCore.Guests.Generator
 
         // ---- a member for compiled guests
 
-        static string FlatOf(Member m, bool isObject)
+        public static string FlatOf(Member m, bool isObject)
         {
             return (isObject ? "i" : "") + string.Concat(m.Arguments.Select(a => a.Shape.Flat));
         }
 
         // More arguments than that stand at one place in the memory of the guest.
-        static bool Packs(string flat)
+        public static bool Packs(string flat)
         {
             return flat.Length > 16;
         }
 
         // One register comes back as the result; more, and each result<..>, goes to a place that the guest gives.
-        static bool IsPlaced(Member m)
+        public static bool IsPlaced(Member m)
         {
             return m.CanFail || m.Result != null && m.Result.Flat.Length > 1;
         }
