@@ -213,6 +213,19 @@ namespace WasmCore
                 if (item.Kind == wanted.Kind && item.Fits(wanted))
                     return item;
             }
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+            // What guest.kt asks for the words of an exception.
+            else if (name == "guest.again" && wanted.Kind == ExternKind.Function)
+                return new Function(
+                    store,
+                    store.Intern(wanted.Function),
+                    null,
+#if !WASM_NO_EXCEPTIONS
+                    wanted.Function.Params.Length == 0 ? Store.Again :
+#endif
+                        Store.Told
+                );
+#endif
             else if (MissingFunctionsTrap && wanted.Kind == ExternKind.Function)
                 return new Function(store, store.Intern(wanted.Function), null, call =>
                 {

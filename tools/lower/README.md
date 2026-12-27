@@ -146,7 +146,7 @@ wasm-merge -all --disable-custom-descriptors base.wasm base plugin.wasm plugin -
 node out/lower.mjs both.wasm small.wasm
 ```
 
-An exception that leaves a translated module ends in the trap `unreachable`, and its lines begin with `lower.uncaught_exception`.
+An exception that leaves a translated module ends in the trap `unreachable`, and its lines begin with `lower.uncaught_exception`. A plugin with [your class in Kotlin](../../docs/compiled-plugins.md#kotlin) says its words too: the tool knows the import `guest.again` and the function `guest_words` of `guest.kt`.
 
 ## In the game
 

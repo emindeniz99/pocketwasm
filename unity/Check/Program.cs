@@ -900,6 +900,16 @@ static class Program
             Lines().EndsWith("Error: WebAssembly: exit3: could not call _start: Exit: the program ended itself with 3"),
             true
         );
+        Make("nofile", "", "_start");
+        Frames(1);
+        Is(
+            "a program that wanted a file",
+            Lines(),
+            "Error: WebAssembly: nofile: could not call _start: Exit: the program ended itself with 1"
+                + Field(
+                    " | Warning: WebAssembly: nofile: did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how"
+                )
+        );
 #elif UNITY_EDITOR || DEVELOPMENT_BUILD
 		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write. This is WASI: take the class Wasi or Services. Project Settings > WebAssembly has a tick for each part");
 #else

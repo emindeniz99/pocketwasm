@@ -18,7 +18,7 @@ def given(name):
     return f"    export {name}: func({'n: s32' if 'param' in type_ else ''}){' -> f64' if 'result f64' in type_ else ' -> s32' if 'result' in type_ else ''};\n"
 end = wit.index("}", wit.index("world guest {"))
 # The functions of the world that this guest has, and an interface that it offers.
-names = [n for n in ("values", "members", "objects", "now", "wait", "wait-bad", "broken", "nothing", "forget", "ask", "numbers") if f'(export "{n}" ' in wat]
+names = [n for n in ("values", "members", "objects", "now", "wait", "wait-bad", "broken", "nothing", "forget", "reads", "leaks", "ask", "later", "numbers", "texts", "things") if f'(export "{n}" ' in wat]
 echo = open(sys.argv[1].replace("kinds.wit", "echo.wit")).read() if "guest:echo/echo#" in wat else ""
 print(wit[:end] + "".join(map(given, names)) + ("    export guest:echo/echo;\n" if echo else "") + wit[end:])
 if echo:

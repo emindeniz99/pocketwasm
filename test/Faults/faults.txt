@@ -2114,13 +2114,13 @@ files.c
 
 the names of all files have no end
 files.c
-< if ((at += length) > MOST_NAMES) { at = 0; r = -NOSPC; break; }
-> at += length;
+< if ((at += deep + x->length + 1) > MOST_NAMES) {
+> at += deep + x->length + 1; if (0) {
 
 the list has the names of one folder only
 files.c
-< if (x->folder) in = x;
-> if (x->folder) ;
+< deep = n; in = x;
+> deep = n;
 
 what the file system does costs a program nothing
 ServicesFiles.cs
@@ -2144,8 +2144,23 @@ ServicesFiles.cs
 
 the file system goes on for ever for the game
 ServicesFiles.cs
-< const long Most = 2000000000;
-> const long Most = 1L << 60;
+< long n = 100000000;
+> long n = 1L << 60;
+
+the start has no steps for long lists
+ServicesFiles.cs
+< n += Disk(i).Length * (i == 0 ? 4 : 20);
+> n += Disk(i).Length * (i == 0 ? 4 : 0);
+
+damaged content is too long to be put aside
+ServicesFiles.cs
+< n += Disk(i).Length * (i == 0 ? 4 : 20);
+> n += Disk(i).Length * (i == 0 ? 0 : 20);
+
+the names of a folder begin with those of the one before
+files.c
+< { deep -= in->length + 1; in = in->parent; }
+> in = in->parent;
 
 a call has no end when a change began
 ServicesFiles.cs

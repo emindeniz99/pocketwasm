@@ -26,7 +26,13 @@ static class Program
     static Instance Make(Limits limits = null, Store store = null)
     {
         store = store ?? new Store(limits ?? new Limits());
-        return new Instance(new Module(file), Lowered.AddTo(new Imports()), store);
+        // What stands there is what guest_words found in the exception.
+        Imports imports = Lowered
+            .AddTo(new Imports())
+            .Add("guest", "again", "i:", c =>
+                throw new WasmTrap(TrapKind.Exception, "words " + c.Memory.ReadInt(c.Int(0)))
+            );
+        return new Instance(new Module(file), imports, store);
     }
 
     // A value of the game.
@@ -285,6 +291,18 @@ static class Program
             );
         }
 #endif
+
+        for (int i = 0; i < 20; i++)
+            try
+            {
+                x.Call("throws_chain", i);
+                Is("an exception that nobody catches", 0, 1);
+            }
+            catch (WasmTrap e)
+            {
+                Is("the words of exception " + i + ": " + e.Message, e.Message == "words " + i * (i + 1) ? 1 : 0, 1);
+                Is("objects after an exception", (int)x.Call("deep", 50), 50 * 51 / 2);
+            }
 
         // Values of the game: the places of those that are gone come back.
         // At first one is alive, then a thousand.

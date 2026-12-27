@@ -722,8 +722,8 @@ src/WasmCore.Guests/Generator/Files.cs
 
 Kotlin: the plugin keeps the room of what it gets
 test/Guests/expected/guest.kt
-- { if (size > 0) componentModelRealloc(at, size, 0) }
-+ { if (size > 9999999) componentModelRealloc(at, size, 0) }
+- at >= small + SMALL) componentModelRealloc(at, size, 0)
++ at >= small + SMALL) Unit
 
 Kotlin: an answer that comes later has its place among the arguments
 test/Guests/expected/guest.kt
@@ -752,13 +752,13 @@ test/Guests/expected/guest.kt
 
 Kotlin: a text with letters beyond ASCII goes byte by byte
 test/Guests/expected/guest.kt
-- if (c > 127) return bytes_0(x.encodeToByteArray())
-+ if (c > 255) return bytes_0(x.encodeToByteArray())
+- if (c > 127) return wide_0(from)
++ if (c > 255) return wide_0(from)
 
 Kotlin: a text with letters beyond ASCII comes byte by byte
 test/Guests/expected/guest.kt
-- if (c < 0) return toBytes_0
-+ if (c < -200) return toBytes_0
+- if (c < 0) break
++ if (c < -200) break
 
 Kotlin: an error is no error
 test/Guests/expected/guest.kt
@@ -879,3 +879,108 @@ a struct with many fields of a long type takes much memory
 src/WasmCore.Guests/GuestShapes.cs
 - all.Append(':').Append(Short(Value(r, s)));
 + all.Append(':').Append(Value(r, s));
+
+Kotlin: half a pair takes the letter behind it
+test/Guests/expected/guest.kt
+- if (low in 0..1023) {
++ if (low > -9999) {
+
+Kotlin: the second of three bytes is cut short
+test/Guests/expected/guest.kt
+- putByte_0(to++, 128 or (c shr 6 and 63))
++ putByte_0(to++, 128 or (c shr 6 and 31))
+
+Kotlin: a pair that comes is one too low
+test/Guests/expected/guest.kt
+- (more() shl 12) or (more() shl 6) or more()) - 0x10000
++ (more() shl 12) or (more() shl 6) or more()) - 0x10001
+
+Kotlin: an answer that comes later lies where other calls write
+test/Guests/expected/guest.kt
+- if (waiting > 0 || old != 0
++ if (old != 0
+
+Kotlin: more pieces than the small room has
+test/Guests/expected/guest.kt
+- new > small + SMALL - at)
++ new > small + 999999 - at)
+
+Kotlin: the small room does not begin anew
+test/Guests/expected/guest.kt
+- else got = small
++ else got += 0
+
+C# takes only the room of Kotlin's library
+src/WasmCore.Guests/GuestMemory.cs
+- (caller.Export("guest_realloc") ?? caller.Export("cabi_realloc")) as Function;
++ caller.Export("cabi_realloc") as Function;
+
+the number of an object that is gone stays its own
+src/WasmCore.Guests/GuestMemory.cs
+- places.Remove(o);
++ 
+
+the warning comes each time
+src/WasmCore.Guests/GuestMemory.cs
+- isWarned = true;
++ isWarned = false;
+
+the warning names the member that came last
+src/WasmCore.Guests/GuestMemory.cs
+- if (n >= (counts.TryGetValue(most, out int best) ? best : 0)) most = member;
++ 
+
+an exception without words
+src/WasmCore.Guests/GuestMemory.cs
+- message = Said(home.Memory, (int)words.Call());
++ words.Call();
+
+one exception and never another one
+src/WasmCore.Guests/GuestMemory.cs
+- told = null;
++ 
+
+no steps for the words, and the trap of the words comes
+src/WasmCore.Guests/GuestMemory.cs
+- catch (Exception) {
++ catch (WasmTrap) {
+
+Kotlin: the words without what stood behind them
+test/Guests/expected/guest.kt
+- var from = e.cause
++ var from: Throwable? = null
+
+Kotlin: words without an end
+test/Guests/expected/guest.kt
+- text_0(words.take(1000))
++ text_0(words)
+
+Kotlin: what gives an object is a value
+src/WasmCore.Guests/Generator/Kotlin.cs
+- m.Use == Use.Get && !m.Result.HasObject
++ m.Use == Use.Get
+
+words that let the exception through ask for words
+src/WasmCore.Guests/GuestMemory.cs
+- told != null || home.Memory == null
++ home.Memory == null
+
+words that are as long as the memory
+src/WasmCore.Guests/GuestMemory.cs
+- length > 0 && length <= 1 << 16
++ length > 0
+
+an object that a plugin got twice goes at once
+src/WasmCore.Guests/GuestMemory.cs
+- if (times[at] == int.MaxValue || --times[at] > 0) return o;
++ 
+
+how often a plugin got an object is lost when there are more
+src/WasmCore.Guests/GuestMemory.cs
+- times[at] = often[i];
++ times[at] = 1;
+
+an object that a plugin gets again has a new number
+src/WasmCore.Guests/GuestMemory.cs
+- places.Add(o, number);
++ 

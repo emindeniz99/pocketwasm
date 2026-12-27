@@ -1,6 +1,8 @@
 # A new version of the core
 
-For ourselves. A game that updates this package meets files of the version before: on phones, on its server, and in its project. Each has to be read rightly, or be known as foreign and made anew. **What may never happen is that a file is taken for something that it is not,** and least of all in silence.
+**You have a game and update this package?** Read [You update this package](new-version.md#you-update-this-package). This page is for who works on the engine.
+
+A game that updates this package meets files of the version before: on phones, on its server, and in its project. Each has to be read rightly, or be known as foreign and made anew. **What may never happen is that a file is taken for something that it is not,** and least of all in silence.
 
 There is no release yet, so until the first one each form here may still change.
 
@@ -23,6 +25,7 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 | modules that `tools/lower` translated | servers | the same: `lower` | **you,** as `lower-2` |
 | events and scripts that JZ made | servers | the same: `host` | **you,** as `host-2` |
 | stacks of plugins | servers | the same: `stacks-1` | **you** |
+| the words of an exception in a Kotlin plugin | servers | the import `guest.again`, which `guest.kt` has. A game of before does not start such a plugin, and the error names it | **you,** as `guest.again-2` |
 | C# that `to-csharp` wrote | projects | `Compiled.Form1`. An old file does not compile, and its line says why | **you,** as `Form2` |
 | a profile for `to-csharp` | projects | a sum of the module in its first line | nobody |
 | orders of events | servers | a word in `functions`, such as `order-2`. A game that has no such function does not begin the event | **you,** when a new field is a limit or a condition |
