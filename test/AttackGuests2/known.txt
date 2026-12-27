@@ -20,3 +20,4 @@ accident-kotlin a refusal that nobody catches says why | the same: the words wer
 accident-kotlin an exception of Kotlin says its words | the same | middle
 accident-kotlin who forgets Wasi.Run hears what is missing | the same: `lateinit var market` has not been set | middle
 accident-kotlin Save of a plugin in Kotlin says why it does not work | src/WasmCore/Snapshot.cs, Number: objects of garbage collection are in no state, and the message speaks of a table and the outside | small
+lua a million cells from the game, and then | the first call ends when the 128 MB of the store are full of what Lua has not collected yet, and the next one finds no memory for its own text. Seen since the cells of 2026-12-27 are fewer; the core before does the same when the limit is 16 KB higher | middle: the engine stays unusable until somebody makes a new one

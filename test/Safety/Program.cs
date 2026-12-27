@@ -1537,6 +1537,31 @@ static class Program
         );
         Is(Trap(() => new Module(new byte[] { 1 })).Calls, "", "no calls");
 
+        // A load that the compiler joined with its address, of a number half of which lies behind the memory: the place is that of the load, and not that of the division before it.
+        foreach (int load in new[] { 0x28, 0x29, 0x2F })
+        foreach (string sum in new[] { "constant", "shifted", "table" })
+        {
+            object address =
+                sum == "constant" ? new byte[] { 0x20, 0, 0x41, 1, 0x6A }
+                : sum == "shifted" ? new byte[] { 0x20, 0, 0x20, 0, 0x41, 1, 0x74, 0x6A }
+                : new byte[] { 0x20, 0, 0x41, 2, 0x74 };
+            byte[] edge = new Build()
+                .Type("i", "")
+                .Function(0, null, 0x20, 0, 0x20, 0, 0x6D, 0x1A, address, load, 0, sum == "table" ? 3 : 0, 0x1A)
+                .Add(5, 0, 1)
+                .Export("f", 0, 0)
+                .Bytes();
+            int from =
+                sum == "constant" ? 65534
+                : sum == "shifted" ? 21845
+                : 16383;
+            WasmTrap e = Trap(() => new Instance(new Module(edge)).Call("f", from));
+            Check(
+                e.Message.Contains("memory") && Lines(e, edge).Contains(" " + load.ToString("x")),
+                "the place of load " + load.ToString("x") + " from a " + sum + ": " + e.Message + " " + Lines(e, edge)
+            );
+        }
+
         // C# between: h calls buy again, once.
         now = c => c.Int(0) == 0 ? 0 : one.Call("buy", 0);
         string twice = Lines(Trap(() => one.Call("buy", 1)), file);

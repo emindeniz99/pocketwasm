@@ -98,11 +98,20 @@ namespace WasmCore
                 var r = new Reader(state, 0, state.Length);
                 if ((int)r.Fixed(4) != Magic || (int)r.Fixed(4) != Reader.Sum(Module.Bytes, Module.Bytes.Length))
                     Fail.Malformed("the state is not one of this module");
+                bool again = false;
                 foreach (Extern one in Items[3])
                 {
                     var g = (Global)one;
                     long x = r.Fixed(8);
-                    Store.Globals[g.Address] = Type.IsReference(g.Type) ? Reference(g.Type, (int)x) : x;
+                    if (Type.IsReference(g.Type))
+                        x = Reference(g.Type, (int)x);
+                    // Code has a global that never changes as a number, also the code of another module that imports it. Without the code nothing has it, so once is enough.
+                    if (!again && !g.Mutable && x != Store.Globals[g.Address])
+                    {
+                        again = true;
+                        Store.Remake();
+                    }
+                    Store.Globals[g.Address] = x;
 #if !WASM_NO_SIMD
                     if (g.Type == Type.V128)
                         Store.GlobalsHigh[g.Address] = r.Fixed(8);

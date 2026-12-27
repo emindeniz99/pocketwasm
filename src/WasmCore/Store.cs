@@ -255,6 +255,13 @@ namespace WasmCore
             return bytes;
         }
 
+        // Lets the code of all functions go.
+        internal void Remake()
+        {
+            for (int i = 1; i < functionCount; i++)
+                Take(-Drop(Functions[i]));
+        }
+
         // Whether a module runs now, also when it waits for C#.
         internal bool IsRunning
         {

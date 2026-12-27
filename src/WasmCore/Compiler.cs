@@ -168,7 +168,7 @@ namespace WasmCore
             cn = n = max = clean = floor = ln = 0;
             last = target = -1;
             // Never near cn.
-            constantAt = copyAt = sumAt = leaped = -3;
+            constantAt = copyAt = sumAt = movedAt = leaped = -3;
 #if !WASM_NO_EXCEPTIONS
             regionCount = clauseCount = 0;
 #endif
@@ -203,14 +203,6 @@ namespace WasmCore
                         last = -1;
                         break;
                     case Op.Loop:
-                        if (room == 0 && !far)
-                        {
-                            // A function without a loop needs no room, so the compiler begins again at the first one.
-                            room = MostKept;
-                            again = true;
-                            break;
-                        }
-
                         {
                             loops++;
                             Flush(n);
@@ -404,8 +396,16 @@ namespace WasmCore
                             Give(Op.GlobalGetWide, home.Items[3][X].Address, 0);
                             break;
                         }
+
 #endif
-                        Give(op, 0, home.Items[3][X].Address);
+                        {
+                            var g = (Global)home.Items[3][X];
+                            // One that never changes is a constant. A reference stays where the collector finds it.
+                            if (g.Mutable || Type.IsReference(g.Type))
+                                Give(op, 0, g.Address);
+                            else
+                                Fixed(store.Globals[g.Address], true);
+                        }
                         break;
                     case Op.GlobalSet:
 #if !WASM_NO_SIMD
@@ -420,7 +420,18 @@ namespace WasmCore
                             int address = home.Items[3][X].Address,
                                 value = Sum(address < Cell.Window ? 32 : 0);
                             if (plus != 0)
+                            {
                                 Put(Op.GlobalSetAdd, address, value, plus);
+                                if ((short)plus == plus)
+                                    movedAt = cn - 1;
+                            }
+                            // The sum of this global and a constant, which was just made: its cell writes both.
+                            else if (
+                                IsMoved(Op.GlobalGetAdd)
+                                && Cell.D(code[movedAt]) == value
+                                && Cell.A(code[movedAt]) == address
+                            )
+                                code[movedAt] ^= Op.GlobalGetAdd ^ Op.GlobalMove;
                             else
                                 Put(op, 0, In(value, 0), address);
                         }
@@ -482,7 +493,7 @@ namespace WasmCore
                             if (op >= Op.FirstStore)
                                 Put(op, In(value, 1), In(at, 0), X);
                             else
-                                Give(op, at, X);
+                                Load(op, at);
 #if !WASM_NO_MEMORIES
                             Reached();
 #endif
@@ -578,6 +589,7 @@ namespace WasmCore
                     {
                         // The number of the global goes to A.
                         code[last] = (uint)(Op.GlobalGetAdd | d << 8) | code[last] >> 32 << 20 | (long)value << 32;
+                        movedAt = last;
                         return;
                     }
                     Give(joined, Pop(), value);
@@ -626,6 +638,47 @@ namespace WasmCore
                     Give(op, x, In(y, 1));
                     break;
             }
+        }
+
+        // A load from the address in a register, with the offset X. If the instruction before made the address, that becomes part of the load. Such a sum has 32 bits, and an offset behind it more: so only without an offset, but for a shift, which is no sum.
+        void Load(int op, int at)
+        {
+            int joined = 0;
+            if (last >= 0 && gives == at)
+            {
+                long sum = code[last];
+                int by = (int)(sum >> 32);
+                // A number of 32 bits is loaded as one without a type.
+                bool word = op == 0x28 || op == 0x2A,
+                    isLong = op == 0x29 || op == 0x2B;
+                if ((byte)sum == Op.ShlConst && by == 2 && word)
+                {
+                    joined = Op.LoadWord;
+                    by = X;
+                }
+                else if (X != 0)
+                    joined = 0;
+                else if ((byte)sum == Op.AddConst)
+                    joined =
+                        word ? Op.LoadSum
+                        : isLong ? Op.LoadSumLong
+                        : op == 0x2D || op == 0x31 ? Op.LoadSumByte
+                        : 0;
+                else if ((byte)sum == Op.AddShifted)
+                    joined =
+                        word ? Op.LoadShifted
+                        : isLong ? Op.LoadShiftedLong
+                        : op == 0x2F || op == 0x33 ? Op.LoadShiftedShort
+                        : 0;
+                if (joined != 0)
+                {
+                    cn = last;
+                    last = -1;
+                    Give(joined, Cell.A(sum), by);
+                    return;
+                }
+            }
+            Give(op, at, X);
         }
 
         // Pops an operand. If the instruction before added a constant of so many bits to a register for it, that goes and gives the register, and plus is the constant.
@@ -712,11 +765,18 @@ namespace WasmCore
         {
             // A comparison just before a jump holds a small one itself.
             if (
-                loops == 0
-                || room == 0
+                far
+                || loops == 0
                 || compares && (short)value == value && !distant && P < End && (b[P] == Op.BrIf || b[P] == Op.If)
             )
                 return -1;
+            if (room == 0)
+            {
+                // Most functions need no room, so the compiler begins again at the first constant that does.
+                room = MostKept;
+                again = true;
+                return -1;
+            }
             for (int i = 0; i < keptCount; i++)
                 if (kept[i] == value)
                     return L - room + i;
@@ -867,6 +927,15 @@ namespace WasmCore
             bool isHere = last >= 0 && gives == v[i];
             long cell = isHere ? code[last] : 0;
             int op = (byte)cell;
+            // Whether what the instruction before gives is 0: the jump asks that instruction, the other way round.
+            while (op == Op.I32Eqz && row > 0 && Cell.A(cell) == gives && Cell.D(code[last - 1]) == gives)
+            {
+                cn = last--;
+                row--;
+                when = !when;
+                cell = code[last];
+                op = (byte)cell;
+            }
             jump = when ? Op.BrIf : Op.BrIfNot;
             jumpB = 0;
 #if !WASM_NO_GC
@@ -878,16 +947,42 @@ namespace WasmCore
             }
             else
 #endif
-            if (op < Op.I32Eqz || op > Op.I32GeU)
-            {
-                jumpA = Pop();
-                return;
-            }
-            else
             {
                 jumpA = Cell.A(cell);
                 jumpB = Cell.B(cell);
-                if (op == Op.I32Eqz)
+                int not = when ? 0 : 1;
+                if (op == Op.AndConst && !distant && (short)(cell >> 32) == cell >> 32)
+                {
+                    jump = Op.BrIfAndConst + not;
+                    jumpB = (int)(cell >> 32);
+                }
+                else if (op == 0x71)
+                    jump = Op.BrIfAnd + not;
+                else if (op == Op.I64Eqz)
+                {
+                    jump = Op.BrIfLong + 1 - not;
+                    // The number that is compared with 0 is what two registers have in common, and nothing else reads it.
+                    if (row > 0 && (byte)code[last - 1] == 0x83 && jumpA == gives && Cell.D(code[last - 1]) == gives)
+                    {
+                        cell = code[--last];
+                        jump = Op.BrIfAndLong + 1 - not;
+                        jumpA = Cell.A(cell);
+                        jumpB = Cell.B(cell);
+                    }
+                }
+                else if (op > Op.I64Eqz && op <= 0x58)
+                {
+                    jump = Op.BrIfCompareLong + op - (op < 0x55 ? 0x51 : 0x53);
+                    if (!when)
+                        Turn();
+                }
+                else if (op < Op.I32Eqz || op > Op.I32GeU)
+                {
+                    jumpA = Pop();
+                    jumpB = 0;
+                    return;
+                }
+                else if (op == Op.I32Eqz)
                     jump = when ? Op.BrIfNot : Op.BrIf;
                 else
                 {
@@ -955,11 +1050,18 @@ namespace WasmCore
                 return;
             }
 #endif
-            int first = jump < Op.BrIfCompareConst ? Op.BrIfCompare : Op.BrIfCompareConst,
+            if (jump >= Op.BrIfAnd)
+            {
+                jump ^= 1;
+                return;
+            }
+            int first = jump >= Op.BrIfCompareLong ? Op.BrIfCompareLong
+                : jump < Op.BrIfCompareConst ? Op.BrIfCompare
+                : Op.BrIfCompareConst,
                 op = jump - first;
             jump = first + (op < 2 ? op ^ 1 : op ^ 6);
             // With registers: a < b is not b <= a. With a constant: x < c is not x >= c.
-            if (op > 1 && first == Op.BrIfCompare)
+            if (op > 1 && first != Op.BrIfCompareConst)
             {
                 int a = jumpA;
                 jumpA = jumpB;
@@ -1021,7 +1123,13 @@ namespace WasmCore
                     Copy(to, r);
             }
             if (l.Kind == Op.Nop)
-                Put(Op.Return, 0, In(at, 0), 0);
+            {
+                if (IsMoved(Op.GlobalSetAdd))
+                    code[movedAt] =
+                        code[movedAt] & 0xFFFFFFFFFFFF ^ Op.GlobalSetAdd ^ Op.GlobalSetReturn | (long)at << 48;
+                else
+                    Put(Op.Return, 0, In(at, 0), 0);
+            }
             else
                 Jump(Op.Br, 0, 0, l);
         }
@@ -1122,6 +1230,15 @@ namespace WasmCore
         {
             if (L + n >= 1 << 24)
                 Fail.Limit("a function needs too many registers");
+            // The last argument was just copied: the call does that, if the number of the function leaves room for the register.
+            if (op == Op.Call && copyAt == cn - 1 && target != cn && !far && c < 1 << 20)
+            {
+                long copy = code[--cn];
+                c |= Cell.D(copy) << 20;
+                op = Op.CallCopy | Cell.A(copy) << 20;
+                // The call stands there now, and the next copy must not join it.
+                copyAt = -3;
+            }
             Put((uint)(op | L + n << 8) | (long)c << 32);
             last = -1;
         }

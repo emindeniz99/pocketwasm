@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# jumps.sh NAME=FOLDER...: what the main loop (Store.Run) runs on ARM64: instructions, and how often the next one is not the one behind it, which is a jump that is taken, or a call. As ../2026-12-26-is-our-fast-form-right/count.sh, with that second number. FOLDER: a checkout of this project. In brackets: against the first one. OPT: -O3 or -Os.
+# jumps.sh NAME=FOLDER...: what the main loop (Store.Run) runs on ARM64: instructions, and how often the next one is not the one behind it, which is a jump that is taken, or a call. As ../2026-12-26-is-our-fast-form-right/count.sh, with that second number. FOLDER: a checkout of this project. In brackets: against the first one. OPT: -O3 or -Os. ONLY: a pattern of the programs to count.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$here/../../../bench/common.sh"; "$bench/unity.sh"; "$bench/arm64.sh"; modules="$("$here/../2026-12-26-is-our-fast-form-right/modules.sh")"
 export ARCH=arm64 OPT="${OPT:--O3}"; [ $# -gt 0 ] || set -- "now=$project"
@@ -41,6 +41,7 @@ for one in "$@"; do
   names+=("${one%%=*}"); apps+=("$(KEEP=1 il2cpp "work-${one%%=*}" "$dll" "@$dll/files.rsp" Minimal)")
 done
 programs=("C loop 6000" "C fib 14" "C sort 150" "C planets 50" "QuickJS small-script" "Lua small-script" "Event offer" "Event hunt")
+[ -z "${ONLY:-}" ] || { mapfile -t programs < <(printf '%s\n' "${programs[@]}" | grep -E "$ONLY"); }
 for i in "${!apps[@]}"; do for k in "${!programs[@]}"; do
   while [ "$(jobs -r | wc -l)" -ge "$(nproc)" ]; do sleep 0.1; done
   # shellcheck disable=SC2086 # the words of a program

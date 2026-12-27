@@ -58,7 +58,7 @@ local.get $at   [i32 i32]          i32.add         [i32]           local.set $s 
 5     Return       2        r0 = r2, back to the caller
 ```
 
-r0 is `$at`, r1 `$n`, r2 `$s`. A function with a loop has 8 registers behind its variables for constants that the loop uses (`Compiler.Kept`); this one uses none. r11 and up are operands (`Function.Locals`, `Function.Frame`). `Compile` goes through a function once, and begins again when it finds out on its way that there is a loop, that a jump is longer than 16 bits, or that there are more than some 4,080 registers (`again`).
+r0 is `$at`, r1 `$n`, r2 `$s`. A function with a constant in a loop has 8 registers behind its variables for such constants (`Compiler.Kept`); this one uses none. r11 and up are operands (`Function.Locals`, `Function.Frame`). `Compile` goes through a function once, and begins again when it finds out on its way that there is a loop, that a jump is longer than 16 bits, or that there are more than some 4,080 registers (`again`).
 
 **5. `Store.Run`: one loop, one `switch`.** `Store.Call` puts the arguments into registers and calls it. A call from one function to the next does not recurse in C#: `Run` notes where to go on in `Store.frames` and goes on with the other function, whose registers begin where the arguments stand. Operations that few programs use are behind `Store.Rare`: `Store.Range`, `Store.Objects`, `Store.Simd`.
 
@@ -111,11 +111,11 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 | The last cell of a function does not go on | `Compiler.Compile` adds it | `Cell.At`, **which has no check in a program of IL2CPP** | it reads what is behind the array, and the process can end |
 | Operands that a call, a range or a jump takes stand in a row, in their own registers | `Compiler.Flush`, `Compiler.Take`, `Compiler.Ready` | `Store.Run`, `Store.Range` | wrong arguments |
 | An operand that stands for a variable gets its old value before the variable changes | `Compiler.Set` with `copies` and `next` | everywhere | a wrong value |
-| Two operations become one only when no jump comes between them | `Compiler.Condition`, `Compiler.Set`, and the case `RefCast` in `Compiler.Objects`: they ask `last` and `target`, which `Compiler.Patch` and `Compiler.Put` keep, and `constantAt`, `copyAt`, `sumAt`, `leaped`, the places of the cells that can still be joined | `Store.Run` | a wrong comparison. **A cast that is left out wrongly breaks the promise about references. The worst fault so far was here**, in a module that the validator rightly took |
+| Two operations become one only when no jump comes between them | `Compiler.Condition`, `Compiler.Set`, and the case `RefCast` in `Compiler.Objects`: they ask `last` and `target`, which `Compiler.Patch` and `Compiler.Put` keep, `row`, how many cells before `last` are whole operations, and `constantAt`, `copyAt`, `sumAt`, `movedAt`, `leaped`, the places of the cells that can still be joined | `Store.Run` | a wrong comparison. **A cast that is left out wrongly breaks the promise about references. The worst fault so far was here**, in a module that the validator rightly took |
 | Memory 0 is in use, whenever nothing else was said | `Compiler.Reach` and `Compiler.Reached` around each access to another one | `Store.Run` keeps the list of pieces in a variable | reads and writes another memory of the module |
 | An address of 64 bits, or a memory with pages of 1 byte, gets its check before the access | `Compiler.Reach`: `Narrow`, `CheckPlace` | the loads and stores | another place, still in a piece of this memory |
 | A function with a vector is marked | `wide` in `Compiler.Compile` | copies of registers take the upper halves only then | half a vector |
-| The code belongs to this store and these imports | `Compiler.Compile` writes numbers of the store into it | `Instance.Link` throws old code away with `Store.Drop` | calls the old function |
+| The code belongs to this store and these imports | `Compiler.Compile` writes numbers of the store into it | `Instance.Link` throws old code away with `Store.Drop`, and `Instance.Restore` with `Store.Remake` when a global that never changes gets another number | calls the old function |
 
 **From il2cpp to everybody.** Whatever stands in an array is safe only as long as il2cpp writes the check of it. For WebGL it does not, unless a game changes *Enable Exceptions*, and then a module wrote outside of its memory. So `Checks.cs` asks for the checks of arrays and of null for the whole assembly, in each build.
 

@@ -45,6 +45,7 @@ namespace WasmCore
             I32Eqz = 0x45,
             I32Eq = 0x46,
             I32GeU = 0x4F,
+            I64Eqz = 0x50,
             LastPlain = 0xC4,
             RefNull = 0xD0,
             RefIsNull = 0xD1,
@@ -104,6 +105,24 @@ namespace WasmCore
             // Between the window and a register behind it.
             CopyIn = 0xE1,
             CopyOut = 0xFF, // The last number: see Run.
+            // Joined as well: a comparison of 64 bits and a jump (eq ne lt_s lt_u le_s le_u). From BrIfAnd on the one with the next number jumps in the other case: when two registers have a bit in common, in 32 bits and in 64, when a register has one of a constant, when one of 64 bits is not 0.
+            BrIfCompareLong = 0xF0,
+            BrIfAnd = 0xF6,
+            BrIfAndLong = 0xF8,
+            BrIfAndConst = 0xFA,
+            BrIfLong = 0xFC,
+            // The frame of a function: a call and the copy of its last argument; a global variable and a register get the sum of the global and a constant; a global gets the sum of a register and a constant, and the function returns.
+            CallCopy = 0xD7,
+            GlobalMove = 0xD8,
+            GlobalSetReturn = 0xD9,
+            // A load from a sum: a register and a constant, 32 bits, 64, 8 without a sign; a register and another one shifted, as AddShifted has it, 32 bits, 64, 16 without a sign. And 32 bits from a register shifted by 2 and an offset.
+            LoadSum = 0xDA,
+            LoadSumLong = 0xDB,
+            LoadSumByte = 0xDC,
+            LoadShifted = 0xDD,
+            LoadShiftedLong = 0xDE,
+            LoadShiftedShort = 0xDF,
+            LoadWord = 0xE2,
             // For memories of another kind: see Memories.cs.
             Narrow = 0x139,
             CheckPlace = 0x13A,
