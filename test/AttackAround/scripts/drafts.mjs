@@ -75,4 +75,6 @@ for (const text of ['{"template":"../../game","settings":{}}', '{"template":["of
 // What is shown of a draft by hand with both forms is what is published.
 fs.writeFileSync(path.join(root, 'drafts/kind/template.json'), JSON.stringify({ template: 'message', settings: { ...Object.fromEntries(Object.entries(all.templates.message.properties).map(([k, s]) => [k, s.default])) }, script: 'export function start(): void { }', functions: [] }))
 a = approve('kind', 'kind'); t.check('a template with a script beside it is the template', a.code === 0 && live('kind').about.template === 'message' && live('kind').about.functions.length > 0, a.text.slice(-300))
+// Each run would leave 180 MB.
+fs.rmSync(top, { recursive: true, force: true })
 process.exit(t.done())
