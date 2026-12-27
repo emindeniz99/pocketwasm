@@ -183,11 +183,14 @@ namespace Tests
             guest.Call("leaks", 998);
             Same(said, "", name + ", a warning at 999 objects");
             guest.Call("leaks", 100);
+#if !UNITY_5_3_OR_NEWER
+            // A released game has no code for it.
             Is(
                 said.Contains("holds 1000 objects") && said.Contains("999 of them are Hero out of kinds.make"),
                 name + ", the warning says whose objects it holds: " + said
             );
             Same(said.Split('|').Length, 2, name + ", how often it warns");
+#endif
             Exception e = Fails(() => guest.Call("leaks", 10000));
             Is(
                 e is WasmTrap trap && trap.Kind == TrapKind.Limit && host.Objects == host.MostObjects,
