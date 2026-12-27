@@ -3651,6 +3651,9 @@ static class Program
                 var code = (long[])whole.Clone();
                 for (int i = random.Next(3); i >= 0; i--)
                     code[random.Next(code.Length - 1)] ^= 1L << random.Next(64);
+                // GoOn, which the compiler never writes: it lets the call at the top go on, and that is this one, for ever.
+                if (Array.Exists(code, cell => (byte)cell == 0xE4))
+                    continue;
                 if (run(made(), k % 2 == 1, code) != "returned")
                     other++;
             }
