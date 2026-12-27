@@ -615,7 +615,17 @@ namespace WasmCore.Generated
         /// <summary>One of these names, by its place.</summary>
         public void GiveCase(string names, int i)
         {
-            Give(Part(names, ' ', i));
+            // Letter by letter, for a text of its own would be garbage each time. Names have no others than those of ASCII.
+            int from = 0;
+            for (; i > 0; i--)
+                from = names.IndexOf(' ', from) + 1;
+            int to = names.IndexOf(' ', from),
+                size = (to < 0 ? names.Length : to) - from;
+            Room(5 + size);
+            for (int k = 0; k < size; k++)
+                Goes[Length + 5 + k] = (byte)names[from + k];
+            Head(Text_, size);
+            Length += size;
         }
 
         internal void GiveAny(object x, int deep = 0)

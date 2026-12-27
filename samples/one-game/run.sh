@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh: the sample on .NET. Needs the SDK of .NET 10, node, go, and cargo with the target wasm32-unknown-unknown. game.wit, game.d.ts and game.d.lua are made from Game.cs here; UPDATE=1 writes them anew.
+# run.sh: the sample on .NET. Needs the SDK of .NET 10, node, go, and cargo with the target wasm32-unknown-unknown. PYTHON=1 builds Python too, some minutes. game.wit, game.d.ts and game.d.lua are made from Game.cs here; UPDATE=1 writes them anew.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; project="$here/../.."; cache="$HOME/.cache/csharp-wasm-core-tests"; mkdir -p "$cache"; out="$(mktemp -d "$cache/one-game.XXXX")"
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
@@ -17,3 +17,5 @@ GOFLAGS=-mod=mod GOOS=wasip1 GOARCH=wasm go -C "$out/go" build -buildmode=c-shar
 dotnet "$out/program/one-game.dll" "$here" "$out"/{quickjs,lua,rust,cpp,go}.wasm | tee "$out/said.txt"
 [ -z "${UPDATE:-}" ] || cp "$out/said.txt" "$here/expected.txt"
 diff "$here/expected.txt" "$out/said.txt"
+# Python says the same lines.
+"$project/test/Guests/python.sh" "$out"; [ ! -f "$out/python.wasm" ] || { dotnet "$out/program/one-game.dll" "$here" "$out/python.wasm" | tee "$out/python.txt"; diff <(sed -n '/^shop.lua/,/^[a-z]/{/^[a-z]/!p}' "$out/said.txt") <(tail -n +2 "$out/python.txt"); }

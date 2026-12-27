@@ -1,0 +1,17 @@
+[package]
+name = "monty-game"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+monty = { path = "MONTY/crates/monty" }
+monty-types = { path = "MONTY/crates/monty-types" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[workspace]
