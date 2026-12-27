@@ -19,6 +19,7 @@ enum { STACK = 200000 };
 // The script's object for each object of the game that it holds, without a count: the finalizer takes it out.
 static JSValue *live;
 static int *times;        // how often C# sent it since the engine has it
+static int *types;        // which class it is of. A script can change its prototype
 static int live_count;
 
 // Promises whose answers have not come.
@@ -51,13 +52,13 @@ static JSValue object_of(int object, int type) {
     while (object >= live_count) {
         int was = live_count;
         live = more(live, live_count, &live_count, sizeof *live);
-        if (!(times = realloc(times, live_count * sizeof *times))) __builtin_trap();
+        if (!(times = realloc(times, live_count * sizeof *times)) || !(types = realloc(types, live_count * sizeof *types))) __builtin_trap();
         for (int i = was; i < live_count; i++) live[i] = JS_UNDEFINED;
     }
     JSValue r = JS_NewObjectProtoClass(ctx, protos[type], class);
     if (JS_IsException(r)) { guest_drop(object, 1); return r; }
     JS_SetOpaque(r, (void *)(intptr_t)object);
-    live[object] = r; times[object] = 1;
+    live[object] = r; times[object] = 1; types[object] = type;
     return r;
 }
 
@@ -147,6 +148,7 @@ static int put_object(JSValueConst v, int deep) {
     }
     if (JS_IsFunction(ctx, v)) { JS_ThrowTypeError(ctx, "a function cannot go to the game"); return -1; }
     if (JS_IsPromise(v)) { JS_ThrowTypeError(ctx, "a promise cannot go to the game: write await before it"); return -1; }
+    if (JS_IsMap(v) || JS_IsSet(v)) { JS_ThrowTypeError(ctx, "a Map or a Set cannot go to the game: make a list of it, [...it]"); return -1; }
     JSPropertyEnum *names;
     uint32_t count;
     if (JS_GetOwnPropertyNames(ctx, &names, &count, v, JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY) < 0) return -1;
@@ -249,13 +251,10 @@ static JSValue use(JSValueConst self, int count, JSValueConst *values, int m) {
     // A function that was taken out: const { pay } = game.
     if (!object && JS_IsUndefined(self)) object = g_types[member->type].root;
     if (!object || !JS_IsObject(self) && object > g_root_count) return JS_ThrowTypeError(ctx, "%s needs its object of the game before the dot", member->name);
-    if (JS_IsObject(self)) {
-        // The same number means something else in another class.
-        JSValue proto = JS_GetPrototype(ctx, self);
-        int is = JS_IsStrictEqual(ctx, proto, protos[member->type]);
-        JS_FreeValue(ctx, proto);
-        if (!is) return JS_ThrowTypeError(ctx, "%s is of %s, and this object is not", member->name, g_types[member->type].name);
-    }
+    // The same number means something else in another class.
+    if (is_ours && types[object] != member->type) return JS_ThrowTypeError(ctx, "%s is of %s, and this object is not", member->name, g_types[member->type].name);
+    // f(1, undefined) is f(1).
+    while (count && JS_IsUndefined(values[count - 1])) count--;
     int had = held_count, below = floor_;
     for (int i = 0; i < count; i++) if (put(values[i], 0) < 0) { g_used = start; release(had); return JS_EXCEPTION; }
     floor_ = held_count;

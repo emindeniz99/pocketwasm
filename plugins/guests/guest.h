@@ -15,6 +15,8 @@ GUEST_IMPORT("call") int guest_call_(int object, int member, void *at, int lengt
 GUEST_IMPORT("answer") void guest_answer(void *at);
 // The engine lets go of an object that it got so many times. When C# sends it once more at the same moment, C# has a higher number and keeps it.
 GUEST_IMPORT("drop") void guest_drop(int object, int times);
+// A script gave up the question of this number: nobody waits for its answer.
+GUEST_IMPORT("leave") void guest_leave(int id);
 // An error that no call of C# can give back, and a line of a script.
 GUEST_IMPORT("failed") void guest_failed(const char *text, int length);
 GUEST_IMPORT("print") void guest_print(const char *text, int length);

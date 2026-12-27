@@ -1,5 +1,5 @@
 GUEST001: 'Both' cannot be given to guests: it cannot have [Guest] too: one is for what the game gives, the other for what a guest offers
-GUEST001: 'Generic<T>' cannot be given to guests: it is generic
+GUEST001: 'Generic<T>' cannot be given to guests: it is generic; mark a class that extends it and is not
 GUEST001: 'Good' cannot be given to guests: two classes have the name good for guests
 GUEST001: 'HasConstructor' cannot be given to guests: the generator writes its constructor
 GUEST001: 'NameOfAnother' cannot be given to guests: two classes have the name good for guests
@@ -11,18 +11,18 @@ GUEST001: 'Offers.Again(int)' cannot be given to guests: there is a function twi
 GUEST001: 'Offers.Closed()' cannot be given to guests: it has to be public and partial, and nothing else
 GUEST001: 'Offers.Later()' cannot be given to guests: a guest gives its result at once, so it cannot be a Task
 GUEST001: 'Offers.Object()' cannot be given to guests: an object of the game cannot go this way yet; give the guest a number or a text
-GUEST001: 'Offers.When()' cannot be given to guests: its result: guests cannot have the type System.DateTime
+GUEST001: 'Offers.When()' cannot be given to guests: its result: guests cannot have the type System.DateTime; take a long, such as seconds
 GUEST001: 'One' cannot be given to guests: two classes have the name same for guests
 GUEST001: 'Outside.Inside' cannot be given to guests: it stands inside of another type; put it outside
 GUEST001: 'RootStruct' cannot be given to guests: a struct is copied, so guests cannot begin with it: [Guest] without a name
 GUEST001: 'Two' cannot be given to guests: two classes have the name same for guests
 GUEST001: 'Umlaut' cannot be given to guests: guests cannot write its name
-GUEST001: 'WrongField' cannot be given to guests: in the struct WrongField is When: guests cannot have the type System.DateTime
-GUEST002: 'Good.Count' is not there for guests: it is static, and guests have objects only; [GuestHidden] says that this is meant
-GUEST002: 'Good.Died' is not there for guests: guests can use fields, properties and methods only; [GuestHidden] says that this is meant
+GUEST001: 'WrongField' cannot be given to guests: in the struct WrongField is When: guests cannot have the type System.DateTime; take a long, such as seconds
+GUEST002: 'Good.Count' is not there for guests: it is static, and guests have objects only; write a member that is not and uses it; [GuestHidden] says that this is meant
+GUEST002: 'Good.Died' is not there for guests: it is an event; give guests a method that waits for it, such as Task<int> NextHit(); [GuestHidden] says that this is meant
 GUEST002: 'Good.Flags' is not there for guests: the enum Many has [Flags]: give a guest a bool for each; [GuestHidden] says that this is meant
-GUEST002: 'Good.Later()' is not there for guests: its result: guests cannot have the type System.Action; [GuestHidden] says that this is meant
-GUEST002: 'Good.Map' is not there for guests: guests cannot have the type System.Collections.Generic.Dictionary<string, int>; [GuestHidden] says that this is meant
+GUEST002: 'Good.Later()' is not there for guests: its result: guests cannot have the type System.Action; give guests a method that asks, or call a function of the script from C#; [GuestHidden] says that this is meant
+GUEST002: 'Good.Map' is not there for guests: guests cannot have the type System.Collections.Generic.Dictionary<string, int>; take a struct with [Guest], or a list of one with a name and a value; [GuestHidden] says that this is meant
 GUEST002: 'Good.Of<T>()' is not there for guests: it is generic; [GuestHidden] says that this is meant
 GUEST002: 'Good.Other' is not there for guests: guests cannot have the type Plain, which has no [Guest]; [GuestHidden] says that this is meant
 GUEST002: 'Good.Over(string)' is not there for guests: guests have over already; give another name with [Guest("...")]; [GuestHidden] says that this is meant

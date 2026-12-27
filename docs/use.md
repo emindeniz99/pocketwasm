@@ -78,7 +78,7 @@ It works without a thread, so also in a browser. While a call is paused:
 - While it waits for the result of a C# function, you may call the instance, and `Done` often needs that, to make a text in the module's memory. Calls that you begin meanwhile have to end first; then it goes on.
 - `store.AnyOrder = true` takes this rule away, for modules that can take it: threads that have a stack each, or a plugin that knows itself when others may come in. Four calls of one small C program by turns ended in a trap within a second.
 - Each paused call counts against `Limits.Bytes` with its registers.
-- `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance.
+- `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance. A call that waited for C# is no such case for [plugins with `[Guest]`](guests.md#give-it-to-a-compiled-plugin).
 - A state cannot be saved.
 - **Threads:** a `Module` can serve many at the same time; a `Store` with its instances belongs to one at a time.
 - A call that the module makes through C# cannot stop in the middle, because the C# function would have to stop too. It runs to its end on the fuel of `Limits`, and `c.Wait()` in it is a trap.

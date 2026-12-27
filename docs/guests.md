@@ -62,7 +62,7 @@ public sealed partial class Hero
 | `[Guest]` on a class or struct | guests get it from members of others |
 | `[Guest("name")]` on a member | another name. Without it `HpMax` is `hpMax` in scripts and `hp-max` in the `.wit` file |
 | `[GuestHidden]` on a member, or on `get` or `set` alone | no guest sees it. Members that are not public are hidden anyway |
-| `[GuestExports("shop")]` on a class | [the functions that a plugin offers](#call-what-a-plugin-offers) to the game |
+| `[GuestExports("market")]` on a class | [the functions that a plugin offers](#call-what-a-plugin-offers) to the game |
 | `[GuestCanFail]` on a method | an exception is an answer for compiled guests: `Result` in Rust. Scripts always get an error |
 
 A type with `[Guest]` is `partial`, stands in no other type and is not generic. When a member cannot be given, the compiler warns with `GUEST002` and says why, and the other members work. `GUEST001` is an error, and its text says what to change.
@@ -85,6 +85,10 @@ A type with `[Guest]` is `partial`, stands in no other type and is not generic. 
 | `Task<T>`, `ValueTask<T>` | the plain `T`, and the plugin waits | promise | the line waits |
 
 **An object in a struct.** `Hit { Hero Who; int Points; }` works. When only guests give the struct, they lend the hero, `borrow<hero>` in the `.wit` file. When C# gives it too, the hero in it belongs to the guest, and a guest that gives such a struct back gives its hero away. Scripts notice nothing of this.
+
+**Defaults.** `Level(int? level = 5)` is 5 for a script that leaves the argument out, and null for one that writes `null` or `nil`. Where the type has no null, both give the default.
+
+**A method called `Then`** needs another name for guests, `[Guest("next")]`: `await` in JavaScript asks each object for `then` and calls it.
 
 **Not there:** delegates and events, dictionaries, `Span`, static members, generics, `ref` and `out`, indexers, and enums with `[Flags]`. For an event, give guests a method that asks, or call a function of the script from C#.
 
@@ -111,6 +115,8 @@ while (!call.RunFor(2))
 
 When the task fails and the method has no `[GuestCanFail]`, `Update` throws its exception and the call of the plugin ends. When you stop a call that waits, its answer is thrown away.
 
+**A plugin that such a thing happened to** goes on, when it exports its stack: add `-Wl,--export=__stack_pointer` for C and C++, and `RUSTFLAGS="-C link-arg=--export=__stack_pointer"` for Rust. A call that an exception, a trap or `Stop` ends leaves the plugin's own stack in its memory where it stood. C# puts it back when no call is open. Without the export some hundred or thousand of such calls use the stack up, so make a new instance after each. A component that `join.wasm` made plain has no such export. What the call had taken with `malloc` stays taken in either case.
+
 **The files for who writes the plugin.** *Tools > WebAssembly > Write Files For Guests* in Unity writes `game.wit`, `game.d.ts` and `game.d.lua`. Elsewhere set the define `GUEST_FILES` and call `WasmCore.Generated.GuestFiles.Write(folder)`. No finished game has them.
 
 [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) 0.58 makes the guest's side of `game.wit`:
@@ -134,8 +140,8 @@ In C the names are long, such as `guest_game_game_pay`. A `#define` for each fun
 A class with `[GuestExports]` is the other direction: you write the methods without a body, and the generator writes them.
 
 ```csharp
-[GuestExports("shop")]
-public sealed partial class Shop
+[GuestExports("market")]
+public sealed partial class Market
 {
     public partial Offer[] Offers(int level);
 
@@ -145,15 +151,15 @@ public sealed partial class Shop
 ```
 
 ```csharp
-var shop = new Shop(plugin); // an Instance
-Offer[] offers = shop.Offers(3);
-string thanks = shop.Buy(offers[0].Name);
+var market = new Market(plugin); // an Instance
+Offer[] offers = market.Offers(3);
+string thanks = market.Buy(offers[0].Name);
 ```
 
-- **For who writes the plugin** there is `shop.wit`, written with the other files. It has `export shop;` where `game.wit` has `import game;`. In Rust, `wit_bindgen::generate!` makes a trait of it.
-- **For a module that exists already**, give the whole name of its interface: `[GuestExports("aprv:verifier/verify@0.2.0")]`. Then there is no file to write. `test/Verifier` calls a program of 3 MB this way that nobody made for this engine.
+- **For who writes the plugin** there is `market.wit`, written with the other files. It has `export market;` where `game.wit` has `import game;`. In Rust, `wit_bindgen::generate!` makes a trait of it.
+- **For a module that exists already**, give the whole name of its interface: `[GuestExports("aprv:verifier/verify@0.2.0")]`. Then there is no file to write. `test/Verifier` calls a program of 3 MB this way that nobody made for this engine. A component works too, after [join.wasm](../plugins/components/join/README.md) made a plain module of it.
 - **With `[GuestCanFail]`** the plugin gives a `result`, and its error is a `GuestFailed` in C#. The plugin goes on after it. A `WasmTrap` ends a plugin, as everywhere.
-- **The constructor looks for each function**, and a missing one is an error there. `new Shop(plugin, canLack: true)` is for plugins that are older than the game: ask `shop.Has(nameof(shop.Buy))` first.
+- **The constructor looks for each function**, and a missing one is an error there. `new Market(plugin, canLack: true)` is for plugins that are older than the game: ask `market.Has(nameof(market.Buy))` first.
 - **The types** are those of the table above, without objects of the game and without `Task`. A plugin that waits for an answer inside of such a call ends in a trap; begin its function with `plugin.Begin` instead.
 - **What the plugin gives is checked** like what it gives to a class with `[Guest]`. The limit `MostBytes` is that of the `GuestHost` that you can pass to the constructor.
 
@@ -173,7 +179,7 @@ object answer = scripts.Call("onHit", hero, 5); // a global function of the scri
 scripts.Update(); // in each frame: answers that came
 ```
 
-`Run` gives the last value of the script, `Call` what the function returns. A name with a dot works too: `Call("shop.open")` calls it with `shop` as `this` in JavaScript. For an enum, give its name as a text, and for a dictionary a `Dictionary<string, object>`.
+`Run` gives the last value of the script, `Call` what the function returns. A name with a dot works too: `Call("shop.open")` calls it with `shop` as `this` in JavaScript. For an enum, give its name as a text, and for a dictionary a `Dictionary<string, object>`. A script gives lists as arrays; a `Map` or a `Set` is an error.
 
 **Errors.** A script's error is a `ScriptError` with the place in the script. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
 
@@ -239,7 +245,8 @@ public sealed partial class Events
 A guest is not trusted. It can call the members of the class and nothing else.
 
 - **An object of the game is a number.** C# keeps a table for each guest and compares the type at each use. A number that the guest does not hold ends in a trap or, for scripts, in an error.
-- **A script that forgets an object lets it go:** the engine's collector tells C#. C# counts how often it sent an object, so one that comes back at that moment stays. When the table is full, C# asks the engine to collect. If that does not help, the call fails. `MostObjects` is 10,000.
+- **A script that forgets an object lets it go:** the engine's collector tells C#. C# counts how often it sent an object, so one that comes back at that moment stays. `MostObjects` is 10,000. When there are a quarter more, C# asks the engine to collect. If more than 10,000 stay, the call fails.
+- **Scripts may wait for 10,000 answers at a time,** `MostQuestions`. One more is an error, and your method is not called.
 - **What the arguments of a call take in C# is limited** by `MostBytes`, 16 MB. Lengths and places are checked before C# makes anything, and copies cost fuel.
 - **A wrong value is an error with its place:** `pay: argument 1 should be a whole number from -2147483648 to 2147483647 and is a text`.
 

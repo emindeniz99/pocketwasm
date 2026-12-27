@@ -63,12 +63,12 @@ namespace OneClass
 
     //@ docs/guests.md: [Guest("game")] // what guests begin with
     //@ docs/guests.md: [Guest("events")]
-    //@ docs/guests.md: [GuestExports("shop")]
+    //@ docs/guests.md: [GuestExports("market")]
     static class Offered
     {
         public static string Play(Instance plugin)
         {
-            //@ docs/guests.md: var shop = new Shop(plugin);
+            //@ docs/guests.md: var market = new Market(plugin);
             return offers.Length + thanks;
         }
     }
@@ -78,6 +78,31 @@ namespace OneClass
         public bool OpenScreen(string name, string data)
         {
             return name == "shop";
+        }
+    }
+}
+
+// A component that was published as a module, with the C# of the converter: its names are those of the loader.
+namespace Published
+{
+    using WasmCore.Converted;
+
+    static class Shop
+    {
+        public static int Downloads;
+
+        public static string Offer(byte[] publicKey, byte[] published)
+        {
+            byte[] Download(string name)
+            {
+                Downloads++;
+                return published;
+            }
+            var game = new ComponentImports()
+                .Add("game:shop/host@1.0.0", "log", c => null)
+                .Add("game:shop/host@1.0.0", "price", c => 23u);
+            //@ docs/publish-component.md: FileCheck isOurs = Signature.Of(publicKey);
+            return ((Case)plugin.Call("game:shop/shop@1.0.0#buy", "sword", 30u)).Value + " " + Downloads;
         }
     }
 }
@@ -366,6 +391,19 @@ static class Pages
         );
         Is("a wrong type", Throws(() => plugin.Call("game:shop/shop@1.0.0#offers", "three")), "ArgumentException");
         Is("and it is over", Throws(() => plugin.Call("game:shop/shop@1.0.0#offers", 3u)), "WasmTrap");
+
+        byte[] key = Convert.FromBase64String(File.ReadAllText(Path.Combine(cases, "public.txt"))),
+            published = Bytes("published.wasm");
+        Is("a published component", Published.Shop.Offer(key, published), "7 1");
+        Is("and at the next start from the phone", Published.Shop.Offer(key, null), "7 1");
+        // Somebody changes the file on the phone.
+        foreach (string kept in Directory.GetFiles(Application.persistentDataPath, "shop*"))
+        {
+            byte[] all = File.ReadAllBytes(kept);
+            all[all.Length / 2] ^= 1;
+            File.WriteAllBytes(kept, all);
+        }
+        Is("a changed one is downloaded again", Published.Shop.Offer(key, published), "7 2");
     }
 
     static string Throws(Action act)
