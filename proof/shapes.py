@@ -62,6 +62,9 @@ def makers(c):
     for op in range(0x51, 0x5B):
         r.append(("i64." + OPS[op][0], I32, [p, q, (op,)]))
         r.append(("i64." + OPS[op][0] + " const eqz", I32, [p, ("const", I64, c(I64)), (op,), (0x45,)]))
+    # The number of a constant is a cell too, and may look like an instruction.
+    long = lambda: [("const", I64, c(I64)), ("set", 2)]
+    r += [("and, a constant, eqz", I32, [x, y, (0x71,)] + long() + [(0x45,)]), ("i64.eqz, a constant, eqz", I32, [q, (0x50,)] + long() + [(0x45,)]), ("lt_s, a constant", I32, [x, y, (0x48,)] + long()), ("add const, a constant", I32, [x, ("const", I32, c(I32)), (0x6A,)] + long())]
     r += [("f32.lt", I32, [("get", 4), ("const", F32, c(F32)), (0x5D,)]), ("f64.ge eqz", I32, [("get", 5), ("const", F64, c(F64)), (0x66,), (0x45,)])]
     r += [("i64.get", I64, [p]), ("i64.const", I64, [("const", I64, c(I64))]), ("i64.and", I64, [p, q, (0x83,)]), ("i64.shl const", I64, [p, ("const", I64, c(I64)), (0x86,)]), ("i64.add const", I64, [p, ("const", I64, c(I64)), (0x7C,)]), ("i64.global", I64, [("global.get", 1)]), ("extend", I64, [x, ("const", I32, c(I32)), (0x6A,), (0xAD,)])]
     return r
@@ -91,9 +94,9 @@ def takers(c, t):
         r += [("store at %x" % op, [], [("get", FIRST[FIRST_STORE[op][0]]), (op, c(I32))])]
         if FIRST_STORE[op][0] == I32:
             r += [("store it %x" % op, [], [("set", 1), x, y, (op, c(I32))])]
-    r += [("br_if", [I32], [("set", 1), ("block", None, [y, ("br_if", 0), x, ("return",)]), y]), ("if", [I32], [("if", I32, [x], [y])]), ("if without else", [I32], [("if", None, [y, ("set", 0)]), x]), ("select", [I32], [("set", 1), x, k(), y, ("select",)]), ("select no", [I32], [y, ("select",)] if False else [("set", 1), x, y, k(), ("select",)])]
+    r += [("br_if", [I32], [("set", 1), ("block", None, [y, ("br_if", 0), x, ("return",)]), y]), ("if", [I32], [("if", I32, [x], [y])]), ("if without else", [I32], [("if", None, [y, ("set", 0)]), x]), ("select", [I32], [("set", 1), x, k(), y, ("select",)]), ("select no", [I32], [("set", 1), x, y, k(), ("select",)])]
     r += [("br_if with a value", [I32], [("set", 1), ("block", I32, [x, y, ("br_if", 0), ("drop",), k()])]), ("br_table", [I32], [("set", 1), ("block", None, [("block", None, [y, ("br_table", [0, 1, 0])]), x, ("return",)]), y]), ("br_table with a value", [I32], [("set", 1), ("block", I32, [("block", I32, [k(), y, ("br_table", [0, 1, 1])]), k(), (0x6A,)])])]
-    r += [("call last", [I32], [("set", 1), x, y, ("call", 0)]), ("call first", [I32], [y, ("call", 0)]), ("call_indirect", [I32], [("set", 1), x, y, k(), ("call_indirect", 0)] if False else [("set", 1), x, x, y, ("drop",), y, ("call", 0)]), ("grow", [I32], [("grow",)]), ("size", [I32, I32], [("size",)])]
+    r += [("call last", [I32], [("set", 1), x, y, ("call", 0)]), ("call first", [I32], [y, ("call", 0)]), ("call with a copy", [I32], [("set", 1), x, x, y, ("drop",), y, ("call", 0)]), ("grow", [I32], [("grow",)]), ("size", [I32, I32], [("size",)])]
     return r
 
 
@@ -123,7 +126,7 @@ def all():
             forms = [[a, b], [a, a], [a, k], [k, a], [k, ("const", takes[0], c(takes[0]))]]
         for i, f in enumerate(forms):
             add("%s.%s %d" % (takes[0], n, i), [gives], f + [(op,)])
-            add("%s.%s %d in a loop" % (takes[0], n, i), [gives], [("loop", gives, f + [(op,)] + [("get", 1), ("br_if", 0)])] if False else [("loop", gives, f + [(op,)])])
+            add("%s.%s %d in a loop" % (takes[0], n, i), [gives], [("loop", gives, f + [(op,)])])
     for op, (t, n) in FIRST_LOAD.items():
         for at in ([("get", 0)], [("const", I32, c(I32))]):
             add("load %x" % op, [t], at + [(op, c(I32))])
@@ -166,6 +169,9 @@ def all():
         [("block", two, [y, ("if", two, [x, k(), ("br", 1)], [k(), y])]), (0x6B,)],
         [x, y, ("if", None, [k(), ("set", 0)]), x, (0x6B,)],
         [x, k(), ("set", 0), x, (0x6B,)],
+        [x, y, ("set", 0), x, (0x6B,)],
+        [x, x, y, x, ("set", 1), ("set", 0), (0x6B,), x, (0x6B,), y, (0x73,)],
+        [y, x, x, k(), (0x6A,), ("set", 0), x, (0x6B,), (0x73,)],
         [x, x, x, k(), (0x6A,), ("tee", 0), (0x6A,), (0x6B,), x, (0x73,)],
     ]):
         add("several %d" % i, [I32], body, types=[two, loop])

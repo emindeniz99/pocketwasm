@@ -37,6 +37,10 @@ def calculated(ctx, op, x, y):
         if op == 0xB3:
             return bv(convert(ctx, "r4", V(64, z3.ZeroExt(32, x))))
         return bv(convert(ctx, "r4" if gives == F32 else "r8", F(32, x, True) if name == "convert_u" else V(x.size(), x)))
+    if name == "rotl":
+        # As the main loop writes it, so that a product of it is the same term. instructions.py has the proof with the standard's words.
+        w = x.size()
+        return x << (y & w - 1) | z3.LShR(x, w - (y & w - 1) & w - 1)
     if name == "mul":
         return bv(product(ctx, V(x.size(), x), V(y.size(), y)))
     return number(ctx, op, x, y)
