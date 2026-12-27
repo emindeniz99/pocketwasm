@@ -12,4 +12,4 @@ dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:
 # With its switch RealFolder.cs has to compile too.
 { echo '#define NO_LISTS'; cat "$files/RealFolder.cs"; } > "$out/RealFolder.cs"; dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Real=$out/RealFolder.cs" -o "$out/less" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 [ -z "${CUT:-}" ] || { dotnet "$out/program/wasi.dll" "${arguments[@]:0:4}" cuts $CUT; exit; }
-"$here/small.sh" dotnet "$out/program/wasi.dll" "${arguments[@]}"
+"$here/small.sh" "$here/../memory.sh" "$out/files" dotnet "$out/program/wasi.dll" "${arguments[@]}"

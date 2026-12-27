@@ -143,8 +143,11 @@ static partial class Program
     {
         // Random programs beside a dictionary, with an end or a fault somewhere: Model.cs. FUZZ in run.sh does more of them.
         // With the restarts and refusals too, and three things in a row.
-        foreach (string kinds in new[] { "n", "khat", "ft", "s", "khatr", "feo", "flo", "khafelstor" })
+        // Two parts for run.sh, which gives each a core.
+        foreach (string kinds in new[] { "n", "khat", "ft", "s" })
             Test("random/" + kinds, () => Fuzz(kinds, 1, 150, out _));
+        foreach (string kinds in new[] { "khatr", "feo", "flo", "khafelstor" })
+            Test("mixed/" + kinds, () => Fuzz(kinds, 1, 150, out _));
         Device();
         States();
         Game();
@@ -985,12 +988,11 @@ static partial class Program
             }
             for (int i = 0; i < 300; i++)
                 app["close", app.Open("f" + i, Create | Writes, (int)at), -1].ToString();
-            var watch = Stopwatch.StartNew();
+            long since = Worked();
             string end = End(() => s.FileNames());
             s.Close();
-            return end == "IOException" && watch.ElapsedMilliseconds < 10000
-                ? null
-                : "68 MB of names: '" + end + "' after " + watch.ElapsedMilliseconds + " ms";
+            long took = Worked() - since;
+            return end == "IOException" && took < 10000 ? null : "68 MB of names: '" + end + "' after " + took + " ms";
         });
         // Each name costs an index, and 2 KB of the limit. The paths of all files together have no limit.
         Test("program/FileNames of deep folders", () =>

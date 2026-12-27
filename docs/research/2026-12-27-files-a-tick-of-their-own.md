@@ -12,6 +12,8 @@
 
 `files.wasm`, 10 KB, goes with them.
 
+**A game that keeps files pays 1 to 3 KB for the split:** Tiny went from 126.7 to 127.6 KB and Full from 197.8 to 200.5 (Minimal, `tools/sizes.py try` on both cores). 0.3 to 1.3 of it is `Answer` in `Services.cs`, which stands in for `files.wasm` when there is no `Folder`. So a program that opens no files runs without the module, also with the tick on. For the rest I have no single cause: the functions that both halves use stand on their own now.
+
 **Who needs files in Tiny?** I looked for each use of `Services` in the languages, the samples, the events and `ScriptHost`:
 
 - **The events do.** `UnityGame.cs` keeps what an event saves with `WriteFile`, and the settings page promises that events run in Tiny.

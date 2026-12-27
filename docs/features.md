@@ -44,7 +44,7 @@ The tests are the official ones, without those about the text format. For 50 of 
 | Kept modules (Loader) | 5.0 | 5.9 | programs that already use files get it for almost nothing |
 | Modules from a server, in the component | 6.2 | 6.6 |  |
 | Signatures with Ed25519 | 6.6 | 9.3 | no expert has checked it |
-| Component Model | 99.5 | 93.7 | [docs/components.md](components.md) |
+| Component Model | 99.6 | 93.6 | [docs/components.md](components.md) |
 | **The package with all of it**, without the lines with a define that adds | 200.5 | 194.3 |  |
 
 ## What is not there
