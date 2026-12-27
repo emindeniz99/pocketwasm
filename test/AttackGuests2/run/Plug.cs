@@ -202,14 +202,21 @@ static class Plug
     static void Shared(Tests tests)
     {
         // A plugin and an engine for scripts in one store: the plugin stands in the middle when the frame gives scripts their answers.
-        foreach (bool lua in new[] { false, true })
+        foreach (string of in Script.Languages)
         {
             var game = new Game();
             var store = new Store(new Limits());
             var host = new GuestHost();
             Instance p = Start(game, host, null, store);
-            ScriptHost s = Script.New(game, lua, out _, null, store);
-            s.Run(lua ? "game.say(game.ask('a'))" : "(async () => game.say(await game.ask('a')))(); 1");
+            ScriptHost s = Script.New(game, of, out _, null, store);
+            s.Run(
+                Script.Of(
+                    of,
+                    "(async () => game.say(await game.ask('a')))(); 1",
+                    "game.say(game.ask('a'))",
+                    "game.say(await game.ask('a'))"
+                )
+            );
             Execution x = p.Begin("spin", 100000);
             x.Run(1000);
             game.Asked[0].SetResult("answer");
@@ -217,7 +224,7 @@ static class Plug
             while (!x.Run(1000000)) { }
             end = End(s.Update);
             tests.Same(
-                "an answer for a script while a plugin of its store is paused, " + (lua ? "lua" : "js"),
+                "an answer for a script while a plugin of its store is paused, " + of,
                 string.Join("", game.Said),
                 "answer"
             );

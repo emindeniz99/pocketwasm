@@ -16,6 +16,10 @@ public partial struct Cell
 {
     public int X;
     public int Y;
+
+    // A word of Python.
+    [Guest("from")]
+    public int From;
 }
 
 [Guest]
@@ -230,7 +234,17 @@ public partial class Game
 
     public Cell First()
     {
-        return new Cell { X = 3, Y = 4 };
+        return new Cell
+        {
+            X = 3,
+            Y = 4,
+            From = 6,
+        };
+    }
+
+    public int Move(Cell cell)
+    {
+        return cell.From + 1;
     }
 
     public Mode Now { get; set; } = Mode.VeryHard;

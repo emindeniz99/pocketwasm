@@ -1,5 +1,6 @@
-// FOLDER KNOWN PART: plug, js, lua, crowd or chaos. files FOLDER writes the files for guests.
+// FOLDER KNOWN PART: plug, js, lua, python, crowd or chaos. files FOLDER writes the files for guests.
 using System;
+using System.Linq;
 
 static class Program
 {
@@ -13,12 +14,15 @@ static class Program
             return 0;
         }
         int bad = 0;
-        foreach (string part in a.Length > 2 ? new[] { a[2] } : new[] { "plug", "js", "lua", "crowd", "chaos" })
+        Script.From(a[0]);
+        foreach (
+            string part in a.Length > 2 ? new[] { a[2] } : Script.Languages.Concat(new[] { "plug", "crowd", "chaos" })
+        )
             bad |=
                 part == "plug" ? Plug.All(a[0], a[1])
                 : part == "chaos" ? Chaos.All(a[0], a[1])
                 : part == "crowd" ? Crowd.All(a[0], a[1])
-                : Script.All(a[0], a[1], part == "lua");
+                : Script.All(a[0], a[1], part);
         return bad;
     }
 }

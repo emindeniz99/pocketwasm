@@ -1,4 +1,4 @@
-// Scripts in QuickJS and in Lua: what they reach, how they wait, what they cost.
+// Scripts in QuickJS, in Lua and in Python: what they reach, how they wait, what they cost.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -17,14 +17,32 @@ static class Script
         folder = f;
     }
 
-    public static ScriptHost New(Game game, bool lua, out Instance engine, Limits limits = null, Store store = null)
+    /// <summary>js, lua, and python when test/Guests/python.sh has it.</summary>
+    public static IEnumerable<string> Languages
     {
-        string file = lua ? "lua.wasm" : "quickjs.wasm";
+        get
+        {
+            return new[] { "js", "lua", "python" }.Where(l =>
+                l != "python" || File.Exists(Path.Combine(folder, "python.wasm"))
+            );
+        }
+    }
+
+    public static string Of(string language, string js, string lua, string python)
+    {
+        return language == "lua" ? lua
+            : language == "python" ? python
+            : js;
+    }
+
+    public static ScriptHost New(Game game, string of, out Instance engine, Limits limits = null, Store store = null)
+    {
+        string file = Of(of, "quickjs.wasm", "lua.wasm", "python.wasm");
         if (!modules.TryGetValue(file, out Module module))
             modules[file] = module = new Module(File.ReadAllBytes(Path.Combine(folder, file)));
         var scripts = new ScriptHost().Give(game);
         Imports imports = scripts.AddTo(new Imports());
-        if (!lua)
+        if (of != "lua")
             new Wasi().AddTo(imports, module);
         engine = new Instance(
             module,
@@ -63,30 +81,40 @@ static class Script
         }
     }
 
-    static bool isLua;
+    static string language;
     static Tests tests;
 
-    static string Of(string js, string lua)
+    static bool isLua
     {
-        return isLua ? lua : js;
+        get { return language == "lua"; }
+    }
+
+    static bool isPython
+    {
+        get { return language == "python"; }
+    }
+
+    static string Of(string js, string lua, string python)
+    {
+        return Of(language, js, lua, python);
     }
 
     static ScriptHost New(Game game, Limits limits = null)
     {
-        return New(game, isLua, out _, limits);
+        return New(game, language, out _, limits);
     }
 
     // What a script gives, in an engine of its own.
-    static object Run(string js, string lua, Game game = null)
+    static object Run(string js, string lua, string python = "")
     {
-        return Get(() => New(game ?? new Game()).Run(Of(js, lua)));
+        return Get(() => New(new Game()).Run(Of(js, lua, python)));
     }
 
-    public static int All(string from, string known, bool lua)
+    public static int All(string from, string known, string of)
     {
         folder = from;
-        isLua = lua;
-        tests = new Tests(known, lua ? "lua" : "js");
+        language = of;
+        tests = new Tests(known, of);
         Reach();
         Values();
         Arrays();
@@ -101,7 +129,9 @@ static class Script
     static void Reach()
     {
         // Every name that an object of the game knows.
-        if (!isLua)
+        if (isPython)
+            Python();
+        else if (!isLua)
         {
             tests.Same(
                 "names of a hero",
@@ -200,7 +230,8 @@ static class Script
             "members named __proto__, constructor, __index and toString",
             Run(
                 "const o = game.odd(); [o.__proto__, o.constructor(), o.__index(), o.toString(), o.plain()].join()",
-                "local o = game.odd() return table.concat({ o.__proto__, o:constructor(), o:__index(), o:toString(), o:plain() }, ',')"
+                "local o = game.odd() return table.concat({ o.__proto__, o:constructor(), o:__index(), o:toString(), o:plain() }, ',')",
+                "o = game.odd()\n','.join(map(str, [o.__proto__, o.constructor(), o.__index(), o.toString(), o.plain()]))"
             ),
             "1,2,3,odd,4"
         );
@@ -212,7 +243,8 @@ static class Script
             q.Run(
                 Of(
                     "async function f() { return game.quest() } f().then(q => game.say('quest ' + q.number()), e => game.say(e.message)); 1",
-                    "game.say('quest ' .. game.quest():number())"
+                    "game.say('quest ' .. game.quest():number())",
+                    "game.say(f'quest {game.quest().number()}')"
                 )
             )
         );
@@ -222,11 +254,13 @@ static class Script
         game = new Game();
         ScriptHost one1 = New(game),
             two = New(new Game());
-        one1.Run(Of("var mine = game.make()", "mine = game.make()"));
-        var hero = (Hero)one1.Run(Of("mine", "return mine"));
+        one1.Run(Of("var mine = game.make()", "mine = game.make()", "mine = game.make()"));
+        if (isPython)
+            two.Run("def same(a, b): return a is b");
+        var hero = (Hero)one1.Run(Of("mine", "return mine", "mine"));
         tests.Same(
             "an object of another engine by C#",
-            Get(() => two.Call(Of("Object.is", "rawequal"), hero, hero)),
+            Get(() => two.Call(Of("Object.is", "rawequal", "same"), hero, hero)),
             true
         );
         tests.Check("it is counted there", two.Objects >= 1);
@@ -237,7 +271,8 @@ static class Script
             !(
                 Run(
                     "try { game.raise('why') } catch (e) { String(e.stack) + Reflect.ownKeys(e).join() }",
-                    "local ok, e = pcall(game.raise, 'why') return e"
+                    "local ok, e = pcall(game.raise, 'why') return e",
+                    "try: game.raise_('why')\nexcept GameError as e: r = repr(e) + str(e) + str(e.__dict__)\nr"
                 ) + ""
             ).Contains("Game.cs"),
             ""
@@ -248,10 +283,205 @@ static class Script
             "a struct is a copy",
             Run(
                 "const c = game.first(); c.x = 9; game.first().x",
-                "local c = game.first() c.x = 9 return game.first().x"
+                "local c = game.first() c.x = 9 return game.first().x",
+                "c = game.first()\nc.x = 9\ngame.first().x"
             ),
             3.0
         );
+    }
+
+    // ---- what only Python has
+
+    static void Python()
+    {
+        tests.Same(
+            "names of a hero",
+            Run("", "", "' '.join(sorted(n for n in dir(game.find()) if n[0] != '_'))"),
+            "heal hp name self"
+        );
+        tests.Same(
+            "a hidden member by its name",
+            Run(
+                "",
+                "",
+                "str([getattr(game.find(), n, None) for n in ('secret', 'Secret', 'get_Secret', 'Hp', 'raise')])"
+            ),
+            "[None, None, None, None, None]"
+        );
+        foreach (
+            (string what, string code, string want) in new[]
+            {
+                ("a method of a vault for a hero", "type(game.vault()).label(game.find())", "object is not"),
+                ("a field of a vault for a hero", "type(game.vault()).coins.__get__(game.find())", "TypeError"),
+                ("a hero that becomes a vault", "game.find().__class__ = type(game.vault())", "TypeError"),
+                ("a class made of Hero", "class Mine(type(game.find())): pass", "TypeError"),
+                ("a hero that no game made", "type(game.find())()", "TypeError"),
+                ("a hero by object.__new__", "object.__new__(type(game.find()))", "TypeError"),
+                ("a new method for all heroes", "type(game.find()).heal = lambda self, x: 5", "TypeError"),
+                ("a new field for a hero", "game.find().mine = 5", "AttributeError"),
+                ("a setter that is hidden", "game.find().hp = 500", "AttributeError"),
+                ("a copy of a hero", "import copy; copy.copy(game.make()).hp", "TypeError"),
+                (
+                    "compiled code by marshal",
+                    "import marshal; exec(marshal.loads(marshal.dumps(compile('5', '', 'exec'))))",
+                    "compiled"
+                ),
+                ("compiled code by replace", "def f(): return 5\nf.__code__.replace(co_code=b'\\0' * 8)", "compiled"),
+                (
+                    "compiled code by copy.replace",
+                    "import copy\ndef f(): return 5\ncopy.replace(f.__code__, co_consts=())",
+                    "compiled"
+                ),
+                (
+                    "compiled code by its class",
+                    "c = (lambda: 5).__code__; type(c)(0, 0, 0, 0, 1, 0, b'\\0' * 8, (), (), (), '', '', '', 1, b'', b'')",
+                    "compiled"
+                ),
+                ("compiled code for the importer", "import _imp; _imp.get_frozen_object('x', b'c')", "TypeError"),
+                (
+                    "compiled code for a new importer",
+                    "import sys\nold = sys.modules.pop('_imp')\nimport _imp\n_imp.get_frozen_object('x', b'\\x63' + b'\\0' * 90)",
+                    "Error"
+                ),
+                (
+                    "a function whose cells are missing",
+                    "import types\ndef a(x): return lambda: x\ntypes.FunctionType(a(1).__code__, {})()",
+                    "TypeError"
+                ),
+            }
+        )
+        {
+            object got = Run("", "", code);
+            tests.Check(what, (got + "").StartsWith("ScriptError") && (got + "").Contains(want), got + "");
+        }
+        tests.Same("exec and eval of text", Run("", "", "exec('x = 5')\neval('x + 1')"), 6.0);
+        // What a script finds with the collector's help are lists of ours too. It can break them, and not the engine.
+        foreach (
+            string one in new[]
+            {
+                "import gc\nfor x in gc.get_objects():\n  if type(x) is dict and any(type(v).__name__ == 'Answer' for v in x.values()):\n    for k in list(x): x[k] = 5",
+                "import gc\nfor x in gc.get_objects():\n  if type(x) is dict and any(type(v).__name__ == 'Answer' for v in x.values()): x.clear()",
+                "import gc\nfor x in gc.get_objects():\n  if type(x).__name__ == 'Answer':\n    for y in gc.get_referents(x):\n      if type(y) is list: y[:] = [5]",
+                "import gc\nfor x in gc.get_objects():\n  if type(x).__name__ == 'Answer':\n    for y in gc.get_referents(x):\n      if type(y) is list: y[:] = [5, 6, None, None]",
+                "import gc\nfor x in gc.get_objects():\n  if type(x).__name__ == 'Answer':\n    for y in gc.get_referents(x):\n      if type(y) is list: y.append(y)",
+                "import gc\nfor x in gc.get_objects():\n  if type(x) is list and not x: x.append(5)",
+            }
+        )
+        {
+            var game = new Game();
+            ScriptHost s = New(game);
+            s.Failed += e => { };
+            string end = End(() =>
+                s.Run(
+                    "async def one(): game.say(await game.ask('a'))\nkept = [create_task(one()), create_task(one())]\nNone"
+                )
+            );
+            end += End(() => s.Run(one));
+            foreach (TaskCompletionSource<string> t in game.Asked)
+                t.SetResult("yes");
+            end += End(s.Update);
+            tests.Check(
+                "the engine lives after " + one.Substring(one.LastIndexOf('\n') + 1).Trim() + " in what gc shows",
+                !end.Contains("unreachable") && !end.Contains("outside") && 2.0.Equals(Get(() => s.Run("1 + 1"))),
+                end + " " + Get(() => s.Run("1 + 1"))
+            );
+        }
+        // Coroutines that a script handles itself.
+        foreach (
+            (string what, string code) in new[]
+            {
+                ("closes what waits", "c = one('a'); create_task(c); c.close()\nNone"),
+                ("sends to what waits", "c = one('a'); create_task(c)\ntry: c.send(1)\nexcept Exception: pass\nNone"),
+                (
+                    "throws into what waits",
+                    "c = one('a'); create_task(c)\ntry: c.throw(ValueError('x'))\nexcept ValueError: pass\nNone"
+                ),
+                ("runs one by hand", "c = one('a'); c.send(None); del c"),
+                ("gives one to two tasks", "c = one('a'); create_task(c); create_task(c)\nNone"),
+                ("waits for itself", "async def me(): await mine\nmine = create_task(me())\nNone"),
+                (
+                    "lets two wait for each other",
+                    "async def a(): await y\nasync def b(): await x\nasync def go():\n  global x, y\n  await game.ask('a')\n  y = create_task(b()); x = create_task(a())\ngo()"
+                ),
+                ("forgets the answer", "game.ask('a')\nNone"),
+            }
+        )
+        {
+            var game = new Game();
+            ScriptHost s = New(game);
+            s.Failed += e => { };
+            string end = End(() => s.Run("async def one(x): game.say(await game.ask(x))\n" + code));
+            foreach (TaskCompletionSource<string> t in game.Asked)
+                t.TrySetResult("yes");
+            end += End(s.Update);
+            object two = Get(() => s.Run("game.say(await game.ask('b'))"));
+            game.Asked.Last().SetResult("then");
+            end += End(s.Update);
+            tests.Check(
+                "a script " + what,
+                !end.Contains("WasmTrap") && !s.IsWaiting && game.Said.Contains("then"),
+                end + " " + string.Join("|", game.Said) + " " + s.IsWaiting + " " + two
+            );
+        }
+        {
+            var game = new Game();
+            ScriptHost s = New(game);
+            s.Run("async def f(): game.say(await create_task(game.ask('a')))\nf()");
+            game.Asked[0].SetResult("yes");
+            s.Update();
+            tests.Same("a question as a task", string.Join("|", game.Said), "yes");
+        }
+        // C# names that Python has for itself.
+        tests.Same(
+            "a field of a struct whose name is a word of Python",
+            Run("", "", "game.first().from_ + game.move(game.first())"),
+            13.0
+        );
+    }
+
+    static void Kinds()
+    {
+        tests.Same(
+            "names that are words of Python",
+            Run(
+                "",
+                "",
+                "import dataclasses\n@dataclasses.dataclass\nclass C:\n  x: int\n  y: int\n  from_: int\ngame.move(C(1, 2, 3)) + game.move({'x': 1, 'y': 2, 'from': 3})"
+            ),
+            8.0
+        );
+        foreach (
+            (string what, string code) in new[]
+            {
+                ("a set", "game.paint({1})"),
+                ("a class made of set", "class S(set): pass\ngame.paint(S())"),
+                ("a frozen set", "game.paint(frozenset())"),
+                ("a generator", "game.paint(c for c in [])"),
+                ("a map", "game.paint(map(int, []))"),
+                ("a range", "game.paint(range(0))"),
+                ("a deque", "import collections; game.paint(collections.deque())"),
+                ("the keys of a dict", "game.paint({}.keys())"),
+                ("a dict for a list", "game.paint({'a': 1})"),
+                ("a date", "import datetime; game.text(datetime.date(2026, 1, 1))"),
+                ("a Decimal", "import decimal; game.add(decimal.Decimal(1), 1)"),
+                ("bytes for a text", "game.text(b'a')"),
+                ("a case of an enum", "import enum\nclass E(enum.Enum): A = 1\ngame.text(E.A)"),
+                ("an error", "game.text(ValueError('a'))"),
+                ("a complex number", "game.add(1j, 1)"),
+                ("NaN as a whole number", "game.add(float('nan'), 1)"),
+                ("Infinity as a whole number", "game.add(float('inf'), 1)"),
+                ("True as a number", "game.add(True, 1)"),
+                ("2^31", "game.add(2 ** 31, 1)"),
+                ("2^64", "game.add(2 ** 64, 1)"),
+                ("a list with None in it", "game.paint([None])"),
+                ("a class", "game.text(str)"),
+                ("half a letter", "game.text('\\ud800')"),
+            }
+        )
+        {
+            object got = Run("", "", code);
+            tests.Check(what, (got + "").StartsWith("ScriptError") && (got + "").Contains("TypeError"), got + "");
+        }
     }
 
     // ---- values
@@ -261,33 +491,51 @@ static class Script
         // Two names in one text.
         tests.Check(
             "a case that is two names",
-            (Run("game.play('easy hard')", "return game.play('easy hard')") + "").StartsWith("ScriptError"),
-            Run("game.play('easy hard')", "return game.play('easy hard')") + ""
+            (Run("game.play('easy hard')", "return game.play('easy hard')", "game.play('easy hard')") + "").StartsWith(
+                "ScriptError"
+            ),
+            Run("game.play('easy hard')", "return game.play('easy hard')", "game.play('easy hard')") + ""
         );
         tests.Check(
             "a case with a blank behind it",
-            (Run("game.play('hard ')", "return game.play('hard ')") + "").StartsWith("ScriptError"),
-            Run("game.play('hard ')", "return game.play('hard ')") + ""
+            (Run("game.play('hard ')", "return game.play('hard ')", "game.play('hard ')") + "").StartsWith(
+                "ScriptError"
+            ),
+            Run("game.play('hard ')", "return game.play('hard ')", "game.play('hard ')") + ""
         );
         tests.Check(
             "an empty case",
-            (Run("game.play('')", "return game.play('')") + "").StartsWith("ScriptError"),
-            Run("game.play('')", "return game.play('')") + ""
+            (Run("game.play('')", "return game.play('')", "game.play('')") + "").StartsWith("ScriptError"),
+            Run("game.play('')", "return game.play('')", "game.play('')") + ""
         );
         tests.Check(
             "a field whose name is two names",
-            (Run("game.paint([{ 'x y': 1, y: 2 }])", "return game.paint({ { ['x y'] = 1, y = 2 } })") + "").StartsWith(
-                "ScriptError"
-            ),
-            Run("game.paint([{ 'x y': 1, y: 2 }])", "return game.paint({ { ['x y'] = 1, y = 2 } })") + ""
+            (
+                Run(
+                    "game.paint([{ 'x y': 1, y: 2 }])",
+                    "return game.paint({ { ['x y'] = 1, y = 2 } })",
+                    "game.paint([{'x y': 1, 'y': 2}])"
+                ) + ""
+            ).StartsWith("ScriptError"),
+            Run(
+                "game.paint([{ 'x y': 1, y: 2 }])",
+                "return game.paint({ { ['x y'] = 1, y = 2 } })",
+                "game.paint([{'x y': 1, 'y': 2}])"
+            ) + ""
         );
 
         // null that a script writes itself is a value, and in C# too.
-        tests.Same("a default for what is left out", Run("game.level()", "return game.level()"), "5");
-        tests.Same("null in place of a default", Run("game.level(null)", "return game.level(nil)"), "none");
+        tests.Same("a default for what is left out", Run("game.level()", "return game.level()", "game.level()"), "5");
+        tests.Same(
+            "null in place of a default",
+            Run("game.level(null)", "return game.level(nil)", "game.level(None)"),
+            "none"
+        );
 
         // Other kinds of things that hold values.
-        if (!isLua)
+        if (isPython)
+            Kinds();
+        else if (!isLua)
             foreach (
                 (string what, string code) in new[]
                 {
@@ -309,8 +557,12 @@ static class Script
             }
         tests.Same(
             "a list of the largest kinds of texts",
-            Run("game.text('\\0\\uffff\\u{1f600}').length", "return utf8.len(game.text('\\0\\u{ffff}\\u{1f600}'))"),
-            isLua ? 3.0 : 4.0
+            Run(
+                "game.text('\\0\\uffff\\u{1f600}').length",
+                "return utf8.len(game.text('\\0\\u{ffff}\\u{1f600}'))",
+                "len(game.text('\\0\\uffff\\U0001f600'))"
+            ),
+            isLua || isPython ? 3.0 : 4.0
         );
     }
 
@@ -321,7 +573,8 @@ static class Script
         s.Run(
             Of(
                 "function count(...a) { return a.length + ' ' + (Array.isArray(a[0]) ? a[0].length : a[0]) }",
-                "function count(...) local a = select(1, ...) return select('#', ...) .. ' ' .. (type(a) == 'table' and #a or tostring(a)) end"
+                "function count(...) local a = select(1, ...) return select('#', ...) .. ' ' .. (type(a) == 'table' and #a or tostring(a)) end",
+                "def count(*a): return f'{len(a)} {len(a[0]) if isinstance(a[0], list) else a[0]}'"
             )
         );
         tests.Same("an array of numbers as an argument", s.Call("count", new[] { 1, 2, 3 }), "1 3");
@@ -330,10 +583,12 @@ static class Script
         tests.Same("an array of heroes as an argument", s.Call("count", new[] { new Hero(), new Hero() }), "1 2");
         tests.Same("a list of texts as an argument", s.Call("count", new List<string> { "a", "b", "c" }), "1 3");
         // An error of several lines.
-        object got = Get(() => s.Run(Of("throw new Error('one\\ntwo')", "error('one\\ntwo')")));
+        object got = Get(() =>
+            s.Run(Of("throw new Error('one\\ntwo')", "error('one\\ntwo')", "raise Exception('one\\ntwo')"))
+        );
         try
         {
-            s.Run(Of("throw new Error('one\\ntwo')", "error('one\\ntwo')"));
+            s.Run(Of("throw new Error('one\\ntwo')", "error('one\\ntwo')", "raise Exception('one\\ntwo')"));
         }
         catch (ScriptError e)
         {
@@ -393,7 +648,8 @@ static class Script
                 s.Run(
                     Of(
                         "(async () => { try { await game.ask('a'); game.say('good') } catch (e) { game.say(e.message) } })(); 1",
-                        "local ok, e = pcall(game.ask, 'a') game.say(ok and 'good' or e)"
+                        "local ok, e = pcall(game.ask, 'a') game.say(ok and 'good' or e)",
+                        "try:\n  await game.ask('a')\n  game.say('good')\nexcept GameError as e: game.say(str(e))"
                     )
                 )
             );
@@ -410,7 +666,8 @@ static class Script
             s.Run(
                 Of(
                     "function other(x) { return 'o' + x } async function go() { const a = await game.ask('1'); const b = game.call(a); const c = await game.ask('2'); game.say(a + b + c + game.call('z')) } go(); 1",
-                    "function other(x) return 'o' .. x end local a = game.ask('1') local b = game.call(a) local c = game.ask('2') game.say(a .. b .. c .. game.call('z'))"
+                    "function other(x) return 'o' .. x end local a = game.ask('1') local b = game.call(a) local c = game.ask('2') game.say(a .. b .. c .. game.call('z'))",
+                    "def other(x): return 'o' + x\nasync def go():\n  a = await game.ask('1')\n  b = game.call(a)\n  c = await game.ask('2')\n  game.say(a + b + c + game.call('z'))\ngo()"
                 )
             );
             tests.Same("a call while the script waits", s.Call("other", "x"), "ox");
@@ -432,7 +689,8 @@ static class Script
             s.Run(
                 Of(
                     "(async () => game.say(await game.ask('3')))(); game.say(game.call('')); 1",
-                    "coroutine.wrap(function() game.say(game.ask('3')) end)() game.say(game.call(''))"
+                    "coroutine.wrap(function() game.say(game.ask('3')) end)() game.say(game.call(''))",
+                    "async def three(): game.say(await game.ask('3'))\ncreate_task(three())\ngame.say(game.call(''))"
                 )
             );
             s.Update();
@@ -451,7 +709,8 @@ static class Script
                 s.Run(
                     Of(
                         "(async () => { const a = await game.ask(''); if (a == '3') throw new Error('three'); game.say(a) })(); 1",
-                        "local a = game.ask('') if a == '3' then error('three') end game.say(a)"
+                        "local a = game.ask('') if a == '3' then error('three') end game.say(a)",
+                        "a = await game.ask('')\nif a == '3': raise Exception('three')\ngame.say(a)"
                     )
                 );
             for (int i = 0; i < 10; i++)
@@ -469,13 +728,15 @@ static class Script
             s.Run(
                 Of(
                     "(async () => { const a = await game.ask(''); game.say(a === null ? 'null' : a.length + '') })(); 1",
-                    "local a = game.ask('') game.say(a == nil and 'null' or #a .. '')"
+                    "local a = game.ask('') game.say(a == nil and 'null' or #a .. '')",
+                    "a = await game.ask('')\ngame.say('null' if a is None else str(len(a)))"
                 )
             );
             s.Run(
                 Of(
                     "(async () => { const a = await game.ask(''); game.say(a === null ? 'null' : a.length + '') })(); 1",
-                    "local a = game.ask('') game.say(a == nil and 'null' or #a .. '')"
+                    "local a = game.ask('') game.say(a == nil and 'null' or #a .. '')",
+                    "a = await game.ask('')\ngame.say('null' if a is None else str(len(a)))"
                 )
             );
             game.Asked[0].SetResult(null);
@@ -509,7 +770,8 @@ static class Script
                 s.Run(
                     Of(
                         "(async () => { const a = await game.ask(''); game.say(a); })(); 1",
-                        "local a = game.ask('') game.say(a)"
+                        "local a = game.ask('') game.say(a)",
+                        "a = await game.ask('')\ngame.say(a)"
                     )
                 );
             s.Update();
@@ -570,30 +832,33 @@ static class Script
     {
         // What C# keeps for questions that nobody answers. The game gives one task for all, so the rest is ours.
         foreach (
-            (string how, string js, string lua) in new[]
+            (string how, string js, string lua, string python) in new[]
             {
                 (
                     "questions that nobody answers",
                     "for (let i = 0; i < 100000; i++) game.never(); game.call('')",
-                    "for i = 1, 1000000 do local c = coroutine.create(game.never) coroutine.resume(c) coroutine.close(c) end game.call('')"
+                    "for i = 1, 1000000 do local c = coroutine.create(game.never) coroutine.resume(c) coroutine.close(c) end game.call('')",
+                    "for i in range(100000):\n  try: game.never()\n  except GameError: pass\ngame.call('')"
                 ),
                 (
                     "questions that a script gives up",
                     "for (let i = 0; i < 100000; i++) game.never(); game.call('')",
-                    "for i = 1, 1000000 do local c = coroutine.create(game.never) coroutine.resume(c) pcall(coroutine.resume, c) end game.call('')"
+                    "for i = 1, 1000000 do local c = coroutine.create(game.never) coroutine.resume(c) pcall(coroutine.resume, c) end game.call('')",
+                    "async def one():\n  try: await game.never()\n  except GameError: pass\nfor i in range(100000):\n  c = one()\n  create_task(c)\n  c.close()\ngame.call('')"
                 ),
                 (
                     "questions where nothing can wait",
                     null,
-                    "local t = { 2, 1 } local f = function() game.never() end for i = 1, 1000000 do pcall(table.sort, t, f) end game.call('')"
+                    "local t = { 2, 1 } local f = function() game.never() end for i = 1, 1000000 do pcall(table.sort, t, f) end game.call('')",
+                    "for i in range(100000):\n  try: sorted([2, 1], key=lambda x: game.never())\n  except (GameError, TypeError): pass\ngame.call('')"
                 ),
             }
         )
         {
-            if (Of(js, lua) == null)
+            if (Of(js, lua, python) == null)
                 continue;
             // On a thread of its own: where a collector takes any number for a reference, something of the one before could stay.
-            var thread = new System.Threading.Thread(() => Unanswered(how, Of(js, lua)), 16 << 20);
+            var thread = new System.Threading.Thread(() => Unanswered(how, Of(js, lua, python)), 16 << 20);
             thread.Start();
             thread.Join();
         }
@@ -607,23 +872,32 @@ static class Script
                 End(() => s.Run(code));
                 return watch.Elapsed.TotalSeconds;
             }
-            double plain = time(Of("for (;;);", "while true do end"));
+            double plain = time(Of("for (;;);", "while true do end", "while True: pass"));
             foreach (
                 (string how, string code) in new[]
                 {
                     (
                         "throws",
-                        Of("for (;;) try { game.raise('a') } catch (e) { }", "while true do pcall(game.raise, 'a') end")
+                        Of(
+                            "for (;;) try { game.raise('a') } catch (e) { }",
+                            "while true do pcall(game.raise, 'a') end",
+                            "while True:\n  try: game.raise_('a')\n  except GameError: pass"
+                        )
                     ),
                     (
                         "gets a wrong value",
-                        Of("for (;;) try { game.add('a') } catch (e) { }", "while true do pcall(game.add, 'a') end")
+                        Of(
+                            "for (;;) try { game.add('a') } catch (e) { }",
+                            "while true do pcall(game.add, 'a') end",
+                            "while True:\n  try: game.add('a')\n  except TypeError: pass"
+                        )
                     ),
                     (
                         "is not there",
                         Of(
                             "const h = game.make(); for (;;) try { h.heal() } catch (e) { }",
-                            "local h = game.make() while true do pcall(h.heal, h) end"
+                            "local h = game.make() while true do pcall(h.heal, h) end",
+                            "h = game.make()\nwhile True:\n  try: h.heal()\n  except TypeError: pass"
                         )
                     ),
                 }
@@ -641,52 +915,92 @@ static class Script
 
         // Large texts and lists.
         foreach (
-            (string what, string js, string lua) in new[]
+            (string what, string js, string lua, string python) in new[]
             {
-                ("a text of 1 GB from the game", "game.page(1 << 30).length", "return #game.page(1 << 30)"),
+                (
+                    "a text of 1 GB from the game",
+                    "game.page(1 << 30).length",
+                    "return #game.page(1 << 30)",
+                    "len(game.page(1 << 30))"
+                ),
                 (
                     "a text of 1 GB to the game",
                     "game.text('x'.repeat(2 ** 30 - 100)).length",
-                    "return #game.text(('x'):rep(2 ^ 30))"
+                    "return #game.text(('x'):rep(2 ^ 30))",
+                    "len(game.text('x' * 2 ** 30))"
                 ),
-                ("a line of 100 MB", "console.log('x'.repeat(100 << 20))", "print(('x'):rep(100 << 20))"),
-                ("an error of 60 MB", "throw new Error('x'.repeat(60 << 20))", "error(('x'):rep(60 << 20))"),
+                (
+                    "a line of 100 MB",
+                    "console.log('x'.repeat(100 << 20))",
+                    "print(('x'):rep(100 << 20))",
+                    "print('x' * (100 << 20))"
+                ),
+                (
+                    "an error of 60 MB",
+                    "throw new Error('x'.repeat(60 << 20))",
+                    "error(('x'):rep(60 << 20))",
+                    "raise Exception('x' * (60 << 20))"
+                ),
                 (
                     "a promise that fails with 60 MB",
                     "Promise.reject('x'.repeat(60 << 20)); 1",
-                    "coroutine.wrap(function() error(('x'):rep(60 << 20)) end)()"
+                    "coroutine.wrap(function() error(('x'):rep(60 << 20)) end)()",
+                    "async def f(): raise Exception('x' * (60 << 20))\ncreate_task(f())\nNone"
                 ),
-                ("a list in itself", "const a = []; a.push(a); game.paint(a)", "local a = {} a[1] = a game.paint(a)"),
+                (
+                    "a list in itself",
+                    "const a = []; a.push(a); game.paint(a)",
+                    "local a = {} a[1] = a game.paint(a)",
+                    "a = []\na.append(a)\ngame.paint(a)"
+                ),
                 (
                     "an object in itself",
                     "const a = {}; a.x = a; game.paint([a])",
-                    "local a = {} a.x = a game.paint({ a })"
+                    "local a = {} a.x = a game.paint({ a })",
+                    "a = {}\na['x'] = a\ngame.paint([a])"
                 ),
                 (
                     "a list in itself as the answer",
                     "const a = []; a.push(a, a); a",
-                    "local a = {} a[1] = a a[2] = a return a"
+                    "local a = {} a[1] = a a[2] = a return a",
+                    "a = []\na += [a, a]\na"
                 ),
                 (
                     "a struct with a million items",
                     "game.paint(Array.from({ length: 1e6 }, (_, i) => ({ x: i, y: i })))",
-                    "local t = {} for i = 1, 1000000 do t[i] = { x = i, y = i } end return game.paint(t)"
+                    "local t = {} for i = 1, 1000000 do t[i] = { x = i, y = i } end return game.paint(t)",
+                    "game.paint([{'x': i, 'y': i} for i in range(1000000)])"
                 ),
-                ("a million cells from the game", "game.row(1000000).length", "return #game.row(1000000)"),
-                ("a name of 10 MB", "game['x'.repeat(1e7)]; 1", "local x = game[('x'):rep(10000000)] return 1"),
-                ("a case of 10 MB", "game.play('x'.repeat(1e7))", "game.play(('x'):rep(10000000))"),
+                (
+                    "a million cells from the game",
+                    "game.row(1000000).length",
+                    "return #game.row(1000000)",
+                    "len(game.row(1000000))"
+                ),
+                (
+                    "a name of 10 MB",
+                    "game['x'.repeat(1e7)]; 1",
+                    "local x = game[('x'):rep(10000000)] return 1",
+                    "getattr(game, 'x' * 10 ** 7, 1)"
+                ),
+                (
+                    "a case of 10 MB",
+                    "game.play('x'.repeat(1e7))",
+                    "game.play(('x'):rep(10000000))",
+                    "game.play('x' * 10 ** 7)"
+                ),
             }
         )
         {
             var game = new Game();
-            ScriptHost s = New(game, isLua, out Instance engine);
+            ScriptHost s = New(game, language, out Instance engine);
             s.Printed += t => { };
             s.Failed += e => { };
-            s.Run(Of("1", ""));
+            s.Run(Of("1", "", ""));
             s.Remember();
             long before = Allocated.Bytes;
             var watch = Stopwatch.StartNew();
-            object got = Get(() => s.Run(Of(js, lua)));
+            object got = Get(() => s.Run(Of(js, lua, python)));
             long ms = watch.ElapsedMilliseconds,
                 made = Allocated.Bytes - before;
             string said = (got + "").Length > 120 ? (got + "").Substring(0, 120) : got + "";
@@ -697,7 +1011,7 @@ static class Script
                 what.EndsWith("from the game") || made < 1L << 30,
                 (made >> 20) + " MB, " + said
             );
-            tests.Same(what + ", and then", Get(() => s.Run(Of("1 + 1", "return 1 + 1"))), 2.0);
+            tests.Same(what + ", and then", Get(() => s.Run(Of("1 + 1", "return 1 + 1", "1 + 1"))), 2.0);
             if (ms > 3000)
                 tests.Note(what + ": " + ms + " ms, " + (made >> 20) + " MB, " + said);
         }
@@ -709,7 +1023,8 @@ static class Script
             s.Run(
                 Of(
                     "var keep = []; for (let i = 0; i < 9990; i++) keep.push(game.make()); 1",
-                    "keep = {} for i = 1, 9990 do keep[i] = game.make() end"
+                    "keep = {} for i = 1, 9990 do keep[i] = game.make() end",
+                    "keep = [game.make() for i in range(9990)]\nNone"
                 )
             );
             var watch = Stopwatch.StartNew();
@@ -717,7 +1032,8 @@ static class Script
                 s.Run(
                     Of(
                         "let r = 0; for (let i = 0; i < 20000; i++) r += game.make().hp; r",
-                        "local r = 0 for i = 1, 20000 do r = r + game.make().hp end return r"
+                        "local r = 0 for i = 1, 20000 do r = r + game.make().hp end return r",
+                        "r = 0\nfor i in range(20000): r += game.make().hp\nr"
                     )
                 )
             );
@@ -735,7 +1051,8 @@ static class Script
                 s.Run(
                     Of(
                         "for (let i = 0; i < " + count + "; i++) game.never(); 1",
-                        "for i = 1, " + count + " do coroutine.wrap(game.never)() end"
+                        "for i = 1, " + count + " do coroutine.wrap(game.never)() end",
+                        "async def one(): await game.never()\nfor i in range(" + count + "): create_task(one())\nNone"
                     )
                 );
                 game.Silence.SetResult("");
@@ -767,7 +1084,8 @@ static class Script
             s.Run(
                 Of(
                     "function spin(n) { for (let i = 0; i < n; i++); return n }",
-                    "function spin(n) for i = 1, n do end return n end"
+                    "function spin(n) for i = 1, n do end return n end",
+                    "def spin(n):\n  for i in range(n): pass\n  return n"
                 )
             );
             s.Remember();
@@ -780,7 +1098,10 @@ static class Script
             s.Run(
                 Of(
                     "for (let i = 0; i < 50; i++) (async () => { await game.ask(''); spin(" + n + ") })(); 1",
-                    "for i = 1, 50 do coroutine.wrap(function() game.ask('') spin(" + n + ") end)() end"
+                    "for i = 1, 50 do coroutine.wrap(function() game.ask('') spin(" + n + ") end)() end",
+                    "async def one():\n  await game.ask('')\n  spin("
+                        + n
+                        + ")\nfor i in range(50): create_task(one())\nNone"
                 )
             );
             foreach (TaskCompletionSource<string> one1 in game.Asked)
@@ -806,10 +1127,11 @@ static class Script
         // Forgets everything, for a long time.
         {
             var game = new Game();
-            ScriptHost s = New(game, isLua, out Instance engine);
+            ScriptHost s = New(game, language, out Instance engine);
             string script = Of(
                 "(async () => { for (let i = 0; i < 200; i++) { const h = game.make(); h.self().heal(1); [h, { h }]; await game.number(i); } })(); 1",
-                "for i = 1, 200 do local h = game.make() h:self():heal(1) local x = { h, { h = h } } game.number(i) end"
+                "for i = 1, 200 do local h = game.make() h:self():heal(1) local x = { h, { h = h } } game.number(i) end",
+                "async def one():\n  for i in range(200):\n    h = game.make()\n    h.self().heal(1)\n    x = [h, {'h': h}]\n    await game.number(i)\none()"
             );
             for (int i = 0; i < 50; i++)
                 s.Run(script);
@@ -835,7 +1157,8 @@ static class Script
         s.Run(
             Of(
                 "let x = 0; function frame(dt) { x += game.add(1, 2) + game.gold; } function find() { return game.find().hp } function text() { return game.text('hello').length } function cells() { return game.row(10).length } function enums() { game.now = 'hard'; game.now; game.now; } async function asks() { await game.number(1) }",
-                "x = 0 function frame(dt) x = x + game.add(1, 2) + game.gold end function find() return game.find().hp end function text() return #game.text('hello') end function cells() return #game.row(10) end function asks() game.number(1) end function enums() game.now = 'hard' local a, b = game.now, game.now end"
+                "x = 0 function frame(dt) x = x + game.add(1, 2) + game.gold end function find() return game.find().hp end function text() return #game.text('hello') end function cells() return #game.row(10) end function asks() game.number(1) end function enums() game.now = 'hard' local a, b = game.now, game.now end",
+                "x = 0\ndef frame(dt):\n  global x\n  x += game.add(1, 2) + game.gold\ndef find(): return game.find().hp\ndef text(): return len(game.text('hello'))\ndef cells(): return len(game.row(10))\nasync def asks(): await game.number(1)\ndef enums():\n  game.now = 'hard'\n  a, b = game.now, game.now"
             )
         );
         foreach (
@@ -847,7 +1170,7 @@ static class Script
                 // Two texts of 5 letters less one that the game gives back, and the box.
                 ("text", new object[0], 24 + 32),
                 // The array of the game itself.
-                ("cells", new object[0], 24 + 104),
+                ("cells", new object[0], 24 + 144),
                 // A task of a number that .NET keeps ready: -1 to 8.
                 ("asks", new object[0], 0),
                 // One is set and two are read.
