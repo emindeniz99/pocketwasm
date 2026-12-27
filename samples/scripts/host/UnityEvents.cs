@@ -1,4 +1,5 @@
 // All events of a game at a time: which there are, when each begins and ends, and what becomes of one that fails. Make one for your game, on UnityGame. tools/scripts/docs/programmer.md, "Many events at a time".
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 using System;
 using System.Collections.Generic;
