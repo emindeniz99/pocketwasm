@@ -1,6 +1,6 @@
 # to-csharp
 
-Turns a WebAssembly module that you know when you build a game into C#. Unity's il2cpp compiles that C# to machine code with the rest of the game, so the module runs 7 to 10 times faster than in the interpreter: [scripts 9 times on an Android phone and on a Mac with Apple's chip](../../docs/research/2026-12-27-in-real-players.md#modules-as-c). It works on iPhones too.
+Turns a WebAssembly module that you know when you build a game into C#. Unity's il2cpp compiles that C# to machine code with the rest of the game, so the module runs many times as fast as in the interpreter: [scripts 6 to 8 times on an Android phone, an iPad and a Mac](../../docs/research/2026-12-27-in-real-players.md#modules-as-c). It works on iPhones too.
 When the game later downloads a newer version of the module, the core interprets that one.
 
 ```sh

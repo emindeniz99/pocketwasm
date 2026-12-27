@@ -10,7 +10,9 @@ const things = (prize: Prize): Item[] => [{ kind: prize.kind, count: prize.count
 export async function start(settings: Settings): Promise<void> {
   // Days of UTC, by the clock that the game gives: that of the server.
   const today = Math.floor(Date.now() / 86400000)
-  if (!isFor(settings) || Number(saved() ?? 0) >= today) return
+  const last = Number(saved() ?? 0)
+  // A saved day after tomorrow counts as none: a clock was wrong once, and nobody waits a year for it.
+  if (!isFor(settings) || last >= today && last - today < 2) return
   let all = 0
   for (const prize of settings.prizes) all += prize.shares
   // Up to one place behind the point, so that a rare prize does not say 0 %.

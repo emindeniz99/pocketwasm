@@ -23,6 +23,7 @@ For a plugin in a project of your own, go to [Try it](#try-it): five minutes, wi
 | You are | Read |
 |---|---|
 | a Unity programmer who wants one plugin in a game | [WebAssembly in Unity](unity/README.md) |
+| a Unity programmer who wants to change rules as text, in JavaScript or Lua | [Your first script](unity/first-script.md) |
 | a Unity programmer who wants the smallest app, and the rest from a server | [The smallest app](unity/settings.md#the-smallest-app) |
 | somebody whose build runs in the editor and fails on a phone | [On the phone](unity/first-plugin.md#it-runs-in-the-editor-and-fails-on-the-phone) |
 | somebody who saw it run and wants to know the rest of the C# | [How to use it](docs/use.md) |
@@ -101,7 +102,8 @@ Hello from the plugin
 
 - **The download.** MoonSharp, a Lua in C#, adds 1.2 MB to a game, or 0.85 with the stripping level High ([measured](docs/lua.md#the-numbers)). With this core a script engine is a file of 0.1 to 0.3 MB that comes when the game needs it.
 - **iPhones.** An app from the App Store may not make machine code while it runs, and a native engine is a library that you build for each platform. This core is C# that Unity compiles with the game.
-- **Two other engines in C# are larger.** Measured the same way for a phone, this core with all of WebAssembly 3.0 adds 0.19 MB, [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.6 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 2.5 MB. **They can be faster:** WACS runs scripts in QuickJS 10 to 30 % faster than this core, and WaaS with Unity's Burst is [about as fast as this core](docs/research/2026-12-27-in-real-players.md), on an Android phone 12 % faster. [All numbers, and what they do not show](docs/research/2026-12-26-speed.md): measure your own game.
+- **Do iOS and Android not have an engine for this already?** They do, and for a web page or a mini game in a web view it is the better one: it makes machine code. Your C# reaches it only through a native plugin for each platform, and a web view and Android's sandbox live in another process, so an answer comes later. JavaScriptCore inside an iPhone app interprets too, since iOS 18.4. It took 1.4 times the time of this core on a PC. [What each gives, with sources, and when to take it](docs/phones-engine.md)
+- **Two other engines in C# are larger.** Measured the same way for a phone, this core with all of WebAssembly 3.0 adds 0.19 MB, [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.6 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 2.5 MB. **They can be faster:** WACS runs scripts in QuickJS 10 to 30 % faster than this core, and WaaS with Unity's Burst runs some programs in C faster. On the mean of 18 programs it [takes 1.25 times as long as this core on an Android phone, 1.14 on an iPad](docs/research/2026-12-27-in-real-players.md). [All numbers, and what they do not show](docs/research/2026-12-26-speed.md): measure your own game.
 
 ### The rules of the stores
 
@@ -110,7 +112,7 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 - **Apple** lets an app download interpreted code when it does not change what the app is for, does not get around the security of the system, and opens no store for other apps ([license agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/), 3.3.1(B)). [Guideline 2.5.2](https://developer.apple.com/app-store/review/guidelines/#2.5.2) forbids code that "introduces or changes features or functionality of the app". As we read both, new events and rules for the same game are allowed, and another game is not.
 - **Google Play** forbids downloaded machine code and `.dex` files, not what runs in an interpreter, as long as it breaks none of the other rules ([policy](https://support.google.com/googleplay/android-developer/answer/16559646)).
 
-**Modules of strangers:** nobody from outside has attacked the engine yet. [SECURITY.md](SECURITY.md) says what was tried and what counts as a hole.
+**Plugins of others:** [what they can do and what stays your work](docs/plugins-of-others.md). Nobody from outside has attacked the engine yet: [SECURITY.md](SECURITY.md) says what was tried and what counts as a hole.
 
 ## Use
 
@@ -127,13 +129,13 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 
 - **Programs with a `main`** need [six lines of C#](docs/net.md#a-program-with-a-main), and those with files [a plugin of 4 KB](plugins/wasi/README.md).
 - **Scripts of players or of your team:** [QuickJS, Lua and Python as modules](docs/scripts.md), or [TypeScript that becomes a module](tools/scripts/README.md)
-- **One class for every guest:** plugins in Rust, C, C++, Go and Kotlin, and scripts in JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [docs/guests.md](docs/guests.md). The define `WASM_GUESTS` adds 16 KB for plugins, 36 for scripts or 47 for both, and nothing to other games.
+- **One class for every guest:** plugins in Rust, C, C++, Go and Kotlin, and scripts in JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [One class for every guest](docs/guests.md). The define `WASM_GUESTS` adds 16 KB for plugins, 36 for scripts or 47 for both, and nothing to other games.
 - **Ready programs from npm,** such as SQLite, HarfBuzz, Rapier in 2D and Recast, with 30 to 200 lines of C# that you can copy: [docs/ready-programs.md](docs/ready-programs.md).
 - **Components** take texts, lists and records: [docs/components.md](docs/components.md). [Publish one](docs/publish-component.md) as an ordinary module with one command. [35 that others published](docs/ready-components.md) run. The define `WASM_COMPONENTS` adds 62 to 100 KB to a game that has the define, and nothing to others.
 - **Plugins of Extism:** [plugins/extism](plugins/extism/README.md).
 - **Plugins that write code for themselves,** or that keep many tasks: [how](docs/use.md#a-plugin-that-writes-code), [stacks](docs/stacks.md).
 
-**Two tools for your computer:** [tools/to-csharp](tools/to-csharp/README.md) makes C# of a module that you know when you build the game. It ran 7 to 10 times as fast on a PC, and QuickJS adds some 0.3 MB to the game that way. [tools/lower](tools/lower/README.md) changes plugins in Kotlin or C++ so that they run in a small app.
+**Two tools for your computer:** [tools/to-csharp](tools/to-csharp/README.md) makes C# of a module that you know when you build the game. Scripts ran [6 to 8 times as fast on a phone, an iPad and a Mac](docs/research/2026-12-27-in-real-players.md#modules-as-c), and QuickJS adds some 0.3 MB to the game that way. [tools/lower](tools/lower/README.md) changes plugins in Kotlin or C++ so that they run in a small app.
 
 ## What it runs, and what each part adds
 
