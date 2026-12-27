@@ -6,6 +6,7 @@
 - Such a file also says "#nullable disable": a new project of .NET warns about null in each file that does not, and Unity does not ask for that. -write puts it there too.
 - Nobody takes the check of an array away, but the places in LEFT_OUT, each with its reason beside the code.
 - Cell.At is one of them, so Store.Run looks at the place itself: STEPS says what each operation has to do.
+- Nothing in the package hooks into a build of Unity or gives il2cpp, clang or the linker anything: HOOKS, and docs/decisions.md says why.
 What il2cpp then writes is looked at by bench/unchecked.py, which test/il2cpp.sh calls with CHECKS=off.
 """
 from pathlib import Path
@@ -19,6 +20,8 @@ COPIED = ["plugins/**/*.cs", "tools/scripts/csharp/*.cs",
 # The rest of samples/ready are tests.
 COPIED += ["samples/ready/%s.cs" % name for name in ("Embind", "Emscripten", "Layout", "Markdown", "Others", "Physics", "Shaper", "Ways", "Zstd")]
 LEFT_OUT = {"src/WasmCore/Compiled.cs": 1, "src/WasmCore/Memory.cs": 1, "src/WasmCore/Cells.cs": 1}
+PACKAGE = ["src/**/*.cs", "unity/Components/**/*.cs", "unity/Editor/**/*.cs", "unity/Samples/**/*.cs"]
+HOOKS = r"\b(I(?:Pre|Post)processBuild\w*|IPreprocessShaders|IProcessScene\w*|PostProcess(?:Build|Scene)\w*|IPost(?:BuildPlayer|Generate)\w*|IFilterBuildAssemblies|IIl2CppProcessor|IUnityLinkerProcessor|BuildPlayerProcessor|BuildPlayerWindow|OnPostGenerateGradleAndroidProject|SetAdditionalIl2CppArgs|SetIl2Cpp\w+|SetManagedStrippingLevel|emscriptenArgs)\b"
 NAME = "Unity.IL2CPP.CompilerServices."
 LINES = "".join("[assembly: %sIl2CppSetOption(%sOption.%s, true)]\n" % (NAME, NAME, one) for one in ("NullChecks", "ArrayBoundsChecks"))
 BLOCK = "#if UNITY_5_3_OR_NEWER\n// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.\n" + LINES + "#endif\n"
@@ -119,6 +122,11 @@ for f in files("src/**/*.cs"):
         calls = len(re.findall(r"\bCell\s*\.\s*At\s*\(", f.read_text(encoding="utf-8")))
         if calls != known:
             print("%s: calls Cell.At %d times, known are %d: only the main loop knows that its place is right" % (f.relative_to(ROOT), calls, known))
+            bad = 1
+for pattern in PACKAGE:
+    for f in files(pattern):
+        for hook in sorted(set(re.findall(HOOKS, f.read_text(encoding="utf-8")))):
+            print("%s: %s. The package does not touch how Unity builds a game: docs/decisions.md" % (f.relative_to(ROOT), hook))
             bad = 1
 if not bad:
     print("%d files that a game copies and %d assembly ask for the checks" % (len(copied), len(ASSEMBLIES)))
