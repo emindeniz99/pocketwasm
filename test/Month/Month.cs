@@ -64,7 +64,10 @@ static class Month
     {
         const BindingFlags hidden = BindingFlags.Static | BindingFlags.NonPublic;
         Application.persistentDataPath = at;
-        typeof(UnityGame).GetField("files", hidden).SetValue(null, null);
+        // The phone lets the folder go when the app ends.
+        FieldInfo files = typeof(UnityGame).GetField("files", hidden);
+        ((WasmCore.Services)files.GetValue(null))?.Close();
+        files.SetValue(null, null);
         ((Dictionary<string, string>)typeof(UnityGame).GetField("texts", hidden).GetValue(null)).Clear();
         UnityEngine.Time.realtimeSinceStartup = 0;
     }

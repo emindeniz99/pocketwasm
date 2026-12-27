@@ -40,13 +40,30 @@ Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A g
 |---|---|
 | plugins in Rust or C without exceptions, rules, offers | yes, as they are |
 | [scripts as text](../docs/scripts.md) | QuickJS, 303 KB zipped: yes, it needs no optional part |
-| programs that print, read the clock or keep files (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them |
+| programs that print, read the clock or keep files (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them and [the file system](../plugins/files/README.md), `files.wasm`, 10 KB zipped |
 | components | yes, with [a converter](../plugins/components/join/README.md) of 32 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 20 KB in the app |
 | a script engine that is ready at once | yes, as [a started module](../tools/started/README.md) |
 | **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, and all that `tools/scripts` makes with JZ | yes: the tools take the exceptions out of each module |
 | plugins in Kotlin, Java, Dart, OCaml or C++ with exceptions, Lua 5.5, modules with SIMD, a module that you made with JZ itself | yes, when you [translate them](../tools/lower/README.md) before you publish them. Those with objects, all but C++ and Lua, need the tick *Translated modules* in the app |
 
 A module that needs a part that is not there ends in an error with the name of the part. Nothing else breaks.
+
+## Files of a program
+
+The class `Services` gives a program files in one folder, and your game `ReadFile` and `WriteFile`. Its file system is a module of 23 KB (10 KB zipped), `Files/files.wasm` of the package. Unity does not put it into the game by itself: pull it onto a field of type `WasmFile`, copy it into a folder `Resources`, or put it on your server.
+
+```csharp
+var services = new Services { Files = new Module(filesAsset.Bytes), Folder = folder };
+services.WriteFile("save", bytes);
+```
+
+**What a program wrote and neither closed nor flushed is gone when the system ends the app.** So call `Flush` when the game goes to the background:
+
+```csharp
+void OnApplicationPause(bool pauses) { if (pauses) services.Flush(); }
+```
+
+One `Services` for each folder, and one thread at a time. [The rules, and what happens when a phone dies](../plugins/files/README.md#four-rules-for-the-game).
 
 ## Other ticks
 

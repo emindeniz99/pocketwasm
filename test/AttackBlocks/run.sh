@@ -10,4 +10,4 @@ node "$tools/build.mjs" "$sample/templates/race.ts" --game "$sample/game.d.ts" -
 node -e 'const { properties } = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); fs.writeFileSync(process.argv[2], JSON.stringify(Object.fromEntries(Object.entries(properties).map(([k, v]) => [k, v.default]))))' "$sample/templates/race.schema.json" "$out/race.json"
 node "$here/alike.mjs" "$sample/preview.mjs" "$sample/rules.mjs" "$sample/host/EventHost.cs" "$out/alike.txt" "${SEED:-1}"
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Core=$core" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u >&2; exit 1; }
-dotnet "$out/program/blocks.dll" "$out" "$here/known.txt"
+mkdir "$out/run"; cd "$out/run"; dotnet "$out/program/blocks.dll" "$out" "$here/known.txt"

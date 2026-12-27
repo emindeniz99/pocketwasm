@@ -18,8 +18,8 @@ It runs a component as it is, without a converter. In Unity it is the tick *Comp
 | Defines beside `WASM_COMPONENTS` | adds | |
 |---|---:|---|
 | none | 100 KB | everything on this page |
-| `WASM_NO_ASYNC` | 77 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
-| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 65 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
+| `WASM_NO_ASYNC` | 78 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
+| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 68 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
 
 For ARM64, with `-Os` and the stripping level Minimal, Unity's own choice ([docs/sizes.md](sizes.md)).
 
@@ -154,7 +154,7 @@ Do not do it in a coroutine of a window. Unity ends that with the window, and th
 Two plugins of this repository make WASI out of the class `Services`, so your game needs no code for it and can download them: [plugins/components](../plugins/components/README.md).
 
 ```csharp
-var services = new Services { Arguments = new[] { "report", "2026" }, Folder = folder, Write = (stream, bytes) => Show(bytes) };
+var services = new Services { Files = new Module(filesFile), Arguments = new[] { "report", "2026" }, Folder = folder, Write = (stream, bytes) => Show(bytes) };
 ComponentInstance program = ComponentInstance.Start(services, new ComponentFile(file), new[] { new ComponentFile(wasi2) });
 int code = program.RunProgram();
 services.Close();

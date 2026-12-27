@@ -154,6 +154,10 @@ namespace EventSample
             string player = Player ?? "";
             if (files != null && whose == player)
                 return files;
+            // The player before may come back, and a folder has one Services at a time.
+            Services before = files;
+            files = null;
+            before?.Close();
             string folder = Path.Combine(Application.persistentDataPath, "events");
             // An account can have any letters.
             if (player != "")
@@ -168,7 +172,9 @@ namespace EventSample
             Directory.CreateDirectory(folder);
             texts.Clear();
             whose = player;
-            return files = new Services { Folder = folder };
+            // files.wasm of the package, in a folder Resources of the game.
+            WasmFile system = Resources.Load<WasmFile>("files");
+            return files = new Services { Files = system != null ? new Module(system.Bytes) : null, Folder = folder };
         }
 
         public virtual string Load(string key)

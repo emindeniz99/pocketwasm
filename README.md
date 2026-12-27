@@ -10,7 +10,7 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 | | |
 |---|---|
-| **Small** | adds 63 to 71 KB to a game's download with its validator, 196 to 204 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
+| **Small** | adds 65 to 72 KB to a game's download with its validator, 192 to 198 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
 | **Complete** | passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them, and all 1,876 of the Component Model. No threads |
 | **Closed** | a module reaches its own memory and the functions that you give it. Time, memory and stack have limits. No `unsafe`, no reflection, no native code |
 | **Slow** | it interprets. A program in C takes 1.7 times as long as on [wasm3](https://github.com/wasm3/wasm3), an interpreter in C, on the mean of eight, and a script in QuickJS 1.45 times. [Numbers](docs/research/2026-12-27-speed.md) |
@@ -127,7 +127,7 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 
 **What can run on it:**
 
-- **Programs with a `main`** need [six lines of C#](docs/net.md#a-program-with-a-main), and those with files [a plugin of 4 KB](plugins/wasi/README.md).
+- **Programs with a `main`** need [six lines of C#](docs/net.md#a-program-with-a-main), and those with files [two modules of 23 and 4 KB](docs/use.md#programs-with-files).
 - **Scripts of players or of your team:** [QuickJS, Lua and Python as modules](docs/scripts.md), or [TypeScript that becomes a module](tools/scripts/README.md)
 - **One class for every guest:** plugins in Rust, C, C++, Go and Kotlin, and scripts in JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [One class for every guest](docs/guests.md). The define `WASM_GUESTS` adds 18 KB for plugins, 31 for scripts or 45 for both, and nothing to other games.
 - **Ready programs from npm,** such as SQLite, HarfBuzz, Rapier in 2D and Recast, with 30 to 200 lines of C# that you can copy: [docs/ready-programs.md](docs/ready-programs.md).
@@ -145,10 +145,10 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 
 | ARM64, `-Os`, as small Android builds have it | Minimal, Unity's default | High |
 |---|---:|---:|
-| The core alone, as sources | 65 | 57 |
-| The same with the validator | 71 | 63 |
-| Tiny: the package for modules from a server | 135 | 124 |
-| Full: the package with all of WebAssembly 3.0 | 204 | 196 |
+| The core alone, as sources | 68 | 59 |
+| The same with the validator | 72 | 65 |
+| Tiny: the package for modules from a server | 127 | 117 |
+| Full: the package with all of WebAssembly 3.0 | 198 | 192 |
 
 The largest parts that a game can leave out: Services (26 KB), Typed references (25 KB), Objects (19 KB), Unity components (17 KB), SIMD (10 KB), Validator (9 KB).
 [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.

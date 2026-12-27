@@ -21,7 +21,7 @@ files.WriteFile("game.db", db.Save());
 - With `Limits` a query that does not end stops in a `WasmTrap`. That database is lost then: open it again from what you saved.
 - One thread at a time.
 
-`OpenFile` works on a file directly and writes only what changed, so nothing has to be saved whole. It needs `build.sh`'s module and [plugins/wasi](../../plugins/wasi/README.md). It sets `locking_mode = EXCLUSIVE`; without that SQLite makes and removes a folder for each statement, a hundred times slower.
+`OpenFile` works on a file directly and writes only what changed, so nothing has to be saved whole. It needs `build.sh`'s module and [plugins/wasi](../../plugins/wasi/README.md). It opens the file without SQLite's own locks (`unix-none`): on WASI they are a folder `NAME.lock`, which stays when the system ends the app, and then the database is locked for ever. `Services` lets no second one into the folder anyway. It sets `locking_mode = EXCLUSIVE`; without that SQLite makes and removes a folder for each statement, a hundred times slower.
 
 | ms | x64, `-O3`, shared cloud machine, one run | Moto G Play 2024 |
 |---|---:|---:|

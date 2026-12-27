@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # [PARTS="files torn host"] cut.sh FOLDER [SEED]: ends real programs at every single call that changes the disk, half a write included, and once more after they went on. FOLDER is what build.sh prints. Then the same with a device that has no room from that call on.
-# files: the files of a program, 47 things done with them. torn: 300 files and an index whose first block ends like a whole file, because the program chose the times of one; each write of an index ends there. host: EventHost on UnityGame, one reward. Four at a time, about two minutes. Prints what was wrong and how often; the parts "files" and "host" of run.sh have the small tests of it.
+# files: the files of a program, 47 things done with them. torn: 300 files and an index of some blocks, which goes over an older one; each write of an index ends there. host: EventHost on UnityGame, one reward. Four at a time, about two minutes. Prints what was wrong and how often; the parts "files" and "host" of run.sh have the small tests of it.
 set -uo pipefail; parts="${PARTS:-files torn host}"
 here="$(cd "$(dirname "$0")" && pwd)"; export bin="$1" seed="${2:-1}"; export top="$(mktemp -d "$bin/cut.XXXX")" DOTNET_TieredPGO=0 DOTNET_EnableDiagnostics=0; clang -shared -fPIC -O1 -w "$here/cut.c" -o "$top/cut.so" -ldl
 around="$bin/around/bin/around.dll"; export around
