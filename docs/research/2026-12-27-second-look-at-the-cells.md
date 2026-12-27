@@ -2,7 +2,7 @@
 
 A review of the fast form at a5e78c37 (its own report, `2026-12-26-cells-in-the-core.md`, comes with it) by somebody who knows the core and did not write this part. The question was whether the main loop can read behind the code of a function, now that it takes each cell without a check in a program of IL2CPP.
 
-**It cannot. Both rules hold at each place that I found.** The look found two other things: a hole in the joiner, which is older than the cells and is repaired, and a function that stays broken when .NET runs out of memory at one moment.
+**At a5e78c37 it cannot. Both rules hold at each place that I found. The commit after it, a746fc2d, breaks the second one,** see below. The look found two other things: a hole in the joiner, which is older than the cells and is repaired, and a function that stays broken when .NET runs out of memory at one moment.
 
 ## The two rules
 
@@ -25,6 +25,22 @@ A review of the fast form at a5e78c37 (its own report, `2026-12-26-cells-in-the-
 **The registers.** The window is made with `new Span(s, fp, 4096)`, and .NET looks there whether it fits. So a wrong `fp` ends in a trap, whatever `Enter` compared before. [Registers that begin small](2026-12-27-registers-that-grow.md) keep that: the array always has 4,096 more than a function may use, also after it grew.
 
 `tools/checks.py` looks for an operation that moves the place and goes on without `Taken`. That is the right guard for the next one who writes an operation.
+
+## Found in a746fc2d, the commit after this look: a jump far ahead ends the process
+
+**Do not join a746fc2d without this repair.** That commit lets a jump forward go on without steps, and asks with a sign:
+
+```csharp
+if (Fuel < pc || (uint)pc >= (uint)c.Length)
+{
+    if (go >= 0 && pc < c.Length)      // wrong
+    if (go >= 0 && (uint)pc < (uint)c.Length)      // right
+        break;
+```
+
+With a length near 2^31 the sum is negative. That is less than the length of the array, so the loop takes a cell from in front of it. In a program of IL2CPP nothing checks that: `test/il2cpp.sh safety` ends with a segmentation fault in `edges`, where `Damaged` gives cells such lengths. On .NET all tests are right, for .NET checks. No module can get there while the compiler is right, but the second rule is there for the day when it is not. `tools/checks.py`, line 74, has the wrong line as the right one, and two entries of `test/Faults/faults.txt` name it: they change with it.
+
+`test/check.sh` does not run the IL2CPP tests, so nobody saw it. **Whoever changes `Store.Run` has to run `test/il2cpp.sh safety`.**
 
 ## Found: a joined module could go while it ran
 

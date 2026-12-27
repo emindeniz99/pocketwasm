@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""files.py FOLDER KNOWN: what the compiler of TypeScript, Lua's language server, Rust and clang say of the files that names.dll wrote for each case. Environment: TSC, LUALS, WASI; ONLY: a part of a case's name."""
+"""files.py FOLDER KNOWN: what the compiler of TypeScript, Lua's language server, pyright, Rust and clang say of the files that names.dll wrote for each case. Environment: TSC, LUALS, PYRIGHT, WASI; CASE: a part of a case's name."""
 import json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 folder, known_file = sys.argv[1:3]
 known = {l.split(" | ")[0][6:]: l for l in open(known_file) if l.startswith("files ")}
-cases = sorted(c for c in os.listdir(folder) if os.path.isdir(f"{folder}/{c}") and os.environ.get("ONLY", "") in c and any(f.endswith(".wit") for f in os.listdir(f"{folder}/{c}")))
+cases = sorted(c for c in os.listdir(folder) if os.path.isdir(f"{folder}/{c}") and os.environ.get("CASE", "") in c and any(f.endswith(".wit") for f in os.listdir(f"{folder}/{c}")))
 run = lambda *a, **k: subprocess.run(a, capture_output=True, text=True, **k)
 
 def of(case):
@@ -28,6 +28,16 @@ def of(case):
             found = json.load(open(f"{here}/lua-log/check.json"))
             lines = [str(one["range"]["start"]["line"] + 1) + " " + one["message"].split("\n")[0] for v in (found.values() if isinstance(found, dict) else []) for one in v]
             if lines: said["Lua"] = "; ".join(lines[:3])
+    if "PYRIGHT" in os.environ:
+        os.makedirs(f"{here}/py", exist_ok=True)
+        for f in files:
+            if f.endswith(".pyi"): open(f"{here}/py/{f}", "w").write(open(f"{here}/{f}").read())
+        # A script takes the root and each type by its name.
+        names = [m for f in files if f.endswith(".pyi") for m in re.findall(r"^(class )?([^\W_]\w*)(?:: (typing\.TypeAlias|TypeAlias)|: _|\(|:$)", open(f"{here}/{f}").read(), re.M)]
+        open(f"{here}/py/use.py", "w").write("".join(f"def f{i}(x: {n}): return x\n" if is_class or is_type else f"print({n})\n" for i, (is_class, n, is_type) in enumerate(names)))
+        r = run("node", os.environ["PYRIGHT"], "-p", f"{here}/py", "--outputjson")
+        lines = [os.path.basename(one["file"]) + ":" + str(one["range"]["start"]["line"] + 1) + " " + one["message"].split("\n")[0] for one in json.loads(r.stdout)["generalDiagnostics"]]
+        if lines: said["Python"] = "; ".join(lines[:3])
     if os.path.exists(f"{here}/c/guest.c"):
         r = run(os.environ["WASI"] + "/bin/clang", "--target=wasm32-wasip1", "-w", "-c", "-o", f"{here}/c/guest.o", f"{here}/c/guest.c")
         lines = [l.split("error: ", 1)[1] for l in r.stderr.split("\n") if "error: " in l]
@@ -42,14 +52,14 @@ def of(case):
 wrong = expected = count = 0
 with ThreadPoolExecutor(4) as pool:
     for case, said in pool.map(of, cases):
-        for tool in ("TypeScript", "TypeScript with a browser's types", "Lua", "C", "Rust"):
+        for tool in ("TypeScript", "TypeScript with a browser's types", "Lua", "Python", "C", "Rust"):
             count += 1
             name, bad = f"{case}, {tool}", said.get(tool)
             line = known.pop(name, None)
             if bad and line: expected += 1; print("known", name + ":", bad[:250])
             elif bad: wrong += 1; print("WRONG", name + ":", bad[:300])
             elif line: wrong += 1; print("REPAIRED", name + ": take it out of known.txt")
-if not os.environ.get("ONLY"):
+if not os.environ.get("CASE"):
     for name in known: wrong += 1; print("NOT TRIED", name)
 print(f"{count} tests, {wrong} wrong, {expected} known faults")
 sys.exit(1 if wrong or not count else 0)

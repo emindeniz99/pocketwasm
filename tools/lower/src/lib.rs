@@ -71,3 +71,65 @@ mod exports {
         numbers([said.as_ptr() as usize, said.len()])
     }
 }
+
+/// Memory for one run. Rust's own allocator looks for the best place, and that was 13 % of the time here. This one has a list of free blocks for each power of two and gives none back: the game throws the whole instance away.
+#[cfg(target_arch = "wasm32")]
+mod room {
+    use std::alloc::{GlobalAlloc, Layout};
+    use std::cell::UnsafeCell;
+
+    struct Lists(UnsafeCell<([usize; 32], usize, usize)>); // the first free block of each size, where a new one goes, and the end
+    // A module has one thread.
+    unsafe impl Sync for Lists {}
+    #[global_allocator]
+    static LISTS: Lists = Lists(UnsafeCell::new(([0; 32], 0, 0)));
+
+    /// The power of two that has room, from 8 on.
+    fn class(l: &Layout) -> usize { 32 - ((l.size().max(l.align()).max(8) - 1) as u32).leading_zeros() as usize }
+
+    unsafe impl GlobalAlloc for Lists {
+        unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+            let c = class(&l);
+            if c > 31 { return std::ptr::null_mut() }
+            unsafe {
+                let (lists, next, end) = &mut *self.0.get();
+                let free = lists[c];
+                if free != 0 {
+                    lists[c] = *(free as *const usize);
+                    return free as *mut u8
+                }
+                let align = l.align().max(8);
+                let mut at = (*next + align - 1) & !(align - 1);
+                if at + (1 << c) > *end || *end == 0 {
+                    let pages = ((1usize << c) + align >> 16) + 16;
+                    let was = core::arch::wasm32::memory_grow(0, pages);
+                    if was == usize::MAX { return std::ptr::null_mut() }
+                    if was << 16 != *end { at = was << 16 }
+                    *end = (was + pages) << 16;
+                }
+                *next = at + (1 << c);
+                at as *mut u8
+            }
+        }
+        unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+            let c = class(&l);
+            unsafe {
+                let (lists, ..) = &mut *self.0.get();
+                *(p as *mut usize) = lists[c];
+                lists[c] = p as usize
+            }
+        }
+        unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
+            unsafe {
+                let to = Layout::from_size_align_unchecked(n, l.align());
+                if class(&l) == class(&to) { return p }
+                let q = self.alloc(to);
+                if !q.is_null() {
+                    std::ptr::copy_nonoverlapping(p, q, l.size().min(n));
+                    self.dealloc(p, l)
+                }
+                q
+            }
+        }
+    }
+}
