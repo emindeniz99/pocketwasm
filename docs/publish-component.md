@@ -61,6 +61,6 @@ No expert has checked the code for signatures yet. [A SHA-256 in your configurat
 
 ## Components from other people
 
-Let the phone convert only what you cannot convert before, such as a component that a player brings. [The converter](../plugins/components/join/README.md) is a plugin of 71 KB for that, and works in slices of a frame. `ComponentConverter.Keep` and `Find` keep the module in the same way. It has no signature, so check the one of the component first.
+Let the phone convert only what you cannot convert before, such as a component that a player brings. [The converter](../plugins/components/join/README.md) is a plugin of 82 KB for that, and works in slices of a frame. `ComponentConverter.Keep` and `Find` keep the module in the same way. It has no signature, so check the one of the component first.
 
 [Which published components run](ready-components.md) lists 35 of them, and what eight tools make.
