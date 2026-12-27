@@ -288,6 +288,7 @@ namespace UnityEngine
             var c = new T { home = this };
             Scene.All.Add(c);
             Scene.Send(c, "Awake");
+            Scene.Send(c, "OnEnable");
             return c;
         }
 
