@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 // Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
@@ -84,9 +85,16 @@ namespace EventSample
             all["group"] = a => Group((string)a[0], (int)(double)a[1]);
             if (game is IEventScreens screens)
                 all["openScreen"] = a =>
-                    !IsResting
-                    && this.screens++ < rules.ScreensInMinute
-                    && screens.OpenScreen((string)a[0], (string)a[1]);
+                {
+                    if (passed >= player.Minute)
+                    {
+                        player.Minute = passed + 60000;
+                        player.Screens = 0;
+                    }
+                    return !IsResting
+                        && player.Screens++ < rules.ScreensInMinute
+                        && screens.OpenScreen((string)a[0], (string)a[1]);
+                };
             if (game is IEventStatistics statistics)
                 all["track"] = a =>
                 {
@@ -100,7 +108,7 @@ namespace EventSample
                         if (!string.IsNullOrEmpty(one.text))
                             Name(one.text);
                     }
-                    if (tracked++ < rules.TracksInMinute && IsCounted(counted, rules.TracksInDay, 10))
+                    if (tracked++ < rules.TracksInMinute && IsCounted(player.Tracked, rules.TracksInDay, 10))
                         statistics.Track(name, Version, (string)a[0], list);
                     return null;
                 };

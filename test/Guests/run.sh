@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# run.sh: one class of C# for every guest: plugins in Rust and C with what wit-bindgen makes of the generated .wit, a guest that lies, and scripts. UPDATE=1 writes the folder expected anew.
+# FILL=1: only fills the folder that the program reads, and prints it. Needs cargo with the target wasm32-unknown-unknown; brings wasi-sdk, wasm-tools and wit-bindgen, each by its hash.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/guests.XXXX")"
+. "$here/../../plugins/guests/tools.sh"
+build() { dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-NONE}\"" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; return 1; }; }
+if [ -z "${FILL:-}" ]; then
+  build
+  # What the generator writes for who makes guests, against what stands in the repository.
+  mkdir "$out/files"; dotnet "$out/program/guests.dll" files "$out/files"
+  [ -z "${UPDATE:-}" ] || cp "$out"/files/kinds.* "$here/expected/" && cp "$out/files/echo.wit" "$here/expected/"
+  diff -r "$here/expected" "$out/files" || { echo "WRONG the files for guests are others than in $here/expected"; exit 1; }
+  # What it says of types and members that no guest can have.
+  dotnet build "$here/wrong" -c Release -v q -nologo -clp:NoSummary -o "$out/wrong" | sed -nE 's/.*(error|warning) (GUEST[0-9]+: .*) \[.*/\2/p' | LC_ALL=C sort -u > "$out/wrong.txt" || true
+  [ -z "${UPDATE:-}" ] || cp "$out/wrong.txt" "$here/wrong/expected.txt"
+  diff "$here/wrong/expected.txt" "$out/wrong.txt" || { echo "WRONG the generator says something else of $here/wrong/Wrong.cs"; exit 1; }
+fi
+wit="$here/expected/kinds.wit"; for one in "$wit" "$here/expected/echo.wit"; do "$WASM_TOOLS" component wit "$one" > /dev/null; done
+if [ -z "${FILL:-}" ]; then
+  # A later game may have more functions, and no other records.
+  sed 's/^    say: func.*/&\n    more: func();/' "$wit" > "$out/function.wit"; sed 's/^    record price-value {/&\n        silver: f64,/' "$wit" > "$out/field.wit"
+  grown="$here/../../plugins/guests/grown.sh"; "$grown" "$wit" "$out/function.wit" || { echo "WRONG a function more is an error for grown.sh"; exit 1; }
+  ! "$grown" "$wit" "$out/field.wit" 2> "$out/grown.txt" && grep -q "price-value" "$out/grown.txt" || { echo "WRONG grown.sh allows a field more in a record"; exit 1; }
+fi
+CARGO_TARGET_DIR="$cache/guests-rust" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$here/rust/Cargo.toml" >&2
+cp "$cache/guests-rust/wasm32-unknown-unknown/release/guest.wasm" "$out/rust.wasm"
+# The same file is a component too, for hosts that take only those.
+"$WASM_TOOLS" component new "$out/rust.wasm" -o "$out/component.wasm" 2> "$out/component.txt" || { cat "$out/component.txt"; exit 1; }
+"$WIT_BINDGEN" c "$wit" -w guest --out-dir "$out/c" > "$out/c.txt" 2>&1 || { cat "$out/c.txt"; exit 1; }
+"$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -Wl,--export=__stack_pointer -I "$out/c" "$here/c/plugin.c" "$out/c/guest.c" "$out/c/guest_component_type.o" -o "$out/c.wasm"
+for one in lies liar offers; do "$WASM_TOOLS" parse "$here/$one.wat" -o "$out/$one.wasm"; done
+"$here/../../plugins/guests/build.sh" quickjs "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2; cp "$here"/script.* "$out/"
+[ -z "${FILL:-}" ] || { echo "$out"; exit 0; }
+dotnet "$out/program/guests.dll" "$out"

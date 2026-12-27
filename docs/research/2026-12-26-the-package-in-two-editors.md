@@ -36,4 +36,14 @@ The four apps, touched as with a finger: with Full the offer comes, "400 coins" 
 
 [Kit.cs and Play.cs](scripts/editors) run it: `Kit.All` in batch mode with graphics, then `Kit.Set` and `Kit.Build` with P_SET, P_TARGET, P_OUT and P_ID.
 
-Not tried: Unity 6000.0 and 6000.6, the Universal Render Pipeline and the new Input System with this commit. The signed order was not looked at apart from what the sample does.
+## Later, at 9419f9c44
+
+| | 6000.6.7f1 | 6000.3 with the Universal Render Pipeline and only the new Input System | 2022.3 with both |
+|---|---|---|---|
+| All five samples in the editor, Full and Tiny | right | right, before the pipeline was set | right, before the pipeline was set |
+| Players for Android and iOS | Full and Tiny | Full | Full |
+| Warnings of the package | one, UAC0009: `DEVELOPMENT_BUILD` in `WasmBehaviour.cs` is deprecated | 0 | 0 |
+
+**The Event plays with Tiny now:** its module needs no exceptions any more.
+
+Not tried: Unity 6000.0, and a finger on the buttons with the new Input System at this commit. The signed order was not looked at apart from what the sample does.

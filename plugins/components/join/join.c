@@ -697,7 +697,8 @@ static Thing *ofGame(Name interface, Name n, Thing *want) {
 	if (want->sort == FUNCS) { Func *f = NEW(Func); f->type = want->is; f->interface = interface; f->name = n; return thing(FUNCS, f); }
 	if (want->sort == TYPES) {
 		Type *t = want->is;
-		if (t->kind != RESOURCE || t->resource->isGames) return want;
+		// An interface can use a resource of a plugin or of another interface, which somebody makes already.
+		if (t->kind != RESOURCE || t->resource->home) return want;
 		// The game hears of its end under the name that tools for components give this function.
 		static Type *drops; static Inst *itsInst; static Options none;
 		if (!drops) { drops = typeOf(FUNCTION); push(&drops->of, simple(U32)); itsInst = NEW(Inst); }
@@ -795,7 +796,7 @@ static Ref *rt(const char *n) {
 		for (u32 i = 0; i < sizeof inlines / sizeof *inlines; i++) name_(all, name(inlines[i].name), thing(FUNC, helperOf((Helper){.what = INLINE, .calls = (const char *)inlines[i].op, .number = inlines[i].n}, sigFor(inlines[i].sig))));
 		for (int i = 0; i < 2; i++) name_(all, name(i ? "pages" : "base"), thing(FUNC, helperOf((Helper){.what = WHERE, .number = i}, sigFor("i:i"))));
 		name_(outer, name("in"), thing(COREINSTANCE, all));
-		static const char *const doors[][3] = {{"stacks-1", "resume", "i:i"}, {"stacks-1", "suspend", ":"}, {"component", "new", ":i"}, {"component", "returned", "iii:"}, {"component", "idle", "i:"}, {"component", "cancelled", "i:"}};
+		static const char *const doors[][3] = {{"stacks-1", "resume", "i:i"}, {"stacks-1", "suspend", ":"}, {"component", "new", ":i"}, {"component", "returned", "iii:"}, {"component", "idle", "i:"}, {"component", "cancelled", "ii:"}, {"component", "enter", ":"}, {"component", "arguments", "i:i"}};
 		static Options plain;
 		for (u32 i = 0; i < sizeof doors / sizeof *doors; i++) {
 			Func *f = NEW(Func); f->interface = name(doors[i][0]); f->name = name(doors[i][1]); f->isDoor = 1;
@@ -886,13 +887,19 @@ static void streamsOf(Type *t) {
 	if (!t || !t->hasStream) return;
 	for (u32 i = 0; i < gamesStreams.n; i++) if (gamesStreams.at[i] == t) return;
 	push(&gamesStreams, t);
-	if (t->kind == ERROR) fail("async: an error context between the game and the component");
 	if (t->kind != STREAM && t->kind != FUTURE) { for (u32 i = 0; i < t->of.n; i++) streamsOf(t->of.at[i]); return; }
-	Type *its = t->of.at[0];
-	if (its && (its->hasStream || owns(its))) fail("async: a stream of resources or of streams between the game and the component");
 	for (u32 i = 0; i < sizeof flowsOfGame / sizeof *flowsOfGame; i++) use(rt(flowsOfGame[i][1]));
 	slot(rt("gamesRoom"));
 }
+// Whether the game cannot give or take it: an error context, or a stream of resources or of streams.
+static int isUnknown(Type *t) {
+	if (!t || !t->hasStream) return 0;
+	Type *its = t->kind == STREAM || t->kind == FUTURE ? t->of.at[0] : 0;
+	int is = t->kind == ERROR || its && (its->hasStream || owns(its));
+	for (u32 i = 0; i < t->of.n; i++) is |= isUnknown(t->of.at[i]);
+	return is;
+}
+static int hasUnknown(Type *f) { int is = isUnknown(f->result); for (u32 i = 0; i < f->of.n; i++) is |= isUnknown(f->of.at[i]); return is; }
 static u32 describe(Type *t);
 static void useForGame(Type *f) {
 	streamsOf(f->result);
@@ -931,6 +938,8 @@ static void useHelper(Ref *ref) {
 	case GAMES: {
 		// The functions of Services and the like take only numbers and places of bytes. Whoever calls them, the game sees places of the whole memory.
 		int isPlain = h->f->isDoor || begins(h->f->interface, "app:services/"), same_ = 0;
+		// A component of a stranger may name such a function and never call it. It is a trap.
+		if (hasUnknown(h->f->type)) break;
 		if (h->o->memory) use(h->o->memory);
 		if (!isPlain) { slotless(h->o->realloc); useForGame(h->f->type); instNumber(h->inst); }
 		for (u32 i = 0; i < games.n; i++) {
@@ -1224,6 +1233,7 @@ static void writeHelper(Ref *ref, Out *o) {
 	switch (h->what) {
 	case GAMES: {
 		// Only a plain one comes here, from a memory that is not the first one.
+		if (!h->game) { num(&c, 0); byte(&c, 0); break; }
 		u8 is[32] = {0}; u32 m = h->o->memory->number;
 		places(h->f, is);
 		num(&c, 0);
@@ -1347,7 +1357,7 @@ static void collect(Bag *b, Name interface) {
 		Thing *t = b->things.at[i]; Name n = *(Name *)b->names.at[i];
 		if (t->sort == INSTANCES && !interface.n) collect(t->is, n);
 		Func *f = t->is;
-		if (t->sort != FUNCS || !f->callee) continue;
+		if (t->sort != FUNCS || !f->callee || hasUnknown(f->type)) continue;
 		Export *e = NEW(Export);
 		e->interface = interface; e->inner = n; e->name = same(n, name("memory")) && !interface.n ? name("memory 2") : joinedName(interface, n); e->f = f; e->ref = f->callee;
 		push(&lifted, e);
@@ -1414,7 +1424,7 @@ static Out *finish(void) {
 		Func *f = ((Export *)lifted.at[i])->f;
 		if (f->o->memory && !first) first = f->o->memory;
 		slotless(f->o->realloc); useForGame(f->type); instNumber(f->inst);
-		if (hasTasks) { useTask(f); use(rt("which")); use(rt("ofGame")); use(rt("room")); use(rt("start")); use(rt("tasks")); use(rt("worker")); }
+		if (hasTasks) { useTask(f); use(rt("which")); use(rt("start")); use(rt("room")); use(rt("wish")); use(rt("tasks")); use(rt("worker")); }
 	}
 	if (first) use(first);
 	program->isLive = 1;
@@ -1457,7 +1467,7 @@ static Out *finish(void) {
 	List written = {0};
 	for (u32 i = 0; i < helpers.n; i++) {
 		Ref *r = helpers.at[i]; Helper *h = r->helper;
-		if (h->what == GAMES && !(h->game->isPlain && h->o->memory && h->o->memory->number)) r->number = h->game->number;
+		if (h->what == GAMES && h->game && !(h->game->isPlain && h->o->memory && h->o->memory->number)) r->number = h->game->number;
 		else { r->number = numbers[FUNC]++; push(&written, r); }
 	}
 	helpers = written;
@@ -1543,7 +1553,7 @@ static Out *finish(void) {
 	}
 	u32 exported = 0;
 	if (gamesStreams.n) for (u32 i = 0; i < sizeof flowsOfGame / sizeof *flowsOfGame; i++) { text(&exports, name(flowsOfGame[i][0])); byte(&exports, FUNC); num(&exports, rt(flowsOfGame[i][1])->number); exported++; }
-	if (hasTasks && lifted.n) for (int i = 0; i < 6; i++) { static const char *const its[][2] = {{"task stack", "worker"}, {"task which", "which"}, {"task new", "ofGame"}, {"task room", "room"}, {"task start", "start"}, {"task loop", "tasks"}}; text(&exports, name(its[i][0])); byte(&exports, FUNC); num(&exports, rt(its[i][1])->number); exported++; }
+	if (hasTasks && lifted.n) for (int i = 0; i < 6; i++) { static const char *const its[][2] = {{"task stack", "worker"}, {"task room", "room"}, {"task wish", "wish"}, {"task which", "which"}, {"task start", "start"}, {"task loop", "tasks"}}; text(&exports, name(its[i][0])); byte(&exports, FUNC); num(&exports, rt(its[i][1])->number); exported++; }
 	// A task cannot be called from outside: ComponentTasks.cs starts it, and wants the place of its words.
 	if (hasTasks) for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; byte(&globals, 0x7F); byte(&globals, 0); constant(&globals, e->words); byte(&globals, END); text(&exports, e->name); byte(&exports, GLOBAL); num(&exports, numbers[GLOBAL]++); exported++; }
 	else for (u32 i = 0; i < lifted.n; i++) {

@@ -1,7 +1,7 @@
 # Stacks: many calls of one module by turns
 
 A module can have calls of its own functions that stand still in the middle, and go on with them in any order. With that a **plugin** can bring what otherwise the engine has to have: tasks, `async`, generators, green threads.
-You need this page when you write such a plugin. A game that only wants its own calls to take many frames uses [`Begin` and `Run`](use.md#calls-over-many-frames), and paused calls of a game go on in any order too.
+You need this page when you write such a plugin. A game that only wants its own calls to take many frames uses [`Begin` and `Run`](use.md#calls-over-many-frames), and those of one store wait for each other.
 
 ## The six functions
 
@@ -26,7 +26,7 @@ A stack is a number from 1 on, so 0 can stand for none. A stack can make and res
 
 The [stack switching proposal](https://github.com/WebAssembly/stack-switching) has instructions for the same: `cont.new`, `resume`, `suspend` and four more. **A tool of today should make the calls.** The proposal can still change, and a game that is in the shops cannot change with it. These functions keep their names and meaning. No compiler made the instructions in December 2026, as far as we know. If one makes them one day, a converter turns them into the calls before the module goes to the device.
 
-**A game that wants the instructions themselves** sets the define `WASM_SWITCHING`. It is off. It adds 6.4 and 5.5 KB (High and Minimal, ARM64, `-Os`, zipped), and needs garbage collection and exceptions in the build. A round of one `resume` and one `suspend` with a value takes 0.64 µs with the instructions and 0.8 to 0.9 through the converter. Both can be in one game.
+**A game that wants the instructions themselves** sets the define `WASM_SWITCHING`. It is off. It adds 5.5 KB (6.4 with the stripping level High; ARM64, `-Os`, zipped), and needs garbage collection and exceptions in the build. A round of one `resume` and one `suspend` with a value takes 0.64 µs with the instructions and 0.8 to 0.9 through the converter. Both can be in one game.
 
 That the calls can carry all of the proposal is tested, not hoped: [test/Stacks/proposal](../test/Stacks/proposal/src/main.rs) is such a converter, in 350 lines of Rust and 110 of WebAssembly. All 85 commands of the proposal's tests that run something pass with it, its 17 examples too, and [cases that they leave out](../test/Stacks/switching.wast), each also in slices of 7 steps and of 1. The instructions pass the same tests.
 
@@ -78,7 +78,7 @@ while (!run.Run(100000)) yield return null; // so many steps in each frame, for 
 
 **C, C++ and Rust need one thing more.** They keep some variables in memory, on a stack of their own whose end is the global `__stack_pointer`. Each task needs its own part of the memory for it, and the scheduler has to set that global before and after each `resume`. The tasks above have only variables that fit into registers.
 
-Tasks change their turn only where they say so, in `suspend` and where they ask the game. So `malloc` and other code of the module is never left in the middle, and tasks of C can share a heap. That holds against other tasks. The steps of a frame can end anywhere, so C# still has to wait until the call as a whole is done or waits, before it calls into the module.
+Tasks change their turn only where they say so, in `suspend` and where they ask the game. So `malloc` and other code of the module is never left in the middle, and tasks of C can share a heap. That holds against other tasks. The steps of a frame can end anywhere, so the engine lets C# into the module only when the call as a whole is done or waits.
 
 ## What holds
 
@@ -93,9 +93,10 @@ Tasks change their turn only where they say so, in `suspend` and where they ask 
 - A stack begins with a function of a module. For one of C#, write a function that calls it.
 - `resume` and `suspend` cannot go through a C# function that calls the module again, nor through functions that were [compiled to C#](../tools/to-csharp/README.md).
 - A state cannot be saved while a call is paused or a stack stands.
+- **A slice ends anywhere, also in the middle of the module's `malloc`.** `Run` came back, and the module is not at a place that its author chose. A function that C# calls then finds half a list of free blocks. So the engine takes a call from C# only then: from a function that the module called, or after its scheduler said `wait`. What the game wants at another time it keeps, and the scheduler asks for it between two turns. The [converter for components](../plugins/components/join/tasks.c) does it with an export `wish` that sets one variable, the only thing that may run at any time, with `store.AnyOrder`, and an import `enter` that the scheduler calls when that is set. The same holds for every module that you call while a call of `Begin` stands in a slice, with stacks or without.
 
 ## What it costs
 
-One `resume` and one `suspend` take 0.11 to 0.14 µs together (IL2CPP, x64, `-O3`), and make no garbage. The main loop has no new work. Stacks add 6.7 and 6.0 KB (High and Minimal, ARM64, `-Os`, zipped): [sizes.md](sizes.md). `WASM_NO_STACKS` takes them out.
+One `resume` and one `suspend` take 0.11 to 0.14 µs together (IL2CPP, x64, `-O3`), and make no garbage. The main loop has no new work. Stacks add 6.0 KB (6.7 with the stripping level High; ARM64, `-Os`, zipped): [sizes.md](sizes.md). `WASM_NO_STACKS` takes them out.
 
 `test/Stacks` runs 91,000 tasks in random order and compares each with what C# computes, and lets 300 stacks ask the game, which answers in any order. `test/Stacks/proposal.sh` runs the tests of the proposal.

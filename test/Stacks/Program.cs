@@ -93,6 +93,7 @@ static class Program
             {
                 int few = slice < 1000 ? count / 20 : count;
                 var one = Make(module, out Stacks stacks, new Limits { Fuel = 1L << 40, Bytes = 32 << 20 });
+                one.Store.AnyOrder = true;
                 Execution call = one.Begin("tasks", seed, few);
                 long free = one.Store.BytesUsed;
                 while (!call.Run(slice))
@@ -140,11 +141,11 @@ static class Program
             Lowered.AddTo(new Stacks(store).AddTo(new Imports())),
             store
         );
-        // 1007, 1015 and twice 1031: how many, and their sum. Then also 1047 and 1071 of the stacks that run.
+        // The objects 1, 2 and 4: how many, and the sum of their numbers. Then also 5 and 6 of the stacks that run.
         long held = roots.Call("f");
-        Check(held == 4 * 10000 + 4084, "the objects that stacks hold: " + held);
+        Check(held == 3 * 10000 + 7, "the objects that stacks hold: " + held);
         held = roots.Call("in a stack");
-        Check(held == 6 * 10000 + 4084 + 2118, "and those of stacks that run: " + held);
+        Check(held == 5 * 10000 + 18, "and those of stacks that run: " + held);
 #endif
 #if !WASM_NO_GC
         Owned(new Module(File.ReadAllBytes(Path.Combine(folder, "owned.wasm"))));
@@ -219,6 +220,7 @@ static class Program
             Check(ends("thrown") == "300", "exceptions that leave 300 stacks: " + ends("thrown"));
 #endif
             // Wherever a stack begins or goes on, there is room or it is a limit.
+            FieldInfo behind = typeof(Store).GetField("unclean", BindingFlags.NonPublic | BindingFlags.Instance);
             var limits = new[]
             {
                 new Limits { Depth = 14, Fuel = 100000 },
@@ -233,6 +235,9 @@ static class Program
                     if (i % 100 == 0)
                         one = made(limit);
                     string got = ends("deep", i / 200, i / 2 % 100 / 4, i % 2);
+                    // The array of the registers is longer than the limit, so nothing fails by itself when a stack goes behind it.
+                    if ((int)behind.GetValue(one.Store) < 4096)
+                        Check(false, "registers behind the limit");
                     if (got == "0" || got == "1")
                         good++;
                     else if (got == "Limit: call stack exhausted")
@@ -442,6 +447,7 @@ static class Program
     {
         var limits = new Limits { Fuel = 1 << 24, Bytes = 8 << 20 };
         Instance one = Make(module, out Stacks stacks, limits);
+        one.Store.AnyOrder = true;
         Execution last = null;
         string Ends(string name, params long[] x)
         {

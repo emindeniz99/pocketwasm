@@ -32,6 +32,10 @@
     (drop (i32.add (local.get 0) (i32.const 5)))
     (global.set $g (local.get 1))
     (global.get $g))
+  (func (export "shift") (param i32 i32) (result i32)
+    (i32.mul (local.get 0) (i32.const 3))
+    (drop (i32.shl (local.get 0) (i32.const 4)))
+    (i32.add (local.get 1)))
   (func (export "table") (param i32) (result i32)
     (block (block (block
       (br_table 0 1 2 (i32.add (local.get 0) (i32.const 5000))))
@@ -49,6 +53,7 @@
     (local.get 1)))
 (assert_return (invoke "below" (i32.const 2) (i32.const 3)) (i32.const 3007))
 (assert_return (invoke "dropped" (i32.const 2) (i32.const 3)) (i32.const 3))
+(assert_return (invoke "shift" (i32.const 5) (i32.const 7)) (i32.const 22))
 (assert_return (invoke "table" (i32.const -5000)) (i32.const 10))
 (assert_return (invoke "table" (i32.const -4999)) (i32.const 20))
 (assert_return (invoke "table" (i32.const -904)) (i32.const 30))

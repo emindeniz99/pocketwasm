@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 // Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
@@ -223,16 +224,18 @@ namespace EventSample
             if (isDrawn && (isClosed || view == null))
             {
                 isDrawn = false;
+                player.View = null;
                 ((IEventViews)game).ShowView(name, null, null);
             }
             isClosed = false;
             if (view == null)
                 isNew = false;
             // A new window waits until the player had some peace. Changes of one that is open do not.
-            if (!isNew || !isDrawn && IsResting)
+            if (!isNew || !isDrawn && (IsResting || IsBusy))
                 return;
             isNew = false;
             isDrawn = true;
+            player.View = this;
             var root = new Part { kind = "column", Parts = new List<Part>() };
             var homes = new Dictionary<string, Part>();
             foreach (Part one in view)
@@ -315,7 +318,10 @@ namespace EventSample
         {
             // Also one that the script or the player closed in this frame.
             if (isDrawn)
+            {
+                player.View = null;
                 ((IEventViews)game).ShowView(name, null, null);
+            }
             view = null;
             isNew = isDrawn = false;
         }

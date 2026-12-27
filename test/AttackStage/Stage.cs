@@ -223,13 +223,16 @@ static class Stage
         e = new One();
         e.Calls("askForRating", "[]");
         tests.Same(
-            "a rating without a touch",
+            "a rating at the start",
             e.Game.Happened.Contains("rating") ? "the game was asked to rate" : "nothing",
             "nothing"
         );
         // Rating again.
         e = OnTouch("rate-on-touch");
-        int asks = e.Game.Happened.Count(x => x == "rating");
+        tests.Same("no rating in the first minutes, also for a touch", e.Game.Happened.Contains("rating"), "False");
+        e.Frame(200000);
+        e.TouchThing();
+        e.Frame();
         e.TouchThing();
         e.Frame();
         tests.Same("a rating is asked once", e.Game.Happened.Count(x => x == "rating"), 1);
@@ -249,7 +252,7 @@ static class Stage
         tests.Same("a vibration", e.Game.Happened.Last(), "vibrates strong");
 
         // A vibration in every frame, for ten seconds of frames.
-        e = new One(null, "test", new EventRules { ServerClock = 1, VibrationsInSecond = 5 });
+        e = new One(null, "test", new EventRules { ServerClock = 1 });
         e.Script.Call("vibrateEveryFrame", true);
         for (int i = 0; i < 625; i++)
             e.Frame(16);

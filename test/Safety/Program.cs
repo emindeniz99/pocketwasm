@@ -12,6 +12,8 @@ using System.IO;
 using System.Threading;
 using WasmCore;
 using static Build;
+using BindingFlags = System.Reflection.BindingFlags;
+using FieldInfo = System.Reflection.FieldInfo;
 
 static class Program
 {
@@ -2546,7 +2548,7 @@ static class Program
         var module = new Module(build.Bytes());
 #endif
         HostFunction now = null;
-        var store = new Store(new Limits { Fuel = 5000000, Depth = 1000 });
+        var store = new Store(new Limits { Fuel = 5000000, Depth = 1000 }) { AnyOrder = true };
         var one = new Instance(module, new Imports().Add("e", "h", "i:i", c => now(c)), store);
 
         // Steps.
@@ -3314,6 +3316,175 @@ static class Program
         return 1000000 - store.Fuel;
     }
 
+#if !WASM_NO_GC && !WASM_NO_PAUSE
+    // Eight calls that go on in any order, each with an object that only its own registers know, while the collector runs and others make objects.
+    static void Mixed()
+    {
+        byte[] file = new Build()
+            .Add(1, 0x5F, 1, I32, 1)
+            .Type("i", "i")
+            .Function(
+                1,
+                Join(2, 1, 0x63, 0, 1, I32),
+                Join(0x20, 0, 0xFB, 0, 0, 0x21, 1, 0x41, S(60), 0x21, 2),
+                Join(0x03, 0x40, 0x41, 0, 0xFB, 0, 0, 0x1A, 0x20, 2, 0x41, 1, 0x6B, 0x22, 2, 0x0D, 0, 0x0B),
+                Join(0x20, 1, 0xFB, 2, 0, 0)
+            )
+            .Export("f", 0, 0)
+            .Bytes();
+        var one = new Instance(new Module(file), null, new Store { AnyOrder = true });
+        var calls = new Execution[8];
+        var wants = new int[calls.Length];
+        var random = new Random(12);
+        int ends = 0,
+            next = 0;
+        for (int i = 0; i < 6000; i++)
+        {
+            int k = random.Next(calls.Length);
+            if (calls[k] == null)
+                calls[k] = one.Begin("f", wants[k] = ++next);
+            if (calls[k].Run(random.Next(1, 120)))
+            {
+                Check(calls[k].Result == wants[k], "one of eight calls gives " + calls[k].Result + " for " + wants[k]);
+                calls[k] = null;
+                ends++;
+            }
+            if (i % 5 == 0)
+                one.Store.Collect();
+            if (i % 7 == 0)
+                Check(one.Call("f", -i) == -i, "a call beside eight paused ones");
+        }
+        Check(ends > 300, "eight calls by turns: " + ends);
+    }
+#endif
+
+    // IL2CPP reads the next cell of the register code without a look at the length of its array. So the main loop must look before, whatever the compiler does wrong: here a test does it wrong for it.
+    static void Damaged()
+    {
+        FieldInfo field = typeof(Function).GetField("Code", BindingFlags.NonPublic | BindingFlags.Instance);
+        Func<Function, bool, long[], string> run = (f, paused, code) =>
+        {
+            field.SetValue(f, code);
+            try
+            {
+#if !WASM_NO_PAUSE
+                if (paused)
+                    return f.Begin(3).Run(5000) ? "returned" : "paused";
+#endif
+                f.Call(3);
+                return "returned";
+            }
+            catch (Exception e)
+            {
+                return e is WasmTrap ? e.Message : e.GetType().Name;
+            }
+        };
+        byte[] param = Join(1, I32);
+        var bodies = new[]
+        {
+            // A loop with an addition in its jump, one with a condition, two numbers of 64 bits, a call through the table of C# and one of the module, an operation outside of the main loop.
+            Join(
+                0x02,
+                0x40,
+                0x03,
+                0x40,
+                0x20,
+                0,
+                0x45,
+                0x0D,
+                1,
+                0x20,
+                0,
+                0x41,
+                0x7F,
+                0x6A,
+                0x21,
+                0,
+                0x0C,
+                0,
+                0x0B,
+                0x0B
+            ),
+            Join(0x03, 0x40, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x41, 0, 0x4A, 0x0D, 0, 0x0B),
+            Join(0x42, S(0x123456789AL), 0x42, S(0x223456789AL), 0x7C, 0x1A),
+            Join(0x20, 0, 0x41, 0, 0x11, 0, 0),
+            Join(0x20, 0, 0x41, 1, 0x11, 0, 0),
+            Join(0x3F, 0, 0x40, 0, 0x1A),
+        };
+        int outside = 0,
+            other = 0;
+        var random = new Random(7);
+        foreach (byte[] body in bodies)
+        {
+            var module = new Module(
+                new Build()
+                    .Type("i", "")
+                    .Add(2, "m", "f", 0, 0)
+                    .Function(0, null, body)
+                    .Function(0, null)
+                    .Add(4, Func, 0, 2)
+                    .Add(5, 0, 1)
+                    .Add(9, 0, 0x41, 0, 0x0B, 2, 0, 2)
+                    .Export("f", 0, 1)
+                    .Bytes()
+            );
+            Func<Function> made = () =>
+            {
+                var imports = new Imports().Add("m", "f", "i:", c => 0);
+                var f = (Function)new Instance(module, imports, new Store(new Limits { Fuel = 20000 })).Export("f");
+                f.Call(3);
+                return f;
+            };
+            Function first = made();
+            var whole = (long[])field.GetValue(first);
+            Check((byte)whole[whole.Length - 1] == 0, "a function ends in a cell that does not go on");
+            for (int k = 0; k < whole.Length; k++)
+            for (int way = 0; way < 12; way++)
+            {
+                long[] code;
+                if (way < 2)
+                {
+                    // Cut off, with the last cell of all functions behind it.
+                    code = new long[k + 1];
+                    Array.Copy(whole, code, k);
+                }
+                else
+                {
+                    code = (long[])whole.Clone();
+                    if (k == whole.Length - 1)
+                        break;
+                    int length =
+                        way < 4 ? 100000
+                        : way < 6 ? -100000
+                        : way < 8 ? int.MaxValue
+                        : int.MinValue;
+                    if (way < 10)
+                        code[k] = (uint)code[k] | (long)length << 32;
+                    else
+                        code[k] = (uint)code[k] | (long)(short)(k == 0 ? 7777 : -7777) << 48;
+                }
+                string end = run(made(), way % 2 == 1, code);
+                if (end == "a jump out of the code")
+                    outside++;
+                // .NET sees a read behind the array and makes another trap of it. IL2CPP would not see it.
+                Check(
+                    way > 1 || end == "returned" || end == "unreachable" || end == "a jump out of the code",
+                    "damaged code: " + end
+                );
+            }
+            // Anything at all: it may end as it likes, but it ends, and the program is still there.
+            for (int k = 0; k < 400; k++)
+            {
+                var code = (long[])whole.Clone();
+                for (int i = random.Next(3); i >= 0; i--)
+                    code[random.Next(code.Length - 1)] ^= 1L << random.Next(64);
+                if (run(made(), k % 2 == 1, code) != "returned")
+                    other++;
+            }
+        }
+        Check(outside > 20 && other > 200, "damaged code left its array " + outside + " times, ended " + other);
+    }
+
     // Memory consists of pieces of 64 KB. What crosses from one to the next is the same as in an array.
     static void Borders()
     {
@@ -3836,6 +4007,106 @@ static class Program
     }
 
 #if !WASM_NO_PAUSE
+    // A module of C has one heap and one stack in its memory. So nobody comes in while a call stands anywhere in its work, and one that waits for the game goes on after those that came later.
+    static void Order()
+    {
+        // work(n) runs around n times and gives n, asks(n) gives what the game says and n, calls(n) lets the game call work.
+        byte[] file = new Build()
+            .Type("i", "i")
+            .Add(2, "e", "ask", 0, 0)
+            .Add(2, "e", "in", 0, 0)
+            .Function(
+                0,
+                Join(1, U(1), 0x7F),
+                0x03,
+                0x40,
+                0x20,
+                1,
+                0x41,
+                1,
+                0x6A,
+                0x22,
+                1,
+                0x20,
+                0,
+                0x48,
+                0x0D,
+                0,
+                0x0B,
+                0x20,
+                1
+            )
+            .Function(0, null, 0x20, 0, 0x10, 0, 0x20, 0, 0x10, 2, 0x6A)
+            .Function(0, null, 0x20, 0, 0x10, 1)
+            .Function(0, null, 0x20, 0, 0x10, 2, 0x1A, 0x00)
+            .Export("work", 0, 2)
+            .Export("asks", 0, 3)
+            .Export("calls", 0, 4)
+            .Export("fails", 0, 5)
+            .Bytes();
+        Pending later = null;
+        var imports = new Imports()
+            .Add("e", "ask", "i:i", c =>
+            {
+                later = c.Wait();
+                return 0;
+            })
+            .Add("e", "in", "i:i", c => c.Caller.Call("work", c.Int(0)));
+        var one = new Instance(new Module(file), imports);
+        const string busy = "InvalidOperationException";
+        Execution x = one.Begin("work", 1000),
+            y = one.Begin("work", 500);
+        Check(!y.IsWaiting && End(() => one.Call("work", 5)) == "returned", "two that did not begin");
+        Check(!x.Run(100) && End(() => one.Call("work", 5)) == busy, "a call into the middle of another one");
+        Check(y.IsWaiting && !y.Run(100000) && y.Steps == 0 && !y.RunFor(10), "one that waits for its turn");
+        Check(!x.IsWaiting && x.Run(100000) && x.Result == 1000, "the first one");
+        Check(!y.IsWaiting && y.Run(100000) && y.Result == 500, "and then the other one");
+
+        x = one.Begin("asks", 1000);
+        Check(!x.Run(100000) && one.Call("work", 5) == 5, "a call while one waits for the game");
+        Pending first = later;
+        y = one.Begin("work", 500);
+        Check(!y.IsWaiting && !y.Run(100), "another one that begins then");
+        first.Done(3);
+        Check(x.IsWaiting && !x.Run(100000) && End(() => one.Call("work", 5)) == busy, "it lets that one end");
+        Check(y.Run(100000) && !x.IsWaiting, "that one ends");
+        // Its result came, but it still stands where it asked.
+        Check(one.Call("work", 5) == 5 && x.Run(100000) && x.Result == 1003, "and it goes on");
+
+        // The answers come in the wrong order. The newest one is in the middle, and one below it is given up.
+        x = one.Begin("asks", 10);
+        x.Run(1000);
+        first = later;
+        y = one.Begin("asks", 1000);
+        y.Run(1000);
+        Pending second = later;
+        first.Done(1);
+        Check(x.IsWaiting && !x.Run(1000), "the older one waits for a newer one that waits");
+        Execution z = one.Begin("work", 1000);
+        z.Run(100);
+        second.Done(2);
+        Check(x.IsWaiting && y.IsWaiting && !z.IsWaiting, "a pile of three");
+        y.Stop();
+        Check(!y.IsWaiting && x.IsWaiting && z.Run(100000) && !x.IsWaiting, "without the middle one");
+        Check(x.Run(100000) && x.Result == 11, "the oldest one");
+
+        x = one.Begin("work", 1000);
+        x.Run(100);
+        x.Stop();
+        Check(one.Call("work", 5) == 5, "one that was given up is in nobody's way");
+        x = one.Begin("fails", 1000);
+        x.Run(100);
+        Check(End(() => x.Run(100000)) == "Trap" && one.Call("work", 5) == 5, "nor is one that failed");
+        x = one.Begin("calls", 7);
+        Check(x.Run(100000) && x.Result == 7, "the C# function of a paused call comes in");
+
+        one.Store.AnyOrder = true;
+        x = one.Begin("work", 1000);
+        y = one.Begin("work", 500);
+        Check(!x.Run(100) && !y.Run(100) && !x.IsWaiting && one.Call("work", 5) == 5, "in any order");
+        Check(x.Run(100000) && y.Run(100000) && x.Result == 1000 && y.Result == 500, "and all are right");
+    }
+
     // A call that is paused with nearly all of the stack in use does not take it from others.
     static void Deep()
     {
@@ -3879,7 +4150,7 @@ static class Program
             }
         )
         {
-            var one = new Instance(new Module(file), null, new Store(limits));
+            var one = new Instance(new Module(file), null, new Store(limits) { AnyOrder = true });
             int most = 0;
             try
             {
@@ -3909,6 +4180,7 @@ static class Program
         Numbers();
 #if !WASM_NO_PAUSE
         Deep();
+        Order();
 #endif
         byte[] none = null;
 #if WASM_PROPOSALS
@@ -4097,6 +4369,18 @@ static class Program
                 && endlessly(One(none, 0x03, 0x40, 0x41, 0, 0x0E, 1, 0, 0, 0x0B).Bytes()) == "Limit",
             "loops without an end"
         );
+        // Behind an endless loop whose jump also adds stands code that nothing reaches, and its jump must not take the first one for a sum.
+        Check(
+            endlessly(
+                One(
+                        Join(1, 1, I32),
+                        Join(0x02, 0x40, 0x03, 0x40, 0x20, 0, 0x41, 0x7F, 0x6A, 0x21, 0, 0x0C, 0),
+                        Join(0x0B, 0x0C, 0, 0x0B)
+                    )
+                    .Bytes()
+            ) == "Limit",
+            "a jump behind a loop without an end"
+        );
 #if !WASM_NO_GC
         byte[] cast = new Build()
             .Type()
@@ -4105,16 +4389,14 @@ static class Program
             .Export("f", 0, 0)
             .Bytes();
         Check(endlessly(cast) == "Limit", "a loop without an end, by a cast");
-        // A loop has registers for constants. One call leaves an array of 400 KB in ten of its registers, and the next one, whose registers these are now, makes five others where there is room for one.
+        // A loop has registers for constants. One call leaves ten arrays of 160 KB in its registers, and the next one, whose registers these are now, makes five others of 400 KB where there is no room for all ten beside one of them.
+        var leaves = new byte[0];
+        for (int i = 0; i < 10; i++)
+            leaves = Join(leaves, 0x41, S(40000), 0xFB, 7, 0, 0x21, i);
         byte[] kept = new Build()
             .Add(1, 0x5E, I32, 1)
             .Type()
-            .Function(
-                1,
-                Join(1, 10, 0x63, 0),
-                Join(0x41, S(100000), 0xFB, 7, 0),
-                Join(0x22, 0, 0x22, 1, 0x22, 2, 0x22, 3, 0x22, 4, 0x22, 5, 0x22, 6, 0x22, 7, 0x22, 8, 0x21, 9)
-            )
+            .Function(1, Join(1, 10, 0x63, 0), leaves)
             .Function(
                 1,
                 Join(2, 1, I32, 1, I64),
@@ -4125,7 +4407,9 @@ static class Program
             .Export("leaves", 0, 0)
             .Export("loops", 0, 1)
             .Bytes();
-        var after = new Instance(new Module(kept), null, new Store(new Limits { Bytes = 1200000 }));
+        var after = new Instance(new Module(kept), null, new Store(new Limits { Bytes = 2050000 }));
+        // The first call of a function clears all of its registers anyway.
+        after.Call("loops");
         after.Call("leaves");
         Check(End(() => after.Call("loops")) == "returned", "what an earlier call left keeps no object");
 #endif
@@ -4185,6 +4469,29 @@ static class Program
             "3,000,000 objects one after the other in 150 KB"
         );
         Check(Start(list(60, true), new Limits { Bytes = 5000 }) == "returned", "60 objects in 5000 bytes");
+#endif
+
+        // A function pays for its registers, also at its first call, and stops there without the steps for them.
+        byte[] large = new Build()
+            .Type()
+            .Type("", "i")
+            .Function(1, Join(1, U(8000), I32), 0x41, 7)
+            .Function(1, null, 0x10, 0)
+            .Export("f", 0, 1)
+            .Export("large", 0, 0)
+            .Bytes();
+        var pays = new Instance(new Module(large), null, new Store(new Limits { Fuel = 100000 }));
+        pays.Call("large");
+        long first = 100000 - pays.Store.Fuel;
+        pays.Call("large");
+        long second = 100000 - pays.Store.Fuel;
+        Check(second >= 1000 && first >= second, "8,000 variables cost " + first + ", then " + second);
+#if !WASM_NO_PAUSE
+        Execution begun = new Instance(new Module(large)).Begin("f");
+        int slices = 1;
+        while (!begun.Run(100))
+            slices++;
+        Check(begun.Result == 7 && slices > 1 && slices < 5, "a first call that pauses at its start: " + slices);
 #endif
 
         // Fuel: an instruction costs one, code that a loop does not reach costs that loop nothing, and the same call costs the same each time.
@@ -4275,6 +4582,10 @@ static class Program
         Check(table > 2000 && table < 2200, "20 rounds of one case of 100 instructions cost " + table);
 
         Borders();
+        Damaged();
+#if !WASM_NO_GC && !WASM_NO_PAUSE
+        Mixed();
+#endif
 
         // Wrong modules.
         Check(Start(One(none, 0x23, 0, 0x1A).Bytes()) == "Invalid", "a global that does not exist");

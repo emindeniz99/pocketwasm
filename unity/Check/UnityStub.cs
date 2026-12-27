@@ -734,6 +734,9 @@ namespace UnityEngine.Networking
 
         public UnityWebRequestAsyncOperation SendWebRequest()
         {
+            // As Unity does where "Allow downloads over HTTP" says no.
+            if (url.StartsWith("http://", StringComparison.Ordinal))
+                throw new InvalidOperationException("Insecure connection not allowed");
             Asked++;
             LastTimeout = timeout;
             LastRedirects = redirectLimit;
@@ -857,6 +860,21 @@ namespace UnityEngine.UI
 namespace UnityEditor
 {
     public class InitializeOnLoadMethodAttribute : Attribute { }
+
+    public class MenuItem : Attribute
+    {
+        public MenuItem(string itemName) { }
+    }
+
+    public static class EditorUtility
+    {
+        public static string Folder = ""; // what the user chooses
+
+        public static string SaveFolderPanel(string title, string folder, string defaultName)
+        {
+            return Folder;
+        }
+    }
 
     public class CustomEditor : Attribute
     {

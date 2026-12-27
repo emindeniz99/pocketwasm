@@ -120,7 +120,7 @@ namespace WasmCore
         {
             places = new int[code.Length];
             Compile(f);
-            if (cn != f.Code.Length)
+            if (cn + 1 != f.Code.Length)
                 return null;
             return places;
         }
@@ -158,7 +158,7 @@ namespace WasmCore
                 Add(null, 0);
         }
 
-        public Module Outermost
+        public Instance Outermost
         {
             get
             {
@@ -166,7 +166,7 @@ namespace WasmCore
                 {
                     Function f = functions[i < First ? i : First + (i - First) % Last];
                     if (f != null)
-                        return f.Home.Module;
+                        return f.Home;
                 }
                 return null;
             }

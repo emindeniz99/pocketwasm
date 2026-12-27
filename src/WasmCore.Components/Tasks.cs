@@ -162,6 +162,11 @@ namespace WasmCore
         // How many of them were looked at. Each is a step for the one who looks.
         long looked;
 
+#if !WASM_NO_ASYNC
+        // How many ends of streams and futures the game has. A component may wait for one of them.
+        public int Open;
+#endif
+
         // After an error of a component nothing in the store runs any more: nobody knows in which state it stopped.
         public bool IsDead;
 
@@ -175,6 +180,10 @@ namespace WasmCore
         public Tasks(Store store)
         {
             Store = store;
+#if !WASM_NO_ASYNC
+            // Each task has a stack of its own, and one lets others in only where the Component Model says so.
+            store.AnyOrder = true;
+#endif
         }
 
         public static Tasks Of(Store store)
@@ -186,6 +195,20 @@ namespace WasmCore
         {
             if (IsDead)
                 Fail.Trap("cannot enter component instance: an error stopped the components of this store");
+        }
+
+        // Before anything is touched, for this is a mistake of the game and no end of the component.
+        public void MustNotRun()
+        {
+            if (InGame || Store.IsBusy)
+                throw new InvalidOperationException("the component is running");
+        }
+
+        // Gives up a call that did not begin yet.
+        public void Forget(Thread one)
+        {
+            waiting.Remove(one);
+            Store.Take(-ThreadBytes);
         }
 
         // For code that runs while an instance is made.
@@ -329,6 +352,12 @@ namespace WasmCore
                 then(task);
                 return;
             }
+            // C# waits for it and no component does, so all others may go on: a plugin for WASI 0.3 is one of them.
+            if (task.IsForHost)
+            {
+                Block(() => task.IsResolved, () => then(task));
+                return;
+            }
             // The others of its instance may help it to its end.
             Thread next = Helper(task, true);
             if (next != null)
@@ -429,6 +458,10 @@ namespace WasmCore
             steps = Math.Min(steps, Store.MostSteps);
             // What catches and throws again keeps the stack of each turn between C# and components until the last one is through. So an error is caught where it becomes another one, and nowhere else.
             bool ended = false;
+            // The first of a thread takes next to nothing of the limit. One in the C# function of a component in another store takes a turn, as Inside does for one in the same store.
+            int before = deep;
+            if (level == 0)
+                Deeper(before == 0 ? 1 : Turn + 1);
             try
             {
                 while (!done())
@@ -438,6 +471,9 @@ namespace WasmCore
                         Current = Pick(out bool outside);
                         if (Current == null)
                         {
+#if !WASM_NO_ASYNC
+                            outside |= Open > 0;
+#endif
                             if (outside)
                             {
                                 ended = true;
@@ -478,9 +514,17 @@ namespace WasmCore
             }
             finally
             {
+                deep = before;
                 if (!ended)
                     Stop();
             }
+        }
+
+        void Deeper(int more)
+        {
+            if (deep + more > Store.MostNested)
+                Fail.Limit("C# and components call each other too deep");
+            deep += more;
         }
 
         // Whether anything is left that can run now.
@@ -489,7 +533,7 @@ namespace WasmCore
             get { return Current == null && Pick(out _) == null; }
         }
 
-        void Stop()
+        public void Stop()
         {
             IsDead = true;
             // After an error: what is paused is gone.
@@ -554,17 +598,16 @@ namespace WasmCore
 
         // What a turn from C# into a component and back takes of the thread's stack, in the 512 bytes that Limits.Nesting counts: 1.7 KB as IL2CPP code, 1 KB on .NET, 3.2 KB on Mono. The core counts one more itself. And how many of them are taken.
         const int Turn = 3;
-        int deep;
+
+        // Of all stores together, for they share the stack of the thread.
+        [ThreadStatic]
+        static int deep;
 
         // The same inside of a function of C# that a module called.
         public void Inside(Func<bool> done)
         {
             int before = deep;
-            if ((deep += Turn + Store.Nested) > Store.MostNested)
-            {
-                deep = before;
-                Fail.Limit("C# and components call each other too deep");
-            }
+            Deeper(Turn + Store.Nested);
             var was = Store.EnterInside(isSliced, out long steps);
             level++;
             bool wasSliced = isSliced;
@@ -866,14 +909,6 @@ namespace WasmCore
         internal bool MayPause
         {
             get { return CanStop; }
-        }
-        internal bool IsBusy
-        {
-            get { return nesting > 0; }
-        }
-        internal long MostSteps
-        {
-            get { return Math.Min(limits.Fuel, MostFuel / 2); }
         }
 
         // How deep C# and modules without a component call each other now.

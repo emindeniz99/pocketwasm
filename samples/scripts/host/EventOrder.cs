@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using WasmCore;
 
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 // Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
@@ -33,6 +34,29 @@ namespace EventSample
         /// <summary>The most that the event may give at a time, and how often in a day. They only make the table of the game smaller. Nothing here and -1: as the table says.</summary>
         public Item[] gifts = new Item[0];
         public int giftsInDay = -1;
+
+        /// <summary>Milliseconds since 1970 at which it ends.</summary>
+        public double Until
+        {
+            get { return string.IsNullOrEmpty(ends) ? double.MaxValue : Moment(ends); }
+        }
+
+        /// <summary>Whether it has begun and not ended.</summary>
+        public bool IsOn(double now)
+        {
+            return now < Until && (string.IsNullOrEmpty(begins) || now >= Moment(begins));
+        }
+
+        static double Moment(string text)
+        {
+            DateTime at = DateTime.Parse(
+                text,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AdjustToUniversal
+                    | System.Globalization.DateTimeStyles.AssumeUniversal
+            );
+            return (at.Ticks - 621355968000000000) / 10000.0;
+        }
 
         public object[] Start()
         {

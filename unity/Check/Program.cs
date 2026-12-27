@@ -32,6 +32,16 @@ static class Program
         Console.WriteLine("FAILED " + what + "\n  got    " + got + "\n  wanted " + wanted);
     }
 
+    // What only the editor and a build for development say.
+    static string Field(string text)
+    {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        return text;
+#else
+        return "";
+#endif
+    }
+
     static string Lines()
     {
         string all = string.Join(" | ", Debug.Lines);
@@ -91,10 +101,13 @@ static class Program
                 FromUrl,
                 Prints,
                 Parts,
+                Translated,
                 Continues,
+                InBrowser,
                 SavedStarts,
                 Imports,
                 Page,
+                Guests,
             }
         )
         {
@@ -185,7 +198,7 @@ static class Program
             Lines(),
             "Error: WebAssembly: test: could not call frame_third, which is not called any more: Trap: unreachable"
 #if !WASM_NO_TRACES
-                + "\n    at test:wasm-function[8]:0x1b8"
+                + "\n    at test:wasm-function[8]:0x1c6"
 #endif
         );
         Is("the rest still works", b.Call("frames"), 3);
@@ -204,12 +217,28 @@ static class Program
             Lines(),
             "Error: WebAssembly: test: could not call nobody: Unlinkable: the module exports no function nobody. See Module.ExportNames"
         );
+        Make("test", "", "loop");
+        Frames(1);
+        Is(
+            "a start function that takes numbers, without lines from inside of the engine",
+            Lines(),
+            "Error: WebAssembly: test: could not call loop: it has the signature i:i. A start function takes nothing"
+        );
+        Make("test", "", "forever");
+        Frames(1);
+        Is(
+            "a start function without an end",
+            Lines().Split('\n')[0],
+            "Error: WebAssembly: test: could not call forever: Limit: out of fuel: more steps than Limits.Fuel. An endless loop?"
+                + Field(" Limits.Fuel is Million Steps of the component")
+        );
         WasmBehaviour.Create(new GameObject(), Asset("test"));
         Frames(1);
         Is(
             "a function that the game does not give",
             Lines(),
             "Error: WebAssembly: test: could not start it: Unlinkable: unknown import: game.add. Imports.Add has to give it as \"ii:i\""
+                + Field(", in Awake: the module starts in Start")
         );
         new GameObject().AddComponent<WasmBehaviour>();
         Frames(1);
@@ -256,6 +285,10 @@ static class Program
         Is("the next call has new steps", b.Call("loop", 100000) != 0, true);
         b = Make("test", "forever");
         b.MillionStepsPerFrame = 1;
+#if !WASM_NO_PAUSE
+        // To look into the module while it runs.
+        b.Started += x => x.Instance.Store.AnyOrder = true;
+#endif
         Frames(2);
 #if !WASM_NO_PAUSE
         Is("an endless frame does not end", Lines(), "");
@@ -282,6 +315,29 @@ static class Program
             true
         );
         Is("the module can be called", b.Call("loop", 1000) != 0, true);
+        // A call of the game does not come into the middle of one for a frame, which could stand in malloc.
+        b = Make("test", "frame_long");
+        b.MillionStepsPerFrame = 0.1f;
+        Frames(2);
+        Execution mine = b.Instance.Begin("loop", 100000);
+        Is("a call that a game makes itself waits", mine.IsWaiting && !mine.Run(1000), true);
+        Is("Call ends the one for the frame first", b.Call("frames"), 1L);
+        Is("and then its own turn comes", mine.Run(10000000), true);
+        Frames(100);
+        long done = b.Call("frames");
+        Is("the function goes on with the next frame", done > 2 && done < 60 ? Lines() : done + "", "");
+        b = Make("test", "forever");
+        b.MillionStepsPerFrame = 1;
+        b.MillionSteps = 3;
+        Frames(2);
+        Is("a call after an endless one", b.Call("loop", 1000) != 0, true);
+        Is(
+            "which ends for good",
+            Lines().StartsWith("Error: WebAssembly: test: could not call forever, which is not called any more: Limit"),
+            true
+        );
+        Frames(2);
+        Is("in one line", Lines(), "");
 #else
         string said = Lines();
         Is(
@@ -429,6 +485,13 @@ static class Program
             Lines(),
             "Error: WebAssembly: none.wasm: could not load it: HTTP/1.1 404 Not Found: https://example.com/none.wasm"
         );
+        b = From(WasmSource.Url, "http://example.com/plugin.wasm");
+        Frames(1);
+        const string refused =
+            "WebAssembly: plugin.wasm: could not load it: Insecure connection not allowed: http://example.com/plugin.wasm";
+        Is("an address that Unity refuses", Lines() + (b.Error == refused), "Error: " + refused + "True");
+        UnityEngine.Object.Destroy(b);
+        Frames(1);
         b = From(WasmSource.Url, url);
         b.Started += x => Is("gone while it loads", "started", "");
         Frames(1);
@@ -536,6 +599,22 @@ static class Program
         Frames(1);
 #if !WASM_NO_WASI
         Is("what a program prints", Lines(), "wasi: one | wasi: twö | Warning: wasi: threebad");
+        // Somebody who only drops the file on the component saw an empty Console.
+        Make("wasi");
+        Frames(1);
+        Is(
+            "a program that nothing starts",
+            Lines(),
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            "Warning: WebAssembly: wasi: it is a program with a main, and nothing starts it. Write _start into Start Function"
+#else
+            ""
+#endif
+        );
+        b = Make("wasi");
+        b.Started += x => Lines();
+        Frames(1);
+        Is("a program for the C# of the game", Lines(), "");
         b = Make("wasi", "_start");
         b.LinesPerFrame = 1;
         Frames(3);
@@ -627,6 +706,35 @@ static class Program
         }
     }
 
+    // A module of tools/lower with objects of its own.
+    static void Translated()
+    {
+        WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Asset("translated"));
+        string said = Lines();
+        Frames(1);
+#if WASM_LOWERED
+        b.Call("churn", 100);
+        Is("translated, with its tick", said + Lines() + b.Call("keep", 10) + " " + b.Call("sum"), "110 110");
+#elif UNITY_EDITOR
+        Is(
+            "translated, without its tick, at the import",
+            said,
+            "Import error: Assets/translated.wasm: Unlinkable: the module was translated by tools/lower and needs WASM_LOWERED. It is the tick \"Translated modules\" in Project Settings > WebAssembly"
+        );
+        Is(
+            "and in the game",
+            Lines(),
+            "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.clean. Imports.Add has to give it as \"iii:i\". tools/lower translated it: it needs the tick \"Translated modules\" in Project Settings > WebAssembly"
+        );
+#else
+        Is(
+            "translated, without its tick",
+            Lines(),
+            "Error: WebAssembly: translated: could not start it: Unlinkable: unknown import: lower.clean. Imports.Add has to give it as \"iii:i\""
+        );
+#endif
+    }
+
     static void Continues()
     {
 #if !WASM_NO_SNAPSHOTS
@@ -637,6 +745,37 @@ static class Program
         b.Make = (module, imports, store) => Instance.Continue(state, module, imports, store);
         Frames(2);
         Is("goes on from a saved state", b.Call("begun") + " " + b.Call("frames"), "101 7");
+#endif
+    }
+
+    // The example of unity/settings.md, which says there how to give a module to a browser. Here is none, so it has to change nothing.
+    static void InBrowser()
+    {
+#if WASM_BROWSER
+        WasmBehaviour behaviour = Make("test", "frame", "start");
+        behaviour.Make = (module, imports, store) =>
+        {
+            if (!Browser.Use(module, out string why))
+                Debug.Log("interpreted: " + why);
+            var instance = new Instance(module, imports, store);
+            if (instance.Export("_initialize") is Function start)
+                start.Call();
+            return instance;
+        };
+        Frames(5);
+        behaviour.Instance.Dispose();
+        Frames(1);
+        Is(
+            "a module for a browser, where none is",
+            behaviour.Call("begun")
+                + " "
+                + behaviour.Call("frames")
+                + " "
+                + Browser.Runs(behaviour.Instance)
+                + " "
+                + Lines().Contains("this is no browser"),
+            "101 6 False True"
+        );
 #endif
     }
 
@@ -708,6 +847,21 @@ static class Program
             Lines(),
             "Import error: Assets/text.wasm: Malformed: magic header not detected: no .wasm file. A web page, zipped, text?"
         );
+        file = Asset("component");
+#if WASM_COMPONENTS
+        Is("a component", Lines() + new ComponentFile(file.Bytes).ExportNames[0], "say");
+        Is(
+            "the Inspector of a component",
+            WasmFileInspector.Describe(file),
+            "1 KB, a component: new ComponentFile(file.Bytes) in C#\nExports: say\nImports: log"
+        );
+#else
+        Is(
+            "a component without its tick",
+            Lines(),
+            "Import error: Assets/component.wasm: Malformed: unknown binary version: a component, for ComponentFile and WASM_COMPONENTS. It is the tick \"Component Model\" in Project Settings > WebAssembly"
+        );
+#endif
         file = Asset("invalid");
 #if WASM_NO_VALIDATOR
         Is("no validator", Lines() + file.isChecked, "False");
@@ -791,19 +945,25 @@ static class Program
             "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
-            "a new project has all but the three extras",
+            "a new project has all but the six extras",
             shows("WebAssembly in the game: Full (")
                 + " "
                 + shows("[x]")
                 + " "
                 + shows("[ ] Signed modules (")
                 + " "
+                + shows("[ ] One class for all guests (")
+                + " "
                 + shows("[ ] Component Model (")
                 + " "
                 + shows("[ ] Programs for threads (")
                 + " "
+                + shows("[ ] The browser's engine (")
+                + " "
+                + shows("[ ] Translated modules (")
+                + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
-            "True False True True True 3"
+            "True False True True True True True True 6"
         );
         choose(1);
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");
@@ -865,6 +1025,17 @@ static class Program
         );
         tick("Async in components");
         tick("Component Model");
+        // Translated modules want memory in pieces.
+        choose(1);
+        choose(2);
+        tick("Memory in pieces");
+        tick("Translated modules");
+        apply();
+        all = on("Android");
+        string some = all.Contains("WASM_LOWERED") + " " + all.Contains("WASM_NO_PIECES");
+        tick("Memory in pieces");
+        apply();
+        Is("translated modules", some + " " + on("Android").Contains("LOWERED"), "True False False");
         choose(0);
         tick("Signed modules");
         apply();
@@ -882,6 +1053,29 @@ static class Program
             ),
             true
         );
+    }
+
+    // One class for all guests: the generator of the package runs for this program.
+    static void Guests()
+    {
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+        WasmBehaviour b = Make("guest");
+        new Shop { Gold = 21 }.AddTo(b.Imports);
+        Frames(1);
+        Is("a class with [Guest]", b.Call("twice"), 42);
+#if UNITY_EDITOR
+        WasmGuests.Write();
+        Is("no folder, no files", Lines(), "");
+        EditorUtility.Folder = Path.GetFullPath("persistent");
+        WasmGuests.Write();
+        Is("says where", Lines(), "WebAssembly: the files for plugins and scripts are in " + EditorUtility.Folder);
+        Is(
+            "files for guests",
+            string.Join(" ", Directory.GetFiles("persistent", "shop.*").Select(Path.GetFileName).OrderBy(x => x)),
+            "shop.d.lua shop.d.ts shop.wit"
+        );
+#endif
+#endif
     }
 
     static void Samples()
@@ -1193,3 +1387,11 @@ static class Program
         );
     }
 }
+
+#if WASM_GUESTS
+[Guest("shop")]
+public sealed partial class Shop
+{
+    public int Gold { get; set; }
+}
+#endif

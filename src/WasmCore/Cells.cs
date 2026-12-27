@@ -13,7 +13,7 @@ namespace WasmCore
             Far = Window - 8,
             FarEnd = Far + 4;
 
-        // The next cell. Nobody compares pc in a program of IL2CPP: it comes from the compiler, and each function ends with a cell that jumps. A wrong one would run other cells, and none of them can write outside of what it may.
+        // The next cell. IL2CPP does not compare pc here, for Run has: whenever pc changes by more than 1, and whenever it takes other code, it looks whether pc is in the array. A cell alone moves it by 1, and the last cell of each function does not go on. So whatever the compiler does wrong, nothing is read outside of the array.
         [Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]
         [Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, false)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -316,6 +316,8 @@ namespace WasmCore
                     op = Op.AddBr;
                     x = Cell.A(sum);
                     y = c;
+                    // This place has the jump now, and the next one must not take it for a sum.
+                    sumAt = -3;
                 }
                 else
                     cn++;

@@ -35,16 +35,24 @@ unity() { # a program of Unity, its arguments. UnityLinker crashes now and then 
 
 sources() { find "$1" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' | LC_ALL=C sort; }
 
-# library FOLDER DEFINES: src/WasmCore with Unity's compiler into FOLDER/WasmCore.dll, and src/WasmCore.Components with it when WASM_COMPONENTS is there. DEFINES: the ticks, such as "WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD".
+# generator: builds the generator for [Guest] and prints the argument of the compiler for it.
+generator() {
+  local out="$BENCH/build/generator-$(cat "$project"/src/WasmCore.Guests/Generator/*.cs* | sha256sum | cut -c1-12)"
+  [ -f "$out/WasmCore.Guests.Generator.dll" ] || dotnet build "$project/src/WasmCore.Guests/Generator" -c Release -v q -nologo -clp:NoSummary -o "$out" >&2
+  echo "-analyzer:$out/WasmCore.Guests.Generator.dll"
+}
+
+# library FOLDER DEFINES: src/WasmCore with Unity's compiler into FOLDER/WasmCore.dll, and src/WasmCore.Components with it when WASM_COMPONENTS is there, src/WasmCore.Guests when WASM_GUESTS is. DEFINES: the ticks, such as "WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD".
 library() {
   # shellcheck disable=SC2046 # one argument per file
-  mkdir -p "$1"; csc "$1" -target:library "-define:${2:-NONE}" "-out:$1/WasmCore.dll" $(sources "$project/src/WasmCore") $([[ "${2:-}" != *WASM_COMPONENTS* ]] || sources "$project/src/WasmCore.Components")
+  mkdir -p "$1"; csc "$1" -target:library "-define:${2:-NONE}" "-out:$1/WasmCore.dll" $(sources "$project/src/WasmCore") $([[ "${2:-}" != *WASM_COMPONENTS* ]] || sources "$project/src/WasmCore.Components") $([[ "${2:-}" != *WASM_GUESTS* ]] || sources "$project/src/WasmCore.Guests" | grep -v /Generator/)
 }
 
 # il2cpp NAME DLLS MAIN LEVEL [link.xml]: a program of a C# file and a folder of DLLs, by Unity's linker and il2cpp. Prints the folder: app and Data. ARCH: x64 (without it) or arm64, which needs arm64.sh.
 # LEVEL: the linker's name of the stripping level, Minimal (IL2CPP's default) to Experimental (High). OPT: -O3 (without it) or Android's -Os.
 # The program gets Checks.cs of the core, as a game that copied files of plugins has it, unless MAIN names one.
 # FLAGS, LINK: more for clang and for the linker, see build.py.
+# CONVERT: more for il2cpp itself, such as --generics-option=EnableFullSharing.
 # WEB: js or wasm, a program for a browser instead, app.js and app.wasm, with what web.sh brings; where exceptions go is the difference. bench/web.mjs runs it.
 # CHECKS=off: without il2cpp's switches for null and for the bounds of arrays, as Unity builds for WebGL when a game leaves "Enable Exceptions" as it is. Then only code that asks for the checks has them: src/WasmCore/Checks.cs.
 il2cpp() {
@@ -52,7 +60,7 @@ il2cpp() {
   [ "${CHECKS:-on}" = on ] || checks=()
   local linker=(--platform=Linux --architecture=x64) converter=(--platform=Linux --architecture="${ARCH:-x64}")
   [ -z "${WEB:-}" ] || { linker=(--platform=WebGL --architecture=EmscriptenJavaScript); converter=("${linker[@]}"); }
-  hash="$({ cat "$dlls"/*.dll "$project/src/WasmCore/Checks.cs" "${main#@}" $xml "$bench/build.py"; [ "${main#@}" = "$main" ] || grep "^/" "${main#@}" | xargs cat; echo "$level ${OPT:-} ${ARCH:-x64}${FLAGS:+ $FLAGS}${LINK:+ $LINK}"; [ ${#checks[@]} -gt 0 ] || echo off; [ -z "${WEB:-}" ] || { echo "$WEB ${STACK:-} ${LINK:-}"; cat "$bench/web.py"; }; } | sha256sum | cut -c1-12)"
+  hash="$({ cat "$dlls"/*.dll "$project/src/WasmCore/Checks.cs" "${main#@}" $xml "$bench/build.py"; [ "${main#@}" = "$main" ] || grep "^/" "${main#@}" | xargs cat; echo "$level ${OPT:-} ${ARCH:-x64}${FLAGS:+ $FLAGS}${LINK:+ $LINK}${CONVERT:+ $CONVERT}"; [ ${#checks[@]} -gt 0 ] || echo off; [ -z "${WEB:-}" ] || { echo "$WEB ${STACK:-} ${LINK:-}"; cat "$bench/web.py"; }; } | sha256sum | cut -c1-12)"
   out="$BENCH/build/$1-$hash"; echo "$out"
   if [ ! -f "$out/made" ]; then
     mkdir -p "$out/in"
@@ -68,7 +76,7 @@ il2cpp() {
     for dll in "$out"/in/*; do args+=(--allowed-assembly="$dll"); done
     unity UnityLinker "${args[@]}" > "$out/log" 2>&1 || { tail -20 "$out/log" >&2; return 1; }
     unity il2cpp --convert-to-cpp --directory="$out/linked" --generatedcppdir="$out/cpp" --data-folder="$out/Data" \
-      --dotnetprofile=unityaot-linux "${converter[@]}" "${checks[@]}" > "$out/log" 2>&1 || { tail -20 "$out/log" >&2; return 1; }
+      --dotnetprofile=unityaot-linux "${converter[@]}" "${checks[@]}" ${CONVERT:-} > "$out/log" 2>&1 || { tail -20 "$out/log" >&2; return 1; }
     [ ${#checks[@]} -gt 0 ] || python3 -I "$bench/unchecked.py" "$out/cpp" >&2 || return 1
   fi
   [ ! -f "$out/made" ] || return 0

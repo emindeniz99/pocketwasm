@@ -7,13 +7,13 @@ It interprets, so it is for events, rules and small work in a frame, not for hea
 
 ## Install
 
-There is no download yet. In a clone of the repository one command writes the package into your project, on Linux or a Mac with Python 3. Close Unity first, and write the path of your project in place of `MyGame`:
+Each release will have the package as a zip to unpack into the folder `Packages` of your project. There is no release yet. Until then one command in a clone of the repository writes the package there, on Windows, a Mac or Linux. It needs [Node](https://nodejs.org) 18 or later and nothing else. Close Unity first, and write the path of your project in place of `MyGame`:
 
 ```sh
-unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core
+node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 ```
 
-`Packages/com.emindeniz99.csharp-wasm-core/package.json` is in your project then. Open the project again: *Project Settings* has a page *WebAssembly*. On Windows, run the command in WSL, or let somebody send you that folder.
+`Packages/com.emindeniz99.csharp-wasm-core/package.json` is in your project then. Open the project again: *Project Settings* has a page *WebAssembly*. The same command replaces it with a newer one.
 
 *Window > Package Manager > In Project > WebAssembly > Samples* has five samples. Import one, add its component to an empty object and press Play:
 
@@ -34,6 +34,7 @@ unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core
 | <a id="limits"></a>limits for time and memory | [Limits](settings.md#limits) |
 | <a id="the-smallest-app"></a><a id="what-is-in-the-game"></a>a small app, and the rest later | [The smallest app](settings.md#the-smallest-app) |
 | <a id="webgl"></a>a game in a browser | [WebGL](settings.md#webgl) |
+| one class of your game for all plugins and scripts, without letters for types | [One class for plugins and scripts](first-plugin.md#one-class-for-plugins-and-scripts) |
 | all that the engine can do, in C# without the component | [How to use it](../docs/use.md) |
 
 ## Use
@@ -45,7 +46,11 @@ unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core
 A module that wants functions of the game gets them in C#, in an `Awake` as in [your first plugin](first-plugin.md), because the module starts in `Start`. Each field of the Inspector has the same name in C# without spaces: *Million Steps* is `MillionSteps`.
 
 The type of such a function is a text: `"iif:"` says two whole numbers, a float and no result. The letters are `i` and `l` for 32 and 64 bits, `f` for float and `d` for double. A call takes and gives `long`; `Bits.Of` and `Bits.Float` or `Bits.Double` turn floating point into it and
-back. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, and `new Instance(new Module(file.Bytes), imports)` without the component.
+back. For a float write `Bits.Of(3f)`: a plain 3 is a wrong value there, and no error says so. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, and `new Instance(new Module(file.Bytes), imports)` without the component.
+
+**A program with a `main`**, in Rust, C, Kotlin or another language, gets WASI from the component: what it prints is in the Console, and it has the clock and random numbers. Write `_start` into *Start Function*, which is the name of `main` in the file. In Rust: `rustc -O -C strip=symbols --target wasm32-wasip1 greet.rs`. For files take the sample *Wasi*.
+
+**A component**, a `.wasm` file whose functions take texts and lists, is an asset like any other when the tick *Component Model* is on. The component *WebAssembly* does not run it: pull it onto a field of the type `WasmFile` and write [`new ComponentFile(file.Bytes)`](../docs/components.md#a-plugin-in-rust) in C#.
 
 ## Saved starts
 
@@ -83,12 +88,18 @@ while (!call.RunFor(2)) yield return null; // two milliseconds in each frame
 Debug.Log(call.Result);
 ```
 
-Several calls can be paused at the same time, and they do not wait for each other. **But a module in C, C++ or Rust has one heap and one stack in its memory, and a slice can end in the middle of `malloc`.** Then run `solve` in an instance of its own, or in a second component, and not beside a *Frame Function* that can take more than one frame. While a call waits for a C# function (`call.IsWaiting`), you may call the instance; let that call end before the other goes on.
+Calls of one component wait for each other, because a frame can end in the middle of the module's `malloc`:
+
+- While `solve` runs, the *Frame Function* is not called. Run `solve` in a second component when both have to go on.
+- `b.Call` ends a *Frame Function* first that needs more than one frame, up to *Million Steps*, all in this frame. While `solve` runs, `b.Call` is an error.
+- A call that waits for a C# function lets others in, and goes on when they have ended.
+
+[The README](../docs/use.md#calls-over-many-frames) has the rule, and `AnyOrder` for modules that need none.
 
 A C# function may give its result later, such as after a download. It says so with `Pending later = c.Wait();`, and `later.Done(result)` lets the module go on in the next frame. The module sees a plain call.
 
 ## What was tried
 
-`unity/check.sh` compiles the package with the compilers of Unity 2022.3 and 6000.0, with and without the ticks, and plays the component, the importer, the page and the samples on a stand-in for Unity. `unity/il2cpp.sh` does it with Unity's
-own linker and il2cpp at all four stripping levels. The samples Orbit, Offer and Event of a first version ran in the editors 2022.3 and 6000.3, on an iPad, on an Android phone and as WebGL. **What came after that was not tried there**: the sample
+`unity/check.sh` compiles the package with the compilers of Unity 2022.3 and 6000.0, with each part in and out, and plays the component, the importer, the page and the samples on a stand-in for Unity. `unity/il2cpp.sh` does it with Unity's
+own linker and il2cpp at all four stripping levels. The samples Orbit, Offer and Event of a first version ran in the editors 2022.3 and 6000.3, on an iPad, on an Android phone and as WebGL. **What came after that was not tried there**: [the five events of the panel](../tools/scripts/docs/five-events.md), the sample
 JavaScript, saved starts, the plugin for WASI and the repairs of Orbit and Event. [MAC.md](MAC.md) has the steps.

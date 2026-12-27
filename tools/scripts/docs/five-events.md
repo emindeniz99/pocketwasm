@@ -24,6 +24,7 @@ The race needs a game with version 2 of the [building blocks](building-blocks.md
 - **All:** the functions of [samples/scripts](../../../samples/scripts), and the pictures of [samples/scripts/pictures](../../../samples/scripts/pictures) in `Assets/Resources/events`. We drew them for this project, and `make.mjs` makes the PNG files of the SVG files. The sound `coins` and the effect `sparkle` are names: put your own there, or leave the field empty.
 - **Names of things:** `NameOf` in your game says "50 gold" in the language of the player. In the test game they are fields of **Demo Game**.
 - **The questionnaire** sends the answers to `/events/answers` of your server, as `{"id":"spring-questions","answers":[0,2,1]}`: the place of each button, counted from 0. Without a network it sends them the next time. It sends no name of the player.
+- **A row of days forgives one day of UTC.** Whoever lives far from Greenwich and comes once on each day of their own can miss one of ours. The daily reward begins again after two missing days.
 - **Days** are those of UTC, by the clock that you give the script. With the clock of the device a player can turn it on: take the time of your server.
 
 ## The wheel is fair, and what that means
@@ -36,4 +37,4 @@ The race needs a game with version 2 of the [building blocks](building-blocks.md
 
 ## What is not tried
 
-No event ran on a phone or in Unity yet. The tests play each one from beginning to end on the host in C#, and on four engines.
+These five did not run on a phone or in Unity yet. The sample *Event* of [the package](../../../unity/README.md#what-was-tried) did, but that is another and smaller one. The tests play each one from beginning to end on the host in C#, and on four engines.

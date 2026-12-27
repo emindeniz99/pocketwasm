@@ -4,7 +4,7 @@
 
 **Not by trimming. Tiny was 129.8 KB with Minimal. The thinner door for files (some 18 KB) and a game without the Unity components (9) bring it to about 103. Below 90 it comes only when the server also translates the modules (10 to 14).**
 
-**Something else is worth more: two flags for clang and the linker make a whole Android game smaller by twice what the engine adds.** They have to be tried on a phone first.
+**Something else is worth more: two flags for clang and the linker make a whole Android game smaller by twice what the engine adds.** We do not take them: [why](#flags-for-the-whole-game).
 
 ## The parts
 
@@ -85,7 +85,26 @@ A small game with `UnityWebRequest`, all of its machine code, KB zipped, Minimal
 
 A game sets them in an editor script: `PlayerSettings.SetAdditionalIl2CppArgs("--compiler-flags=-fno-asynchronous-unwind-tables --linker-flags=-Wl,--pack-dyn-relocs=android")`. That compiler flags arrive there [was seen on a Mac](2026-12-26-a-step-after-il2cpp.md#compiler-flags); linker flags were not tried.
 
-**What I would do:** build one APK with them on a Mac, look at `libil2cpp.so` with `readelf -S`, and start it on the Moto. If it runs, the page of settings gets a tick for it, off at first, with the KB of the game at hand.
+**Taken out on 2026-12-27.** For some hours the page of settings had a tick for them. The owner does not want that a package for plugins changes how a whole game is compiled, or tells people to do so: many build with what Unity does when nobody chooses. The flags work on a phone, and [that report](2026-12-27-flags-for-the-whole-game.md) has the numbers.
+
+## Between Minimal and High
+
+Minimal is what Unity does when nobody chooses, and Tiny weighs 8 KB more with it than with High (2026-12-27). Unity's linker copies our assembly whole there, because it takes it for the game's own code. What High removes from Tiny, when the game uses each part:
+
+| | how many | about |
+|---|---:|---:|
+| names of constants, nearly all of them our instructions (`Op`) | 134 of 158 | 2 KB |
+| methods, most of them for a game to call: `Memory.ReadInt`, `Execution.RunFor`, `Loader.Find`, `Services.FileNames` | 52 of 450 | 3 KB |
+| properties | 14 of 38 | 1 KB |
+
+The rest is in .NET's own library. **There is no part left in Tiny that is there for nobody**, but `Instance.Run`, which only programs of WASI need, with 0.2 KB. The constants could go if the package had numbers in their place, and then nobody could read the code that they get. I would not do it.
+
+**A package cannot ask for more than Minimal for itself.** Tried with Unity's linker of 6000.0, and our assembly stayed at its 147,968 bytes each time, where High makes 97,792 of it:
+
+- `<assembly fullname="WasmCore" preserve="nothing"/>` in a `link.xml`, the same without `preserve`, with `action="link"`, and with `preserve="nothing"` for a type;
+- the level Low.
+
+.NET's attribute `IsTrimmable` is no word that this linker has. One way is left: `IPostBuildPlayerScriptDLLs` is a public hook between the compiler and the linker, where a tool of our own could take out of `WasmCore.dll` what no other assembly refers to. It would change nothing of the game's code. It would also be a linker that we have to keep right for each editor, for 6 KB of Tiny. A game that has *Full* and uses little of it would save more: a third of the assembly in the small trial above. Not tried.
 
 ## Run it
 

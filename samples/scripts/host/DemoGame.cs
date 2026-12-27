@@ -1,3 +1,4 @@
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 // A whole small game for one event: put it on an object, give it NAME.VERSION.wasm and NAME.json as the panel saved them. Windows and buttons are those of OnGUI, for a first try on a phone.
 using System;
@@ -120,7 +121,7 @@ namespace EventSample
         public override void AskToPay(int price, Action<bool> answer)
         {
             var question = new WindowContent { buttons = new[] { payWord }, price = price };
-            ShowWindow(question, place => answer(place == 0));
+            ShowWindow(null, question, place => answer(place == 0));
         }
 
         // The coin of the game, which no text of an event can imitate, is a word here.
@@ -168,29 +169,29 @@ namespace EventSample
             changed = false;
         }
 
-        public override void ShowOffer(Offer offer, double secondsLeft)
+        public override void ShowOffer(string eventName, Offer offer, double secondsLeft)
         {
             this.offer = offer;
             offerLeft = secondsLeft;
         }
 
-        public override void HideOffer(string id)
+        public override void HideOffer(string eventName, string id)
         {
             offer = null;
         }
 
-        public override void ShowBadge(string text, double secondsLeft)
+        public override void ShowBadge(string eventName, string text, double secondsLeft)
         {
             badge = text;
             badgeLeft = secondsLeft;
         }
 
-        public override void HideBadge()
+        public override void HideBadge(string eventName)
         {
             badge = null;
         }
 
-        public override void ShowWindow(WindowContent content, Action<int> answer)
+        public override void ShowWindow(string eventName, WindowContent content, Action<int> answer)
         {
             window = content;
             this.answer = answer;
@@ -256,7 +257,7 @@ namespace EventSample
                 return;
             }
             var ad = new WindowContent { title = adWord, buttons = new[] { watchedWord } };
-            ShowWindow(ad, button => answer(button == 0 ? "watched" : "closed"));
+            ShowWindow(null, ad, button => answer(button == 0 ? "watched" : "closed"));
         }
 
         // Unity has no window of the phone for this: a plugin has. The text goes to where a player can paste it.
@@ -408,14 +409,7 @@ namespace EventSample
         {
             Try(() =>
             {
-                DateTime now = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(Now);
-                if (
-                    !anyTime
-                    && (
-                        !string.IsNullOrEmpty(what.begins) && now < Moment(what.begins)
-                        || !string.IsNullOrEmpty(what.ends) && now >= Moment(what.ends)
-                    )
-                )
+                if (!anyTime && !what.IsOn(Now))
                 {
                     wrong = notNow;
                     return;
@@ -443,10 +437,7 @@ namespace EventSample
         /// <summary>When the open event ends, by a newer order for it: a team takes an event back with an end that is now.</summary>
         public void EndsAt(About what)
         {
-            until =
-                anyTime || string.IsNullOrEmpty(what.ends)
-                    ? double.MaxValue
-                    : (Moment(what.ends) - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+            until = anyTime ? double.MaxValue : what.Until;
         }
 
         void OnDestroy()
@@ -463,16 +454,6 @@ namespace EventSample
             badge = null;
             window = null;
             view = null;
-        }
-
-        static DateTime Moment(string text)
-        {
-            return DateTime.Parse(
-                text,
-                System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.AdjustToUniversal
-                    | System.Globalization.DateTimeStyles.AssumeUniversal
-            );
         }
 
         void Update()

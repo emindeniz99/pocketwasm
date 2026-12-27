@@ -1,6 +1,7 @@
 // Runs what make.js wrote and compares with V8: random FILE [-v | -first] [-where] [-lowered]. -first: only until something differs. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something differs.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -33,6 +34,9 @@ static class Program
 
     // The modules went through tools/lower. An exception that nobody catches is a trap then, and traps have other reasons.
     static bool lowered;
+
+    // Whether the last call ended because an exception wanted to leave its module.
+    static bool left;
 
     static string Plain(string kind)
     {
@@ -159,6 +163,10 @@ static class Program
         Instance[] pair = null;
         string seed = "";
         var numbers = new Dictionary<Function, string>();
+        int inBrowser = 0;
+#if WASM_BROWSER
+        var all = new List<Instance>();
+#endif
         foreach (string line in File.ReadLines(a[0]))
         {
             string[] p = line.Split('\t');
@@ -166,6 +174,11 @@ static class Program
             {
                 modules++;
                 seed = p[1];
+#if WASM_BROWSER
+                foreach (Instance one in all)
+                    one.Dispose();
+                all.Clear();
+#endif
                 pair = null;
                 try
                 {
@@ -176,7 +189,18 @@ static class Program
                     var made = new Instance[p.Length - 2];
                     for (int i = 0; i < made.Length; i++)
                     {
-                        made[i] = new Instance(new Module(Convert.FromBase64String(p[2 + i])), imports, store);
+                        var module = new Module(Convert.FromBase64String(p[2 + i]));
+#if WASM_BROWSER
+                        // The modules of "make.js alone", in the browser's own engine: test/Browser.
+                        if (Browser.Use(module, out string why))
+                            inBrowser++;
+                        else if (wrong == 0)
+                            Differs("seed " + seed, "the browser takes it", why);
+#endif
+                        made[i] = new Instance(module, imports, store);
+#if WASM_BROWSER
+                        all.Add(made[i]);
+#endif
                         imports.Add("a", made[i]);
                         foreach (string name in made[i].Module.ExportNames)
                             if (name[0] == 'f')
@@ -226,13 +250,8 @@ static class Program
                     want = (lowered ? Plain(p[3]) : p[3]) + "\t" + string.Join("\t", p, 4, p.Length - 4);
                 if (got == want)
                     continue;
-                // An exception of the other module does not come in, so nobody catches it.
-                if (
-                    lowered
-                    && p[1][0] == 'b'
-                    && got.StartsWith("trap\t", StringComparison.Ordinal)
-                    && !want.StartsWith("trap\t", StringComparison.Ordinal)
-                )
+                // An exception of the other module does not come in, so nobody catches it, and the call ends there. In V8 it goes on, and may end later for another reason.
+                if (lowered && p[1][0] == 'b' && left)
                 {
                     between++;
                     pair = null;
@@ -272,6 +291,7 @@ static class Program
                 + wrong
                 + " differ"
                 + Slices.Shown
+                + (inBrowser > 0 ? ", " + inBrowser + " in the browser" : "")
                 + (between > 0 ? "; " + between + " where one module catches what another one throws" : "")
                 + (others > 0 ? "; " + others + " that V8 takes use something that is not in this build" : "")
         );
@@ -359,6 +379,7 @@ static class Program
     // Calls it, and says what came back or why nothing did.
     static string Call(Function f, string arguments)
     {
+        left = false;
         try
         {
             string types = f.Signature.Substring(f.Signature.IndexOf(':') + 1);
@@ -371,6 +392,9 @@ static class Program
         }
         catch (WasmTrap e)
         {
+#if !WASM_NO_TRACES
+            left = e.Report().Contains("at lower.uncaught_exception (");
+#endif
             return Reason(e)
                 + (
                     e.InnerException == null || e.InnerException is IndexOutOfRangeException
@@ -398,13 +422,15 @@ static class Program
             log.Count + ":" + HashText(string.Join(",", log)),
             Globals(a) + "/" + Globals(b),
             lowered ? "" : Memory(a) + "/" + Memory(b),
-            Items(a, "t0", numbers)
-                + "/"
-                + Items(a, "t1", numbers)
-                + "/"
-                + Items(b, "t0", numbers)
-                + "/"
-                + Items(b, "t1", numbers)
+            a.Export("t0") == null
+                ? ""
+                : Items(a, "t0", numbers)
+                    + "/"
+                    + Items(a, "t1", numbers)
+                    + "/"
+                    + Items(b, "t0", numbers)
+                    + "/"
+                    + Items(b, "t1", numbers)
         );
     }
 
@@ -494,8 +520,6 @@ static class Program
         {
             if (!good && e.InnerException == null)
                 return 0;
-            // Not a fault of the core either, and too rare for a rule: V8, also that of Node 24, takes the type of what br_on_cast_fail finds where the standard and wasm-tools take the one that the instruction names.
-            // `run.sh 3000 31` has such a module, damaged module 7023 of its objects: "type mismatch" here, and wasm-tools validate says the same.
             // V8 of Node 22 allows this after a jump; the standard and wasm-tools do not.
             if (good && e.Message == "type mismatch: the label takes no reference")
                 return 0;
@@ -503,6 +527,7 @@ static class Program
             feature =
                 why.Contains("only ")
                 || why.Contains(" took out ")
+                || why.Contains(" needs a build with ")
                 || why == "malformed memop flags"
                 || why.StartsWith("illegal opcode", StringComparison.Ordinal)
                 || why == "malformed value type"
@@ -514,8 +539,43 @@ static class Program
         }
         if (feature)
             return 1;
+        // V8, also that of Node 24, goes on with the exact type of what br_on_cast_fail finds, where the standard names the one of the instruction: test/Spec/own/objects.wast.
+        // So it takes a module now and then that is wrong, one of 50,000 damaged ones. Then wasm-tools is the judge.
+        if (good && why.StartsWith("type mismatch", StringComparison.Ordinal) && IsWrong(p[2]))
+            return 0;
         Differs("damaged module " + p[1] + "\t" + p[2], good ? "takes it" : "refuses it", why);
         return 0;
+    }
+
+    // Whether wasm-tools refuses it too. No when it is not there.
+    static bool IsWrong(string module)
+    {
+        string file = Path.GetTempFileName();
+        File.WriteAllBytes(file, Convert.FromBase64String(module));
+        try
+        {
+            using (
+                var judge = Process.Start(
+                    new ProcessStartInfo("wasm-tools", "validate --features all " + file)
+                    {
+                        RedirectStandardError = true,
+                    }
+                )
+            )
+            {
+                string said = judge.StandardError.ReadToEnd();
+                judge.WaitForExit();
+                return judge.ExitCode != 0 && said.Contains("type mismatch");
+            }
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 
     static byte TypeOf(char c)
