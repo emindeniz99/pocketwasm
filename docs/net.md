@@ -227,6 +227,7 @@ With it the four cores made 9,300 calls of `shout` in a second, each with a new 
 **In one process** a hole in the engine would reach the other customers and your secrets. [What is shown and what is not](security-check.md). A process or container for each customer, with the limits of the system, does not depend on that.
 
 - **Threads:** share a `Module` or a `ComponentFile`. Never share a `Store` or an `Instance`.
+- **A server behind a game** has [seven things to do](../tools/scripts/docs/your-server.md): who asks, each reward once, its own clock.
 - **Plugins from outside:** `Loader` keeps them in a folder and takes only files that you accept, such as by their SHA-256. For one that you do not accept, `Keep` throws a `WasmTrap`. [More](use.md#modules-from-a-server).
 
   ```csharp

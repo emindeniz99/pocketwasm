@@ -51,6 +51,6 @@ This is the list of 2026-12-27. Each folder of attacks has a `known.txt` with th
 |---|---|
 | your team, and a hash or a signature says so | the engine keeps mistakes in, which is what it is best tested for |
 | your customers, on a server | [limits, turns and logs](net.md#a-server-with-plugins-of-customers), in a process or container without your secrets, with a limit of the system on memory and time |
-| anybody, on a player's device | no secrets in the app, and values that matter on your server. A player can change the app anyway |
+| anybody, on a player's device | no secrets in the app, and values that matter on your server: [what it has to do](../tools/scripts/docs/your-server.md). A player can change the app anyway |
 
 A hole? [SECURITY.md](../SECURITY.md) says what counts and where to send it.

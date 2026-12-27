@@ -29,6 +29,12 @@ sealed class Judge
         t.Check(life.Name + ": " + name, all.Length == 0, all.Length + ": " + string.Join("; ", all.Take(3)));
     }
 
+    // With the bag alone on the server, the second phone does not know what the first one showed: it asks again and brings nothing, and has a row of days, a race and reports of its own. Nothing may be lost or come twice all the same.
+    bool KnowsAll
+    {
+        get { return life.OnServer != "bag"; }
+    }
+
     static readonly string[] daily = { "daily", "wheel", "balloon", "gem-days" };
 
     List<Month.Plan> Plans(string name)
@@ -195,7 +201,7 @@ sealed class Judge
                     )
                     // Killed between a gift and the note about it, the event asks once more.
                     .Where(e => !All("gets", name).Any(g => g.T < e.T && Broke(g.T, g.T + 0.01)))
-                    .Where(e => !life.Cheats)
+                    .Where(e => !life.Cheats && KnowsAll)
                     .Select(e => "none at " + When(e.T))
             );
         Rows();
@@ -216,7 +222,7 @@ sealed class Judge
     // The reward of a day grows with each day in a row. A row is not over for whoever came on each day of their own calendar, and it is over after two whole days of ours without a visit.
     void Rows()
     {
-        if (life.Cheats || life.Channel != "store" || life.Name == "unlucky")
+        if (life.Cheats || life.Channel != "store" || life.Name == "unlucky" || !KnowsAll)
             return;
         string[] rewards = Settings(Plans("daily")[0])
             .GetProperty("rewards")
@@ -321,7 +327,7 @@ sealed class Judge
                 else if (e.Kind == "wins" && isThere && e.T < p.ends && !Broke(e.T - 0.001, e.T + 0.001))
                     won++;
             bool got = All("gets", name).Any();
-            if (life.Name == "unlucky" || life.Name == "full" || life.Cheats)
+            if (life.Name == "unlucky" || life.Name == "full" || life.Cheats || !KnowsAll)
                 continue;
             t.Check(
                 life.Name + ": " + name + " is won by whoever wins enough levels",
@@ -407,7 +413,7 @@ sealed class Judge
             .GroupBy(e => (int)(e.T / 24))
             .Count();
         var own = life.Reports.Select(r => JsonDocument.Parse(r).RootElement).ToList();
-        if (life.Name != "unlucky")
+        if (life.Name != "unlucky" && KnowsAll)
             t.Same(
                 life.Name + ": a report for each day on which the event failed",
                 own.Count(r => r.GetProperty("name").GetString() == "gift"),

@@ -16,7 +16,7 @@ using WasmCore.Scripts;
 
 namespace EventSample
 {
-    /// <summary>What the player has. given: of each event, the last giving that is in here.</summary>
+    /// <summary>What the player has. given: the names of all givings that are in here.</summary>
     [Serializable]
     public sealed class Owned
     {
@@ -135,12 +135,8 @@ namespace EventSample
         {
             if (Array.IndexOf(owned.given, giving) >= 0)
                 return;
-            var given = new List<string>(owned.given);
-            given.RemoveAll(one =>
-                one.StartsWith(giving.Substring(0, giving.IndexOf('/') + 1), StringComparison.Ordinal)
-            );
-            given.Add(giving);
-            owned.given = given.ToArray();
+            // All of them stay: an older file of an event, or another phone, may ask for one again.
+            owned.given = More(owned.given, giving);
             foreach (Item item in items)
                 if (item.kind == "gold")
                     owned.coins += item.count;
