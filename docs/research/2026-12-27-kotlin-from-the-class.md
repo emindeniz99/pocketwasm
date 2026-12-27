@@ -72,7 +72,7 @@ What a plugin does not use is not in it.
 **`game.boss.hp` in each frame ended the plugin after three minutes**, for each read left an object open.
 
 - **Nobody can tell when an object of Kotlin is gone.** The compiler refuses a reference as an argument of an import and as an argument or result of an export: `unsupported '@WasmImport' and '@WasmExport' parameter type 'Any'`. So the plugin can hand its object neither to the core's collector nor to a browser's `FinalizationRegistry`. WebAssembly itself has no weak reference.
-- **The same object gets the same number now**, with a count, as scripts had it. 30,000 reads of one sword without `close` leave one object in Rust, C, Go and Kotlin.
+- **The same object gets the same number now**, with a count, as scripts had it. No number comes a second time for another object, so one out of an old state means nobody. 30,000 reads of one sword without `close` leave one object in Rust, C, Go and Kotlin.
 - **New objects in each frame still have to be closed.** Go was the surprise: wit-bindgen gives its objects to Go's collector, and that one did not come once in 10,000 frames that made one object each. So Go needs `Drop()` as C does.
 - **A property that gives an object is a function in Kotlin**, `game.boss()`, with "close it" in its comment. A development build warns at a tenth of the limit, with the class and the member that gave most of them.
 
@@ -82,8 +82,8 @@ What a plugin does not use is not in it.
 
 | It costs | |
 |---|---:|
-| the app, plugins alone, ARM64, `-Os`, zipped, High and Minimal | 1.1 and 0.6 KB more |
-| the app, plugins and scripts | 0.4 and 0.1 KB less |
+| the app, plugins alone, ARM64, `-Os`, zipped, High and Minimal | 1.2 KB more in both |
+| the app, plugins and scripts | 0.7 and 0.8 KB more |
 | `shop.kt`, zipped | 22.8 to 23.0 KB |
 
 The speed of calls is as before: a call that gives ten structs takes 0.5% more instructions, counted with valgrind on x64, and the main loop runs the same ones.
