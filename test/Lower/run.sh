@@ -8,7 +8,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; "$here/../needs.sh" cargo; cache="${TESTS
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 # A folder for each clone: two of them can test at the same time.
 tool="$cache/lower/tool-$(cksum <<< "$here" | cut -d" " -f1)"; cargo build -q --release --locked --target-dir "$tool" --manifest-path "$here/../../tools/lower/Cargo.toml"; lower="$tool/release/lower"
-out="$(mktemp -d "$cache/lower/run.XXXX")"; ticks="WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
+out="$(mktemp -d "$cache/lower/run.XXXX")"; ticks="WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
 # APPS: a folder with the programs, made in another way: test/il2cpp.sh and test/mono.sh.
 play() { if [ -n "${APPS:-}" ]; then "$APPS/$1/app" "${@:2}"; else dotnet "$out/$1/${1,,}.dll" "${@:2}"; fi; }
 program() { [ -z "${APPS:-}" ] || return 0; dotnet build "$here/../$1" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$ticks\"" -o "$out/$1" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }; }
@@ -35,7 +35,7 @@ objects() {
   wasm-tools parse "$here/objects.wat" -o "$out/objects.wasm"; "$lower" "$out/objects.wasm" "$out/objects-lowered.wasm"
   play Lower "$out/objects-lowered.wasm" "$out/values.wasm" || code=1
   # The same on a core that has objects of its own.
-  ticks=WASM_LOWERED program Lower; play Lower "$out/objects-lowered.wasm" "$out/values.wasm" || code=1
+  ticks= program Lower; play Lower "$out/objects-lowered.wasm" "$out/values.wasm" || code=1
 }
 damaged() {
   node --experimental-wasm-exnref "$here/../Random/objects.js" $((seed * 1000 + 800)) $((count * 4)) "simd exceptions damage" > "$out/damaged.txt"

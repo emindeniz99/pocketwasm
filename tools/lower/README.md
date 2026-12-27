@@ -103,7 +103,7 @@ Console.WriteLine($"lower: {shop.Call("raise", -5)}");
 `Ticks` builds the core without garbage collection, typed references, exceptions and SIMD, as a small app has it:
 
 ```sh run
-dotnet run --project game "-p:Ticks=WASM_LOWERED%3BWASM_NO_GC%3BWASM_NO_FUNCTION_REFERENCES%3BWASM_NO_EXCEPTIONS%3BWASM_NO_SIMD%3BWASM_NO_RELAXED_SIMD"
+dotnet run --project game "-p:Ticks=WASM_NO_GC%3BWASM_NO_FUNCTION_REFERENCES%3BWASM_NO_EXCEPTIONS%3BWASM_NO_SIMD%3BWASM_NO_RELAXED_SIMD"
 ```
 
 ```text
@@ -150,7 +150,7 @@ An exception that leaves a translated module ends in the trap `unreachable`, and
 
 ## In the game
 
-Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, 5 KB of a download (ARM64, `-Os`, stripping High and Minimal), and memory in pieces, which `WASM_NO_PIECES` takes out:
+Kotlin and the others with objects want one line, which the component of the Unity package has. It is 5 KB of a download (ARM64, `-Os`, stripping High and Minimal), which `WASM_NO_LOWERED` takes out. `WASM_NO_PIECES` takes it out too, for it needs memory in pieces:
 
 ```csharp
 Imports imports = Lowered.AddTo(new Imports());

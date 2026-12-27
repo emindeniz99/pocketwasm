@@ -25,18 +25,17 @@ start() { local name="$1"; shift; "$@" > "$out/$name" 2>&1 & pids[$name]=$!; all
 # The builds share folders, so each kind of test builds once before the next starts.
 wait_for() { local name="$1"; if wait "${pids[$name]}"; then echo "ok     $name: $(grep -v "^/" "$out/$name" | tail -1)"; else echo "FAILED $name:"; grep -m 5 "WRONG" "$out/$name"; tail -5 "$out/$name"; code=1; fi; }
 code=0
-none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_FILES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS WASM_NO_STACKS"
+none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_FILES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS WASM_NO_STACKS WASM_NO_LOWERED"
 # Every part that is on or off alone compiles.
-without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_SWITCHING WASM_LOWERED WASM_BROWSER WASM_SECOND_SWITCH UNITY_ANDROID UNITY_IOS WASM_NO_SAVED_START WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
+without() { for one in WASM_PROPOSALS WASM_ATOMICS WASM_SWITCHING WASM_BROWSER WASM_SECOND_SWITCH UNITY_ANDROID UNITY_IOS WASM_NO_SAVED_START WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # And each alone, with what it needs.
-  for one in WASM_NO_VALIDATOR $none; do more=" $none WASM_NO_VALIDATOR "; more="${more/ $one / }"; case $one in WASM_NO_RELAXED_SIMD) more="${more/ WASM_NO_SIMD / }" ;; WASM_NO_GC) more="${more/ WASM_NO_FUNCTION_REFERENCES / }" ;; WASM_NO_FILES) more="${more/ WASM_NO_SERVICES / }" ;; esac; more="${more# }"; more="${more% }"
+  for one in WASM_NO_VALIDATOR $none; do more=" $none WASM_NO_VALIDATOR "; more="${more/ $one / }"; case $one in WASM_NO_RELAXED_SIMD) more="${more/ WASM_NO_SIMD / }" ;; WASM_NO_GC) more="${more/ WASM_NO_FUNCTION_REFERENCES / }" ;; WASM_NO_FILES) more="${more/ WASM_NO_SERVICES / }" ;; WASM_NO_LOWERED) more="${more/ WASM_NO_PIECES / }" ;; esac; more="${more# }"; more="${more% }"
     dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_ATOMICS;WASM_COMPILED;WASM_PROFILE;WASM_NO_VALIDATOR;${none// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
   # The main loop of phones with the least and with what adds a case.
   for one in "${none// /;};WASM_NO_VALIDATOR" "WASM_ATOMICS;WASM_COMPILED;WASM_PROFILE;WASM_PROPOSALS;WASM_SWITCHING"; do dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_SECOND_SWITCH;$one\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # What only a browser has, with all and with the least.
   for one in "" ";WASM_COMPILED;WASM_ATOMICS;WASM_PROPOSALS" ";${none// /;}"; do dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_BROWSER;UNITY_WEBGL$one\"" -o "$out/one" | grep -m 1 "error" && return 1; done
-  more="${none/WASM_NO_PIECES /}"; dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"WASM_LOWERED;WASM_NO_VALIDATOR;${more// /;}\"" -o "$out/one" | grep -m 1 "error" && return 1
   # The Component Model beside each part. It needs pausing.
   for one in WASM_PROPOSALS WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR ${none/WASM_NO_PAUSE /}; do more=""; case $one in WASM_NO_SIMD) more=";WASM_NO_RELAXED_SIMD" ;; WASM_NO_FUNCTION_REFERENCES) more=";WASM_NO_GC" ;; esac; dotnet build "$here/../src/WasmCore.Components" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$one$more\"" -o "$out/one" | grep -m 1 "error" && return 1; done
   # Classes with [Guest] beside each part. Nothing of them needs one.
@@ -67,7 +66,7 @@ if part core; then
   start tower "$here/Tower/run.sh"; wait_for tower
   start use "$here/Use/run.sh"; start random "$here/Random/run.sh" 1000; wait_for use; wait_for random
   start random-phones env TICKS=WASM_SECOND_SWITCH "$here/Random/run.sh" 500 3; wait_for random-phones
-  start stacks "$here/Stacks/run.sh"; wait_for stacks; start stacks-atomics env TICKS="WASM_ATOMICS;WASM_LOWERED;WASM_NO_GC" "$here/Stacks/run.sh" 3000; wait_for stacks-atomics; start stacks-proposal env TICKS=WASM_SWITCHING "$here/Stacks/proposal.sh"; wait_for stacks-proposal
+  start stacks "$here/Stacks/run.sh"; wait_for stacks; start stacks-atomics env TICKS="WASM_ATOMICS;WASM_NO_GC" "$here/Stacks/run.sh" 3000; wait_for stacks-atomics; start stacks-proposal env TICKS=WASM_SWITCHING "$here/Stacks/proposal.sh"; wait_for stacks-proposal
   # The counter that modules get for a browser, run by the interpreter.
   start browser "$here/Browser/run.sh"; wait_for browser; start browser-core env TICKS="${none// /;}" "$here/Browser/run.sh" 300; wait_for browser-core
   start random-slices env SLICES=1 "$here/Random/run.sh" 300 7; wait_for random-slices
@@ -115,6 +114,10 @@ if part languages; then
   start published "$here/Published/run.sh"; wait_for published
   start write-component python3 "$here/Pages/pages.py" own; wait_for write-component
   start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
+fi
+if part languages; then
+  # What a server can bring to a game with Tiny, in the languages that are built here.
+  start later env HAVE=1 "$here/Later/run.sh"; wait_for later
 fi
 if part lower; then
   start lower "$here/Lower/run.sh"; wait_for lower

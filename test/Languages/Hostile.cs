@@ -1,5 +1,5 @@
 // Calls each function of plugins/languages from a module that has it with another type than its own and gives it anything: numbers at the edges, texts, other objects, null. Each call has to give a result or end in a WasmTrap.
-#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || WASM_LOWERED
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || !WASM_NO_LOWERED && !WASM_NO_PIECES
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -177,7 +177,7 @@ static class Hostile
             }
         )
             b.Export(one, 0, 6);
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
         // What tools/lower puts into a module, here as any function. In the memory an array at 0 with four elements, one at 24 with almost all numbers that there are, and one at 100 with fewer than none.
         foreach (string one in new[] { "lower.array", "lower.hold", "lower.release" })
             if (random.Next(4) > 0)

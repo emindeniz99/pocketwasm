@@ -39,7 +39,7 @@ FEATURES = [
 ]
 PARTS = [
     ("Memory in pieces", "WASM_NO_PIECES", "memory takes room where it was written; some 2% of time ([docs/memory.md](memory.md))"),
-    ("Modules that a tool made simple, with objects (`WASM_LOWERED`, on top of Tiny)", "WASM_LOWERED", "in the place of garbage collection, exceptions and SIMD: [tools/lower](../tools/lower/README.md)"),
+    ("Modules that a tool made simple, with objects", "WASM_NO_LOWERED", "in the place of garbage collection, exceptions and SIMD: [tools/lower](../tools/lower/README.md)"),
     ("Saved states", "WASM_NO_SNAPSHOTS", "with the saved starts"),
     ("Saved starts", "WASM_NO_SAVED_START", ""),
     ("Modules as C#, only the place for them (`WASM_COMPILED`)", "WASM_COMPILED", "[tools/to-csharp](../tools/to-csharp/README.md)"),

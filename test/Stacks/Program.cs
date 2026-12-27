@@ -134,7 +134,7 @@ static class Program
 #if WASM_ATOMICS
         Sleeps(new Module(File.ReadAllBytes(Path.Combine(folder, "sleeps.wasm"))));
 #endif
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
         var store = new Store();
         var roots = new Instance(
             new Module(File.ReadAllBytes(Path.Combine(folder, "roots.wasm"))),

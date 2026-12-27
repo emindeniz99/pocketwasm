@@ -62,7 +62,7 @@ namespace Tests
             for (int i = 0; i < 400; i++)
             {
                 Imports imports = new Wasi().AddTo(new Kinds().AddTo(new Imports()), both[i % 2]);
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
                 WasmCore.Lowered.AddTo(imports);
 #endif
                 var clock = System.Diagnostics.Stopwatch.StartNew();

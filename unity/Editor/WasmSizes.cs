@@ -32,7 +32,7 @@ namespace WasmCore.Editor
                 case "WASM_NO_BEHAVIOUR": return isHigh ? 24924 : 21255;
                 case "WASM_NO_URL": return isHigh ? 7014 : 5832;
                 case "WASM_NO_LOADER": return isHigh ? 5767 : 5325;
-                case "WASM_LOWERED": return isHigh ? 4935 : 4887;
+                case "WASM_NO_LOWERED": return isHigh ? 4935 : 4887;
                 case "WASM_ATOMICS": return isHigh ? 2584 : 3141;
                 case "WASM_BROWSER": return isHigh ? 835 : 398;
                 case "WASM_SIGNATURES": return isHigh ? 9285 : 6056;

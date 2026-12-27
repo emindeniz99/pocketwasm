@@ -42,7 +42,7 @@ static class Program
             string name in new[]
             {
                 "kotlin",
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
                 "kotlin-lowered",
 #endif
             }

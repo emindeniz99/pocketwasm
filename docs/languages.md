@@ -151,7 +151,7 @@ node lower.mjs plugin.wasm small.wasm
 
 ### 3. Call it
 
-`Lowered.AddTo` is for the translated file and needs the define `WASM_LOWERED`; leave it out for the other one. Kotlin:
+`Lowered.AddTo` is for the translated file; leave it out for the other one. Kotlin:
 
 ```csharp
 var store = new Store(new Limits { Fuel = 50000000, Bytes = 64 << 20 });

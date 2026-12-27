@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
@@ -31,7 +32,8 @@ namespace WasmCore.Editor
             }
         }
 
-        // Full is each finished part of WebAssembly. A line for each symbol: ../parts.py reads this list too, and the errors of the component say these names.
+        // Full is each finished part of WebAssembly. Tiny is what a game can miss only after its release: a part whose absence shows while the game is built, for its own C# does not compile, is not in it. test/Later tries that with files as from a server.
+        // A line for each symbol: ../parts.py reads this list too, and the errors of the component say these names.
         internal static readonly Part[] Parts =
         {
             new Part
@@ -105,6 +107,17 @@ namespace WasmCore.Editor
             },
             new Part
             {
+                Name = "Translated modules",
+                Symbol = "WASM_NO_LOWERED",
+                Needs = "WASM_NO_PIECES",
+                InTiny = true,
+                Text =
+                    "modules with objects, such as those of Kotlin, that tools/lower of the repository translated before you published them. They run without the ticks Objects, Exceptions and SIMD. "
+                    + "With C++ and other languages without objects a translated module needs no tick",
+                Without = "Unlinkable: unknown import: lower.clean. No download brings it later",
+            },
+            new Part
+            {
                 Name = "WASI",
                 Symbol = "WASM_NO_WASI",
                 Text =
@@ -167,6 +180,7 @@ namespace WasmCore.Editor
                 Name = "Files for programs",
                 Symbol = "WASM_NO_FILES",
                 Needs = "WASM_NO_SERVICES",
+                InTiny = true,
                 Text =
                     "one folder for a program, and the files in it for the game too: Folder, ReadFile and WriteFile of Services. It needs Files/files.wasm of the package, in the game or from your server",
                 Without =
@@ -176,9 +190,10 @@ namespace WasmCore.Editor
             {
                 Name = "Calls of a trap",
                 Symbol = "WASM_NO_TRACES",
+                InTiny = true,
                 Text =
                     "an error says which functions of the module ran and where each was, also in a finished game. tools/where.mjs of the repository finds the lines of the source",
-                Without = "an error says what went wrong, and not where",
+                Without = "an error says what went wrong, and not where, for good: no download brings it later",
             },
             new Part
             {
@@ -216,17 +231,6 @@ namespace WasmCore.Editor
                 Text =
                     "a module of a server stays on the device, so the next start does not wait for the server and works without a network. Also the class Loader",
                 Without = "each start asks the server, and C# that uses Loader does not compile",
-            },
-            new Part
-            {
-                Name = "Translated modules",
-                Symbol = "WASM_LOWERED",
-                Needs = "WASM_NO_PIECES",
-                IsExtra = true,
-                Text =
-                    "modules with objects, such as those of Kotlin, that tools/lower of the repository translated before you published them. They run without the ticks Objects, Exceptions and SIMD. "
-                    + "With C++ and other languages without objects a translated module needs no tick",
-                Without = "Unlinkable: unknown import: lower.clean",
             },
             new Part
             {
@@ -311,6 +315,34 @@ namespace WasmCore.Editor
             },
         };
 
+        // What a new project gets: false is Full, true is Tiny. This is the only line to turn.
+        static readonly bool IsNewTiny = false;
+
+        // Is there when somebody chose, or a new project got its ticks. Full has no symbol that would say so.
+        const string Chosen = "ProjectSettings/WebAssembly.txt";
+
+        [InitializeOnLoadMethod]
+        static void Begin()
+        {
+            Begin(IsNewTiny);
+        }
+
+        // A project that has any symbol of these keeps what it has.
+        internal static void Begin(bool isTiny)
+        {
+            if (isTiny && !File.Exists(Chosen))
+                Write(
+                    Targets()
+                        .Any(target =>
+                        {
+                            PlayerSettings.GetScriptingDefineSymbols(target, out string[] symbols);
+                            return symbols.Any(x => Parts.Any(p => p.Symbol == x));
+                        })
+                        ? Parts.Select(p => IsOn(p, Selected)).ToArray()
+                        : Parts.Select(p => p.IsExtra ? p.IsLeftOut : p.InTiny).ToArray()
+                );
+        }
+
         /// <summary>For an error that names a symbol: which tick it is.</summary>
         internal static string Hint(string message)
         {
@@ -355,7 +387,7 @@ namespace WasmCore.Editor
 #if !WASM_NO_GC
                 on += "objects ";
 #endif
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
                 on += "translated ";
 #endif
 #if WASM_COMPONENTS
@@ -485,18 +517,28 @@ namespace WasmCore.Editor
         // For all platforms, so that a game is the same on each: also what another platform had of its own. Unity compiles again by itself.
         static void Apply()
         {
-            bool[] on = Parts.Select(IsTicked).ToArray();
-            foreach (
-                NamedBuildTarget target in new[]
-                {
-                    NamedBuildTarget.Standalone,
-                    NamedBuildTarget.Server,
-                    NamedBuildTarget.iOS,
-                    NamedBuildTarget.Android,
-                    NamedBuildTarget.WebGL,
-                    Selected,
-                }.Distinct()
-            )
+            Write(Parts.Select(IsTicked).ToArray());
+            changes.Clear();
+        }
+
+        static IEnumerable<NamedBuildTarget> Targets()
+        {
+            return new[]
+            {
+                NamedBuildTarget.Standalone,
+                NamedBuildTarget.Server,
+                NamedBuildTarget.iOS,
+                NamedBuildTarget.Android,
+                NamedBuildTarget.WebGL,
+                Selected,
+            }.Distinct();
+        }
+
+        static void Write(bool[] on)
+        {
+            if (!File.Exists(Chosen))
+                File.WriteAllText(Chosen, "Project Settings > WebAssembly has written which parts this game has.\n");
+            foreach (NamedBuildTarget target in Targets())
             {
                 PlayerSettings.GetScriptingDefineSymbols(target, out string[] symbols);
                 var all = new List<string>(symbols);
@@ -513,7 +555,6 @@ namespace WasmCore.Editor
                 if (!all.SequenceEqual(symbols))
                     PlayerSettings.SetScriptingDefineSymbols(target, all.ToArray());
             }
-            changes.Clear();
         }
     }
 }

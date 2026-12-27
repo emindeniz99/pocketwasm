@@ -767,7 +767,7 @@ namespace WasmCore
 #if !WASM_NO_WASI
             new Wasi { Arguments = new[] { ModuleName }, Write = Print }.AddTo(Imports, module);
 #endif
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(Imports);
 #endif
             Instance made = Make != null ? Make(module, Imports, store) : new Instance(module, Imports, store);
@@ -973,7 +973,7 @@ namespace WasmCore
         /// <summary>What the message cannot know: the tick of the page Project Settings > WebAssembly, or the field of the component.</summary>
         internal static string Hint(string message)
         {
-#if !WASM_LOWERED
+#if WASM_NO_LOWERED || WASM_NO_PIECES
             if (message.StartsWith("unknown import: lower.", StringComparison.Ordinal))
                 return ". tools/lower translated it: it needs the tick \"Translated modules\" in Project Settings > WebAssembly";
 #endif

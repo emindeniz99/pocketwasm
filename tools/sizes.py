@@ -84,8 +84,6 @@ def totals(symbols, own={}):
             return own[symbol].replace("ALONE;", "")
         if symbol == "TINY":
             return ";".join(p["Symbol"] for p in all_parts if p["Symbol"].startswith("WASM_NO_") and not p["InTiny"] and not p["IsExtra"])
-        if symbol == "WASM_LOWERED":
-            return defines("TINY") + ";WASM_LOWERED"
         if symbol == "WASM_NO_ASYNC":
             return "WASM_COMPONENTS;WASM_NO_ASYNC"
         if symbol.startswith("WASM_NO_GUEST_"):
@@ -142,7 +140,7 @@ def measure():
     for level in LEVELS:
         none, full = total["NONE", level], total["FULL", level]
         for s in symbols:
-            base = {"FULL": none, "TINY": none, "CORE": none, "CHECKED": none, "WASM_NO_ASYNC": total["WASM_COMPONENTS", level], "WASM_NO_GUEST_PLUGINS": total["WASM_GUESTS", level], "WASM_NO_GUEST_SCRIPTS": total["WASM_GUESTS", level], "LEAST": total["WASM_NO_VALIDATOR", level], "WASM_LOWERED": total["TINY", level]}.get(s, full)
+            base = {"FULL": none, "TINY": none, "CORE": none, "CHECKED": none, "WASM_NO_ASYNC": total["WASM_COMPONENTS", level], "WASM_NO_GUEST_PLUGINS": total["WASM_GUESTS", level], "WASM_NO_GUEST_SCRIPTS": total["WASM_GUESTS", level], "LEAST": total["WASM_NO_VALIDATOR", level]}.get(s, full)
             r[s, level] = abs(total[s, level] - base)
         r["WEB", level] = WEB[level]
     return r
@@ -189,7 +187,7 @@ def sentences(r):
         ("docs/stacks.md", "Stacks add ", "%.1f KB (%.1f" % (usual("WASM_NO_STACKS") / 1000, high("WASM_NO_STACKS") / 1000), " with the stripping level High"),
         ("plugins/components/join/README.md", " of the core, which are ", both("WASM_NO_STACKS"), " KB more in a game"),
         ("tools/lower/README.md", "its download gets some ", "%d" % (round(lowered / 10000) * 10), " KB smaller"),
-        ("tools/lower/README.md", "It needs the define `WASM_LOWERED`, ", both("WASM_LOWERED"), " KB of a download"),
+        ("tools/lower/README.md", "It is ", both("WASM_NO_LOWERED"), " KB of a download"),
     ]
 
 

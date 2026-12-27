@@ -1,4 +1,4 @@
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
 using System;
 
 namespace WasmCore
