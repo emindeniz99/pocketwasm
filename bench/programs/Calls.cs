@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using WasmCore;
 
@@ -139,7 +140,7 @@ static class Calls
         Part(parts, games, all);
         var order = new List<int>(parts.Keys);
         order.Sort((x, y) => parts[x] != parts[y] ? parts[y].CompareTo(parts[x]) : x - y);
-        var r = new StringBuilder();
+        var r = new StringBuilder(instance.Profile().Split('\n')[0]).Append('\n');
         foreach (int f in order)
             if (parts[f] >= 1)
                 r.Append(f).Append(' ').Append((long)parts[f]).Append('\n');
@@ -149,7 +150,9 @@ static class Calls
     static Dictionary<int, double> Profile()
     {
         var r = new Dictionary<int, double>();
-        foreach (string line in instance.Profile().Split('\n'))
+        string[] lines = instance.Profile().Split('\n');
+        // The first one says of which module the numbers are.
+        foreach (string line in lines.Skip(1))
             if (line != "")
                 r[int.Parse(line.Split(' ')[0])] = double.Parse(line.Split(' ')[1]);
         return r;

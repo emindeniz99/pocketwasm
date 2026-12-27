@@ -12,7 +12,7 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 
 | What | Who has it | What says the form | Who raises it |
 |---|---|---|---|
-| a state of `Save`, and in it a saved start | phones, servers | `WCS2` at the front, and a sum of the module | **you,** in `Snapshot.cs`. Forget it, and `test/Versions` fails |
+| a state of `Save`, and in it a saved start | phones, servers | `WCS3` at the front, and a sum of the module | **you,** in `Snapshot.cs`. Forget it, and `test/Versions` fails |
 | what a saved start used: classes with `[Guest]` | phones | the sum in the engine, which `scripts.Use` compares | nobody |
 | what a saved start used: a library | phones | `SavedStart.VersionOf(text)` | nobody. Somebody, when the game gives a number of its own |
 | a kept file: a module, a saved start, or what events note (`UnityGame`) | phones | `WCK1`, its length and a sum | **you,** in `KeptFile.cs`. The test fails |
@@ -27,20 +27,20 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 | a profile for `to-csharp` | projects | a sum of the module in its first line | nobody |
 | orders of events | servers | a word in `functions`, such as `order-2`. A game that has no such function does not begin the event | **you,** when a new field is a limit or a condition |
 | what events note, `NAME/given` and others | phones | nothing. It is JSON: a field that is missing has the value that the class gives it, and one that is not known is passed over | nobody. Never give a field another meaning: give it another name |
-| plugins compiled against a `[Guest]` class | servers | the types of its functions, and no names of fields | [the game's team](new-version.md#a-new-version-of-the-app). A struct whose fields change places is still read wrongly |
+| plugins compiled against a `[Guest]` class | servers | the types of its functions, and the structs and enums that `wit-bindgen` or `wasm-tools` wrote into the plugin | [the game's team](new-version.md#a-new-version-of-the-app). A plugin whose struct changed does not start, and the error names the struct. One without that note, such as from Go without `wasm-tools component embed`, starts and reads it wrongly |
 
 **A name is the best number.** An engine that asks for `guest-2` ends at its start in a game that has only `guest`, and the error names it. That costs no byte and no code, and also a game of before does it right.
 
 ## How you notice
 
 - **`tools/forms.py -check`**, a part of `test/check.sh`, has a sum of each piece of code whose other half somebody has already. It fails when one changed, and says what to look at. When the meaning is the same, or its name is raised, `tools/forms.py -agreed bridge` writes that down.
-- **`test/Versions/run.sh`** reads `test/Versions/before/1`: files that the core of 2026-12-27 left, a translated module and an event. All of it has to be right. It also makes thirteen next versions of the core out of copies and lets each meet the files of the other.
+- **`test/Versions/run.sh`** reads each folder of `test/Versions/before`: files that a core of its time left, a translated module and an event. All of the last one has to be right. What stands in an older one may be known as foreign. It also makes thirteen next versions of the core out of copies and lets each meet the files of the other.
 
 ## When you raise one
 
 1. Change the form and its name together, in one commit.
 2. `tools/forms.py -agreed NAME`.
-3. `test/Versions/remake.sh 2` makes the next folder of files. **The folder before it stays:** players have those files, and the test goes on to look that they are read or known as foreign.
+3. `test/Versions/remake.sh` with the next number, now 3, makes the next folder of files. **The folder before it stays:** players have those files, and the test goes on to look that they are read or known as foreign.
 4. Say in `CHANGELOG.md` what players lose. A saved start or a kept module is made anew, and nobody notices. **Files of `Services` and the kept files with the notes of events are what a player made:** the new version has to read the form before. Else each player begins anew, and gets all rewards again.
 
 ## The way back
