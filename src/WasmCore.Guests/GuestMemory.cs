@@ -350,9 +350,6 @@ namespace WasmCore.Generated
             Execution run = instance.Store.Running;
             host.Wait(run, task, t =>
             {
-                // The game stopped it, and the place of the answer can belong to somebody else.
-                if (run.IsDone)
-                    return;
                 Use(instance);
                 long r;
                 try

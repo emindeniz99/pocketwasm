@@ -102,6 +102,7 @@ namespace WasmCore
             {
                 if (one.IsOut)
                     continue;
+                // The game stopped it, and the place of the answer can belong to somebody else.
                 if (one.IsGone)
                 {
                     Remove(one);

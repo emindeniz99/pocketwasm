@@ -321,9 +321,9 @@ src/WasmCore.Guests/GuestMemory.cs
 + throw;
 
 an answer for a call that was stopped
-src/WasmCore.Guests/GuestMemory.cs
-- if (run.IsDone) return;
-+ 
+src/WasmCore.Guests/GuestHost.cs
+- if (one.IsGone) {
++ if (one.Order < 0) {
 
 an answer costs a plugin nothing
 src/WasmCore.Guests/GuestMemory.cs
@@ -558,7 +558,7 @@ src/WasmCore.Guests/GuestHost.cs
 an array of texts is the list of arguments
 src/WasmCore.Guests/ScriptHost.cs
 - if (arguments != null && arguments.GetType() != typeof(object[]))
-+ if (false)
++ if (arguments != null && arguments.Length < 0)
 
 the name of an enum ends in the next one
 src/WasmCore.Guests/Packed.cs
@@ -582,8 +582,8 @@ src/WasmCore.Guests/Generator/Members.cs
 
 all types are walked through for each enum
 src/WasmCore.Guests/Generator/GuestGenerator.cs
-- if (from.TryGetValue(c.Code, out List<Shape> r)) return r; r =
-+ List<Shape> r =
+- if (roots == null)
++ from.Clear();
 
 a saved state of another version of the game goes on
 src/WasmCore.Guests/ScriptHost.cs

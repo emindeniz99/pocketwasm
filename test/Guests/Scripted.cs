@@ -101,6 +101,7 @@ namespace Tests
             Objects(l);
             Limits(l);
             States(l);
+            GivenUp(l);
             Versions(l);
             Cut(l);
         }
@@ -727,6 +728,20 @@ namespace Tests
             }
 
             public void Call(int member, Packed p) { }
+        }
+
+        // A question that a coroutine of Lua gives up makes room for the next one. In Python it keeps its place until the game answers.
+        static void GivenUp(Language l)
+        {
+            if (l.Name != "Lua")
+                return;
+            var play = new Play(l);
+            play.Scripts.MostQuestions = 50;
+            play.Scripts.Failed += e => { };
+            play.Scripts.Run(
+                "for i = 1, 200 do local c = coroutine.create(function() kinds.ask('no', {}) end) coroutine.resume(c) pcall(coroutine.resume, c) end"
+            );
+            Same(play.Kinds.Asked.Count, 200, l.Name + ", questions that a script gave up");
         }
 
         static void Versions(Language l)

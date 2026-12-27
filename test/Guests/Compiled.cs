@@ -141,12 +141,15 @@ namespace Tests
         {
             Instance guest = Start(file, New());
             // A component that was made plain again has no such export.
-            if (guest.Export("__stack_pointer") == null)
+            if (!(guest.Export("__stack_pointer") is Global stack))
                 return;
+            long rest = stack.Value;
             string last = "";
             for (int i = 0; i < 5000; i++)
                 last = Fails(() => guest.Call("nothing")).Message;
             Is(last.Contains("null"), "a plugin after 5,000 exceptions of the game: " + last);
+            // Below it lies data, so nothing would say at once that it ran over.
+            Same(stack.Value, rest, "the plugin's own stack after 5,000 exceptions");
         }
 
         // Many calls of one plugin in slices, whose answers come at any moment. Each has to end as it does alone.

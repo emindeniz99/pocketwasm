@@ -364,7 +364,8 @@ static class Script
                 "import gc\nfor x in gc.get_objects():\n  if type(x).__name__ == 'Answer':\n    for y in gc.get_referents(x):\n      if type(y) is list: y[:] = [5]",
                 "import gc\nfor x in gc.get_objects():\n  if type(x).__name__ == 'Answer':\n    for y in gc.get_referents(x):\n      if type(y) is list: y[:] = [5, 6, None, None]",
                 "import gc\nfor x in gc.get_objects():\n  if type(x).__name__ == 'Answer':\n    for y in gc.get_referents(x):\n      if type(y) is list: y.append(y)",
-                "import gc\nfor x in gc.get_objects():\n  if type(x) is list and not x: x.append(5)",
+                "import gc\nfor x in gc.get_objects():\n  if type(x).__name__ == 'Answer':\n    for y in gc.get_referents(x):\n      if type(y) is list: y[:] = [5, hole]",
+                "import gc\nfor x in gc.get_objects():\n  if type(x) is list and not x and x is not hole: x.append(5)",
             }
         )
         {
@@ -373,7 +374,7 @@ static class Script
             s.Failed += e => { };
             string end = End(() =>
                 s.Run(
-                    "async def one(): game.say(await game.ask('a'))\nkept = [create_task(one()), create_task(one())]\nNone"
+                    "async def one(): game.say(await game.ask('a'))\nhole = []\nkept = [create_task(one()), create_task(one())]\nNone"
                 )
             );
             end += End(() => s.Run(one));
@@ -382,8 +383,12 @@ static class Script
             end += End(s.Update);
             tests.Check(
                 "the engine lives after " + one.Substring(one.LastIndexOf('\n') + 1).Trim() + " in what gc shows",
-                !end.Contains("unreachable") && !end.Contains("outside") && 2L.Equals(Get(() => s.Run("1 + 1"))),
-                end + " " + Get(() => s.Run("1 + 1"))
+                !end.Contains("unreachable")
+                    && !end.Contains("outside")
+                    && 2L.Equals(Get(() => s.Run("1 + 1 + len(hole)")))
+                    // It finds no dictionary of open answers, so both come.
+                    && (!one.Contains("is dict") || game.Said.Count == 2),
+                end + " " + Get(() => s.Run("1 + 1 + len(hole)")) + ", " + game.Said.Count + " answers"
             );
         }
         // Coroutines that a script handles itself.
