@@ -5,33 +5,33 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 199.7 | 194.1 |
-| **Tiny**, for modules from a server | 129.9 | 122.1 |
-| Validator | 9.7 | 11.6 |
-| SIMD | 10.4 | 11.7 |
-| Relaxed SIMD | 0.1 | 0.5 |
-| Exceptions | 3.3 | 5.4 |
-| Tail calls | 0.1 | 0.5 |
-| Typed references | 24.2 | 24.3 |
-| Objects | 18.8 | 19.3 |
-| Other memories | 1.7 | 1.9 |
-| Memory in pieces | 1.6 | 2.3 |
-| WASI | 3.4 | 4.9 |
-| Saved states | 5.8 | 7.1 |
-| Saved starts | 1.8 | 2.3 |
-| Pausing | 5.6 | 5.6 |
-| Stacks | 5.8 | 7.8 |
-| Joining | 4.2 | 6.0 |
-| Services | 24.3 | 25.1 |
-| Calls of a trap | 3.6 | 3.8 |
-| Unity components | 18.4 | 21.1 |
-| Modules from a server | 3.3 | 3.6 |
-| Kept modules | 3.3 | 3.7 |
-| Programs for threads | 4.0 | 2.6 |
-| The browser's engine | 0.5 | 0.9 |
-| Signed modules | 6.0 | 8.8 |
-| Component Model | 98.1 | 91.4 |
-| Async in components | 20.9 | 19.6 |
+| **Full**, which a new project has | 200.4 | 194.7 |
+| **Tiny**, for modules from a server | 130.2 | 122.7 |
+| Validator | 9.3 | 12.2 |
+| SIMD | 9.7 | 11.9 |
+| Relaxed SIMD | 0.3 | 0.2 |
+| Exceptions | 3.9 | 5.2 |
+| Tail calls | 0.7 | 0.4 |
+| Typed references | 23.8 | 24.3 |
+| Objects | 19.0 | 19.5 |
+| Other memories | 1.9 | 2.0 |
+| Memory in pieces | 1.7 | 1.8 |
+| WASI | 3.7 | 4.8 |
+| Saved states | 5.1 | 7.5 |
+| Saved starts | 2.2 | 2.9 |
+| Pausing | 6.3 | 5.9 |
+| Stacks | 6.6 | 8.4 |
+| Joining | 4.8 | 5.6 |
+| Services | 23.7 | 24.6 |
+| Calls of a trap | 4.0 | 4.0 |
+| Unity components | 17.3 | 21.4 |
+| Modules from a server | 3.4 | 3.5 |
+| Kept modules | 3.6 | 3.3 |
+| Programs for threads | 3.5 | 2.5 |
+| The browser's engine | 0.6 | 0.2 |
+| Signed modules | 6.3 | 8.4 |
+| Component Model | 99.3 | 92.5 |
+| Async in components | 21.4 | 19.7 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
 
 Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for the parts that are not in Full what it pays for them.
