@@ -5,7 +5,7 @@
 #   components  the Component Model, its programs and attacks, wasi:http and the like
 #   guests      classes with [Guest]: plugins, scripts, the types for editors, a sample in five languages, and attacks on all of it
 #   pages       what the pages show, as somebody who copies it
-#   languages   programs of 14 languages. The first time downloads their tools, 900 MB
+#   languages   programs of 14 languages, and programs and components that others published. The first time downloads them and the tools, 1.2 GB
 #   lower       modules that tools/lower made simple before: official tests, random, damaged and hostile ones, two languages
 #   safety      damaged and hostile modules
 #   compiled    modules as C#, which tools/to-csharp writes
@@ -97,6 +97,7 @@ if part languages; then
   start languages "$here/Languages/run.sh"; wait_for languages; for one in known hostile libraries; do start languages-$one "$here/Languages/run.sh" $one; wait_for languages-$one; done
   # Programs that others published. The database in a file wants the wasi-sdk that languages brought.
   start ready "$here/../samples/ready/run.sh"; wait_for ready; start sqlite "$here/../samples/sqlite/run.sh"; wait_for sqlite
+  start published "$here/Published/run.sh"; wait_for published
   start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
 fi
 if part lower; then

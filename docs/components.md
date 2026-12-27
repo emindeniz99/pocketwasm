@@ -16,6 +16,8 @@ For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
 ## Two ways to run them
 
+**The usual way: [convert it when you publish it](publish-component.md),** with one command. The phone then gets one ordinary module, signed, and does nothing of the left column but the later starts. The table is for components that the phone gets as they are.
+
 | | [a converter from your server](../plugins/components/join/README.md) | the loader, `WASM_COMPONENTS` |
 |---|---|---|
 | in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 23 to 37 KB for C# that reads any value by itself | 61 to 76 KB |
@@ -32,7 +34,7 @@ For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 | wrong components | types are checked, names are not | all rules of the standard |
 | resources, several components, UTF-16 | yes | yes |
 
-Times are for IL2CPP on x64. A game takes the converter, unless its first start must not wait or it has to refuse each wrong component. **Leave the define off** also when all your plugins are plain modules, and when the few functions of a plugin take only numbers and bytes.
+Times are for IL2CPP on x64. A game takes the converter, unless its first start must not wait or it has to refuse each wrong component. [35 components that others published](ready-components.md) run both ways. **Leave the define off** also when all your plugins are plain modules, and when the few functions of a plugin take only numbers and bytes.
 
 The rest of this page is about the loader. The C# of the converter has the same names in another namespace.
 

@@ -21,4 +21,11 @@ for way in ${ONLY:-loader converted}; do
   fi
   echo "== $way"; "${app[@]}" "$list" "$files" "$out/wasi2http.wasm" "$out/wasi3.wasm" "$out/http3.wasm" "$@" || code=1
 done
+# What publish.mjs puts in and says: pages.py publishes one that needs nothing.
+says() { # NAME WHAT: the lines behind the size
+  local got; [ -f "$files/$1.wasm" ] || return 0
+  got="$(node "$core/plugins/components/publish.mjs" test 1 "$files/$1.wasm" "$out/published.wasm" | sed -n 2,3p | tr '\n' ';')"; [ "$got" = "plugins in it: $2;" ] || { echo "WRONG publish.mjs says of $1: $got"; code=1; }
+}
+says fetch-rs "wasi2http;C# beside the core: WasiHttp.cs, ConvertedComponent.cs or a class with [Guest] for functions with texts, lists or records"
+says logging-to-stdout "wasi2, wasi3;C# beside the core: ComponentTasks.cs, ConvertedComponent.cs"
 exit $code
