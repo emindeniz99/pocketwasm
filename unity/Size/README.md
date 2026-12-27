@@ -5,32 +5,35 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 201.5 | 194.6 |
+| **Full**, which a new project has | 201.4 | 195.0 |
 | **Tiny**, for modules from a server | 130.4 | 122.0 |
-| Validator | 11.0 | 11.2 |
-| SIMD | 10.0 | 10.7 |
-| Relaxed SIMD | 1.5 | 0.0 |
-| Exceptions | 4.0 | 5.0 |
-| Tail calls | 0.9 | 0.2 |
-| Typed references | 24.9 | 23.8 |
-| Objects | 20.4 | 19.0 |
-| Other memories | 2.5 | 1.5 |
-| Memory in pieces | 2.2 | 1.2 |
-| WASI | 4.7 | 4.0 |
-| Saved states | 6.4 | 6.9 |
-| Saved starts | 2.7 | 1.7 |
-| Pausing | 6.9 | 6.2 |
-| Stacks | 7.0 | 7.0 |
-| Joining | 4.7 | 5.8 |
-| Services | 24.8 | 24.2 |
-| Calls of a trap | 4.8 | 3.2 |
-| Unity components | 17.2 | 20.6 |
-| Modules from a server | 3.5 | 3.2 |
-| Kept modules | 4.3 | 2.4 |
-| Programs for threads | 3.3 | 3.2 |
-| Signed modules | 5.2 | 9.6 |
-| Component Model | 99.0 | 92.9 |
-| Async in components | 22.0 | 20.0 |
+| Validator | 10.5 | 11.6 |
+| SIMD | 10.3 | 11.2 |
+| Relaxed SIMD | 0.9 | 0.5 |
+| Exceptions | 3.8 | 5.0 |
+| Tail calls | 0.6 | 0.4 |
+| Typed references | 24.8 | 24.0 |
+| Objects | 19.7 | 19.2 |
+| Other memories | 1.9 | 1.9 |
+| Memory in pieces | 2.0 | 1.3 |
+| WASI | 4.7 | 4.2 |
+| Saved states | 6.7 | 7.1 |
+| Saved starts | 2.7 | 2.1 |
+| Pausing | 7.1 | 6.6 |
+| Stacks | 7.3 | 7.1 |
+| Joining | 4.2 | 6.1 |
+| Services | 24.5 | 24.3 |
+| Calls of a trap | 4.8 | 3.5 |
+| Unity components | 17.0 | 21.0 |
+| Modules from a server | 3.3 | 3.6 |
+| Kept modules | 3.7 | 2.9 |
+| Programs for threads | 3.5 | 2.9 |
+| Signed modules | 5.4 | 9.1 |
+| One class for all guests | 42.1 | 36.1 |
+| Plugins for them | 11.7 | 8.3 |
+| Scripts for them | 25.3 | 23.7 |
+| Component Model | 99.1 | 92.9 |
+| Async in components | 21.2 | 20.0 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
 
 Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for the parts that are not in Full what it pays for them.
