@@ -575,6 +575,52 @@ static class Program
         for (int i = 0; i < 20; i++)
             Ends(i % 2 == 0 ? "turns" : "one", i % 2 == 0 ? new long[] { 5 } : new long[] { 5, 100 });
         Check(one.Store.BytesUsed == used, "bytes that stay: " + (one.Store.BytesUsed - used));
+#if !WASM_NO_SNAPSHOTS
+        // A module of the same store whose restored state has another number for a global that never changes: the store makes its code again, but not that of resume and suspend, which stands in no file.
+        var its = new Store();
+        var turning = new Stacks(its);
+        var again = new Instance(module, turning.AddTo(new Imports()), its);
+        byte[] speed =
+        {
+            0,
+            0x61,
+            0x73,
+            0x6D,
+            1,
+            0,
+            0,
+            0,
+            2,
+            12,
+            1,
+            1,
+            0x65,
+            5,
+            0x73,
+            0x70,
+            0x65,
+            0x65,
+            0x64,
+            3,
+            0x7F,
+            0,
+        };
+        Func<int, Instance> hurried = x => new Instance(
+            new Module(speed),
+            new Imports().Add("e", "speed", new Global(its, 'i', x)),
+            its
+        );
+        Instance slow = hurried(5),
+            fast = hurried(7);
+        long first = again.Call("turns", 5);
+        // Those that it leaves waiting: no state is saved beside them.
+        turning.Stop();
+        used = its.BytesUsed;
+        slow.Restore(fast.Save());
+        Check(again.Call("turns", 5) == first, "stacks behind a restored state");
+        turning.Stop();
+        Check(its.BytesUsed == used, "bytes of code that was made again: " + (its.BytesUsed - used));
+#endif
         // Turns cost steps, or a module makes much work of few: 60 for each round.
         var turned = (Global)one.Export("turned");
         turned.Value = 0;
