@@ -522,8 +522,8 @@ SavedStart.cs
 
 a wrong state ends the game
 SavedStart.cs
-< catch (WasmTrap) { return false; }
-> catch (FormatException) { return false; }
+< catch (WasmTrap) { instance = null; return false; }
+> catch (FormatException) { instance = null; return false; }
 
 only the first place is read
 TwoPlaces.cs
