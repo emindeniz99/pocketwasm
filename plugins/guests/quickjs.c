@@ -24,7 +24,22 @@ static int live_count;
 
 // Promises whose answers have not come.
 static struct waiting { int id; JSValue resolve[2]; } *waiting;
-static int waiting_count, waiting_size;
+static int waiting_count, waiting_size, waiting_dead;
+
+// They stand by their numbers, and one that got its answer stays until there are as many of those as of others.
+static struct waiting *asked(int id) {
+    int from = 0, to = waiting_count;
+    while (from < to) { int half = from + to >> 1; if (waiting[half].id < id) from = half + 1; else to = half; }
+    return from < waiting_count && waiting[from].id == id && !JS_IsUndefined(waiting[from].resolve[0]) ? &waiting[from] : NULL;
+}
+
+static void answered(struct waiting *w) {
+    w->resolve[0] = JS_UNDEFINED;
+    if (++waiting_dead * 2 <= waiting_count) return;
+    int n = 0;
+    for (int i = 0; i < waiting_count; i++) if (!JS_IsUndefined(waiting[i].resolve[0])) waiting[n++] = waiting[i];
+    waiting_count = n; waiting_dead = 0;
+}
 
 // Promises that failed while nobody looked, until the end of the turn.
 static struct lost { JSValue promise, reason; } *lost;
@@ -522,12 +537,12 @@ GUEST_EXPORT("guest_call") void *guest_call(void *from, int length) {
 
 // An answer that comes later.
 GUEST_EXPORT("guest_done") void guest_done(int id, void *from, int length) {
-    int start = g_take(from, length), at = start + 1, i = 0;
+    int start = g_take(from, length), at = start + 1;
     release(floor_);
-    while (i < waiting_count && waiting[i].id != id) i++;
-    if (i == waiting_count) { if (g_bytes[start] == G_GOOD) JS_FreeValue(ctx, get(&at)); g_used = start; return; }
-    struct waiting w = waiting[i];
-    waiting[i] = waiting[--waiting_count];
+    struct waiting *one = asked(id);
+    if (!one) { if (g_bytes[start] == G_GOOD) JS_FreeValue(ctx, get(&at)); g_used = start; return; }
+    struct waiting w = *one;
+    answered(one);
     int status = g_bytes[start];
     JSValue v = status == G_GOOD ? get(&at) : error_of(status, &at);
     int bad = status != G_GOOD;
@@ -546,7 +561,8 @@ GUEST_EXPORT("guest_collect") void guest_collect(void) { release(floor_); JS_Run
 GUEST_EXPORT("guest_forget") void guest_forget(void) {
     for (int i = g_root_count + 1; i < live_count; i++) if (!JS_IsUndefined(live[i])) { JS_SetOpaque(live[i], NULL); live[i] = JS_UNDEFINED; }
     held_count = floor_ = 0;
-    while (waiting_count) { struct waiting *w = &waiting[--waiting_count]; JS_FreeValue(ctx, w->resolve[0]); JS_FreeValue(ctx, w->resolve[1]); }
+    while (waiting_count) { struct waiting *w = &waiting[--waiting_count]; if (JS_IsUndefined(w->resolve[0])) continue; JS_FreeValue(ctx, w->resolve[0]); JS_FreeValue(ctx, w->resolve[1]); }
+    waiting_dead = 0;
 }
 
 // What quickjs-wasi wants of its host. No script needs them here: there are no modules to load, the time zone is UTC, and fuel stops what runs too long.

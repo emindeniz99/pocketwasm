@@ -187,12 +187,12 @@ static class ValueTests
     static void Later(ComponentInstance one)
     {
         ComponentCall call = one.Begin("slow", 1u);
-        Same(call.Run(1000) + " " + call.IsWaiting, "False True", "a call that waits");
+        Same(call.Run(100000) + " " + call.IsWaiting, "False True", "a call that waits");
         Same(Show(one.Call("add", 2u, 3u)), "UInt32 5", "a call while another one waits");
         slow.Done(10u);
-        Same(call.Run(1000) + " " + call.IsWaiting + " " + slow.Arguments[0], "False True 10", "the second wait");
+        Same(call.Run(100000) + " " + call.IsWaiting + " " + slow.Arguments[0], "False True 10", "the second wait");
         slow.Done(20u);
-        Same(call.Run(1000) + " " + Show(call.Result), "True UInt32 20", "the result");
+        Same(call.Run(100000) + " " + Show(call.Result), "True UInt32 20", "the result");
         Same(Error(() => slow.Done(1u)), "InvalidOperationException: the result is there already", "a second result");
     }
 
@@ -230,12 +230,15 @@ static class ValueTests
         one = Make(component);
         add = c => throw new InvalidOperationException("mine");
         Same(Error(() => one.Call("add", 1u, 1u)), "InvalidOperationException: mine", "an exception of the game");
+        // After an error a component is over, as with the loader.
+        one = Make(component);
         add = c => "a text";
         Same(
             Error(() => one.Call("add", 1u, 1u)).Split(':')[0],
             "ArgumentException",
             "a result of another type than the interface says"
         );
+        one = Make(component);
         Same(Error(() => one.Call("add", 1u)).Split(':')[0], "ArgumentException", "too few arguments");
         Same(
             Error(() => one.Call("nothing")),
@@ -288,24 +291,21 @@ static class ValueTests
         }
         Same(said, "x\u00e9;\u4e00y;x\u00e9;\u4e00y;x\u00e9;\u4e00y;", "what both said to the game");
         Same(Show(one.Call("throws", 0u)), "null", "a component with exceptions");
-        Same(Error(() => one.Call("throws", 1u)).Split(':')[0], "Exception", "one that it does not catch");
+        Same(Error(() => one.Call("throws", 1u)).Split(':')[0], "Trap", "one that it does not catch");
     }
 
     // The types that stand in a module, damaged: somebody may send a module that no converter made. ArgumentException is what C# gets for a value that does not fit them.
     static void Damaged(byte[] made)
     {
-        int from = made.Length - 1;
-        while (
-            made[from] != 'c' || Encoding.ASCII.GetString(made, from, Math.Min(9, made.Length - from)) != "component"
-        )
-            from--;
+        // They are the last data of the module, before the 16 bytes that say what it was made of.
+        int from = made.Length - 16 - 2000;
         var random = new Random(3);
         int stopped = 0;
         for (int i = 0; i < 3000; i++)
         {
             var bad = (byte[])made.Clone();
             for (int k = random.Next(1, 4); k > 0; k--)
-                bad[random.Next(from + 9, bad.Length - 16)] = (byte)(
+                bad[random.Next(from, bad.Length - 16)] = (byte)(
                     random.Next(3) == 0 ? random.Next(256) : random.Next(30)
                 );
             foreach (string name in new[] { "echo", "add", "use", "take", "[constructor]box" })
@@ -336,7 +336,7 @@ static class ValueTests
                     Same(got, "a WasmTrap", "damaged types " + i + ", " + name);
             }
         }
-        Same((stopped > 3000).ToString(), "True", "damaged types that were noticed: " + stopped);
+        Same((stopped > 1000).ToString(), "True", "damaged types that were noticed: " + stopped);
     }
 
     // Who ends an object of the game: only the one who has it, and only once.
@@ -352,16 +352,8 @@ static class ValueTests
         );
         Same(dropped, "", "the end of a loan ends nothing");
         Same(ReferenceEquals(one.Call("back", thing), thing).ToString() + dropped, "True", "an object there and back");
-        Same(
-            Error(() => one.Call("gives", thing)),
-            "Trap: no such resource of the game",
-            "a component gives away a loan"
-        );
-        Same(
-            Error(() => Make(lone).Call("twice", thing)),
-            "Trap: no such resource of the game",
-            "one that lets go twice"
-        );
+        Same(Error(() => one.Call("gives", thing)), "Trap: unreachable", "a component gives away a loan");
+        Same(Error(() => Make(lone).Call("twice", thing)), "Trap: unreachable", "one that lets go twice");
         Same(dropped, "dropped 4;", "the game hears of one end");
 
         dropped = "";

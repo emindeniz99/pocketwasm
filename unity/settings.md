@@ -41,7 +41,7 @@ Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A g
 | plugins in Rust or C without exceptions, rules, offers | yes, as they are |
 | [scripts as text](../docs/scripts.md) | QuickJS, 303 KB zipped: yes, it needs no optional part |
 | programs that print, read the clock or keep files (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them |
-| components | yes, with [a converter](../plugins/components/join/README.md) of 28 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 37 to 52 KB in the app |
+| components | yes, with [a converter](../plugins/components/join/README.md) of 32 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 20 KB in the app |
 | a script engine that is ready at once | yes, as [a started module](../tools/started/README.md) |
 | **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, and all that `tools/scripts` makes with JZ | yes: the tools take the exceptions out of each module |
 | plugins in Kotlin, Java, Dart, OCaml or C++ with exceptions, Lua 5.5, modules with SIMD, a module that you made with JZ itself | yes, when you [translate them](../tools/lower/README.md) before you publish them. Those with objects, all but C++ and Lua, need the tick *Translated modules* in the app |
@@ -94,4 +94,5 @@ It runs in a browser. Unity builds WebGL without checks of arrays as long as *Pl
   ```
 
   On other platforms `Use` says `false` and nothing changes. Call `behaviour.Instance.Dispose()` when you destroy the component: a browser has room for some hundred of them. [What it can and what it cannot](../docs/browser.md)
+- **Memory comes back between two frames only.** Whatever C# throws away in a frame stays until its end, and a page has 2 GB or less. So a call into a module ends in "more than 256 MB of garbage in one call" before that. Each call has its own 256 MB: spread work that reads many texts or opens many modules over several frames. [What was measured](../docs/research/2026-12-27-a-module-may-not-end-the-page.md)
 - **More is not needed.** *Full Without Stacktrace* checks the whole game. That is 72 KB more, 16 with Brotli, and up to a fifth slower.

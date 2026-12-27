@@ -111,6 +111,7 @@ namespace WasmCore
         /// <returns>The first result, or 0.</returns>
         public long Call(params long[] arguments)
         {
+            Store.Watches();
             return Store.Call(this, arguments, null);
         }
 
@@ -135,6 +136,7 @@ namespace WasmCore
         /// <summary>Calls the function without making garbage, and gives all results.</summary>
         public void Call(long[] arguments, long[] results)
         {
+            Store.Watches();
             Store.Call(this, arguments, results);
         }
     }
@@ -201,6 +203,7 @@ namespace WasmCore
                 return -1;
             if (pay)
                 Store.Spend(was + by >> 2);
+            Store.Drops(was * 4L);
             Array.Resize(ref Items, was + (int)by);
             Store.Take(by * 4);
             for (int i = was; value != 0 && i < Items.Length; i++)

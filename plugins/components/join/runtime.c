@@ -16,13 +16,14 @@ IN(pages) u32 pages(u32 memory);
 #define trap() __builtin_trap()
 
 enum { BOOL, S8, U8, S16, U16, S32, U32, S64, U64, F32, F64, CHAR, STRING, ERROR, LIST, FIXED, MAP, RECORD, TUPLE, FLAGS, VARIANT, ENUM, OPTION, RESULT, OWN, BORROW, STREAM, FUTURE };
-typedef struct Type { u32 kind, size, align, registers, count, valueAt, selector; struct { const struct Type *type; u32 at; } of[]; } Type;
+// names: for the game, two words for each case or flag, its place and its length.
+typedef struct Type { u32 kind, size, align, registers, count, valueAt, selector, names; struct { const struct Type *type; u32 at; } of[]; } Type;
 typedef struct { u32 memory, realloc, encoding, inst; } Side;
 // The rest is for tasks.c: how both sides call, which type the result is, and the functions that call the function itself with registers from memory, and its callback.
 enum { FROM_ASYNC = 1, TO_ASYNC = 2, ASYNC_TYPE = 4, FROM_GAME = 8, TO_GAME = 16, TO_SERVICE = 32 };
 typedef struct { const Type *params, *result; Side from, to; u32 after, flags, id, run, callback; } Call;
-// memory: the number of its own one. room: where the function of this name stands.
-typedef struct { u32 insts, resources, memory, room; struct { u32 home, drop; } of[]; } World;
+// memory: the number of its own one. The rest are functions of tasks.c and game.c by their place in the table, all of them 0 for a game that knows the types itself. direct: only when no function is async. Then the call that began last goes on first too. game: for a resource of the game which of its functions hears of the end, from 1 on, or 0.
+typedef struct { u32 insts, resources, memory, room, takes, says, asks, acts, came, dropped, direct; struct { u32 home, drop, game; } of[]; } World;
 
 // ---- memory of its own: blocks of powers of two, from 16 bytes on, with a list of free ones for each size
 
@@ -84,7 +85,8 @@ static void removeHandle(Slots *i, u32 k) { Handle *h = &i->all[k]; h->resource 
 // ---- calls that run, the newest first
 
 typedef struct Loan { struct Loan *next; Inst *inst; u32 handle; } Loan;
-struct Frame { Frame *up; const Call *call; u32 results, borrows, context; Loan *loans; u64 slots[17]; };
+// number: what C# calls it.
+struct Frame { Frame *up; const Call *call; u32 results, borrows, context, number; Loan *loans; u64 slots[17]; };
 static Frame *now;
 static u32 contextNow;
 
@@ -221,6 +223,7 @@ static void giveBack(u32 resource, u32 thing) {
 	contextNow = 0;
 	hush(1);
 	if (f) ((void (*)(u32))f)(thing);
+	else if (world()->of[resource - 1].game) ((void (*)(u32, u32))world()->dropped)(thing, world()->of[resource - 1].game);
 	hush(-1);
 	contextNow = kept;
 }
@@ -246,7 +249,7 @@ static void copyHandle(const Type *t, Place a, Place b, Frame *lends, Frame *bor
 }
 
 EXPORT(give) u32 give(u32 i, u32 resource, u32 thing) { mayLeave(i); return addHandle(&inst(i)->handles, resource, thing, 0); }
-EXPORT(thing) u32 thing(u32 i, u32 resource, u32 k) { mayLeave(i); return handle(inst(i), k, resource)->thing; }
+EXPORT(thing) u32 thing(u32 i, u32 resource, u32 k) { return handle(inst(i), k, resource)->thing; }
 EXPORT(drop) void drop(u32 i, u32 resource, u32 k) {
 	mayLeave(i);
 	Handle h = *handle(inst(i), k, resource);
@@ -254,12 +257,6 @@ EXPORT(drop) void drop(u32 i, u32 resource, u32 k) {
 	removeHandle(&inst(i)->handles, k);
 	if (h.lentTo) h.lentTo->borrows--; else giveBack(resource, h.thing);
 }
-
-// For the game, which is no instance: it holds things, never handles.
-static Frame game;
-EXPORT(take) u32 take(u32 i, u32 resource, u32 k) { Handle h = *handle(inst(i), k, resource); if (h.lentTo || h.lends) trap(); removeHandle(&inst(i)->handles, k); return h.thing; }
-EXPORT(lend) u32 lend(u32 i, u32 resource, u32 thing) { game.borrows++; return addHandle(&inst(i)->handles, resource, thing, &game); }
-EXPORT(end) void end(u32 resource, u32 thing) { giveBack(resource, thing); }
 
 // ---- one value from here to there
 

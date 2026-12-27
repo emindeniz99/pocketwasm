@@ -1,4 +1,5 @@
-// components bombs: small files that ask for much. Each has to end in a WasmTrap, soon, and within the memory that the game allows.
+// components bombs [PART PARTS]: small files that ask for much. Each has to end in a WasmTrap, soon, and within the memory that the game allows.
+// PART PARTS: only each PARTS-th one, from PART on. A browser gives memory back between two frames only, so unity/Trial takes a frame for each part.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -73,7 +74,10 @@ static class Bombs
         return r.ToArray();
     }
 
-    static int wrong;
+    static int wrong,
+        part,
+        parts = 1,
+        next;
 
     // il2cpp stops the program at the function that counts everything, so there this is only what is there now.
     static long Taken()
@@ -86,8 +90,11 @@ static class Bombs
     }
 
     // end: how it has to end, also without a check.
-    static void Try(string name, byte[] bytes, bool mayWork = false, string end = null)
+    static void Try(string name, Func<byte[]> file, bool mayWork = false, string end = null)
     {
+        if (next++ % parts != part)
+            return;
+        byte[] bytes = file();
         for (int check = 1; check >= 0; check--)
         {
             var watch = Stopwatch.StartNew();
@@ -140,11 +147,17 @@ static class Bombs
         }
     }
 
-    public static int Run()
+    public static int Run(string[] a)
     {
+        next = wrong = part = 0;
+        parts = 1;
+        if (a.Length > 2)
+        {
+            part = int.Parse(a[1]);
+            parts = int.Parse(a[2]);
+        }
         // Each type has the one before twice in it.
-        Try(
-            "types that double",
+        Try("types that double", () =>
             File(
                 Section(
                     7,
@@ -167,13 +180,11 @@ static class Bombs
             U8,
             Many(40, i => i % 2 == 0 ? Join(Tuple, 2, T(i), T(i)) : Join(List, T(i)))
         );
-        Try(
-            "types that double, exported often",
+        Try("types that double, exported often", () =>
             File(doubling, Section(11, U(3000), Many(3000, i => Join(0, "e" + i, 3, U(31), 0))))
         );
         // Each component makes two instances of the one before.
-        Try(
-            "instances that double",
+        Try("instances that double", () =>
             File(
                 Many(40, i =>
                     Section(
@@ -185,15 +196,13 @@ static class Bombs
             )
         );
         // The same with types only: what an instance exports is two of the one before.
-        Try(
-            "types of instances that double",
+        Try("types of instances that double", () =>
             File(
                 Section(7, U(1), 0x42, 0),
                 Many(40, i => Section(7, 1, 0x42, 3, 2, 3, 2, 1, U(i), 4, 0, "a", 5, 0, 4, 0, "b", 5, 0))
             )
         );
-        Try(
-            "resources in types that double",
+        Try("resources in types that double", () =>
             File(
                 Section(7, U(1), 0x42, 1, 4, 0, "r", 3, 1),
                 Many(40, i => Section(7, 1, 0x42, 3, 2, 3, 2, 1, U(i), 4, 0, "a", 5, 0, 4, 0, "b", 5, 0)),
@@ -206,13 +215,14 @@ static class Bombs
             bool works = n < 100;
             Try(
                 "lists in each other, " + n,
-                File(Section(7, U(n), List, U8, Many(n - 1, i => Join(List, T(i))))),
+                () => File(Section(7, U(n), List, U8, Many(n - 1, i => Join(List, T(i))))),
                 works,
                 works ? null : "Limit: types inside"
             );
             Try(
                 "instances in each other, " + n,
-                File(Section(7, U(n + 1), 0x42, 0, Many(n, i => Join(0x42, 2, 2, 3, 2, 1, U(i), 4, 0, "a", 5, 0)))),
+                () =>
+                    File(Section(7, U(n + 1), 0x42, 0, Many(n, i => Join(0x42, 2, 2, 3, 2, 1, U(i), 4, 0, "a", 5, 0)))),
                 works,
                 works ? null : "Limit: types inside"
             );
@@ -224,30 +234,32 @@ static class Bombs
         }
         Try(
             "towers of types that are compared",
-            File(Section(7, U(120), tower(0, 60), tower(60, 60)), Section(11, 1, 0, "e", 3, U(59), 1, 3, 0, U(119))),
+            () =>
+                File(
+                    Section(7, U(120), tower(0, 60), tower(60, 60)),
+                    Section(11, 1, 0, "e", 3, U(59), 1, 3, 0, U(119))
+                ),
             true
         );
-        byte[] deep = File();
-        for (int i = 0; i < 2000; i++)
-            deep = File(Section(4, deep));
-        Try("components in each other", deep);
-        byte[] type = Join(0x41, 0);
-        for (int i = 0; i < 20000; i++)
-            type = Join(0x41, 1, 1, type);
-        Try("types in each other", File(Section(7, 1, type)));
-        Try(
-            "a list of 2^28 lists",
+        Try("components in each other", () =>
+        {
+            byte[] deep = File();
+            for (int i = 0; i < 2000; i++)
+                deep = File(Section(4, deep));
+            return deep;
+        });
+        Try("types in each other", () => File(Section(7, 1, Many(20000, i => new byte[] { 0x41, 1, 1 }), 0x41, 0)));
+        Try("a list of 2^28 lists", () =>
             File(Section(7, 3, 0x67, U8, U((1 << 28) - 1), 0x67, 0, U((1 << 28) - 1), 0x67, 1, U((1 << 28) - 1)))
         );
-        Try("a count of 2^32 - 1", File(Section(7, U(uint.MaxValue))));
-        Try(
-            "an enum of 100,000 names, compared 10,000 times",
+        Try("a count of 2^32 - 1", () => File(Section(7, U(uint.MaxValue))));
+        Try("an enum of 100,000 names, compared 10,000 times", () =>
             File(
                 Section(7, U(1), Enum, U(100000), Many(100000, i => Join("n" + i))),
                 Section(11, U(10000), Many(10000, i => Join(0, "e" + i, 3, U(0), 1, 3, 0, 0)))
             )
         );
-        Try("a million empty instances", File(Section(2, U(1000000), Many(1000000, i => new byte[] { 1, 0 }))));
+        Try("a million empty instances", () => File(Section(2, U(1000000), Many(1000000, i => new byte[] { 1, 0 }))));
         // A module with 10,000 exports, 10,000 times.
         byte[] module = Join(
             new byte[] { 0, 0x61, 0x73, 0x6D, 1, 0, 0, 0 },
@@ -256,13 +268,11 @@ static class Bombs
             Section(7, U(10000), Many(10000, i => Join("e" + i, 0, 0))),
             Section(10, 1, 2, 0, 0x0B)
         );
-        Try(
-            "10,000 exports, 10,000 times",
+        Try("10,000 exports, 10,000 times", () =>
             File(Section(1, module), Section(2, U(10000), Many(10000, i => new byte[] { 0, 0, 0 })))
         );
         // A module whose start function never ends.
-        Try(
-            "a start that never ends",
+        Try("a start that never ends", () =>
             File(
                 Section(
                     1,
@@ -276,8 +286,7 @@ static class Bombs
             )
         );
         // Without the check: a component that starts itself.
-        Try(
-            "a component that gets itself",
+        Try("a component that gets itself", () =>
             File(
                 Section(
                     4,
