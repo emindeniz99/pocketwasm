@@ -226,7 +226,7 @@ A whole game for .NET. In Unity the two files go below `Assets` in the same way.
 ```sh run
 dotnet new console -o shop-game
 dotnet add shop-game reference $WASM/src/WasmCore/WasmCore.csproj
-cp $WASM/plugins/components/host/ConvertedComponent.cs $WASM/plugins/components/host/ComponentTasks.cs shop-game
+cp $WASM/plugins/components/host/ConvertedComponent.cs shop-game
 ```
 
 ```csharp shop-game/Program.cs

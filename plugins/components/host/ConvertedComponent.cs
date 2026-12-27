@@ -1,4 +1,4 @@
-// The game's side of a component that ComponentConverter.cs or join.mjs made a module of. It has the names of the loader for components (WASM_COMPONENTS), in a namespace of its own: a game takes one of the two. What the types are and how values lie in memory knows the module, see plugins/components/join/game.c. This file needs ComponentTasks.cs beside it, and the parts Pausing and Stacks of the core.
+// The game's side of a component that ComponentConverter.cs or join.mjs made a module of. It has the names of the loader for components (WASM_COMPONENTS), in a namespace of its own: a game takes one of the two. What the types are and how values lie in memory knows the module, see plugins/components/join/game.c. It needs the parts Pausing and Stacks of the core. A game that knows the functions of its components when it is built does without this file: join.mjs --known.
 #if !WASM_NO_PAUSE && !WASM_NO_STACKS
 using System;
 using System.Collections.Generic;
@@ -91,6 +91,289 @@ namespace WasmCore.Converted
     {
         public object Of;
         public Loan Next;
+    }
+
+    /// <summary>What a module knows by a number: a call or a stream. Nothing for a game to use.</summary>
+    public abstract class ComponentThing
+    {
+        internal int Id;
+
+        internal ComponentThing() { }
+
+        // The module asks for something, and tells something: plugins/components/join/tasks.c and game.c say what.
+        internal abstract long Give(int i);
+        internal abstract void Hear(int what, long x);
+    }
+
+    /// <summary>
+    /// The tasks of a component. Each call is one, with a stack of its own (<see cref="Stacks"/>). A function of the module resumes them and never ends.
+    /// <para>C# never goes into the module by itself, because a slice can end in the middle of anything, such as the allocator of a component. It writes down what it wants, and the module asks for that between two turns.</para>
+    /// <para>Make it with the imports and the store of the module, then give it the <see cref="Instance"/>.</para>
+    /// </summary>
+    sealed class ComponentTasks
+    {
+        readonly Stacks stacks;
+        readonly Store store;
+
+        // The scheduler, a function of the module that never ends, and what it waits with.
+        Execution loop;
+        Pending idle;
+        bool isOver,
+            isBroken,
+            stands;
+
+        // Whether a function of the game gave its result. Another thread may say so.
+        internal volatile bool HasCome;
+
+        // The function of the module that C# calls: with 1 it is the scheduler, and with 2 it only asks what C# wants.
+        Function task;
+
+        // What the module has not asked for yet.
+        long[] wants = new long[8];
+        int asked,
+            wanted;
+
+        // What the module knows by a number, and for a free place the number of the next one.
+        object[] things = new object[8];
+        int[] next = new int[8];
+        int free,
+            used = 1;
+
+        Instance instance;
+
+        /// <summary>The module that runs.</summary>
+        public Instance Instance
+        {
+            get { return instance; }
+            set
+            {
+                task = Its(value, "task", "i:");
+                instance = value;
+            }
+        }
+
+        /// <summary>Adds the functions that the tasks need. Then make the <see cref="Instance"/>.</summary>
+        public ComponentTasks(Imports imports, Store store)
+        {
+            this.store = store;
+            // This knows itself when C# may come in.
+            store.AnyOrder = true;
+            stacks = new Stacks(store);
+            stacks.AddTo(imports);
+            imports.Add("component", "ask", "iiili:l", Ask);
+        }
+
+        // The rest of what the module can ask for: ComponentInstance.
+        internal HostFunction More;
+
+        // All that the module asks of C#, see plugins/components/join/tasks.c.
+        long Ask(Call c)
+        {
+            int a = c.Int(1),
+                b = c.Int(2);
+            switch (c.Int(0))
+            {
+                // Nobody can go on.
+                case 1:
+                    if (a == 3 && asked == wanted)
+                        throw Trap("deadlock detected: event loop cannot make further progress");
+                    idle = c.Wait();
+                    stands = a != 2;
+                    return 0;
+                // What C# wants next.
+                case 2:
+                    while (asked != wanted)
+                    {
+                        long want = wants[asked++];
+                        ComponentCall one = (want & 15) == 1 ? Look((int)want >> 4) as ComponentCall : null;
+                        if (one == null)
+                            return want;
+                        // Unless it was stopped before.
+                        one.HasBegun = one.Error == null;
+                        if (one.HasBegun)
+                            return want;
+                        Free(a = one.Id);
+                    }
+                    return 0;
+                case 3:
+                    return Find(a).Give(b);
+                case 4:
+                    Find(a).Hear(b, c.Long(3));
+                    return 0;
+                default:
+                    return More == null ? throw Lie() : More(c);
+            }
+        }
+
+        // Somebody may send a module that no converter made, or an older one. All that C# calls has the type of this version.
+        internal static Function Its(Instance one, string name, string signature)
+        {
+            var f = one.Export(name) as Function;
+            return f != null && f.Signature == signature ? f : throw Lie();
+        }
+
+        internal static WasmTrap Trap(string why)
+        {
+            return new WasmTrap(TrapKind.Trap, why);
+        }
+
+        // Of the game. A place that makes its own exception costs the app some 50 bytes more than one that calls this.
+        internal static Exception Mistake(string why)
+        {
+            return new InvalidOperationException(why);
+        }
+
+        // For all that a module from the converter does not do.
+        internal static WasmTrap Lie()
+        {
+            return Trap("no converter of this version made the module: convert the component again");
+        }
+
+        // ---- what the module knows by a number
+
+        internal int Keep(object thing)
+        {
+            int i = free;
+            if (i != 0)
+                free = next[i];
+            else if ((i = used++) == things.Length)
+            {
+                // The component chooses how many there are. The lists and what is in them, as the loader counts it.
+                store.Take(i * 100L, "handles");
+                Array.Resize(ref things, i * 2);
+                Array.Resize(ref next, i * 2);
+            }
+            things[i] = thing;
+            return i;
+        }
+
+        internal object Look(int i)
+        {
+            return (uint)i < (uint)things.Length ? things[i] : null;
+        }
+
+        internal void Free(int i)
+        {
+            things[i] = null;
+            next[i] = free;
+            free = i;
+        }
+
+        ComponentThing Find(int i)
+        {
+            return Look(i) as ComponentThing ?? throw Lie();
+        }
+
+        // ---- running
+
+        /// <summary>Whether everything stands still until a function of the game gives its result, or the game does something with a stream.</summary>
+        public bool IsIdle
+        {
+            get { return idle != null && stands && !HasCome && asked == wanted; }
+        }
+
+        // Whether C# is in the middle of a call.
+        internal bool IsRunning;
+
+        // Whether C# may go into the module now: nothing stands in its middle, or a function that it called has its turn.
+        internal bool CanEnter()
+        {
+            return IsRunning || loop == null || idle != null;
+        }
+
+        // what: 1, the call with this number begins. 2, it begins now and runs to its end. ComponentInstance and ComponentStream have more.
+        // Tells the module what C# wants, for a call or stream by its number: now when nothing stands in its middle, or C# has its turn, and else before the next turn.
+        internal void Want(int what, int number, int more)
+        {
+            if (asked == wanted)
+                asked = wanted = 0;
+            if (wanted == wants.Length)
+                Array.Resize(ref wants, wanted * 2);
+            wants[wanted++] = (uint)(what | number << 4) | (long)more << 32;
+            // A new call waits for its turn all the same.
+            if (what == 1 || !CanEnter())
+                return;
+            bool was = IsRunning,
+                isRight = false;
+            IsRunning = true;
+            try
+            {
+                task.Call(2);
+                isRight = true;
+            }
+            finally
+            {
+                IsRunning = was;
+                isBroken |= !isRight;
+            }
+            // Somebody may be able to go on.
+            stands = false;
+        }
+
+        internal void MustLive()
+        {
+            if (IsRunning ? isBroken : isOver | isBroken)
+                throw Trap("cannot enter component instance: an error stopped the components of this store");
+        }
+
+        // It gets its turn after those that began before.
+        internal void Begin(ComponentCall one, object there, string name, int how)
+        {
+            MustLive();
+            var words = there as Global;
+            if (words == null)
+                throw new WasmTrap(TrapKind.Unlinkable, "the component exports no function " + name);
+            one.Id = Keep(one);
+            Want(how, one.Id, (int)words.Value);
+        }
+
+        internal void MustNotRun()
+        {
+            // Before anything is touched, for this is a mistake of the game and no end of the component.
+            if (IsRunning || store.IsBusy)
+                throw Mistake("the component is running");
+        }
+
+        /// <summary>Goes on for about so many steps with all calls, also with what one left behind that is done already.</summary>
+        public void Run(long steps)
+        {
+            MustNotRun();
+            MustLive();
+            isOver = IsRunning = true;
+            HasCome = false;
+            try
+            {
+                Pending was = idle;
+                idle = null;
+                was?.Done(0);
+                if ((loop = loop ?? task.Begin(1)).Run(steps))
+                    throw Lie();
+                isOver = false;
+            }
+            finally
+            {
+                IsRunning = false;
+                // After an error nothing runs again, and the store gets the memory of all calls back.
+                if (isOver)
+                    Stop();
+            }
+        }
+
+        // The steps that all calls took until now.
+        internal long Steps()
+        {
+            return loop == null ? 0 : loop.Steps;
+        }
+
+        // Nothing runs again.
+        internal void Stop()
+        {
+            MustNotRun();
+            isOver = true;
+            idle = null;
+            loop?.Stop();
+            stacks.Stop();
+        }
     }
 
     /// <summary>What a function of C# sees of a call that a component makes.</summary>
@@ -390,7 +673,7 @@ namespace WasmCore.Converted
             return one;
         }
 
-        /// <summary>A call that can take many frames. Nothing runs before <see cref="TaskCall.Run"/>, which also says when an argument is wrong; do not change arrays among the arguments before it is done. Several may be open at a time. In a component without async functions the one that began last goes on first.</summary>
+        /// <summary>A call that can take many frames. Nothing runs before <see cref="ComponentCall.Run"/>, which also says when an argument is wrong; do not change arrays among the arguments before it is done. Several may be open at a time. In a component without async functions the one that began last goes on first.</summary>
         public ComponentCall Begin(string name, params object[] arguments)
         {
             return Begin(name, arguments, 1);
@@ -888,24 +1171,39 @@ namespace WasmCore.Converted
     }
 
     /// <summary>A call into a component that can stop in the middle and go on later, such as in the next frame. See <see cref="ComponentInstance.Begin(string, object[])"/>.</summary>
-    public sealed class ComponentCall : TaskCall
+    public sealed class ComponentCall : ComponentThing
     {
         readonly ComponentInstance one;
         readonly object[] arguments;
 
         // What the component has of the game until it is over.
         internal Loan Lent;
+        internal bool HasBegun;
+        bool isDone;
+        object result;
+
+        // What was wrong with its arguments, or that it was stopped.
+        internal Exception Error;
+
+        /// <summary>Whether it came to its end.</summary>
+        public bool IsDone
+        {
+            get { return isDone; }
+        }
 
         /// <summary>What the function gave, when it is done.</summary>
-        public new object Result
+        public object Result
         {
             get { return result; }
         }
 
-        object result;
+        /// <summary>Whether it cannot go on before a function of the game gives its result, or the game writes or reads a stream that it has. Then ask again in the next frame.</summary>
+        public bool IsWaiting
+        {
+            get { return one.Tasks.IsIdle; }
+        }
 
         internal ComponentCall(ComponentInstance one, object[] arguments)
-            : base(one.Tasks)
         {
             this.one = one;
             this.arguments = arguments;
@@ -927,7 +1225,28 @@ namespace WasmCore.Converted
                 Error = one.Wrong();
             else
                 result = one.Hear(one.Instance.Memory, x);
-            base.Hear(what, 0);
+            isDone = what == 0;
+            one.Tasks.Free(Id);
+        }
+
+        /// <summary>Goes on for about so many steps, and says whether it is done.</summary>
+        public bool Run(long steps)
+        {
+            if (!IsDone && Error == null)
+                one.Tasks.Run(steps);
+            if (Error != null)
+                throw Error;
+            return IsDone;
+        }
+
+        /// <summary>Gives it up. When it did not begin yet, that is all. Else the component ends as after an error, with all its calls, and the store gets their memory back: nobody knows in the middle of what they stand.</summary>
+        public void Stop()
+        {
+            if (IsDone || Error != null)
+                return;
+            if (HasBegun)
+                one.Tasks.Stop();
+            Error = new InvalidOperationException("the call was stopped");
         }
 
         /// <summary>Goes on for about so many milliseconds, and says whether it is done.</summary>

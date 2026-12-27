@@ -14,7 +14,7 @@ The module imports them from `stacks-1`. The class `Stacks` gives them to it.
 | `suspend()` | goes back to whoever resumed this one |
 | `end(stack)` | gives one up that is not running. A stack that came to its end is gone by itself |
 | `own(stack, owner)` | the stack lives as long as the object `owner`, an `externref`. When nobody can reach that any more, a collection ends the stack. Null: until `end`, as at first |
-| `wait()` | for a scheduler whose stacks all said 2: the game gets its turn, until there is an answer for one of them |
+| `wait()` | for a scheduler whose stacks all said 2: the game gets its turn, until there is an answer for one of them. It also ends when another call of the game went on with a stack meanwhile, so look again and then call it again |
 
 A stack is a number from 1 on, so 0 can stand for none. A stack can make and resume others. Values go through the memory of the module.
 

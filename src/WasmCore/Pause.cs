@@ -122,6 +122,7 @@ namespace WasmCore
 #if !WASM_NO_STACKS
         // Of the function "wait" of stacks: it waits for the result of any of them.
         internal Stacks Group;
+        internal int Turns;
 #endif
 
         // Another thread may give them.
@@ -139,7 +140,7 @@ namespace WasmCore
             store.Look(this);
 #endif
 #if !WASM_NO_STACKS
-            if (Group != null && Results == null && Group.Came() != 1)
+            if (Group != null && Results == null && (Group.Turns != Turns || Group.Came() != 1))
                 Results = new long[0];
 #endif
             return Results != null;

@@ -8,7 +8,7 @@ namespace WasmCore
     /// Lets a module keep many calls of its own functions that stand still in the middle, and go on with them in any order: what a scheduler for tasks needs that comes as a plugin.
     /// <para>It gives six functions of the module "stacks-1". A converter can make the instructions of the stack switching proposal of them: docs/stacks.md.
     /// <c>new(f, argument) : stack</c> makes a call of the function at place f of the caller's first table, which takes one i32 and gives nothing. Nothing of it runs yet.
-    /// <c>resume(stack) : ended</c> runs it until it suspends itself (0), comes to its end (1) or waits for a result of the game (2, see <see cref="Call.Wait"/>). <c>suspend()</c> goes back to whoever resumed this one. <c>end(stack)</c> gives one up that is not running. <c>own(stack, owner)</c> lets it end when nobody can reach the object owner any more. <c>wait()</c> gives the turn back to the game until there is a result that a stack waits for.</para>
+    /// <c>resume(stack) : ended</c> runs it until it suspends itself (0), comes to its end (1) or waits for a result of the game (2, see <see cref="Call.Wait"/>). <c>suspend()</c> goes back to whoever resumed this one. <c>end(stack)</c> gives one up that is not running. <c>own(stack, owner)</c> lets it end when nobody can reach the object owner any more. <c>wait()</c> gives the turn back to the game until there is a result that a stack waits for, or another call went on with a stack.</para>
     /// <para>All stacks share the steps of the call that resumes them, and count against the same <see cref="Limits"/>. A trap or an exception that leaves the call ends those that were running. The others stay for later calls, until <see cref="Stop"/>.</para>
     /// </summary>
     public sealed class Stacks
@@ -111,6 +111,11 @@ namespace WasmCore
         // By their number less 1. Null where none is; no place below next is free.
         One[] all = new One[4];
         int next;
+#if !WASM_NO_PAUSE
+
+        // How often one of them went on. A call that waits looks again after another call did that, which may have brought what it waits for.
+        internal int Turns;
+#endif
 
         /// <summary>One object for each module that uses stacks, or for several that give them to each other.</summary>
         public Stacks(Store store)
@@ -206,7 +211,11 @@ namespace WasmCore
             if (came == 0)
                 Fail.Trap("no stack waits for the game");
             if (came == 1)
-                c.Wait().Group = this;
+            {
+                Pending wait = c.Wait();
+                wait.Group = this;
+                wait.Turns = Turns;
+            }
 #else
             Fail.Trap("no stack waits for the game");
 #endif
@@ -406,6 +415,7 @@ namespace WasmCore
                     return true;
                 }
                 one.Waits = null;
+                group.Turns++;
 #endif
                 Function first = one.First;
                 if (first == null)

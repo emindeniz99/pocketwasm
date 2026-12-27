@@ -383,6 +383,15 @@ static class Program
                 foreach (var late in asked)
                     late.Later.Done(1);
                 asked.Clear();
+                // Another call may do what this one waits for, so it looks again after each turn that a stack got, and only then.
+                Execution first = one.Begin("until");
+                while (!first.IsWaiting)
+                    first.Run(slice);
+                Check(ends("go on", 1) == "2" && first.IsWaiting, "a question that has no answer yet is no turn");
+                Check(ends("one", 1) == "0" && !first.IsWaiting, "a turn in another call");
+                while (!first.Run(slice)) { }
+                stacks.Stop();
+                asked.Clear();
                 Execution both = one.Begin("waits too");
                 while (!both.IsWaiting)
                     Check(!both.Run(slice), "it waits for an answer");

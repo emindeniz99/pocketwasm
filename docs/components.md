@@ -30,7 +30,7 @@ For ARM64, with `-Os` and the stripping level Minimal, Unity's own choice ([docs
 | | [a converter from your server](../plugins/components/join/README.md) | the loader, `WASM_COMPONENTS` |
 |---|---|---|
 | in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 20 KB for C# that reads any value by itself, async and streams with it | 68 to 78 KB |
-| the same with async | 5 KB for programs of WASI 0.3 and functions whose types you know, 20 for functions with any values | 90 to 100 KB |
+| the same with async | 0 for programs of WASI 0.3 and functions whose types you know, 20 for functions with any values | 90 to 100 KB |
 | from the server, once | 32 KB, and [the plugins for WASI](#programs-that-need-wasi) as with the loader | the plugins for WASI |
 | first start of a component of 77 KB | 37 ms, of them 30 in slices | 14 ms |
 | later starts | as an ordinary module, 7 ms | 14 ms |
