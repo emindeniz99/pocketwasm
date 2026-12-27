@@ -101,6 +101,7 @@ static class Engines
                 })
                 .Add("guest", "failed", "ii:", c => 0)
                 .Add("guest", "drop", "ii:", c => 0)
+                .Add("guest", "leave", "i:", c => 0)
                 .Add("guest", "call", "iiiii:i", c => 0)
                 .Add("guest", "answer", "i:", c => 0)
                 .Add("guest", "seed", ":i", c => 1);
@@ -111,7 +112,7 @@ static class Engines
             {
                 if (program.Export("_initialize") != null)
                     program.Call("_initialize");
-                program.Call("guest_start", program.Call("guest_room", 1), 0);
+                program.Call("guest_start", program.Call("guest_room", 1), 0, 0);
                 double started = watch.Elapsed.TotalMilliseconds;
                 if (a[0].IndexOf("saved") >= 0)
                 {

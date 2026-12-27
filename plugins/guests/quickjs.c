@@ -262,35 +262,53 @@ static JSValue error_of(int status, int *at) {
 
 // ---- members
 
+// Whose member it is when the object before the dot is none that has it: below 0 with an error.
+static __attribute__((noinline)) int other(JSValueConst self, struct g_member *member) {
+    int is_ours = JS_GetClassID(self) == class;
+    if (is_ours && !number_of(self)) JS_ThrowTypeError(ctx, "the game has let go of this object");
+    // A function that was taken out: const { pay } = game.
+    else if (JS_IsUndefined(self) && g_types[member->type].root) return g_types[member->type].root;
+    // The same number means something else in another class.
+    else if (is_ours) JS_ThrowTypeError(ctx, "%s is of %s, and this object is not", member->name, g_types[member->type].name);
+    else JS_ThrowTypeError(ctx, "%s needs its object of the game before the dot", member->name);
+    return -1;
+}
+
+static __attribute__((noinline)) JSValue later(int id) {
+    waiting = more(waiting, waiting_count, &waiting_size, sizeof *waiting);
+    struct waiting *w = &waiting[waiting_count++];
+    w->id = id;
+    JSValue r = JS_NewPromiseCapability(ctx, w->resolve);
+    if (JS_IsException(r)) waiting_count--;
+    return r;
+}
+
+// What a script does most often runs through few steps here: a call with numbers, true, false or nothing. put and get would do the same.
 static JSValue use(JSValueConst self, int count, JSValueConst *values, int m) {
     struct g_member *member = &g_members[m];
-    int is_ours = JS_IsObject(self) && JS_GetClassID(self) == class, object = is_ours ? number_of(self) : 0, start = g_used, at;
-    if (is_ours && !object) return JS_ThrowTypeError(ctx, "the game has let go of this object");
-    // A function that was taken out: const { pay } = game.
-    if (!object && JS_IsUndefined(self)) object = g_types[member->type].root;
-    if (!object || !JS_IsObject(self) && object > g_root_count) return JS_ThrowTypeError(ctx, "%s needs its object of the game before the dot", member->name);
-    // The same number means something else in another class.
-    if (is_ours && types[object] != member->type) return JS_ThrowTypeError(ctx, "%s is of %s, and this object is not", member->name, g_types[member->type].name);
+    int object = JS_GetClassID(self) == class ? number_of(self) : 0, start = g_used, at;
+    if ((!object || types[object] != member->type) && (object = other(self, member)) < 0) return JS_EXCEPTION;
     // f(1, undefined) is f(1).
     while (count && JS_IsUndefined(values[count - 1])) count--;
     int had = held_count, below = floor_;
-    for (int i = 0; i < count; i++) if (put(values[i], 0) < 0) { g_used = start; release(had); return JS_EXCEPTION; }
+    for (int i = 0; i < count; i++) {
+        if (JS_VALUE_GET_TAG(values[i]) == JS_TAG_INT) g_put_head(G_WHOLE, JS_VALUE_GET_INT(values[i]));
+        else if (put(values[i], 0) < 0) { g_used = start; release(had); return JS_EXCEPTION; }
+    }
     floor_ = held_count;
     int status = g_send(object, member->number, start, &at);
     floor_ = below;
-    release(had);
+    if (held_count > had) release(had);
     JSValue r;
-    if (status == G_LATER) {
-        waiting = more(waiting, waiting_count, &waiting_size, sizeof *waiting);
-        struct waiting *w = &waiting[waiting_count++];
-        w->id = g_int(&at);
-        r = JS_NewPromiseCapability(ctx, w->resolve);
-        if (JS_IsException(r)) waiting_count--;
-        g_used = start;
-        return r;
+    if (status == G_GOOD) switch (g_bytes[at]) {
+        case G_NULL: r = JS_NULL; break;
+        case G_WHOLE: at++; r = JS_NewInt32(ctx, g_int(&at)); break;
+        case G_FLOAT: at++; r = JS_NewFloat64(ctx, g_float(&at)); break;
+        default: r = get(&at);
     }
-    r = status == G_GOOD ? get(&at) : error_of(status, &at);
+    else r = status == G_LATER ? later(g_int(&at)) : error_of(status, &at);
     g_used = start;
+    if (status == G_LATER) return r;
     if (member->kind != 'a') return status == G_GOOD ? r : JS_Throw(ctx, r);
     JSValue promise = JS_NewSettledPromise(ctx, status != G_GOOD, r);
     JS_FreeValue(ctx, r);
