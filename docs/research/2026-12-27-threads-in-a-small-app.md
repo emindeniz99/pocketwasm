@@ -2,7 +2,7 @@
 
 An app in the shops cannot learn what a server sends to it later. So the question was: which module of WebAssembly 3.0, or of a proposal that the core has a define for, could not reach an app with *Tiny* behind `tools/lower`? Modules for threads were the known gap.
 
-1. **Atomic instructions cost the app nothing now.** They become ordinary ones with a check of the address. Only waiting needs C#, @@WAIT@@ KB of a download.
+1. **Atomic instructions cost the app nothing now.** They become ordinary ones with a check of the address. Only waiting needs C#, in builds with `WASM_LOWERED`.
 2. **All 34 files on npm that were built for threads run on the small core**, and 33 do every step as in V8, with the same bytes in memory. Nine of them have the exceptions from before 3.0 too and needed Binaryen until now.
 3. **Stack switching comes too**, through the six functions of `Stacks`. All tests of the proposal pass that way.
 4. **The search found eight faults in what was there.** Three gave wrong results without a word.
@@ -57,7 +57,18 @@ New besides: `memory.discard`, elements that are expressions or stand at a sum i
 
 ## Size
 
-@@SIZE@@
+What `WASM_LOWERED` adds to *Tiny*, in bytes of a download (`tools/sizes.py`: IL2CPP, ARM64, `-Os`, program and metadata zipped):
+
+| | Minimal | High |
+|---|---:|---:|
+| before | 4,887 | 4,935 |
+| now | 7,115 | 6,567 |
+
+Waiting is some 1.5 of these 1.6 to 2.2 KB, and the owners of stacks are the rest. An app without the define grows by nothing, and the main loop is the same code. The define `WASM_ATOMICS` would have been 3.6 and 2.3 KB on top.
+
+A game that wants the old size can leave the waiting out only together with all pausing, `WASM_NO_PAUSE`. A tick of its own for 1.5 KB seemed one choice too many.
+
+The tool itself is 328 KB zipped as a module, 35 more than before.
 
 ## Open
 

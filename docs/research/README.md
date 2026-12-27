@@ -46,6 +46,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [What the package adds to a real download](2026-12-27-the-size-in-real-projects.md)
 - [What the package adds to a WebGL build](2026-12-27-the-size-in-webgl.md)
 - [The team ships](2026-12-27-the-team-ships.md)
+- [Threads, stacks and what else a server may send to a small app](2026-12-27-threads-in-a-small-app.md)
 - [Unity 2022.3](2026-12-27-unity-2022.md)
 - [A new version while the old one is in use](2026-12-27-update-while-in-use.md)
 - [Use-after-free: the brothers of the joined-module re-entry](2026-12-27-use-after-free-brothers.md)

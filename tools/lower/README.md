@@ -160,7 +160,7 @@ An exception that leaves a translated module ends in the trap `unreachable`, and
 
 ## In the game
 
-Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, @@ KB of a download (ARM64, `-Os`, stripping High and Minimal), and memory in pieces, which `WASM_NO_PIECES` takes out:
+Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, 7 KB of a download (ARM64, `-Os`, stripping High and Minimal), and memory in pieces, which `WASM_NO_PIECES` takes out:
 
 ```csharp
 Imports imports = Lowered.AddTo(new Imports());
@@ -187,9 +187,9 @@ An object that a module turned into an `externref` lives as long as its instance
 
 ### On the phone
 
-`lower.wasm` runs on the smallest core too, for a game that lets its players load modules. It is 290 KB zipped, and takes 40 to 470 ms for a file of 12 to 284 KB on the machine of the table above. A Moto G Play 2024 took 0.8 s for 119 KB and 1.3 s for 194 KB with the tool of the day before, which was 15% slower, and made the same file. Translate a file once and keep it.
+`lower.wasm` runs on the smallest core too, for a game that lets its players load modules. It is 328 KB zipped, and takes 40 to 470 ms for a file of 12 to 284 KB on the machine of the table above. A Moto G Play 2024 took 0.8 s for 119 KB and 1.3 s for 194 KB with the tool of the day before, which was 15% slower, and made the same file. Translate a file once and keep it.
 
-`CARGO_PROFILE_RELEASE_OPT_LEVEL=3 tools/lower/build.sh out` makes a tool that takes a quarter less time and is 389 KB zipped.
+`CARGO_PROFILE_RELEASE_OPT_LEVEL=3 tools/lower/build.sh out` makes a tool that takes a quarter less time and is 441 KB zipped.
 
 ```csharp
 static byte[] Lower(byte[] tool, byte[] module)
@@ -232,4 +232,4 @@ Two things come out a little different:
 
 ## Tests
 
-`test/Lower/run.sh` runs the official tests on a core without any of these parts, after the tool translated them: 60,772 pass. 93 fail for a reason that stands in `known.txt`, most of them because two modules share a memory or a type, and 200 were left out because the tool refuses their module. It also compares random modules with V8, and damages modules. `test/Lower/faults.py` plants 65 faults in the tool and in its side of C#, and a test notices each.
+`test/Lower/run.sh` runs the official tests, and those of the core itself, on a core without any of these parts, after the tool translated them: 62,091 pass. 106 fail for a reason that stands in `known.txt`, most of them because two modules share a memory or a type, and 216 were left out because the tool refuses their module. It also compares random modules with V8, and damages modules. `test/Lower/faults.py` plants 110 faults in the tool and in its side of C#, and a test notices each.
