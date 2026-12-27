@@ -7,13 +7,13 @@ The tests are the official ones, without those about the text format. For 50 of 
 
 | Feature | State | Revision | Define | KB, Minimal | KB, High | Tests that pass | |
 |---|---|---|---|---:|---:|---:|---|
-| Core: numbers, control, tables, bulk memory, references | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) |  | 64.9 | 57.2 | 27,802 of 27,802 | always there |
-| Validator | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_VALIDATOR` | 13.2 | 12.2 |  | 8 of the 9 ms that QuickJS takes to read |
-| SIMD | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_SIMD` | 12.4 | 12.6 | 25,481 of 25,481 | for modules that need it, not for speed: a loop built with it took 1 to 2.1 times as long as the same loop without. No use of it, no cost: registers keep 64 bits |
-| Relaxed SIMD | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_RELAXED_SIMD` | 1.1 | 0.8 | 79 of 79 |  |
-| Exceptions | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_EXCEPTIONS` | 5.2 | 6.3 | 126 of 126 |  |
-| Tail calls | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_TAIL_CALLS` | 0.5 | 0.6 | 179 of 179 |  |
-| Typed references to functions | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_FUNCTION_REFERENCES` | 25.3 | 24.1 | 135 of 135 |  |
+| Core: numbers, control, tables, bulk memory, references | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) |  | 65.3 | 57.1 | 27,802 of 27,802 | always there |
+| Validator | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_VALIDATOR` | 9.3 | 11.8 |  | 8 of the 9 ms that QuickJS takes to read |
+| SIMD | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_SIMD` | 9.8 | 10.9 | 25,481 of 25,481 | for modules that need it, not for speed: a loop built with it took 1 to 2.1 times as long as the same loop without. No use of it, no cost: registers keep 64 bits |
+| Relaxed SIMD | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_RELAXED_SIMD` | 1.3 | 0.6 | 79 of 79 |  |
+| Exceptions | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_EXCEPTIONS` | 4.5 | 4.7 | 126 of 126 |  |
+| Tail calls | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_TAIL_CALLS` | 1.1 | 0.2 | 179 of 179 |  |
+| Typed references to functions | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_FUNCTION_REFERENCES` | 25.3 | 24.2 | 135 of 135 |  |
 | Garbage collection | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_GC` | 19.3 | 18.3 | 834 of 834 | [docs/objects.md](objects.md) |
 | Several memories | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_MEMORIES` | 1.9 | 3.3 | 912 of 912 | all four of these are one part. An access to another memory costs three instructions |
 | Addresses of 64 bits | 3.0 | [7296ef2a](https://github.com/WebAssembly/spec/tree/7296ef2a49f97948933a429d754ef3beb4a132ac) | `WASM_NO_MEMORIES` | | | 8,703 of 8,703 | up to 4 GB |

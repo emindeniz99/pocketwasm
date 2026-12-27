@@ -31,6 +31,10 @@ sealed class Life
         IsFull,
         Cheats;
     public double Behind; // hours that its place of the CDN is late
+
+    // Two phones for each player. bag: what they have is on the server of the game; all: also what the events keep.
+    public string OnServer = "";
+    public readonly Dictionary<string, string> Server = new Dictionary<string, string>();
     public int Coins;
     public string[] Bag;
     public Func<int, bool> Away = day => false;
@@ -109,9 +113,26 @@ class Phone : UnityGame
             IsDead = true;
             throw new Killed();
         }
+        if (IsOnServer(key))
+        {
+            Life.Server[key] = text;
+            return;
+        }
         if (Life.IsFull)
             throw new IOException("the disk is full");
         base.Save(key, text);
+    }
+
+    public override string Load(string key)
+    {
+        return !IsOnServer(key) ? base.Load(key)
+            : Life.Server.TryGetValue(key, out string text) ? text
+            : null;
+    }
+
+    bool IsOnServer(string key)
+    {
+        return Life.OnServer == "all" || Life.OnServer == "bag" && key == "demo.player";
     }
 
     // As DemoGame: what was paid is saved with what came for it, and otherwise at the end of the frame.
@@ -170,7 +191,7 @@ class Phone : UnityGame
             return;
         Owned was = Read<Owned>(Write(owned));
         string of = giving.Substring(0, giving.IndexOf('/'));
-        owned.given = owned.given.Where(one => !one.StartsWith(of + "/")).Append(giving).ToArray();
+        owned.given = owned.given.Append(giving).ToArray();
         foreach (Item one in items)
             if (one.kind == "gold")
                 owned.coins += one.count;

@@ -187,7 +187,7 @@ namespace WasmCore
             // The first is for a call from outside, the second for one inside of another: a function of the game that writes may read a file.
             limits.Fuel = system.Store.Fuel = fuel;
             // Another store would pay for the call, and could not give more than it has. These functions say themselves who pays, and how much.
-            Store from = Store.Running;
+            Store from = Store.Caller;
             if (from == null || from == system.Store)
                 return f.Call(a);
             long had = from.Fuel;

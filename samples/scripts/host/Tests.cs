@@ -420,6 +420,24 @@ static class Tests
         new Event("wants", game);
         Same("the game knows a giving again", game.Look(), "");
 
+        // The name of a giving is the same on each phone, and what a file says is held against the rules.
+        game = new TestGame();
+        new Event("wants", game).Try("reward a");
+        Same("the name of a giving", string.Join(",", game.Known), "test/reward/a");
+        foreach (
+            string then in new[]
+            {
+                "test/reward/b\",\"open\":[{\"kind\":\"gem\",\"count\":101}]}",
+                "other/reward/b\",\"open\":[{\"kind\":\"gem\",\"count\":1}]}",
+            }
+        )
+        {
+            game.Look();
+            game.Kept["test/given"] = "{\"day\":0,\"inDay\":0,\"ids\":[],\"giving\":\"" + then;
+            new Event("wants", game);
+            Same("what was on its way and may not be: " + then, game.Look(), "");
+        }
+
         string end = "";
         try
         {

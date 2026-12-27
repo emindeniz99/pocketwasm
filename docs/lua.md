@@ -1,6 +1,6 @@
 # You have MoonSharp or xLua: what do you win here, and what do you lose?
 
-Lua 5.5 runs on this engine as a module of 107 KB, with [your classes in it](guests.md#give-it-to-scripts). [MoonSharp](https://www.moonsharp.org) is a Lua in C#, and it has [a fork](https://github.com/emindeniz99/moonsharp) with Lua 5.5 and an engine of its own. [xLua](https://github.com/Tencent/xLua) brings the Lua in C to Unity.
+Lua 5.5 runs on this engine as a module of 107 KB, with [your classes in it](script-host.md). [MoonSharp](https://www.moonsharp.org) is a Lua in C#, and it has [a fork](https://github.com/emindeniz99/moonsharp) with Lua 5.5 and an engine of its own. [xLua](https://github.com/Tencent/xLua) brings the Lua in C to Unity.
 
 **You need Lua and nothing else, in pure C#? Take the fork of MoonSharp, not this engine.** It is 20 times as fast as Lua interpreted here and 2.7 times as fast as Lua here at its best. A script calls C# in 0.1 µs, without garbage. It has limits for time and memory, and a debugger. It has no release yet, and by its own README nobody has opened its package in a Unity editor.
 

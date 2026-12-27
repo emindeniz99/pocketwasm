@@ -43,7 +43,7 @@ namespace WasmCore
 
 #if !WASM_NO_SERVICES
         // The store whose call runs on this thread, or null.
-        internal static Store Running
+        internal static Store Caller
         {
             get { return here?.Runs; }
         }

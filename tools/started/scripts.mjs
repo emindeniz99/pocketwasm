@@ -14,7 +14,7 @@ export const imports = () => ({
 let js
 const text = (at, length) => new TextDecoder().decode(new Uint8Array(js.memory.buffer, at, length))
 const put = bytes => { const at = js.guest_room(bytes.length + 1); new Uint8Array(js.memory.buffer).set(bytes, at); return at }
-// A text as docs/guests.md describes the bytes: 6, its length, and itself.
+// A text as docs/another-engine.md describes the bytes: 6, its length, and itself.
 const packed = s => { const b = Buffer.from(s), head = Buffer.alloc(5); head[0] = 6; head.writeInt32LE(b.length, 1); return Buffer.concat([head, b]) }
 
 export function begin(instance, [game, ...libraries]) {

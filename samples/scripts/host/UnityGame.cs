@@ -83,7 +83,7 @@ namespace EventSample
         public abstract void Pay(int price);
         public abstract void AskToPay(int price, Action<bool> answer);
 
-        /// <summary>The account of the player, so that a group is the same on each phone. Null: one for this phone.</summary>
+        /// <summary>The account of the player: a group is the same on each of their phones, and each account has files of its own on this one. Null: one for this phone. Log in before the first event begins. When somebody else logs in, end all events and make a new game object: an open event would write into the files of the other one.</summary>
         public virtual string Player
         {
             get { return null; }
@@ -140,42 +140,57 @@ namespace EventSample
         public abstract void HideBadge(string eventName);
         public abstract void ShowWindow(string eventName, WindowContent content, Action<int> answer);
 
-        // The files of the engine: each save is whole or not there, whenever the game ends. A player can change them: when a reward is worth something, keep it on your server.
+        // The files of the engine: each save is whole or not there, whenever the game ends. A player can change them: when a reward is worth something, keep it on your server. tools/scripts/docs/your-server.md says what that has to do.
         static Services files;
-        static Services Files
-        {
-            get
-            {
-                if (files != null)
-                    return files;
-                string folder = Path.Combine(Application.persistentDataPath, "events");
-                Directory.CreateDirectory(folder);
-                // One for all games of this kind: two for one folder would not know of each other.
-                // files.wasm of the package, in a folder Resources of the game.
-                WasmFile system = Resources.Load<WasmFile>("files");
-                return files = new Services
-                {
-                    Files = system != null ? new Module(system.Bytes) : null,
-                    Folder = folder,
-                };
-            }
-        }
 
         // What was read or written before: a script may look as often as it likes.
         static readonly Dictionary<string, string> texts = new Dictionary<string, string>();
 
+        static string whose;
+
+        // One for all games of this kind: two for one folder would not know of each other. Two players of one phone share nothing.
+        Services Files()
+        {
+            string player = Player ?? "";
+            if (files != null && whose == player)
+                return files;
+            // The player before may come back, and a folder has one Services at a time.
+            Services before = files;
+            files = null;
+            before?.Close();
+            string folder = Path.Combine(Application.persistentDataPath, "events");
+            // An account can have any letters.
+            if (player != "")
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                    folder = Path.Combine(
+                        folder,
+                        "of-"
+                            + BitConverter
+                                .ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(player)), 0, 16)
+                                .Replace("-", "")
+                    );
+            Directory.CreateDirectory(folder);
+            texts.Clear();
+            whose = player;
+            // files.wasm of the package, in a folder Resources of the game.
+            WasmFile system = Resources.Load<WasmFile>("files");
+            return files = new Services { Files = system != null ? new Module(system.Bytes) : null, Folder = folder };
+        }
+
         public virtual string Load(string key)
         {
+            Services from = Files();
             if (texts.TryGetValue(key, out string text))
                 return text;
-            byte[] file = Files.ReadFile(key);
+            byte[] file = from.ReadFile(key);
             return texts[key] = file == null ? null : Encoding.UTF8.GetString(file);
         }
 
         public virtual void Save(string key, string text)
         {
+            Services to = Files();
             texts.Remove(key);
-            Files.WriteFile(key, Encoding.UTF8.GetBytes(text));
+            to.WriteFile(key, Encoding.UTF8.GetBytes(text));
             texts[key] = text;
         }
 
@@ -323,6 +338,9 @@ namespace EventSample
             StartCoroutine(Ask(path, body, most, answer));
         }
 
+        /// <summary>Each request of an event to your server, just before it is sent. Say here who asks: <c>request.SetRequestHeader("Authorization", "Bearer " + token)</c>. No script sees it. Pictures and the files of events do not come here: they may lie on a CDN.</summary>
+        protected virtual void Before(UnityWebRequest request) { }
+
         IEnumerator Ask(string path, string body, int most, Action<int, string> answer)
         {
             if (!server.StartsWith("https://", StringComparison.Ordinal))
@@ -342,6 +360,7 @@ namespace EventSample
                     ask.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
                     ask.SetRequestHeader("Content-Type", "application/json");
                 }
+                Before(ask);
                 yield return ask.SendWebRequest();
                 bool failed =
                     ask.result == UnityWebRequest.Result.ConnectionError

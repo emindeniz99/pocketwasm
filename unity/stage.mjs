@@ -32,7 +32,7 @@ const put = (file, to) => files.set(to, read(file));
 const sources = (folder, to) => { for (const one of names(folder)) if (one.isFile() && one.name.endsWith(".cs")) put(`${folder}/${one.name}`, `${to}/${one.name}`); };
 const all = (folder, to) => { for (const one of names(folder)) one.isDirectory() ? all(`${folder}/${one.name}`, `${to}/${one.name}`) : put(`${folder}/${one.name}`, `${to}/${one.name}`); };
 
-for (const one of ["package.json", "README.md", "first-plugin.md", "server.md", "settings.md", "THIRD-PARTY-NOTICES.md"]) put(`unity/${one}`, one);
+for (const one of ["package.json", "README.md", "first-plugin.md", "first-script.md", "server.md", "settings.md", "THIRD-PARTY-NOTICES.md"]) put(`unity/${one}`, one);
 put("LICENSE", "LICENSE");
 sources("src/WasmCore", "Runtime"); put("unity/WasmCore.asmdef", "Runtime/WasmCore.asmdef");
 // Nothing of these files is in a game without the symbol WASM_COMPONENTS.
