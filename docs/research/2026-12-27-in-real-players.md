@@ -1,44 +1,46 @@
 # WaaS with Burst, and modules as C#, in real players
 
-2026-12-27. The programs of [bench/programs/Loads.cs](../../bench/programs/Loads.cs) in players that Unity 6000.3.27f2 built with the settings of a new project: IL2CPP, ARM64, Release, stripping Minimal, "Faster runtime". The core at 7dad04949, without any tick. On a Moto G Play 2024 with Android 14, and on a Mac with an M2 Pro.
+2026-12-27. The programs of [bench/programs/Loads.cs](../../bench/programs/Loads.cs) in players that Unity 6000.3.27f2 built with the settings of a new project: IL2CPP, ARM64, Release, stripping Minimal, "Faster runtime". The core at b24d2dcaf with [cells of 8 bytes](2026-12-27-second-look-at-the-cells.md), without any tick, and at 7dad04949 before them. On a Moto G Play 2024 with Android 14, an iPad Pro 11" with an M5 and iPadOS 27.2.1, and a Mac with an M2 Pro.
 
-- **[WaaS](https://github.com/ruccho/WaaS) 0.5.0 with Burst is about as fast as this core.** On the mean of 18 programs it takes 12 % less time on the phone, up to 41 % less for programs in C, and 3 % more on the Mac. Without Burst it takes 13 and 26 % more.
-- **It is much slower at two things:** calls through a table take 6 to 8 times as long, and QuickJS starts in 606 ms on the phone, where this core needs 44.
-- **Modules as C# are 9 times as fast for scripts on both devices,** and more for programs in C on the phone. So "7 to 10 times" holds on a phone.
+- **The new form of the core is worth most on the phone:** the old one takes 1.42 times as long there, 1.20 times on the iPad and 1.10 on the Mac, on the mean of 18 programs.
+- **[WaaS](https://github.com/ruccho/WaaS) 0.5.0 with Burst now takes 1.25 times as long as this core on the phone, 1.14 on the iPad and 1.16 on the Mac.** Against the core before it was the faster one on the phone, at 0.88. Some programs in C it still runs faster, such as fib on all three. Without Burst it takes 1.4 to 1.6 times as long.
+- **It is much slower at two things:** calls through a table take 8 to 12 times as long, and QuickJS starts in 566 ms on the phone, where this core needs 41.
+- **Modules as C# are 6 to 8 times as fast for scripts,** on all three. It was 9 with the interpreter before: that one got faster, the C# did not.
 
 ## WaaS
 
-In brackets: how many times as long as this core. Less than 1 is faster.
+The first column of each device is this core in ms, best of several rounds. The others say how many times as long the same takes: "before" is this core at 7dad04949. Less than 1 is faster.
 
-| ms | Moto: this core | WaaS, Burst | WaaS, no Burst | M2 Pro: this core | WaaS, Burst | WaaS, no Burst |
-|---|---:|---:|---:|---:|---:|---:|
-| C loop | 158 | 137 (0.87) | 149 (0.95) | 24.3 | 21.9 (0.90) | 24.9 (1.03) |
-| C fib | 9.79 | 7.19 (0.73) | 15.3 (1.56) | 2.08 | 1.67 (0.80) | 3.25 (1.56) |
-| C sieve | 57.1 | 34 (0.59) | 54 (0.95) | 11.7 | 9.87 (0.84) | 12.5 (1.07) |
-| C planets | 29.6 | 35.6 (1.20) | 37.6 (1.27) | 4.5 | 6.47 (1.44) | 6.46 (1.43) |
-| C matrix | 47.5 | 29.3 (0.62) | 35.2 (0.74) | 7.71 | 6.46 (0.84) | 7.06 (0.92) |
-| C checksum | 35.3 | 25.5 (0.72) | 34.5 (0.98) | 5.38 | 5.93 (1.10) | 6.09 (1.13) |
-| C sort, with indirect calls | 18.8 | 144 (7.66) | 110 (5.86) | 3.11 | 19.8 (6.38) | 17.1 (5.50) |
-| C particles | 22.8 | 14.6 (0.64) | 18.5 (0.81) | 4.11 | 3.71 (0.90) | 4.04 (0.98) |
-| QuickJS starts | 44.2 | 606 (13.71) | 519 (11.74) | 9.48 | 90.7 (9.56) | 91.4 (9.64) |
-| JS fib(20) | 184 | 206 (1.11) | 222 (1.20) | 25.4 | 33.1 (1.30) | 37 (1.46) |
-| JS 20,000 objects | 1,083 | 1,191 (1.10) | 1,424 (1.32) | 143 | 172 (1.20) | 219 (1.53) |
-| JS entities | 40.5 | 37.6 (0.93) | 47.4 (1.17) | 6.01 | 6.3 (1.05) | 8.03 (1.34) |
-| JS vectors | 36.5 | 34.5 (0.95) | 44.1 (1.21) | 5.15 | 5.46 (1.06) | 7.13 (1.38) |
-| JS particles | 21.9 | 15.9 (0.73) | 20.9 (0.96) | 3.44 | 3.14 (0.91) | 3.91 (1.13) |
-| JS path | 33.6 | 34.7 (1.03) | 42.5 (1.26) | 5.6 | 6.29 (1.12) | 7.53 (1.34) |
-| JS events | 55.9 | 56.3 (1.01) | 73.6 (1.32) | 9.78 | 10.4 (1.06) | 12.8 (1.31) |
-| JS inventory | 26.5 | 29 (1.09) | 36.2 (1.36) | 4.44 | 5.05 (1.14) | 6.19 (1.39) |
-| JS results | 30.5 | 29.2 (0.96) | 38 (1.25) | 4.34 | 4.64 (1.07) | 6.02 (1.39) |
-| JS behaviour | 9.7 | 8.38 (0.86) | 10.6 (1.10) | 1.51 | 1.49 (0.98) | 1.9 (1.26) |
-| JS parse | 27.1 | 29.4 (1.08) | 37.1 (1.37) | 6.31 | 6.46 (1.02) | 7.91 (1.25) |
-| **Mean of the ratios, without C sort and the start** | 1 | **0.88** | **1.13** | 1 | **1.03** | **1.26** |
-| **the 8 programs in C** | 1 | **1.00** | **1.25** | 1 | **1.21** | **1.39** |
-| **the 11 scripts** | 1 | **0.98** | **1.22** | 1 | **1.08** | **1.34** |
-| **all 20** | 1 | **1.13** | **1.38** | 1 | **1.26** | **1.50** |
+| | Moto, ms | before | WaaS, Burst | WaaS, no Burst | iPad, ms | before | WaaS, Burst | WaaS, no Burst | M2 Pro, ms | before | WaaS, Burst | WaaS, no Burst |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| C loop | 79.8 | 1.97 | 1.71 | 1.87 | 11.9 | 0.97 | 1.25 | 1.21 | 21.3 | 1.13 | 1.07 | 1.17 |
+| C fib | 9.09 | 1.07 | 0.79 | 1.68 | 1.04 | 0.94 | 0.75 | 1.82 | 2.33 | 0.90 | 0.72 | 1.39 |
+| C sieve | 31.2 | 1.83 | 1.09 | 1.73 | 3.7 | 1.47 | 0.99 | 1.48 | 9.21 | 1.29 | 1.11 | 1.36 |
+| C planets | 17.4 | 1.70 | 2.01 | 2.16 | 1.79 | 1.41 | 1.74 | 1.86 | 3.82 | 1.20 | 1.88 | 1.69 |
+| C matrix | 38.9 | 1.22 | 0.75 | 0.91 | 2.99 | 1.54 | 0.91 | 1.04 | 6.62 | 1.17 | 1.00 | 1.07 |
+| C checksum | 20.7 | 1.70 | 1.23 | 1.66 | 2.06 | 1.33 | 1.15 | 1.34 | 5.4 | 1.01 | 1.14 | 1.13 |
+| C sort, with indirect calls | 12.7 | 1.49 | 11.94 | 8.71 | 1.39 | 1.23 | 9.46 | 7.69 | 2.81 | 1.12 | 7.84 | 6.09 |
+| C particles | 17.9 | 1.28 | 0.81 | 1.03 | 1.91 | 1.25 | 1.00 | 1.14 | 3.81 | 1.08 | 0.99 | 1.06 |
+| QuickJS starts | 41.2 | 1.07 | 13.73 | 12.59 | 6.56 | 1.02 | 9.55 | 9.67 | 9.61 | 1.02 | 9.68 | 9.52 |
+| JS fib(20) | 136 | 1.35 | 1.46 | 1.64 | 13.2 | 1.25 | 1.54 | 1.76 | 23.3 | 1.11 | 1.48 | 1.59 |
+| JS 20,000 objects | 802 | 1.34 | 1.47 | 1.78 | 82.5 | 1.15 | 1.32 | 1.69 | 138 | 1.05 | 1.29 | 1.59 |
+| JS entities | 28.5 | 1.42 | 1.34 | 1.67 | 3.4 | 1.14 | 1.11 | 1.46 | 5.7 | 1.07 | 1.14 | 1.41 |
+| JS vectors | 26.3 | 1.38 | 1.34 | 1.68 | 2.96 | 1.17 | 1.15 | 1.55 | 4.9 | 1.05 | 1.17 | 1.46 |
+| JS particles | 15.4 | 1.41 | 1.03 | 1.35 | 1.79 | 1.20 | 0.95 | 1.28 | 3.23 | 1.08 | 0.98 | 1.21 |
+| JS path | 24.1 | 1.39 | 1.45 | 1.76 | 2.98 | 1.17 | 1.25 | 1.58 | 5.06 | 1.11 | 1.27 | 1.49 |
+| JS events | 41.9 | 1.33 | 1.35 | 1.76 | 4.71 | 1.13 | 1.16 | 1.62 | 8.52 | 1.15 | 1.25 | 1.51 |
+| JS inventory | 20 | 1.33 | 1.47 | 1.81 | 2.4 | 1.14 | 1.26 | 1.60 | 3.99 | 1.13 | 1.32 | 1.55 |
+| JS results | 22.6 | 1.35 | 1.30 | 1.68 | 2.57 | 1.15 | 1.11 | 1.52 | 4.17 | 1.06 | 1.15 | 1.44 |
+| JS behaviour | 6.92 | 1.40 | 1.21 | 1.54 | 0.845 | 1.17 | 1.09 | 1.43 | 1.43 | 1.08 | 1.06 | 1.33 |
+| JS parse | 20.2 | 1.34 | 1.46 | 1.84 | 3.38 | 1.18 | 1.20 | 1.48 | 5.53 | 1.16 | 1.22 | 1.43 |
+| **Mean, without C sort and the start** | 1 | **1.42** | **1.25** | **1.61** | 1 | **1.20** | **1.14** | **1.47** | 1 | **1.10** | **1.16** | **1.37** |
+| **the 8 programs in C** | 1 | **1.50** | **1.51** | **1.89** | 1 | **1.25** | **1.41** | **1.71** | 1 | **1.11** | **1.39** | **1.52** |
+| **the 11 scripts** | 1 | **1.37** | **1.34** | **1.68** | 1 | **1.17** | **1.18** | **1.54** | 1 | **1.10** | **1.21** | **1.45** |
+| **all 20** | 1 | **1.40** | **1.58** | **1.94** | 1 | **1.19** | **1.41** | **1.76** | 1 | **1.10** | **1.42** | **1.63** |
 
-- **All results are the same** in all engines and on both devices.
-- The Moto had three starts of each engine, the Mac seven, in turns. A cell is the median of the starts, and each start gives the best of several rounds. Between the slowest and the fastest start lie 1 % on the Moto and 5 % on the Mac.
+- **All results are the same** in all engines and on the three devices.
+- The Moto had three starts of each engine, the iPad and the Mac five, in turns. A cell is the median of the starts. Between the slowest and the fastest start of an engine lie 1 % on the Moto, 3 to 4 % on the iPad and 5 % on the Mac. WaaS without Burst ran on the Moto and the Mac some hours before the rest.
+- The layout of an app moves single programs: in the app of the next table, the same core takes 132 ms for C loop on the Moto and not 80, and 25 for C matrix and not 39. The means of the two apps differ by 1 to 3 %.
 - WaaS says itself whether the loop of Burst runs (`NativeInterpreter.IsAvailable`): it did, in each start of that column.
 - Without Burst, WaaS runs a loop in C# that IL2CPP compiles. Its DLL from NuGet, which [speed.md](2026-12-26-speed.md) measures on a PC, has only that one.
 - WaaS checks and translates all functions of a module when it loads it, this core checks all and translates one at its first call. That is the start of QuickJS.
@@ -46,7 +48,7 @@ In brackets: how many times as long as this core. Less than 1 is faster.
 
 ### What each adds to an APK
 
-Four equal projects, KB of 1,000 bytes more than the one without an engine:
+Four equal projects, KB of 1,000 bytes more than the one without an engine, with the core at 7dad04949:
 
 | | APK |
 |---|---:|
@@ -60,37 +62,37 @@ Four equal projects, KB of 1,000 bytes more than the one without an engine:
 
 [tools/to-csharp](../../tools/to-csharp/README.md): all 10 functions of the programs in C, and the 226 functions of QuickJS in which 99 % of the steps ran in nine small games. In brackets: how many times as fast.
 
-| ms | Moto: interpreted | as C# | M2 Pro: interpreted | as C# |
-|---|---:|---:|---:|---:|
-| C loop | 175 | 3.44 (50.9) | 23.9 | 3.5 (6.8) |
-| C fib | 10.2 | 0.557 (18.3) | 2.02 | 0.302 (6.7) |
-| C sieve | 65.4 | 6.15 (10.6) | 11.5 | 1.68 (6.8) |
-| C planets | 27.3 | 2.08 (13.1) | 4.46 | 0.331 (13.5) |
-| C matrix | 41.6 | 2.96 (14.0) | 7.67 | 0.604 (12.7) |
-| C checksum | 36 | 1.18 (30.6) | 5.41 | 0.722 (7.5) |
-| C sort, with indirect calls | 18.6 | 1.74 (10.7) | 3.08 | 0.555 (5.5) |
-| C particles | 24.2 | 1.61 (15.0) | 4.03 | 0.294 (13.7) |
-| QuickJS starts | 43.5 | 31.6 (1.4) | 9.5 | 7.92 (1.2) |
-| JS fib(20) | 179 | 19 (9.4) | 25.2 | 3.31 (7.6) |
-| JS 20,000 objects | 1,066 | 107 (10.0) | 143 | 17 (8.4) |
-| JS entities | 39.2 | 3.95 (9.9) | 5.96 | 0.755 (7.9) |
-| JS vectors | 35.7 | 3.86 (9.2) | 5.13 | 0.651 (7.9) |
-| JS particles | 21.2 | 2.43 (8.7) | 3.44 | 0.466 (7.4) |
-| JS path | 32.9 | 3.78 (8.7) | 5.69 | 0.594 (9.6) |
-| JS events | 55.3 | 6.1 (9.1) | 10.2 | 0.874 (11.6) |
-| JS inventory | 26.4 | 3.4 (7.8) | 4.53 | 0.506 (8.9) |
-| JS results | 30.1 | 3.44 (8.8) | 4.48 | 0.519 (8.6) |
-| JS behaviour | 9.49 | 1.08 (8.8) | 1.5 | 0.187 (8.0) |
-| JS parse | 26.8 | 4.22 (6.4) | 6.47 | 0.533 (12.1) |
-| **the 8 programs in C**, mean |  | **17.5** |  | **8.6** |
-| **the 11 scripts**, mean |  | **8.7** |  | **8.8** |
-| **all 20**, mean |  | **10.5** |  | **7.9** |
+| ms | Moto: interpreted | as C# | iPad: interpreted | as C# | M2 Pro: interpreted | as C# |
+|---|---:|---:|---:|---:|---:|---:|
+| C loop | 132 | 3.45 (38.3) | 12.6 | 2.97 (4.2) | 22.2 | 3.1 (7.2) |
+| C fib | 8.29 | 0.566 (14.6) | 1.06 | 0.121 (8.7) | 2.29 | 0.283 (8.1) |
+| C sieve | 30.5 | 6.17 (4.9) | 3.7 | 1.21 (3.1) | 9.16 | 1.58 (5.8) |
+| C planets | 17.6 | 2.06 (8.5) | 1.75 | 0.235 (7.5) | 3.81 | 0.302 (12.6) |
+| C matrix | 24.7 | 2.96 (8.3) | 2.79 | 0.454 (6.1) | 6.4 | 0.578 (11.1) |
+| C checksum | 22.5 | 1.18 (19.1) | 2.08 | 0.574 (3.6) | 5.36 | 0.662 (8.1) |
+| C sort, with indirect calls | 13.2 | 1.74 (7.6) | 1.35 | 0.406 (3.3) | 2.82 | 0.532 (5.3) |
+| C particles | 13.8 | 1.61 (8.6) | 1.82 | 0.192 (9.5) | 3.72 | 0.273 (13.6) |
+| QuickJS starts | 40.1 | 31.7 (1.3) | 6.5 | 6.22 (1.0) | 9.61 | 8.22 (1.2) |
+| JS fib(20) | 128 | 18.9 (6.8) | 13 | 2.09 (6.2) | 23 | 3.38 (6.8) |
+| JS 20,000 objects | 788 | 105 (7.5) | 81.4 | 11 (7.4) | 137 | 17.7 (7.7) |
+| JS entities | 28.2 | 3.96 (7.1) | 3.38 | 0.531 (6.4) | 5.73 | 0.774 (7.4) |
+| JS vectors | 25.9 | 3.89 (6.7) | 2.99 | 0.428 (7.0) | 4.87 | 0.663 (7.3) |
+| JS particles | 14.4 | 2.44 (5.9) | 1.73 | 0.314 (5.5) | 3.21 | 0.474 (6.8) |
+| JS path | 23.3 | 3.71 (6.3) | 2.94 | 0.382 (7.7) | 5.04 | 0.61 (8.3) |
+| JS events | 41 | 6.01 (6.8) | 4.76 | 0.584 (8.2) | 8.31 | 0.908 (9.1) |
+| JS inventory | 19.7 | 3.35 (5.9) | 2.36 | 0.329 (7.2) | 3.94 | 0.511 (7.7) |
+| JS results | 22.2 | 3.47 (6.4) | 2.57 | 0.354 (7.3) | 4.13 | 0.522 (7.9) |
+| JS behaviour | 6.75 | 1.08 (6.3) | 0.845 | 0.123 (6.9) | 1.41 | 0.189 (7.4) |
+| JS parse | 19.9 | 4.08 (4.9) | 3.41 | 0.369 (9.2) | 5.46 | 0.547 (10.0) |
+| **the 8 programs in C**, mean |  | **11.2** |  | **5.3** |  | **8.5** |
+| **the 11 scripts**, mean |  | **6.4** |  | **7.1** |  | **7.8** |
+| **all 20**, mean |  | **7.4** |  | **5.7** |  | **7.4** |
 
-On the Moto, two small loops in C gain most, 51 and 31 times. I suppose that clang makes something simpler of them, and did not look. Without these two the programs in C are 13 times as fast.
+The iPad gains least for programs in C, and nothing at the start of QuickJS.
 
-Both columns are one app with `WASM_COMPILED`, which attaches the C# or does not. The Mac's times for the first program in C differ from start to start, 2.4 to 3.5 ms as C#, because its processor is not at full speed yet.
+Both columns are one app with `WASM_COMPILED`, which attaches the C# or does not. The times of the first program in C differ most from start to start on the iPad and the Mac, because the processor is not at full speed yet.
 
-## The Mac is an iPad here
+## The Mac runs the iPad's app
 
 No editor here has the module for Mac players with IL2CPP. So the app for iOS ran on the Mac by itself, as the App Store offers iPad apps to Macs with an M chip: the same machine code as on an iPad, on the M2 Pro, with no simulator. A player for macOS was not built. Burst does not run in the simulator of iOS.
 
@@ -103,9 +105,9 @@ docs/research/scripts/in-real-players/make.sh OUT   # fetches WaaS at v0.5.0 fro
 The head of [make.sh](scripts/in-real-players/make.sh) says how to build and start them, and [table.py](scripts/in-real-players/table.py) makes the tables from the lines `BENCH` of the log. Nothing of WaaS or Burst is in this repository.
 
 - WaaS needs `System.Runtime.CompilerServices.Unsafe.dll` in the project, as its page on the installation says. The script fetches it.
-- An iOS app on a Mac gets no arguments, so it takes the next engine at each start. The three apps have one name and count together.
+- An iOS app gets no arguments from Unity, on an iPad and on a Mac, so it takes the next engine at each start. On a Mac the three apps have one name and count together.
 
 ## Not tried
 
-- An iPhone or iPad: the iPad was locked. WaaS with its own programs in Rust and MoonBit, and its calls between C# and a module.
+- An iPhone. WaaS with its own programs in Rust and MoonBit, and its calls between C# and a module.
 - Android's "Faster (smaller) builds", other levels of Burst, and the tick "Faster main loop" of this core, which [makes scripts and C a quarter faster on the Moto](2026-12-27-the-faster-loop-in-real-builds.md) and is not in this state.
