@@ -17,6 +17,7 @@ There is no release yet. The first one will have:
 - *Started* of the Unity component also comes to who listens too late, in a `Start` of the game. An exception in the function for the end of a call holds up nothing else.
 - `Load()` of the Unity component starts it from the front, also after an error. A download ends with its object, keeps to its limit while the object is off, and is asked for again when the app comes back to the front.
 - The message of a `ScriptError` begins with the place in the script, in JavaScript too: `shop:2:8: TypeError: not a function`. Code that compares the whole message has to look for its end.
+- [A live game](docs/live-game.md): what can go wrong, check lists, and a kit to copy for plugins. A switch on your server turns one or all off, a new version goes to 1, 10 and 100 percent, a version that fails twice is left alone, and reports come home.
 - A program that opens files needs the tick *Files for programs* in Unity. The component says in a development build when a program ended and wanted a file. [A script that gives it a folder](unity/settings.md#files-of-a-program).
 - The errors of the component say the address, the memory that a module wants, and in a development build which functions it has and that a kept version runs ([ten mistakes, played](docs/research/2026-12-27-why-did-it-not-start.md)).
 - [Your first script in Unity](unity/first-script.md): a class of your game in JavaScript or Lua, without a compiler.

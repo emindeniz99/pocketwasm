@@ -52,6 +52,7 @@ if part core; then
   start grows "$here/grows.sh"; wait_for grows
   python3 "$here/../tools/sizes.py" check > "$out/sizes" 2>&1 || echo "note   $(sed 's/^WRONG: //' "$out/sizes")"
   start links python3 "$here/../tools/links.py"; wait_for links
+  start research python3 "$here/../tools/research.py" -check; wait_for research
   # The converter of components that lies in the repository is the one of its sources.
   start made node "$here/../plugins/components/made/made.mjs" -check; wait_for made
   start where node "$here/Where/where.mjs"; wait_for where
@@ -105,6 +106,8 @@ fi
 if part pages; then
   # What the pages show, as somebody who copies it.
   start pages python3 "$here/Pages/pages.py"; wait_for pages
+  # The kit of docs/live-game.md, with the class on that page.
+  start live-game "$here/../samples/live-game/run.sh"; wait_for live-game
 fi
 if part languages; then
   # Programs of 14 languages. The first time downloads their tools, 900 MB.
