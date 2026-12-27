@@ -74,20 +74,20 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 
 | | JavaScript | Lua | Python |
 |---|---|---|---|
-| Engine | QuickJS-ng 0.18, as `quickjs-wasi` 3.11 on npm has it, with our 19 KB joined to it | Lua 5.5.1 from lua.org | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
-| File | 620 KB, 276 zipped | 260 KB, 103 zipped. `LUA_OPT=-Os` makes 206, 92 zipped | 8,614 KB, 2,994 zipped |
-| Needs | WASI | the part *Exceptions* | WASI |
-| Read, then started, on a PC | 7 and 6 ms | 4 and 2 ms | 41 and 14 ms |
+| Engine | QuickJS-ng 0.18 from its source, with [our patch](../plugins/guests/quickjs.patch) that makes scripts [twice as fast here](research/2026-12-27-quickjs-in-half-the-time.md) | Lua 5.5.1 from lua.org | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
+| File | 813 KB, 308 zipped | 260 KB, 103 zipped. `LUA_OPT=-Os` makes 206, 92 zipped | 8,614 KB, 2,994 zipped |
+| Needs | WASI, for the time | the part *Exceptions* | WASI |
+| Read, then started, on a PC | 9 and 5 ms | 4 and 2 ms | 41 and 14 ms |
 | Memory that it writes at its start | 0.4 MB | 0.1 MB | 6.3 MB |
-| Nine small games, geometric mean of their times | 122 ms | 32 ms | 59 ms |
-| the same, [its busy functions as C#](#make-scripts-fast) | 13 ms, 168 KB more in the app | 4.3 ms, 172 KB | 8.8 ms, 450 KB |
+| Nine small games, geometric mean of their times | 35 ms | 22 ms | 41 ms |
+| the same, [its busy functions as C#](#make-scripts-fast) | 8.1 ms, 199 KB more in the app | 4.3 ms, 172 KB | 8.8 ms, 450 KB |
 | Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts | files, sockets, threads, `asyncio`, `ctypes`, `sqlite3`, `pip` |
 
 **You come from MoonSharp or xLua?** [lua.md](lua.md) compares them, says when to keep them, and what to change in your scripts.
 
 ## Make scripts fast
 
-As C#, an engine runs scripts seven to ten times as fast and lets them call your class three to nine times as fast. Scripts stay text. For JavaScript, and for Lua with its names:
+As C#, an engine runs scripts four to five times as fast and lets them call your class two to five times as fast. Scripts stay text. For JavaScript, and for Lua with its names:
 
 1. Take `quickjs.wasm` and `quickjs.profile` from `plugins/guests/engines`, and ship this very `.wasm`. The profile names the functions that are busy, so the rest of the engine adds nothing to your app.
 2. `dotnet run -c Release --project tools/to-csharp -- quickjs.wasm FastQuickJs.cs -class FastQuickJs -profile quickjs.profile`
@@ -96,17 +96,17 @@ As C#, an engine runs scripts seven to ten times as fast and lets them call your
 
 | One call from a script, IL2CPP on a PC | JavaScript | as C# | Lua | as C# |
 |---|---:|---:|---:|---:|
-| two numbers there, one back | 1.6 µs | 0.42 µs | 2.0 µs | 0.48 µs |
-| a short text there and back | 2.9 µs | 0.86 µs | 2.4 µs | 0.69 µs |
-| read a property | 1.2 µs | 0.33 µs | 1.0 µs | 0.29 µs |
-| a record with three fields there | 21 µs | 2.3 µs | 6.8 µs | 1.7 µs |
-| C# calls a function of the script | 2.4 µs | 0.81 µs | 3.6 µs | 1.3 µs |
+| two numbers there, one back | 0.83 µs | 0.32 µs | 1.6 µs | 0.46 µs |
+| a short text there and back | 1.7 µs | 0.69 µs | 1.9 µs | 0.71 µs |
+| read a property | 0.65 µs | 0.25 µs | 0.88 µs | 0.30 µs |
+| a record with three fields there | 9.0 µs | 1.7 µs | 6.6 µs | 1.8 µs |
+| C# calls a function of the script | 1.7 µs | 0.70 µs | 3.2 µs | 1.3 µs |
 
-A record costs as much as four to thirteen calls with numbers, for each field crosses with its name. In a loop, give numbers.
+A record costs as much as four to eleven calls with numbers, for each field crosses with its name. In a loop, give numbers.
 
 Your own profile serves better when you have it: build with `WASM_PROFILE`, play, and write `instance.Profile()` into a file. Scripts have to call your class in that time. A profile without calls leaves the way to C# interpreted, and calls are 1.2 to 1.9 times as fast then in the place of four.
 
-One thing differs as C#: a script that calls itself some hundred times deep is stopped, as at a limit, and gets no error that it can catch. So call `Remember`. [How this was measured](research/2026-12-27-what-a-script-call-costs.md).
+One thing differs as C#: a script that calls itself some hundred times deep is stopped, as at a limit, and gets no error that it can catch. So call `Remember`. [How this was measured](research/2026-12-27-what-a-script-call-costs.md), and [again with the faster QuickJS](research/2026-12-27-quickjs-in-half-the-time.md#on-the-core-of-the-same-evening).
 
 ## Python
 

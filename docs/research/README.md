@@ -34,6 +34,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [On an iPad](2026-12-27-on-an-ipad.md)
 - [One thread for all stores](2026-12-27-one-thread-for-all-stores.md)
 - [One way for scripts, and a component for them](2026-12-27-one-way-for-scripts.md)
+- [QuickJS in half the time](2026-12-27-quickjs-in-half-the-time.md)
 - [Ready for years: what was discussed on one evening, and what came of it](2026-12-27-ready-for-years.md)
 - [Registers that begin small](2026-12-27-registers-that-grow.md)
 - [RISC-V as a guest: a one-day trial](2026-12-27-risc-v-trial.md)

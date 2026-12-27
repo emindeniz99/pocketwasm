@@ -39,7 +39,7 @@ Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A g
 | You want later | With *Tiny*, from a server |
 |---|---|
 | plugins in Rust or C without exceptions, rules, offers | yes, as they are |
-| [scripts as text](../docs/scripts.md) | QuickJS, 303 KB zipped: yes, it needs no optional part |
+| [scripts as text](../docs/scripts.md) | QuickJS, 308 KB zipped: yes, it needs no optional part |
 | programs that print or read the clock (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them |
 | programs that keep files | only with the tick *Files for programs* in the app. [The file system](../plugins/files/README.md), `files.wasm`, can come from the server then. A module with state needs no files: `Save` gives its bytes, with the tick *Saved states* |
 | components | yes, with [a converter](../plugins/components/join/README.md) of 32 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 20 KB in the app |
