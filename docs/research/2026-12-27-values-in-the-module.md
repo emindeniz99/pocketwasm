@@ -57,13 +57,17 @@ IL2CPP on x64 with `-O3`, µs for a call:
 
 The module walks as WebAssembly along what C# walked along as machine code. The smallest call takes some 900 steps, and 1,600 more for each function of the game in it. The shop of the tests takes 24 µs for a purchase in .NET, and 3 to 5 with the loader. A plugin that decides something each second does not notice it. A function that runs a thousand times in a frame should have known types: a converted module without the class is called like every other module, in tenths of a µs.
 
+The converter itself is slower too, because it reads a larger tool and gives each component more code: 45 ms in place of 37 for the shop of 77 KB, 155 in place of 147 for a program in Go of 379 KB, IL2CPP on x64, the best of 12 on a machine that took 1.8 times as long as the one of the older tables. The tables in the pages have 5 ms more for that and were not measured again.
+
 ## What the attack found
 
-The tests that found fourteen faults in the class before were the judge: games at random against the loader, the official tests, modules that lie. Three things came out that no test had seen:
+The tests that found fourteen faults in the class before were the judge: games at random against the loader, the official tests, modules that lie. Four things came out that no test had seen:
 
 - C# kept the arguments of a function of the game until the module said that the call is over. A module that lies never does: 39 texts of 8 MB stood in the app with a limit of 64 MB. The class before had the same hole.
 - The converter refused `resource.rep` after a result, which the standard allows.
 - A call that began inside of another one's function is newer and still may end later than one that began before it. The list of the module forgot the wrong one.
+
+- A game of the attack counted its doors while a thread still had an answer. That was a fault of the test, and IL2CPP showed it in one run out of four.
 
 Eleven of the planted faults were noticed by nobody after the change, because the module had taken the check over or no lie aimed at it. One check was double and is gone. The others have an aimed lie now.
 

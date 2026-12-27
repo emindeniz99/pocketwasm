@@ -27,7 +27,7 @@ On the way to the device Node does the same: `node join.mjs join.wasm shop.wasm 
 
 | IL2CPP on x64 | shop in Rust, 77 KB | program in Go, 379 KB |
 |---|---:|---:|
-| convert | 20 ms | 90 ms |
+| convert | 25 ms | 95 ms |
 | check and keep | 4 ms | 9 ms |
 | find at the next start | 0.7 ms | 1.8 ms |
 
