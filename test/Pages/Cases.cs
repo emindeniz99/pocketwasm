@@ -181,6 +181,7 @@ static class Pages
         Runs(Turns());
         Runs(Later());
         Loads().GetAwaiter().GetResult();
+        NextFile();
         Hashes().GetAwaiter().GetResult();
         Compiles();
         Files();
@@ -217,8 +218,15 @@ static class Pages
     static IEnumerator Slices()
     {
         Instance instance = Plugin();
-        long script = 1000000;
+        long script = 1000000,
+            result = 0;
+        void Show(long value)
+        {
+            result = value;
+        }
         //@ docs/use.md: Execution call = instance.Begin("eval", script);
+        for (; call != null; Update())
+            yield return null;
         Is("README, slices", result, script);
     }
 
@@ -278,6 +286,8 @@ static class Pages
             count();
             return Task.FromResult(Bytes("plugin.wasm"));
         }
+        var imports = new Imports().Add("game", "say", "ii:", c => 0);
+        var store = new Store();
         //@ docs/use.md: var loader = new Loader(
         return quickjs;
     }
@@ -289,6 +299,16 @@ static class Pages
         {
             return System.Threading.Tasks.Task.FromResult(Bytes(address));
         }
+    }
+
+    static void NextFile()
+    {
+        Directory.CreateDirectory("next");
+        var loader = new Loader("next", null);
+        byte[] Download(string name) => Bytes("plugin.wasm");
+        Instance Begin(Module module) => new Instance(module, new Imports().Add("game", "say", "ii:", c => 0));
+        //@ docs/new-version.md: byte[] file = null;
+        Is("new-version.md, the file", (loader.Find("event", 2) != null) + " " + (plugin != null), "True True");
     }
 
     static async Task Hashes()
@@ -340,8 +360,16 @@ static class Pages
             Is("a plugin with the class", game.Gold, 70);
             game.Window.SetResult(0);
             //@ docs/guests.md: Execution call = plugin.Begin("shop");
+            for (; call != null; Frame())
+                yield return null;
             Is("a plugin that waits", game.Gold, 40);
             Is("what a plugin offers", OneClass.Offered.Play(plugin), "1you have a sword");
+            //@ docs/stores.md: Instance Add(Module module, int megabytes)
+            int gold = game.Gold;
+            Instance one = Add(module, 4),
+                two = Add(module, 4);
+            one.Call("sword");
+            Is("a store for each partner", (one.Store != two.Store) + " " + (gold - game.Gold), "True 30");
         }
         {
             var module = new Module(Bytes("lua.wasm"));
@@ -495,11 +523,9 @@ static class Pages
         //@ unity/README.md: b.Make = (module, imports, store)
         Scene.Frame();
         Is("goes on from a state", b.Call("count"), 8L);
-        IEnumerator Solve()
-        {
-            //@ unity/README.md: Execution call = b.Instance.Begin("solve", 42);
-        }
-        Runs(Solve());
+        //@ unity/README.md: b.Begin("solve", (call, error)
+        for (int i = 0; i < 1000 && Debug.Lines.Count == 0; i++)
+            Scene.Frame();
         Is("a call over frames", Debug.Lines.Last(), "84");
         {
             WasmBehaviour plugin = WasmBehaviour.Create(new GameObject(), Asset(Path.Combine(cases, "plugin.wasm")));
@@ -614,6 +640,8 @@ static class Pages
         {
             object[] addresses = null;
             //@ docs/components.md: ComponentCall call = plugin.Begin(
+            for (; plugin != null; Update())
+                yield return null;
         }
         string folder = "";
         byte[] wasi2 = file;

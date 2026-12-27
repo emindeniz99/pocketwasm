@@ -9,6 +9,12 @@ There is no release yet. The first one will have:
 - WebAssembly 3.0 without its text format and without threads, in safe C# 9. Each part has a define that takes it out.
 - Limits for steps, memory, depth and the stack. A wrong or hostile module ends in a `WasmTrap`, which says where.
 - Calls over many frames, C# functions whose result comes later, saved states, a tool that starts a module ahead, a loader for downloaded modules, signatures.
+- `Begin` of the Unity component runs a call over many frames and gives the result to a function. No coroutine is needed, which Unity would end with its object.
+- `Load()` of the Unity component starts it from the front, also after an error. A download ends with its object, keeps to its limit while the object is off, and is asked for again when the app comes back to the front.
+- `dotnet run -c Release --project samples/try` shows a plugin, a script and an event in a minute, with what each costs.
+- QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin.
+- A page for [a new version of a plugin or script](docs/new-version.md) while the old one is in use.
+- A bad version of a module can be taken back: the version before stays on the device and runs when the new one does not start, also when it ended the game itself.
 - Stacks: many calls of one module that go on by turns, for plugins that bring tasks, `async` or generators. One that waits for the game does not hold up the others.
 - Programs with files over WASI 0.1, 0.2 and 0.3, and requests over `wasi:http` to servers that you allow.
 - Components, behind a define, or as ordinary modules: one command converts and signs a component on the machine that publishes it, with Node alone. Any of them needs 20 KB in the app, async and streams with it, and nothing when the game knows its functions while it is built.

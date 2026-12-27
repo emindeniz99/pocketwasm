@@ -1,0 +1,174 @@
+# A new version of a plugin or script
+
+You send version 2 of an event while players still have version 1 open. This page is for the programmer of the game.
+
+**The simple way: change at the next start** of the game or of the scene. Then you only need [step 5](#the-file-on-the-device), the file. In Unity the component does that step by itself: [a version that does not start](../unity/server.md#a-version-that-does-not-start).
+
+## Change while the game runs
+
+A version never changes its code. You start the new one beside the old one, hand over its state, and let the old one end:
+
+1. Give version 2 a `Store`, an `Instance` and a `ScriptHost` or `GuestHost` of its own, and the same object of the game.
+2. Ask version 1 for its state with a function of yours, and hand it to version 2.
+3. Go on calling `Update` of version 1 until nothing in it waits.
+4. Close the windows that nobody hears any more.
+5. Keep the file of version 2, now that it has started.
+6. Change the number of your saved starts, when a class with `[Guest]` has changed.
+
+Do not run the text of version 2 in the engine of version 1. JavaScript stops at the first `const` that is there already. Lua runs it, and functions of version 1 that version 2 no longer has stay.
+
+## The first four steps
+
+This goes on in the folder of [Classes of the game, in JavaScript and Lua](scripts.md#classes-of-the-game-in-javascript-and-lua), with its `quickjs.wasm` and its project file:
+
+```sh run
+dotnet new console -o week
+cp game/game.csproj week/week.csproj
+```
+
+```csharp week/Game.cs
+using WasmCore;
+
+[Guest("game")]
+public sealed partial class Game
+{
+    internal TaskCompletionSource<string>? Window;
+
+    public void Log(string text) => Console.WriteLine(text);
+
+    public Task<string> Ask(string text)
+    {
+        Console.WriteLine($"[{text}]");
+        return (Window = new TaskCompletionSource<string>()).Task;
+    }
+}
+```
+
+Version 1 counts visits and asks the player something:
+
+```js week/event1.js
+let state = { visits: 40 }
+function save() { return state }
+async function visit() {
+  state.visits++
+  const answer = await game.ask('Open the chest?')
+  game.log(`version 1 hears ${answer} at visit ${state.visits}`)
+}
+```
+
+Version 2 also counts keys. `load` keeps its own beginning for what version 1 did not know:
+
+```js week/event2.js
+let state = { visits: 0, keys: 3 }
+function save() { return state }
+function load(old) { state = { ...state, ...old } }
+async function visit() {
+  state.visits++
+  game.log(`version 2 at visit ${state.visits} with ${state.keys} keys`)
+}
+```
+
+Version 3 has a mistake:
+
+```js week/event3.js
+let state = { visits: 0, keys: 3 }
+gmae.log('version 3')
+```
+
+The game changes from one to the next. When the new one fails, the old one stays:
+
+```csharp week/Program.cs
+using WasmCore;
+
+var game = new Game();
+var engine = new Module(File.ReadAllBytes("quickjs.wasm"));   // one for all versions
+var old = new List<ScriptHost>();                             // versions that still wait for something
+ScriptHost now = Start("event1.js");
+
+now.Call("visit");                  // opens a window
+Change("event3.js");
+Change("event2.js");
+now.Call("visit");
+game.Window!.SetResult("yes");      // the player answers version 1
+Update();
+Console.WriteLine($"{old.Count} old versions");
+
+ScriptHost Start(string file)
+{
+    var scripts = new ScriptHost().Give(game);
+    var store = new Store(new Limits { Fuel = 50_000_000, Bytes = 32 << 20 });
+    var instance = new Instance(engine, new Wasi().AddTo(scripts.AddTo(new Imports()), engine), store);
+    instance.Call("_initialize");
+    scripts.First(instance);
+    scripts.Remember();
+    scripts.Run(File.ReadAllText("week/" + file), file);
+    return scripts;
+}
+
+void Change(string file)
+{
+    ScriptHost next;
+    try
+    {
+        next = Start(file);
+        next.Call("load", now.Call("save"));
+    }
+    catch (ScriptError e)
+    {
+        Console.WriteLine($"{file} stays out: {e.Message}");
+        return;
+    }
+    old.Add(now);
+    now = next;
+    // Here you keep the file.
+}
+
+// In each frame.
+void Update()
+{
+    now.Update();
+    foreach (ScriptHost one in old)
+        one.Update();
+    old.RemoveAll(one => !one.IsWaiting);
+}
+```
+
+```sh run
+dotnet run --project week
+```
+
+```text
+[Open the chest?]
+event3.js stays out: ReferenceError: gmae is not defined
+version 2 at visit 42 with 3 keys
+version 1 hears yes at visit 41
+0 old versions
+```
+
+- **Version 1 keeps its own state** after the change. What it does with an answer that comes late is lost for version 2. When that must not be, wait until `now.IsWaiting` is false before you change, or let a function of the game do it.
+- **Both versions live with fields that they do not know.** Then you can also go back from version 2 to version 1.
+- **Let go of an old version** by taking it out of the list. Nothing of it stays in memory, also when the game still has its windows.
+- **A window** does not know that nobody waits for it. Write down which version opened it, and close it when you let go of that version.
+- **A compiled plugin** goes the same way, with a `GuestHost` for each version. It gives its state to a function of your class, such as `game.Keep(byte[] state)`, and version 2 asks for it.
+
+## The file on the device
+
+Start version 2 before you keep its file. A version that ends in its start would be there at each start of the game:
+
+```csharp
+byte[] file = null;
+Module next = loader.Find("event", 2) ?? loader.Read("event", 2, file = Download("event2.wasm"));
+Instance plugin = Begin(next);    // your function: new Instance, and its first call
+if (file != null)
+    loader.Keep("event", 2, file);
+```
+
+The loader leaves the version before on the device. When version 2 does not start and there is no network, `loader.Find("event", 0, 1)` gives version 1. [More on the loader](use.md#modules-from-a-server).
+
+**To take a version back,** say in your configuration which one is the highest: `loader.Find("event", 1, 1)`. For the component of Unity these are *Lowest Version* and *Highest Version*.
+
+## A new version of the app
+
+A saved start has the numbers of the members of your classes in it. After an update of the app with one more method these numbers mean other methods. So raise the version of each `SavedStart`, or *Version* of `WasmSavedStart`, with each app that changes a class with `[Guest]`. States that you saved yourself with `instance.Save()` need the same care: save what `save()` gives, and not the memory of the engine.
+
+[The tests behind this page](research/2026-12-27-update-while-in-use.md).

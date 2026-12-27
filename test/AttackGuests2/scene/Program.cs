@@ -122,10 +122,29 @@ static class Program
         Server(life, 100);
         b = Url();
         Frames(2);
-        Engine.Frame(3600);
+        Engine.Sleep(3600);
         Frames(100);
         tests.Check("an hour in the background while a download runs", b.Instance != null, b.Error);
         Engine.Quit();
+        // Seen on an Android phone: two minutes asleep count for the 60 seconds of a request, so it is a failed one when the player comes back.
+        foreach (bool before in new[] { false, true })
+        {
+            Server(life, 40);
+            b = Url("life");
+            Frames(3);
+            Engine.Sleep(120, before);
+            string of = before ? ", when it hears of the error first" : ", when it hears first that it is back";
+            tests.Same("a download that the player left" + of, UnityWebRequest.Asked, 2);
+            Frames(100);
+            tests.Check("and it runs" + of, b.Error == null && b.Call("count") > 0, b.Error);
+            // Three minutes later nobody asks again.
+            Engine.Sleep(120, before);
+            Frames(10);
+            tests.Same("one request more and not two" + of, UnityWebRequest.Asked, 2);
+            Engine.Quit();
+            foreach (string kept in Directory.GetFiles(Application.persistentDataPath, "wasm-life-*"))
+                File.Delete(kept);
+        }
         // No network at the first start, and a second later there is one.
         Server(life, 100);
         UnityWebRequest.IsOffline = true;
@@ -133,18 +152,22 @@ static class Program
         Frames(3);
         UnityWebRequest.IsOffline = false;
         Frames(3000);
-        tests.Check(
-            "no network at the start, and then there is one",
-            b.Instance != null,
-            "asked " + UnityWebRequest.Asked + " time: " + b.Error
-        );
-        b.enabled = false;
-        b.enabled = true;
+        tests.Same("no network at the start: it asks once", UnityWebRequest.Asked, 1);
+        b.Load();
         Frames(100);
-        tests.Note(
-            "switched off and on again after that: "
-                + (b.Instance != null ? "runs" : "stays dead, and there is no function that loads it again")
-        );
+        tests.Check("and Load asks again", b.Instance != null && b.Error == null, b.Error);
+        Engine.Quit();
+        Server(life, 100);
+        UnityWebRequest.IsOffline = true;
+        b = Url();
+        Frames(3);
+        UnityWebRequest.IsOffline = false;
+        Engine.Sleep(60);
+        Frames(100);
+        tests.Check("so does the app that comes back to the front", b.Instance != null && b.Error == null, b.Error);
+        Engine.Sleep(60);
+        Frames(100);
+        tests.Same("and not when it has one", UnityWebRequest.Asked, 2);
         Engine.Quit();
     }
 
