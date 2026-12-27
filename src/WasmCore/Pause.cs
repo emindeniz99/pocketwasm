@@ -381,54 +381,9 @@ namespace WasmCore
             x.Given = Fuel + reserve + (moved >> 3);
             try
             {
-                for (; ; )
-                {
-                    if (x.Waits != null)
-                    {
-                        if (x.IsWaiting)
-                        {
-                            Hold(x);
-                            stays = true;
-                            return false;
-                        }
-                        Pending p = x.Waits;
-                        x.Waits = null;
-                        Give(p, x.At);
-                    }
-                    if (begins)
-                    {
-                        begins = false;
-                        if (f.Host != null)
-                            CallHost(f, x.At, null);
-                        else
-                            Turns(f, x.At);
-                    }
-                    else if (depth > x.Bottom)
-                    {
-                        depth--;
-                        Fuel++;
-                        GoOn(f, x.At, x.Bottom);
-                        Further(x.At, x.Bottom);
-                    }
-                    if (x.Waits != null)
-                        continue;
-                    if (depth > x.Bottom)
-                    {
-                        Hold(x);
-                        stays = true;
-                        return false;
-                    }
-                    int count = f.Type.Results.Length;
-#if !WASM_NO_SIMD
-                    foreach (var one in f.Type.Results)
-                        if (one == Type.V128)
-                            count++;
-#endif
-                    var results = new long[count];
-                    Results(f, x.At, results);
-                    x.results = results;
-                    return true;
-                }
+                bool isDone = GoesOn(x, begins);
+                stays = !isDone;
+                return isDone;
             }
 #if !WASM_NO_TRACES
             catch (WasmTrap e) when (Note(e, x.Bottom, true))
@@ -454,6 +409,58 @@ namespace WasmCore
                 GoBack(thread, from, ref visit);
                 if (!stays)
                     Leave(x);
+            }
+        }
+
+        // What Go does between its preparations and the end, and whether x is done. In a method of its own, because in a try clang gives each check of C# a jump and an entry of its own.
+        bool GoesOn(Execution x, bool begins)
+        {
+            Function f = x.Function;
+            for (; ; )
+            {
+                if (x.Waits != null)
+                {
+                    if (x.IsWaiting)
+                    {
+                        Hold(x);
+                        return false;
+                    }
+                    Pending p = x.Waits;
+                    x.Waits = null;
+                    Give(p, x.At);
+                }
+                if (begins)
+                {
+                    begins = false;
+                    if (f.Host != null)
+                        CallHost(f, x.At, null);
+                    else
+                        Turns(f, x.At);
+                }
+                else if (depth > x.Bottom)
+                {
+                    depth--;
+                    Fuel++;
+                    GoOn(f, x.At, x.Bottom);
+                    Further(x.At, x.Bottom);
+                }
+                if (x.Waits != null)
+                    continue;
+                if (depth > x.Bottom)
+                {
+                    Hold(x);
+                    return false;
+                }
+                int count = f.Type.Results.Length;
+#if !WASM_NO_SIMD
+                foreach (var one in f.Type.Results)
+                    if (one == Type.V128)
+                        count++;
+#endif
+                var results = new long[count];
+                Results(f, x.At, results);
+                x.results = results;
+                return true;
             }
         }
 
