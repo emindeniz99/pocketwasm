@@ -56,6 +56,10 @@ static class Game
     {
         string near = End(() => f(false)),
             far = End(() => f(true));
+        // Firefox does not say of what.
+        foreach (string words in new[] { "undefined element", "out of bounds memory access" })
+            if (far.Replace("index out of bounds", words) == near)
+                far = near;
         Is(what, near, far);
     }
 

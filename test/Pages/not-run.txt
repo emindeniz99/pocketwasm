@@ -1,6 +1,6 @@
 # PAGE | the beginning of the block | why pages.py does not run it, and what does
 docs/atomics.md | var store = new Store(); | test/Threads/run.sh runs a program that way
-docs/browser.md | var module = new Module(bytes); | needs a browser: test/Browser/web.sh makes, calls and disposes instances that way
+docs/browser.md | public sealed class Enemies | needs a browser: test/Page/run.sh takes it from the page and plays it with both engines
 docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and test/il2cpp.sh compiles it
 docs/how-it-works.md | (func (export "sum") | an example to read, written by hand
 docs/how-it-works.md | 20 02 | the same
