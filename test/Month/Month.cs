@@ -72,7 +72,10 @@ static class Month
     static void Play(Life life, double from, double hours, double behind, Func<double, bool> isOffline)
     {
         Phone.True = from;
-        Restart(life.Folder);
+        string own = life.Folder;
+        if (life.OnServer != "" && life.Dice(2) == 0)
+            Directory.CreateDirectory(own += "-2");
+        Restart(own);
         Phone phone = life.IsOld ? new Phone() : new NewPhone();
         phone.Life = life;
         phone.publicKey = key;
@@ -95,7 +98,7 @@ static class Month
             string[] says = { "{}", "[", "99999 -5", "-3 x", "1", new string('9', 5000) };
             phone.Save(all[life.Dice(6)], says[life.Dice(6)]);
         }
-        var events = new UnityEvents(phone, address, life.Folder);
+        var events = new UnityEvents(phone, address, own);
         phone.Say("starts", "", "");
         var habits = new Habits(life, phone, events);
         bool wasOff = true;
@@ -343,6 +346,7 @@ static class Month
         var watch = System.Diagnostics.Stopwatch.StartNew();
         foreach (var (life, behind, offline) in lives)
         {
+            life.OnServer = Environment.GetEnvironmentVariable("SERVER") ?? "";
             life.Folder = Path.GetFullPath(life.Name);
             Directory.CreateDirectory(life.Folder);
             string end = Tests.End(() =>

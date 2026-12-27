@@ -90,6 +90,13 @@
       "steps": [
         {"call": "start", "with": [{"title": "Your reward", "picture": "calendar", "sound": "coins", "rewards": [{"kind": "gold", "count": 50}, {"kind": "gold", "count": 100}, {"kind": "gem", "count": 5}, {"kind": "gold", "count": 150}, {"kind": "gem", "count": 10}, {"kind": "gold", "count": 300}, {"kind": "gem", "count": 50}], "text": "Day {day} of {days}: {things}", "take": "Take", "mustBeInRow": true, "minimumLevel": 5, "minimumDays": 0, "buyers": "everybody", "countries": []}]}
       ]
+    },
+    {
+      "name": "a clock was a year ahead once",
+      "game": {"saved": "{\"count\":3,\"day\":21184}"},
+      "steps": [
+        {"call": "start", "with": [{"title": "Your reward", "picture": "calendar", "sound": "coins", "rewards": [{"kind": "gold", "count": 50}, {"kind": "gold", "count": 100}, {"kind": "gem", "count": 5}, {"kind": "gold", "count": 150}, {"kind": "gem", "count": 10}, {"kind": "gold", "count": 300}, {"kind": "gem", "count": 50}], "text": "Day {day} of {days}: {things}", "take": "Take", "mustBeInRow": true, "minimumLevel": 0, "minimumDays": 0, "buyers": "everybody", "countries": []}], "game": [["loadPicture", "calendar"]]}
+      ]
     }
   ]
 }

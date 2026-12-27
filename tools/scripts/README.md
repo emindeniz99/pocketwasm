@@ -25,7 +25,7 @@ node panel/build.mjs -o events
 python3 -m http.server 8080 --bind 127.0.0.1 --directory events
 ```
 
-Open `http://127.0.0.1:8080` in your browser, wait for **Ready** at the top, and [make an event](docs/designer.md). To give the panel to your team, put the folder `events` on a web server of yours.
+Open `http://127.0.0.1:8080` in your browser, wait for **Ready** at the top, and [make an event](docs/designer.md). To give the panel to your team, put the folder `events` on a web server of yours. Its `licences.txt` has the licences of all that is in it; leave it there when others can open the page.
 
 ![The panel in seven pictures: choose the template "Offer in the shop", fill in what the player gets, start it, touch the offer, see the lower price half an hour later, check it, and save two files.](docs/pictures/panel-en.gif)
 
