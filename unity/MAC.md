@@ -73,7 +73,7 @@ If all of that is right, take "Not tried on a phone yet" out of `Show` in [Edito
 
 **The pictures of the events** in the folder of the report: is a text cut off, does a button lie outside, is a picture missing? They are in portrait; turn one event to landscape by hand with the test game of [idea-to-phone.md](../tools/scripts/docs/idea-to-phone.md).
 
-**The package in the editor.** `unity/stage.sh PROJECT/Packages/com.emindeniz99.csharp-wasm-core` into an empty project.
+**The package in the editor.** `node unity/stage.mjs PROJECT/Packages/com.emindeniz99.csharp-wasm-core` into an empty project.
 
 1. No error and no warning in the Console, also after *Package Manager > WebAssembly > Samples*: import all. A project from the command line has no Unity UI, and the Console says that the sample Event needs it.
 2. The Inspector of `orbit` shows its size, four exports and two imports. *Scripts > WebAssembly* on an object has tooltips, and fields in an order that makes sense.
