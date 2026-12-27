@@ -136,7 +136,7 @@ static partial class Program
         );
         Same(raw.Try("GET" + rest + "\n"), "https://api.example.com/", "without a path");
         Same(raw.Try("GET" + rest + "/\x7f\n"), "WrongUrl", "a letter that nobody sees");
-        Same(raw.Try("GET" + rest + "/\nx_a\nb\n"), "https://api.example.com/", "a name with a sign in it");
+        Same(raw.Try("GET" + rest + "/\nx_a1\nb\n"), "https://api.example.com/", "a name with a sign in it");
         // A body without a byte: some libraries send one with each question.
         string bodies = "";
         foreach (string method in new[] { "GET", "HEAD", "POST" })

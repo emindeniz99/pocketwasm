@@ -113,6 +113,12 @@ def translated():
     for name in ("objects", "values"):
         done("wasm-tools", "parse", test / ("Lower/%s.wat" % name), "-o", work / (name + ".wasm"))
     done("node", work / "lower/lower.mjs", work / "objects.wasm", work / "lowered.wasm")
+    # Random modules with objects, each as tools/lower gives it.
+    to = cache / "lower/tool-coverage"
+    done("cargo", "build", "-q", "--release", "--locked", "--target-dir", to, "--manifest-path", project / "tools/lower/Cargo.toml")
+    for name, script, count, parts in (("objects", "objects.js", 400, "simd exceptions"), ("numbers", "make.js", 400, "simd tail exceptions memories")):
+        (work / (name + ".modules")).write_text(done("node", "--experimental-wasm-exnref", test / "Random" / script, "91005", str(count), parts))
+        (work / ("lowered-%s.modules" % name)).write_text(done(sys.executable, test / "Lower/modules.py", to / "release/lower", work / (name + ".modules")))
 
 
 VERSIONS = ("2.0", "3.0", "own", "custom-page-sizes", "lime1")
@@ -149,6 +155,7 @@ RUNS = [
     ("branches", "branches", [branches[-1], test / "Branches/cells.txt"], {"DOTNET_GCHeapHardLimit": "0x200000000"}),
     ("branches-memory", "branches", [branches[-1], test / "Branches/cells.txt", "memory"], {"DOTNET_GCHeapHardLimit": "0x20000000"}),
     ("wasi", "wasi", wasi, {}),
+    *((how + "random-lowered-" + x, "random", [work / ("lowered-%s.modules" % x), "", "-lowered"], {"TWICE": "1"} if how else {}) for how in ("", "twice-") for x in ("objects", "numbers")),
     ("lower", "lower", [work / "lowered.wasm", work / "values.wasm"], {}),
     ("http-rules", "http", ["rules"], {}),
     *(("http-" + one.stem, "http", ["run", "fake", one, test / "WasiHttp/programs/rust/asks.txt", *plugins], {"CONVERTER": str(project / "plugins/components/made/join.wasm")}) for one, plugins in http_programs()),
@@ -158,6 +165,7 @@ RUNS = [
     ("twice-random-slices", "random", [modules[1]], {"SLICES": "1", "TWICE": "1"}),
     ("twice-stacks", "stacks", [stacks[-1], 20000], {"TWICE": "1"}),
     ("twice-branches", "branches", [branches[-1], test / "Branches/cells.txt"], {"DOTNET_GCHeapHardLimit": "0x200000000", "TWICE": "1"}),
+    ("twice-use", "use", [use[-1]], {"TWICE": "1"}),
     ("twice-safety-edges", "safety", ["edges"], {"TWICE": "1"}),
     ("unity-editor", None, [work / "editor"], {}),
     ("unity-player", None, [work / "player"], {}),

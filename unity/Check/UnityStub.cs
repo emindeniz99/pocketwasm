@@ -839,7 +839,7 @@ namespace UnityEngine.Networking
 
         public Dictionary<string, string> GetResponseHeaders()
         {
-            return Headers;
+            return Headers.Count == 0 ? null : Headers;
         }
 
         public static int Code; // in place of the usual one

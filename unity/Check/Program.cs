@@ -121,6 +121,7 @@ static class Program
                 Prints,
                 Alone,
                 Asks,
+                Disturbed,
                 Parts,
                 Translated,
                 Continues,
@@ -946,6 +947,99 @@ static class Program
         b.Imports.Add("app", "move", "iiiil:i", c => (own += c.Text(1)).Length);
         Frames(1);
         Is("with a function of the game", own + Lines(), "one\ntwo\n");
+        b = Make("ends", "", "_start");
+        b.LinesPerFrame = 1;
+        Frames(2);
+        Is(
+            "no more lines of it than allowed, and one without an end",
+            Lines(),
+            "ends: one | Warning: ends: 2 more lines in one frame are not shown. Lines Per Frame of the component is the limit"
+        );
+        Make("ends", "", "file");
+        Frames(1);
+        Is(
+            "one that wants a file, and its last words",
+            Lines(),
+            "Warning: ends: two | ends: three | Error: WebAssembly: ends: could not call file: Exit: the program ended itself with 1"
+                + Field(
+                    " | Warning: WebAssembly: ends: did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how"
+                )
+        );
+        // One that only ends, and one that asks for a file with functions of the game.
+        Make("leaves", "", "_start");
+        Frames(1);
+        Is(
+            "a program that only ends",
+            Lines(),
+            "Error: WebAssembly: leaves: could not call _start: Exit: the program ended itself with 2"
+        );
+        b = Make("nofile", "", "_start");
+        b.Imports.Add("wasi_snapshot_preview1", "path_open", null, c => 44);
+        b.Imports.Add("wasi_snapshot_preview1", "proc_exit", null, c =>
+            throw new WasmTrap(TrapKind.Exit, "the program ended itself", null, c.Int(0))
+        );
+        Frames(1);
+        Is("WASI from the game", Lines().Contains("the program ended itself with 1"), true);
+        Make("ends", "", "long");
+        Frames(1);
+        Is("a line without an end is cut", Lines().Split('|').Length, 2);
+#endif
+    }
+
+    // Downloads that something else gets in the way of: the app sleeps, the device refuses, the name is none.
+    static void Disturbed()
+    {
+#if !WASM_NO_URL && !WASM_NO_LOADER
+        const string url = "https://example.com/event.wasm";
+        byte[] file = File.ReadAllBytes(Path.Combine(modules, "event5.wasm")),
+            next = File.ReadAllBytes(Path.Combine(modules, "event1.wasm"));
+        Action<WasmBehaviour, bool> sleeps = (one, isPaused) =>
+            typeof(WasmBehaviour)
+                .GetMethod("OnApplicationPause", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(one, new object[] { isPaused });
+        Func<string, string, WasmBehaviour> from = (place, name) =>
+        {
+            WasmBehaviour one = From(WasmSource.Url, place, "", name);
+            one.Imports.Add("game", "seen", ":", c => 0);
+            return one;
+        };
+        // The network went while the app slept: it asks once more by itself.
+        UnityWebRequest.Server[url] = file;
+        UnityWebRequest.IsDown = true;
+        UnityWebRequest.Asked = 0;
+        WasmBehaviour b = from(url, "");
+        b.Load();
+        sleeps(b, true);
+        sleeps(b, false);
+        UnityWebRequest.IsDown = false;
+        Frames(4);
+        Is("a download over a sleep", (b.Instance != null) + " " + UnityWebRequest.Asked + " " + Lines(), "True 2 ");
+        // A name that no file can have.
+        b = from(url, "Not a name");
+        Frames(3);
+        Is("a name that cannot be kept", b.Error != null && b.Error.Contains("a name has small letters"), true);
+        Lines();
+        // An address without a folder is the server too.
+        UnityWebRequest.Server["https://example.com"] = file;
+        b = from("https://example.com", "event");
+        Frames(3);
+        string kept = Directory.GetFiles("persistent", "*wasm-event-*").Select(Path.GetFileName).Single();
+        Is("kept from a short address", (b.Instance != null) + " " + kept.Contains("wasm-event-"), "True True");
+        // Where its mark would stand there is a folder: it runs without one.
+        string mark = "persistent/trial-1" + kept.Substring(0, kept.LastIndexOf('.'));
+        foreach (string left in Directory.GetFiles("persistent", "*wasm-event-*"))
+            File.Delete(left);
+        Directory.CreateDirectory(mark + "/x");
+        UnityWebRequest.Server["https://example.com"] = next;
+        b = from("https://example.com", "event");
+        Frames(3);
+        Is("a device that takes no mark", (b.Instance != null) + " " + Lines(), "True ");
+        Directory.Delete(mark, true);
+        foreach (string left in Directory.GetFiles("persistent", "*wasm-event-*"))
+            File.Delete(left);
+        UnityWebRequest.Server.Remove("https://example.com");
+        UnityWebRequest.Server.Remove(url);
+        Scene.Clear();
 #endif
     }
 
@@ -983,6 +1077,20 @@ static class Program
             "-16 Warning: WebAssembly: asks: the module may not send this: the server https://api.example.com 0";
         Is("without a list", gold(new string[0]) + " " + UnityWebRequest.Asked, no);
         Is("one that is not on it", gold(new[] { "example.com" }) + " " + UnityWebRequest.Asked, no);
+        // The same component starts its module anew.
+        WasmBehaviour twice = Make("asks");
+        twice.Servers = new[] { "api.example.com" };
+        Frames(1);
+        twice.Load();
+        long came = 0;
+        twice.Begin("gold", (call, error) => came = call.Result);
+        Frames(9);
+        Is(
+            "after a second start",
+            came + " " + Scene.All.Count(c => c is UnityHttp && c.gameObject == twice.gameObject),
+            "200 1"
+        );
+        Lines();
         UnityWebRequest.IsDown = true;
         Is("without a network", gold(new[] { "api.example.com" }), "-4 ");
         UnityWebRequest.IsDown = false;
@@ -1007,7 +1115,7 @@ static class Program
                 new HttpRequest
                 {
                     Method = "POST",
-                    Url = "https://api.example.com/gold",
+                    Url = "https://api.example.com/" + (code == 404 ? "none" : "gold"),
                     Headers = new[] { "x-a", value, "x-none", "" },
                     Body = new byte[] { 65, 66 },
                     MostBytes = code == 201 ? 3 : 100,
@@ -1031,6 +1139,7 @@ static class Program
             "AB x-a: b 1"
         );
         UnityWebRequest.Headers.Clear();
+        Is("a page that is not there", ask(404, false, "b"), "404 0 ");
         Is("longer than allowed", ask(201, false, "b"), "AnswerTooLong");
         // Unity says of an answer that sends the program elsewhere that it is an error.
         Is(

@@ -44,6 +44,118 @@ ServicesFiles.cs Services.Forget: statement, value 1/1 false, value 1/1 true
     catch (Exception e) when (KeptFile.IsOfFiles(e)) { }
     .NET on a PC ends a file without a word when the disk is gone. The libraries of Unity throw an IOException there, and the error that led here is the one to tell.
 
-Stacks.cs Store.Lost: branch 1/1 jumps
-    if (one != null)
-    With traces a filter of an outer call looks at the waiting functions while those of an inner one still stand there, and the inner one took the stack away already. Tiny has no traces. A wrong guess here would be an exception in a finally, for the price of one comparison.
+Compiler.cs Compiler.Compile: branch 2/2 jumps
+    if (home.Kept != null && !alone)
+    Only code with exceptions or atomic instructions belongs to one instance, and Tiny has neither.
+
+Store.cs Store.Called: branch 1/1 jumps
+    where = pc == 0 ? 0 : f.Address;
+    Only a tail call of a function of C# comes without a place, and Tiny has none.
+
+Store.cs Store.Call: value 1/1 true, branch 1/1 jumps
+    catch (WasmTrap e) when (Note(e, was, isLast) || Below(hadWhere, hadPlace))
+    A filter that only looks: both functions give false, so that .NET and IL2CPP keep no stack for each of 250 calls into each other.
+
+Store.cs Store.Call: statement
+    throw;
+    Behind that filter, which never lets anything in. The compiler wants a body.
+
+Pause.cs Store.Go: value 1/1 true
+    catch (WasmTrap e) when (Note(e, x.Bottom, true))
+    As in Store.Call: a filter that only looks.
+
+Pause.cs Store.Go: statement
+    throw;
+    Behind that filter.
+
+LoweredHeap.cs Store.Follow: branch 1/1 jumps
+    if (q != null)
+    tools/lower fills each new array, so all pieces of it are there. A module of a stranger may lie about the length of one, and then this is no exception.
+
+Trace.cs Store.Places: statement
+    catch (WasmTrap)
+    The function was translated once already, and this time with all the fuel and room that there is. If it fails all the same, an error has one place less, and no other error in its stead.
+
+Trace.cs Store.Places: statement
+    return null;
+    The same.
+
+Trace.cs Compiler.Places: branch 1/1 goes on
+    if (cn + 1 != f.Code.Length)
+    The same function gives the same cells. Should it ever not, a trace has no place and not a wrong one.
+
+Trace.cs Compiler.Places: statement
+    return null;
+    The same.
+
+Trace.cs Trace.ToString: branch 1/1 jumps
+    else if (offsets != null)
+    The same: there are always places.
+
+Trace.cs Trace.get_Outermost: branch 1/2 jumps, branch 2/2 goes on, statement
+    for (long i = count - 1; i >= 0 && i >= count - Last; i--)
+    A border comes only when another call follows it, so the last one is always a function and the first round ends the loop.
+
+Trace.cs Trace.get_Outermost: branch 1/1 jumps
+    if (f != null)
+    The same.
+
+Trace.cs Trace.get_Outermost: statement
+    return null;
+    The same.
+
+WasmTrap.cs WasmTrap.Report: branch 1/1 goes on
+    Module module = Way.Outermost?.Module;
+    The same: there is always an outermost one.
+
+WasmTrap.cs WasmTrap.Report: branch 1/2 jumps
+    if (module != null && module.Name != null)
+    The same.
+
+Trace.cs Trace.ToString: branch 1/1 jumps
+    if (number >= 0)
+    Only code that func.new made has no number, and Tiny has none.
+
+Trace.cs Module.Number: branch 1/1 goes on
+    for (int i = 0; i < Bodies.Length; i += 2)
+    The same.
+
+Trace.cs Module.Number: statement
+    return -1;
+    The same.
+
+Trace.cs Trace.ToString: branch 1/1 jumps
+    if (places[k] >= 0)
+    Only a function that runs as C# has no place, with WASM_COMPILED.
+
+WasmBehaviour.cs WasmBehaviour.Mark: branch 1/1 jumps, value 1/1 false
+    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+    What else .NET might throw for a name that it took before is a fault, and nobody should hide it.
+
+WasmBehaviour.cs WasmBehaviour.EndTrial: branch 1/1 jumps, value 1/1 false
+    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+    The same.
+
+WasmBehaviour.cs WasmBehaviour.<Kept>b__63_0: value 1/1 false
+    return Check(version, file);
+    Only a wrong signature makes it false, and Tiny has no signatures: unity/check.sh tries that with WASM_SIGNATURES.
+
+WasmBehaviour.cs WasmBehaviour.<Kept>b__67_0: value 1/1 false
+    return Check(version, file);
+    The same, in the editor.
+
+WasmBehaviour.cs WasmBehaviour.Kept: branch 1/1 jumps
+    return SignedName.Length == 0 ? null : new Loader(Application.persistentDataPath, (name, version, file) =>
+    Whoever calls it has looked for a name before.
+
+WasmBehaviour.cs WasmBehaviour.EndLine: branch 1/1 goes on
+    Debug.LogWarning(ModuleName + ": " + line, this);
+    The compiler asks whether the line is null before it makes a text of it. It is never null.
+
+WasmBehaviour.cs WasmBehaviour.EndLine: branch 1/1 goes on
+    Debug.Log(ModuleName + ": " + line, this);
+    The same.
+
+Trace.cs Trace.ToString: branch 2/2 goes on
+    offsets = f.Code != null && places[k] > 0 ? f.Store.Places(f) : null;
+    Place 0 is that of a function which has no code yet, because there was no room for it.
