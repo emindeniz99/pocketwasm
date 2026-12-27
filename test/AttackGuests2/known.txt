@@ -17,3 +17,7 @@ accident-kotlin a refusal that nobody catches says why | the same: the words wer
 accident-kotlin an exception of Kotlin says its words | the same | middle
 accident-kotlin who forgets Wasi.Run hears what is missing | the same: `lateinit var market` has not been set | middle
 accident-kotlin Save of a plugin in Kotlin says why it does not work | src/WasmCore/Snapshot.cs, Number: objects of garbage collection are in no state, and the message speaks of a table and the outside | small
+made-1 plugin for app 2: a struct whose fields changed places | src/WasmCore.Guests/Generator/Writer.cs: a compiled plugin has the fields of a struct by their place, and nothing in its import says their names. docs/new-version.md says never to change a struct | large: the price is the count, without an error
+made-2 plugin for app 1: a struct whose fields changed places | the same | large
+made-1 plugin for app 2: a list of structs with one field more | the same: the size of an entry is another one | large: wrong numbers, without an error
+made-2 plugin for app 1: a list of structs with one field more | the same | large

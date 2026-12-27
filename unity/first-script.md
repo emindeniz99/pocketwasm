@@ -103,6 +103,8 @@ end
 ## Go on
 
 - **Your editor knows the class:** *Tools > WebAssembly > Write Files For Guests* writes `shop.d.ts` for JavaScript and `shop.d.lua` for Lua. A wrong name is a red line while you type.
+- **Write it into `Awake`,** and not into `Start`. The module starts in the component's `Start`, which can come before yours, and then a function that you add is too late.
+- **A script saved on Windows** runs as it is: line ends and the mark at the front of a file do no harm.
 - **A mistake in a script** is a `ScriptError`. The Console says it with its place, such as `shop.js:1:5: TypeError: not a function` for `shop.logg(...)`, and below it the functions on the way there. What stood after it in your C# does not run, so put a `catch` around a script that may fail. The other scripts go on.
 - **Your game asks no server at all?** Take the tick *Modules from a server* away in *Project Settings > WebAssembly*. A phone then downloads 550 to 620 KB less, for Unity's own code for the network stays out too.
 - **A script that asks the player** and goes on frames later, objects of the game such as a hero, lists and structs: `docs/scripts.md` in the repository has a small game with them, and `docs/guests.md` all types.

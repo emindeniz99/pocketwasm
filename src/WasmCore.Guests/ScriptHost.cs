@@ -503,6 +503,9 @@ namespace WasmCore
         {
             if (code == null)
                 throw new ArgumentNullException(nameof(code));
+            // Editors of Windows put this in front of a file, and Lua takes it for a part of the script.
+            if (code.Length > 0 && code[0] == '\uFEFF')
+                code = code.Substring(1);
             return Ask(run, name, code, null);
         }
 

@@ -15,6 +15,29 @@ public partial class Hero
     }
 }
 
+// The second version of the app has the fields the other way round, and one method with another argument.
+[Guest]
+public partial struct Bag
+{
+#if APP2
+    public int Count;
+    public int Price;
+#else
+    public int Price;
+    public int Count;
+#endif
+}
+
+// The second version of the app has one field more.
+[Guest]
+public partial struct Coin
+{
+    public int Worth;
+#if APP2
+    public int Color;
+#endif
+}
+
 [Guest("game")]
 public partial class Game
 {
@@ -50,6 +73,33 @@ public partial class Game
     {
         Gold -= price;
         return "paid";
+    }
+
+    public string Cost(Bag bag)
+    {
+        return bag.Count + " for " + bag.Price;
+    }
+
+#if APP2
+    public string Lend(string to, int gold)
+#else
+    public string Lend(int gold)
+#endif
+    {
+        return "lent " + gold;
+    }
+
+    public string Look(Coin coin)
+    {
+        return "worth " + coin.Worth;
+    }
+
+    public string Sum(List<Coin> coins)
+    {
+        int sum = 0;
+        foreach (Coin c in coins)
+            sum += c.Worth;
+        return "worth " + sum;
     }
 
     public void Say(string text)
