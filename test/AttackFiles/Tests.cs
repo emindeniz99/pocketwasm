@@ -985,12 +985,11 @@ static partial class Program
             }
             for (int i = 0; i < 300; i++)
                 app["close", app.Open("f" + i, Create | Writes, (int)at), -1].ToString();
-            var watch = Stopwatch.StartNew();
+            long since = Worked();
             string end = End(() => s.FileNames());
             s.Close();
-            return end == "IOException" && watch.ElapsedMilliseconds < 10000
-                ? null
-                : "68 MB of names: '" + end + "' after " + watch.ElapsedMilliseconds + " ms";
+            long took = Worked() - since;
+            return end == "IOException" && took < 10000 ? null : "68 MB of names: '" + end + "' after " + took + " ms";
         });
         // Each name costs an index, and 2 KB of the limit. The paths of all files together have no limit.
         Test("program/FileNames of deep folders", () =>

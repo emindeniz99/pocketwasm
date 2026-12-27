@@ -62,20 +62,27 @@ static partial class Program
         return Enumerable.Range(1, count).Select(i => new Entry { Number = i, Name = name(i) }).ToList();
     }
 
+    // The milliseconds that processors worked for this program. Others that run beside it do not make it more, as they do with the clock.
+    static long Worked()
+    {
+        return (long)Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds;
+    }
+
     // Start, a change, the names, a delete and a start again, with the time of each.
     static string Uses(string at, int names, Action<string> say = null)
     {
         var s = For(at);
         s.MostBytes = 1L << 32;
         string last = "";
-        var watch = Stopwatch.StartNew();
+        long since = Worked();
         string slow = null;
         void Did(string what)
         {
-            say?.Invoke(what + " " + watch.ElapsedMilliseconds + " ms");
-            if (watch.ElapsedMilliseconds > 10000)
-                slow = slow ?? what + " takes " + watch.ElapsedMilliseconds + " ms";
-            watch.Restart();
+            long took = Worked() - since;
+            say?.Invoke(what + " " + took + " ms");
+            if (took > 10000)
+                slow = slow ?? what + " takes " + took + " ms";
+            since = Worked();
         }
         try
         {
