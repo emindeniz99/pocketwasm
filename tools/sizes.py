@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""sizes.py [check | try SYMBOL[=DEFINES] ...]: what the engine adds to the download of a game, measured with the il2cpp of Unity 6000.0 for ARM64 with Android's -Os, at the stripping levels Minimal and High, and written into all pages that show it.
+"""sizes.py [check | words [check] | try SYMBOL[=DEFINES] ...]: what the engine adds to the download of a game, measured with the il2cpp of Unity 6000.0 for ARM64 with Android's -Os, at the stripping levels Minimal and High, and written into all pages that show it.
 
-Without an argument it builds some 60 programs in about ten minutes with 4 cores, the first time twelve, and writes docs/sizes.md, the numbers of docs/features.md, docs/components.md and README.md, unity/Size/README.md
-and unity/Editor/WasmSizes.cs, which the page of settings shows. What it needs and where it builds: bench/README.md. JOBS: builds at one time, one more than the cores without it.
+Without an argument it builds some 60 programs in about ten minutes with 4 cores, the first time twelve, and writes docs/sizes.md, and from it the numbers of docs/features.md and README.md, unity/Size/README.md,
+unity/Editor/WasmSizes.cs, which the page of settings shows, and each sentence that says such a size: sentences() has them. What it needs and where it builds: bench/README.md. JOBS: builds at one time, one more than the cores without it.
 check: fails when docs/sizes.md is of another core. It compares a hash of the code, in which comments and line breaks do not count, and needs nothing.
+words: writes all of that again from docs/sizes.md and measures nothing, such as after somebody changed a sentence. words check: fails when a page says something else than docs/sizes.md, or a size that neither sentences() nor test/Pages/sizes.txt knows; test/check.sh pages runs it.
 try: prints the size of some builds and writes nothing: FULL, TINY, CORE, a symbol of the page of settings, or a name with the defines behind it. With "ALONE;" in front of them it is the core without the package. LEVELS: Minimal, High, or both without it.
 It also prints the whole game, for FLAGS and LINK, which bench/build.py gives to clang and to the linker.
 WEB=js in front of try: a WebGL build in the place of ARM64, as Unity makes it when nobody chooses: exceptions "Explicitly Thrown Only". OPT: -O3 without it. The first build of each OPT compiles libil2cpp.
@@ -11,6 +12,7 @@ Each number is what the program has more than the same game without the engine: 
 """
 import concurrent.futures
 import hashlib
+import itertools
 import os
 from pathlib import Path
 import re
@@ -23,7 +25,7 @@ import time
 from find_code import tokens
 
 project = Path(__file__).resolve().parent.parent
-page, settings, numbers = project / "docs/sizes.md", project / "unity/Editor/WasmSettings.cs", project / "unity/Editor/WasmSizes.cs"
+page, settings = project / "docs/sizes.md", project / "unity/Editor/WasmSettings.cs"
 LEVELS = {"Minimal": "Minimal", "High": "Experimental"}  # Unity's name for the linker
 
 
@@ -62,6 +64,7 @@ def parts():
 
 # The smallest Component Model: what it adds to a game without the validator.
 LEAST = "WASM_COMPONENTS;WASM_NO_ASYNC;WASM_NO_VALIDATOR"
+SMALLEST = "Component Model without async, in a game without the validator"
 # What the first use of UnityWebRequest adds to this game, as C#. It has nothing of the engine, so nothing measures it again: the game with NONE less the game with NO_WEB, on 2026-12-26.
 WEB = {"Minimal": 135156, "High": 231151}
 # Parts that have no tick on the page, because only a project with sources of the core uses them.
@@ -145,19 +148,75 @@ def measure():
     return r
 
 
-def put(path, pattern, new):
-    """Puts new in the place of what the pattern finds, exactly once."""
-    text = path.read_text(encoding="utf-8")
-    text, n = re.subn(pattern, lambda m: new, text, flags=re.M)
+def put(texts, path, pattern, new):
+    """Puts new in the place of what the pattern finds, exactly once. texts: {page: its text}."""
+    text = texts.get(path) or (project / path).read_text(encoding="utf-8")
+    texts[path], n = re.subn(pattern, lambda m: new, text, flags=re.M)
     if n != 1:
-        sys.exit("%s: the place for the numbers stands there %d times: %s" % (path.relative_to(project), n, pattern))
-    path.write_text(text, encoding="utf-8", newline="\n")
+        sys.exit("%s: the place for the numbers stands there %d times. Change the pattern in tools/sizes.py too, then tools/sizes.py words: %s" % (path, n, pattern))
+
+
+def sentences(r):
+    """Each sentence that says a size of docs/sizes.md: page, what comes before the numbers, the numbers, what comes after them. A test looks for sentences that are missing here."""
+    kb = lambda bytes: "%.0f" % (bytes / 1000)
+    usual, high = (lambda s: r[s, "Minimal"]), (lambda s: r[s, "High"])
+    span = lambda a, b: "%s to %s" % tuple(kb(x) for x in sorted((a, b))) if kb(a) != kb(b) else kb(a)
+    both = lambda s: span(usual(s), high(s))
+    least, no_async, components = usual("LEAST"), usual("WASM_COMPONENTS") - usual("WASM_NO_ASYNC"), usual("WASM_COMPONENTS")
+    plugins, scripts = (lambda of: of("WASM_GUESTS") - of("WASM_NO_GUEST_SCRIPTS")), (lambda of: of("WASM_GUESTS") - of("WASM_NO_GUEST_PLUGINS"))
+    lowered = sum(usual(s) for s in ("WASM_NO_FUNCTION_REFERENCES", "WASM_NO_EXCEPTIONS", "WASM_NO_SIMD", "WASM_NO_RELAXED_SIMD"))  # objects go with the typed references
+    largest = sorted(((usual(p["Symbol"]), p["Name"]) for p in parts() if p["Symbol"].startswith("WASM_NO_") and not p["IsExtra"]), reverse=True)[:6]
+    return [
+        ("README.md", "adds ", both("CHECKED"), " KB to a game's download with its validator, "),
+        ("README.md", " KB to a game's download with its validator, ", both("FULL"), " KB with every part"),
+        ("README.md", "The define `WASM_GUESTS` adds ", "%s KB for plugins, %s for scripts or %s for both" % (kb(plugins(usual)), kb(scripts(usual)), kb(usual("WASM_GUESTS"))), ", and nothing"),
+        ("README.md", "The define `WASM_COMPONENTS` adds ", span(least, components), " KB to a game that has the define"),
+        ("README.md", "The largest parts that a game can leave out: ", ", ".join("%s (%s KB)" % (name, kb(b)) for b, name in largest), "."),
+        ("docs/components.md", "With it a phone downloads up to ", kb(components), " KB more, zipped"),
+        ("docs/components.md", "| none | ", kb(components), " KB |"),
+        ("docs/components.md", "| `WASM_NO_ASYNC` | ", kb(no_async), " KB |"),
+        ("docs/components.md", "| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | ", kb(least), " KB |"),
+        ("docs/components.md", "async and streams with it | ", span(least, no_async), " KB |"),
+        ("docs/components.md", "20 for functions with any values | ", span(components - no_async + least, components), " KB |"),
+        ("docs/languages.md", "That part adds ", "%s KB to a game's download, zipped, %s without async and %s without the check too" % (kb(components), kb(no_async), kb(least)), "."),
+        ("docs/guests.md", "Plugins alone cost ", "%s KB zipped, scripts alone %s, both %s" % (kb(plugins(usual)), kb(scripts(usual)), kb(usual("WASM_GUESTS"))), ", and each further class"),
+        ("docs/scripts.md", "In the app `ScriptHost` takes ", span(scripts(usual), scripts(high)), " KB, zipped"),
+        ("docs/stacks.md", "It is off. It adds ", "%.1f KB (%.1f" % (usual("WASM_SWITCHING") / 1000, high("WASM_SWITCHING") / 1000), " with the stripping level High"),
+        ("docs/stacks.md", "Stacks add ", "%.1f KB (%.1f" % (usual("WASM_NO_STACKS") / 1000, high("WASM_NO_STACKS") / 1000), " with the stripping level High"),
+        ("plugins/components/join/README.md", " of the core, which are ", both("WASM_NO_STACKS"), " KB more in a game"),
+        ("tools/lower/README.md", "its download gets some ", "%d" % (round(lowered / 10000) * 10), " KB smaller"),
+        ("tools/lower/README.md", "It needs the define `WASM_LOWERED`, ", both("WASM_LOWERED"), " KB of a download"),
+    ]
+
+
+NUMBERS = r"[\dA-Z][^|\n]*?"  # what stands between the words before and after
+
+
+def unknown():
+    """The sizes in the pages that say what something adds to a game, and that nobody knows: neither sentences() nor test/Pages/sizes.txt, which says where each was measured."""
+    listed = [line.split(" | ") for line in (project / "test/Pages/sizes.txt").read_text(encoding="utf-8").splitlines() if line and line[0] != "#"]
+    used, wrong = set(), []
+    known = [(page, before, after) for page, before, _, after in sentences(from_page())]
+    for page in subprocess.run(["git", "-C", project, "ls-files", "*.md"], capture_output=True, text=True, check=True).stdout.split():
+        # Reports and decisions say what was so on their day. The other two are written by tools.
+        if "research/" in page or page.startswith("test/") or page.startswith("PLAN") or page in ("docs/decisions.md", "docs/sizes.md", "docs/features.md", "unity/Size/README.md", "CHANGELOG.md"):
+            continue
+        for number, line in enumerate((project / page).read_text(encoding="utf-8").splitlines(), 1):
+            places = [m.span() for of, before, after in known if of == page for m in re.finditer(re.escape(before) + NUMBERS + re.escape(after), line)]
+            for m in re.finditer(r"\d[\d.,]* (KB|MB)\b", line):
+                around = line[max(0, m.start() - 90):m.end() + 60]
+                if not re.search(r"WASM_[A-Z]|\badds?\b|\bsaves another\b|in the app\b|for the app\b|download gets|a game's download|WebGL build", around) or any(a <= m.start() < b for a, b in places):
+                    continue
+                mine = [k for k, one in enumerate(listed) if one[0] == page and one[1] in line]
+                used.update(mine)
+                if not mine:
+                    wrong.append("%s:%d: nobody knows where this size is from: ...%s... Is it one of docs/sizes.md, then add it to sentences() in tools/sizes.py. If not, say in test/Pages/sizes.txt where it was measured" % (page, number, around.strip()))
+    return wrong + ["test/Pages/sizes.txt: no page says this any more: " + " | ".join(one) for k, one in enumerate(listed) if k not in used]
 
 
 def write(r, measured):
     names = [("**Full**, which a new project has", "FULL"), ("**Tiny**, for modules from a server", "TINY")] + [(p["Name"], p["Symbol"]) for p in parts()]
-    kb = lambda s: "%.1f | %.1f" % tuple(r[s, level] / 1000 for level in LEVELS)
-    row = lambda name, s: "| %s | `%s` | %d | %d |\n" % (name, s, r[s, "Minimal"], r[s, "High"])
+    row = lambda name, s: "| %s | %s | %d | %d |\n" % (name, "" if s == "LEAST" else "`%s`" % s, r[s, "Minimal"], r[s, "High"])
     page.write_text("""# What each part adds to a game
 
 `tools/sizes.py` measured this and wrote it, for the core `%s`: `tools/sizes.py check` fails when the code is another one. The numbers are bytes: what a game for ARM64 with Android's `-Os` has more than the same game without the engine, machine code and metadata, each zipped, by the il2cpp of Unity 6000.0.
@@ -185,31 +244,46 @@ The line about translated modules is on top of Tiny, for a game with Full has no
 | Numbers, control, tables, bulk memory, and nothing else | all of `WASM_NO_..` | %d | %d |
 | The same with the validator | | %d | %d |
 
-`UnityWebRequest` adds %d bytes with Minimal and %d with High to a game that does not use it yet, and Unity's C++ behind it: on a phone 620 KB together.
+`UnityWebRequest` adds %d bytes with Minimal and %d with High to a game that does not use it yet, and Unity's C++ behind it: in an APK 550 to 620 KB together. The tick *Modules from a server* brings it in. Without that tick a game that asks no server has none of it.
 
 In a WebGL build Full adds 148 KB with gzip, which Unity takes by itself, and 113 with Brotli; Tiny adds 101 and 73 ([measured](research/2026-12-27-the-size-in-webgl.md) on 2026-12-27 by `WEB=js tools/sizes.py try FULL TINY`).
 
 [features.md](features.md) has the parts by feature, with their tests. `bench/size.sh` compares two states of the core, also for x64 and with `-O3`, which made an earlier core some 14%% larger.
 """ % (measured, "".join(row(*x) for x in names[:2]),
        "".join(row(*x) for x in names[2:] if x[1].startswith("WASM_NO_")),
-       "".join(row(*x) for x in names[2:] + MORE if not x[1].startswith("WASM_NO_")),
+       "".join(row(*x) for x in names[2:] + MORE + [(SMALLEST, "LEAST")] if not x[1].startswith("WASM_NO_")),
        *(r[s, level] for s in ("CORE", "CHECKED") for level in LEVELS), r["WEB", "Minimal"], r["WEB", "High"]), encoding="utf-8", newline="\n")
+
+
+def from_page():
+    """{(symbol, level): bytes} as docs/sizes.md has them."""
+    r, names = {}, {"Numbers, control, tables, bulk memory, and nothing else": "CORE", "The same with the validator": "CHECKED", SMALLEST: "LEAST"}
+    for name, symbol, usual, high in re.findall(r"^\| ([^|]+) \| ([^|]*?) ?\| (\d+) \| (\d+) \|$", page.read_text(encoding="utf-8"), flags=re.M):
+        symbol = names.get(name) or symbol.strip("`")
+        r[symbol, "Minimal"], r[symbol, "High"] = int(usual), int(high)
+    r.update({("WEB", level): b for level, b in WEB.items()})
+    return r
+
+
+def words():
+    """{page: its text} with the numbers of docs/sizes.md."""
+    r, texts = from_page(), {}
+    names = [("**Full**, which a new project has", "FULL"), ("**Tiny**, for modules from a server", "TINY")] + [(p["Name"], p["Symbol"]) for p in parts()]
+    kb = lambda s: "%.1f | %.1f" % tuple(r[s, level] / 1000 for level in LEVELS)
     cases = "".join('                case "%s": return isHigh ? %d : %d;\n' % (s, r[s, "High"], r[s, "Minimal"]) for _, s in names + [("", "WEB")])
-    put(numbers, r'(^ +case "\w+": return .*\n)+', cases)
-    put(project / "unity/Size/README.md", r"(?<=\|---\|---:\|---:\|\n)(\|.*\n)+",
+    put(texts, "unity/Editor/WasmSizes.cs", r'(^ +case "\w+": return .*\n)+', cases)
+    put(texts, "unity/Size/README.md", r"(?<=\|---\|---:\|---:\|\n)(\|.*\n)+",
         "".join("| %s | %s |\n" % (name, kb(s)) for name, s in names + [("`UnityWebRequest`, for a game that does not use it yet", "WEB")]))
-    readme = project / "README.md"
-    thousands = lambda s: [round(r[s, level] / 1000) for level in LEVELS]
-    put(readme, r"(?<=\|---\|---:\|---:\|\n)(\| (The core alone|The same with|Tiny|Full).*\n)+", "".join("| %s | %d | %d |\n" % (name, *thousands(s)) for name, s in (
+    put(texts, "README.md", r"(?<=\|---\|---:\|---:\|\n)(\| (The core alone|The same with|Tiny|Full).*\n)+", "".join("| %s | %d | %d |\n" % (name, *(round(r[s, level] / 1000) for level in LEVELS)) for name, s in (
         ("The core alone, as sources", "CORE"), ("The same with the validator", "CHECKED"), ("Tiny: the package for modules from a server", "TINY"), ("Full: the package with all of WebAssembly 3.0", "FULL"))))
-    put(readme, r"its C# files add \d+ KB to a game's download, with the validator\. The Unity package adds \d+ to \d+ KB", "its C# files add %d KB to a game's download, with the validator. The Unity package adds %d to %d KB" % tuple(thousands(s)[0] for s in ("CHECKED", "TINY", "FULL")))
-    put(readme, r"adds \d+ to \d+ KB to a game that has the define", "adds %d to %d KB to a game that has the define" % (thousands("LEAST")[0], thousands("WASM_COMPONENTS")[0]))
-    largest = sorted(((r[p["Symbol"], "Minimal"], p["Name"]) for p in parts() if p["Symbol"].startswith("WASM_NO_") and not p["IsExtra"]), reverse=True)[:6]
-    put(readme, r"^The largest parts that a game can leave out: .*", "The largest parts that a game can leave out: " + ", ".join("%s (%d KB)" % (name, round(b / 1000)) for b, name in largest) + ".")
-    components, usual = project / "docs/components.md", lambda s: r[s, "Minimal"] / 1000
-    put(components, r"^\| none \| \d+ KB \|", "| none | %.0f KB |" % usual("WASM_COMPONENTS"))
-    put(components, r"^\| `WASM_NO_ASYNC` \| \d+ KB \|", "| `WASM_NO_ASYNC` | %.0f KB |" % (usual("WASM_COMPONENTS") - usual("WASM_NO_ASYNC")))
-    put(components, r"^\| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` \| \d+ KB \|", "| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | %.0f KB |" % usual("LEAST"))
+    for where, before, numbers, after in sentences(r):
+        put(texts, where, re.escape(before) + NUMBERS + re.escape(after), before + numbers + after)
+    return texts
+
+
+def write_words():
+    for where, text in words().items():
+        (project / where).write_text(text, encoding="utf-8", newline="\n")
     subprocess.run([sys.executable, project / "tools/features.py", "-sizes"], check=True)
 
 
@@ -219,6 +293,15 @@ if __name__ == "__main__":
         if not measured or measured[1] != core():
             sys.exit("WRONG: docs/sizes.md, the README and the page of settings show the sizes of the core %s, and this is %s: tools/sizes.py measures them again, in ten minutes" % (measured[1] if measured else "?", core()))
         print("the sizes are those of this core, " + core())
+    elif sys.argv[1:] == ["words"]:
+        write_words()
+    elif sys.argv[1:] == ["words", "check"]:
+        stale = ["%s says another size than docs/sizes.md: ...%s... tools/sizes.py words writes it" % (where, new.strip()[:160]) for where, text in words().items()
+                 for old, new in itertools.zip_longest((project / where).read_text(encoding="utf-8").splitlines(), text.splitlines(), fillvalue="") if old != new]
+        for one in stale + unknown():
+            print("WRONG", one)
+        print("%d sentences say a size of docs/sizes.md" % len(sentences(from_page())))
+        sys.exit(1 if stale or unknown() else 0)
     elif sys.argv[1:2] == ["try"] and len(sys.argv) > 2:
         LEVELS = {level: LEVELS[level] for level in os.environ.get("LEVELS", "Minimal High").split()}
         own = dict(one.split("=", 1) for one in sys.argv[2:] if "=" in one)
@@ -238,6 +321,7 @@ if __name__ == "__main__":
     elif len(sys.argv) == 1:
         measured = core()
         write(measure(), measured)
+        write_words()
         if core() != measured:
             print("The code changed meanwhile: the tables are those of the core before.")
     else:

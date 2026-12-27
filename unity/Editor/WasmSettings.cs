@@ -186,7 +186,7 @@ namespace WasmCore.Editor
                 Symbol = "WASM_NO_URL",
                 Needs = "WASM_NO_BEHAVIOUR",
                 Text =
-                    "the source Url of the component. If nothing else in the game uses UnityWebRequest, a phone downloads some 620 KB more, most of it Unity's own C++",
+                    "the source Url of the component. Does nothing in your game ask a server, also no advertising, scores or saved games? Then take it away: a phone downloads 550 to 620 KB less, for Unity's own code for the network stays out too",
                 Without = "modules from a server are not in this game",
             },
             new Part

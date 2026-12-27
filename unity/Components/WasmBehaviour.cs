@@ -331,7 +331,8 @@ namespace WasmCore
             }
             catch (Exception e)
             {
-                Fail("load it", e);
+                // The module runs then, and the mistake is in what the game does with it, such as in a script.
+                Fail(Instance != null ? "end what the game does in Started" : "load it", e);
             }
         }
 
@@ -559,6 +560,16 @@ namespace WasmCore
                     Module kept = Kept().Find(KeptName(), LowestVersion, Highest);
                     if (kept != null)
                     {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                        Debug.Log(
+                            "WebAssembly: "
+                                + ModuleName
+                                + ": takes version "
+                                + found
+                                + ", which this device kept, and does not ask the server. A higher Lowest Version makes it ask",
+                            this
+                        );
+#endif
                         Try(kept, found);
                         return;
                     }
@@ -628,7 +639,7 @@ namespace WasmCore
                     }
                     catch (Exception e)
                     {
-                        Fail("load it", e);
+                        Fail("load it from " + Place, e);
                         return;
                     }
 #if !WASM_NO_LOADER
@@ -743,6 +754,13 @@ namespace WasmCore
             catch (Exception e)
             {
                 Fail(doing, e);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (e is WasmTrap && e.Message.Contains("ExportNames"))
+                {
+                    string names = string.Join(", ", module.ExportNames);
+                    Warn("it exports " + (names.Length > 500 ? names.Substring(0, 500) + " ..." : names));
+                }
+#endif
 #if !WASM_NO_URL && !WASM_NO_LOADER
                 EndTrial(false);
 #endif
@@ -854,6 +872,10 @@ namespace WasmCore
                             + trap.Message
                             + (trap.Kind == TrapKind.Exit ? " with " + trap.Code : Hint(trap.Message))
                             + Calls(trap)
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+                    // The calls in the script say more than those in C#.
+                    : e is ScriptError script ? script.Message + "\n" + script.Calls.TrimEnd('\n')
+#endif
                     : e is IOException || e is InvalidOperationException || e is NotSupportedException ? e.Message
                     : e.ToString()
             );
@@ -898,13 +920,21 @@ namespace WasmCore
 #endif
             if (isOut)
                 return ". Project Settings > WebAssembly has a tick for each part";
+            if (message.StartsWith("unknown import: guest:", StringComparison.Ordinal))
+#if WASM_GUESTS
+                return ". Call AddTo in Awake: the module starts in Start";
+#else
+                return ". It wants a class of the game: Project Settings > WebAssembly has the tick \"One class for all guests\"";
+#endif
             if (message.StartsWith("unknown import: ", StringComparison.Ordinal))
-                return ", in Awake: the module starts in Start";
+                return ", in Awake: the module starts in Start. Or is the module for a newer version of the game?";
+            if (message.StartsWith("incompatible import", StringComparison.Ordinal))
+                return ". Is the module for another version of the game?";
             if (message.Contains("ComponentFile"))
 #if WASM_COMPONENTS
                 return ". This field takes modules: start a component in C#, with new ComponentFile(file.Bytes)";
 #else
-                return ". Project Settings > WebAssembly has the tick \"Component Model\"";
+                return ". Project Settings > WebAssembly has the tick \"Component Model\", or make a module of it when you publish it: docs/publish-component.md";
 #endif
             if (message.Contains("Limits.Fuel"))
                 return " Limits.Fuel is Million Steps of the component";

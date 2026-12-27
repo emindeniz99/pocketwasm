@@ -156,7 +156,7 @@ static class UnityPart
                 "a broken download is an error of the component",
                 b.Instance == null
                     && b.Error != null
-                    && b.Error.StartsWith("WebAssembly: plugin.wasm: could not load it: "),
+                    && b.Error.StartsWith("WebAssembly: plugin.wasm: could not load it"),
                 b.Error
             );
             b = Signed();

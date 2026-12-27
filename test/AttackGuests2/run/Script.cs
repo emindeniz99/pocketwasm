@@ -580,7 +580,11 @@ static class Script
             )
             {
                 object got = Run(code, "");
-                tests.Check(what, (got + "").StartsWith("ScriptError: TypeError"), got + "");
+                tests.Check(
+                    what,
+                    (got + "").StartsWith("ScriptError: script:1:") && (got + "").Contains(": TypeError"),
+                    got + ""
+                );
             }
         tests.Same(
             "a list of the largest kinds of texts",

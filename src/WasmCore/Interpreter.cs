@@ -540,6 +540,8 @@ namespace WasmCore
 #if WASM_SWITCHING
                     case Op.Switching:
                         to = Switching(f, ++pc, fp, bottom);
+                        // Put of the resumed values may have grown the registers.
+                        s = Stack;
                         if (to == null)
                             goto Resume;
                         at = entry;

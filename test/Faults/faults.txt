@@ -332,18 +332,18 @@ Store.cs
 
 C# and the module call each other without end
 Visit.cs
-< from.level > Math.Min(from.most, limits.Nesting)
-> from.level > 100000
+< if (thread.Level > 0 && thread.Level > Math.Min(thread.Most, limits.Nesting))
+> if (thread.Level > 100000)
 
 each store counts for itself how deep C# and modules call each other
 Visit.cs
-< level = from == null ? 1 : from.level + 1;
-> level = from == null || from != this ? 1 : from.level + 1;
+< thread.Level = level = above + 1;
+> thread.Level = level = level + 1;
 
 a store below with a smaller limit does not count
 Visit.cs
-< most = from == null ? limits.Nesting : Math.Min(from.most, limits.Nesting);
-> most = limits.Nesting;
+< if (above == 0 || limits.Nesting < thread.Most)
+> if (true)
 
 another store has steps of its own
 Visit.cs
@@ -362,8 +362,23 @@ Visit.cs
 
 a store that calls itself through another one pays twice
 Visit.cs
-< Fuel = was.Stood ? was.Fuel : was.Fuel - used;
+< Fuel = was.Level > 0 ? was.Fuel : was.Fuel - used;
 > Fuel = was.Fuel - used;
+
+the last store of a thread counts as one that calls
+Visit.cs
+< return above == 0 ? null : Share(
+> return last == null ? null : Share(
+
+a thread forgets who called when another store comes back
+Visit.cs
+< thread.Last = from.me;
+> ;
+
+something keeps each store alive
+Store.cs
+< me = new WeakReference(this);
+> me = new WeakReference(this); System.Runtime.InteropServices.GCHandle.Alloc(this);
 
 a call does not give the thread back
 Store.cs
@@ -2471,3 +2486,8 @@ a stack that comes back makes the registers grow, and the main loop does not kno
 Stacks.cs
 < if (first == null && had == Stack)
 > if (first == null)
+
+a memory that is too large says fewer megabytes than it needs
+Memory.cs
+< ((min - 1 >> 20 - PageLog) + 1)
+> (min >> 20 - PageLog)

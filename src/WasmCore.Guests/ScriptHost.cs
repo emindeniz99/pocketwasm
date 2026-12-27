@@ -549,6 +549,20 @@ namespace WasmCore
                 calls = line < 0 ? "" : text.Substring(line + 1);
             Exception cause = last != null && message.EndsWith(last.Message, StringComparison.Ordinal) ? last : null;
             last = null;
+            // "    at open (shop:2:8)": JavaScript says the place here only, and the log of a phone often has the message only. So it stands in front, as Lua and Python have it.
+            for (int i = 0, end; i < calls.Length && string.CompareOrdinal(calls, i, "    at ", 0, 7) == 0; i = end + 1)
+            {
+                end = calls.IndexOf('\n', i);
+                if (end < 0)
+                    end = calls.Length;
+                int open = calls.LastIndexOf('(', end - 1, end - i),
+                    from = open < 0 ? i + 7 : open + 1;
+                // A function of the game has no place in the script: the one that called it has.
+                if (string.CompareOrdinal(calls, from, "native)", 0, 7) == 0)
+                    continue;
+                message = calls.Substring(from, end - from).TrimEnd(')') + ": " + message;
+                break;
+            }
             return new ScriptError(message, calls, cause);
         }
 

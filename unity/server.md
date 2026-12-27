@@ -8,7 +8,7 @@ The component [WebAssembly](README.md#use) takes a module from the project, from
 | File | a path on the device; without a root it is below `Application.persistentDataPath`. The folder StreamingAssets of an Android game is no folder of files: use an asset |
 | Url | an address. *Modules from a server* of the settings has to be on, as it is in a new project |
 
-**A module of a server stays on the device** under the name in *Signed Name*, also without a key. The next start does not ask the server and works without a network. Raise *Lowest Version* to get a newer module, and put that one on the server first: until it is there, nothing runs, and each start asks again. For that the file has to say its version, which `sign.mjs` writes into it, also without a key. The validator checks a file when
+**A module of a server stays on the device** under the name in *Signed Name*, also without a key. The next start does not ask the server and works without a network; a development build says so in the Console. Raise *Lowest Version* to get a newer module, and put that one on the server first: until it is there, nothing runs, and each start asks again. For that the file has to say its version, which `sign.mjs` writes into it, also without a key. The validator checks a file when
 it comes and not at each start. When the device has no room, the module runs, and the Console says that it was not kept.
 A kept module belongs to its server, all before the third slash of the address. So a phone that had the build for your test server asks the real one. An address that sends on to another one is an error.
 

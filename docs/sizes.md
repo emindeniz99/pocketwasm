@@ -1,6 +1,6 @@
 # What each part adds to a game
 
-`tools/sizes.py` measured this and wrote it, for the core `056fce20df7e7745`: `tools/sizes.py check` fails when the code is another one. The numbers are bytes: what a game for ARM64 with Android's `-Os` has more than the same game without the engine, machine code and metadata, each zipped, by the il2cpp of Unity 6000.0.
+`tools/sizes.py` measured this and wrote it, for the core `801e10a4a343efdd`: `tools/sizes.py check` fails when the code is another one. The numbers are bytes: what a game for ARM64 with Android's `-Os` has more than the same game without the engine, machine code and metadata, each zipped, by the il2cpp of Unity 6000.0.
 Unity's own C++ is not in them.
 
 **Minimal is the column that counts: it is what Unity does when nobody chooses.** With IL2CPP a new project of 2022.3 and of 6000.0 has the stripping level Minimal ([Unity](https://docs.unity3d.com/2022.3/Documentation/Manual/ManagedCodeStripping.html)), *IL2CPP Code Generation: Faster runtime* ([Unity](https://docs.unity3d.com/2022.3/Documentation/Manual/IL2CPP.html)), the C++ configuration Release and the incremental collector, and these numbers are measured so. New projects of four versions [print the same](research/scripts/unity-defaults/defaults.txt), and Unity gives il2cpp no option `EnableFullSharing` then. Android in 2022.3 has Mono until somebody chooses IL2CPP, which the stores need. **In real builds the package added 2 to 5 KB more than here,** 203 to 207 KB for Full on Android and iOS ([measured](research/2026-12-27-the-size-in-real-projects.md)).
@@ -42,15 +42,16 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 
 | What it pays for it | Symbol | Minimal | High |
 |---|---|---:|---:|
-| Translated modules | `WASM_LOWERED` | 2752 | 3424 |
-| Programs for threads | `WASM_ATOMICS` | 3805 | 3898 |
-| The browser's engine | `WASM_BROWSER` | 834 | 764 |
-| Signed modules | `WASM_SIGNATURES` | 6764 | 9095 |
-| One class for all guests | `WASM_GUESTS` | 49030 | 39137 |
-| Component Model | `WASM_COMPONENTS` | 99875 | 93296 |
-| Proposals that can still change | `WASM_PROPOSALS` | 4560 | 4261 |
-| The instructions of the stack switching proposal | `WASM_SWITCHING` | 5396 | 5644 |
-| Modules as C#, only the place for them | `WASM_COMPILED` | 7818 | 2682 |
+| Translated modules | `WASM_LOWERED` | 6521 | 5641 |
+| Programs for threads | `WASM_ATOMICS` | 2434 | 2906 |
+| The browser's engine | `WASM_BROWSER` | 108 | 234 |
+| Signed modules | `WASM_SIGNATURES` | 6428 | 8857 |
+| One class for all guests | `WASM_GUESTS` | 45367 | 36170 |
+| Component Model | `WASM_COMPONENTS` | 100079 | 93204 |
+| Proposals that can still change | `WASM_PROPOSALS` | 3135 | 3141 |
+| The instructions of the stack switching proposal | `WASM_SWITCHING` | 4533 | 5221 |
+| Modules as C#, only the place for them | `WASM_COMPILED` | 8857 | 2482 |
+| Component Model without async, in a game without the validator |  | 65417 | 61512 |
 
 The line about translated modules is on top of Tiny, for a game with Full has no use for them.
 
@@ -59,7 +60,7 @@ The line about translated modules is on top of Tiny, for a game with Full has no
 | Numbers, control, tables, bulk memory, and nothing else | all of `WASM_NO_..` | 67742 | 58990 |
 | The same with the validator | | 71796 | 65250 |
 
-`UnityWebRequest` adds 135156 bytes with Minimal and 231151 with High to a game that does not use it yet, and Unity's C++ behind it: on a phone 620 KB together.
+`UnityWebRequest` adds 135156 bytes with Minimal and 231151 with High to a game that does not use it yet, and Unity's C++ behind it: in an APK 550 to 620 KB together. The tick *Modules from a server* brings it in. Without that tick a game that asks no server has none of it.
 
 In a WebGL build Full adds 148 KB with gzip, which Unity takes by itself, and 113 with Brotli; Tiny adds 101 and 73 ([measured](research/2026-12-27-the-size-in-webgl.md) on 2026-12-27 by `WEB=js tools/sizes.py try FULL TINY`).
 

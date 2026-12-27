@@ -20,6 +20,7 @@ for part in $parts; do case $part in
       [ -d "$core/tools/scripts/panel/node_modules" ] || npm ci --prefix "$core/tools/scripts/panel" --ignore-scripts --no-audit --no-fund >&2
       # Made elsewhere and then moved, so a run that is killed leaves no half panel for the next one.
       [ -f "$made/tools.js" ] || { half="$(mktemp -d "$bin/half.XXXX")"; NODE_NO_WARNINGS=1 node "$core/tools/scripts/panel/build.mjs" -o "$half/panel" > /dev/null && mv -T "$half/panel" "$made"; rm -r "$half"; }
+      [ -f "$made/tools.js" ] || { echo "FAILED panel: it was not built, the reason stands above"; code=1; continue; }
       start panel timeout 200 node "$here/scripts/panel.mjs" "$here/known.txt" "$made"; fi ;;
   unity) [ ! -f "$bin/unity/bin/unity.dll" ] || { mkdir "$out/unity"; start unity env -C "$out/unity" timeout 100 dotnet "$bin/unity/bin/unity.dll" "$here/known.txt" "$bin/package" "$bin/unity-modules" "$bin/modules"; } ;;
 esac; done

@@ -29,22 +29,22 @@ The tests are the official ones, without those about the text format. For 50 of 
 
 | Part | KB, Minimal | KB, High | |
 |---|---:|---:|---|
-| Memory in pieces | 1.1 | 1.0 | memory takes room where it was written; some 2% of time ([docs/memory.md](memory.md)) |
-| Modules that a tool made simple, with objects (`WASM_LOWERED`, on top of Tiny) | 2.8 | 3.4 | in the place of garbage collection, exceptions and SIMD: [tools/lower](../tools/lower/README.md) |
-| Saved states | 6.8 | 8.6 | with the saved starts |
-| Saved starts | 2.6 | 2.4 |  |
-| Modules as C#, only the place for them (`WASM_COMPILED`) | 7.8 | 2.7 | [tools/to-csharp](../tools/to-csharp/README.md) |
-| Pausing | 10.4 | 11.2 | 2% of time |
-| Stacks for a plugin | 7.3 | 8.2 | many calls of one module by turns: [docs/stacks.md](stacks.md) |
-| Joining | 5.2 | 7.8 |  |
-| The calls of a trap | 3.7 | 4.9 | which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line |
-| Files and the rest for plugins (Services) | 13.4 | 12.3 |  |
-| WASI without files | 4.9 | 6.8 |  |
-| Kept modules (Loader) | 5.2 | 6.2 | programs that already use files get it for almost nothing |
-| Modules from a server, in the component | 5.7 | 7.0 |  |
-| Signatures with Ed25519 | 6.8 | 9.1 | no expert has checked it |
-| Component Model | 99.9 | 93.3 | [docs/components.md](components.md) |
-| **The package with all of it**, without the lines with a define that adds | 197.8 | 191.8 |  |
+| Memory in pieces | 2.2 | 1.3 | memory takes room where it was written; 3% of time ([docs/memory.md](memory.md)) |
+| Modules that a tool made simple, with objects (`WASM_LOWERED`, on top of Tiny) | 6.5 | 5.6 | in the place of garbage collection, exceptions and SIMD: [tools/lower](../tools/lower/README.md) |
+| Saved states | 6.1 | 7.2 | with the saved starts |
+| Saved starts | 2.7 | 2.4 |  |
+| Modules as C#, only the place for them (`WASM_COMPILED`) | 8.9 | 2.5 | [tools/to-csharp](../tools/to-csharp/README.md) |
+| Pausing | 7.0 | 6.2 | no time that can be measured |
+| Stacks for a plugin | 6.9 | 7.9 | many calls of one module by turns: [docs/stacks.md](stacks.md) |
+| Joining | 5.5 | 6.1 |  |
+| The calls of a trap | 4.8 | 3.3 | which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line |
+| Files and the rest for plugins (Services) | 25.6 | 24.1 |  |
+| WASI without files | 5.2 | 4.4 |  |
+| Kept modules (Loader) | 4.5 | 3.7 | programs that already use files get it for almost nothing |
+| Modules from a server, in the component | 3.9 | 3.8 |  |
+| Signatures with Ed25519 | 6.4 | 8.9 | no expert has checked it |
+| Component Model | 100.1 | 93.2 | [docs/components.md](components.md) |
+| **The package with all of it**, without the lines with a define that adds | 203.5 | 196.4 |  |
 
 ## What is not there
 

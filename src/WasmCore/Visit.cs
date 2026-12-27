@@ -3,11 +3,15 @@ using System.Runtime.CompilerServices;
 
 namespace WasmCore
 {
-    // One for each thread, so that a call asks for the thread once: IL2CPP looks it up each time, and that takes 10 ns.
+    // One for each thread, so that a call asks for the thread once, which takes 5 ns as IL2CPP code. Each reference that is written costs as much, because the collector has to hear of it. So a call that begins alone writes numbers, and a reference only when another store ran before.
     sealed class OnThread
     {
-        // The store whose call runs, or null.
-        public Store Runs;
+        // How many calls from C# stand on it, and the smallest Limits.Nesting of their stores.
+        public int Level,
+            Most;
+
+        // The store whose call was the newest. It says nothing when Level is 0: nobody puts it back then. Weak, so that a thread keeps no store alive.
+        public WeakReference Last;
     }
 
     // What a call from C# changes for the thread, and how it was before.
@@ -15,7 +19,6 @@ namespace WasmCore
     {
         public int Level,
             Most;
-        public bool Stood;
 
         // When another store calls: the steps that this one got, and what it had itself.
         public long Gave,
@@ -32,12 +35,9 @@ namespace WasmCore
         [ThreadStatic]
         static OnThread here;
 
-        // Where the newest call of this store stands: how many calls from C# there are on the thread up to it, and the smallest Limits.Nesting of their stores.
-        int level,
-            most;
-
-        // Whether one of its calls is on this thread.
-        bool stands;
+        // OnThread.Level where the newest call of this store stands, for the main loop. 0 when none does.
+        int level;
+        readonly WeakReference me;
 
         const string TooDeep = "C# and the module call each other too deep: Limits.Nesting";
 
@@ -45,7 +45,7 @@ namespace WasmCore
         // The store whose call runs on this thread, or null.
         internal static Store Caller
         {
-            get { return here?.Runs; }
+            get { return here != null && here.Level > 0 ? (Store)here.Last.Target : null; }
         }
 
         // The steps that the newest call from another store had left at its end.
@@ -59,30 +59,36 @@ namespace WasmCore
         }
 
         // Asks before anything changes, for then nothing has to go back.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         OnThread Here()
         {
             OnThread thread = here ?? NewThread();
-            Store from = thread.Runs;
-            if (from != null && from.level > Math.Min(from.most, limits.Nesting))
+            if (thread.Level > 0 && thread.Level > Math.Min(thread.Most, limits.Nesting))
                 Fail.Limit(TooDeep);
             return thread;
         }
 
-        // Nothing in here throws: the try that puts it back begins behind it. slices: whether the call can stop, so that it has the steps of a slice and those of the next ones in reserve.
-        void Come(OnThread thread, Store from, ref Visit was, bool slices)
+        // Gives the other store that calls, or null. Nothing in here throws: the try that puts it back begins behind it. slices: whether the call can stop, so that it has the steps of a slice and those of the next ones in reserve.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        Store Come(OnThread thread, ref Visit was, bool slices)
         {
+            int above = thread.Level;
             was.Level = level;
-            was.Most = most;
-            was.Stood = stands;
-            was.Gave = -1;
-            level = from == null ? 1 : from.level + 1;
-            most = from == null ? limits.Nesting : Math.Min(from.most, limits.Nesting);
-            stands = true;
-            if (from == this)
-                return;
-            thread.Runs = this;
-            if (from == null)
-                return;
+            was.Most = thread.Most;
+            if (above == 0 || limits.Nesting < thread.Most)
+                thread.Most = limits.Nesting;
+            thread.Level = level = above + 1;
+            WeakReference last = thread.Last;
+            if (last == me)
+                return null;
+            thread.Last = me;
+            return above == 0 ? null : Share((Store)last.Target, ref was, slices);
+        }
+
+        // The steps for a call from another store.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        Store Share(Store from, ref Visit was, bool slices)
+        {
             was.Fuel = Fuel;
             long left = from.Fuel;
 #if !WASM_NO_PAUSE
@@ -108,18 +114,24 @@ namespace WasmCore
 #if WASM_COMPILED
             room = Math.Min(room, from.room);
 #endif
+            return from;
         }
 
         // After nesting is what it was.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void GoBack(OnThread thread, Store from, ref Visit was)
         {
-            if (from != this)
-                thread.Runs = from;
+            thread.Level--;
+            thread.Most = was.Most;
             level = was.Level;
-            most = was.Most;
-            stands = was.Stood;
-            if (was.Gave < 0)
-                return;
+            if (from != null)
+                Pays(thread, from, ref was);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void Pays(OnThread thread, Store from, ref Visit was)
+        {
+            thread.Last = from.me;
 #if !WASM_NO_SERVICES
             Unused = Fuel;
 #endif
@@ -133,7 +145,7 @@ namespace WasmCore
             used = Math.Max(0, used);
             // One that stands further down on the thread pays when the one that it called does.
             if (nesting > 0)
-                Fuel = was.Stood ? was.Fuel : was.Fuel - used;
+                Fuel = was.Level > 0 ? was.Fuel : was.Fuel - used;
             from.Pay(used);
         }
 

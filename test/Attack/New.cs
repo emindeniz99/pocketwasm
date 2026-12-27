@@ -439,6 +439,8 @@ static class New
                 .Export("m", 2, 0)
                 .Bytes()
         );
+        // Those that wait are woken in any order.
+        store.AnyOrder = true;
         var one = new Instance(module, null, store);
         var memory = (Memory)one.Export("m");
         var random = new Random(5);
