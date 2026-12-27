@@ -1,4 +1,4 @@
-// The plugin for WASI and the functions below it: wasi TESTS PLUGIN.wasm FOLDER FILES.wasm [-known FILE]. TESTS is what prepare.py prints: the official tests. FOLDER is an empty one that this may fill.
+// The plugin for WASI and the functions below it: wasi TESTS PLUGIN.wasm FOLDER FILES.wasm [-known FILE [-few]]. TESTS is what prepare.py prints: the official tests. FOLDER is an empty one that this may fill. -few: a twentieth of the random rounds, for a phone, where each of 63,000 flushes takes 6 ms.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -33,7 +33,29 @@ static partial class Program
     {
         string r = Path.Combine(folder, "f" + folders++);
         Directory.CreateDirectory(r);
+        made.Add(r);
         return r;
+    }
+
+    // The folders of a test go when it found nothing wrong: a phone would keep 25,000 files. but: this one is still wanted.
+    static readonly List<string> made = new List<string>();
+    static int before;
+
+    static void Clear(string but = null)
+    {
+        foreach (string one in made)
+            if (wrong == before && one != but && Directory.Exists(one))
+                Directory.Delete(one, true);
+        made.Clear();
+        if (but != null)
+            made.Add(but);
+        before = wrong;
+    }
+
+    static void Do(Action test)
+    {
+        test();
+        Clear();
     }
 
     static string[] Texts(string s)
@@ -59,27 +81,29 @@ static partial class Program
             Cuts(int.Parse(a[5]), int.Parse(a[6]));
             return wrong == 0 ? 0 : 1;
         }
+        int part = a.Length > 6 && a[6] == "-few" ? 20 : 1;
         Official(a[0], plugin, a.Length > 5 ? a[5] : null, false);
         Official(a[0], plugin, a.Length > 5 ? a[5] : null, true);
         Console.WriteLine("official: " + tests + " tests, " + wrong + " wrong");
-        Paths();
-        Files();
-        Ends();
-        Fails(plugin);
-        Damaged();
-        Lies();
-        Twice(1, 100);
-        Cuts(1, 60);
-        Full();
-        Limited();
-        Room();
-        Costs();
-        Preview1(plugin);
-        Streams(plugin, system);
-        Streams(plugin, null);
-        Alone();
-        Real();
-        Linking();
+        Do(Paths);
+        Do(Files);
+        Do(Ends);
+        Do(() => Fails(plugin));
+        Do(() => Damaged(3000 / part));
+        Do(Lies);
+        // 25 rounds have each accident after each other one.
+        Do(() => Twice(1, Math.Max(25, 100 / part)));
+        Do(() => Cuts(1, 60 / part));
+        Do(Full);
+        Do(Limited);
+        Do(Room);
+        Do(Costs);
+        Do(() => Preview1(plugin));
+        Do(() => Streams(plugin, system));
+        Do(() => Streams(plugin, null));
+        Do(Alone);
+        Do(Real);
+        Do(Linking);
         Console.WriteLine(tests + " tests, " + wrong + " wrong");
         return wrong == 0 ? 0 : 1;
     }
@@ -1249,7 +1273,7 @@ static partial class Program
     }
 
     // An index that somebody changed and whose sum is right counts as damaged: no names, no exception, and the game goes on.
-    static void Damaged()
+    static void Damaged(int rounds)
     {
         string root = New();
         var services = new Services { Files = system, Folder = root };
@@ -1424,7 +1448,7 @@ static partial class Program
         }
         // At random: never an exception, and never without end.
         var random = new Random(3);
-        for (int i = 0; i < 3000; i++)
+        for (int i = 0; i < rounds; i++)
         {
             byte[] b = (byte[])good.Clone();
             for (int n = random.Next(1, 4); n > 0; n--)
@@ -1785,6 +1809,7 @@ static partial class Program
             return good && Directory.GetFiles(disk).Length == 0;
         }
         var module = new Module(Module_(0));
+#if !WASM_NO_SAVED_START
         var start = new SavedStart(Path.Combine(disk, "state"), 1);
         for (int i = 0; i < 2; i++)
         {
@@ -1795,6 +1820,7 @@ static partial class Program
                 "a state that finds no room"
             );
         }
+#endif
         var loader = new Loader(disk, null);
         loader.Keep("plugin", 1, Module_(1000));
         Check(EndOf(() => loader.Keep("plugin", 2, Module_(large))) == "IOException", "a plugin that finds no room");
@@ -1861,12 +1887,14 @@ static partial class Program
             Same(setrlimit(size, ref less), 0, "a lower one");
             Check(app["move", a, 0, most + 1, 1, 0] < 0, "a file whose bytes are too many");
             Check(EndOf(() => app.Services.WriteFile("long", new byte[most + 1])) == "IOException", "WriteFile");
+#if !WASM_NO_SAVED_START
             var start = new SavedStart(Path.Combine(New(), "state"), 1);
             Check(
                 EndOf(() => start.Start(module, null, () => new Store(), one => one.Call("fill"))) == ""
                     && start.NotSaved is IOException,
                 "a state that is too long"
             );
+#endif
             Check(
                 EndOf(() => loader.Keep("plugin", 1, new Build().Add(11, 1, 0xA8, 0x46, new byte[most]).Bytes()))
                     == "IOException",
@@ -2465,10 +2493,12 @@ static partial class Program
         Same(one.Call("go"), 21, "after the link");
         Same(one.Call("table"), 20, "through a table that had the function before");
         Same(one.Call("again"), 20, "an import that is exported");
+#if !WASM_NO_SNAPSHOTS
         // A state knows the function in the table, which has the number of the missing one.
         byte[] state = one.Save();
         one.Restore(state);
         Same(one.Call("table"), 20, "a state after the link");
+#endif
         // Another link over the first one: code that was made before, the table and the export have the new one, and what counts stays the same.
         Module late = new Module(
             new Build()

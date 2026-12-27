@@ -93,6 +93,11 @@ static class Program
     {
         string package = Path.GetFullPath(a[0]);
         modules = Path.GetFullPath(a[1]);
+        // The package as a project has it.
+        string inProject = "Packages/com.emindeniz99.csharp-wasm-core/Engines";
+        Directory.CreateDirectory(inProject);
+        foreach (string file in Directory.GetFiles(Path.Combine(package, "Engines"), "*.wasm"))
+            File.Copy(file, Path.Combine(inProject, Path.GetFileName(file)), true);
         foreach (string folder in new[] { "Assets", "persistent", "cache" })
         {
             if (Directory.Exists(folder))
@@ -114,10 +119,15 @@ static class Program
                 NewVersions,
 #endif
                 Prints,
+                Alone,
                 Parts,
                 Translated,
                 Continues,
                 Anew,
+                Listeners,
+                Versions,
+                Hints,
+                Changes,
 #if !WASM_NO_PAUSE
                 Begins,
 #endif
@@ -126,6 +136,7 @@ static class Program
                 Imports,
                 Page,
                 Guests,
+                Fast,
             }
         )
         {
@@ -744,9 +755,9 @@ static class Program
         dies(new[] { 5, 1 });
         three = go(5, 0);
         Is(
-            "it ended in the one before too: once with nothing",
-            runs(three) + three.Error.Contains("version 1 ended"),
-            "nothing, asked 0True"
+            "it ended in the one before too: the server gives 5 again, which is not started: once with nothing",
+            runs(three) + three.Error.Contains("version 5 ended the last time"),
+            "nothing, asked 1True"
         );
         Is("then again, too", all("trial-*").Length + runs(go(5, 0)), "05, asked 0");
         UnityWebRequest.Server[url] = file(6);
@@ -911,13 +922,29 @@ static class Program
                 )
         );
 #elif UNITY_EDITOR || DEVELOPMENT_BUILD
-		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write. This is WASI: take the class Wasi or Services. Project Settings > WebAssembly has a tick for each part");
+		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write. This is WASI: take the class Wasi or Services. plugins/languages/alone of the repository puts it into the program, or Project Settings > WebAssembly has the tick \"WASI\"");
 #else
         Is(
             "without WASI",
             Lines(),
             "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write. This is WASI: take the class Wasi or Services"
         );
+#endif
+    }
+
+    // A program that asks for nothing but what the component has by itself, as alone.mjs makes them: it prints, and a stack of its own goes on in the middle.
+    static void Alone()
+    {
+#if !WASM_NO_SERVICES && !WASM_NO_STACKS
+        Make("alone", "", "_start");
+        Frames(1);
+        Is("a program that a server brings", Lines(), "alone: one | alone: two");
+        // The game's own function goes before that of the component.
+        WasmBehaviour b = Make("alone", "", "_start");
+        string own = "";
+        b.Imports.Add("app", "move", "iiiil:i", c => (own += c.Text(1)).Length);
+        Frames(1);
+        Is("with a function of the game", own + Lines(), "one\ntwo\n");
 #endif
     }
 
@@ -992,14 +1019,14 @@ static class Program
         WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Asset("translated"));
         string said = Lines();
         Frames(1);
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
         b.Call("churn", 100);
         Is("translated, with its tick", said + Lines() + b.Call("keep", 10) + " " + b.Call("sum"), "110 110");
 #elif UNITY_EDITOR
         Is(
             "translated, without its tick, at the import",
             said,
-            "Import error: Assets/translated.wasm: Unlinkable: the module was translated by tools/lower and needs WASM_LOWERED. It is the tick \"Translated modules\" in Project Settings > WebAssembly"
+            "Import error: Assets/translated.wasm: Unlinkable: the module was translated by tools/lower, and WASM_NO_LOWERED took what it needs out of this build. It is the tick \"Translated modules\" in Project Settings > WebAssembly"
         );
         Is(
             "and in the game",
@@ -1093,6 +1120,258 @@ static class Program
         Is("from its own call for a frame", calls + " " + b.Error, "2 ");
 #endif
         Lines();
+    }
+
+    static void Listeners()
+    {
+        int started = 0;
+        Action<WasmBehaviour> count = x => started++;
+        WasmBehaviour b = Make("test");
+        b.Started += count;
+        b.Started += count;
+        b.Started -= count;
+        Frames(1);
+        b.Started += null;
+        Is("one who listens no more, and nobody who listens later", started + Lines(), "1");
+        // A module that did not start says so to who calls it, and Start does not load it again.
+        b = Make("test", "none");
+        b.Load();
+        string said = Lines();
+        Frames(1);
+        try
+        {
+            b.Call("frames");
+            Is("a call of a module that did not start", "no exception", "");
+        }
+        catch (InvalidOperationException e)
+        {
+            Is("a call of a module that did not start", "Error: " + e.Message == said.Split(" | ")[0], true);
+        }
+        Is("it is not loaded a second time", Lines(), "");
+        // A start function that ends the program: with 0 all is well.
+        foreach (int code in new[] { 0, 3 })
+        {
+            b = WasmBehaviour.Create(new GameObject(), Asset("test"));
+            b.StartFunction = "frame";
+            b.Imports.Add("game", "add", "ii:i", c =>
+                throw new WasmTrap(TrapKind.Exit, "the program ended itself", null, code)
+            );
+            Frames(1);
+            Is(
+                "a start function that ends with " + code,
+                (b.Instance != null) + Lines(),
+                code == 0
+                    ? "True"
+                    : "FalseError: WebAssembly: test: could not call frame: Exit: the program ended itself with 3"
+            );
+        }
+        b = WasmBehaviour.Create(new GameObject(), Asset("test"));
+        b.StartFunction = "frame";
+        b.Imports.Add("game", "add", "ii:i", c => throw new InvalidCastException("mine"));
+        Frames(1);
+        Is(
+            "an exception of the game in a start function",
+            Lines().StartsWith("Error: WebAssembly: test: could not call frame: System.InvalidCastException: mine"),
+            true
+        );
+    }
+
+    // Files say their version and their name, also without a signature.
+    static void Versions()
+    {
+#if !WASM_NO_LOADER
+        Func<string, string, int, int, string> load = (file, name, lowest, highest) =>
+        {
+            var b = new GameObject().AddComponent<WasmBehaviour>();
+            (b.Source, b.Place) = (WasmSource.File, Path.Combine(modules, file + ".wasm"));
+            (b.SignedName, b.LowestVersion, b.HighestVersion) = (name, lowest, highest);
+            b.Imports.Add("game", "seen", ":", c => 0).Add("game", "add", "ii:i", c => 0);
+            Frames(1);
+            string start = "Error: WebAssembly: " + file + ".wasm: could not load it: ",
+                said = Lines();
+            return said.StartsWith(start) ? said.Substring(start.Length) : (b.Instance != null) + said;
+        };
+        Is("version 5 where 5 is the lowest and the highest", load("event5", "event", 5, 5), "True");
+        Is("without a name", load("event5", "", 0, 0), "True");
+        Is("too new", load("event5", "event", 0, 4), "it is version 5, and Highest Version is 4");
+        Is("too old", load("event5", "event", 6, 0), "it is version 5, and Lowest Version is 6");
+        Is("another name", load("event5", "shop", 0, 0), "the file says that it is \"event\" and not \"shop\"");
+        Is("no version, and none is asked for", load("test", "event", 0, 0), "True");
+        Is(
+            "no version where one is asked for",
+            load("test", "event", 1, 0),
+            "Lowest Version is 1, and the file does not say its version: node tools/sign.mjs about NAME VERSION IN.wasm OUT.wasm"
+        );
+#endif
+    }
+
+    // What the Console says besides, in the editor and in a build for development.
+    static void Hints()
+    {
+        foreach (
+            var (file, says, hint) in new[]
+            {
+#if WASM_NO_SIMD
+                (
+                    "simd",
+                    "the module needs a part that WASM_NO_SIMD took out of this build",
+                    ". Project Settings > WebAssembly has a tick for each part"
+                ),
+#endif
+                (
+                    "component",
+                    "unknown binary version: a component, for ComponentFile and WASM_COMPONENTS",
+#if WASM_COMPONENTS
+                    ". This field takes modules: start a component in C#, with new ComponentFile(file.Bytes)"
+#else
+                    ". Project Settings > WebAssembly has the tick \"Component Model\", or make a module of it when you publish it: docs/publish-component.md"
+#endif
+                ),
+            }
+        )
+        {
+            From(WasmSource.File, Path.Combine(modules, file + ".wasm"));
+            Frames(1);
+            Is(
+                "a hint for " + file,
+                Lines(),
+                "Error: WebAssembly: " + file + ".wasm: could not load it: Malformed: " + says + Field(hint)
+            );
+        }
+        // A program with a main that nothing calls, and the ways to call it.
+        const string start =
+            "Warning: WebAssembly: program: it is a program with a main, and nothing starts it. Write _start into Start Function";
+        WasmBehaviour.Create(new GameObject(), Asset("program"));
+        Frames(1);
+        Is("a main that nothing calls", Lines(), Field(start));
+        WasmBehaviour.Create(new GameObject(), Asset("program")).FrameFunction = "_start";
+        Frames(2);
+        Is("a main as the function for a frame", Lines(), "");
+        WasmBehaviour.Create(new GameObject(), Asset("program")).Started += x => x.Call("_start");
+        Frames(1);
+        Is("a main that the game calls", Lines(), "");
+        // A module without _initialize whose first start has nothing to do.
+        var saves = WasmBehaviour.Create(new GameObject(), Asset("program")).gameObject.AddComponent<WasmSavedStart>();
+        Frames(1);
+#if WASM_NO_SNAPSHOTS || WASM_NO_SAVED_START
+        const string never =
+            "Warning: WebAssembly: program: saved starts are not in this game, so it begins from the front each time. Project Settings > WebAssembly has the tick \"Saved starts\"";
+        Is("a saved start of nothing", saves.WasSaved + Lines(), "False" + Field(never));
+#else
+        Is("a saved start of nothing", saves.WasSaved + Lines(), "False");
+#endif
+        WasmBehaviour.Create(new GameObject(), Asset("names")).StartFunction = "none";
+        Frames(1);
+        string said = Lines();
+        Is(
+            "many long names are cut",
+            said.Contains("it exports a name of twenty 10, ")
+                + " "
+                + said.EndsWith(" ...")
+                + " "
+                + (said.Split(" | ").Last().Length < 600),
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            "True True True"
+#else
+            "False False True"
+#endif
+        );
+    }
+
+    // What somebody changes while the game plays.
+    static void Changes()
+    {
+#if UNITY_EDITOR
+        WasmBehaviour b = Make("test", "frame");
+        Frames(2);
+        b.FrameFunction = "frame_float";
+        Frames(1);
+        const string changed =
+            "Warning: WebAssembly: test: Frame Function has changed and counts from the next Load(), or press Play again";
+        Is("another Frame Function, once", Lines(), changed);
+        b.FrameFunction = "frame_double";
+        Frames(1);
+        Is("and not for each letter", Lines() + b.Call("frames"), "4");
+        // One that failed since has no function to compare.
+        b = Make("test", "frame");
+        Frames(1);
+        b.StartFunction = "none";
+        b.Load();
+        b.FrameFunction = "frame_float";
+        Lines();
+        Frames(1);
+        Is("another Frame Function after an error", Lines(), "");
+        // "Recompile And Continue Playing": Unity makes a new object, which has only what it can save.
+        const BindingFlags own = BindingFlags.Instance | BindingFlags.NonPublic;
+        b = Make("test", "frame");
+        FieldInfo loaded = typeof(WasmBehaviour).GetField("hasLoaded", own),
+            same = typeof(WasmBehaviour).GetField("isSame", own);
+        Frames(1);
+        MethodInfo enable = typeof(WasmBehaviour).GetMethod("OnEnable", own);
+        enable.Invoke(b, null);
+        Is("switched off and on", Lines(), "");
+        bool isSaved = loaded.GetCustomAttribute<NonSerializedAttribute>() == null && (bool)loaded.GetValue(b);
+        same.SetValue(b, false);
+        enable.Invoke(b, null);
+        Is(
+            "the code was compiled anew",
+            isSaved + Lines(),
+            "TrueWarning: WebAssembly: test: the code was compiled while the game played, and the module is gone: press Play again"
+        );
+#endif
+        // The function for a frame has the game load another module, and throws then: that is not about the other one.
+        WasmBehaviour one = WasmBehaviour.Create(new GameObject(), Asset("test"));
+        one.FrameFunction = "frame";
+        int calls = 0;
+        one.Imports.Add("game", "add", "ii:i", c =>
+        {
+            if (++calls > 1)
+                return 5;
+            one.Load();
+            throw new InvalidCastException("mine");
+        });
+        try
+        {
+            Frames(1);
+            Is("an exception behind Load", "none", "");
+        }
+        catch (TargetInvocationException e)
+        {
+            Is("an exception behind Load", e.InnerException.Message, "mine");
+        }
+        Frames(1);
+        Is("the new one has its frames", one.Error + one.Call("frames") + Lines(), "5");
+#if !WASM_NO_PAUSE
+        // The same, and the other one does not start. The rest of the call is gone with its module.
+        one = Make("calls", "again");
+        one.MillionStepsPerFrame = 0.001f;
+        one.Imports.Add("game", "ask", ":i", c =>
+        {
+            one.StartFunction = "none";
+            one.Load();
+            return 0;
+        });
+        Frames(3);
+        string said = Lines();
+        Is(
+            "a module that does not start, from the call of another one",
+            (one.Instance == null)
+                + " "
+                + said.StartsWith("Error: WebAssembly: calls: could not call none")
+                + said.Contains("not called any more"),
+            "True TrueFalse"
+        );
+        // A function for a frame that waits for the game lets a call in.
+        one = Make("calls", "ask");
+        Pending asks = null;
+        one.Imports.Add("game", "ask", ":i", c =>
+        {
+            asks = c.Wait();
+            return 0;
+        });
+        Frames(2);
+        Is("a call beside one that waits", one.Call("count") + Lines() + (asks != null), "0True");
+#endif
     }
 
 #if !WASM_NO_PAUSE
@@ -1250,6 +1529,43 @@ static class Program
             ""
 #endif
         );
+        // One that this component began and that waits for the same is no other script that goes on.
+        one = calls("frame");
+        Frames(1);
+        one.Instance.Begin("solve", large).RunFor(0.1);
+        one.Begin("solve", say, 3);
+        Frames(30);
+        Is(
+            "a call that nobody runs any more, in front of one of the component",
+            Lines().Split(". ")[0],
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            "Warning: WebAssembly: calls: frame is not called, because a call that another script began stands in the middle of its work for 5 seconds"
+#else
+            ""
+#endif
+        );
+        // Who hears of the end of a call begins the next one, which waits for the next frame.
+        one = calls("frame");
+        Frames(1);
+        said = "";
+        one.Begin("solve", (call, error) => one.Begin("solve", say, 3), 1);
+        Frames(1);
+        Is("a call that begins at the end of another one", said, "");
+        Frames(1);
+        Is("comes with the next frame", said + Lines(), "3 ; ");
+        // Who hears of the end of a call throws, or takes the component away.
+        one = calls("frame");
+        Frames(1);
+        said = "";
+        one.Begin("solve", (call, error) => throw new InvalidCastException("mine"), 1);
+        one.Begin("solve", say, 2);
+        Frames(1);
+        Is("an exception in done", said + Lines().Split('\n')[0], "2 ; Exception: mine");
+        said = "";
+        one.Begin("solve", (call, error) => UnityEngine.Object.Destroy(one.gameObject), 1);
+        one.Begin("solve", say, 2);
+        Frames(1);
+        Is("the component goes in done", said + Lines(), "0 calls is gone; ");
         one = calls("frame");
         Frames(1);
         one.MillisecondsPerFrame = 0.01f;
@@ -1356,10 +1672,19 @@ static class Program
             true
         );
 #else
-        Is("without saved states each start is a first one", start(1, "") + "," + start(1, ""), first + "," + first);
+        string told = Field(
+            "Warning: WebAssembly: test: saved starts are not in this game, so it begins from the front each time. Project Settings > WebAssembly has the tick \"Saved starts\""
+        );
+        Is(
+            "without saved states each start is a first one, and the component says so once",
+            start(1, "") + "," + start(1, ""),
+            first + told + "," + first + told
+        );
 #endif
         WasmBehaviour wrong = Make("test");
         wrong.gameObject.AddComponent<WasmSavedStart>().Functions = new[] { "nobody" };
+        // What it says when the build has no saved starts.
+        Lines();
         Frames(1);
         Is(
             "an error of the first start",
@@ -1415,6 +1740,16 @@ static class Program
             true
         );
         Is("a checked one is not checked again", Asset("test").isChecked, true);
+        // The mark says whether the component checks it. A wrong module that has it does what it likes.
+        foreach (bool isChecked in new[] { false, true })
+        {
+            file = Asset("invalid");
+            Lines();
+            file.isChecked = isChecked;
+            WasmBehaviour.Create(new GameObject(), file);
+            Frames(1);
+            Is("a wrong module, checked " + isChecked, Lines().Contains("could not load it: Invalid: "), !isChecked);
+        }
 #endif
         // A field that does nothing for this source is not there.
         var b = new WasmBehaviour();
@@ -1457,6 +1792,25 @@ static class Program
 
     static void Page()
     {
+        const string tiny =
+            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_URL";
+        // The line that makes Tiny the choice of a new project, turned and not turned. One that has chosen keeps it, also when that was Full.
+        Directory.CreateDirectory("ProjectSettings");
+        Func<bool, string> begins = isTiny =>
+        {
+            WasmSettings.Begin(isTiny);
+            return PlayerSettings.Defines.TryGetValue("Android", out string[] all) ? string.Join(" ", all) : "-";
+        };
+        Is("a new project with Full", begins(false) + File.Exists("ProjectSettings/WebAssembly.txt"), "-False");
+        Is("with Tiny", begins(true), tiny);
+        PlayerSettings.Defines.Clear();
+        Is("Full, by choice", begins(true), "-");
+        File.Delete("ProjectSettings/WebAssembly.txt");
+        PlayerSettings.Defines["Android"] = new[] { "WASM_NO_WASI", "MINE" };
+        PlayerSettings.Defines["iPhone"] = new[] { "WASM_NO_WASI" };
+        begins(true);
+        Is("one that has some of the symbols", begins(true).Contains("WASM_NO_SIMD"), false);
+        PlayerSettings.Defines.Clear();
         SettingsProvider page = WasmSettings.Page();
         PlayerSettings.Defines["Android"] = new[] { "MINE" };
         Action look = () =>
@@ -1487,8 +1841,6 @@ static class Program
             page.guiHandler("");
             look();
         };
-        const string tiny =
-            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_FILES WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
             "a new project has all but the six extras",
@@ -1506,7 +1858,7 @@ static class Program
                 + " "
                 + shows("[ ] The browser's engine (")
                 + " "
-                + shows("[ ] Translated modules (")
+                + shows("[ ] Modules as C# (")
                 + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
             "True False True True True True True True 6"
@@ -1571,17 +1923,45 @@ static class Program
         );
         tick("Async in components");
         tick("Component Model");
+        // A fast engine brings the place for its C#, and goes with it.
+        before = shows("[ ] Fast JavaScript");
+        tick("One class for all guests");
+        then = shows("[ ] Fast JavaScript (");
+        tick("Fast JavaScript");
+        apply();
+        all = on("Android");
+        Is(
+            "fast scripts",
+            before
+                + " "
+                + then
+                + " "
+                + all.Contains("WASM_FAST_JAVASCRIPT")
+                + all.Contains("WASM_COMPILED")
+                + all.Contains("WASM_FAST_LUA"),
+            "False True TrueTrueFalse"
+        );
+        tick("Modules as C#");
+        apply();
+        all = on("Android");
+        Is("no place, no C#", all.Contains("WASM_FAST") + " " + all.Contains("WASM_COMPILED"), "False False");
+        tick("One class for all guests");
+        apply();
         // Translated modules want memory in pieces.
         choose(1);
         choose(2);
         tick("Memory in pieces");
+        apply();
+        all = on("Android");
+        string some = all.Contains("WASM_NO_LOWERED") + " " + all.Contains("WASM_NO_PIECES");
         tick("Translated modules");
         apply();
         all = on("Android");
-        string some = all.Contains("WASM_LOWERED") + " " + all.Contains("WASM_NO_PIECES");
-        tick("Memory in pieces");
-        apply();
-        Is("translated modules", some + " " + on("Android").Contains("LOWERED"), "True False False");
+        Is(
+            "translated modules",
+            some + " " + all.Contains("WASM_NO_LOWERED") + " " + all.Contains("WASM_NO_PIECES"),
+            "True True False False"
+        );
         choose(0);
         tick("Signed modules");
         apply();
@@ -1693,6 +2073,72 @@ static class Program
         );
     }
 
+    // Fast JavaScript and Fast Lua: the engines of the package run as C#, others are interpreted and the log says so. In the editor all are interpreted, for Mono gives such functions too much of the stack.
+    static void Fast()
+    {
+#if WASM_FAST_LUA && !WASM_NO_WASI
+        foreach (string engine in new[] { "quickjs", "lua" })
+        {
+            long steps = 0;
+            Func<string, string> play = file =>
+            {
+                Scene.Clear();
+                WasmBehaviour b = WasmBehaviour.Create(new GameObject(), (WasmFile)Import(file));
+                var scripts = new ScriptHost().Give(new Shop { Gold = 21 });
+                scripts.AddTo(b.Imports);
+                string said = "";
+                b.Started += x =>
+                {
+                    scripts.First(x.Instance);
+                    said = scripts.Run("return shop.gold * 2".Substring(engine == "lua" ? 0 : 7)) + "";
+                    said += x.Instance.Module.Native != null ? " fast" : " interpreted";
+                    said += x.Instance.Module.WhySlow == null ? "" : " because";
+                    scripts.Run(
+                        engine == "lua"
+                            ? "local t, n = {}, 0 for i = 1, 20000 do t[i % 50] = i n = n + #tostring(i) end return n"
+                            : "(() => { const t = {}; let n = 0; for (let i = 1; i <= 20000; i++) { t[i % 50] = i; n += String(i).length } return n })()"
+                    );
+                    steps = x.Instance.Store.MostSteps - x.Instance.Store.Fuel;
+                };
+                Frames(1);
+                return said + (Lines() is var lines && lines != "" ? ": " + lines : "");
+            };
+            string ours = "Packages/com.emindeniz99.csharp-wasm-core/Engines/" + engine + ".wasm",
+                other = "Assets/" + engine + "-of-a-server.wasm",
+                name = engine == "lua" ? "Fast Lua" : "Fast JavaScript";
+            // The same engine with a section of its own, which means nothing.
+            File.WriteAllBytes(other, File.ReadAllBytes(ours).Concat(new byte[] { 0, 2, 1, 120 }).ToArray());
+#if !WASM_FAST_JAVASCRIPT
+            // Without its tick there is nothing to say of an engine.
+            if (engine == "quickjs")
+            {
+                Is("JavaScript without its tick", play(ours) + ", " + play(other), "42 interpreted, 42 interpreted");
+                continue;
+            }
+#endif
+#if UNITY_EDITOR
+            Is(name + " in the editor", play(ours), "42 interpreted");
+            Is(
+                name + ", another engine",
+                play(other),
+                "42 interpreted because: Warning: WebAssembly: "
+                    + engine
+                    + "-of-a-server: it is another file than the one of the package that \""
+                    + name
+                    + "\" was made for, so it is interpreted"
+            );
+#else
+            Is(name, play(ours), "42 fast");
+            double asSharp = steps;
+            // No line in the log of players: this build is no development build.
+            Is(name + ", another engine", play(other), "42 interpreted because");
+            // The editor interprets and the phone does not: a limit that somebody found in the editor has to fit the phone.
+            Is(name + " takes about as many steps", asSharp / steps > 0.7 && asSharp / steps < 1.4, true);
+#endif
+        }
+#endif
+    }
+
     static void JavaScript()
     {
         Func<string, string> play = script =>
@@ -1701,6 +2147,10 @@ static class Program
             var sample = new GameObject().AddComponent<JavaScriptSample>();
             if (script != null)
                 sample.Script = script;
+#if !UNITY_EDITOR
+            // What the scene has from the editor.
+            sample.Engine = (WasmFile)Import("Packages/com.emindeniz99.csharp-wasm-core/Engines/quickjs.wasm");
+#endif
             Frames(3);
             return Lines();
         };

@@ -7,7 +7,7 @@ namespace WasmCore.Samples
 {
     /// <summary>
     /// Add it to an empty object and press Play: a program for WASI (greeting.c.txt) prints a line. WASI answers it from the part of the core, a tick in Project Settings > WebAssembly, or from a plugin of 4 KB that
-    /// can come from a server (wasi.c.txt). The plugin needs the class Services, another tick. With a Folder, and files.wasm of the package in Files, that class gives a program files too, and WASI can change without a new game.
+    /// can come from a server (wasi.c.txt). The plugin needs the class Services, another tick. With a Folder, files.wasm of the package in Files, and the tick Files for programs, that class gives a program files too, and WASI can change without a new game.
     /// </summary>
     public sealed class WasiSample : MonoBehaviour
     {

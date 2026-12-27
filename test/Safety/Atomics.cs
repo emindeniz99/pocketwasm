@@ -49,8 +49,25 @@ static class Atomics
             .Bytes();
     }
 
+    // A function that waits calls one of the store, which the store makes when it is needed first. Its number is in no list of the instance.
+    static void Again(Action<bool, string> check)
+    {
+        var module = new Module(Bytes(3));
+        for (int i = 0; i < 2; i++)
+        {
+            var store = new Store { Now = () => 0 };
+            var one = new Instance(
+                module,
+                new Imports().Add("e", "h", "i:i", c => 0).Add("e", "m", new Memory(store, 1, 2) { Shared = true }),
+                store
+            );
+            check(one.Call("wait", 0, 5, -1) == 11, "a wait in store " + i + " of one module");
+        }
+    }
+
     public static void All(Action<bool, string> check)
     {
+        Again(check);
         long clock = long.MaxValue - 5000;
         HostFunction h = c => 0;
         var store = new Store { Now = () => clock };

@@ -18,10 +18,10 @@ build() { # NAME TICKS SOURCE...: a program, and in "$out/run-NAME" the command 
   dotnet build "$out/$name-build" -c Release -v q -nologo -clp:NoSummary -o "$out/$name-build/bin" > "$out/$name.txt" || { grep -m 10 error "$out/$name.txt" | sort -u; exit 1; }
   echo "dotnet $out/$name-build/bin/$name.dll" > "$out/run-$name"
 }
-build converter WASM_CONVERTED "$here/Tasks.cs" "$host"/{ConvertedComponent,ComponentTasks,ComponentConverter}.cs & build loader WASM_COMPONENTS "$here/Tasks.cs" & wait
+build converter WASM_CONVERTED "$here/Tasks.cs" "$host"/{ConvertedComponent,ComponentConverter}.cs & build loader WASM_COMPONENTS "$here/Tasks.cs" & wait
 mix() {
   local world="" pids=() one; mkdir "$out/mix" "$out/mix/loader" "$out/mix/converter"
-  build mix-converter WASM_CONVERTED "$here/Mix.cs" "$host"/{ConvertedComponent,ComponentTasks,ComponentConverter}.cs & build mix-loader WASM_COMPONENTS "$here/Mix.cs" & wait
+  build mix-converter WASM_CONVERTED "$here/Mix.cs" "$host"/{ConvertedComponent,ComponentConverter}.cs & build mix-loader WASM_COMPONENTS "$here/Mix.cs" & wait
   read -ra app < "$out/run-converter"
   for world in plain busy; do
     cargo build -q --release --locked --target wasm32-unknown-unknown --target-dir "$cache/mix-$world" --manifest-path "$here/mix/Cargo.toml" $([ $world = plain ] || echo --features busy) || return 1

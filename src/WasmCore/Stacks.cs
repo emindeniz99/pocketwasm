@@ -8,7 +8,7 @@ namespace WasmCore
     /// Lets a module keep many calls of its own functions that stand still in the middle, and go on with them in any order: what a scheduler for tasks needs that comes as a plugin.
     /// <para>It gives six functions of the module "stacks-1". A converter can make the instructions of the stack switching proposal of them: docs/stacks.md.
     /// <c>new(f, argument) : stack</c> makes a call of the function at place f of the caller's first table, which takes one i32 and gives nothing. Nothing of it runs yet.
-    /// <c>resume(stack) : ended</c> runs it until it suspends itself (0), comes to its end (1) or waits for a result of the game (2, see <see cref="Call.Wait"/>). <c>suspend()</c> goes back to whoever resumed this one. <c>end(stack)</c> gives one up that is not running. <c>own(stack, owner)</c> lets it end when nobody can reach the object owner any more. <c>wait()</c> gives the turn back to the game until there is a result that a stack waits for.</para>
+    /// <c>resume(stack) : ended</c> runs it until it suspends itself (0), comes to its end (1) or waits for a result of the game (2, see <see cref="Call.Wait"/>). <c>suspend()</c> goes back to whoever resumed this one. <c>end(stack)</c> gives one up that is not running. <c>own(stack, owner)</c> lets it end when nobody can reach the object owner any more. <c>wait()</c> gives the turn back to the game until there is a result that a stack waits for, or another call went on with a stack.</para>
     /// <para>All stacks share the steps of the call that resumes them, and count against the same <see cref="Limits"/>. A trap or an exception that leaves the call ends those that were running. The others stay for later calls, until <see cref="Stop"/>.</para>
     /// </summary>
     public sealed class Stacks
@@ -31,9 +31,13 @@ namespace WasmCore
             // Whether somebody resumed it. Then its registers and functions are those of the store.
             public bool IsOpen;
 
-            // The object that it lives as long as, or 0, and its place in the list of the store.
-            public int Owner,
-                Place;
+#if !WASM_NO_GC
+            // The object that it lives as long as, or 0.
+            public int Owner;
+#endif
+
+            // Its place in the list of the store.
+            public int Place;
         }
 
         // Files of later years ask for these names, so another meaning gets another number.
@@ -111,6 +115,11 @@ namespace WasmCore
         // By their number less 1. Null where none is; no place below next is free.
         One[] all = new One[4];
         int next;
+#if !WASM_NO_PAUSE
+
+        // How often one of them went on. A call that waits looks again after another call did that, which may have brought what it waits for.
+        internal int Turns;
+#endif
 
         /// <summary>One object for each module that uses stacks, or for several that give them to each other.</summary>
         public Stacks(Store store)
@@ -182,9 +191,12 @@ namespace WasmCore
 
         long Own(Call c)
         {
+            One one = Find(c.Int(0));
+#if !WASM_NO_GC
             // Null and whole numbers live for ever.
             int owner = c.Int(1);
-            Find(c.Int(0)).Owner = (owner & 1) == 0 ? owner : 0;
+            one.Owner = (owner & 1) == 0 ? owner : 0;
+#endif
             return 0;
         }
 
@@ -206,7 +218,11 @@ namespace WasmCore
             if (came == 0)
                 Fail.Trap("no stack waits for the game");
             if (came == 1)
-                c.Wait().Group = this;
+            {
+                Pending wait = c.Wait();
+                wait.Group = this;
+                wait.Turns = Turns;
+            }
 #else
             Fail.Trap("no stack waits for the game");
 #endif
@@ -260,19 +276,21 @@ namespace WasmCore
             while (i < all.Length && all[i] != null)
                 i++;
             store.Spend(i - next);
-            store.Take(Bytes, "a stack");
+            store.Room(Bytes, "a stack");
             if (i == all.Length)
                 Array.Resize(ref all, i * 2);
+            var one = new One
+            {
+                First = f,
+                Argument = argument,
+                Group = this,
+                Number = i + 1,
+            };
+            // Both lists have it, or none.
+            store.Add(one);
+            all[i] = one;
+            store.Take(Bytes);
             next = i + 1;
-            store.Add(
-                all[i] = new One
-                {
-                    First = f,
-                    Argument = argument,
-                    Group = this,
-                    Number = next,
-                }
-            );
             return next;
         }
 
@@ -406,6 +424,7 @@ namespace WasmCore
                     return true;
                 }
                 one.Waits = null;
+                group.Turns++;
 #endif
                 Function first = one.First;
                 if (first == null)
@@ -463,14 +482,16 @@ namespace WasmCore
         void Parked(Function f, int pc, int fp, int bottom)
         {
             int d = depth - 1;
+            // "suspend" waits for nothing, so it is "resume".
             for (; d >= bottom; d--)
             {
                 Function g = Functions[frames[d * 3]];
-                if (g.Home.Group != null && g == g.Home.Group.Resume)
+                if (g.Home.Group != null)
                     break;
             }
             if (d < bottom)
                 return;
+#if !WASM_NO_TAIL_CALLS
             // Behind a tail call the function is over, and its caller gets the result.
             if (pc == 0)
             {
@@ -478,11 +499,12 @@ namespace WasmCore
                 fp = frames[depth * 3 + 2];
             }
             else
+#endif
                 Stay(f, pc, fp);
             Pending p = running.Waits;
             running.Waits = null;
             p.At += running.At - frames[d * 3 + 2] - 1;
-            Stands(d, depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
+            Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
         }
 #endif
 
@@ -499,12 +521,14 @@ namespace WasmCore
                 if (high != null)
                     bytes += c.Size * 8L;
 #endif
-                Take(bytes - c.Bytes, "a stack");
+                Room(bytes - c.Bytes, "a stack");
                 Drops(bytes);
-                c.Bytes = bytes;
-                c.Registers = new long[c.Size];
+                var registers = new long[c.Size];
                 c.Frames = new int[c.Calls];
+                c.Registers = registers;
                 c.High = null;
+                Take(bytes - c.Bytes);
+                c.Bytes = bytes;
             }
             Array.Copy(Stack, at, c.Registers, 0, c.Size);
 #if !WASM_NO_SIMD

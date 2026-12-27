@@ -49,9 +49,9 @@ namespace WasmCore.Generated
             this.host = host;
         }
 
-        static Exception Second()
+        static void Second()
         {
-            return new InvalidOperationException(
+            Fail.State(
                 "this GuestHost has a plugin already, whose objects another one could reach; make a new GuestHost for each instance"
             );
         }
@@ -65,7 +65,7 @@ namespace WasmCore.Generated
         public void Add(Imports imports, string at, string type, string list, GuestCode code)
         {
             if (caller != null)
-                throw Second();
+                Second();
             string start = type == null ? "" : "[method]" + type + ".";
             string[] lines = list.Split('\n');
             for (int i = 0; i < lines.Length && list != ""; i++)
@@ -126,7 +126,7 @@ namespace WasmCore.Generated
             if (instance == caller)
                 return;
             if (caller != null)
-                throw Second();
+                Second();
             caller = instance;
             memory = instance.Memory;
             realloc = null;
@@ -140,10 +140,7 @@ namespace WasmCore.Generated
         {
             long bytes = (long)(uint)count * size;
             if ((taken += bytes) > host.MostBytes)
-                throw new WasmTrap(
-                    TrapKind.Limit,
-                    "the arguments of one call take more than " + host.MostBytes + " bytes"
-                );
+                Fail.Limit("the arguments of one call take more than " + host.MostBytes + " bytes");
             Spend(bytes >> 2);
         }
 
@@ -277,10 +274,7 @@ namespace WasmCore.Generated
                 if (realloc == null || realloc.Signature != "iiii:i")
                 {
                     realloc = null;
-                    throw new WasmTrap(
-                        TrapKind.Unlinkable,
-                        "the guest exports no cabi_realloc, so it cannot get a text or a list"
-                    );
+                    Fail.Unlinkable("the guest exports no cabi_realloc, so it cannot get a text or a list");
                 }
             }
             four[2] = align;
@@ -355,7 +349,7 @@ namespace WasmCore.Generated
         {
             length = Encoding.UTF8.GetByteCount(NotNull(text, "a string"));
             if (length > letters.Length)
-                letters = new byte[Math.Max(length, 1024)];
+                letters = new byte[Ints.Max(length, 1024)];
             Encoding.UTF8.GetBytes(text, 0, text.Length, letters, 0);
             int to = Room(length, 1, 1);
             memory.Write(to, new ReadOnlySpan<byte>(letters, 0, length));
@@ -388,6 +382,10 @@ namespace WasmCore.Generated
             if (places.TryGetValue(o, out int number))
             {
                 int at = number & objects.Length - 1;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
+                if (!isWarned)
+                    from[number] = runs;
+#endif
                 // So many that it stays for ever.
                 if (times[at] != int.MaxValue)
                     times[at]++;
@@ -395,22 +393,25 @@ namespace WasmCore.Generated
             else
             {
                 if (count >= host.MostObjects)
-                    throw new WasmTrap(
-                        TrapKind.Limit,
-                        "the guest holds " + host.MostObjects + " objects and lets none go"
-                    );
-                if (++count * 2 > objects.Length)
+                    Fail.Limit("the guest holds " + host.MostObjects + " objects and lets none go");
+                if ((count + 1) * 2 > objects.Length)
                     Grow();
                 // Behind the last one that this guest got, also before it was saved. The places in use are fewer than the free ones, so this looks at two for each object, all in all.
                 do number = caller.Given = caller.Given == int.MaxValue ? 1 : caller.Given + 1;
                 while (objects[number & objects.Length - 1] != null);
+                // First what can find no memory: the guest does not hold what it never got.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
+                if (!isWarned)
+                    from[number] = runs;
+#endif
+                places.Add(o, number);
                 objects[number & objects.Length - 1] = o;
                 numbers[number & objects.Length - 1] = number;
                 times[number & objects.Length - 1] = 1;
-                places.Add(o, number);
+                count++;
             }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
-            Note(number);
+            Note();
 #endif
             return number;
         }
@@ -426,9 +427,12 @@ namespace WasmCore.Generated
             object[] were = objects;
             int[] had = numbers,
                 often = times;
-            objects = new object[were.Length * 2];
-            numbers = new int[were.Length * 2];
+            // All three or none: the device can have no memory for the last one.
+            var more = new object[were.Length * 2];
+            var others = new int[were.Length * 2];
             times = new int[were.Length * 2];
+            objects = more;
+            numbers = others;
             for (int i = 0; i < were.Length; i++)
             {
                 int at = had[i] & objects.Length - 1;
@@ -445,12 +449,11 @@ namespace WasmCore.Generated
         readonly Dictionary<int, string> from = new Dictionary<int, string>();
         bool isWarned;
 
-        void Note(int number)
+        void Note()
         {
             if (isWarned)
                 return;
-            from[number] = runs;
-            if (count < Math.Max(100, host.MostObjects / 10))
+            if (count < Ints.Max(100, host.MostObjects / 10))
                 return;
             isWarned = true;
             var counts = new Dictionary<string, int>();
@@ -554,13 +557,14 @@ namespace WasmCore
             if (place < m.Imported[(int)ExternKind.Global] || !one.Mutable || Array.IndexOf(guestStacks, one) >= 0)
                 return;
             int n = guestStacks.Length;
-            Array.Resize(ref guestStacks, n + 1);
+            // The list that others go through grows last.
             Array.Resize(ref guestRests, n + 1);
-            guestStacks[n] = one;
             guestRests[n] = m.Constant(
                 new Reader(m.Bytes, m.Items[(int)ExternKind.Global][place].At, m.Bytes.Length),
                 guest
             );
+            Array.Resize(ref guestStacks, n + 1);
+            guestStacks[n] = one;
         }
 
         static string Said(Memory memory, int at)

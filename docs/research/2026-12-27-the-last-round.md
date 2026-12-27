@@ -115,6 +115,8 @@ WRONG System.Exception: on a thread: System.IO.IOException: no link .../files/tr
 - It takes 33 s on the iPad and 381 s on the Moto until it ends there, against 1.3 and 7.1 s at 4bf83133d. It has 1,495 tests now and not 786. On a Mac it takes 3 minutes on the inner disk and 12 on a USB disk, of which the processor works for 1 to 2: the rest is waiting for the disk.
 - It leaves 880 MB in 25,000 files in the app's folder on the Moto. `run.sh android` copies the whole folder at the end, which took 14 minutes. Without `work` it would be seconds.
 
+**Repaired since, and not yet run on a phone:** on a disk without links the test says so and goes on. The app runs a twentieth of the random rounds: 12,656 flushes in place of 63,000, so some 75 seconds on the Moto. The tests take their folders away, and `run.sh` leaves `work` on the phone.
+
 ## What is new, and not in the trial
 
 The trial has the events and the files. It does not try Tiny, changed structs, heroes that Unity destroyed or the repairs for Kotlin. [Fresh.cs](2026-12-27-the-last-round/Fresh.cs) does, in two small apps that [fresh.sh](2026-12-27-the-last-round/fresh.sh) makes. **All of it is right on both devices:** 40 of 40, and three starts of Tiny.

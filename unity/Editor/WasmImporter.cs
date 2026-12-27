@@ -56,14 +56,14 @@ namespace WasmCore.Editor
             }
 #endif
             var module = new Module(file);
-#if !WASM_LOWERED
+#if WASM_NO_LOWERED || WASM_NO_PIECES
             // It would only say so when the game starts it.
             string[] names = module.ImportNames;
             for (int i = 0; i < names.Length; i += 2)
                 if (names[i] == "lower")
                     throw new WasmTrap(
                         TrapKind.Unlinkable,
-                        "the module was translated by tools/lower and needs WASM_LOWERED"
+                        "the module was translated by tools/lower, and WASM_NO_LOWERED took what it needs out of this build"
                     );
 #endif
         }

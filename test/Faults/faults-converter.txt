@@ -164,3 +164,28 @@ the module takes flags that there are not
 game.c
 < if (bits >> t->count) return no("only the flags that it has");
 > ;
+
+a result of several numbers loses the later ones
+tasks.c
+< __builtin_memcpy(all, given, REGISTERS);
+> __builtin_memcpy(all, given, 8);
+
+a text of an async function goes to a game that cannot read it in time
+join.c
+< if (hasPlaces(r)) needsClass(
+> if (0 && hasPlaces(r)) needsClass(
+
+a call in the middle of another one makes turns of its own
+tasks.c
+< if (current) runHere(t); else {
+> if (0) runHere(t); else {
+
+nobody goes on with what a call left behind
+tasks.c
+< if (!t) return; waitForGame();
+> return;
+
+a result in the memory is given back before the game reads it
+join.c
+< talks || h ? slot(b->after) : 0, flags,
+> slot(b->after), flags,

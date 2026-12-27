@@ -1,4 +1,4 @@
-;; What the collector for modules of tools/lower sees of stacks: run.sh, with WASM_LOWERED. The heap has one page with cells of 16 bytes, and object N is the number 0x1500FF + 16 * N.
+;; What the collector for modules of tools/lower sees of stacks: run.sh. The heap has one page with cells of 16 bytes, and object N is the number 0x1500FF + 16 * N.
 (module
   (import "stacks-1" "new" (func $new (param i32 i32) (result i32)))
   (import "stacks-1" "resume" (func $resume (param i32) (result i32)))

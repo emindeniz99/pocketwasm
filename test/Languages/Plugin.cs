@@ -1,4 +1,4 @@
-#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || WASM_LOWERED
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || !WASM_NO_LOWERED && !WASM_NO_PIECES
 // A game that has a plugin in one of five languages, plugins/plugin.*, as docs/languages.md shows it. The plugin has a function damage, asks the game for luck and prints a line.
 using System;
 using System.Text;
@@ -20,7 +20,7 @@ static class Plugin
             language == "dart" ? "l:l" : "i:i",
             c => ++luck
         );
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
         Lowered.AddTo(imports);
 #endif
         // OCaml exports no function of its own: it puts the function there.

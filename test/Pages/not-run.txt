@@ -14,7 +14,7 @@ docs/scripts.md | var services = new Services | test/Languages/run.sh lua python
 README.md | 2. The same plugin never ends | a part of what samples/try says, and its times differ on each machine
 plugins/components/join/README.md | using WasmCore; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
 plugins/components/join/README.md | var game = new ComponentImports() | test/ComponentConverter/run.sh talks to a shop that way
-plugins/components/join/README.md | Imports imports = services.AddTo(new Imports()); | test/ComponentConverter/tasks.sh runs the programs for WASI 0.3 with the same calls
+plugins/components/join/README.md | var store = new Store(); | test/ComponentConverter/tasks.sh runs the programs for WASI 0.3 with the same calls
 tools/scripts/README.md | node build.mjs ../../samples | samples/scripts/run.sh runs both
 tools/scripts/README.md | node panel/build.mjs -o events | tools/scripts/test/run.sh builds the panel; the server is one of Python
 tools/scripts/README.md | declare module "game" | an example of a list, not a whole one
@@ -55,7 +55,7 @@ tools/scripts/docs/building-blocks.md | export function remind( | a part of game
 tools/scripts/docs/building-blocks.md | export function put( | a part of game.d.ts
 tools/lower/README.md | tools/lower/build.sh out | test/Lower/run.sh module runs both
 tools/lower/README.md | node out/lower.mjs -map | the same
-tools/lower/README.md | Imports imports = Lowered.AddTo(new Imports()); | needs WASM_LOWERED; test/Lower/Program.cs does it
+tools/lower/README.md | Imports imports = Lowered.AddTo(new Imports()); | test/Lower/Program.cs does it
 tools/lower/README.md | long hero = plugin.Call("hero") | a module that is not there; Hold in test/Lower/Program.cs does it
 tools/lower/README.md | static byte[] Lower(byte[] tool | test/Lower/Program.cs has the same function, and test/Lower/run.sh module plays it
 docs/ready-programs.md | string[] wants = | one line with a file that is not there
@@ -74,3 +74,8 @@ docs/languages.md | var store = new Store(new Limits { Fuel = 50000000 | test/La
 docs/languages.md | // Java | the same
 docs/lua.md | unpack, loadstring | test/Guests/run.sh takes these lines from the page and runs them
 unity/settings.md | behaviour.Make = (module, imports, store) => | a part of a script: unity/Check/Program.cs plays it, and test/Browser/web.sh the same calls in a browser
+docs/live-game.md | using LiveGame; | samples/live-game/run.sh plays this class
+docs/live-game.md | node samples/live-game/publish.mjs LIVE | the same test does each of these
+docs/live-game.md | node tools/scripts/reports.mjs | the same test reads its reports with it
+docs/live-game.md | 41 times: shop | an example of what it says; tools/scripts/mcp/test.mjs looks at the form
+plugins/languages/README.md | plugins/languages/alone/build.sh out | pages.py runs both with test/Pages/later.rs, and test/Later/run.sh with ten languages

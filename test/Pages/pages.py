@@ -191,6 +191,9 @@ if not only:
     made = [
         ["rustc", "-C", "opt-level=s", "-C", "strip=symbols", "--target", "wasm32-wasip1", "-o", f"{folder}/scores.wasm", "samples/files/scores.rs"],
         ["plugins/wasi/build.sh", f"{folder}/wasi.wasm"],
+        ["rustc", "-C", "opt-level=s", "-C", "strip=symbols", "--target", "wasm32-wasip1", "-o", f"{folder}/plain.wasm", "test/Pages/later.rs"],
+        ["plugins/languages/alone/build.sh", f"{folder}/alone"],
+        ["node", f"{folder}/alone/alone.mjs", f"{folder}/plain.wasm", f"{folder}/program.wasm"],
         ["node", "--no-warnings", "tools/scripts/build.mjs", "samples/scripts/offer.ts", "-o", f"{folder}/offer.wasm"],
         ["clang", "--target=wasm32", "-O1", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/plugin.wasm"],
         ["clang", "--target=wasm32", "-O1", "-DLATER", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/later.wasm"],

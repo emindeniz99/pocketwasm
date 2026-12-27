@@ -340,7 +340,7 @@ namespace WasmCore
                 wasSeen = slots[Glue.Seen];
             // Below C# there is room. Below a module nobody knows, so a number far away asks for a look.
             slots[Glue.Seen] = first ? s.Fuel : long.MaxValue;
-            slots[Glue.Top] = (int)registers.AddrOfPinnedObject() + s.Unused * 8;
+            slots[Glue.Top] = (int)registers.AddrOfPinnedObject() + s.FreeFrom * 8;
             In();
             int code = WasmBrowserCall(handle, k, registers.AddrOfPinnedObject() + at * 8);
             Out();
@@ -466,13 +466,13 @@ namespace WasmCore
 
         internal void Grew(int pages)
         {
-            Size = (long)(uint)pages << 16;
+            size = (long)(uint)pages << 16;
         }
 
         internal void IsGone()
         {
             Store.Took(-Size);
-            Size = 0;
+            size = 0;
         }
 
         partial void Stays()
@@ -497,7 +497,7 @@ namespace WasmCore
     partial class Store
     {
         // The first register that nobody uses.
-        internal int Unused
+        internal int FreeFrom
         {
             get { return top; }
         }

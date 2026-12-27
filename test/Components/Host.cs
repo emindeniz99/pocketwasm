@@ -349,8 +349,8 @@ static class Host
             // The function that calls the one of the component is one more.
             "True 3",
 #elif WASM_CONVERTED
-            // Also those of the task: its first function, who resumed it, and the scheduler.
-            "True 6",
+            // Also those of the task: its first function, who resumed it, whose turn it is, and the scheduler.
+            "True 7",
 #else
             "True 2",
 #endif

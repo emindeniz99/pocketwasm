@@ -60,16 +60,24 @@ static class Program
         foreach (
             var part in new (string, Action)[]
             {
+#if !WASM_NO_SNAPSHOTS
                 ("snapshots", Snapshots),
                 ("damaged states", Damaged),
+#endif
+#if !WASM_NO_SAVED_START
                 ("saved starts", SavedStarts),
+#endif
                 ("plugin", Plugin),
+#if !WASM_NO_WASI
                 ("WASI", Program_),
                 ("hostile WASI", Hostile),
+#endif
                 ("signatures", Signatures),
                 ("loader", Loading),
+#if !WASM_NO_WASI && !WASM_NO_SNAPSHOTS
                 ("QuickJS", QuickJs),
                 ("Lua", Lua),
+#endif
             }
         )
         {
@@ -99,6 +107,7 @@ static class Program
         return wrong > 0 ? 1 : 0;
     }
 
+#if !WASM_NO_SNAPSHOTS
     // ---- snapshots
 
     // A module with everything that has a state: a memory of 1 to 9 pages, two variables, one more that holds a function, a table that can grow, a data segment and an element segment that it can use or drop.
@@ -512,6 +521,7 @@ static class Program
         }
         Check(ends.ContainsKey("") && ends.ContainsKey("Malformed"), "damaged states end in both ways");
     }
+#endif
 
     // ---- a plugin in Rust
 
@@ -534,16 +544,21 @@ static class Program
             return plugin.Call("score", at, text.Length, points);
         };
         score("Ada", 10);
+#if !WASM_NO_SNAPSHOTS
         byte[] state = plugin.Save();
+#endif
         score("Grüße", 20);
         Same(string.Join("|", said), "Ada 15|Grüße 25, Ada 15", "what the plugin says");
         Same(Bits.Double(plugin.Call("mean", Bits.Of(1.5f), Bits.Of(2.0))).ToString("R"), "1.75", "float and double");
+#if !WASM_NO_SNAPSHOTS
         plugin.Restore(state);
         Same(score("Bob", 1) + " " + said[2], "2 Ada 15, Bob 6", "after going back");
+#endif
     }
 
     // ---- WASI
 
+#if !WASM_NO_WASI
     static void Program_()
     {
         var module = new Module(Bytes("hello.wasm"));
@@ -782,6 +797,7 @@ static class Program
         );
 #endif
     }
+#endif
 
     // ---- the loader
 
@@ -821,6 +837,24 @@ static class Program
             good + " good and " + bad + " bad signatures, the slowest check took " + most.ToString("F1") + " ms"
         );
     }
+
+    // The name with the version of a module that a loader with the check Every found. A core without traces keeps no names: there Every, which takes each file too, was asked about the one that was found last.
+#if WASM_NO_TRACES
+    static int askedLast;
+    static readonly FileCheck Every = (name, version, file) => (askedLast = version) >= 0;
+
+    static string NameOf(Module found)
+    {
+        return found == null ? null : "plugin " + askedLast;
+    }
+#else
+    static readonly FileCheck Every = null;
+
+    static string NameOf(Module found)
+    {
+        return found?.Name;
+    }
+#endif
 
     static void Loading()
     {
@@ -1002,14 +1036,14 @@ static class Program
         // The slower of two downloads is the older one. And a team that takes 6 back asks for 5 and nothing newer.
         string own = cache + "-own";
         Directory.CreateDirectory(own);
-        var plain = new Loader(own, null);
+        var plain = new Loader(own, Every);
         plain.Keep("plugin", 6, newer);
         plain.Keep("plugin", 5, good);
-        Same(plain.Find("plugin").Name, "plugin 6", "an older one leaves the newer one");
+        Same(NameOf(plain.Find("plugin")), "plugin 6", "an older one leaves the newer one");
         Check(plain.Find("plugin", 5, 5) == null, "not the newer one, when the game says so");
         plain.Keep("plugin", 5, good, 5);
-        Same(plain.Find("plugin").Name, "plugin 5", "the way back to an older one");
-        Same(plain.Find("plugin", 5, 5).Name, "plugin 5", "that one");
+        Same(NameOf(plain.Find("plugin")), "plugin 5", "the way back to an older one");
+        Same(NameOf(plain.Find("plugin", 5, 5)), "plugin 5", "that one");
 
         // The newer one is whole and the game takes it no longer: the next one goes over it, and not over the good one.
         File.WriteAllBytes(first, five);
@@ -1032,13 +1066,25 @@ static class Program
         // The write that failed took the refused one away. Here it is again.
         File.WriteAllBytes(second, six);
         picky.Keep("plugin", 7, good);
-        Check(File.Exists(first) && File.Exists(second), "a new one goes over the refused one, and the good one stays");
+        Same(
+            picky.Find("plugin")?.Name + ", " + picky.Find("plugin", 0, 6)?.Name,
+            "plugin 7, plugin 5",
+            "a new one goes over the refused one, and the good one stays"
+        );
+        File.WriteAllBytes(first, six);
+        File.Delete(second);
+        picky.Keep("plugin", 5, good);
+        Same(picky.Find("plugin")?.Name, "plugin 5", "a refused newer one keeps no older one out");
         // A newer one that does not start: the one before is still there. The next one goes over the older of the two.
         string two = cache + "-two";
         Directory.CreateDirectory(two);
-        var both = new Loader(two, null);
+        var both = new Loader(two, Every);
         Func<string> which = () =>
-            both.Find("plugin")?.Name + ", " + both.Find("plugin", 0, 6)?.Name + ", " + both.Find("plugin", 0, 5)?.Name;
+            NameOf(both.Find("plugin"))
+            + ", "
+            + NameOf(both.Find("plugin", 0, 6))
+            + ", "
+            + NameOf(both.Find("plugin", 0, 5));
         both.Keep("plugin", 5, good);
         both.Keep("plugin", 6, good);
         Same(which(), "plugin 6, plugin 6, plugin 5", "the version before stays");
@@ -1150,6 +1196,7 @@ static class Program
         }
     }
 
+#if !WASM_NO_SAVED_START
     // ---- saved starts
 
     static void SavedStarts()
@@ -1333,6 +1380,7 @@ static class Program
         );
         Same(End(() => new SavedStart(null, 1)), "ArgumentNullException", "no path");
     }
+#endif
 
     // As Reader.Sum of the core, over all but the last four bytes.
     static int Reader_Sum(byte[] b)
@@ -1343,6 +1391,7 @@ static class Program
         return h;
     }
 
+#if !WASM_NO_WASI && !WASM_NO_SNAPSHOTS
     // ---- QuickJS
 
     static double Eval(Instance js, string s)
@@ -1726,4 +1775,5 @@ static class Program
         );
         Check(more.Contains("overflow"), "Lua itself allows 200: " + more);
     }
+#endif
 }

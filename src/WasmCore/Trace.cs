@@ -64,6 +64,7 @@ namespace WasmCore
             return false;
         }
 
+#if WASM_COMPILED
         // The same for a function that runs as C#. Those that it called as C# are only in the trace of .NET, as f and their number.
         bool Note(WasmTrap e, int bottom, Function f)
         {
@@ -72,6 +73,7 @@ namespace WasmCore
             e.Way.Add(f, -1);
             return false;
         }
+#endif
 
         // The place in the file of each instruction of a function, or null: translates it once more, at nobody's cost.
         internal int[] Places(Function f)

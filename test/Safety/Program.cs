@@ -50,7 +50,8 @@ static class Program
 
     // Two times what a slow phone would take is still a second here.
     // SLOWER: how many times as much an emulator may take.
-    static readonly int MostMilliseconds = 3000 * int.Parse(Environment.GetEnvironmentVariable("SLOWER") ?? "1");
+    static readonly int Slower = int.Parse(Environment.GetEnvironmentVariable("SLOWER") ?? "1"),
+        MostMilliseconds = 3000 * Slower;
 
     // Reads the module, starts it and calls "f". kind: how it has to end, or null for any end. Fuel: 20 million steps, which are some tenths of a second.
     static void Attack(string name, TrapKind? kind, Func<byte[]> make, Imports imports = null, Limits limits = null)
@@ -920,6 +921,7 @@ static class Program
     {
         Texts();
         States();
+        Kept();
         Turns();
         // A module with the import h and the functions: call(i) = h(i) + 1; loop() for ever; bad() has an unreachable; grow() grows the memory; get(at) reads a byte; deep(n) calls itself n times, then h.
         byte[] b = new Build()
@@ -2030,7 +2032,8 @@ static class Program
 #endif
         now = c => one.Call("throw", c.Int(0) + 1);
         Check(End(() => one.Call("again", 1)) == "Limit", "exceptions through C# for ever");
-        for (int i = 0; i < 20; i++)
+        // 5 million steps of exceptions, each time. Under qemu one of them takes four minutes.
+        for (int i = 0; i < 20; i += Slower)
             End(() => one.Call("again", 1));
         Check(one.Call("catch", 5) == 6 && store.BytesUsed < 8 << 20, "and after many");
     }
@@ -3777,6 +3780,140 @@ static class Program
         Check(leaks == "", "joining without enough fuel keeps bytes: " + leaks);
 #endif
 #endif
+#endif
+    }
+
+    // The code of a module that its last instance made, and what must not come along with it: test/Random does the same with AGAIN=1.
+    static void Kept()
+    {
+        // Imports: the function h, and the number g, which never changes. Own: a number that is g. f(i) = h(i) + g + the own number + t[0](), which gives 1; far(i) calls f.
+        byte[] b = new Build()
+            .Type("i", "i")
+            .Type("", "i")
+            .Type("i", "")
+            .Add(2, "e", "h", 0, 0)
+            .Add(2, "e", "g", 3, I32, 0)
+            .Add(5, 0, 1)
+            .Add(4, 0x70, 0, 1)
+            .Add(6, I32, 0, 0x23, 0, 0x0B)
+            .Function(0, null, 0x20, 0, 0x10, 0, 0x23, 0, 0x6A, 0x23, 1, 0x6A, 0x41, 0, 0x11, 1, 0, 0x6A)
+            .Function(1, null, 0x41, 1)
+            .Function(0, null, 0x20, 0, 0x10, 1)
+            .Add(9, 0, 0x41, 0, 0x0B, 1, 2)
+            .Export("f", 0, 1)
+            .Export("far", 0, 3)
+            .Bytes();
+        Instance Of(Module m, int g, Limits limits = null, int before = 0, int times = 2)
+        {
+            var store = new Store(limits);
+            // Numbers that the store gives to somebody else first.
+            for (int i = 0; i < before; i++)
+                new Instance(new Module(b), Given(store, 1, 1), store);
+            // Only types: then functions have the same numbers and their types have not.
+            if (before < 0)
+                new Instance(new Module(new Build().Type("dd", "d").Type("l", "l").Bytes()), null, store);
+            return new Instance(m, Given(store, g, times), store);
+        }
+        Imports Given(Store store, int g, int times)
+        {
+            return new Imports().Add("e", "h", "i:i", c => c.Int(0) * times).Add("e", "g", new Global(store, 'i', g));
+        }
+        var module = new Module(b);
+        Instance first = Of(module, 5),
+            second = Of(module, 5);
+        Check(first.Call("far", 10) == 31 && second.Call("far", 10) == 31, "two instances with the same code");
+        Check(first.Store.Fuel == second.Store.Fuel, "the second one takes the same steps");
+        Check(first.Store.BytesUsed == second.Store.BytesUsed, "and counts the same bytes");
+        Check(Of(module, 7).Call("far", 10) == 35, "another number for a global that never changes");
+        Check(Of(module, 5).Call("far", 10) == 31, "and the first number again");
+        Check(Of(module, 5, null, 3).Call("far", 10) == 31, "other numbers in the store");
+        Check(Of(module, 5, null, -1).Call("far", 10) == 31, "other numbers for types");
+        Check(Of(module, 5, null, 0, 3).Call("far", 10) == 41, "another function of C#");
+#if !WASM_NO_SNAPSHOTS
+        // The state brings other constants. Who made its instance before or after keeps its own.
+        byte[] state = Of(module, 9).Save();
+        first = Of(module, 5);
+        first.Call("far", 10);
+        first.Restore(state);
+        Check(first.Call("far", 10) == 39, "a restored state with other constants");
+        Check(Of(module, 5).Call("far", 10) == 31, "and an instance after it");
+        Check(second.Call("far", 10) == 31, "and the one before it");
+#endif
+        // A change of an import gives the function another number. What is made after it is for this instance alone.
+        first = Of(module, 5);
+        var other = new Instance(
+            new Module(new Build().Type("i", "i").Function(0, null, 0x41, 7).Export("h", 0, 0).Bytes()),
+            null,
+            first.Store
+        );
+        first.Link("e", other);
+        long linked = first.Call("far", 10),
+            next = Of(module, 5).Call("far", 10);
+        Check(linked == 18 && next == 31, "an import that changed: " + linked + " and " + next);
+#if !WASM_NO_EXCEPTIONS
+        // It throws its number and catches it: a handler knows the tag of its own store.
+        var throws = new Module(
+            new Build()
+                .Type("i", "i")
+                .Type("i", "")
+                .Add(13, 0, 1)
+                .Function(0, null, 2, I32, 0x1F, 0x40, 1, 0, 0, 0, 0x20, 0, 8, 0, 0x0B, 0, 0x0B)
+                .Export("f", 0, 0)
+                .Bytes()
+        );
+        Check(
+            new Instance(throws).Call("f", 7) == 7 && new Instance(throws).Call("f", 8) == 8,
+            "a handler in two stores"
+        );
+#endif
+        // However little fuel there is: with the code of before it ends as without it.
+        string differs = "";
+        for (int fuel = 1; fuel < 400 && differs == ""; fuel++)
+        {
+            var few = new Limits();
+            Instance alone = Of(new Module(b), 5, few),
+                with = Of(module, 5, few);
+            few.Fuel = fuel;
+            if (
+                End(() => alone.Call("far", 10)) != End(() => with.Call("far", 10))
+                || alone.Store.Fuel >= 0 && alone.Store.Fuel != with.Store.Fuel
+            )
+                differs = fuel + " steps";
+        }
+        Check(differs == "", "fuel with and without the code of before: " + differs);
+        // Several threads, each with a store of its own.
+        int bad = 0;
+        for (int round = 0; round < 50; round++)
+        {
+            var shared = new Module(b);
+            var threads = new System.Threading.Thread[4];
+            for (int i = 0; i < threads.Length; i++)
+            {
+                int g = i & 1;
+                threads[i] = new System.Threading.Thread(() =>
+                {
+                    for (int k = 0; k < 20; k++)
+                        if (Of(shared, g).Call("far", k) != k * 2 + g * 2 + 1)
+                            System.Threading.Interlocked.Increment(ref bad);
+                });
+                threads[i].Start();
+            }
+            foreach (System.Threading.Thread one in threads)
+                one.Join();
+        }
+        Check(bad == 0, "one module on four threads: " + bad);
+#if NET
+        // The point of it: the second one makes no code.
+        module = new Module(b);
+        long Bytes(Instance one)
+        {
+            long had = GC.GetAllocatedBytesForCurrentThread();
+            one.Prepare();
+            return GC.GetAllocatedBytesForCurrentThread() - had;
+        }
+        long made = Bytes(Of(module, 5)),
+            found = Bytes(Of(module, 5));
+        Check(found * 4 < made, "code that is there is not made again: " + made + " and " + found + " bytes");
 #endif
     }
 

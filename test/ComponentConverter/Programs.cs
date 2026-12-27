@@ -68,16 +68,14 @@ static class Programs
             Func<long, bool> run;
             Func<int> gives;
 #if !WASM_NO_ASYNC
-            // The official ones for 0.3 run without ConvertedComponent.cs.
+            // The official ones for 0.3 run without ConvertedComponent.cs, as any other module.
             if (p[0].StartsWith("3-"))
             {
-                Imports imports = services.AddTo(new Imports());
                 var store = new Store();
-                var tasks = new ComponentTasks(imports, store);
-                tasks.Instance = new Instance(new Module(joined), imports, store);
-                TaskCall task = tasks.Begin("wasi:cli/run@0.3.0#run");
-                run = task.Run;
-                gives = () => (int)task.Result;
+                Imports imports = new Stacks(store).AddTo(services.AddTo(new Imports()));
+                Execution main = new Instance(new Module(joined), imports, store).Begin("wasi:cli/run@0.3.0#run");
+                run = main.Run;
+                gives = () => (int)main.Results[0];
             }
             else
 #endif

@@ -7,26 +7,33 @@ What somebody who uses the engine notices, newest first. The form is that of [Ke
 There is no release yet. The first one will have:
 
 - WebAssembly 3.0 without its text format and without threads, in safe C# 9. Each part has a define that takes it out.
-- Limits for steps, memory, depth and the stack. A wrong or hostile module ends in a `WasmTrap`, which says where.
+- Limits for steps, memory, depth and the stack. A wrong or hostile module ends in a `WasmTrap`, which says where. So does a call for which the device has no memory, and its store works on.
+- A `Module` keeps the code of its functions for its next instance, so an event that starts again takes a third of the time. `script.Prepare()` makes that code ahead, also on another thread.
 - Calls over many frames, C# functions whose result comes later, saved states, a tool that starts a module ahead, a loader for downloaded modules, signatures.
 - `Services`: files, time and streams for programs. Its file system is a module, `files.wasm`, that you give to `Services.Files`. `Flush` puts on the disk what a program wrote and did not close; call it when the game goes to the background. One `Services` for a folder and one thread at a time: a second one gets an exception. `Services.End` says that a program with `Begin` ended. A program without files needs no `files.wasm`, and the tick *Files for programs* takes the files out.
 - `plugins/files/RealFolder.cs` gives your own programs a real folder.
 - Folders from before 2026-12-26 are not read.
 - States that `Save` made before 2026-12-27 are not read: `Restore` and `Continue` say that the state is not one of this module. A saved start is made anew by itself.
+- **Fast JavaScript** and **Fast Lua**, two ticks in *Project Settings > WebAssembly*: scripts run 5 times as fast in builds with IL2CPP, for 173 and 177 KB. The engines are in the package now, `Engines/quickjs.wasm` and `Engines/lua.wasm`, and the sample JavaScript has none of its own any more: pull that one onto *Engine* in a scene from before.
+- C# that `tools/to-csharp` writes counts two instructions as one step, as the interpreter does. In Unity's editor and on Mono its `Attach` gives false: an endless recursion ended the editor there.
 - `Begin` of the Unity component runs a call over many frames and gives the result to a function. No coroutine is needed, which Unity would end with its object.
 - *Started* of the Unity component also comes to who listens too late, in a `Start` of the game. An exception in the function for the end of a call holds up nothing else.
 - `Load()` of the Unity component starts it from the front, also after an error. A download ends with its object, keeps to its limit while the object is off, and is asked for again when the app comes back to the front.
 - The message of a `ScriptError` begins with the place in the script, in JavaScript too: `shop:2:8: TypeError: not a function`. Code that compares the whole message has to look for its end.
+- [A live game](docs/live-game.md): what can go wrong, check lists, and a kit to copy for plugins. A switch on your server turns one or all off, a new version goes to 1, 10 and 100 percent, a version that fails twice is left alone, and reports come home.
+- *Tiny* has all that a game can miss only after its release: files for programs, modules that `tools/lower` translated, and the place of an error. [What a server can bring later, part by part](unity/settings.md#what-a-server-can-bring-later). *Full* runs translated modules too; `WASM_NO_LOWERED` takes them out.
+- The Unity component gives each module what a program wants of any game: the Console, the time, random bytes and stacks.
+- `plugins/languages/alone` puts WASI and what Java, Dart, MoonBit and OCaml want of their host into a plugin. The game needs no C# for the language.
 - A program that opens files needs the tick *Files for programs* in Unity. The component says in a development build when a program ended and wanted a file. [A script that gives it a folder](unity/settings.md#files-of-a-program).
 - The errors of the component say the address, the memory that a module wants, and in a development build which functions it has and that a kept version runs ([ten mistakes, played](docs/research/2026-12-27-why-did-it-not-start.md)).
 - [Your first script in Unity](unity/first-script.md): a class of your game in JavaScript or Lua, without a compiler.
 - `dotnet run -c Release --project samples/try` shows a plugin, a script and an event in a minute, with what each costs.
-- QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin. Each has a profile beside it: one command makes C# of its busy functions, and scripts then call the game three to nine times as fast.
+- QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin. QuickJS runs scripts in half the time that the file of npm needs. Each has a profile beside it: one command makes C# of its busy functions, and scripts then call the game two to five times as fast.
 - A page for [a new version of a plugin or script](docs/new-version.md) while the old one is in use.
-- A bad version of a module can be taken back: the version before stays on the device and runs when the new one does not start, also when it ended the game itself.
+- A bad version of a module can be taken back: the version before stays on the device and runs when the new one does not start, also when it ended the game itself. When none of them starts, as after an update of the app, the component asks the server.
 - Stacks: many calls of one module that go on by turns, for plugins that bring tasks, `async` or generators. One that waits for the game does not hold up the others.
 - Programs with files over WASI 0.1, 0.2 and 0.3, and requests over `wasi:http` to servers that you allow.
-- Components, behind a define, or as ordinary modules: one command converts and signs a component on the machine that publishes it, with Node alone. Any of them needs 20 KB in the app, async and streams with it, and nothing when the game knows its functions while it is built.
+- Components, behind a define, or as ordinary modules: one command converts and signs a component on the machine that publishes it, with Node alone. Any of them needs 20 KB in the app, async and streams with it, and nothing when the game knows its functions while it is built, or runs a program: also for async functions and WASI 0.3.
 - Stores that call each other through the game share the limits of one call: the depth on the thread, and the steps. A frame takes no longer than its first call may, however many plugins ask each other.
 - An order for paused calls: no call comes in while another one of the store stands in the middle of its work, for a module of C has one heap. `Store.AnyOrder` takes it away.
 - A Unity package with a component, an importer, a page of settings that says what each part weighs, and five samples.

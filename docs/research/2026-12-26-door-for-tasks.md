@@ -2,7 +2,7 @@
 
 2026-12-26. The aim: async, streams and futures of the Component Model come from a server as WebAssembly. The app has one small door for them, and `WASM_COMPONENTS` stays off.
 
-**It works since the evening of that day**, [with numbers](2026-12-26-tasks-from-remote.md). Of the list below the core has the first half: paused calls that go on in any order, and `Execution.Steps`. The turn-taking itself is 80 lines in [ComponentTasks.cs](../../plugins/components/host/ComponentTasks.cs).
+**It works since the evening of that day**, [with numbers](2026-12-26-tasks-from-remote.md). Of the list below the core has the first half: paused calls that go on in any order, and `Execution.Steps`. The turn-taking itself is 80 lines in [ConvertedComponent.cs](../../plugins/components/host/ConvertedComponent.cs).
 
 The class [Stacks](../stacks.md) of the core does the same for plugins in general. The converter does not use it, because all its stacks wait when one waits for the game. A component needs the others to go on: a program that waits for an answer from a server has a clock that runs meanwhile.
 

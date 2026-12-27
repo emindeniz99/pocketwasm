@@ -11,3 +11,5 @@ __pycache__/
 *.pem
 .env*
 .DS_Store
+# Only corpus/TARGET.txt is ours. A folder here once held official test modules.
+/test/Fuzz/corpus/*/

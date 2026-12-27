@@ -62,7 +62,8 @@ namespace EventSample
             coins = 1000;
 
         Owned owned = new Owned();
-        bool changed;
+        bool changed,
+            isRead;
         EventHost host;
         JzScript script;
         Offer offer;
@@ -135,14 +136,28 @@ namespace EventSample
         {
             if (Array.IndexOf(owned.given, giving) >= 0)
                 return;
+            string[] given = owned.given,
+                bag = owned.bag;
+            int coins = owned.coins;
             // All of them stay: an older file of an event, or another phone, may ask for one again.
-            owned.given = More(owned.given, giving);
+            owned.given = More(given, giving);
             foreach (Item item in items)
                 if (item.kind == "gold")
                     owned.coins += item.count;
                 else
                     owned.bag = More(owned.bag, item.count + " " + item.kind);
-            Keep();
+            try
+            {
+                Keep();
+            }
+            catch
+            {
+                // The event asks again. A name that only the memory knows would let it note this one as given.
+                owned.given = given;
+                owned.bag = bag;
+                owned.coins = coins;
+                throw;
+            }
         }
 
         public override void Sold(string offer)
@@ -161,6 +176,9 @@ namespace EventSample
         // No event has a name with a dot.
         void Keep()
         {
+            // The file could not be read: nothing goes over it.
+            if (!isRead)
+                throw new IOException("the player is not read yet");
             Save("demo.player", Write(owned));
             changed = false;
         }
@@ -381,17 +399,23 @@ namespace EventSample
 
         void Start()
         {
-            Try(() =>
-            {
-                string kept = Load("demo.player");
-                if (kept != null)
-                    owned = Read<Owned>(kept);
-                else
-                    owned.coins = coins;
-            });
+            Try(ReadBag);
             // Without a file, another script calls Begin when it has one from the server.
             if (module != null && about != null)
                 Try(() => Begin(new Module(module.Bytes), about.text));
+        }
+
+        // When another program has the file just now, no event begins: it would save a bag with nothing but its own things over it.
+        void ReadBag()
+        {
+            if (isRead)
+                return;
+            string kept = Load("demo.player");
+            if (kept != null)
+                owned = Read<Owned>(kept);
+            else
+                owned.coins = coins;
+            isRead = true;
         }
 
         /// <summary>Begins an event: NAME.VERSION.wasm, and the text of NAME.json.</summary>
@@ -405,6 +429,7 @@ namespace EventSample
         {
             Try(() =>
             {
+                ReadBag();
                 if (!anyTime && !what.IsOn(Now))
                 {
                     wrong = notNow;

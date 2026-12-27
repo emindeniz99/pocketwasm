@@ -114,13 +114,15 @@ static class Program
                     good && ended == call.Result && (few < 3000 || ended > few / 40),
                     "tasks " + seed + " in slices of " + slice
                 );
+#if !WASM_NO_SNAPSHOTS
                 Check(
                     End(() => one.Save()) == "InvalidOperationException: a module of the store has stacks",
                     "no state is saved while stacks stand"
                 );
+#endif
                 stacks.Stop();
                 long left = one.Store.BytesUsed - free;
-                Check(left < 8 << 20 && End(() => one.Save().Length > 0) == "True", "nothing is left open: " + left);
+                Check(left < 8 << 20 && IsSaved(one), "nothing is left open: " + left);
                 one.Memory.Write(0, new byte[512]);
                 Check(end(one, stacks, "tasks", 9, 100).StartsWith("0"), "the same object once more");
             }
@@ -134,7 +136,7 @@ static class Program
 #if WASM_ATOMICS
         Sleeps(new Module(File.ReadAllBytes(Path.Combine(folder, "sleeps.wasm"))));
 #endif
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
         var store = new Store();
         var roots = new Instance(
             new Module(File.ReadAllBytes(Path.Combine(folder, "roots.wasm"))),
@@ -348,7 +350,7 @@ static class Program
                     good && (call.Result > 0 || slice < long.MaxValue / 4 || how == 3),
                     "answers in any order, way " + how + ", slices of " + slice
                 );
-                Check(asked.Count == 0 && one.Save().Length > 0, "nothing is left");
+                Check(asked.Count == 0 && IsSaved(one), "nothing is left");
 
                 string ends(string name, params long[] x)
                 {
@@ -382,6 +384,15 @@ static class Program
                 Check(store.BytesUsed == used, "what stays of them");
                 foreach (var late in asked)
                     late.Later.Done(1);
+                asked.Clear();
+                // Another call may do what this one waits for, so it looks again after each turn that a stack got, and only then.
+                Execution first = one.Begin("until");
+                while (!first.IsWaiting)
+                    first.Run(slice);
+                Check(ends("go on", 1) == "2" && first.IsWaiting, "a question that has no answer yet is no turn");
+                Check(ends("one", 1) == "0" && !first.IsWaiting, "a turn in another call");
+                while (!first.Run(slice)) { }
+                stacks.Stop();
                 asked.Clear();
                 Execution both = one.Begin("waits too");
                 while (!both.IsWaiting)
@@ -441,6 +452,16 @@ static class Program
 #endif
                 how = -1 - how;
             }
+    }
+
+    // A state is only saved when nothing stands.
+    static bool IsSaved(Instance one)
+    {
+#if WASM_NO_SNAPSHOTS
+        return true;
+#else
+        return End(() => one.Save().Length > 0) == "True";
+#endif
     }
 
     static void Mistakes(Module module)
@@ -575,6 +596,52 @@ static class Program
         for (int i = 0; i < 20; i++)
             Ends(i % 2 == 0 ? "turns" : "one", i % 2 == 0 ? new long[] { 5 } : new long[] { 5, 100 });
         Check(one.Store.BytesUsed == used, "bytes that stay: " + (one.Store.BytesUsed - used));
+#if !WASM_NO_SNAPSHOTS
+        // A module of the same store whose restored state has another number for a global that never changes: the store makes its code again, but not that of resume and suspend, which stands in no file.
+        var its = new Store();
+        var turning = new Stacks(its);
+        var again = new Instance(module, turning.AddTo(new Imports()), its);
+        byte[] speed =
+        {
+            0,
+            0x61,
+            0x73,
+            0x6D,
+            1,
+            0,
+            0,
+            0,
+            2,
+            12,
+            1,
+            1,
+            0x65,
+            5,
+            0x73,
+            0x70,
+            0x65,
+            0x65,
+            0x64,
+            3,
+            0x7F,
+            0,
+        };
+        Func<int, Instance> hurried = x => new Instance(
+            new Module(speed),
+            new Imports().Add("e", "speed", new Global(its, 'i', x)),
+            its
+        );
+        Instance slow = hurried(5),
+            fast = hurried(7);
+        long first = again.Call("turns", 5);
+        // Those that it leaves waiting: no state is saved beside them.
+        turning.Stop();
+        used = its.BytesUsed;
+        slow.Restore(fast.Save());
+        Check(again.Call("turns", 5) == first, "stacks behind a restored state");
+        turning.Stop();
+        Check(its.BytesUsed == used, "bytes of code that was made again: " + (its.BytesUsed - used));
+#endif
         // Turns cost steps, or a module makes much work of few: 60 for each round.
         var turned = (Global)one.Export("turned");
         turned.Value = 0;

@@ -251,7 +251,7 @@ typedef struct { Func *f; Options *o; Inst *inst; Name name; u32 number; int isP
 // A function that the tool writes. INLINE: one of the instructions at `number`, for runtime.c.
 // For tasks.c. RUNS: calls a function with registers from a place, the first argument. SPAWNS: one of a table by its place. BUILTIN and RETURNS: see builtin().
 // ASKS: calls a function of the game with a list of values, see game.c.
-enum { GAMES, ASKS, CALLS, CONSTANT, INLINE, WHERE, GROWS, ENTRY, STARTS, RUNS, SPAWNS, BUILTIN, RETURNS };
+enum { GAMES, ASKS, CALLS, CONSTANT, INLINE, WHERE, GROWS, ENTRY, GOES, STARTS, RUNS, SPAWNS, BUILTIN, RETURNS };
 #define NONE ~1u
 typedef struct { u8 what, form, isReader; Type *flow; Func *f; Options *o; Inst *inst; const char *calls; u32 constants[2], number; struct Ref *ref; Game *game; } Helper;
 
@@ -817,7 +817,7 @@ static Ref *rt(const char *n) {
 		for (u32 i = 0; i < sizeof inlines / sizeof *inlines; i++) name_(all, name(inlines[i].name), thing(FUNC, helperOf((Helper){.what = INLINE, .calls = (const char *)inlines[i].op, .number = inlines[i].n}, sigFor(inlines[i].sig))));
 		for (int i = 0; i < 2; i++) name_(all, name(i ? "pages" : "base"), thing(FUNC, helperOf((Helper){.what = WHERE, .number = i}, sigFor("i:i"))));
 		name_(outer, name("in"), thing(COREINSTANCE, all));
-		static const char *const doors[][3] = {{"stacks-1", "resume", "i:i"}, {"stacks-1", "suspend", ":"}, {"component", "ask", "iiili:l"}};
+		static const char *const doors[][3] = {{"stacks-1", "new", "ii:i"}, {"stacks-1", "wait", ":"}, {"stacks-1", "resume", "i:i"}, {"stacks-1", "suspend", ":"}, {"component", "ask", "iiili:l"}};
 		static Options plain;
 		for (u32 i = 0; i < sizeof doors / sizeof *doors; i++) {
 			Func *f = NEW(Func); f->interface = name(doors[i][0]); f->name = name(doors[i][1]); f->isDoor = 1;
@@ -993,6 +993,7 @@ static void useHelper(Ref *ref) {
 		if (h->ref) { use(h->ref); h->constants[0] = slot(helperOf((Helper){.what = SPAWNS, .ref = h->ref}, sigFor("ii:"))); }
 		break;
 	case ENTRY: use(h->ref); use(rt("reset")); break;
+	case GOES: use(rt("ask")); use(rt("goes")); break;
 	default: break;
 	}
 }
@@ -1192,7 +1193,7 @@ static u32 describeTask(Helper *h, Func *f) {
 	all->of = f->type->of; layout(all);
 	Options *a = h ? h->o : &none, *b = f->callee ? f->o : &none;
 	u32 params = describe(all), result = describe(f->type->result), flags = a->isAsync | b->isAsync << 1 | (hasTasks && f->type->isAsync) << 2 | !h << 3 | !f->callee << 4 | isService(f) << 5;
-	return word((u32[]){params, result, PLACES(a), h ? instNumber(h->inst) : 0, PLACES(b), f->callee ? instNumber(f->inst) : 0, slot(b->after), flags, idOf(f->type->result), talks && !f->callee ? h->number : slot(f->callee ? f->runs : h->ref), slot(b->callback)}, 15);
+	return word((u32[]){params, result, PLACES(a), h ? instNumber(h->inst) : 0, PLACES(b), f->callee ? instNumber(f->inst) : 0, talks || h ? slot(b->after) : 0, flags, idOf(f->type->result), talks && !f->callee ? h->number : slot(f->callee ? f->runs : h->ref), slot(b->callback)}, 15);
 }
 static u32 describeSide(Helper *h, int isFlow, int isReader) {
 	u32 side[] = {PLACES(h->o), instNumber(h->inst), isFlow ? idOf(h->flow->of.at[0]) : 0, isFlow ? describe(h->flow->of.at[0]) : 0, isFlow && h->flow->kind == FUTURE, isReader, h->o->isAsync};
@@ -1344,6 +1345,13 @@ static void writeHelper(Ref *ref, Out *o) {
 		for (u32 i = 0; i < takes; i++) op1(&c, LOCAL, i);
 		op1(&c, CALL, h->ref->number);
 		break;
+	case GOES:
+		num(&c, 1); num(&c, 1); byte(&c, 0x7F);
+		constant(&c, describeTask(0, h->f)); op1(&c, CALL, rt("ask")->number); op1(&c, SETLOCAL, takes);
+		toSlots(&c, s, takes);
+		op1(&c, LOCAL, takes); op1(&c, CALL, rt("goes")->number); op1(&c, SETLOCAL, takes);
+		for (u32 i = 0; i < s->gives; i++) { slotAt(&c, takes); fromSlot(&c, i, s->types[takes + i]); }
+		break;
 	case STARTS:
 		// Module by module: what waits fills its places, then it starts. The locals are for places in another memory than the first one.
 		put(&c, "\1\2\x7F", 3);
@@ -1399,6 +1407,19 @@ static void collect(Bag *b, Name interface) {
 
 // The game gives the functions of Services as the module app, and those of app:services/http as http. A plugin calls the same ones with the option async under app:services/async-raw and the like.
 static Name serviceOf(Name n) { n.p += 13; n.n -= 13; if (begins(n, "async-")) { n.p += 6; n.n -= 6; } return same(n, name("raw")) ? name("app") : n; }
+// What a function of a component with tasks is for a game that knows it: its arguments as ever, and all registers of the result that it gave.
+static int hasPlaces(Type *t) { int is = t && (t->kind == STRING || t->kind == LIST || t->kind == MAP); if (t) for (u32 i = 0; i < t->of.n; i++) is |= hasPlaces(t->of.at[i]); return is; }
+static Sig *goesSig(Func *f) {
+	Sig *its = f->callee->sig; Type *r = f->type->result; u8 t[64]; u32 n = its->takes, gives = its->gives;
+	__builtin_memcpy(t, its->types, n + gives);
+	if (f->o->isAsync) {
+		// Its memory is the component's again as soon as it gave them.
+		if (hasPlaces(r)) needsClass("an async function that gives a text or a list");
+		gives = 0;
+		if (r) for (const char *c = r->flats > FLAT ? "i" : r->flat; *c; c++) t[n + gives++] = letter(*c);
+	}
+	return sigOf(t, n, gives);
+}
 static Out *finish(void) {
 	Inst *program = ((File *)files.at[0])->scope->inst;
 	collect(((File *)files.at[0])->scope->exports, (Name){0, 0});
@@ -1409,11 +1430,15 @@ static Out *finish(void) {
 		if (f->o->memory && !first) first = f->o->memory;
 		if (!talks) slotless(f->o->realloc); useForGame(f->type); instNumber(f->inst);
 		if (hasTasks || talks) useTask(f);
+		if (hasTasks && !talks) { Export *e = lifted.at[i]; e->ref = helperOf((Helper){.what = GOES, .f = f}, goesSig(f)); }
 	}
-	if (hasTasks && lifted.n || talks) use(rt("task"));
-	static const char *const forGame[] = {"gamesRoom", "takes", "says", "asks", "acts", "came", "dropped", "direct"};
-	u32 door[8] = {0};
-	if (talks) { use(rt("typed")); for (int i = 0; i < 8 - hasTasks; i++) door[i] = slot(rt(forGame[i])); }
+	int goes = hasTasks && !talks && lifted.n;
+	if (talks) use(rt("task")); else if (goes) use(rt("others"));
+	// Whoever makes a stack begins it there.
+	if (talks || goes) slot(rt("worker"));
+	static const char *const forGame[] = {"gamesRoom", "takes", "says", "asks", "acts", "came", "dropped", "tells", "direct"};
+	u32 door[9] = {0};
+	if (talks) { use(rt("typed")); for (int i = 0; i < 9 - hasTasks; i++) door[i] = slot(rt(forGame[i])); }
 	if (first) use(first);
 	program->isLive = 1;
 	// A start function runs, also in a component that nobody calls.
@@ -1459,6 +1484,8 @@ static Out *finish(void) {
 		else { r->number = numbers[FUNC]++; push(&written, r); }
 	}
 	helpers = written;
+	// The table of the runtime is the first one, for its stacks begin with a function there.
+	for (u32 i = parts.n; runtime && i-- > 0; ) if (parts.at[i] == runtime) { for (; i > 0; i--) parts.at[i] = parts.at[i - 1]; parts.at[0] = runtime; }
 	for (u32 i = 0; i < parts.n; i++) {
 		Part *p = parts.at[i];
 		if (!p->isLive) continue;
@@ -1475,14 +1502,14 @@ static Out *finish(void) {
 	for (u32 i = 0; i < memories.n; i++) { Ref *m = memories.at[i]; u32 *its = m->part->m->pages + (m->index - m->part->m->imported[MEMORY]) * 2; regions[i].base = i * 2; regions[i].pages = i * 2 + 1; regions[i].min = its[0]; regions[i].max = its[1]; regions[i].start = pages << 16; pages += its[0]; if (pages > 65535) fail("the memories are too large together"); }
 	if (runtime && runtime->isLive) {
 		// What it reads first: the instance that defines a resource, and its destructor.
-		word((u32[]){insts.n, resources.n, memories.n - 1, door[0], door[1], door[2], door[3], door[4], door[5], door[6], door[7]}, 11);
+		word((u32[]){insts.n, resources.n, memories.n - 1, talks || goes ? slot(rt("worker")) : 0, door[0], door[1], door[2], door[3], door[4], door[5], door[6], door[7], door[8]}, 13);
 		for (u32 i = 0; i < resources.n; i++) {
 			Resource *its = resources.at[i];
 			word((u32[]){isPlain(its) ? 0 : its->home->number, isPlain(its) || its->door ? 0 : slot(its->drop), its->door}, 3);
 		}
 	}
 	for (u32 i = 0; i < helpers.n; i++) { Ref *r = helpers.at[i]; num(&functions, r->sig->number); writeHelper(r, &code); }
-	if (hasTasks || talks) for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; e->words = describeTask(0, e->f); }
+	if (talks) for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; e->words = describeTask(0, e->f); }
 	if (runtime && runtime->isLive) { u32 more = words.n + 0xFFFF >> 16; regions[memories.n - 1].min += more; pages += more; }
 	Out memory = {0};
 	byte(&memory, !areMany && memories.n && regions[0].max != ~0u); num(&memory, pages);
@@ -1542,10 +1569,12 @@ static Out *finish(void) {
 		text(&imports, !g->isPlain || f->isDoor ? f->interface : serviceOf(f->interface)); text(&imports, g->name); byte(&imports, FUNC); num(&imports, g->sig->number);
 	}
 	u32 exported = 0;
-	if (hasTasks && lifted.n || talks) for (int i = 0; i < 1 + talks; i++) { text(&exports, name(i ? "task type" : "task")); byte(&exports, FUNC); num(&exports, rt(i ? "typed" : "task")->number); exported++; }
+	if (talks) for (int i = 0; i < 2; i++) { text(&exports, name(i ? "task type" : "task")); byte(&exports, FUNC); num(&exports, rt(i ? "typed" : "task")->number); exported++; }
+	// A name that no component can give.
+	if (goes) { text(&exports, name("all tasks")); byte(&exports, FUNC); num(&exports, rt("others")->number); exported++; }
 	for (u32 i = 0; i < askedNames.n; i++) { byte(&globals, 0x7F); byte(&globals, 0); constant(&globals, 0); byte(&globals, END); text(&exports, *(Name *)askedNames.at[i]); byte(&exports, GLOBAL); num(&exports, numbers[GLOBAL]++); exported++; }
-	// A task cannot be called from outside: ComponentTasks.cs starts it, and wants the place of its words.
-	if (hasTasks || talks) for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; byte(&globals, 0x7F); byte(&globals, 0); constant(&globals, e->words); byte(&globals, END); text(&exports, e->name); byte(&exports, GLOBAL); num(&exports, numbers[GLOBAL]++); exported++; }
+	// ConvertedComponent.cs wants the place of the words of a call.
+	if (talks) for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; byte(&globals, 0x7F); byte(&globals, 0); constant(&globals, e->words); byte(&globals, END); text(&exports, e->name); byte(&exports, GLOBAL); num(&exports, numbers[GLOBAL]++); exported++; }
 	else for (u32 i = 0; i < lifted.n; i++) {
 		Export *e = lifted.at[i]; exported++;
 		text(&exports, e->name); byte(&exports, FUNC); num(&exports, e->ref->number);
