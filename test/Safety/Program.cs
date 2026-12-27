@@ -2037,6 +2037,14 @@ static class Program
 #endif
 
     // C# functions of one store that call a module of another one: the thread's stack and the steps are the same ones.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static int Far(int depth, Action run)
+    {
+        if (depth == 0)
+            run();
+        return depth == 0 ? 0 : Far(depth - 1, run) + 1;
+    }
+
     static void Stores()
     {
         // ask(x) is h(x) + 1, many(n) calls h(n) down to h(1), burn() never ends, work(n) goes n rounds.
@@ -2230,9 +2238,9 @@ static class Program
             last.Call("work", 1);
             gone = new WeakReference(last.Store);
         };
-        runs();
+        Far(100, runs);
 #if !ENABLE_IL2CPP
-        // The collector of IL2CPP looks at the stack as it is, and may find an old address there.
+        // The collectors of IL2CPP and Mono look at the stack as it is, and may find an old address there. So the store ran far below what they look at; for IL2CPP that is not enough.
         for (int i = 0; i < 5 && gone.IsAlive; i++)
         {
             GC.Collect();
@@ -3604,19 +3612,19 @@ static class Program
         Check(one.Memory.Pages == 1, "a state from before");
         one.Restore(large);
         Check(one.Memory.Pages == 2, "and the later one");
-        // At 8 the length of the table, its places behind it, then the size of the memory in 8 bytes.
+        // At 8 the last number that a guest got for an object, at 12 the length of the table, its places behind it, then the size of the memory in 8 bytes.
         byte[] less = new byte[small.Length - 4];
-        Array.Copy(small, 0, less, 0, 8);
-        less[8] = 2;
-        Array.Copy(small, 16, less, 12, small.Length - 16);
+        Array.Copy(small, 0, less, 0, 12);
+        less[12] = 2;
+        Array.Copy(small, 20, less, 16, small.Length - 20);
         Check(
             End(() => one.Restore(less)) == "Malformed" && ((Table)one.Export("t")).Length == 3,
             "a table that is smaller than at the start"
         );
         less = (byte[])small.Clone();
-        Check(BitConverter.ToInt32(less, 24) == 65536, "where the size of the memory stands");
-        BitConverter.GetBytes(0).CopyTo(less, 24);
-        BitConverter.GetBytes(0).CopyTo(less, 32);
+        Check(BitConverter.ToInt32(less, 28) == 65536, "where the size of the memory stands");
+        BitConverter.GetBytes(0).CopyTo(less, 28);
+        BitConverter.GetBytes(0).CopyTo(less, 36);
         Check(
             End(() => one.Restore(less)) == "Malformed" && one.Memory.Pages == 2,
             "a memory that is smaller than at the start"

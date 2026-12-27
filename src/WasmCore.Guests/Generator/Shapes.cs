@@ -127,6 +127,15 @@ namespace WasmCore.Guests.Generator
             return t;
         }
 
+        /// <summary>Whether the class has an == of its own, as each one of Unity has: an object that Destroy ended equals null there, though C# still has it.</summary>
+        public static bool CanBeGone(ITypeSymbol t)
+        {
+            for (; t != null; t = t.BaseType)
+                if (!t.GetMembers("op_Equality").IsEmpty)
+                    return true;
+            return false;
+        }
+
         /// <summary>Whether using it does not compile: [Obsolete("...", true)].</summary>
         public static bool IsGone(ISymbol s)
         {

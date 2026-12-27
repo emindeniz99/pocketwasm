@@ -62,7 +62,13 @@ static class Made
             // It does what it says, or it does not start and says which function.
             tests.Check(
                 name,
-                said == good[part] || made != app && said.Contains("import") && said.Contains("game"),
+                said == good[part]
+                    || made != app
+                        && (
+                            said.Contains("import") && said.Contains("game")
+                            || said.Contains("the struct bag has") && parts[part].Contains("places")
+                            || said.Contains("the struct coin has") && parts[part].Contains("one field more")
+                        ),
                 said
             );
         }

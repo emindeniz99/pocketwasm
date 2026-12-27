@@ -8,6 +8,8 @@ A program needs it only when it opens files. The time, random numbers, arguments
 | your own, and it wants real files with real names | [`RealFolder.cs`](#a-real-folder-for-your-own-programs) | 22 KB, or 102 when it also lists folders |
 | your own, and it wants to save and load | [a class with `Save` and `Load`](#the-shortest-way) | 1 KB beside other classes with `[Guest]` |
 
+**The simple way is not the small one.** What lists a real folder in .NET weighs more than this whole file system, module included.
+
 The tick *Files for programs* (`WASM_NO_FILES`) takes the first row out of a game. A program that opens a file is told then that there is none, and C# that uses `Folder` does not compile.
 
 **What a program wrote and neither closed nor flushed is gone when the system ends the app.** Closed is what the program closes, what `WriteFile` wrote, and each file of a program that ended: `Services.Run` and `RunProgram` close what it left open. Flushed is `fd_sync`, and `services.Flush()`. Call that when the game goes to the background:
@@ -109,6 +111,8 @@ Each call takes the steps that the file system runs, 5,000 for the call, and 200
 |---:|---:|---:|---:|
 | 1,000 | 3 ms | 3 ms | 3 ms |
 | 16,000 | 40 ms | 64 ms | 5 ms |
+
+5,000 files three folders deep are as quick: 10 ms for the start, 3 for `FileNames`. Only thousands of folders inside of each other take seconds.
 
 That is .NET on a server's processor and disk; a phone has not run it yet. Among 200 names IL2CPP there needs 1.7 ms for a new file and 8 µs for a question about one, and writes or reads 16 MB in 4 KB pieces in 37 and 21 ms (`bench/files.sh`).
 

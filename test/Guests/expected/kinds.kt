@@ -357,7 +357,7 @@ object kinds {
     fun soon(x: Int): Int = soon_62(x)
     /** The answer can take a while, and the caller waits. */
     fun later() { later_63() }
-    fun optional(a: String, b: Int = 5, c: String? = null, d: Rarity = Rarity.Rare, e: Float = 1.5f): String {
+    fun optional(a: String, b: Int = 5, c: String? = "none", d: Rarity = Rarity.Rare, e: Float = 1.5f): String {
         val mark_0 = top_0
         val a_0 = text_0(a)
         val a_2 = room_0(12)

@@ -30,7 +30,7 @@ const keep = /^(memory|_initialize|cabi_.*|guest_.*)$/;
 const joined = run(tools, "print", `${work}/joined.wasm`).split("\n").filter(line => { const name = line.match(/^  \(export "([^"]*)"/); return !name || keep.test(name[1]); }).join("\n");
 writeFileSync(`${work}/small.wat`, joined);
 run(tools, "parse", `${work}/small.wat`, "-o", `${work}/small.wasm`);
-run(`${binaryen}/wasm-opt`, `${work}/small.wasm`, "--remove-unused-module-elements", "--strip-debug", "--strip-producers", "-o", out, ...flags);
+run(`${binaryen}/wasm-opt`, `${work}/small.wasm`, "-O3", "--remove-unused-module-elements", "--strip-debug", "--strip-producers", "-o", out, ...flags);
 run(tools, "validate", "--features=wasm2,exceptions", out);
 const module = new WebAssembly.Module(readFileSync(out));
 const left = WebAssembly.Module.imports(module).filter(i => i.module === "env" || i.module === "engine").map(i => i.name);

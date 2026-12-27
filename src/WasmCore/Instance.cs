@@ -18,6 +18,11 @@ namespace WasmCore
         // Lets functions that wait go on.
         internal Function On;
 
+#if !WASM_NO_SNAPSHOTS || WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+        // The last number that the game gave a guest for an object. It stands in a saved state, so no later one takes a number that the state means another object by.
+        internal int Given;
+#endif
+
         // Segments for memory.init and table.init. Length 0 after they were dropped.
         internal readonly int[] DataLengths;
         internal readonly int[][] Elements;
@@ -75,6 +80,9 @@ namespace WasmCore
                     if (made)
                         mine[i] = found.Address;
                 }
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+                imports?.Looks?.Invoke(module);
+#endif
                 var r = new Reader(module.Bytes, 0, module.Bytes.Length);
 #if !WASM_NO_FUNCTION_REFERENCES
                 r.Known = store.List;
