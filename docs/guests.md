@@ -121,6 +121,8 @@ When the task fails and the method has no `[GuestCanFail]`, `Update` throws its 
 
 **A plugin that such a thing happened to** goes on, when it exports its stack: add `-Wl,--export=__stack_pointer` for C and C++, and `RUSTFLAGS="-C link-arg=--export=__stack_pointer"` for Rust. A call that an exception, a trap or `Stop` ends leaves the plugin's own stack in its memory where it stood. C# puts it back when no call is open. Without the export some hundred or thousand of such calls use the stack up, so make a new instance after each. A component that `join.wasm` made plain has no such export. What the call had taken with `malloc` stays taken in either case.
 
+**[A new version](new-version.md)** gets a `Store` and a `GuestHost` of its own. That page has the change from one to the other while the game runs.
+
 **The files for who writes the plugin.** *Tools > WebAssembly > Write Files For Guests* in Unity writes `game.wit`, `game.d.ts`, `game.d.lua` and `game.pyi`. Elsewhere set the define `GUEST_FILES` and call `WasmCore.Generated.GuestFiles.Write(folder)`. No finished game has them.
 
 [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) 0.58 makes the guest's side of `game.wit`:

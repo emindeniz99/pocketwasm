@@ -127,7 +127,10 @@ if only in "readme":
 if only in "net":
     walk("docs/net.md", place("net"))
 if only in "text":
-    walk("docs/scripts.md", place("text"))
+    folder = place("text")
+    walk("docs/scripts.md", folder)
+    # This page goes on where that one ended.
+    walk("docs/new-version.md", folder)
 if only in "rust":
     walk("docs/rust-plugin.md", place("rust"))
 if only in "components":

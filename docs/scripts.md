@@ -145,6 +145,7 @@ not enough gold
 ```
 
 - **[One class for every guest](guests.md)** has all types, the limits, errors, and files that type your scripts in an editor. The same class serves plugins in Rust, C, C++ and Go.
+- **[A new version](new-version.md)** of a script while the old one still waits for the player: an engine for each, and the state goes from one to the other.
 - **Each call has the `Fuel` of the store.** A script without an end is a `ScriptError`, and the engine goes back to `Remember()`.
 - **In Unity** the tick *One class for all guests* brings `ScriptHost` and the generator: [a class in Unity](../unity/first-plugin.md#one-class-for-plugins-and-scripts). Call `scripts.Update()` in `Update`.
 

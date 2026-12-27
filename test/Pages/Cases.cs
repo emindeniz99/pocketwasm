@@ -181,6 +181,7 @@ static class Pages
         Runs(Turns());
         Runs(Later());
         Loads().GetAwaiter().GetResult();
+        NextFile();
         Hashes().GetAwaiter().GetResult();
         Compiles();
         Files();
@@ -298,6 +299,16 @@ static class Pages
         {
             return System.Threading.Tasks.Task.FromResult(Bytes(address));
         }
+    }
+
+    static void NextFile()
+    {
+        Directory.CreateDirectory("next");
+        var loader = new Loader("next", null);
+        byte[] Download(string name) => Bytes("plugin.wasm");
+        Instance Begin(Module module) => new Instance(module, new Imports().Add("game", "say", "ii:", c => 0));
+        //@ docs/new-version.md: byte[] file = null;
+        Is("new-version.md, the file", (loader.Find("event", 2) != null) + " " + (plugin != null), "True True");
     }
 
     static async Task Hashes()
