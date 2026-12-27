@@ -89,6 +89,10 @@ class Wrong(Exception):
     """A duty that does not hold, with the numbers for which it does not."""
 
 
+class Never(Exception):
+    """This way cannot be, which only a later question showed."""
+
+
 class Unsure(Exception):
     """Z3 gave no answer in time."""
 
@@ -128,16 +132,18 @@ class Ctx:
         if z3.is_false(what):
             return False
         if self.at < len(self.decisions):
-            r = self.decisions[self.at]
+            r, asked = self.decisions[self.at]
+            if asked != what.hash():
+                raise Wrong("another question than the first time: %s" % what)
         elif not self.can(what):
             r = False
         elif not self.can(z3.Not(what)):
             r = True
         else:
             r = True
-            self.open.append(self.decisions[:self.at] + [False])
+            self.open.append(self.decisions[:self.at] + [(False, what.hash())])
         if self.at == len(self.decisions):
-            self.decisions.append(r)
+            self.decisions.append((r, what.hash()))
         self.at += 1
         self.assume(what if r else z3.Not(what))
         return r
@@ -145,12 +151,29 @@ class Ctx:
     def one(self, x, most=300):
         """An unknown number that can only be a few, such as a place in a table of jumps: each of them in a way of its own."""
         for _ in range(most):
-            if self.solver.check() != z3.sat:
-                raise Unsure("which numbers %s can be" % x.v)
-            v = self.solver.model().eval(bv(x), model_completion=True)
+            # The number is a part of the way. Z3 may name another one when it is asked again, and then one of them would be left out.
+            if self.at == len(self.decisions):
+                self.decisions.append(self.some(x))
+            v = z3.BitVecVal(self.decisions[self.at], x.w)
+            self.at += 1
             if self.branch(bv(x) == v):
                 return V(x.w, v)
         raise Wrong("a number that can be too many: %s" % x.v)
+
+    def some(self, x):
+        """One of the numbers that it can be."""
+        solver, r = self.solver, self.solver.check()
+        if r == z3.unknown:
+            # The other way, as in duty.
+            solver = z3.Tactic("qffpbv" if self.exact else "smt").solver()
+            solver.set("timeout", self.seconds * 1000)
+            solver.add(self.solver.assertions())
+            r = solver.check()
+        if r == z3.unsat:
+            raise Never()
+        if r == z3.unknown:
+            raise Unsure("which numbers %s can be" % x.v)
+        return solver.model().eval(bv(x), model_completion=True).as_long()
 
     def duty(self, what, words):
         """This has to be true on this way, for all numbers."""
@@ -193,6 +216,9 @@ def every(run, exact=False, seconds=60, most=100000):
         ctx = Ctx(todo.pop(), exact, seconds)
         try:
             run(ctx)
+        except Never:
+            if not ctx.unsure:
+                raise Wrong("what is assumed of this way contradicts itself")
         except Wrong as e:
             # Where Z3 did not know in time whether this way can be at all, it was gone all the same: what is wrong on it says something only with numbers that lead there.
             r = ctx.solver.check() if ctx.unsure else z3.sat

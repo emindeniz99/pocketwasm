@@ -76,7 +76,7 @@ class Bytes:
 
     def number(self, x):
         self.unknown[len(self.b)] = x
-        self.b.append(0)
+        self.b.append(0x80)  # the first byte of a long number: a short one the core reads on the spot
 
     def put(self, body):
         b, shape = self.b, self.shape
@@ -149,7 +149,7 @@ class Machine:
         self.home = home = Obj("WasmCore.Instance", Module=self.module, Main=self.main, Store=store)
         items = []
         for k, (params, results) in enumerate(shape.functions or [HOST]):
-            f = Obj("WasmCore.Function", Type=kind(params, results), Address=V(32, FUNCTION_AT + k), Host=Obj("WasmCore.HostFunction"), Home=None, Frame=V(32, 1 << 30), kinds=(params, results), number=k)
+            f = Obj("WasmCore.Function", Type=kind(params, results), Address=V(32, FUNCTION_AT + k), Host=Obj("WasmCore.HostFunction"), Home=None, Store=store, Frame=V(32, 1 << 30), kinds=(params, results), number=k)
             self.functions.d[FUNCTION_AT + k] = f
             items.append(f)
         fixed = []
@@ -162,7 +162,7 @@ class Machine:
         self.module.f["Types"] = home.f["Types"] = self.array([kind(*t) for t in shape.types + (shape.functions or [HOST])[:1]])
         self.bytes = Bytes(shape)
         self.module.f["Bytes"] = self.array([V(32, x) for x in self.bytes.b])
-        self.function = f = Obj("WasmCore.Function", Type=kind(shape.params, shape.results), Address=V(32, 2), Home=home, Start=V(32, 0), End=V(32, len(self.bytes.b)), Frame=V(32, 1 << 30), Host=None)
+        self.function = f = Obj("WasmCore.Function", Type=kind(shape.params, shape.results), Address=V(32, 2), Home=home, Store=store, Start=V(32, 0), End=V(32, len(self.bytes.b)), Frame=V(32, 1 << 30), Host=None)
         self.functions.d[2] = f
         self.back = None
         p.own = {

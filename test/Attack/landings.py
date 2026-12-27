@@ -8,7 +8,7 @@ LINES = [
     ("Compiler.cs", "            last = target = -1;\n", "            last = target = -1;\n            Landings.Begin();\n"),
     ("Compiler.cs", "l.Start = target = cn;", "l.Start = target = Landings.At(code, cn);"),
     ("Compiler.cs", "            while (again);\n", "            while (again);\n            Landings.End(code, cn);\n"),
-    ("Compiler.cs", "            f.Regions = new Region[regionCount];\n", "            foreach (Region one in new System.ArraySegment<Region>(regions, 0, regionCount))\n                Landings.Region(one.From, one.To, one.Pc, cn);\n            f.Regions = new Region[regionCount];\n"),
+    ("Compiler.cs", "            made.Regions = new Region[regionCount];\n", "            foreach (Region one in new System.ArraySegment<Region>(regions, 0, regionCount))\n                Landings.Region(one.From, one.To, one.Pc, cn);\n            made.Regions = new Region[regionCount];\n"),
     ("Exceptions.cs", "                    Pc = cn,\n", "                    Pc = Landings.At(code, cn),\n"),
     ("Cells.cs", "            code[cn++] = cell;\n", "            Landings.Put(cn, true);\n            code[cn++] = cell;\n"),
     ("Cells.cs", "            Put((uint)(op | d << 8 | a << 20) | (long)c << 32);\n", "            Put((uint)(op | d << 8 | a << 20) | (long)c << 32);\n            Landings.Put(cn - 1, false);\n"),
@@ -18,7 +18,7 @@ LINES = [
 ]
 PLANTS = {
     "copy": ("Cells.cs", "if (copyAt == cn - 1 && target != cn && !far)", "if (copyAt == cn - 1 && !far)"),
-    "call": ("Compiler.cs", "if (op == Op.Call && copyAt == cn - 1 && target != cn &&", "if (op == Op.Call && copyAt == cn - 1 &&"),
+    "call": ("Compiler.cs", "if ((!With.TailCalls || op == Op.Call) && copyAt == cn - 1 && target != cn &&", "if ((!With.TailCalls || op == Op.Call) && copyAt == cn - 1 &&"),
     "global": ("Cells.cs", "return movedAt == cn - 1 && target != cn &&", "return movedAt == cn - 1 &&"),
     "sum": ("Cells.cs", "if (op == Op.Br && sumAt == cn - 1 && target != cn && !distant)", "if (op == Op.Br && sumAt == cn - 1 && !distant)"),
     "constant": ("Compiler.cs", "constantIn >= L && target != last)", "constantIn >= L)"),
