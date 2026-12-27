@@ -2,7 +2,7 @@
 
 A review of the fast form at a5e78c37 (its own report, `2026-12-26-cells-in-the-core.md`, comes with it) by somebody who knows the core and did not write this part. The question was whether the main loop can read behind the code of a function, now that it takes each cell without a check in a program of IL2CPP.
 
-**At a5e78c37 it cannot. Both rules hold at each place that I found. The commit after it, a746fc2d, breaks the second one,** see below. The look found two other things: a hole in the joiner, which is older than the cells and is repaired, and a function that stays broken when .NET runs out of memory at one moment.
+**At a5e78c37 it cannot. Both rules hold at each place that I found. The commit after it, a746fc2d, broke the second one, and 306c8c56 repairs it,** see below. The look found two other things: a hole in the joiner, which is older than the cells and is repaired, and a function that stays broken when .NET runs out of memory at one moment.
 
 ## The two rules
 
@@ -28,7 +28,7 @@ A review of the fast form at a5e78c37 (its own report, `2026-12-26-cells-in-the-
 
 ## Found in a746fc2d, the commit after this look: a jump far ahead ends the process
 
-**Do not join a746fc2d without this repair.** That commit lets a jump forward go on without steps, and asks with a sign:
+**Repaired in 306c8c56,** with a test that shows it on .NET too. The commit before let a jump forward go on without steps, and asked with a sign:
 
 ```csharp
 if (Fuel < pc || (uint)pc >= (uint)c.Length)
@@ -38,7 +38,7 @@ if (Fuel < pc || (uint)pc >= (uint)c.Length)
         break;
 ```
 
-With a length near 2^31 the sum is negative. That is less than the length of the array, so the loop takes a cell from in front of it. In a program of IL2CPP nothing checks that: `test/il2cpp.sh safety` ends with a segmentation fault in `edges`, where `Damaged` gives cells such lengths. On .NET all tests are right, for .NET checks. No module can get there while the compiler is right, but the second rule is there for the day when it is not.
+With a length near 2^31 the sum is negative. That is less than the length of the array, so the loop took a cell from in front of it. In a program of IL2CPP nothing checks that: `test/il2cpp.sh safety` ended with a segmentation fault in `edges`, where `Damaged` gives cells such lengths. On .NET all tests were right, for .NET checks. No module can get there while the compiler is right, but the second rule is there for the day when it is not.
 
 `test/check.sh` does not run the IL2CPP tests, so nobody saw it. **Whoever changes `Store.Run` has to run `test/il2cpp.sh safety`.**
 

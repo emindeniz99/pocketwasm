@@ -1,0 +1,1124 @@
+diff --git a/projects/csharp-wasm-core/CHANGELOG.md b/projects/csharp-wasm-core/CHANGELOG.md
+index 3b5f42c7d..4413f79ce 100644
+--- a/projects/csharp-wasm-core/CHANGELOG.md
++++ b/projects/csharp-wasm-core/CHANGELOG.md
+@@ -12,6 +12,7 @@ There is no release yet. The first one will have:
+ - Stacks: many calls of one module that go on by turns, for plugins that bring tasks, `async` or generators. One that waits for the game does not hold up the others.
+ - Programs with files over WASI 0.1, 0.2 and 0.3, and requests over `wasi:http` to servers that you allow.
+ - Components, behind a define, or as ordinary modules: one command converts and signs a component on the machine that publishes it. Any of them needs 20 KB in the app, async and streams with it, and nothing when the game knows its functions while it is built.
++- Stores that call each other through the game share the limits of one call: the depth on the thread, and the steps. A frame takes no longer than its first call may, however many plugins ask each other.
+ - An order for paused calls: no call comes in while another one of the store stands in the middle of its work, for a module of C has one heap. `Store.AnyOrder` takes it away.
+ - A Unity package with a component, an importer, a page of settings that says what each part weighs, and five samples.
+ - One class of the game for plugins in Rust, C, C++ and Go and for scripts in JavaScript, Lua and Python, with types for editors, behind a define. The same generator writes the calls of what a plugin offers to the game.
+diff --git a/projects/csharp-wasm-core/docs/decisions.md b/projects/csharp-wasm-core/docs/decisions.md
+index 0ef854c7d..6f20ae75d 100644
+--- a/projects/csharp-wasm-core/docs/decisions.md
++++ b/projects/csharp-wasm-core/docs/decisions.md
+@@ -30,6 +30,7 @@ What is settled and why. Change this page before the code that it describes.
+ - **C# collects the objects of a translated module** (2026-12-26), in the memory of the module. The module did it itself at first, and a cheap phone stopped for 35 ms with 1,000 objects. A collection in small steps was measured and not built: it pays from some 30,000 objects on. [Numbers](research/2026-12-26-lowering.md#the-collector-first-in-the-module-now-in-c)
+ - **The module keeps the list of what the game holds of it**, not C# with weak references: the first version did it there, and cost an app 4.2 KB and not 1.9. The price: the game has to say when it lets go.
+ - **Objects of C# in a small app live in a list of the store** (2026-12-26), because `Dart.cs` and `TeaVm.cs` give their texts to the module and the core has no collector there. The core looks through registers, waiting stacks, globals and tables when as many new ones came as were alive the last time. Whoever adds another place for registers adds it to `RegistersOf` in `LoweredHeap.cs` too.
++- **The stack and the steps belong to the thread, and not to a store** (2026-12-27). Partners with a store each that asked each other in a ring ended the app, and one that asked an endless partner 100 times took 100 times its steps. So the core has one static field that changes, `Store.here`, with `[ThreadStatic]`. It makes a call from C# into a module cost 45 ns and not 28 on a PC; one count for each store had been the choice before, for that reason. Who asks keeps a 64th of its steps, the rule of [Ethereum](https://eips.ethereum.org/EIPS/eip-150), so it can still say what went wrong when the other one takes all.
+ - **The engine does not change how a game is compiled** (the owner, 2026-12-27), and does not tell anybody to do so. Many build with what Unity does when nobody chooses, so sizes are those of the stripping level Minimal first. A tick for two flags of clang and the linker was in the package for some hours; it made whole games [some 7 % smaller](research/2026-12-27-flags-for-the-whole-game.md) and went out.
+ - **We ship no C# for physics in 3D** (2026-12-26). 50 boxes cost a cheap phone its whole frame when they are interpreted. [Measured](research/2026-12-26-physics-in-3d.md): Box3D as C# of `tools/to-csharp` does.
+ - **Null is 0**, so variables, tables and registers start as null by themselves.
+diff --git a/projects/csharp-wasm-core/docs/how-it-works.md b/projects/csharp-wasm-core/docs/how-it-works.md
+index b4611d371..ebe3d34e4 100644
+--- a/projects/csharp-wasm-core/docs/how-it-works.md
++++ b/projects/csharp-wasm-core/docs/how-it-works.md
+@@ -149,7 +149,7 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
+ | Not in it | | copies for a C# function, which only have to fit beside the rest (`Store.Fits`), the file, the lists of `Module` (`maxBytes`), the stack of the store, and what reading and compiling take for a moment |
+ | Garbage, in WebGL only | `Store.Drops` in `Garbage.cs`: before each function of C#, and where the main loop drops something | what C# uses more than at the start of the call, or of this part of a paused one, may be 256 MB beside what the store counts. Unity collects between two frames only |
+ | Registers and depth, `Limits.Registers`, `Limits.Depth` | `Store.Run` at `Enter` and `Call` | the stack of the thread does not grow with them |
+-| C# and module by turns, `Limits.Nesting` | `Store.Call` | here the stack of the thread does grow. From the fifth turn on the main loop hands the call to `Store.Turns` and is not on the stack while C# runs: in a build with -O0 it takes 19 KB there. Each store counts its own turns |
++| C# and module by turns, `Limits.Nesting` | `Store.Call` | here the stack of the thread does grow. From the fifth turn on the main loop hands the call to `Store.Turns` and is not on the stack while C# runs: in a build with -O0 it takes 19 KB there. All stores on a thread count together: `Store.here`, the one static field of the core that changes (`Visit.cs`) |
+ | Work of the validator | `Validator.Work` | in proportion to the file, with a fixed amount on top |
+ | Fixed sizes | `Module.ReadType`, `Validator.Body`, `Module.ReadGroup`, `Memory.Grow`, `Table.Grow`, `Store.NewArray` | 1,000 parameters, 50,000 variables, 10,000 fields, 4 GB, 2^28 elements, 1 GB for an array |
+ 
+diff --git a/projects/csharp-wasm-core/docs/research/2026-12-27-many-plugins.md b/projects/csharp-wasm-core/docs/research/2026-12-27-many-plugins.md
+index c9af138df..c43ce0d25 100644
+--- a/projects/csharp-wasm-core/docs/research/2026-12-27-many-plugins.md
++++ b/projects/csharp-wasm-core/docs/research/2026-12-27-many-plugins.md
+@@ -4,6 +4,8 @@
+ 
+ The tests are the part `partners` of [test/AttackGuests2](../../test/AttackGuests2/README.md). With a store each, 2 of 51 checks fail; with one store, 15 of 47. .NET 10 and Unity's IL2CPP at `-O3` with High stripping agree. I changed nothing in `src` or `plugins`.
+ 
++**Since then:** faults 1 and 2 below are repaired in the core. All stores of a thread count `Limits.Nesting` together, and a partner that is asked lives on the steps of the one that asks. The code under "A game can close both today" is needed no more.
++
+ **In short: give each partner a store of its own.** A frame takes as long, and memory costs little. In one store the fault of one partner reaches the others in six ways. Today only a comment in `Lowered.cs` says "modules of strangers get a store each, as always". No page does.
+ 
+ ## One store or many
+diff --git a/projects/csharp-wasm-core/docs/security-check.md b/projects/csharp-wasm-core/docs/security-check.md
+index bcaa513ad..811061666 100644
+--- a/projects/csharp-wasm-core/docs/security-check.md
++++ b/projects/csharp-wasm-core/docs/security-check.md
+@@ -31,7 +31,7 @@ This is the list of 2026-12-27. Each folder of attacks has a `known.txt` with th
+ | Where | What happens |
+ |---|---|
+ | imports, only with `WASM_PROPOSALS` | one valid module, which no tool is known to write, is [refused](../test/Attack/known.txt) |
+-| the stack of a thread | two stores that call each other through your C# take [twice the room](../test/AttackAround/known.txt), and an overflow ends the process. On .NET a function of yours that catches and throws again takes 16 KB for each turn |
++| the stack of a thread | an overflow ends the process. The engine keeps within `Limits.Nesting` for all stores of a thread together, and what your own C# functions take comes on top. On .NET a function of yours that catches and throws again takes 16 KB for each turn |
+ 
+ ## What `Limits.Bytes` does not count
+ 
+diff --git a/projects/csharp-wasm-core/docs/use.md b/projects/csharp-wasm-core/docs/use.md
+index 643b44b3f..1d1755157 100644
+--- a/projects/csharp-wasm-core/docs/use.md
++++ b/projects/csharp-wasm-core/docs/use.md
+@@ -115,6 +115,21 @@ With `new Joiner().AddTo(imports)` a module can hand over the bytes of a new mod
+ as a plugin can translate its programs instead of walking through them. [samples/joins](../samples/joins) has such a language in 300 lines of C: its programs run some 35 times as fast that way. The new code counts against the same
+ limits, it can only import what its maker exports, and the maker can let go of it.
+ 
++## Plugins that ask each other
++
++**Give each plugin a `Store` of its own.** Then one that ends in a trap, takes all its memory or waits for the player does not touch the others. [What one store for all would do](research/2026-12-27-many-plugins.md#one-store-or-many)
++
++One plugin can ask another one through your C#:
++
++```csharp
++imports.Add("game", "ask", "ii:i", c => plugins[c.Int(0)].Call("answer", c.Int(1)));
++```
++
++- **The one that is asked lives on the steps of the one that asks.** It gets what that one has left, less a 64th, or its own `Limits.Fuel` when that is smaller. So a frame takes no longer than its first call may.
++- **When it takes all,** your C# gets a `WasmTrap`. The one that asked can go on with the last 64th: enough for a message, and not for much work. A small `Limits.Fuel` for plugins that are asked leaves it more.
++- **To give more,** add to `Fuel` of the store that asks, in the C# function, before the call.
++- **A ring of plugins that ask each other** ends in a trap at the smallest `Limits.Nesting` among them.
++
+ ## What a thread needs
+ 
+ The engine takes at most so much of the thread's own stack with its usual limits, in KB; the C# functions of your game come on top. An iPhone gives its main thread 1 MB and others 512 KB, Android some 8 MB. An overflow ends the app, and no `catch` sees it.
+@@ -125,7 +140,7 @@ The engine takes at most so much of the thread's own stack with its usual limits
+ | A module and C# that call each other, 250 times (`Limits.Nesting`), 50 without optimization | 170 to 290 | 260 to 450 | 250 to 490 |
+ | Modules as C# (`Limits.NativeStack`, 512 KB) | 512 | interpreted there | up to an exception, which becomes a trap |
+ 
+-Without optimization means Unity's C++ configuration Debug and Xcode's scheme Debug. The engine finds that out at its start. Two stores that call each other need twice as much. [How it was measured](research/2026-12-26-attacks-around.md#fifth-round)
++Without optimization means Unity's C++ configuration Debug and Xcode's scheme Debug. The engine finds that out at its start. Stores that call each other through your C# count together, so they need no more than one. [How it was measured](research/2026-12-26-attacks-around.md#fifth-round)
+ 
+ ## Without the validator
+ 
+diff --git a/projects/csharp-wasm-core/src/WasmCore.Components/Tasks.cs b/projects/csharp-wasm-core/src/WasmCore.Components/Tasks.cs
+index a4ed7d10c..0289b452e 100644
+--- a/projects/csharp-wasm-core/src/WasmCore.Components/Tasks.cs
++++ b/projects/csharp-wasm-core/src/WasmCore.Components/Tasks.cs
+@@ -458,10 +458,8 @@ namespace WasmCore
+             steps = Math.Min(steps, Store.MostSteps);
+             // What catches and throws again keeps the stack of each turn between C# and components until the last one is through. So an error is caught where it becomes another one, and nowhere else.
+             bool ended = false;
+-            // The first of a thread takes next to nothing of the limit. One in the C# function of a component in another store takes a turn, as Inside does for one in the same store.
+-            int before = deep;
+-            if (level == 0)
+-                Deeper(before == 0 ? 1 : Turn + 1);
++            // The first of a thread takes nothing of the limit. One in the C# function of a component in another store takes a turn, as Inside does for one in the same store.
++            var turn = level == 0 ? Store.TakeTurn(Turn) : default;
+             try
+             {
+                 while (!done())
+@@ -514,19 +512,12 @@ namespace WasmCore
+             }
+             finally
+             {
+-                deep = before;
++                turn.Dispose();
+                 if (!ended)
+                     Stop();
+             }
+         }
+ 
+-        void Deeper(int more)
+-        {
+-            if (deep + more > Store.MostNested)
+-                Fail.Limit("C# and components call each other too deep");
+-            deep += more;
+-        }
+-
+         // Whether anything is left that can run now.
+         public bool IsIdle
+         {
+@@ -596,18 +587,13 @@ namespace WasmCore
+                 Block(() => !me.Run.IsWaiting, null, true);
+         }
+ 
+-        // What a turn from C# into a component and back takes of the thread's stack, in the 512 bytes that Limits.Nesting counts: 1.7 KB as IL2CPP code, 1 KB on .NET, 3.2 KB on Mono. The core counts one more itself. And how many of them are taken.
++        // What a turn from C# into a component and back takes of the thread's stack, in the 512 bytes that Limits.Nesting counts: 1.7 KB as IL2CPP code, 1 KB on .NET, 3.2 KB on Mono. The core counts one more itself.
+         const int Turn = 3;
+ 
+-        // Of all stores together, for they share the stack of the thread.
+-        [ThreadStatic]
+-        static int deep;
+-
+         // The same inside of a function of C# that a module called.
+         public void Inside(Func<bool> done)
+         {
+-            int before = deep;
+-            Deeper(Turn + Store.Nested);
++            var turn = Store.TakeTurn(Turn);
+             var was = Store.EnterInside(isSliced, out long steps);
+             level++;
+             bool wasSliced = isSliced;
+@@ -619,7 +605,7 @@ namespace WasmCore
+             finally
+             {
+                 level--;
+-                deep = before;
++                turn.Dispose();
+                 isSliced = wasSliced;
+                 Store.LeaveInside(was, steps);
+             }
+@@ -911,14 +897,34 @@ namespace WasmCore
+             get { return CanStop; }
+         }
+ 
+-        // How deep C# and modules without a component call each other now.
+-        internal int Nested
++        // Counts more for what stands on the thread now, and what is above it, until Dispose.
++        internal readonly struct TurnTaken : IDisposable
+         {
+-            get { return nesting; }
++            readonly Store store;
++            readonly int more;
++
++            public TurnTaken(Store store, int more)
++            {
++                this.store = store;
++                this.more = more;
++            }
++
++            public void Dispose()
++            {
++                if (store != null)
++                    store.level -= more;
++            }
+         }
+-        internal int MostNested
++
++        internal TurnTaken TakeTurn(int more)
+         {
+-            get { return limits.Nesting; }
++            Store from = here?.Runs;
++            if (from == null)
++                return default;
++            if (from.level + more > Math.Min(from.most, limits.Nesting))
++                Fail.Limit("C# and components call each other too deep");
++            from.level += more;
++            return new TurnTaken(from, more);
+         }
+ 
+         // A function of C# for modules in the place of one of a component, with the memory that this one names. It is called first of all, so its registers are the last ones.
+diff --git a/projects/csharp-wasm-core/src/WasmCore/Browser.cs b/projects/csharp-wasm-core/src/WasmCore/Browser.cs
+index 0f2376020..19a55bbf7 100644
+--- a/projects/csharp-wasm-core/src/WasmCore/Browser.cs
++++ b/projects/csharp-wasm-core/src/WasmCore/Browser.cs
+@@ -557,10 +557,13 @@ namespace WasmCore
+             bool host = inHost,
+                 ended = false,
+                 counts = f.Home != null;
+-            if (counts && nesting > limits.Nesting)
+-                Fail.Limit("C# and the module call each other too deep: Limits.Nesting");
++            if (counts && level > most)
++                Fail.Limit(TooDeep);
+             if (counts)
++            {
+                 nesting++;
++                level++;
++            }
+ #if !WASM_NO_PAUSE
+             Execution runs = running;
+             running = null;
+@@ -594,7 +597,10 @@ namespace WasmCore
+                     Lost(frames, was * 3, depth * 3, Stack, 0);
+ #endif
+                 if (counts)
++                {
+                     nesting--;
++                    level--;
++                }
+ #if !WASM_NO_PAUSE
+                 running = runs;
+ #endif
+diff --git a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
+index 60f5f75f1..29212760d 100644
+--- a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
++++ b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
+@@ -13,28 +13,8 @@ namespace WasmCore
+         /// <summary>Takes fuel for work of C# whose size a module chose, as <see cref="Call.Spend"/> does. At the end of a slice it takes from the next one, which changing <see cref="Fuel"/> does not.</summary>
+         public void Spend(long steps)
+         {
+-            if ((Fuel -= steps) < 0)
+-                Empty();
+-        }
+-
+-        void Empty()
+-        {
+-#if !WASM_NO_PAUSE
+-            // It may be in the middle of something, and stops at the next loop or call.
+-            if (CanStop)
+-            {
+-                long left = reserve + Fuel;
+-                reserve = Math.Max(left, 0);
+-                if (left >= 0)
+-                {
+-                    Fuel = 0;
+-                    return;
+-                }
+-            }
+-#endif
+-            // How much is missing says nothing. C# may catch this and go on, and a module that asks for 2^63 again and again must not come out above 0.
+-            Fuel = -1;
+-            Fail.Limit(Fail.NoFuel);
++            if (!Pay(steps))
++                Fail.Limit(Fail.NoFuel);
+         }
+ 
+         // At a loop or a call without fuel. Run returns behind it, and does not ask whether it has to: a call here from which the loop goes on would cost each instruction a sixth of its speed.
+@@ -309,8 +289,10 @@ namespace WasmCore
+ #if !WASM_NO_PAUSE
+                     else if (Waits)
+                     {
+-                        // Only a tail call comes here: its function is over, so its caller goes on when the result is there.
+                         again = false;
++                        // After a tail call the function is over, so its caller goes on when the result is there.
++                        if (pc > 0)
++                            Pause(f, pc, fp);
+                         return;
+                     }
+ #endif
+@@ -318,6 +300,7 @@ namespace WasmCore
+                 }
+                 again = false;
+                 Fuel++;
++                // No steps below 0 come here, or Enter would stop behind a call: CallHost and Begin see to that.
+                 GoOn(f, at, bottom);
+             }
+         }
+@@ -490,7 +473,7 @@ namespace WasmCore
+                         Call:
+                         if (to.Host != null)
+                         {
+-                            if (nesting > Near)
++                            if (level > Near)
+                             {
+                                 Hand(to, at, f, pc, fp);
+                                 return;
+diff --git a/projects/csharp-wasm-core/src/WasmCore/Limits.cs b/projects/csharp-wasm-core/src/WasmCore/Limits.cs
+index 44ab08c21..5f5cc9fd1 100644
+--- a/projects/csharp-wasm-core/src/WasmCore/Limits.cs
++++ b/projects/csharp-wasm-core/src/WasmCore/Limits.cs
+@@ -3,7 +3,8 @@ namespace WasmCore
+     /// <summary>What the modules of a <see cref="Store"/> may use. A module that wants more ends in a <see cref="WasmTrap"/>.</summary>
+     public sealed class Limits
+     {
+-        /// <summary>Steps for each call from C#. A step is about one instruction, so ten billion are some dozens of seconds.</summary>
++        /// <summary>Steps for each call from C#. A step is about one instruction, so ten billion are some dozens of seconds.
++        /// <para>When a C# function of one module calls a module of another store, that one gets at most what the first one has left, less a 64th, and the first one pays for what it used.</para></summary>
+         public long Fuel = 10000000000;
+ 
+         /// <summary>Bytes for memories, tables, compiled code and what is known of each function, for the whole store.
+@@ -17,7 +18,7 @@ namespace WasmCore
+         public int Depth = 1 << 13;
+ 
+         /// <summary>How often a C# function that a module called may call into a module again. Each time takes 600 bytes of the thread's own stack as IL2CPP code, and what the C# function takes; the smallest thread of iOS has 512 KB. Lua needs one for each pcall inside a pcall, and allows 200 itself.
+-        /// <para>50 in a build that clang did not optimize (Unity's C++ configuration Debug, Xcode's scheme Debug): there each time takes 3 to 7 KB. Each store counts its own.</para>
++        /// <para>50 in a build that clang did not optimize (Unity's C++ configuration Debug, Xcode's scheme Debug): there each time takes 3 to 7 KB. Stores that call each other on one thread count together, and the smallest limit of them holds.</para>
+         /// <para>100 in a browser: Safari on a phone has 1 MB for all calls, and each time takes 2 to 4 KB of it. C# cannot catch the end of that stack, so it ends the page.</para></summary>
+ #if UNITY_WEBGL && !UNITY_EDITOR
+         public int Nesting = 100;
+diff --git a/projects/csharp-wasm-core/src/WasmCore/Pause.cs b/projects/csharp-wasm-core/src/WasmCore/Pause.cs
+index fbecab2b0..1bbdff711 100644
+--- a/projects/csharp-wasm-core/src/WasmCore/Pause.cs
++++ b/projects/csharp-wasm-core/src/WasmCore/Pause.cs
+@@ -344,6 +344,8 @@ namespace WasmCore
+                 return false;
+             if (x.Runs)
+                 throw new InvalidOperationException("the call runs already");
++            OnThread thread = Here();
++            Store from = thread.Runs;
+             Function f = x.Function;
+             bool stays = false,
+                 begins = x.At < 0;
+@@ -364,14 +366,16 @@ namespace WasmCore
+             nesting = 1;
+             running = x;
+             x.Runs = true;
+-            // Moving takes about as long as a step for some registers.
+-            x.Given = Fuel + reserve + (moved >> 3);
+ #if !WASM_NO_TRACES
+             where = 0;
+ #endif
+ #if WASM_COMPILED
+             room = Room();
+ #endif
++            var visit = new Visit();
++            Come(thread, from, ref visit, true);
++            // Moving takes about as long as a step for some registers.
++            x.Given = Fuel + reserve + (moved >> 3);
+             try
+             {
+                 for (; ; )
+@@ -440,6 +444,7 @@ namespace WasmCore
+                 nesting = 0;
+                 running = null;
+                 inHost = false;
++                GoBack(thread, from, ref visit);
+                 if (!stays)
+                     Leave(x);
+             }
+diff --git a/projects/csharp-wasm-core/src/WasmCore/Store.cs b/projects/csharp-wasm-core/src/WasmCore/Store.cs
+index bf1f48171..3e34899f3 100644
+--- a/projects/csharp-wasm-core/src/WasmCore/Store.cs
++++ b/projects/csharp-wasm-core/src/WasmCore/Store.cs
+@@ -360,17 +360,19 @@ namespace WasmCore
+             if (nesting == 0)
+                 counted = null;
+ #endif
+-            if (nesting > limits.Nesting)
+-                Fail.Limit("C# and the module call each other too deep: Limits.Nesting");
++            OnThread thread = Here();
++            Store from = thread.Runs;
+ #if !WASM_NO_PAUSE
+             Reach(depth);
+ #endif
+             Arguments(f, arguments, at);
++            var visit = new Visit();
++            Come(thread, from, ref visit, false);
+ #if !WASM_NO_PAUSE
+             // What cannot stop does not end where the steps of a frame do.
+             long slice = Fuel,
+                 all = 0;
+-            bool inside = CanStop;
++            bool inside = CanStop && visit.Gave < 0;
+             if (inside)
+             {
+                 all = Fuel = Math.Min(Fuel + reserve, MostFuel);
+@@ -431,6 +433,7 @@ namespace WasmCore
+                 if (inside && Fuel > 0)
+                     Keep(slice, all);
+ #endif
++                GoBack(thread, from, ref visit);
+                 if (!ended)
+                     AtRest();
+             }
+diff --git a/projects/csharp-wasm-core/src/WasmCore/Visit.cs b/projects/csharp-wasm-core/src/WasmCore/Visit.cs
+new file mode 100644
+index 000000000..ff2534c6e
+--- /dev/null
++++ b/projects/csharp-wasm-core/src/WasmCore/Visit.cs
+@@ -0,0 +1,148 @@
++using System;
++using System.Runtime.CompilerServices;
++
++namespace WasmCore
++{
++    // One for each thread, so that a call asks for the thread once: IL2CPP looks it up each time, and that takes 10 ns.
++    sealed class OnThread
++    {
++        // The store whose call runs, or null.
++        public Store Runs;
++    }
++
++    // What a call from C# changes for the thread, and how it was before.
++    struct Visit
++    {
++        public int Level,
++            Most;
++        public bool Stood;
++
++        // When another store calls: the steps that this one got, and what it had itself.
++        public long Gave,
++            Fuel;
++#if !WASM_NO_PAUSE
++        public long Reserve;
++#endif
++    }
++
++    // A C# function of one module can call a module of another store. The stack of the thread and the time of a frame are the same ones for both, so the depth and the steps go on from the one that calls.
++    partial class Store
++    {
++        // Nothing else that is static changes in the core. Each call puts back what runs in its finally.
++        [ThreadStatic]
++        static OnThread here;
++
++        // Where the newest call of this store stands: how many calls from C# there are on the thread up to it, and the smallest Limits.Nesting of their stores.
++        int level,
++            most;
++
++        // Whether one of its calls is on this thread.
++        bool stands;
++
++        const string TooDeep = "C# and the module call each other too deep: Limits.Nesting";
++
++        [MethodImpl(MethodImplOptions.NoInlining)]
++        static OnThread NewThread()
++        {
++            return here = new OnThread();
++        }
++
++        // Asks before anything changes, for then nothing has to go back.
++        OnThread Here()
++        {
++            OnThread thread = here ?? NewThread();
++            Store from = thread.Runs;
++            if (from != null && from.level > Math.Min(from.most, limits.Nesting))
++                Fail.Limit(TooDeep);
++            return thread;
++        }
++
++        // Nothing in here throws: the try that puts it back begins behind it. slices: whether the call can stop, so that it has the steps of a slice and those of the next ones in reserve.
++        void Come(OnThread thread, Store from, ref Visit was, bool slices)
++        {
++            was.Level = level;
++            was.Most = most;
++            was.Stood = stands;
++            was.Gave = -1;
++            level = from == null ? 1 : from.level + 1;
++            most = from == null ? limits.Nesting : Math.Min(from.most, limits.Nesting);
++            stands = true;
++            if (from == this)
++                return;
++            thread.Runs = this;
++            if (from == null)
++                return;
++            was.Fuel = Fuel;
++            long left = from.Fuel;
++#if !WASM_NO_PAUSE
++            was.Reserve = reserve;
++            if (!slices)
++            {
++                if (CanStop)
++                    Fuel += reserve;
++                reserve = 0;
++            }
++            if (from.CanStop)
++                left += from.reserve;
++#endif
++            // Who calls keeps a 64th, so it can still say what went wrong when the other one takes all.
++            left = Math.Max(0, left - (left >> 6));
++            Fuel = Math.Min(Fuel, left);
++#if !WASM_NO_PAUSE
++            reserve = Math.Min(reserve, left - Fuel);
++            was.Gave = Fuel + reserve;
++#else
++            was.Gave = Fuel;
++#endif
++#if WASM_COMPILED
++            room = Math.Min(room, from.room);
++#endif
++        }
++
++        // After nesting is what it was.
++        void GoBack(OnThread thread, Store from, ref Visit was)
++        {
++            if (from != this)
++                thread.Runs = from;
++            level = was.Level;
++            most = was.Most;
++            stands = was.Stood;
++            if (was.Gave < 0)
++                return;
++            long used = was.Gave - Fuel;
++#if !WASM_NO_PAUSE
++            used -= reserve;
++            if (nesting > 0)
++                reserve = was.Reserve;
++#endif
++            // C# may have given it more.
++            used = Math.Max(0, used);
++            // One that stands further down on the thread pays when the one that it called does.
++            if (nesting > 0)
++                Fuel = was.Stood ? was.Fuel : was.Fuel - used;
++            from.Pay(used);
++        }
++
++        // Takes steps, and says whether there were enough. At the end of a slice it takes from the next one: the code may be in the middle of something, and stops at the next loop or call.
++        bool Pay(long steps)
++        {
++            if ((Fuel -= steps) >= 0)
++                return true;
++#if !WASM_NO_PAUSE
++            if (CanStop)
++            {
++                long left = reserve + Fuel;
++                reserve = Math.Max(left, 0);
++                if (left >= 0)
++                {
++                    Fuel = 0;
++                    return true;
++                }
++            }
++#endif
++            // How much is missing says nothing. C# may catch this and go on, and a module that asks for 2^63 again and again must not come out above 0.
++            Fuel = -1;
++            return false;
++        }
++    }
++}
+diff --git a/projects/csharp-wasm-core/test/AttackAround/known.txt b/projects/csharp-wasm-core/test/AttackAround/known.txt
+index 4e04f339e..770365994 100644
+--- a/projects/csharp-wasm-core/test/AttackAround/known.txt
++++ b/projects/csharp-wasm-core/test/AttackAround/known.txt
+@@ -1,5 +1,4 @@
+ # Faults around the core that stand, found in the night to 2026-12-26. Each line: the part of the program, the name of the test, " | ", file, line and cause, and how bad it is for a game.
+ # A line whose test passes makes the program fail: take it out then.
+-# For the thread's own stack, which run.sh does not test: HOLD=512 ./stack.sh x64 -O0 and the like name the ways that end the process. Two stay:
+-# stack, two stores in turns | each store counts Limits.Nesting and Limits.NativeStack for itself, so two that call each other through the game get twice as much. One count for the thread made each call of C# into a module cost 34 ns and not 23. Only the game can join two stores
++# For the thread's own stack, which run.sh does not test: HOLD=512 ./stack.sh x64 -O0 and the like name the ways that end the process. One stays:
+ # stack, C# catches and throws again (only .NET) | a function of the game with catch and throw takes 15.6 KB for each turn on .NET 10, 3.9 MB for 250. IL2CPP and Mono take nothing more for it
+diff --git a/projects/csharp-wasm-core/test/AttackGuests2/known.txt b/projects/csharp-wasm-core/test/AttackGuests2/known.txt
+index 5ad04286a..c3dbb8497 100644
+--- a/projects/csharp-wasm-core/test/AttackGuests2/known.txt
++++ b/projects/csharp-wasm-core/test/AttackGuests2/known.txt
+@@ -9,6 +9,7 @@ component back to version 1 at the start after that | the same | large
+ partners-one quiz, JavaScript needs 2 MB beside race, Rust with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
+ partners-one farm, Lua needs 2 MB beside quiz, JavaScript with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
+ partners-one quiz, JavaScript needs 2 MB beside farm, Lua with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
++partners-one the others beside garden, Kotlin with all memory, one store | the same: a partner whose code was not compiled yet finds no room for it. What is over is by chance | large
+ partners-one quiz, JavaScript needs 2 MB beside garden, Kotlin with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
+ partners-one shop, C asks one that ends in a trap, one store | src/WasmCore.Guests/GuestMemory.cs, IsOwn: compares the store and not the instance, so the trap of another partner ends the one that asked, although it can catch it | large
+ partners-one race, Rust asks one that ends in a trap, one store | src/WasmCore.Guests/GuestMemory.cs, IsOwn: compares the store and not the instance, so the trap of another partner ends the one that asked, although it can catch it | large
+@@ -21,8 +22,6 @@ partners-one the others while one partner stands in the middle of its work, one
+ partners-one a script goes back to its state while a partner waits for the player, one store | src/WasmCore.Guests/ScriptHost.cs, Stopped: Restore is an error while another call of the store is paused, and the engine stays in the middle without a mark | large: the next scripts run in an engine that was cut off
+ partners-one a partner that the game let go of is gone, one store | what was made in a store lives as long as the store | middle
+ partners-one 200 times a new partner in the place of one, one store | the same | middle: 63 changes fill the store
+-partners-five one call that asks an endless partner 100 times, five stores | each store has its own Limits.Fuel for each call, also for one from another partner | large: one call takes 100 times the steps that the game allows
+-partners-five five that call each other without end on 1 MB of stack, five stores | (only .NET) Limits.Nesting counts for a store: five stores go five times as deep | large: the app ends without an exception
+ scene a call after the object of a coroutine was switched off | unity/README.md and docs/use.md show the loop as a coroutine, and Unity ends it with its object: the call stands in the middle for ever | large
+ scene the Frame Function after the object of a coroutine was switched off | the same | large: the plugin stands still without a word
+ scene the coroutine after its object is on again | the same | large
+diff --git a/projects/csharp-wasm-core/test/Faults/faults.txt b/projects/csharp-wasm-core/test/Faults/faults.txt
+index 7e27f3be2..a59c6a3bc 100644
+--- a/projects/csharp-wasm-core/test/Faults/faults.txt
++++ b/projects/csharp-wasm-core/test/Faults/faults.txt
+@@ -331,9 +331,69 @@ Store.cs
+ > catch (Exception e) when (!(e is WasmTrap))
+ 
+ C# and the module call each other without end
++Visit.cs
++< from.level > Math.Min(from.most, limits.Nesting)
++> from.level > 100000
++
++each store counts for itself how deep C# and modules call each other
++Visit.cs
++< level = from == null ? 1 : from.level + 1;
++> level = from == null || from != this ? 1 : from.level + 1;
++
++a store below with a smaller limit does not count
++Visit.cs
++< most = from == null ? limits.Nesting : Math.Min(from.most, limits.Nesting);
++> most = limits.Nesting;
++
++another store has steps of its own
++Visit.cs
++< Fuel = Math.Min(Fuel, left);
++> ;
++
++who calls another store does not pay
++Visit.cs
++< from.Pay(used);
++> ;
++
++another store may take the last step
++Visit.cs
++< left = Math.Max(0, left - (left >> 6));
++> left = Math.Max(0, left);
++
++a store that calls itself through another one pays twice
++Visit.cs
++< Fuel = was.Stood ? was.Fuel : was.Fuel - used;
++> Fuel = was.Fuel - used;
++
++a call does not give the thread back
+ Store.cs
+-< if (nesting > limits.Nesting)
+-> if (nesting > 1000000)
++< GoBack(thread, from, ref visit);
++> ;
++
++a call gives the thread back only when it ends well
++Store.cs
++< GoBack(thread, from, ref visit);
++> if (ended) GoBack(thread, from, ref visit);
++
++a call that paused does not give the thread back
++Pause.cs
++< GoBack(thread, from, ref visit);
++> ;
++
++the store of the thread is one for all threads
++Visit.cs
++< [ThreadStatic] static OnThread here;
++> static OnThread here;
++
++what another store takes ends the slice for good
++Visit.cs
++< if (from.CanStop) left += from.reserve;
++> 
++
++the slice of another store has the reserve of its own
++Visit.cs
++< reserve = Math.Min(reserve, left - Fuel);
++> 
+ 
+ an instance is saved while it runs
+ Store.cs
+@@ -591,8 +651,8 @@ Store.cs
+ > ;
+ 
+ what an instruction takes more than a run has ends the call
+-Interpreter.cs
+-< if (left >= 0) { Fuel = 0; return; }
++Visit.cs
++< if (left >= 0) { Fuel = 0; return true; }
+ > 
+ 
+ a state is saved while a call is paused
+@@ -976,12 +1036,12 @@ Imports.cs
+ > 
+ 
+ fuel wraps around after many that ran out
+-Interpreter.cs
++Visit.cs
+ < Fuel = -1;
+ > 
+ 
+ the reserve wraps around after many that ran out
+-Interpreter.cs
++Visit.cs
+ < reserve = Math.Max(left, 0);
+ > reserve = left;
+ 
+@@ -2135,6 +2195,11 @@ Store.cs
+ < again = grew;
+ > again = false;
+ 
++a function that waits for C# far down is lost
++Interpreter.cs
++< if (pc > 0) Pause(f, pc, fp);\n\t\t\t\t\t\treturn;
++> return;
++
+ the main loop goes on with the old registers after a function of C#
+ Store.cs
+ < if (had == Stack || pc == 0)
+diff --git a/projects/csharp-wasm-core/test/Pages/Cases.cs b/projects/csharp-wasm-core/test/Pages/Cases.cs
+index fd5de7c63..aacc7556e 100644
+--- a/projects/csharp-wasm-core/test/Pages/Cases.cs
++++ b/projects/csharp-wasm-core/test/Pages/Cases.cs
+@@ -177,6 +177,7 @@ static class Pages
+         walk = a[1];
+         Directory.CreateDirectory("persistent");
+         Both();
++        Partners();
+         Runs(Slices());
+         Runs(Turns());
+         Runs(Later());
+@@ -214,6 +215,19 @@ static class Pages
+         Is("use.md, both ways", shown + sum, "adding5");
+     }
+ 
++    // Each in a store of its own.
++    static void Partners()
++    {
++        var plugins = new Instance[2];
++        for (int i = 0; i < 2; i++)
++        {
++            var imports = new Imports();
++            //@ docs/use.md: imports.Add("game", "ask"
++            plugins[i] = Plugin(imports, "ask.wasm");
++        }
++        Is("use.md, plugins that ask each other", plugins[0].Call("answer", 3), 31L);
++    }
++
+     static IEnumerator Slices()
+     {
+         Instance instance = Plugin();
+diff --git a/projects/csharp-wasm-core/test/Pages/pages.py b/projects/csharp-wasm-core/test/Pages/pages.py
+index 642d760b4..3cd043319 100644
+--- a/projects/csharp-wasm-core/test/Pages/pages.py
++++ b/projects/csharp-wasm-core/test/Pages/pages.py
+@@ -177,6 +177,7 @@ if not only:
+         ["node", "--no-warnings", "tools/scripts/build.mjs", "samples/scripts/offer.ts", "-o", f"{folder}/offer.wasm"],
+         ["clang", "--target=wasm32", "-O1", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/plugin.wasm"],
+         ["clang", "--target=wasm32", "-O1", "-DLATER", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/later.wasm"],
++        ["clang", "--target=wasm32", "-O1", "-DASK", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/ask.wasm"],
+         ["clang", "--target=wasm32", "-O1", "-DGUEST", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/guest.wasm"],
+         ["dotnet", "build", "src/WasmCore.Guests/Generator", "-c", "Release", "-v", "q", "-nologo", "-o", f"{folder}/generator"],
+         ["plugins/guests/build.sh", "lua", f"{folder}/lua.wasm"],
+diff --git a/projects/csharp-wasm-core/test/Pages/plugin.c b/projects/csharp-wasm-core/test/Pages/plugin.c
+index fd7ebcb8f..fe6dc4073 100644
+--- a/projects/csharp-wasm-core/test/Pages/plugin.c
++++ b/projects/csharp-wasm-core/test/Pages/plugin.c
+@@ -34,3 +34,9 @@ static int answer[3], list[3];
+ OFFERS("offers") int *offers(int level) { list[0] = (int)"sword"; list[1] = 5; list[2] = level; answer[0] = (int)list; answer[1] = 1; return answer; }
+ OFFERS("buy") int *buy_one(const char *name, int length) { answer[0] = 0; answer[1] = (int)"you have a sword"; answer[2] = length == 5 ? 16 : 0; return answer; }
+ #endif
++
++#ifdef ASK
++// Two plugins that ask each other through the game.
++__attribute__((import_module("game"), import_name("ask"))) int ask(int who, int x);
++__attribute__((export_name("answer"))) int answer(int x) { return x == 0 ? 1 : ask(x % 2, x - 1) + 10; }
++#endif
+diff --git a/projects/csharp-wasm-core/test/Safety/Program.cs b/projects/csharp-wasm-core/test/Safety/Program.cs
+index ae9a3620a..c84fb9761 100644
+--- a/projects/csharp-wasm-core/test/Safety/Program.cs
++++ b/projects/csharp-wasm-core/test/Safety/Program.cs
+@@ -1313,6 +1313,7 @@ static class Program
+ #if WASM_ATOMICS
+         Atomics.All(Check);
+ #endif
++        Stores();
+ #if !WASM_NO_JOIN
+         Joins();
+ #endif
+@@ -1975,6 +1976,228 @@ static class Program
+     }
+ #endif
+ 
++    // C# functions of one store that call a module of another one: the thread's stack and the steps are the same ones.
++    static void Stores()
++    {
++        // ask(x) is h(x) + 1, many(n) calls h(n) down to h(1), burn() never ends, work(n) goes n rounds.
++        var module = new Module(
++            new Build()
++                .Type("i", "i")
++                .Add(2, "e", "h", 0, 0)
++                .Function(0, null, 0x20, 0, 0x10, 0, 0x41, 1, 0x6A)
++                .Function(
++                    0,
++                    null,
++                    Join(0x03, 0x40, 0x20, 0, 0x10, 0, 0x1A, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B, 0x41, 7)
++                )
++                .Function(0, null, 0x03, 0x40, 0x0C, 0, 0x0B, 0x41, 0)
++                .Function(0, null, 0x03, 0x40, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B, 0x41, 3)
++                .Export("ask", 0, 1)
++                .Export("many", 0, 2)
++                .Export("burn", 0, 3)
++                .Export("work", 0, 4)
++                .Bytes()
++        );
++        HostFunction now = c => 0;
++        var limits = new Dictionary<Instance, Limits>();
++        Func<long, int, Instance> make = (fuel, nesting) =>
++        {
++            var its = new Limits { Fuel = fuel, Nesting = nesting };
++            var made = new Instance(module, new Imports().Add("e", "h", "i:i", c => now(c)), new Store(its));
++            limits.Add(made, its);
++            return made;
++        };
++        const long all = 1000000;
++        var ring = new Instance[5];
++        for (int i = 0; i < ring.Length; i++)
++            ring[i] = make(all, i == 3 ? 20 : 30);
++        Instance a = ring[0],
++            b = ring[1];
++        // Made once before, for the compiler costs steps too.
++        foreach (Instance one in ring)
++            one.Call("work", 1);
++        int calls = 0,
++            most = 0;
++        now = c =>
++        {
++            most = Math.Max(most, ++calls);
++            try
++            {
++                return ring[calls % 5].Call("ask", 1);
++            }
++            finally
++            {
++                calls--;
++            }
++        };
++        Check(End(() => a.Call("ask", 1)) == "Limit" && most == 21, "five stores in a ring go as deep as one: " + most);
++        // What a call that starts at C# has, so nothing of the thread stayed.
++        Func<Instance, long> whole = x =>
++        {
++            x.Call("work", 1);
++            return limits[x].Fuel - x.Store.Fuel;
++        };
++        Check(whole(a) < 20 && whole(b) < 20, "the thread is free after a trap: " + whole(a) + " " + whole(b));
++        most = 0;
++        End(() => a.Call("ask", 1));
++        Check(most == 21, "and the depth begins anew: " + most);
++
++        now = c => throw new InvalidOperationException("mine");
++        HostFunction throws = now,
++            asks = c => b.Call("ask", 1);
++        now = c => c.Caller == a ? asks(c) : throws(c);
++        Check(End(() => a.Call("ask", 1)) == "InvalidOperationException", "an exception of C# through two stores");
++        Check(whole(b) < 20 && whole(a) < 20, "the thread is free after an exception of C#");
++
++        // One that never ends takes what the first one has, but for a 64th, and not that again for each question.
++        int ended = 0;
++        long given = 0;
++        now = c =>
++        {
++            if (End(() => b.Call("burn", 0)) == "Limit")
++                ended++;
++            return 0;
++        };
++        Check(a.Call("ask", 0) == 1 && ended == 1, "who asks one that never ends goes on: " + ended);
++        Check(a.Store.Fuel > all / 80 && a.Store.Fuel < all / 60, "with a 64th of the steps: " + a.Store.Fuel);
++        ended = 0;
++        Check(End(() => a.Call("many", 100)) == "Limit" && ended < 5, "and does not ask it 100 times: " + ended);
++
++        // What the other one used and no more.
++        now = c =>
++        {
++            b.Call("work", 1000);
++            given = b.Store.Fuel;
++            return 0;
++        };
++        a.Call("ask", 0);
++        long used = all - a.Store.Fuel;
++        Check(used > 1000 && used < 9000, "the steps of the other store: " + used);
++        Check(given > all / 2 && given < all, "it had those of the first one: " + given);
++        limits[b].Fuel = 500;
++        now = c => End(() => b.Call("work", 1000)) == "Limit" ? 1 : 0;
++        Check(a.Call("ask", 0) == 2, "its own limit counts too");
++        limits[b].Fuel = all;
++
++        // And back into the first store, which pays once.
++        now = c =>
++            c.Int(0) == 2 ? b.Call("ask", 1)
++            : c.Int(0) == 1 ? a.Call("work", 10000)
++            : 0;
++        a.Call("ask", 2);
++        long around = all - a.Store.Fuel;
++        a.Call("work", 10000);
++        long straight = all - a.Store.Fuel;
++        Check(
++            around >= straight && around < straight + 100,
++            "a store that calls itself through another one pays once: " + around + " " + straight
++        );
++
++        // A game that wants to give more.
++        now = c =>
++        {
++            a.Store.Fuel = all * 10;
++            long had = End(() => b.Call("work", 50000)) == "returned" ? 1 : 0;
++            a.Store.Fuel = all;
++            return had;
++        };
++        Check(a.Call("ask", 0) == 2, "C# may give the first one more");
++
++#if !UNITY_WEBGL
++        // Another thread has a stack of its own, and a time of its own.
++        string end = "";
++        long left = 0;
++        most = 0;
++        now = c =>
++        {
++            if (c.Caller != a)
++            {
++                most++;
++                return most < 25 ? b.Call("ask", 1) : 0;
++            }
++            var other = new System.Threading.Thread(() =>
++            {
++                end = End(() => b.Call("ask", 1));
++                left = b.Store.Fuel;
++            });
++            other.Start();
++            other.Join();
++            return 0;
++        };
++        limits[a].Nesting = 1;
++        a.Call("ask", 0);
++        Check(end == "returned" && left > all - 1000, "a call on another thread: " + end + " " + left);
++        limits[a].Nesting = 30;
++#endif
++#if !WASM_NO_PAUSE
++
++        // In slices: the other one has what is left of the whole call, and takes it from the slices that follow.
++        now = c =>
++        {
++            b.Call("work", 20000);
++            return 0;
++        };
++        Execution x = a.Begin("many", 5);
++        int slices = 0;
++        while (!x.Run(1000) && slices < 1000)
++            slices++;
++        Check(x.IsDone && slices == 4, "a call in slices that asks another store: " + slices);
++        Check(whole(b) < 20 && whole(a) < 20, "the thread is free after slices");
++        now = c =>
++        {
++            End(() => b.Call("burn", 0));
++            return 0;
++        };
++        // Each slice may take as long as a whole call, and no longer.
++        x = a.Begin("many", 100);
++        slices = 0;
++        while (!x.Run(1000) && slices < 1000)
++            slices++;
++        Check(x.IsDone && slices > 90, "one in slices that asks one that never ends: " + slices);
++
++        // A slice of the other one inside of a call.
++        Execution y = null;
++        now = c =>
++        {
++            y = y ?? b.Begin("work", 1000000);
++            y.Run(all / 10);
++            return 0;
++        };
++        a.Call("ask", 0);
++        used = all - a.Store.Fuel;
++        Check(!y.IsDone && used > all / 10 && used < all / 10 + 1000, "the slice of another store: " + used);
++        now = c => 0;
++        Check(whole(a) < 20, "the thread is free after a pause");
++        y.Stop();
++        y = null;
++        now = c =>
++        {
++            y = b.Begin("work", 10000000);
++            y.Run(all * 100);
++            return 0;
++        };
++        Check(
++            a.Call("ask", 0) == 1 && a.Store.Fuel > all / 80,
++            "a slice that is longer than what is left: " + a.Store.Fuel
++        );
++        y.Stop();
++        // In it C# calls the other store once more. That cannot stop, so it may take what is behind the slice, and no more than the first store has.
++        now = c =>
++        {
++            if (c.Caller == a)
++            {
++                y = b.Begin("ask", 1);
++                End(() => y.Run(1000));
++            }
++            else
++                End(() => b.Call("burn", 0));
++            return 0;
++        };
++        Check(a.Call("ask", 0) == 1 && a.Store.Fuel > all / 80, "a call without end in that slice: " + a.Store.Fuel);
++        y.Stop();
++#endif
++    }
++
+ #if !WASM_NO_JOIN
+     // A module whose function at place slot of the table adds n to its argument with the function add of the caller. start: a function to call first.
+     static byte[] Adds(int n, int slot, string from = "add", bool starts = false)
+@@ -3523,6 +3746,91 @@ static class Program
+         }
+         Check(stops > 1000, "runs that stop: " + stops);
+     }
++
++    // The same behind a C# function that takes the last steps: when the registers grew in it, when a tail call went to it, when its result comes later, and when other stores stand below on the thread.
++    static void Behind(int below)
++    {
++        byte[] file = new Build()
++            .Type("i", "i")
++            .Add(2, "m", "f", 0, 0)
++#if !WASM_NO_TAIL_CALLS
++            .Function(0, null, 0x20, 0, 0x12, 0)
++#else
++            .Function(0, null, 0x20, 0, 0x10, 0)
++#endif
++            // sum += f(n); g = n; sum += tail(n + 1000); g = n + 1000, for n down to 1.
++            .Function(
++                0,
++                Join(1, 1, I32),
++                Join(0x03, 0x40, 0x20, 1, 0x20, 0, 0x10, 0, 0x6A, 0x21, 1, 0x20, 0, 0x24, 0),
++                Join(0x20, 1, 0x20, 0, 0x41, S(1000), 0x6A, 0x10, 1, 0x6A, 0x21, 1),
++                Join(0x20, 0, 0x41, S(1000), 0x6A, 0x24, 0),
++                Join(0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B, 0x20, 1)
++            )
++            .Function(0, null, 0x20, 0, 0x04, I32, 0x20, 0, 0x41, 1, 0x6B, 0x10, 3, 0x41, 1, 0x6A, 0x05, 0x41, 0, 0x0B)
++            .Add(6, I32, 1, 0x41, 0, 0x0B)
++            .Export("f", 0, 2)
++            .Export("deep", 0, 3)
++            .Export("g", 3, 0)
++            .Bytes();
++        var module = new Module(file);
++        var random = new Random(9);
++        int stops = 0,
++            waits = 0;
++        Action play = () =>
++        {
++            for (int round = 0; round < 30; round++)
++            {
++                int ran = 0;
++                Pending later = null;
++                Instance one = null;
++                one = new Instance(module, new Imports().Add("m", "f", "i:i", c =>
++                    {
++                        ran = c.Int(0);
++                        if (random.Next(4) == 0)
++                            one.Call("deep", random.Next(1500));
++                        if (random.Next(2) == 0)
++                            c.Spend(random.Next(3000));
++                        // A game may also set it.
++                        else if (random.Next(4) == 0)
++                            one.Store.Fuel = -random.Next(50);
++                        if (random.Next(3) > 0)
++                            return ran * 2;
++                        later = c.Wait();
++                        return 0;
++                    }), new Store());
++                var written = (Global)one.Export("g");
++                Execution call = one.Begin("f", 40);
++                while (!call.Run(random.Next(1, 200)))
++                {
++                    if (later != null)
++                    {
++                        waits++;
++                        later.Done(ran * 2);
++                        later = null;
++                        continue;
++                    }
++                    stops++;
++                    Check(written.Value == ran, "a run stops behind a call: " + written.Value + ", " + ran);
++                }
++                Check(call.Result == 83280, "the sum of 80 calls: " + call.Result);
++            }
++        };
++        // Through so many C# functions of other stores.
++        for (int i = 0; i < below; i++)
++        {
++            Action inner = play;
++            var next = new Instance(module, new Imports().Add("m", "f", "i:i", c =>
++                {
++                    if (c.Int(0) == 1)
++                        inner();
++                    return 0;
++                }), new Store());
++            play = () => next.Call("f", 1);
++        }
++        play();
++        Check(stops > 200 && waits > 100, "runs that stop behind calls: " + stops + ", " + waits);
++    }
+ #endif
+ 
+     // IL2CPP reads the next cell of the register code without a look at the length of its array. So the main loop must look before, whatever the compiler does wrong: here a test does it wrong for it.
+@@ -4350,10 +4658,13 @@ static class Program
+         calls.Call("thin");
+         Check(calls.Store.BytesUsed - used > 256 * 12, "400 calls count: " + (calls.Store.BytesUsed - used));
+         var small = new Instance(module, imports, new Store(new Limits { Bytes = 100000 }));
++#if !WASM_COMPILED && !WASM_SWITCHING
++        // The other builds have all registers from the start on.
+         Check(
+             End(() => small.Call("deep", 6000)) == "Limit" && small.Store.BytesUsed <= 100000,
+             "more than the store may have"
+         );
++#endif
+         Check(small.Call("deep", 100) == 5050, "and it goes on");
+         var limits = new Limits { Depth = 100 };
+         small = new Instance(module, imports, new Store(limits));
+@@ -4959,6 +5270,8 @@ static class Program
+         Damaged();
+ #if !WASM_NO_PAUSE
+         Whole();
++        Behind(0);
++        Behind(6);
+ #endif
+ #if !WASM_NO_GC && !WASM_NO_PAUSE
+         Mixed();
+diff --git a/projects/csharp-wasm-core/test/grows.txt b/projects/csharp-wasm-core/test/grows.txt
+index d51782e0d..3aca079d5 100644
+--- a/projects/csharp-wasm-core/test/grows.txt
++++ b/projects/csharp-wasm-core/test/grows.txt
+@@ -1,3 +1,3 @@
+-core 67072
+-tiny 108032
+-full 165888
++core 68096
++tiny 109568
++full 167424
