@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run.sh: the second attack on the bindings for guests, against known.txt. Brings its tools itself, each by its hash: test/Guests, test/AttackGuests.
-# ONLY: names, files, plug, js, lua, crowd, chaos, two, many, update, component, scene or partners. TALK=1: names also says what the generator said of each case.
+# ONLY: names, files, plug, js, lua, crowd, chaos, two, many, update, component, scene, money or partners. TALK=1: names also says what the generator said of each case.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$cache/attack-guests2"; mkdir -p "$out/modules" "$out/rust/src"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 . "$core/plugins/guests/tools.sh"; export WASI WASM_TOOLS WIT_BINDGEN TSC="$tools/tools/typescript/package/lib/tsc.js" LUALS="$tools/tools/luals/bin/lua-language-server"
@@ -19,7 +19,7 @@ if want files; then
   WIT_RLIB="$(find "$out/rust/target/wasm32-unknown-unknown" -name 'libwit_bindgen-*.rlib' | head -1)"; WIT_LIBS="$(find "$out/rust/target" -name '*.rlib' -o -name '*.so' | xargs -n1 dirname | sort -u | tr '\n' ' ')"; export WIT_RLIB WIT_LIBS
   python3 "$here/../AttackGuests/names/files.py" "$files" "$here/known.txt" > "$said/files" 2>&1
 fi
-if want plug || want js || want lua || want crowd || want chaos || want two || want update || want partners; then
+if want plug || want js || want lua || want crowd || want chaos || want two || want update || want partners || want money; then
   { [ -f "$out/modules/lua.wasm" ] && [ -f "$out/modules/quickjs.wasm" ] && [ -z "$(find "$core/plugins/guests" -newer "$out/modules/lua.wasm" -type f)" ]; } || { "$core/plugins/guests/build.sh" quickjs "$("$core/bench/modules.sh")/quickjs.wasm" "$out/modules/quickjs.wasm" >&2 && "$core/plugins/guests/build.sh" lua "$out/modules/lua.wasm" >&2 || exit 1; }
   build run; wit="$(mktemp -d "$out/wit.XXXX")"; dotnet "$out/run/attack2.dll" files "$wit"
   "$WIT_BINDGEN" c "$wit/game.wit" -w guest --out-dir "$wit" > "$out/wit.txt" 2>&1 || { cat "$out/wit.txt" >&2; exit 1; }
@@ -51,6 +51,10 @@ fi
 if want scene; then
   build scene; files="$(mktemp -d "$out/scene.XXXX")"; (cd "$files" && dotnet "$out/scene/scene.dll" "$here/known.txt") > "$said/scene" 2>&1
 fi
+if want money; then
+  build money; files="$(mktemp -d "$out/money.XXXX")"; "$here/money/build.sh" "$files" "$out/modules" || exit 1
+  for how in numbers phone clock files; do mkdir "$files/$how"; (cd "$files/$how" && dotnet "$out/money/money.dll" "$files" "$here/known.txt" $how) > "$said/money-$how" 2>&1 & done; wait
+fi
 if want partners; then
   dotnet build "$here/many-plugins" -c Release -v q -nologo -clp:NoSummary -o "$out/partners" > "$out/partners.txt" || { grep -m 5 " error " "$out/partners.txt" >&2; exit 1; }
   "$here/many-plugins/build.sh" "$out/partners/partners.dll" "$out/modules" "$(mktemp -d "$out/partners.XXXX")" >&2 || exit 1
@@ -58,6 +62,6 @@ if want partners; then
 fi
 if want many; then build many; dotnet "$out/many/many.dll" "$here/known.txt" > "$said/many" 2>&1; fi
 # Each part ends in a line "N tests, W wrong, K known faults"; the last line has their sum. A part that did not come to its end is wrong.
-for part in names ways files plug js lua crowd chaos two many update app component scene partners-five partners-one; do [ -f "$said/$part" ] || continue; echo "== $part"; cut -c1-500 "$said/$part"; grep -qE '^[0-9]+ tests, ' "$said/$part" || echo "1 tests, 1 wrong, 0 known faults" | tee -a "$said/$part"; done
+for part in names ways files plug js lua crowd chaos two many update app component scene money-numbers money-phone money-clock money-files partners-five partners-one; do [ -f "$said/$part" ] || continue; echo "== $part"; cut -c1-500 "$said/$part"; grep -qE '^[0-9]+ tests, ' "$said/$part" || echo "1 tests, 1 wrong, 0 known faults" | tee -a "$said/$part"; done
 echo "== all"; echo "$out/modules"
 cat "$said"/* | awk '/^[0-9]+ tests, / { n += $1; w += $3; k += $5 } END { print n " tests, " w " wrong, " k " known faults"; exit w > 0 || n == 0 }'
