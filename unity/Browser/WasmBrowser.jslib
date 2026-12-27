@@ -11,9 +11,9 @@ mergeInto(LibraryManager.library, {
     // That of a module. The same view until it grows.
     guest: function (one) { return one.view.length ? one.view : one.view = new Uint8Array(one.memory.buffer); },
 
-    // What went wrong: a number of TrapKind and one more, and the words of the standard, as far as the browser says which.
+    // What went wrong: a number of TrapKind and one more, and the words of the standard, as far as the browser says which. Firefox says "index out of bounds" for a memory and for a table.
     why: function (e) {
-      var text = String(e && e.message || e), known = [[/unreachable/i, "unreachable"], [/remainder|by zero/i, "integer divide by zero"], [/overflow|unrepresentable|trunc/i, "integer overflow"], [/signature|null function/i, "indirect call type mismatch"], [/table|element segment|bounds call_indirect/i, "undefined element"], [/null/i, "null reference"], [/array/i, "out of bounds array access"], [/cast/i, "cast failure"], [/memory|out of bounds/i, "out of bounds memory access"]];
+      var text = String(e && e.message || e), known = [[/call to null/i, "uninitialized element"], [/^index out of bounds$/i, "index out of bounds"], [/unreachable/i, "unreachable"], [/remainder|by zero/i, "integer divide by zero"], [/overflow|unrepresentable|trunc/i, "integer overflow"], [/signature|null function/i, "indirect call type mismatch"], [/table|element segment|bounds call_indirect/i, "undefined element"], [/null/i, "null reference"], [/array/i, "out of bounds array access"], [/cast/i, "cast failure"], [/memory|out of bounds/i, "out of bounds memory access"]];
       WasmBrowser.said = text;
       if (e instanceof WebAssembly.CompileError) return 2;
       if (e instanceof WebAssembly.LinkError) return 3;
