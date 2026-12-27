@@ -140,11 +140,11 @@ static class Program
             Lowered.AddTo(new Stacks(store).AddTo(new Imports())),
             store
         );
-        // 1007, 1015 and twice 1031: how many, and their sum. Then also 1047 and 1071 of the stacks that run.
+        // The objects 1, 2 and 4: how many, and the sum of their numbers. Then also 5 and 6 of the stacks that run.
         long held = roots.Call("f");
-        Check(held == 4 * 10000 + 4084, "the objects that stacks hold: " + held);
+        Check(held == 3 * 10000 + 7, "the objects that stacks hold: " + held);
         held = roots.Call("in a stack");
-        Check(held == 6 * 10000 + 4084 + 2118, "and those of stacks that run: " + held);
+        Check(held == 5 * 10000 + 18, "and those of stacks that run: " + held);
 #endif
 #if !WASM_NO_GC
         Owned(new Module(File.ReadAllBytes(Path.Combine(folder, "owned.wasm"))));
