@@ -106,7 +106,7 @@ namespace WasmCore
                         return;
                     int place = good == 0 ? 1 : 0;
                     KeptFile.Write(path + "." + place, version, mark, file);
-                    if (!keepsOlder || good < 0 || there >= version)
+                    if (With.SavedStarts && !keepsOlder || good < 0 || there >= version)
                         File.Delete(path + "." + (1 - place));
                 }
         }

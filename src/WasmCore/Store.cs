@@ -255,6 +255,7 @@ namespace WasmCore
             return bytes;
         }
 
+#if !WASM_NO_SNAPSHOTS
         // Lets the code of all functions go that a compiler made. That of resume and suspend stands in no file, and has no global.
         internal void Remake()
         {
@@ -264,6 +265,7 @@ namespace WasmCore
 #endif
                     Take(-Drop(Functions[i]));
         }
+#endif
 
 #if !WASM_NO_SERVICES
         // The steps that a C# function may use which a module called: those of the next frames too.
@@ -464,7 +466,7 @@ namespace WasmCore
                 compiled = active;
 #endif
 #if !WASM_NO_PAUSE
-                if (inside && Fuel > 0)
+                if (inside)
                     Keep(slice, all);
 #endif
                 GoBack(thread, from, ref visit);
@@ -704,7 +706,7 @@ namespace WasmCore
         // False when the registers have grown: the main loop has to begin anew with them. After a tail call it does so in any case.
         bool Same(long[] had, Function f, int pc, int fp)
         {
-            if (had == Stack || pc == 0)
+            if (had == Stack || With.TailCalls && pc == 0)
                 return true;
             Stay(f, pc, fp);
             again = true;

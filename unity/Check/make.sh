@@ -23,6 +23,9 @@ wasm-tools parse -o "$out/calls.wasm" - <<< '(module (import "game" "ask" (func 
 wasm-tools parse -o "$out/alone.wasm" - <<< '(module (import "app" "move" (func $move (param i32 i32 i32 i32 i64) (result i32))) (import "stacks-1" "new" (func $new (param i32 i32) (result i32))) (import "stacks-1" "resume" (func $resume (param i32) (result i32))) (import "stacks-1" "suspend" (func $suspend))
   (memory (export "memory") 1) (data (i32.const 0) "one\ntwo\n") (table 1 funcref) (elem (i32.const 0) $task) (func $say (param i32) (drop (call $move (i32.const 1) (local.get 0) (i32.const 4) (i32.const 1) (i64.const -1))))
   (func $task (param i32) (call $say (local.get 0)) (call $suspend) (call $say (i32.add (local.get 0) (i32.const 4)))) (func (export "_start") (local $s i32) (local.set $s (call $new (i32.const 0) (i32.const 0))) (loop $l (br_if $l (i32.eqz (call $resume (local.get $s)))))))'
+# A program that is over at once, without _initialize, and a module with 40 long names.
+wasm-tools parse -o "$out/program.wasm" - <<< '(module (func (export "_start")))'
+wasm-tools parse -o "$out/names.wasm" - <<< "(module (func \$f) $(for i in {10..49}; do echo "(export \"a name of twenty $i\" (func \$f))"; done))"
 # An event in six versions: 2 calls the game in each frame, 3 ends at its start, 4 and 6 in their first frame.
 for one in 1:: "2::call \$seen" 3:unreachable: 4::unreachable 5:: 6::unreachable; do IFS=: read -r version start frame <<< "$one"
   wasm-tools parse -o "$out/plain.wasm" - <<< "(module (import \"game\" \"seen\" (func \$seen)) (func (export \"start\") call \$seen $start) (func (export \"frame\") $frame) (func (export \"version\") (result i32) i32.const $version))"

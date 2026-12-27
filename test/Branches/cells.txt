@@ -1,0 +1,5 @@
+quickjs: 1806 functions, 122937 cells, sum 96efb25731e8e207
+lua: 658 functions, 56004 cells, sum cdd217b461fd7445
+joins: 31 functions, 579 cells, sum 1c51d5e544b44e05
+far: 4 functions, 250 cells, sum 8af31ea0a0dabc2a
+distant: 1 functions, 120019 cells, sum b08781781b0fa3e2

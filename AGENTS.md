@@ -18,6 +18,7 @@ Read [README.md](README.md), then [docs/decisions.md](docs/decisions.md): what i
 - After a change of saving (`TwoPlaces`, `KeptFile`, `Loader`, the host of events) or of calls that wait (`Pause.cs`, `Stacks.cs`): the model in [proof](proof/README.md) first, then the code, `proof/run.py` and `proof/test/run.sh`.
 - After a change of the main loop, `Store.Run` in `Interpreter.cs`, run `tools/twice.py`: phones have the loop that it makes. `tools/checks.py` stops when you forgot.
 - The official tests decide what is right. A test that fails for a reason stands in `test/Spec/known.txt` with that reason.
+- Each branch of Tiny, the core that a game gets at first, is taken by a test. `test/coverage.sh` names those that are not, in two minutes: write the test, take the code away when nobody can get there, or say in `test/Coverage/why.txt` why it stays.
 - Each behaviour has a test that fails when it breaks: plant the fault and look, and add it to `test/Faults/faults.txt`, or to `faults-converter.txt` there for `plugins/components/join`.
 - The official tests, engines and Unity's files are downloaded into `~/.cache`, never committed. Nothing that holds Unity's code may be published.
 

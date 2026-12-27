@@ -24,7 +24,6 @@ namespace WasmCore
         // The one that stood in the store when this one began.
         internal Execution Before;
         internal Pending Waits;
-        internal bool Runs;
 
         // The steps of the slices that are over, and what this one may take. The bytes that count for it.
         internal long Used,
@@ -261,7 +260,8 @@ namespace WasmCore
         {
             int moved = 0;
             Execution y = paused;
-            if (y != null && y != x && !y.Runs)
+            // None runs now: Go and Aside are only here outside of all calls.
+            if (y != null && y != x)
             {
                 moved = y.Size = top - y.At;
                 y.Calls = (depth - y.Bottom) * 3;
@@ -351,8 +351,6 @@ namespace WasmCore
                 Fail.State("a C# function that a module called cannot go on with another call");
             if (x.IsWaiting)
                 return false;
-            if (x.Runs)
-                Fail.State("the call runs already");
             OnThread thread = Here();
             Function f = x.Function;
             bool stays = false,
@@ -373,7 +371,6 @@ namespace WasmCore
             reserve = Ints.Min(limits.Fuel, MostFuel);
             nesting = 1;
             running = x;
-            x.Runs = true;
 #if !WASM_NO_TRACES
             where = 0;
 #endif
@@ -407,7 +404,6 @@ namespace WasmCore
             finally
             {
                 x.Used += x.Given - reserve - Fuel;
-                x.Runs = false;
                 nesting = 0;
                 running = null;
                 inHost = false;
@@ -514,7 +510,7 @@ namespace WasmCore
             // One that does not lie on the stack can go at any time.
             if (x.At >= 0 && x.Apart < 0)
             {
-                if (nesting > 0 || x.Runs)
+                if (nesting > 0)
                     Fail.State("a module of the store is running");
                 Leave(x);
                 return;

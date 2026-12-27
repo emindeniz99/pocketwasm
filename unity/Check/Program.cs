@@ -124,6 +124,10 @@ static class Program
                 Translated,
                 Continues,
                 Anew,
+                Listeners,
+                Versions,
+                Hints,
+                Changes,
 #if !WASM_NO_PAUSE
                 Begins,
 #endif
@@ -1118,6 +1122,258 @@ static class Program
         Lines();
     }
 
+    static void Listeners()
+    {
+        int started = 0;
+        Action<WasmBehaviour> count = x => started++;
+        WasmBehaviour b = Make("test");
+        b.Started += count;
+        b.Started += count;
+        b.Started -= count;
+        Frames(1);
+        b.Started += null;
+        Is("one who listens no more, and nobody who listens later", started + Lines(), "1");
+        // A module that did not start says so to who calls it, and Start does not load it again.
+        b = Make("test", "none");
+        b.Load();
+        string said = Lines();
+        Frames(1);
+        try
+        {
+            b.Call("frames");
+            Is("a call of a module that did not start", "no exception", "");
+        }
+        catch (InvalidOperationException e)
+        {
+            Is("a call of a module that did not start", "Error: " + e.Message == said.Split(" | ")[0], true);
+        }
+        Is("it is not loaded a second time", Lines(), "");
+        // A start function that ends the program: with 0 all is well.
+        foreach (int code in new[] { 0, 3 })
+        {
+            b = WasmBehaviour.Create(new GameObject(), Asset("test"));
+            b.StartFunction = "frame";
+            b.Imports.Add("game", "add", "ii:i", c =>
+                throw new WasmTrap(TrapKind.Exit, "the program ended itself", null, code)
+            );
+            Frames(1);
+            Is(
+                "a start function that ends with " + code,
+                (b.Instance != null) + Lines(),
+                code == 0
+                    ? "True"
+                    : "FalseError: WebAssembly: test: could not call frame: Exit: the program ended itself with 3"
+            );
+        }
+        b = WasmBehaviour.Create(new GameObject(), Asset("test"));
+        b.StartFunction = "frame";
+        b.Imports.Add("game", "add", "ii:i", c => throw new InvalidCastException("mine"));
+        Frames(1);
+        Is(
+            "an exception of the game in a start function",
+            Lines().StartsWith("Error: WebAssembly: test: could not call frame: System.InvalidCastException: mine"),
+            true
+        );
+    }
+
+    // Files say their version and their name, also without a signature.
+    static void Versions()
+    {
+#if !WASM_NO_LOADER
+        Func<string, string, int, int, string> load = (file, name, lowest, highest) =>
+        {
+            var b = new GameObject().AddComponent<WasmBehaviour>();
+            (b.Source, b.Place) = (WasmSource.File, Path.Combine(modules, file + ".wasm"));
+            (b.SignedName, b.LowestVersion, b.HighestVersion) = (name, lowest, highest);
+            b.Imports.Add("game", "seen", ":", c => 0).Add("game", "add", "ii:i", c => 0);
+            Frames(1);
+            string start = "Error: WebAssembly: " + file + ".wasm: could not load it: ",
+                said = Lines();
+            return said.StartsWith(start) ? said.Substring(start.Length) : (b.Instance != null) + said;
+        };
+        Is("version 5 where 5 is the lowest and the highest", load("event5", "event", 5, 5), "True");
+        Is("without a name", load("event5", "", 0, 0), "True");
+        Is("too new", load("event5", "event", 0, 4), "it is version 5, and Highest Version is 4");
+        Is("too old", load("event5", "event", 6, 0), "it is version 5, and Lowest Version is 6");
+        Is("another name", load("event5", "shop", 0, 0), "the file says that it is \"event\" and not \"shop\"");
+        Is("no version, and none is asked for", load("test", "event", 0, 0), "True");
+        Is(
+            "no version where one is asked for",
+            load("test", "event", 1, 0),
+            "Lowest Version is 1, and the file does not say its version: node tools/sign.mjs about NAME VERSION IN.wasm OUT.wasm"
+        );
+#endif
+    }
+
+    // What the Console says besides, in the editor and in a build for development.
+    static void Hints()
+    {
+        foreach (
+            var (file, says, hint) in new[]
+            {
+#if WASM_NO_SIMD
+                (
+                    "simd",
+                    "the module needs a part that WASM_NO_SIMD took out of this build",
+                    ". Project Settings > WebAssembly has a tick for each part"
+                ),
+#endif
+                (
+                    "component",
+                    "unknown binary version: a component, for ComponentFile and WASM_COMPONENTS",
+#if WASM_COMPONENTS
+                    ". This field takes modules: start a component in C#, with new ComponentFile(file.Bytes)"
+#else
+                    ". Project Settings > WebAssembly has the tick \"Component Model\", or make a module of it when you publish it: docs/publish-component.md"
+#endif
+                ),
+            }
+        )
+        {
+            From(WasmSource.File, Path.Combine(modules, file + ".wasm"));
+            Frames(1);
+            Is(
+                "a hint for " + file,
+                Lines(),
+                "Error: WebAssembly: " + file + ".wasm: could not load it: Malformed: " + says + Field(hint)
+            );
+        }
+        // A program with a main that nothing calls, and the ways to call it.
+        const string start =
+            "Warning: WebAssembly: program: it is a program with a main, and nothing starts it. Write _start into Start Function";
+        WasmBehaviour.Create(new GameObject(), Asset("program"));
+        Frames(1);
+        Is("a main that nothing calls", Lines(), Field(start));
+        WasmBehaviour.Create(new GameObject(), Asset("program")).FrameFunction = "_start";
+        Frames(2);
+        Is("a main as the function for a frame", Lines(), "");
+        WasmBehaviour.Create(new GameObject(), Asset("program")).Started += x => x.Call("_start");
+        Frames(1);
+        Is("a main that the game calls", Lines(), "");
+        // A module without _initialize whose first start has nothing to do.
+        var saves = WasmBehaviour.Create(new GameObject(), Asset("program")).gameObject.AddComponent<WasmSavedStart>();
+        Frames(1);
+#if WASM_NO_SNAPSHOTS || WASM_NO_SAVED_START
+        const string never =
+            "Warning: WebAssembly: program: saved starts are not in this game, so it begins from the front each time. Project Settings > WebAssembly has the tick \"Saved starts\"";
+        Is("a saved start of nothing", saves.WasSaved + Lines(), "False" + Field(never));
+#else
+        Is("a saved start of nothing", saves.WasSaved + Lines(), "False");
+#endif
+        WasmBehaviour.Create(new GameObject(), Asset("names")).StartFunction = "none";
+        Frames(1);
+        string said = Lines();
+        Is(
+            "many long names are cut",
+            said.Contains("it exports a name of twenty 10, ")
+                + " "
+                + said.EndsWith(" ...")
+                + " "
+                + (said.Split(" | ").Last().Length < 600),
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            "True True True"
+#else
+            "False False True"
+#endif
+        );
+    }
+
+    // What somebody changes while the game plays.
+    static void Changes()
+    {
+#if UNITY_EDITOR
+        WasmBehaviour b = Make("test", "frame");
+        Frames(2);
+        b.FrameFunction = "frame_float";
+        Frames(1);
+        const string changed =
+            "Warning: WebAssembly: test: Frame Function has changed and counts from the next Load(), or press Play again";
+        Is("another Frame Function, once", Lines(), changed);
+        b.FrameFunction = "frame_double";
+        Frames(1);
+        Is("and not for each letter", Lines() + b.Call("frames"), "4");
+        // One that failed since has no function to compare.
+        b = Make("test", "frame");
+        Frames(1);
+        b.StartFunction = "none";
+        b.Load();
+        b.FrameFunction = "frame_float";
+        Lines();
+        Frames(1);
+        Is("another Frame Function after an error", Lines(), "");
+        // "Recompile And Continue Playing": Unity makes a new object, which has only what it can save.
+        const BindingFlags own = BindingFlags.Instance | BindingFlags.NonPublic;
+        b = Make("test", "frame");
+        FieldInfo loaded = typeof(WasmBehaviour).GetField("hasLoaded", own),
+            same = typeof(WasmBehaviour).GetField("isSame", own);
+        Frames(1);
+        MethodInfo enable = typeof(WasmBehaviour).GetMethod("OnEnable", own);
+        enable.Invoke(b, null);
+        Is("switched off and on", Lines(), "");
+        bool isSaved = loaded.GetCustomAttribute<NonSerializedAttribute>() == null && (bool)loaded.GetValue(b);
+        same.SetValue(b, false);
+        enable.Invoke(b, null);
+        Is(
+            "the code was compiled anew",
+            isSaved + Lines(),
+            "TrueWarning: WebAssembly: test: the code was compiled while the game played, and the module is gone: press Play again"
+        );
+#endif
+        // The function for a frame has the game load another module, and throws then: that is not about the other one.
+        WasmBehaviour one = WasmBehaviour.Create(new GameObject(), Asset("test"));
+        one.FrameFunction = "frame";
+        int calls = 0;
+        one.Imports.Add("game", "add", "ii:i", c =>
+        {
+            if (++calls > 1)
+                return 5;
+            one.Load();
+            throw new InvalidCastException("mine");
+        });
+        try
+        {
+            Frames(1);
+            Is("an exception behind Load", "none", "");
+        }
+        catch (TargetInvocationException e)
+        {
+            Is("an exception behind Load", e.InnerException.Message, "mine");
+        }
+        Frames(1);
+        Is("the new one has its frames", one.Error + one.Call("frames") + Lines(), "5");
+#if !WASM_NO_PAUSE
+        // The same, and the other one does not start. The rest of the call is gone with its module.
+        one = Make("calls", "again");
+        one.MillionStepsPerFrame = 0.001f;
+        one.Imports.Add("game", "ask", ":i", c =>
+        {
+            one.StartFunction = "none";
+            one.Load();
+            return 0;
+        });
+        Frames(3);
+        string said = Lines();
+        Is(
+            "a module that does not start, from the call of another one",
+            (one.Instance == null)
+                + " "
+                + said.StartsWith("Error: WebAssembly: calls: could not call none")
+                + said.Contains("not called any more"),
+            "True TrueFalse"
+        );
+        // A function for a frame that waits for the game lets a call in.
+        one = Make("calls", "ask");
+        Pending asks = null;
+        one.Imports.Add("game", "ask", ":i", c =>
+        {
+            asks = c.Wait();
+            return 0;
+        });
+        Frames(2);
+        Is("a call beside one that waits", one.Call("count") + Lines() + (asks != null), "0True");
+#endif
+    }
+
 #if !WASM_NO_PAUSE
     // A window begins a call that takes many frames, and goes.
     static void Begins()
@@ -1273,6 +1529,43 @@ static class Program
             ""
 #endif
         );
+        // One that this component began and that waits for the same is no other script that goes on.
+        one = calls("frame");
+        Frames(1);
+        one.Instance.Begin("solve", large).RunFor(0.1);
+        one.Begin("solve", say, 3);
+        Frames(30);
+        Is(
+            "a call that nobody runs any more, in front of one of the component",
+            Lines().Split(". ")[0],
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            "Warning: WebAssembly: calls: frame is not called, because a call that another script began stands in the middle of its work for 5 seconds"
+#else
+            ""
+#endif
+        );
+        // Who hears of the end of a call begins the next one, which waits for the next frame.
+        one = calls("frame");
+        Frames(1);
+        said = "";
+        one.Begin("solve", (call, error) => one.Begin("solve", say, 3), 1);
+        Frames(1);
+        Is("a call that begins at the end of another one", said, "");
+        Frames(1);
+        Is("comes with the next frame", said + Lines(), "3 ; ");
+        // Who hears of the end of a call throws, or takes the component away.
+        one = calls("frame");
+        Frames(1);
+        said = "";
+        one.Begin("solve", (call, error) => throw new InvalidCastException("mine"), 1);
+        one.Begin("solve", say, 2);
+        Frames(1);
+        Is("an exception in done", said + Lines().Split('\n')[0], "2 ; Exception: mine");
+        said = "";
+        one.Begin("solve", (call, error) => UnityEngine.Object.Destroy(one.gameObject), 1);
+        one.Begin("solve", say, 2);
+        Frames(1);
+        Is("the component goes in done", said + Lines(), "0 calls is gone; ");
         one = calls("frame");
         Frames(1);
         one.MillisecondsPerFrame = 0.01f;
@@ -1447,6 +1740,16 @@ static class Program
             true
         );
         Is("a checked one is not checked again", Asset("test").isChecked, true);
+        // The mark says whether the component checks it. A wrong module that has it does what it likes.
+        foreach (bool isChecked in new[] { false, true })
+        {
+            file = Asset("invalid");
+            Lines();
+            file.isChecked = isChecked;
+            WasmBehaviour.Create(new GameObject(), file);
+            Frames(1);
+            Is("a wrong module, checked " + isChecked, Lines().Contains("could not load it: Invalid: "), !isChecked);
+        }
 #endif
         // A field that does nothing for this source is not there.
         var b = new WasmBehaviour();
